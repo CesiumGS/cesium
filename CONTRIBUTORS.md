@@ -109,6 +109,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to contribute to Cesiu
   - [Tom DiCarlo](https://github.com/tomdicarlo)
   - [Henrik Edstrom](https://github.com/henrikedstrom)
   - [Xuan Huang](https://github.com/xuanhuang1)
+  - [Mathieu Marchand](https://github.com/matmarchand)
   - [Denis Biguenet](https://github.com/dbiguenet)
   - [Cyril Novel](https://github.com/cnovel)
   - [Michel Dastous](https://github.com/mdastous-bentley)
