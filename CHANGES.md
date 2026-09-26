@@ -14,6 +14,10 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+#### Fixes :wrench:
+
+- Fixed `PostProcessStageLibrary` stages sharing a name, so the same stage can be added more than once to a `PostProcessStageCollection`. [#13855](https://github.com/CesiumGS/cesium/pull/13855)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
