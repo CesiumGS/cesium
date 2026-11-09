@@ -64,12 +64,16 @@
 - Added support for custom shaders in Gaussian splat tilesets. [#13418](https://github.com/CesiumGS/cesium/pull/13418)
 - Added experimental feature layers for showing and hiding named sets of features: `Cesium3DTileset.featureLayers` for tilesets (using 3D Tiles 1.1 groups), and `GeoJsonFeatureLayerProvider` (a `FeatureLayerProvider`) for standalone GeoJSON layers. [#13921](https://github.com/CesiumGS/cesium/pull/13921)
 - Added experimental `MVTDataProvider.featureLayers`, with one feature layer per MVT source layer. [#14055](https://github.com/CesiumGS/cesium/pull/14055)
+<<<<<<< HEAD
 - Added experimental `VectorPrimitive`, which draws a `BufferPrimitiveCollection` with its own styling instead of per-primitive materials. Several vector primitives can draw the same collection. `CircleVectorPrimitive` draws points as circles, with per-point styling via callback functions and an optional `filter`. [#13932](https://github.com/CesiumGS/cesium/pull/13932) [#13942](https://github.com/CesiumGS/cesium/pull/13942)
 - Added experimental `Cesium3DTileset` option `vectorGeoJson`, to load `MAXAR_content_geojson` tile content as vector primitives with filled polygons. [#14007](https://github.com/CesiumGS/cesium/pull/14007)
 - Added experimental `IonChangeDetectionService` for reading the results of a Cesium ion change detection report, optionally filtered by type of change. [#14116](https://github.com/CesiumGS/cesium/pull/14116)
 - Added `IonAssetElementService.listProperties` and `IonAssetElementService.listPropertyValues` for discovering the indexed properties of an asset's elements and their distinct values. [#14071](https://github.com/CesiumGS/cesium/pull/14071)
 - Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
 - Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
+=======
+- Added `ControllerHost.controllers` to get the controllers registered to a scene. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+>>>>>>> 6a9a9e29d0 (Changes.md)
 
 #### Fixes :wrench:
 
@@ -93,6 +97,8 @@
 - Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
 - Fixed the TypeScript types of `KmlDataSource` load options to accept a `Resource` for `sourceUri`. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
 - Fixed ETC2 compressed texture support never being detected. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
+- Fixed camera controllers continuing to move with leftover inertia after being re-enabled, and `HybridScreenSpacePanCameraController.enabled` not enabling or disabling the map and elevator controllers it switches between. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+- Fixed `ScreenSpaceZoomCameraController.usePointerPosition` having no effect and zooming in the wrong direction when nothing is picked near the ellipsoid surface. Fixed `ScreenSpaceTiltOrbitCameraController` misbehaving with damping enabled when `orbitMagnitude` or `tiltMagnitude` is negative; negative values now reverse the orbit or tilt direction. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 
 ## 1.147 - 2026-11-02
 
