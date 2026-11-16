@@ -1,23 +1,16 @@
 // @ts-check
 
 import {
-  AttributeType,
   AxisAlignedBoundingBox,
   Cartesian3,
   Check,
   DeveloperError,
   Event,
-  RuntimeError,
   defined,
   destroyObject,
 } from "@cesium/core";
 import {
-  GeometryAttributeDescriptor,
-  GeometryAttributeDomain,
-} from "@cesium/engine";
-import {
   ComponentType,
-  Mesh as WasmMesh,
   MeshEditor as WasmMeshEditor,
   UpdateResult,
 } from "@cesium/mesh-editor";
@@ -27,20 +20,12 @@ import MeshEditorGroup from "./MeshEditorGroup.js";
 import MeshEditorModule from "./MeshEditorModule.js";
 import MeshEditorInputHandler from "./MeshEditorInputHandler.js";
 import MeshEditorStyle from "./MeshEditorStyle.js";
+import createWasmMesh from "./createWasmMesh.js";
 
 /** @import { Matrix4 } from "@cesium/core"; */
-/** @import { FrameState, GeometryReadSession, GeometrySource, Scene } from "@cesium/engine"; */
+/** @import { FrameState, GeometrySource, Scene } from "@cesium/engine"; */
 /** @import { ComponentMask } from "@cesium/mesh-editor"; */
 /** @import MeshEditorTool from "./MeshEditorTool.js"; */
-
-// The attribute read from each source.
-const POSITION_ATTRIBUTE = new GeometryAttributeDescriptor({
-  name: "POSITION",
-  type: AttributeType.VEC3,
-});
-
-// The data read from each source.
-const READ_OPTIONS = { attributes: [POSITION_ATTRIBUTE], primitives: true };
 
 // The components inactive meshes draw, so they stay visible. Wasm's policy
 // covers only active meshes.
@@ -264,7 +249,6 @@ class MeshEditor {
     return this.#root;
   }
 
-
   /**
    * The tool that receives pointer input, or <code>undefined</code> for none.
    *
@@ -379,6 +363,10 @@ class MeshEditor {
    * Adds a geometry source to the editor. If the source has a
    * <code>show</code> property, it's hidden while the mesh is in the editor.
    * The new mesh starts inactive.
+   * <p>
+   * Loads all of the source's attributes. Attributes the editor can't store
+   * are skipped with a warning.
+   * </p>
    *
    * @param {GeometrySource} source The geometry to edit.
    * @param {Matrix4} worldMatrix The transform from the source's local coordinates to world coordinates, which places the mesh in the scene. It's copied, and becomes the mesh's {@link Mesh#modelMatrix}.
@@ -404,13 +392,14 @@ class MeshEditor {
     this.#checkOptions(options);
     //>>includeEnd('debug');
 
-    const key = this.#wasmEditor.addMesh(this.#createWasmMesh(source));
+    const key = this.#wasmEditor.addMesh(createWasmMesh(source));
 
     const mesh = new Mesh({
       source,
       worldMatrix,
       name,
       parent,
+      wasmEditor: this.#wasmEditor,
       key,
       module: this.#module,
       style: this.#style,
@@ -709,70 +698,6 @@ class MeshEditor {
       throw new DeveloperError("options.parent isn't a group in this editor.");
     }
     //>>includeEnd('debug');
-  }
-
-  /**
-   * Reads a source's geometry into a new wasm mesh.
-   *
-   * @param {GeometrySource} source The geometry to read.
-   * @returns {WasmMesh} The wasm mesh.
-   * @exception {RuntimeError} The source's geometry can't be edited.
-   * @ignore
-   */
-  #createWasmMesh(source) {
-    const { positions, indices, faceVertexCounts } =
-      source.geometryReader.withReadSession(
-        READ_OPTIONS,
-        MeshEditor.#readBuffers,
-      );
-
-    try {
-      // At the moment, we have no use for normals or UVs in the wasm module, so don't read them or pass them in.
-      return WasmMesh.fromBuffers(
-        positions,
-        indices,
-        undefined,
-        undefined,
-        faceVertexCounts,
-      );
-    } catch (error) {
-      throw new RuntimeError(`The geometry can't be edited: ${error.message}`);
-    }
-  }
-
-  /**
-   * Reads a session's positions and primitives as wasm mesh buffers. Each
-   * primitive becomes a face.
-   *
-   * @param {GeometryReadSession} session The read session.
-   * @returns {{ positions: Float32Array, indices: Uint32Array, faceVertexCounts: Uint32Array }} The buffers.
-   * @ignore
-   */
-  static #readBuffers(session) {
-    const vertexCount = session.elementCount(GeometryAttributeDomain.VERTEX);
-    const positions = new Float32Array(vertexCount * 3);
-    const readPosition = session.attributeReader(POSITION_ATTRIBUTE);
-    for (let i = 0; i < vertexCount; ++i) {
-      readPosition(i, positions, i * 3);
-    }
-
-    const primitiveCount = session.elementCount(GeometryAttributeDomain.FACE);
-    const faceVertexCounts = new Uint32Array(primitiveCount);
-    let indexCount = 0;
-    for (let i = 0; i < primitiveCount; ++i) {
-      faceVertexCounts[i] = session.primitiveVertexCount(i);
-      indexCount += faceVertexCounts[i];
-    }
-
-    const indices = new Uint32Array(indexCount);
-    const readPrimitive = session.primitiveReader();
-    let offset = 0;
-    for (let i = 0; i < primitiveCount; ++i) {
-      readPrimitive(i, indices, offset);
-      offset += faceVertexCounts[i];
-    }
-
-    return { positions, indices, faceVertexCounts };
   }
 
   /**
