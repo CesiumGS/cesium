@@ -147,6 +147,14 @@ import {
 } from "../coldStart.mjs";
 import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
 import {
+  KEYCHAIN_SERVICE,
+  headlessToken,
+  redactDeep,
+  redactor,
+  scenesNeedingToken,
+  seedToken,
+} from "../headlessToken.mjs";
+import {
   checkoutFrozen,
   emptyCesium,
   freezeTree,
@@ -250,6 +258,11 @@ let catalog;
 /** The run's study: its expectations and the options that override it. */
 let runStudy;
 let invokedAs;
+/**
+ * The run's ion token (headlessToken.mjs), in memory only, and what hides
+ * it in anything the run prints or writes: set by `run` before any page.
+ */
+let ion = { token: undefined, redact: redactor(undefined) };
 
 /** A command called without what it needs: the dispatcher's `usage`. */
 export class SuiteUsage extends Error {}
@@ -1013,6 +1026,26 @@ async function run() {
   }
   if (sweep) {
     checkSweepCost(sweep, { specs, scenes, scenariosOf, reps });
+  }
+  // The ion token (headlessToken.mjs, CS-1127): read now from .env.local or
+  // the login Keychain, held in memory and seeded into each page, since a
+  // production build never holds one. Scenes that need it are refused by
+  // name without it, rather than recorded as invalid runs.
+  const found = headlessToken(root);
+  const needing = scenesNeedingToken(scenes, (s) => sceneDatasets(catalog, s));
+  if (needing.length && !found.token) {
+    const others = scenes.filter((s) => !needing.includes(s));
+    fail(
+      `${needing.map((s) => s.id).join(", ")} need${needing.length === 1 ? "s" : ""} a Cesium ion token, and this run has none: set VITE_ION_TOKEN in .env.local at the repository root, or add a login Keychain item with the service name ${KEYCHAIN_SERVICE} (the dyno skill says how)${
+        others.length
+          ? `; or run the other scenes alone (--scenes ${others.map((s) => s.id).join(",")})`
+          : ""
+      }`,
+    );
+  }
+  ion = { token: found.token, redact: redactor(found.token) };
+  if (needing.length || found.token) {
+    console.log(found.note);
   }
   // From here the run builds and measures: one at a time per machine.
   const lock = await takeLock(identity);
@@ -1782,12 +1815,7 @@ async function run() {
 
   mkdirSync(directory, { recursive: true });
   const file = join(directory, `${stamp}.json`);
-  writeFileSync(file, JSON.stringify(results));
-  writeFileSync(
-    file.replace(/\.json$/, ".summary.json"),
-    JSON.stringify(summarizeRun(results)),
-  );
-  writeFileSync(file.replace(/\.json$/, ".html"), renderReport(results));
+  writeRunFiles(file, results);
   // The verdict and the benchstat table for the declared plan.
   const card = scorecard(results);
   if (card) {
@@ -1843,14 +1871,23 @@ async function run() {
 }
 
 /** One run in a fresh browser context: requests and bytes counted for the run. */
-async function runOne(browser, base, spec, results) {
+export async function runOne(
+  browser,
+  base,
+  spec,
+  results,
+  { token, redact } = ion,
+) {
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
-    deviceScaleFactor: Number(opts.dpr ?? 1),
+    deviceScaleFactor: Number(opts?.dpr ?? 1),
   });
+  // The ion token, into sessionStorage before the page's scripts run, on
+  // the run's own servers only (headlessToken.mjs).
+  await seedToken(context, token, [base, spec.config.page?.server]);
   const page = await context.newPage();
   const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("pageerror", (e) => errors.push(redact(String(e))));
   // Filmstrip: the settled views, captured when the page asks (between
   // timed phases, so captures never land in a measurement).
   const shots = [];
@@ -1942,8 +1979,9 @@ async function runOne(browser, base, spec, results) {
         : `${origin}/bench/suite/suite.html?bench${cesium ? `&cesium=${encodeURIComponent(cesium)}` : ""}`,
     );
     if (!results.environment.page) {
-      results.environment.page = await page.evaluate(() =>
-        globalThis.describeBrowser(),
+      results.environment.page = redactDeep(
+        await page.evaluate(() => globalThis.describeBrowser()),
+        redact,
       );
       const info = results.environment.page.webgpu?.info;
       results.environment.adapter = info;
@@ -2026,30 +2064,52 @@ async function runOne(browser, base, spec, results) {
     if (errors.length && metrics.status === "ok") {
       metrics.message = errors.slice(0, 3).join("; ");
     }
-    return {
-      metrics: { ...metrics, requests, bytes, preflights },
-      hosts: Object.fromEntries(hosts),
-      ...(shots.length ? { shots } : {}),
-      ...(waterfall.length
-        ? {
-            // [start ms, time to first byte ms, end ms, bytes, kind, host,
-            // purpose (2.0 content)]
-            waterfall: (await Promise.all(waterfall))
-              .map(tag)
-              .sort((a, b) => a[0] - b[0]),
-          }
-        : {}),
-    };
+    // What the page returned passes the redactor, should a message quote
+    // a request or the token itself.
+    return redactDeep(
+      {
+        metrics: { ...metrics, requests, bytes, preflights },
+        hosts: Object.fromEntries(hosts),
+        ...(shots.length ? { shots } : {}),
+        ...(waterfall.length
+          ? {
+              // [start ms, time to first byte ms, end ms, bytes, kind, host,
+              // purpose (2.0 content)]
+              waterfall: (await Promise.all(waterfall))
+                .map(tag)
+                .sort((a, b) => a[0] - b[0]),
+            }
+          : {}),
+      },
+      redact,
+    );
   } catch (error) {
     return {
       metrics: {
         status: "error",
-        message: error instanceof Error ? error.message : String(error),
+        message: redact(error instanceof Error ? error.message : String(error)),
       },
     };
   } finally {
     await context.close();
   }
+}
+
+/**
+ * A run's record, its summary and its report, beside each other at `file`
+ * (the record's .json). Each passes the redactor first (headlessToken.mjs):
+ * nothing the run writes holds the token or anything shaped like one.
+ */
+export function writeRunFiles(file, results, redact = ion.redact) {
+  writeFileSync(file, redact(JSON.stringify(results)));
+  writeFileSync(
+    file.replace(/\.json$/, ".summary.json"),
+    redact(JSON.stringify(summarizeRun(results))),
+  );
+  writeFileSync(
+    file.replace(/\.json$/, ".html"),
+    redact(renderReport(results)),
+  );
 }
 
 /**
@@ -2121,25 +2181,29 @@ async function retainedMemory(context, page) {
  * in a fresh context (cold cache) and returns frames copied in flight with
  * the same poses settled (`runMotionQuality`). Nothing here is measured.
  */
-async function runMotion(browser, base, spec) {
+export async function runMotion(browser, base, spec, { token, redact } = ion) {
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
-    deviceScaleFactor: Number(opts.dpr ?? 1),
+    deviceScaleFactor: Number(opts?.dpr ?? 1),
   });
+  await seedToken(context, token, [base, spec.config.page?.server]);
   try {
     const page = await context.newPage();
     const { cesium, server } = spec.config.page ?? {};
     await page.goto(
       `${server ?? base}/bench/suite/suite.html?bench${cesium ? `&cesium=${encodeURIComponent(cesium)}` : ""}`,
     );
-    return await page.evaluate(
-      ({ s, n }) => globalThis.runMotionQuality(s, n),
-      { s: spec, n: Number(opts["motion-samples"] ?? 8) },
+    return redactDeep(
+      await page.evaluate(({ s, n }) => globalThis.runMotionQuality(s, n), {
+        s: spec,
+        n: Number(opts?.["motion-samples"] ?? 8),
+      }),
+      redact,
     );
   } catch (error) {
     return {
       status: "error",
-      message: error instanceof Error ? error.message : String(error),
+      message: redact(error instanceof Error ? error.message : String(error)),
       frames: [],
     };
   } finally {
