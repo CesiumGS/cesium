@@ -2,10 +2,11 @@
 id: CS-1127
 title: Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-23
 project: CS-199
 needs: [CS-1126]
+claimed_by: orch-11-CS-1127
 ---
 
 > **Committed by the owner (2026-11-23), through CS-1126 A.** Why: both nightlies of 2026-11-23 had 88 invalid runs, every one needing an ion token, because the headless runner serves a production build and seeds none.
