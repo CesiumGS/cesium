@@ -39,8 +39,8 @@ const FOUND = [
     ),
     fix: (
       <>
-        A small shim, <C>src/core/disposeShim.ts</C>, loaded first by the
-        modules that need it.
+        A small shim, <C>packages/core/src/core/disposeShim.ts</C>, loaded first
+        by the modules that need it.
       </>
     ),
   },
@@ -123,8 +123,8 @@ const TILES = [
 export function Mobile() {
   return (
     <Page
+      tab="mobile"
       title="Mobile"
-      status="sketch"
       lede={
         <>
           The engine runs on an iPhone, in Safari with WebGPU. This tab says
@@ -164,13 +164,17 @@ export function Mobile() {
         </p>
         <p>
           To try it, run this, then open the Mac's address on port 5198 on the
-          phone. WebGPU on an iPhone needs iOS 26 or later.
+          phone. The team found that WebGPU on an iPhone needs iOS 26 or later;
+          no source is cited for that yet, so check it before relying on it.
         </p>
         <CodeBlock
           code="DEV_HTTPS=1 npm run dev -- --host 0.0.0.0 --port 5198"
           language="shell"
         />
-        <Written from="this session's fixes, on 2026-11-10" on="2026-11-10" />
+        <Written
+          from="the team's session of 2026-11-10 on an iPhone, which left no note in this repository, and the dev server's DEV_HTTPS setting"
+          on="2026-11-10"
+        />
       </Section>
 
       <Section title="Touch">
@@ -220,7 +224,7 @@ export function Mobile() {
           controllers themselves.
         </p>
         <Written
-          from="plan 5d, ruling 26 as changed after trying the phone, and src/scene/touchGestures.ts"
+          from="plan 5d, ruling 26 as changed after trying the phone, and packages/core/src/scene/touchGestures.ts"
           on="2026-11-10"
         />
       </Section>
@@ -277,7 +281,7 @@ export function Mobile() {
           passes and textures.
         </p>
         <Written
-          from="general properties of tile-based GPUs, and this engine's frame graph (src/render)"
+          from="general properties of tile-based GPUs, and this engine's frame graph (packages/core/src/render)"
           on="2026-11-10"
         />
       </Section>

@@ -31,8 +31,8 @@ const ASKS = [
 export function Ion() {
   return (
     <Page
+      tab="ion"
       title="Cesium ion"
-      status="stub"
       lede={
         <>
           ion is the default source of terrain, imagery and tilesets, but it's
@@ -82,7 +82,7 @@ export function Ion() {
           rows={ASKS}
         />
         <Written
-          from="src/io/ion.ts, src/io/resolveUri.ts and the follow-up items for other teams (project CS-19)"
+          from="packages/core/src/io/ion.ts, packages/core/src/io/resolveUri.ts and the follow-up items for other teams (project CS-19)"
           on="2026-11-08"
         />
       </Section>
@@ -90,9 +90,12 @@ export function Ion() {
       <Section title="Still to write">
         <ul>
           <li>
-            Fetch failures: today there's no timeout or retry, and a failed tile
-            stays failed for the session. Planned: a timeout from observed
-            latency, retries with backoff, and a token refresh on 401.
+            Fetch failures: the fetch provider renews a credential after a 401
+            and retries that request once (CS-809,{" "}
+            <C>packages/core/src/io/fetchProvider.ts</C>). There is still no
+            timeout or retry beyond that, and a failed tile stays failed for the
+            session. Planned: a timeout from observed latency, and retries with
+            backoff (CS-146 and CS-147).
           </li>
           <li>
             How ion's archive and tiling pipelines fit with design content.

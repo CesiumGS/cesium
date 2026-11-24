@@ -48,8 +48,8 @@ const LAYERS = [
 export function Cameras() {
   return (
     <Page
+      tab="cameras"
       title="Cameras"
-      status="sketch"
       lede={
         <>
           A camera rig is only a pose in a reference frame. The rig's reference
@@ -172,17 +172,32 @@ export function Cameras() {
           from="the design note docs/design/transform-graph.md, and the transform graph plan's task 11"
           on="2026-11-12"
         />
+        <p className="provenance">
+          The lens figures above (the 250 to 400 ms a tick, and the routes
+          through a curvilinear step&apos;s inverse that don&apos;t compile) are
+          from 2026-11-12. The second still holds on 2026-11-23: the compiler
+          refuses such a step, in <C>packages/core/src/transform/compile.ts</C>.
+          The timing carries no run ID and has not been measured again.
+        </p>
       </Section>
 
       <Section title="What's still being built">
         <p>
-          Plan 5a is in progress, and these names may still move. Controllers
-          beyond the globe's, gesture bindings, transitions between live rigs
-          and the animation core come in sub-plan 5d, which was rewritten
-          against the transform graph. So does the orthographic camera, which is
-          still planned: sections, plan and profile views and printing to scale
-          wait for it. Rig presets such as orbital and cockpit come after 5b's
-          two-vector reference frames.
+          Plan 5a (render space, anchors and the camera chain) and plan 5b
+          (two-vector reference frames and the rig presets, <C>rigPreset</C>,
+          with <C>CameraLayer.held</C> saying why a rig holds) are built; the
+          public API review may still change their names. Controllers beyond the
+          globe's, gesture bindings, transitions between live rigs and the
+          animation core come in sub-plan 5d, which was rewritten against the
+          transform graph. So does the orthographic camera, which is still
+          planned: sections, plan and profile views and printing to scale wait
+          for it.
+        </p>
+        <p>
+          A camera record also carries intrinsics, an off-center principal point
+          and a named distortion model (<C>CameraIntrinsics</C>,{" "}
+          <C>CameraDistortion</C>, CS-814), for sensor pipelines that describe a
+          camera that way.
         </p>
       </Section>
     </Page>
