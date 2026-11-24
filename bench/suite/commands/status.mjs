@@ -10,14 +10,16 @@
 //                      start no heavy work (tests, builds) and let what runs
 //                      finish, so the measurement isn't starved;
 //   quiet              no measurement runs or waits.
-// The machine's own conditions (load, power, thermal state) say whether a
-// queued measurement may start: `machine.quiet_enough`.
+// The machine's own conditions say whether a queued measurement may start:
+// `machine.quiet_enough` (machineConditions: foreground CPU, the GPU, power
+// and thermal state; the load average where the CPU can't be split).
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { cpus, homedir, loadavg } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { defaultLockFile, processAlive } from "../runLock.mjs";
+import { cpuSplit, gpuBusy } from "../telemetry.mjs";
 
 /** The datasets setup and the sky builder write, for the fake target. */
 const FAKE_DATASETS = [
@@ -102,35 +104,186 @@ const run = (file, args) => {
 };
 
 /**
- * The machine's conditions for a measurement: load per core against the
- * quiet level (DYNO_QUIET_LOAD, 0.3 by default), the power source and the
- * thermal state (macOS's pmset; elsewhere unknown). Other GPU use isn't
- * measured yet.
+ * The quiet rule's bars (CS-1179), each a named setting:
+ *   DYNO_QUIET_FOREGROUND  foreground CPU per core (threads above background
+ *                          priority), quiet below 0.2;
+ *   DYNO_QUIET_GPU         the GPU's busy share, percent, quiet below 15;
+ *   DYNO_QUIET_BACKGROUND  background CPU per core, quiet below 0.2: the
+ *                          noise test found heavy background work moves
+ *                          results (bench/suite/DESIGN.md); "off" reports
+ *                          it without counting it;
+ *   DYNO_QUIET_LOAD        the one-minute load average per core, quiet below
+ *                          0.3: the fallback where the CPU can't be split by
+ *                          priority. Where it can, the load is reported only.
  */
-export function machineConditions({ env = process.env } = {}) {
-  const cores = cpus().length;
-  const [one] = loadavg();
-  const quietBelow = Number(env.DYNO_QUIET_LOAD ?? 0.3);
+export function quietBars(env = process.env) {
+  const bar = (name, fallback) => {
+    const raw = env[name];
+    if (raw === undefined || raw === "") {
+      return fallback;
+    }
+    if (name === "DYNO_QUIET_BACKGROUND" && raw === "off") {
+      return null;
+    }
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
+  return {
+    foreground: bar("DYNO_QUIET_FOREGROUND", 0.2),
+    background: bar("DYNO_QUIET_BACKGROUND", 0.2),
+    gpu: bar("DYNO_QUIET_GPU", 15),
+    load: bar("DYNO_QUIET_LOAD", 0.3),
+  };
+}
+
+const round2 = (v) => Math.round(v * 100) / 100;
+
+/** Blocks for `ms`: machineConditions is synchronous, like its callers. */
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * The machine's conditions for a measurement (CS-1179's rule). On macOS:
+ * foreground CPU per core, background CPU per core and the GPU's busy
+ * share each under its own bar (DYNO_QUIET_BACKGROUND=off reports
+ * background CPU without counting it). Where the CPU can't be split by
+ * priority, the load average per core decides, as before, and `cpu` says
+ * so. Also the power source and the thermal state (macOS's pmset;
+ * elsewhere unknown).
+ *
+ * A thread's %CPU is the scheduler's average over the last few seconds,
+ * and a background thread's priority is raised for moments while a
+ * foreground thread waits on it, so one reading jumps. The CPU and GPU
+ * figures are each the mean of `readings` readings `gapMs` apart (four
+ * over a second and a half). `os`, `run`, `load`, `cores`, `readings`,
+ * `gapMs` and `sleep` are for tests and the fake target.
+ */
+export function machineConditions({
+  env = process.env,
+  os = process.platform,
+  run: runner = run,
+  load: loadAverage = loadavg,
+  cores = cpus().length,
+  readings = 4,
+  gapMs = 500,
+  sleep = sleepSync,
+} = {}) {
+  const bars = quietBars(env);
+  const [one] = loadAverage();
   const reasons = [];
+  const cpuReadings = [];
+  const gpuReadings = [];
+  for (let i = 0; i < readings; i++) {
+    if (i > 0) {
+      sleep(gapMs);
+    }
+    const c = cpuSplit({ os, run: runner });
+    if (c) {
+      cpuReadings.push(c);
+    }
+    const g = gpuBusy({ os, run: runner });
+    if (g !== undefined) {
+      gpuReadings.push(g);
+    }
+    if (!c && g === undefined) {
+      // Nothing to read on this platform: one try is enough.
+      break;
+    }
+  }
+  const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
+  const split = cpuReadings.length
+    ? {
+        foregroundCores: round2(
+          mean(cpuReadings.map((r) => r.foregroundCores)),
+        ),
+        backgroundCores: round2(
+          mean(cpuReadings.map((r) => r.backgroundCores)),
+        ),
+      }
+    : undefined;
   // Windows has no load average (Node reports 0).
   const load =
-    process.platform === "win32"
-      ? { one_minute: null, cores, per_core: null, quiet_below: quietBelow }
-      : {
-          one_minute: Math.round(one * 100) / 100,
+    os === "win32"
+      ? {
+          one_minute: null,
           cores,
-          per_core: Math.round((one / cores) * 100) / 100,
-          quiet_below: quietBelow,
+          per_core: null,
+          quiet_below: bars.load,
+          counted: false,
+        }
+      : {
+          one_minute: round2(one),
+          cores,
+          per_core: round2(one / cores),
+          quiet_below: bars.load,
+          counted: !split,
         };
-  if (load.per_core !== null && load.per_core >= quietBelow) {
-    reasons.push(
-      `load ${load.one_minute} on ${cores} cores (${load.per_core} per core, quiet below ${quietBelow})`,
-    );
+  let cpu;
+  if (split) {
+    cpu = {
+      read: "thread priorities (ps -M -A)",
+      readings: cpuReadings.length,
+      cores,
+      foreground_cores: split.foregroundCores,
+      foreground_per_core: round2(split.foregroundCores / cores),
+      foreground_quiet_below: bars.foreground,
+      background_cores: split.backgroundCores,
+      background_per_core: round2(split.backgroundCores / cores),
+      background_quiet_below: bars.background,
+      background_counted: bars.background !== null,
+    };
+    if (cpu.foreground_per_core >= bars.foreground) {
+      reasons.push(
+        `foreground CPU ${cpu.foreground_cores} cores on ${cores} (${cpu.foreground_per_core} per core, quiet below ${bars.foreground})`,
+      );
+    }
+    if (bars.background !== null && cpu.background_per_core >= bars.background) {
+      reasons.push(
+        `background CPU ${cpu.background_cores} cores on ${cores} (${cpu.background_per_core} per core, quiet below ${bars.background})`,
+      );
+    }
+  } else {
+    cpu = {
+      read: null,
+      note:
+        os === "win32"
+          ? "this platform's CPU isn't split by priority and has no load average: CPU isn't checked"
+          : "this platform's CPU isn't split by priority: the load average decides",
+    };
+    if (load.per_core !== null && load.per_core >= bars.load) {
+      reasons.push(
+        `load ${load.one_minute} on ${cores} cores (${load.per_core} per core, quiet below ${bars.load})`,
+      );
+    }
+  }
+  const busy = gpuReadings.length
+    ? Math.round(mean(gpuReadings))
+    : undefined;
+  const gpu =
+    busy === undefined
+      ? {
+          busy_percent: null,
+          quiet_below: bars.gpu,
+          read: null,
+          note:
+            os === "darwin"
+              ? "the GPU driver didn't report Device Utilization %: the GPU isn't checked"
+              : "the GPU's busy share isn't read on this platform: the GPU isn't checked",
+        }
+      : {
+          busy_percent: busy,
+          quiet_below: bars.gpu,
+          read: "IOAccelerator Device Utilization % (ioreg)",
+          readings: gpuReadings.length,
+        };
+  if (busy !== undefined && busy >= bars.gpu) {
+    reasons.push(`GPU ${busy}% busy (quiet below ${bars.gpu}%)`);
   }
   let power = "unknown";
   let thermal = "unknown";
-  if (process.platform === "darwin") {
-    const batt = run("pmset", ["-g", "batt"]);
+  if (os === "darwin") {
+    const batt = runner("pmset", ["-g", "batt"]);
     if (batt) {
       power = /AC Power/.test(batt)
         ? "ac"
@@ -138,7 +291,7 @@ export function machineConditions({ env = process.env } = {}) {
           ? "battery"
           : "unknown";
     }
-    const therm = run("pmset", ["-g", "therm"]);
+    const therm = runner("pmset", ["-g", "therm"]);
     if (therm !== undefined) {
       const limit = /CPU_Speed_Limit\s*=\s*(\d+)/.exec(therm);
       thermal = limit && Number(limit[1]) < 100 ? "limited" : "nominal";
@@ -152,12 +305,46 @@ export function machineConditions({ env = process.env } = {}) {
   }
   return {
     load,
+    cpu,
+    gpu,
     power,
     thermal,
-    gpu_use: "not measured",
     quiet_enough: reasons.length === 0,
     reasons,
   };
+}
+
+/**
+ * The fake target's machine: macOS-shaped `ps` and `ioreg` output made from
+ * DYNO_FAKE_FOREGROUND and DYNO_FAKE_BACKGROUND (cores; 0.5 and 0.2 by
+ * default) and DYNO_FAKE_GPU (percent; 2), read by the real parsers and
+ * judged by the real rule, on 8 cores with a load average of 0.5.
+ */
+export function fakeMachineConditions({ env = process.env } = {}) {
+  const figure = (name, fallback) => {
+    const value = Number(env[name] ?? fallback);
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
+  const thread = (percent, pri) =>
+    `         1         ${percent.toFixed(1)} S    ${pri}T   0:00.01   0:00.01`;
+  const outputs = {
+    ps: [
+      "USER   PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND",
+      thread(figure("DYNO_FAKE_FOREGROUND", 0.5) * 100, 31),
+      thread(figure("DYNO_FAKE_BACKGROUND", 0.2) * 100, 4),
+    ].join("\n"),
+    ioreg: `"PerformanceStatistics" = {"Device Utilization %"=${figure("DYNO_FAKE_GPU", 2)}}`,
+    pmset: "Now drawing from 'AC Power'\nCPU_Speed_Limit = 100",
+  };
+  return machineConditions({
+    env,
+    os: "darwin",
+    run: (file) => outputs[file],
+    load: () => [0.5, 0.5, 0.5],
+    cores: 8,
+    gapMs: 0,
+    sleep: () => {},
+  });
 }
 
 /** The run lock's holder, if a live process holds it. */

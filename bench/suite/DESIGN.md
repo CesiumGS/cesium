@@ -1481,7 +1481,7 @@ which held two measurements, the orchestrator's pause and the merge
 gates. Background work runs mostly on the efficiency cores and yields to
 foreground work. It still shares the GPU, memory bandwidth and thermal
 headroom. So whether it may be ignored was decided by the noise test
-below, not assumed.
+below, not assumed. It may not, beyond a level.
 
 **Foreground and background CPU** (macOS). `ps -M -A` lists every
 thread with its priority and its %CPU. It needs no extra privilege; the
@@ -1503,12 +1503,50 @@ same four readings. A busy GPU counts against quiet on its own bar: a
 measurement shares the GPU with every app on the machine.
 
 **The rule.** The machine is quiet when foreground CPU per core is below
-`DYNO_QUIET_FOREGROUND` (0.2 by default) and the GPU's busy share is
-below `DYNO_QUIET_GPU` (15 percent by default), on AC power, with no
-thermal limit. Background CPU is reported and not counted, unless the
-noise test shows it moves results (pending). Setting
-`DYNO_QUIET_BACKGROUND` gives it a bar of its own, per core. The load
-average is still reported, with `counted: false`.
+`DYNO_QUIET_FOREGROUND` (0.2 by default), background CPU per core is
+below `DYNO_QUIET_BACKGROUND` (0.2 by default), and the GPU's busy share
+is below `DYNO_QUIET_GPU` (15 percent by default), on AC power, with no
+thermal limit. Background CPU has its own bar, separate from foreground
+CPU and looser than the old load rule, because the noise test below
+found that heavy background work moves results and light background
+work didn't show that it does. `DYNO_QUIET_BACKGROUND=off` reports
+background CPU without counting it. The load average is still reported,
+with `counted: false`.
+
+**The noise test** (2026-11-24). The same A/A comparison ran twice, from
+this branch, on the same build (2.0 at `84da2849ac` against 1.147.0),
+with the same two scenes (nyc-buildings, aerometrex-sf), two scenarios
+(cold orbit, uncapped orbit), three repetitions, no reuse and no early
+stop. Run `2026-11-24T05-48-33-418Z-mac-apple` had no added background
+work, only the system's own: about one core at its start. Run
+`2026-11-24T06-13-01-911Z-mac-apple` added four processes streaming
+arrays larger than the caches at background priority (`taskpolicy -b`,
+priority 4). They ran for the whole measurement and used a little over
+two cores in a check partway through. Comparing the two runs with
+`dyno suite compare`:
+
+- Time to settle moved beyond its noise on both engines. On 2.0 it got
+  longer in three of the four scene and scenario pairs, by about a
+  quarter in the geometric mean. On 1.x it got longer in all four, and
+  the geometric mean more than doubled. Without the load, the spreads
+  ran from a few percent to about a third of the median. With it, five
+  of the eight pairs' spreads grew past three quarters of the median,
+  up to more than three times it.
+- CPU and GPU time per frame made no clear change that the load
+  explains. Uncapped orbit is noisy in both runs, so most pairs show no
+  clear change. The pairs that did move went both ways. Cold orbit on
+  nyc-buildings was faster in the run with the load, on both engines.
+  That run also started with less foreground work, so the difference
+  isn't background work's.
+
+So background work is counted, from the level the test shows to be
+harmful. About two and a third cores of it on eight (0.29 per core)
+moved results. About one core (0.12 per core) gave tight spreads, but
+it was one run, and no run had none. The bar sits between the two, at
+0.2 per core. The incident that started this, about one core of
+indexing and media analysis, passes it. Three cores of indexing doesn't.
+A noise test with more levels, and with cold-start measurements, would
+place the bar better.
 
 **Other platforms.** Where the CPU can't be split by priority (Linux
 today), the load average per core decides against `DYNO_QUIET_LOAD`

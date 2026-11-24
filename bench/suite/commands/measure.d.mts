@@ -13,6 +13,7 @@ export interface Measurement {
   exit_code?: number;
   result?: Record<string, unknown>;
   completion?: Record<string, unknown>;
+  machine_at_start?: Record<string, unknown>;
 }
 export function storeDirectory(options?: {
   env?: Record<string, string | undefined>;
@@ -27,7 +28,12 @@ export function work(options: {
     env: Record<string, string | undefined>,
     log: (text: string) => void,
   ) => Promise<{ code: number; answer: Record<string, unknown> }>;
-  quiet?: () => { quiet: boolean; others?: boolean; reasons: string[] };
+  quiet?: () => {
+    quiet: boolean;
+    others?: boolean;
+    reasons: string[];
+    machine?: Record<string, unknown>;
+  };
   pollMs?: number;
   log?: (text: string) => void;
 }): Promise<Measurement>;

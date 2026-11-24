@@ -12,6 +12,7 @@ import { settingsList } from "../settings.mjs";
 import {
   API_VERSION,
   DynoError,
+  EXIT,
   EXIT_MEANINGS,
   describe,
 } from "./dispatch.mjs";
@@ -575,21 +576,35 @@ export const TABLE = {
   status: {
     summary:
       "busy, waiting-for-quiet or quiet; who measures and for how long; whether measuring is allowed",
-    usage: "dyno status",
+    usage: "dyno status [--exit-code]",
     details: [
       "busy: a measurement runs. waiting-for-quiet: one is queued behind other work;",
       "start no heavy work (tests, builds) and let what runs finish. quiet: neither.",
+      "machine.quiet_enough says whether a queued measurement may start: foreground",
+      "CPU per core, background CPU per core and the GPU's busy share under their",
+      "bars (DYNO_QUIET_FOREGROUND, DYNO_QUIET_BACKGROUND, DYNO_QUIET_GPU); where the",
+      "CPU can't be split by priority, the load average decides (DYNO_QUIET_LOAD).",
       "measure.allowed is false while any dataset is out of date (dyno data status).",
     ],
-    async run({ fake, env }) {
+    options: {
+      "exit-code": o(
+        "exit 4 (refused) while a measurement runs or waits, 0 when quiet: a gate for heavy work",
+      ),
+    },
+    async run({ fake, env, opts = {} }) {
       const { measureStatus } = await import("./measure.mjs");
       const { dataRefusals, dataStatus } = await import("./status.mjs");
       const state = measureStatus({ env, fake });
       const data = await dataStatus({ fake, env });
       const refusals = dataRefusals(data);
       const current = state.current;
+      const cpu = state.machine.cpu;
+      const gpu = state.machine.gpu;
       return {
         ...state,
+        ...(opts["exit-code"] && state.state !== "quiet"
+          ? { exitCode: EXIT.refused }
+          : {}),
         targets: [{ id: state.target, state: state.state }],
         data: { out_of_date: data.out_of_date, missing: data.missing },
         measure: { allowed: refusals.length === 0, reasons: refusals },
@@ -600,6 +615,12 @@ export const TABLE = {
               `  ${w.state}: ${w.handle} (${w.kind}, asked by ${w.caller ?? w.via}, ${w.for_seconds} s)`,
           ),
           `machine: ${state.machine.quiet_enough ? "quiet enough to measure" : `not quiet (${state.machine.reasons.join("; ")})`}`,
+          cpu.read
+            ? `  CPU: foreground ${cpu.foreground_cores} cores (${cpu.foreground_per_core} per core, quiet below ${cpu.foreground_quiet_below}); background ${cpu.background_cores} cores (${cpu.background_per_core} per core, ${cpu.background_counted ? `quiet below ${cpu.background_quiet_below}` : "not counted"})`
+            : `  CPU: ${cpu.note}`,
+          gpu.read
+            ? `  GPU: ${gpu.busy_percent}% busy (quiet below ${gpu.quiet_below}%)`
+            : `  GPU: ${gpu.note}`,
           refusals.length
             ? `measuring refused: ${refusals.join(" ")}`
             : "data: current",

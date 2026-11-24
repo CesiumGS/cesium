@@ -2,7 +2,7 @@
 id: CS-1179
 title: Dyno's quiet rule ignores background-priority load and checks the GPU, once a noise test shows that is safe
 kind: work
-state: in-progress
+state: done
 created: 2026-11-23
 project: CS-389
 claimed_by: orch-11-CS-1179
@@ -26,3 +26,7 @@ On macOS, background-priority work runs mostly on the efficiency cores and yield
 5. **Gates read the same rule.** `dyno status`'s exit code and its `busy` and `waiting-for-quiet` states follow the new rule, so the orchestrator's pause and the merge gates unblock when it does.
 6. **Docs.** The `dyno` skill and `bench/suite/DESIGN.md` describe the two figures, the GPU check and the noise test result.
 7. Focused tests cover the priority split with fake `ps` output, the GPU read with fake `ioreg` output, the fallback, and the exit codes.
+
+## Result
+
+The noise test (2026-11-24) ran the same A/A comparison twice on the same build: run `2026-11-24T05-48-33-418Z-mac-apple` with only the system's own background work (about one core at its start), and run `2026-11-24T06-13-01-911Z-mac-apple` with four memory-streaming processes added at background priority (a little over two cores). Background load moved results. Time to settle got longer and much noisier on both engines: by about a quarter in the geometric mean on 2.0, and more than double on 1.x. CPU and GPU time per frame made no clear change that the load explains. So the rule counts background CPU above 0.2 per core (`DYNO_QUIET_BACKGROUND`), between the level that left results alone and the level that moved them, instead of ignoring it. `bench/suite/DESIGN.md`, "The quiet rule", has the details.

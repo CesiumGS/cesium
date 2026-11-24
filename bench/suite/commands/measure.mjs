@@ -42,6 +42,7 @@ import { API_VERSION, DynoError } from "./dispatch.mjs";
 import {
   dataRefusals,
   dataStatus,
+  fakeMachineConditions,
   lockHolder,
   machineConditions,
   machineState,
@@ -447,14 +448,7 @@ export function measureStatus({
   }
   const live = listMeasurements(dir).filter((m) => !TERMINAL.has(m.state));
   const conditions = fake
-    ? {
-        load: { one_minute: 0.5, cores: 8, per_core: 0.06, quiet_below: 0.3 },
-        power: "ac",
-        thermal: "nominal",
-        gpu_use: "not measured",
-        quiet_enough: true,
-        reasons: [],
-      }
+    ? fakeMachineConditions({ env })
     : machineConditions({ env });
   const state = machineState({
     holder: fake ? undefined : lockHolder({ env }),
@@ -531,7 +525,8 @@ function runDynoCommand(record, env, log) {
 
 /**
  * The local worker: waits for a quiet machine, runs the measurement, ends
- * it. `runCommand`, `quiet` and `pollMs` are for tests.
+ * it, keeping the machine's figures at its start in `machine_at_start`.
+ * `runCommand`, `quiet` and `pollMs` are for tests.
  */
 export async function work({
   handle,
@@ -544,17 +539,19 @@ export async function work({
       quiet: !others && status.machine.quiet_enough,
       others,
       reasons: status.machine.reasons,
+      machine: status.machine,
     };
   },
   pollMs = 15000,
   log = (text) => process.stdout.write(text),
 }) {
   const dir = storeDirectory({ env });
+  let gate;
   for (;;) {
     if (TERMINAL.has(readMeasurement(dir, handle).state)) {
       return readMeasurement(dir, handle);
     }
-    const gate = quiet();
+    gate = quiet();
     // Read again: a cancel may have come while the machine was checked.
     const record = readMeasurement(dir, handle);
     if (TERMINAL.has(record.state)) {
@@ -576,6 +573,11 @@ export async function work({
   const record = readMeasurement(dir, handle);
   record.state = "running";
   record.started = new Date().toISOString();
+  // What ran beside it: the foreground, background and GPU figures the
+  // quiet rule read when it let the measurement start (CS-1179).
+  if (gate.machine) {
+    record.machine_at_start = gate.machine;
+  }
   save(dir, record);
   const { code, answer } = await runCommand(record, env, log);
   const latest = readMeasurement(dir, handle);

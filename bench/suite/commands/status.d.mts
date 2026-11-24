@@ -1,0 +1,56 @@
+// Types for status.mjs: what TypeScript reads of it (the tests).
+type Env = Record<string, string | undefined>;
+type Run = (file: string, args: string[]) => string | undefined;
+export interface QuietBars {
+  foreground: number;
+  background: number | null;
+  gpu: number;
+  load: number;
+}
+export function quietBars(env?: Env): QuietBars;
+export interface MachineConditions {
+  load: {
+    one_minute: number | null;
+    cores: number;
+    per_core: number | null;
+    quiet_below: number;
+    counted: boolean;
+  };
+  cpu: {
+    read: string | null;
+    note?: string;
+    readings?: number;
+    cores?: number;
+    foreground_cores?: number;
+    foreground_per_core?: number;
+    foreground_quiet_below?: number;
+    background_cores?: number;
+    background_per_core?: number;
+    background_quiet_below?: number | null;
+    background_counted?: boolean;
+  };
+  gpu: {
+    busy_percent: number | null;
+    quiet_below: number;
+    read: string | null;
+    readings?: number;
+    note?: string;
+  };
+  power: string;
+  thermal: string;
+  quiet_enough: boolean;
+  reasons: string[];
+}
+export function machineConditions(options?: {
+  env?: Env;
+  os?: string;
+  run?: Run;
+  load?: () => number[];
+  cores?: number;
+  readings?: number;
+  gapMs?: number;
+  sleep?: (ms: number) => void;
+}): MachineConditions;
+export function fakeMachineConditions(options?: {
+  env?: Env;
+}): MachineConditions;

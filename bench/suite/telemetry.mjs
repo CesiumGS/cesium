@@ -34,17 +34,118 @@ function tryExec(file, args) {
 }
 
 /**
+ * The highest thread priority macOS gives background work: Darwin's
+ * MAXPRI_THROTTLE. Threads at background quality of service, and threads
+ * the system throttles, run at or below it (`ps` shows `PRI 4`); utility
+ * and everything above run higher (CS-1179).
+ */
+export const BACKGROUND_PRIORITY = 4;
+
+/** Runs a command whose output can be large (`ps -M -A`: thousands of threads). */
+function tryExecLarge(file, args) {
+  try {
+    return execFileSync(file, args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+// One thread in `ps -M -A`'s default columns (USER PID TT %CPU STAT PRI
+// STIME UTIME COMMAND). A thread's own line has no USER, TT or COMMAND, so
+// it is matched from %CPU to UTIME, which every line has: %CPU, a STAT
+// that starts with a capital letter, PRI with its policy letter, two times.
+const THREAD =
+  /\s(\d+(?:\.\d+)?)\s+[A-Z][A-Za-z<>+]*\s+(\d+)[A-Z]?\s+\d+:\d+(?:\.\d+)?\s+\d+:\d+(?:\.\d+)?/;
+
+/**
+ * Splits `ps -M -A` output into foreground and background CPU, in cores:
+ * each thread's %CPU (the scheduler's decaying average over the last few
+ * seconds) summed by whether its priority is above BACKGROUND_PRIORITY.
+ * Undefined when no thread line is found.
+ */
+export function parseThreadPriorities(text) {
+  let foreground = 0;
+  let background = 0;
+  let threads = 0;
+  for (const line of (text ?? "").split("\n")) {
+    const m = THREAD.exec(line);
+    if (!m) {
+      continue;
+    }
+    threads++;
+    const cpu = Number(m[1]);
+    if (Number(m[2]) <= BACKGROUND_PRIORITY) {
+      background += cpu;
+    } else {
+      foreground += cpu;
+    }
+  }
+  if (!threads) {
+    return undefined;
+  }
+  const cores = (percent) => Math.round(percent) / 100;
+  return {
+    foregroundCores: cores(foreground),
+    backgroundCores: cores(background),
+    threads,
+  };
+}
+
+/**
+ * Foreground and background CPU on this machine, in cores (CS-1179). On
+ * macOS `ps -M -A` lists every thread's priority with no extra privilege
+ * (the kernel's own threads aren't listed). Undefined where the platform
+ * can't tell: callers fall back to the load average and say so.
+ */
+export function cpuSplit({ os = platform(), run = tryExecLarge } = {}) {
+  if (os !== "darwin") {
+    return undefined;
+  }
+  return parseThreadPriorities(run("ps", ["-M", "-A"]));
+}
+
+/**
+ * The GPU's busy share, percent, from `ioreg -r -d 1 -c IOAccelerator`:
+ * each accelerator's PerformanceStatistics "Device Utilization %", the
+ * highest if there are several. Undefined when none is found.
+ */
+export function parseGpuBusy(text) {
+  const values = [
+    ...(text ?? "").matchAll(/"Device Utilization %"\s*=\s*(\d+(?:\.\d+)?)/g),
+  ].map((m) => Number(m[1]));
+  return values.length ? Math.max(...values) : undefined;
+}
+
+/**
+ * How busy the GPU is now, percent (CS-1179): on macOS, IOAccelerator's
+ * "Device Utilization %" (no sudo; one reading, the driver's own short
+ * window). Undefined elsewhere, or when the driver doesn't report it.
+ */
+export function gpuBusy({ os = platform(), run = tryExecLarge } = {}) {
+  if (os !== "darwin") {
+    return undefined;
+  }
+  return parseGpuBusy(run("ioreg", ["-r", "-d", "1", "-c", "IOAccelerator"]));
+}
+
+/**
  * The machine's state for a study's health bar (CS-404): power source
  * ("ac" or "battery"), battery charge in percent, the load average (1, 5
  * and 15 minutes; not on Windows, where Node reports zeros) and the thermal
  * state ("nominal", or what slowed the machine). A field the platform
  * doesn't tell is left out, so a check of it says "not recorded" instead of
  * passing. Nothing names the machine: macOS's battery line carries an id,
- * which is never kept.
+ * which is never kept. On macOS it also keeps foreground and background
+ * CPU in cores and the GPU's busy share (cpuSplit, gpuBusy: CS-1179).
  */
 export function machineState({
   os = platform(),
-  run = tryExec,
+  run = tryExecLarge,
   load = loadavg,
 } = {}) {
   const out = {};
@@ -73,6 +174,17 @@ export function machineState({
           : Number.isFinite(level) && level > 0
             ? `thermal warning level ${level}`
             : "nominal";
+    }
+    const cpu = cpuSplit({ os, run });
+    if (cpu) {
+      out.cpu = {
+        foregroundCores: cpu.foregroundCores,
+        backgroundCores: cpu.backgroundCores,
+      };
+    }
+    const gpu = gpuBusy({ os, run });
+    if (gpu !== undefined) {
+      out.gpuBusyPercent = gpu;
     }
   } else if (os === "win32") {
     const battery = run("powershell", [
