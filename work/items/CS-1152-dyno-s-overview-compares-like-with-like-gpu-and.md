@@ -2,7 +2,7 @@
 id: CS-1152
 title: "Dyno's overview compares like with like: GPU and CPU time per frame for both engines, and frame time labeled for what it is"
 kind: work
-state: in-progress
+state: done
 created: 2026-11-23
 project: CS-199
 claimed_by: orch-11-CS-1152

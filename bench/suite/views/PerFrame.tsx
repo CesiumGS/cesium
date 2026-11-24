@@ -65,13 +65,31 @@ function configsOf(s: Summary): string[] {
   return cand ? [base, cand] : [base];
 }
 
-/** Whether a run measured something per frame in an orbit. */
-const hasOrbit = (s: Summary) =>
-  s.scenes.some(
-    (c) =>
-      SCENARIOS.some(([id]) => id === scenarioOf(c)) &&
-      c.metrics.cpuP50 !== undefined,
+/**
+ * Whether both of a run's engines measured something per frame in one
+ * orbit of one scene (a scene only 2.0 draws doesn't compare).
+ */
+function hasOrbit(s: Summary): boolean {
+  const configs = configsOf(s);
+  const measured = (c: Cell) =>
+    SCENARIOS.some(([id]) => id === scenarioOf(c)) &&
+    c.metrics.cpuP50 !== undefined;
+  return (
+    configs.length === 2 &&
+    s.scenes.some(
+      (c) =>
+        c.config === configs[0] &&
+        measured(c) &&
+        s.scenes.some(
+          (d) =>
+            d.config === configs[1] &&
+            d.scene === c.scene &&
+            scenarioOf(d) === scenarioOf(c) &&
+            measured(d),
+        ),
+    )
   );
+}
 
 /**
  * `runs`: ordinary runs, oldest first, as the Overview reads them; the
@@ -142,7 +160,10 @@ function PerFrameOf({ latest, newest }: { latest: Summary; newest: boolean }) {
       description={
         <>
           Medians over the repetitions, in milliseconds, for one scenario of{" "}
-          {newest ? "the latest run" : "the latest run with an orbit"},{" "}
+          {newest
+            ? "the latest run"
+            : "the latest run that measured both engines in an orbit"}
+          ,{" "}
           <Link
             render={
               <RouterLink to="/runs/$run" params={{ run: latest.name }} />

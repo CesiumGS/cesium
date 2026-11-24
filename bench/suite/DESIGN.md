@@ -96,8 +96,9 @@ change as the harness's pages land.
 Below the headline tiles, "Per frame, both engines" shows the numbers the
 tiles' ratios come from: CPU per frame, GPU per frame and the frame
 interval p95, baseline and candidate side by side, in milliseconds, for
-one orbit of the latest run that measured an orbit (it names the run,
-since a startup-only run can be newer). Columns name the engines "1.x"
+one orbit of the latest run that measured both engines in an orbit (it
+names the run, since a startup-only run, or one of scenes only 2.0
+draws, can be newer). Columns name the engines "1.x"
 and "2.0", with the builds in a line below. A scenario menu, on its own
 row above the table, picks the orbit; it opens
 on the GPU-paced one, whose frame interval is a frame's whole cost for
