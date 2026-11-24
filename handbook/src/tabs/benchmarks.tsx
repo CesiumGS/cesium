@@ -98,14 +98,19 @@ const TARGETS = [
   { metric: "Memory with N views", target: "Well under N times one view" },
 ];
 
-const COMMANDS = `# The engine suites: one JSON file per run, in bench/results.
-node bench/run.mjs baseline alloc hitch instances lod selection
+const COMMANDS = `# Is the machine free? Start no heavy work while it says busy or waiting-for-quiet.
+npx @cesium/dyno status
 
-# The scene catalog, 1.x against 2.0, for Dyno's verdicts and trends.
-node bench/suite/cli.mjs run --tier full --note "RTX baseline"
+# The scene catalog, 1.x against 2.0: queued until the machine is quiet.
+npx @cesium/dyno measure start suite --tier standard \\
+  --primary cpuP50 --guardrails settleMs,bytes --hypothesis "…" --caller <you>
 
-# Then refresh this page.
-npm run handbook`;
+# The engine suites (the Lab's harnesses): one JSON file per run, in bench/results.
+npx @cesium/dyno lab baseline alloc hitch instances lod selection
+
+# Read a run's verdict, and keep a run from being pruned.
+npx @cesium/dyno result show <run-id>
+npx @cesium/dyno pin <run-id>`;
 
 export function Benchmarks() {
   const reference = referenceAdapter();
@@ -114,17 +119,64 @@ export function Benchmarks() {
     : [];
   return (
     <Page
+      tab="benchmarks"
       title="Benchmarks"
-      status="sketch"
       lede={
         <>
           Two kinds of runs feed this tab: the engine suites in{" "}
           <C>bench/results</C>, and <a href="#/dyno">Dyno</a>'s scene catalog,
-          which runs real content in 1.x and 2.0 side by side. Each result
-          records its GPU, so numbers from different machines never mix.
+          which runs real content in 1.x and 2.0 side by side and keeps its runs
+          in a results store outside the repository. Each figure names its run
+          by ID and date, and each result records its GPU, so numbers from
+          different machines never mix.
         </>
       }
     >
+      <Section title="Pinned runs in Dyno's results store">
+        {data.pinnedRuns.length > 0 ? (
+          <>
+            <p>
+              A pinned run is one that Dyno's clean-up keeps. The page gives its
+              verdict in words: measured values and machine details stay in the
+              store, and <C>dyno result show</C> leaves the values out unless
+              asked.
+            </p>
+            <DataTable
+              label="Pinned runs"
+              columns={[
+                { head: "Run ID", cell: (r) => <C>{r.id}</C> },
+                { head: "Run date", cell: (r) => (r.date ? day(r.date) : "") },
+                {
+                  head: "Pinned",
+                  cell: (r) => (r.pinned ? day(r.pinned) : ""),
+                },
+                {
+                  head: "Compared",
+                  cell: (r) => `${r.baseline ?? ""} and ${r.candidate ?? ""}`,
+                },
+                {
+                  head: "Valid runs",
+                  numeric: true,
+                  cell: (r) => `${r.valid} of ${r.valid + r.invalid}`,
+                },
+                { head: "Verdict", cell: (r) => r.verdict },
+              ]}
+              rows={data.pinnedRuns}
+            />
+          </>
+        ) : (
+          <Note title="No run is pinned yet">
+            <p>
+              Dyno's measurements land in its results store, outside the
+              repository, and nothing there is pinned, so this tab has no figure
+              from it yet. Once a run is pinned with <C>dyno pin</C>, it is
+              listed here by run ID and date, with its verdict in words.
+            </p>
+          </Note>
+        )}
+        <Generated from="the pins and run summaries in Dyno's results store on the machine that built this page" />
+      </Section>
+
       <Section title="The RTX baseline">
         {data.bench.baselines.length > 0 ? (
           <DataTable
@@ -141,8 +193,8 @@ export function Benchmarks() {
             <p>
               Baselines will run on the RTX machine. Its results below predate
               plan 5a, so they show the shape of the data rather than today's
-              engine. To record one, run these on that machine, and put the
-              catalog run's results file in <C>handbook/baselines/</C>:
+              engine. A baseline is a Dyno run, pinned once its verdict is read.
+              To record one, run these on that machine:
             </p>
           </Note>
         )}
@@ -152,7 +204,9 @@ export function Benchmarks() {
       {reference ? (
         <Section title={`Last results on ${reference.adapter}`}>
           <Figure
-            caption={`Main-thread CPU per tick, shorter is better. From the baseline suite, last run ${day(
+            caption={`Main-thread CPU per tick, shorter is better. From the baseline suite, run ${
+              suites.find(([s]) => s === "baseline")?.[1].lastRun ?? "unknown"
+            }, ${day(
               suites.find(([s]) => s === "baseline")?.[1].lastDate ??
                 reference.lastDate,
             )}.`}
@@ -205,7 +259,8 @@ export function Benchmarks() {
             label="Suites on the reference machine"
             columns={[
               { head: "Suite", cell: ([s]) => <C>{s}</C> },
-              { head: "Last run", cell: ([, v]) => day(v.lastDate) },
+              { head: "Latest run", cell: ([, v]) => <C>{v.lastRun}</C> },
+              { head: "Date", cell: ([, v]) => day(v.lastDate) },
               { head: "Runs", numeric: true, cell: ([, v]) => v.runs },
               { head: "Rows", numeric: true, cell: ([, v]) => v.rows },
             ]}
@@ -250,10 +305,9 @@ export function Benchmarks() {
           rows={data.bench.adapters}
         />
         <p>
-          The allocation target is none in steady state, and these runs don't
-          meet it. The Apple run is from plan 5a's work in progress, and its
-          largest sites are in the anchor code. This is a figure to watch, and
-          it isn't yet understood across machines.
+          The allocation target is none in steady state, and the figures in this
+          table are above it. That is one machine's alloc run, so it says
+          nothing yet about other machines.
         </p>
       </Section>
 
