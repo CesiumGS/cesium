@@ -447,11 +447,16 @@ export function measureStatus({
     }
   }
   const live = listMeasurements(dir).filter((m) => !TERMINAL.has(m.state));
+  const holder = fake ? undefined : lockHolder({ env });
+  // While a measurement runs, one reading, so status calls don't add
+  // bursts of ps and ioreg inside it.
+  const measuring =
+    Boolean(holder) || live.some((m) => m.state === "running");
   const conditions = fake
-    ? fakeMachineConditions({ env })
-    : machineConditions({ env });
+    ? fakeMachineConditions({ env, measuring })
+    : machineConditions({ env, measuring });
   const state = machineState({
-    holder: fake ? undefined : lockHolder({ env }),
+    holder,
     measurements: live,
     now,
     conditions,
@@ -524,24 +529,32 @@ function runDynoCommand(record, env, log) {
 }
 
 /**
+ * The waiter's gate: whether measurement `handle` may start, from `dyno
+ * status`'s answer. It may when no other measurement runs and the machine
+ * is quiet enough by the quiet rule (status.mjs). `machine` is kept for
+ * the record's `machine_at_start`.
+ */
+export function quietGate(status, handle) {
+  const others = Boolean(status.current && status.current.handle !== handle);
+  return {
+    quiet: !others && status.machine.quiet_enough,
+    others,
+    reasons: status.machine.reasons,
+    machine: status.machine,
+  };
+}
+
+/**
  * The local worker: waits for a quiet machine, runs the measurement, ends
  * it, keeping the machine's figures at its start in `machine_at_start`.
- * `runCommand`, `quiet` and `pollMs` are for tests.
+ * `runCommand`, `status`, `quiet` and `pollMs` are for tests.
  */
 export async function work({
   handle,
   env = process.env,
   runCommand = runDynoCommand,
-  quiet = () => {
-    const status = measureStatus({ env });
-    const others = status.current && status.current.handle !== handle;
-    return {
-      quiet: !others && status.machine.quiet_enough,
-      others,
-      reasons: status.machine.reasons,
-      machine: status.machine,
-    };
-  },
+  status = () => measureStatus({ env }),
+  quiet = () => quietGate(status(), handle),
   pollMs = 15000,
   log = (text) => process.stdout.write(text),
 }) {

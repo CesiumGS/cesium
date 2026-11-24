@@ -1480,15 +1480,18 @@ ran at background priority for hours and kept the load above its bar,
 which held two measurements, the orchestrator's pause and the merge
 gates. Background work runs mostly on the efficiency cores and yields to
 foreground work. It still shares the GPU, memory bandwidth and thermal
-headroom. So whether it may be ignored was decided by the noise test
-below, not assumed. It may not, beyond a level.
+headroom. So whether it may be ignored is a question for the noise test
+below, not an assumption. Its first answer, provisional: not beyond a
+level.
 
 **Foreground and background CPU** (macOS). `ps -M -A` lists every
 thread with its priority and its %CPU. It needs no extra privilege; the
 kernel's own threads aren't listed. A thread at priority 4 or below
 (Darwin's `MAXPRI_THROTTLE`: background quality of service and
 throttled threads) is background. Every thread above it is foreground,
-utility quality of service included. Each figure is the sum of its
+utility quality of service included. The kernel's own threads
+(`kernel_task`) aren't in `ps -M -A`, so kernel CPU is in neither
+figure; only the thermal check covers it. Each figure is the sum of its
 threads' %CPU, in cores, and per core over all cores. A thread's %CPU is
 the scheduler's average over the last few seconds. A background
 thread's priority is raised for moments while a foreground thread waits
@@ -1500,16 +1503,24 @@ gives each accelerator's `PerformanceStatistics`. The rule reads its
 "Device Utilization %", the highest if there are several, with no sudo.
 It is the driver's own short-window figure, and it is averaged over the
 same four readings. A busy GPU counts against quiet on its own bar: a
-measurement shares the GPU with every app on the machine.
+measurement shares the GPU with every app on the machine. The 15 percent
+bar is untested: no noise test has placed it. Nothing caps a
+measurement's wait for it, so a display or an app that holds the GPU
+above the bar keeps a queued measurement waiting. The `DYNO_QUIET_*`
+settings are fixed when the measurement's worker starts, so the way out
+is to cancel the measurement and request it again with a higher bar.
+
+While a measurement runs, `dyno status` takes one reading instead of
+four, so status calls don't add bursts of `ps` and `ioreg` inside it.
 
 **The rule.** The machine is quiet when foreground CPU per core is below
 `DYNO_QUIET_FOREGROUND` (0.2 by default), background CPU per core is
 below `DYNO_QUIET_BACKGROUND` (0.2 by default), and the GPU's busy share
 is below `DYNO_QUIET_GPU` (15 percent by default), on AC power, with no
-thermal limit. Background CPU has its own bar, separate from foreground
-CPU and looser than the old load rule, because the noise test below
-found that heavy background work moves results and light background
-work didn't show that it does. `DYNO_QUIET_BACKGROUND=off` reports
+thermal limit. Background CPU has a separate bar that counts only
+threads at priority 4 and below, because the noise test below suggests
+that heavy background work moves results. The test's result is
+provisional, and so is this bar. `DYNO_QUIET_BACKGROUND=off` reports
 background CPU without counting it. The load average is still reported,
 with `counted: false`.
 
@@ -1522,8 +1533,9 @@ work, only the system's own: about one core at its start. Run
 `2026-11-24T06-13-01-911Z-mac-apple` added four processes streaming
 arrays larger than the caches at background priority (`taskpolicy -b`,
 priority 4). They ran for the whole measurement and used a little over
-two cores in a check partway through. Comparing the two runs with
-`dyno suite compare`:
+two cores in a check partway through, and about 0.42 per core in the
+run's own record at its start. Comparing the two runs with `dyno suite
+compare`:
 
 - Time to settle moved beyond its noise on both engines. On 2.0 it got
   longer in three of the four scene and scenario pairs, by about a
@@ -1539,14 +1551,27 @@ two cores in a check partway through. Comparing the two runs with
   That run also started with less foreground work, so the difference
   isn't background work's.
 
-So background work is counted, from the level the test shows to be
-harmful. About two and a third cores of it on eight (0.29 per core)
-moved results. About one core (0.12 per core) gave tight spreads, but
-it was one run, and no run had none. The bar sits between the two, at
-0.2 per core. The incident that started this, about one core of
-indexing and media analysis, passes it. Three cores of indexing doesn't.
-A noise test with more levels, and with cold-start measurements, would
-place the bar better.
+The finding is plausible, not settled:
+
+- Each arm ran once, 25 minutes apart. "Beyond its noise" rests on the
+  spread within each run, not on repeated arms.
+- The arms started under different conditions. The arm without added
+  load started with foreground CPU near 0.18 per core and the GPU near
+  11 percent. The arm with it started near 0.04 per core and 1 percent.
+  That confound runs against the finding (the loaded arm had the quieter
+  foreground and GPU), but it is a confound all the same.
+- The level that moved results was between about 0.29 and 0.42 per
+  core of background CPU (the check partway through and the run's
+  record at its start). The level that left results alone, about 0.12
+  per core, comes from one run that started with foreground CPU just
+  under its bar. No run had no background work at all.
+
+So background work is counted, provisionally, at 0.2 per core: between
+the two levels. The incident that started this, about one core of
+indexing and media analysis, passes that bar. Three cores of indexing
+doesn't. The bar stays provisional until a repeated, interleaved noise
+test at several background levels, with cold-start measurements too,
+places it.
 
 **Other platforms.** Where the CPU can't be split by priority (Linux
 today), the load average per core decides against `DYNO_QUIET_LOAD`

@@ -50,7 +50,9 @@ export function machineConditions(options?: {
   readings?: number;
   gapMs?: number;
   sleep?: (ms: number) => void;
+  measuring?: boolean;
 }): MachineConditions;
 export function fakeMachineConditions(options?: {
   env?: Env;
+  measuring?: boolean;
 }): MachineConditions;

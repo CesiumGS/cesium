@@ -156,8 +156,9 @@ function sleepSync(ms) {
  * and a background thread's priority is raised for moments while a
  * foreground thread waits on it, so one reading jumps. The CPU and GPU
  * figures are each the mean of `readings` readings `gapMs` apart (four
- * over a second and a half). `os`, `run`, `load`, `cores`, `readings`,
- * `gapMs` and `sleep` are for tests and the fake target.
+ * over a second and a half), or one reading while a measurement runs
+ * (`measuring`). `os`, `run`, `load`, `cores`, `readings`, `gapMs` and
+ * `sleep` are for tests and the fake target.
  */
 export function machineConditions({
   env = process.env,
@@ -168,8 +169,13 @@ export function machineConditions({
   readings = 4,
   gapMs = 500,
   sleep = sleepSync,
+  measuring = false,
 } = {}) {
   const bars = quietBars(env);
+  // While a measurement runs, nothing waits on these figures: one reading.
+  if (measuring) {
+    readings = 1;
+  }
   const [one] = loadAverage();
   const reasons = [];
   const cpuReadings = [];
@@ -320,7 +326,10 @@ export function machineConditions({
  * default) and DYNO_FAKE_GPU (percent; 2), read by the real parsers and
  * judged by the real rule, on 8 cores with a load average of 0.5.
  */
-export function fakeMachineConditions({ env = process.env } = {}) {
+export function fakeMachineConditions({
+  env = process.env,
+  measuring = false,
+} = {}) {
   const figure = (name, fallback) => {
     const value = Number(env[name] ?? fallback);
     return Number.isFinite(value) && value >= 0 ? value : fallback;
@@ -344,6 +353,7 @@ export function fakeMachineConditions({ env = process.env } = {}) {
     cores: 8,
     gapMs: 0,
     sleep: () => {},
+    measuring,
   });
 }
 

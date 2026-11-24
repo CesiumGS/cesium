@@ -9,7 +9,12 @@ import { join } from "node:path";
 import process from "node:process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EXIT, dispatch } from "../bench/suite/commands/dispatch.mjs";
-import { readMeasurement, work } from "../bench/suite/commands/measure.mjs";
+import {
+  measureStatus,
+  quietGate,
+  readMeasurement,
+  work,
+} from "../bench/suite/commands/measure.mjs";
 import {
   machineConditions,
   quietBars,
@@ -273,6 +278,66 @@ describe("the quiet rule", () => {
     const c = conditions(machine({ power: "Battery Power" }));
     expect(c.reasons).toEqual(["on battery power"]);
   });
+
+  it("takes one reading while a measurement runs", () => {
+    let asked = 0;
+    const run = (file: string) => {
+      if (file === "ps") {
+        asked++;
+      }
+      return machine()(file);
+    };
+    const c = machineConditions({
+      env: {},
+      os: "darwin",
+      run,
+      load: () => [1, 1, 1],
+      cores: 8,
+      gapMs: 0,
+      sleep: () => {},
+      measuring: true,
+    });
+    expect(asked).toBe(1);
+    expect(c.cpu.readings).toBe(1);
+  });
+});
+
+describe("the waiter's gate", () => {
+  const status = (
+    quietEnough: boolean,
+    current: { handle?: string } | null = null,
+  ) => ({
+    current,
+    machine: {
+      quiet_enough: quietEnough,
+      reasons: quietEnough ? [] : ["GPU 40% busy (quiet below 15%)"],
+      cpu: { foreground_cores: 0.4 },
+    },
+  });
+
+  it("lets the measurement start only on a machine the quiet rule calls quiet", () => {
+    expect(quietGate(status(false), "m-1")).toEqual({
+      quiet: false,
+      others: false,
+      reasons: ["GPU 40% busy (quiet below 15%)"],
+      machine: status(false).machine,
+    });
+    const open = quietGate(status(true), "m-1");
+    expect(open.quiet).toBe(true);
+    // The figures it starts beside, for machine_at_start.
+    expect(open.machine).toMatchObject({ cpu: { foreground_cores: 0.4 } });
+  });
+
+  it("waits behind another measurement, not behind its own", () => {
+    expect(quietGate(status(true, { handle: "m-2" }), "m-1")).toMatchObject({
+      quiet: false,
+      others: true,
+    });
+    expect(quietGate(status(true, { handle: "m-1" }), "m-1")).toMatchObject({
+      quiet: true,
+      others: false,
+    });
+  });
 });
 
 describe("what gates read", () => {
@@ -376,5 +441,52 @@ describe("what gates read", () => {
       cpu: { foreground_cores: 0.4, background_cores: 3 },
       gpu: { busy_percent: 3 },
     });
+  });
+  it("the waiter runs only once the quiet rule says quiet, and keeps its figures", async () => {
+    mkdirSync(join(state, "measurements"), { recursive: true });
+    writeFileSync(
+      join(state, "measurements", "m-wait.json"),
+      JSON.stringify({
+        api_version: 1,
+        handle: "m-wait",
+        kind: "suite",
+        args: [],
+        target: "local",
+        requested_by: { via: "cli" },
+        requested: new Date().toISOString(),
+        state: "queued",
+      }),
+    );
+    const busy = conditions(machine({ gpu: 40 }));
+    const calm = conditions(machine({ background: 1 }));
+    let polls = 0;
+    const seen: string[] = [];
+    await work({
+      handle: "m-wait",
+      env,
+      pollMs: 1,
+      log: () => {},
+      status: () => {
+        polls++;
+        seen.push(readMeasurement(state, "m-wait").state);
+        return { current: null, machine: polls < 3 ? busy : calm };
+      },
+      runCommand: async () => ({ code: 0, answer: { ok: true } }),
+    });
+    expect(seen).toEqual(["queued", "waiting-for-quiet", "waiting-for-quiet"]);
+    expect(readMeasurement(state, "m-wait").machine_at_start).toMatchObject({
+      cpu: { background_cores: 1 },
+      gpu: { busy_percent: 3 },
+    });
+  });
+
+  it("status reads the machine once while a measurement runs", async () => {
+    expect(measureStatus({ env, fake: true }).machine.cpu).toMatchObject({
+      readings: 4,
+    });
+    await json("measure", "start", "suite", "--fake");
+    const running = measureStatus({ env, fake: true });
+    expect(running.state).toBe("busy");
+    expect(running.machine.cpu).toMatchObject({ readings: 1 });
   });
 });
