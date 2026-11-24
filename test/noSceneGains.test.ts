@@ -2,7 +2,7 @@
 // sky shader but the pre-exposure and the stars' point spread (plan's Task 11).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   STARLIGHT,
   type SkyView,
@@ -11,7 +11,10 @@ import {
   STAR_FLOATS,
   type StarField,
 } from "../packages/core/src/atmosphere/stars.ts";
-import { VIEW_TIME_WORD } from "../packages/core/src/render/layout.ts";
+import {
+  VIEW_TIME_WORD,
+  VIEW_TRANSITION_WORD,
+} from "../packages/core/src/render/layout.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
 import { createPostStage } from "../packages/core/src/scene/postStage.ts";
 import { cameraGlare } from "../packages/core/src/scene/observer.ts";
@@ -66,8 +69,11 @@ async function recorded() {
   const frame = engine.raster.viewFrames.get(view)!;
   const blocks = () => {
     const block = Uint8Array.from(held.get(engine.raster.viewStaging)!);
-    // The seconds since the start move every tick, whoever is looking.
-    new Float32Array(block.buffer)[VIEW_TIME_WORD] = 0;
+    // The seconds since the start, and the transitions' duration (it follows the
+    // gap between renders), move every tick, whoever is looking.
+    const f = new Float32Array(block.buffer);
+    f[VIEW_TIME_WORD] = 0;
+    f[VIEW_TRANSITION_WORD] = 0;
     return { sky: Uint8Array.from(held.get(frame.sky.buffer)!), block };
   };
   return { engine, view, frame, blocks, held };
@@ -116,6 +122,38 @@ describe("nothing of an observer reaches the scene but what's documented", () =>
     engine.renderFrame();
     expect(words(before.sky, blocks().sky)).toEqual([]);
     expect(words(before.block, blocks().block)).toEqual([]);
+  });
+
+  it("a slower tick between two captures changes no byte", async () => {
+    // The transitions' duration stretches with the smoothed gap between renders
+    // (`View.transition`), so a loaded run, whose gaps are long, used to differ.
+    // A fake clock makes that gap long every time, loaded or not.
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      const { engine, view, blocks } = await recorded();
+      now += 20;
+      engine.renderFrame();
+      const before = blocks();
+      now += 400;
+      view.observer.toneMapping = "aces";
+      engine.renderFrame();
+      expect(engine.scene.transitionSeconds).toBeGreaterThan(0.3);
+      expect(words(before.sky, blocks().sky)).toEqual([]);
+      expect(words(before.block, blocks().block)).toEqual([]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("a look stage that changes a byte of the scene is caught", async () => {
+    // The mutation: the test's own comparison must fail when the scene moves.
+    const { engine, view, blocks } = await recorded();
+    const before = blocks();
+    view.observer.exposure = { ev100: 9 };
+    engine.renderFrame();
+    expect(words(before.sky, blocks().sky)).not.toEqual([]);
+    expect(words(before.block, blocks().block)).not.toEqual([]);
   });
 
   it("a point spread changes only its own three fields", async () => {
