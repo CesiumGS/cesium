@@ -443,6 +443,8 @@ export interface Adapter {
    * far (the GPU-paced scenario, polled once a task by `pollUntil`).
    */
   gpuDone?(): () => boolean;
+  /** Why the engine's GPU device was lost, once it is (2.0's WebGPU device). */
+  lost?(): string | undefined;
   /** The upload pacing version (`RunMetrics.uploadPacing`). */
   uploadPacing?(): number;
   /** The occlusion feedback version, absent when it is off (`RunMetrics.occlusionFeedback`). */
@@ -625,6 +627,13 @@ export class NextAdapter implements Adapter {
     const engine = (this.engine = await Engine.create({
       limits: limitsTier(),
     }));
+    // A lost device fails the measurement rather than timing nothing: its
+    // `onSubmittedWorkDone` resolves at once (FRAME_TIMING.md).
+    if (engine.choice.renderer === "webgpu") {
+      void engine.gpu.device.lost.then((info) => {
+        this.lostReason = info.message || info.reason || "lost";
+      });
+    }
     engine.environment.setSky(UNITLESS_SKY);
     const world = engine.createWorld({
       maxDraws: 1 << 16,
@@ -834,7 +843,17 @@ export class NextAdapter implements Adapter {
   }
 
   gpuDone(): () => boolean {
+    if (this.lostReason !== undefined) {
+      throw new Error(`the WebGPU device was lost (${this.lostReason})`);
+    }
     return promiseDone(this.engine.gpu.device.queue.onSubmittedWorkDone());
+  }
+
+  /** Why the WebGPU device was lost, once it is. */
+  private lostReason?: string;
+
+  lost(): string | undefined {
+    return this.lostReason;
   }
 
   uploadPacing(): number {
@@ -1559,6 +1578,19 @@ const animationFrame = () =>
  */
 const GPU_WAIT_LIMIT_MS = 60_000;
 
+/** Waits until the GPU has finished what was submitted; fails past the limit or on a lost device. */
+async function waitForGpu(adapter: Adapter): Promise<void> {
+  if (!(await pollUntil(adapter.gpuDone!(), GPU_WAIT_LIMIT_MS))) {
+    throw new Error(
+      `the GPU didn't finish a frame in ${GPU_WAIT_LIMIT_MS / 1000} s`,
+    );
+  }
+  const lost = adapter.lost?.();
+  if (lost !== undefined) {
+    throw new Error(`the WebGPU device was lost (${lost})`);
+  }
+}
+
 const quantile = (values: number[], q: number) => {
   if (values.length === 0) {
     return undefined;
@@ -1596,17 +1628,25 @@ function downsample<T extends ReadonlyArray<number | null>>(
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
-/** Renders until settled for 10 frames in a row; ms, or undefined on timeout. */
+/**
+ * Renders until settled for 10 frames in a row; ms, or undefined on
+ * timeout. `paced`: each frame waits for the GPU, as the GPU-paced
+ * scenario's motion does, so no frames queue up.
+ */
 async function settle(
   adapter: Adapter,
   start: number,
   timeoutMs: number,
   onFrame?: (timestamp: number, cpuMs: number) => void,
+  paced = false,
 ): Promise<number | undefined> {
   let stable = 0;
   while (performance.now() - start < timeoutMs) {
     const timestamp = await animationFrame();
     const cpuMs = adapter.frame();
+    if (paced && adapter.gpuDone) {
+      await waitForGpu(adapter);
+    }
     onFrame?.(timestamp, cpuMs);
     stable = adapter.settled() ? stable + 1 : 0;
     if (stable >= 10) {
@@ -1811,6 +1851,7 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
           metrics.firstContentMs = performance.now() - start;
         }
       },
+      spec.scenario.pace === "gpu",
     );
     metrics.render = adapter.effectiveRender();
     const view = adapter.viewSettings?.();
@@ -1852,7 +1893,7 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
       // its own frames: none of the settle's still queued (an uncapped
       // settle can leave seconds of them).
       if (adapter.gpuDone) {
-        await pollUntil(adapter.gpuDone(), GPU_WAIT_LIMIT_MS);
+        await waitForGpu(adapter);
       }
       const motionStart = performance.now();
       let last = await animationFrame();
@@ -1872,12 +1913,12 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
         cpu.push(cpuMs);
         if (paced) {
           const from = performance.now();
-          if (!(await pollUntil(adapter.gpuDone!(), GPU_WAIT_LIMIT_MS))) {
-            throw new Error(
-              `the GPU didn't finish a frame in ${GPU_WAIT_LIMIT_MS / 1000} s (GPU-paced)`,
-            );
-          }
+          await waitForGpu(adapter);
           gpuWait.push(performance.now() - from);
+        }
+        const lost = adapter.lost?.();
+        if (lost !== undefined) {
+          throw new Error(`the WebGPU device was lost in motion (${lost})`);
         }
         const sample = adapter.gpuSample?.();
         if (sample && sample.samples !== gpuSeen) {
@@ -1959,7 +2000,13 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
       }
       adapter.setCamera(pose(1));
       const resettleStart = performance.now();
-      const resettle = await settle(adapter, resettleStart, timeout);
+      const resettle = await settle(
+        adapter,
+        resettleStart,
+        timeout,
+        undefined,
+        paced,
+      );
       metrics.resettleMs = resettle;
       settledEnd = resettle !== undefined;
     }

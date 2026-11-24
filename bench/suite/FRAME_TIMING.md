@@ -81,7 +81,22 @@ The suite's environment record says whether it's there
 
 Before every orbit's motion, the suite waits for the GPU to go idle, and
 counts only GPU results that arrive after. An uncapped settle can leave
-seconds of queued frames, which would otherwise run into the motion.
+seconds of queued frames, which would otherwise run into the motion. The
+GPU-paced orbit paces its settle and its settle after the motion too, so
+it never has more than one frame in flight.
+
+A lost WebGPU device fails the run, with its reason, instead of measuring
+nothing: a lost device's `onSubmittedWorkDone` resolves at once, which
+would read as a GPU that takes no time.
+
+### The uncapped orbit can lose the device
+
+On milk-truck-fleet, 2.0's uncapped orbit queues minutes of GPU work
+(see below). In the nightly of 2026-11-23 it raised "Instance dropped"
+errors, and in CS-1152's proof run the next runs in the same browser
+found no WebGPU adapter at all. The GPU is shared with every other app,
+so whether that scene stays in the uncapped orbit is the owner's call
+(CS-1152's report asks it).
 
 ## Frame interval p95, labeled for what it is
 
