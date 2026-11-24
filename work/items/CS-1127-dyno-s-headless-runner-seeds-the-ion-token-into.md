@@ -2,7 +2,7 @@
 id: CS-1127
 title: Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log
 kind: work
-state: in-progress
+state: done
 created: 2026-11-23
 project: CS-199
 needs: [CS-1126]

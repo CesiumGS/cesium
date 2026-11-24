@@ -24,7 +24,8 @@ import process from "node:process";
 
 /**
  * Where a pasted token is kept in the page: ionToken.ts's TOKEN_KEY (a
- * test holds the two together). A storage key, not a secret.
+ * test holds the two together). A storage key, not a secret: Snyk's
+ * "hardcoded non-cryptographic secret" here is a false positive.
  */
 export const TOKEN_KEY = "viewer.ionToken";
 

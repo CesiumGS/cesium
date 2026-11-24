@@ -69,6 +69,12 @@
 // docs/design/benchmark-analysis-and-experience.md): --primary cpuP50 --guardrails settleMs,bytes --hypothesis "…";
 // the report's scorecard tests them.
 //
+// The ion token (headlessToken.mjs): read at run time from VITE_ION_TOKEN
+// in the root .env.local, else the login Keychain item
+// cesium-dyno-ion-token (macOS, read only), held in memory and seeded into
+// each page's sessionStorage by an init script; never in a build, a URL, a
+// file or a log. Without one, a run whose scenes need it is refused.
+//
 // BENCH_MANIFEST adds a private manifest (outside the repo). Results go to
 // BENCH_RESULTS (default ~/.cesium-bench/results), outside the repo: they
 // carry machine details. Each run is its own browser context (cold cache)
