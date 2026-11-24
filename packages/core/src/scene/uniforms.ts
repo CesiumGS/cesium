@@ -83,6 +83,13 @@ export interface UniformLayout {
   textures: string[];
 }
 
+/**
+ * A uniform's name: a WGSL identifier that isn't reserved (no leading `__`).
+ * It is written into the shader's WGSL (`uniforms.<name>`, `<name>Sampler`),
+ * so nothing else may be.
+ */
+const UNIFORM_NAME = /^(?!__)[A-Za-z_][A-Za-z0-9_]*$/;
+
 export function uniformLayout(
   uniforms: Record<string, UniformDeclaration>,
 ): UniformLayout {
@@ -90,6 +97,11 @@ export function uniformLayout(
   const textures: string[] = [];
   let cursor = 0;
   for (const [name, declaration] of Object.entries(uniforms)) {
+    if (!UNIFORM_NAME.test(name)) {
+      throw new Error(
+        "Custom shader: a uniform's name must be a WGSL identifier: a letter or underscore, then letters, digits or underscores, not starting with two underscores.",
+      );
+    }
     if (declaration.type === "texture2d") {
       textures.push(name);
       continue;

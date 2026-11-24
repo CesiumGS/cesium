@@ -26,6 +26,8 @@ interface Resources {
   version: number;
   /** Textures still loading: the shader reads white from them meanwhile. */
   loading: number;
+  /** Stops listening to the shader's `setUniform`. */
+  unsubscribe: () => void;
 }
 
 /**
@@ -106,8 +108,32 @@ export class ShaderBindings {
     return changed;
   }
 
+  /**
+   * Lets go of a shader's buffer and textures, and stops listening to it:
+   * a later `setUniform` does no GPU work, and a texture still loading is
+   * dropped when it lands. Drawing with the shader again makes them anew.
+   */
+  release(shader: CustomShader): void {
+    const r = this.resources.get(shader);
+    if (!r) {
+      return;
+    }
+    this.resources.delete(shader);
+    r.unsubscribe();
+    r.buffer?.destroy();
+    for (const t of r.textures.values()) {
+      t.texture?.destroy();
+    }
+  }
+
+  /** Whether the shader holds a buffer or textures on the device. */
+  holds(shader: CustomShader): boolean {
+    return this.resources.has(shader);
+  }
+
   destroy(): void {
     for (const r of this.resources.values()) {
+      r.unsubscribe();
       r.buffer?.destroy();
       for (const t of r.textures.values()) {
         t.texture?.destroy();
@@ -128,6 +154,7 @@ export class ShaderBindings {
       made: shader.textureVersion,
       version: 0,
       loading: 0,
+      unsubscribe: () => {},
     };
     if (bytes > 0) {
       r.buffer = this.device.createBuffer({
@@ -139,7 +166,7 @@ export class ShaderBindings {
     }
     this.resources.set(shader, r);
     // Changes reach the device before the next frame, which they request.
-    shader.onChange(() => {
+    r.unsubscribe = shader.onChange(() => {
       this.changed = true;
       this.wake();
     });
@@ -175,6 +202,9 @@ export class ShaderBindings {
       void this.image(declaration.value).then(
         (image) => {
           r.loading--;
+          if (this.resources.get(shader) !== r) {
+            return; // released while it loaded: nothing is made for it
+          }
           const latest = r.textures.get(name)!;
           if (latest.from !== declaration) {
             // Replaced while it loaded; bundles recorded now don't wait for this one.

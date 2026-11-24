@@ -59,6 +59,7 @@ import type { RouteVariant } from "./routeVariant.ts";
 import { CLIP_TABLE_BYTES, isClipped, unclipped } from "./world/clips.ts";
 import { ShaderCache } from "./ShaderCache.ts";
 import { ShaderBindings } from "./ShaderBindings.ts";
+import { checkLinkedUnits } from "../render/features/shaderSeam.ts";
 import { UNIFORM_BINDING, textureBinding } from "./uniforms.ts";
 
 /**
@@ -1959,9 +1960,13 @@ async function createPipelines(
     const label = [shader?.label, route?.label].filter(Boolean).join(" ");
     // The shader's units after the engine's: a name it defines twice, or a
     // stage the boundary wants missing, stops it here, in its own terms.
+    // A render feature's shader is checked again on what is linked
+    // (render/features/shaderSeam.ts): read once, checked, then linked.
+    const units = shader ? shader.units : [engineStages];
+    checkLinkedUnits(shader, units);
     const linked = surfaceLink(
       label,
-      shader ? shader.units : [engineStages],
+      units,
       shader?.boundaries ?? [],
       route?.unit,
     );

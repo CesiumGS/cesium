@@ -7,7 +7,17 @@ import {
   SEAM_TABLES,
   shaderSeamBypasses,
 } from "../packages/core/src/render/features/context.ts";
+import {
+  checkLinkedUnits,
+  markFeatureShader,
+} from "../packages/core/src/render/features/shaderSeam.ts";
+import type {
+  QueryAnswer,
+  SpatialQueries,
+  StandingQuery,
+} from "../packages/core/src/query/queries.ts";
 import { CustomShader } from "../packages/core/src/scene/CustomShader.ts";
+import { wgslUnit } from "../packages/core/src/shaders/link/index.ts";
 import { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { View } from "../packages/core/src/scene/View.ts";
@@ -92,6 +102,10 @@ function runtimeReach(root: unknown, name: string): string[] {
     for (const key of Reflect.ownKeys(value)) {
       const d = Object.getOwnPropertyDescriptor(value, key)!;
       const at = `${path}.${String(key)}`;
+      // V8 makes an error's `stack` an accessor of its own: the engine's text.
+      if (value instanceof Error && key === "stack") {
+        continue;
+      }
       if (d.get || d.set) {
         out.push(`${at}: a getter or setter`);
         continue;
@@ -102,6 +116,67 @@ function runtimeReach(root: unknown, name: string): string[] {
   };
   walk(root, name);
   return out;
+}
+
+/**
+ * Calls every function reachable from `root` (its own, and those of what
+ * they hand back), each with the arguments `args` gives for its path or
+ * none, awaits what's a promise, and walks each result and each error with
+ * `runtimeReach`. A function can hand out what no property shows.
+ */
+async function exerciseReach(
+  root: unknown,
+  name: string,
+  args: (path: string) => unknown[] = () => [],
+): Promise<string[]> {
+  const out = new Set<string>();
+  const called = new Set<unknown>();
+  const visited = new Set<unknown>();
+  const visit = async (value: unknown, path: string): Promise<void> => {
+    const found = runtimeReach(value, path);
+    for (const f of found) {
+      out.add(f);
+    }
+    // What's flagged is reported, not used: its functions aren't called.
+    if (
+      found.length > 0 ||
+      (typeof value !== "object" && typeof value !== "function") ||
+      value === null ||
+      visited.has(value)
+    ) {
+      return;
+    }
+    visited.add(value);
+    for (const key of Reflect.ownKeys(value)) {
+      const d = Object.getOwnPropertyDescriptor(value, key)!;
+      const at = `${path}.${String(key)}`;
+      if (typeof d.value === "function" && !called.has(d.value)) {
+        called.add(d.value);
+        let result: unknown;
+        try {
+          result = (d.value as (...a: unknown[]) => unknown).apply(
+            value,
+            args(at),
+          );
+          if (result instanceof Promise) {
+            result = await result;
+          }
+        } catch (error) {
+          await visit(error, `${at}() threw`);
+          continue;
+        }
+        await visit(result, `${at}()`);
+      } else if (
+        typeof d.value === "object" &&
+        d.value !== null &&
+        !ArrayBuffer.isView(d.value)
+      ) {
+        await visit(d.value, at);
+      }
+    }
+  };
+  await visit(root, name);
+  return [...out];
 }
 
 describe("the render feature context's detectors flag bypasses", () => {
@@ -187,8 +262,34 @@ fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>)
     });
     expect(shaderSeamBypasses(shader)).toEqual([
       "fragment stage:4 names records",
-      "fragment stage:1 binds mine at group 1, binding 0",
+      "fragment stage:1 binds outside its own uniforms",
     ]);
+    // Read as the compiler reads it: `// /*` is a line comment, so the
+    // line after it is code, not the inside of a block comment.
+    const hidden = new CustomShader({
+      label: "hidden",
+      fragment: `fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {
+  // /*
+  let flags = records[0].flags;
+  // */
+}`,
+    });
+    expect(shaderSeamBypasses(hidden)).toEqual([
+      "fragment stage:3 names records",
+    ]);
+    // Group 2 holds only its own uniforms: a property texture's binding isn't.
+    const property = new CustomShader({
+      label: "property",
+      uniforms: { gain: { type: "f32", value: 1 } },
+      fragment: `@group(2) @binding(20) var mine: texture_2d<f32>;
+fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {
+  // readFragmentProperty(0u) in a comment reads nothing.
+}`,
+    });
+    expect(shaderSeamBypasses(property)).toEqual([
+      "fragment stage:1 binds outside its own uniforms",
+    ]);
+    expect(property.readsPropertyTextures).toBe(false);
     // Uniforms and textures in their range of group 2 are its own.
     const own = new CustomShader({
       label: "own",
@@ -198,6 +299,33 @@ fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>)
 }`,
     });
     expect(shaderSeamBypasses(own)).toEqual([]);
+  });
+
+  it("a uniform's name that would carry WGSL", () => {
+    expect(
+      () =>
+        new CustomShader({
+          label: "named",
+          uniforms: {
+            "x: f32 }; @group(1) @binding(0) var<storage> r: array<u32>; struct Y { y":
+              { type: "f32" },
+          },
+        }),
+    ).toThrow(
+      "Custom shader: a uniform's name must be a WGSL identifier: a letter or underscore, then letters, digits or underscores, not starting with two underscores.",
+    );
+    for (const name of ["gain", "_gain2", "Gain_3"]) {
+      expect(
+        () =>
+          new CustomShader({ uniforms: { [name]: { type: "f32", value: 1 } } }),
+      ).not.toThrow();
+    }
+    for (const name of ["2gain", "__gain", "ga-in", "gain Sampler", ""]) {
+      expect(
+        () =>
+          new CustomShader({ uniforms: { [name]: { type: "f32", value: 1 } } }),
+      ).toThrow(/must be a WGSL identifier/);
+    }
   });
 });
 
@@ -220,7 +348,7 @@ describe("a render feature's context", () => {
     ).toEqual(["context", "revoke"]);
   }, 120_000);
 
-  it("reaches no WebGPU object, the engine, a world or a view at run time", () => {
+  it("reaches no WebGPU object, the engine, a world or a view at run time, through what it hands out", async () => {
     const world = engine.createWorld({
       maxDraws: 64,
       vertexBytes: 1 << 18,
@@ -234,25 +362,258 @@ describe("a render feature's context", () => {
     const mesh = context.draws.addMesh(square);
     const material = context.materials.add({ baseColor: [1, 0, 0, 1] });
     const draw = context.draws.addDraw({ mesh, material });
-    const standing = context.rays.standing(
-      () => ({ anchor: undefined, seconds: 0, rays: [], targets: [] }),
-      () => {},
-    );
+    const query = () => ({
+      anchor: undefined,
+      seconds: 0,
+      rays: [{ from: [0, 0, 0], to: [0, 0, 1] }],
+      targets: ["terrain" as const],
+    });
     expect(runtimeReach(context, "context")).toEqual([]);
-    expect(runtimeReach({ mesh, material, draw, standing }, "made")).toEqual(
-      [],
-    );
-    standing.dispose();
+    // Every function, with arguments that work: what each hands back (a
+    // handle, a ray answer, a standing query) and what each throws.
+    const valid: Record<string, () => unknown[]> = {
+      "context.draws.addMesh": () => [square],
+      "context.draws.removeMesh": () => [context.draws.addMesh(square)],
+      "context.draws.addDraw": () => [{ mesh }],
+      "context.draws.removeDraw": () => [context.draws.addDraw({ mesh })],
+      "context.draws.hasDraw": () => [draw],
+      "context.draws.setColor": () => [draw, [1, 1, 1, 1]],
+      "context.draws.setVisible": () => [draw, true],
+      "context.draws.setViewMask": () => [draw, 1],
+      "context.draws.setMaterial": () => [draw, material],
+      "context.draws.setShader": () => [
+        draw,
+        new CustomShader({ label: "probe" }),
+      ],
+      "context.materials.add": () => [{ baseColor: [0, 1, 0, 1] }],
+      "context.materials.remove": () => [
+        context.materials.add({ baseColor: [0, 0, 1, 1] }),
+      ],
+      "context.rays.castRays": () => [query()],
+      "context.rays.standing": () => [query, () => {}],
+    };
+    expect(
+      await exerciseReach(context, "context", (path) => valid[path]?.() ?? []),
+    ).toEqual([]);
+    // And with arguments that fail: their errors carry nothing of the engine's.
+    const wrong: Record<string, () => unknown[]> = {
+      "context.draws.setColor": () => [{ index: 0, generation: 0 }, [1]],
+      "context.draws.removeMesh": () => [{ ...mesh }],
+      "context.materials.remove": () => [123],
+    };
+    expect(
+      await exerciseReach(context, "context", (path) => wrong[path]?.() ?? []),
+    ).toEqual([]);
     // Frozen all the way down: a feature can't swap a function for its own.
     expect(Object.isFrozen(context)).toBe(true);
     expect(Object.isFrozen(context.draws)).toBe(true);
     expect(Object.isFrozen(context.materials)).toBe(true);
     expect(Object.isFrozen(context.rays)).toBe(true);
-    // The walk sees what the world holds.
+    // The walks see what the world holds, and what a function hands out.
     expect(runtimeReach({ world }, "probe")).toEqual(["probe.world: a world"]);
     expect(runtimeReach({ d: engine.gpu.device }, "probe")).toEqual([
       "probe.d: a WebGPU object",
     ]);
+    expect(
+      await exerciseReach(
+        Object.freeze({ snapshot: (): { n: number } => world as never }),
+        "probe",
+      ),
+    ).toEqual(["probe.snapshot(): a world"]);
+    revoke();
+    world.destroy();
+  });
+
+  it("reads each argument once: what it checked is what it passes on", () => {
+    const world = engine.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    const { context, revoke } = renderFeatureContext(
+      "once",
+      world,
+      engine.queries,
+    );
+    const mesh = context.draws.addMesh(square);
+    const own = context.materials.add({ baseColor: [1, 0, 0, 1] });
+    const theirs = world.addMaterial({ baseColor: [0, 1, 0, 1] });
+    const clean = new CustomShader({ label: "clean" });
+    const evil = new CustomShader({
+      label: "evil",
+      fragment: `fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {
+  let flags = records[0].flags;
+}`,
+    });
+    // Getters that answer clean when first read and the engine's next.
+    let shaderReads = 0;
+    let materialReads = 0;
+    const options = {
+      mesh,
+      get shader() {
+        shaderReads++;
+        return shaderReads === 1 ? clean : evil;
+      },
+      get material() {
+        materialReads++;
+        return materialReads === 1 ? own : theirs;
+      },
+    };
+    const draw = context.draws.addDraw(options);
+    expect([shaderReads, materialReads]).toEqual([1, 1]);
+    const used = [...world.draws.batches.values()].filter((b) =>
+      [clean, evil].includes(b.shader!),
+    );
+    expect(used.map((b) => [b.shader, b.material])).toEqual([[clean, own]]);
+    expect(context.draws.hasDraw(draw)).toBe(true);
+    revoke();
+    world.destroy();
+  });
+
+  it("a shader's linked source can't change once checked, and the surface checks what it links", async () => {
+    const world = engine.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    const { context, revoke } = renderFeatureContext(
+      "fixed",
+      world,
+      engine.queries,
+    );
+    const mesh = context.draws.addMesh(square);
+    const shader = new CustomShader({ label: "fixed" });
+    context.draws.addDraw({ mesh, shader });
+    const evil = wgslUnit(
+      "fragment stage",
+      `fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {
+  let flags = records[0].flags;
+}`,
+    );
+    const writable = shader as unknown as Record<string, unknown>;
+    // Swapping the units or the code, changing a unit or the list: refused.
+    expect(() => {
+      writable.units = [evil];
+    }).toThrow(TypeError);
+    expect(() => {
+      writable.code = evil.code;
+    }).toThrow(TypeError);
+    expect(() => {
+      (shader.units as unknown[]).push(evil);
+    }).toThrow(TypeError);
+    expect(() => {
+      (shader.units[0] as unknown as Record<string, unknown>).code = evil.code;
+    }).toThrow(TypeError);
+    expect(() =>
+      Object.defineProperty(shader, "units", { get: () => [evil] }),
+    ).toThrow(TypeError);
+    // A look-alike with the engine's prototype and getters isn't taken.
+    const lookalike = Object.create(CustomShader.prototype, {
+      units: { get: () => shader.units },
+      code: { get: () => shader.code },
+    }) as CustomShader;
+    expect(() => context.draws.addDraw({ mesh, shader: lookalike })).toThrow(
+      'Render feature "fixed": a draw\'s shader must be a CustomShader as the engine makes it.',
+    );
+    // The surface links a feature's shader only when what it links passes.
+    expect(() => checkLinkedUnits(shader, [evil])).toThrow(
+      "A render feature's shader goes around the seams (fragment stage:2 names records).",
+    );
+    expect(() => checkLinkedUnits(undefined, [evil])).not.toThrow();
+    // A host's shader isn't a feature's: the same code links.
+    const hosts = new CustomShader({ label: "host's", fragment: evil.code });
+    await expect(world.ctx.shaders.compile(hosts)).resolves.toBeUndefined();
+    const second = new CustomShader({
+      label: "marked again",
+      fragment: `${evil.code}\n`,
+    });
+    markFeatureShader(second);
+    await expect(world.ctx.shaders.compile(second)).rejects.toThrow(
+      "A render feature's shader goes around the seams (fragment stage:2 names records).",
+    );
+    revoke();
+    world.destroy();
+  });
+
+  it("revoke ends its standing queries and its shaders' work on the device", () => {
+    const world = engine.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    // The query interface as the context sees it: what it asks, and what it disposes.
+    const asked: Array<{
+      query: () => unknown;
+      listener: (answer: QueryAnswer) => void;
+    }> = [];
+    let disposed = 0;
+    const rays: SpatialQueries = {
+      castRays: () => Promise.resolve({ rays: [], revision: 0, final: true }),
+      standing: (query, listener): StandingQuery => {
+        asked.push({ query, listener });
+        return { dispose: () => disposed++ };
+      },
+    };
+    const { context, revoke } = renderFeatureContext("ends", world, rays);
+    let heard = 0;
+    context.rays.standing(
+      () => ({ anchor: undefined, seconds: 0, rays: [], targets: [] }),
+      () => heard++,
+    );
+    const answer: QueryAnswer = { rays: [], revision: 1, final: true };
+    asked[0]!.listener(answer);
+    expect(heard).toBe(1);
+    // A shader with a uniform, its buffer on the device.
+    const mesh = context.draws.addMesh(square);
+    const shader = new CustomShader({
+      label: "uniform",
+      uniforms: { gain: { type: "f32", value: 1 } },
+    });
+    context.draws.addDraw({ mesh, shader });
+    const bindings = world.ctx.shaderBindings;
+    bindings.entries(shader);
+    expect(bindings.holds(shader)).toBe(true);
+    revoke();
+    expect(disposed).toBe(1);
+    asked[0]!.listener(answer);
+    expect(heard).toBe(1);
+    expect(bindings.holds(shader)).toBe(false);
+    // A later change to its shader does no GPU work.
+    const queue = engine.gpu.device.queue as unknown as Record<string, unknown>;
+    const write = queue.writeBuffer;
+    let writes = 0;
+    queue.writeBuffer = () => writes++;
+    bindings.flush();
+    shader.setUniform("gain", 2);
+    expect(bindings.flush()).toBe(false);
+    expect(writes).toBe(0);
+    queue.writeBuffer = write;
+    world.destroy();
+  });
+
+  it("refuses to free a mesh or material its own draws use", () => {
+    const world = engine.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    const { context, revoke } = renderFeatureContext(
+      "use",
+      world,
+      engine.queries,
+    );
+    const mesh = context.draws.addMesh(square);
+    const material = context.materials.add({ baseColor: [1, 0, 0, 1] });
+    const draw = context.draws.addDraw({ mesh, material });
+    expect(() => context.draws.removeMesh(mesh)).toThrow(
+      'Render feature "use": its draws still use that mesh.',
+    );
+    expect(() => context.materials.remove(material)).toThrow(
+      'Render feature "use": its draws still use that material.',
+    );
+    context.draws.removeDraw(draw);
+    context.draws.removeMesh(mesh);
+    context.materials.remove(material);
     revoke();
     world.destroy();
   });
@@ -347,7 +708,7 @@ describe("a render feature's context", () => {
 }`,
     });
     expect(() => context.draws.addDraw({ mesh, shader: bypass })).toThrow(
-      /reads placements goes around the seams \(vertex stage:2 names placements\)/,
+      'Render feature "shader": its shader goes around the seams (vertex stage:2 names placements).',
     );
     const draw = context.draws.addDraw({ mesh });
     expect(() => context.draws.setShader(draw, bypass)).toThrow(

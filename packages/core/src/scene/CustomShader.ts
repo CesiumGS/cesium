@@ -11,6 +11,7 @@ import {
   slangBridgeBoundary,
 } from "./contract.ts";
 import {
+  blankComments,
   wgslUnit,
   type Boundary,
   type ShaderUnit,
@@ -481,8 +482,12 @@ export class CustomShader {
    * bind the texture set's property textures; others don't (docs/design/gpu-limits-and-capacities.md).
    */
   get readsPropertyTextures(): boolean {
-    return this.code.includes("readFragmentProperty(");
+    // As the compiler reads it: a call in a comment doesn't count.
+    return (this.readsProperties ??= blankComments(this.code).includes(
+      "readFragmentProperty(",
+    ));
   }
+  private readsProperties: boolean | undefined;
   /** The uniform buffer's contents (`uniformLayout.bytes`). */
   readonly uniformData: DataView;
   /** Each texture uniform's current declaration, by name. */
@@ -557,8 +562,19 @@ export class CustomShader {
     if (bindings !== "") {
       units.push(wgslUnit("uniforms", bindings));
     }
-    this.units = units;
+    // What it links is fixed once made: its units, each unit and its code
+    // can't be changed or swapped, so what a check read (a render
+    // feature's, render/features/shaderSeam.ts) and what the pipelines
+    // cached by `code` compiled are what's linked.
+    this.units = Object.freeze(units.map((u) => Object.freeze(u)));
     this.code = units.map((u) => u.code).join("\n");
+    this.boundaries = Object.freeze([...this.boundaries]);
+    for (const key of ["units", "code", "boundaries"] as const) {
+      Object.defineProperty(this, key, {
+        writable: false,
+        configurable: false,
+      });
+    }
     this.uniformData = new DataView(new ArrayBuffer(this.uniformLayout.bytes));
     for (const field of this.uniformLayout.fields) {
       const declaration = uniforms[field.name] as {

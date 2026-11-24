@@ -7,29 +7,42 @@
  * - Nothing reachable from it is a WebGPU object (device, queue, encoder,
  *   buffer, texture, bind group) or an object that holds one (the engine,
  *   a world, a view, their raster data). It is plain data and functions,
- *   frozen, with no getters.
+ *   frozen, with no getters, and so is everything it hands out: handles,
+ *   ray answers, standing queries, errors.
  * - Its draws go through the world's draw path, so their records are
  *   written by `DrawConstants` (per-draw constants), drawn by
  *   `DrawArguments` (draw arguments and geometry submission) and textured
  *   through the material record and `materialTexture` (bindless). A
  *   feature's look is a `CustomShader`, linked after the engine's surface
  *   units, and its images are the shader's texture uniforms, which the
- *   engine loads and binds. That shader's own code may not name the
- *   engine's tables or bind outside its uniforms (`shaderSeamBypasses`).
+ *   engine loads and binds. That shader may not name the engine's tables or
+ *   bind outside its own uniforms (`shaderSeam.ts`): checked when a draw
+ *   takes it, and again on the units the surface links.
  * - Its rays go through the query interface (`SpatialQueries`), in its own
  *   world: a query names no world, view or tileset.
  * - It touches only what it made: a mesh, draw or material it didn't add
  *   through this context is refused, however its handle was come by. Its
  *   handles are frozen copies of the world's, which never reach it.
- * - It ends with the feature: `revoke` removes what it added and makes
- *   every later call throw.
+ * - It ends with the feature: `revoke` removes what it added, disposes its
+ *   standing queries, lets go of its shaders' buffers and textures, and
+ *   makes every later call throw.
+ *
+ * **What it promises, and to whom.** A render feature is code a host
+ * registers, and that is trusted code (the owner's answer A to CS-1187).
+ * The context guarantees snapshot semantics (each argument is read once:
+ * what's checked is what's used), work bounded by what the feature asks
+ * for, and error text the engine wrote, with none of the feature's values
+ * in it. It doesn't contain hostile code in the same realm: a feature that
+ * rewrites built-ins (`GPUDevice.prototype`, `Object.prototype`) is outside
+ * the promise. Isolating untrusted features is CS-1190's exploration.
  *
  * `test/renderFeatureSeams.test.ts` holds it to that: by the checker's view
  * of every type reachable from `RenderFeatureContext`, by a walk of the
- * built object on the fake device, and by the seams' bypass detectors run
- * over render feature modules from outside the engine. A later addition
- * (CS-848's passes in named slots, a feature's own rows) joins the same
- * tests: it is an opaque handle or plain data, never a GPU object.
+ * built object on the fake device that calls each of its functions and
+ * walks what comes back, and by the seams' bypass detectors run over render
+ * feature modules from outside the engine. A later addition (CS-848's
+ * passes in named slots, a feature's own rows) joins the same tests: it is
+ * an opaque handle or plain data, never a GPU object.
  *
  * Working names: the public API review (CS-102) names them. Internal until
  * CS-848 exports `RenderFeature`.
@@ -42,7 +55,7 @@ import type {
   SpatialQueries,
   StandingQuery,
 } from "../../query/queries.ts";
-import type { CustomShader } from "../../scene/CustomShader.ts";
+import { CustomShader } from "../../scene/CustomShader.ts";
 import type { MeshData } from "../../scene/meshes.ts";
 import type { World } from "../../scene/World.ts";
 import type {
@@ -51,6 +64,9 @@ import type {
   MaterialOptions,
   MeshHandle,
 } from "../../scene/world/types.ts";
+import { markFeatureShader, shaderSeamBypasses } from "./shaderSeam.ts";
+
+export { SEAM_TABLES, shaderSeamBypasses } from "./shaderSeam.ts";
 
 /**
  * A feature's draw: what `DrawOptions` it may set. Not a transform, anchor
@@ -77,82 +93,6 @@ export type FeatureDrawOptions = Pick<
   | "collision"
 >;
 
-/**
- * The engine's tables a custom shader's own code shares a module with, and
- * may not name: they are read only through their seams' accessors
- * (`drawRecord`, `placementRow`, `materialTexture`) and the contract's
- * `readNamed`, `readInstance` and `readFragmentProperty`. Group 1 of
- * surface.slang and placement.slang, and group 2's material and property
- * textures; the test pins the list to the Slang.
- */
-export const SEAM_TABLES: readonly string[] = [
-  "records",
-  "items",
-  "vertices",
-  "materials",
-  "clipBoxes",
-  "imagery",
-  "imagerySampler",
-  "placements",
-  "pickIndices",
-  "baseColorTexture",
-  "metallicRoughnessTexture",
-  "normalTexture",
-  "occlusionTexture",
-  "emissiveTexture",
-  "baseColorSampler",
-  "metallicRoughnessSampler",
-  "normalSampler",
-  "occlusionSampler",
-  "emissiveSampler",
-  "propertyTexture0",
-  "propertyTexture1",
-];
-
-/** The units of a custom shader that hold its author's code (CustomShader's constructor names them). */
-const AUTHORED_UNITS = new Set(["stages", "vertex stage", "fragment stage"]);
-/** The first binding of group 2 a custom shader's uniforms take (scene/uniforms.ts `UNIFORM_BINDING`). */
-const FIRST_UNIFORM_BINDING = 10;
-
-/**
- * Where a custom shader's own code goes around the seams: a seam's table
- * named, or a binding declared outside its uniforms' range of group 2 (the
- * world's tables are group 1, a batch's material textures group 2's first
- * ten). Empty when it doesn't. A render feature's shader is refused for any.
- */
-export function shaderSeamBypasses(shader: CustomShader): string[] {
-  const out: string[] = [];
-  const tables = new RegExp(String.raw`\b(?:${SEAM_TABLES.join("|")})\b`);
-  for (const unit of shader.units) {
-    if (!AUTHORED_UNITS.has(unit.name)) {
-      continue;
-    }
-    const lines = unit.code
-      .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
-      .replace(/\/\/[^\n]*/g, "")
-      .split("\n");
-    lines.forEach((line, i) => {
-      const named = tables.exec(line);
-      if (named) {
-        out.push(`${unit.name}:${i + 1} names ${named[0]}`);
-      }
-    });
-    for (const d of unit.declarations) {
-      const group = d.attributes?.group;
-      if (d.kind !== "var" || group === undefined) {
-        continue;
-      }
-      const binding = Number(d.attributes?.binding);
-      if (group !== "2" || !(binding >= FIRST_UNIFORM_BINDING)) {
-        out.push(
-          `${unit.name}:${d.line} binds ${d.name} at group ${group}, binding ${d.attributes?.binding}`,
-        );
-      }
-    }
-  }
-  return out;
-}
-
 /** A feature's material: the record's values, without texture references (they name a texture set's slots). */
 export type FeatureMaterialOptions = Omit<MaterialOptions, "textures">;
 
@@ -163,7 +103,7 @@ export type FeatureMaterialOptions = Omit<MaterialOptions, "textures">;
 export interface FeatureDraws {
   /** Uploads a mesh into the world's arena (`World.addMesh`). */
   addMesh(mesh: MeshData): MeshHandle;
-  /** Frees one of its meshes; its draws must be removed first. */
+  /** Frees one of its meshes; refused while its draws use it. */
   removeMesh(mesh: MeshHandle): void;
   /** Adds a draw of one of its meshes, with one of its materials or the default. */
   addDraw(options: FeatureDrawOptions): DrawHandle;
@@ -185,7 +125,7 @@ export interface FeatureDraws {
 export interface FeatureMaterials {
   /** Adds a material record and returns its index (`World.addMaterial`). */
   add(options: FeatureMaterialOptions): number;
-  /** Drops one reference to one of its materials; its draws must be removed first. */
+  /** Drops one reference to one of its materials; refused for the last while its draws use it. */
   remove(material: number): void;
 }
 
@@ -244,8 +184,10 @@ export interface RenderFeatureContext {
 export interface RenderFeatureGrant {
   readonly context: RenderFeatureContext;
   /**
-   * Ends the context: removes the draws, meshes and materials it added, and
-   * makes every later call throw. Idempotent.
+   * Ends the context: removes the draws, meshes and materials it added,
+   * disposes its standing queries, lets go of its shaders' buffers and
+   * textures where no draw of the world uses them, and makes every later
+   * call throw. Idempotent.
    */
   revoke(): void;
 }
@@ -265,6 +207,24 @@ function frozenCopy<T>(value: T): T {
   return Object.freeze(copy);
 }
 
+/** Whether a shader's linked source is fixed: data properties that can't be written or redefined, as `CustomShader` makes them. */
+function fixedSource(shader: CustomShader): boolean {
+  return (["units", "code"] as const).every((key) => {
+    const d = Object.getOwnPropertyDescriptor(shader, key);
+    return d !== undefined && "value" in d && !d.writable && !d.configurable;
+  });
+}
+
+/** What the context knows of one of its draws. */
+interface OwnDraw {
+  /** The world's handle. */
+  readonly handle: DrawHandle;
+  /** The mesh, as the feature was handed it. */
+  readonly mesh: MeshHandle;
+  material: number | undefined;
+  shader: CustomShader | undefined;
+}
+
 /**
  * A context for a render feature named `feature`, over one world and the
  * engine's query interface.
@@ -278,47 +238,59 @@ export function renderFeatureContext(
   // can't be changed to name another mesh or draw, and the world's handle
   // never reaches the feature.
   const meshes = new Map<MeshHandle, MeshHandle>();
-  const draws = new Map<DrawHandle, DrawHandle>();
+  const draws = new Map<DrawHandle, OwnDraw>();
   /** Its references to each material, one per `add`. */
   const materials = new Map<number, number>();
+  /** The shaders its draws took. */
+  const shaders = new Set<CustomShader>();
+  /** Its standing queries, as the query interface holds them. */
+  const standings = new Set<StandingQuery>();
   let revoked = false;
 
+  const fail = (what: string): never => {
+    throw new Error(`Render feature "${feature}": ${what}`);
+  };
   const live = (): void => {
     if (revoked) {
-      throw new Error(`Render feature "${feature}": its context was revoked.`);
+      fail("its context was revoked.");
     }
   };
-  const ownDraw = (draw: DrawHandle): DrawHandle => {
+  const ownDraw = (draw: DrawHandle): OwnDraw => {
     live();
-    const own = draws.get(draw);
-    if (!own) {
-      throw new Error(
-        `Render feature "${feature}": that draw isn't one it added.`,
-      );
-    }
-    return own;
+    return draws.get(draw) ?? fail("that draw isn't one it added.");
   };
-  const ownMesh = (mesh: MeshHandle, what: string): MeshHandle => {
-    const own = meshes.get(mesh);
-    if (!own) {
-      throw new Error(`Render feature "${feature}": ${what}`);
-    }
-    return own;
-  };
-  const seamShader = (shader: CustomShader | undefined): void => {
-    const bypasses = shader ? shaderSeamBypasses(shader) : [];
-    if (bypasses.length > 0) {
-      throw new Error(
-        `Render feature "${feature}": ${shader!.label} goes around the seams (${bypasses.join("; ")}).`,
-      );
-    }
-  };
+  const ownMesh = (mesh: MeshHandle, what: string): MeshHandle =>
+    meshes.get(mesh) ?? fail(what);
   const ownMaterial = (material: number | undefined): void => {
     if (material !== undefined && material !== 0 && !materials.has(material)) {
-      throw new Error(
-        `Render feature "${feature}": material ${material} isn't one it added.`,
-      );
+      fail("that material isn't one it added.");
     }
+  };
+  const inUse = (uses: (own: OwnDraw) => boolean): boolean => {
+    for (const own of draws.values()) {
+      if (world.hasDraw(own.handle) && uses(own)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  /** A shader it may draw with: a `CustomShader` as made, going around no seam. */
+  const seamShader = (
+    shader: CustomShader | undefined,
+  ): CustomShader | undefined => {
+    if (shader === undefined) {
+      return undefined;
+    }
+    if (!(shader instanceof CustomShader) || !fixedSource(shader)) {
+      fail("a draw's shader must be a CustomShader as the engine makes it.");
+    }
+    const bypasses = shaderSeamBypasses(shader);
+    if (bypasses.length > 0) {
+      fail(`its shader goes around the seams (${bypasses.join("; ")}).`);
+    }
+    markFeatureShader(shader);
+    shaders.add(shader);
+    return shader;
   };
 
   const featureDraws: FeatureDraws = Object.freeze({
@@ -332,82 +304,105 @@ export function renderFeatureContext(
     removeMesh(mesh: MeshHandle): void {
       live();
       const own = ownMesh(mesh, "that mesh isn't one it added.");
+      if (inUse((d) => d.mesh === mesh)) {
+        fail("its draws still use that mesh.");
+      }
       world.removeMesh(own);
       meshes.delete(mesh);
     },
     addDraw(options: FeatureDrawOptions): DrawHandle {
       live();
-      const mesh = ownMesh(options.mesh, "a draw's mesh must be one it added.");
-      ownMaterial(options.material);
-      seamShader(options.shader);
-      // Only the picked options: nothing else of the argument reaches the world.
-      const draw = world.addDraw({
+      // Each option read once: what's checked is what's passed on, and
+      // nothing else of the argument reaches the world.
+      const {
         mesh,
-        origin: options.origin,
-        model: options.model,
-        radius: options.radius,
-        instances: options.instances,
-        color: options.color,
-        unlit: options.unlit,
-        material: options.material,
-        doubleSided: options.doubleSided,
-        shader: options.shader,
-        name: options.name,
-        id: options.id,
-        viewMask: options.viewMask,
-        solid: options.solid,
-        ground: options.ground,
-        collision: options.collision,
+        origin,
+        model,
+        radius,
+        instances,
+        color,
+        unlit,
+        material,
+        doubleSided,
+        shader,
+        name,
+        id,
+        viewMask,
+        solid,
+        ground,
+        collision,
+      } = options;
+      const worldMesh = ownMesh(mesh, "a draw's mesh must be one it added.");
+      ownMaterial(material);
+      const checked = seamShader(shader);
+      const handle = world.addDraw({
+        mesh: worldMesh,
+        origin,
+        model,
+        radius,
+        instances,
+        color,
+        unlit,
+        material,
+        doubleSided,
+        shader: checked,
+        name,
+        id,
+        viewMask,
+        solid,
+        ground,
+        collision,
       });
-      const copy = frozenCopy(draw);
-      draws.set(copy, draw);
+      const copy = frozenCopy(handle);
+      draws.set(copy, { handle, mesh, material, shader: checked });
       return copy;
     },
     removeDraw(draw: DrawHandle): void {
-      world.removeDraw(ownDraw(draw));
+      world.removeDraw(ownDraw(draw).handle);
       draws.delete(draw);
     },
     hasDraw(draw: DrawHandle): boolean {
       live();
       const own = draws.get(draw);
-      return own !== undefined && world.hasDraw(own);
+      return own !== undefined && world.hasDraw(own.handle);
     },
     setColor(draw: DrawHandle, color: readonly number[]): void {
-      world.setColor(ownDraw(draw), color);
+      world.setColor(ownDraw(draw).handle, color);
     },
     setVisible(draw: DrawHandle, visible: boolean): void {
-      world.setVisible(ownDraw(draw), visible);
+      world.setVisible(ownDraw(draw).handle, visible);
     },
     setViewMask(draw: DrawHandle, mask: number): void {
-      world.setViewMask(ownDraw(draw), mask);
+      world.setViewMask(ownDraw(draw).handle, mask);
     },
     setMaterial(draw: DrawHandle, material: number): void {
       const own = ownDraw(draw);
       ownMaterial(material);
-      world.setDrawMaterial(own, material);
+      world.setDrawMaterial(own.handle, material);
+      own.material = material;
     },
     setShader(draw: DrawHandle, shader: CustomShader | undefined): void {
       const own = ownDraw(draw);
-      seamShader(shader);
-      world.setDrawShader(own, shader);
+      const checked = seamShader(shader);
+      world.setDrawShader(own.handle, checked);
+      own.shader = checked;
     },
   });
 
   const featureMaterials: FeatureMaterials = Object.freeze({
     add(options: FeatureMaterialOptions): number {
       live();
-      // Its values only: a texture reference names another set's slot.
+      // Its values only, read once: a texture reference names another set's slot.
       const material = world.addMaterial({ ...options, textures: undefined });
       materials.set(material, (materials.get(material) ?? 0) + 1);
       return material;
     },
     remove(material: number): void {
       live();
-      const held = materials.get(material);
-      if (held === undefined) {
-        throw new Error(
-          `Render feature "${feature}": material ${material} isn't one it added.`,
-        );
+      const held =
+        materials.get(material) ?? fail("that material isn't one it added.");
+      if (held === 1 && inUse((d) => d.material === material)) {
+        fail("its draws still use that material.");
       }
       if (held === 1) {
         materials.delete(material);
@@ -418,51 +413,85 @@ export function renderFeatureContext(
     },
   });
 
-  /**
-   * Its query in its world, with only the fields a feature's query has:
-   * nothing else of the argument reaches the interface.
-   */
-  const inWorld = (q: FeatureRayQuery): RayQuery => ({
-    anchor: q.anchor,
-    frame: q.frame,
-    correction: q.correction,
-    reportIn: q.reportIn,
-    seconds: q.seconds,
-    rays: q.rays,
-    targets: q.targets.map((t): FeatureRayTarget => {
-      if (typeof t === "string" || t.kind === "body" || t.kind === "impostor") {
-        return t;
-      }
-      throw new Error(
-        `Render feature "${feature}": a ray's target is the terrain, the draws or a body.`,
-      );
-    }),
-    terrain: q.terrain,
-    world,
-  });
-  /**
-   * An answer as a feature sees it. A hit's target is one of its query's,
-   * so never a tileset; one that were would lose its target, not hand the
-   * tileset out.
-   */
-  const answerOf = (answer: QueryAnswer): FeatureQueryAnswer => {
-    const engines = (r: RayAnswer): boolean =>
-      typeof r.hit?.target === "object" && r.hit.target.kind === "tileset";
-    if (!answer.rays.some(engines)) {
-      return answer as FeatureQueryAnswer;
+  /** A target as the engine reads it: made here, its kind read once. */
+  const targetOf = (t: FeatureRayTarget): FeatureRayTarget => {
+    if (typeof t === "string") {
+      return t;
     }
+    const kind = t.kind;
+    if (kind === "body" || kind === "impostor") {
+      return Object.freeze({ kind, body: t.body });
+    }
+    return fail("a ray's target is the terrain, the draws or a body.");
+  };
+  /**
+   * Its query in its world, made here with only the fields a feature's
+   * query has, each read once.
+   */
+  const inWorld = (q: FeatureRayQuery): RayQuery => {
+    const {
+      anchor,
+      frame,
+      correction,
+      reportIn,
+      seconds,
+      rays: asked,
+      targets,
+      terrain,
+    } = q;
     return {
-      ...answer,
-      rays: answer.rays.map((r): FeatureRayAnswer => {
-        if (!engines(r)) {
-          return r as FeatureRayAnswer;
-        }
-        const hit: Record<string, unknown> = { ...r.hit! };
-        delete hit.target;
-        return { ...r, hit: hit as FeatureRayAnswer["hit"] };
-      }),
+      anchor,
+      frame,
+      correction,
+      reportIn,
+      seconds,
+      rays: Object.freeze(
+        asked.map((r) => {
+          const { from, to } = r;
+          return Object.freeze({ from, to });
+        }),
+      ),
+      targets: Object.freeze(targets.map(targetOf)),
+      terrain,
+      world,
     };
   };
+  /**
+   * An answer as a feature sees it: made here, the declared fields only. A
+   * hit's target is one of its query's, so never a tileset; one that were
+   * would lose its target, not hand the tileset out.
+   */
+  const rayAnswerOf = (r: RayAnswer): FeatureRayAnswer => {
+    const hit = r.hit;
+    const target = hit?.target;
+    return Object.freeze({
+      verdict: r.verdict,
+      unknown: r.unknown,
+      accuracy: r.accuracy,
+      ...(r.clearance !== undefined && { clearance: r.clearance }),
+      ...(hit !== undefined && {
+        hit: Object.freeze({
+          t: hit.t,
+          position: hit.position,
+          frame: hit.frame,
+          seconds: hit.seconds,
+          id: hit.id,
+          basis: hit.basis,
+          target:
+            typeof target === "object" && target.kind === "tileset"
+              ? undefined
+              : target,
+        }),
+      }),
+    });
+  };
+  const answerOf = (a: QueryAnswer): FeatureQueryAnswer =>
+    Object.freeze({
+      rays: Object.freeze(a.rays.map(rayAnswerOf)),
+      revision: a.revision,
+      final: a.final,
+    });
+
   // Its own façade over the query interface, so the engine's object isn't reachable.
   const featureRays: FeatureRays = Object.freeze({
     castRays(
@@ -470,7 +499,10 @@ export function renderFeatureContext(
       options?: { signal?: AbortSignal },
     ): Promise<FeatureQueryAnswer> {
       live();
-      return rays.castRays(inWorld(query), options).then(answerOf);
+      const signal = options?.signal;
+      return rays
+        .castRays(inWorld(query), signal ? { signal } : undefined)
+        .then(answerOf);
     },
     standing(
       query: () => FeatureRayQuery,
@@ -478,12 +510,23 @@ export function renderFeatureContext(
       options?: { everyTick?: boolean },
     ): StandingQuery {
       live();
+      const everyTick = options?.everyTick;
       const standing = rays.standing(
         () => inWorld(query()),
-        (answer) => listener(answerOf(answer)),
-        options,
+        (answer) => {
+          if (!revoked) {
+            listener(answerOf(answer));
+          }
+        },
+        everyTick === undefined ? undefined : { everyTick },
       );
-      return Object.freeze({ dispose: () => standing.dispose() });
+      standings.add(standing);
+      return Object.freeze({
+        dispose(): void {
+          standings.delete(standing);
+          standing.dispose();
+        },
+      });
     },
   });
 
@@ -500,8 +543,14 @@ export function renderFeatureContext(
         return;
       }
       revoked = true;
-      for (const draw of draws.values()) {
-        world.removeDraw(draw);
+      for (const standing of standings) {
+        standing.dispose();
+      }
+      standings.clear();
+      for (const own of draws.values()) {
+        if (world.hasDraw(own.handle)) {
+          world.removeDraw(own.handle);
+        }
       }
       draws.clear();
       for (const mesh of meshes.values()) {
@@ -514,6 +563,20 @@ export function renderFeatureContext(
         }
       }
       materials.clear();
+      // Its shaders' buffers and textures, where no draw of the world
+      // still draws with them: a later `setUniform` does no GPU work.
+      const used = new Set<CustomShader>();
+      for (const batch of world.draws.batches.values()) {
+        if (batch.shader) {
+          used.add(batch.shader);
+        }
+      }
+      for (const shader of shaders) {
+        if (!used.has(shader)) {
+          world.ctx.shaderBindings.release(shader);
+        }
+      }
+      shaders.clear();
     },
   });
 }
