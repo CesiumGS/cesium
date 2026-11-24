@@ -569,7 +569,20 @@ export class CustomShader {
     this.units = Object.freeze(units.map((u) => Object.freeze(u)));
     this.code = units.map((u) => u.code).join("\n");
     this.boundaries = Object.freeze([...this.boundaries]);
-    for (const key of ["units", "code", "boundaries"] as const) {
+    // Its uniforms' layout too: the bindings a check allows are the ones made.
+    this.uniformLayout = Object.freeze({
+      fields: Object.freeze(
+        this.uniformLayout.fields.map((f) => Object.freeze({ ...f })),
+      ),
+      bytes: this.uniformLayout.bytes,
+      textures: Object.freeze([...this.uniformLayout.textures]),
+    }) as UniformLayout;
+    for (const key of [
+      "units",
+      "code",
+      "boundaries",
+      "uniformLayout",
+    ] as const) {
       Object.defineProperty(this, key, {
         writable: false,
         configurable: false,

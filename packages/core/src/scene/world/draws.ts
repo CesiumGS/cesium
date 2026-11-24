@@ -255,6 +255,42 @@ export interface AddDrawWorld extends Pick<
 const ZERO = Float64Array.of(0, 0, 0);
 
 /**
+ * A world going away: its draws stop counting as their shaders' users
+ * (`setDrawBatch`), so another world's last draw lets go of them.
+ */
+export function dropDrawShaders(world: Pick<DrawWorld, "ctx" | "draws">): void {
+  for (let index = 0; index < world.draws.drawBatches.length; index++) {
+    if (world.draws.drawBatches[index]?.shader) {
+      setDrawBatch(world, index, undefined);
+    }
+  }
+}
+
+/**
+ * Puts a draw in a batch (undefined: none), counting the batch's custom
+ * shader's users in the context's `ShaderBindings`, across every world on
+ * it: the shader's buffer and textures are let go of only when none draws
+ * with it (`ShaderBindings.releaseWhenUnused`).
+ */
+function setDrawBatch(
+  world: Pick<DrawWorld, "ctx" | "draws">,
+  index: number,
+  batch: Batch | undefined,
+): void {
+  const before = world.draws.drawBatches[index]?.shader;
+  world.draws.drawBatches[index] = batch;
+  const after = batch?.shader;
+  if (before !== after) {
+    if (after) {
+      world.ctx.shaderBindings.take(after);
+    }
+    if (before) {
+      world.ctx.shaderBindings.drop(before);
+    }
+  }
+}
+
+/**
  * The batch for draws of these fields, made (or a free one reused) when
  * none exists. A point set's draws batch alone: each batch's arguments
  * are its set's list (cull.slang `writePointArgs`); so do a patch draw's,
@@ -576,7 +612,7 @@ export function addDraw(world: AddDrawWorld, options: DrawOptions): DrawHandle {
     draw: index,
   });
   batch.items += instanceCount > 0 ? instanceCount : 1;
-  world.draws.drawBatches[index] = batch;
+  setDrawBatch(world, index, batch);
   if (shader) {
     warnUnavailable(world, mesh, shader);
   }
@@ -781,7 +817,7 @@ function rebatch(
     world.draws.freeBatches.push(old);
   }
   batch.items += items;
-  world.draws.drawBatches[index] = batch;
+  setDrawBatch(world, index, batch);
   // The bounds' padding for a vertex stage's displacement follows it.
   const placed = world.scene.drawPlacements[index];
   if (placed) {
@@ -862,7 +898,7 @@ export function setDrawMaterial(
     world.draws.freeBatches.push(old);
   }
   batch.items += items;
-  world.draws.drawBatches[index] = batch;
+  setDrawBatch(world, index, batch);
   world.draws.drawConstants.setBatch(
     index,
     batch.index,
@@ -940,7 +976,7 @@ export function removeDraw(world: DrawWorld, handle: DrawHandle): void {
   const batch = world.draws.drawBatches[handle.index]!;
   const o = handle.index * RECORD_WORDS;
   const instanceCount = world.draws.recordsU32[o + INSTANCE_COUNT_WORD]!;
-  world.draws.drawBatches[handle.index] = undefined;
+  setDrawBatch(world, handle.index, undefined);
   world.draws.drawGeneration[handle.index] =
     world.draws.drawGeneration[handle.index]! + 1;
   batch.items -= instanceCount > 0 ? instanceCount : 1;

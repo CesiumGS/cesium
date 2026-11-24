@@ -41,7 +41,28 @@ const KINDS = new Set<string>([
   "const_assert",
 ]);
 
-/** The source with comments blanked out (lines and columns kept). */
+/**
+ * WGSL's line breaks (its "blankspace" that ends a line comment): line
+ * feed, vertical tab, form feed, carriage return, next line, line
+ * separator and paragraph separator.
+ */
+const LINE_BREAKS = new Set([
+  "\n",
+  "\v",
+  "\f",
+  "\r",
+  "\u0085",
+  "\u2028",
+  "\u2029",
+]);
+
+/**
+ * The source with comments blanked out, as WGSL's grammar reads them: a
+ * line comment ends at any line break, and block comments nest. Line
+ * breaks are kept, so lines and columns are; every other character of a
+ * comment becomes a space. The linker and the render feature seam's check
+ * (render/features/shaderSeam.ts) both read code through it.
+ */
 export function blankComments(source: string): string {
   let out = "";
   let i = 0;
@@ -58,7 +79,7 @@ export function blankComments(source: string): string {
         out += "  ";
         i += 2;
       } else {
-        out += source[i] === "\n" ? "\n" : " ";
+        out += LINE_BREAKS.has(source[i]!) ? source[i] : " ";
         i++;
       }
     } else if (two === "/*") {
@@ -66,7 +87,7 @@ export function blankComments(source: string): string {
       out += "  ";
       i += 2;
     } else if (two === "//") {
-      while (i < source.length && source[i] !== "\n") {
+      while (i < source.length && !LINE_BREAKS.has(source[i]!)) {
         out += " ";
         i++;
       }

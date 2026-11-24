@@ -22,7 +22,7 @@ interface Resources {
   textures: Map<string, Texture>;
   /** `shader.textureVersion` the textures were made from. */
   made: number;
-  /** Bumped when a texture changes (bind groups are made again). */
+  /** Changes when a texture does (bind groups are made again); never reused across resources. */
   version: number;
   /** Textures still loading: the shader reads white from them meanwhile. */
   loading: number;
@@ -38,6 +38,15 @@ interface Resources {
  */
 export class ShaderBindings {
   private readonly resources = new Map<CustomShader, Resources>();
+  /** Draws using each shader, in every world on the context. */
+  private readonly users = new Map<CustomShader, number>();
+  /** Shaders whose resources go when their last draw does (`releaseWhenUnused`). */
+  private readonly releasing = new Set<CustomShader>();
+  /**
+   * The next resources version: never reused, so a group cached for
+   * resources that were let go of is never taken for new ones.
+   */
+  private nextVersion = 1;
   private changed = false;
   /** Bumped when any shader's textures change: worlds record again. */
   generation = 0;
@@ -108,17 +117,57 @@ export class ShaderBindings {
     return changed;
   }
 
+  /** A draw, in any world on the context, now draws with `shader`. */
+  take(shader: CustomShader): void {
+    this.users.set(shader, (this.users.get(shader) ?? 0) + 1);
+  }
+
+  /** A draw no longer draws with `shader`: at its last, a release asked for happens. */
+  drop(shader: CustomShader): void {
+    const left = (this.users.get(shader) ?? 0) - 1;
+    if (left > 0) {
+      this.users.set(shader, left);
+      return;
+    }
+    this.users.delete(shader);
+    if (this.releasing.has(shader)) {
+      this.release(shader);
+    }
+  }
+
+  /** Draws using `shader` in every world on the context. */
+  usersOf(shader: CustomShader): number {
+    return this.users.get(shader) ?? 0;
+  }
+
+  /**
+   * Lets go of `shader`'s resources once no draw in any world uses it: now
+   * if none does, else when the last stops (a render feature's revoke).
+   */
+  releaseWhenUnused(shader: CustomShader): void {
+    if (this.usersOf(shader) === 0) {
+      this.release(shader);
+    } else {
+      this.releasing.add(shader);
+    }
+  }
+
   /**
    * Lets go of a shader's buffer and textures, and stops listening to it:
    * a later `setUniform` does no GPU work, and a texture still loading is
-   * dropped when it lands. Drawing with the shader again makes them anew.
+   * dropped when it lands. Every world's bundles are recorded again
+   * (`generation`), and a group cached for these resources is never taken
+   * again: drawing with the shader again makes resources, at a new
+   * version, and groups anew.
    */
   release(shader: CustomShader): void {
+    this.releasing.delete(shader);
     const r = this.resources.get(shader);
     if (!r) {
       return;
     }
     this.resources.delete(shader);
+    this.generation++;
     r.unsubscribe();
     r.buffer?.destroy();
     for (const t of r.textures.values()) {
@@ -152,7 +201,7 @@ export class ShaderBindings {
       written: shader.uniformVersion,
       textures: new Map(),
       made: shader.textureVersion,
-      version: 0,
+      version: this.nextVersion++,
       loading: 0,
       unsubscribe: () => {},
     };
@@ -233,7 +282,7 @@ export class ShaderBindings {
           latest.texture = texture;
           latest.view = texture.createView();
           latest.sampler = sampler;
-          r.version++;
+          r.version = this.nextVersion++;
           this.generation++;
           this.changed = true;
           this.wake();

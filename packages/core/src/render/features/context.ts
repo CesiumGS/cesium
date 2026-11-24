@@ -209,7 +209,7 @@ function frozenCopy<T>(value: T): T {
 
 /** Whether a shader's linked source is fixed: data properties that can't be written or redefined, as `CustomShader` makes them. */
 function fixedSource(shader: CustomShader): boolean {
-  return (["units", "code"] as const).every((key) => {
+  return (["units", "code", "uniformLayout"] as const).every((key) => {
     const d = Object.getOwnPropertyDescriptor(shader, key);
     return d !== undefined && "value" in d && !d.writable && !d.configurable;
   });
@@ -245,6 +245,8 @@ export function renderFeatureContext(
   const shaders = new Set<CustomShader>();
   /** Its standing queries, as the query interface holds them. */
   const standings = new Set<StandingQuery>();
+  /** Its rays in flight: revoke aborts them, so none resolves to it. */
+  const casts = new Set<AbortController>();
   let revoked = false;
 
   const fail = (what: string): never => {
@@ -500,9 +502,23 @@ export function renderFeatureContext(
     ): Promise<FeatureQueryAnswer> {
       live();
       const signal = options?.signal;
+      const cast = new AbortController();
+      casts.add(cast);
       return rays
-        .castRays(inWorld(query), signal ? { signal } : undefined)
-        .then(answerOf);
+        .castRays(inWorld(query), {
+          signal: signal ? AbortSignal.any([signal, cast.signal]) : cast.signal,
+        })
+        .then(
+          (answer) => {
+            casts.delete(cast);
+            live();
+            return answerOf(answer);
+          },
+          (error: unknown) => {
+            casts.delete(cast);
+            throw error;
+          },
+        );
     },
     standing(
       query: () => FeatureRayQuery,
@@ -543,6 +559,12 @@ export function renderFeatureContext(
         return;
       }
       revoked = true;
+      for (const cast of casts) {
+        cast.abort(
+          new Error(`Render feature "${feature}": its context was revoked.`),
+        );
+      }
+      casts.clear();
       for (const standing of standings) {
         standing.dispose();
       }
@@ -563,18 +585,12 @@ export function renderFeatureContext(
         }
       }
       materials.clear();
-      // Its shaders' buffers and textures, where no draw of the world
-      // still draws with them: a later `setUniform` does no GPU work.
-      const used = new Set<CustomShader>();
-      for (const batch of world.draws.batches.values()) {
-        if (batch.shader) {
-          used.add(batch.shader);
-        }
-      }
+      // Its shaders' buffers and textures, once no draw in any world on
+      // the context draws with them (`ShaderBindings` counts them): then a
+      // later `setUniform` does no GPU work, and every cached group of
+      // theirs is made anew if they're drawn again.
       for (const shader of shaders) {
-        if (!used.has(shader)) {
-          world.ctx.shaderBindings.release(shader);
-        }
+        world.ctx.shaderBindings.releaseWhenUnused(shader);
       }
       shaders.clear();
     },

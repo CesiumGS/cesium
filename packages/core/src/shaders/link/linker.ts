@@ -31,6 +31,15 @@ export interface LinkedModule {
   readonly diagnostics: readonly LinkDiagnostic[];
   /** A line of `code` (1-based) as its unit and line there. */
   locate(line: number): { unit: string; line: number } | undefined;
+  /** Where each unit of the request is in `code`: its characters `start` up to `end`. */
+  readonly spans: readonly LinkedSpan[];
+}
+
+/** A unit's place in a linked module's `code`. */
+export interface LinkedSpan {
+  readonly unit: ShaderUnit;
+  readonly start: number;
+  readonly end: number;
 }
 
 export interface Linker {
@@ -138,10 +147,20 @@ export class WgslLinker implements Linker {
       starts.push(line);
       line += unit.code.split("\n").length;
     }
-    const code = units.map((u) => u.code).join("\n");
+    // Each unit's code read once: the spans are where it is in `code`.
+    const codes = units.map((u) => u.code);
+    const spans: LinkedSpan[] = [];
+    let at = 0;
+    units.forEach((unit, k) => {
+      const length = codes[k]!.length;
+      spans.push(Object.freeze({ unit, start: at, end: at + length }));
+      at += length + 1;
+    });
+    const code = codes.join("\n");
     return {
       label,
       code,
+      spans: Object.freeze(spans),
       diagnostics,
       locate(at: number) {
         for (let k = units.length - 1; k >= 0; k--) {

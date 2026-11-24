@@ -159,6 +159,7 @@ import {
 } from "./world/points.ts";
 import {
   addDraw,
+  dropDrawShaders,
   setDrawShader,
   setDrawMaterial,
   twinDraw,
@@ -2188,6 +2189,8 @@ export class World {
 
   destroy(): void {
     this.destroyed_ = true;
+    // Its draws stop counting as their custom shaders' users.
+    dropDrawShaders(this);
     this.curvilinearMaps.clear();
     // Its tables' string ids go back to the shared table.
     for (const uploaded of this.scene.tableColumns.values()) {

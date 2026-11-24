@@ -8,7 +8,7 @@ import {
   shaderSeamBypasses,
 } from "../packages/core/src/render/features/context.ts";
 import {
-  checkLinkedUnits,
+  checkLinkedModule,
   markFeatureShader,
 } from "../packages/core/src/render/features/shaderSeam.ts";
 import type {
@@ -17,7 +17,11 @@ import type {
   StandingQuery,
 } from "../packages/core/src/query/queries.ts";
 import { CustomShader } from "../packages/core/src/scene/CustomShader.ts";
-import { wgslUnit } from "../packages/core/src/shaders/link/index.ts";
+import {
+  blankComments,
+  WgslLinker,
+  wgslUnit,
+} from "../packages/core/src/shaders/link/index.ts";
 import { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { View } from "../packages/core/src/scene/View.ts";
@@ -179,6 +183,73 @@ async function exerciseReach(
   return [...out];
 }
 
+/**
+ * The device's rule for a destroyed buffer, on the fake device: a bundle
+ * that binds a group holding one fails the submit that runs it. Returns
+ * what a submit of each bundle would refuse.
+ */
+function strictBuffers(engine: Engine): {
+  refused(bundle: GPURenderBundle): string[];
+  bindsBuffers(bundle: GPURenderBundle): boolean;
+  restore(): void;
+} {
+  const device = engine.gpu.device as unknown as Record<string, unknown>;
+  type Call = (...a: unknown[]) => Record<string, unknown>;
+  const createBuffer = device.createBuffer as Call;
+  const createBindGroup = device.createBindGroup as Call;
+  const createRenderBundleEncoder = device.createRenderBundleEncoder as Call;
+  const destroyed = new WeakSet<object>();
+  const buffersOf = new WeakMap<object, object[]>();
+  const groupsOf = new WeakMap<object, object[]>();
+  device.createBuffer = (d: unknown) => {
+    const buffer = createBuffer(d);
+    buffer.destroy = () => destroyed.add(buffer);
+    return buffer;
+  };
+  device.createBindGroup = (d: GPUBindGroupDescriptor) => {
+    const group = createBindGroup(d);
+    buffersOf.set(
+      group,
+      [...d.entries].flatMap((e) => {
+        const r = e.resource as { buffer?: object };
+        return r && typeof r === "object" && "buffer" in r && r.buffer
+          ? [r.buffer]
+          : [];
+      }),
+    );
+    return group;
+  };
+  device.createRenderBundleEncoder = (d: unknown) => {
+    const encoder = createRenderBundleEncoder(d);
+    const groups: object[] = [];
+    const finish = encoder.finish as Call;
+    encoder.setBindGroup = (_: number, group: object) => groups.push(group);
+    encoder.finish = () => {
+      const bundle = finish();
+      groupsOf.set(bundle, groups);
+      return bundle;
+    };
+    return encoder;
+  };
+  return {
+    refused: (bundle) =>
+      (groupsOf.get(bundle) ?? []).flatMap((g) =>
+        (buffersOf.get(g) ?? []).some((b) => destroyed.has(b))
+          ? ["binds a destroyed buffer"]
+          : [],
+      ),
+    bindsBuffers: (bundle) =>
+      (groupsOf.get(bundle) ?? []).some(
+        (g) => (buffersOf.get(g) ?? []).length > 0,
+      ),
+    restore() {
+      device.createBuffer = createBuffer;
+      device.createBindGroup = createBindGroup;
+      device.createRenderBundleEncoder = createRenderBundleEncoder;
+    },
+  };
+}
+
 describe("the render feature context's detectors flag bypasses", () => {
   it("a WebGPU object, or a holder of one, reachable from a context's types", () => {
     const path = join(repo, "test", "plantedContext.ts");
@@ -299,6 +370,46 @@ fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>)
 }`,
     });
     expect(shaderSeamBypasses(own)).toEqual([]);
+  });
+
+  it("code a WGSL line break or a nested block comment would hide", () => {
+    // Every WGSL line break ends a line comment.
+    for (const br of ["\n", "\v", "\f", "\r", "\u0085", "\u2028", "\u2029"]) {
+      const shader = new CustomShader({
+        label: "break",
+        fragment: `fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {
+  // x${br}let flags = records[0].flags;
+}`,
+      });
+      expect(
+        shaderSeamBypasses(shader).map((f) => f.replace(/:\d+ /, " ")),
+        JSON.stringify(br),
+      ).toEqual(["fragment stage names records"]);
+    }
+    // Block comments nest: the first `*/` doesn't end the outer one.
+    const nested = "/* a /* b */ records */";
+    expect(blankComments(`${nested} x`)).toBe(`${" ".repeat(nested.length)} x`);
+    expect(blankComments("/* a /* b */ c */ records").trimStart()).toBe(
+      "records",
+    );
+    // A unit's cached declarations aren't what's read: changing them hides nothing.
+    // Binding 10 is its own (a uniform), so a cache saying so would pass it.
+    const alias = new CustomShader({
+      label: "alias",
+      uniforms: { gain: { type: "f32", value: 1 } },
+      fragment: `@group(1) @binding(0) var<storage, read> mine: array<u32>;
+fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {}`,
+    });
+    const unit = alias.units.find((u) => u.name === "fragment stage")!;
+    for (const d of unit.declarations) {
+      if (d.attributes?.group !== undefined) {
+        d.attributes.group = "2";
+        d.attributes.binding = "10";
+      }
+    }
+    expect(shaderSeamBypasses(alias)).toEqual([
+      "fragment stage:1 binds outside its own uniforms",
+    ]);
   });
 
   it("a uniform's name that would carry WGSL", () => {
@@ -515,11 +626,38 @@ describe("a render feature's context", () => {
     expect(() => context.draws.addDraw({ mesh, shader: lookalike })).toThrow(
       'Render feature "fixed": a draw\'s shader must be a CustomShader as the engine makes it.',
     );
-    // The surface links a feature's shader only when what it links passes.
-    expect(() => checkLinkedUnits(shader, [evil])).toThrow(
-      "A render feature's shader goes around the seams (fragment stage:2 names records).",
+    // The surface checks the module's own text, the string the device
+    // compiles, not the units it was made from.
+    const linked = new WgslLinker().link({
+      label: "fixed",
+      units: shader.units,
+    });
+    expect(() => checkLinkedModule(shader, linked)).not.toThrow();
+    const span = linked.spans.find((x) => x.unit.name === "fragment stage")!;
+    const length = span.end - span.start;
+    const swapped = {
+      ...linked,
+      code:
+        linked.code.slice(0, span.start) +
+        `records${" ".repeat(length)}`.slice(0, length) +
+        linked.code.slice(span.end),
+    };
+    expect(() => checkLinkedModule(shader, swapped)).toThrow(
+      "A render feature's shader goes around the seams (fragment stage:1 names records).",
     );
-    expect(() => checkLinkedUnits(undefined, [evil])).not.toThrow();
+    // A module that doesn't hold its units as made isn't taken for it.
+    const other = new WgslLinker().link({ label: "other", units: [evil] });
+    expect(() => checkLinkedModule(shader, other)).toThrow(
+      "A render feature's shader goes around the seams (the linked module doesn't hold the shader's units as made).",
+    );
+    expect(() => checkLinkedModule(undefined, other)).not.toThrow();
+    // Its uniforms' layout is fixed with its units.
+    expect(() => {
+      (shader.uniformLayout.textures as string[]).push("extra");
+    }).toThrow(TypeError);
+    expect(() => {
+      writable.uniformLayout = { fields: [], bytes: 0, textures: ["x"] };
+    }).toThrow(TypeError);
     // A host's shader isn't a feature's: the same code links.
     const hosts = new CustomShader({ label: "host's", fragment: evil.code });
     await expect(world.ctx.shaders.compile(hosts)).resolves.toBeUndefined();
@@ -588,6 +726,108 @@ describe("a render feature's context", () => {
     expect(bindings.flush()).toBe(false);
     expect(writes).toBe(0);
     queue.writeBuffer = write;
+    world.destroy();
+  });
+
+  it("a shader's resources live while any world draws with it, and come back fresh", async () => {
+    const strict = await fakeEngine();
+    const device = strictBuffers(strict);
+    const make = () =>
+      strict.createWorld({
+        maxDraws: 64,
+        vertexBytes: 1 << 18,
+        indexBytes: 1 << 18,
+      });
+    const first = make();
+    const second = make();
+    // One shader module constant, as a feature module would hold it.
+    const shader = new CustomShader({
+      label: "shared",
+      uniforms: { gain: { type: "f32", value: 1 } },
+    });
+    await first.ctx.shaders.compile(shader);
+    const bindings = first.ctx.shaderBindings;
+
+    // A feature in the first world, a host in the second, one shader.
+    const a = renderFeatureContext("a", first, strict.queries);
+    a.context.draws.addDraw({ mesh: a.context.draws.addMesh(square), shader });
+    const hostMesh = second.addMesh(square);
+    const hostDraw = second.addDraw({ mesh: hostMesh, shader });
+    const bundle = first.prepareFrame();
+    expect(device.bindsBuffers(bundle)).toBe(true);
+    expect(device.refused(second.prepareFrame())).toEqual([]);
+    expect(bindings.usersOf(shader)).toBe(2);
+    a.revoke();
+    // The host's world still draws with it: nothing of it is let go of.
+    expect(bindings.usersOf(shader)).toBe(1);
+    expect(bindings.holds(shader)).toBe(true);
+    expect(device.refused(second.prepareFrame())).toEqual([]);
+    // Its last draw gone, the revoke's release happens.
+    second.removeDraw(hostDraw);
+    expect(bindings.holds(shader)).toBe(false);
+
+    // The feature again, with the same shader, in the world that drew it.
+    const b = renderFeatureContext("b", first, strict.queries);
+    b.context.draws.addDraw({ mesh: b.context.draws.addMesh(square), shader });
+    const again = first.prepareFrame();
+    expect(device.bindsBuffers(again)).toBe(true);
+    expect(device.refused(again)).toEqual([]);
+    b.revoke();
+    // A host drawing it after the feature's revoke, in either world.
+    first.addDraw({ mesh: first.addMesh(square), shader });
+    second.addDraw({ mesh: hostMesh, shader });
+    expect(device.refused(first.prepareFrame())).toEqual([]);
+    expect(device.refused(second.prepareFrame())).toEqual([]);
+    // A world that goes away stops counting.
+    expect(bindings.usersOf(shader)).toBe(2);
+    second.destroy();
+    expect(bindings.usersOf(shader)).toBe(1);
+    device.restore();
+    first.destroy();
+  });
+
+  it("revoke aborts its rays in flight: none resolves to it", async () => {
+    const world = engine.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    let settle: ((a: QueryAnswer) => void) | undefined;
+    let aborted = 0;
+    let honor = true;
+    const rays: SpatialQueries = {
+      castRays: (_, options) =>
+        new Promise((resolve, reject) => {
+          settle = resolve;
+          options?.signal?.addEventListener("abort", () => {
+            if (!honor) {
+              return;
+            }
+            aborted++;
+            reject(options.signal!.reason);
+          });
+        }),
+      standing: () => ({ dispose: () => {} }),
+    };
+    const query = { anchor: undefined, seconds: 0, rays: [], targets: [] };
+    // An interface that honors the abort.
+    const one = renderFeatureContext("abort", world, rays);
+    const asked = one.context.rays.castRays(query);
+    one.revoke();
+    await expect(asked).rejects.toThrow(
+      'Render feature "abort": its context was revoked.',
+    );
+    expect(aborted).toBe(1);
+    // One that answers anyway: the answer doesn't reach the feature.
+    honor = false;
+    const two = renderFeatureContext("late", world, rays);
+    const late = two.context.rays.castRays(query);
+    const answer = settle!;
+    two.revoke();
+    answer({ rays: [], revision: 1, final: true });
+    await expect(late).rejects.toThrow(
+      'Render feature "late": its context was revoked.',
+    );
     world.destroy();
   });
 

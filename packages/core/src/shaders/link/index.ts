@@ -25,5 +25,6 @@ export type {
   LinkDiagnostic,
   LinkRequest,
   LinkedModule,
+  LinkedSpan,
   Linker,
 } from "./linker.ts";

@@ -59,7 +59,7 @@ import type { RouteVariant } from "./routeVariant.ts";
 import { CLIP_TABLE_BYTES, isClipped, unclipped } from "./world/clips.ts";
 import { ShaderCache } from "./ShaderCache.ts";
 import { ShaderBindings } from "./ShaderBindings.ts";
-import { checkLinkedUnits } from "../render/features/shaderSeam.ts";
+import { checkLinkedModule } from "../render/features/shaderSeam.ts";
 import { UNIFORM_BINDING, textureBinding } from "./uniforms.ts";
 
 /**
@@ -1960,16 +1960,15 @@ async function createPipelines(
     const label = [shader?.label, route?.label].filter(Boolean).join(" ");
     // The shader's units after the engine's: a name it defines twice, or a
     // stage the boundary wants missing, stops it here, in its own terms.
-    // A render feature's shader is checked again on what is linked
-    // (render/features/shaderSeam.ts): read once, checked, then linked.
-    const units = shader ? shader.units : [engineStages];
-    checkLinkedUnits(shader, units);
     const linked = surfaceLink(
       label,
-      units,
+      shader ? shader.units : [engineStages],
       shader?.boundaries ?? [],
       route?.unit,
     );
+    // A render feature's shader is checked again on the module's own text,
+    // the string the device compiles (render/features/shaderSeam.ts).
+    checkLinkedModule(shader, linked);
     // Its errors are reported below, once, not as an uncaptured error too.
     // With the engine's stages, a compiled route's twin without its Jacobian
     // draws the passes that only place vertices (`positionsOf`).

@@ -4,10 +4,15 @@
  * the contract (`readNamed`, `readInstance`, `readFragmentProperty`) and
  * its own uniforms. The render feature context runs it when a draw takes
  * the shader, and the surface's linking runs it again on the units it
- * links (`RenderContext`), so what was checked is what's linked: a
- * `CustomShader`'s units and code are fixed once it's made.
+ * links (`RenderContext`), reading the very text the device compiles. A
+ * `CustomShader`'s units, code and uniforms are fixed once it's made.
  */
-import { blankComments, type ShaderUnit } from "../../shaders/link/index.ts";
+import {
+  blankComments,
+  declarations,
+  type LinkedModule,
+  type ShaderUnit,
+} from "../../shaders/link/index.ts";
 import type { CustomShader } from "../../scene/CustomShader.ts";
 import {
   UNIFORM_BINDING,
@@ -63,45 +68,82 @@ function ownBindings(layout: UniformLayout): Set<number> {
 }
 
 /**
- * Where a shader's units go around the seams, read as the compiler reads
- * them (comments blanked by the linker's own `blankComments`): a seam's
- * table named, or a binding declared outside the shader's own uniforms (the
- * world's tables are group 1, a batch's material textures group 2's first
- * ten). Every unit counts, the generated ones too. Each finding is
- * "<unit>:<line> <what>", in the engine's words only. Empty when it doesn't.
+ * Where WGSL text, already blanked of comments (`blankComments`), goes
+ * around the seams, as "<unit>:<line> <what>": a seam's table named, or a
+ * binding declared outside the shader's own uniforms (the world's tables
+ * are group 1, a batch's material textures group 2's first ten). Its
+ * declarations are scanned from this text, never from a cache.
  */
-export function unitSeamBypasses(
-  units: readonly ShaderUnit[],
-  layout: UniformLayout,
+function textBypasses(
+  name: string,
+  blanked: string,
+  own: ReadonlySet<number>,
 ): string[] {
   const out: string[] = [];
-  const own = ownBindings(layout);
-  for (const unit of units) {
-    blankComments(unit.code)
-      .split("\n")
-      .forEach((line, i) => {
-        const named = TABLES.exec(line);
-        if (named) {
-          out.push(`${unit.name}:${i + 1} names ${named[0]}`);
-        }
-      });
-    for (const d of unit.declarations) {
-      const group = d.attributes?.group;
-      if (d.kind !== "var" || group === undefined) {
-        continue;
-      }
-      const binding = Number(d.attributes?.binding);
-      if (group !== "2" || !own.has(binding)) {
-        out.push(`${unit.name}:${d.line} binds outside its own uniforms`);
-      }
+  blanked.split("\n").forEach((line, i) => {
+    const named = TABLES.exec(line);
+    if (named) {
+      out.push(`${name}:${i + 1} names ${named[0]}`);
+    }
+  });
+  for (const d of declarations(blanked)) {
+    const group = d.attributes?.group;
+    if (d.kind !== "var" || group === undefined) {
+      continue;
+    }
+    const binding = Number(d.attributes?.binding);
+    if (group !== "2" || !own.has(binding)) {
+      out.push(`${name}:${d.line} binds outside its own uniforms`);
     }
   }
   return out;
 }
 
+/**
+ * Where a shader's units go around the seams, each read from its code as
+ * the compiler reads it (WGSL's comments, `blankComments`). Every unit
+ * counts, the generated ones too. In the engine's words only; empty when
+ * none does.
+ */
+export function unitSeamBypasses(
+  units: readonly ShaderUnit[],
+  layout: UniformLayout,
+): string[] {
+  const own = ownBindings(layout);
+  return units.flatMap((unit) =>
+    textBypasses(unit.name, blankComments(unit.code), own),
+  );
+}
+
 /** `unitSeamBypasses` over a shader's units and its uniforms. */
 export function shaderSeamBypasses(shader: CustomShader): string[] {
   return unitSeamBypasses(shader.units, shader.uniformLayout);
+}
+
+/**
+ * Where the shader's part of a linked module goes around the seams, read
+ * from the module's own `code`, the text the device compiles: blanked of
+ * comments as a whole, so a comment a unit leaves open reads as it
+ * compiles, then each of the shader's units' spans scanned.
+ */
+export function linkedSeamBypasses(
+  linked: LinkedModule,
+  shader: CustomShader,
+): string[] {
+  const own = ownBindings(shader.uniformLayout);
+  const blanked = blankComments(linked.code);
+  const units = new Set(shader.units);
+  const spans = linked.spans.filter((span) => units.has(span.unit));
+  // Each of its units once: a module that doesn't hold them isn't checked by them.
+  if (
+    spans.length !== units.size ||
+    new Set(spans.map((s) => s.unit)).size !== units.size
+  ) {
+    return ["the linked module doesn't hold the shader's units as made"];
+  }
+  return spans.flatMap((span) =>
+    textBypasses(span.unit.name, blanked.slice(span.start, span.end), own),
+  );
 }
 
 /** Shaders a render feature's draws took: the surface's linking checks them again. */
@@ -112,18 +154,24 @@ export function markFeatureShader(shader: CustomShader): void {
   featureShaders.add(shader);
 }
 
+/** Whether a render feature's draws took `shader`. */
+export function isFeatureShader(shader: CustomShader): boolean {
+  return featureShaders.has(shader);
+}
+
 /**
- * For the surface's linking: the units it links for `shader`, refused when
- * they're a render feature's shader's and go around the seams.
+ * For the surface's linking, before the module goes to the device: refused
+ * when `shader` is a render feature's and its part of `linked.code` goes
+ * around the seams.
  */
-export function checkLinkedUnits(
+export function checkLinkedModule(
   shader: CustomShader | undefined,
-  units: readonly ShaderUnit[],
+  linked: LinkedModule,
 ): void {
   if (shader === undefined || !featureShaders.has(shader)) {
     return;
   }
-  const bypasses = unitSeamBypasses(units, shader.uniformLayout);
+  const bypasses = linkedSeamBypasses(linked, shader);
   if (bypasses.length > 0) {
     throw new Error(
       `A render feature's shader goes around the seams (${bypasses.join("; ")}).`,
