@@ -2,10 +2,11 @@
 id: CS-810
 title: The imagery and terrain provider seam carries any tiling scheme, renewable credentials and per-tile credits
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-21
 project: CS-191
 needs: [CS-809]
+claimed_by: orch-11-CS-810
 touches: [packages/next/src/globe/ImageryProvider.ts, packages/next/src/globe/TerrainSource.ts, packages/next/src/globe/**, packages/next/src/io/worker.ts, packages/next/src/index.ts, packages/next/test, packages/next/api/surface.txt]
 tier_override: 1
 ---
