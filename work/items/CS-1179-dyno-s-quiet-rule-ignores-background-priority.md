@@ -2,9 +2,10 @@
 id: CS-1179
 title: Dyno's quiet rule ignores background-priority load and checks the GPU, once a noise test shows that is safe
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-23
 project: CS-389
+claimed_by: orch-11-CS-1179
 touches: [bench/suite/commands/status.mjs, bench/suite/telemetry.mjs, bench/suite/coldStart.mjs, bench/suite/commands/measure.mjs, bench/suite/DESIGN.md, .claude/skills/dyno/**, test/**]
 ---
 
