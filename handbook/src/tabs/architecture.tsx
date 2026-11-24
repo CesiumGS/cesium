@@ -7,6 +7,7 @@ import {
   Figure,
   Generated,
   Page,
+  ProjectState,
   Section,
   Written,
 } from "../parts.tsx";
@@ -17,6 +18,7 @@ const PATHS: Record<string, string> = {
   frames: "@cesium/next/frames",
   crs: "@cesium/next/crs",
   measure: "@cesium/next/measure",
+  ui: "@cesium/next/ui",
 };
 
 /** Dynamic imports, and what makes each one load. */
@@ -27,9 +29,26 @@ const TRIGGERS: Record<string, string> = {
     "A reference frame needs the ephemeris (DE440 packs)",
   "packages/core/src/scene/slang.ts":
     "A custom shader compiles Slang at run time (CustomShader.fromSlang)",
+  "packages/core/src/webgl2/index.ts":
+    'The engine\'s device choice needs the WebGL 2 tier: the renderer option is "webgl2", or "auto" and WebGPU is missing. WebGPU users never load it',
+  "packages/core/src/transform/irPasses.ts":
+    "A route needs Cesium IR (a curvilinear map or a function map). A default view starts without it",
+  "packages/frames/src/ephemeris/frameRoles.ts":
+    "A frame catalog loads its data by role: the manifest, each file's checksum, and the leap-second and staleness rules",
+  "packages/ui/src/recorder.ts":
+    "The Viewer's recorder starts (the inspector's recording of per-tick numbers)",
+  "packages/ui/src/sseProbe.ts":
+    "A development-only URL setting, probe=sse, asks the Viewer to compare terrain selection distances",
 };
 
 const SEAMS = [
+  {
+    seam: "Requests and credentials",
+    fills:
+      "How every request is made: a host's transport, proxies and headers per origin, a hook that signs or moves a request, and credentials that renew after a 401",
+    default:
+      "FetchProvider.default: the one place the engine fetches from, with a test that fails on any other fetch",
+  },
   {
     seam: "Frame resolver",
     fills: "Where is reference frame A in B at this scene time",
@@ -138,15 +157,16 @@ export function Architecture() {
   ];
   return (
     <Page
+      tab="architecture"
       title="System architecture"
-      status="current"
       lede={
         <>
-          One package, where only the core is required. Time, reference frames,
-          coordinates and measurement are optional modules on top of it, so an
-          app pays only for what it imports, and a host application can replace
-          any of them. The transform graph, which places, reprojects and deforms
-          content, is part of the core.
+          Seven packages under one umbrella, where only the core is required.
+          Time, reference frames, coordinates, measurement and the widgets are
+          optional packages on top of it, so an app pays only for what it
+          imports, and a host application can replace any of them. The transform
+          graph, which places, reprojects and deforms content, is part of the
+          core.
         </>
       }
     >
@@ -184,12 +204,15 @@ export function Architecture() {
 
       <Section title="From entry points to packages">
         <p>
-          The entry points above re-export packages of their own, which 2.0's
-          code moved into (CS-835), planned to be released together at one
-          version. Their names are under review with the public API review (the
-          design note docs/design/package-map.md). There are three kinds of
-          package, and one rule between them: a capability package never depends
-          on an adapter.
+          The entry points above re-export seven packages, which 2.0's code
+          moved into (CS-835): <C>core</C>, <C>time</C>, <C>frames</C>,{" "}
+          <C>crs</C>, <C>measure</C>, <C>ui</C> and the umbrella, <C>cesium</C>.
+          They are released together at one version, with Changesets (CS-888),
+          and built with pnpm (CS-1091). A host can install a packed pre-release
+          build at a named commit (CS-938). Their names are under review with
+          the public API review (the design note docs/design/package-map.md).
+          There are three kinds of package, and one rule between them: a
+          capability package never depends on an adapter.
         </p>
         <DataTable
           label="Kinds of package"
@@ -275,8 +298,8 @@ export function Architecture() {
               cell: (r) => (r.lazyKb > 0 ? size(r.lazyKb) : "none"),
             },
           ]}
-          rows={["core", "time", "frames", "crs", "measure"].flatMap((id) =>
-            library.entries.filter((e) => e.entry === id),
+          rows={["core", "time", "frames", "crs", "measure", "ui"].flatMap(
+            (id) => library.entries.filter((e) => e.entry === id),
           )}
         />
         <Generated
@@ -349,6 +372,11 @@ export function Architecture() {
           rows={SEAMS}
         />
         <p>
+          The engine is safe under React&apos;s strict mode: a canvas it draws
+          survives create, dispose and create again without the caller doing
+          anything (CS-708).
+        </p>
+        <p>
           There are no placement modes. A tileset's declared CRS says how it
           reaches the body: a geocentric CRS is the identity route, so content a
           host reprojected itself is drawn as delivered, with design coordinates
@@ -367,12 +395,11 @@ export function Architecture() {
         <p>
           Where content sits decides how it is drawn. A tree of nodes joins it
           to the camera, each edge either affine (a matrix, cheap to recompute
-          every frame) or curvilinear (a differentiable function with
-          parameters, such as vertical exaggeration or a projection). The core
-          compiles each route into one GPU function, and the same route answers
-          picks, measurements, accuracy and clips on the CPU, in float64. It is
-          built, and the <a href="#/transform-graph">Transform graph tab</a>{" "}
-          tours it.
+          every tick) or curvilinear (a differentiable function with parameters,
+          such as vertical exaggeration or a projection). The core compiles each
+          route into one GPU function, and the same route answers picks,
+          measurements, accuracy and clips on the CPU, in float64. It is built,
+          and the <a href="#/transform-graph">Transform graph tab</a> tours it.
         </p>
         <DataTable
           label="Modules of the transform graph"
@@ -403,12 +430,13 @@ export function Architecture() {
         </p>
       </Section>
 
-      <Section title="Planned: threads, jobs, renderers and profiles">
+      <Section title="Threads, jobs, renderers and profiles: built and planned">
         <p>
           These are decisions in the plans, written down and reviewed on
-          2026-11-13. Only the first slice of the job system is merged; the rest
-          is planned. They matter to a host because they set what the API may
-          and may not promise. The order they are built in is below.
+          2026-11-13, and some are now partly built. Each bullet says which part
+          is. They matter to a host because they set what the API may and may
+          not promise. How far each project has got is counted from the tracker,
+          in the table under it.
         </p>
         <ul>
           <li>
@@ -436,20 +464,21 @@ export function Architecture() {
           </li>
           <li>
             <strong>Jobs. The first slice is built</strong> (
-            <C>src/io/Jobs.ts</C>, the design note docs/design/job-system.md):
-            priorities, dependencies, cancellation, a budgeted apply phase (4 ms
-            by default) and shared memory when isolated. Terrain decode
-            completion and the refit fallback run on it. Moving the other work
-            onto it (CS-87 to CS-98), app jobs and the inspector's Jobs section
-            are planned. On its before-and-after runs the tick spacing differed
-            between runs of one build by more than between builds, so the slice
-            is not shown to change smoothness; what it changes is where work
-            runs, and that it is bounded and visible. <C>WorkerPool</C> stays as
-            the transport. The scheduler orders work by visible screen-space
-            error, with dependencies, cancellation and one main-thread apply
-            phase with a millisecond budget. Shared memory is used when the page
-            is cross-origin isolated and never required. A job may return
-            partial results that are sound, such as the horizon occluder's walk.
+            <C>packages/core/src/io/Jobs.ts</C>, the design note
+            docs/design/job-system.md): priorities, dependencies, cancellation,
+            a budgeted apply phase (4 ms by default) and shared memory when
+            isolated. Terrain decode completion and the refit fallback run on
+            it. Moving the other work onto it (CS-87 to CS-98), app jobs and the
+            inspector's Jobs section are planned. On its before-and-after runs
+            the tick spacing differed between runs of one build by more than
+            between builds, so the slice is not shown to change smoothness; what
+            it changes is where work runs, and that it is bounded and visible.{" "}
+            <C>WorkerPool</C> stays as the transport. The scheduler orders work
+            by visible screen-space error, with dependencies, cancellation and
+            one main-thread apply phase with a millisecond budget. Shared memory
+            is used when the page is cross-origin isolated and never required. A
+            job may return partial results that are sound, such as the horizon
+            occluder's walk.
           </li>
           <li>
             <strong>Loading is refinement.</strong> A scene is interactive at
@@ -471,40 +500,51 @@ export function Architecture() {
           <li>
             <strong>A renderer behind each view.</strong> The seam for a second
             renderer, such as a WebGL 2 one, is a renderer behind a view, not a
-            GPU backend under one renderer. Each view reports what it supports
-            in the scene's terms (<C>view.support</C>): an unmet request warns
-            once and falls back, or throws in a strict mode. Every renderer must
-            draw the globe, terrain, imagery and meshes. Outputs are named
-            (color, display color, IDs, depth). <C>GpuDevice</C>,{" "}
-            <C>Capabilities</C> and <C>LimitsTier</C> move to an advanced entry
-            point, so the main API doesn't name the GPU.
+            GPU backend under one renderer.{" "}
+            <strong>The seam, the probe and the option are built</strong> (CS-33
+            to CS-35): <C>EngineOptions.renderer</C> takes <C>"auto"</C>,{" "}
+            <C>"webgpu"</C> or <C>"webgl2"</C>, the WebGL 2 tier is a chunk of
+            its own that WebGPU users never load (
+            <C>packages/core/src/webgl2/</C>
+            ), and its device is empty: it clears each view to its background
+            color and draws nothing else yet. Each view reports what it supports
+            in the scene&apos;s terms (<C>view.support</C>): an unmet request
+            warns once and falls back, or throws in a strict mode. The plan has
+            every renderer draw the globe, terrain, imagery and meshes, with
+            named outputs (color, display color, IDs, depth), and moves{" "}
+            <C>GpuDevice</C>, <C>Capabilities</C> and <C>LimitsTier</C> to an
+            advanced entry point, so the main API doesn&apos;t name the GPU.
+            Those draws are planned.
           </li>
           <li>
-            <strong>Streaming robustness</strong> (CS-16, reviewed). Every fetch
-            gets a deadline from its origin's measured latency. Transient
-            failures retry with backoff inside per-origin budgets. A 404 or 204
-            on 3D Tiles content is empty content and the parent stays drawn.
-            Failed tiles get another chance after cool-downs, and ion tokens
-            refresh once per generation. Request options reach 1.x's parity: a
-            proxy (a prefix or a function), query parameters and headers
-            inherited by derived requests on the source's own origin (content
-            that names another server gets neither), credentials for trusted
-            origins, and an app hook that refreshes authorization.
+            <strong>Streaming robustness</strong> (CS-16, reviewed).{" "}
+            <strong>The fetch and credential provider is built</strong> (CS-809,
+            under <C>FetchProvider</C>): every request goes through it, with
+            proxies, headers per origin, a hook on each request and response,
+            credentials that go only to the source&apos;s own origin or the
+            origins they list, and a renewable credential that refreshes after a
+            401 and retries once. <strong>Still planned:</strong> a deadline for
+            every fetch from its origin&apos;s measured latency, and retries
+            with backoff inside per-origin budgets (CS-146 and CS-147). A 404 or
+            204 on 3D Tiles content is empty content and the parent stays drawn.
+            Failed tiles get another chance after cool-downs.
           </li>
           <li>
             <strong>Cesium IR, MaterialX and a WebGL 2 renderer</strong> are
-            described on the Shading tab and under Browser compatibility; their
-            plans are reviewed and none is built.
+            described on the Shading tab and under Browser compatibility. Cesium
+            IR&apos;s first slices are built, and the WebGL 2 renderer&apos;s
+            seam is (above). MaterialX&apos;s front end and the renderer&apos;s
+            draws are planned.
           </li>
           <li>
-            <strong>Engine profiles.</strong> The plan in{" "}
-            <C>docs/superpowers/plans/2026-11-13-engine-profiles.md</C> has the
-            app describe a look, and the engine keep as much of it as the device
-            allows. Each feature has a short ladder of cheaper steps, including
-            render resolution, multisampling and aerial perspective's three
-            methods. Rules are data. Fidelity is automatic unless the app pins
-            it. An opt-in governor may change only the render scale. Built so
-            far: the device's facts, the catalog, its rules and the resolver,
+            <strong>Engine profiles</strong> (CS-8, first slices built). The
+            plan in <C>docs/superpowers/plans/2026-11-13-engine-profiles.md</C>{" "}
+            has the app describe a look, and the engine keep as much of it as
+            the device allows. Each feature has a short ladder of cheaper steps,
+            including render resolution, multisampling and aerial perspective's
+            three methods. Rules are data. Fidelity is automatic unless the app
+            pins it. An opt-in governor may change only the render scale. Built
+            so far: the device's facts, the catalog, its rules and the resolver,
             the hardware paths chosen in one place, and the reports on each
             view. <C>view.support</C> lists what the view can do on its device,{" "}
             <C>view.effective</C> gives each feature what was asked, what was
@@ -518,86 +558,85 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the overall plan, sections 13.41 and 13.43, and the plans for engine profiles, the worker-mode façade, refinement and streaming robustness"
-          on="2026-11-20"
+          from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts and packages/core/src/profile"
+          on="2026-11-23"
         />
       </Section>
 
-      <Section title="The planned work, by project">
+      <Section title="The work, by project">
         <p>
           The work items in <C>work/</C>, one file per item, grouped by project;
           each project is a plan reviewed by the owner on 2026-11-13. Items list
-          order and dependencies only. "Not built" means no code is merged.
+          order and dependencies only. The state of each project is counted from
+          its items when this page is built, so it moves when the tracker does.
+          "Built" means every item is done; a project with some items done is
+          partly built, and the count says how many.
         </p>
         <DataTable
-          label="Planned work by project"
+          label="Work by project"
           columns={[
             { head: "Project", cell: (r) => r.m },
             { head: "What", cell: (r) => r.what },
-            { head: "State", cell: (r) => r.state },
+            { head: "State", cell: (r) => <ProjectState id={r.id} /> },
           ]}
           rows={[
             {
+              id: "CS-8",
               m: "CS-8 Engine profiles",
               what: "Facts and personas, the catalog and resolver, wiring into Engine and View, features, the inspector, the gpu entry point, the Viewer's defaults, then the WebGL 2 and worker hooks (CS-20 to CS-31).",
-              state: "Reviewed; not built",
             },
             {
+              id: "CS-10",
               m: "CS-10 Cesium IR",
               what: "The core, format, passes and emitters; transforms and styles moved onto it; the front ends and API surface; then gaps for noise, textures, matrices, derivatives, loops and structs (CS-48 to CS-69).",
-              state: "Reviewed; not built",
             },
             {
+              id: "CS-9",
               m: "CS-9 The WebGL 2 renderer",
               what: "The shader route spike, the seam, first draws, the globe, lighting, styles and curvilinear maps, picks and user code, the atmosphere and further steps (CS-32 to CS-47). The browser research (CS-43) is done and ordered the further steps.",
-              state: "Reviewed; not built",
             },
             {
+              id: "CS-12",
               m: "CS-12 The job system's ports",
               what: "The first slice (CS-86), then CS-87 to CS-100 move existing work onto it.",
-              state: "First slice built; the rest planned",
             },
             {
+              id: "CS-14",
               m: "CS-14 Level-of-detail transitions",
               what: "Coarsening and 3D Tiles both ways, then measurement and the options it decides (CS-121 to CS-133).",
-              state: "Reviewed; not built",
             },
             {
+              id: "CS-11",
               m: "CS-11 Live MaterialX graph editing",
               what: "A gallery example (CS-70 to CS-85); after Cesium IR's MaterialX front end (CS-63) and noise (CS-64).",
-              state: "Reviewed; not built",
             },
             {
+              id: "CS-15",
               m: "CS-15 Refinement and convergence",
               what: "view.refinement, converged(), and the loop's reasons (CS-134 to CS-143).",
-              state: "Reviewed; not built",
             },
             {
+              id: "CS-16",
               m: "CS-16 Streaming robustness",
               what: "Streaming robustness and request options (CS-144 to CS-158).",
-              state: "Reviewed; not built",
             },
             {
+              id: "CS-13",
               m: "CS-13 The worker-mode façade",
               what: "The protocol table, the public API review (CS-102), then the façade and worker mode (CS-101 to CS-120).",
-              state: "Reviewed; not built",
             },
           ]}
         />
-        <p>
-          The kickoff order groups work so that no two agents write the same
-          files. Wave A starts in parallel on new files: Cesium IR's core and
-          our naga build, the façade's protocol table, the WebGL 2 shader route
-          spike, the MaterialX document layer, the LOD measurement script and
-          the profiles' device facts. Wave B is the renderer seam alone, as pure
-          moves. Wave C runs by area once it lands: the signed transition word,
-          swap-when-ready shaders, the refinement registry, content decode on
-          jobs, the profiles' catalog and Cesium IR's passes. Wave D follows
-          each item's inputs.
-        </p>
+        <Generated
+          from={
+            <>
+              <C>work/projects</C> and <C>work/items</C>, counted by state
+            </>
+          }
+        />
         <Written
-          from="the work items in work (views.mjs lists)"
-          on="2026-11-13"
+          from="the work items in work, for what each project covers"
+          on="2026-11-23"
         />
       </Section>
 
@@ -656,14 +695,14 @@ export function Architecture() {
           What is already built, and tested, is what makes the split cheap:
           streaming reaches the engine only through <C>TilesetHost</C> and{" "}
           <C>DrawSink</C>, the core's files are in tiers (<C>gpu</C>,{" "}
-          <C>renderer</C>, <C>scene</C>, <C>content</C>) that the boundary test
-          enforces, and draw records, compiled styles and queries are plain
-          data. The bundle check measures what an app with no tilesets pays
-          today, as the baseline the modules are checked against. Stable IDs are
-          built as well: a pick, a ray hit and an ID image all name a feature by
-          a 64-bit hash of what it is (its item, its source, its content and
-          feature), never by the order it loaded in, with labels by taxonomy
-          beside it.
+          <C>renderer</C>, <C>webgl2</C>, <C>scene</C>, <C>content</C>) that the
+          boundary test enforces, and draw records, compiled styles and queries
+          are plain data. The bundle check measures what an app with no tilesets
+          pays today, as the baseline the modules are checked against. Stable
+          IDs are built as well: a pick, a ray hit and an ID image all name a
+          feature by a 64-bit hash of what it is (its item, its source, its
+          content and feature), never by the order it loaded in, with labels by
+          taxonomy beside it.
         </p>
         <p>
           The seam's core is in <C>packages/core/src/source/</C>, and its tests
