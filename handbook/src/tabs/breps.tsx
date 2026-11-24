@@ -80,7 +80,7 @@ const LAYERS: BoardStep[] = [
     lane: 1,
     row: 0,
     title: "Scene layer: SpatialQueries",
-    body: "Reference frames and instants, batches of rays, asynchronous answers, revisions and standing queries. Built, in src/query.",
+    body: "Reference frames and instants, batches of rays, asynchronous answers, revisions and standing queries. Built, in packages/core/src/query.",
   },
   {
     id: "mesh",
@@ -415,7 +415,7 @@ const STATUS: { piece: string; state: State; where: string }[] = [
   {
     piece: "The render form, its builder and validator",
     state: "Draft",
-    where: "src/brep/form.ts, build.ts, validate.ts",
+    where: "packages/core/src/brep/form.ts, build.ts, validate.ts",
   },
   {
     piece: "Surface identity and representation error",
@@ -426,27 +426,28 @@ const STATUS: { piece: string; state: State; where: string }[] = [
   {
     piece: "The exact NURBS split, and curve approximation",
     state: "Built",
-    where: "src/brep/nurbs.ts",
+    where: "packages/core/src/brep/nurbs.ts",
   },
   {
     piece: "BENTLEY_brep, the glTF extension",
     state: "Draft",
-    where: "src/brep/gltf.ts, BENTLEY_brep.md. Name and schema open",
+    where:
+      "packages/core/src/brep/gltf.ts, BENTLEY_brep.md. Name and schema open",
   },
   {
     piece: "SMLib in WebAssembly, and its conversion",
     state: "Built",
-    where: "scripts/smlibTools.mjs, src/brep/smlib.ts",
+    where: "scripts/smlibTools.mjs, packages/core/src/brep/smlib.ts",
   },
   {
     piece: "Open CASCADE in WebAssembly, and its conversion",
     state: "Built",
-    where: "scripts/occtTools.mjs, src/brep/occt.ts",
+    where: "scripts/occtTools.mjs, packages/core/src/brep/occt.ts",
   },
   {
     piece: "STEP import and export",
     state: "Built",
-    where: "src/brep/occt.ts. One reader issue is open",
+    where: "packages/core/src/brep/occt.ts. One reader issue is open",
   },
   {
     piece: "Kernels in Web Workers",
@@ -456,19 +457,19 @@ const STATUS: { piece: string; state: State; where: string }[] = [
   {
     piece: "A form's bounds, with no tessellation",
     state: "Built",
-    where: "src/brep/formBounds.ts",
+    where: "packages/core/src/brep/formBounds.ts",
   },
   {
     piece: "GeometryQueries, with mesh, B-rep and distance-field adapters",
     state: "Draft",
     where:
-      "src/geometry. The mesh adapter serves tileset rays and snaps; the B-rep adapter isn't behind a drawn B-rep yet",
+      "packages/core/src/geometry. The mesh adapter serves tileset rays and snaps; the B-rep adapter isn't behind a drawn B-rep yet",
   },
   {
     piece: "The B-rep adapter",
     state: "Draft",
     where:
-      "brepGeometry in src/geometry/brep.ts. Rays, closest points, segment distance, entities, bounds and display, answered from the form. Not wired to World.addBrep",
+      "brepGeometry in packages/core/src/geometry/brep.ts. Rays, closest points, segment distance, entities, bounds and display, answered from the form. Not wired to World.addBrep",
   },
   {
     piece: "Accuracy as terms that name their route",
@@ -539,8 +540,8 @@ interface GeometryAccuracy {
 export function Breps() {
   return (
     <Page
+      tab="breps"
       title="B-reps and geometry queries"
-      status="sketch"
       lede={
         <>
           How the engine holds, draws and queries exact CAD geometry: one render
@@ -584,9 +585,9 @@ export function Breps() {
       <Section title="The render form">
         <p>
           The engine defines its own B-rep form, <C>BrepForm</C> in{" "}
-          <C>src/brep/form.ts</C>: plain typed arrays, so it moves between
-          workers without copying and a host with its own kernel can write it
-          directly. Lengths are meters and angles are radians.
+          <C>packages/core/src/brep/form.ts</C>: plain typed arrays, so it moves
+          between workers without copying and a host with its own kernel can
+          write it directly. Lengths are meters and angles are radians.
         </p>
         <DataTable
           label="What the render form holds"
@@ -651,9 +652,9 @@ export function Breps() {
         <Written
           from={
             <>
-              <C>src/brep/form.ts</C>, <C>build.ts</C>, <C>validate.ts</C>,{" "}
-              <C>gltf.ts</C> and <C>BENTLEY_brep.md</C>, and the design note
-              docs/design/breps-and-geometry-queries.md
+              <C>packages/core/src/brep/form.ts</C>, <C>build.ts</C>,{" "}
+              <C>validate.ts</C>, <C>gltf.ts</C> and <C>BENTLEY_brep.md</C>, and
+              the design note docs/design/breps-and-geometry-queries.md
             </>
           }
           on="2026-11-11"
@@ -751,12 +752,12 @@ export function Breps() {
           <Cite id="usdBrep" />
           ). <C>scripts/smlib/bindings.cpp</C> is a small C layer over its API.
           It writes a b-rep as one flat record of numbers, and{" "}
-          <C>readSmlibExport</C> in <C>src/brep/smlib.ts</C> builds the form
-          from it. SMLib's threading code compiles only with a TBB flag its own
-          build doesn't set, so it runs on one thread and needs no cross-origin
-          isolation. It needs exceptions and a stack of at least 4 MB. Reading
-          USD itself needs OpenUSD, which isn't built for the browser, so
-          nothing reads USD here yet.
+          <C>readSmlibExport</C> in <C>packages/core/src/brep/smlib.ts</C>{" "}
+          builds the form from it. SMLib's threading code compiles only with a
+          TBB flag its own build doesn't set, so it runs on one thread and needs
+          no cross-origin isolation. It needs exceptions and a stack of at least
+          4 MB. Reading USD itself needs OpenUSD, which isn't built for the
+          browser, so nothing reads USD here yet.
         </p>
         <p>
           Its analytic surfaces arrive as B-splines, so every face converts to
@@ -975,9 +976,9 @@ export function Breps() {
           from={
             <>
               the design note docs/design/breps-and-geometry-queries.md (the CSG
-              spike), the code named above, <C>src/brep/faceDigest.ts</C>, the
-              commit that added the caches (<C>e397488591</C>), and timings run
-              for this page
+              spike), the code named above,{" "}
+              <C>packages/core/src/brep/faceDigest.ts</C>, the commit that added
+              the caches (<C>e397488591</C>), and timings run for this page
             </>
           }
           on="2026-11-12"
@@ -1050,9 +1051,9 @@ export function Breps() {
           interface for each object and never the split behind it. The B-rep
           adapter (
           <C>brepGeometry(form, {"{ matrix, origin, modelTolerance }"})</C> in{" "}
-          <C>src/geometry/brep.ts</C>, beside <C>meshGeometry</C> and{" "}
-          <C>sdfGeometry</C>) is built. It answers from the form, never from a
-          mesh, and callers don't choose how: the adapter picks a route per
+          <C>packages/core/src/geometry/brep.ts</C>, beside <C>meshGeometry</C>{" "}
+          and <C>sdfGeometry</C>) is built. It answers from the form, never from
+          a mesh, and callers don't choose how: the adapter picks a route per
           surface. A kernel or a server would be more routes, and aren't built.
         </p>
         <DataTable
@@ -1221,7 +1222,7 @@ export function Breps() {
               the design note docs/design/breps-and-geometry-queries.md and the
               geometry-interface brainstorm in the design note
               docs/design/geometry-through-placement-review.md, and{" "}
-              <C>src/geometry</C>
+              <C>packages/core/src/geometry</C>
             </>
           }
           on="2026-11-11"
@@ -1350,8 +1351,8 @@ export function Breps() {
           from={
             <>
               the design note docs/design/breps-and-geometry-queries.md,{" "}
-              <C>src/scene/world/brep.ts</C>, <C>patches.ts</C>,{" "}
-              <C>src/scene/engineReady.ts</C> and{" "}
+              <C>packages/core/src/scene/world/brep.ts</C>, <C>patches.ts</C>,{" "}
+              <C>packages/core/src/scene/engineReady.ts</C> and{" "}
               <C>test/engineReady.test.ts</C>
             </>
           }

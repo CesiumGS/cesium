@@ -28,8 +28,8 @@ const MEASURED = [
 export function Vector() {
   return (
     <Page
+      tab="vector"
       title="Vector rendering"
-      status="stub"
       lede={
         <>
           So far this means live points: tracks, vehicles and symbols, styled

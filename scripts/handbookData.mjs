@@ -19,6 +19,11 @@
 //             and the layouts' sizes, checked against handbook/src/pipeline.ts
 //   bench     bench/results (`node bench/run.mjs`, or BENCH_RESULTS_DIR) and
 //             handbook/baselines
+//   projects, pinnedRuns, tabs
+//             work/, the runs tagged `pinned` in Dyno's results store, and
+//             each tab's status, checked date and drift, from
+//             scripts/handbookContent.mjs (a plain module, so Dyno's Docs page
+//             can call it too)
 //
 // It also writes handbook/generated/reference.json, the API reference's data,
 // from scripts/apiReference.mjs (run alone, `node scripts/apiReference.mjs`
@@ -50,6 +55,7 @@ import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { verifiedDownload } from "./verifiedDownload.mjs";
 import { describeReference, writeReference } from "./apiReference.mjs";
+import { readHandbookContent } from "./handbookContent.mjs";
 import { pinned1x } from "../bench/suite/pinned1x.mjs";
 import {
   listTs as listPackageTs,
@@ -732,7 +738,9 @@ export function readBenchResults(root = repoRoot) {
     try {
       const run = JSON.parse(readFileSync(join(dir, name), "utf8"));
       if (run?.date && run.results) {
-        runs.push(run);
+        // The run's ID is its file's name, which is how Dyno's store names
+        // a run too, so a figure can be cited and found.
+        runs.push({ ...run, id: name.replace(/\.json$/, "") });
       }
     } catch {
       console.warn(`bench/results/${name}: not readable JSON, skipped`);
@@ -772,6 +780,7 @@ export function readBenchResults(root = repoRoot) {
         a.suites[suite] = {
           runs: (seen?.runs ?? 0) + 1,
           lastDate: run.date,
+          lastRun: run.id,
           rows: rows.length,
           ...verdicts(rows),
         };
@@ -1214,6 +1223,8 @@ export async function generate({ root = repoRoot, bundles = true } = {}) {
     counts: readCounts(root),
     history: readHistory(root),
     catalog: readCatalog(root),
+    // Project states, pinned runs and tab headers: scripts/handbookContent.mjs.
+    ...readHandbookContent({ root }),
   };
   if (!data.bundles) {
     throw new Error("--no-bundles needs an earlier full run to keep from");

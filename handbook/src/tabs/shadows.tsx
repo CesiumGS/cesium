@@ -459,8 +459,8 @@ const COMPARE: [string, string, string][] = [
 export function Shadows() {
   return (
     <Page
+      tab="shadows"
       title="Shadows"
-      status="current"
       lede={
         <>
           One light casts: the sun, or at night the Moon. It casts into four
@@ -477,9 +477,9 @@ export function Shadows() {
         <Written
           from={
             <>
-              <C>src/render/view/shadowBlocks.ts</C>,{" "}
-              <C>src/scene/shadows.ts</C> and{" "}
-              <C>src/shaders/depthRange.slang</C>
+              <C>packages/core/src/render/view/shadowBlocks.ts</C>,{" "}
+              <C>packages/core/src/scene/shadows.ts</C> and{" "}
+              <C>packages/core/src/shaders/depthRange.slang</C>
             </>
           }
           on="2026-11-08"
@@ -512,7 +512,7 @@ export function Shadows() {
         <Figure caption="Each bar is one camera on one log scale, with the camera at the left end. Computed when this page was built, by the engine's own shadowRange and fitShadowCascades, for a 60° vertical view at 16:9.">
           <CascadeReach />
         </Figure>
-        <Generated from={<C>src/scene/shadows.ts</C>} />
+        <Generated from={<C>packages/core/src/scene/shadows.ts</C>} />
       </Section>
 
       <Section title="What each cascade draws">
@@ -563,9 +563,10 @@ export function Shadows() {
         <Written
           from={
             <>
-              <C>recordBundle</C> in <C>src/render/world/bundles.ts</C>, and{" "}
+              <C>recordBundle</C> in{" "}
+              <C>packages/core/src/render/world/bundles.ts</C>, and{" "}
               <C>shadowFs</C> and <C>shadowPlaceholderFs</C> in{" "}
-              <C>src/shaders/surface.slang</C>
+              <C>packages/core/src/shaders/surface.slang</C>
             </>
           }
           on="2026-11-08"
@@ -668,11 +669,11 @@ export function Shadows() {
         <Written
           from={
             <>
-              <C>src/streaming/Tileset3D.ts</C>,{" "}
-              <C>src/streaming/Budgeted.ts</C>,{" "}
-              <C>src/streaming/tileCurvilinearMap.ts</C>,{" "}
-              <C>src/scene/shadows.ts</C> and{" "}
-              <C>src/shaders/cullTables.slang</C>
+              <C>packages/core/src/streaming/Tileset3D.ts</C>,{" "}
+              <C>packages/core/src/streaming/Budgeted.ts</C>,{" "}
+              <C>packages/core/src/streaming/tileCurvilinearMap.ts</C>,{" "}
+              <C>packages/core/src/scene/shadows.ts</C> and{" "}
+              <C>packages/core/src/shaders/cullTables.slang</C>
             </>
           }
           on="2026-11-12"
@@ -760,7 +761,7 @@ export function Shadows() {
           from={
             <>
               <C>packages/engine/Source/Scene/ShadowMap.js</C> and{" "}
-              <C>src/scene/View.ts</C>
+              <C>packages/core/src/scene/View.ts</C>
             </>
           }
           on="2026-11-08"

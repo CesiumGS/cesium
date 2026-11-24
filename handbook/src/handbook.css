@@ -125,6 +125,14 @@ body {
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--stratakit-color-icon-neutral-secondary);
 }
+.drift {
+  margin: var(--stratakit-space-150, 6px) 0 0;
+  padding-inline-start: var(--stratakit-space-150, 6px);
+  border-inline-start: 3px solid var(--stratakit-color-icon-attention-base);
+  font-size: var(--stratakit-font-size-body-sm);
+  color: var(--stratakit-color-text-neutral-secondary);
+  max-inline-size: 68ch;
+}
 .lede {
   margin: var(--stratakit-space-400) 0 0;
   max-inline-size: 68ch;

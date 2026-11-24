@@ -380,8 +380,8 @@ n_u = clamp(ceil(ρ_u · u width), 1, 64)    n_v likewise`;
 export function Tessellation() {
   return (
     <Page
+      tab="tessellation"
       title="Tessellation"
-      status="current"
       lede={
         <>
           A b-rep is drawn by one GPU path for every face: span records diced
@@ -439,7 +439,8 @@ export function Tessellation() {
           from={
             <>
               the design note docs/design/breps-and-geometry-queries.md,{" "}
-              <C>src/scene/world/brep.ts</C> and <C>src/brep/tessellate.ts</C>
+              <C>packages/core/src/scene/world/brep.ts</C> and{" "}
+              <C>packages/core/src/brep/tessellate.ts</C>
             </>
           }
           on="2026-11-11"
@@ -526,7 +527,8 @@ export function Tessellation() {
         <Written
           from={
             <>
-              <C>src/brep/tessellate.ts</C>, <C>src/brep/bounds.ts</C>,{" "}
+              <C>packages/core/src/brep/tessellate.ts</C>,{" "}
+              <C>packages/core/src/brep/bounds.ts</C>,{" "}
               <C>test/brepTessellateBounds.test.ts</C> and the design note
               docs/design/breps-and-geometry-queries.md
             </>
@@ -576,7 +578,8 @@ export function Tessellation() {
         <Written
           from={
             <>
-              <C>src/brep/gpuPatches.ts</C>, <C>src/shaders/patch.slang</C> and{" "}
+              <C>packages/core/src/brep/gpuPatches.ts</C>,{" "}
+              <C>packages/core/src/shaders/patch.slang</C> and{" "}
               <C>test/brepGpuPatches.test.ts</C>
             </>
           }
@@ -687,8 +690,9 @@ export function Tessellation() {
         <Written
           from={
             <>
-              <C>src/shaders/dice.slang</C>, <C>src/brep/gpuPatches.ts</C>,{" "}
-              <C>src/scene/world/patches.ts</C> and{" "}
+              <C>packages/core/src/shaders/dice.slang</C>,{" "}
+              <C>packages/core/src/brep/gpuPatches.ts</C>,{" "}
+              <C>packages/core/src/scene/world/patches.ts</C> and{" "}
               <C>test/brepGpuPatches.test.ts</C>
             </>
           }
@@ -739,8 +743,9 @@ export function Tessellation() {
         <Written
           from={
             <>
-              <C>src/shaders/patch.slang</C>, <C>src/shaders/surface.slang</C>{" "}
-              and <C>test/patchLayout.test.ts</C>
+              <C>packages/core/src/shaders/patch.slang</C>,{" "}
+              <C>packages/core/src/shaders/surface.slang</C> and{" "}
+              <C>test/patchLayout.test.ts</C>
             </>
           }
           on="2026-11-11"
@@ -887,9 +892,11 @@ export function Tessellation() {
         <Written
           from={
             <>
-              <C>src/brep/gpuTrims.ts</C>, <C>src/shaders/coverage.slang</C>,{" "}
-              <C>src/shaders/surface.slang</C>, <C>test/brepGpuTrims.test.ts</C>{" "}
-              and the design note docs/design/breps-and-geometry-queries.md
+              <C>packages/core/src/brep/gpuTrims.ts</C>,{" "}
+              <C>packages/core/src/shaders/coverage.slang</C>,{" "}
+              <C>packages/core/src/shaders/surface.slang</C>,{" "}
+              <C>test/brepGpuTrims.test.ts</C> and the design note
+              docs/design/breps-and-geometry-queries.md
             </>
           }
           on="2026-11-11"
@@ -930,8 +937,8 @@ export function Tessellation() {
         <Written
           from={
             <>
-              <C>src/scene/world/patches.ts</C>, <C>src/shaders/patch.slang</C>{" "}
-              and the B-reps tab
+              <C>packages/core/src/scene/world/patches.ts</C>,{" "}
+              <C>packages/core/src/shaders/patch.slang</C> and the B-reps tab
             </>
           }
           on="2026-11-12"
@@ -963,7 +970,8 @@ export function Tessellation() {
             <>
               the design note docs/design/breps-and-geometry-queries.md (the
               brainstorm on modeling and render geometry),{" "}
-              <C>src/brep/gpuTrims.ts</C> and <C>src/brep/tessellate.ts</C>
+              <C>packages/core/src/brep/gpuTrims.ts</C> and{" "}
+              <C>packages/core/src/brep/tessellate.ts</C>
             </>
           }
           on="2026-11-11"

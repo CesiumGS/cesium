@@ -35,6 +35,8 @@ export interface LibraryEntry {
 export interface SuiteSummary {
   runs: number;
   lastDate: string;
+  /** The latest run's ID: its file's name in bench/results, without `.json`. */
+  lastRun: string;
   rows: number;
   pass: number;
   fail: number;
@@ -59,7 +61,45 @@ export interface AdapterResults {
     worst: number;
   };
 }
+export interface ProjectState {
+  id: string;
+  title: string;
+  total: number;
+  done: number;
+  inProgress: number;
+  planned: number;
+  proposed: number;
+  /** Built, Mostly built, First slices built, In progress or Planned. */
+  state: string;
+}
+export interface PinnedRun {
+  id: string;
+  /** The run's day, "2026-11-23"; null when its summary isn't in the store. */
+  date: string | null;
+  /** The day it was pinned. */
+  pinned: string | null;
+  purpose: string | null;
+  baseline: string | null;
+  candidate: string | null;
+  valid: number;
+  invalid: number;
+  /** The verdict in words, never the measured values. */
+  verdict: string;
+  why: string | null;
+}
+export interface TabHeader {
+  status: "current" | "sketch" | "stub";
+  /** The day the tab was last read against the code and the tracker. */
+  checked: string;
+  /** The day the tab's files changed only to follow a move of the code. */
+  pathsMoved: string | null;
+  /** The day a file of the tab last changed, when that is after `checked`. */
+  drift: string | null;
+}
 export interface HandbookData {
+  projects: Record<string, ProjectState>;
+  pinnedRuns: PinnedRun[];
+  tabs: Record<string, TabHeader>;
   meta: {
     generatedAt: string;
     commit: string;

@@ -1,4 +1,4 @@
-import type { Viewer } from "../../packages/ui/src/index.ts";
+import type { Viewer } from "@cesium/next/ui";
 declare const viewer: Viewer;
 // ---
 import { EARTH, Ellipsoid, fromDegrees, PointSource, vec3 } from "@cesium/next";

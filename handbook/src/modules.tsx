@@ -382,7 +382,7 @@ export function LoadStories() {
       imports: (
         <>
           <C>@cesium/next</C> and <C>/measure</C>, which brings <C>/frames</C>,{" "}
-          <C>/proj</C> and <C>/time</C>
+          <C>/crs</C> and <C>/time</C>
         </>
       ),
       startupKb: all?.loadKb ?? 0,

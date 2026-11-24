@@ -18,9 +18,7 @@ export function snippetText(file: string): string {
   const start = raw.indexOf("// ---\n");
   const from = start < 0 ? raw : raw.slice(start + "// ---\n".length);
   const end = from.indexOf("// --- end");
-  return (end < 0 ? from : from.slice(0, end))
-    .replaceAll("../../packages/ui/src/index.ts", "./widgets/index.ts")
-    .trim();
+  return (end < 0 ? from : from.slice(0, end)).trim();
 }
 
 export interface Task {

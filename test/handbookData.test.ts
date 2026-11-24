@@ -2,6 +2,8 @@
 // (handbook/DESIGN.md). These fail when one of them changes shape, so the
 // reader is updated rather than the page quietly going wrong.
 import {
+  existsSync,
+  globSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -25,6 +27,14 @@ import {
   readOneX,
   readSurface,
 } from "../scripts/handbookData.mjs";
+import {
+  frontMatter,
+  readPinnedRuns,
+  readProjects,
+  readTabHeaders,
+  stateWords,
+  verdictWords,
+} from "../scripts/handbookContent.mjs";
 import ts from "typescript";
 import { UrlTemplateImagery } from "../packages/core/src/globe/ImageryProvider.ts";
 import { API_ROWS } from "../handbook/src/apiMap.ts";
@@ -391,4 +401,155 @@ it("shows the catalog's shape and one scene, without its datasets", () => {
   expect(catalog.example.id).toBe("osm-philadelphia");
   expect(catalog.render.msaaSamples).toBeDefined();
   expect(JSON.stringify(catalog)).not.toMatch(/"asset"|"license"|\$comment/);
+});
+
+it("counts each project's state from its work items", () => {
+  expect(
+    frontMatter('---\nid: CS-1\ntitle: "A: b"\nneeds: [CS-2, CS-3]\n---\nx'),
+  ).toEqual({ id: "CS-1", title: "A: b", needs: ["CS-2", "CS-3"] });
+  expect(stateWords({ done: 0, inProgress: 0, total: 3 })).toBe("Planned");
+  expect(stateWords({ done: 1, inProgress: 0, total: 3 })).toBe(
+    "First slices built",
+  );
+  expect(stateWords({ done: 2, inProgress: 0, total: 3 })).toBe("Mostly built");
+  expect(stateWords({ done: 3, inProgress: 0, total: 3 })).toBe("Built");
+  const projects = readProjects();
+  // The projects the handbook names are in work/, and are not all "Planned":
+  // CS-8, CS-9 and CS-10 each have items merged.
+  for (const id of ["CS-8", "CS-9", "CS-10", "CS-12", "CS-16"]) {
+    expect(projects[id], id).toBeDefined();
+    expect(projects[id]!.total, id).toBeGreaterThan(0);
+  }
+  for (const id of ["CS-8", "CS-9", "CS-10"]) {
+    expect(projects[id]!.done, id).toBeGreaterThan(0);
+    expect(projects[id]!.state, id).not.toBe("Planned");
+  }
+});
+
+it("reads pinned runs from the results store with a verdict and no values", () => {
+  const dir = mkdtempSync(join(tmpdir(), "handbook-results-"));
+  try {
+    const run = (id: string) =>
+      writeFileSync(
+        join(dir, `${id}.summary.json`),
+        JSON.stringify({
+          id,
+          date: "2026-11-20T10:00:00.000Z",
+          purpose: "dev",
+          machine: "a-private-machine",
+          hardware: "A private GPU",
+          browser: "A browser 1.2.3",
+          baseline: "1.147.0",
+          candidate: "2.0@abc",
+          validity: { valid: 10, warning: 0, invalid: 0 },
+          tags: [],
+          scorecard: {
+            verdict: "pass",
+            primary: {
+              label: "CPU per frame",
+              geomean: 0.31,
+              better: 7,
+              worse: 0,
+              broken: [],
+            },
+            guardrails: [{ label: "Settle time", broken: [] }],
+          },
+        }),
+      );
+    run("2026-11-20T10-00-00-000Z-m");
+    run("2026-11-21T10-00-00-000Z-m");
+    // Only the first is pinned; the second names a run that isn't here.
+    writeFileSync(
+      join(dir, "pins.json"),
+      JSON.stringify({
+        version: 1,
+        pins: {
+          "2026-11-20T10-00-00-000Z-m": { pinned: "2026-11-22T08:00:00.000Z" },
+          "2026-11-19T10-00-00-000Z-m": { pinned: "2026-11-22T08:00:00.000Z" },
+        },
+      }),
+    );
+    const runs = readPinnedRuns({ env: { BENCH_RESULTS: dir } });
+    expect(runs.map((r: { id: string }) => r.id)).toEqual([
+      "2026-11-20T10-00-00-000Z-m",
+      "2026-11-19T10-00-00-000Z-m",
+    ]);
+    expect(runs[0].date).toBe("2026-11-20");
+    expect(runs[0].pinned).toBe("2026-11-22");
+    expect(runs[0].verdict).toBe(
+      "pass: CPU per frame improved in 7 scenes, worse in none (7 of its scenes moved clearly); no guardrail broken",
+    );
+    expect(runs[1].date).toBeNull();
+    expect(runs[1].verdict).toMatch(/not in this machine/);
+    // Nothing that carries a machine's details or a measured value.
+    expect(JSON.stringify(runs)).not.toMatch(/private|browser|0\.31|geomean/i);
+    expect(
+      readPinnedRuns({ env: { BENCH_RESULTS: join(dir, "none") } }),
+    ).toEqual([]);
+    expect(verdictWords(undefined)).toBe("No scorecard");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("gives every tab a header, and warns when a tab's files changed after its check", () => {
+  const main = readFileSync("handbook/src/main.tsx", "utf8");
+  const ids = [...main.matchAll(/\{ id: "([\w-]+)", label:/g)].map(
+    (m) => m[1]!,
+  );
+  expect(ids.length).toBeGreaterThan(20);
+  const tabs = readTabHeaders();
+  expect(Object.keys(tabs).sort()).toEqual([...ids].sort());
+  for (const id of ids) {
+    expect(tabs[id].checked, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  }
+  // A date long after every change: nothing has drifted. A date before the
+  // header's own: every tab changed since, so each says when.
+  expect(
+    readTabHeaders(undefined, new Date("2026-11-23T12:00:00")).overview,
+  ).toBeDefined();
+  for (const id of ids) {
+    const t = tabs[id];
+    if (t.drift !== null) {
+      expect(t.drift > t.checked, id).toBe(true);
+    }
+  }
+});
+
+it("names only paths that exist in the packages, and no old ones", () => {
+  const files = [
+    ...globSync("handbook/src/**/*.{ts,tsx}"),
+    ...globSync("handbook/snippets/*"),
+    "handbook/DESIGN.md",
+  ];
+  const missing: string[] = [];
+  const old: string[] = [];
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(
+      /(?<![\w./@-])packages\/(?:core|time|frames|crs|measure|ui|cesium)\/[\w./*-]*[\w*]/g,
+    )) {
+      const path = m[0];
+      const found = path.includes("*")
+        ? globSync(path).length > 0
+        : existsSync(path);
+      if (!found) {
+        missing.push(`${file}: ${path}`);
+      }
+    }
+    // The folders and entries the seven packages replaced (CS-835, CS-612).
+    // A guard test's title still names the old path, and the page quotes it as
+    // the test says it (the seam notes in handbook/src/pipeline.ts).
+    const quoted = text.replace(
+      /\b(?:only in|only by|written only by) src\/\S+/g,
+      "",
+    );
+    for (const m of quoted.matchAll(
+      /(?<![\w./@-])(src\/(?:frames|georeference|geometry|transforms?|scene|render|streaming|brep|query|shaders|globe|io|camera)\b[\w./*-]*|widgets\/[\w./]+|packages\/next\b[\w./-]*|`\/proj`|<C>\/proj<\/C>)/g,
+    )) {
+      old.push(`${file}: ${m[0]}`);
+    }
+  }
+  expect(missing).toEqual([]);
+  expect(old).toEqual([]);
 });

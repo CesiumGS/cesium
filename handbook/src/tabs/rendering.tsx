@@ -457,8 +457,8 @@ export function Rendering() {
   ];
   return (
     <Page
+      tab="rendering"
       title="Rendering"
-      status="sketch"
       lede={
         <>
           GPU-driven from the start. Draws live in tables mirrored to GPU
@@ -479,7 +479,7 @@ export function Rendering() {
           />
         </Figure>
         <Written
-          from="src/scene/Engine.ts, src/render/view and src/render/world, with the occlusion passes read on 2026-11-13"
+          from="packages/core/src/scene/Engine.ts, packages/core/src/render/view and packages/core/src/render/world, with the occlusion passes read on 2026-11-13"
           on="2026-11-13"
         />
       </Section>
@@ -707,8 +707,8 @@ export function Rendering() {
         <Generated
           from={
             <>
-              <C>src/render/generated/layouts.ts</C> and the constants named
-              above
+              <C>packages/core/src/render/generated/layouts.ts</C> and the
+              constants named above
             </>
           }
         />
@@ -852,8 +852,9 @@ export function Rendering() {
         <Written
           from={
             <>
-              <C>src/streaming/Tileset3D.ts</C>, <C>src/globe/terrainClip.ts</C>{" "}
-              and <C>src/shaders/surface.slang</C>
+              <C>packages/core/src/streaming/Tileset3D.ts</C>,{" "}
+              <C>packages/core/src/globe/terrainClip.ts</C> and{" "}
+              <C>packages/core/src/shaders/surface.slang</C>
             </>
           }
           on="2026-11-08"
@@ -893,15 +894,15 @@ export function Rendering() {
         </p>
         <p>
           Post stages can be written in Slang. A stage is a Slang file under{" "}
-          <C>src/shaders/stages/</C> that defines <C>postStage(PostInput)</C>.
-          <C>npm run shaders</C> compiles it offline to a WGSL unit with no
-          entry point and a layout (name, binding, offset) that{" "}
-          <C>createPostStage</C> checks against the stage's uniforms, textures
-          and reads. <C>PostInput</C> carries the mip level a pass writes, so
-          one compiled pass serves every level of a pyramid. The astrophoto
-          curve and the veil, with its seven passes, are the first stages
-          written this way. Their images match the WGSL versions' within 1/255,
-          and the curve's strength is a uniform.
+          <C>packages/core/src/shaders/stages/</C> that defines{" "}
+          <C>postStage(PostInput)</C>.<C>npm run shaders</C> compiles it offline
+          to a WGSL unit with no entry point and a layout (name, binding,
+          offset) that <C>createPostStage</C> checks against the stage's
+          uniforms, textures and reads. <C>PostInput</C> carries the mip level a
+          pass writes, so one compiled pass serves every level of a pyramid. The
+          astrophoto curve and the veil, with its seven passes, are the first
+          stages written this way. Their images match the WGSL versions' within
+          1/255, and the curve's strength is a uniform.
         </p>
         <p>
           The lens's spikes are no longer the engine's. The night-sky example
@@ -918,10 +919,11 @@ export function Rendering() {
         <Written
           from={
             <>
-              <C>src/scene/observer.ts</C>, <C>src/render/post</C>,{" "}
-              <C>src/atmosphere/starCells.ts</C> and{" "}
-              <C>widgets/observerPanel.ts</C>, and the post stages and the
-              night-sky example's own pass
+              <C>packages/core/src/scene/observer.ts</C>,{" "}
+              <C>packages/core/src/render/post</C>,{" "}
+              <C>packages/core/src/atmosphere/starCells.ts</C> and{" "}
+              <C>packages/ui/src/observerPanel.ts</C>, and the post stages and
+              the night-sky example's own pass
             </>
           }
           on="2026-11-13"

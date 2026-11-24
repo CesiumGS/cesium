@@ -96,8 +96,8 @@ export function Api() {
   const untiered = data.surface.tiers["-"] ?? 0;
   return (
     <Page
+      tab="api"
       title="Public API"
-      status="sketch"
       lede={
         <>
           {count(data.surface.total)} exports across{" "}
@@ -152,7 +152,10 @@ export function Api() {
           the region, and <C>remove()</C> ends it. Height captures follow{" "}
           <C>ground</C> too, whatever the opacity.
         </p>
-        <Written from={<C>src/globe/Globe.ts</C>} on="2026-11-08" />
+        <Written
+          from={<C>packages/core/src/globe/Globe.ts</C>}
+          on="2026-11-08"
+        />
       </Section>
 
       <Section title="Placing and deforming content">
@@ -188,9 +191,11 @@ export function Api() {
         <Written
           from={
             <>
-              <C>src/transform</C>, <C>src/transforms</C>,{" "}
-              <C>src/georeference</C>, <C>src/frames/curvilinearFrame.ts</C> and
-              the design note docs/design/transform-graph.md
+              <C>packages/core/src/transform</C>,{" "}
+              <C>packages/core/src/transforms</C>,{" "}
+              <C>packages/core/src/georeference</C>,{" "}
+              <C>packages/frames/src/curvilinearFrame.ts</C> and the design note
+              docs/design/transform-graph.md
             </>
           }
           on="2026-11-12"

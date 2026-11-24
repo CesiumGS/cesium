@@ -1,4 +1,4 @@
-import type { Viewer } from "../../packages/ui/src/index.ts";
+import type { Viewer } from "@cesium/next/ui";
 declare const viewer: Viewer;
 // ---
 import { FeatureStyle } from "@cesium/next";

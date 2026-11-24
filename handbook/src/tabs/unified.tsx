@@ -509,8 +509,8 @@ export function Unified() {
   const core = data.layers.core;
   return (
     <Page
+      tab="core"
       title="Inside the core"
-      status="sketch"
       lede={
         <>
           The core is four tiers: content that loads and decodes, a scene that

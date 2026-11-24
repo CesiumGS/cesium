@@ -206,9 +206,10 @@ const KINDS = [
   },
   {
     what: "Where its data is",
-    frame: "Ephemerides, Earth orientation, leap seconds: `src/frames/`",
+    frame:
+      "Ephemerides, Earth orientation, leap seconds: `packages/frames/src/`",
     placement:
-      "The content's declaration: its CRS, its site transform, its anchor: `src/georeference/` and `/proj`",
+      "The content's declaration: its CRS, its site transform, its anchor: `packages/core/src/georeference/` and `/crs`",
   },
   {
     what: "In the transform graph",
@@ -233,7 +234,7 @@ const CRS_ROUTES = [
       "A datum shift when it isn't the body's, then geographic to geocentric",
     edge: "Curvilinear, compiled",
     built:
-      "`geographicToGeocentric`. A datum shift or any PROJ operation is `reprojectionCurvilinearMap(operation)` from `/proj`, which is fitted",
+      "`geographicToGeocentric`. A datum shift or any PROJ operation is `reprojectionCurvilinearMap(operation)` from `/crs`, which is fitted",
   },
   {
     crs: "Projected (x, y, height in a 2D projection)",
@@ -248,7 +249,7 @@ const CRS_ROUTES = [
       "The vertical CRS's step to ellipsoidal height, then as projected or geographic",
     edge: "Curvilinear, compiled",
     built:
-      "The nodes above take ellipsoidal heights. Geoid models (`GeoidModel`) are in `/proj`",
+      "The nodes above take ellipsoidal heights. Geoid models (`GeoidModel`) are in `/crs`",
   },
   {
     crs: "Local, with `EXT_georeference`",
@@ -310,8 +311,8 @@ export function Georeferencing() {
   );
   return (
     <Page
+      tab="georeferencing"
       title="Georeferencing"
-      status="current"
       lede={
         <>
           Georeferencing places content on a body: it takes a model made in some
@@ -399,7 +400,7 @@ export function Georeferencing() {
         </ul>
         <p>
           The core never builds one. <C>readGeoreference</C> and{" "}
-          <C>georeferenceTileset</C> from <C>/proj</C> read a tileset&apos;s
+          <C>georeferenceTileset</C> from <C>/crs</C> read a tileset&apos;s
           declaration and set one, and an application may set its own. With the
           graph, the route <em>is</em> nodes, so what it says is also available
           through <C>pickIn</C>, <C>pointIn</C> and <C>measureIn</C> in any node
@@ -408,8 +409,8 @@ export function Georeferencing() {
         <Written
           from={
             <>
-              <C>src/georeference/georeference.ts</C> and the design note
-              docs/design/geometry-through-placement-review.md
+              <C>packages/core/src/georeference/georeference.ts</C> and the
+              design note docs/design/geometry-through-placement-review.md
             </>
           }
           on="2026-11-12"
@@ -482,8 +483,8 @@ export function Georeferencing() {
           from={
             <>
               the design note docs/design/geometry-through-placement-review.md,{" "}
-              <C>src/georeference/</C> and{" "}
-              <C>src/engineering/georeference.ts</C>
+              <C>packages/core/src/georeference/</C> and{" "}
+              <C>packages/crs/src/engineering/georeference.ts</C>
             </>
           }
           on="2026-11-12"
@@ -554,8 +555,9 @@ export function Georeferencing() {
         <Written
           from={
             <>
-              <C>TilesetOptions</C> in <C>src/streaming/tilesetTypes.ts</C>, the
-              commit that added <C>rootTransform</C>, and{" "}
+              <C>TilesetOptions</C> in{" "}
+              <C>packages/core/src/streaming/tilesetTypes.ts</C>, the commit
+              that added <C>rootTransform</C>, and{" "}
               <C>examples/transform-graph</C>
             </>
           }
@@ -600,7 +602,8 @@ export function Georeferencing() {
         <Written
           from={
             <>
-              <C>src/frames/frames.ts</C> and <C>src/frames/catalog.ts</C>
+              <C>packages/frames/src/frames.ts</C> and{" "}
+              <C>packages/frames/src/catalog.ts</C>
             </>
           }
           on="2026-11-08"

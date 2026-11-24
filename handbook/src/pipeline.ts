@@ -331,8 +331,14 @@ export const SEAMS: readonly SeamNote[] = [
     id: "S1",
     name: "Per-draw constants",
     code: [
-      { name: "DrawConstants", file: "src/render/drawConstants.ts" },
-      { name: "drawRecord", file: "src/shaders/cullTables.slang" },
+      {
+        name: "DrawConstants",
+        file: "packages/core/src/render/drawConstants.ts",
+      },
+      {
+        name: "drawRecord",
+        file: "packages/core/src/shaders/cullTables.slang",
+      },
     ],
     passes: ["shadows", "cull", "prepass", "opaque", "translucent"],
     today: "A 160-byte record per draw in a table mirrored to the GPU.",
@@ -356,8 +362,14 @@ export const SEAMS: readonly SeamNote[] = [
     id: "S2",
     name: "Draw arguments",
     code: [
-      { name: "DrawArguments", file: "src/render/drawArguments.ts" },
-      { name: "argumentSlot", file: "src/shaders/cullTables.slang" },
+      {
+        name: "DrawArguments",
+        file: "packages/core/src/render/drawArguments.ts",
+      },
+      {
+        name: "argumentSlot",
+        file: "packages/core/src/shaders/cullTables.slang",
+      },
     ],
     passes: ["shadows", "cull", "prepass", "opaque", "translucent"],
     today: "One indirect draw per batch, its items bound as a vertex buffer.",
@@ -379,7 +391,9 @@ export const SEAMS: readonly SeamNote[] = [
   {
     id: "S3",
     name: "Geometry submission",
-    code: [{ name: "drawBatch", file: "src/render/drawArguments.ts" }],
+    code: [
+      { name: "drawBatch", file: "packages/core/src/render/drawArguments.ts" },
+    ],
     passes: ["prepass", "opaque", "translucent"],
     today: "Vertex and index buffers bound on one path only.",
     readyFor: "A mesh-shader backend replacing the compute-plus-indirect stage",
@@ -394,8 +408,11 @@ export const SEAMS: readonly SeamNote[] = [
     id: "S4",
     name: "Per-vertex placements",
     code: [
-      { name: "placementRow", file: "src/shaders/placement.slang" },
-      { name: "placements", file: "src/scene/placementTable.ts" },
+      {
+        name: "placementRow",
+        file: "packages/core/src/shaders/placement.slang",
+      },
+      { name: "placements", file: "packages/core/src/scene/placementTable.ts" },
       { name: "placementOf", file: "packages/frames/src/placementQuery.ts" },
     ],
     passes: ["shadows", "prepass", "opaque", "translucent"],
@@ -415,7 +432,12 @@ export const SEAMS: readonly SeamNote[] = [
   {
     id: "S5",
     name: "Bindless resources",
-    code: [{ name: "materialTexture", file: "src/shaders/surface.slang" }],
+    code: [
+      {
+        name: "materialTexture",
+        file: "packages/core/src/shaders/surface.slang",
+      },
+    ],
     passes: ["opaque", "translucent"],
     today: "A per-material bind group, baked into the bundle.",
     readyFor: "WebGPU resource tables",
@@ -430,8 +452,8 @@ export const SEAMS: readonly SeamNote[] = [
     id: "S6",
     name: "Ray queries",
     code: [
-      { name: "queries", file: "src/scene/Engine.ts" },
-      { name: "QueryHost", file: "src/query/queries.ts" },
+      { name: "queries", file: "packages/core/src/scene/Engine.ts" },
+      { name: "QueryHost", file: "packages/core/src/query/queries.ts" },
     ],
     passes: [],
     today:
@@ -453,10 +475,22 @@ export const SEAMS: readonly SeamNote[] = [
     id: "S7",
     name: "The linker's named boundaries",
     code: [
-      { name: "SURFACE_BOUNDARY", file: "src/shaders/link/boundary.ts" },
-      { name: "SURFACE_VERTEX_BOUNDARY", file: "src/shaders/link/boundary.ts" },
-      { name: "POINT_STYLE_BOUNDARY", file: "src/shaders/link/boundary.ts" },
-      { name: "POOL_STYLE_BOUNDARY", file: "src/shaders/link/boundary.ts" },
+      {
+        name: "SURFACE_BOUNDARY",
+        file: "packages/core/src/shaders/link/boundary.ts",
+      },
+      {
+        name: "SURFACE_VERTEX_BOUNDARY",
+        file: "packages/core/src/shaders/link/boundary.ts",
+      },
+      {
+        name: "POINT_STYLE_BOUNDARY",
+        file: "packages/core/src/shaders/link/boundary.ts",
+      },
+      {
+        name: "POOL_STYLE_BOUNDARY",
+        file: "packages/core/src/shaders/link/boundary.ts",
+      },
     ],
     passes: ["cull", "prepass", "opaque", "translucent"],
     today:
@@ -474,7 +508,10 @@ export const SEAMS: readonly SeamNote[] = [
     id: "S8",
     name: "Module boundaries a host can replace",
     code: [
-      { name: "FrameResolver", file: "src/camera/frameResolver.ts" },
+      {
+        name: "FrameResolver",
+        file: "packages/core/src/camera/frameResolver.ts",
+      },
       { name: "CoordinateService", file: "packages/frames/src/index.ts" },
       { name: "SnapService", file: "packages/crs/src/index.ts" },
     ],
@@ -493,8 +530,11 @@ export const SEAMS: readonly SeamNote[] = [
     id: "S9",
     name: "Acceleration-structure lifetime",
     code: [
-      { name: "acceleration", file: "src/scene/World.ts" },
-      { name: "AccelerationStructures", file: "src/streaming/acceleration.ts" },
+      { name: "acceleration", file: "packages/core/src/scene/World.ts" },
+      {
+        name: "AccelerationStructures",
+        file: "packages/core/src/streaming/acceleration.ts",
+      },
     ],
     passes: [],
     today:
@@ -580,7 +620,7 @@ export const DECISIONS: readonly DecisionNote[] = [
     insteadOf: "A flattened placement in every record (192 bytes then).",
     why: "With placements flattened into records, moving anything meant rewriting every one of its records. The record is 148 bytes used, padded to WGSL's 16-byte alignment.",
     source:
-      "The design note docs/design/transforms-and-instancing.md; src/render/layout.ts",
+      "The design note docs/design/transforms-and-instancing.md; packages/core/src/render/layout.ts",
     passes: ["cull"],
   },
   {

@@ -250,14 +250,14 @@ const MEASURED = [
       "From the Earth, within 16″ and 27 km, sampled daily over 2000 to 2050. In the Earth-fixed sky, with the analytic turn included, within 20.9″ and 36.5 km.",
     kind: "Accuracy, against the best reference the engine has.",
     where:
-      "src/frames/analytic.ts, test/data/frameCatalog.test.ts, the plan 5 spec",
+      "packages/frames/src/analytic.ts, test/data/frameCatalog.test.ts, the plan 5 spec",
   },
   {
     what: "The analytic ITRF against IAU 2006/2000A with the EOP",
     result:
       "Largest sample 14.49″ over the EOP table's observed rows, 2000 to 2026. It states 18″, a bound from its parts.",
     kind: "Accuracy, against the best reference the engine has.",
-    where: "src/frames/analytic.ts",
+    where: "packages/frames/src/analytic.ts",
   },
 ];
 
@@ -340,8 +340,8 @@ const OLD_NEW = [
 export function Precision() {
   return (
     <Page
+      tab="precision"
       title="Precision and accuracy"
-      status="current"
       lede={
         <>
           float32 can't represent an Earth-scale coordinate more finely than
@@ -483,8 +483,9 @@ export function Precision() {
         <ul>
           <li>
             <strong>Two evaluations, in numerical agreement:</strong> in Slang
-            for drawing, and in a float64 twin in <C>src/scene/placement.ts</C>{" "}
-            for picks, bounds and culling.
+            for drawing, and in a float64 twin in{" "}
+            <C>packages/core/src/scene/placement.ts</C> for picks, bounds and
+            culling.
           </li>
           <li>
             <strong>Its accuracy:</strong> a fitted operation states{" "}
@@ -682,8 +683,8 @@ export function Precision() {
         <Written
           from={
             <>
-              <C>src/frames/frameAccuracy.ts</C>, <C>analytic.ts</C> and{" "}
-              <C>pointAccuracy.ts</C>
+              <C>packages/frames/src/frameAccuracy.ts</C>, <C>analytic.ts</C>{" "}
+              and <C>pointAccuracy.ts</C>
             </>
           }
           on="2026-11-08"

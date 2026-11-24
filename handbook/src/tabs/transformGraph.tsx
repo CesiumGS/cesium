@@ -526,8 +526,8 @@ export function TransformGraph() {
   );
   return (
     <Page
+      tab="transform-graph"
       title="Transform graph"
-      status="current"
       lede={
         <>
           One tree of nodes places everything: content, cameras and lights. Each
@@ -607,7 +607,7 @@ export function TransformGraph() {
           generic built-ins).
         </p>
         <Written
-          from="the design note docs/design/transform-graph.md, and src/transform/graph.ts and route.ts"
+          from="the design note docs/design/transform-graph.md, and packages/core/src/transform/graph.ts and route.ts"
           on="2026-11-12"
         />
       </Sec>
@@ -745,8 +745,10 @@ export function TransformGraph() {
         <Written
           from={
             <>
-              <C>src/frames/curvilinearFrame.ts</C>, <C>src/transforms/</C>,{" "}
-              <C>src/georeference/</C>, <C>src/transform/parse.ts</C> and{" "}
+              <C>packages/frames/src/curvilinearFrame.ts</C>,{" "}
+              <C>packages/core/src/transforms/</C>,{" "}
+              <C>packages/core/src/georeference/</C>,{" "}
+              <C>packages/core/src/transform/parse.ts</C> and{" "}
               <C>api/surface.txt</C>
             </>
           }
@@ -899,10 +901,10 @@ export function TransformGraph() {
         <Written
           from={
             <>
-              <C>src/transform/compile.ts</C>, <C>residual.ts</C>,{" "}
-              <C>df64Wgsl.ts</C>, <C>src/scene/world/routes.ts</C>,{" "}
-              <C>src/scene/curvilinearFit.ts</C> and the commit messages of
-              tasks 2 to 4
+              <C>packages/core/src/transform/compile.ts</C>, <C>residual.ts</C>,{" "}
+              <C>df64Wgsl.ts</C>, <C>packages/core/src/scene/world/routes.ts</C>
+              , <C>packages/core/src/scene/curvilinearFit.ts</C> and the commit
+              messages of tasks 2 to 4
             </>
           }
           on="2026-11-12"
@@ -977,9 +979,9 @@ export function TransformGraph() {
         <Written
           from={
             <>
-              <C>src/transform/queries.ts</C>, <C>accuracy.ts</C>,{" "}
-              <C>src/frames/pickIn.ts</C>, <C>graphOfFrames.ts</C> and{" "}
-              <C>src/scene/world/nodeResolver.ts</C>
+              <C>packages/core/src/transform/queries.ts</C>, <C>accuracy.ts</C>,{" "}
+              <C>packages/frames/src/pickIn.ts</C>, <C>graphOfFrames.ts</C> and{" "}
+              <C>packages/core/src/scene/world/nodeResolver.ts</C>
             </>
           }
           on="2026-11-12"
@@ -1031,7 +1033,7 @@ export function TransformGraph() {
             <>
               the overall plan, sections 13.26 and 13.37,{" "}
               <C>examples/vertical-exaggeration</C> and{" "}
-              <C>src/scene/curvilinearAnchor.ts</C>
+              <C>packages/core/src/scene/curvilinearAnchor.ts</C>
             </>
           }
           on="2026-11-12"
@@ -1108,7 +1110,8 @@ export function TransformGraph() {
           from={
             <>
               the design note docs/design/transform-graph.md,{" "}
-              <C>src/scene/world/variants.ts</C> and <C>View.setParameter</C>
+              <C>packages/core/src/scene/world/variants.ts</C> and{" "}
+              <C>View.setParameter</C>
             </>
           }
           on="2026-11-12"
@@ -1199,10 +1202,11 @@ export function TransformGraph() {
         <Written
           from={
             <>
-              <C>src/scene/curvilinearBounds.ts</C>,{" "}
-              <C>src/streaming/tileCurvilinearMap.ts</C>,{" "}
-              <C>src/transform/taylorBounds.ts</C>, <C>curvature.ts</C> and the
-              design note docs/design/transform-graph.md, &quot;Queries through
+              <C>packages/core/src/scene/curvilinearBounds.ts</C>,{" "}
+              <C>packages/core/src/streaming/tileCurvilinearMap.ts</C>,{" "}
+              <C>packages/core/src/transform/taylorBounds.ts</C>,{" "}
+              <C>curvature.ts</C> and the design note
+              docs/design/transform-graph.md, &quot;Queries through
               routes&quot;; the 2026-11-13 notes in the transform graph plan and
               the design note docs/design/investigations-2026-11-13.md
             </>

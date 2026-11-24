@@ -659,8 +659,8 @@ const TESTS = [
 export function Clipping() {
   return (
     <Page
+      tab="clipping"
       title="Clipping"
-      status="current"
       lede={
         <>
           A section through a site cuts everything in it: terrain, a mesh
@@ -724,7 +724,7 @@ export function Clipping() {
         <CodeBlock language="ts" code={snippetText("clip.next.ts")} />
         <p>That snippet compiles against the real types.</p>
         <Written
-          from="the design note docs/design/geometry-through-placement-review.md, src/scene/world/clips.ts and nodeResolver.ts"
+          from="the design note docs/design/geometry-through-placement-review.md, packages/core/src/scene/world/clips.ts and nodeResolver.ts"
           on="2026-11-12"
         />
       </Section>
@@ -775,7 +775,7 @@ export function Clipping() {
           that is affine on neither side is curvilinear, and is cut as below.
         </p>
         <Written
-          from="src/scene/world/clips.ts (planClip), src/render/view/clipTable.ts, test/clips.test.ts and spikes/clips.ts"
+          from="packages/core/src/scene/world/clips.ts (planClip), packages/core/src/render/view/clipTable.ts, test/clips.test.ts and spikes/clips.ts"
           on="2026-11-11"
         />
       </Section>
@@ -824,7 +824,7 @@ export function Clipping() {
           what is wrong, when it is added.
         </p>
         <Written
-          from="src/scene/world/clips.ts and test/clips.test.ts"
+          from="packages/core/src/scene/world/clips.ts and test/clips.test.ts"
           on="2026-11-11"
         />
       </Section>
@@ -879,7 +879,7 @@ export function Clipping() {
           is around them, and would remove them too.
         </p>
         <Written
-          from="src/scene/world/clips.ts (ClipEffect), src/shaders/surface.slang, src/shaders/cesium.slang, test/clipEffects.test.ts and spikes/clipEffects.ts"
+          from="packages/core/src/scene/world/clips.ts (ClipEffect), packages/core/src/shaders/surface.slang, packages/core/src/shaders/cesium.slang, test/clipEffects.test.ts and spikes/clipEffects.ts"
           on="2026-11-12"
         />
       </Section>
@@ -907,7 +907,7 @@ export function Clipping() {
         />
         <TerrainTimings />
         <Written
-          from="spikes/clipEffectsBench.ts, src/globe/Globe.ts and the design note docs/design/geometry-through-placement-review.md"
+          from="spikes/clipEffectsBench.ts, packages/core/src/globe/Globe.ts and the design note docs/design/geometry-through-placement-review.md"
           on="2026-11-12"
         />
       </Section>
@@ -935,7 +935,7 @@ export function Clipping() {
           recorded yet.
         </p>
         <Written
-          from="src/shaders/surface.slang (clipsKeep) and test/clips.test.ts"
+          from="packages/core/src/shaders/surface.slang (clipsKeep) and test/clips.test.ts"
           on="2026-11-11"
         />
       </Section>
@@ -961,7 +961,7 @@ export function Clipping() {
           pass copies it into the shared buffer the clipped pipelines read.
         </p>
         <Written
-          from="src/scene/RenderContext.ts, src/render/world/bundles.ts and src/render/view/clipTable.ts"
+          from="packages/core/src/scene/RenderContext.ts, packages/core/src/render/world/bundles.ts and packages/core/src/render/view/clipTable.ts"
           on="2026-11-11"
         />
       </Section>
@@ -1024,7 +1024,7 @@ export function Clipping() {
           <li>A segment&apos;s distance counts only what is kept.</li>
         </ul>
         <Written
-          from="src/scene/world/clips.ts (clipFilter), src/scene/world/rays.ts, src/query/queries.ts, src/globe/terrainRay.ts, src/geometry/sdf.ts, src/geometry/query.ts and test/clips.test.ts, queryClips.test.ts"
+          from="packages/core/src/scene/world/clips.ts (clipFilter), packages/core/src/scene/world/rays.ts, packages/core/src/query/queries.ts, packages/core/src/globe/terrainRay.ts, packages/core/src/geometry/sdf.ts, packages/core/src/geometry/query.ts and test/clips.test.ts, queryClips.test.ts"
           on="2026-11-11"
         />
       </Section>
@@ -1069,7 +1069,7 @@ export function Clipping() {
           is uncut until its field lands.
         </p>
         <Written
-          from="src/scene/world/curvilinearClips.ts, src/scene/curvilinearFit.ts, src/shaders/placement.slang and test/curvilinearClips.test.ts"
+          from="packages/core/src/scene/world/curvilinearClips.ts, packages/core/src/scene/curvilinearFit.ts, packages/core/src/shaders/placement.slang and test/curvilinearClips.test.ts"
           on="2026-11-11"
         />
       </Section>
@@ -1246,7 +1246,7 @@ export function Clipping() {
           will say how a cap looks. Without a result the default stands.
         </p>
         <Written
-          from="src/brep/section*.ts, src/scene/world/caps.ts, capFaces.ts, meshCaps.ts and clips.ts (capPlanes), src/render/view/capPasses.ts and src/shaders/sectionCap.slang, with the tests below"
+          from="packages/core/src/brep/section*.ts, packages/core/src/scene/world/caps.ts, capFaces.ts, meshCaps.ts and clips.ts (capPlanes), packages/core/src/render/view/capPasses.ts and packages/core/src/shaders/sectionCap.slang, with the tests below"
           on="2026-11-12"
         />
       </Section>

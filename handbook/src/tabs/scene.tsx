@@ -320,8 +320,8 @@ function SceneMap() {
 export function Scene() {
   return (
     <Page
+      tab="scene"
       title="Scene representation"
-      status="current"
       lede={
         <>
           An engine holds worlds and views. A tileset is content, and a scene
@@ -350,10 +350,12 @@ export function Scene() {
         <Written
           from={
             <>
-              <C>src/scene/Engine.ts</C>, <C>src/scene/World.ts</C>,{" "}
-              <C>src/scene/world</C>, <C>src/scene/View.ts</C>,{" "}
-              <C>src/scene/SceneItem.ts</C> and{" "}
-              <C>src/streaming/Tileset3D.ts</C>
+              <C>packages/core/src/scene/Engine.ts</C>,{" "}
+              <C>packages/core/src/scene/World.ts</C>,{" "}
+              <C>packages/core/src/scene/world</C>,{" "}
+              <C>packages/core/src/scene/View.ts</C>,{" "}
+              <C>packages/core/src/scene/SceneItem.ts</C> and{" "}
+              <C>packages/core/src/streaming/Tileset3D.ts</C>
             </>
           }
           on="2026-11-09"
@@ -529,7 +531,7 @@ export function Scene() {
           </li>
         </ul>
         <Written
-          from="the overall plan, sections 13.25, 13.26 and 13.37, and src/scene/Engine.ts"
+          from="the overall plan, sections 13.25, 13.26 and 13.37, and packages/core/src/scene/Engine.ts"
           on="2026-11-12"
         />
       </Section>

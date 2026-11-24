@@ -52,7 +52,7 @@ const DECLARATIONS = [
     name: "BENTLEY_brep",
     what: "A B-rep beside a fallback mesh: surfaces, trims, edges and stable IDs as typed arrays. A client without it draws the fallback triangles.",
     state:
-      "Draft, in src/brep/BENTLEY_brep.md. Read by the loader. The model path doesn't draw it: a host gives the form to the provisional World.addBrep, which draws it on the GPU.",
+      "Draft, in packages/core/src/brep/BENTLEY_brep.md. Read by the loader. The model path doesn't draw it: a host gives the form to the provisional World.addBrep, which draws it on the GPU.",
   },
 ];
 
@@ -160,8 +160,8 @@ const WEBGPU: {
 export function Specs() {
   return (
     <Page
+      tab="specs"
       title="Spec extensions"
-      status="sketch"
       lede={
         <>
           What building this engine suggests changing upstream: in 3D Tiles and

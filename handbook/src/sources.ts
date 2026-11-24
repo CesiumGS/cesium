@@ -56,7 +56,7 @@ export const SOURCES = {
     title: "Web3D Survey: WebGPU",
     url: "https://web3dsurvey.com/webgpu",
     checked: "2026-11-13",
-    note: "The page was re-opened: 81.86% of reports had a working adapter. The 18.14% without is that figure subtracted from 100%, not one the page gives. It states no date or period. Platform and extension tables are from the CS-134 note.",
+    note: "The page was re-opened: 81.86% of reports had a working adapter. The 18.14% without is that figure subtracted from 100%, not one the page gives. It states no date or period. Platform and extension tables are from the CS-43 research note.",
   },
   firefox159: {
     short: "Firefox 159 notes",

@@ -20,28 +20,83 @@ const STATUS_TEXT: Record<Status, string> = {
   stub: "Stub: mostly to be written",
 };
 
+/**
+ * A tab's page. Its status, its "checked" date and a warning when its files
+ * changed after that date come from scripts/handbookContent.mjs, by the tab's
+ * id (`#/overview`), never from the tab itself.
+ */
 export function Page({
+  tab,
   title,
-  status,
   lede,
   children,
 }: {
+  tab: string;
   title: string;
-  status: Status;
   lede: ReactNode;
   children: ReactNode;
 }) {
+  const header = data.tabs[tab];
+  if (!header) {
+    throw new Error(`No header for the tab "${tab}" in handbookContent.mjs`);
+  }
   return (
     <article className="page">
       <header className="page-head">
         <h1 tabIndex={-1} id="page-title">
           {title}
         </h1>
-        <p className={`status status-${status}`}>{STATUS_TEXT[status]}</p>
+        <p className={`status status-${header.status}`}>
+          <span>
+            {STATUS_TEXT[header.status]}, checked {day(header.checked)}
+            {header.pathsMoved
+              ? `; its paths were updated ${day(header.pathsMoved)} for the move to seven packages`
+              : ""}
+          </span>
+        </p>
+        {header.drift ? (
+          <p className="drift" role="note">
+            This tab&apos;s files changed on {day(header.drift)}, after it was
+            last checked. Read it against the code before relying on it.
+          </p>
+        ) : null}
         <p className="lede">{lede}</p>
       </header>
       {children}
     </article>
+  );
+}
+
+/**
+ * Several projects' states, one line each, with the project's name and ID.
+ * Counted from work/ like `ProjectState`.
+ */
+export function ProjectList({ ids }: { ids: string[] }) {
+  return (
+    <>
+      {ids.map((id) => (
+        <div key={id}>
+          {data.projects[id]?.title ?? id} ({id}): <ProjectState id={id} />
+        </div>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Where a project stands, counted from its work items in work/ when the page
+ * was built: "Built", "Mostly built", "First slices built" or "Planned", with
+ * the count.
+ */
+export function ProjectState({ id }: { id: string }) {
+  const p = data.projects[id];
+  if (!p) {
+    throw new Error(`No project ${id} in work/`);
+  }
+  return (
+    <>
+      {p.state} ({p.done} of {p.total} items done)
+    </>
   );
 }
 

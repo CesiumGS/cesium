@@ -7,11 +7,15 @@ engine suites' latest results from `bench/results` beside them.
 On the RTX machine:
 
 ```sh
-node bench/run.mjs baseline alloc hitch instances lod selection
-node bench/suite/cli.mjs run --tier full --note "RTX baseline"
+npx @cesium/dyno status
+npx @cesium/dyno lab baseline alloc hitch instances lod selection
+npx @cesium/dyno measure start suite --tier full --caller <you>
 ```
 
-Copy the catalog run's results file here, then run `npm run handbook`.
+Pin the catalog run with `npx @cesium/dyno pin <run-id>`. The Benchmarks tab
+lists pinned runs from Dyno's results store by run ID, date and verdict in
+words, with no measured values, so there is nothing to copy here. Then run
+`npm run handbook`.
 
 The first baseline should also settle what the tab summarizes from these files
 (per-scene verdicts, say), because their schema (`bench/suite/schema.ts`) is

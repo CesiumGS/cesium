@@ -421,8 +421,8 @@ export function Selection() {
   const parity = reference?.selection;
   return (
     <Page
+      tab="selection"
       title="Tile selection"
-      status="sketch"
       lede={
         <>
           Each tick, for each view, the engine decides which tiles to draw and
@@ -883,8 +883,9 @@ export function Selection() {
         <Written
           from={
             <>
-              <C>src/streaming/</C>, <C>src/globe/</C> and the transform graph
-              plan's task 5 and per-view routes notes
+              <C>packages/core/src/streaming/</C>,{" "}
+              <C>packages/core/src/globe/</C> and the transform graph plan's
+              task 5 and per-view routes notes
             </>
           }
           on="2026-11-12"
