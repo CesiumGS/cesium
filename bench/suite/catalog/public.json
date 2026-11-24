@@ -714,11 +714,20 @@
     },
     {
       "id": "uncapped-orbit",
-      "title": "Cold cache, vsync off: frame time is the frame's real cost",
+      "title": "Cold cache, vsync off: the frame interval is how often the page submits, not a frame's cost",
       "motionSeconds": 15,
       "settleTimeoutSeconds": 90,
       "cache": "cold",
       "vsync": false
+    },
+    {
+      "id": "paced-orbit",
+      "title": "Cold cache, vsync off, GPU-paced: each tick waits for the GPU, so the frame interval is a frame's whole cost",
+      "motionSeconds": 15,
+      "settleTimeoutSeconds": 90,
+      "cache": "cold",
+      "vsync": false,
+      "pace": "gpu"
     },
     {
       "id": "cold-start",
@@ -831,8 +840,8 @@
     },
     {
       "id": "full",
-      "title": "Milestones and overnight: every scene, both orbits",
-      "scenarios": ["cold-orbit", "uncapped-orbit"],
+      "title": "Milestones and overnight: every scene, every orbit",
+      "scenarios": ["cold-orbit", "uncapped-orbit", "paced-orbit"],
       "reps": 3,
       "motionQuality": true,
       "allScenes": true

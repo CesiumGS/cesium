@@ -4,6 +4,7 @@ import annotations from "../bench/suite/annotations.json";
 import { detectAlerts } from "../bench/suite/changepoints.mjs";
 import {
   GPU_TIMER,
+  WEBGL_GPU_TIMER,
   currentGpuTimer,
   currentGpuTimerSummary,
 } from "../bench/suite/gpuTimer.mjs";
@@ -89,6 +90,17 @@ describe("the GPU timer's version in benchmark results", () => {
     expect(old!.metrics.frameP50).toBeDefined();
     expect(now!.metrics.gpuP50!.median).toBe(11);
     expect(now!.gpuTimer).toBe(2);
+  });
+
+  it("keeps 1.x's WebGL timer as current, its own series, in runs and summaries", () => {
+    const r = results([run("1.147.0", 30, WEBGL_GPU_TIMER), run("2.0", 11, 2)]);
+    expect(currentGpuTimer(r)).toBe(r);
+    const [legacy, next] = cells(summarizeRun(r));
+    expect(legacy!.metrics.gpuP50!.median).toBe(30);
+    expect(legacy!.gpuTimer).toBe(WEBGL_GPU_TIMER);
+    expect(next!.gpuTimer).toBe(2);
+    const stored = { scenes: [{ ...legacy! }] };
+    expect(currentGpuTimerSummary(stored)).toBe(stored);
   });
 
   it("drops gpuP50 from a summary stored before timer versions", () => {

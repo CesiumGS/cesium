@@ -192,10 +192,18 @@ export interface Scenario {
   /** "cold": fresh browser context; "warm": the same scene loaded again in the same page. */
   cache: "cold" | "warm";
   /**
-   * false: no vsync or frame-rate limit (Chromium flags), so frame time
-   * measures the frame's cost instead of the display's refresh.
+   * false: no vsync or frame-rate limit (Chromium flags). The frame
+   * interval is then how often the page submits a frame, not what one
+   * costs: requestAnimationFrame doesn't wait for the GPU
+   * (FRAME_TIMING.md).
    */
   vsync?: boolean;
+  /**
+   * "gpu": each tick of the motion waits for the GPU to finish the frame
+   * before the next (GPU-paced), so the frame interval is a frame's whole
+   * cost, measured the same way for both engines (FRAME_TIMING.md).
+   */
+  pace?: "gpu";
 }
 
 /**
@@ -389,13 +397,29 @@ export interface RunMetrics {
   /** Main-thread time inside the engine's frame call, ms (median, p95). */
   cpuP50?: number;
   cpuP95?: number;
-  /** GPU time per frame, ms (median), where the engine exposes it. */
-  gpuP50?: number;
   /**
-   * The GPU timer that measured `gpuP50` (src/gpu/GpuTimer.ts `version`;
-   * gpuTimer.mjs): absent, 1 (passes summed); 2, overlap counted once.
+   * GPU time per frame, ms: the median of the measured frames in the
+   * motion, each counted once (FRAME_TIMING.md). 2.0: timestamp queries;
+   * 1.x: WebGL 2's TIME_ELAPSED query. Before CS-1152, 2.0's was the
+   * smoothed value read every tick.
+   */
+  gpuP50?: number;
+  /** How many measured frames `gpuP50` is the median of. */
+  gpuSamples?: number;
+  /**
+   * The GPU timer that measured `gpuP50` (gpuTimer.mjs): absent, 1
+   * (2.0, passes summed); 2 (2.0, overlap counted once;
+   * src/gpu/GpuTimer.ts `version`); 101 (1.x, WebGL 2's TIME_ELAPSED
+   * query around the frame).
    */
   gpuTimer?: number;
+  /** The scenario's pacing ("gpu": GPU-paced, `Scenario.pace`). */
+  pace?: "gpu";
+  /**
+   * GPU-paced only: from the frame call's return to the GPU finished,
+   * ms (median). With `cpuP50` it makes up the frame interval.
+   */
+  gpuWaitP50?: number;
   /**
    * How uploads were paced (src/scene/uploadPacing.ts
    * `UPLOAD_PACING_VERSION`): absent, 1, per tick; 2, by elapsed time.

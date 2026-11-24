@@ -39,6 +39,13 @@
       "short": "GPU timer 2: overlap counted once",
       "text": "2.0's GPU time per frame counts passes that overlap once (the union of their intervals; GpuTimer version 2, 62a56785d4). Before, each pass's interval was summed: on a GPU whose passes overlap (an Apple tiler) that read several passes too many (36 ms for 11 with translucency on). Results record gpuTimer; an older timer's gpuP50 is kept apart as gpuSummedP50 and never compared, so gpuP50 starts here. Not measured on nvidia-lovelace, where independent passes may also overlap.",
       "metrics": ["gpuP50"]
+    },
+    {
+      "date": "2026-11-24T00:00:00Z",
+      "kind": "method",
+      "short": "GPU per frame: each measured frame once; 1.x measured",
+      "text": "GPU time per frame is the median of the measured frames in the motion, each counted once (CS-1152, bench/suite/FRAME_TIMING.md). Before, 2.0's was its smoothed value read every tick, so in an uncapped orbit, where the queue backs up and few results come back, it held a value from before the motion. 1.x now records GPU time too, from WebGL 2's TIME_ELAPSED query (timer 101, its own series). The motion also starts with the GPU idle, and a GPU-paced orbit joins the full tier.",
+      "metrics": ["gpuP50"]
     }
   ]
 }

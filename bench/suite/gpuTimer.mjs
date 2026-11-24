@@ -10,8 +10,20 @@
 // series that starts at the first run of the current timer (the
 // annotation in annotations.json marks it), and a ratio to a baseline of
 // another timer is not taken.
+//
+// 1.x's GPU time (CS-1152) comes from its own timer, WebGL 2's
+// TIME_ELAPSED query around the frame (bench/suite/frameTiming.ts,
+// FRAME_TIMING.md): version 101, current beside 2.0's, so neither
+// engine's history moves.
 
 export const GPU_TIMER = 2;
+
+/** 1.x's GPU timer: WebGL 2's TIME_ELAPSED query (frameTiming.ts `WebGlFrameTimer.version`). */
+export const WEBGL_GPU_TIMER = 101;
+
+/** Whether a timer version is a current one (2.0's or 1.x's). */
+export const isCurrentGpuTimer = (version) =>
+  version === GPU_TIMER || version === WEBGL_GPU_TIMER;
 
 /** The metrics the timer measures, and where an older timer's go. */
 export const GPU_METRICS = { gpuP50: "gpuSummedP50" };
@@ -27,7 +39,7 @@ export function currentGpuTimer(results) {
   let changed = false;
   const runs = (results?.runs ?? []).map((run) => {
     const m = run.metrics;
-    if (!m || gpuTimerOf(m) === GPU_TIMER) {
+    if (!m || isCurrentGpuTimer(gpuTimerOf(m))) {
       return run;
     }
     const moved = Object.keys(GPU_METRICS).filter((k) => m[k] !== undefined);
@@ -54,7 +66,7 @@ export function currentGpuTimer(results) {
 export function currentGpuTimerSummary(summary) {
   let changed = false;
   const scenes = (summary?.scenes ?? []).map((cell) => {
-    if (cell.gpuTimer === GPU_TIMER || !cell.metrics) {
+    if (isCurrentGpuTimer(cell.gpuTimer) || !cell.metrics) {
       return cell;
     }
     const moved = Object.keys(GPU_METRICS).filter(

@@ -53,14 +53,18 @@ const METRICS = [
   ["devices", "WebGPU devices created", "", 1],
   ["pipelines", "pipelines made before the first frame", "", 1],
   ["settleMs", "settled", "s", 1000],
-  ["frameP50", "frame p50", "ms", 1],
-  ["frameP95", "frame p95", "ms", 1],
+  // requestAnimationFrame to requestAnimationFrame, the same for both
+  // engines; what it measures depends on the scenario (FRAME_TIMING.md).
+  ["frameP50", "frame interval p50", "ms", 1],
+  ["frameP95", "frame interval p95", "ms", 1],
   ["over33", "frames > 2 vsyncs", "", 1],
   ["over100", "hitches > 100 ms", "", 1],
   ["frameP999", "frame p99.9", "ms", 1],
   ["frameStdDev", "frame time std. dev.", "ms", 1],
   ["cpuP50", "CPU / frame p50", "ms", 1],
   ["gpuP50", "GPU / frame p50", "ms", 1],
+  // GPU-paced: the frame call's return to the GPU done.
+  ["gpuWaitP50", "GPU wait / frame p50, GPU-paced", "ms", 1],
   ["longFrames", "long frames", "", 1],
   ["resettleMs", "re-settled after motion", "s", 1000],
   ["requests", "requests", "", 1],
@@ -542,9 +546,14 @@ const HEADLINES = [
   ["settleMs", "Time to settle", "loading the view until nothing is pending"],
   ["cpuP50", "CPU per frame", "main-thread time in the engine, median frame"],
   [
+    "gpuP50",
+    "GPU per frame",
+    "GPU timer queries around the frame, median measured frame",
+  ],
+  [
     "frameP95",
-    "Frame time p95",
-    "while orbiting; vsync-bound at 60 Hz unless uncapped",
+    "Frame interval p95",
+    "between animation frames while orbiting: with vsync, whole refreshes; uncapped, how often the page submits, not a frame's cost; GPU-paced, a frame's whole cost",
   ],
   ["bytes", "Bytes downloaded", "content from servers, whole run"],
   ["heapBytes", "JS heap", "after the run and a full GC, with workers"],
@@ -872,10 +881,12 @@ ${cpu.length ? chart("CPU speed (% of nominal)", "%", cpu, 1) + chart("CPU utili
       verdict: sceneVerdict,
       reasons: [...warnings, ...notes.filter(differs)],
     });
-    // Diagnosis along the camera path: frame time when uncapped (the
-    // frame's real cost), else CPU per frame (frame time is vsync-bound).
+    // Diagnosis along the camera path: the frame interval when GPU-paced
+    // (a frame's whole cost), else CPU per frame (with vsync the interval
+    // is vsync-bound; uncapped, it is how often the page submits, since
+    // requestAnimationFrame doesn't wait for the GPU: FRAME_TIMING.md).
     const color = (c) => configColor(configs, c);
-    const pathMetric = run.vsync === false ? "frame" : "cpu";
+    const pathMetric = run.pace === "gpu" ? "frame" : "cpu";
     const profiles = pathProfiles(
       group.runs,
       configs,
@@ -1094,6 +1105,10 @@ export function summarizeRun(results) {
       verdicts: [],
     };
     cells[key].verdicts.push(run.validity?.verdict ?? "valid");
+    // The timer behind its gpuP50 (2.0's or 1.x's; gpuTimer.mjs).
+    if (run.metrics.gpuP50 !== undefined) {
+      cells[key].gpuTimer ??= run.metrics.gpuTimer;
+    }
     // The catalog's metrics, then the development metrics (example
     // scenes: per tileset, host class and pass, by key).
     const keys = new Set([
@@ -1150,7 +1165,7 @@ export function summarizeRun(results) {
     ...(c.group ? { group: c.group } : {}),
     config: c.config,
     warnings: c.verdicts.filter((v) => v !== "valid").length,
-    ...(c.values.gpuP50 ? { gpuTimer: GPU_TIMER } : {}),
+    ...(c.values.gpuP50 ? { gpuTimer: c.gpuTimer ?? GPU_TIMER } : {}),
     metrics: Object.fromEntries(
       Object.entries(c.values).map(([k, v]) => [
         k,

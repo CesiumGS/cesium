@@ -20,6 +20,7 @@ import { catalog, geomean, metricInfo, short, type Summary } from "../data.ts";
 import type { Budget } from "../schema.ts";
 import { formatChange, Page, Section, useRuns } from "./common.tsx";
 import { Machines } from "./Machines.tsx";
+import { PerFrame } from "./PerFrame.tsx";
 import {
   Change,
   dateOf,
@@ -462,6 +463,8 @@ export function Overview() {
         geometric mean across scenes.
       </Typography>
 
+      <PerFrame latest={latest} />
+
       <div className="res-columns">
         <Section
           title="Budgets"
@@ -574,7 +577,7 @@ export function Overview() {
               <TableCell>Verdict</TableCell>
               <TableCell align="right">CPU per frame</TableCell>
               <TableCell align="right">Time to settle</TableCell>
-              <TableCell align="right">Frame p95</TableCell>
+              <TableCell align="right">Frame interval p95</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

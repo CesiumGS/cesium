@@ -1203,9 +1203,11 @@ async function run() {
     args: browserArgs,
   });
   // Uncapped scenarios ("vsync": false) run in a second browser without
-  // vsync or a frame-rate limit, so frame time is the frame's real cost
-  // (vsync hides everything under 16.7 ms) and 1.x's GPU-bound cost shows
-  // even without GPU timer queries.
+  // vsync or a frame-rate limit, so vsync hides nothing under 16.7 ms.
+  // requestAnimationFrame doesn't wait for the GPU, so there the frame
+  // interval is how often the page submits; the GPU-paced scenario
+  // ("pace": "gpu", in the same browser) waits for it each tick, so its
+  // interval is a frame's whole cost (FRAME_TIMING.md).
   const uncappedArgs = ["--disable-gpu-vsync", "--disable-frame-rate-limit"];
   let uncapped;
   const browserFor = async (scenario) => {
@@ -1556,6 +1558,7 @@ async function run() {
             motionSeconds:
               result.metrics.motionSeconds ?? spec.scenario.motionSeconds,
             vsync: spec.scenario.vsync !== false,
+            ...(spec.scenario.pace ? { pace: spec.scenario.pace } : {}),
             config: config.id,
             engine: config.engine,
             rep,

@@ -243,8 +243,8 @@ export function FirstRun() {
           </div>
           <Typography variant="body-sm" color="textSecondary" render={<p />}>
             Drop <code>--scenes</code> to run the whole catalog (about an hour);
-            add <code>--scenarios uncapped-orbit</code> to measure frame rates
-            above the display's.
+            add <code>--scenarios paced-orbit</code> to measure what a frame
+            costs, the GPU included, above the display's refresh rate.
           </Typography>
         </Step>
         <Step title="Reload to see the results">

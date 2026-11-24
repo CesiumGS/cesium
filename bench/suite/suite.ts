@@ -17,6 +17,12 @@ import {
 } from "../../packages/core/src/index.ts";
 import { volumeFromJson } from "../../packages/core/src/streaming/volumes.ts";
 import { GpuTimer } from "../../packages/core/src/gpu/GpuTimer.ts";
+import {
+  fenceDone,
+  pollUntil,
+  promiseDone,
+  WebGlFrameTimer,
+} from "./frameTiming.ts";
 import { UPLOAD_PACING_VERSION } from "../../packages/core/src/scene/uploadPacing.ts";
 import { OCCLUSION_FEEDBACK_VERSION } from "../../packages/core/src/streaming/occlusion.ts";
 import {
@@ -421,9 +427,22 @@ export interface Adapter {
   startOnDemand?(): void;
   /** With `startOnDemand`: its main-thread ms per frame and frames so far. */
   onDemandStats?(): { cpuMs: number; frames: number };
+  /** Smoothed GPU time per frame, ms, for looking (the explorer, the charts). */
   gpuMs(): number | undefined;
-  /** The version of the timer behind `gpuMs` (`RunMetrics.gpuTimer`). */
+  /**
+   * The GPU time of measured frames, unsmoothed: how many have arrived
+   * and the latest one's ms (2.0: timestamp queries; 1.x: WebGL 2's
+   * TIME_ELAPSED query; FRAME_TIMING.md). A caller counts each new one
+   * once, for `gpuP50`.
+   */
+  gpuSample?(): { samples: number; ms: number };
+  /** The version of the timer behind `gpuSample` (`RunMetrics.gpuTimer`). */
   gpuTimer?(): number;
+  /**
+   * A check that holds once the GPU has finished everything submitted so
+   * far (the GPU-paced scenario, polled once a task by `pollUntil`).
+   */
+  gpuDone?(): () => boolean;
   /** The upload pacing version (`RunMetrics.uploadPacing`). */
   uploadPacing?(): number;
   /** The occlusion feedback version, absent when it is off (`RunMetrics.occlusionFeedback`). */
@@ -805,8 +824,17 @@ export class NextAdapter implements Adapter {
     return Number.isFinite(ms) ? ms : undefined;
   }
 
+  gpuSample(): { samples: number; ms: number } {
+    const { samples, ms } = this.engine.gpuSample;
+    return { samples, ms };
+  }
+
   gpuTimer(): number {
     return GpuTimer.version;
+  }
+
+  gpuDone(): () => boolean {
+    return promiseDone(this.engine.gpu.device.queue.onSubmittedWorkDone());
   }
 
   uploadPacing(): number {
@@ -1243,7 +1271,10 @@ export class LegacyAdapter implements Adapter {
     if (this.globeVolumes) {
       this.updateGlobeVolumes(this.globeVolumes);
     }
+    this.timer ??= new WebGlFrameTimer(this.gl);
+    this.timer.begin();
     this.viewer.render();
+    this.timer.end();
     const end = performance.now();
     const load = this.load;
     if (load.firstContentAt === undefined && this.contentDrawn()) {
@@ -1259,8 +1290,34 @@ export class LegacyAdapter implements Adapter {
     return end - t;
   }
 
+  /** 1.x's WebGL 2 context. */
+  private get gl(): WebGL2RenderingContext {
+    return this.viewer.scene.context._gl;
+  }
+
+  /** GPU time per frame (FRAME_TIMING.md), made with the first frame. */
+  private timer?: WebGlFrameTimer;
+
   gpuMs(): number | undefined {
-    return undefined; // WebGL timer queries are off in Chromium by default
+    this.timer?.poll();
+    const ms = this.timer?.smoothedMs;
+    return ms !== undefined && Number.isFinite(ms) ? ms : undefined;
+  }
+
+  gpuSample(): { samples: number; ms: number } {
+    this.timer?.poll();
+    return {
+      samples: this.timer?.samples ?? 0,
+      ms: this.timer?.ms ?? Number.NaN,
+    };
+  }
+
+  gpuTimer(): number {
+    return WebGlFrameTimer.version;
+  }
+
+  gpuDone(): () => boolean {
+    return fenceDone(this.gl);
   }
 
   settled(): boolean {
@@ -1469,6 +1526,7 @@ export class LegacyAdapter implements Adapter {
   }
 
   destroy(): void {
+    this.timer?.destroy();
     this.viewer.destroy();
   }
 }
@@ -1493,6 +1551,13 @@ try {
 
 const animationFrame = () =>
   new Promise<number>((resolve) => requestAnimationFrame(resolve));
+
+/**
+ * The longest the suite waits for the GPU to finish (before the motion,
+ * and each tick of the GPU-paced scenario), ms: past it the run fails
+ * rather than hangs.
+ */
+const GPU_WAIT_LIMIT_MS = 60_000;
 
 const quantile = (values: number[], q: number) => {
   if (values.length === 0) {
@@ -1770,14 +1835,28 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
     if (duration > 0) {
       const intervals: number[] = [];
       const cpu: number[] = [];
+      // Each measured frame's own GPU time, once (FRAME_TIMING.md).
       const gpu: number[] = [];
+      // GPU-paced: from the frame call's return to the GPU done.
+      const gpuWait: number[] = [];
+      const paced = spec.scenario.pace === "gpu";
+      if (paced && !adapter.gpuDone) {
+        throw new Error("this engine can't wait for its GPU (GPU-paced)");
+      }
       const motion: Array<[number, number, number, number | null]> = [];
       if (pose.seconds !== undefined) {
         metrics.motionSeconds = pose.seconds;
       }
       const sun = followsSun(spec);
+      // The motion starts with the GPU idle, and counts GPU samples from
+      // its own frames: none of the settle's still queued (an uncapped
+      // settle can leave seconds of them).
+      if (adapter.gpuDone) {
+        await pollUntil(adapter.gpuDone(), GPU_WAIT_LIMIT_MS);
+      }
       const motionStart = performance.now();
       let last = await animationFrame();
+      let gpuSeen = adapter.gpuSample?.().samples ?? 0;
       for (;;) {
         const now = await animationFrame();
         const progress = (performance.now() - motionStart) / duration;
@@ -1791,10 +1870,23 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
         adapter.setCamera(pose(progress));
         const cpuMs = adapter.frame();
         cpu.push(cpuMs);
-        const g = adapter.gpuMs();
-        if (g !== undefined) {
-          gpu.push(g);
+        if (paced) {
+          const from = performance.now();
+          if (!(await pollUntil(adapter.gpuDone!(), GPU_WAIT_LIMIT_MS))) {
+            throw new Error(
+              `the GPU didn't finish a frame in ${GPU_WAIT_LIMIT_MS / 1000} s (GPU-paced)`,
+            );
+          }
+          gpuWait.push(performance.now() - from);
         }
+        const sample = adapter.gpuSample?.();
+        if (sample && sample.samples !== gpuSeen) {
+          gpuSeen = sample.samples;
+          if (Number.isFinite(sample.ms)) {
+            gpu.push(sample.ms);
+          }
+        }
+        const g = adapter.gpuMs();
         motion.push([
           round((now - motionStart) / 1000),
           round(now - last),
@@ -1846,6 +1938,11 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
       metrics.cpuP50 = quantile(cpu, 0.5);
       metrics.cpuP95 = quantile(cpu, 0.95);
       metrics.gpuP50 = quantile(gpu, 0.5);
+      metrics.gpuSamples = gpu.length;
+      if (paced) {
+        metrics.pace = "gpu";
+        metrics.gpuWaitP50 = quantile(gpuWait, 0.5);
+      }
       if (adapter.uploadPacing) {
         metrics.uploadPacing = adapter.uploadPacing();
       }

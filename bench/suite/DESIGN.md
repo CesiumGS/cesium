@@ -91,6 +91,19 @@ Never "baseline" alone: say "baseline run", "baseline and candidate" or
 "approved image". Pages that still call a run's result its verdict
 change as the harness's pages land.
 
+## The Overview's per-frame table (CS-1152)
+
+Below the headline tiles, "Per frame, both engines" shows the numbers the
+tiles' ratios come from: CPU per frame, GPU per frame and the frame
+interval p95, baseline and candidate side by side, in milliseconds, for
+one orbit of the latest run. A scenario menu picks the orbit; it opens
+on the GPU-paced one, whose frame interval is a frame's whole cost for
+both engines, and remembers the viewer's pick. Under the table, a short
+list says how each number is measured and what the frame interval means
+in the orbit shown (FRAME_TIMING.md). "Frame interval", never "frame
+time", wherever Dyno names `frameP95`. On a narrow screen the table
+scrolls in its own box, which takes keyboard focus.
+
 ## A scene's page
 
 One page per scene (`/scenes/$scene`), top to bottom: the scene live in

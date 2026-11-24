@@ -26,8 +26,12 @@ export const HEADLINES: ReadonlyArray<{
   noun?: string;
 }> = [
   { key: "cpuP50", label: "CPU per frame" },
+  { key: "gpuP50", label: "GPU per frame" },
   { key: "settleMs", label: "Time to settle" },
-  { key: "frameP95", label: "Frame p95" },
+  // requestAnimationFrame to requestAnimationFrame: what it measures
+  // depends on the scenario (FRAME_TIMING.md; the Overview's per-frame
+  // table says which).
+  { key: "frameP95", label: "Frame interval p95" },
   { key: "bytes", label: "Data downloaded", noun: "data" },
   { key: "heapBytes", label: "JS heap", noun: "memory" },
   { key: "bufferBytes", label: "Buffers", noun: "memory" },

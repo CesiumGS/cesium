@@ -108,6 +108,42 @@
 .res-tiles-note {
   margin: var(--stratakit-space-200) 0 var(--stratakit-space-800);
 }
+/* The Overview's per-frame table (views/PerFrame.tsx): it scrolls inside
+   its own box on a narrow screen, never the page. */
+.res-perframe {
+  overflow-x: auto;
+  margin-bottom: var(--stratakit-space-300);
+  border: 1px solid var(--stratakit-color-border-neutral-muted);
+  border-radius: var(--stratakit-radius-md);
+}
+.res-perframe:focus-visible {
+  outline: 2px solid var(--stratakit-color-border-accent-strong);
+  outline-offset: 2px;
+}
+.res-perframe th[scope="row"] {
+  text-align: start;
+  min-width: 14ch;
+}
+.res-perframe .res-perframe-group {
+  border-inline-start: 1px solid var(--stratakit-color-border-neutral-muted);
+}
+.res-perframe-notes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--stratakit-space-100) var(--stratakit-space-300);
+  margin: 0 0 var(--stratakit-space-800);
+}
+.res-perframe-notes dd {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .res-perframe-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .res-perframe-notes dd {
+    margin-bottom: var(--stratakit-space-200);
+  }
+}
 .res-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
