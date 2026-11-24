@@ -1,4 +1,13 @@
-import { count, data, day, size, libraryEntry } from "../data.ts";
+import type { ReactNode } from "react";
+import {
+  count,
+  data,
+  day,
+  size,
+  libraryEntry,
+  referenceAdapter,
+} from "../data.ts";
+import { drawScaling, ms, num } from "./benchmarks.tsx";
 import { Costs } from "../costs.tsx";
 import { GoalList } from "../goals.tsx";
 import { Reel } from "../reel.tsx";
@@ -8,11 +17,18 @@ import {
   DataTable,
   Generated,
   Page,
+  ProjectList,
+  ProjectState,
   Section,
   Written,
 } from "../parts.tsx";
 
-const MILESTONES = [
+/**
+ * What each row says by hand has a date under the table. A row's "state" that
+ * is a project's is counted from work/ (scripts/handbookContent.mjs), so it
+ * can't fall behind the tracker.
+ */
+const MILESTONES: { work: string; what: string; state: ReactNode }[] = [
   {
     work: "M0 to M4",
     what: "Foundations and spikes, GPU-driven glTF, unified streaming and 3D Tiles, the globe, visual parity",
@@ -39,6 +55,12 @@ const MILESTONES = [
     state: "Built; its review items go to the API review",
   },
   {
+    work: "Plan 5b",
+    what: "The frames library: two-vector reference frames, rig presets, piecewise reference frames, accuracy composed beyond first order, rays through the reference frames, bulk work, and a time formatter",
+    state:
+      "Built, except what CS-239 and CS-240 carry forward. Each task is checked against the code under the table",
+  },
+  {
     work: "The transform graph",
     what: "One tree of frames whose edges are affine or curvilinear: vertical exaggeration, projections, bends and lenses as nodes that content sits under. A route compiles to one GPU function with df64 center constants; picks, measurements, accuracy and clips go through it; views take their own parameters or routes",
     state: "Built (tasks 1 to 8), with a gallery example; follow-ups open",
@@ -52,19 +74,23 @@ const MILESTONES = [
   {
     work: "Core IR (the design note docs/design/core-ir.md)",
     what: "One small typed IR on KHR_interactivity's vocabulary for styles, transforms and materials, with a CPU evaluator, differentiation and bounds, and emitters for WGSL and GLSL ES. WGSL becomes a front end, not the contract",
-    state:
-      "Decided, planned (CS-48 to CS-63, reviewed) and spiked; not in the engine",
+    state: (
+      <>
+        <ProjectState id="CS-10" />. The core, the JSON format, the passes and
+        both emitters are in the engine, and the transform graph's functions
+        compile through it. Styles and the front ends are not on it yet
+      </>
+    ),
   },
   {
     work: "Threads, jobs, renderers and engine profiles (the design note docs/design/investigations-2026-11-13.md)",
     what: "The engine on either thread behind one API, a job scheduler, loading as refinement, a renderer behind each view with support reports, and a profile system where the app owns the look and the engine owns fidelity",
-    state:
-      "Planned and reviewed. Built: the job system's first slice and the refinement chip in the curvilinear map examples",
+    state: <ProjectList ids={["CS-8", "CS-9", "CS-12", "CS-13", "CS-15"]} />,
   },
   {
-    work: "Transitions, refinement, streaming robustness, the worker-mode façade, live MaterialX editing (projects CS-11, CS-13, CS-14, CS-15 and CS-16)",
-    what: "Nothing pops when a level of detail changes, one model of an image still improving, deadlines and retries for every fetch with 1.x's request options, one API with the engine on either thread, and an editable MaterialX gallery example",
-    state: "Reviewed; not built",
+    work: "Transitions, streaming robustness, live MaterialX editing",
+    what: "Nothing pops when a level of detail changes, deadlines and retries for every fetch with 1.x's request options, and an editable MaterialX gallery example",
+    state: <ProjectList ids={["CS-14", "CS-16", "CS-11"]} />,
   },
   {
     work: "B-reps, GPU tessellation and CSG",
@@ -77,9 +103,9 @@ const MILESTONES = [
     state: "Built",
   },
   {
-    work: "Plans 5b onwards and the public API review (CS-102), rebased",
-    what: "The frames library, a second body, controllers and animation (5c and 5d rewritten against the transform graph), the physical sky per body, design space, the Artemis II replay, and the API review, which also removes placement modes and renames the declared extensions to 3D Tiles 2.0's",
-    state: "Planned",
+    work: "Plans 5c onwards and the public API review (CS-102), rebased",
+    what: "A second body, controllers and animation (5c and 5d rewritten against the transform graph), the physical sky per body, design space, the Artemis II replay, and the API review, which also removes placement modes and renames the declared extensions to 3D Tiles 2.0's",
+    state: <ProjectList ids={["CS-188"]} />,
   },
   {
     work: "A shared IR and styling",
@@ -93,6 +119,163 @@ const MILESTONES = [
   },
 ];
 
+/** Plan 5b's tasks, each read against the code (2026-11-23). */
+const PLAN_5B: { task: string; state: ReactNode; where: ReactNode }[] = [
+  {
+    task: "1. The accuracy baseline and explicit timeouts",
+    state: "Built",
+    where: (
+      <>
+        <C>test/data/accuracyBaseline.test.ts</C> and{" "}
+        <C>test/fixtures/frames/accuracyBaseline.json</C>
+      </>
+    ),
+  },
+  {
+    task: "2. Two-vector reference frames, freezing, angular velocity",
+    state: (
+      <>
+        Built. Two angular-velocity cases miss the plan's tolerance and stay as
+        known misses in the data test; CS-240 carries them
+      </>
+    ),
+    where: (
+      <>
+        <C>packages/frames/src/twoVector.ts</C>,{" "}
+        <C>packages/frames/src/motion.ts</C>, <C>test/twoVector.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "3. Rig presets, and a held rig that says why",
+    state: "Built",
+    where: (
+      <>
+        <C>packages/frames/src/presets.ts</C> (<C>rigPreset</C>) and{" "}
+        <C>CameraLayer.held</C> in{" "}
+        <C>packages/core/src/camera/CameraLayer.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "4. The accuracy composer beyond first order",
+    state: "Built",
+    where: (
+      <>
+        <C>packages/frames/src/covariance.ts</C>,{" "}
+        <C>packages/frames/src/frameAccuracy.ts</C>,{" "}
+        <C>packages/frames/src/pointAccuracy.ts</C>,{" "}
+        <C>test/accuracyComposer.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "5. Every term stated; accuracyOf and the explorer's walk on the composer",
+    state: (
+      <>
+        Half built. The edges state every term. <C>accuracyOf</C> and the
+        explorer's walk are not rebuilt on <C>separationAccuracy</C>, which
+        needs a pass of its own (CS-239)
+      </>
+    ),
+    where: <C>packages/measure/src/accuracy.ts</C>,
+  },
+  {
+    task: "6. Piecewise reference frames",
+    state: "Built",
+    where: (
+      <>
+        <C>packages/frames/src/piecewise.ts</C>, <C>test/piecewise.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "7. Rays through the frame tree, body and impostor targets",
+    state: (
+      <>
+        Built. A standing query taking its revision from the resolver's routes
+        remains (CS-240)
+      </>
+    ),
+    where: (
+      <>
+        <C>packages/core/src/query/frameRays.ts</C>,{" "}
+        <C>packages/core/src/query/ellipsoidBackend.ts</C>,{" "}
+        <C>test/frameRays.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "8. Rays against a tileset's retained geometry",
+    state: (
+      <>
+        Built. Culling by the tiles&apos; bounding volumes, and the terrain band
+        near the poles, remain (CS-240)
+      </>
+    ),
+    where: (
+      <>
+        <C>packages/core/src/query/geometryBackend.ts</C>,{" "}
+        <C>test/geometryRays.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "9. Bulk work, sliced under the tick budget",
+    state: "Built",
+    where: (
+      <>
+        <C>packages/core/src/core/bulk.ts</C>,{" "}
+        <C>packages/frames/src/bulk.ts</C>, <C>test/bulk.test.ts</C>,{" "}
+        <C>test/framesBulk.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "10. measureSpan as bulk work, one light-time solve, PROJ batches",
+    state: "Built",
+    where: (
+      <>
+        <C>packages/measure/src/measure.ts</C> (<C>measureSpan</C>), the
+        light-time solve in <C>packages/measure/src/accuracy.ts</C>, and{" "}
+        <C>toBodyFixedBatch</C> in{" "}
+        <C>packages/crs/src/engineering/EngineeringFrame.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "11. A time formatter in the time library",
+    state: "Built",
+    where: (
+      <>
+        <C>packages/time/src/format.ts</C>, <C>test/timeFormat.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "12. The time controls on the formatter",
+    state: "Built",
+    where: (
+      <>
+        <C>zoneOf</C> in <C>packages/ui/src/timeControls.ts</C>,{" "}
+        <C>test/timeControlsFormat.test.ts</C>
+      </>
+    ),
+  },
+  {
+    task: "13. Docs, the plan note, the final gates",
+    state: (
+      <>The plan note is written. The gates were not re-run for this check</>
+    ),
+    where: (
+      <>
+        <C>docs/design/bodies-frames-and-engineering-coordinates.md</C>, "Frames
+        5b results"
+      </>
+    ),
+  },
+];
+
 const CLONE =
   "git clone --branch cesium-2.0-webgpu-poc https://github.com/CesiumGS/cesium.git";
 
@@ -101,22 +284,70 @@ pnpm install
 npm run setup
 npm run dev`;
 
+/** The newest run of a suite on the reference machine, cited by ID and date. */
+function NumbersSoFar() {
+  const reference = referenceAdapter();
+  const baseline = reference?.suites.baseline;
+  const groups = reference ? drawScaling(reference) : [];
+  const most = groups[groups.length - 1];
+  const oldCpu = num(most?.old, "cpu/frame ms");
+  const nextCpu = num(most?.next, "cpu/frame ms");
+  return (
+    <ul>
+      {reference &&
+      baseline &&
+      most &&
+      oldCpu !== undefined &&
+      nextCpu !== undefined ? (
+        <li>
+          At {count(most.draws)} draws, main-thread CPU per tick was{" "}
+          {ms(oldCpu)} in 1.x and {ms(nextCpu)} in 2.0 (these timings have 0.1
+          ms resolution). Baseline suite, run <C>{baseline.lastRun}</C>,{" "}
+          {day(baseline.lastDate)}, on {reference.adapter}. The run predates
+          plan 5a and the transform graph.
+        </li>
+      ) : null}
+      {data.pinnedRuns.length > 0 ? (
+        data.pinnedRuns.map((r) => (
+          <li key={r.id}>
+            Pinned run <C>{r.id}</C>
+            {r.date ? `, ${day(r.date)}` : ""}: {r.verdict}.
+          </li>
+        ))
+      ) : (
+        <li>
+          No run is pinned in Dyno&apos;s results store yet, so no figure here
+          comes from it. The <a href="#/benchmarks">Benchmarks</a> tab lists
+          pinned runs by ID and date when there are any.
+        </li>
+      )}
+      <li>
+        The history notes under <C>docs/history/</C> record larger gains against
+        1.x across the scene catalog, and for moving points. Those runs were not
+        kept with IDs and predate plan 5a and the transform graph, so this page
+        doesn&apos;t repeat their figures. New baselines will replace them.
+      </li>
+    </ul>
+  );
+}
+
 export function Overview() {
   const core = libraryEntry("core");
   return (
     <Page
+      tab="overview"
       title="A WebGPU engine for CesiumJS 2.0"
-      status="current"
       lede={
         <>
-          Cesium 2.0 is a clean-slate, WebGPU-only engine. It is built as an
-          embeddable rendering core: small at its center, with time, reference
-          frames, coordinates and measurement as optional modules, and seams
-          where a host application can supply its own services. Where content
-          sits in a tree of transforms decides how it is placed, reprojected or
-          deformed, and the core compiles that tree for the GPU. It is a proof
-          of concept today (version {data.meta.version}), and its public API is
-          still open to change.
+          Cesium 2.0 is a clean-slate engine, WebGPU first: a WebGL 2 renderer
+          is planned, with its seam built. It is built as an embeddable
+          rendering core, in seven packages: small at its center, with time,
+          reference frames, coordinates, measurement and widgets as optional
+          packages, and seams where a host application can supply its own
+          services. Where content sits in a tree of transforms decides how it is
+          placed, reprojected or deformed, and the core compiles that tree for
+          the GPU. It is a proof of concept today (version {data.meta.version}),
+          and its public API is still open to change.
         </>
       }
     >
@@ -140,7 +371,9 @@ export function Overview() {
         <p>
           You only need <C>setup</C> once per machine. It fetches the tools and
           checks the pinned CesiumJS 1.x that <C>pnpm install</C> put in place.
-          When the server is up, open{" "}
+          The branch no longer holds 1.x&apos;s source (CS-611): the pinned
+          CesiumJS 1.x is a dev dependency, <C>cesium-1x</C>, which Dyno and the
+          parity suites load. When the server is up, open{" "}
           <a href="http://127.0.0.1:5190">http://127.0.0.1:5190</a>.
         </p>
         <p>
@@ -170,11 +403,12 @@ export function Overview() {
           engines, run <a href="#/dyno">Dyno</a>.
         </p>
         <p className="provenance">
-          Run from a file on disk in Chrome 156 and Edge 157 on an Apple M2. It
-          can't start yet in WebKit 27.2: its shader compiler rejects one of the
-          engine's kernels. Firefox 157 offered no GPU adapter on that machine.
-          Where it can't run, you see pictures of each chapter and a note saying
-          why.
+          The team's own test, written down on 8 Nov 2026 and not repeated for
+          this page: run from a file on disk in Chrome 156 and Edge 157 on an
+          Apple M2. It can't start yet in WebKit 27.2: its shader compiler
+          rejects one of the engine's kernels. Firefox 157 offered no GPU
+          adapter on that machine. Where it can't run, you see pictures of each
+          chapter and a note saying why.
         </p>
       </Section>
 
@@ -251,8 +485,10 @@ export function Overview() {
 
       <Section title="Where it stands">
         <p>
-          The package has {count(data.surface.total)} public exports across{" "}
-          {data.surface.entries.length} entry points,{" "}
+          The umbrella package re-exports {count(data.surface.total)} public
+          names across {data.surface.entries.length} entry points, from seven
+          packages (<C>core</C>, <C>time</C>, <C>frames</C>, <C>crs</C>,{" "}
+          <C>measure</C>, <C>ui</C> and the umbrella itself),{" "}
           {count(data.counts.testFiles)} test files, and{" "}
           {count(data.counts.slangFiles)} Slang shader modules. Its core loads
           at {size(core?.loadKb)} ({size(core?.loadGzipKb)} gzipped). A
@@ -276,30 +512,39 @@ export function Overview() {
           ]}
           rows={MILESTONES}
         />
+        <p className="provenance">
+          Where a state is a project's, it is counted from the work items in{" "}
+          <C>work/</C> when this page is built, so it can't fall behind the
+          tracker.
+        </p>
         <Written
-          from="the overall plan (sections 13.26, 13.33, 13.37, 13.38, 13.41 and 13.42), the transform graph plan, the engine profiles plan and git"
-          on="2026-11-13"
+          from="the overall plan (sections 13.26, 13.33, 13.37, 13.38, 13.41 and 13.42), the transform graph plan, the engine profiles plan, the work items and git"
+          on="2026-11-23"
+        />
+        <h3>Plan 5b, task by task</h3>
+        <p>
+          The frames library has 13 tasks. Each is checked here against the code
+          and its tests, as of the date below. The plan's own results note is
+          the section "Frames 5b results" of{" "}
+          <C>docs/design/bodies-frames-and-engineering-coordinates.md</C>.
+        </p>
+        <DataTable
+          label="Plan 5b's tasks against the code"
+          columns={[
+            { head: "Task", cell: (r) => r.task },
+            { head: "State", cell: (r) => r.state },
+            { head: "In the code", cell: (r) => r.where },
+          ]}
+          rows={PLAN_5B}
+        />
+        <Written
+          from="docs/superpowers/plans/2026-11-07-frames-5b-frames-library.md, read against the files named in each row"
+          on="2026-11-23"
         />
       </Section>
 
       <Section title="What the numbers say so far">
-        <ul>
-          <li>
-            Across the benchmark catalog against 1.x, at plan revision r38: time
-            to settle 26% lower and main-thread CPU 73% lower. That run failed
-            two guardrails, later fixed, and the rerun of those scenes passes.
-          </li>
-          <li>
-            100,000 moving points hold 60 fps at 1.0 ms of CPU and 3.7 ms of GPU
-            per tick in the full viewer, on an NVIDIA RTX laptop GPU. 1,000,000
-            hold 60 fps at 13.1 ms of GPU.
-          </li>
-          <li>
-            These were measured before plan 5a and the transform graph. New
-            baselines on the RTX machine will replace them; the Benchmarks tab
-            has their place.
-          </li>
-        </ul>
+        <NumbersSoFar />
       </Section>
 
       <Section title="How to read this handbook">

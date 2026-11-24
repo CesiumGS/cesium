@@ -236,7 +236,7 @@ const goals = (): readonly Goal[] => [
         "built",
         "The Moon in the sky, with its phase, libration and map, and reference frames that reach it.",
       ],
-      ["partly", "Render space, anchors and the camera chain (plan 5a)."],
+      ["built", "Render space, anchors and the camera chain (plan 5a)."],
       [
         "planned",
         <>
@@ -274,9 +274,12 @@ const goals = (): readonly Goal[] => [
     today: [
       [
         "built",
-        `${data.surface.entries.length} entry points. A boundary test fails on an import that breaks the dependency rule, and each host seam is an interface.`,
+        `Seven packages with ${data.surface.entries.length} entry points on the umbrella. A boundary test fails on an import that breaks the dependency rule, and each host seam is an interface.`,
       ],
-      ["partly", "The widgets' own entry point is under way, and not merged."],
+      [
+        "built",
+        "The widgets are the ui package, with its own entry point, @cesium/next/ui.",
+      ],
     ],
     tab: "architecture",
     tabLabel: "System architecture",
