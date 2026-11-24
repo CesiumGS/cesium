@@ -3,7 +3,7 @@ export const TOKEN_KEY: string;
 export const KEYCHAIN_SERVICE: string;
 export const HIDDEN: string;
 
-export type HeadlessTokenSource = "env.local" | "saved" | "keychain" | "none";
+export type HeadlessTokenSource = "env" | "saved" | "keychain" | "none";
 
 export interface HeadlessToken {
   token: string | undefined;
@@ -11,7 +11,17 @@ export interface HeadlessToken {
   note: string;
 }
 
-export function envLocalToken(root: string): string | undefined;
+type Env = Record<string, string | undefined>;
+
+export const ENV_FILES: string[];
+export function parseEnv(text: string): Record<string, string>;
+export function envFileToken(
+  root: string,
+  env?: Env,
+): { token: string | undefined; from: string | undefined };
+export function envLocalToken(root: string, env?: Env): string | undefined;
+export function copyEnvWithoutToken(from: string, to: string): void;
+export function needsTokenMessage(ids: string[], rest?: string): string;
 
 export function keychainToken(
   service?: string,
@@ -28,12 +38,25 @@ export function keychainToken(
 export function headlessToken(
   root: string,
   options?: {
-    env?: Record<string, string | undefined>;
+    env?: Env;
+    needed?: boolean;
     saved?: () => string | undefined;
     keychain?: () => string | undefined;
     platform?: string;
   },
 ): HeadlessToken;
+
+export function runIon(
+  root: string,
+  options?: Parameters<typeof headlessToken>[1],
+): HeadlessToken & { redact: (text: string) => string };
+
+export function markHeadlessServers(env?: Env): void;
+export function isLoopbackOrigin(origin: string): boolean;
+export function checkSeedOrigins(
+  origins: Array<string | undefined>,
+  options?: { allowRemote?: boolean; flag?: string },
+): void;
 
 export function seedToken(
   context: {
@@ -44,6 +67,7 @@ export function seedToken(
   },
   token: string | undefined,
   origins: Array<string | undefined>,
+  options?: { allowRemote?: boolean },
 ): Promise<void>;
 
 export function redactor(token: string | undefined): (text: string) => string;

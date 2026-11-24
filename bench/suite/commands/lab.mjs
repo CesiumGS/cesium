@@ -29,9 +29,11 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { keepAwake } from "../telemetry.mjs";
 import {
-  headlessToken,
+  checkSeedOrigins,
+  markHeadlessServers,
+  needsTokenMessage,
   redactDeep,
-  redactor,
+  runIon,
   seedToken,
 } from "../headlessToken.mjs";
 
@@ -237,6 +239,26 @@ async function allocSuite(page) {
 /** A suite name the Lab doesn't have: the dispatcher's `usage`. */
 export class LabUsage extends Error {}
 
+/** A run the Lab can't do now (no ion token): the dispatcher's `refused`. */
+export class LabRefusal extends Error {}
+
+/**
+ * Whether a harness needs the person's own ion token, not the evaluation
+ * one: the ion parity checks and the hitch benchmark always; lod,
+ * selection and tileset with ION_ASSET (lod not with ION_TOKEN=default).
+ */
+export function labNeedsToken(name, env = process.env) {
+  if (["globe", "heights", "imagery", "hitch"].includes(name)) {
+    return true;
+  }
+  if (!env.ION_ASSET) {
+    return false;
+  }
+  return name === "lod"
+    ? env.ION_TOKEN !== "default"
+    : name === "selection" || name === "tileset";
+}
+
 /**
  * Runs the named harnesses (all of them when `names` is empty) and writes
  * one results file. Returns the file, the suites and the console errors
@@ -254,6 +276,36 @@ export async function main(names = [], { env = process.env } = {}) {
       );
     }
   }
+  // The ion token (headlessToken.mjs): VITE_ION_TOKEN as the dev server
+  // sees it, else the one pasted in Dyno and remembered (saved on this
+  // machine), else the Keychain (only when a suite needs it); held in
+  // memory and seeded into the page. Suites that need one are refused by
+  // name without it; a server off this machine (--url) gets it only with
+  // --allow-remote-token.
+  const needing = names.filter((n) => labNeedsToken(n, env));
+  const ion = runIon(join(bench, ".."), { env, needed: needing.length > 0 });
+  if (needing.length && !ion.token) {
+    const rest = names.filter((n) => !needing.includes(n));
+    throw new LabRefusal(
+      needsTokenMessage(
+        needing,
+        rest.length ? `dyno lab ${rest.join(" ")}` : undefined,
+      ),
+    );
+  }
+  const allowRemote = env.BENCH_ALLOW_REMOTE_TOKEN === "1";
+  if (ion.token && env.BENCH_URL) {
+    try {
+      checkSeedOrigins([env.BENCH_URL], {
+        allowRemote,
+        flag: "--allow-remote-token",
+      });
+    } catch (error) {
+      throw new LabRefusal(error.message);
+    }
+  }
+  // This run's dev servers keep the saved token read-only (ionTokenStore.mjs).
+  markHeadlessServers();
   const { chromium } = await import("@playwright/test");
   let BASE = env.BENCH_URL;
   let server;
@@ -314,13 +366,11 @@ export async function main(names = [], { env = process.env } = {}) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
-  // The ion token (headlessToken.mjs): .env.local, else the one pasted in
-  // Dyno and saved on this machine, else the Keychain; held in memory and
-  // seeded into the page's sessionStorage before its scripts run.
-  const ion = headlessToken(join(bench, ".."), { env });
-  const redact = redactor(ion.token);
+  // The run's ion token (above), into the page's sessionStorage before its
+  // scripts run.
+  const redact = ion.redact;
   console.log(ion.note);
-  await seedToken(page, ion.token, [BASE]);
+  await seedToken(page, ion.token, [BASE], { allowRemote });
   // What the page logs, hidden of the token and anything shaped like one.
   const errors = [];
   page.on("console", (message) => {
@@ -392,7 +442,7 @@ export async function main(names = [], { env = process.env } = {}) {
       /[^a-z0-9-]/gi,
       "_",
     );
-  const outDir = join(bench, "results");
+  const outDir = env.BENCH_LAB_RESULTS ?? join(bench, "results");
   mkdirSync(outDir, { recursive: true });
   const file = join(outDir, `${stamp}-${gpu}.json`);
   writeFileSync(

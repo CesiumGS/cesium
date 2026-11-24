@@ -1,32 +1,37 @@
 // The ion token pasted in Dyno, saved on this machine for headless runs
 // (CS-1127, the owner's widening of CS-1126 A).
 //
-// When someone pastes a token in Dyno's ion token settings, the page sends
-// it to its own dev server (in a request body, never a URL), and the server
-// keeps it in one file outside the repository:
+// When someone pastes a token in Dyno's ion token settings and has it
+// remembered, the page sends it to its own dev server (in a request body,
+// never a URL), and the server keeps it in one file outside the repository:
 //
 //   <DYNO_STATE, else ~/.cesium-bench/dyno>/secrets/ion-token
 //
 // The folder is mode 700 and the file mode 600, written whole (a temporary
-// file renamed into place). Clearing the token in Dyno deletes the file.
-// Headless runs read it after .env.local (headlessToken.mjs); the dev
-// server's pages read it after their own pasted token and .env.local.
+// file renamed into place). Clearing the token in Dyno, or keeping it for
+// the session only, deletes the file. Headless runs read the file directly,
+// after VITE_ION_TOKEN (headlessToken.mjs). No page ever reads the token
+// back: the endpoint says only whether one is saved, since any process on
+// this machine can reach a loopback server and send any header.
 //
 // Why a file and not the Keychain: the only way to write a Keychain item
 // from a server, `security add-generic-password -w <token>`, puts the token
 // on a command line any process can read with `ps`; and a file works on
 // every platform Dyno runs on. The Keychain stays a read-only source.
 //
-//   GET    <prefix>   { token } or { token: null }   (Cache-Control: no-store)
+//   GET    <prefix>   { "saved": true } or { "saved": false }, never the token
 //   PUT    <prefix>   { "token": "…" }   saves it
 //   DELETE <prefix>                     clears it
 //
 // Every request must come from this machine (a loopback address, and a
-// Host of localhost, 127.0.0.1 or [::1], so a rebound DNS name is refused)
-// and from the dev server's own pages (the X-Dyno-Token header, which a
-// cross-origin page could send only after a preflight that is never
-// granted, and a same-origin Sec-Fetch-Site and Origin). Nothing about the
-// token is logged, and no response echoes a request.
+// Host of exactly localhost, 127.0.0.1 or [::1], with an optional port, so
+// a rebound DNS name is refused) and from the dev server's own pages (the
+// X-Dyno-Token header, which a cross-origin page could send only after a
+// preflight that is never granted, and a same-origin Sec-Fetch-Site and
+// Origin). PUT and DELETE are refused on a headless run's dev server
+// (DYNO_TOKEN_STORE=read-only, set by the run: markHeadlessServers in
+// headlessToken.mjs): only the server the person uses changes the token.
+// Nothing about the token is logged, and no response echoes a request.
 
 import {
   chmodSync,
@@ -103,6 +108,18 @@ export const hasSavedToken = (env = process.env) =>
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+/**
+ * A Host header's name, exactly as sent (no normalizing: `127.1` and
+ * `localhost.` stay themselves), without its port; undefined if malformed.
+ */
+export function hostName(host) {
+  if (typeof host !== "string" || !host) {
+    return undefined;
+  }
+  const match = /^(\[[0-9a-fA-F:.]+\]|[^:[\]]+)(?::(\d{1,5}))?$/.exec(host);
+  return match?.[1].toLowerCase();
+}
+
 /** Whether a request comes from this machine and the dev server's own pages. */
 export function fromThisMachine(req) {
   if (!LOOPBACK.has(req.socket?.remoteAddress ?? "")) {
@@ -110,13 +127,7 @@ export function fromThisMachine(req) {
   }
   const headers = req.headers ?? {};
   const host = typeof headers.host === "string" ? headers.host : "";
-  let hostname;
-  try {
-    hostname = new URL(`http://${host}`).hostname;
-  } catch {
-    return false;
-  }
-  if (!LOCAL_HOSTS.has(hostname)) {
+  if (!LOCAL_HOSTS.has(hostName(host) ?? "")) {
     return false;
   }
   if (headers[TOKEN_HEADER] !== "1") {
@@ -185,8 +196,17 @@ export function tokenStoreHandler({
       return;
     }
     try {
+      const readOnly = env.DYNO_TOKEN_STORE === "read-only";
       if (req.method === "GET") {
-        send(200, { token: readSavedToken(env) ?? null });
+        // Whether one is saved, never the token itself.
+        send(200, { saved: readSavedToken(env) !== undefined });
+      } else if (
+        readOnly &&
+        (req.method === "PUT" || req.method === "DELETE")
+      ) {
+        send(403, {
+          error: "a headless run's server: change the token in Dyno",
+        });
       } else if (req.method === "PUT") {
         const type = String(req.headers["content-type"] ?? "");
         if (!type.startsWith("application/json")) {

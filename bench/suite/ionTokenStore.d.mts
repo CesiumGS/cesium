@@ -12,6 +12,7 @@ export function readSavedToken(env?: Env): string | undefined;
 export function writeSavedToken(token: string, env?: Env): void;
 export function clearSavedToken(env?: Env): void;
 export function hasSavedToken(env?: Env): boolean;
+export function hostName(host: string | undefined): string | undefined;
 export function fromThisMachine(req: IncomingMessage): boolean;
 export function tokenStoreHandler(options?: {
   prefix?: string;

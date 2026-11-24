@@ -26,7 +26,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -40,6 +39,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import process from "node:process";
+import { copyEnvWithoutToken } from "./suite/headlessToken.mjs";
 
 const git = (args, cwd) =>
   execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -368,9 +368,10 @@ export function snapshot(commit, cwd) {
   }
   linkSnapshotPackages(dir, repo);
   const root = harnessRoot(dir);
-  const env = join(repo, ".env.local");
-  if (existsSync(env) && !existsSync(join(root, ".env.local"))) {
-    copyFileSync(env, join(root, ".env.local"));
-  }
+  // The repository's settings, without the ion token (rewritten each time,
+  // so an older copy that held it doesn't stay): runs seed the token into
+  // their pages, and a production build of a commit from before 2026-11-07
+  // would inline VITE_ION_TOKEN (suite/headlessToken.mjs).
+  copyEnvWithoutToken(join(repo, ".env.local"), join(root, ".env.local"));
   return { root, repo, sha };
 }

@@ -7,10 +7,14 @@
 // and the measurements that run them) resolves the token itself, at run
 // time, in its own Node process, with `headlessToken`:
 //
-//   1. VITE_ION_TOKEN in the root `.env.local` (the one the dev server reads);
-//   2. else the token pasted in Dyno, which Dyno's dev server saved on this
-//      machine (ionTokenStore.mjs: a mode-600 file in Dyno's state folder);
-//   3. else, on macOS, the login Keychain's generic password under the
+//   1. VITE_ION_TOKEN as the dev server sees it: from the environment, else
+//      the env files at the root in Vite's order (`.env.development.local`,
+//      `.env.development`, `.env.local`, `.env`, the first one that sets it);
+//   2. else the token pasted in Dyno and remembered, which Dyno's dev
+//      server saved on this machine (ionTokenStore.mjs: a mode-600 file in
+//      Dyno's state folder);
+//   3. else, on macOS, and only when something in the run needs the
+//      person's own token, the login Keychain's generic password under the
 //      service KEYCHAIN_SERVICE, read with `security find-generic-password
 //      -w` (read only: Dyno never creates or changes a Keychain item).
 //
@@ -22,7 +26,7 @@
 // shaped like a token, out of what the runner prints or writes.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { readSavedToken } from "./ionTokenStore.mjs";
@@ -50,26 +54,93 @@ const nonEmpty = (value) =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
 
 /**
- * VITE_ION_TOKEN from `<root>/.env.local`, or undefined. Parsed here (a
- * `KEY=value` line, the value optionally quoted), never printed.
+ * The env files the dev server reads, lowest priority first (Vite's order
+ * for its development mode): a later file overrides an earlier one, and a
+ * variable already in the environment overrides them all.
  */
-export function envLocalToken(root) {
-  const file = join(root, ".env.local");
-  if (!existsSync(file)) {
-    return undefined;
+export const ENV_FILES = [
+  ".env",
+  ".env.local",
+  ".env.development",
+  ".env.development.local",
+];
+
+// dotenv's line grammar, as Vite parses env files: `KEY=value` or
+// `export KEY=value`, the value single-, double- or back-quoted (quotes may
+// span lines), else up to an inline `#` comment.
+const ENV_LINE =
+  /(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/gm;
+
+/** An env file's variables, as dotenv (and so Vite) reads them. */
+export function parseEnv(text) {
+  const out = {};
+  const lines = text.replace(/\r\n?/gm, "\n");
+  for (const match of lines.matchAll(ENV_LINE)) {
+    let value = (match[2] ?? "").trim();
+    const quote = value[0];
+    value = value.replace(/^(['"`])([\s\S]*)\1$/gm, "$2");
+    if (quote === '"') {
+      value = value.replace(/\\n/g, "\n").replace(/\\r/g, "\r");
+    }
+    out[match[1]] = value;
   }
-  let found;
-  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
-    const match = /^\s*(?:export\s+)?VITE_ION_TOKEN\s*=\s*(.*)$/.exec(line);
-    if (match) {
-      let value = match[1].trim();
-      const quoted = /^(["'])(.*)\1$/.exec(value);
-      value = quoted ? quoted[2] : value.replace(/\s+#.*$/, "");
-      found = nonEmpty(value);
+  return out;
+}
+
+/**
+ * VITE_ION_TOKEN as the dev server would see it, and where it came from:
+ * the environment first (set there, even empty, it decides, as in Vite),
+ * else the highest-priority env file at `root` that sets it (ENV_FILES).
+ * Parsed here, never printed.
+ */
+export function envFileToken(root, env = process.env) {
+  if (Object.hasOwn(env, "VITE_ION_TOKEN")) {
+    const token = nonEmpty(env.VITE_ION_TOKEN);
+    return {
+      token,
+      from: token ? "the environment" : undefined,
+    };
+  }
+  let value;
+  let from;
+  for (const name of ENV_FILES) {
+    const file = join(root, name);
+    if (!existsSync(file)) {
+      continue;
+    }
+    const vars = parseEnv(readFileSync(file, "utf8"));
+    if (Object.hasOwn(vars, "VITE_ION_TOKEN")) {
+      value = vars.VITE_ION_TOKEN;
+      from = name;
     }
   }
-  return found;
+  const token = nonEmpty(value);
+  return token ? { token, from } : { token: undefined, from: undefined };
 }
+
+/**
+ * Copies the env file `from` to `to` without VITE_ION_TOKEN (mode 600), or
+ * removes `to` when `from` doesn't exist. Frozen trees and snapshots
+ * (frozen.mjs, snapshot.mjs) keep their other settings this way, while no
+ * build of any commit can hold the token: commits from before 2026-11-07
+ * read VITE_ION_TOKEN in production code, and a run seeds the token into
+ * its pages instead.
+ */
+export function copyEnvWithoutToken(from, to) {
+  if (!existsSync(from)) {
+    rmSync(to, { force: true });
+    return;
+  }
+  const kept = readFileSync(from, "utf8")
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(?:export\s+)?VITE_ION_TOKEN\s*[=:]/.test(line));
+  rmSync(to, { force: true });
+  writeFileSync(to, kept.join("\n"), { mode: 0o600 });
+}
+
+/** VITE_ION_TOKEN from the env files at `root` (and `env`), or undefined. */
+export const envLocalToken = (root, env = process.env) =>
+  envFileToken(root, env).token;
 
 /**
  * The login Keychain's generic password for `service`, or undefined when
@@ -102,26 +173,31 @@ export function keychainToken(
 }
 
 /**
- * The run's token and where it came from: `.env.local` first, then the
- * token saved from Dyno's settings, then the Keychain. Every headless
- * command calls this. `note` says where it came from, or where none was
- * found, for the run's first lines; it never holds the token.
+ * The run's token and where it came from: VITE_ION_TOKEN as the dev server
+ * sees it (the environment, then the env files in Vite's order), then the
+ * token pasted in Dyno and saved on this machine, then the Keychain. Every
+ * headless command calls this. With `needed: false` (nothing in the run
+ * needs the person's own token) the Keychain isn't read. `note` says where
+ * it came from, or where none was found; it never holds the token.
  */
 export function headlessToken(
   root,
   {
     env = process.env,
+    needed = true,
     saved = () => readSavedToken(env),
-    keychain = () => keychainToken(),
+    // DYNO_TOKEN_KEYCHAIN=off: never read the Keychain.
+    keychain = () =>
+      env.DYNO_TOKEN_KEYCHAIN === "off" ? undefined : keychainToken(),
     platform = process.platform,
   } = {},
 ) {
-  const fromFile = envLocalToken(root);
-  if (fromFile) {
+  const fromFile = envFileToken(root, env);
+  if (fromFile.token) {
     return {
-      token: fromFile,
-      source: "env.local",
-      note: "ion token: VITE_ION_TOKEN from .env.local, held in memory and seeded into each page",
+      token: fromFile.token,
+      source: "env",
+      note: `ion token: VITE_ION_TOKEN from ${fromFile.from}, held in memory and seeded into each page`,
     };
   }
   const fromDyno = saved();
@@ -129,10 +205,10 @@ export function headlessToken(
     return {
       token: fromDyno,
       source: "saved",
-      note: "ion token: the one pasted in Dyno, saved on this machine, held in memory and seeded into each page",
+      note: "ion token: the one pasted in Dyno and remembered, saved on this machine; held in memory and seeded into each page",
     };
   }
-  const fromKeychain = keychain();
+  const fromKeychain = needed && platform === "darwin" ? keychain() : undefined;
   if (fromKeychain) {
     return {
       token: fromKeychain,
@@ -143,23 +219,83 @@ export function headlessToken(
   return {
     token: undefined,
     source: "none",
-    note:
-      platform === "darwin"
-        ? `ion token: none (no VITE_ION_TOKEN in .env.local, none pasted in Dyno, and no "${KEYCHAIN_SERVICE}" item in the login Keychain)`
-        : "ion token: none (no VITE_ION_TOKEN in .env.local, and none pasted in Dyno)",
+    note: `ion token: none (no VITE_ION_TOKEN in the environment or ${ENV_FILES.join(", ")}, none pasted in Dyno and remembered${
+      platform !== "darwin"
+        ? ""
+        : needed
+          ? `, and no "${KEYCHAIN_SERVICE}" item in the login Keychain`
+          : "; the Keychain isn't read, since nothing in this run needs one"
+    })`,
   };
+}
+
+/**
+ * Why a run is refused: `ids` (scenes or suites) need the person's own ion
+ * token and the run has none; where to get one; and, when `rest` names
+ * the run without them, that command.
+ */
+export function needsTokenMessage(ids, rest) {
+  return `${ids.join(", ")} need${ids.length === 1 ? "s" : ""} a Cesium ion token, and this run has none: set VITE_ION_TOKEN in .env.local at the repository root, paste one in Dyno and turn on Remember (it is then saved on this machine), or add a login Keychain item with the service name ${KEYCHAIN_SERVICE} (the dyno skill says how)${rest ? `; or run the rest alone (${rest})` : ""}`;
+}
+
+/** `headlessToken`'s answer, with the redactor for its token. */
+export function runIon(root, options = {}) {
+  const found = headlessToken(root, options);
+  return { ...found, redact: redactor(found.token) };
+}
+
+/**
+ * Marks this process's dev servers as a headless run's: their token store
+ * answers whether a token is saved, and refuses to save or clear one
+ * (ionTokenStore.mjs). Only the server the person uses changes it.
+ */
+export function markHeadlessServers(env = process.env) {
+  env.DYNO_TOKEN_STORE = "read-only";
+}
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Whether `origin` is this machine's: localhost, 127.0.0.1 or [::1]. */
+export function isLoopbackOrigin(origin) {
+  try {
+    return LOOPBACK_HOSTS.has(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Refuses origins off this machine unless `allowRemote` (named by `flag`). */
+export function checkSeedOrigins(origins, { allowRemote = false, flag } = {}) {
+  if (allowRemote) {
+    return;
+  }
+  const away = origins.filter((o) => o && !isLoopbackOrigin(o));
+  if (away.length) {
+    throw new Error(
+      `the ion token goes only to pages served from this machine (localhost, 127.0.0.1 or [::1]), not ${away.map((o) => new URL(o).origin).join(", ")}${flag ? `; ${flag} allows it` : ""}`,
+    );
+  }
 }
 
 /**
  * Seeds `token` into every page of `context` (a Playwright BrowserContext
  * or Page) before its scripts run: sessionStorage under TOKEN_KEY, on the
  * run's own origins only (`origins`), so no other site's frame gets it.
- * The token goes as the init script's argument, never in a URL or a file.
+ * Origins off this machine are refused unless `allowRemote`. The token
+ * goes as the init script's argument, never in a URL or a file. Playwright
+ * sends that script to the browser in a protocol message, so
+ * `DEBUG=pw:protocol` would print it: never set it on a run with a token.
  */
-export async function seedToken(context, token, origins) {
+export async function seedToken(
+  context,
+  token,
+  origins,
+  { allowRemote = false } = {},
+) {
   if (!token) {
     return;
   }
+  checkSeedOrigins(origins, { allowRemote });
   const allowed = [...new Set(origins.filter(Boolean))].map(
     (o) => new URL(o).origin,
   );

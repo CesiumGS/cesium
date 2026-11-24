@@ -145,6 +145,9 @@ const SUITE_OPTIONS = {
     "env-file": o("an environment file for the dev server", "file"),
     https: o("serve over HTTPS"),
     url: o("an existing server", "url"),
+    "allow-remote-token": o(
+      "seed the ion token into --url even when it isn't this machine's",
+    ),
     roots: o("trees to compare", "a,b"),
     interleave: o("alternate the trees within each repetition"),
     budget: o("the first-frame budget", "ms"),
@@ -268,6 +271,9 @@ const LAB_OPTIONS = {
   channel: o(
     "the browser channel (BENCH_CHANNEL; msedge by default)",
     "channel",
+  ),
+  "allow-remote-token": o(
+    "seed the ion token into --url even when it isn't this machine's (BENCH_ALLOW_REMOTE_TOKEN)",
   ),
 };
 
@@ -696,7 +702,8 @@ export const TABLE = {
       "(baseline, parity) load the pinned one, cesium-1x, at every commit.",
     ],
     async run({ args, opts, env }) {
-      const { LAB_SUITES, LabUsage, main } = await import("./lab.mjs");
+      const { LAB_SUITES, LabRefusal, LabUsage, main } =
+        await import("./lab.mjs");
       if (opts.list) {
         if (args.length) {
           throw new DynoError("usage", "--list takes no suites");
@@ -717,6 +724,7 @@ export const TABLE = {
         port: "BENCH_PORT",
         headed: "BENCH_HEADED",
         channel: "BENCH_CHANNEL",
+        "allow-remote-token": "BENCH_ALLOW_REMOTE_TOKEN",
       };
       for (const [option, variable] of Object.entries(settings)) {
         if (opts[option] !== undefined) {
@@ -728,6 +736,9 @@ export const TABLE = {
       } catch (error) {
         if (error instanceof LabUsage) {
           throw new DynoError("usage", error.message);
+        }
+        if (error instanceof LabRefusal) {
+          throw new DynoError("refused", error.message);
         }
         throw error;
       }

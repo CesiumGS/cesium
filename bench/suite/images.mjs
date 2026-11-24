@@ -19,7 +19,12 @@ import process from "node:process";
 import { sceneDatasets, unsupportedReason } from "./manifest.mjs";
 import { resolveEngine } from "./engineBuilds.mjs";
 import { closingLines, runFields } from "./identity.mjs";
-import { headlessToken, redactor, seedToken } from "./headlessToken.mjs";
+import {
+  needsTokenMessage,
+  runIon,
+  scenesNeedingToken,
+  seedToken,
+} from "./headlessToken.mjs";
 
 /** Regression thresholds: the same engine on the same renderer class. */
 export const REGRESSION = { mean: 0.01, p95: 0.05 };
@@ -67,16 +72,54 @@ const xml = (s) =>
     (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c],
   );
 
+/** The scenes an image check covers: --scenes, else the catalog's. */
+const imageScenes = (catalog, opts) =>
+  (opts.scenes
+    ? catalog.scenes.filter((x) =>
+        String(opts.scenes).split(",").includes(x.id),
+      )
+    : undefined) ?? catalog.scenes;
+
 /**
- * `identity` is what the run is (identity.mjs); the CLI makes it, and takes
- * the machine-wide run lock, before calling this.
+ * The image checks' ion token (headlessToken.mjs): VITE_ION_TOKEN, else the
+ * one pasted in Dyno and remembered, else the Keychain (only when a scene
+ * needs it). Scenes that need one are refused by name without it, before
+ * the run takes the lock. Returns the token and its redactor.
  */
-export async function runImages({ catalog, opts, root, directory, identity }) {
-  const pick = (list, key) =>
-    opts[key]
-      ? list.filter((x) => opts[key].split(",").includes(x.id))
-      : undefined;
-  const scenes = pick(catalog.scenes, "scenes") ?? catalog.scenes;
+export function imagesIon({ catalog, opts, root, env = process.env }) {
+  const scenes = imageScenes(catalog, opts);
+  const needing = scenesNeedingToken(scenes, (s) => sceneDatasets(catalog, s));
+  const ion = runIon(root, { env, needed: needing.length > 0 });
+  if (needing.length && !ion.token) {
+    const others = scenes.filter((s) => !needing.includes(s));
+    const error = new Error(
+      needsTokenMessage(
+        needing.map((s) => s.id),
+        others.length
+          ? `--scenes ${others.map((s) => s.id).join(",")}`
+          : undefined,
+      ),
+    );
+    error.refused = true;
+    throw error;
+  }
+  return ion;
+}
+
+/**
+ * `identity` is what the run is (identity.mjs); the CLI makes it, takes
+ * the machine-wide run lock and resolves the token (`imagesIon`) before
+ * calling this.
+ */
+export async function runImages({
+  catalog,
+  opts,
+  root,
+  directory,
+  identity,
+  ion = imagesIon({ catalog, opts, root }),
+}) {
+  const scenes = imageScenes(catalog, opts);
   // The engine under test (--engine, default the catalog's candidate)
   // and, with --parity, the reference it is scored against (--parity-engine,
   // default the catalog's baseline release). Other refs need their own
@@ -117,11 +160,9 @@ export async function runImages({ catalog, opts, root, directory, identity }) {
   });
   await server.listen();
   const base = server.resolvedUrls.local[0].replace(/\/$/, "");
-  // The ion token (headlessToken.mjs): .env.local, else the one pasted in
-  // Dyno and saved on this machine, else the Keychain; seeded into each
-  // page, and hidden in every message the run keeps.
-  const ion = headlessToken(root);
-  const redact = redactor(ion.token);
+  // The ion token (imagesIon): seeded into each page, and hidden in every
+  // message and file the run keeps.
+  const redact = ion.redact;
   console.log(ion.note);
   const { chromium } = await import("@playwright/test");
   const software = !!opts.software;
@@ -295,7 +336,7 @@ export async function runImages({ catalog, opts, root, directory, identity }) {
     checks: rows,
   };
   const file = join(directory, "images", `${stamp}.json`);
-  writeFileSync(file, JSON.stringify(run, null, 1));
+  writeFileSync(file, redact(JSON.stringify(run, null, 1)));
 
   // CI: JUnit (one test case per check) and a Markdown summary.
   const failed = rows.filter(
@@ -303,7 +344,8 @@ export async function runImages({ catalog, opts, root, directory, identity }) {
   );
   writeFileSync(
     file.replace(/\.json$/, ".junit.xml"),
-    `<?xml version="1.0" encoding="UTF-8"?>
+    redact(
+      `<?xml version="1.0" encoding="UTF-8"?>
 <testsuite name="dyno-images" tests="${rows.length}" failures="${failed.length}">
 ${rows
   .map(
@@ -319,11 +361,13 @@ ${rows
   .join("\n")}
 </testsuite>
 `,
+    ),
   );
   const count = (s) => rows.filter((r) => r.status === s).length;
   writeFileSync(
     file.replace(/\.json$/, ".md"),
-    `### Image checks (${rendererClass})
+    redact(
+      `### Image checks (${rendererClass})
 
 ${count("pass")} unchanged, ${count("changed")} changed, ${count("new")} new, ${count("unsupported")} unsupported, ${count("timeout") + count("error")} failed.
 
@@ -337,6 +381,7 @@ ${rows
   )
   .join("\n")}
 `,
+    ),
   );
   console.log(`images: ${file}`);
   for (const line of closingLines(identity, stamp)) {

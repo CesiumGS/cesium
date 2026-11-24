@@ -70,11 +70,13 @@
 // the report's scorecard tests them.
 //
 // The ion token (headlessToken.mjs): read at run time from VITE_ION_TOKEN
-// in the root .env.local, else the token pasted in Dyno and saved on this
-// machine (ionTokenStore.mjs), else the login Keychain item
-// cesium-dyno-ion-token (macOS, read only), held in memory and seeded into
-// each page's sessionStorage by an init script; never in a build, a URL, a
-// file or a log. Without one, a run whose scenes need it is refused.
+// as the dev server sees it (the environment, then the env files in Vite's
+// order), else the token pasted in Dyno and remembered (saved on this
+// machine, ionTokenStore.mjs), else the login Keychain item
+// cesium-dyno-ion-token (macOS, read only, only when a scene needs it);
+// held in memory and seeded into each page's sessionStorage by an init
+// script; never in a build, a URL, a file or a log. Without one, a run
+// whose scenes need it is refused, naming them.
 //
 // BENCH_MANIFEST adds a private manifest (outside the repo). Results go to
 // BENCH_RESULTS (default ~/.cesium-bench/results), outside the repo: they
@@ -137,7 +139,7 @@ import {
 import { acquireRunLock, defaultLockFile } from "../runLock.mjs";
 import { compareTable, defaultPlan, scorecard } from "../scorecard.mjs";
 import { ALERT_METRICS, detectAlerts } from "../changepoints.mjs";
-import { runImages } from "../images.mjs";
+import { imagesIon, runImages } from "../images.mjs";
 import {
   captureOf,
   compareSweep,
@@ -154,10 +156,13 @@ import {
 } from "../coldStart.mjs";
 import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
 import {
-  KEYCHAIN_SERVICE,
+  checkSeedOrigins,
   headlessToken,
+  markHeadlessServers,
+  needsTokenMessage,
   redactDeep,
   redactor,
+  runIon,
   scenesNeedingToken,
   seedToken,
 } from "../headlessToken.mjs";
@@ -533,6 +538,18 @@ const COMMANDS = {
         "--against-base is for `run`: image checks run the working tree, not 2.0 at another commit",
       );
     }
+    // The ion token, before the lock: scenes that need one and have none
+    // are refused by name (images.mjs, imagesIon).
+    markHeadlessServers();
+    let ion;
+    try {
+      ion = imagesIon({ catalog, opts, root });
+    } catch (error) {
+      if (error.refused) {
+        fail(error.message);
+      }
+      throw error;
+    }
     const lock = await takeLock(identity);
     const failed = await runImages({
       catalog,
@@ -540,6 +557,7 @@ const COMMANDS = {
       root,
       identity,
       directory: resultsDirectory(),
+      ion,
     });
     lock.release();
     return { run_id: identity.id, failed, exitCode: failed > 0 ? 1 : 0 };
@@ -641,11 +659,29 @@ export async function main(
 async function coldStart() {
   const budgetMs = Number(opts.budget ?? COLD_START_BUDGET_MS);
   const identity = beginRun("coldstart");
+  // The ion token (headlessToken.mjs): Dyno's pages need none of their own
+  // (they fall back to the evaluation token), so the Keychain isn't read;
+  // seeded only into pages on this machine unless --allow-remote-token.
+  markHeadlessServers();
+  const allowRemote = Boolean(opts["allow-remote-token"]);
+  const coldIon = runIon(root, { needed: false });
+  if (coldIon.token && opts.url) {
+    try {
+      checkSeedOrigins([String(opts.url)], {
+        allowRemote,
+        flag: "--allow-remote-token",
+      });
+    } catch (error) {
+      fail(error.message);
+    }
+  }
   const lock = await takeLock(identity);
   const started = new Date();
   const measured = await measureColdStart(opts, {
     root,
     log: (line) => console.log(line),
+    ion: coldIon,
+    allowRemote,
   });
   const ids = measured.configs.map((c) => c.id);
   const results = {
@@ -695,12 +731,7 @@ async function coldStart() {
   const directory = resultsDirectory();
   mkdirSync(directory, { recursive: true });
   const file = join(directory, `${results.id}.json`);
-  writeFileSync(file, JSON.stringify(results));
-  writeFileSync(
-    file.replace(/\.json$/, ".summary.json"),
-    JSON.stringify(summarizeRun(results)),
-  );
-  writeFileSync(file.replace(/\.json$/, ".html"), renderReport(results));
+  writeRunFiles(file, results, coldIon.redact);
   console.log(file);
   lock.release();
   let over = [];
@@ -1034,21 +1065,24 @@ async function run() {
   if (sweep) {
     checkSweepCost(sweep, { specs, scenes, scenariosOf, reps });
   }
-  // The ion token (headlessToken.mjs, CS-1127): read now from .env.local,
-  // the token pasted in Dyno and saved on this machine, or the login
-  // Keychain, held in memory and seeded into each page, since a
-  // production build never holds one. Scenes that need it are refused by
-  // name without it, rather than recorded as invalid runs.
-  const found = headlessToken(root);
+  // The ion token (headlessToken.mjs, CS-1127): VITE_ION_TOKEN as the dev
+  // server sees it, else the token pasted in Dyno and remembered (saved on
+  // this machine), else the login Keychain (only when a scene needs it);
+  // held in memory and seeded into each page, since a production build
+  // never holds one. Scenes that need it are refused by name without it,
+  // rather than recorded as invalid runs.
+  markHeadlessServers();
   const needing = scenesNeedingToken(scenes, (s) => sceneDatasets(catalog, s));
+  const found = headlessToken(root, { needed: needing.length > 0 });
   if (needing.length && !found.token) {
     const others = scenes.filter((s) => !needing.includes(s));
     fail(
-      `${needing.map((s) => s.id).join(", ")} need${needing.length === 1 ? "s" : ""} a Cesium ion token, and this run has none: set VITE_ION_TOKEN in .env.local at the repository root, paste one in Dyno (ion token, in the rail: it is saved on this machine), or add a login Keychain item with the service name ${KEYCHAIN_SERVICE} (the dyno skill says how)${
+      needsTokenMessage(
+        needing.map((s) => s.id),
         others.length
-          ? `; or run the other scenes alone (--scenes ${others.map((s) => s.id).join(",")})`
-          : ""
-      }`,
+          ? `--scenes ${others.map((s) => s.id).join(",")}`
+          : undefined,
+      ),
     );
   }
   ion = { token: found.token, redact: redactor(found.token) };

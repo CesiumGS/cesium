@@ -20,9 +20,11 @@ import { Icon } from "@stratakit/mui";
 import { unstable_NavigationRail as NavigationRail } from "@stratakit/structures";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
+  envToken,
   onOpenTokenSettings,
   openTokenSettings,
   readToken,
+  refreshSavedOnMachine,
   saveToken,
   type TokenSource,
 } from "./ionToken.ts";
@@ -46,7 +48,6 @@ const STATUS: Record<
 > = {
   pasted: { badge: "Your token", short: "Yours", color: "success" },
   env: { badge: "From .env.local", short: ".env.local", color: "info" },
-  saved: { badge: "Saved on this machine", short: "Saved", color: "success" },
   evaluation: {
     badge: "Evaluation token",
     short: "Evaluation",
@@ -110,7 +111,7 @@ export function IonTokenRailItem({ expanded }: { expanded: boolean }) {
 }
 
 function TokenSettings({ onDone }: { onDone: () => void }) {
-  const { source, remembered } = useIonToken();
+  const { source, remembered, saved } = useIonToken();
   const [draft, setDraft] = useState("");
   const [shown, setShown] = useState(false);
   const [remember, setRemember] = useState(remembered);
@@ -122,10 +123,45 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
     const frame = requestAnimationFrame(() => field.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, []);
+  // Whether a token is saved on this machine for headless runs (never the
+  // token itself): asked when the settings open.
+  useEffect(() => {
+    void refreshSavedOnMachine();
+  }, []);
   const status = STATUS[source];
   const pasted = source === "pasted";
-  // Pasted here, or earlier and saved on this machine: either can be cleared.
-  const own = pasted || source === "saved";
+  const env = envToken();
+  // What headless runs use (headlessToken.mjs): VITE_ION_TOKEN first, then
+  // a token pasted here and remembered, saved on this machine.
+  const headless = env ? (
+    pasted && readToken() !== env ? (
+      <>
+        Headless runs use <code>VITE_ION_TOKEN</code> from .env.local, not this
+        one: it comes first for them.
+      </>
+    ) : (
+      <>
+        Headless runs use it too: <code>VITE_ION_TOKEN</code> comes first for
+        them.
+      </>
+    )
+  ) : pasted ? (
+    remembered ? (
+      <>Saved on this machine, so headless runs use it too.</>
+    ) : (
+      <>
+        Headless runs don&rsquo;t get it: turn on Remember to save it on this
+        machine for them.
+      </>
+    )
+  ) : saved ? (
+    <>
+      A token pasted earlier is saved on this machine, and headless runs use it.
+      Paste it here to use it in this browser too.
+    </>
+  ) : (
+    <>Headless runs have none: paste one here and turn on Remember.</>
+  );
   const where = (keep: boolean) =>
     keep ? "remembered on this device" : "kept for this session";
   const use = () => {
@@ -161,16 +197,10 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
               {where(remembered).slice(1)}.
             </>
           )}
-          {source === "saved" && (
-            <>
-              Pasted in Dyno earlier and saved on this machine, where headless
-              runs read it too. Every view and example uses it.
-            </>
-          )}
           {source === "env" && (
             <>
               <code>VITE_ION_TOKEN</code>, on the dev server only: builds never
-              include it. A token pasted here comes first.
+              include it. A token pasted here comes first in this browser.
             </>
           )}
           {source === "evaluation" && (
@@ -184,14 +214,17 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
             <>Nothing from Cesium ion loads until you paste a token.</>
           )}
         </Typography>
+        <Typography variant="body-sm" color="textSecondary" render={<p />}>
+          {headless}
+        </Typography>
       </div>
       <TextField
         size="small"
         fullWidth
         inputRef={field}
         type={shown ? "text" : "password"}
-        label={own ? "Replace the token" : "Paste a token"}
-        placeholder={own ? "Saved. Paste another to replace it" : ""}
+        label={pasted ? "Replace the token" : "Paste a token"}
+        placeholder={pasted ? "Saved. Paste another to replace it" : ""}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -254,7 +287,7 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
         }
       />
       <div className="token-popover-actions">
-        {own ? (
+        {pasted || saved ? (
           <Button
             variant="text"
             onClick={() => {
@@ -263,7 +296,7 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
               onDone();
             }}
           >
-            Clear token
+            {pasted ? "Clear token" : "Forget the saved token"}
           </Button>
         ) : (
           <span />
@@ -286,8 +319,9 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
         >
           Access Tokens in your ion account
         </Link>
-        . It stays in this browser and on this machine (Dyno saves it outside
-        the repository, for headless runs), and goes only to Cesium ion.
+        . It stays in this browser; a remembered one is also saved on this
+        machine, outside the repository, for headless runs. It goes only to
+        Cesium ion.
       </Typography>
     </section>
   );

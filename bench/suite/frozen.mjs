@@ -11,7 +11,6 @@
 // way. Like snapshot.mjs, nothing here deletes anything.
 import { execFileSync } from "node:child_process";
 import {
-  copyFileSync,
   createReadStream,
   existsSync,
   mkdirSync,
@@ -23,6 +22,7 @@ import {
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { harnessRoot, linkSnapshotPackages } from "../snapshot.mjs";
+import { copyEnvWithoutToken } from "./headlessToken.mjs";
 
 const git = (args, cwd, env) =>
   execFileSync("git", args, {
@@ -83,10 +83,9 @@ export function checkoutFrozen(repo, sha) {
   // edits made mid-run would reach the build through the worktree's links.
   linkSnapshotPackages(dir, repo);
   const root = harnessRoot(dir);
-  const env = join(repo, ".env.local");
-  if (existsSync(env)) {
-    copyFileSync(env, join(root, ".env.local"));
-  }
+  // The repository's settings, without the ion token: the run seeds that
+  // into its pages, and no build may hold it (headlessToken.mjs).
+  copyEnvWithoutToken(join(repo, ".env.local"), join(root, ".env.local"));
   return root;
 }
 

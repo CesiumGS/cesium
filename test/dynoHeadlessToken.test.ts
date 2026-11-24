@@ -21,11 +21,19 @@ import { join } from "node:path";
 import process from "node:process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  ENV_FILES,
   HIDDEN,
   KEYCHAIN_SERVICE,
   TOKEN_KEY,
+  checkSeedOrigins,
+  copyEnvWithoutToken,
+  envFileToken,
   envLocalToken,
   headlessToken,
+  isLoopbackOrigin,
+  markHeadlessServers,
+  parseEnv,
+  seedToken,
   keychainToken,
   redactDeep,
   redactor,
@@ -45,15 +53,44 @@ import {
   TOKEN_ENDPOINT,
   clearSavedToken,
   fromThisMachine,
+  hostName,
   ionTokenStore,
+  tokenStoreHandler,
   readSavedToken,
   tokenStoreFile,
   writeSavedToken,
 } from "../bench/suite/ionTokenStore.mjs";
 import { pinned1x } from "../bench/suite/pinned1x.mjs";
+import { imagesIon } from "../bench/suite/images.mjs";
+import {
+  LabRefusal,
+  labNeedsToken,
+  main as labMain,
+} from "../bench/suite/commands/lab.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "dyno-token-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+// Vitest loads the repository's .env.local into process.env. Nothing here
+// may see that token: it is set aside for this file (never read or
+// printed) and put back after, so every call and failure sees markers only.
+const realToken = Object.getOwnPropertyDescriptor(
+  process.env,
+  "VITE_ION_TOKEN",
+);
+delete process.env.VITE_ION_TOKEN;
+afterAll(() => {
+  if (realToken) {
+    Object.defineProperty(process.env, "VITE_ION_TOKEN", realToken);
+  }
+});
+
+/** An environment with nothing from this machine: no token, no Keychain. */
+const bare = (more: Record<string, string> = {}) => ({
+  DYNO_STATE: mkdtempSync(join(scratch, "bare-state-")),
+  DYNO_TOKEN_KEYCHAIN: "off",
+  ...more,
+});
 
 /** A marker no real token looks like, with characters URL-encoding changes. */
 const marker = `dyno-marker+${randomBytes(12).toString("hex")}/end=`;
@@ -80,21 +117,59 @@ describe("where a headless run gets its ion token", () => {
     expect(source).toContain(`export const TOKEN_KEY = "${TOKEN_KEY}";`);
   });
 
-  it("reads VITE_ION_TOKEN from .env.local, quoted or not", () => {
+  it("reads VITE_ION_TOKEN as Vite does: quotes, inline comments, file order, the environment", () => {
     const dir = mkdtempSync(join(scratch, "env-"));
-    expect(envLocalToken(dir)).toBeUndefined();
+    const env = {};
+    expect(envLocalToken(dir, env)).toBeUndefined();
     writeFileSync(join(dir, ".env.local"), "OTHER=1\nVITE_ION_TOKEN=\n");
-    expect(envLocalToken(dir)).toBeUndefined();
+    expect(envLocalToken(dir, env)).toBeUndefined();
     writeFileSync(
       join(dir, ".env.local"),
-      `# a comment\nVITE_ION_TOKEN="${marker}"\n`,
+      `# a comment\nVITE_ION_TOKEN="${marker}" # note\n`,
     );
-    expect(envLocalToken(dir)).toBe(marker);
+    expect(envLocalToken(dir, env)).toBe(marker);
     writeFileSync(join(dir, ".env.local"), `VITE_ION_TOKEN=${marker} # note\n`);
-    expect(envLocalToken(dir)).toBe(marker);
+    expect(envLocalToken(dir, env)).toBe(marker);
+    writeFileSync(
+      join(dir, ".env.local"),
+      `export VITE_ION_TOKEN='${marker}'\n`,
+    );
+    expect(envLocalToken(dir, env)).toBe(marker);
+    expect(parseEnv("A=\"x y\" # c\nB=z # d\nC=\nD='q'")).toEqual({
+      A: "x y",
+      B: "z",
+      C: "",
+      D: "q",
+    });
+    // Vite's order: .env < .env.local < .env.development < .env.development.local.
+    expect(ENV_FILES).toEqual([
+      ".env",
+      ".env.local",
+      ".env.development",
+      ".env.development.local",
+    ]);
+    writeFileSync(join(dir, ".env"), `VITE_ION_TOKEN=${marker}-env\n`);
+    expect(envFileToken(dir, env)).toEqual({
+      token: marker,
+      from: ".env.local",
+    });
+    writeFileSync(
+      join(dir, ".env.development.local"),
+      `VITE_ION_TOKEN=${marker}-dev\n`,
+    );
+    expect(envFileToken(dir, env)).toEqual({
+      token: `${marker}-dev`,
+      from: ".env.development.local",
+    });
+    // The environment decides first, even empty, as in Vite.
+    expect(envFileToken(dir, { VITE_ION_TOKEN: `${marker}-shell` })).toEqual({
+      token: `${marker}-shell`,
+      from: "the environment",
+    });
+    expect(envLocalToken(dir, { VITE_ION_TOKEN: "" })).toBeUndefined();
   });
 
-  it("prefers .env.local, then the saved token, then the Keychain, and says which without the token", () => {
+  it("prefers VITE_ION_TOKEN, then the saved token, then the Keychain, and says which without the token", () => {
     const dir = mkdtempSync(join(scratch, "order-"));
     let asked = 0;
     const keychain = () => {
@@ -102,15 +177,26 @@ describe("where a headless run gets its ion token", () => {
       return `${marker}-keychain`;
     };
     const store: { saved?: string } = {};
-    const options = { keychain, saved: () => store.saved };
+    const options = {
+      env: {},
+      keychain,
+      saved: () => store.saved,
+      platform: "darwin",
+    };
     const fromKeychain = headlessToken(dir, options);
     expect(fromKeychain).toMatchObject({
       token: `${marker}-keychain`,
       source: "keychain",
     });
     expect(fromKeychain.note).toContain(KEYCHAIN_SERVICE);
-    store.saved = `${marker}-saved`;
+    // Nothing in the run needs the person's own token: no Keychain read.
     asked = 0;
+    expect(headlessToken(dir, { ...options, needed: false })).toMatchObject({
+      token: undefined,
+      source: "none",
+    });
+    expect(asked).toBe(0);
+    store.saved = `${marker}-saved`;
     const fromSaved = headlessToken(dir, options);
     expect(fromSaved).toMatchObject({
       token: `${marker}-saved`,
@@ -119,9 +205,11 @@ describe("where a headless run gets its ion token", () => {
     expect(asked).toBe(0);
     writeFileSync(join(dir, ".env.local"), `VITE_ION_TOKEN=${marker}\n`);
     const fromFile = headlessToken(dir, options);
-    expect(fromFile).toMatchObject({ token: marker, source: "env.local" });
+    expect(fromFile).toMatchObject({ token: marker, source: "env" });
+    expect(fromFile.note).toContain(".env.local");
     expect(asked).toBe(0);
     const none = headlessToken(mkdtempSync(join(scratch, "none-")), {
+      env: {},
       saved: () => undefined,
       keychain: () => undefined,
       platform: "darwin",
@@ -130,9 +218,67 @@ describe("where a headless run gets its ion token", () => {
     expect(none.note).toMatch(
       /no VITE_ION_TOKEN.*none pasted in Dyno.*no "cesium-dyno-ion-token"/,
     );
+    // DYNO_TOKEN_KEYCHAIN=off: the Keychain is never read.
+    expect(
+      headlessToken(mkdtempSync(join(scratch, "off-")), {
+        env: bare(),
+        platform: "darwin",
+      }).source,
+    ).toBe("none");
     for (const r of [fromKeychain, fromSaved, fromFile, none]) {
       expect(leaks(r.note, marker)).toEqual([]);
     }
+  });
+
+  it("copies env files into snapshots without the token", () => {
+    const dir = mkdtempSync(join(scratch, "copy-"));
+    const from = join(dir, "from.env");
+    const to = join(dir, "to.env");
+    writeFileSync(
+      from,
+      `VITE_GOOGLE_MAPS_KEY=keep\nVITE_ION_TOKEN=${marker}\n export VITE_ION_TOKEN = "${marker}"\nOTHER=1\n`,
+    );
+    writeFileSync(to, `VITE_ION_TOKEN=${marker}\n`);
+    copyEnvWithoutToken(from, to);
+    const copied = readFileSync(to, "utf8");
+    expect(leaks(copied, marker)).toEqual([]);
+    expect(parseEnv(copied)).toEqual({
+      VITE_GOOGLE_MAPS_KEY: "keep",
+      OTHER: "1",
+    });
+    if (process.platform !== "win32") {
+      expect(statSync(to).mode & 0o777).toBe(0o600);
+    }
+    rmSync(from);
+    copyEnvWithoutToken(from, to);
+    expect(existsSync(to)).toBe(false);
+  });
+
+  it("seeds only pages on this machine, unless allowed", async () => {
+    expect(isLoopbackOrigin("http://localhost:5193")).toBe(true);
+    expect(isLoopbackOrigin("http://127.0.0.1:5193")).toBe(true);
+    expect(isLoopbackOrigin("http://[::1]:5193")).toBe(true);
+    expect(isLoopbackOrigin("http://localhost.attacker.test")).toBe(false);
+    expect(isLoopbackOrigin("https://example.com")).toBe(false);
+    const scripts: unknown[] = [];
+    const context = {
+      addInitScript: async (...args: unknown[]) => {
+        scripts.push(args);
+      },
+    };
+    await expect(
+      seedToken(context, marker, ["https://bench.example.com"]),
+    ).rejects.toThrow(/only to pages served from this machine/);
+    expect(scripts).toEqual([]);
+    expect(() =>
+      checkSeedOrigins(["https://bench.example.com"], {
+        flag: "--allow-remote-token",
+      }),
+    ).toThrow(/--allow-remote-token allows it/);
+    await seedToken(context, marker, ["https://bench.example.com"], {
+      allowRemote: true,
+    });
+    expect(scripts.length).toBe(1);
   });
 
   it("reads the Keychain only, and only on macOS", () => {
@@ -171,6 +317,74 @@ describe("where a headless run gets its ion token", () => {
     expect(needing).toContain("vex-valley");
     // A scene with no ion dataset needs none.
     expect(needing).not.toContain("translucency-split");
+  });
+});
+
+describe("each command refuses what needs a token it doesn't have", () => {
+  it("lab knows which harnesses need the person's own token", () => {
+    for (const name of ["globe", "heights", "imagery", "hitch"]) {
+      expect(labNeedsToken(name, {})).toBe(true);
+    }
+    for (const name of ["precision", "parity", "lod", "selection", "tileset"]) {
+      expect(labNeedsToken(name, {})).toBe(false);
+    }
+    expect(labNeedsToken("tileset", { ION_ASSET: "1" })).toBe(true);
+    expect(labNeedsToken("lod", { ION_ASSET: "1" })).toBe(true);
+    expect(labNeedsToken("lod", { ION_ASSET: "1", ION_TOKEN: "default" })).toBe(
+      false,
+    );
+  });
+
+  it("lab refuses those harnesses by name, before any browser", async () => {
+    const refused = labMain(["globe", "precision", "hitch"], {
+      env: bare({ VITE_ION_TOKEN: "" }),
+    });
+    await expect(refused).rejects.toBeInstanceOf(LabRefusal);
+    await expect(refused).rejects.toThrow(
+      /^globe, hitch need a Cesium ion token.*run the rest alone \(dyno lab precision\)$/,
+    );
+  });
+
+  it("lab refuses to seed another machine's server without the flag", async () => {
+    const refused = labMain(["precision"], {
+      env: bare({
+        VITE_ION_TOKEN: marker,
+        BENCH_URL: "https://bench.example.com",
+      }),
+    });
+    await expect(refused).rejects.toBeInstanceOf(LabRefusal);
+    await expect(refused).rejects.toThrow(/--allow-remote-token allows it/);
+    const message = await refused.catch((e: Error) => e.message);
+    expect(leaks(String(message), marker)).toEqual([]);
+  });
+
+  it("images refuses scenes that need a token by name, and names the rest", () => {
+    const catalog = loadCatalog();
+    const root = mkdtempSync(join(scratch, "images-"));
+    let error: (Error & { refused?: boolean }) | undefined;
+    try {
+      imagesIon({
+        catalog,
+        opts: { scenes: "terrain-rainier,milk-truck-fleet" },
+        root,
+        env: bare(),
+      });
+    } catch (e) {
+      error = e as Error & { refused?: boolean };
+    }
+    expect(error?.refused).toBe(true);
+    expect(error?.message).toMatch(
+      /^terrain-rainier needs a Cesium ion token.*--scenes milk-truck-fleet\)$/,
+    );
+    // A scene that needs none runs without one, and no Keychain is read.
+    expect(
+      imagesIon({
+        catalog,
+        opts: { scenes: "milk-truck-fleet" },
+        root,
+        env: bare(),
+      }).token,
+    ).toBeUndefined();
   });
 });
 
@@ -292,10 +506,7 @@ describe("a headless run with a planted marker token", () => {
     // The marker, planted through a scratch .env.local.
     const root = mkdtempSync(join(scratch, "run-"));
     writeFileSync(join(root, ".env.local"), `VITE_ION_TOKEN=${marker}\n`);
-    const found = headlessToken(root, {
-      saved: () => undefined,
-      keychain: () => undefined,
-    });
+    const found = headlessToken(root, { env: bare() });
     expect(found.token).toBe(marker);
     const ion = { token: found.token, redact: redactor(found.token) };
 
@@ -363,7 +574,6 @@ describe("a headless run with a planted marker token", () => {
       evaluate<T>(f: () => T): Promise<T>;
       close(): Promise<void>;
     };
-    const { seedToken } = await import("../bench/suite/headlessToken.mjs");
     await seedToken(
       elsewhere.context() as Parameters<typeof seedToken>[0],
       marker,
@@ -518,6 +728,93 @@ describe("the token saved on this machine", () => {
       false,
     );
     expect(fromThisMachine(request({ "x-dyno-token": undefined }))).toBe(false);
+    // Each Host form, compared exactly as sent (no origin header: a GET).
+    const host = (value: string | undefined) =>
+      fromThisMachine(request({ host: value, origin: undefined }));
+    expect(host("localhost:5190")).toBe(true);
+    expect(host("127.0.0.1:5190")).toBe(true);
+    expect(host("[::1]:5190")).toBe(true);
+    expect(host("[::1]")).toBe(true);
+    expect(host("localhost.attacker.test:5190")).toBe(false);
+    expect(host("localhost.:5190")).toBe(false);
+    expect(host("localhost.")).toBe(false);
+    expect(host("127.1:5190")).toBe(false);
+    expect(host("127.1")).toBe(false);
+    expect(host(undefined)).toBe(false);
+    expect(host("")).toBe(false);
+    expect(hostName("[::1]:5190")).toBe("[::1]");
+    expect(hostName("127.1")).toBe("127.1");
+  });
+
+  /** The store's handler on a server of its own, at 127.0.0.1. */
+  async function storeServer(env: Record<string, string>) {
+    const handler = tokenStoreHandler({ env });
+    const server = createServer((req, res) =>
+      handler(req, res, () => {
+        res.statusCode = 404;
+        res.end();
+      }),
+    );
+    const port = await new Promise<number>((resolve) =>
+      server.listen(0, "127.0.0.1", () =>
+        resolve((server.address() as { port: number }).port),
+      ),
+    );
+    const call = async (method: string, body?: unknown) => {
+      const r = await fetch(`http://127.0.0.1:${port}${TOKEN_ENDPOINT}`, {
+        method,
+        headers: {
+          "X-Dyno-Token": "1",
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return { status: r.status, text: await r.text() };
+    };
+    return { call, close: () => new Promise((r) => server.close(r)) };
+  }
+
+  it("answers GET with whether a token is saved, never the token", async () => {
+    const env = bare();
+    const store = await storeServer(env);
+    try {
+      expect(await store.call("GET")).toEqual({
+        status: 200,
+        text: '{"saved":false}',
+      });
+      expect((await store.call("PUT", { token: marker })).status).toBe(204);
+      expect(readSavedToken(env)).toBe(marker);
+      const got = await store.call("GET");
+      expect(got).toEqual({ status: 200, text: '{"saved":true}' });
+      expect(leaks(got.text, marker)).toEqual([]);
+      expect((await store.call("DELETE")).status).toBe(204);
+      expect(readSavedToken(env)).toBeUndefined();
+    } finally {
+      await store.close();
+    }
+  });
+
+  it("refuses PUT and DELETE on a headless run's server", async () => {
+    const env = bare({ DYNO_TOKEN_STORE: "read-only" });
+    writeSavedToken(marker, env);
+    const store = await storeServer(env);
+    try {
+      const put = await store.call("PUT", { token: `${marker}-other` });
+      expect(put.status).toBe(403);
+      expect((await store.call("DELETE")).status).toBe(403);
+      expect(readSavedToken(env)).toBe(marker);
+      expect(await store.call("GET")).toEqual({
+        status: 200,
+        text: '{"saved":true}',
+      });
+      expect(leaks(put.text, marker)).toEqual([]);
+      // A run marks its own servers this way.
+      const runEnv: Record<string, string | undefined> = {};
+      markHeadlessServers(runEnv);
+      expect(runEnv.DYNO_TOKEN_STORE).toBe("read-only");
+    } finally {
+      await store.close();
+    }
   });
 });
 
@@ -596,7 +893,11 @@ describe("a token pasted in Dyno, saved by its server, then read by a headless r
   const repo = join(import.meta.dirname, "..");
   const state = mkdtempSync(join(scratch, "ui-state-"));
   const resultsDir = mkdtempSync(join(scratch, "ui-results-"));
-  const storeEnv = { DYNO_STATE: state, BENCH_RESULTS: resultsDir };
+  const storeEnv = {
+    DYNO_STATE: state,
+    BENCH_RESULTS: resultsDir,
+    DYNO_TOKEN_KEYCHAIN: "off",
+  };
   /** Every request the dev server saw: method, URL and headers. */
   const requests: string[] = [];
   /** The dev server's own log. */
@@ -711,35 +1012,56 @@ describe("a token pasted in Dyno, saved by its server, then read by a headless r
     }
     const b = browser!;
     const { printed, value: seen } = await capturePrinted(async () => {
-      // Pasted through Dyno's token module, as its settings' "Use token" does.
+      type DynoToken = {
+        saveToken(t: string | undefined, r: boolean): void;
+        tokenSource(): string;
+        userToken(): string | undefined;
+        savedOnMachine(): boolean;
+        refreshSavedOnMachine(): Promise<boolean>;
+      };
+      const token = (page: TokenPage) =>
+        ({
+          save: (t: string | undefined, remember: boolean) =>
+            page.evaluate(
+              ([t, r]: [string | undefined, boolean]) =>
+                (
+                  globalThis as unknown as { dynoToken: DynoToken }
+                ).dynoToken.saveToken(t, r),
+              [t, remember] as [string | undefined, boolean],
+            ),
+          state: () =>
+            page.evaluate(async () => {
+              const t = (globalThis as unknown as { dynoToken: DynoToken })
+                .dynoToken;
+              await t.refreshSavedOnMachine();
+              return {
+                source: t.tokenSource(),
+                user: t.userToken() ?? null,
+                saved: t.savedOnMachine(),
+              };
+            }),
+        }) as const;
+      const settled = () => new Promise((r) => setTimeout(r, 300));
+
+      // Pasted through Dyno's token module, as its settings' "Use token"
+      // does: for this session only, it never reaches the disk.
       const page = await b.newPage();
       await page.goto(`${base}/__token-page.html`);
       await page.waitForFunction("globalThis.dynoToken");
-      const before = await page.evaluate(() =>
-        (
-          globalThis as unknown as {
-            dynoToken: { tokenSource(): string };
-          }
-        ).dynoToken.tokenSource(),
-      );
-      await page.evaluate(
-        (m: string) =>
-          (
-            globalThis as unknown as {
-              dynoToken: { saveToken(t: string, r: boolean): void };
-            }
-          ).dynoToken.saveToken(m, false),
-        marker,
-      );
+      const before = await token(page).state();
+      await token(page).save(marker, false);
+      await settled();
+      const afterSession = existsSync(tokenStoreFile(storeEnv));
+      // Remembered, it is saved on this machine for headless runs.
+      await token(page).save(marker, true);
       await expect.poll(() => readSavedToken(storeEnv)).toBe(marker);
       await page.close();
       const neighbors = readdirSync(join(state, "secrets"));
 
-      // A headless run with no .env.local reads the saved token, seeds it
-      // and runs a hostile scene, writing the run's files.
+      // A headless run with no env file reads the saved token, seeds it and
+      // runs a hostile scene, writing the run's files.
       const found = headlessToken(mkdtempSync(join(scratch, "ui-run-")), {
         env: storeEnv,
-        keychain: () => undefined,
       });
       const ion = { token: found.token, redact: redactor(found.token) };
       const results: { environment: Record<string, unknown> } = {
@@ -792,39 +1114,45 @@ describe("a token pasted in Dyno, saved by its server, then read by a headless r
         ion.redact,
       );
 
-      // A dev server page with no token of its own finds the saved one.
+      // A page in another browser learns only that a token is saved: it
+      // never gets the token back, and keeps the evaluation token.
       const fresh = await b.newPage();
       await fresh.goto(`${base}/__token-page.html`);
-      await fresh.waitForFunction(
-        "globalThis.dynoToken && globalThis.dynoToken.tokenSource() === 'saved'",
-      );
-      const inPage = await fresh.evaluate(() =>
-        (
-          globalThis as unknown as { dynoToken: { userToken(): string } }
-        ).dynoToken.userToken(),
-      );
+      await fresh.waitForFunction("globalThis.dynoToken");
+      const elsewhere = await token(fresh).state();
+      const got = await fresh.evaluate(async (path: string) => {
+        const r = await fetch(path, { headers: { "X-Dyno-Token": "1" } });
+        return r.text();
+      }, TOKEN_ENDPOINT);
       // Clearing it in Dyno clears the saved copy.
-      await fresh.evaluate(() =>
-        (
-          globalThis as unknown as {
-            dynoToken: { saveToken(t: undefined, r: boolean): void };
-          }
-        ).dynoToken.saveToken(undefined, false),
-      );
+      await token(fresh).save(undefined, false);
       await expect.poll(() => existsSync(tokenStoreFile(storeEnv))).toBe(false);
       await fresh.close();
-      return { before, found, record, inPage, neighbors };
+      return { before, afterSession, found, record, elsewhere, got, neighbors };
     });
 
-    expect(seen.before).toBe("evaluation");
+    expect(seen.before).toEqual({
+      source: "evaluation",
+      user: null,
+      saved: false,
+    });
+    expect(seen.afterSession).toBe(false);
     expect(seen.found).toMatchObject({ token: marker, source: "saved" });
     expect(seen.record.metrics.seen).toBe(HIDDEN);
-    expect(seen.inPage).toBe(marker);
+    expect(seen.elsewhere).toEqual({
+      source: "evaluation",
+      user: null,
+      saved: true,
+    });
+    expect(seen.got).toBe('{"saved":true}');
     expect(seen.neighbors).toEqual(["ion-token"]);
 
-    // The token went to the server in a PUT body, never a URL or a header,
-    // and the clear was a DELETE.
+    // The token went to the server in a PUT body, never a URL or a header;
+    // the session-only paste and the clear were DELETEs.
     const store = requests.filter((r) => r.includes(TOKEN_ENDPOINT));
+    expect(
+      store.filter((r) => r.startsWith(`DELETE ${TOKEN_ENDPOINT} `)).length,
+    ).toBe(2);
     expect(store.some((r) => r.startsWith(`PUT ${TOKEN_ENDPOINT} `))).toBe(
       true,
     );

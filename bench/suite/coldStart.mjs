@@ -63,7 +63,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { headlessToken, redactor, seedToken } from "./headlessToken.mjs";
+import { redactor, runIon, seedToken } from "./headlessToken.mjs";
 
 /**
  * The goal, ms from navigation to the first drawn frame: the owner's "used
@@ -420,7 +420,7 @@ export function cpuByCategory(profile, startUs, endMs) {
 async function coldLoad(
   chromium,
   url,
-  { channel, headless, blockWork, cpuProfile, ion },
+  { channel, headless, blockWork, cpuProfile, ion, allowRemote },
 ) {
   const profile = mkdtempSync(join(tmpdir(), "dyno-cold-"));
   const context = await chromium.launchPersistentContext(profile, {
@@ -434,7 +434,9 @@ async function coldLoad(
   try {
     // The run's ion token, into sessionStorage before the page's scripts
     // run (headlessToken.mjs).
-    await seedToken(context, ion?.token, [new URL(url).origin]);
+    await seedToken(context, ion?.token, [new URL(url).origin], {
+      allowRemote,
+    });
     const page = context.pages()[0] ?? (await context.newPage());
     const cdp = await context.newCDPSession(page);
     if (blockWork) {
@@ -693,11 +695,19 @@ export function overBudget(results, budgetMs) {
  * repetition, scene "dyno-viewer" (or the route), scenario per board
  * setting, configuration per served commit.
  */
-export async function measureColdStart(opts, { root, log }) {
-  // The ion token (headlessToken.mjs), resolved once for every load.
-  const found = headlessToken(root);
-  const ion = { token: found.token, redact: redactor(found.token) };
-  log(found.note);
+export async function measureColdStart(
+  opts,
+  {
+    root,
+    log,
+    // The ion token (headlessToken.mjs), resolved once for every load. Dyno's
+    // pages need none of their own, so the Keychain isn't read.
+    ion = runIon(root, { needed: false }),
+    // Seeding into pages off this machine (--url): --allow-remote-token.
+    allowRemote = false,
+  },
+) {
+  log(ion.note);
   const { chromium } = await import("@playwright/test");
   const channel = process.env.BENCH_CHANNEL ?? "msedge";
   const headless = !process.env.BENCH_HEADED;
@@ -753,6 +763,7 @@ export async function measureColdStart(opts, { root, log }) {
         headless,
         blockWork: true,
         ion,
+        allowRemote,
       });
     }
     return server;
@@ -771,6 +782,7 @@ export async function measureColdStart(opts, { root, log }) {
         blockWork,
         cpuProfile,
         ion,
+        allowRemote,
       });
       // The whole machine during the load, this load's browser included.
       background.duringPercent = Math.round(busyShare(busyBefore, cpuTimes()));

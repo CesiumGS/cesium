@@ -9,3 +9,10 @@ export function approve(
   meta: Record<string, unknown>,
 ): void;
 export function runImages(options: Record<string, unknown>): Promise<number>;
+/** The image checks' ion token, refusing scenes that need one it lacks. */
+export function imagesIon(options: {
+  catalog: unknown;
+  opts: Record<string, unknown>;
+  root: string;
+  env?: Record<string, string | undefined>;
+}): { token: string | undefined; note: string; redact: (t: string) => string };
