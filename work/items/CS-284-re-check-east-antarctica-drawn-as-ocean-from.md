@@ -2,9 +2,10 @@
 id: CS-284
 title: Re-check East Antarctica drawn as ocean from far out
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-13
 project: CS-192
+claimed_by: orch-11-CS-284
 ---
 
 ## Done when
