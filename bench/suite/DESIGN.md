@@ -1466,3 +1466,64 @@ Charts are the SVG strings `charts.mjs` builds (the CLI's reports share
 them), hosted by `Chart`. Their surfaces and ink map to StrataKit tokens
 (dyno.css); data colors stay on the validated categorical palette
 (1.x blue, 2.0 orange, …), the same in every view.
+
+## The quiet rule (CS-1179)
+
+A queued measurement starts when the machine is quiet. `dyno status`
+reports the figures the rule reads, and `machine.quiet_enough` gives its
+answer. The code is `machineConditions` in `commands/status.mjs`. The
+readers are `cpuSplit` and `gpuBusy` in `telemetry.mjs`.
+
+**Why.** The one-minute load average counts every runnable thread at
+every priority. On 2026-11-23, macOS's own indexing and media analysis
+ran at background priority for hours and kept the load above its bar,
+which held two measurements, the orchestrator's pause and the merge
+gates. Background work runs mostly on the efficiency cores and yields to
+foreground work. It still shares the GPU, memory bandwidth and thermal
+headroom. So whether it may be ignored was decided by the noise test
+below, not assumed.
+
+**Foreground and background CPU** (macOS). `ps -M -A` lists every
+thread with its priority and its %CPU. It needs no extra privilege; the
+kernel's own threads aren't listed. A thread at priority 4 or below
+(Darwin's `MAXPRI_THROTTLE`: background quality of service and
+throttled threads) is background. Every thread above it is foreground,
+utility quality of service included. Each figure is the sum of its
+threads' %CPU, in cores, and per core over all cores. A thread's %CPU is
+the scheduler's average over the last few seconds. A background
+thread's priority is raised for moments while a foreground thread waits
+on it, so one reading jumps. The rule reads four times over a second
+and a half and takes the mean.
+
+**The GPU's busy share** (macOS). `ioreg -r -d 1 -c IOAccelerator`
+gives each accelerator's `PerformanceStatistics`. The rule reads its
+"Device Utilization %", the highest if there are several, with no sudo.
+It is the driver's own short-window figure, and it is averaged over the
+same four readings. A busy GPU counts against quiet on its own bar: a
+measurement shares the GPU with every app on the machine.
+
+**The rule.** The machine is quiet when foreground CPU per core is below
+`DYNO_QUIET_FOREGROUND` (0.2 by default) and the GPU's busy share is
+below `DYNO_QUIET_GPU` (15 percent by default), on AC power, with no
+thermal limit. Background CPU is reported and not counted, unless the
+noise test shows it moves results (pending). Setting
+`DYNO_QUIET_BACKGROUND` gives it a bar of its own, per core. The load
+average is still reported, with `counted: false`.
+
+**Other platforms.** Where the CPU can't be split by priority (Linux
+today), the load average per core decides against `DYNO_QUIET_LOAD`
+(0.3), as before. `cpu.read` is null and `cpu.note` says so. Windows has
+no load average, so its CPU isn't checked, and the note says that too.
+The GPU's busy share is read on macOS only. Elsewhere `gpu.note` says it
+isn't read, and it doesn't count.
+
+**What is kept.** A measurement's record keeps the figures the rule read
+when it let the measurement start (`machine_at_start` in the measure
+store). A run's record keeps foreground and background CPU and the
+GPU's busy share in `environment.machineState`, beside the load
+average, so a later reader can see what ran beside a result.
+
+**Gates.** `dyno status --exit-code` exits 4 while a measurement runs or
+waits and 0 when none does, so a script can gate heavy work on the exit
+code alone. A waiting measurement starts as soon as the rule says quiet,
+so the gates unblock when the measurement ends.
