@@ -185,6 +185,17 @@ function fit(height: number, shown?: { near: number; far: number }) {
   const camera = {
     near: 1,
     fovy: () => FOVY,
+    // A centered lens: the engine's fit reads it since `Camera.lens` (CS-814).
+    lens: (
+      aspect: number,
+      out: { tanX: number; tanY: number; shiftX: number; shiftY: number },
+    ) => {
+      out.tanY = Math.tan(FOVY / 2);
+      out.tanX = out.tanY * aspect;
+      out.shiftX = 0;
+      out.shiftY = 0;
+      return out;
+    },
     direction: [0, 1, 0],
     position: [0, 0, 6_378_137],
   } as unknown as Camera;
