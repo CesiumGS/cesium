@@ -80,13 +80,34 @@ function textBypasses(
   own: ReadonlySet<number>,
 ): string[] {
   const out: string[] = [];
+  // Fails closed where the scanner and WGSL could read the text apart:
+  // outside comments, only printable ASCII and WGSL's ASCII blankspace (no
+  // U+0085, U+200E, U+200F, U+2028 or U+2029, which WGSL also takes as
+  // blankspace and the scanner doesn't).
+  const unreadable = /[^\x20-\x7e\t\n\v\f\r]/.exec(blanked);
+  if (unreadable) {
+    const line = blanked.slice(0, unreadable.index).split("\n").length;
+    out.push(`${name}:${line} has a character outside ASCII`);
+  }
   blanked.split("\n").forEach((line, i) => {
     const named = TABLES.exec(line);
     if (named) {
       out.push(`${name}:${i + 1} names ${named[0]}`);
     }
   });
-  for (const d of declarations(blanked)) {
+  const scanned = declarations(blanked);
+  // Every `@group` and `@binding` in the text is on a declaration the
+  // scanner read: one it couldn't read is refused, not passed.
+  for (const attribute of ["group", "binding"]) {
+    const written = blanked.match(
+      new RegExp(String.raw`@\s*${attribute}\b`, "g"),
+    );
+    const read = scanned.filter((d) => d.attributes?.[attribute] !== undefined);
+    if ((written?.length ?? 0) !== read.length) {
+      out.push(`${name} has a ${attribute} the check can't read`);
+    }
+  }
+  for (const d of scanned) {
     const group = d.attributes?.group;
     if (d.kind !== "var" || group === undefined) {
       continue;

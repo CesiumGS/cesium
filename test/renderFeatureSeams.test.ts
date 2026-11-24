@@ -384,7 +384,7 @@ fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>)
       expect(
         shaderSeamBypasses(shader).map((f) => f.replace(/:\d+ /, " ")),
         JSON.stringify(br),
-      ).toEqual(["fragment stage names records"]);
+      ).toContain("fragment stage names records");
     }
     // Block comments nest: the first `*/` doesn't end the outer one.
     const nested = "/* a /* b */ records */";
@@ -409,6 +409,38 @@ fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>)
     }
     expect(shaderSeamBypasses(alias)).toEqual([
       "fragment stage:1 binds outside its own uniforms",
+    ]);
+  });
+
+  it("text the scanner and WGSL could read apart", () => {
+    // WGSL takes these as blankspace and the scanner doesn't: refused.
+    for (const space of ["\u200e", "\u200f", "\u0085"]) {
+      const shader = new CustomShader({
+        label: "space",
+        fragment: `@group(1)${space}@binding(0) var<storage, read> mine: array<u32>;
+fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {}`,
+      });
+      expect(shaderSeamBypasses(shader), JSON.stringify(space)).toContain(
+        "fragment stage:1 has a character outside ASCII",
+      );
+    }
+    // Outside ASCII in a comment is only a comment.
+    const commented = new CustomShader({
+      label: "commented",
+      fragment: `// \u00b5m and \u2192 in a comment
+fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {}`,
+    });
+    expect(shaderSeamBypasses(commented)).toEqual([]);
+    // An attribute the scanner didn't read as a declaration's: refused.
+    const stray = new CustomShader({
+      label: "stray",
+      fragment: `fn fragmentMain(fsInput: FragmentInput, material: ptr<function, MaterialOutput>) {
+  @group(1) @binding(0)
+}`,
+    });
+    expect(shaderSeamBypasses(stray)).toEqual([
+      "fragment stage has a group the check can't read",
+      "fragment stage has a binding the check can't read",
     ]);
   });
 
