@@ -5,12 +5,15 @@
 // real one) through a scratch .env.local, and through Dyno's own page and
 // dev server, run one hostile scene through the runner's own page code,
 // and search every output for the marker in each of its forms.
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -31,6 +34,7 @@ import {
   envLocalToken,
   headlessToken,
   isLoopbackOrigin,
+  isolateTokenStore,
   markHeadlessServers,
   parseEnv,
   seedToken,
@@ -61,6 +65,7 @@ import {
   writeSavedToken,
 } from "../bench/suite/ionTokenStore.mjs";
 import { pinned1x } from "../bench/suite/pinned1x.mjs";
+import { buildBench, checkBuildForTokens } from "../bench/suite/frozen.mjs";
 import { imagesIon } from "../bench/suite/images.mjs";
 import {
   LabRefusal,
@@ -254,6 +259,21 @@ describe("where a headless run gets its ion token", () => {
     expect(existsSync(to)).toBe(false);
   });
 
+  it("copies without the token across lone CRs and multi-line values", () => {
+    const dir = mkdtempSync(join(scratch, "copy-cr-"));
+    const from = join(dir, "from.env");
+    const to = join(dir, "to.env");
+    // Old Mac line endings (a lone CR), then a quoted value over two lines.
+    writeFileSync(
+      from,
+      `A=1\rVITE_ION_TOKEN=${marker}\rB=2\r\nVITE_ION_TOKEN="${marker}\n${marker}"\nC=3\n`,
+    );
+    copyEnvWithoutToken(from, to);
+    const copied = readFileSync(to, "utf8");
+    expect(leaks(copied, marker)).toEqual([]);
+    expect(parseEnv(copied)).toEqual({ A: "1", B: "2", C: "3" });
+  });
+
   it("seeds only pages on this machine, unless allowed", async () => {
     expect(isLoopbackOrigin("http://localhost:5193")).toBe(true);
     expect(isLoopbackOrigin("http://127.0.0.1:5193")).toBe(true);
@@ -385,6 +405,134 @@ describe("each command refuses what needs a token it doesn't have", () => {
         env: bare(),
       }).token,
     ).toBeUndefined();
+  });
+});
+
+describe("servers of another tree find no saved token", () => {
+  it("isolateTokenStore points DYNO_STATE at an empty folder", () => {
+    const env = bare();
+    writeSavedToken(marker, env);
+    const before = env.DYNO_STATE;
+    const dir = isolateTokenStore(env);
+    expect(env.DYNO_STATE).toBe(dir);
+    expect(dir).not.toBe(before);
+    expect(readdirSync(dir)).toEqual([]);
+    expect(readSavedToken(env)).toBeUndefined();
+    // The saved token itself is untouched.
+    expect(readSavedToken({ DYNO_STATE: before })).toBe(marker);
+  });
+
+  it("round 2's store, which answered GET with the token, answers none after it", async () => {
+    // The store as commit 929df29e43 had it, in another tree's server.
+    const old = join(scratch, "old-store", "ionTokenStore.mjs");
+    mkdirSync(join(old, ".."), { recursive: true });
+    writeFileSync(
+      old,
+      execFileSync(
+        "git",
+        ["show", "929df29e43:bench/suite/ionTokenStore.mjs"],
+        {
+          cwd: join(import.meta.dirname, ".."),
+          encoding: "utf8",
+        },
+      ),
+    );
+    const { tokenStoreHandler: oldHandler } = (await import(old)) as {
+      tokenStoreHandler: typeof tokenStoreHandler;
+    };
+    const ask = async (env: Record<string, string | undefined>) => {
+      let body = "";
+      await new Promise<void>((resolve) =>
+        oldHandler({ env })(
+          {
+            url: TOKEN_ENDPOINT,
+            method: "GET",
+            socket: { remoteAddress: "127.0.0.1" },
+            headers: { host: "localhost:5190", "x-dyno-token": "1" },
+          } as unknown as IncomingMessage,
+          {
+            statusCode: 0,
+            setHeader() {},
+            end(text?: string) {
+              body = text ?? "";
+              resolve();
+            },
+          } as unknown as Parameters<ReturnType<typeof tokenStoreHandler>>[1],
+          () => resolve(),
+        ),
+      );
+      return body;
+    };
+    const env: Record<string, string | undefined> = bare();
+    writeSavedToken(marker, env);
+    // Before: the old store hands the token to any local caller.
+    expect(leaks(await ask(env), marker).length).toBeGreaterThan(0);
+    isolateTokenStore(env);
+    const after = await ask(env);
+    expect(after).toBe('{"token":null}');
+  });
+});
+
+describe("no frozen build holds the token", () => {
+  /**
+   * A tree whose production code reads VITE_ION_TOKEN with no guard, as
+   * commits before 756b8c9477 did, and the whole env object too.
+   */
+  function oldTree() {
+    // The real path: macOS's temporary folder is behind a symlink, and Vite
+    // resolves the pages' paths through it.
+    const root = realpathSync(mkdtempSync(join(scratch, "old-tree-")));
+    mkdirSync(join(root, "bench", "suite"), { recursive: true });
+    writeFileSync(join(root, "vite.config.ts"), "export default {};\n");
+    writeFileSync(
+      join(root, "bench", "suite", "suite.html"),
+      '<!doctype html><script type="module" src="./main.js"></script>\n',
+    );
+    writeFileSync(
+      join(root, "bench", "suite", "main.js"),
+      "globalThis.token = import.meta.env.VITE_ION_TOKEN;\nglobalThis.all = JSON.stringify(import.meta.env);\n",
+    );
+    return root;
+  }
+
+  it("a build of old code with the token in the environment never holds it", async () => {
+    const vite = await import("vite");
+    const root = oldTree();
+    process.env.VITE_ION_TOKEN = marker;
+    try {
+      await buildBench(vite, root, "old-sha", undefined, {
+        secrets: [marker],
+      });
+      // The environment is as it was.
+      expect(process.env.VITE_ION_TOKEN).toBe(marker);
+    } finally {
+      delete process.env.VITE_ION_TOKEN;
+    }
+    const out = filesUnder(join(root, "dist-bench"));
+    expect(out.size).toBeGreaterThan(1);
+    const hits = [...out].filter(([, text]) => leaks(text, marker).length);
+    expect(hits.map(([file]) => file)).toEqual([]);
+  }, 120_000);
+
+  it("a cached build that holds it is removed, and the run stops", () => {
+    const outDir = join(mkdtempSync(join(scratch, "cached-")), "dist-bench");
+    mkdirSync(join(outDir, "assets"), { recursive: true });
+    writeFileSync(join(outDir, ".sha"), "old-sha");
+    writeFileSync(
+      join(outDir, "assets", "a.js"),
+      `x=${JSON.stringify(Buffer.from(marker).toString("base64"))}`,
+    );
+    let message = "";
+    try {
+      checkBuildForTokens(outDir, [marker]);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(
+      /^the ion token was in the build \(assets\/a\.js\); the build was removed$/,
+    );
+    expect(leaks(message, marker)).toEqual([]);
+    expect(existsSync(outDir)).toBe(false);
   });
 });
 
@@ -744,6 +892,22 @@ describe("the token saved on this machine", () => {
     expect(host("")).toBe(false);
     expect(hostName("[::1]:5190")).toBe("[::1]");
     expect(hostName("127.1")).toBe("127.1");
+    // HTTP/2 (--https): no Host, :authority instead, checked the same way.
+    const h2 = (authority: string) =>
+      fromThisMachine({
+        socket: { remoteAddress: "127.0.0.1" },
+        authority,
+        headers: {
+          ":authority": authority,
+          "x-dyno-token": "1",
+          "sec-fetch-site": "same-origin",
+          origin: `https://${authority}`,
+        },
+      } as unknown as IncomingMessage);
+    expect(h2("localhost:5190")).toBe(true);
+    expect(h2("[::1]:5190")).toBe(true);
+    expect(h2("localhost.attacker.test:5190")).toBe(false);
+    expect(h2("127.1:5190")).toBe(false);
   });
 
   /** The store's handler on a server of its own, at 127.0.0.1. */

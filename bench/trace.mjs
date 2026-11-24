@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { markHeadlessServers } from "./suite/headlessToken.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -22,6 +23,8 @@ const asset = process.env.TRACE_ASSET ?? "2275207";
 const from = process.env.TRACE_FROM ?? "-73.9857,40.7484";
 const to = (process.argv[2] ?? "-73.9442,40.6782").split(",").map(Number);
 
+// A headless run's server: its token store never saves or clears a token.
+markHeadlessServers();
 const { createServer } = await import("vite");
 const server = await createServer({
   root,

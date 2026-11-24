@@ -52,6 +52,8 @@ export function runIon(
 ): HeadlessToken & { redact: (text: string) => string };
 
 export function markHeadlessServers(env?: Env): void;
+export function isolateTokenStore(env?: Env): string;
+export function tokenForms(token: string | undefined): string[];
 export function isLoopbackOrigin(origin: string): boolean;
 export function checkSeedOrigins(
   origins: Array<string | undefined>,

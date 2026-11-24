@@ -158,6 +158,7 @@ import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
 import {
   checkSeedOrigins,
   headlessToken,
+  isolateTokenStore,
   markHeadlessServers,
   needsTokenMessage,
   redactDeep,
@@ -550,6 +551,7 @@ const COMMANDS = {
       }
       throw error;
     }
+    isolateTokenStore();
     const lock = await takeLock(identity);
     const failed = await runImages({
       catalog,
@@ -665,6 +667,9 @@ async function coldStart() {
   markHeadlessServers();
   const allowRemote = Boolean(opts["allow-remote-token"]);
   const coldIon = runIon(root, { needed: false });
+  // Resolved: the dev servers it starts (--roots: other trees too) find no
+  // saved token (headlessToken.mjs).
+  isolateTokenStore();
   if (coldIon.token && opts.url) {
     try {
       checkSeedOrigins([String(opts.url)], {
@@ -1086,6 +1091,9 @@ async function run() {
     );
   }
   ion = { token: found.token, redact: redactor(found.token) };
+  // Resolved: from here this process's servers, another tree's among them
+  // (snapshots at refs), find no saved token (headlessToken.mjs).
+  isolateTokenStore();
   if (needing.length || found.token) {
     console.log(found.note);
   }
@@ -1129,6 +1137,7 @@ async function run() {
             directories: snapshotDirectories,
             port: 5194,
             log,
+            secrets: [ion.token],
           }),
         );
       } catch (error) {
@@ -1251,6 +1260,7 @@ async function run() {
       directories,
       port: 5193,
       log,
+      secrets: [ion.token],
     });
   } else {
     const { createServer } = await import("vite");

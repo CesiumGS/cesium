@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { keepAwake } from "../telemetry.mjs";
 import {
   checkSeedOrigins,
+  isolateTokenStore,
   markHeadlessServers,
   needsTokenMessage,
   redactDeep,
@@ -304,8 +305,11 @@ export async function main(names = [], { env = process.env } = {}) {
       throw new LabRefusal(error.message);
     }
   }
-  // This run's dev servers keep the saved token read-only (ionTokenStore.mjs).
+  // This run's dev servers keep the saved token read-only (ionTokenStore.mjs),
+  // and, the token resolved, find none saved: a snapshot at BENCH_COMMIT
+  // runs that commit's vite.config.ts, whose store may be an older one.
   markHeadlessServers();
+  isolateTokenStore();
   const { chromium } = await import("@playwright/test");
   let BASE = env.BENCH_URL;
   let server;

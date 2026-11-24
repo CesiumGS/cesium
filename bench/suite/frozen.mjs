@@ -8,21 +8,26 @@
 // while a run is going don't reach it, and pages load as shipped code (the
 // dev server's per-module loading and HMR client added 5.6 MB of JS heap
 // and 19 MB of buffers to NYC, r39). Snapshots at git refs build the same
-// way. Like snapshot.mjs, nothing here deletes anything.
+// way. Like snapshot.mjs, nothing here deletes anything, but for a build
+// that holds the ion token: it is removed, and the run stops.
 import { execFileSync } from "node:child_process";
 import {
   createReadStream,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, relative } from "node:path";
+import process from "node:process";
+import { findSecrets } from "../../scripts/vitePluginEnvSecrets.ts";
 import { harnessRoot, linkSnapshotPackages } from "../snapshot.mjs";
-import { copyEnvWithoutToken } from "./headlessToken.mjs";
+import { copyEnvWithoutToken, tokenForms } from "./headlessToken.mjs";
 
 const git = (args, cwd, env) =>
   execFileSync("git", args, {
@@ -98,10 +103,59 @@ const PAGES = {
 };
 
 /**
- * Vite's config for `root` with the build cut to the bench pages, built
- * into <root>/dist-bench unless that build is already of `sha`.
+ * The env variables no build may hold (headlessToken.mjs): a run seeds
+ * the token into its pages instead.
  */
-async function buildBench(vite, root, sha, log) {
+export const BUILD_SECRETS = ["VITE_ION_TOKEN"];
+
+/** Every file under `dir`, as latin1 text, for `findSecrets`. */
+function filesUnder(dir) {
+  const out = [];
+  const walk = (d) => {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const path = join(d, entry.name);
+      if (entry.isDirectory()) {
+        walk(path);
+      } else {
+        out.push({ name: path, text: readFileSync(path).toString("latin1") });
+      }
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+/**
+ * Fails, removing the build, when any of `tokens` (in any of their forms:
+ * tokenForms) is in a file under `outDir`. Names files, never a value.
+ */
+export function checkBuildForTokens(outDir, tokens) {
+  const secrets = tokens.flatMap((token) =>
+    tokenForms(token).map((form) => ["VITE_ION_TOKEN", form]),
+  );
+  if (!secrets.length || !existsSync(outDir)) {
+    return;
+  }
+  const found = findSecrets(filesUnder(outDir), secrets);
+  if (found.length) {
+    rmSync(outDir, { recursive: true, force: true });
+    throw new Error(
+      `the ion token was in the build (${[...new Set(found.map((f) => relative(outDir, f.file)))].join(", ")}); the build was removed`,
+    );
+  }
+}
+
+/**
+ * Vite's config for `root` with the build cut to the bench pages, built
+ * into <root>/dist-bench unless that build is already of `sha`. No build
+ * holds the ion token, whatever the commit's code reads: BUILD_SECRETS
+ * read as `undefined`, they are out of this process's environment while
+ * Vite builds (its loadEnv lets a VITE_ variable there override the env
+ * files), and every build served, new or cached, is searched for the
+ * run's token (`secrets`, and any in the environment) in each of its
+ * forms, and removed with an error if it holds one.
+ */
+export async function buildBench(vite, root, sha, log, { secrets = [] } = {}) {
   const loaded = await vite.loadConfigFromFile(
     { command: "build", mode: "production" },
     join(root, "vite.config.ts"),
@@ -114,6 +168,12 @@ async function buildBench(vite, root, sha, log) {
     configFile: false,
     root,
     logLevel: "error",
+    define: {
+      ...loaded.config.define,
+      ...Object.fromEntries(
+        BUILD_SECRETS.map((name) => [`import.meta.env.${name}`, "undefined"]),
+      ),
+    },
     build: {
       ...loaded.config.build,
       outDir,
@@ -129,13 +189,29 @@ async function buildBench(vite, root, sha, log) {
     },
   };
   const stamp = join(outDir, ".sha");
+  const held = BUILD_SECRETS.filter((name) =>
+    Object.hasOwn(process.env, name),
+  ).map((name) => [name, process.env[name]]);
+  const tokens = [...secrets, ...held.map(([, value]) => value)].filter(
+    Boolean,
+  );
   if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== sha) {
     log?.(`building ${sha.slice(0, 12)} for production…`);
     const started = Date.now();
-    await vite.build(config);
+    for (const [name] of held) {
+      delete process.env[name];
+    }
+    try {
+      await vite.build(config);
+    } finally {
+      for (const [name, value] of held) {
+        process.env[name] = value;
+      }
+    }
     writeFileSync(stamp, sha);
     log?.(`built in ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
+  checkBuildForTokens(outDir, tokens);
   return config;
 }
 
@@ -203,9 +279,13 @@ export function emptyCesium() {
  * production and serves it; returns the server. `directories` maps URL
  * prefixes to local directories served beside the build.
  */
-export async function serveBuild(root, sha, { directories, port, log }) {
+export async function serveBuild(
+  root,
+  sha,
+  { directories, port, log, secrets = [] },
+) {
   const vite = await import("vite");
-  const config = await buildBench(vite, root, sha, log);
+  const config = await buildBench(vite, root, sha, log, { secrets });
   return vite.preview({
     ...config,
     plugins: [...(config.plugins ?? []), staticDirectories(directories)],

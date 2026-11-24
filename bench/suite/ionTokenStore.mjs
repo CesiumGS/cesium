@@ -24,8 +24,8 @@
 //   DELETE <prefix>                     clears it
 //
 // Every request must come from this machine (a loopback address, and a
-// Host of exactly localhost, 127.0.0.1 or [::1], with an optional port, so
-// a rebound DNS name is refused) and from the dev server's own pages (the
+// Host, or under HTTP/2 an :authority, of exactly localhost, 127.0.0.1 or
+// [::1], with an optional port, so a rebound DNS name is refused) and from the dev server's own pages (the
 // X-Dyno-Token header, which a cross-origin page could send only after a
 // preflight that is never granted, and a same-origin Sec-Fetch-Site and
 // Origin). PUT and DELETE are refused on a headless run's dev server
@@ -126,7 +126,17 @@ export function fromThisMachine(req) {
     return false;
   }
   const headers = req.headers ?? {};
-  const host = typeof headers.host === "string" ? headers.host : "";
+  // HTTP/1.1 sends Host; HTTP/2 (the dev server's --https) sends the
+  // :authority pseudo-header instead (req.authority in Node's compat API).
+  // Either is checked exactly as sent.
+  const host =
+    typeof headers.host === "string"
+      ? headers.host
+      : typeof req.authority === "string"
+        ? req.authority
+        : typeof headers[":authority"] === "string"
+          ? headers[":authority"]
+          : "";
   if (!LOCAL_HOSTS.has(hostName(host) ?? "")) {
     return false;
   }

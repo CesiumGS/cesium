@@ -487,7 +487,10 @@ addressed in 2.0 (each with a Dyno scene to show the fix):
        (set there, even empty, it decides), else the env files at the
        repository root in Vite's order, the highest that sets it winning:
        `.env.development.local`, `.env.development`, `.env.local`, `.env`.
-       They are parsed as Vite parses them (quotes, inline comments);
+       They are parsed as Vite parses them (quotes, inline comments), but
+       `$OTHER` references are not expanded, as Vite's dotenv-expand
+       would: a `VITE_ION_TOKEN=$SOME_VAR` line reads as that text, not
+       the variable's value, so write the token itself there;
     2. the token pasted in Dyno's ion token settings with "Remember on
        this device" on, which Dyno's dev server saved on this machine: one
        file, `<DYNO_STATE or ~/.cesium-bench/dyno>/secrets/ion-token`, mode
@@ -497,7 +500,11 @@ addressed in 2.0 (each with a Dyno scene to show the fix):
        request body, never a URL. No page reads it back: the endpoint
        answers only whether one is saved, since any process on this
        machine can reach a loopback server. Only the server the person
-       uses can change it; a headless run's own dev servers refuse to. A
+       uses can change it; a headless run's own dev servers refuse to. Any
+       process or account on this machine can still replace or clear it
+       through that server, though never read it: an accepted risk, since
+       the most it can do is make headless runs use another token, or
+       none. A
        file rather than the Keychain: writing a Keychain item from a
        server would put the token on `security`'s command line, where
        `ps` shows it, and a file works on every platform;
@@ -509,16 +516,24 @@ addressed in 2.0 (each with a Dyno scene to show the fix):
     It stays in memory: an init script writes it into each page's
     sessionStorage before the page's scripts run, so the page finds it as
     it would a pasted one, and only on pages served from this machine
-    (localhost, 127.0.0.1 or [::1]): `lab --url` and `suite coldstart
---url` pointing elsewhere are refused unless `--allow-remote-token`.
+    (localhost, 127.0.0.1 or [::1]): `lab` and `suite coldstart` refuse
+    a `--url` elsewhere unless `--allow-remote-token`.
     Playwright sends the init script to the browser in a protocol message,
     so `DEBUG=pw:protocol` would print it: never set it on a run with a
     token. The token never goes into a build, a URL, a result, a log or
     anything off the machine; what a run prints or writes passes a
     redactor (the token in each encoding, and anything shaped like a
-    token). Frozen trees and snapshots of other commits get the
-    repository's `.env.local` without `VITE_ION_TOKEN`, since a
-    production build of a commit from before 2026-11-07 would inline it.
+    token). A production build of a commit from before 2026-11-07 would
+    inline `VITE_ION_TOKEN`, so no frozen build can hold it: frozen trees
+    and snapshots of other commits get the repository's `.env.local`
+    without it, it reads as `undefined` in every build, it is out of the
+    process's environment while Vite builds, and every build served, new
+    or cached, is searched for the run's token in each of its forms and
+    removed if it holds it. Once a run has resolved its token, its own
+    `DYNO_STATE` points at an empty folder, so the servers it starts,
+    another commit's among them (`lab --commit`, a snapshot's dev server,
+    `suite coldstart --roots`), find no saved token, even with an older
+    store that answered with it.
     Without a token, `suite run` and `suite images` refuse the scenes that
     need one (an ion dataset with `"token": "env"`), and `lab` the
     harnesses that do (`globe`, `heights`, `imagery`, `hitch`, and `lod`,

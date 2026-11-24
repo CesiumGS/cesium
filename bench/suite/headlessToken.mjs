@@ -26,7 +26,14 @@
 // shaped like a token, out of what the runner prints or writes.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { readSavedToken } from "./ionTokenStore.mjs";
@@ -131,11 +138,19 @@ export function copyEnvWithoutToken(from, to) {
     rmSync(to, { force: true });
     return;
   }
-  const kept = readFileSync(from, "utf8")
-    .split(/\r?\n/)
-    .filter((line) => !/^\s*(?:export\s+)?VITE_ION_TOKEN\s*[=:]/.test(line));
+  // dotenv's own grammar (line endings normalized first, as it does): each
+  // VITE_ION_TOKEN entry goes whole, a quoted value over several lines too.
+  const text = readFileSync(from, "utf8").replace(/\r\n?/g, "\n");
+  const kept = text.replace(ENV_LINE, (entry, key) =>
+    key === "VITE_ION_TOKEN" ? "" : entry,
+  );
+  if (Object.hasOwn(parseEnv(kept), "VITE_ION_TOKEN")) {
+    throw new Error(
+      "couldn't copy the env file without VITE_ION_TOKEN; nothing was copied",
+    );
+  }
   rmSync(to, { force: true });
-  writeFileSync(to, kept.join("\n"), { mode: 0o600 });
+  writeFileSync(to, kept, { mode: 0o600 });
 }
 
 /** VITE_ION_TOKEN from the env files at `root` (and `env`), or undefined. */
@@ -253,6 +268,22 @@ export function markHeadlessServers(env = process.env) {
   env.DYNO_TOKEN_STORE = "read-only";
 }
 
+/**
+ * Points this process's DYNO_STATE at an empty temporary folder (removed
+ * when the process exits), once the run's token is resolved. Servers the
+ * run starts, in this process or as children, then find no saved token,
+ * even those running another tree's vite.config.ts with an older token
+ * store that answered GET with the token. In a run's process only Dyno's
+ * measurement records and this store read DYNO_STATE, and a run writes
+ * neither. Returns the folder.
+ */
+export function isolateTokenStore(env = process.env) {
+  const dir = mkdtempSync(join(tmpdir(), "dyno-no-token-store-"));
+  env.DYNO_STATE = dir;
+  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Whether `origin` is this machine's: localhost, 127.0.0.1 or [::1]. */
@@ -313,6 +344,27 @@ export async function seedToken(
   );
 }
 
+/**
+ * `token` as it could appear in text: as is, URL-encoded, and in base64
+ * (with and without padding) and base64url. None for a token shorter than
+ * 8 characters.
+ */
+export function tokenForms(token) {
+  if (!token || token.length < 8) {
+    return [];
+  }
+  const base64 = Buffer.from(token, "utf8").toString("base64");
+  return [
+    ...new Set([
+      token,
+      encodeURIComponent(token),
+      base64,
+      base64.replace(/=+$/, ""),
+      Buffer.from(token, "utf8").toString("base64url"),
+    ]),
+  ];
+}
+
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
@@ -321,17 +373,7 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * query value) in a string. With no token it still hides the shapes.
  */
 export function redactor(token) {
-  const forms = [];
-  if (token && token.length >= 8) {
-    const base64 = Buffer.from(token, "utf8").toString("base64");
-    forms.push(
-      token,
-      encodeURIComponent(token),
-      base64,
-      base64.replace(/=+$/, ""),
-      Buffer.from(token, "utf8").toString("base64url"),
-    );
-  }
+  const forms = tokenForms(token);
   const exact = forms.length
     ? new RegExp(
         [...new Set(forms)]

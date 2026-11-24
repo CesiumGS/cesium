@@ -14,5 +14,19 @@ export function serveBuild(
     directories: Record<string, string>;
     port: number;
     log?: (line: string) => void;
+    /** The run's token: a build that holds it, in any form, is removed. */
+    secrets?: Array<string | undefined>;
   },
 ): Promise<PreviewServer>;
+export const BUILD_SECRETS: string[];
+export function checkBuildForTokens(
+  outDir: string,
+  tokens: Array<string | undefined>,
+): void;
+export function buildBench(
+  vite: typeof import("vite"),
+  root: string,
+  sha: string,
+  log?: (line: string) => void,
+  options?: { secrets?: Array<string | undefined> },
+): Promise<Record<string, unknown>>;
