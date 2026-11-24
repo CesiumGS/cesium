@@ -23,6 +23,7 @@ import { GlobeBudgetedSelection } from "../packages/core/src/globe/GlobeBudgeted
 import { GlobeStepwiseSelection } from "../packages/core/src/globe/GlobeStepwise.ts";
 import { imageryLevel } from "../packages/core/src/globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../packages/core/src/globe/ImageryProvider.ts";
+import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
 import type { Tile } from "../packages/core/src/streaming/Tile.ts";
 import { expectExactPlaceholders } from "./placeholderInvariant.ts";
 import type { SelectionView } from "../packages/core/src/streaming/Stepwise.ts";
@@ -361,7 +362,7 @@ describe("imageryLevel", () => {
   // Bing's tiling at Amsterdam: the level of the last terrain tile there
   // (13) is the imagery's, about 12 m a texel.
   const provider = {
-    tilingScheme: "webMercator",
+    tilingScheme: TilingScheme.webMercator,
     tileSize: 256,
     minimumLevel: 1,
     maximumLevel: 21,

@@ -212,6 +212,7 @@ entry	name	kind	tier
 .	Identity	interface	-
 .	IdentityDeclaration	interface	-
 .	ImageryProvider	interface	-
+.	ImageryTile	type	-
 .	Importance	type	-
 .	IncomingResponse	interface	-
 .	InspectController	class	-
@@ -331,6 +332,7 @@ entry	name	kind	tier
 .	PropertyColumn	type	experimental
 .	ProviderRequestInit	interface	-
 .	PurposeStats	interface	-
+.	QuantizedMeshTerrain	class	-
 .	QueryAnswer	interface	-
 .	QueryHost	interface	-
 .	QueryRay	interface	-
@@ -434,6 +436,8 @@ entry	name	kind	tier
 .	SurfaceSample	interface	-
 .	TICK_REASONS	const	-
 .	TaxonomyDeclaration	interface	-
+.	TerrainFormat	type	-
+.	TerrainProvider	interface	-
 .	TerrainQueryOptions	interface	-
 .	TerrainRayPatch	interface	-
 .	TerrainRayTarget	interface	-
@@ -444,6 +448,7 @@ entry	name	kind	tier
 .	TerrainRegionPosition	interface	-
 .	TerrainRegionRectangle	interface	-
 .	TerrainRegionShape	type	-
+.	TerrainTile	type	-
 .	TessellateOptions	interface	-
 .	TextureBinding	interface	-
 .	TextureHandle	interface	-
@@ -451,14 +456,19 @@ entry	name	kind	tier
 .	TextureSource	type	-
 .	TextureUniform	interface	-
 .	Tile	class	-
+.	TileBounds	interface	-
 .	TileContent	interface	-
 .	TileGeometry	interface	-
+.	TileMatrix	interface	-
+.	TileProjection	type	-
+.	TileRange	interface	-
 .	TileSection	interface	-
 .	Tileset3D	class	-
 .	TilesetBodyError	class	-
 .	TilesetEvents	interface	-
 .	TilesetOptions	interface	-
 .	TilesetStats	interface	-
+.	TilingScheme	class	-
 .	ToneMapping	type	-
 .	TransformFrameKey	interface	-
 .	TransformHandle	interface	-
@@ -1183,6 +1193,7 @@ ui	zoneOf	function	-
 @cesium/core	Identity	interface	-
 @cesium/core	IdentityDeclaration	interface	-
 @cesium/core	ImageryProvider	interface	-
+@cesium/core	ImageryTile	type	-
 @cesium/core	Importance	type	-
 @cesium/core	IncomingResponse	interface	-
 @cesium/core	InspectController	class	-
@@ -1302,6 +1313,7 @@ ui	zoneOf	function	-
 @cesium/core	PropertyColumn	type	experimental
 @cesium/core	ProviderRequestInit	interface	-
 @cesium/core	PurposeStats	interface	-
+@cesium/core	QuantizedMeshTerrain	class	-
 @cesium/core	QueryAnswer	interface	-
 @cesium/core	QueryHost	interface	-
 @cesium/core	QueryRay	interface	-
@@ -1405,6 +1417,8 @@ ui	zoneOf	function	-
 @cesium/core	SurfaceSample	interface	-
 @cesium/core	TICK_REASONS	const	-
 @cesium/core	TaxonomyDeclaration	interface	-
+@cesium/core	TerrainFormat	type	-
+@cesium/core	TerrainProvider	interface	-
 @cesium/core	TerrainQueryOptions	interface	-
 @cesium/core	TerrainRayPatch	interface	-
 @cesium/core	TerrainRayTarget	interface	-
@@ -1415,6 +1429,7 @@ ui	zoneOf	function	-
 @cesium/core	TerrainRegionPosition	interface	-
 @cesium/core	TerrainRegionRectangle	interface	-
 @cesium/core	TerrainRegionShape	type	-
+@cesium/core	TerrainTile	type	-
 @cesium/core	TessellateOptions	interface	-
 @cesium/core	TextureBinding	interface	-
 @cesium/core	TextureHandle	interface	-
@@ -1422,14 +1437,19 @@ ui	zoneOf	function	-
 @cesium/core	TextureSource	type	-
 @cesium/core	TextureUniform	interface	-
 @cesium/core	Tile	class	-
+@cesium/core	TileBounds	interface	-
 @cesium/core	TileContent	interface	-
 @cesium/core	TileGeometry	interface	-
+@cesium/core	TileMatrix	interface	-
+@cesium/core	TileProjection	type	-
+@cesium/core	TileRange	interface	-
 @cesium/core	TileSection	interface	-
 @cesium/core	Tileset3D	class	-
 @cesium/core	TilesetBodyError	class	-
 @cesium/core	TilesetEvents	interface	-
 @cesium/core	TilesetOptions	interface	-
 @cesium/core	TilesetStats	interface	-
+@cesium/core	TilingScheme	class	-
 @cesium/core	ToneMapping	type	-
 @cesium/core	TransformFrameKey	interface	-
 @cesium/core	TransformHandle	interface	-

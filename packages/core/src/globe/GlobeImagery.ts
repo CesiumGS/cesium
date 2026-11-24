@@ -33,7 +33,7 @@ import {
   type SourceMapping,
 } from "../scene/contentResources.ts";
 import type { DrawHandle } from "../scene/world/types.ts";
-import type { ImageryProvider } from "./ImageryProvider.ts";
+import type { ImageryProvider, ImageryTile } from "./ImageryProvider.ts";
 import { SlicePool, type SliceUser } from "./SlicePool.ts";
 import { MORPH_SECONDS } from "../streaming/tileMorph.ts";
 
@@ -45,9 +45,6 @@ export interface GlobeImageryWorld {
   setImageryFade?(handle: DrawHandle, from: number, seconds: number): void;
 }
 
-const WGS84_RADIUS = 6378137;
-/** Web Mercator's latitude limit. */
-const MAX_LATITUDE = 1.4844222297453324; // 85.05112878°
 /** Compositing passes per frame (each a source tile or a mip). */
 const PASSES_PER_FRAME = IMAGERY_STEPS_PER_TICK;
 /**
@@ -108,19 +105,12 @@ export function imageryLevel(p: ImageryProvider, tile: Tile): number {
   const r = tile.globe!.rectangle;
   const latitudeClosestToEquator =
     r.south > 0 ? r.south : r.north < 0 ? r.north : 0;
-  const latitudeFactor =
-    p.tilingScheme === "webMercator" ? Math.cos(latitudeClosestToEquator) : 1;
-  const levelZeroTiles = p.tilingScheme === "webMercator" ? 1 : 2;
-  const levelZeroSpacing =
-    (WGS84_RADIUS * 2 * Math.PI * latitudeFactor) /
-    (p.tileSize * levelZeroTiles);
   return Math.min(
     Math.max(
-      Math.round(
-        Math.log2(
-          levelZeroSpacing /
-            (tile.globe!.refit?.levelError ?? tile.geometricError),
-        ),
+      p.tilingScheme.levelFor(
+        tile.globe!.refit?.levelError ?? tile.geometricError,
+        latitudeClosestToEquator,
+        p.tileSize,
       ),
       p.minimumLevel,
     ),
@@ -138,6 +128,14 @@ export interface ImageryStats {
   /** Sources composited into a drawn tile's slice. */
   drawn: number;
   canceled: number;
+}
+
+/** A source tile as a worker decodes it. */
+interface DecodedTile {
+  bitmap?: ImageBitmap;
+  bytes: number;
+  /** The provider has no imagery there. */
+  empty?: true;
 }
 
 interface Job {
@@ -238,8 +236,14 @@ export class GlobeImagery implements SliceUser {
       options.baseColor ?? (this.role === "lights" ? [0, 0, 0] : [0, 0, 0.5]);
     this.lit = options.lit ?? true;
     this.compositor = imagery.createCompositor(this.size);
+    // A tile's URL is its origin's (`ImageryProvider.tileUrl`), whether
+    // the engine fetches it or the provider does.
     this.origin = new URL(
-      provider.tileUrl(0, 0, Math.max(provider.minimumLevel, 1)),
+      provider.tileUrl(
+        0,
+        0,
+        Math.min(Math.max(provider.minimumLevel, 1), provider.maximumLevel),
+      ),
     ).origin;
     requests.register(this.origin);
   }
@@ -507,14 +511,13 @@ export class GlobeImagery implements SliceUser {
     const r = tile.globe!.rectangle;
     const level = imageryLevel(this.provider, tile);
     const tiles: [number, number][] = [];
-    const n = 2 ** level;
-    const x0 = Math.floor(((r.west + Math.PI) / (2 * Math.PI)) * n);
-    const x1 = Math.ceil(((r.east + Math.PI) / (2 * Math.PI)) * n) - 1;
-    const y0 = Math.floor(mercatorY(r.north) * n);
-    const y1 = Math.ceil(mercatorY(r.south) * n) - 1;
-    for (let y = Math.max(y0, 0); y <= Math.min(y1, n - 1); y++) {
-      for (let x = Math.max(x0, 0); x <= Math.min(x1, n - 1); x++) {
-        tiles.push([x, y]);
+    const range = this.provider.tilingScheme.tileRange(r, level);
+    if (range) {
+      const [x0, x1, y0, y1] = range;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          tiles.push([x, y]);
+        }
       }
     }
     return { level, tiles };
@@ -534,7 +537,12 @@ export class GlobeImagery implements SliceUser {
     level: number,
     frame: number,
   ): [number, number, number] | "wait" | "full" | undefined {
-    for (; level >= this.provider.minimumLevel; level--, x >>= 1, y >>= 1) {
+    const startLevel = level;
+    const scheme = this.provider.tilingScheme;
+    for (; level >= this.provider.minimumLevel; level--) {
+      if (level < startLevel) {
+        [x, y] = scheme.parent(x, y, level + 1);
+      }
       const source = this.sources.get(`${level}/${x}/${y}`);
       if (!source) {
         return this.requestSource(x, y, level, frame) ? "wait" : "full";
@@ -571,15 +579,18 @@ export class GlobeImagery implements SliceUser {
     this.sources.set(key, source);
     this.loading++;
     this.stats.requests++;
-    void this.workers
-      .request<{ bitmap?: ImageBitmap; bytes: number; empty?: true }>(
-        "image",
-        {
-          url: this.provider.tileUrl(x, y, level),
-          ...(this.provider.headers ? { headers: this.provider.headers } : {}),
-        },
-        controller.signal,
-      )
+    const headers = this.provider.headers;
+    const loaded = this.provider.fetchTile
+      ? this.fetchOwn(x, y, level, controller.signal)
+      : this.workers.request<DecodedTile>(
+          "image",
+          {
+            url: this.provider.tileUrl(x, y, level),
+            ...(headers ? { headers } : {}),
+          },
+          controller.signal,
+        );
+    void loaded
       .then(({ bitmap, bytes, empty }) => {
         this.requests.release(this.origin, { bytes });
         source.controller = undefined;
@@ -609,6 +620,42 @@ export class GlobeImagery implements SliceUser {
         this.loading--;
       });
     return true;
+  }
+
+  /**
+   * A tile the provider fetches itself (`ImageryProvider.fetchTile`): its
+   * image as is, or its bytes decoded in a worker.
+   */
+  private async fetchOwn(
+    x: number,
+    y: number,
+    level: number,
+    signal: AbortSignal,
+  ): Promise<DecodedTile> {
+    const tile: ImageryTile | undefined = await this.provider.fetchTile!(
+      x,
+      y,
+      level,
+      signal,
+    );
+    const bytes = tile instanceof ArrayBuffer || tile instanceof Blob;
+    if (signal.aborted) {
+      if (tile !== undefined && !bytes) {
+        tile.close();
+      }
+      throw new DOMException("imagery tile canceled", "AbortError");
+    }
+    if (tile === undefined) {
+      return { bytes: 0, empty: true };
+    }
+    if (bytes) {
+      const body = tile instanceof Blob ? tile : new Blob([tile]);
+      if (body.size === 0) {
+        return { bytes: 0, empty: true };
+      }
+      return this.workers.request<DecodedTile>("image", { body }, signal);
+    }
+    return { bitmap: tile, bytes: 0 };
   }
 
   // ------------------------------------------------------------- compositing
@@ -682,19 +729,16 @@ export class GlobeImagery implements SliceUser {
     y: number,
     level: number,
   ): SourceMapping {
-    const n = 2 ** level;
+    const scheme = this.provider.tilingScheme;
     const size = this.size;
     // Longitude → source s: lon = west + (i + 0.5) / size * width.
     const width = r.east - r.west;
-    const sourceWest = (x / n) * 2 * Math.PI - Math.PI;
-    const sourceWidth = (2 * Math.PI) / n;
+    const sourceWest = scheme.tileWest(x, level);
+    const sourceWidth = scheme.tileWidth(level);
     const t = new Float64Array(size);
     for (let j = 0; j < size; j++) {
       const latitude = r.north - ((j + 0.5) / size) * (r.north - r.south);
-      t[j] =
-        this.provider.tilingScheme === "webMercator"
-          ? mercatorY(latitude) * n - y
-          : ((Math.PI / 2 - latitude) / Math.PI) * n - y;
+      t[j] = scheme.row(latitude, level) - y;
     }
     return {
       s0: (r.west - sourceWest) / sourceWidth,
@@ -822,11 +866,4 @@ export class GlobeImagery implements SliceUser {
       }
     }
   }
-}
-
-/** Web Mercator y in [0, 1], 0 at the north limit. */
-function mercatorY(latitude: number): number {
-  const lat = Math.min(Math.max(latitude, -MAX_LATITUDE), MAX_LATITUDE);
-  const s = Math.sin(lat);
-  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
 }

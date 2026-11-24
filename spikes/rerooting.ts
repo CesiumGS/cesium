@@ -22,6 +22,7 @@ import {
   EARTH,
   Engine,
   OffscreenTarget,
+  TilingScheme,
   UNITLESS_EXPOSURE,
   createBox,
   type FrameKey,
@@ -240,7 +241,7 @@ async function testPattern(): Promise<ImageryProvider> {
   }
   return {
     name: "test pattern",
-    tilingScheme: "webMercator",
+    tilingScheme: TilingScheme.webMercator,
     minimumLevel: 0,
     maximumLevel: 3,
     tileSize: size,

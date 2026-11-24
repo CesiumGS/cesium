@@ -1,27 +1,81 @@
 /**
- * Imagery sources for the globe: where a tile's image comes from. Tiles are
- * addressed (x, y, level) with y counted from the north, as Web Mercator
- * (XYZ, Bing quadkeys) and geographic (WMTS) schemes do.
+ * The imagery provider seam (CS-810): where a globe's imagery tiles come
+ * from. A provider names its tiling scheme and its levels, addresses each
+ * tile (x, y, level), with y counted from the north, and may fetch the
+ * tile itself. The globe composites whatever it gets (`GlobeImagery`).
+ *
+ * - **Tiling:** any `TilingScheme`: the two built-in quadtrees, or an OGC
+ *   tile matrix set in Web Mercator or geographic coordinates (a WMTS
+ *   service's, OGC API Tiles'). Its `tileBounds` gives a tile's bounding
+ *   box for services that take one (WMS `GetMap`, OGC API Maps).
+ * - **Requests:** the engine fetches `tileUrl` through the fetch provider
+ *   (CS-809) and decodes it in a worker; a provider that has to make the
+ *   request itself (a signed request, a body to post, several requests per
+ *   tile, an image it draws) implements `fetchTile`, and makes its requests
+ *   through `FetchProvider.default` so the host's proxies, origin rules and
+ *   hooks apply to them.
+ * - **Credentials:** `headers` may be a renewable `Credential`'s: each
+ *   request reads its current values, a 401 renews it once, and rotating it
+ *   changes the token without reloading the imagery. A key or a session
+ *   token a service wants in the query goes in the `Credential`'s `query`,
+ *   never in `tileUrl`: the URL is the tile's identity (its cache key, its
+ *   origin's request window, what diagnostics show), so it must carry no
+ *   secret.
+ * - **Credits:** `attributions` must show while the imagery does; a
+ *   provider whose data credits vary by place (Bing's imagery providers)
+ *   also gives `tileCredits` for each tile drawn.
+ *
+ * The providers ion resolves (its own tiles, Bing through ion) live with
+ * ion (`ionImagery.ts`); further providers (WMS, WMTS, ArcGIS, Google's
+ * and Azure's map tiles) are CS-279's, each its own module on this seam.
  */
-import { engineFetch } from "../io/fetchProvider.ts";
-import {
-  ionAttributions,
-  ionCredential,
-  ionDefaults,
-  ionEndpoint,
-  type Attribution,
-  type IonEndpoint,
-} from "../io/ion.ts";
-import bingLogoUrl from "./assets/bing_maps_credit.png";
+import type { Attribution } from "../io/ion.ts";
+import { TilingScheme } from "./TilingScheme.ts";
+
+/**
+ * A tile `fetchTile` got: encoded image bytes (PNG, JPEG, WebP), decoded
+ * in a worker, or an image already decoded.
+ */
+export type ImageryTile = ArrayBuffer | Blob | ImageBitmap;
 
 export interface ImageryProvider {
   readonly name: string;
-  readonly tilingScheme: "webMercator" | "geographic";
+  /** How its tiles divide the globe. */
+  readonly tilingScheme: TilingScheme;
   readonly minimumLevel: number;
   readonly maximumLevel: number;
-  /** Tile width and height in pixels. */
+  /**
+   * Tile width and height in pixels, for the level choice where the tiling
+   * scheme doesn't say.
+   */
   readonly tileSize: number;
+  /**
+   * A tile's URL: its identity and its origin (the request window it is
+   * fetched in), and what the engine fetches unless the provider has
+   * `fetchTile`. It must carry no credential: those go in `headers` (a
+   * `Credential`'s headers or query parameters), added when the request
+   * is sent.
+   */
   tileUrl(x: number, y: number, level: number): string;
+  /**
+   * Fetches a tile itself, in place of the engine's request for
+   * `tileUrl`: its bytes or its image, or undefined where the provider has
+   * no imagery (the globe uses the nearest ancestor's). Aborting `signal`
+   * cancels it. Requests go through `FetchProvider.default`, with
+   * `headers` (so a `Credential` renews on a 401). A rejection fails the
+   * tile, as a failed request does.
+   */
+  fetchTile?(
+    x: number,
+    y: number,
+    level: number,
+    signal: AbortSignal,
+  ): Promise<ImageryTile | undefined>;
+  /**
+   * Headers for its tile requests: a plain record, or a renewable
+   * `Credential`'s `headers` (its query parameters go with them). Sent only
+   * to the tiles' origin, or to the `Credential`'s `origins`.
+   */
   readonly headers?: Record<string, string>;
   /** Required on-screen credits (provider logos, ion). */
   readonly attributions: Attribution[];
@@ -32,13 +86,28 @@ export interface ImageryProvider {
   tileCredits?(x: number, y: number, level: number): string[];
 }
 
-/** XYZ tiles from a URL template with `{x}`, `{y}`, `{z}` (and `{s}`). */
+/**
+ * Tiles from a URL template. Tags, each replaced once:
+ *
+ * - `{x}`, `{y}` (rows from the north), `{z}` (the level) and `{s}` (a
+ *   subdomain);
+ * - `{reverseY}`: the row counted from the south (TMS);
+ * - `{tileMatrix}`: the level's matrix name in the tiling scheme (WMTS's
+ *   `TileMatrix`), the level itself in the built-in quadtrees;
+ * - `{bbox}`: the tile's bounding box, `minX,minY,maxX,maxY` in the
+ *   tiling scheme's units (`TilingScheme.tileBounds`), for WMS `GetMap`
+ *   and OGC API Maps; `{width}` and `{height}`: the tile size in pixels.
+ *
+ * Web Mercator unless `tilingScheme` says otherwise. A key the service
+ * wants belongs in a `Credential` given as `headers`, not in the template.
+ */
 export class UrlTemplateImagery implements ImageryProvider {
-  readonly tilingScheme = "webMercator" as const;
+  readonly tilingScheme: TilingScheme;
   readonly tileSize: number;
   readonly minimumLevel: number;
   readonly maximumLevel: number;
   readonly attributions: Attribution[];
+  readonly headers?: Record<string, string>;
 
   constructor(
     readonly name: string,
@@ -49,15 +118,23 @@ export class UrlTemplateImagery implements ImageryProvider {
       maximumLevel?: number;
       tileSize?: number;
       credit?: string;
+      tilingScheme?: TilingScheme;
+      /** Headers, or a renewable `Credential`'s (`ImageryProvider.headers`). */
+      headers?: Record<string, string>;
     } = {},
   ) {
     this.subdomains = options.subdomains ?? [];
+    this.tilingScheme = options.tilingScheme ?? TilingScheme.webMercator;
     this.minimumLevel = options.minimumLevel ?? 0;
-    this.maximumLevel = options.maximumLevel ?? 19;
+    this.maximumLevel =
+      options.maximumLevel ?? Math.min(19, this.tilingScheme.levels - 1);
     this.tileSize = options.tileSize ?? 256;
     this.attributions = options.credit
       ? [{ html: options.credit, collapsible: false }]
       : [];
+    if (options.headers) {
+      this.headers = options.headers;
+    }
   }
 
   private readonly subdomains: string[];
@@ -66,248 +143,27 @@ export class UrlTemplateImagery implements ImageryProvider {
     const s = this.subdomains.length
       ? this.subdomains[(x + y + level) % this.subdomains.length]!
       : "";
-    return this.template
+    let url = this.template
       .replace("{x}", String(x))
       .replace("{y}", String(y))
       .replace("{z}", String(level))
       .replace("{s}", s);
-  }
-}
-
-/**
- * Imagery ion tiles and hosts itself (a Tile Map Service: rows counted from
- * the south), as `IonImageryProvider` reads it in 1.x: e.g. asset 3812,
- * NASA's Black Marble (the Earth at night, public domain), the `Viewer`'s
- * city lights. Web Mercator only.
- */
-export class IonTmsImagery implements ImageryProvider {
-  readonly tilingScheme = "webMercator" as const;
-  readonly minimumLevel = 0;
-
-  private constructor(
-    readonly name: string,
-    private readonly base: string,
-    private readonly extension: string,
-    readonly maximumLevel: number,
-    readonly tileSize: number,
-    readonly headers: Record<string, string>,
-    readonly attributions: Attribution[],
-  ) {}
-
-  /**
-   * The imagery behind an ion asset, resolved with the ion access token
-   * (`ionDefaults` or `accessToken`); its tile map's levels and format.
-   */
-  static async fromIon(
-    assetId: number,
-    options: { accessToken?: string; server?: string } = {},
-  ): Promise<IonTmsImagery> {
-    const endpoint = await ionImageryEndpoint(assetId, options);
-    if (endpoint.type !== "IMAGERY" || endpoint.externalType || !endpoint.url) {
-      throw new Error(
-        `ion asset ${assetId}: ${endpoint.externalType ?? endpoint.type} imagery is not ion's own tiles`,
+    // The other tags cost a lookup in the scheme: only when present.
+    if (url.includes("{reverseY}")) {
+      url = url.replace(
+        "{reverseY}",
+        String(this.tilingScheme.rows(level) - 1 - y),
       );
     }
-    // Renewed on a 401 (fetchProvider.ts), so tiles keep loading past the
-    // asset token's hour.
-    const headers = ionCredential(assetId, options, endpoint).headers;
-    const map = await engineFetch(
-      new URL("tilemapresource.xml", endpoint.url),
-      { kind: "imagery", headers },
-    );
-    if (!map.ok) {
-      throw new Error(`ion asset ${assetId}: no tile map (${map.status})`);
+    if (url.includes("{tileMatrix}")) {
+      url = url.replace("{tileMatrix}", this.tilingScheme.matrix(level).id);
     }
-    const xml = new DOMParser().parseFromString(await map.text(), "text/xml");
-    const srs = xml.querySelector("SRS")?.textContent ?? "";
-    if (!/3857|900913/.test(srs)) {
-      throw new Error(`ion asset ${assetId}: ${srs} tiles are not supported`);
+    if (url.includes("{bbox}")) {
+      const b = this.tilingScheme.tileBounds(x, y, level);
+      url = url.replace("{bbox}", `${b.minX},${b.minY},${b.maxX},${b.maxY}`);
     }
-    const format = xml.querySelector("TileFormat");
-    const levels = [...xml.querySelectorAll("TileSet")].map((t) =>
-      Number(t.getAttribute("href")),
-    );
-    return new IonTmsImagery(
-      `ion ${assetId}`,
-      endpoint.url,
-      format?.getAttribute("extension") ?? "png",
-      Math.max(...levels, 0),
-      Number(format?.getAttribute("width") ?? 256),
-      headers,
-      ionAttributions(endpoint),
-    );
+    return url
+      .replace("{width}", String(this.tileSize))
+      .replace("{height}", String(this.tileSize));
   }
-
-  tileUrl(x: number, y: number, level: number): string {
-    // Rows counted from the south.
-    const row = 2 ** level - 1 - y;
-    return new URL(`${level}/${x}/${row}.${this.extension}`, this.base).href;
-  }
-}
-
-/**
- * Bing Maps tiles (quadkeys), as ion serves its default imagery (asset 2).
- * Levels here are Web Mercator levels (one tile at level 0); Bing starts at
- * level 1, its quadkey length (1.x counts from there with 2×2 tiles).
- */
-export class BingImagery implements ImageryProvider {
-  readonly tilingScheme = "webMercator" as const;
-  readonly minimumLevel = 1;
-
-  private constructor(
-    readonly name: string,
-    private readonly template: string,
-    private readonly subdomains: string[],
-    readonly maximumLevel: number,
-    readonly tileSize: number,
-    readonly attributions: Attribution[],
-    private readonly providers: BingProvider[],
-  ) {}
-
-  /**
-   * The Bing imagery behind an ion asset (default: 2, Bing Maps Aerial),
-   * resolved with the ion access token (`ionDefaults` or `accessToken`).
-   */
-  static async fromIon(
-    assetId = 2,
-    options: { accessToken?: string; server?: string } = {},
-  ): Promise<BingImagery> {
-    const endpoint = await ionImageryEndpoint(assetId, options);
-    if (endpoint.type !== "IMAGERY" || endpoint.externalType !== "BING") {
-      throw new Error(
-        `ion asset ${assetId}: ${endpoint.externalType ?? endpoint.type} imagery is not supported`,
-      );
-    }
-    const { url, key, mapStyle = "Aerial" } = endpoint.options ?? {};
-    if (!url || !key) {
-      throw new Error(`ion asset ${assetId}: Bing endpoint without url or key`);
-    }
-    const metadata = new URL(`REST/v1/Imagery/Metadata/${mapStyle}`, url);
-    metadata.searchParams.set("incl", "ImageryProviders");
-    metadata.searchParams.set("key", key);
-    metadata.searchParams.set("uriScheme", "https");
-    const meta = await (
-      await engineFetch(metadata, { kind: "endpoint" })
-    ).json();
-    const resource = meta.resourceSets?.[0]?.resources?.[0];
-    if (!resource?.imageUrl) {
-      throw new Error("Bing metadata: no imageUrl");
-    }
-    // ion's attributions and Bing's logo (1.x lists it in the credit
-    // lightbox); the imagery providers are credited per tile drawn
-    // (`tileCredits`).
-    const attributions: Attribution[] = ionAttributions(endpoint);
-    attributions.push({
-      html: `<a href="https://www.microsoft.com/en-us/maps/bing-maps/product"><img src="${bingLogoUrl}" title="Bing Imagery"/></a>`,
-      collapsible: true,
-    });
-    const providers: BingProvider[] = [];
-    for (const p of (resource.imageryProviders ?? []) as Array<{
-      attribution?: string;
-      coverageAreas?: Array<{
-        bbox: [number, number, number, number];
-        zoomMin: number;
-        zoomMax: number;
-      }>;
-    }>) {
-      if (p.attribution) {
-        providers.push({
-          attribution: p.attribution,
-          areas: (p.coverageAreas ?? []).map((a) => ({
-            south: a.bbox[0] * DEG,
-            west: a.bbox[1] * DEG,
-            north: a.bbox[2] * DEG,
-            east: a.bbox[3] * DEG,
-            zoomMin: a.zoomMin,
-            zoomMax: a.zoomMax,
-          })),
-        });
-      }
-    }
-    return new BingImagery(
-      `Bing Maps ${mapStyle}`,
-      (resource.imageUrl as string).replace("{culture}", ""),
-      resource.imageUrlSubdomains ?? [],
-      resource.zoomMax ?? 21,
-      resource.imageWidth ?? 256,
-      attributions,
-      providers,
-    );
-  }
-
-  /**
-   * 1.x BingMapsImageryProvider.getTileCredits: providers with a coverage
-   * area that intersects the tile, at a zoom within its range (Bing zooms
-   * start at 1 where Web Mercator levels start at 0).
-   */
-  tileCredits(x: number, y: number, level: number): string[] {
-    const n = 2 ** level;
-    const west = (x / n) * 2 * Math.PI - Math.PI;
-    const east = ((x + 1) / n) * 2 * Math.PI - Math.PI;
-    const north = mercatorLatitude(y / n);
-    const south = mercatorLatitude((y + 1) / n);
-    const zoom = level + 1;
-    return this.providers
-      .filter((p) =>
-        p.areas.some(
-          (a) =>
-            zoom >= a.zoomMin &&
-            zoom <= a.zoomMax &&
-            a.west <= east &&
-            a.east >= west &&
-            a.south <= north &&
-            a.north >= south,
-        ),
-      )
-      .map((p) => p.attribution);
-  }
-
-  tileUrl(x: number, y: number, level: number): string {
-    let quadkey = "";
-    for (let i = level; i > 0; i--) {
-      const mask = 1 << (i - 1);
-      quadkey += ((x & mask ? 1 : 0) + (y & mask ? 2 : 0)).toString();
-    }
-    const s = this.subdomains.length
-      ? this.subdomains[(x + y + level) % this.subdomains.length]!
-      : "";
-    const url = this.template
-      .replace("{quadkey}", quadkey)
-      .replace("{subdomain}", s);
-    // n=z: Bing answers a tile it has no imagery for with an empty body
-    // instead of its "no imagery" placeholder, so the globe uses the
-    // parent's (as 1.x asks).
-    return `${url}${url.includes("?") ? "&" : "?"}n=z`;
-  }
-}
-
-const DEG = Math.PI / 180;
-
-/** A Bing imagery provider and where (radians) and at which zooms it is. */
-interface BingProvider {
-  attribution: string;
-  areas: Array<{
-    west: number;
-    south: number;
-    east: number;
-    north: number;
-    zoomMin: number;
-    zoomMax: number;
-  }>;
-}
-
-/** Latitude (radians) of a Web Mercator y in [0, 1] from the north. */
-function mercatorLatitude(y: number): number {
-  return Math.atan(Math.sinh(Math.PI * (1 - 2 * y)));
-}
-
-/** An imagery asset's ion endpoint (its own message without a token). */
-function ionImageryEndpoint(
-  assetId: number,
-  options: { accessToken?: string; server?: string },
-): Promise<IonEndpoint> {
-  if (!(options.accessToken ?? ionDefaults.accessToken)) {
-    return Promise.reject(new Error(`ion asset ${assetId}: no access token`));
-  }
-  return ionEndpoint(assetId, options);
 }

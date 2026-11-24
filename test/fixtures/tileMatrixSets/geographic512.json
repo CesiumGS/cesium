@@ -1,0 +1,47 @@
+{
+  "id": "Geographic512",
+  "title": "A geographic WMTS tile matrix set with 512-pixel tiles that hang past the world's edge (made up for CS-810's test)",
+  "crs": "http://www.opengis.net/def/crs/EPSG/0/4326",
+  "tileMatrices": [
+    {
+      "id": "g0",
+      "cellSize": 0.5625,
+      "cornerOfOrigin": "topLeft",
+      "pointOfOrigin": [90, -180],
+      "tileWidth": 512,
+      "tileHeight": 512,
+      "matrixWidth": 2,
+      "matrixHeight": 1
+    },
+    {
+      "id": "g1",
+      "cellSize": 0.28125,
+      "cornerOfOrigin": "topLeft",
+      "pointOfOrigin": [90, -180],
+      "tileWidth": 512,
+      "tileHeight": 512,
+      "matrixWidth": 3,
+      "matrixHeight": 2
+    },
+    {
+      "id": "g2",
+      "cellSize": 0.140625,
+      "cornerOfOrigin": "topLeft",
+      "pointOfOrigin": [90, -180],
+      "tileWidth": 512,
+      "tileHeight": 512,
+      "matrixWidth": 5,
+      "matrixHeight": 3
+    },
+    {
+      "id": "g3",
+      "cellSize": 0.0703125,
+      "cornerOfOrigin": "topLeft",
+      "pointOfOrigin": [90, -180],
+      "tileWidth": 512,
+      "tileHeight": 512,
+      "matrixWidth": 10,
+      "matrixHeight": 5
+    }
+  ]
+}

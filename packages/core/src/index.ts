@@ -372,11 +372,24 @@ export {
 } from "./streaming/Stepwise.ts";
 export { GlobeStepwiseSelection } from "./globe/GlobeStepwise.ts";
 export {
-  BingImagery,
-  IonTmsImagery,
   UrlTemplateImagery,
   type ImageryProvider,
+  type ImageryTile,
 } from "./globe/ImageryProvider.ts";
+export { BingImagery, IonTmsImagery } from "./globe/ionImagery.ts";
+export {
+  QuantizedMeshTerrain,
+  type TerrainFormat,
+  type TerrainProvider,
+  type TerrainTile,
+} from "./globe/TerrainProvider.ts";
+export type { TileRange } from "./globe/quantizedMesh.ts";
+export {
+  TilingScheme,
+  type TileBounds,
+  type TileMatrix,
+  type TileProjection,
+} from "./globe/TilingScheme.ts";
 export {
   DEFAULT_IMAGERY_SLICES,
   GlobeImagery,

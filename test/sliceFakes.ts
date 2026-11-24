@@ -7,6 +7,7 @@ import {
   type GlobeImageryOptions,
 } from "../packages/core/src/globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../packages/core/src/globe/ImageryProvider.ts";
+import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
 import {
   SlicePool,
   type SliceUser,
@@ -121,7 +122,7 @@ export function holder(
 
 export const provider: ImageryProvider = {
   name: "test",
-  tilingScheme: "webMercator",
+  tilingScheme: TilingScheme.webMercator,
   minimumLevel: 0,
   maximumLevel: 18,
   tileSize: 256,

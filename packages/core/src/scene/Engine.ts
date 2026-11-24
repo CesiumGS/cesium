@@ -48,6 +48,7 @@ import { ANCHOR_EYE_REACH } from "./anchorEyes.ts";
 import { HeightClamping } from "./HeightClamping.ts";
 import type { GlobeImageryOptions } from "../globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../globe/ImageryProvider.ts";
+import type { TerrainProvider } from "../globe/TerrainProvider.ts";
 import type { Tileset3D } from "../streaming/Tileset3D.ts";
 import type { TilesetOptions } from "../streaming/tilesetTypes.ts";
 import type { Globe } from "../globe/Globe.ts";
@@ -1354,15 +1355,16 @@ export class Engine {
   }
 
   /**
-   * Streams quantized-mesh terrain (`url`: a `layer.json` or its directory,
-   * e.g. Cesium World Terrain's ion endpoint) into `world`, through the same
-   * selection, requests, cache and rendering as 3D Tiles. Selection defaults
-   * to 1.x's globe threshold, SSE 2. Under the Earth's anchor unless
-   * `options.anchor` names another.
+   * Streams terrain into `world`, through the same selection, requests,
+   * cache and rendering as 3D Tiles: quantized mesh at `url` (a
+   * `layer.json` or its directory, e.g. Cesium World Terrain's ion
+   * endpoint, with `options.headers`), or any `TerrainProvider`'s tiles
+   * (with its own headers). Selection defaults to 1.x's globe threshold,
+   * SSE 2. Under the Earth's anchor unless `options.anchor` names another.
    */
   async addTerrain(
     world: World,
-    url: string | URL,
+    url: string | URL | TerrainProvider,
     options: GlobeOptions = {},
   ): Promise<Globe> {
     return addTerrain(this, world, url, options);

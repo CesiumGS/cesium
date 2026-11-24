@@ -3,6 +3,7 @@ import { canonicalSource } from "./identity.ts";
 import { Globe } from "../globe/Globe.ts";
 import { GlobeImagery } from "../globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../globe/ImageryProvider.ts";
+import type { TerrainProvider } from "../globe/TerrainProvider.ts";
 import { TerrainSource } from "../globe/TerrainSource.ts";
 import { bindToSource } from "../io/fetchProvider.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
@@ -130,21 +131,28 @@ export async function addTileset(
 export async function addTerrain(
   engine: Engine,
   world: World,
-  url: string | URL,
+  url: string | URL | TerrainProvider,
   options: GlobeOptions = {},
 ): Promise<Globe> {
   requireEarthAnchor(options.anchor, "addTerrain", "a terrain globe");
-  const base = new URL(url, globalThis.location?.href);
-  const layer = base.pathname.endsWith(".json")
-    ? base
-    : new URL("layer.json", base.href.endsWith("/") ? base : `${base.href}/`);
-  const headers = options.headers;
-  const source = await TerrainSource.create(
-    layer.href,
-    headers,
-    engine.scene.terrainLoader,
-    { warnings: new Set() },
-  );
+  let source: TerrainSource;
+  if (typeof url === "string" || url instanceof URL) {
+    const base = new URL(url, globalThis.location?.href);
+    const layer = base.pathname.endsWith(".json")
+      ? base
+      : new URL("layer.json", base.href.endsWith("/") ? base : `${base.href}/`);
+    source = await TerrainSource.create(
+      layer.href,
+      options.headers,
+      engine.scene.terrainLoader,
+      { warnings: new Set() },
+    );
+  } else {
+    // A provider on the terrain seam (CS-810) brings its own headers.
+    source = TerrainSource.fromProvider(url, engine.scene.terrainLoader, {
+      warnings: new Set(),
+    });
+  }
   if (world.destroyed) {
     // Its world went while the layer loaded (a viewer disposed mid-startup).
     throw new Error("addTerrain: the world was destroyed while it loaded");

@@ -156,6 +156,8 @@ const TABLE: Record<string, EntryTable> = {
       Step SupportReport
       StandingQuery StyleExpression StyleField StyleLayer StyleParameter
       StyleScale SubmissionMode SurfaceIdentity SurfacePatch SurfaceSample
+      ImageryTile TerrainFormat TerrainTile TileBounds TileMatrix
+      TileProjection TileRange
       TerrainQueryOptions TerrainRayPatch
       TerrainRayTile TerrainRegion TerrainRegionOptions TerrainRegionPosition
       TerrainRegionRectangle TerrainRegionShape TessellateOptions
@@ -211,6 +213,7 @@ const TABLE: Record<string, EntryTable> = {
       vec3.scale vec3.scaleAndAdd vec3.set vec3.sub vec3.vec3 velocityModel
       vertexCount webMercator webMercatorToGeographic wgslUnit
       writeBrepExtension DefaultProxy ForwardingProxy
+      QuantizedMeshTerrain TilingScheme
       BudgetArbiter CHANGE_SET_FORMAT CHANGE_SET_VERSION READ_ONLY UrlResolver
       changeSetFromJson changeSetToJson checkChangeSet isReadOnly
     `,
@@ -229,7 +232,8 @@ const TABLE: Record<string, EntryTable> = {
       PointSource PostStage QueryHost RayBackend RayTarget RenderTarget
       SceneClock SceneItem SectionClient SectionRunner SectionWorkerLike
       SliceScheduler SliceUser
-      SpatialQueries StepwiseSelection TerrainRayTarget TextureBinding Tile
+      SpatialQueries StepwiseSelection TerrainProvider TerrainRayTarget
+      TextureBinding Tile
       Tileset3D TransformNode VectorLayer View ViewLink World
       astrophotoCurveStage blend createPostStage createSpatialQueries
       defaultRig eyeLimitStage heightOffset liveEdge modelUsage scaleAbout
@@ -867,7 +871,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         tilingScheme
       `,
       callback: `
-        tileCredits tileUrl
+        fetchTile tileCredits tileUrl
       `,
     },
     InspectController: {
@@ -1097,6 +1101,15 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
       `,
       "sync-read": `
         select
+      `,
+    },
+    TerrainProvider: {
+      snapshot: `
+        attributions format headers levelZeroError name tilingScheme
+      `,
+      callback: `
+        available availabilityListedAt fetchTile listedAvailability
+        tileCredits tileUrl
       `,
     },
     TerrainRayTarget: {

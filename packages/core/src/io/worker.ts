@@ -74,7 +74,14 @@ self.onmessage = async (
     /** A terrain tile's parent surface: its deviation from it is measured here (`TerrainRefitParent`). */
     refit?: TerrainRefitParent;
     /** A terrain tile below the last level with data (`TerrainLoader`). */
-    upsample?: { rect: Rectangle; heights?: TerrainHeights; url?: string };
+    upsample?: {
+      rect: Rectangle;
+      heights?: TerrainHeights;
+      url?: string;
+      body?: ArrayBuffer;
+    };
+    /** A tile's bytes its provider fetched (imagery: a `Blob`; terrain: an `ArrayBuffer`). */
+    body?: Blob | ArrayBuffer;
     /** "stars": the star map's six faces. */
     urls?: string[];
     /** "glareKernel": the pupil, and its grid. */
@@ -115,6 +122,21 @@ self.onmessage = async (
       signal: controller.signal,
       ...(accept ? { accept } : {}),
     });
+  // A terrain tile's bytes: fetched here, or from a provider that fetched
+  // them itself (`TerrainProvider.fetchTile`).
+  const terrainBytes = async (
+    body: Blob | ArrayBuffer | undefined,
+    url: string,
+  ): Promise<ArrayBuffer> => {
+    if (body instanceof ArrayBuffer) {
+      return body;
+    }
+    const response = await request(url, "terrain", TERRAIN_ACCEPT);
+    if (!response.ok) {
+      throw new Error(`terrain tile: ${response.status}`);
+    }
+    return response.arrayBuffer();
+  };
   try {
     const decodeOptions = {
       ...(event.data.heightNormal
@@ -141,15 +163,7 @@ self.onmessage = async (
       let heights = upsample.heights;
       let bytes = 0;
       if (!heights) {
-        const response = await request(
-          upsample.url!,
-          "terrain",
-          TERRAIN_ACCEPT,
-        );
-        if (!response.ok) {
-          throw new Error(`terrain tile: ${response.status}`);
-        }
-        const buffer = await response.arrayBuffer();
+        const buffer = await terrainBytes(upsample.body, upsample.url!);
         bytes = buffer.byteLength;
         heights = decodeQuantizedMesh(buffer, upsample.rect, 0).info.heights!;
       }
@@ -177,11 +191,7 @@ self.onmessage = async (
     }
     if (type === "terrain") {
       const start = performance.now();
-      const response = await request(event.data.url, "terrain", TERRAIN_ACCEPT);
-      if (!response.ok) {
-        throw new Error(`terrain tile: ${response.status}`);
-      }
-      const buffer = await response.arrayBuffer();
+      const buffer = await terrainBytes(event.data.body, event.data.url);
       const decodeStart = performance.now();
       const { asset, info, transfer } = decodeQuantizedMesh(
         buffer,
@@ -286,13 +296,20 @@ self.onmessage = async (
       return;
     }
     if (type === "image") {
-      // An imagery tile, decoded here (createImageBitmap), off the main thread.
+      // An imagery tile, decoded here (createImageBitmap), off the main
+      // thread: fetched here, or its bytes from a provider that fetched it
+      // itself (`ImageryProvider.fetchTile`).
       const start = performance.now();
-      const response = await request(event.data.url, "imagery");
-      if (!response.ok) {
-        throw new Error(`imagery tile: ${response.status}`);
+      let blob: Blob;
+      if (event.data.body instanceof Blob) {
+        blob = event.data.body;
+      } else {
+        const response = await request(event.data.url, "imagery");
+        if (!response.ok) {
+          throw new Error(`imagery tile: ${response.status}`);
+        }
+        blob = await response.blob();
       }
-      const blob = await response.blob();
       if (blob.size === 0) {
         // No imagery here (Bing answers missing tiles with an empty body).
         self.postMessage({ id, ok: true, result: { empty: true, bytes: 0 } });

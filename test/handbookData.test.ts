@@ -37,6 +37,7 @@ import {
 } from "../scripts/handbookContent.mjs";
 import ts from "typescript";
 import { UrlTemplateImagery } from "../packages/core/src/globe/ImageryProvider.ts";
+import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
 import { API_ROWS } from "../handbook/src/apiMap.ts";
 import { highlight } from "../handbook/src/highlight.ts";
 
@@ -372,6 +373,24 @@ it("builds the imagery URLs the comparison says a template covers", () => {
   expect(
     url("https://a.example/wmts?TileMatrix={z}&TileRow={y}&TileCol={x}"),
   ).toBe("https://a.example/wmts?TileMatrix=7&TileRow=5&TileCol=3");
+  // TMS's flipped row, a WMS bounding box, and a matrix set's names.
+  expect(url("https://a.example/tms/{z}/{x}/{reverseY}.png")).toBe(
+    "https://a.example/tms/7/3/122.png",
+  );
+  const geographic = (template: string) =>
+    new UrlTemplateImagery("test", template, {
+      tilingScheme: TilingScheme.geographic,
+    }).tileUrl(3, 1, 2);
+  expect(
+    geographic(
+      "https://a.example/wms?CRS=CRS:84&BBOX={bbox}&WIDTH={width}&HEIGHT={height}",
+    ).replace(/(\d+\.\d{6})\d*/g, "$1"),
+  ).toBe(
+    "https://a.example/wms?CRS=CRS:84&BBOX=-45,0,0,45&WIDTH=256&HEIGHT=256",
+  );
+  expect(geographic("https://a.example/wmts/{tileMatrix}/{y}/{x}")).toBe(
+    "https://a.example/wmts/2/1/3",
+  );
 });
 
 it("finds images the single file refers to and doesn't hold", () => {

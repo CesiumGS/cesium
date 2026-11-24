@@ -1,11 +1,13 @@
 /**
- * Quantized-mesh terrain (Cesium World Terrain and compatible `layer.json`
- * servers) as a `TileSource`: an implicit geographic quadtree whose tiles
- * are ordinary `Tile`s, so terrain streams through the same selection,
- * request scheduler, cache, view masks and on-demand rendering as 3D Tiles.
+ * A terrain provider's tiles (`TerrainProvider`: quantized mesh from a
+ * `layer.json`, or any other provider on the seam) as a `TileSource`: an
+ * implicit geographic quadtree whose tiles are ordinary `Tile`s, so
+ * terrain streams through the same selection, request scheduler, cache,
+ * view masks and on-demand rendering as 3D Tiles. The provider says what
+ * exists and where it comes from; this says how it streams.
  *
- * - Tiling: geographic (EPSG:4326), two tiles at level 0, TMS rows counted
- *   from the south, as `layer.json` availability and tile URLs use them.
+ * - Tiling: geographic (EPSG:4326), two tiles at level 0. Addresses here
+ *   count rows from the south (TMS); the provider's count from the north.
  * - A tile's children are created when it loads, or earlier when the
  *   `Stepwise` globe selection refines it and their availability is known
  *   (from `layer.json` and the metadata extension's descendant ranges).
@@ -22,7 +24,12 @@
  *   `R·2π·0.25 / (65·2)`, halving per level. Skirts hang five times the
  *   level's error below each edge.
  */
-import { bindToSource, engineFetch } from "../io/fetchProvider.ts";
+import {
+  QuantizedMeshTerrain,
+  type TerrainProvider,
+  type TerrainTile,
+} from "./TerrainProvider.ts";
+import { TilingScheme } from "./TilingScheme.ts";
 import { Tile, type TileJson, type TileTree } from "../streaming/Tile.ts";
 import type { Job, JobSpec } from "../io/Jobs.ts";
 import { volumeFromJson } from "../streaming/volumes.ts";
@@ -42,7 +49,6 @@ import {
   type Rectangle,
   type TerrainHeights,
   type TerrainTileInfo,
-  type TileRange,
 } from "./quantizedMesh.ts";
 import type { HeightNormalMode } from "./heightNormal.ts";
 import {
@@ -83,6 +89,11 @@ export type TerrainLoader = (
   request: {
     url: string;
     headers?: Record<string, string>;
+    /**
+     * The tile's bytes, when its provider fetched them itself
+     * (`TerrainProvider.fetchTile`): decoded instead of fetching `url`.
+     */
+    body?: ArrayBuffer;
     rect: Rectangle;
     /** Meters; an upsampled tile's per edge: west, south, east, north. */
     skirtHeight: number | readonly number[];
@@ -113,6 +124,8 @@ export type TerrainLoader = (
       rect: Rectangle;
       heights?: TerrainHeights;
       url?: string;
+      /** The data tile's bytes, fetched by its provider (as `body`). */
+      body?: ArrayBuffer;
     };
   },
   signal: AbortSignal,
@@ -129,7 +142,7 @@ export const ELLIPSOID_LEVEL_ZERO_ERROR =
 interface Address {
   level: number;
   x: number;
-  /** Rows from the south (TMS), as tile URLs count them. */
+  /** Rows from the south (TMS), as `layer.json` counts them; providers count from the north (`northRow`). */
   y: number;
 }
 
@@ -194,15 +207,6 @@ type TerrainResult = Awaited<ReturnType<TerrainLoader>>;
 export class TerrainSource {
   readonly root: Tile;
   readonly geometricError: number;
-  /** Available tile ranges per level (TMS). */
-  private readonly ranges: TileRange[][] = [];
-  /** Levels `layer.json` lists availability for. */
-  private readonly layerLevels: number;
-  /** Levels per metadata tile (0: availability is all in layer.json). */
-  private readonly metadataAvailability: number;
-  private readonly templates: string[];
-  private readonly extensions: string;
-  /** Flat tiles built in the worker, every tile available (no data). */
   /** The ellipsoid: every tile exists, generated rather than fetched. */
   readonly flat: boolean;
   private readonly levelZeroError: number;
@@ -250,33 +254,17 @@ export class TerrainSource {
   wantsMorph?: () => boolean;
 
   private constructor(
+    /** Where its tiles are: the `layer.json`'s URL, a level-0 tile's, or `ellipsoid:`. */
     readonly url: string,
-    private readonly headers: Record<string, string> | undefined,
+    /** Its tiles' provider; none for the ellipsoid. */
+    readonly provider: TerrainProvider | undefined,
     private readonly load: TerrainLoader,
-    layer: TileJson,
     public tree: TileTree,
   ) {
-    this.templates = (layer.tiles as string[]).map((t) =>
-      t.replace("{version}", String(layer.version ?? "1.0.0")),
-    );
-    const ext: string[] = [];
-    if (layer.extensions?.includes("octvertexnormals")) {
-      ext.push("octvertexnormals");
-    }
-    if (layer.extensions?.includes("metadata")) {
-      ext.push("metadata");
-    }
-    this.extensions = ext.join("-");
-    this.flat = layer.ellipsoid === true;
+    this.flat = provider === undefined;
     this.levelZeroError = this.flat
       ? ELLIPSOID_LEVEL_ZERO_ERROR
-      : LEVEL_ZERO_ERROR;
-    const available = (layer.available as TileRange[][] | undefined) ?? [];
-    available.forEach((r, level) => this.addRanges(level, r));
-    this.layerLevels = available.length;
-    this.metadataAvailability = ext.includes("metadata")
-      ? Number(layer.metadataAvailability ?? 0)
-      : 0;
+      : (provider!.levelZeroError ?? LEVEL_ZERO_ERROR);
     // A content-less root over the globe (it always refines) with the two
     // level-0 tiles as children.
     this.geometricError = this.levelZeroError * 2;
@@ -310,29 +298,40 @@ export class TerrainSource {
       : new GlobeBudgetedSelection(this, options);
   }
 
-  /** Reads `layer.json` (quantized-mesh only). */
+  /** Reads `layer.json` (quantized mesh: `QuantizedMeshTerrain`). */
   static async create(
     layerUrl: string,
     headers: Record<string, string> | undefined,
     load: TerrainLoader,
     tree: TileTree,
   ): Promise<TerrainSource> {
-    // Tiles `layer.json` places on another server get none of them.
-    headers = bindToSource(headers, layerUrl);
-    const response = await engineFetch(layerUrl, { kind: "terrain", headers });
-    if (!response.ok) {
-      throw new Error(`terrain layer.json: ${response.status}`);
-    }
-    const layer = await response.json();
-    if (!String(layer.format ?? "").startsWith("quantized-mesh-1.")) {
-      throw new Error(`terrain format "${layer.format}" is not supported`);
-    }
-    if (layer.projection && layer.projection !== "EPSG:4326") {
+    const provider = await QuantizedMeshTerrain.fromUrl(layerUrl, {
+      ...(headers ? { headers } : {}),
+    });
+    return new TerrainSource(layerUrl, provider, load, tree);
+  }
+
+  /**
+   * Any terrain provider's tiles. Throws for a provider this source can't
+   * draw yet: a tiling scheme other than the geographic quadtree, or tiles
+   * that aren't quantized mesh.
+   */
+  static fromProvider(
+    provider: TerrainProvider,
+    load: TerrainLoader,
+    tree: TileTree,
+  ): TerrainSource {
+    if (provider.tilingScheme !== TilingScheme.geographic) {
       throw new Error(
-        `terrain projection ${layer.projection} is not supported`,
+        `terrain provider ${provider.name}: tiling scheme ${provider.tilingScheme.id} is not the geographic quadtree`,
       );
     }
-    return new TerrainSource(layerUrl, headers, load, layer, tree);
+    if (provider.format !== "quantized-mesh") {
+      throw new Error(
+        `terrain provider ${provider.name}: ${provider.format} tiles are not drawn yet`,
+      );
+    }
+    return new TerrainSource(provider.tileUrl(0, 0, 0), provider, load, tree);
   }
 
   /**
@@ -340,13 +339,7 @@ export class TerrainSource {
    * flat tiles at height 0, built in the worker, refined like terrain.
    */
   static ellipsoid(load: TerrainLoader, tree: TileTree): TerrainSource {
-    return new TerrainSource(
-      "ellipsoid:",
-      undefined,
-      load,
-      { tiles: ["{z}/{x}/{y}"], ellipsoid: true },
-      tree,
-    );
+    return new TerrainSource("ellipsoid:", undefined, load, tree);
   }
 
   /**
@@ -650,9 +643,19 @@ export class TerrainSource {
     const skirtHeight = data
       ? skirtDepths(a, data.globe!, skirt(data.globe!.level), skirt(a.level))
       : skirt(a.level);
+    const headers = this.provider?.headers;
+    // A provider that fetches its own tiles does so here, on the page;
+    // the worker decodes the bytes.
+    const fetched = this.provider?.fetchTile;
+    const body = fetched && !data ? await this.fetchOwn(a, signal) : undefined;
+    const dataBody =
+      fetched && data && !data.globe!.heights
+        ? await this.fetchOwn(data.globe!, signal)
+        : undefined;
     const request: Parameters<TerrainLoader>[0] = {
       url: tile.contentUrl!,
-      ...(this.headers ? { headers: this.headers } : {}),
+      ...(headers ? { headers } : {}),
+      ...(body ? { body } : {}),
       rect: rectangle(a),
       skirtHeight,
       ...heightNormalRequest(this.wantsHeightNormal?.()),
@@ -665,6 +668,7 @@ export class TerrainSource {
               ...(data.globe!.heights
                 ? { heights: data.globe!.heights }
                 : { url: data.contentUrl! }),
+              ...(dataBody ? { body: dataBody } : {}),
             },
           }
         : {}),
@@ -694,6 +698,25 @@ export class TerrainSource {
     const { asset, info } = await this.load(request, signal);
     this.loaded(tile, a, info);
     return asset;
+  }
+
+  /** A tile's quantized-mesh bytes from its provider (`fetchTile`). */
+  private async fetchOwn(
+    a: Address,
+    signal: AbortSignal,
+  ): Promise<ArrayBuffer> {
+    const tile: TerrainTile = await this.provider!.fetchTile!(
+      a.x,
+      northRow(a),
+      a.level,
+      signal,
+    );
+    if (tile.format !== "quantized-mesh") {
+      throw new Error(
+        `terrain provider ${this.provider!.name}: a ${tile.format} tile where quantized mesh was promised`,
+      );
+    }
+    return tile.bytes;
   }
 
   /**
@@ -769,7 +792,7 @@ export class TerrainSource {
   private loaded(tile: Tile, g: GlobeTile, info: TerrainTileInfo): void {
     g.morphs = info.morphs === true;
     if (info.available) {
-      info.available.forEach((r, i) => this.addRanges(g.level + 1 + i, r));
+      this.provider?.listedAvailability?.(g.level + 1, info.available);
       g.metadata = true;
     }
     if (info.heights) {
@@ -1040,22 +1063,19 @@ export class TerrainSource {
   }
 
   private availabilityKnown(tile: Tile, level: number): boolean {
-    const per = this.metadataAvailability;
-    if (per === 0 || level < this.layerLevels) {
+    const source = this.provider?.availabilityListedAt?.(level);
+    if (source === undefined) {
       return true;
     }
-    return this.listing(tile, level)?.globe!.metadata === true;
+    return this.listing(tile, source)?.globe!.metadata === true;
   }
 
   /**
-   * The tile whose metadata lists the availability of `level` under `tile`:
-   * the one at the last multiple of `per` above `level`, if `tile` is under
-   * it.
+   * The tile at level `source` whose content lists the availability of a
+   * level under `tile` (`TerrainProvider.availabilityListedAt`), if `tile`
+   * is under it.
    */
-  private listing(tile: Tile, level: number): Tile | undefined {
-    const source =
-      Math.floor((level - 1) / this.metadataAvailability) *
-      this.metadataAvailability;
+  private listing(tile: Tile, source: number): Tile | undefined {
     let t: Tile | undefined = tile;
     while (t?.globe && t.globe.level > source) {
       t = t.parent;
@@ -1070,11 +1090,11 @@ export class TerrainSource {
    * and its imagery stop there.
    */
   metadataTile(tile: Tile): Tile | undefined {
-    const level = tile.globe!.level + 1;
-    if (this.metadataAvailability === 0 || level < this.layerLevels) {
+    const source = this.provider?.availabilityListedAt?.(tile.globe!.level + 1);
+    if (source === undefined) {
       return undefined;
     }
-    const t = this.listing(tile, level);
+    const t = this.listing(tile, source);
     return t && !t.globe!.metadata && t.contentUrl !== undefined
       ? t
       : undefined;
@@ -1180,17 +1200,7 @@ export class TerrainSource {
   }
 
   private available(a: Address): boolean {
-    if (this.flat) {
-      return true;
-    }
-    return (this.ranges[a.level] ?? []).some(
-      (r) =>
-        a.x >= r.startX && a.x <= r.endX && a.y >= r.startY && a.y <= r.endY,
-    );
-  }
-
-  private addRanges(level: number, ranges: TileRange[]): void {
-    (this.ranges[level] ??= []).push(...ranges);
+    return this.flat || this.provider!.available(a.x, northRow(a), a.level);
   }
 
   private addChild(
@@ -1252,18 +1262,13 @@ export class TerrainSource {
     if (this.flat) {
       return `ellipsoid:${a.level}/${a.x}/${a.y}`;
     }
-    const template =
-      this.templates[(a.x + a.y + a.level) % this.templates.length]!;
-    const path = template
-      .replace("{z}", String(a.level))
-      .replace("{x}", String(a.x))
-      .replace("{y}", String(a.y));
-    const url = new URL(path, this.url);
-    if (this.extensions) {
-      url.searchParams.set("extensions", this.extensions);
-    }
-    return url.toString();
+    return this.provider!.tileUrl(a.x, northRow(a), a.level);
   }
+}
+
+/** A TMS address's row counted from the north, as providers count rows. */
+function northRow(a: Address): number {
+  return 2 ** a.level - 1 - a.y;
 }
 
 /**

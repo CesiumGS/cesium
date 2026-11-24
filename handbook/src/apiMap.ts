@@ -317,9 +317,10 @@ export const API_ROWS: readonly ApiRow[] = [
   {
     group: "globe",
     old: ["CesiumTerrainProvider", "EllipsoidTerrainProvider"],
+    next: ["QuantizedMeshTerrain"],
     nextLabel: "`engine.addTerrain` and `engine.addEllipsoid`",
     status: "renamed",
-    note: "Quantized-mesh terrain loads with `engine.addTerrain(world, url)`, and the bare ellipsoid with `engine.addEllipsoid`, with no provider object.",
+    note: "Quantized-mesh terrain loads with `engine.addTerrain(world, url)`, or from a `QuantizedMeshTerrain` provider, and the bare ellipsoid with `engine.addEllipsoid`.",
   },
   {
     group: "globe",
@@ -340,10 +341,11 @@ export const API_ROWS: readonly ApiRow[] = [
       "HeightmapTerrainData",
       "VRTheWorldTerrainProvider",
     ],
-    nextLabel: "Not built yet: needs a decoder behind the terrain seam",
+    nextLabel:
+      "Not built yet: needs a heightmap decoder behind the terrain seam",
     status: "absent",
     gap: "later",
-    note: "`TerrainLoader` has a general shape: a URL goes in, and a mesh and its heights come out. But the worker decodes only quantized mesh, `TerrainSource` refuses other formats, and neither seam is public yet. The plan chooses which to build from demand, each as an optional module, so none is promised.",
+    note: "The terrain seam is public: a `TerrainProvider` can hand over a grid of heights (`TerrainTile`), as a coverage service answers a tile's bounding box. But the worker decodes only quantized mesh, so `engine.addTerrain` refuses a heightmap provider for now. The plan chooses which to build from demand, each as an optional module, so none is promised.",
     source:
       'The design note docs/design/ion-as-a-module.md, "Two layers, not one"',
   },
@@ -365,9 +367,10 @@ export const API_ROWS: readonly ApiRow[] = [
       "TileAvailability",
       "QuantizedMeshTerrainData",
     ],
-    nextLabel: "Inside `engine.addTerrain`",
+    next: ["TerrainProvider", "QuantizedMeshTerrain"],
+    supporting: ["TerrainTile", "TerrainFormat", "TileRange"],
     status: "changed",
-    note: "Quantized mesh decodes inside the engine, so there's no public terrain interface to implement yet. `TileSource` and `TerrainLoader` are internal.",
+    note: "A `TerrainProvider` says which tiles have data (`available`, or a level listed in an ancestor's content, as quantized mesh's metadata does) and where each comes from (`tileUrl`, or `fetchTile`), and `engine.addTerrain(world, provider)` streams it. Decoding stays in the engine, so there's no `TerrainData` to implement.",
   },
   {
     group: "globe",
@@ -441,7 +444,7 @@ export const API_ROWS: readonly ApiRow[] = [
     old: ["UrlTemplateImageryProvider"],
     next: ["UrlTemplateImagery"],
     status: "renamed",
-    note: "`UrlTemplateImagery` takes `{x}`, `{y}`, `{z}` and `{s}`, in Web Mercator. 1.x's other tags, such as `{reverseY}` and `{westDegrees}`, aren't there, so those URLs need their own `ImageryProvider`.",
+    note: "`UrlTemplateImagery` takes `{x}`, `{y}`, `{z}`, `{s}`, `{reverseY}`, `{tileMatrix}`, `{bbox}`, `{width}` and `{height}`, in Web Mercator or another `tilingScheme`. 1.x's other tags, such as `{westDegrees}`, aren't there, so those URLs need their own `ImageryProvider`.",
   },
   {
     group: "imagery",
@@ -451,9 +454,10 @@ export const API_ROWS: readonly ApiRow[] = [
       "WebMercatorTilingScheme",
       "TilingScheme",
     ],
-    next: ["ImageryProvider"],
+    next: ["ImageryProvider", "TilingScheme"],
+    supporting: ["ImageryTile", "TileMatrix", "TileBounds", "TileProjection"],
     status: "changed",
-    note: 'A smaller interface: `tilingScheme` is `"webMercator"` or `"geographic"`, and a provider gives each tile\'s URL.',
+    note: "A smaller interface: a provider gives each tile's URL, and may fetch the tile itself (`fetchTile`). `TilingScheme` has the two quadtrees, or reads an OGC tile matrix set in Web Mercator or geographic coordinates. Headers may be a renewable `Credential`'s, and `tileCredits` gives per-tile credits.",
   },
   {
     group: "imagery",
@@ -481,7 +485,7 @@ export const API_ROWS: readonly ApiRow[] = [
     old: ["WebMapTileServiceImageryProvider"],
     next: ["UrlTemplateImagery", "ImageryProvider"],
     status: "covered",
-    note: "For Web Mercator tile matrices named by level, in the URL as `{z}`, `{y}` and `{x}`, such as `TileMatrix={z}&TileRow={y}&TileCol={x}`. A geographic set needs its own `ImageryProvider`.",
+    note: "A template with the set's matrices: `TilingScheme.fromTileMatrixSet` reads the tile matrix set as OGC JSON, in Web Mercator or geographic coordinates, and `TileMatrix={tileMatrix}&TileRow={y}&TileCol={x}` names each tile. Reading a service's capabilities XML is up to the app.",
   },
   {
     group: "imagery",
@@ -498,7 +502,7 @@ export const API_ROWS: readonly ApiRow[] = [
     nextLabel: "Not built yet: the interface exists",
     status: "absent",
     gap: "later",
-    note: "A provider gives a URL per tile, so an app can write these today: TMS flips its row, and WMS builds a bounding box. The templates can't do either. The plan chooses which to ship from demand, each as an optional module, so none is promised.",
+    note: "An app can write these today: a template covers TMS (`{reverseY}`) and a WMS bounding box (`{bbox}`), and a provider can fetch each tile itself with a renewable `Credential`. The plan chooses which to ship from demand, each as an optional module, so none is promised.",
     source:
       'The design note docs/design/ion-as-a-module.md, "Two layers, not one"',
   },

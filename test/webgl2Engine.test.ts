@@ -14,6 +14,7 @@ import { engineSnapshot } from "../packages/ui/src/engine.ts";
 import { gpuHtml } from "../packages/ui/src/inspector.ts";
 import type { GltfAsset } from "../packages/core/src/io/gltfTypes.ts";
 import { GlobeImagery } from "../packages/core/src/globe/GlobeImagery.ts";
+import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
 import { isCapacityError } from "../packages/core/src/scene/CapacityError.ts";
 import { createBox } from "../packages/core/src/scene/meshes.ts";
 import {
@@ -376,7 +377,7 @@ describe("content on the empty WebGL 2 device", () => {
           world,
           {
             name: "test",
-            tilingScheme: "webMercator",
+            tilingScheme: TilingScheme.webMercator,
             minimumLevel: 0,
             maximumLevel: 4,
             tileSize: 256,

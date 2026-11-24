@@ -9,6 +9,7 @@ import {
   eastNorthUpToFixedFrame,
   mat4,
   PointSource,
+  TilingScheme,
   VectorLayer,
   fromDegrees,
   vec3,
@@ -246,7 +247,7 @@ export async function startReel(
     maximumLevel: number,
   ): ImageryProvider => ({
     name,
-    tilingScheme: "webMercator",
+    tilingScheme: TilingScheme.webMercator,
     minimumLevel: 0,
     maximumLevel,
     tileSize: 256,

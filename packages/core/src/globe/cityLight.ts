@@ -10,6 +10,7 @@
 
 import { engineFetch } from "../io/fetchProvider.ts";
 import type { ImageryProvider } from "./ImageryProvider.ts";
+import { TilingScheme } from "./TilingScheme.ts";
 
 /**
  * The night image's brightest white, cd/m² (opaque.wgsl
@@ -48,7 +49,8 @@ export class CityLight {
    * have loaded (or where the image has none).
    */
   around(longitude: number, latitude: number): number | undefined {
-    if (this.provider.tilingScheme !== "webMercator") {
+    // Its sampling is Web Mercator's quadtree's.
+    if (this.provider.tilingScheme !== TilingScheme.webMercator) {
       return undefined;
     }
     const n = 2 ** this.level;
@@ -128,16 +130,10 @@ export class CityLight {
   }
 
   private async load(x: number, y: number): Promise<Tile> {
-    const response = await engineFetch(
-      this.provider.tileUrl(x, y, this.level),
-      { kind: "imagery", headers: this.provider.headers },
-    );
-    if (!response.ok) {
+    const image = await this.image(x, y);
+    if (!image) {
       return null;
     }
-    const image = await createImageBitmap(await response.blob(), {
-      colorSpaceConversion: "none",
-    });
     const size = this.provider.tileSize;
     const canvas = new OffscreenCanvas(size, size);
     const g = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -157,5 +153,32 @@ export class CityLight {
       out[k] = Math.max(y - CITY_LIGHTS_FLOOR, 0) / (1 - CITY_LIGHTS_FLOOR);
     }
     return out;
+  }
+
+  /** A tile's image: the provider's own (`fetchTile`), or its URL's. */
+  private async image(x: number, y: number): Promise<ImageBitmap | undefined> {
+    const options = { colorSpaceConversion: "none" } as const;
+    if (this.provider.fetchTile) {
+      const tile = await this.provider.fetchTile(
+        x,
+        y,
+        this.level,
+        new AbortController().signal,
+      );
+      if (tile === undefined) {
+        return undefined;
+      }
+      return tile instanceof ArrayBuffer || tile instanceof Blob
+        ? createImageBitmap(new Blob([tile]), options)
+        : tile;
+    }
+    const response = await engineFetch(
+      this.provider.tileUrl(x, y, this.level),
+      { kind: "imagery", headers: this.provider.headers },
+    );
+    if (!response.ok) {
+      return undefined;
+    }
+    return createImageBitmap(await response.blob(), options);
   }
 }
