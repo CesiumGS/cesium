@@ -2,9 +2,10 @@
 id: CS-553
 title: What 3D Tiles costs an application that doesn't use them, measured as the seam's baseline
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-16
 project: CS-191
+claimed_by: orch-11-CS-553
 touches: [packages/next/scripts/checkBundle.mjs]
 ---
 
