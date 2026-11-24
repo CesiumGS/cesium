@@ -72,10 +72,17 @@ What these say:
 
 The page's first frame, in Dyno's cold-start suite (`dyno suite coldstart`): a cold browser with no cache, on Dyno's `/viewer` page. That page makes a Viewer and loads one sample glTF model, and no tileset. The run's phases (modules, device, engine setup, content, first frame) are in the results store.
 
-**Not taken yet.** Dyno's run lock waits for a quiet machine (under 0.3 of a core's load per core), and it stayed above that for the whole session (Spotlight's indexer and other executors). The measurement is queued as `m-2026-11-24T08-54-12-826Z-9bfb` (`dyno measure status m-2026-11-24T08-54-12-826Z-9bfb`). When it ends, its run ID is in `dyno result list` (note "CS-553"), and its values stay in the results store. To take it again at this commit:
+**The run.** Run `2026-11-24T10-59-19-411Z-mac-apple`, dated 2026-11-24 (10:59 UTC), taken at `2701a50b72` (it adds only the bundle report, a test and this document, so the page's code is the same as at `1462317fea`). It is Dyno's cold-start suite on `/viewer`: five repetitions, each in a new browser with an empty profile, against a warm dev server, with the Work board's request and without it (ten repetitions in all). It measured the first frame and its phases: modules, device, engine setup, content, and the reference data's span. Its values stay in Dyno's results store (`dyno result show --values`); none are copied here.
+
+Two things to read it with:
+
+- **Dyno marks the run failed, for a reason that isn't this baseline's.** Its check is "over budget: dyno first frame … > 1400 ms": Dyno's own page against Dyno's own cold-start budget. That budget is not this item's question, and it doesn't change the numbers.
+- **All ten repetitions carry a warning, none is invalid.** The console had 404s, among them one ion asset's endpoint request (it answered 404), so that asset didn't load. The machine was quiet when each load started (the run records the CPU it waited for), but the CPU was busy during at least some loads. Read the phases as a baseline of this page on this machine, to be compared with a run of the same command on the same machine.
+
+To take it again, at the seam's commit or this one:
 
 ```text
-npx @cesium/dyno suite coldstart --port <your port> --item CS-553 --reps 5 --note "CS-553: first frame of Dyno's /viewer, no tileset, at 1462317fea"
+npx @cesium/dyno suite coldstart --port <your port> --item CS-553 --reps 5 --note "CS-553: first frame of Dyno's /viewer, no tileset"
 ```
 
 CS-554 runs the same command on the seam's commit and compares the two runs' phases with `dyno suite compare`.
