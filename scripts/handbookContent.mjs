@@ -241,7 +241,6 @@ export const TAB_HEADERS = {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["transformGraph.tsx"],
   },
   georeferencing: {
@@ -254,14 +253,12 @@ export const TAB_HEADERS = {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["precision.tsx"],
   },
   clipping: {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["clipping.tsx"],
   },
   scene: {
@@ -274,14 +271,12 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["breps.tsx"],
   },
   tessellation: {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["tessellation.tsx"],
   },
   vector: {
@@ -294,20 +289,17 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["rendering.tsx", "../pipeline.ts"],
   },
   shading: {
     status: "sketch",
     checked: "2026-11-23",
-    figures: "spikes",
     files: ["shading.tsx"],
   },
   shadows: {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["shadows.tsx"],
   },
   cameras: {
@@ -325,7 +317,6 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["selection.tsx"],
   },
   ion: {
@@ -353,7 +344,6 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
-    figures: "spikes",
     files: ["specs.tsx"],
   },
 };

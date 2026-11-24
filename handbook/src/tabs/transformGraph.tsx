@@ -389,21 +389,21 @@ const FITS = [
     asked: "1.56 m",
     cells: "1",
     error: "0.43 mm",
-    time: "About 0.7 ms warm",
+    time: "Instant: a fraction of a millisecond warm",
   },
   {
     tile: "A 1,000 km tile at Everest's longitude and latitude, geometric error 50 km",
     asked: "781 m",
     cells: "4 (64 cells)",
     error: "304 m",
-    time: "About 40 ms",
+    time: "Noticeable: it shows as a stall",
   },
   {
     tile: "The same tile, asked for the 1 mm floor",
     asked: "1 mm",
     cells: "8 (512 cells): the limit, so it misses",
     error: "21 m",
-    time: "About 325 ms",
+    time: "Slow: it stalls the view for a while",
   },
 ];
 
@@ -433,20 +433,20 @@ const MEASURES = [
   {
     check: "The same spike's cost, one million vertices",
     result:
-      "0.06 to 0.96 ms of GPU time for the routes above. A nested UTM route's exact normals cost 36 ms; the linear normals the compiler picks for heavy steps cost 5.9 ms.",
+      "A small fraction of a millisecond to under a millisecond of GPU time for the routes above. A nested UTM route's exact normals cost far more than that; the linear normals the compiler picks for heavy steps cost several times less than the exact ones.",
     where: "spikes/transformGraph.html, commit 23c7b191be",
   },
   {
     check:
       "The df64 center pass, for a parameter that doesn't separate (a moving center, a time-varying field)",
-    result: "About 4 µs for 1,024 draws.",
+    result: "A few microseconds for 1,024 draws: negligible next to a tick.",
     where: "the compiler's GPU spike, docs/design/transform-graph.md",
   },
   {
     check:
       "The vertical exaggeration example under the compiler: how many draws are compiled and how many fitted",
     result:
-      "81 draws compiled, 6 fitted. Compiling route pipelines one at a time cut the longest task from 1.23–1.62 s to 0.78–1.03 s; what is left is curvilinear tile bounds in selection.",
+      "81 draws compiled, 6 fitted. Compiling route pipelines one at a time cut the longest task substantially; what is left is curvilinear tile bounds in selection.",
     where: "the example, commits 23c7b191be and 811ed8814a",
   },
   {
@@ -848,9 +848,9 @@ export function TransformGraph() {
           factor), stays a uniform in the residual, and a slider writes uniforms
           only. Any other (a moving center, a time-varying field) makes the
           draws&apos; center constants dynamic: each frame a compute pass
-          evaluates the function in df64 at every draw&apos;s center, about 4 µs
-          for 1,024 draws. Selection&apos;s bounds don&apos;t come from the
-          compiler (see Bounds and tessellation).
+          evaluates the function in df64 at every draw&apos;s center, a
+          negligible cost for 1,024 draws. Selection&apos;s bounds don&apos;t
+          come from the compiler (see Bounds and tessellation).
         </p>
         <p>
           <strong>Why not a Taylor polynomial</strong> per draw? The residual
@@ -894,6 +894,11 @@ export function TransformGraph() {
           ]}
           rows={FITS}
         />
+        <p className="provenance">
+          Fit times were measured in the fitting spike and are in{" "}
+          <C>docs/design/transform-graph.md</C>. They have no run ID, so the
+          column gives how long each fit felt, in words.
+        </p>
         <p>
           The coarse tile shows why one cubic fits a hemisphere badly, and why a
           function the compiler can take is better compiled than fitted.
@@ -1233,7 +1238,8 @@ export function TransformGraph() {
         <p>
           These show numerical agreement: the GPU&apos;s float32 against the
           CPU&apos;s float64. A fit&apos;s own error, where one is used, is a
-          separate figure.
+          separate figure. The cost rows give timings in words: the spikes named
+          under &quot;Where&quot; hold the numbers, and none has a run ID.
         </p>
         <Written
           from="the commit messages of transform graph tasks 2 to 8 and the design note docs/design/transform-graph.md"

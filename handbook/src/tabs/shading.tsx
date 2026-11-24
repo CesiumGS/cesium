@@ -452,9 +452,10 @@ export function Shading() {
           <li>
             <strong>Cost, from the spike.</strong> Its passes are 22.8 KB
             minified, 7.0 KB brotli. A style edit that changes a value is a
-            uniform write, about 0.2 ms; one that changes shape rebuilds a
-            pipeline, about 45 ms cold in Chrome. Apple M2, with other work
-            running, so compare within a row.
+            uniform write, which is instant; one that changes shape rebuilds a
+            pipeline, which takes a noticeable moment cold in Chrome. The spike
+            ran on an Apple M2 with other work running, and its timings are in
+            docs/design/core-ir.md without a run ID.
           </li>
           <li>
             <strong>Still missing:</strong> texture reads, matrices, general

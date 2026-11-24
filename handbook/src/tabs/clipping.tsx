@@ -232,36 +232,49 @@ const TERRAIN_COMPARE = [
   },
 ];
 
-/** GPU ms added over terrain and OSM Buildings (Manhattan), fastest of 5 rounds on an RTX 3000 Ada laptop (spikes/clipEffectsBench.ts). */
+/**
+ * What clips cost over terrain and OSM Buildings (Manhattan), in words. The
+ * spike (spikes/clipEffectsBench.ts) timed the GPU time added at 4K and 1080p
+ * on an RTX 3000 Ada laptop; the numbers have no run ID, so the page gives how
+ * the cost grows.
+ */
 const TERRAIN_TIMINGS = [
   {
     what: "World plane ×1 / ×4 / ×16",
-    k4: "+0.5 / +0.9 / +4.1",
-    hd: "≈0 / ≈0 / +0.2",
+    k4: "Small, growing with the count",
+    hd: "Almost nothing",
   },
   {
     what: "World box ×1 / ×4 / ×16",
-    k4: "+0.6 / +1.9 / +8.8",
-    hd: "≈0 / +0.1 / +1.2",
+    k4: "Small, growing with the count, and more than a plane's at 16",
+    hd: "Almost nothing, then small at 16",
   },
   {
     what: "World octagon ×1 / ×4 / ×16",
-    k4: "+2.5 / +10.1 / +38.5",
-    hd: "+0.2 / +1.9 / +9.8",
+    k4: "The costliest shape: large at 16",
+    hd: "Small at 1, moderate at 16",
   },
   {
     what: "Terrain regions ×1 / ×4 / ×16, cut",
-    k4: "+0.6 / −0.1 / −0.1",
-    hd: "≈0",
+    k4: "Almost nothing at any count",
+    hd: "Almost nothing",
   },
-  { what: "Ghost, blended, with buildings ×1", k4: "+12.5", hd: "+2.9" },
-  { what: "Ghost, stippled, with buildings ×1", k4: "+1.1", hd: "+0.1" },
+  {
+    what: "Ghost, blended, with buildings ×1",
+    k4: "Large: the costliest single effect",
+    hd: "Noticeable",
+  },
+  {
+    what: "Ghost, stippled, with buildings ×1",
+    k4: "Small",
+    hd: "Almost nothing",
+  },
 ];
 
 function TerrainTimings() {
   return (
     <DataTable
-      label="What clips cost (GPU ms added; baseline 4.37 ms at 4K, 1.57 ms at 1080p)"
+      label="What clips cost: GPU time added at 4K and 1080p, in words"
       columns={[
         { head: "", cell: (r) => <strong>{r.what}</strong> },
         { head: "4K", cell: (r) => r.k4 },
@@ -403,7 +416,7 @@ const NUMBERS = [
   {
     what: "Scheduler",
     value: "At least 100 ms between rebuilds of one cap; 4 ms a tick",
-    note: "A drag rebuilds a few times a second, and the last position always lands. A b-rep section is stepped one face at a time within the budget, or runs in a section worker, so a part of hundreds of faces costs a few milliseconds a frame. The caps already drawn stay until the new set is whole. A mesh's cut of one tile isn't split.",
+    note: "A drag rebuilds a few times a second, and the last position always lands. A b-rep section is stepped one face at a time within the budget, or runs in a section worker, so a part of hundreds of faces costs a small part of a tick. The caps already drawn stay until the new set is whole. A mesh's cut of one tile isn't split.",
   },
 ];
 
@@ -906,6 +919,12 @@ export function Clipping() {
           rows={TERRAIN_COMPARE}
         />
         <TerrainTimings />
+        <p className="provenance">
+          The spike <C>spikes/clipEffectsBench.ts</C> timed these on an NVIDIA
+          RTX 3000 Ada laptop, the fastest of five rounds. The numbers have no
+          run ID, so the table gives how each cost grows with the count of clips
+          and what each costs next to the others.
+        </p>
         <Written
           from="spikes/clipEffectsBench.ts, packages/core/src/globe/Globe.ts and the design note docs/design/geometry-through-placement-review.md"
           on="2026-11-12"

@@ -288,11 +288,11 @@ export function Specs() {
         <p>
           On Metal, Chrome guards every Slang-generated loop: the same kernel
           body written as a WGSL <C>for</C> was even with hand-written WGSL, and
-          as <C>while</C> or <C>loop</C> was 5 to 7% slower. Either fix would
-          remove this upstream: Slang emitting WGSL <C>for</C> for counted
-          loops, or Tint recognizing a counted loop in <C>loop</C> form. This is
-          still to raise with both, and to check on Tint's HLSL and SPIR-V
-          writers.
+          as <C>while</C> or <C>loop</C> was a little slower. The measurement is
+          in docs/design/shaders.md and has no run ID. Either fix would remove
+          this upstream: Slang emitting WGSL <C>for</C> for counted loops, or
+          Tint recognizing a counted loop in <C>loop</C> form. This is still to
+          raise with both, and to check on Tint's HLSL and SPIR-V writers.
         </p>
         <Written
           from="the design note docs/design/shaders.md"

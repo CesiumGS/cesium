@@ -412,19 +412,19 @@ const WHAT_CASTS: [string, string][] = [
 const CASTER_COSTS: { what: string; figure: string; measured: string }[] = [
   {
     what: "The selection walk",
-    figure: "2.75 ms",
+    figure: "A noticeable share of a tick",
     measured:
-      "The median of four 95th percentiles, on Google's tileset at 150 m.",
+      "On Google's tileset at 150 m, the median of four 95th percentiles.",
   },
   {
     what: "Bytes casters hold",
-    figure: "2.09 and 2.45 times the view's",
+    figure: "More than twice the view's",
     measured:
       "One photogrammetry tileset, with a 4 GiB cache. Other content hasn't been measured.",
   },
   {
     what: "A return after more than 60 s, with a full cache",
-    figure: "A third to under half of the view's requests",
+    figure: "A large share of the view's requests",
     measured:
       "Reloads of what casters took in the meantime, on a cache that casters off would have kept.",
   },
@@ -652,7 +652,7 @@ export function Shadows() {
         </p>
         <h3>What it costs</h3>
         <DataTable
-          label="Measured costs of off-screen casters"
+          label="Costs of off-screen casters, in words"
           columns={[
             { head: "What", cell: (r) => r.what },
             { head: "Figure", cell: (r) => r.figure },
@@ -663,8 +663,9 @@ export function Shadows() {
         <p>The GPU time casters add hasn't been measured.</p>
         <p className="provenance">
           From the engine's <C>lod</C> bench, as the commits and the code's own
-          comment record them. They aren't in this page's generated results, and
-          none has been addressed yet.
+          comment record them. The numbers have no run ID and aren't in this
+          page's generated results, so the table gives them in words, and none
+          has been addressed yet.
         </p>
         <Written
           from={

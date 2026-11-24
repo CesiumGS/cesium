@@ -725,7 +725,7 @@ export function Selection() {
             back with the deviation. The page only propagates errors. Pairs the
             worker couldn't measure take at most 2 ms of each 16 ms on the page,
             and the rest queue. Before this, the refit ran on the main thread
-            and took about 7 s of a 25 s load in the vertical exaggeration
+            and took a large share of the load in the vertical exaggeration
             example at ×10.
           </li>
         </ul>
@@ -834,8 +834,8 @@ export function Selection() {
             below). At ×4 and ×10, α 0.25 and 0.5 differed from the exact image
             (α 1) by less than the run-to-run noise, about 2% of pixels, with a
             quarter to a fifth of α 1's terrain tiles: 471 and 760 tiles against
-            2,161 in the valley at ×4, and GPU time of 70 and 90 ms against 146
-            on that Mac. α 0 was visibly coarser at ×4 (4.1% of pixels). Only
+            2,161 in the valley at ×4, and about half the GPU time of α 1 on
+            that Mac. α 0 was visibly coarser at ×4 (4.1% of pixels). Only
             static frames were compared; popping in motion was not measured. The
             sweep is <C>scripts/alphaSweep.mjs</C>, and the example has a slider
             and a <C>&amp;alpha=</C> switch.
@@ -919,9 +919,9 @@ export function Selection() {
         <p>
           The work is a resumable, budgeted job. Under a curvilinear map with
           occluders it needs base levels 0 to 2 resident, and only then, for
-          curvilinear views. It yields, taking about 1 ms of a tick. A first
+          curvilinear views. It yields, taking a small slice of a tick. A first
           version loaded levels 0 to 4 for every globe (682 tiles) and walked
-          cold for 236 ms.
+          cold for a long time.
         </p>
         <h3>Two-phase culling of draws</h3>
         <p>
@@ -944,17 +944,18 @@ export function Selection() {
             <strong>Where it runs:</strong> the first phase rides inside the
             depth prepass when ambient occlusion is on, and the pyramid is built
             once a tick, from one sample a pixel. That cut culling's GPU cost at
-            ×1 from +0.45 ms to +0.02 ms, in a 1718 × 1406 view on an Apple
-            laptop, with no draws to cull. Without the prepass, the first phase
-            has a pass of its own.
+            ×1 to almost nothing, from a visible cost, in a 1718 × 1406 view on
+            an Apple laptop, with no draws to cull. Without the prepass, the
+            first phase has a pass of its own.
           </li>
           <li>
             <strong>
               Measured, in the Zermatt view at ×10 with coarsening off:
             </strong>{" "}
             6,856 of 7,205 draw items and 82% of 4.83 million triangles are left
-            out, and the opaque pass takes 57 to 67 ms against 145 to 220 ms.
-            Frozen, the image is the same with culling on or off, bit for bit.
+            out, and the opaque pass takes a fraction of the GPU time it took
+            with culling off. Frozen, the image is the same with culling on or
+            off, bit for bit.
           </li>
           <li>
             <strong>Switch:</strong> <C>View.occlusionCulling</C>, beside{" "}
@@ -1150,7 +1151,7 @@ export function Selection() {
             and a draw costs one record word compared with zero.
           </li>
           <li>
-            <strong>Duration:</strong> at least 8 frames, and not under 0.3 s or
+            <strong>Duration:</strong> at least 8 ticks, and not under 0.3 s or
             over 1 s. The engine works it out once a render from the smoothed
             interval between renders, and writes it into the view block, so both
             stages read it in place of a constant. A transition running when it

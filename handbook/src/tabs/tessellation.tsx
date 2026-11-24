@@ -142,31 +142,26 @@ const CPU_NUMBERS = [
   {
     case: "SMLib sphere, radius 1.5 m, 1 mm, before the identity bound",
     triangles: "24,000",
-    time: "53 ms",
     error: "Capped at 2.1 mm",
   },
   {
     case: "The same, with the sphere's identity",
     triangles: "15,500",
-    time: "44 ms",
     error: "Within 1 mm",
   },
   {
     case: "Box minus a cylinder, 1 mm",
     triangles: "7,500",
-    time: "18 ms",
     error: "Within 1 mm",
   },
   {
     case: "200 analytic faces, 550 spans",
     triangles: "7,700",
-    time: "19–22 ms",
     error: "The same as the GPU run's",
   },
   {
     case: "NIST CTC-05, 208 faces, 1 mm",
     triangles: "373,000",
-    time: "720–770 ms",
     error: "Within 1 mm",
   },
 ];
@@ -233,13 +228,14 @@ const BEFORE_AFTER = [
   },
   {
     what: "GPU frame, the same 200 faces",
-    before: "0.74 ms",
-    after: "0.12 ms (cull 0.011, dice 0.009, opaque 0.10)",
+    before: "Several times the cost",
+    after:
+      "Cheap: the opaque pass is nearly all of it, the cull and dice a sliver",
   },
   {
     what: "CTC-05's GPU time, at 1.3 radii",
-    before: "0.60 ms",
-    after: "0.10–0.13 ms",
+    before: "Several times the cost",
+    after: "Cheap, and below the CPU mesh's",
   },
   {
     what: "CTC-05's trim pieces",
@@ -248,8 +244,8 @@ const BEFORE_AFTER = [
   },
   {
     what: "CTC-05's trim time",
-    before: "157 ms",
-    after: "53 ms",
+    before: "Three times the cost",
+    after: "A third of it",
   },
   {
     what: "CTC-05's busiest band",
@@ -263,13 +259,13 @@ const BEFORE_AFTER = [
   },
   {
     what: "Span preparation, 200 analytic faces",
-    before: "24 ms",
-    after: "9 ms",
+    before: "More than twice the cost",
+    after: "Less than half of it",
   },
   {
     what: "Span and trim preparation, CTC-05",
-    before: "180–240 ms",
-    after: "115–120 ms",
+    before: "Slower",
+    after: "About half to two thirds of it",
   },
 ];
 
@@ -281,13 +277,13 @@ const CTC = [
   },
   {
     what: "Work before drawing, once",
-    gpu: "115–120 ms: spans and trims",
-    cpu: "720–770 ms: the grids, to 1 mm",
+    gpu: "Spans and trims: several times quicker",
+    cpu: "The grids, to 1 mm: several times slower",
   },
   {
     what: "GPU time, at 1.3 radii",
-    gpu: "0.10–0.13 ms",
-    cpu: "0.47 ms",
+    gpu: "Below the mesh's",
+    cpu: "Above the GPU path's",
   },
   {
     what: "Triangles",
@@ -308,7 +304,7 @@ const SPIKE = [
     triangles: "1,458",
     bound: "0.41 px",
     measured: "0.40 px",
-    gpu: "0.18 ms",
+    gpu: "The highest",
   },
   {
     distance: "600 m",
@@ -316,7 +312,7 @@ const SPIKE = [
     triangles: "288",
     bound: "0.48 px",
     measured: "0.38 px",
-    gpu: "0.03 ms",
+    gpu: "A small fraction of the nearest",
   },
   {
     distance: "3,000 m",
@@ -324,7 +320,7 @@ const SPIKE = [
     triangles: "72",
     bound: "0.38 px",
     measured: "0.23 px",
-    gpu: "0.01 ms",
+    gpu: "Smaller still",
   },
 ];
 
@@ -341,7 +337,7 @@ const CHECKS = [
     checks:
       "Each pixel's classification against the CPU's, on a plate with round, rectangular and triangular holes, a cylinder drilled across and a trimmed B-spline face. Closed solids for pinholes along seams: a box minus a cylinder, the same from Open CASCADE, and CTC-05. Shadows, ambient occlusion and picks. The times against tessellateBrep.",
     result:
-      "17 of 17 checks pass, in about 30 s headless on an NVIDIA RTX 3000 Ada, among them CTC-05: 208 of 208 faces on the GPU, with no pinholes at three distances. The gallery draws 39 of 39 faces on the GPU.",
+      "17 of 17 checks pass, headless on an NVIDIA RTX 3000 Ada, among them CTC-05: 208 of 208 faces on the GPU, with no pinholes at three distances. The gallery draws 39 of 39 faces on the GPU.",
   },
   {
     where: "test/brepGpuPatches.test.ts",
@@ -416,10 +412,11 @@ export function Tessellation() {
         <p>
           The CPU tessellator was first, and drew everything. It cost too much
           and drew trims badly. NIST's CTC-05 part, a real CAD model of 208
-          faces, takes it 720 to 770 ms and 373,000 triangles at 1 mm, and a
-          planar face shows a sawtooth wherever its trim meets a curve, because
-          the trim is a cell being kept or dropped. The GPU path replaced it in
-          the drawing, so the engine no longer needs a mesh to draw a b-rep.
+          faces, takes it far longer than the GPU path and 373,000 triangles at
+          1 mm, and a planar face shows a sawtooth wherever its trim meets a
+          curve, because the trim is a cell being kept or dropped. The GPU path
+          replaced it in the drawing, so the engine no longer needs a mesh to
+          draw a b-rep.
         </p>
         <DataTable
           label="The two tessellation paths"
@@ -511,15 +508,21 @@ export function Tessellation() {
           representation error.
         </p>
         <DataTable
-          label="The CPU tessellator, measured"
+          label="The CPU tessellator's triangle counts and errors"
           columns={[
             { head: "Case", cell: (r) => r.case },
             { head: "Triangles", numeric: true, cell: (r) => r.triangles },
-            { head: "Time", numeric: true, cell: (r) => r.time },
             { head: "Error", cell: (r) => r.error },
           ]}
           rows={CPU_NUMBERS}
         />
+        <p className="provenance">
+          The times behind this comparison were measured in Node on a
+          development machine, and are in the design note
+          docs/design/breps-and-geometry-queries.md and the plan 5 spec&apos;s
+          tessellation sections. They have no run ID, so the page gives the
+          counts and errors and leaves the times out.
+        </p>
         <p>
           The identity matters most for a NURBS cylinder: the net bound spent
           cells along its straight rulings, where the identity needs one.
@@ -857,7 +860,7 @@ export function Tessellation() {
           point within 0.7 of that reach in any direction, and none beyond 1.4.
           The two taps along v are skipped where no piece in reach could change
           them. On a plate that fills a 3840 × 2160 view, the opaque pass takes
-          0.67 ms with the skip and 0.73 ms without.
+          a little less with the skip than without.
         </p>
         <p>
           <strong>Pipelines.</strong> The faces with a trim are a draw of their
@@ -986,9 +989,9 @@ export function Tessellation() {
         </p>
         <ul>
           <li>
-            As first built (part 2), the gallery's frame took 10–12 ms of GPU
-            time and 33–50 ms of CPU, where the CPU path took about 1 ms of
-            each. Preparing CTC-05 took 1.5 s.
+            As first built (part 2), the gallery's frame took many times the GPU
+            time and the CPU time of the CPU path, which took a small share of
+            each. Preparing CTC-05 took seconds.
           </li>
           <li>
             The pass fixed the vertex count, the trims' size and the CPU
@@ -996,8 +999,8 @@ export function Tessellation() {
             the plan.
           </li>
           <li>
-            A cold first run in a page takes two to three times as long as the
-            preparation figures below.
+            A cold first run in a page takes longer than the preparation costs
+            below.
           </li>
         </ul>
         <DataTable
@@ -1009,6 +1012,12 @@ export function Tessellation() {
           ]}
           rows={BEFORE_AFTER}
         />
+        <p className="provenance">
+          The spike pages <C>spikes/brepPatches.html</C> and{" "}
+          <C>spikes/brepTrims.html</C> timed each row on a Windows machine with
+          an NVIDIA RTX 3000 Ada GPU. Those timings have no run ID, so the page
+          gives how much each changed, in words.
+        </p>
         <p>
           The busiest band didn't fall from a looser tolerance: it is a face
           with many holes, and each hole costs a band two pieces at least. The
@@ -1025,9 +1034,9 @@ export function Tessellation() {
         />
         <p>
           The mesh is triangles made in advance, so its time has no dicing in
-          it. The GPU path's frame for the 200 analytic faces does: 0.12 ms,
-          against the mesh's 0.18 ms, with 0.011 ms of it the cull and 0.009 ms
-          the dice.
+          it. The GPU path's frame for the 200 analytic faces does: it is a
+          little cheaper than the mesh's, with the cull and the dice a sliver of
+          it.
         </p>
         <DataTable
           label="What the spikes and tests check"
@@ -1054,7 +1063,7 @@ export function Tessellation() {
             { head: "Triangles", numeric: true, cell: (r) => r.triangles },
             { head: "Bound", numeric: true, cell: (r) => r.bound },
             { head: "Measured error", numeric: true, cell: (r) => r.measured },
-            { head: "GPU per tick", numeric: true, cell: (r) => r.gpu },
+            { head: "GPU per tick", cell: (r) => r.gpu },
           ]}
           rows={SPIKE}
         />
@@ -1062,8 +1071,8 @@ export function Tessellation() {
           That bound was never exceeded, but at 150 m it had almost no margin
           with a weight of 2. That is why the engine's bounds are Bernstein
           bounds that hold for any positive weights. SMLib tessellated the same
-          face to the same tolerance in 209 triangles, with 0.498 px error, in
-          9.6 ms; building and trimming the face took about 270 ms more, in
+          face to the same tolerance in 209 triangles, with 0.498 px error, in a
+          few milliseconds; building and trimming the face took far longer, in
           WebAssembly on one thread under Node.
         </p>
         <Written
@@ -1145,8 +1154,8 @@ export function Tessellation() {
           <li>
             <strong>Worker-side import.</strong> <C>World.addBrep</C> prepares
             spans and trims on the calling thread unless it is handed the
-            result: 115 to 120 ms for CTC-05, and two to three times that cold.
-            The kernel worker's protocol can run the same preparation beside the
+            result: a good part of a second for CTC-05, and longer cold. The
+            kernel worker's protocol can run the same preparation beside the
             conversion (<C>prepareGpuPatches</C>), and{" "}
             <C>BrepOptions.prepared</C> takes it, which saves the main thread
             most of that time. A form edited on the page, or from a host that

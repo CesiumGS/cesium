@@ -585,9 +585,57 @@ it("keeps the figures that have no run ID off the tabs", () => {
     }
   }
   expect(found).toEqual([]);
-  // And the tabs whose measured numbers are spike or note figures say so.
+  // The nine tabs that held spike and note timings carry words now (the
+  // owner's "Words now, re-measure later"), so none says "figures without a
+  // run ID": only the Dyno tab's noise observations do.
   const tabs = readTabHeaders();
-  for (const id of ["breps", "tessellation", "rendering", "clipping"]) {
-    expect(tabs[id]!.figures, id).toBe("spikes");
+  for (const id of [
+    "breps",
+    "tessellation",
+    "transform-graph",
+    "rendering",
+    "clipping",
+    "shading",
+    "shadows",
+    "selection",
+    "specs",
+  ]) {
+    expect(tabs[id]!.figures, id).toBeNull();
   }
+  // The figures taken out of those tabs can't come back. Scoped to the nine
+  // files and to the exact numbers, so it isn't brittle: a design budget or a
+  // limit on those tabs is a different number. Add a line when one returns.
+  const removed = [
+    /\b53 ms\b|\b44 ms\b|720\s*(?:–|to|-)\s*770|\b373,000 triangles at 1 mm, in\b/,
+    /0\.74 ms|157 ms|180\s*(?:–|to)\s*240 ms|115\s*(?:–|to)\s*120 ms/,
+    /8\.67 ms|4\.37 ms|6\.9 ms against 10\.0|2\.75 ms|2\.09 and 2\.45/,
+    /244 ms|641 ms|160 to 190 ms|250 to 310 ms|0\.03 to 0\.06 ms/,
+    /About 40 ms|About 325 ms|About 0\.7 ms|0\.06 to 0\.96 ms|about 4 µs/,
+    /about 0\.2 ms|about 45 ms|5 to 7% slower|236 ms|57 to 67 ms|145 to 220 ms/,
+    /\+12\.5|\+38\.5|\+10\.1 \/|1\.23–1\.62/,
+    /7 s of a 25 s|70 and 90 ms against 146/,
+  ];
+  const back: string[] = [];
+  for (const id of [
+    "breps",
+    "tessellation",
+    "transformGraph",
+    "rendering",
+    "clipping",
+    "shading",
+    "shadows",
+    "selection",
+    "specs",
+  ]) {
+    const text = readFileSync(`handbook/src/tabs/${id}.tsx`, "utf8").replace(
+      /\s+/g,
+      " ",
+    );
+    for (const pattern of removed) {
+      if (pattern.test(text)) {
+        back.push(`${id}: ${pattern}`);
+      }
+    }
+  }
+  expect(back).toEqual([]);
 });

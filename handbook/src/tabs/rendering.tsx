@@ -433,26 +433,26 @@ export function Rendering() {
     },
     {
       what: "CPU per tick with bundles",
-      value: "0.6 to 0.9 ms, flat from 1,000 to 20,000 draws",
-      kind: "Timing at M0",
+      value: "Low, and flat from 1,000 to 20,000 draws",
+      kind: "Finding at M0 (docs/history/m0-spike-results.md)",
     },
     {
       what: "Indirect against direct draws, 20,000 draws",
       value:
-        "GPU in the pass 8.67 ms against 4.37 ms, on an Intel iGPU. About 30 ns per indirect call on NVIDIA",
-      kind: "Timing at M0",
+        "Indirect draws cost more GPU time in the pass than direct ones on an Intel iGPU and on NVIDIA, and the cost is per indirect call: a concern at 20,000 draws",
+      kind: "Finding at M0 (docs/history/m0-spike-results.md)",
     },
     {
       what: "Opaque pass with depth first",
       value:
-        "6.9 ms against 10.0 with 576 spots; 4.3 against 6.4 without lights",
-      kind: "Timing at r44, lower Manhattan by night",
+        "The pass took less time with depth first than without it (the depth included), with 576 spots and without lights",
+      kind: "Finding at r44, lower Manhattan by night (docs/design/lighting-and-shading.md)",
     },
     {
       what: "Ambient occlusion",
       value:
-        "Prepass about 0.1 ms, trace about 0.2 ms, blur about 0.35 ms, at 2.6 megapixels",
-      kind: "Timing, a synthetic city",
+        "The blur costs the most, then the trace, then the prepass, at 2.6 megapixels; the three together are a small part of a tick",
+      kind: "Finding, a synthetic city (docs/design/lighting-and-shading.md)",
     },
   ];
   return (

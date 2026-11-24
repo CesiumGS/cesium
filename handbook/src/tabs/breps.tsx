@@ -186,22 +186,25 @@ const KERNELS = [
     smlib: "1.05 MiB (4.6 MiB raw)",
     occt: "4.8 MB (22.9 MB raw)",
   },
-  { what: "Instantiate, in Node", smlib: "about 14 ms", occt: "160 to 190 ms" },
-  { what: "Load, cold, in Chrome", smlib: "68 ms", occt: "250 to 310 ms" },
+  {
+    what: "Instantiate, and load cold in Chrome",
+    smlib: "Much quicker",
+    occt: "Much slower",
+  },
   {
     what: "Box minus cylinder, warm, in Node",
-    smlib: "about 5 ms",
-    occt: "4 to 5 ms",
+    smlib: "About the same",
+    occt: "About the same",
   },
   {
     what: "Conversion to the form, warm, in Node",
-    smlib: "about 1 ms",
-    occt: "4 to 6 ms",
+    smlib: "Quicker",
+    occt: "Slower",
   },
   {
     what: "A boolean and its conversion, cold, in Chrome",
-    smlib: "7 to 57 ms and 3 to 10 ms",
-    occt: "18 to 89 ms and 4 to 131 ms",
+    smlib: "Quicker, and a narrower spread",
+    occt: "Slower, with a wide spread",
   },
   {
     what: "Faces as they arrive",
@@ -227,36 +230,24 @@ const STEP_PARTS = [
     part: "FTC-11",
     file: "7.6 KB",
     faces: "6",
-    imported: "7 to 11 ms",
-    converted: "6 to 7 ms",
-    validated: "4 to 6 ms",
     problems: "0",
   },
   {
     part: "FTC-06",
     file: "223 KB",
     faces: "144",
-    imported: "92 to 104 ms",
-    converted: "210 to 221 ms",
-    validated: "30 to 31 ms",
     problems: "0",
   },
   {
     part: "FTC-10",
     file: "324 KB",
     faces: "214 (1 free-form)",
-    imported: "122 to 149 ms",
-    converted: "351 to 533 ms",
-    validated: "55 to 86 ms",
     problems: "0",
   },
   {
     part: "CTC-05",
     file: "327 KB",
     faces: "208 (9 free-form)",
-    imported: "123 to 135 ms",
-    converted: "438 to 537 ms",
-    validated: "73 to 79 ms",
     problems: "33, each under 20 µm",
   },
 ];
@@ -615,9 +606,10 @@ export function Breps() {
           It doesn't replace the patches' parameterization, because pcurves and
           picks live in that. SMLib needs it, because its cylinders and spheres
           are B-splines whose parameters aren't the form's. Giving the CPU
-          tessellator the identity's curvature bound cut SMLib's sphere (1.5 m
-          radius) at 1 mm from 24 thousand triangles in 53 ms, capped at 2.1 mm,
-          to 15.5 thousand in 44 ms, within 1 mm.
+          tessellator the identity's curvature bound gave SMLib&apos;s sphere
+          (1.5 m radius) at 1 mm fewer triangles and a little less time, and
+          brought its error within 1 mm where it had been capped at about twice
+          that.
         </p>
         <p>
           <strong>Representation error.</strong> <C>surfaceError</C> says how
@@ -737,11 +729,14 @@ export function Breps() {
           rows={KERNELS}
         />
         <p>
-          Node timings are warm runs on one Windows machine. The Chrome ones are
-          cold and were taken on the main thread, before the kernels moved to
-          workers. The solids are simple analytic ones, not real models. Open
-          CASCADE's conversion is slower because every read crosses its
-          bindings, where SMLib writes one flat record.
+          The comparison is from a spike on one Windows machine: warm runs in
+          Node, and cold runs in Chrome on the main thread, before the kernels
+          moved to workers. The solids are simple analytic ones, not real
+          models. The timings are in the design note
+          docs/design/breps-and-geometry-queries.md. They have no run ID, so
+          this page gives what the spike found in words. Open CASCADE&apos;s
+          conversion is slower because every read crosses its bindings, where
+          SMLib writes one flat record.
         </p>
 
         <h3>SMLib</h3>
@@ -850,7 +845,7 @@ export function Breps() {
           0.527 by 0.559 by 0.483 m.
         </p>
         <DataTable
-          label="NIST's STEP samples through Open CASCADE, measured"
+          label="NIST's STEP samples through Open CASCADE"
           columns={[
             {
               head: "Part, file",
@@ -861,37 +856,37 @@ export function Breps() {
               ),
             },
             { head: "Faces", cell: (r) => r.faces, numeric: true },
-            { head: "Import", cell: (r) => r.imported, numeric: true },
-            { head: "To the form", cell: (r) => r.converted, numeric: true },
-            { head: "Validate", cell: (r) => r.validated, numeric: true },
             { head: "Problems", cell: (r) => r.problems, numeric: true },
           ]}
           rows={STEP_PARTS}
         />
         <p>
-          The times are the second and third of three runs in Node on one
-          Windows machine, 2026-11-11. A cold first import of CTC-05 took 144 ms
-          and its conversion 569 ms. A form's bounds, read from the form itself,
-          took 1 to 37 ms. CTC-05's problems are open loops and uses off their
-          edge. The largest is 18.2 µm, on an edge whose tolerance is 0.6 µm, on
-          a part half a meter across, and Open CASCADE calls the solid valid.
-          The test holds them to under 20 µm rather than hide them. CTC-05's 208
-          faces draw on the GPU. The CPU tessellator takes 768 ms for the same
-          part at 1 mm.
+          Import, conversion to the form and validation were timed in Node on
+          one Windows machine on 2026-11-11, over three runs. Each took a
+          fraction of a second, in that order of cost from import to conversion,
+          with the two larger free-form parts slowest; a cold first import and
+          conversion of CTC-05 took longer than the later runs; and a
+          form&apos;s bounds, read from the form itself, took far less than
+          either. The timings have no run ID, so this page gives them in words.
+          CTC-05&apos;s problems are open loops and uses off their edge. The
+          largest is 18.2 µm, on an edge whose tolerance is 0.6 µm, on a part
+          half a meter across, and Open CASCADE calls the solid valid. The test
+          holds them to under 20 µm rather than hide them. CTC-05's 208 faces
+          draw on the GPU. The CPU tessellator takes several times longer for
+          the same part at 1 mm.
         </p>
 
         <h3>Kernels in Web Workers</h3>
         <p>
-          A kernel call blocks for tens to hundreds of milliseconds, so the
-          kernels run in Web Workers behind a typed protocol. It is provisional,
-          and the CSG sample, its first real user, has already added an{" "}
-          <C>evaluate</C> request to it. <C>KernelClient</C> (
-          <C>kernelClient.ts</C>) makes one worker on its first call, and a
-          client per kernel runs both at once, since SMLib's context isn't
-          thread-safe and Open CASCADE's is heavy. <C>KernelHost</C> (
-          <C>kernelHost.ts</C>) runs the requests of <C>kernelProtocol.ts</C>:
-          load, import a STEP file, a boolean of two primitives, evaluate a
-          tree, and cancel.
+          A kernel call blocks long enough to freeze a page, so the kernels run
+          in Web Workers behind a typed protocol. It is provisional, and the CSG
+          sample, its first real user, has already added an <C>evaluate</C>{" "}
+          request to it. <C>KernelClient</C> (<C>kernelClient.ts</C>) makes one
+          worker on its first call, and a client per kernel runs both at once,
+          since SMLib's context isn't thread-safe and Open CASCADE's is heavy.{" "}
+          <C>KernelHost</C> (<C>kernelHost.ts</C>) runs the requests of{" "}
+          <C>kernelProtocol.ts</C>: load, import a STEP file, a boolean of two
+          primitives, evaluate a tree, and cancel.
         </p>
         <ul>
           <li>
@@ -919,7 +914,9 @@ export function Breps() {
           A CSG edit changes one leaf, and a full re-evaluation redid every
           boolean, every face&apos;s extraction and every patch&apos;s
           preparation. Three caches stop that, and an edit of a parameter is now
-          several times faster, with the answer unchanged.
+          several times faster, with the answer unchanged. The spike timed the
+          default bracket and a NIST part minus a cylinder before and after; the
+          figures have no run ID, so they are not repeated here.
         </p>
         <ul>
           <li>
@@ -940,26 +937,6 @@ export function Breps() {
             <C>setTimeout(0)</C>.
           </li>
         </ul>
-        <DataTable
-          label="A parameter edit in the CSG sample, Open CASCADE, per update"
-          columns={[
-            { head: "Tree", cell: (r) => r.tree },
-            { head: "Before", cell: (r) => r.before, numeric: true },
-            { head: "After", cell: (r) => r.after, numeric: true },
-          ]}
-          rows={[
-            {
-              tree: "The default bracket (eight booleans)",
-              before: "244 ms",
-              after: "34 ms",
-            },
-            {
-              tree: "NIST FTC-06 minus a cylinder",
-              before: "641 ms",
-              after: "59 ms",
-            },
-          ]}
-        />
         <p>
           <C>scripts/benchCsgUpdate.mjs</C> and <C>spikes/csgUpdate.html</C> run
           the recipes, and <C>test/data/csgUpdateCaches.test.ts</C> checks that
@@ -1079,28 +1056,32 @@ export function Breps() {
           inside the trim, and the accuracy.
         </p>
         <DataTable
-          label="The B-rep adapter measured on NIST's CTC-05"
+          label="The B-rep adapter's query costs on NIST's CTC-05"
           columns={[
             { head: "Query", cell: (r) => r.query },
-            { head: "Time", cell: (r) => r.time, numeric: true },
+            { head: "Cost, relative", cell: (r) => r.time },
           ]}
           rows={[
-            { query: "rayHit", time: "0.03 to 0.06 ms" },
-            { query: "closestPoint", time: "About 1.1 ms" },
-            { query: "refinePick", time: "About 0.12 ms" },
-            { query: "segmentDistance", time: "About 50 ms" },
+            { query: "rayHit", time: "The cheapest" },
+            { query: "closestPoint", time: "Dearer than a ray" },
+            { query: "refinePick", time: "A little dearer than a ray" },
+            {
+              query: "segmentDistance",
+              time: "The slowest: many closest points",
+            },
             {
               query: "The first query, which builds the hierarchy",
-              time: "0.13 to 0.16 s",
+              time: "Far more than any later query",
             },
           ]}
         />
         <p>
           CTC-05 is a real CAD part of 208 faces, imported from STEP with Open
-          CASCADE. The times are warm runs in Node on a development machine and
-          will vary. <C>segmentDistance</C> is the slow one: 33 closest points
-          and their refinements. The GPU path never goes through the interface:
-          it reads the form directly. The interface keeps{" "}
+          CASCADE. The costs are from warm runs in Node on a development
+          machine, with no run ID, so they are given in relation to one another
+          and will vary. <C>segmentDistance</C> is the slow one: 33 closest
+          points and their refinements. The GPU path never goes through the
+          interface: it reads the form directly. The interface keeps{" "}
           <C>display(tolerance)</C> only as a convenience for consumers that
           want triangles, such as fallbacks, exports and tests. The mesh adapter
           serves tilesets today. A pick on a drawn B-rep face carries (face, u,
