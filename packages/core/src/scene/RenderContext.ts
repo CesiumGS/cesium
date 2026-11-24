@@ -59,6 +59,7 @@ import type { RouteVariant } from "./routeVariant.ts";
 import { CLIP_TABLE_BYTES, isClipped, unclipped } from "./world/clips.ts";
 import { ShaderCache } from "./ShaderCache.ts";
 import { ShaderBindings } from "./ShaderBindings.ts";
+import { DeferredDestroys } from "../gpu/deferredDestroys.ts";
 import { checkLinkedModule } from "../render/features/shaderSeam.ts";
 import { UNIFORM_BINDING, textureBinding } from "./uniforms.ts";
 
@@ -486,6 +487,11 @@ export interface RenderContext {
   /** Custom shaders' uniforms and textures (`flush` before frames). */
   shaderBindings: ShaderBindings;
   /**
+   * GPU resources freed while a tick is recorded, destroyed after its
+   * submit (`render`); at once outside a tick.
+   */
+  destroys: DeferredDestroys;
+  /**
    * Wakes the engine's frame loop, which sleeps on demand once nothing
    * changes (`Engine.wake`): worlds and bindings call it on a change.
    */
@@ -671,6 +677,7 @@ export async function createRenderContext(
   );
   const whiteView = white.createView();
   const errors = new EngineErrors();
+  const destroys = new DeferredDestroys();
   return {
     device,
     errors,
@@ -682,7 +689,8 @@ export async function createRenderContext(
       (shader, route) => pipelines.surface(shader, route),
       errors,
     ),
-    shaderBindings: new ShaderBindings(device, { whiteView }, mips),
+    shaderBindings: new ShaderBindings(device, { whiteView }, mips, destroys),
+    destroys,
     wake: () => {},
     defaults: {
       whiteView,

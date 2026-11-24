@@ -17,6 +17,9 @@ import type {
   StandingQuery,
 } from "../packages/core/src/query/queries.ts";
 import { CustomShader } from "../packages/core/src/scene/CustomShader.ts";
+import { createPostStage } from "../packages/core/src/scene/postStage.ts";
+import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
+import * as v3 from "../packages/core/src/math/vec3.ts";
 import {
   blankComments,
   WgslLinker,
@@ -26,7 +29,7 @@ import { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { View } from "../packages/core/src/scene/View.ts";
 import { World } from "../packages/core/src/scene/World.ts";
-import { fakeEngine } from "./fakeGpu.ts";
+import { fakeEngine, strictSubmits } from "./fakeGpu.ts";
 import {
   CONTEXT_MODULE,
   contextType,
@@ -705,8 +708,11 @@ describe("a render feature's context", () => {
     world.destroy();
   });
 
-  it("revoke ends its standing queries and its shaders' work on the device", () => {
-    const world = engine.createWorld({
+  it("revoke ends its standing queries and its shaders' work on the device", async () => {
+    // Its own engine, with a queue that keeps what's set on it.
+    const own = await fakeEngine();
+    const device = strictSubmits(own.gpu.device);
+    const world = own.createWorld({
       maxDraws: 64,
       vertexBytes: 1 << 18,
       indexBytes: 1 << 18,
@@ -743,21 +749,125 @@ describe("a render feature's context", () => {
     const bindings = world.ctx.shaderBindings;
     bindings.entries(shader);
     expect(bindings.holds(shader)).toBe(true);
+    // While it's live, a change to its shader is written to the device.
+    bindings.flush();
+    const before = device.writes;
+    shader.setUniform("gain", 3);
+    expect(bindings.flush()).toBe(true);
+    expect(device.writes).toBe(before + 1);
     revoke();
     expect(disposed).toBe(1);
     asked[0]!.listener(answer);
     expect(heard).toBe(1);
     expect(bindings.holds(shader)).toBe(false);
     // A later change to its shader does no GPU work.
-    const queue = engine.gpu.device.queue as unknown as Record<string, unknown>;
-    const write = queue.writeBuffer;
-    let writes = 0;
-    queue.writeBuffer = () => writes++;
     bindings.flush();
+    const after = device.writes;
     shader.setUniform("gain", 2);
     expect(bindings.flush()).toBe(false);
-    expect(writes).toBe(0);
-    queue.writeBuffer = write;
+    expect(device.writes).toBe(after);
+    world.destroy();
+  });
+
+  it("revoke and a world's destroy inside a tick wait for its submit", async () => {
+    const own = await fakeEngine();
+    const device = strictSubmits(own.gpu.device);
+    const world = own.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    const shader = new CustomShader({
+      label: "ticked",
+      uniforms: { gain: { type: "f32", value: 1 } },
+    });
+    await world.ctx.shaders.compile(shader);
+    const grant = renderFeatureContext("tick", world, own.queries);
+    grant.context.draws.addDraw({
+      mesh: grant.context.draws.addMesh(square),
+      shader,
+    });
+    // Host code that runs inside the tick: a post stage's `perView`.
+    let during: (() => void) | undefined;
+    const view = own.addView({
+      target: new OffscreenTarget(64, 36),
+      world,
+      observer: {
+        stages: [
+          createPostStage({
+            name: "host",
+            slot: "scene",
+            kind: "look",
+            label: "host (a look)",
+            uniforms: { limit: { type: "f32", value: 1 } },
+            shader: `fn postStage(input: PostInput) -> vec4<f32> {
+  return postColorAt(input.pixel) * uniforms.limit;
+}`,
+            perView: () => {
+              const run = during;
+              during = undefined;
+              run?.();
+            },
+          }),
+        ],
+      },
+    });
+    view.camera.lookAt(v3.vec3(6_378_137, 0, 0), 0, -Math.PI / 2, 100);
+    own.renderFrame();
+    // The tick binds the shader's buffer (its world's bundle records it).
+    const bindings = world.ctx.shaderBindings;
+    const buffer = (
+      bindings.entries(shader).entries[0]!.resource as { buffer: object }
+    ).buffer;
+    expect(device.rejected).toEqual([]);
+
+    // A revoke inside the next tick: its submit still binds the buffer.
+    let destroyedInTick: boolean | undefined;
+    during = () => {
+      grant.revoke();
+      destroyedInTick = device.destroyed(buffer);
+    };
+    own.renderFrame();
+    expect(destroyedInTick).toBe(false);
+    expect(device.rejected).toEqual([]);
+    expect(device.destroyed(buffer)).toBe(true);
+    expect(world.ctx.destroys.waiting).toBe(0);
+
+    // A world destroyed inside a tick: its tables go after the submit.
+    const other = own.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    const otherMesh = other.addMesh(square);
+    other.addDraw({ mesh: otherMesh });
+    view.world = other;
+    own.renderFrame();
+    expect(device.rejected).toEqual([]);
+    const records = other.recordBuffer as unknown as object;
+    let tablesInTick: boolean | undefined;
+    during = () => {
+      other.destroy();
+      tablesInTick = device.destroyed(records);
+    };
+    own.renderFrame();
+    expect(tablesInTick).toBe(false);
+    expect(device.rejected).toEqual([]);
+    expect(device.destroyed(records)).toBe(true);
+    // Outside a tick, a destroy is at once, as before.
+    const third = own.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    third.destroy();
+    expect(device.destroyed(third.recordBuffer as unknown as object)).toBe(
+      true,
+    );
+    // And a destroyed world takes no draw.
+    expect(() => other.addDraw({ mesh: otherMesh })).toThrow(
+      "addDraw: the world was destroyed.",
+    );
     world.destroy();
   });
 
@@ -860,6 +970,37 @@ describe("a render feature's context", () => {
     await expect(late).rejects.toThrow(
       'Render feature "late": its context was revoked.',
     );
+    world.destroy();
+  });
+
+  it("a release asked for is over once the shader is drawn again", () => {
+    const world = engine.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 18,
+      indexBytes: 1 << 18,
+    });
+    const shader = new CustomShader({
+      label: "again",
+      uniforms: { gain: { type: "f32", value: 1 } },
+    });
+    const bindings = world.ctx.shaderBindings;
+    const mesh = world.addMesh(square);
+    const host = world.addDraw({ mesh, shader });
+    const grant = renderFeatureContext("again", world, engine.queries);
+    grant.context.draws.addDraw({
+      mesh: grant.context.draws.addMesh(square),
+      shader,
+    });
+    bindings.entries(shader);
+    // Revoked while the host draws it: the release waits for its last draw.
+    grant.revoke();
+    expect(bindings.holds(shader)).toBe(true);
+    // The host draws it again: the release asked for is over.
+    const later = world.addDraw({ mesh, shader });
+    world.removeDraw(host);
+    world.removeDraw(later);
+    expect(bindings.usersOf(shader)).toBe(0);
+    expect(bindings.holds(shader)).toBe(true);
     world.destroy();
   });
 

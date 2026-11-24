@@ -1,4 +1,5 @@
 import { engineFetch } from "../io/fetchProvider.ts";
+import { DeferredDestroys } from "../gpu/deferredDestroys.ts";
 import type { MipGenerator } from "../gpu/MipGenerator.ts";
 import type { CustomShader } from "./CustomShader.ts";
 import {
@@ -57,6 +58,8 @@ export class ShaderBindings {
     private readonly device: GPUDevice,
     private readonly defaults: { whiteView: GPUTextureView },
     private readonly mips: MipGenerator,
+    /** Where a release's buffer and textures go: destroyed after the tick's submit, or now. */
+    private readonly destroys: DeferredDestroys = new DeferredDestroys(),
   ) {}
 
   /**
@@ -119,6 +122,8 @@ export class ShaderBindings {
 
   /** A draw, in any world on the context, now draws with `shader`. */
   take(shader: CustomShader): void {
+    // Drawn again: a release asked for before is over.
+    this.releasing.delete(shader);
     this.users.set(shader, (this.users.get(shader) ?? 0) + 1);
   }
 
@@ -169,9 +174,14 @@ export class ShaderBindings {
     this.resources.delete(shader);
     this.generation++;
     r.unsubscribe();
-    r.buffer?.destroy();
+    // A tick being recorded may bind them: they go after its submit.
+    if (r.buffer) {
+      this.destroys.destroy(r.buffer);
+    }
     for (const t of r.textures.values()) {
-      t.texture?.destroy();
+      if (t.texture) {
+        this.destroys.destroy(t.texture);
+      }
     }
   }
 

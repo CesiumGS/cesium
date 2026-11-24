@@ -406,3 +406,142 @@ export async function fakeEngine(
   const { Engine } = await import("../packages/core/src/scene/Engine.ts");
   return Engine.create({ limits: "adapter" });
 }
+
+/** What `strictSubmits` reports of a fake device. */
+export interface StrictSubmits {
+  /** Submits refused because a command buffer reached a destroyed buffer, in order. */
+  readonly rejected: string[];
+  /** Whether `buffer` (one the device made after `strictSubmits`) was destroyed. */
+  destroyed(buffer: object): boolean;
+  /** `queue.writeBuffer` calls since `strictSubmits`. */
+  readonly writes: number;
+}
+
+/**
+ * WebGPU's rule that a submit fails when a command buffer uses a destroyed
+ * buffer, on a fake device (opt in): buffers made from now on are marked
+ * when destroyed; bind groups, bundles, passes and command buffers record
+ * what they use; `queue.submit` refuses (and records) a command buffer
+ * that reaches a destroyed buffer through any of them, as a validation
+ * error would, and doesn't throw. The device gets one queue that keeps
+ * what is set on it (the stand-in otherwise makes one per reading).
+ */
+export function strictSubmits(gpuDevice: GPUDevice): StrictSubmits {
+  const device = gpuDevice as unknown as Record<string, unknown>;
+  type Make = (...a: unknown[]) => Record<PropertyKey, unknown>;
+  const createBuffer = device.createBuffer as Make;
+  const destroyed = new WeakSet<object>();
+  const made = new WeakSet<object>();
+  const uses = new WeakMap<object, Set<object>>();
+  const rejected: string[] = [];
+  let writes = 0;
+
+  device.createBuffer = (d: GPUBufferDescriptor) => {
+    const buffer = createBuffer(d);
+    made.add(buffer);
+    buffer.destroy = () => destroyed.add(buffer);
+    return buffer;
+  };
+  device.createBindGroup = (d: GPUBindGroupDescriptor) => {
+    const group = fake(`bind group ${d.label ?? ""}`);
+    const used = new Set<object>();
+    for (const e of d.entries) {
+      const r = e.resource as unknown as Record<string, unknown>;
+      if (made.has(r)) {
+        used.add(r);
+      } else if (r && typeof r === "object" && made.has(r.buffer as object)) {
+        used.add(r.buffer as object);
+      }
+    }
+    uses.set(group, used);
+    return group;
+  };
+  /** An encoder of draws and dispatches that records what it binds into `used`. */
+  const recorder = (label: string, used: Set<object>, more = {}) => {
+    const add = (o: unknown) => {
+      if (o && typeof o === "object") {
+        used.add(o);
+      } else if (typeof o === "function") {
+        used.add(o);
+      }
+    };
+    return fake(label, {
+      setBindGroup: (_: number, group: unknown) => add(group),
+      setVertexBuffer: (_: number, buffer: unknown) => add(buffer),
+      setIndexBuffer: (buffer: unknown) => add(buffer),
+      drawIndirect: (buffer: unknown) => add(buffer),
+      drawIndexedIndirect: (buffer: unknown) => add(buffer),
+      dispatchWorkgroupsIndirect: (buffer: unknown) => add(buffer),
+      executeBundles: (bundles: Iterable<unknown>) => {
+        for (const b of bundles) {
+          add(b);
+        }
+      },
+      ...more,
+    });
+  };
+  device.createRenderBundleEncoder = (d: GPURenderBundleEncoderDescriptor) => {
+    const used = new Set<object>();
+    return recorder(`bundle encoder ${d.label ?? ""}`, used, {
+      finish: () => {
+        const bundle = fake(`bundle ${d.label ?? ""}`);
+        uses.set(bundle, used);
+        return bundle;
+      },
+    });
+  };
+  device.createCommandEncoder = (d?: GPUCommandEncoderDescriptor) => {
+    const used = new Set<object>();
+    const pass = (label: string) => recorder(label, used);
+    return fake(`encoder ${d?.label ?? ""}`, {
+      copyTextureToTexture: checkTextureCopy,
+      beginRenderPass: () => pass("render pass"),
+      beginComputePass: () => pass("compute pass"),
+      copyBufferToBuffer: (a: object, _: number, b: object) => {
+        used.add(a);
+        used.add(b);
+      },
+      clearBuffer: (b: object) => used.add(b),
+      finish: () => {
+        const commands = fake(`commands ${d?.label ?? ""}`);
+        uses.set(commands, used);
+        return commands;
+      },
+    });
+  };
+  /** Whether `o` reaches a destroyed buffer through what it uses. */
+  const reaches = (o: object, seen: Set<object>): boolean => {
+    if (destroyed.has(o)) {
+      return true;
+    }
+    if (seen.has(o)) {
+      return false;
+    }
+    seen.add(o);
+    for (const u of uses.get(o) ?? []) {
+      if (reaches(u, seen)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  device.queue = fake("queue", {
+    submit: (commands: Iterable<object>) => {
+      for (const c of commands) {
+        if (reaches(c, new Set())) {
+          rejected.push("a command buffer uses a destroyed buffer");
+        }
+      }
+    },
+    writeBuffer: () => {
+      writes++;
+    },
+  });
+  return {
+    rejected,
+    destroyed: (buffer) => destroyed.has(buffer),
+    get writes() {
+      return writes;
+    },
+  };
+}

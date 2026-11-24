@@ -775,6 +775,9 @@ export class World {
   }
 
   addDraw(options: DrawOptions): DrawHandle {
+    if (this.destroyed_) {
+      throw new Error("addDraw: the world was destroyed.");
+    }
     return addDraw(this, options);
   }
 
@@ -2199,7 +2202,14 @@ export class World {
       }
     }
     this.scene.tableColumns.clear();
-    this.mirror.destroy();
-    this.slabs.destroy();
+    // Its buffers go after the tick's submit when a tick is being recorded
+    // (a post stage's `perView` may destroy a world): its bundle binds them.
+    const { mirror, slabs } = this;
+    this.ctx.destroys.destroy({
+      destroy: () => {
+        mirror.destroy();
+        slabs.destroy();
+      },
+    });
   }
 }

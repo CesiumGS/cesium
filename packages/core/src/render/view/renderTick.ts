@@ -172,6 +172,24 @@ export function render(
   targets?: ReadonlySet<RenderTarget>,
   dirtyViews?: ReadonlySet<View>,
 ): void {
+  // What host code frees while the tick records (a post stage's `perView`
+  // revoking a render feature or destroying a world) is destroyed after
+  // the tick's submit, which binds it (gpu/deferredDestroys.ts).
+  engine.ctx.destroys.begin();
+  try {
+    recordAndSubmit(engine, tilesetsUpdated, targets, dirtyViews);
+  } finally {
+    engine.ctx.destroys.end();
+  }
+}
+
+/** The tick itself: `render` without the deferred destroys around it. */
+function recordAndSubmit(
+  engine: RenderTickEngine,
+  tilesetsUpdated: boolean,
+  targets?: ReadonlySet<RenderTarget>,
+  dirtyViews?: ReadonlySet<View>,
+): void {
   const start = performance.now();
   engine.scene.beginRender(start);
   engine.scene.renderRequested = false;
