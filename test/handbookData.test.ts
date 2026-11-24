@@ -573,7 +573,7 @@ it("keeps the figures that have no run ID off the tabs", () => {
     /8\.5 MB against 2\.1 MB/,
     /23\.0 s against 35\.8 s/,
     /0\.008\s+against 1\.x/,
-    /11\.9 ms of CPU|2\.3 ms of CPU for 250,000/,
+    /11\.9 ms of CPU|2\.3 ms of CPU for 250,000|at most 0\.3 ms|3\.7 ms of GPU|13\.1 ms of GPU/,
   ];
   const found: string[] = [];
   for (const file of globSync("handbook/src/**/*.{ts,tsx}")) {

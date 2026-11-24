@@ -74,6 +74,24 @@ function drawWorkload() {
   };
 }
 
+/** Four views of 1,000 draws in the baseline suite, 1.x beside 2.0, with the run. */
+function fourViews() {
+  const a = referenceAdapter();
+  const run = a?.suites.baseline;
+  const rows = a?.baseline.filter((r) => r.suite === "4 views") ?? [];
+  const old = num(
+    rows.find((r) => String(r.engine).startsWith("1.x")),
+    "cpu/frame ms",
+  );
+  const next = num(
+    rows.find((r) => String(r.engine).startsWith("2.0")),
+    "cpu/frame ms",
+  );
+  return run && old !== undefined && next !== undefined
+    ? { old, next, run: run.lastRun, date: day(run.lastDate) }
+    : undefined;
+}
+
 /** Where a figure came from: the run's ID and day. */
 const fromRun = (w: NonNullable<ReturnType<typeof drawWorkload>>) => (
   <>
@@ -377,14 +395,29 @@ const goals = (): readonly Goal[] => [
         1.x has one <C>Scene</C> and, by default, one WebGL context per viewer,
         so several views are several copies, and browsers limit live contexts.{" "}
         <C>SharedContext</C>, marked private, lets scenes share a context. Four
-        views of 1,000 draws measured 11.9 ms of CPU per tick, with four scene
-        copies.
+        views of 1,000 draws measured{" "}
+        {fourViews() ? (
+          <>
+            {ms(fourViews()!.old)} of CPU per tick, with four scene copies
+            (baseline suite, run <C>{fourViews()!.run}</C>, {fourViews()!.date})
+          </>
+        ) : (
+          "far more CPU per tick, with four scene copies, in a run this build doesn't have"
+        )}
+        .
       </>
     ),
     today: [
       [
         "measured",
-        "The same four views: at most 0.3 ms of CPU, with one shared world.",
+        fourViews() ? (
+          <>
+            The same four views: {ms(fourViews()!.next)} of CPU, with one shared
+            world (the same run).
+          </>
+        ) : (
+          "The same four views: far less CPU, with one shared world."
+        ),
       ],
       ["built", "Views can link to each other and render off screen."],
     ],
@@ -488,7 +521,7 @@ const goals = (): readonly Goal[] => [
     today: [
       [
         "measured",
-        "Moving points in the full viewer, on an RTX laptop GPU: 100,000 at 60 fps with 1.0 ms of CPU and 3.7 ms of GPU per tick, and 1,000,000 at 60 fps with 13.1 ms of GPU.",
+        "Moving points in the full viewer, on an RTX laptop GPU: 100,000 and 1,000,000 at the display rate, and 10,000,000 below it. The figures are in docs/history/real-time-tracks-milestone.md, without a run ID.",
       ],
       ["built", "A scene clock, and clamps that track the surface."],
       [
