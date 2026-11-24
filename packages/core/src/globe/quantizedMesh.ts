@@ -231,6 +231,17 @@ export function interpolateHeight(
 }
 
 const EXT_OCT_NORMALS = 1;
+
+/**
+ * A tile wider than this takes geodetic up for its normals, not the data's
+ * oct normals: level 0 is a half turn wide, level 1 a quarter. Cesium World
+ * Terrain's level-0 normals describe its coarse mesh (triangles up to 20
+ * degrees across), not the surface: up to 71 degrees off up over the flat
+ * ice sheet of East Antarctica (90th percentile 43 degrees), where the sun
+ * then didn't light it. Levels 1 to 4 stay within about 10 degrees of up, and
+ * deeper tiles' steep normals are real relief. (CS-284)
+ */
+const COARSE_NORMALS_SPAN = 0.75 * Math.PI;
 const EXT_METADATA = 4;
 
 /** 1.x AttributeCompression.octDecode for 8-bit components. */
@@ -418,7 +429,10 @@ export function decodeQuantizedMesh(
     const id = view.getUint8(pos);
     const length = view.getUint32(pos + 1, true);
     pos += 5;
-    if (id === EXT_OCT_NORMALS) {
+    if (
+      id === EXT_OCT_NORMALS &&
+      rect.east - rect.west <= COARSE_NORMALS_SPAN
+    ) {
       // A copy: kept with the heights for upsampling, so transferred.
       octNormals = new Uint8Array(buffer.slice(pos, pos + vertexCount * 2));
     } else if (id === EXT_METADATA) {

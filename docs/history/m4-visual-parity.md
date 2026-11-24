@@ -185,9 +185,9 @@ tested against 2.0's own exact lists, r9); and UnlitTest lit (mean
 authored (display-referred, as glTF's unlit and 1.x's LDR default). With
 translucency the only failure before, the models table's BoxCutout row
 (unlit) is now 0.018. **L3 signed off** by the plan owner (2026-11-03,
-"good enough for now"), with the open bug below: M4 is done.
+"good enough for now"), with the bug below (fixed by CS-284): M4 is done.
 
-**Open bug: East Antarctica drawn as ocean from far out (r45).** With
+**Fixed (CS-284): East Antarctica drawn as ocean from far out (r45).** With
 Cesium World Terrain and Bing, from about 25,000 km over the South
 Atlantic, part of the Antarctic ice sheet beyond the pole shows as
 ocean-colored, bounded by straight edges, with a seam through the ice.
@@ -226,3 +226,28 @@ whole ice sheet.
   Next: what in the lit path uses the fragment's position or depth
   (the sagged chord is far below the ground), beginning with the IBL
   and specular terms and the deferred aerial-perspective volume.
+
+- Rerun (CS-284, 2026-11-24): the repro camera no longer selects 0/1/0.
+  Today it selects 1/0/0, 1/1/0, 1/0/1, 1/1/1, 1/2/0, 1/3/0 and 1/2/1, so
+  it draws as the doc's fixed camera does. The defect stayed: at 1.5 times
+  the distance along the same line of sight, only the two level-0 tiles are
+  selected (0/0/0 and 0/1/0), and the ice sheet beyond the pole is cut off by
+  a polygon with straight edges.
+- Cause: Cesium World Terrain's level-0 tile 0/1/0 (218 vertices, 400
+  triangles) carries oct vertex normals that describe its coarse mesh, not
+  the surface. Read from the tile's bytes: up to 71° off the ellipsoid's up
+  (90th percentile 43°), 64° to 71° in East Antarctica (latitudes -70° to
+  -87°, longitudes 90° to 157°), over a nearly flat ice sheet. The shader
+  lights with those normals, so `n·l` fell below zero where the sun stands 3°
+  to 8° above the horizon, and the fragments got no direct sunlight (a
+  diagnostic of `n·l`, the shadow and the facing showed the polygon was
+  exactly the `n·l ≤ 0` area). The air's inscattered light then drew the
+  unlit ice ocean-blue. It was never the drawn position, the imagery, the
+  shadows or the air: each was toggled off with no change.
+- Data across levels (sampled tiles per level, normals against geodetic up,
+  90th percentile): level 0 43°; levels 1 to 4 within 10°; levels 5 and 6
+  reach 29° to 88° on real relief.
+- Fix: a tile wider than three quarters of a half turn (level 0) takes
+  geodetic up for its normals, and keeps no oct normals for the tiles
+  upsampled from it (`COARSE_NORMALS_SPAN`, `globe/quantizedMesh.ts`).
+  `test/terrainCoarseNormals.test.ts` fails without it.
