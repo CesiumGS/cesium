@@ -2,7 +2,7 @@
 id: CS-540
 title: The hitld work check test finishes under full-suite load
 kind: work
-state: in-progress
+state: done
 created: 2026-11-15
 project: CS-199
 claimed_by: orch-11-CS-540

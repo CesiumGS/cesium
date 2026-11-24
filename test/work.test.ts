@@ -85,7 +85,18 @@ describe("stale names", () => {
 describe("the real items", () => {
   // The tracker is in human-in-the-lead's format: its own check is the one
   // that counts (hitld, pinned in devDependencies).
-  it("pass hitld work check", () => {
+  //
+  // The check runs without --branches, so it never reads the repository's
+  // branches. What it costs grows with the number of tracked files (it reads
+  // the head of each one, for the classification rule) and with the item
+  // count, not with the branch count. On 2026-11-23 (hitld 0.1.0-rc.1, 5,722
+  // tracked files, 1,189 tracker files): 6 s alone, 11 s on a machine at load
+  // 30 on 8 cores. The old default of 30 s left a margin of under 3 times, and
+  // timed out once in 14 full-suite runs (CS-540). So the limit is stated: 120 s,
+  // about 10 times the loaded time. The child gets a limit just under it, so a
+  // hung check fails here with its own error instead of a bare timeout.
+  const checkTimeoutMs = 120_000;
+  it("pass hitld work check", { timeout: checkTimeoutMs }, () => {
     const hitld = join(
       dirname(
         createRequire(import.meta.url).resolve(
@@ -99,15 +110,17 @@ describe("the real items", () => {
       out = execFileSync(process.execPath, [hitld, "work", "check"], {
         cwd: repoRoot,
         encoding: "utf8",
+        timeout: checkTimeoutMs - 10_000,
       });
     } catch (e) {
       out = String((e as { stdout?: string }).stdout ?? e);
     }
-    const result = JSON.parse(out) as {
-      ok: boolean;
-      files: number;
-      problems: string[];
-    };
+    let result: { ok: boolean; files: number; problems: string[] };
+    try {
+      result = JSON.parse(out);
+    } catch {
+      throw new Error(`hitld work check did not print its result: ${out}`);
+    }
     expect(result.problems).toEqual([]);
     expect(result.ok).toBe(true);
     expect(result.files).toBeGreaterThan(500);
