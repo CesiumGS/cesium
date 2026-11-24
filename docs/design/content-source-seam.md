@@ -396,7 +396,7 @@ The Viewer builds Earth's from ion's defaults. The same layers could later drape
 
 - **Core keeps the seam:** its types, the kind registry, `SourceHost`, the budget arbiter, the request scheduler, the sinks, the edit layer and the queries.
 - **Each family of sources is an entry point,** imported only by the applications that use it: tiles (3D Tiles and the tile-tree kit), the globe (terrain kinds, imagery providers, the globe's content), glTF files, MVT, Esri, USD and ion. A module imports another only by the package's name, as the widgets do today, and the import-boundary test enforces it.
-- **The measure:** CS-553's baseline, what an application with no tilesets pulls in from streaming today, is checked again after CS-554 and CS-555. The entry points' final names wait on the package names, which are chosen before alpha.1.
+- **The measure:** CS-553's baseline ([streaming-cost-baseline.md](streaming-cost-baseline.md)), what an application with no tilesets pulls in from streaming today, is checked again after CS-554 and CS-555. The entry points' final names wait on the package names, which are chosen before alpha.1.
 
 ## Settled here
 

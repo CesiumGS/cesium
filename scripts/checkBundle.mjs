@@ -11,6 +11,11 @@
 // The same first build checks the WebGL 2 tier: it must be a chunk loaded
 // on demand, with nothing of it in what the WebGPU path loads with the page.
 //
+// The first build also reports, file by file, the bytes of the streaming code
+// (core's streaming/ and tiles/ and the glTF and tile parsers) that this page
+// loads without any tileset: the baseline the content-source seam's work is
+// checked against (CS-553, scripts/build/streamingCost.ts). It only reports.
+//
 // A second build, of an app that styles 3D Tiles (a Viewer and a
 // `FeatureStyle`), checks the same of the Slang compiler's modules
 // (src/scene/slang.ts and its worker): styling compiles to WGSL in
@@ -61,6 +66,7 @@ import { gzipSync } from "node:zlib";
 import { build } from "vite";
 import { basisTranscoderEsm } from "./build/basisTranscoderEsm.ts";
 import { skyPackGuard } from "./build/vitePluginSkyPack.ts";
+import { streamingBaseline, streamingReport } from "./build/streamingCost.ts";
 import { sp } from "../packages/frames/src/time/erfa/s06Table.ts";
 import { xyp } from "../packages/frames/src/time/erfa/xy06Table.ts";
 
@@ -286,6 +292,12 @@ try {
   }
   for (const chunk of lazy) {
     console.log(`  lazy chunk ${chunk.fileName}: ${kb(chunk.code)} KB`);
+  }
+  // The baseline CS-553 records (docs/design/streaming-cost-baseline.md): the
+  // streaming code this page loads although it has no tileset. A report only;
+  // it adds nothing to `found`.
+  for (const line of streamingReport(streamingBaseline(eager))) {
+    console.log(line);
   }
   const numbers = numbersIn(code);
   const found = SERIES.filter(({ first }) => hasRun(numbers, first)).map(
