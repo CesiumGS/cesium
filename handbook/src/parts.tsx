@@ -194,7 +194,11 @@ export function DataTable<Row>({
       role="group"
       aria-label={label}
     >
-      <Table size="small" aria-label={label}>
+      <Table
+        size="small"
+        aria-label={label}
+        className={columns.length >= 3 ? "wide" : undefined}
+      >
         <TableHead>
           <TableRow>
             {columns.map((c) => (

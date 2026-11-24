@@ -618,7 +618,7 @@ export function Architecture() {
             {
               id: "CS-16",
               m: "CS-16 Streaming robustness",
-              what: "Streaming robustness and request options (CS-144 to CS-158).",
+              what: "Streaming robustness and request options (CS-144 to CS-158). The fetch and credential provider (CS-809) was built under another project, so this count leaves it out.",
             },
             {
               id: "CS-13",

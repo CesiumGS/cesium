@@ -320,6 +320,13 @@ pre {
 .table-wrap th {
   vertical-align: top;
 }
+/* A table of three columns or more scrolls on a phone, rather than breaking
+   its words into slivers. */
+@media (max-width: 640px) {
+  .table-wrap .wide {
+    min-inline-size: 36rem;
+  }
+}
 .num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

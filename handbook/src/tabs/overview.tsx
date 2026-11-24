@@ -62,7 +62,7 @@ const MILESTONES: { work: string; what: string; state: ReactNode }[] = [
   },
   {
     work: "The transform graph",
-    what: "One tree of frames whose edges are affine or curvilinear: vertical exaggeration, projections, bends and lenses as nodes that content sits under. A route compiles to one GPU function with df64 center constants; picks, measurements, accuracy and clips go through it; views take their own parameters or routes",
+    what: "One tree of reference frames whose edges are affine or curvilinear: vertical exaggeration, projections, bends and lenses as nodes that content sits under. A route compiles to one GPU function with df64 center constants; picks, measurements, accuracy and clips go through it; views take their own parameters or routes",
     state: "Built (tasks 1 to 8), with a gallery example; follow-ups open",
   },
   {
@@ -488,8 +488,8 @@ export function Overview() {
           The umbrella package re-exports {count(data.surface.total)} public
           names across {data.surface.entries.length} entry points, from seven
           packages (<C>core</C>, <C>time</C>, <C>frames</C>, <C>crs</C>,{" "}
-          <C>measure</C>, <C>ui</C> and the umbrella itself),{" "}
-          {count(data.counts.testFiles)} test files, and{" "}
+          <C>measure</C>, <C>ui</C> and the umbrella itself). The repository has{" "}
+          {count(data.counts.testFiles)} test files and{" "}
           {count(data.counts.slangFiles)} Slang shader modules. Its core loads
           at {size(core?.loadKb)} ({size(core?.loadGzipKb)} gzipped). A
           globe-only Viewer loads {size(data.bundles.globeOnly.main.kb)} (
