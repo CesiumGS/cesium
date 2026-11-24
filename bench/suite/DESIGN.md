@@ -40,22 +40,22 @@ The groups have names here, not on screen (the rail has no section
 headings; see STRATAKIT_FEEDBACK.md). `rail.ts` holds the rail as data
 and `test/dynoRail.test.ts` checks this table against it.
 
-| Group        | Item            | Key | Route                        | What it is                                          |
-| ------------ | --------------- | --- | ---------------------------- | --------------------------------------------------- |
-| The work     | Work            | w   | `/work`                      | The tracker as a running system; your decisions     |
-| Needs a look | Overview        | o   | `/overview`                  | The latest run's verdict, budgets, machines, to-dos |
-|              | Alerts          | a   | `/alerts`                    | Change points to triage (a count)                   |
-|              | Images          | i   | `/images`                    | Image checks to review (a count)                    |
-| Results      | Trends          | t   | `/trends`                    | Metrics run to run                                  |
-|              | Runs            | r   | `/runs`, `/runs/$run`        | Every run; a run's report; pick two to compare      |
-|              | Scenes          | s   | `/scenes`, `/scenes/$scene`  | The catalog; a scene's results, and the scene live  |
-| Look         | Viewer          | v   | `/viewer`                    | Any content in one engine at a time, to debug       |
-|              | Examples        | x   | `/examples`, `/examples/$id` | What 2.0 is for, one feature or use case each       |
-| Experiment   | Analysis        | n   | `/analysis`                  | Sweeps; Studies replace it (CS-405)                 |
-|              | Lab             | l   | `/lab`, `/lab/$id`           | Parity checks, microbenchmarks, spikes              |
-| Footer       | Getting started |     | `/start`                     | Setup checks and a first run                        |
-|              | ion token       |     | (popover)                    | The Cesium ion token every view uses; what's in use |
-|              | Settings        |     | (menu)                       | Theme and keyboard shortcuts                        |
+| Group        | Item            | Key | Route                        | What it is                                                                                                                                |
+| ------------ | --------------- | --- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| The work     | Work            | w   | `/work`                      | The tracker as a running system; your decisions                                                                                           |
+| Needs a look | Overview        | o   | `/overview`                  | The latest run's verdict, budgets, machines, to-dos                                                                                       |
+|              | Alerts          | a   | `/alerts`                    | Change points to triage (a count)                                                                                                         |
+|              | Images          | i   | `/images`                    | Image checks to review (a count)                                                                                                          |
+| Results      | Trends          | t   | `/trends`                    | Metrics run to run                                                                                                                        |
+|              | Runs            | r   | `/runs`, `/runs/$run`        | Every run; a run's report; pick two to compare                                                                                            |
+|              | Scenes          | s   | `/scenes`, `/scenes/$scene`  | The catalog; a scene's results, and the scene live                                                                                        |
+| Look         | Viewer          | v   | `/viewer`                    | Any content in one engine at a time, to debug                                                                                             |
+|              | Examples        | x   | `/examples`, `/examples/$id` | What 2.0 is for, one feature or use case each                                                                                             |
+| Experiment   | Analysis        | n   | `/analysis`                  | Sweeps; Studies replace it (CS-405)                                                                                                       |
+|              | Lab             | l   | `/lab`, `/lab/$id`           | Parity checks, microbenchmarks, spikes                                                                                                    |
+| Footer       | Getting started |     | `/start`                     | Setup checks and a first run                                                                                                              |
+|              | ion token       |     | (popover)                    | The Cesium ion token every view uses; what's in use. A pasted token is also saved on this machine for headless runs (`ionTokenStore.mjs`) |
+|              | Settings        |     | (menu)                       | Theme and keyboard shortcuts                                                                                                              |
 
 - **Coming:** Tests (`u`) joins "Needs a look", and Studies (`y`)
   replaces Analysis.

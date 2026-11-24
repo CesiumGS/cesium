@@ -476,20 +476,38 @@ addressed in 2.0 (each with a Dyno scene to show the fix):
     once per commit, in seconds; 1.x's harness and 2.0 load from it, and
     snapshots at refs build the same way. Edits during a run don't reach
     it. `--dev` serves the live tree.
-  - **The ion token in a headless run** (`headlessToken.mjs`, CS-1127): a
-    production build never holds `VITE_ION_TOKEN`, so the runner reads the
-    token itself at run time, in its Node process: `VITE_ION_TOKEN` from
-    the root `.env.local`, else, on macOS, the login Keychain's generic
-    password with the service name `cesium-dyno-ion-token` (read only;
-    Dyno never creates or changes a Keychain item). It stays in memory:
-    an init script writes it into each page's sessionStorage, on the
-    run's own servers only, before the page's scripts run, so the page
-    finds it as it would a pasted one. It never goes into a build, a URL,
-    a file or a log, and the run's record, summary, report and the
-    messages it prints pass a redactor (the token in each encoding, and
-    anything shaped like a token). Without a token, a run whose scenes
-    need one (an ion dataset with `"token": "env"`) is refused before it
-    starts, naming those scenes.
+  - **The ion token in every run** (`headlessToken.mjs`,
+    `ionTokenStore.mjs`, CS-1127). A production build never holds
+    `VITE_ION_TOKEN`, so every headless command (`suite run`,
+    `suite images`, `suite coldstart`, `lab`, and the measurements that
+    run them, the nightly's among them) resolves the token itself at run
+    time, in its Node process, with one function, `headlessToken`, in this
+    order:
+    1. `VITE_ION_TOKEN` in the root `.env.local` (for testing);
+    2. the token pasted in Dyno's ion token settings, which Dyno's dev
+       server saved on this machine: one file,
+       `<DYNO_STATE or ~/.cesium-bench/dyno>/secrets/ion-token`, mode 600
+       in a mode-700 folder, outside the repository. The page sends it to
+       its own server only, from this machine, in a request body, never a
+       URL; clearing it in Dyno deletes the file. A file rather than the
+       Keychain: writing a Keychain item from a server would put the
+       token on `security`'s command line, where `ps` shows it, and a
+       file works on every platform;
+    3. on macOS, the login Keychain's generic password with the service
+       name `cesium-dyno-ion-token` (read only; Dyno never creates or
+       changes a Keychain item).
+
+    It stays in memory: an init script writes it into each page's
+    sessionStorage, on the run's own servers only, before the page's
+    scripts run, so the page finds it as it would a pasted one. It never
+    goes into a build, a URL, a result, a log or anything off the
+    machine, and what a run prints or writes passes a redactor (the token
+    in each encoding, and anything shaped like a token). Without a token,
+    `suite run` refuses a run whose scenes need one (an ion dataset with
+    `"token": "env"`) before it starts, naming those scenes. The dev
+    server's own pages, in a browser, use a token pasted in that browser
+    first, then `.env.local`, then the saved one.
+
   - **A startup scenario** (`cold-start`: load, settle, memory; no
     motion): about 10 s a run instead of 26. Its default plan has time to
     settle as the primary and first content as a guardrail.
