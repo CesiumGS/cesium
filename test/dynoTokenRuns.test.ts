@@ -15,7 +15,7 @@
 // `run` and `images` use milk-truck-fleet, a scene with no ion data, so the
 // marker never leaves the machine; lab and coldstart load a hostile page
 // from the test's own loopback server, which tries every way out.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   existsSync,
@@ -127,17 +127,26 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     };
   };
 
-  /** Runs `node bench/dyno.mjs …args`; its output, and the exit status. */
-  const dyno = (args: string[], timeout = 600_000) => {
-    const r = spawnSync(process.execPath, ["bench/dyno.mjs", ...args], {
-      cwd: repo,
-      env: childEnv(),
-      encoding: "utf8",
-      timeout,
-      maxBuffer: 1 << 26,
+  /**
+   * Runs `node bench/dyno.mjs …args`; its output, and the exit status.
+   * Asynchronous: the hostile page's server runs in this process.
+   */
+  const dyno = (args: string[], timeout = 600_000) =>
+    new Promise<{ status: number | null; printed: string }>((resolve) => {
+      const child = spawn(process.execPath, ["bench/dyno.mjs", ...args], {
+        cwd: repo,
+        env: childEnv(),
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let printed = "";
+      child.stdout.on("data", (c) => (printed += c));
+      child.stderr.on("data", (c) => (printed += c));
+      const timer = setTimeout(() => child.kill("SIGTERM"), timeout);
+      child.on("close", (status) => {
+        clearTimeout(timer);
+        resolve({ status, printed });
+      });
     });
-    return { status: r.status, printed: `${r.stdout}\n${r.stderr}` };
-  };
 
   /** Every output a command could leave: its own and the shared ones. */
   const outputs = (printed: string, more: string[] = []) => {
@@ -179,8 +188,8 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
   /** The runner's own requests (its navigations), not the page's. */
   const navigations = () => served.filter((u) => !u.startsWith("/tile"));
 
-  it("dyno lab: seeds the page, hides the token in what it writes", () => {
-    const r = dyno(["lab", "precision", "--url", base]);
+  it("dyno lab: seeds the page, hides the token in what it writes", async () => {
+    const r = await dyno(["lab", "precision", "--url", base]);
     expect(r.status).toBe(0);
     expect(r.printed).toContain("VITE_ION_TOKEN from the environment");
     const files = [...filesUnder(dirs.lab).values()];
@@ -191,8 +200,8 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     expect(found(outputs(r.printed))).toEqual({});
   }, 300_000);
 
-  it("dyno suite coldstart: seeds the page, hides the token in what it writes", () => {
-    const r = dyno([
+  it("dyno suite coldstart: seeds the page, hides the token in what it writes", async () => {
+    const r = await dyno([
       "suite",
       "coldstart",
       "--url",
@@ -219,8 +228,8 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     expect(found(outputs(r.printed))).toEqual({});
   }, 300_000);
 
-  it("dyno suite coldstart: refuses another machine's server without the flag", () => {
-    const r = dyno([
+  it("dyno suite coldstart: refuses another machine's server without the flag", async () => {
+    const r = await dyno([
       "suite",
       "coldstart",
       "--url",
@@ -233,16 +242,16 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     expect(found({ printed: r.printed })).toEqual({});
   }, 120_000);
 
-  it("dyno suite images: seeds the pages, hides the token in what it writes", () => {
-    const r = dyno(["suite", "images", "--scenes", "milk-truck-fleet"]);
+  it("dyno suite images: seeds the pages, hides the token in what it writes", async () => {
+    const r = await dyno(["suite", "images", "--scenes", "milk-truck-fleet"]);
     expect([0, 1]).toContain(r.status);
     expect(r.printed).toContain("VITE_ION_TOKEN from the environment");
     expect(existsSync(join(dirs.results, "images"))).toBe(true);
     expect(found(outputs(r.printed))).toEqual({});
   }, 600_000);
 
-  it("dyno suite run: seeds the pages; the build and the frozen tree hold no token", () => {
-    const r = dyno([
+  it("dyno suite run: seeds the pages; the build and the frozen tree hold no token", async () => {
+    const r = await dyno([
       "suite",
       "run",
       "--scenes",
