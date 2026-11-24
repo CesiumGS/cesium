@@ -2,7 +2,7 @@
 id: CS-583
 title: The casterLoop slow-orbit test holds under full-suite load
 kind: work
-state: in-progress
+state: done
 created: 2026-11-17
 project: CS-199
 claimed_by: orch-11-CS-583

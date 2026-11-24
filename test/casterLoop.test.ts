@@ -670,7 +670,12 @@ describe("casters on the on-demand loop", () => {
       expect(changes).toBeLessThanOrEqual(6);
       expect(s.stats.casters).toBeGreaterThan(0);
       s.remove();
-    }, 60_000);
+      // Time and loading are simulated (counted ticks), so load can't change
+      // what this asserts; only vitest's real-time limit sees it. The 4,200
+      // ticks take about 22 s at rest and 38 s on a machine at load average
+      // 50, and the old 60 s limit (CS-583) failed once in a full suite. The
+      // limit is now only a guard against a hang, about eight times that.
+    }, 300_000);
 
     it("doesn't stay coarse in continuous mode either", async () => {
       engine.renderMode = "continuous";
