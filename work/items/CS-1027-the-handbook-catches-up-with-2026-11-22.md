@@ -2,10 +2,11 @@
 id: CS-1027
 title: "The handbook catches up with 2026-11-22: generated project states, the packages, WebGPU first, and pinned runs for its figures"
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-22
 project: CS-609
 needs: [CS-1023, CS-1024, CS-1025]
+claimed_by: orch-11-CS-1027
 ---
 
 > **Committed by the owner (2026-11-22), through CS-1023 A, CS-1024 B and CS-1025 B.** Source: the Fable handbook review (`fable-review-handbook.md`, 15 findings by tab). Hold any CS-847 text until CS-847 merges: the handbook's "designed, not built" is true until then.
