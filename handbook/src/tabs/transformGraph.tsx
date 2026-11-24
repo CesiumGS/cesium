@@ -752,7 +752,7 @@ export function TransformGraph() {
               <C>api/surface.txt</C>
             </>
           }
-          on="2026-11-12"
+          on="2026-11-24"
         />
       </Sec>
 
@@ -1271,7 +1271,7 @@ export function TransformGraph() {
         />
         <Written
           from="docs/superpowers/plans/2026-11-12-transform-graph.md, tasks 9 to 11, and the design note docs/design/transform-graph.md"
-          on="2026-11-12"
+          on="2026-11-24"
         />
       </Sec>
 

@@ -1,17 +1,18 @@
 // Float32 forms for the ops the shading languages' built-ins get wrong or
 // don't have (CS-371): asinh, acosh, atanh, expm1, log1p and hypot. The
 // built-ins cancel near zero (log(1 + x) has no bits left for a small x),
-// and WebGPU gives log only 2^-21 absolute error on [0.5, 2] and the
-// inverse hyperbolics no stated accuracy at all. Each form is a short series
+// and WebGPU gives log only 2^-21 absolute error on [0.5, 2]. WGSL states
+// asinh, acosh and atanh as inherited from their log formulas, a bound that
+// is no use near zero, where the result is small. Each form is a short series
 // where the argument is small and a formula in exp, log and sqrt elsewhere.
 //
 // A form is an expression tree over `x` (and `y`, for hypot). The same tree
 // is spelled in WGSL and GLSL (`spell`, one inline expression per equation,
 // so the emitters' one-line-per-equation source map holds) and run in float32
-// arithmetic on the CPU (`evalPrecise`), which is how the stated accuracy is
+// arithmetic on the CPU (`evalFloat32Form`), which is how the stated accuracy is
 // checked without a GPU.
 //
-// ACCURACY (`PRECISE_ACCURACY`). The claim is in units in the last place of
+// ACCURACY (`FLOAT32_FORM_ACCURACY`). The claim is in units in the last place of
 // float32 (ulps) of the correctly rounded result, over the domain stated, with
 // exp, log and sqrt taken correctly rounded. A GPU adds its own built-ins'
 // error to that: WebGPU allows exp 3 + 2|x| ulps, log 3 ulps outside
@@ -25,9 +26,11 @@
 // relative. Inputs outside the domain, ±∞ and NaN are not claimed: WebGPU
 // lets a compiler assume none occurs.
 //
-// Overflow: asinh and acosh square their argument in the log branch, so they
-// are claimed for |x| up to 1e15 (a square of 1e30 is still finite in
-// float32). hypot scales by its larger operand and doesn't overflow.
+// Overflow: asinh and acosh would square their argument in the log branch,
+// which overflows float32 past 1.8e19, so above 1e18 they take log(2|x|)
+// (the rest of the expansion, 1 / (4x²), is below 1e-36). They are claimed
+// up to 1.7e38, where 2|x| would overflow. hypot scales by its larger operand
+// and doesn't overflow.
 
 /** An expression tree over x and y. */
 export type Expr =
@@ -150,7 +153,15 @@ const atanhForm = pick(
 const asinhForm = pick(
   mul(
     fn("sign", X),
-    fn("log", add(fn("abs", X), fn("sqrt", add(mul(X, X), n(1))))),
+    fn(
+      "log",
+      pick(
+        mul(n(2), fn("abs", X)),
+        add(fn("abs", X), fn("sqrt", add(mul(X, X), n(1)))),
+        fn("abs", X),
+        n(1e18),
+      ),
+    ),
   ),
   mul(X, horner(mul(X, X), asinhCoefficients(12))),
   fn("abs", X),
@@ -162,7 +173,10 @@ const asinhForm = pick(
 const acoshForm = (() => {
   const t = sub(X, n(1));
   return pick(
-    fn("log", add(X, fn("sqrt", mul(t, add(X, n(1)))))),
+    fn(
+      "log",
+      pick(mul(n(2), X), add(X, fn("sqrt", mul(t, add(X, n(1))))), X, n(1e18)),
+    ),
     mul(
       fn("sqrt", mul(n(2), t)),
       horner(mul(t, n(0.5)), asinhCoefficients(12)),
@@ -192,14 +206,17 @@ const FORMS: Readonly<Record<string, Expr>> = {
 };
 
 /** The ops that have a float32 form here. */
-export const PRECISE_OPS: ReadonlySet<string> = new Set(Object.keys(FORMS));
+export const FLOAT32_FORM_OPS: ReadonlySet<string> = new Set(
+  Object.keys(FORMS),
+);
 
 /** What each form claims: its worst error in ulps of float32, over `domain` (see the file's comment). */
-export const PRECISE_ACCURACY: Readonly<
+export const FLOAT32_FORM_ACCURACY: Readonly<
   Record<string, { readonly ulps: number; readonly domain: string }>
 > = {
-  "math/asinh": { ulps: 3, domain: "|x| from 1e-20 to 1e15" },
-  "math/acosh": { ulps: 2, domain: "x from 1 to 1e15" },
+  // 3.55 just past the switch at 0.5 (every float32 in [0.5, 1) scanned).
+  "math/asinh": { ulps: 4, domain: "|x| up to 1.7e38" },
+  "math/acosh": { ulps: 2, domain: "x from 1 to 1.7e38" },
   "math/atanh": { ulps: 3, domain: "|x| below 1" },
   "math/expm1": { ulps: 2, domain: "|x| below 80" },
   "math/log1p": { ulps: 3, domain: "x above -0.9999" },
@@ -215,7 +232,7 @@ export interface Spelling {
 }
 
 /** The expression for `op` in a language, on operand names. */
-export function spellPrecise(
+export function spellFloat32Form(
   op: string,
   names: readonly string[],
   sp: Spelling,
@@ -248,7 +265,7 @@ export function spellPrecise(
 const f32 = Math.fround;
 
 /** The form for `op` run in float32 arithmetic, with exp, log and sqrt correctly rounded. */
-export function evalPrecise(op: string, x: number, y = 0): number {
+export function evalFloat32Form(op: string, x: number, y = 0): number {
   const form = FORMS[op];
   if (!form) {
     throw new Error(`no float32 form for '${op}'`);

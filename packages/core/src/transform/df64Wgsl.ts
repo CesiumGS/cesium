@@ -17,13 +17,13 @@
 // - atan2, atan, asin, acos: a float32 atan2 corrected by the angle between
 //   the argument and it (sin and cos of that float32 in df64), 1e-14 absolute.
 // - pow with a variable exponent: exp(b log a), a > 0, 1e-13 relative.
-// - expm1, log1p, atanh, asinh, acosh (CS-371): a series where the argument is
-//   small (|x| below 0.5 for expm1, below 0.25 for log1p, 0.1 for atanh) and
-//   exp, log of the shifted value elsewhere, so a small argument keeps its
-//   relative accuracy: 1e-14 relative. asinh is claimed for |x| below 1e18
-//   (the square is a float32 pair), acosh from 1; outside their domains
-//   they return an indeterminate value, as df_log and df_sqrt do.
-// - hypot: scaled by the larger operand, 1e-14 relative, no overflow of squares.
+// - expm1, log1p, atanh, asinh, acosh, hypot (CS-371): a series where the
+//   argument is small (|x| below 0.5 for expm1, below 0.25 for log1p, 0.1
+//   for atanh) and exp, log or log1p of a shifted value elsewhere, so a small
+//   argument keeps its relative accuracy. `DF64_MATH_ACCURACY` states each
+//   one's bound and range; test/mathOps.test.ts checks them by running this
+//   text in float32 arithmetic. Outside their domains they return an
+//   indeterminate value, as df_log and df_sqrt do.
 // - rem (`%`) and trunc: the quotient's integer part from the df64 quotient,
 //   a - b trunc(a / b). Exact to 1e-14 |a| absolute while |a / b| is below
 //   2^24 (floor keeps the high part only past that); where a / b is within
@@ -330,7 +330,8 @@ ${horner("p", "z2", LOG1P_COEFFICIENTS)}
   return df_log(df_addf(x, 1.0));
 }
 
-// atanh x: x (1 + x²/3 + …) below 0.1, else ½ log((1 + x) / (1 - x)).
+// atanh x: x (1 + x²/3 + …) below 0.1, else by its oddness
+// ½ log1p(2|x| / (1 - |x|)): no log of a ratio near 1, and 1 - |x| is exact.
 fn df_atanh(x: vec2f) -> vec2f {
   if (abs(x.x) < 0.1) {
     var x2: vec2f = df_sqr(x);
@@ -338,7 +339,10 @@ fn df_atanh(x: vec2f) -> vec2f {
 ${horner("p", "x2", ATANH_COEFFICIENTS)}
     return df_mul(p, x);
   }
-  return df_mulf(df_log(df_div(df_addf(x, 1.0), df_sub(vec2f(1.0, 0.0), x))), 0.5);
+  var neg: bool = x.x < 0.0;
+  var a: vec2f = select(x, -x, neg);
+  var r: vec2f = df_mulf(df_log1p(df_div(df_mulf(a, 2.0), df_sub(vec2f(1.0, 0.0), a))), 0.5);
+  return select(r, -r, neg);
 }
 
 // asinh a = sign(a) log1p(|a| + a² / (1 + sqrt(1 + a²))): every term is positive.
@@ -348,9 +352,16 @@ fn df_asinh(x: vec2f) -> vec2f {
   }
   var neg: bool = x.x < 0.0;
   var a: vec2f = select(x, -x, neg);
-  var a2: vec2f = df_sqr(a);
-  var s: vec2f = df_sqrt(df_addf(a2, 1.0));
-  var r: vec2f = df_log1p(df_add(a, df_div(a2, df_addf(s, 1.0))));
+  var r: vec2f;
+  if (a.x > 1e18) {
+    // asinh a = log(2a) + 1 / (4a²) - …: the rest is below 1e-36 relative,
+    // and a² would overflow float32 past 1.8e19.
+    r = df_log(df_mulf(a, 2.0));
+  } else {
+    var a2: vec2f = df_sqr(a);
+    var s: vec2f = df_sqrt(df_addf(a2, 1.0));
+    r = df_log1p(df_add(a, df_div(a2, df_addf(s, 1.0))));
+  }
   return select(r, -r, neg);
 }
 
@@ -358,6 +369,10 @@ fn df_asinh(x: vec2f) -> vec2f {
 fn df_acosh(x: vec2f) -> vec2f {
   if (x.x < 1.0) {
     return vec2f(sqrt(x.x - 1.0), 0.0);
+  }
+  if (x.x > 1e18) {
+    // acosh x = log(2x) - 1 / (4x²) - …, as asinh's.
+    return df_log(df_mulf(x, 2.0));
   }
   var t: vec2f = df_addf(x, -1.0);
   return df_log1p(df_add(t, df_sqrt(df_mul(t, df_addf(t, 2.0)))));
@@ -373,10 +388,38 @@ fn df_hypot(a: vec2f, b: vec2f) -> vec2f {
   if (big.x == 0.0) {
     return vec2f(0.0);
   }
+  // An infinite (or NaN) operand: the ratio below would be NaN. WebGPU lets a
+  // compiler assume neither occurs, so this holds where the compiler keeps it.
+  // The literal rounds to float32's largest value from below: the usual
+  // nine-digit spelling is above that value, out of range, and a
+  // shader-creation error.
+  if (!(big.x <= 3.4028234e38)) {
+    return vec2f(big.x, 0.0);
+  }
   var r: vec2f = df_div(small, big);
   return df_mul(big, df_sqrt(df_addf(df_sqr(r), 1.0)));
 }
 `;
+
+/**
+ * What the df64 math functions claim: the worst relative error over a range
+ * of exact df64 arguments, in float32 arithmetic with exp, log and sqrt
+ * correctly rounded and no reordering (a GPU can only do worse).
+ */
+export const DF64_MATH_ACCURACY: Readonly<
+  Record<string, { readonly relative: number; readonly range: string }>
+> = {
+  df_expm1: { relative: 2e-14, range: "|x| up to 1" },
+  // Beyond 1, df_exp's own error: 5e-14 near x = 20.
+  df_expm1Large: { relative: 1e-13, range: "|x| from 1 to 20" },
+  df_log1p: { relative: 2e-14, range: "x above -0.99" },
+  df_atanh: { relative: 2e-14, range: "|x| up to 0.99999999" },
+  // Above 1e18 both take df_log(2x); df_log itself fails near 4.5e34, where
+  // the Veltkamp split's 4097 x overflows float32.
+  df_asinh: { relative: 2e-14, range: "|x| up to 1e34" },
+  df_acosh: { relative: 2e-14, range: "x from 1 to 1e34" },
+  df_hypot: { relative: 2e-14, range: "operands from 1e-10 to 1e15" },
+};
 
 const DF64_MATH_CALL =
   /\bdf_(?:expm1|log1p|atanh|asinh|acosh|hypot|rem|trunc)\(/;

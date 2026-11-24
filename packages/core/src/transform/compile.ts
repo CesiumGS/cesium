@@ -51,6 +51,7 @@
 // derivatives in float64) would cost less per vertex for a curvilinear step
 // with no kinks and stays an option for the normals, whose exact Jacobian
 // is the expensive part of a nested route.
+import { KINK_OPS as IR_KINK_OPS, STEP_OPS } from "../ir/kinks.ts";
 import { scalarize } from "../ir/scalarize.ts";
 import type { Program } from "../ir/types.ts";
 import { hessianProgram, jacobianProgram } from "./ad.ts";
@@ -118,18 +119,12 @@ export interface CompileOptions {
 /** "auto" normals go linear for a route whose steps' Jacobian programs have more nodes than this together. */
 export const AUTO_LINEAR_NODES = 400;
 
-/** Ops that make a function's Jacobian jump: a step with one never takes linear normals. */
-const KINK_OPS: ReadonlySet<string> = new Set([
-  "math/abs",
-  "math/min",
-  "math/max",
-  "math/select",
-  "math/clamp",
-  "math/saturate",
-  "math/floor",
-  "math/fract",
-  "math/rem",
-]);
+/**
+ * Ops whose Jacobian jumps (a kink) or whose value does (a step): a step with
+ * one never takes linear normals. Cesium IR's own lists (`ir/kinks.ts`), so
+ * `sign`, `ceil`, `trunc`, `round` and `rem` count as `floor` does.
+ */
+const KINK_OPS: ReadonlySet<string> = new Set([...IR_KINK_OPS, ...STEP_OPS]);
 
 /** A packed record: float offsets of named fields, and its length in floats (a multiple of 4). */
 export interface RecordLayout {

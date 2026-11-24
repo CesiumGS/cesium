@@ -247,24 +247,37 @@ export function wgslCases(): WgslCase[] {
     unary("math/sinh", SMALL, { abs: TINY, rel: 1e-5 }, "|x| <= 10"),
     unary("math/cosh", SMALL, { abs: TINY, rel: 1e-5 }, "|x| <= 10"),
     unary("math/tanh", SMALL, { abs: 2e-6, rel: 0 }, "|x| <= 10"),
-    // CS-371's float32 forms (`precise.ts` states their accuracy, with exp,
+    // CS-371's float32 forms (`float32Forms.ts` states their accuracy, with exp,
     // log and sqrt correctly rounded). The claims here add WebGPU's
     // allowances for those built-ins: log's 2^-21 absolute error inside
     // [0.5, 2] and 3 ulps outside it, exp's 3 + 2|x| ulps. The GPU readback
     // has not run for them yet: they are derived, not held.
     unary(
       "math/asinh",
-      [...SMALL, 0.75, -0.75, 1e3, -1e3, 1e6, -1e6, 1e15, 1e-30].map(f),
+      [
+        ...SMALL,
+        0.75,
+        -0.75,
+        1e3,
+        -1e3,
+        1e6,
+        -1e6,
+        1e15,
+        1e20,
+        -1e30,
+        1e-30,
+      ].map(f),
       { abs: 2e-6, rel: 3e-6 },
-      "series below |x| 0.5; above it log(|x| + sqrt(x² + 1)), log's 2^-21 absolute where its argument is below 2",
+      "series below |x| 0.5; above it log(|x| + sqrt(x² + 1)), log's 2^-21 absolute where its argument is below 2; log(2|x|) above 1e18",
     ),
     unary(
       "math/acosh",
-      [1, 1.0000001, 1.001, 1.1, 1.4999999, 1.5, 2, 10, 123.456, 1e6, 1e15].map(
-        f,
-      ),
+      [
+        1, 1.0000001, 1.001, 1.1, 1.4999999, 1.5, 2, 10, 123.456, 1e6, 1e15,
+        1e20, 1e30,
+      ].map(f),
       { abs: 1e-7, rel: 3e-6 },
-      "x >= 1; series in x - 1 below 1.5, log(x + sqrt((x - 1)(x + 1))) above",
+      "x >= 1; series in x - 1 below 1.5, log(x + sqrt((x - 1)(x + 1))) above, log(2x) above 1e18",
     ),
     unary(
       "math/atanh",

@@ -336,6 +336,8 @@ fn tg_asinh1(ac: f32, da: f32, sc: f32, ec: f32) -> f32 {
 
 // acosh(ac + da) - acosh(ac): the same with sc = sqrt((ac - 1)(ac + 1)),
 // sp = sqrt((p - 1)(p + 1)) taken from am1 = ac - 1 and ap1 = ac + 1, and ec = ac + sc.
+// A center of exactly 1 with da = 0 gives 0 · ∞, NaN, as the sqrt rule gives
+// 0 / 0 at a center of 0: the branch point has no residual form in either.
 fn tg_acosh1(ac: f32, da: f32, sc: f32, ec: f32, am1: f32, ap1: f32) -> f32 {
   let p = ac + da;
   let sp = sqrt(max((am1 + da) * (ap1 + da), 0.0));
@@ -351,12 +353,16 @@ fn tg_hypot1(ac: f32, bc: f32, da: f32, db: f32, hc: f32) -> f32 {
 }
 
 // (ac + da) % (bc + db) - rc, where rc = ac % bc and qc = trunc(ac / bc), both
-// from the center. The wraps taken, k, come from the small remainder
-// rc + da - qc db, not from the large quotient of the two positions.
+// from the center. The vertex's quotient is qc + y, y = (rc + da - qc db) / bp;
+// qc is a whole number, so the wraps taken are floor(y) where that quotient is
+// at or above zero and ceil(y) below it. They come from y alone: adding y to a
+// quotient of 1e6 or more in float32 would round it to the next whole number.
+// A moving divisor (db not 0) costs float32's resolution of qc db.
 fn tg_rem1(rc: f32, qc: f32, bc: f32, da: f32, db: f32) -> f32 {
   let bp = bc + db;
   let moved = da - qc * db;
-  let k = trunc(qc + (rc + moved) / bp) - qc;
+  let y = (rc + moved) / bp;
+  let k = select(ceil(y), floor(y), qc + y >= 0.0);
   return moved - k * bp;
 }
 `;
@@ -392,6 +398,8 @@ float tg_asinh1(float ac, float da, float sc, float ec) {
 
 // acosh(ac + da) - acosh(ac): the same with sc = sqrt((ac - 1)(ac + 1)),
 // sp = sqrt((p - 1)(p + 1)) taken from am1 = ac - 1 and ap1 = ac + 1, and ec = ac + sc.
+// A center of exactly 1 with da = 0 gives 0 · ∞, NaN, as the sqrt rule gives
+// 0 / 0 at a center of 0: the branch point has no residual form in either.
 float tg_acosh1(float ac, float da, float sc, float ec, float am1, float ap1) {
   float p = ac + da;
   float sp = sqrt(max((am1 + da) * (ap1 + da), 0.0));
@@ -407,12 +415,16 @@ float tg_hypot1(float ac, float bc, float da, float db, float hc) {
 }
 
 // (ac + da) % (bc + db) - rc, where rc = ac % bc and qc = trunc(ac / bc), both
-// from the center. The wraps taken, k, come from the small remainder
-// rc + da - qc db, not from the large quotient of the two positions.
+// from the center. The vertex's quotient is qc + y, y = (rc + da - qc db) / bp;
+// qc is a whole number, so the wraps taken are floor(y) where that quotient is
+// at or above zero and ceil(y) below it. They come from y alone: adding y to a
+// quotient of 1e6 or more in float32 would round it to the next whole number.
+// A moving divisor (db not 0) costs float32's resolution of qc db.
 float tg_rem1(float rc, float qc, float bc, float da, float db) {
   float bp = bc + db;
   float moved = da - qc * db;
-  float k = trunc(qc + (rc + moved) / bp) - qc;
+  float y = (rc + moved) / bp;
+  float k = qc + y >= 0.0 ? floor(y) : ceil(y);
   return moved - k * bp;
 }
 `;
@@ -917,7 +929,12 @@ export class ResidualPass {
         // log(1 + a + d) - log(1 + a) = log1p(d / (1 + a))
         return `tg_log1p(${da} / ${cvOf(aux("math/add", a!, this.ir.const(1)))})`;
       case "math/atanh": {
-        const om = aux("math/sub", this.ir.const(1), aux("math/mul", a!, a!));
+        // 1 - a² as (1 - a)(1 + a): no cancellation as |a| nears 1.
+        const om = aux(
+          "math/mul",
+          aux("math/sub", this.ir.const(1), a!),
+          aux("math/add", this.ir.const(1), a!),
+        );
         return `tg_atanh1(${cvOf(a!)}, ${da}, ${cvOf(om)})`;
       }
       case "math/asinh": {

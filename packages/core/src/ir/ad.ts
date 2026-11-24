@@ -275,8 +275,15 @@ export function jvp(
           ),
         );
       case "math/atanh":
-        // da / (1 - a²)
-        return div(ta, op("math/sub", k(1, a), op("math/mul", a, a)));
+        // da / ((1 - a)(1 + a)): 1 - a² would cancel as |a| nears 1
+        return div(
+          ta,
+          op(
+            "math/mul",
+            op("math/sub", k(1, a), a),
+            op("math/add", k(1, a), a),
+          ),
+        );
       case "math/expm1":
         // da e^a
         return mul(ta, op("math/exp", a));

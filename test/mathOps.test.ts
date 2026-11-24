@@ -29,10 +29,10 @@ import { emitGlsl, emitWgsl } from "../packages/core/src/ir/index.ts";
 import { Builder } from "../packages/core/src/ir/builder.ts";
 import { applyValue, OPS } from "../packages/core/src/ir/ops.ts";
 import {
-  evalPrecise,
-  PRECISE_ACCURACY,
-  PRECISE_OPS,
-} from "../packages/core/src/ir/precise.ts";
+  evalFloat32Form,
+  FLOAT32_FORM_ACCURACY,
+  FLOAT32_FORM_OPS,
+} from "../packages/core/src/ir/float32Forms.ts";
 import {
   curvilinear,
   routeBetween,
@@ -52,6 +52,13 @@ import {
   RESIDUAL_WGSL,
 } from "../packages/core/src/transform/residual.ts";
 import { toWgsl } from "../packages/core/src/transform/wgsl.ts";
+import {
+  DF64_MATH_ACCURACY,
+  DF64_MATH_WGSL,
+  DF64_WGSL,
+  splitDouble,
+} from "../packages/core/src/transform/df64Wgsl.ts";
+import { loadShaderFunctions } from "./shaderSim.ts";
 
 const INF = Infinity;
 const NEW_UNARY = [
@@ -251,6 +258,17 @@ describe("autodiff", () => {
     });
   }
 
+  it("atanh: the tangent keeps its accuracy as |a| nears 1", () => {
+    // 1 / ((1 - a)(1 + a)): both factors are exact here, where 1 - a² would
+    // lose about 7 digits to the rounding of a².
+    const program = fn("Math.atanh(p[0])");
+    for (const x of [1 - 2 ** -30, -(1 - 2 ** -33)]) {
+      const want = 1 / ((1 - Math.abs(x)) * (1 + Math.abs(x)));
+      const got = jacobian(program, at(x, 0), {})[0]!;
+      expect(Math.abs(got - want) / want).toBeLessThanOrEqual(1e-14);
+    }
+  });
+
   it("hypot: the tangent is (a da + b db) / hypot, along both operands", () => {
     const b = new Builder();
     const p = b.input("p", "float3", "vertex");
@@ -389,6 +407,18 @@ describe("intervals", () => {
   });
 });
 
+/**
+ * The error of `got` in float32 units in the last place of `want`: a NaN is
+ * an infinite error, and a zero `want` (which has no ulp) needs an exact zero.
+ */
+function ulpsOff(got: number, want: number): number {
+  if (want === 0) {
+    return got === 0 ? 0 : Infinity;
+  }
+  const raw = Math.abs(got - want) / ulp32(want);
+  return Number.isNaN(raw) ? Infinity : raw;
+}
+
 /** The size of one float32 unit in the last place at x (normal numbers). */
 function ulp32(x: number): number {
   const a = Math.abs(x);
@@ -417,10 +447,10 @@ describe("float32 forms", () => {
     "math/hypot": (x, y) => Math.hypot(x, y!),
   };
   const samples: Record<string, number[]> = {
-    "math/asinh": spread(1e-20, 1e15, 700, true),
+    "math/asinh": spread(1e-20, 1.7e38, 700, true),
     "math/acosh": [
       ...spread(1e-7, 1, 400, false).map((t) => Math.fround(1 + t)),
-      ...spread(1, 1e15, 400, false).map((t) => Math.fround(1 + t)),
+      ...spread(1, 1.7e38, 400, false).map((t) => Math.fround(1 + t)),
       1,
       1.5,
     ],
@@ -438,7 +468,7 @@ describe("float32 forms", () => {
   };
 
   for (const op of NEW_UNARY) {
-    it(`${op}: within ${PRECISE_ACCURACY[op]!.ulps} float32 units in the last place over ${PRECISE_ACCURACY[op]!.domain}`, () => {
+    it(`${op}: within ${FLOAT32_FORM_ACCURACY[op]!.ulps} float32 units in the last place over ${FLOAT32_FORM_ACCURACY[op]!.domain}`, () => {
       let worst = 0;
       let at = 0;
       for (const x of samples[op]!) {
@@ -446,18 +476,111 @@ describe("float32 forms", () => {
         if (!Number.isFinite(want)) {
           continue;
         }
-        const got = evalPrecise(op, x);
-        const err = Math.abs(got - want) / ulp32(want);
+        const got = evalFloat32Form(op, x);
+        // A NaN result is an infinite error, never skipped.
+        const err = ulpsOff(got, want);
         if (err > worst) {
           worst = err;
           at = x;
         }
       }
       expect(worst, `at x = ${at}`).toBeLessThanOrEqual(
-        PRECISE_ACCURACY[op]!.ulps,
+        FLOAT32_FORM_ACCURACY[op]!.ulps,
       );
     });
   }
+
+  // Every form switches between a series and a formula, and the worst error
+  // sits just past a switch (asinh's 3.55 ulps at 0.50352198). So each
+  // switch is sampled densely, float32 by float32 at a stride, with the worst
+  // points an exhaustive scan found listed as well.
+  const view = new DataView(new ArrayBuffer(4));
+  const bitsOf = (x: number) => {
+    view.setFloat32(0, x);
+    return view.getUint32(0);
+  };
+  const ofBits = (u: number) => {
+    view.setUint32(0, u);
+    return view.getFloat32(0);
+  };
+  /** About `count` float32s in [lo, hi] (both of one sign), evenly in bit patterns. */
+  const dense = (lo: number, hi: number, count: number) => {
+    const sign = lo < 0 ? -1 : 1;
+    const [a, b] = [bitsOf(Math.abs(lo)), bitsOf(Math.abs(hi))].sort(
+      (x, y) => x - y,
+    );
+    const stride = Math.max(1, Math.floor((b! - a!) / count));
+    const out: number[] = [];
+    for (let u = a!; u <= b!; u += stride) {
+      out.push(sign * ofBits(u));
+    }
+    return out;
+  };
+  const switches: Record<string, number[]> = {
+    "math/asinh": [
+      ...dense(0.4, 1, 60000),
+      ...dense(-1, -0.4, 20000),
+      ...dense(1e17, 1e19, 5000),
+      0.50352198,
+    ],
+    "math/acosh": [
+      ...dense(1, 2, 60000),
+      ...dense(1e17, 1e19, 5000),
+      1.1254319,
+    ],
+    "math/atanh": [
+      ...dense(0.25, 0.45, 40000),
+      ...dense(-0.45, -0.25, 40000),
+      0.34193525,
+    ],
+    "math/expm1": [
+      ...dense(0.4, 0.6, 30000),
+      ...dense(-0.6, -0.4, 30000),
+      0.40426627,
+    ],
+    "math/log1p": [
+      ...dense(-0.6, -0.4, 30000),
+      ...dense(0.9, 1.1, 30000),
+      0.015123484,
+      0.6357213,
+    ],
+  };
+  for (const op of NEW_UNARY) {
+    it(`${op}: holds its claim densely around each switch point`, () => {
+      let worst = 0;
+      let at = 0;
+      for (const x0 of switches[op]!) {
+        const x = Math.fround(x0);
+        const want = truthOf[op]!(x);
+        if (!Number.isFinite(want) || want === 0) {
+          continue;
+        }
+        const err = ulpsOff(evalFloat32Form(op, x), want);
+        if (err > worst) {
+          worst = err;
+          at = x;
+        }
+      }
+      expect(worst, `at x = ${at}`).toBeLessThanOrEqual(
+        FLOAT32_FORM_ACCURACY[op]!.ulps,
+      );
+    });
+  }
+
+  it("asinh and acosh take log(2|x|) above 1e18, so they don't overflow below 1.7e38", () => {
+    for (const x of [1e19, 1e20, 1e30, 1.7e38]) {
+      const x32 = Math.fround(x);
+      expect(evalFloat32Form("math/asinh", x32)).toBe(
+        Math.fround(Math.asinh(x32)),
+      );
+      expect(evalFloat32Form("math/asinh", -x32)).toBe(
+        Math.fround(-Math.asinh(x32)),
+      );
+      expect(evalFloat32Form("math/acosh", x32)).toBe(
+        Math.fround(Math.acosh(x32)),
+      );
+    }
+  });
 
   it("math/hypot: within its stated units, over every magnitude, with no overflow", () => {
     let worst = 0;
@@ -470,31 +593,35 @@ describe("float32 forms", () => {
         ] as const) {
           const want = Math.hypot(x, y);
           const err =
-            Math.abs(evalPrecise("math/hypot", x, y) - want) / ulp32(want);
+            Math.abs(evalFloat32Form("math/hypot", x, y) - want) / ulp32(want);
           worst = Math.max(worst, err);
         }
       }
     }
-    expect(worst).toBeLessThanOrEqual(PRECISE_ACCURACY["math/hypot"]!.ulps);
-    expect(evalPrecise("math/hypot", 0, -0)).toBe(0);
-    expect(evalPrecise("math/hypot", 0, 3)).toBe(3);
-    expect(evalPrecise("math/hypot", 3e30, 4e30)).toBe(Math.fround(5e30));
-    expect(evalPrecise("math/hypot", 3e-30, -4e-30)).toBe(Math.fround(5e-30));
+    expect(worst).toBeLessThanOrEqual(
+      FLOAT32_FORM_ACCURACY["math/hypot"]!.ulps,
+    );
+    expect(evalFloat32Form("math/hypot", 0, -0)).toBe(0);
+    expect(evalFloat32Form("math/hypot", 0, 3)).toBe(3);
+    expect(evalFloat32Form("math/hypot", 3e30, 4e30)).toBe(Math.fround(5e30));
+    expect(evalFloat32Form("math/hypot", 3e-30, -4e-30)).toBe(
+      Math.fround(5e-30),
+    );
   });
 
   it("keeps the sign of zero, and the domain's edges", () => {
-    expect(same(evalPrecise("math/asinh", -0), -0)).toBe(true);
-    expect(same(evalPrecise("math/atanh", -0), -0)).toBe(true);
-    expect(same(evalPrecise("math/expm1", -0), -0)).toBe(true);
-    expect(same(evalPrecise("math/log1p", -0), -0)).toBe(true);
-    expect(evalPrecise("math/acosh", 1)).toBe(0);
-    expect(evalPrecise("math/acosh", 0.5)).toBeNaN();
-    expect(evalPrecise("math/atanh", 2)).toBeNaN();
-    expect(evalPrecise("math/expm1", -INF)).toBe(-1);
+    expect(same(evalFloat32Form("math/asinh", -0), -0)).toBe(true);
+    expect(same(evalFloat32Form("math/atanh", -0), -0)).toBe(true);
+    expect(same(evalFloat32Form("math/expm1", -0), -0)).toBe(true);
+    expect(same(evalFloat32Form("math/log1p", -0), -0)).toBe(true);
+    expect(evalFloat32Form("math/acosh", 1)).toBe(0);
+    expect(evalFloat32Form("math/acosh", 0.5)).toBeNaN();
+    expect(evalFloat32Form("math/atanh", 2)).toBeNaN();
+    expect(evalFloat32Form("math/expm1", -INF)).toBe(-1);
   });
 
   it("names every op it has a form for, and no other", () => {
-    expect([...PRECISE_OPS].sort()).toEqual(
+    expect([...FLOAT32_FORM_OPS].sort()).toEqual(
       [...NEW_UNARY, "math/hypot"].sort(),
     );
   });
@@ -656,7 +783,7 @@ describe("the IR's WGSL and GLSL emitters", () => {
     };
     for (const op of NEW_UNARY) {
       for (const x of xs[op]!) {
-        const want = evalPrecise(op, x);
+        const want = evalFloat32Form(op, x);
         for (const code of [
           emitWgsl(unaryProgram(op)).code,
           emitGlsl(unaryProgram(op)).code,
@@ -676,7 +803,7 @@ describe("the IR's WGSL and GLSL emitters", () => {
       [0, 0],
       [1e-20, -7],
     ] as const) {
-      const want = evalPrecise("math/hypot", x, y);
+      const want = evalFloat32Form("math/hypot", x, y);
       for (const code of [
         emitWgsl(hypotProgram()).code,
         emitGlsl(hypotProgram()).code,
@@ -775,7 +902,7 @@ describe("transform emitters", () => {
       const got = Object.values(
         runSpelled(text, { "p.x": Math.fround(x), "p.y": 0, "p.z": 0 }),
       ).at(-1)!;
-      const want = evalPrecise(op, x);
+      const want = evalFloat32Form(op, x);
       expect(Math.abs(got - want), `${source} at ${x}`).toBeLessThanOrEqual(
         3e-6 * Math.abs(want),
       );
@@ -831,6 +958,13 @@ describe("transform emitters", () => {
     expect(compiled("p[0] % 7", {}, { normals: "linear" }).normalModes).toEqual(
       ["exact"],
     );
+    // So does every other step and kink of Cesium IR's lists (`ir/kinks.ts`).
+    for (const source of ["Math.sign(p[0]) * p[1]", "Math.ceil(p[0])"]) {
+      expect(
+        compiled(source, {}, { normals: "linear" }).normalModes,
+        source,
+      ).toEqual(["exact"]);
+    }
     // A smooth step, asked the same, does.
     expect(
       compiled("Math.asinh(p[0])", {}, { normals: "linear" }).normalModes,
@@ -856,45 +990,27 @@ describe("transform emitters", () => {
 });
 
 describe.each(["glsl", "wgsl"] as const)("residual helpers in %s", (lang) => {
-  // The helpers' source, run as JavaScript: the function headers and the
-  // declarations become JS, `select` is a function, and the builtins are
-  // Math's. This checks each rule's algebra in float64 against v(c + d) - v(c);
-  // the helpers' float32 coefficients bound the agreement at 1e-7 relative.
-  // The reference is itself a difference of two large numbers, so it carries 8
-  // float64 units of the larger one as noise. Both languages' copies run, so
-  // a change to one alone fails.
+  // The helpers' source, run by `shaderSim` as shipped. In float64 this
+  // checks each rule's algebra against v(c + d) - v(c); the helpers' float32
+  // coefficients bound the agreement at 1e-7 relative. The reference is itself
+  // a difference of two large numbers, so it carries 8 float64 units of the
+  // larger one as noise. Both languages' copies run, so a change to one alone
+  // fails. `%` also runs in float32, where its wrap count once failed.
   const source =
     lang === "glsl"
       ? RESIDUAL_GLSL + RESIDUAL_MATH_GLSL
       : RESIDUAL_WGSL + RESIDUAL_MATH_WGSL;
-  const js = source
-    .replace(
-      lang === "glsl"
-        ? /\bfloat (\w+)\(([^)]*)\) \{/g
-        : /\bfn (\w+)\(([^)]*)\) -> f32 \{/g,
-      (_m, name, args) => {
-        const names = String(args)
-          .split(",")
-          .map((a) =>
-            a
-              .trim()
-              .replace(/^float /, "")
-              .replace(/: f32$/, ""),
-          )
-          .filter(Boolean);
-        return `function ${name}(${names.join(", ")}) {`;
+  const numeric = (float32: boolean) => {
+    const fns = loadShaderFunctions(source, { float32 });
+    return new Proxy({} as Record<string, (...a: number[]) => number>, {
+      get: (_t, name: string) => {
+        const f = fns[name];
+        return f ? (...a: number[]) => f(...a) as number : undefined;
       },
-    )
-    .replace(/\bfloat (\w+) =/g, "let $1 =")
-    .replace(/\bbool (\w+) =/g, "let $1 =")
-    .replace(
-      /\b(atan2|atan|cosh|sqrt|exp|log|sin|cos|abs|sign|max|min|floor|trunc)\(/g,
-      "Math.$1(",
-    );
-  const names = [...js.matchAll(/function (tg_\w+)\(/g)].map((m) => m[1]);
-  const lib = new Function(
-    `const select = (f, t, c) => (c ? t : f);\n${js}\nreturn { ${names.join(", ")} };`,
-  )() as Record<string, (...a: number[]) => number>;
+    });
+  };
+  const lib = numeric(false);
+  const lib32 = numeric(true);
 
   const near = (got: number, want: number, scale: number, label: string) => {
     expect(
@@ -940,7 +1056,7 @@ describe.each(["glsl", "wgsl"] as const)("residual helpers in %s", (lang) => {
         continue;
       }
       near(
-        lib.tg_atanh1!(a, d, 1 - a * a),
+        lib.tg_atanh1!(a, d, (1 - a) * (1 + a)),
         Math.atanh(a + d) - Math.atanh(a),
         Math.abs(Math.atanh(a + d)) + Math.abs(Math.atanh(a)),
         `a ${a} d ${d}`,
@@ -1015,6 +1131,204 @@ describe.each(["glsl", "wgsl"] as const)("residual helpers in %s", (lang) => {
           ((a + da) % (b + db)) - (a % b),
           Math.abs(b) + Math.abs(b + db),
           `a ${a}+${da} b ${b}+${db}`,
+        );
+      }
+    }
+  });
+
+  it("tg_rem1 in float32 counts the wraps at large centers and across zero", () => {
+    // The center's remainder and quotient come from float64, rounded to
+    // float32 on the way in; the change and the divisor are float32.
+    const cases: [number, number, number, number][] = [
+      // a, da, b, db: ECEF meters, a million and a half, a time of 1e9 s
+      [6378137, 0.9, 1, 0],
+      [6378137, -0.3, 1, 0],
+      [6378137, 2.5, 1, 0],
+      [1000000.5, 0.48, 1, 0],
+      [1000000.5, -0.75, 1, 0],
+      [1e9, 1.5, 1, 0],
+      [1e9, -0.25, 1, 0],
+      [6378137, 1.25, 2.5, 0],
+      [6378137.25, 0.5, 1, 1e-3],
+      // across zero, where trunc turns
+      [-0.2, 0.5, 1, 0],
+      [-1.5, 0.75, 1, 0],
+      [-1.5, 1.75, 1, 0],
+      [0.5, -1.25, 1, 0],
+      [-1.5, 2.25, 1, 0],
+      [1.5, -3.25, 1, 0],
+    ];
+    for (const [a, d, b, e] of cases) {
+      const da = Math.fround(d);
+      const db = Math.fround(e);
+      const want = ((a + da) % (b + db)) - (a % b);
+      const got = lib32.tg_rem1!(
+        Math.fround(a % b),
+        Math.fround(Math.trunc(a / b)),
+        Math.fround(b),
+        da,
+        db,
+      );
+      expect(
+        Math.abs(got - want),
+        `a ${a} + ${da}, b ${b} + ${db}: got ${got}, want ${want}`,
+      ).toBeLessThanOrEqual(
+        1e-6 * (Math.abs(b) + Math.abs(b + db)) +
+          // A moving divisor: qc db is a float32 product, good to its ulp.
+          (db === 0 ? 0 : 2 * ulp32(Math.trunc(a / b) * db)),
+      );
+    }
+  });
+});
+
+describe("df64 functions, run in float32", () => {
+  // `DF64_MATH_WGSL` as shipped, by `shaderSim` in float32 with exp, log and
+  // sqrt correctly rounded: the conditions `DF64_MATH_ACCURACY` states.
+  const fns = loadShaderFunctions(DF64_WGSL + DF64_MATH_WGSL, {
+    float32: true,
+  });
+  const df = (x: number) => splitDouble(x) as number[];
+  const value = (v: unknown) => (v as number[])[0]! + (v as number[])[1]!;
+  const lin = (lo: number, hi: number, n: number) =>
+    Array.from({ length: n }, (_, k) => lo + ((hi - lo) * (k + 0.5)) / n);
+  const logs = (lo: number, hi: number, n: number) =>
+    Array.from({ length: n }, (_, k) => lo * (hi / lo) ** (k / (n - 1)));
+  const both = (xs: number[]) => [...xs, ...xs.map((x) => -x)];
+  const cases: [string, string, (x: number) => number, number[]][] = [
+    [
+      "df_expm1",
+      "df_expm1",
+      Math.expm1,
+      [...both(logs(1e-12, 1, 300)), ...lin(-1, 1, 300)],
+    ],
+    [
+      "df_expm1Large",
+      "df_expm1",
+      Math.expm1,
+      [...lin(1, 20, 200), ...lin(-20, -1, 200)],
+    ],
+    [
+      "df_log1p",
+      "df_log1p",
+      Math.log1p,
+      [
+        ...logs(1e-12, 1e12, 300),
+        ...logs(1e-12, 0.99, 300).map((x) => -x),
+        ...lin(-0.25, -0.15, 200),
+        ...lin(0.2, 0.3, 200),
+      ],
+    ],
+    [
+      "df_atanh",
+      "df_atanh",
+      Math.atanh,
+      [
+        ...both(logs(1e-12, 0.99999999, 300)),
+        ...lin(0.09, 0.13, 300),
+        ...lin(0.999, 0.99999999, 200),
+      ],
+    ],
+    [
+      "df_asinh",
+      "df_asinh",
+      Math.asinh,
+      [
+        ...both(logs(1e-12, 1e34, 400)),
+        ...lin(0.2, 0.3, 200),
+        ...logs(5e17, 5e18, 100),
+      ],
+    ],
+    [
+      "df_acosh",
+      "df_acosh",
+      Math.acosh,
+      [
+        ...logs(1e-10, 1e34, 400).map((t) => 1 + t),
+        ...lin(1, 1.01, 200),
+        ...logs(5e17, 5e18, 100),
+      ],
+    ],
+  ];
+  for (const [claim, name, truth, xs] of cases) {
+    it(`${claim}: within ${DF64_MATH_ACCURACY[claim]!.relative} relative over ${DF64_MATH_ACCURACY[claim]!.range}`, () => {
+      let worst = 0;
+      let at = 0;
+      for (const x0 of xs) {
+        const x = df(x0);
+        const exact = x[0]! + x[1]!;
+        const want = truth(exact);
+        if (!Number.isFinite(want) || want === 0) {
+          continue;
+        }
+        const raw = Math.abs(value(fns[name]!(x)) - want) / Math.abs(want);
+        // A NaN result is an infinite error, never skipped.
+        const err = Number.isNaN(raw) ? Infinity : raw;
+        if (err > worst) {
+          worst = err;
+          at = exact;
+        }
+      }
+      expect(worst, `at x = ${at}`).toBeLessThanOrEqual(
+        DF64_MATH_ACCURACY[claim]!.relative,
+      );
+    });
+  }
+
+  it("writes no float literal outside float32's finite range (a shader-creation error that naga lets through)", () => {
+    const max = 3.4028234663852886e38;
+    for (const text of [
+      DF64_WGSL,
+      DF64_MATH_WGSL,
+      RESIDUAL_WGSL,
+      RESIDUAL_MATH_WGSL,
+      RESIDUAL_GLSL,
+      RESIDUAL_MATH_GLSL,
+    ]) {
+      for (const m of text.matchAll(
+        /\b\d+\.\d*(?:e[+-]?\d+)?|\b\d+e[+-]?\d+/g,
+      )) {
+        expect(Math.abs(Number(m[0])), m[0]).toBeLessThanOrEqual(max);
+      }
+    }
+  });
+
+  it(`df_hypot: within ${DF64_MATH_ACCURACY.df_hypot!.relative} relative, and ∞ stays ∞`, () => {
+    let worst = 0;
+    for (const a of logs(1e-10, 1e15, 25)) {
+      for (const b of logs(1e-10, 1e15, 25)) {
+        const x = df(a);
+        const y = df(-b);
+        const want = Math.hypot(x[0]! + x[1]!, y[0]! + y[1]!);
+        const err = Math.abs(value(fns.df_hypot!(x, y)) - want) / want;
+        worst = Math.max(worst, Number.isNaN(err) ? Infinity : err);
+      }
+    }
+    expect(worst).toBeLessThanOrEqual(DF64_MATH_ACCURACY.df_hypot!.relative);
+    expect(value(fns.df_hypot!([Infinity, 0], [1, 0]))).toBe(Infinity);
+    expect(value(fns.df_hypot!([0, 0], [-0, 0]))).toBe(0);
+  });
+
+  it("df_rem: within 1e-14 |a| while |a / b| is below 2^24, with the sign of a", () => {
+    for (const a of [
+      ...both(logs(1e-3, 1e7, 200)),
+      6378137.123,
+      -6378137.123,
+    ]) {
+      for (const b of [1, 0.7, -2.5, 1e-3 * 7]) {
+        const x = df(a);
+        const y = df(b);
+        const ea = x[0]! + x[1]!;
+        const eb = y[0]! + y[1]!;
+        const q = ea / eb;
+        if (
+          Math.abs(q) >= 2 ** 24 ||
+          Math.abs(q - Math.round(q)) < 1e-9 * Math.abs(q)
+        ) {
+          continue;
+        }
+        const got = value(fns.df_rem!(x, y));
+        expect(Math.abs(got - (ea % eb)), `${ea} % ${eb}`).toBeLessThanOrEqual(
+          1e-14 * Math.abs(ea),
         );
       }
     }

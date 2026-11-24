@@ -14,7 +14,7 @@
 // The df64 variant (center constants in hi/lo pairs) is df64Wgsl.ts's
 // `emitDf64`; the float32 residual form the compiler uses is residual.ts's.
 
-import { PRECISE_OPS, spellPrecise } from "../ir/precise.ts";
+import { FLOAT32_FORM_OPS, spellFloat32Form } from "../ir/float32Forms.ts";
 import { scalarize } from "../ir/scalarize.ts";
 import type { Id, Program } from "../ir/types.ts";
 import { leafOf, numbering, paramsOf, through } from "./program.ts";
@@ -197,10 +197,10 @@ export function toWgsl(program: Program, options: WgslOptions = {}): string {
       expression = `${A} ${infix} ${B}`;
     } else if (compare) {
       expression = flag(`${A} ${compare} ${B}`);
-    } else if (PRECISE_OPS.has(e.op)) {
+    } else if (FLOAT32_FORM_OPS.has(e.op)) {
       // asinh, acosh, atanh, expm1, log1p, hypot: the float32 forms of
-      // `ir/precise.ts`, not the built-ins (CS-371).
-      expression = spellPrecise(e.op, [A, B], {
+      // `ir/float32Forms.ts`, not the built-ins (CS-371).
+      expression = spellFloat32Form(e.op, [A, B], {
         k: literal,
         pick: (no, yes, x, y) => `select(${no}, ${yes}, ${x} < ${y})`,
       });
