@@ -474,13 +474,13 @@ it("reads pinned runs from the results store with a verdict and no values", () =
       "2026-11-20T10-00-00-000Z-m",
       "2026-11-19T10-00-00-000Z-m",
     ]);
-    expect(runs[0].date).toBe("2026-11-20");
-    expect(runs[0].pinned).toBe("2026-11-22");
-    expect(runs[0].verdict).toBe(
+    expect(runs[0]!.date).toBe("2026-11-20");
+    expect(runs[0]!.pinned).toBe("2026-11-22");
+    expect(runs[0]!.verdict).toBe(
       "pass: CPU per frame improved in 7 scenes, worse in none (7 of its scenes moved clearly); no guardrail broken",
     );
-    expect(runs[1].date).toBeNull();
-    expect(runs[1].verdict).toMatch(/not in this machine/);
+    expect(runs[1]!.date).toBeNull();
+    expect(runs[1]!.verdict).toMatch(/not in this machine/);
     // Nothing that carries a machine's details or a measured value.
     expect(JSON.stringify(runs)).not.toMatch(/private|browser|0\.31|geomean/i);
     expect(
@@ -501,15 +501,13 @@ it("gives every tab a header, and warns when a tab's files changed after its che
   const tabs = readTabHeaders();
   expect(Object.keys(tabs).sort()).toEqual([...ids].sort());
   for (const id of ids) {
-    expect(tabs[id].checked, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(tabs[id]!.checked, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   }
-  // A date long after every change: nothing has drifted. A date before the
-  // header's own: every tab changed since, so each says when.
   expect(
     readTabHeaders(undefined, new Date("2026-11-23T12:00:00")).overview,
   ).toBeDefined();
   for (const id of ids) {
-    const t = tabs[id];
+    const t = tabs[id]!;
     if (t.drift !== null) {
       expect(t.drift > t.checked, id).toBe(true);
     }

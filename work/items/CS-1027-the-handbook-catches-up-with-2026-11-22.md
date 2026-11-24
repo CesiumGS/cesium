@@ -2,7 +2,7 @@
 id: CS-1027
 title: "The handbook catches up with 2026-11-22: generated project states, the packages, WebGPU first, and pinned runs for its figures"
 kind: work
-state: in-progress
+state: done
 created: 2026-11-22
 project: CS-609
 needs: [CS-1023, CS-1024, CS-1025]
