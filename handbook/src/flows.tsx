@@ -651,7 +651,7 @@ const VECTOR: BoardStep[] = [
         JavaScript object on the hot path, and decoding can run in a worker.
       </>
     ),
-    flow: "2.3 ms of CPU for 250,000 points, at 10 Hz.",
+    flow: "A small, bounded slice of CPU time for each feed, at 10 Hz.",
   },
   {
     id: "style",

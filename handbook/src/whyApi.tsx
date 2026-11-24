@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { count, referenceAdapter } from "./data.ts";
+import { count, day, referenceAdapter } from "./data.ts";
 import { C, CodeBlock, Section, Written } from "./parts.tsx";
 import { snippetText } from "./snippets.ts";
 import { drawScaling, ms, num } from "./tabs/benchmarks.tsx";
@@ -10,6 +10,26 @@ import { drawScaling, ms, num } from "./tabs/benchmarks.tsx";
  * the packages' `src/`. 1.x's shapes follow from WebGL and from when they were
  * made, so these state consequences, not faults.
  */
+
+/** Four views of 1,000 draws, from the baseline suite, with the run cited. */
+function FourViews() {
+  const a = referenceAdapter();
+  const rows = a?.baseline.filter((r) => r.suite === "4 views") ?? [];
+  const old = rows.find((r) => String(r.engine).startsWith("1.x"));
+  const next = rows.find((r) => String(r.engine).startsWith("2.0"));
+  const run = a?.suites.baseline;
+  if (!a || !run || num(old, "cpu/frame ms") === undefined) {
+    return <>Measured: four views of 1,000 draws cost 1.x far more CPU.</>;
+  }
+  return (
+    <>
+      Measured: four views of 1,000 draws took {ms(num(old, "cpu/frame ms"))} of
+      CPU per tick in 1.x with four scene copies, and{" "}
+      {ms(num(next, "cpu/frame ms"))} in 2.0 with one world (baseline suite, run{" "}
+      <C>{run.lastRun}</C>, {day(run.lastDate)}).
+    </>
+  );
+}
 
 interface Reason {
   title: string;
@@ -85,9 +105,7 @@ const REASONS: Reason[] = [
       <>
         An <C>Engine</C> owns the device, a <C>World</C> the content and a{" "}
         <C>View</C> a camera and a target, so views share geometry and tiles.
-        Measured, from the overall plan's table: four views of 1,000 draws took
-        11.9 ms of CPU per tick in 1.x with four scene copies, and at most 0.3
-        ms in 2.0 with one world.
+        <FourViews />
       </>
     ),
     open: "Memory with several views hasn't been measured against its target.",

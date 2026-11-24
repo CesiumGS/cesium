@@ -486,7 +486,7 @@ const FOLLOW_UPS = [
   {
     task: "11: the camera branch",
     limit:
-      "A lens on the camera: streaming tilesets through it draw nothing (selection goes through a map with z ≤ 0); moving the camera re-derives every draw's route at 250 to 400 ms a tick; routes through a curvilinear step's inverse don't compile.",
+      "A lens on the camera: streaming tilesets through it draw nothing (selection goes through a map with z ≤ 0); moving the camera re-derives every draw's route, slowly enough to see (no run ID was kept for its cost); routes through a curvilinear step's inverse don't compile.",
     fix: "An “eye step”: a per-view curvilinear step after the view matrix, evaluated in the vertex stage from uniforms alone, needing no float64 center because camera-space numbers are small. Selection uses the route without it, padded by its largest displacement at each depth. Partial work is saved to resume from.",
   },
 ];

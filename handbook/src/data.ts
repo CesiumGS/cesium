@@ -55,6 +55,8 @@ export interface AdapterResults {
   /** The latest selection parity run against 1.x, when there is one. */
   selection?: {
     lastDate: string;
+    /** The run's ID, as `SuiteSummary.lastRun`. */
+    lastRun: string;
     comparisons: number;
     tilesets: number;
     exact: number;
@@ -78,14 +80,12 @@ export interface PinnedRun {
   date: string | null;
   /** The day it was pinned. */
   pinned: string | null;
-  purpose: string | null;
   baseline: string | null;
   candidate: string | null;
   valid: number;
   invalid: number;
   /** The verdict in words, never the measured values. */
   verdict: string;
-  why: string | null;
 }
 export interface TabHeader {
   status: "current" | "sketch" | "stub";
@@ -93,6 +93,8 @@ export interface TabHeader {
   checked: string;
   /** The day the tab's files changed only to follow a move of the code. */
   pathsMoved: string | null;
+  /** What kind of source the tab's measured numbers have, when no run ID. */
+  figures: "spikes" | "observations" | null;
   /** The day a file of the tab last changed, when that is after `checked`. */
   drift: string | null;
 }

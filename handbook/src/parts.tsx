@@ -54,6 +54,13 @@ export function Page({
               : ""}
           </span>
         </p>
+        {header.figures ? (
+          <p className="provenance">
+            {header.figures === "spikes"
+              ? "The timings on this tab come from spike pages, plan notes and design notes, on the machines they name, not from runs in Dyno's results store or bench/results. None has a run ID yet, so read them as what a prototype showed, and measure them as Dyno runs before quoting them."
+              : "The noise and timing figures on this tab are observations from building the tool, not runs in Dyno's results store or bench/results, and carry no run ID."}
+          </p>
+        ) : null}
         {header.drift ? (
           <p className="drift" role="note">
             This tab&apos;s files changed on {day(header.drift)}, after it was

@@ -1,29 +1,5 @@
 import { VectorFlow } from "../flows.tsx";
-import { C, DataTable, Figure, Page, Section, Written } from "../parts.tsx";
-
-const MEASURED = [
-  {
-    points: "100,000",
-    gpu: "3.7 ms",
-    cpu: "1.0 ms",
-    rate: "60 fps",
-    feed: "0.5 ms for 100,000 at 10 Hz",
-  },
-  {
-    points: "1,000,000",
-    gpu: "13.1 ms",
-    cpu: "1.5 ms",
-    rate: "60 fps",
-    feed: "2.3 ms for 250,000 at 10 Hz",
-  },
-  {
-    points: "10,000,000",
-    gpu: "60 ms",
-    cpu: "3.2 ms",
-    rate: "12 to 16 fps",
-    feed: "2.4 ms for 250,000 at 10 Hz",
-  },
-];
+import { C, Figure, Page, Section, Written } from "../parts.tsx";
 
 export function Vector() {
   return (
@@ -45,27 +21,23 @@ export function Vector() {
         </Figure>
       </Section>
 
-      <Section title="Measured">
-        <DataTable
-          label="Live points, measured"
-          columns={[
-            { head: "Points", numeric: true, cell: (r) => r.points },
-            { head: "GPU per tick", numeric: true, cell: (r) => r.gpu },
-            { head: "CPU per tick", numeric: true, cell: (r) => r.cpu },
-            { head: "Rate", numeric: true, cell: (r) => r.rate },
-            { head: "Feed, CPU per slice", cell: (r) => r.feed },
-          ]}
-          rows={MEASURED}
-        />
+      <Section title="Measured, in words">
         <p>
-          In Dyno's full viewer, with terrain, imagery, atmosphere, shadows and
-          ambient occlusion, at a 20 km overview, on an NVIDIA RTX laptop GPU.
-          Ten million points are bound by their 60 million vertex invocations
-          per tick. These predate plan 5a. The <C>tracks</C> suite checks
-          correctness in <C>bench/results</C>. On its last Apple M2 run, a clamp
-          on hills agreed with ray casts within 5 mm, against a limit of 0.25 m.
-          That's agreement between two methods, not accuracy against surveyed
-          ground.
+          In Dyno&apos;s full viewer, with terrain, imagery, atmosphere, shadows
+          and ambient occlusion, at a 20 km overview, on an NVIDIA RTX laptop
+          GPU: 100,000 and 1,000,000 moving points held the display rate, with
+          the main thread spending little time on each tick, and 10,000,000 did
+          not. Ten million points are bound by their 60 million vertex
+          invocations per tick. Feeding new positions in slices at 10 Hz cost
+          the main thread little at each count.
+        </p>
+        <p>
+          The figures are in <C>docs/history/real-time-tracks-milestone.md</C>.
+          They have no run ID in <C>bench/results</C> or Dyno&apos;s results
+          store, and they predate plan 5a, so this page gives the outcome in
+          words and not the numbers. The <C>tracks</C> suite checks correctness:
+          a clamp on hills agreed with ray casts within its limit. That&apos;s
+          agreement between two methods, not accuracy against surveyed ground.
         </p>
         <Written
           from="the overall plan, Real-time tracks and the design note docs/design/real-time-tracks.md"

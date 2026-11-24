@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
-import { count, data, libraryEntry, referenceAdapter, size } from "./data.ts";
+import {
+  count,
+  data,
+  day,
+  libraryEntry,
+  referenceAdapter,
+  size,
+} from "./data.ts";
 import { C } from "./parts.tsx";
+import { drawScaling, ms, num } from "./tabs/benchmarks.tsx";
 import { SEAMS } from "./pipeline.ts";
 
 /**
@@ -43,6 +51,35 @@ interface Goal {
   tab: string;
   tabLabel: string;
 }
+
+/**
+ * The 5,000-draw workload of the baseline suite on the reference machine,
+ * 1.x beside 2.0, with the run it came from (its ID and day).
+ */
+function drawWorkload() {
+  const a = referenceAdapter();
+  const baseline = a?.suites.baseline;
+  const row = a ? drawScaling(a).find((g) => g.draws === 5000) : undefined;
+  if (!a || !baseline || !row) {
+    return undefined;
+  }
+  return {
+    adapter: a.adapter,
+    run: baseline.lastRun,
+    date: day(baseline.lastDate),
+    oldCpu: num(row.old, "cpu/frame ms"),
+    oldCalls: num(row.old, "API calls/frame"),
+    nextCpu: num(row.next, "cpu/frame ms"),
+    nextCalls: num(row.next, "API calls/frame"),
+  };
+}
+
+/** Where a figure came from: the run's ID and day. */
+const fromRun = (w: NonNullable<ReturnType<typeof drawWorkload>>) => (
+  <>
+    baseline suite, run <C>{w.run}</C>, {w.date}
+  </>
+);
 
 /** Bytes allocated per tick, on the machine the benchmarks refer to. */
 function allocation() {
@@ -93,21 +130,47 @@ const goals = (): readonly Goal[] => [
       <>
         Each tick, 1.x's primitives rebuild a command list and set uniforms per
         draw. WebGL 2 has no compute or render bundles, so that follows the API
-        it was built on. On a matched flat-colored workload of 5,000 draws, it
-        measured 21.4 ms of CPU and 30,140 API calls per tick. One hypothesis
-        wasn't shown: log depth made no difference there, because that workload
-        is limited by CPU, not fill.
+        it was built on.{" "}
+        {drawWorkload()?.oldCpu !== undefined &&
+        drawWorkload()?.oldCalls !== undefined ? (
+          <>
+            On a matched flat-colored workload of 5,000 draws, it measured{" "}
+            {ms(drawWorkload()!.oldCpu)} of CPU and{" "}
+            {count(drawWorkload()!.oldCalls!)} API calls per tick (
+            {fromRun(drawWorkload()!)})
+          </>
+        ) : (
+          <>
+            On a matched flat-colored workload of 5,000 draws, its CPU time and
+            API calls per tick were far above 2.0&apos;s, in a run this build
+            doesn&apos;t have
+          </>
+        )}
+        . One hypothesis wasn&apos;t shown: log depth made no difference there,
+        because that workload is limited by CPU, not fill.
       </>
     ),
     today: [
-      ["measured", "The same workload: at most 0.2 ms and 34 API calls."],
       [
         "measured",
-        "The full scene catalog at plan revision r38: main-thread CPU 73% lower (geomean), which meets the 3× target. Time to settle 26% lower, which doesn't yet meet the 2× target. Frame p95 56% lower, bytes until settled 5% lower. That run failed two guardrails, later fixed, and the rerun of those scenes passes. These predate plan 5a.",
+        drawWorkload()?.nextCpu !== undefined &&
+        drawWorkload()?.nextCalls !== undefined ? (
+          <>
+            The same workload: {ms(drawWorkload()!.nextCpu)} and{" "}
+            {count(drawWorkload()!.nextCalls!)} API calls per tick (
+            {fromRun(drawWorkload()!)})
+          </>
+        ) : (
+          "The same workload: far below 1.x's, in a run this build doesn't have."
+        ),
       ],
       [
         "measured",
-        "2.0 loads more during a flight, by choice. In one tuning run from Philadelphia to Tokyo: 8.5 MB against 2.1 MB in flight, then 9.9 MB against 11.2 MB after arrival.",
+        "The full scene catalog at plan revision r38: main-thread CPU lower, which meets the 3× target, and time to settle lower, which doesn't yet meet the 2× target. The 95th-percentile tick time and the bytes until settled were lower too. That run failed two guardrails, later fixed, and the rerun of those scenes passes. These predate plan 5a. The figures are in docs/history/budgeted-selection-milestone.md, without a run ID, so this page doesn't repeat them.",
+      ],
+      [
+        "measured",
+        "2.0 loads more during a flight, by choice: in one tuning run from Philadelphia to Tokyo it downloaded several times what 1.x did in flight, and about the same after arrival. The figures are in docs/history/, without a run ID.",
       ],
       ["target", `No steady-state allocations. Today: ${allocation()}.`],
     ],

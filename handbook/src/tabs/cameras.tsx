@@ -163,8 +163,8 @@ export function Cameras() {
           A lens on the camera branch (distortion applied after the view) is a
           scene in the transform graph gallery, with known gaps: streaming
           tilesets through it draw nothing, because selection works through a
-          map with z ≤ 0; moving the camera re-derives every draw's route, at
-          250 to 400 ms a tick; and routes through a curvilinear step's inverse
+          map with z ≤ 0; moving the camera re-derives every draw's route, which
+          is slow enough to see; and routes through a curvilinear step's inverse
           don't compile. The general fix, an "eye step" evaluated in the vertex
           stage from uniforms, is follow-up task 11 in the transform graph plan.
         </p>
@@ -173,11 +173,11 @@ export function Cameras() {
           on="2026-11-12"
         />
         <p className="provenance">
-          The lens figures above (the 250 to 400 ms a tick, and the routes
-          through a curvilinear step&apos;s inverse that don&apos;t compile) are
-          from 2026-11-12. The second still holds on 2026-11-23: the compiler
-          refuses such a step, in <C>packages/core/src/transform/compile.ts</C>.
-          The timing carries no run ID and has not been measured again.
+          The lens gaps above are from 2026-11-12. The inverse one still holds
+          on 2026-11-23: the compiler refuses such a step, in{" "}
+          <C>packages/core/src/transform/compile.ts</C>. The cost of re-deriving
+          routes was timed in 2026-11-12 trials, with no run ID, so this page
+          gives no figure for it.
         </p>
       </Section>
 

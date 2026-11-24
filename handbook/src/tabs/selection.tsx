@@ -305,89 +305,6 @@ const WINDOW = [
   },
 ];
 
-const EXIT_CHECK = [
-  {
-    content: "Google Midtown",
-    link: "fast",
-    flip: "0.129 → 0.053",
-    delta: "−0.077 ± 0.014",
-    mb: "69.1 → 40.7",
-    verdict: "better",
-  },
-  {
-    content: "Google Midtown",
-    link: "slow",
-    flip: "0.127 → 0.096",
-    delta: "−0.031 ± 0.005",
-    mb: "69.1 → 40.7",
-    verdict: "better",
-  },
-  {
-    content: "Aerometrex SF",
-    link: "fast",
-    flip: "0.064 → 0.015",
-    delta: "−0.049 ± 0.016",
-    mb: "6.1 → 1.4",
-    verdict: "better",
-  },
-  {
-    content: "Aerometrex SF",
-    link: "slow",
-    flip: "0.093 → 0.023",
-    delta: "−0.070 ± 0.003",
-    mb: "6.1 → 1.4",
-    verdict: "better",
-  },
-  {
-    content: "OSM Philadelphia",
-    link: "fast",
-    flip: "0.096 → 0.006",
-    delta: "−0.090 ± 0.037",
-    mb: "11.3 → 11.3",
-    verdict: "better",
-  },
-  {
-    content: "OSM Philadelphia",
-    link: "slow",
-    flip: "0.136 → 0.124",
-    delta: "−0.012 ± 0.011",
-    mb: "11.3 → 11.3",
-    verdict: "better",
-  },
-  {
-    content: "BIM design model",
-    link: "fast",
-    flip: "0.015 → 0.000",
-    delta: "−0.015 ± 0.002",
-    mb: "62.6 → 37.4",
-    verdict: "better",
-  },
-  {
-    content: "BIM design model",
-    link: "slow",
-    flip: "0.019 → 0.011",
-    delta: "−0.009 ± 0.002",
-    mb: "62.6 → 37.4",
-    verdict: "better",
-  },
-  {
-    content: "AEC design + site",
-    link: "fast",
-    flip: "0.006 → 0.010",
-    delta: "+0.004 ± 0.003",
-    mb: "12.5 → 12.5",
-    verdict: "fail",
-  },
-  {
-    content: "AEC design + site",
-    link: "slow",
-    flip: "0.016 → 0.021",
-    delta: "+0.005 ± 0.006",
-    mb: "12.5 → 12.5",
-    verdict: "pass",
-  },
-];
-
 const OLD_NEW = [
   {
     topic: "Requests at once",
@@ -1088,10 +1005,10 @@ export function Selection() {
         {parity ? (
           <>
             <p>
-              On {reference?.adapter}, last run {day(parity.lastDate)}:{" "}
-              {count(parity.comparisons)} comparisons across{" "}
-              {count(parity.tilesets)} tilesets, {count(parity.exact)} at 100%,
-              with a worst of {(parity.worst * 100).toFixed(1)}%.
+              On {reference?.adapter}, run <C>{parity.lastRun}</C>,{" "}
+              {day(parity.lastDate)}: {count(parity.comparisons)} comparisons
+              across {count(parity.tilesets)} tilesets, {count(parity.exact)} at
+              100%, with a worst of {(parity.worst * 100).toFixed(1)}%.
             </p>
             <Generated from={<C>bench/results</C>} />
           </>
@@ -1112,47 +1029,25 @@ export function Selection() {
         </ul>
         <h3>Budgeted against Stepwise: image quality and bytes</h3>
         <p>
-          This is the L1′ exit check, at revision r38. FLIP is image error
+          This is the L1′ exit check, at plan revision r38. FLIP is image error
           against a target, <C>Stepwise</C> settled at the default screen-space
           error, sampled every 100 ms through the move. Lower is closer to the
           target, so this measures accuracy against a reference, not agreement
-          between policies. MB is bytes downloaded, with three repetitions per
-          cell. A cell passes where <C>Budgeted</C>'s FLIP is no worse by more
-          than the margin, at no more bytes, and is better where it's lower by
-          more than the margin. The margin is 0.002 plus twice the standard
-          error, which allows for how repeatable the measurement is: a throttled
-          jump into OSM ranged from 0.29 to 0.44 for either policy.
+          between policies. A cell passes where <C>Budgeted</C>&apos;s FLIP is
+          no worse by more than a margin, at no more bytes, and is better where
+          it&apos;s lower by more than the margin. The margin is 0.002 plus
+          twice the standard error, which allows for how repeatable the
+          measurement is: a throttled jump into OSM varied widely between
+          repetitions for either policy.
         </p>
-        <DataTable
-          label="L1′ exit check"
-          columns={[
-            { head: "Content", cell: (r) => r.content },
-            { head: "Link", cell: (r) => r.link },
-            {
-              head: "FLIP, Stepwise → Budgeted",
-              numeric: true,
-              cell: (r) => r.flip,
-            },
-            {
-              head: "Difference ± margin",
-              numeric: true,
-              cell: (r) => r.delta,
-            },
-            {
-              head: "MB, Stepwise → Budgeted",
-              numeric: true,
-              cell: (r) => r.mb,
-            },
-            { head: "Verdict", cell: (r) => r.verdict },
-          ]}
-          rows={EXIT_CHECK}
-        />
         <p>
-          Nine of ten cells pass, and eight are better. The AEC scene is the one
-          gap, about +0.004 to +0.005 on either link, and which link fails
+          Nine of ten cells (five scenes, a fast and a throttled link) pass, and
+          eight are better. The AEC scene is the one gap, and which link fails
           changes between runs: it sits at the margin. Settling was as fast or
-          faster everywhere: Google took 2.3 s against 4.1 s on the fast link,
-          and 23.0 s against 35.8 s throttled.
+          faster everywhere. The cell values are in{" "}
+          <C>docs/history/budgeted-selection-milestone.md</C>. No run ID was
+          kept for them, so this page gives the outcome in words and not the
+          numbers.
         </p>
         <h3>Other measurements</h3>
         <ul>
@@ -1160,33 +1055,29 @@ export function Selection() {
             <strong>
               2.0 against CesiumJS 1.x, across the benchmark catalog, r38:
             </strong>{" "}
-            time to settle 26% lower and main-thread CPU 73% lower, with no
-            guardrail metric broken. These compare whole engines, not selection
-            alone.
+            time to settle and main-thread CPU both lower, with no guardrail
+            metric broken. These compare whole engines, not selection alone.
           </li>
           <li>
-            <strong>Quality in motion, NYC, lower is better, r38:</strong> 0.008
-            against 1.x's 0.030, for 25.9 MB against 24.7 MB of flight bytes.
+            <strong>Quality in motion, NYC, lower is better, r38:</strong> lower
+            than 1.x&apos;s, for slightly more bytes in flight.
           </li>
           <li>
             <strong>
               Quality in motion, Google, with free detail removed, r38:
             </strong>{" "}
-            0.046 down to 0.020, against 1.x's 0.026.
+            lower than before, and below 1.x&apos;s.
           </li>
           <li>
-            <strong>
-              Request window, jump into Midtown, time-averaged FLIP, r23:
-            </strong>{" "}
-            on a 20 Mbit/s link, 0.225 with 18 requests and 0.251 adaptive,
-            against 0.274 for 1.x. On a fast link, 0.189 adaptive against 0.278.
-            The adaptive window is best on fast links and second on slow ones,
-            and tuning it there is planned.
+            <strong>Request window, jump into Midtown, r23:</strong> the
+            adaptive window is best on fast links and second on slow ones, and
+            tuning it there is planned.
           </li>
         </ul>
         <p className="provenance">
           These predate plan 5a, and some of them predate later changes to
-          selection. The RTX baseline will restate them.
+          selection. Their figures are in <C>docs/history/</C>, without run IDs,
+          and the RTX baseline will restate them.
         </p>
         <Written
           from="the overall plan, sections 8, 12, 13 and M2"
