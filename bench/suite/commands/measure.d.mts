@@ -20,22 +20,19 @@ export function storeDirectory(options?: {
   fake?: boolean;
 }): string;
 export function readMeasurement(dir: string, handle: string): Measurement;
+import type { MachineConditions } from "./status.mjs";
+/** What the waiter's gate reads of `dyno status`. */
+export interface GateStatus {
+  current: { handle?: string } | null;
+  machine: { quiet_enough: boolean; reasons: string[] };
+}
 export interface QuietGate {
   quiet: boolean;
   others: boolean;
   reasons: string[];
-  machine: Record<string, unknown>;
+  machine: GateStatus["machine"];
 }
-export function quietGate(
-  status: {
-    current: { handle?: string } | null;
-    machine: { quiet_enough: boolean; reasons: string[] } & Record<
-      string,
-      unknown
-    >;
-  },
-  handle: string,
-): QuietGate;
+export function quietGate(status: GateStatus, handle: string): QuietGate;
 export function measureStatus(options?: {
   env?: Record<string, string | undefined>;
   fake?: boolean;
@@ -43,10 +40,7 @@ export function measureStatus(options?: {
 }): {
   state: string;
   current: Record<string, unknown> | null;
-  machine: { quiet_enough: boolean; reasons: string[] } & Record<
-    string,
-    unknown
-  >;
+  machine: MachineConditions;
 } & Record<string, unknown>;
 export function work(options: {
   handle: string;
@@ -56,18 +50,12 @@ export function work(options: {
     env: Record<string, string | undefined>,
     log: (text: string) => void,
   ) => Promise<{ code: number; answer: Record<string, unknown> }>;
-  status?: () => {
-    current: { handle?: string } | null;
-    machine: { quiet_enough: boolean; reasons: string[] } & Record<
-      string,
-      unknown
-    >;
-  };
+  status?: () => GateStatus;
   quiet?: () => {
     quiet: boolean;
     others?: boolean;
     reasons: string[];
-    machine?: Record<string, unknown>;
+    machine?: object;
   };
   pollMs?: number;
   log?: (text: string) => void;
