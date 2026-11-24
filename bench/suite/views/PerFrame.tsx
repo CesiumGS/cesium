@@ -1,4 +1,5 @@
 import {
+  Link,
   Table,
   TableBody,
   TableCell,
@@ -6,16 +7,19 @@ import {
   TableRow,
   Typography,
 } from "@mui/material";
+import { Link as RouterLink } from "@tanstack/react-router";
 import { useMemo } from "react";
-import { engineLabel } from "../engines.mjs";
-import type { Cell, Summary } from "../data.ts";
+import { engineLabel, engineOf } from "../engines.mjs";
+import { short, type Cell, type Summary } from "../data.ts";
 import { Choice, Section, useStored } from "./common.tsx";
-import { pairOf } from "./runParts.tsx";
+import { dateOf, pairOf } from "./runParts.tsx";
 
 /**
  * The Overview's per-frame comparison (FRAME_TIMING.md): CPU and GPU time
  * per frame and the frame interval, side by side for the baseline and
- * the candidate, in milliseconds, for one scenario of the latest run.
+ * the candidate, in milliseconds, for one scenario of the latest run that
+ * measured an orbit (a startup-only run measures none; the table then
+ * names the run it comes from).
  * The tiles above give ratios; this gives the numbers they come from,
  * each labeled for how it was measured.
  */
@@ -61,7 +65,28 @@ function configsOf(s: Summary): string[] {
   return cand ? [base, cand] : [base];
 }
 
-export function PerFrame({ latest }: { latest: Summary }) {
+/** Whether a run measured something per frame in an orbit. */
+const hasOrbit = (s: Summary) =>
+  s.scenes.some(
+    (c) =>
+      SCENARIOS.some(([id]) => id === scenarioOf(c)) &&
+      c.metrics.cpuP50 !== undefined,
+  );
+
+/**
+ * `runs`: ordinary runs, oldest first, as the Overview reads them; the
+ * table shows the latest with an orbit, and says so when that isn't
+ * `runs`' last.
+ */
+export function PerFrame({ runs }: { runs: Summary[] }) {
+  const latest = useMemo(() => runs.findLast(hasOrbit), [runs]);
+  if (!latest) {
+    return null;
+  }
+  return <PerFrameOf latest={latest} newest={latest === runs.at(-1)} />;
+}
+
+function PerFrameOf({ latest, newest }: { latest: Summary; newest: boolean }) {
   const configs = useMemo(() => configsOf(latest), [latest]);
   // Orbit scenarios this run measured, with something per frame.
   const offered = useMemo(
@@ -99,6 +124,12 @@ export function PerFrame({ latest }: { latest: Summary }) {
   if (!scenario) {
     return null;
   }
+  // Short names in the columns ("1.x", "2.0"); the builds below the table.
+  const kinds: string[] = configs.map(engineOf);
+  const names =
+    new Set(kinds).size === kinds.length
+      ? kinds
+      : configs.map((c) => engineLabel(c));
   const value = (cells: Cell[], config: string, key: string) =>
     cells.find((c) => c.config === config)?.metrics[key]?.median;
   const gpuMeasured = rows.some((r) =>
@@ -108,9 +139,23 @@ export function PerFrame({ latest }: { latest: Summary }) {
   return (
     <Section
       title="Per frame, both engines"
-      description="Medians over the run's repetitions, in milliseconds, for one scenario."
-      actions={
-        offered.length > 1 ? (
+      description={
+        <>
+          Medians over the repetitions, in milliseconds, for one scenario of{" "}
+          {newest ? "the latest run" : "the latest run with an orbit"},{" "}
+          <Link
+            render={
+              <RouterLink to="/runs/$run" params={{ run: latest.name }} />
+            }
+          >
+            {dateOf(latest)}
+          </Link>{" "}
+          · <span className="res-mono">{short(latest)}</span>.
+        </>
+      }
+    >
+      {offered.length > 1 && (
+        <div className="res-perframe-choice">
           <Choice
             label="Scenario"
             value={scenario}
@@ -118,9 +163,8 @@ export function PerFrame({ latest }: { latest: Summary }) {
             onChange={setStored}
             minWidth={200}
           />
-        ) : undefined
-      }
-    >
+        </div>
+      )}
       <div
         className="res-perframe"
         role="region"
@@ -154,7 +198,7 @@ export function PerFrame({ latest }: { latest: Summary }) {
                     className={`res-nowrap${i === 0 ? " res-perframe-group" : ""}`}
                     render={<th scope="col" />}
                   >
-                    {engineLabel(config)}
+                    {names[i]}
                   </TableCell>
                 )),
               )}
@@ -180,6 +224,16 @@ export function PerFrame({ latest }: { latest: Summary }) {
           </TableBody>
         </Table>
       </div>
+      {names !== kinds ? null : (
+        <Typography
+          variant="caption-md"
+          color="textSecondary"
+          render={<p />}
+          className="res-perframe-builds"
+        >
+          {configs.map((c, i) => `${kinds[i]}: ${engineLabel(c)}`).join(" · ")}
+        </Typography>
+      )}
       <dl className="res-perframe-notes">
         <Typography variant="caption-md" color="textSecondary" render={<dt />}>
           CPU per frame

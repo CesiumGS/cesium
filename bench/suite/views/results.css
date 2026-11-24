@@ -127,6 +127,13 @@
 .res-perframe .res-perframe-group {
   border-inline-start: 1px solid var(--stratakit-color-border-neutral-muted);
 }
+.res-perframe-choice {
+  margin-bottom: var(--stratakit-space-300);
+}
+.res-perframe-builds {
+  margin: 0 0 var(--stratakit-space-200);
+  overflow-wrap: anywhere;
+}
 .res-perframe-notes {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

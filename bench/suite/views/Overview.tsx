@@ -463,7 +463,7 @@ export function Overview() {
         geometric mean across scenes.
       </Typography>
 
-      <PerFrame latest={latest} />
+      <PerFrame runs={plain} />
 
       <div className="res-columns">
         <Section
