@@ -29,6 +29,7 @@
 #### Breaking Changes :mega:
 
 - `IonAssetElementService` aggregation and property results now use `undefined` instead of `null` to indicate missing values [#14118](https://github.com/CesiumGS/cesium/pull/14118)
+- glTF models listing `KHR_blend` in `extensionsRequired` now fail to load. Its blend functions have been ignored since CesiumJS 1.97. [#14114](https://github.com/CesiumGS/cesium/pull/14114)
 
 #### Additions :tada:
 
