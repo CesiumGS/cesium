@@ -12,17 +12,17 @@
 // so `if (jacobian)` guards fold away); `p[0]`/`p[1]`/`p[2]`, `p.x`/`p.y`/`p.z`,
 // `const [x, y, z] = p`; `params.name`, `params["name"]`, `const { a, b: c } =
 // params` (also as the parameter pattern); numbers (`.5`, `1e3`, hex), `true`,
-// `false`; `+ - * / **`, `< <= > >= == != === !==`, `&& || !` on booleans,
-// `?:`, comma expressions, `void 0`, `!0`/`!1`; locals with `= += -= *= /= **=`,
+// `false`; `+ - * / % **`, `< <= > >= == != === !==`, `&& || !` on booleans,
+// `?:`, comma expressions, `void 0`, `!0`/`!1`; locals with `= += -= *= /= %= **=`,
 // `++`/`--`; 3-element array literals; `out[i] = …; return out`;
 // `Math.PI|E|LN2|LN10|LOG2E|LOG10E|SQRT2|SQRT1_2` and `Math.abs sqrt exp log
-// log2 log10 sin cos tan atan asin acos sinh cosh tanh floor ceil sign trunc
-// min max pow atan2 hypot`. That is also what minifiers emit from such code.
+// log2 log10 log1p expm1 sin cos tan atan asin acos sinh cosh tanh asinh
+// acosh atanh floor ceil sign trunc min max pow atan2 hypot`. That is also what minifiers emit from such code.
 //
 // Refused, with the construct and its line:column (line 1 is the first line
 // of the function's source): free variables other than `Math`, calls to
 // anything but `Math.*`, object literals, `this`, `new`, nested functions,
-// strings, `%`, bitwise operators, `typeof`, loops other than constant `for`,
+// strings, bitwise operators, `typeof`, loops other than constant `for`,
 // `break`/`continue`, `try`, optional chaining, spread, templates, and
 // assignment to the parameters `p`, `params` and `out` themselves.
 
@@ -277,7 +277,6 @@ const REFUSED_OPERATORS: Readonly<Record<string, string>> = {
   ">>>": "bitwise operators are not supported",
   "~": "bitwise operators are not supported",
   "??": "nullish coalescing is not supported",
-  "%=": "'%' is not supported",
   "<<=": "bitwise operators are not supported",
   ">>=": "bitwise operators are not supported",
   ">>>=": "bitwise operators are not supported",
@@ -289,7 +288,7 @@ const REFUSED_OPERATORS: Readonly<Record<string, string>> = {
   "??=": "logical assignment is not supported",
 };
 
-const ASSIGNMENT = new Set(["=", "+=", "-=", "*=", "/=", "**="]);
+const ASSIGNMENT = new Set(["=", "+=", "-=", "*=", "/=", "**=", "%="]);
 
 const REFUSED_WORDS: Readonly<Record<string, string>> = {
   this: PURE,
@@ -972,6 +971,11 @@ const MATH_UNARY: Readonly<Record<string, string>> = {
   sinh: "math/sinh",
   cosh: "math/cosh",
   tanh: "math/tanh",
+  asinh: "math/asinh",
+  acosh: "math/acosh",
+  atanh: "math/atanh",
+  expm1: "math/expm1",
+  log1p: "math/log1p",
   floor: "math/floor",
   ceil: "math/ceil",
   sign: "math/sign",
@@ -994,6 +998,8 @@ const ARITHMETIC: Readonly<Record<string, string>> = {
   "*": "math/mul",
   "/": "math/div",
   "**": "math/pow",
+  // Truncated, the sign of the dividend, as JavaScript's own `%`.
+  "%": "math/rem",
 };
 
 /** `!=` and `!==` are not-eq: KHR_interactivity has no ne. */
@@ -1508,9 +1514,6 @@ class Interpreter {
         return this.unary(e);
       case "binary": {
         const op = e.op;
-        if (op === "%") {
-          fail("operator '%'", e, "use a - b * Math.floor(a / b)");
-        }
         const l = this.eval(e.l);
         const r = this.eval(e.r);
         const compare = COMPARISON[op];

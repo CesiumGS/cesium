@@ -165,6 +165,7 @@ The IR has no arrays, no data-dependent loops, and no `atanh`, `asinh`, `%` or `
    - Newton solves become ordinary IR, with a contraction check, so inverses of bump, lattice and flatten, and the corridor's projection onto its alignment, can be compiled rather than TS-only.
    - AD goes through the loop by the implicit-function theorem (the solve's Jacobian is the inverse of the forward Jacobian at the solution), not by differentiating the iterations. This also answers task 5's finding that the unrolled foot iteration ruins interval bounds: bound the converged map, not the iteration.
 3. **Missing ops:** `atanh`, `asinh`, `acosh`, `expm1`, `log1p`, `%`/`mod`, `hypot`, with df64 and residual rules.
+   - **Landed (CS-371):** each op has float64, tangent, interval, WGSL, GLSL, df64 and residual forms. `%` is `math/rem` (truncated, as JavaScript's); the parser reads `%`, `%=`, `Math.asinh`, `acosh`, `atanh`, `expm1` and `log1p`. `Math.hypot` still parses to a square root of squares, so the built-ins' golden programs don't move; `math/hypot` is there for IR programs.
 
 **Per-family fixes:**
 

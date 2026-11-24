@@ -60,7 +60,12 @@ import {
   CENTER_TERM_WGSL,
   fixParts,
 } from "./centerTerm.ts";
-import { DF64_WGSL, emitDf64, splitDouble } from "./df64Wgsl.ts";
+import {
+  DF64_WGSL,
+  emitDf64,
+  splitDouble,
+  withDf64MathHelpers,
+} from "./df64Wgsl.ts";
 import { evaluate } from "./evaluate.ts";
 import type { CurvilinearSpec } from "./graph.ts";
 import { parseTransform } from "./parse.ts";
@@ -69,6 +74,7 @@ import {
   lowerComposites,
   RESIDUAL_GLSL,
   RESIDUAL_WGSL,
+  withMathHelpers,
   ResidualPass,
   type PassHost,
   type PassOutput,
@@ -122,6 +128,7 @@ const KINK_OPS: ReadonlySet<string> = new Set([
   "math/saturate",
   "math/floor",
   "math/fract",
+  "math/rem",
 ]);
 
 /** A packed record: float offsets of named fields, and its length in floats (a multiple of 4). */
@@ -1181,7 +1188,7 @@ function generateWgsl(
       ``,
     );
   }
-  return out.join("\n");
+  return withMathHelpers(out.join("\n"), "wgsl");
 }
 
 /**
@@ -1343,7 +1350,7 @@ function generateGlsl(
       ``,
     );
   }
-  return out.join("\n");
+  return withMathHelpers(out.join("\n"), "glsl");
 }
 
 /**
@@ -1576,5 +1583,9 @@ function centerShader(
   }
   main.push(`}`, ``);
   out.push(...main);
-  return { wgsl: out.join("\n"), uniformFloats, affine };
+  return {
+    wgsl: withDf64MathHelpers(out.join("\n")),
+    uniformFloats,
+    affine,
+  };
 }

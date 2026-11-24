@@ -18,7 +18,7 @@
 //
 // Where WGSL's built-in differs from KHR_interactivity's formula (`clamp`,
 // `smoothStep`, `round`, `normalize`, `select`'s operand order) the emitter
-// writes KHR's formula, and where WGSL has no op (`log10`, `cbrt`) its own.
+// writes KHR's formula, and where WGSL has no op (`log10`, `cbrt`) its own. `asinh`, `acosh`, `atanh`, `expm1`, `log1p` and `hypot` are written as `precise.ts`'s forms.
 //
 // Layout. Uniform inputs and literal slots each take one vec4 slot of one
 // uniform block (std140 has the same layout, so GLSL shares the values
@@ -28,6 +28,7 @@
 // equation's id in a trailing comment and in `sourceMap`.
 
 import { OPS } from "./ops.ts";
+import { PRECISE_OPS, spellPrecise } from "./precise.ts";
 import {
   width,
   type Eqn,
@@ -179,6 +180,14 @@ function rhs(e: Eqn, a: readonly string[], argTypes: readonly Type[]): string {
   const builtin = BUILTIN[e.op];
   if (builtin) {
     return `${builtin}(${a.join(", ")})`;
+  }
+  // asinh, acosh, atanh, expm1, log1p and hypot: our own float32 forms
+  // (`precise.ts`), not the built-ins', whose accuracy near zero is none.
+  if (PRECISE_OPS.has(e.op)) {
+    return spellPrecise(e.op, a, {
+      k,
+      pick: (no, yes, x, y) => `select(${no}, ${yes}, ${x} < ${y})`,
+    });
   }
   switch (e.op) {
     case "math/neg":

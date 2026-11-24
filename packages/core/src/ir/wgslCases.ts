@@ -247,6 +247,51 @@ export function wgslCases(): WgslCase[] {
     unary("math/sinh", SMALL, { abs: TINY, rel: 1e-5 }, "|x| <= 10"),
     unary("math/cosh", SMALL, { abs: TINY, rel: 1e-5 }, "|x| <= 10"),
     unary("math/tanh", SMALL, { abs: 2e-6, rel: 0 }, "|x| <= 10"),
+    // CS-371's float32 forms (`precise.ts` states their accuracy, with exp,
+    // log and sqrt correctly rounded). The claims here add WebGPU's
+    // allowances for those built-ins: log's 2^-21 absolute error inside
+    // [0.5, 2] and 3 ulps outside it, exp's 3 + 2|x| ulps. The GPU readback
+    // has not run for them yet: they are derived, not held.
+    unary(
+      "math/asinh",
+      [...SMALL, 0.75, -0.75, 1e3, -1e3, 1e6, -1e6, 1e15, 1e-30].map(f),
+      { abs: 2e-6, rel: 3e-6 },
+      "series below |x| 0.5; above it log(|x| + sqrt(x² + 1)), log's 2^-21 absolute where its argument is below 2",
+    ),
+    unary(
+      "math/acosh",
+      [1, 1.0000001, 1.001, 1.1, 1.4999999, 1.5, 2, 10, 123.456, 1e6, 1e15].map(
+        f,
+      ),
+      { abs: 1e-7, rel: 3e-6 },
+      "x >= 1; series in x - 1 below 1.5, log(x + sqrt((x - 1)(x + 1))) above",
+    ),
+    unary(
+      "math/atanh",
+      [
+        -0.9999, -0.999, -0.9, -0.5, -0.34, -0.33, -1e-7, -0, 0, 1e-7, 0.33,
+        0.34, 0.5, 0.9, 0.999, 0.9999,
+      ].map(f),
+      { abs: 1e-6, rel: 3e-6 },
+      "|x| < 1; series below 1/3, ½ log((1 + x) / (1 - x)) above (the ratio is at least 2)",
+    ),
+    unary(
+      "math/expm1",
+      [...SMALL, 0.49999997, -0.49999997, 0.50000006, -0.50000006, 20, -20].map(
+        f,
+      ),
+      { abs: TINY, rel: 1e-5 },
+      "|x| <= 20; series below 0.5, exp(x) - 1 above: exp's 3 + 2|x| ulps",
+    ),
+    unary(
+      "math/log1p",
+      [
+        -0.999, -0.5, -0.4999999, -0.3, -1e-7, -0, 0, 1e-7, 0.3, 0.5, 0.9999999,
+        1, 1.0000001, 2, 10, 1e3, 1e6, 1e30,
+      ].map(f),
+      { abs: TINY, rel: 2e-6 },
+      "x > -1; series on (-0.5, 1), log(1 + x) elsewhere: log's 3 ulps outside [0.5, 2] for the argument",
+    ),
   );
   add(
     binary(
@@ -283,6 +328,13 @@ export function wgslCases(): WgslCase[] {
       [2, -2, 0.7, 3, 0.25].map(f),
       { abs: 2e-4, rel: 1e-6 },
       "truncated. x - y trunc(x / y) rounds x / y in float32, so the claim holds for |x / y| < 1e4 with x / y not within 1e-3 of an integer (otherwise the result is off by y); no such row is listed",
+    ),
+    binary(
+      "math/hypot",
+      [0, -0, 3, -3, 1e-20, 123.456, -1e6, 1e19, 1e30].map(f),
+      [0, 4, -4, 1e-30, 0.001, -123.456, 3e18].map(f),
+      { abs: TINY, rel: 1e-6 },
+      "M sqrt(1 + (N / M)²): no overflow of the squares (1e30 is a row), about 5 rounded operations",
     ),
     binary(
       "math/min",
@@ -552,6 +604,12 @@ export function wgslCases(): WgslCase[] {
     "math/smoothStep",
     "math/atan2",
     "math/log10",
+    "math/asinh",
+    "math/acosh",
+    "math/atanh",
+    "math/expm1",
+    "math/log1p",
+    "math/hypot",
   ]) {
     const scalar = cases.find((c) => c.name === name)!;
     const arity = Object.keys(scalar.rows[0]!).length;

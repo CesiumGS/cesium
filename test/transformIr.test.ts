@@ -403,9 +403,9 @@ describe("refusals", () => {
     ],
     ["string", "(p, params) => ['a', p[1], p[2]]", /string literal at 1:\d+/i],
     [
-      "remainder",
-      "(p, params) => [p[0] % 2, p[1], p[2]]",
-      /operator '%' at 1:\d+/i,
+      "bitwise or",
+      "(p, params) => [p[0] | 2, p[1], p[2]]",
+      /operator '\|' at 1:\d+/i,
     ],
     [
       "while loop",

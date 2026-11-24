@@ -258,6 +258,40 @@ export function jvp(
         return mul(ta, op("math/sinh", a));
       case "math/tanh":
         return mul(ta, op("math/sub", k(1, id), op("math/mul", id, id)));
+      case "math/asinh":
+        // da / sqrt(a² + 1)
+        return div(
+          ta,
+          op("math/sqrt", op("math/add", op("math/mul", a, a), k(1, a))),
+        );
+      case "math/acosh":
+        // da / (sqrt(a - 1) sqrt(a + 1)): no cancellation of a² - 1 near 1
+        return div(
+          ta,
+          op(
+            "math/mul",
+            op("math/sqrt", op("math/sub", a, k(1, a))),
+            op("math/sqrt", op("math/add", a, k(1, a))),
+          ),
+        );
+      case "math/atanh":
+        // da / (1 - a²)
+        return div(ta, op("math/sub", k(1, a), op("math/mul", a, a)));
+      case "math/expm1":
+        // da e^a
+        return mul(ta, op("math/exp", a));
+      case "math/log1p":
+        // da / (1 + a)
+        return div(ta, op("math/add", k(1, a), a));
+      case "math/hypot":
+        // (a da + b db) / hypot(a, b)
+        return div(
+          add(
+            ta === null ? null : op("math/mul", a, ta),
+            tc === null ? null : op("math/mul", c, tc),
+          ),
+          id,
+        );
       case "math/atan2": {
         // atan2(y, x): (x dy - y dx) / (x² + y²)
         const r2 = op("math/add", op("math/mul", a, a), op("math/mul", c, c));

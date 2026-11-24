@@ -39,6 +39,15 @@ import { leafOf, numbering, opOf, through } from "./program.ts";
 
 type NodeId = Id;
 
+/** 1 + u (c1 + u (c2 + …)) as text, for the series of atanh: c_k = 1 / (2k + 1). */
+const atanhSeries = (u: string): string => {
+  let text = f32Literal(1 / 15);
+  for (let k = 6; k >= 1; k--) {
+    text = `${f32Literal(1 / (2 * k + 1))} + ${u} * (${text})`;
+  }
+  return `1.0 + ${u} * (${text})`;
+};
+
 /** The float32 helpers the generated residual code calls (names `tg_`); include once per module. */
 export const RESIDUAL_WGSL = `
 // ---- residual helpers: accurate for small arguments ----
@@ -291,6 +300,143 @@ float tg_pow4d(float ac, float da) {
   return da * (ac * ac * ac + ac * ac * av + ac * av * av + av * av * av);
 }
 `;
+
+/**
+ * More float32 helpers (CS-371): the changes of atanh, asinh, acosh, hypot
+ * and `%`. They are part of a module only when its code calls one
+ * (`withMathHelpers`), so a route that uses none keeps its text.
+ */
+export const RESIDUAL_MATH_WGSL = `
+// atanh(t): its series below 1/3, where log's argument would be near 1.
+fn tg_atanh(t: f32) -> f32 {
+  if (abs(t) < 0.333333343) {
+    return t * (${atanhSeries("(t * t)")});
+  }
+  return 0.5 * log((1.0 + t) / (1.0 - t));
+}
+
+// atanh(ac + da) - atanh(ac) = atanh(da / (1 - ac (ac + da))), with om = 1 - ac² from the center.
+fn tg_atanh1(ac: f32, da: f32, om: f32) -> f32 {
+  return tg_atanh(da / (om - ac * da));
+}
+
+// asinh(ac + da) - asinh(ac) = log1p(da (1 + m / (sc + sp)) / ec), with
+// p = ac + da, m = ac + p, sc = sqrt(ac² + 1), sp = sqrt(p² + 1), ec = ac + sc.
+// The sum 1 + m / (sc + sp) cancels where m is negative, so the function's
+// oddness takes that side to the positive one: ec becomes 1 / ec.
+fn tg_asinh1(ac: f32, da: f32, sc: f32, ec: f32) -> f32 {
+  let p = ac + da;
+  let sp = sqrt(1.0 + p * p);
+  let m = ac + p;
+  if (m >= 0.0) {
+    return tg_log1p(da * (1.0 + m / (sc + sp)) / ec);
+  }
+  return -tg_log1p(-da * (1.0 - m / (sc + sp)) * ec);
+}
+
+// acosh(ac + da) - acosh(ac): the same with sc = sqrt((ac - 1)(ac + 1)),
+// sp = sqrt((p - 1)(p + 1)) taken from am1 = ac - 1 and ap1 = ac + 1, and ec = ac + sc.
+fn tg_acosh1(ac: f32, da: f32, sc: f32, ec: f32, am1: f32, ap1: f32) -> f32 {
+  let p = ac + da;
+  let sp = sqrt(max((am1 + da) * (ap1 + da), 0.0));
+  return tg_log1p(da * (1.0 + (ac + p) / (sc + sp)) / ec);
+}
+
+// hypot(ac + da, bc + db) - hc = (da (ac + pa) + db (bc + pb)) / (hc + hypot(pa, pb)).
+fn tg_hypot1(ac: f32, bc: f32, da: f32, db: f32, hc: f32) -> f32 {
+  let pa = ac + da;
+  let pb = bc + db;
+  let den = hc + sqrt(pa * pa + pb * pb);
+  return select(0.0, (da * (ac + pa) + db * (bc + pb)) / den, den > 0.0);
+}
+
+// (ac + da) % (bc + db) - rc, where rc = ac % bc and qc = trunc(ac / bc), both
+// from the center. The wraps taken, k, come from the small remainder
+// rc + da - qc db, not from the large quotient of the two positions.
+fn tg_rem1(rc: f32, qc: f32, bc: f32, da: f32, db: f32) -> f32 {
+  let bp = bc + db;
+  let moved = da - qc * db;
+  let k = trunc(qc + (rc + moved) / bp) - qc;
+  return moved - k * bp;
+}
+`;
+
+/** `RESIDUAL_MATH_WGSL` in GLSL ES 3.00. */
+export const RESIDUAL_MATH_GLSL = `
+// atanh(t): its series below 1/3, where log's argument would be near 1.
+float tg_atanh(float t) {
+  if (abs(t) < 0.333333343) {
+    return t * (${atanhSeries("(t * t)")});
+  }
+  return 0.5 * log((1.0 + t) / (1.0 - t));
+}
+
+// atanh(ac + da) - atanh(ac) = atanh(da / (1 - ac (ac + da))), with om = 1 - ac² from the center.
+float tg_atanh1(float ac, float da, float om) {
+  return tg_atanh(da / (om - ac * da));
+}
+
+// asinh(ac + da) - asinh(ac) = log1p(da (1 + m / (sc + sp)) / ec), with
+// p = ac + da, m = ac + p, sc = sqrt(ac² + 1), sp = sqrt(p² + 1), ec = ac + sc.
+// The sum 1 + m / (sc + sp) cancels where m is negative, so the function's
+// oddness takes that side to the positive one: ec becomes 1 / ec.
+float tg_asinh1(float ac, float da, float sc, float ec) {
+  float p = ac + da;
+  float sp = sqrt(1.0 + p * p);
+  float m = ac + p;
+  if (m >= 0.0) {
+    return tg_log1p(da * (1.0 + m / (sc + sp)) / ec);
+  }
+  return -tg_log1p(-da * (1.0 - m / (sc + sp)) * ec);
+}
+
+// acosh(ac + da) - acosh(ac): the same with sc = sqrt((ac - 1)(ac + 1)),
+// sp = sqrt((p - 1)(p + 1)) taken from am1 = ac - 1 and ap1 = ac + 1, and ec = ac + sc.
+float tg_acosh1(float ac, float da, float sc, float ec, float am1, float ap1) {
+  float p = ac + da;
+  float sp = sqrt(max((am1 + da) * (ap1 + da), 0.0));
+  return tg_log1p(da * (1.0 + (ac + p) / (sc + sp)) / ec);
+}
+
+// hypot(ac + da, bc + db) - hc = (da (ac + pa) + db (bc + pb)) / (hc + hypot(pa, pb)).
+float tg_hypot1(float ac, float bc, float da, float db, float hc) {
+  float pa = ac + da;
+  float pb = bc + db;
+  float den = hc + sqrt(pa * pa + pb * pb);
+  return den > 0.0 ? (da * (ac + pa) + db * (bc + pb)) / den : 0.0;
+}
+
+// (ac + da) % (bc + db) - rc, where rc = ac % bc and qc = trunc(ac / bc), both
+// from the center. The wraps taken, k, come from the small remainder
+// rc + da - qc db, not from the large quotient of the two positions.
+float tg_rem1(float rc, float qc, float bc, float da, float db) {
+  float bp = bc + db;
+  float moved = da - qc * db;
+  float k = trunc(qc + (rc + moved) / bp) - qc;
+  return moved - k * bp;
+}
+`;
+
+const MATH_HELPER_CALL = /\btg_(?:atanh1|asinh1|acosh1|hypot1|rem1)\(/;
+
+/**
+ * `module` with `RESIDUAL_MATH_*` right after its `RESIDUAL_*` library, if the
+ * module calls one of the helpers. GLSL needs a function defined before it
+ * is called, so the helpers follow the library, not the end.
+ */
+export function withMathHelpers(module: string, lang: ShadingLanguage): string {
+  if (!MATH_HELPER_CALL.test(module)) {
+    return module;
+  }
+  const base = lang === "wgsl" ? RESIDUAL_WGSL : RESIDUAL_GLSL;
+  const helpers = lang === "wgsl" ? RESIDUAL_MATH_WGSL : RESIDUAL_MATH_GLSL;
+  const at = module.indexOf(base);
+  if (at < 0) {
+    throw new Error("residual: the module has no residual helper library");
+  }
+  const end = at + base.length;
+  return module.slice(0, end) + helpers + module.slice(end);
+}
 
 /** A shading language the residual rules are spelled in. */
 export type ShadingLanguage = "wgsl" | "glsl";
@@ -764,6 +910,35 @@ export class ResidualPass {
         const sh = cvOf(aux("math/sinh", a!));
         return `tg_sinh(${da}) / (${ch} * (${ch} * tg_cosh(${da}) + ${sh} * tg_sinh(${da})))`;
       }
+      case "math/expm1":
+        // e^(a + d) - e^a = e^a expm1(d)
+        return `${cvOf(aux("math/exp", a!))} * tg_expm1(${da})`;
+      case "math/log1p":
+        // log(1 + a + d) - log(1 + a) = log1p(d / (1 + a))
+        return `tg_log1p(${da} / ${cvOf(aux("math/add", a!, this.ir.const(1)))})`;
+      case "math/atanh": {
+        const om = aux("math/sub", this.ir.const(1), aux("math/mul", a!, a!));
+        return `tg_atanh1(${cvOf(a!)}, ${da}, ${cvOf(om)})`;
+      }
+      case "math/asinh": {
+        const sc = aux(
+          "math/sqrt",
+          aux("math/add", aux("math/mul", a!, a!), this.ir.const(1)),
+        );
+        return `tg_asinh1(${cvOf(a!)}, ${da}, ${cvOf(sc)}, ${cvOf(aux("math/exp", id))})`;
+      }
+      case "math/acosh": {
+        const am1 = aux("math/sub", a!, this.ir.const(1));
+        const ap1 = aux("math/add", a!, this.ir.const(1));
+        const sc = aux("math/sqrt", aux("math/mul", am1, ap1));
+        return `tg_acosh1(${cvOf(a!)}, ${da}, ${cvOf(sc)}, ${cvOf(aux("math/add", a!, sc))}, ${cvOf(am1)}, ${cvOf(ap1)})`;
+      }
+      case "math/hypot":
+        return `tg_hypot1(${cvOf(a!)}, ${cvOf(b!)}, ${zero(da)}, ${zero(db)}, ${cvOf(id)})`;
+      case "math/rem": {
+        const quotient = aux("math/trunc", aux("math/div", a!, b!));
+        return `tg_rem1(${cvOf(id)}, ${cvOf(quotient)}, ${cvOf(b!)}, ${zero(da)}, ${zero(db)})`;
+      }
       case "math/asin":
       case "math/acos": {
         const name = e.op.slice("math/".length);
@@ -783,6 +958,7 @@ export class ResidualPass {
       }
       case "math/floor":
       case "math/ceil":
+      case "math/trunc":
       case "math/sign":
         return `${e.op.slice("math/".length)}(${cvOf(a!)} + ${da}) - ${cvOf(id)}`;
       case "math/fract": {

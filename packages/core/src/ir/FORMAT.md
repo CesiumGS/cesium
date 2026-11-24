@@ -22,7 +22,7 @@ This is the normative interchange form of a Cesium IR program (the overall plan 
 ```
 
 - **`format`:** `cesium-ir/<major>.<minor>`.
-- **`vocabulary`:** the name of the op vocabulary. It is `KHR_interactivity`: its math and type nodes, with its meanings, float64 included.
+- **`vocabulary`:** the name of the op vocabulary. It is `KHR_interactivity`: its math and type nodes, with its meanings, float64 included. `math/expm1`, `math/log1p` and `math/hypot` (CS-371) are not KHR nodes: each has the float64 meaning of its JavaScript `Math` namesake.
 - **`extensions`:** the `cesium/` extension ops the equations use, sorted. Empty in 0.1.
 - **`inputs`:** each has a name, a type (`bool`, `int`, `float`, `float2`, `float3`, `float4`) and a rate (`uniform`, `feature`, `vertex`, `fragment`).
 - **`equations`:** in dependency order. An equation's number is its place in the list. Each has an `op` and a `type`:

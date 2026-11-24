@@ -338,9 +338,9 @@ const ACCEPTED = [
   },
   {
     accepted:
-      "`+ - * / **`, comparisons, `&& || !`, `Math.PI`, and `Math.abs sqrt exp log sin cos tan atan atan2 asin acos sinh cosh tanh floor ceil sign min max pow hypot` among others",
+      "`+ - * / % **`, comparisons, `&& || !`, `Math.PI`, and `Math.abs sqrt exp expm1 log log1p sin cos tan atan atan2 asin acos sinh cosh tanh asinh acosh atanh floor ceil sign min max pow hypot` among others (`%` keeps the sign of the dividend, as in JavaScript)",
     refused:
-      "`%`, bitwise operators, `while`, `break`, `continue`, loops with a data-dependent bound",
+      "Bitwise operators, `while`, `break`, `continue`, loops with a data-dependent bound",
   },
   {
     accepted:
@@ -474,8 +474,8 @@ const FOLLOW_UPS = [
   {
     task: "9: the IR and the built-ins",
     limit:
-      "The IR has no arrays, no data-dependent loops, and no `atanh`, `asinh`, `%` or `expm1`. The lattice, corridor and flatten sources are generated per shape, so a new polygon or lattice is a new pipeline; the ellipsoid foot is five unrolled Newton steps.",
-    fix: "Array parameters (uniforms or storage, so one pipeline serves every polygon of a kind), bounded loops with an early exit (Newton solves become IR, with AD through the implicit-function theorem), and the missing ops. Per family: flatten measured in a gnomonic frame, corridors from C¹ alignments (lines, arcs, clothoids), a `valid` range for each parameter (a bend's inverse needs |θ| < π), and the TM Jacobian from AD.",
+      "The IR has no arrays and no data-dependent loops. The lattice, corridor and flatten sources are generated per shape, so a new polygon or lattice is a new pipeline; the ellipsoid foot is five unrolled Newton steps.",
+    fix: "Array parameters (uniforms or storage, so one pipeline serves every polygon of a kind), bounded loops with an early exit (Newton solves become IR, with AD through the implicit-function theorem), and the missing ops (`asinh`, `acosh`, `atanh`, `expm1`, `log1p`, `%` and `hypot` are in the IR now, each with its float32, df64 and residual forms; CS-371). Per family: flatten measured in a gnomonic frame, corridors from C¹ alignments (lines, arcs, clothoids), a `valid` range for each parameter (a bend's inverse needs |θ| < π), and the TM Jacobian from AD.",
   },
   {
     task: "10: per-view routes without twins",

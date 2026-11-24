@@ -17,6 +17,18 @@
 // - atan2, atan, asin, acos: a float32 atan2 corrected by the angle between
 //   the argument and it (sin and cos of that float32 in df64), 1e-14 absolute.
 // - pow with a variable exponent: exp(b log a), a > 0, 1e-13 relative.
+// - expm1, log1p, atanh, asinh, acosh (CS-371): a series where the argument is
+//   small (|x| below 0.5 for expm1, below 0.25 for log1p, 0.1 for atanh) and
+//   exp, log of the shifted value elsewhere, so a small argument keeps its
+//   relative accuracy: 1e-14 relative. asinh is claimed for |x| below 1e18
+//   (the square is a float32 pair), acosh from 1; outside their domains
+//   they return an indeterminate value, as df_log and df_sqrt do.
+// - hypot: scaled by the larger operand, 1e-14 relative, no overflow of squares.
+// - rem (`%`) and trunc: the quotient's integer part from the df64 quotient,
+//   a - b trunc(a / b). Exact to 1e-14 |a| absolute while |a / b| is below
+//   2^24 (floor keeps the high part only past that); where a / b is within
+//   1e-14 |a / b| of an integer the integer can be one off, which moves the
+//   result by b (the step is where `%` jumps).
 // - floor, comparisons, min, max: exact on (hi, lo).
 // Beyond the ranges (exp of more than 80, an angle of 1e5 radians) results
 // degrade or overflow to inf as float32 does.
@@ -87,6 +99,12 @@ const COS_COEFFICIENTS = series(
 );
 const EXP_COEFFICIENTS = series(15, (k) => inverseFactorial(k));
 const SINH_COEFFICIENTS = series(9, (k) => inverseFactorial(2 * k + 1));
+// expm1(x) = x (1 + x/2 + x²/6 + …): 1/(k + 1)!, truncated at 1e-16 for |x| < 0.5.
+const EXPM1_COEFFICIENTS = series(15, (k) => inverseFactorial(k + 1));
+// log1p(x) = 2 z (1 + z²/3 + z⁴/5 + …) for z = x / (2 + x), |z| < 0.112.
+const LOG1P_COEFFICIENTS = series(9, (k) => 1 / (2 * k + 1));
+// atanh(x) = x (1 + x²/3 + x⁴/5 + …) for |x| < 0.1.
+const ATANH_COEFFICIENTS = series(8, (k) => 1 / (2 * k + 1));
 
 /** The df64 library as WGSL text (functions prefixed `df_`); include once per module. */
 export const DF64_CORE_WGSL = `
@@ -269,6 +287,113 @@ fn df_pow(a: vec2f, b: vec2f) -> vec2f {
 }
 `;
 
+/**
+ * The df64 functions of expm1, log1p, atanh, asinh, acosh, hypot, rem and
+ * trunc (CS-371). They are part of a module only when its code calls one
+ * (`withDf64MathHelpers`), so a route that uses none keeps its text.
+ */
+export const DF64_MATH_WGSL = `
+// trunc a: toward zero, as the high part's floor (see the header).
+fn df_trunc(a: vec2f) -> vec2f {
+  if (a.x < 0.0 || (a.x == 0.0 && a.y < 0.0)) {
+    return -df_floor(-a);
+  }
+  return df_floor(a);
+}
+
+// a % b: a - b trunc(a / b), the sign of a.
+fn df_rem(a: vec2f, b: vec2f) -> vec2f {
+  var q: vec2f = df_trunc(df_div(a, b));
+  return df_sub(a, df_mul(b, q));
+}
+
+// expm1 x: its series where exp(x) - 1 would cancel, exp elsewhere.
+fn df_expm1(x: vec2f) -> vec2f {
+  if (abs(x.x) < 0.5) {
+    var p: vec2f;
+${horner("p", "x", EXPM1_COEFFICIENTS)}
+    return df_mul(p, x);
+  }
+  return df_sub(df_exp(x), vec2f(1.0, 0.0));
+}
+
+// log1p x: with z = x / (2 + x), 2 z (1 + z²/3 + …) where log(1 + x) would
+// cancel (1 + x holds no more bits than x's float32 pair does), log elsewhere.
+fn df_log1p(x: vec2f) -> vec2f {
+  if (x.x > -0.2 && x.x < 0.25) {
+    var z: vec2f = df_div(x, df_addf(x, 2.0));
+    var z2: vec2f = df_sqr(z);
+    var p: vec2f;
+${horner("p", "z2", LOG1P_COEFFICIENTS)}
+    return df_mulf(df_mul(p, z), 2.0);
+  }
+  return df_log(df_addf(x, 1.0));
+}
+
+// atanh x: x (1 + x²/3 + …) below 0.1, else ½ log((1 + x) / (1 - x)).
+fn df_atanh(x: vec2f) -> vec2f {
+  if (abs(x.x) < 0.1) {
+    var x2: vec2f = df_sqr(x);
+    var p: vec2f;
+${horner("p", "x2", ATANH_COEFFICIENTS)}
+    return df_mul(p, x);
+  }
+  return df_mulf(df_log(df_div(df_addf(x, 1.0), df_sub(vec2f(1.0, 0.0), x))), 0.5);
+}
+
+// asinh a = sign(a) log1p(|a| + a² / (1 + sqrt(1 + a²))): every term is positive.
+fn df_asinh(x: vec2f) -> vec2f {
+  if (x.x == 0.0) {
+    return x;
+  }
+  var neg: bool = x.x < 0.0;
+  var a: vec2f = select(x, -x, neg);
+  var a2: vec2f = df_sqr(a);
+  var s: vec2f = df_sqrt(df_addf(a2, 1.0));
+  var r: vec2f = df_log1p(df_add(a, df_div(a2, df_addf(s, 1.0))));
+  return select(r, -r, neg);
+}
+
+// acosh x = log1p(t + sqrt(t (t + 2))) for t = x - 1: exact t, no cancellation.
+fn df_acosh(x: vec2f) -> vec2f {
+  if (x.x < 1.0) {
+    return vec2f(sqrt(x.x - 1.0), 0.0);
+  }
+  var t: vec2f = df_addf(x, -1.0);
+  return df_log1p(df_add(t, df_sqrt(df_mul(t, df_addf(t, 2.0)))));
+}
+
+// hypot(a, b) = M sqrt(1 + (N / M)²), M the larger of |a| and |b|.
+fn df_hypot(a: vec2f, b: vec2f) -> vec2f {
+  var x: vec2f = select(a, -a, a.x < 0.0);
+  var y: vec2f = select(b, -b, b.x < 0.0);
+  var xSmaller: bool = df_lt(x, y);
+  var big: vec2f = select(x, y, xSmaller);
+  var small: vec2f = select(y, x, xSmaller);
+  if (big.x == 0.0) {
+    return vec2f(0.0);
+  }
+  var r: vec2f = df_div(small, big);
+  return df_mul(big, df_sqrt(df_addf(df_sqr(r), 1.0)));
+}
+`;
+
+const DF64_MATH_CALL =
+  /\bdf_(?:expm1|log1p|atanh|asinh|acosh|hypot|rem|trunc)\(/;
+
+/** `module` with `DF64_MATH_WGSL` right after `DF64_WGSL`, if the module calls one of its functions. */
+export function withDf64MathHelpers(module: string): string {
+  if (!DF64_MATH_CALL.test(module)) {
+    return module;
+  }
+  const at = module.indexOf(DF64_WGSL);
+  if (at < 0) {
+    throw new Error("df64: the module has no df64 library");
+  }
+  const end = at + DF64_WGSL.length;
+  return module.slice(0, end) + DF64_MATH_WGSL + module.slice(end);
+}
+
 /** How an emitted program reads its inputs, as WGSL expressions of type vec2f. */
 export interface Df64Inputs {
   pos(axis: number): string;
@@ -418,6 +543,30 @@ export function emitDf64(
         break;
       case "math/log":
         e = `df_log(${A})`;
+        break;
+      case "math/expm1":
+        e = `df_expm1(${A})`;
+        break;
+      case "math/log1p":
+        e = `df_log1p(${A})`;
+        break;
+      case "math/atanh":
+        e = `df_atanh(${A})`;
+        break;
+      case "math/asinh":
+        e = `df_asinh(${A})`;
+        break;
+      case "math/acosh":
+        e = `df_acosh(${A})`;
+        break;
+      case "math/hypot":
+        e = `df_hypot(${A}, ${B})`;
+        break;
+      case "math/rem":
+        e = `df_rem(${A}, ${B})`;
+        break;
+      case "math/trunc":
+        e = `df_trunc(${A})`;
         break;
       case "math/atan":
         e = `df_atan2(${A}, vec2f(1.0, 0.0))`;

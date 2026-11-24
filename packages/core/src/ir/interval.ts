@@ -233,6 +233,17 @@ function rem(a: Interval, b: Interval): Interval {
   );
 }
 
+/** hypot over |a| and |b|: increasing in each, so the corners (0 where an interval holds 0). */
+function hypot(a: Interval, b: Interval): Interval {
+  if (Number.isNaN(a.lo) || Number.isNaN(b.lo)) {
+    return NOTHING;
+  }
+  const away = (x: Interval) =>
+    x.lo <= 0 && x.hi >= 0 ? 0 : Math.min(Math.abs(x.lo), Math.abs(x.hi));
+  const far = (x: Interval) => Math.max(Math.abs(x.lo), Math.abs(x.hi));
+  return iv(Math.hypot(away(a), away(b)), Math.hypot(far(a), far(b)));
+}
+
 /** One lane of a componentwise op (unary, binary, ternary, compare, logic). */
 function lane(op: string, a: Interval, b: Interval, c: Interval): Interval {
   switch (op) {
@@ -277,6 +288,24 @@ function lane(op: string, a: Interval, b: Interval, c: Interval): Interval {
       return monotone(Math.sinh, a);
     case "math/tanh":
       return monotone(Math.tanh, a);
+    case "math/asinh":
+      return monotone(Math.asinh, a);
+    case "math/acosh":
+      return a.hi < 1
+        ? NOTHING
+        : monotone(Math.acosh, iv(Math.max(a.lo, 1), a.hi));
+    case "math/atanh":
+      return a.lo > 1 || a.hi < -1
+        ? NOTHING
+        : monotone(Math.atanh, iv(Math.max(a.lo, -1), Math.min(a.hi, 1)));
+    case "math/expm1":
+      return monotone(Math.expm1, a);
+    case "math/log1p":
+      return a.hi < -1
+        ? NOTHING
+        : monotone(Math.log1p, iv(Math.max(a.lo, -1), a.hi));
+    case "math/hypot":
+      return hypot(a, b);
     case "math/cosh":
       return a.lo >= 0
         ? monotone(Math.cosh, a)

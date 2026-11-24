@@ -35,6 +35,7 @@
 // a trailing comment and in `sourceMap`, as in WGSL.
 
 import { OPS } from "./ops.ts";
+import { PRECISE_OPS, spellPrecise } from "./precise.ts";
 import {
   width,
   type Eqn,
@@ -194,6 +195,13 @@ function rhs(e: Eqn, a: readonly string[], argTypes: readonly Type[]): string {
     return builtin === "atan" && a.length === 2
       ? `atan(${a[0]}, ${a[1]})`
       : `${builtin}(${a.join(", ")})`;
+  }
+  // asinh, acosh, atanh, expm1, log1p and hypot: `precise.ts`'s float32 forms.
+  if (PRECISE_OPS.has(e.op)) {
+    return spellPrecise(e.op, a, {
+      k,
+      pick: (no, yes, x, y) => pick(no, yes, less(x, y)),
+    });
   }
   switch (e.op) {
     case "math/neg":

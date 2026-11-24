@@ -68,6 +68,15 @@ export const OPS: Readonly<Record<string, OpDef>> = {
   "math/sinh": u(Math.sinh),
   "math/cosh": u(Math.cosh),
   "math/tanh": u(Math.tanh),
+  // CS-371: the inverse hyperbolics, and the two that keep small arguments.
+  // Domains: acosh [1, ∞), atanh (-1, 1) with ±∞ at ±1, log1p [-1, ∞) with
+  // -∞ at -1; outside them NaN. asinh, atanh, expm1 and log1p keep the sign
+  // of zero.
+  "math/asinh": u(Math.asinh),
+  "math/acosh": u(Math.acosh),
+  "math/atanh": u(Math.atanh),
+  "math/expm1": u(Math.expm1),
+  "math/log1p": u(Math.log1p),
   "math/add": b((a, x) => a + x),
   "math/sub": b((a, x) => a - x),
   "math/mul": b((a, x) => a * x),
@@ -78,6 +87,9 @@ export const OPS: Readonly<Record<string, OpDef>> = {
   "math/max": b(Math.max),
   "math/pow": b(Math.pow),
   "math/atan2": b(Math.atan2),
+  // sqrt(a² + b²) with no overflow or underflow of the squares; ±∞ wins over
+  // NaN, as IEEE 754's hypot; zeros give +0. Math.hypot is within a few ulps.
+  "math/hypot": b(Math.hypot),
   // min(max(a, min(b, c)), max(b, c)): reversed bounds are allowed.
   "math/clamp": {
     kind: "ternary",
@@ -135,6 +147,7 @@ export const COMMUTATIVE: ReadonlySet<string> = new Set([
   "math/and",
   "math/or",
   "math/dot",
+  "math/hypot",
 ]);
 
 /** The result type of `op` on `args`, or an error naming what's wrong. */
