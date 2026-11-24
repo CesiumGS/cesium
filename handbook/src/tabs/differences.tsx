@@ -5,12 +5,12 @@ const CONCEPTS = [
   {
     topic: "Graphics API",
     old: "WebGL 2",
-    next: "Core WebGPU only. No WebGL fallback and no compatibility mode.",
+    next: "WebGPU first; a WebGL 2 renderer is planned, with its seam built. Nothing draws on WebGL 2 yet. No compatibility mode.",
   },
   {
     topic: "Top-level objects",
     old: "Viewer and Scene, one WebGL context per viewer",
-    next: "Engine (one GPU device), World (content), View (camera and target). Viewer exists on top, in widgets.",
+    next: "Engine (one GPU device), World (content), View (camera and target). Viewer exists on top, in the ui package (@cesium/next/ui).",
   },
   {
     topic: "Several views",
@@ -189,8 +189,8 @@ const BACKPORTS = [
 export function Differences() {
   return (
     <Page
+      tab="differences"
       title="Differences from 1.x"
-      status="current"
       lede={
         <>
           2.0 shares no runtime code with 1.x, and its API breaks on purpose.

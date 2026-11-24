@@ -98,8 +98,7 @@ export const API_ROWS: readonly ApiRow[] = [
       "Emitter",
     ],
     status: "changed",
-    note: "`new Viewer(el)` becomes `await Viewer.create(el)`, because the device is asynchronous, and the options differ.",
-    inFlight: "The import path is becoming `@cesium/next/widgets`.",
+    note: "`new Viewer(el)` becomes `await Viewer.create(el)`, because the device is asynchronous, and the options differ. The Viewer and the controls come from `@cesium/next/ui`.",
     snippet: "viewer",
   },
   {
@@ -889,7 +888,7 @@ export const API_ROWS: readonly ApiRow[] = [
     nextLabel: "WebGPU's own state, inside the engine",
     status: "absent",
     gap: "design",
-    note: "These describe WebGL render state. 2.0 is core WebGPU only, with no WebGL fallback.",
+    note: "These describe WebGL render state. 2.0 is WebGPU first, and nothing draws on WebGL 2 yet; a WebGL 2 renderer is planned, with its seam built.",
     source: NON_GOALS,
   },
   {
@@ -1168,7 +1167,7 @@ export const API_ROWS: readonly ApiRow[] = [
       "crs:BetterCandidate",
     ],
     status: "changed",
-    note: "Snapping is a replaceable service in `/proj`: a client answer from retained geometry first, refined by a server's if one is set.",
+    note: "Snapping is a replaceable service in `/crs`: a client answer from retained geometry first, refined by a server's if one is set.",
   },
   {
     group: "picking",
@@ -2152,7 +2151,6 @@ export const API_ROWS: readonly ApiRow[] = [
     ],
     status: "changed",
     note: "One set of time controls replaces the two widgets, turned on with `timeControls` or `attachTimeControls`.",
-    inFlight: "The import path is becoming `@cesium/next/widgets`.",
   },
   {
     group: "widgets",
@@ -2179,7 +2177,6 @@ export const API_ROWS: readonly ApiRow[] = [
     ],
     status: "changed",
     note: "One inspector replaces these, with a different layout and what it shows.",
-    inFlight: "The import path is becoming `@cesium/next/widgets`.",
   },
   {
     group: "widgets",
@@ -2188,7 +2185,6 @@ export const API_ROWS: readonly ApiRow[] = [
     supporting: ["ui:CreditSource", "ui:CreditsHandle", "Attribution"],
     status: "changed",
     note: "Credits show through `attachCredits` or the `credits` option, drawn from each source's attributions. A tileset carries its own (`Tileset3D.attributions`), and the Viewer credits every tileset with an item some view shows, however it was added.",
-    inFlight: "The import path is becoming `@cesium/next/widgets`.",
   },
   {
     group: "widgets",

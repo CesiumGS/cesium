@@ -385,8 +385,8 @@ export function Compare() {
   ];
   return (
     <Page
+      tab="compare"
       title="1.x to 2.0 API"
-      status="current"
       lede={
         <>
           Code written against CesiumJS {data.oneX.version} won't run on 2.0
@@ -534,8 +534,8 @@ export function Compare() {
         <Written
           from={
             <>
-              the code under <C>src/</C> and <C>widgets/</C>, 1.x's source, and
-              the plans each row cites
+              the code under <C>packages/*/src/</C> (the seven packages), 1.x's
+              source, and the plans each row cites
             </>
           }
           on="2026-11-12"
