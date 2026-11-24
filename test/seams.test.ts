@@ -1445,6 +1445,8 @@ describe("the content-source seam reads outside-keyed records through own()", ()
       "8: out[name]",
       "9: samples.values![name]",
     ]);
+  });
+});
 
 describe("render features from outside the engine", () => {
   // Where a module outside the engine lives: the examples, the other
