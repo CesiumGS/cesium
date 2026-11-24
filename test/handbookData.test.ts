@@ -436,6 +436,7 @@ it("reads pinned runs from the results store with a verdict and no values", () =
           id,
           date: "2026-11-20T10:00:00.000Z",
           purpose: "dev",
+          note: "a free-text note that names a private thing",
           machine: "a-private-machine",
           hardware: "A private GPU",
           browser: "A browser 1.2.3",
@@ -466,6 +467,9 @@ it("reads pinned runs from the results store with a verdict and no values", () =
         pins: {
           "2026-11-20T10-00-00-000Z-m": { pinned: "2026-11-22T08:00:00.000Z" },
           "2026-11-19T10-00-00-000Z-m": { pinned: "2026-11-22T08:00:00.000Z" },
+          "../2026-11-20T10-00-00-000Z-m": {
+            pinned: "2026-11-22T08:00:00.000Z",
+          },
         },
       }),
     );
@@ -482,7 +486,9 @@ it("reads pinned runs from the results store with a verdict and no values", () =
     expect(runs[1]!.date).toBeNull();
     expect(runs[1]!.verdict).toMatch(/not in this machine/);
     // Nothing that carries a machine's details or a measured value.
-    expect(JSON.stringify(runs)).not.toMatch(/private|browser|0\.31|geomean/i);
+    expect(JSON.stringify(runs)).not.toMatch(
+      /private|browser|0\.31|geomean|free-text|"purpose"|"why"/i,
+    );
     expect(
       readPinnedRuns({ env: { BENCH_RESULTS: join(dir, "none") } }),
     ).toEqual([]);
@@ -550,4 +556,38 @@ it("names only paths that exist in the packages, and no old ones", () => {
   }
   expect(missing).toEqual([]);
   expect(old).toEqual([]);
+});
+
+it("keeps the figures that have no run ID off the tabs", () => {
+  // A narrow guard, by design. A general one (any number with ms, MB or %)
+  // would fail on the design budgets and limits the tabs state, and on every
+  // spike's timings, which tabHeaders marks with `figures`. So this lists the
+  // headline figures the review found uncited (CS-1027's fix round); add a
+  // line when one is found. The figures from the history notes belong in
+  // docs/history/, and the tabs say so in words.
+  const uncited = [
+    /73% lower|26% lower|56% lower/,
+    /21\.4 ms of CPU|30,140 API calls/,
+    /at most 0\.2 ms and 34 API calls/,
+    /250 to 400 ms/,
+    /8\.5 MB against 2\.1 MB/,
+    /23\.0 s against 35\.8 s/,
+    /0\.008\s+against 1\.x/,
+    /11\.9 ms of CPU|2\.3 ms of CPU for 250,000/,
+  ];
+  const found: string[] = [];
+  for (const file of globSync("handbook/src/**/*.{ts,tsx}")) {
+    const text = readFileSync(file, "utf8").replace(/\s+/g, " ");
+    for (const pattern of uncited) {
+      if (pattern.test(text)) {
+        found.push(`${file}: ${pattern}`);
+      }
+    }
+  }
+  expect(found).toEqual([]);
+  // And the tabs whose measured numbers are spike or note figures say so.
+  const tabs = readTabHeaders();
+  for (const id of ["breps", "tessellation", "rendering", "clipping"]) {
+    expect(tabs[id]!.figures, id).toBe("spikes");
+  }
 });

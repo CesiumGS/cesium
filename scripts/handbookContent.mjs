@@ -148,6 +148,10 @@ export function readPinnedRuns({ env = process.env } = {}) {
   }
   const runs = [];
   for (const [id, pinned] of readPins(directory)) {
+    // A key becomes a file name: never one that leaves the store.
+    if (id.includes("/") || id.includes("\\") || id.includes("..")) {
+      continue;
+    }
     const file = join(directory, `${id}.summary.json`);
     let summary;
     try {
@@ -157,13 +161,11 @@ export function readPinnedRuns({ env = process.env } = {}) {
         id,
         date: null,
         pinned: pinned ? String(pinned).slice(0, 10) : null,
-        purpose: null,
         baseline: null,
         candidate: null,
         valid: 0,
         invalid: 0,
         verdict: "This run's summary is not in this machine's results store",
-        why: null,
       });
       continue;
     }
@@ -171,13 +173,11 @@ export function readPinnedRuns({ env = process.env } = {}) {
       id,
       date: String(summary.date).slice(0, 10),
       pinned: pinned ? String(pinned).slice(0, 10) : null,
-      purpose: summary.purpose,
       baseline: summary.baseline,
       candidate: summary.candidate,
       valid: summary.validity?.valid ?? 0,
       invalid: summary.validity?.invalid ?? 0,
       verdict: verdictWords(summary.scorecard),
-      why: summary.note ?? null,
     });
   }
   // Newest first; a pin whose run isn't in this store goes last.
@@ -192,7 +192,11 @@ export function readPinnedRuns({ env = process.env } = {}) {
  * when you move a path in it. `pathsMoved` is the day a tab's files changed
  * only to follow a move of the code (CS-835's seven packages), with the paths
  * checked by test/handbookData.test.ts: drift ignores changes up to that day,
- * and the tab says so. 2026-11-22 is the day of the review that read those
+ * and the tab says so. `figures` says what kind of source a tab's measured
+ * numbers have when none is a run in `bench/results` or Dyno's store: "spikes"
+ * (timings from spike pages, plan notes and design notes, on the machines they name) or
+ * "observations" (noise and timings the team saw while building the tool). The
+ * tab says so under its status. 2026-11-22 is the day of the review that read those
  * tabs against the code.
  */
 export const TAB_HEADERS = {
@@ -237,6 +241,7 @@ export const TAB_HEADERS = {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["transformGraph.tsx"],
   },
   georeferencing: {
@@ -249,12 +254,14 @@ export const TAB_HEADERS = {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["precision.tsx"],
   },
   clipping: {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["clipping.tsx"],
   },
   scene: {
@@ -267,12 +274,14 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["breps.tsx"],
   },
   tessellation: {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["tessellation.tsx"],
   },
   vector: {
@@ -285,17 +294,20 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["rendering.tsx", "../pipeline.ts"],
   },
   shading: {
     status: "sketch",
     checked: "2026-11-23",
+    figures: "spikes",
     files: ["shading.tsx"],
   },
   shadows: {
     status: "current",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["shadows.tsx"],
   },
   cameras: {
@@ -313,6 +325,7 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["selection.tsx"],
   },
   ion: {
@@ -328,6 +341,7 @@ export const TAB_HEADERS = {
   dyno: {
     status: "current",
     checked: "2026-11-23",
+    figures: "observations",
     files: ["dyno.tsx"],
   },
   browsers: {
@@ -339,6 +353,7 @@ export const TAB_HEADERS = {
     status: "sketch",
     checked: "2026-11-22",
     pathsMoved: "2026-11-23",
+    figures: "spikes",
     files: ["specs.tsx"],
   },
 };
@@ -386,6 +401,7 @@ export function readTabHeaders(root = repoRoot, today = new Date()) {
       status: header.status,
       checked: header.checked,
       pathsMoved: header.pathsMoved ?? null,
+      figures: header.figures ?? null,
       drift:
         changed > [header.checked, header.pathsMoved ?? ""].sort().pop()
           ? changed

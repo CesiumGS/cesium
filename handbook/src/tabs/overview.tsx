@@ -46,7 +46,7 @@ const MILESTONES: { work: string; what: string; state: ReactNode }[] = [
   },
   {
     work: "Frames plans 1 to 4b",
-    what: "Time and ephemerides, the frame tree, measurement, engineering coordinates over PROJ, tileset placement",
+    what: "Time and ephemerides, the reference frame tree, measurement, engineering coordinates over PROJ, tileset placement",
     state: "Built",
   },
   {
@@ -57,8 +57,13 @@ const MILESTONES: { work: string; what: string; state: ReactNode }[] = [
   {
     work: "Plan 5b",
     what: "The frames library: two-vector reference frames, rig presets, piecewise reference frames, accuracy composed beyond first order, rays through the reference frames, bulk work, and a time formatter",
-    state:
-      "Built, except what CS-239 and CS-240 carry forward. Each task is checked against the code under the table",
+    state: (
+      <>
+        Built, except what CS-239 and CS-240 carry forward. Each task is checked
+        against the code under the table.
+        <ProjectList ids={["CS-189"]} />
+      </>
+    ),
   },
   {
     work: "The transform graph",
@@ -190,7 +195,7 @@ const PLAN_5B: { task: string; state: ReactNode; where: ReactNode }[] = [
     ),
   },
   {
-    task: "7. Rays through the frame tree, body and impostor targets",
+    task: "7. Rays through the reference frame tree, body and impostor targets",
     state: (
       <>
         Built. A standing query taking its revision from the resolver's routes

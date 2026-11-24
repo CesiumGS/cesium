@@ -206,13 +206,14 @@ export function Architecture() {
         <p>
           The entry points above re-export seven packages, which 2.0's code
           moved into (CS-835): <C>core</C>, <C>time</C>, <C>frames</C>,{" "}
-          <C>crs</C>, <C>measure</C>, <C>ui</C> and the umbrella, <C>cesium</C>.
-          They are released together at one version, with Changesets (CS-888),
-          and built with pnpm (CS-1091). A host can install a packed pre-release
-          build at a named commit (CS-938). Their names are under review with
-          the public API review (the design note docs/design/package-map.md).
-          There are three kinds of package, and one rule between them: a
-          capability package never depends on an adapter.
+          <C>crs</C>, <C>measure</C>, <C>ui</C> and the umbrella,{" "}
+          <C>@cesium/next</C> (the folder <C>packages/cesium</C>). They are
+          released together at one version, with Changesets (CS-888), and built
+          with pnpm (CS-1091). A host can install a packed pre-release build at
+          a named commit (CS-938). Their names are under review with the public
+          API review (the design note docs/design/package-map.md). There are
+          three kinds of package, and one rule between them: a capability
+          package never depends on an adapter.
         </p>
         <DataTable
           label="Kinds of package"

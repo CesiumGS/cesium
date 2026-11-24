@@ -20,7 +20,7 @@
 //   bench     bench/results (`node bench/run.mjs`, or BENCH_RESULTS_DIR) and
 //             handbook/baselines
 //   projects, pinnedRuns, tabs
-//             work/, the runs tagged `pinned` in Dyno's results store, and
+//             work/, the runs pinned in Dyno's results store, and
 //             each tab's status, checked date and drift, from
 //             scripts/handbookContent.mjs (a plain module, so Dyno's Docs page
 //             can call it too)
@@ -715,6 +715,7 @@ const selectionParity = (a) => {
     : {
         selection: {
           lastDate: a.suites.selection.lastDate,
+          lastRun: a.suites.selection.lastRun,
           comparisons: rows.length,
           tilesets: new Set(rows.map((row) => row.tileset)).size,
           exact: rows.filter((row) => row.jaccard === 1).length,

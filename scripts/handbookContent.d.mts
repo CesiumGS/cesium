@@ -13,18 +13,17 @@ export interface PinnedRun {
   id: string;
   date: string | null;
   pinned: string | null;
-  purpose: string | null;
   baseline: string | null;
   candidate: string | null;
   valid: number;
   invalid: number;
   verdict: string;
-  why: string | null;
 }
 export interface TabHeader {
   status: "current" | "sketch" | "stub";
   checked: string;
   pathsMoved: string | null;
+  figures: "spikes" | "observations" | null;
   drift: string | null;
 }
 export function frontMatter(text: string): Record<string, string | string[]>;
@@ -44,6 +43,7 @@ export const TAB_HEADERS: Record<
     status: "current" | "sketch" | "stub";
     checked: string;
     pathsMoved?: string;
+    figures?: "spikes" | "observations";
     files: string[];
   }
 >;

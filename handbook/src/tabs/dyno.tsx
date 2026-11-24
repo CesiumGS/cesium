@@ -1134,7 +1134,7 @@ export function Dyno() {
           </li>
           <li>
             <strong>Geometry.</strong> Draws, whole triangles, points and
-            segments, by kind, with rays cast per frame, the draws and triangles
+            segments, by kind, with rays cast per tick, the draws and triangles
             that occlusion culling hid, and a count of GPU calls, copies,
             created resources and mapAsync calls by label.
           </li>

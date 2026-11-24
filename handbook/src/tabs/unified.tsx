@@ -135,7 +135,7 @@ const SUBSYSTEMS: Subsystem[] = [
     seam: (
       <>
         Passes declare the textures they read and write; a view&apos;s graph is
-        built once and executed every frame. It reads the world&apos;s records
+        built once and executed every tick. It reads the world&apos;s records
         and tables, and writes the target.
       </>
     ),
@@ -517,9 +517,9 @@ export function Unified() {
           holds worlds, views and the transform graph, a renderer that draws
           what the scene recorded, and the GPU layer under it. Content reaches
           the scene through two small interfaces, the scene writes draw records
-          the renderer reads, and every frame runs the same path from the clock
-          to the picks. Below are the tiers, that frame, the subsystems that
-          live in them, and the few mechanisms every use is built from.
+          the renderer reads, and every tick runs the same path from the clock
+          to the picks. Below are the tiers, that tick, the subsystems that live
+          in them, and the few mechanisms every use is built from.
         </>
       }
     >
@@ -550,7 +550,7 @@ export function Unified() {
           </li>
           <li>
             <C>TilesetHost</C> is what streaming reads of the engine: the
-            request scheduler, the tilesets, the upload budget per frame, glTF
+            request scheduler, the tilesets, the upload budget per tick, glTF
             loading and model upload, and <C>wake()</C>. An <C>Engine</C> is one
             as it is.
           </li>
@@ -569,7 +569,7 @@ export function Unified() {
           <li>
             <C>Engine</C> owns the loop, the worlds and views, the camera layer
             (<C>CameraLayer</C>), <C>Engine.queries</C> and the tilesets, and
-            decides each tick which views need a frame.
+            decides each tick which views need a tick of drawing.
           </li>
           <li>
             <C>World</C> is content shared by any number of views: geometry
@@ -621,15 +621,15 @@ export function Unified() {
         />
       </Section>
 
-      <Section title="A frame, end to end">
+      <Section title="A tick, end to end">
         <p>
           One pass of <C>Engine</C>&apos;s loop, in this order whatever woke it.
-          On demand, the loop sleeps after step 6 when no view needs a frame;
+          On demand, the loop sleeps after step 6 when no view needs drawing;
           steps 7 to 9 are per drawn view.
         </p>
-        <Figure caption="One frame, from the clock to the picks. Steps 1 to 6 run once for the engine; 7 to 9 for each view that is drawn.">
+        <Figure caption="One tick, from the clock to the picks. Steps 1 to 6 run once for the engine; 7 to 9 for each view that is drawn.">
           <Flow
-            label="One frame, end to end"
+            label="One tick, end to end"
             steps={[
               {
                 title: "Clock and tick listeners",
@@ -656,7 +656,7 @@ export function Unified() {
                   <>
                     Each view&apos;s fingerprint (target size, viewport, camera,
                     exposure, lighting, world, anchors) is compared with its
-                    last frame. After selection, a view whose world changed what
+                    last tick. After selection, a view whose world changed what
                     it shows is added.
                   </>
                 ),
@@ -667,8 +667,8 @@ export function Unified() {
                   <>
                     <C>updateTilesets</C> runs the selection of each due
                     tileset, streaming and the globe, for its world&apos;s
-                    views, starting with a different one each frame, and
-                    requests and uploads within a shared budget.
+                    views, starting with a different one each tick, and requests
+                    and uploads within a shared budget.
                   </>
                 ),
               },
@@ -735,7 +735,7 @@ export function Unified() {
                   <>
                     The encoder is submitted once. A pick pass writes ids and
                     depth; the pick answers, the depth range for the next
-                    frame&apos;s cascades and the HDR readback map
+                    tick&apos;s cascades and the HDR readback map
                     asynchronously.
                   </>
                 ),
@@ -746,7 +746,7 @@ export function Unified() {
                   <>
                     The after-tick listeners run. A <C>CapScheduler</C> given
                     the engine is one: it rebuilds moved clips&apos; caps within
-                    its own budget and wakes the loop, so a cap lands a frame
+                    its own budget and wakes the loop, so a cap lands a tick
                     later.
                   </>
                 ),
@@ -791,10 +791,10 @@ export function Unified() {
       <Section title="The vision: engine and applications">
         <Note title="How far it goes">
           <p>
-            The tiers, frame and subsystems above are the code today. The rest
-            of this tab is a vision, from the overall plan&apos;s sections
-            13.26, 13.33, 13.34 and 13.37. Each block says whether it is built,
-            partly built or planned. The{" "}
+            The tiers, tick and subsystems above are the code today. The rest of
+            this tab is a vision, from the overall plan&apos;s sections 13.26,
+            13.33, 13.34 and 13.37. Each block says whether it is built, partly
+            built or planned. The{" "}
             <a href="#/architecture">System architecture tab</a> shows the
             modules as they are.
           </p>

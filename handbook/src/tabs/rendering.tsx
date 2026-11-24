@@ -500,7 +500,7 @@ export function Rendering() {
           from={
             <>
               each <C>graph.addPass</C> and <C>graph.createTexture</C> under{" "}
-              <C>src/</C>
+              <C>packages/core/src/</C>
             </>
           }
         />
