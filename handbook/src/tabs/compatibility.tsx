@@ -8,6 +8,7 @@ import {
   Generated,
   Note,
   Page,
+  ProjectState,
   Section,
   Sources,
   Written,
@@ -150,8 +151,8 @@ const LIMITS = [
 export function Compatibility() {
   return (
     <Page
+      tab="browsers"
       title="Browser compatibility"
-      status="current"
       lede={
         <>
           The engine needs core WebGPU. Between 7% and 18% of browsers lack it,
@@ -284,7 +285,7 @@ export function Compatibility() {
             reads, with no period stated. Neither is a number to quote alone.
           </p>
         </Note>
-        <h3>What a WebGL 2 renderer would need of those browsers</h3>
+        <h3>What the WebGL 2 renderer needs of those browsers</h3>
         <p>
           The research note behind the WebGL 2 plan (CS-43, reviewed and
           accepted by the owner) sets a floor and names no browser list. The
@@ -305,12 +306,17 @@ export function Compatibility() {
           The plan orders the renderer's later steps by this: FXAA, clips, the
           depth-range readback, shadows, ambient occlusion, 16-bit moments, and
           32-bit moments only where <C>EXT_float_blend</C> exists. Browser
-          sniffing decides nothing. The renderer is planned and nothing of it is
-          built.
+          sniffing decides nothing. The graphics API is WebGPU first: a WebGL 2
+          renderer is planned, with its seam built. <ProjectState id="CS-9" />.
+          What is built is the renderer seam, the probe that reads the
+          device&apos;s facts, the <C>renderer</C> option of the engine and an
+          empty WebGL 2 device (CS-33 to CS-35, in{" "}
+          <C>packages/core/src/webgl2/</C>), which clears each view and draws
+          nothing else yet. The first draws are CS-36.
         </p>
         <Written
-          from="docs/superpowers/plans/2026-11-13-webgl2-r1-browser-reach.md and the WebGL 2 renderer plan"
-          on="2026-11-13"
+          from="docs/superpowers/plans/2026-11-13-webgl2-r1-browser-reach.md, the WebGL 2 renderer plan, and the code under packages/core/src/webgl2 (checked 2026-11-23)"
+          on="2026-11-23"
         />
       </Section>
 

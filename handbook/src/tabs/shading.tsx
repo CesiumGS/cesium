@@ -8,6 +8,7 @@ import {
   Flow,
   Generated,
   Page,
+  ProjectState,
   Section,
   Sources,
   Written,
@@ -57,8 +58,8 @@ export function Shading() {
   ];
   return (
     <Page
+      tab="shading"
       title="Shading and linker"
-      status="sketch"
       lede={
         <>
           Slang is the one source of engine shaders, and WGSL is generated from
@@ -92,8 +93,8 @@ export function Shading() {
               title: "Compile",
               body: (
                 <>
-                  <C>slangc</C> turns <C>src/**/*.slang</C> into WGSL and
-                  reflection JSON, checked in under <C>generated/</C>.
+                  <C>slangc</C> turns <C>packages/core/src/**/*.slang</C> into
+                  WGSL and reflection JSON, checked in under <C>generated/</C>.
                 </>
               ),
             },
@@ -279,8 +280,8 @@ export function Shading() {
         <Written
           from={
             <>
-              <C>src/scene/styleExpression.ts</C>, <C>FeatureStyle.ts</C>,{" "}
-              <C>CustomShader.ts</C> and <C>slang.ts</C>
+              <C>packages/core/src/scene/styleExpression.ts</C>,{" "}
+              <C>FeatureStyle.ts</C>, <C>CustomShader.ts</C> and <C>slang.ts</C>
             </>
           }
           on="2026-11-08"
@@ -355,8 +356,9 @@ export function Shading() {
         <Written
           from={
             <>
-              <C>src/globe/Globe.ts</C>, <C>src/scene/CustomShader.ts</C> and{" "}
-              <C>src/scene/world/clips.ts</C>
+              <C>packages/core/src/globe/Globe.ts</C>,{" "}
+              <C>packages/core/src/scene/CustomShader.ts</C> and{" "}
+              <C>packages/core/src/scene/world/clips.ts</C>
             </>
           }
           on="2026-11-12"
@@ -382,20 +384,24 @@ export function Shading() {
         />
       </Section>
 
-      <Section title="Planned: one core IR for what users write">
+      <Section title="One core IR for what users write: first slices built">
         <p>
           A WGSL string can't reach a CPU evaluator or a second renderer, so the
           plan is not to make WGSL the contract. Users write styles, transforms,
           materials and functions in a front-end language, and each lowers into
           one small intermediate form, the core IR, working name{" "}
           <C>cesium-ir</C>. This is decided, and its implementation plan is
-          reviewed (owner, 2026-11-13): CS-48 to CS-63, then gaps for noise,
-          textures and samplers, matrices, screen-space derivatives, general
-          bounded loops and structs, in that order. The plan's WGSL front end
-          goes through our own build of naga (Rust, in development and CI only),
-          and vendor extensions of the graph JSON take the <C>BENTLEY_</C>{" "}
-          prefix. The spikes are built, and the engine's style compiler and
-          transform code do not use it yet.
+          reviewed (owner, 2026-11-13). <ProjectState id="CS-10" />.{" "}
+          <strong>Built</strong> (<C>packages/core/src/ir/</C>): the core, the
+          JSON form, the passes, and the WGSL and GLSL ES emitters, and the
+          transform graph&apos;s code (<C>packages/core/src/transform/</C>)
+          compiles through it, loaded on demand so a default view starts without
+          it (CS-53, CS-54, CS-794). <strong>Planned:</strong> the engine&apos;s
+          style compiler on it, the front ends, and gaps for noise, textures and
+          samplers, matrices, screen-space derivatives, general bounded loops
+          and structs, in that order. The plan&apos;s WGSL front end goes
+          through our own build of naga (Rust, in development and CI only), and
+          vendor extensions of the graph JSON take the <C>BENTLEY_</C> prefix.
         </p>
         <ul>
           <li>
@@ -429,8 +435,10 @@ export function Shading() {
             versioned JSON, <C>cesium-ir/&lt;major&gt;.&lt;minor&gt;</C>, is
             normative, with a lossless writer and reader for the spec&apos;s own
             graph JSON. WGSL is a front end through naga, loaded lazily, and
-            what the IR can&apos;t express is refused with a diagnostic. Not
-            built in the engine yet.
+            what the IR can&apos;t express is refused with a diagnostic. The
+            JSON form is experimental at <C>cesium-ir/0.x</C> (CS-837): any 0.x
+            release may change it, and nothing outside the engine should write
+            it yet.
           </li>
           <li>
             <strong>Compared and set aside.</strong> ONNX's graph format (
@@ -457,20 +465,20 @@ export function Shading() {
           </li>
         </ul>
         <Written
-          from="the overall plan, sections 13.41 and 13.42, and the spikes in spikes/core-ir"
-          on="2026-11-13"
+          from="the overall plan, sections 13.41 and 13.42, the spikes in spikes/core-ir, and the code under packages/core/src/ir and packages/core/src/transform (checked 2026-11-23)"
+          on="2026-11-23"
         />
         <Sources ids={["khrInteractivity", "onnxReleases", "naga"]} />
       </Section>
 
-      <Section title="Planned: live MaterialX graph editing">
+      <Section title="Live MaterialX graph editing: planned">
         <p>
-          A gallery example, reviewed and not built (CS-11). A MaterialX graph
-          is edited live on a lookdev stage, in four city places and seven
-          terrain places. Value edits are instant, because literals are
-          uniforms. Rewiring recompiles in the background as a cancelable job
-          while the last good material stays on screen. MaterialX stays at the
-          edge, in <C>packages/next/materialx/</C>, which the engine never
+          A gallery example, reviewed (CS-11: <ProjectState id="CS-11" />
+          ). A MaterialX graph is edited live on a lookdev stage, in four city
+          places and seven terrain places. Value edits are instant, because
+          literals are uniforms. Rewiring recompiles in the background as a
+          cancelable job while the last good material stays on screen. MaterialX
+          stays at the edge, in a folder of its own, which the engine never
           imports. At review there is no emitter of its own before the IR: the
           lowering is Cesium IR's CS-63, noise comes first among the IR's gaps,
           and the example reads MaterialX XML with its own reader and a

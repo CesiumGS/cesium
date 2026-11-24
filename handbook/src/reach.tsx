@@ -243,8 +243,9 @@ const WEBGL_PIECES: { piece: string; today: ReactNode; change: ReactNode }[] = [
       <>
         The passes and other GPU work are in their own files, and take narrow
         contexts that keep scene data and rasterizer data apart (
-        <C>WorldRaster</C>, <C>WorldScene</C>). <C>src/streaming</C> and{" "}
-        <C>src/globe</C> reach draws through <C>DrawSink</C>, and{" "}
+        <C>WorldRaster</C>, <C>WorldScene</C>).{" "}
+        <C>packages/core/src/streaming</C> and <C>packages/core/src/globe</C>{" "}
+        reach draws through <C>DrawSink</C>, and{" "}
         <C>test/importBoundary.test.ts</C> holds them there.
       </>
     ),
@@ -955,7 +956,8 @@ export function ReachFacts() {
             <strong>The WebGL 2 spike.</strong> Slang to GLSL ES on two kernels
             and one material, as the design note
             docs/design/layers-engine-renderer-backend.md says. The WebGL 2 plan
-            lists it as CS-32 and nothing of it is built.
+            lists it as CS-32, which is planned: the spike is not built, and the
+            renderer&apos;s seam and probe are (CS-33 to CS-35).
           </li>
           <li>
             <strong>Virtual desktops.</strong> In each of Citrix, Omnissa
