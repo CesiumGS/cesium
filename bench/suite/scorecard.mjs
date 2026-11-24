@@ -22,7 +22,7 @@
 // motion can't pass by looking worse. Both count with the guardrails.
 //
 // The default plan depends on what is compared (r38). 2.0 against 1.x
-// judges what should match: time to settle, frame time, hitches and the
+// judges what should match: time to settle, frame interval, hitches and the
 // bytes until settled; bytes in motion (2.0 loads in motion and prefetches
 // ahead, 1.x defers requests while moving) and the JS heap (2.0 keeps
 // structures 1.x doesn't; work/README.md) are product choices there, reported
@@ -31,7 +31,12 @@
 // No scene measured by both engines (all errored, say) has no scorecard.
 // Group D's example scenes are never judged here, nor by budgets: they are
 // development measurements, kept out of headline means (CS-394).
-import { currentGpuTimer } from "./gpuTimer.mjs";
+import {
+  comparableGpu,
+  currentGpuTimer,
+  GPU_METRICS,
+  gpuTimerOf,
+} from "./gpuTimer.mjs";
 import { ratio, summarize } from "./stats.mjs";
 import { escape } from "./charts.mjs";
 import { engineLabel, engineOf, setupOf } from "./engines.mjs";
@@ -104,11 +109,11 @@ const LABELS = {
   firstContentMs: ["first content", "s", 1000],
   settleMs: ["time to settle", "s", 1000],
   resettleMs: ["re-settle after motion", "s", 1000],
-  frameP50: ["frame p50", "ms", 1],
-  frameP95: ["frame p95", "ms", 1],
-  frameP99: ["frame p99", "ms", 1],
-  frameP999: ["frame p99.9", "ms", 1],
-  frameStdDev: ["frame time std. dev.", "ms", 1],
+  frameP50: ["frame interval p50", "ms", 1],
+  frameP95: ["frame interval p95", "ms", 1],
+  frameP99: ["frame interval p99", "ms", 1],
+  frameP999: ["frame interval p99.9", "ms", 1],
+  frameStdDev: ["frame interval std. dev.", "ms", 1],
   over33: ["frames > 2 vsyncs", "", 1],
   over100: ["hitches > 100 ms", "", 1],
   cpuP50: ["CPU per frame", "ms", 1],
@@ -126,6 +131,27 @@ const LABELS = {
 export const metricLabel = (key) => LABELS[key]?.[0] ?? key;
 
 /** Values per scene for one configuration and metric (ok runs only). */
+/**
+ * For a GPU metric, a test of whether a scene's values in two
+ * configurations come from the same timer (gpuTimer.mjs `comparableGpu`):
+ * 1.x's and 2.0's don't, so no ratio of theirs is taken. Any other
+ * metric always compares.
+ */
+function gpuComparable(key, runsA, configA, runsB, configB) {
+  if (!(key in GPU_METRICS)) {
+    return () => true;
+  }
+  const timers = (runs, config) =>
+    new Map(
+      runs
+        .filter((r) => r.config === config && r.metrics?.[key] !== undefined)
+        .map((r) => [`${r.scene}|${r.scenario}`, gpuTimerOf(r.metrics)]),
+    );
+  const a = timers(runsA, configA);
+  const b = timers(runsB, configB);
+  return (id) => comparableGpu(a.get(id), b.get(id));
+}
+
 function valuesBy(runs, config, key) {
   const out = new Map();
   for (const r of runs) {
@@ -261,10 +287,17 @@ export function scorecard(results, options = {}) {
   const test = (key, tolerance) => {
     const a = valuesBy(results.runs, baseline, key);
     const b = valuesBy(results.runs, candidate, key);
+    const comparable = gpuComparable(
+      key,
+      results.runs,
+      baseline,
+      results.runs,
+      candidate,
+    );
     const scenes = [];
     for (const [id, va] of a) {
       const vb = b.get(id);
-      if (!vb) {
+      if (!vb || !comparable(id)) {
         continue;
       }
       const c = compareValues(va, vb);
@@ -397,6 +430,13 @@ export function checkBudgets(results, budgets = results.budgets ?? []) {
     .map((b) => {
       const a = valuesBy(results.runs, baseline, b.metric);
       const c = valuesBy(results.runs, b.config, b.metric);
+      const comparable = gpuComparable(
+        b.metric,
+        results.runs,
+        baseline,
+        results.runs,
+        b.config,
+      );
       const scenes = [];
       for (const [id, values] of c) {
         const [scene, scenario] = id.split("|");
@@ -407,7 +447,9 @@ export function checkBudgets(results, budgets = results.budgets ?? []) {
           continue;
         }
         const median = summarize(values)?.median;
-        const base = summarize(a.get(id) ?? [])?.median;
+        const base = comparable(id)
+          ? summarize(a.get(id) ?? [])?.median
+          : undefined;
         const value =
           b.maxRatio !== undefined
             ? base > 0
@@ -499,11 +541,18 @@ export function compareTable(
     const [label, unit, scale] = LABELS[key] ?? [key, "", 1];
     const a = valuesBy(oldResults.runs, oldConfig, key);
     const b = valuesBy(newResults.runs, newConfig, key);
+    const comparable = gpuComparable(
+      key,
+      oldResults.runs,
+      oldConfig,
+      newResults.runs,
+      newConfig,
+    );
     const rows = [];
     const ratios = [];
     for (const [id, va] of a) {
       const vb = b.get(id);
-      if (!vb) {
+      if (!vb || !comparable(id)) {
         continue;
       }
       const sa = summarize(va);

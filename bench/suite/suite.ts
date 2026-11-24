@@ -16,13 +16,16 @@ import {
   UNITLESS_SUN_ILLUMINANCE,
 } from "../../packages/core/src/index.ts";
 import { volumeFromJson } from "../../packages/core/src/streaming/volumes.ts";
-import { GpuTimer } from "../../packages/core/src/gpu/GpuTimer.ts";
 import {
+  DeviceLostError,
+  failure,
   fenceDone,
-  pollUntil,
+  MotionGpuSamples,
   promiseDone,
+  waitForGpu,
   WebGlFrameTimer,
 } from "./frameTiming.ts";
+import { MOTION_START, NEXT_GPU_TIMER } from "./gpuTimer.mjs";
 import { UPLOAD_PACING_VERSION } from "../../packages/core/src/scene/uploadPacing.ts";
 import { OCCLUSION_FEEDBACK_VERSION } from "../../packages/core/src/streaming/occlusion.ts";
 import {
@@ -435,7 +438,9 @@ export interface Adapter {
    * TIME_ELAPSED query; FRAME_TIMING.md). A caller counts each new one
    * once, for `gpuP50`.
    */
-  gpuSample?(): { samples: number; ms: number };
+  gpuSample?(): { samples: number; ms: number; tick?: number };
+  /** The engine's tick now, where it counts them (GPU samples carry it). */
+  tick?(): number;
   /** The version of the timer behind `gpuSample` (`RunMetrics.gpuTimer`). */
   gpuTimer?(): number;
   /**
@@ -833,18 +838,24 @@ export class NextAdapter implements Adapter {
     return Number.isFinite(ms) ? ms : undefined;
   }
 
-  gpuSample(): { samples: number; ms: number } {
-    const { samples, ms } = this.engine.gpuSample;
-    return { samples, ms };
+  gpuSample(): { samples: number; ms: number; tick: number } {
+    const { samples, ms, tick } = this.engine.gpuSample;
+    return { samples, ms, tick };
+  }
+
+  tick(): number {
+    return this.engine.stats.tick;
   }
 
   gpuTimer(): number {
-    return GpuTimer.version;
+    // Dyno's version of what gpuP50 means: the engine's timer, sampled
+    // per measured frame (gpuTimer.mjs; a test ties it to the engine's).
+    return NEXT_GPU_TIMER;
   }
 
   gpuDone(): () => boolean {
     if (this.lostReason !== undefined) {
-      throw new Error(`the WebGPU device was lost (${this.lostReason})`);
+      throw new DeviceLostError(this.lostReason);
     }
     return promiseDone(this.engine.gpu.device.queue.onSubmittedWorkDone());
   }
@@ -1571,26 +1582,6 @@ try {
 const animationFrame = () =>
   new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
-/**
- * The longest the suite waits for the GPU to finish (before the motion,
- * and each tick of the GPU-paced scenario), ms: past it the run fails
- * rather than hangs.
- */
-const GPU_WAIT_LIMIT_MS = 60_000;
-
-/** Waits until the GPU has finished what was submitted; fails past the limit or on a lost device. */
-async function waitForGpu(adapter: Adapter): Promise<void> {
-  if (!(await pollUntil(adapter.gpuDone!(), GPU_WAIT_LIMIT_MS))) {
-    throw new Error(
-      `the GPU didn't finish a frame in ${GPU_WAIT_LIMIT_MS / 1000} s`,
-    );
-  }
-  const lost = adapter.lost?.();
-  if (lost !== undefined) {
-    throw new Error(`the WebGPU device was lost (${lost})`);
-  }
-}
-
 const quantile = (values: number[], q: number) => {
   if (values.length === 0) {
     return undefined;
@@ -1645,7 +1636,7 @@ async function settle(
     const timestamp = await animationFrame();
     const cpuMs = adapter.frame();
     if (paced && adapter.gpuDone) {
-      await waitForGpu(adapter);
+      await waitForGpu(adapter, "frame");
     }
     onFrame?.(timestamp, cpuMs);
     stable = adapter.settled() ? stable + 1 : 0;
@@ -1876,8 +1867,8 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
     if (duration > 0) {
       const intervals: number[] = [];
       const cpu: number[] = [];
-      // Each measured frame's own GPU time, once (FRAME_TIMING.md).
-      const gpu: number[] = [];
+      // Measured frames' own GPU time, never counted twice (FRAME_TIMING.md).
+      const gpu = new MotionGpuSamples(adapter);
       // GPU-paced: from the frame call's return to the GPU done.
       const gpuWait: number[] = [];
       const paced = spec.scenario.pace === "gpu";
@@ -1891,13 +1882,11 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
       const sun = followsSun(spec);
       // The motion starts with the GPU idle, and counts GPU samples from
       // its own frames: none of the settle's still queued (an uncapped
-      // settle can leave seconds of them).
-      if (adapter.gpuDone) {
-        await waitForGpu(adapter);
-      }
+      // settle can leave seconds of them). `motionStart` records it.
+      await gpu.start();
+      metrics.motionStart = MOTION_START;
       const motionStart = performance.now();
       let last = await animationFrame();
-      let gpuSeen = adapter.gpuSample?.().samples ?? 0;
       for (;;) {
         const now = await animationFrame();
         const progress = (performance.now() - motionStart) / duration;
@@ -1913,20 +1902,10 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
         cpu.push(cpuMs);
         if (paced) {
           const from = performance.now();
-          await waitForGpu(adapter);
+          await waitForGpu(adapter, "frame");
           gpuWait.push(performance.now() - from);
         }
-        const lost = adapter.lost?.();
-        if (lost !== undefined) {
-          throw new Error(`the WebGPU device was lost in motion (${lost})`);
-        }
-        const sample = adapter.gpuSample?.();
-        if (sample && sample.samples !== gpuSeen) {
-          gpuSeen = sample.samples;
-          if (Number.isFinite(sample.ms)) {
-            gpu.push(sample.ms);
-          }
-        }
+        gpu.afterFrame();
         const g = adapter.gpuMs();
         motion.push([
           round((now - motionStart) / 1000),
@@ -1978,8 +1957,8 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
       };
       metrics.cpuP50 = quantile(cpu, 0.5);
       metrics.cpuP95 = quantile(cpu, 0.95);
-      metrics.gpuP50 = quantile(gpu, 0.5);
-      metrics.gpuSamples = gpu.length;
+      metrics.gpuP50 = quantile(gpu.values, 0.5);
+      metrics.gpuSamples = gpu.values.length;
       if (paced) {
         metrics.pace = "gpu";
         metrics.gpuWaitP50 = quantile(gpuWait, 0.5);
@@ -1991,7 +1970,7 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
       if (occlusion !== undefined) {
         metrics.occlusionFeedback = occlusion;
       }
-      if (gpu.length && adapter.gpuTimer) {
+      if (gpu.values.length && adapter.gpuTimer) {
         metrics.gpuTimer = adapter.gpuTimer();
       }
 
@@ -2047,8 +2026,7 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
       }
     }
   } catch (error) {
-    metrics.status = "error";
-    metrics.message = error instanceof Error ? error.message : String(error);
+    Object.assign(metrics, failure(error));
   } finally {
     try {
       adapter.destroy();

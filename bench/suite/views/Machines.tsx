@@ -27,7 +27,7 @@ import { Empty, formatChange, useRuns } from "./common.tsx";
 const COLUMN_NAMES: Record<string, string> = {
   cpuP50: "CPU per frame",
   gpuP50: "GPU per frame",
-  frameP95: "Frame time p95",
+  frameP95: "Frame interval p95",
   settleMs: "Time to settle",
   bytes: "Bytes",
   heapBytes: "JS heap",

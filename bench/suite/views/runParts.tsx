@@ -5,9 +5,7 @@ import { svgStatusWarning } from "@stratakit/icons/status-warning";
 import { svgInfo } from "@stratakit/icons/info";
 import { Icon } from "@stratakit/mui";
 import type { ReactNode } from "react";
-import { ratio as bootstrapRatio } from "../stats.mjs";
-import { cellKey, cellTitle, geomean, short, type Summary } from "../data.ts";
-import { isRelease } from "../engines.mjs";
+import { cellKey, short, type Summary } from "../data.ts";
 import { formatChange } from "./common.tsx";
 
 /**
@@ -37,81 +35,13 @@ export const HEADLINES: ReadonlyArray<{
   { key: "bufferBytes", label: "Buffers", noun: "memory" },
 ];
 
-/** A run's baseline and candidate configurations (as its report picks them). */
-export function pairOf(s: Summary): { base: string; cand?: string } {
-  const base =
-    s.baseline && s.configs.includes(s.baseline)
-      ? s.baseline
-      : (s.configs.find(isRelease) ?? s.configs[0] ?? "");
-  const cand =
-    s.candidate && s.configs.includes(s.candidate) && s.candidate !== base
-      ? s.candidate
-      : s.configs.find((c) => c !== base);
-  return { base, cand };
-}
-
-export interface SceneChange {
-  key: string;
-  title: string;
-  value: number;
-  /** With intervals only: whether the 95% interval excludes no change. */
-  separated?: boolean;
-}
-
-/**
- * Candidate over baseline per scene for one metric. With `intervals`,
- * each ratio is bootstrapped (slower) so better and worse can be counted.
- */
-export function sceneChanges(
-  s: Summary,
-  key: string,
-  { intervals = false }: { intervals?: boolean } = {},
-): SceneChange[] {
-  const { base, cand } = pairOf(s);
-  if (!cand) {
-    return [];
-  }
-  const out: SceneChange[] = [];
-  for (const cell of s.scenes) {
-    if (cell.config !== cand) {
-      continue;
-    }
-    const b = s.scenes.find(
-      (c) => c.config === base && cellKey(c) === cellKey(cell),
-    )?.metrics[key];
-    const c = cell.metrics[key];
-    if (!b || !c) {
-      continue;
-    }
-    if (intervals) {
-      const r = bootstrapRatio(b.values, c.values);
-      if (r?.value !== undefined && r.value > 0) {
-        out.push({
-          key: cellKey(cell),
-          title: cellTitle(cell),
-          value: r.value,
-          separated: r.separated,
-        });
-      }
-    } else if (b.median > 0 && c.median > 0) {
-      out.push({
-        key: cellKey(cell),
-        title: cellTitle(cell),
-        value: c.median / b.median,
-      });
-    }
-  }
-  return out;
-}
-
-/** A run's headline change for one metric: the geometric mean across scenes. */
-export function headline(s: Summary, key: string) {
-  const changes = sceneChanges(s, key);
-  return {
-    ratio: geomean(changes.map((c) => c.value)),
-    scenes: changes.length,
-  };
-}
+export {
+  headline,
+  incomparableScenes,
+  pairOf,
+  sceneChanges,
+  type SceneChange,
+} from "../headlines.ts";
 
 // ------------------------------------------------------------ verdicts
 

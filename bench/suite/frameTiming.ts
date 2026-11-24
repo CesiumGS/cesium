@@ -81,34 +81,47 @@ export class WebGlFrameTimer {
     this.active = undefined;
   }
 
+  /**
+   * Frames whose result was zero: the query timed no GPU work (nothing
+   * reached the GPU between its begin and end). Not a sample: a frame
+   * isn't free because its work went unrecorded, as 2.0's timer counts a
+   * pass whose queries weren't written for nothing.
+   */
+  zeros = 0;
+  /** Results dropped because the GPU's clock was disjoint while they ran. */
+  disjoint = 0;
+
   /** Reads the results that have arrived, oldest first. */
   poll(): void {
-    if (!this.ext || !this.pending.length) {
+    if (!this.ext) {
       return;
     }
-    // A disjoint event invalidates every result pending when it's read.
-    const disjoint = Boolean(this.gl.getParameter(this.ext.GPU_DISJOINT_EXT));
+    // As the extension's example: a result's availability first, then
+    // the disjoint flag (reading it clears it). Once it's set, every
+    // result pending then, finished or not, may be invalid: all go.
     while (this.pending.length) {
       const query = this.pending[0]!;
-      if (
-        !disjoint &&
-        !this.gl.getQueryParameter(query, this.gl.QUERY_RESULT_AVAILABLE)
-      ) {
-        break;
+      if (!this.gl.getQueryParameter(query, this.gl.QUERY_RESULT_AVAILABLE)) {
+        return;
+      }
+      if (this.gl.getParameter(this.ext.GPU_DISJOINT_EXT)) {
+        this.disjoint += this.pending.length;
+        this.free.push(...this.pending);
+        this.pending.length = 0;
+        return;
       }
       this.pending.shift();
       this.free.push(query);
-      if (disjoint) {
+      const ns = Number(this.gl.getQueryParameter(query, this.gl.QUERY_RESULT));
+      if (!(ns > 0)) {
+        this.zeros++;
         continue;
       }
-      const ns = Number(this.gl.getQueryParameter(query, this.gl.QUERY_RESULT));
-      if (ns > 0) {
-        this.ms = ns / 1e6;
-        this.samples++;
-        this.smoothedMs = Number.isNaN(this.smoothedMs)
-          ? this.ms
-          : this.smoothedMs * 0.9 + this.ms * 0.1;
-      }
+      this.ms = ns / 1e6;
+      this.samples++;
+      this.smoothedMs = Number.isNaN(this.smoothedMs)
+        ? this.ms
+        : this.smoothedMs * 0.9 + this.ms * 0.1;
     }
   }
 
@@ -209,4 +222,130 @@ export function promiseDone(work: Promise<unknown>): () => boolean {
   };
   work.then(settle, settle);
   return () => settled;
+}
+
+/**
+ * The longest the suite waits for the GPU (before the motion, and each
+ * tick of the GPU-paced scenario), ms: past it the run fails rather than
+ * hangs.
+ */
+export const GPU_WAIT_LIMIT_MS = 60_000;
+
+/**
+ * The engine's GPU device was lost: the run fails with this reason, and
+ * the runner stops that scene and scenario and closes the browser
+ * (bench/suite/deviceLost.mjs).
+ */
+export class DeviceLostError extends Error {
+  readonly reason = "device-lost";
+  constructor(detail: string) {
+    super(`the WebGPU device was lost (${detail})`);
+  }
+}
+
+/** What the motion's GPU sampling needs of an engine adapter (suite.ts `Adapter`). */
+export interface GpuSampled {
+  /** A check that holds once the GPU has finished what was submitted. */
+  gpuDone?(): () => boolean;
+  /**
+   * Results so far, the latest one's ms, and the engine tick it belongs
+   * to where the engine counts ticks (2.0's loop does; a frame rendered
+   * outside it, as the suite's are, keeps the tick it had).
+   */
+  gpuSample?(): { samples: number; ms: number; tick?: number };
+  /** The engine's tick now, where it has one. */
+  tick?(): number;
+  /** Why the GPU device was lost, once it is. */
+  lost?(): string | undefined;
+}
+
+/**
+ * Waits until the GPU has finished what was submitted. `what` says what
+ * a timeout means: before the motion, queued work that didn't drain; in a
+ * GPU-paced tick, a frame that didn't finish. Throws `DeviceLostError` on
+ * a lost device: a lost device's `onSubmittedWorkDone` resolves at once,
+ * which would read as a GPU that takes no time.
+ */
+export async function waitForGpu(
+  adapter: GpuSampled,
+  what: "drain" | "frame",
+  limitMs = GPU_WAIT_LIMIT_MS,
+): Promise<void> {
+  const check = adapter.gpuDone?.();
+  if (check && !(await pollUntil(check, limitMs))) {
+    throw new Error(
+      what === "drain"
+        ? `queued GPU work didn't drain in ${limitMs / 1000} s`
+        : `the GPU didn't finish a frame in ${limitMs / 1000} s`,
+    );
+  }
+  const lost = adapter.lost?.();
+  if (lost !== undefined) {
+    throw new DeviceLostError(lost);
+  }
+}
+
+/**
+ * GPU time per frame during the motion (FRAME_TIMING.md): `start` waits
+ * for queued work to drain and counts only results after it; `afterFrame`
+ * checks for a lost device, then takes the latest result if it's new,
+ * finite and from a tick of the motion. When several results arrive
+ * between two frames, only the latest is taken: subsampled, never
+ * counted twice.
+ */
+export class MotionGpuSamples {
+  readonly values: number[] = [];
+  private seen = 0;
+  private firstTick?: number;
+
+  constructor(
+    private readonly adapter: GpuSampled,
+    private readonly limitMs = GPU_WAIT_LIMIT_MS,
+  ) {}
+
+  async start(): Promise<void> {
+    if (this.adapter.gpuDone) {
+      await waitForGpu(this.adapter, "drain", this.limitMs);
+    }
+    this.seen = this.adapter.gpuSample?.().samples ?? 0;
+    this.firstTick = this.adapter.tick?.();
+  }
+
+  /** After each frame of the motion: the new result taken, ms, if any. */
+  afterFrame(): number | undefined {
+    const lost = this.adapter.lost?.();
+    if (lost !== undefined) {
+      throw new DeviceLostError(lost);
+    }
+    const sample = this.adapter.gpuSample?.();
+    if (!sample || sample.samples === this.seen) {
+      return undefined;
+    }
+    this.seen = sample.samples;
+    if (
+      sample.tick !== undefined &&
+      this.firstTick !== undefined &&
+      sample.tick < this.firstTick
+    ) {
+      return undefined;
+    }
+    if (!Number.isFinite(sample.ms)) {
+      return undefined;
+    }
+    this.values.push(sample.ms);
+    return sample.ms;
+  }
+}
+
+/** A failed run's metrics: its message, and `reason` for a lost device. */
+export function failure(error: unknown): {
+  status: "error";
+  message: string;
+  reason?: "device-lost";
+} {
+  return {
+    status: "error",
+    message: error instanceof Error ? error.message : String(error),
+    ...(error instanceof DeviceLostError ? { reason: error.reason } : {}),
+  };
 }

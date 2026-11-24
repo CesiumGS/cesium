@@ -409,10 +409,18 @@ export interface RunMetrics {
   /**
    * The GPU timer that measured `gpuP50` (gpuTimer.mjs): absent, 1
    * (2.0, passes summed); 2 (2.0, overlap counted once;
-   * src/gpu/GpuTimer.ts `version`); 101 (1.x, WebGL 2's TIME_ELAPSED
-   * query around the frame).
+   * src/gpu/GpuTimer.ts `version`, its smoothed value read every tick);
+   * 3 (2.0, the same engine timer, each measured frame's own result);
+   * 101 (1.x, WebGL 2's TIME_ELAPSED query around the frame).
    */
   gpuTimer?: number;
+  /**
+   * How the motion started (gpuTimer.mjs `MOTION_START`): absent, behind
+   * whatever the settle had queued; 2, with the GPU idle.
+   */
+  motionStart?: number;
+  /** Why a run failed, where Dyno acts on it: "device-lost" stops its scene and scenario. */
+  reason?: "device-lost";
   /** The scenario's pacing ("gpu": GPU-paced, `Scenario.pace`). */
   pace?: "gpu";
   /**
@@ -432,8 +440,9 @@ export interface RunMetrics {
    * view's own depth pyramid. Only recorded.
    */
   occlusionFeedback?: number;
-  /** `gpuP50` of an older timer, kept apart at reading (gpuTimer.mjs). */
+  /** `gpuP50` of older timers (1, 2), kept apart at reading (gpuTimer.mjs). */
   gpuSummedP50?: number;
+  gpuSmoothedP50?: number;
   /** Long animation frames (over 50 ms) and the worst blocking time, ms. */
   longFrames?: number;
   worstBlockingMs?: number;

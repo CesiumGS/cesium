@@ -73,7 +73,7 @@ const SORTS: Record<SortKey, (r: Row) => number | string> = {
 const CHANGE_COLUMNS: Array<[Exclude<SortKey, "when">, string]> = [
   ["cpu", "CPU per frame"],
   ["settle", "Time to settle"],
-  ["frame", "Frame p95"],
+  ["frame", "Frame interval p95"],
 ];
 
 export function Runs() {

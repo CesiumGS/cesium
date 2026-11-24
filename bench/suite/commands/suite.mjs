@@ -162,6 +162,7 @@ import {
   sceneKey,
   storedRuns,
 } from "../reuse.mjs";
+import { Browsers, LostDevices } from "../deviceLost.mjs";
 import { ratio } from "../stats.mjs";
 import {
   conditions,
@@ -1197,30 +1198,28 @@ async function run() {
     "--force_high_performance_gpu",
     "--js-flags=--expose-gc",
   ];
-  const browser = await chromium.launch({
-    headless,
-    channel,
-    args: browserArgs,
-  });
+  const uncappedArgs = ["--disable-gpu-vsync", "--disable-frame-rate-limit"];
+  // One browser per kind, launched when first needed; a run that loses its
+  // GPU device closes its browser, and the next run gets a fresh one
+  // (deviceLost.mjs).
+  const browsers = new Browsers((kind) =>
+    chromium.launch({
+      headless,
+      channel,
+      args: kind === "uncapped" ? [...browserArgs, ...uncappedArgs] : browserArgs,
+    }),
+  );
+  const lostDevices = new LostDevices(browsers);
+  const browserVersion = (await browsers.of("vsync")).version();
   // Uncapped scenarios ("vsync": false) run in a second browser without
   // vsync or a frame-rate limit, so vsync hides nothing under 16.7 ms.
   // requestAnimationFrame doesn't wait for the GPU, so there the frame
   // interval is how often the page submits; the GPU-paced scenario
   // ("pace": "gpu", in the same browser) waits for it each tick, so its
   // interval is a frame's whole cost (FRAME_TIMING.md).
-  const uncappedArgs = ["--disable-gpu-vsync", "--disable-frame-rate-limit"];
-  let uncapped;
-  const browserFor = async (scenario) => {
-    if (scenario.vsync !== false) {
-      return browser;
-    }
-    uncapped ??= await chromium.launch({
-      headless,
-      channel,
-      args: [...browserArgs, ...uncappedArgs],
-    });
-    return uncapped;
-  };
+  const kindOf = (scenario) =>
+    scenario.vsync === false ? "uncapped" : "vsync";
+  const browserFor = (scenario) => browsers.of(kindOf(scenario));
   const require = createRequire(import.meta.url);
   const versionOf = (name) => {
     try {
@@ -1294,7 +1293,7 @@ async function run() {
       cpu: cpus()[0]?.model,
       cores: cpus().length,
       memoryGiB: Math.round(totalmem() / 2 ** 30),
-      browser: `${channel === "msedge" ? "Microsoft Edge" : channel} ${browser.version()}`,
+      browser: `${channel === "msedge" ? "Microsoft Edge" : channel} ${browserVersion}`,
       engines: Object.fromEntries(configs.map((c) => [c.id, describeBuild(c)])),
       browserMode: headless ? "headless" : "headed",
       browserArgs,
@@ -1445,6 +1444,29 @@ async function run() {
             continue;
           }
           done++;
+          // A lost device stops its scene and scenario (deviceLost.mjs).
+          const skipped = lostDevices.skipReason(scene.id, scenario.id);
+          if (skipped) {
+            console.log(
+              `[${done}/${total}] ${scene.id} ${scenario.id} ${config.id} #${rep + 1}… ${skipped}`,
+            );
+            results.runs.push({
+              scene: scene.id,
+              sceneTitle: scene.private ? scene.id : scene.title,
+              group: scene.group,
+              scenario: scenario.id,
+              motionSeconds: motion ?? scenario.motionSeconds,
+              vsync: scenario.vsync !== false,
+              ...(scenario.pace ? { pace: scenario.pace } : {}),
+              config: config.id,
+              engine: config.engine,
+              rep,
+              ...(repeat ? { repeat } : {}),
+              metrics: { status: "unsupported", message: skipped },
+              validity: { verdict: "not run", reasons: [skipped] },
+            });
+            continue;
+          }
           const spec = {
             scene,
             datasets,
@@ -1570,6 +1592,23 @@ async function run() {
           if (result.metrics.status === "error") {
             failed++;
           }
+          if (
+            await lostDevices.after(
+              {
+                scene: scene.id,
+                scenario: scenario.id,
+                config: config.id,
+                rep,
+                kind: kindOf(scenario),
+              },
+              result.metrics,
+            )
+          ) {
+            results.deviceLost = lostDevices.records;
+            console.log(
+              `  ${scene.id} ${scenario.id}: the WebGPU device was lost; its remaining runs are skipped, and the next scene runs in a fresh browser`,
+            );
+          }
           console.log(
             result.metrics.status === "ok" && result.metrics.settled === false
               ? `not settled (${result.metrics.settleReason}); ${result.metrics.requestRateEnd} requests/s over the last 30 s`
@@ -1644,7 +1683,8 @@ async function run() {
         replayMotion &&
         (motion ?? scenario.motionSeconds) > 0 &&
         scenario.cache === "cold" &&
-        scenario.vsync !== false
+        scenario.vsync !== false &&
+        !lostDevices.skipReason(scene.id, scenario.id)
       ) {
         for (const config of configs) {
           const spec = {
@@ -1698,7 +1738,7 @@ async function run() {
     );
     results.assets = `/bench-results/${stamp}/`;
     results.filmstrips = await filmstrips(
-      browser,
+      await browsers.of("vsync"),
       base,
       filmstrip,
       join(directory, stamp),
@@ -1712,7 +1752,7 @@ async function run() {
     );
     results.assets = `/bench-results/${stamp}/`;
     results.reference = await referenceImages(
-      browser,
+      await browsers.of("vsync"),
       base,
       sweepShots,
       results.sweep,
@@ -1727,15 +1767,14 @@ async function run() {
     );
     results.assets = `/bench-results/${stamp}/`;
     results.motionQuality = await motionQuality(
-      browser,
+      await browsers.of("vsync"),
       base,
       motionFrames,
       join(directory, stamp),
     );
     console.log("done");
   }
-  await browser.close();
-  await uncapped?.close();
+  await browsers.closeAll();
   await server.close();
   for (const snap of snapshotServers.values()) {
     await snap.close();

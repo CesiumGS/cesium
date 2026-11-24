@@ -10,6 +10,7 @@ import {
 import { Link as RouterLink } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { engineLabel, engineOf } from "../engines.mjs";
+import { isCurrentGpuTimer } from "../gpuTimer.mjs";
 import { short, type Cell, type Summary } from "../data.ts";
 import { Choice, Section, useStored } from "./common.tsx";
 import { dateOf, pairOf } from "./runParts.tsx";
@@ -51,6 +52,26 @@ const COLUMNS = [
 ] as const;
 
 const scenarioOf = (c: Cell) => c.scenario ?? "cold-orbit";
+
+/** Below this many measured frames, a GPU median shows its count. */
+const FEW_FRAMES = 30;
+
+/**
+ * Why a cell has no value: the engine didn't run the scene in that orbit,
+ * it has no GPU timer here, or its GPU time is an older timer's (kept
+ * apart, gpuTimer.mjs).
+ */
+function missing(cell: Cell | undefined, key: string): string {
+  if (!cell) {
+    return "not run";
+  }
+  if (key === "gpuP50") {
+    return cell.gpuTimer !== undefined && !isCurrentGpuTimer(cell.gpuTimer)
+      ? "older timer"
+      : "no timer";
+  }
+  return "not measured";
+}
 
 function ms(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) {
@@ -150,6 +171,32 @@ function PerFrameOf({ latest, newest }: { latest: Summary; newest: boolean }) {
       : configs.map((c) => engineLabel(c));
   const value = (cells: Cell[], config: string, key: string) =>
     cells.find((c) => c.config === config)?.metrics[key]?.median;
+  const show = (cells: Cell[], config: string, key: string) => {
+    const cell = cells.find((c) => c.config === config);
+    const v = cell?.metrics[key]?.median;
+    if (v === undefined || !Number.isFinite(v)) {
+      return (
+        <Typography variant="caption-md" color="textTertiary">
+          {missing(cell, key)}
+        </Typography>
+      );
+    }
+    const frames = key === "gpuP50" ? value(cells, config, "gpuSamples") : 0;
+    return (
+      <>
+        {ms(v)}
+        {frames !== undefined && frames > 0 && frames < FEW_FRAMES && (
+          <Typography
+            variant="caption-md"
+            color="textSecondary"
+            render={<div />}
+          >
+            {Math.round(frames)} frames
+          </Typography>
+        )}
+      </>
+    );
+  };
   const gpuMeasured = rows.some((r) =>
     configs.some((config) => value(r.cells, config, "gpuP50") !== undefined),
   );
@@ -236,7 +283,7 @@ function PerFrameOf({ latest, newest }: { latest: Summary; newest: boolean }) {
                       align="right"
                       className={`num res-nowrap${i === 0 ? " res-perframe-group" : ""}`}
                     >
-                      {ms(value(r.cells, config, key))}
+                      {show(r.cells, config, key)}
                     </TableCell>
                   )),
                 )}
@@ -267,10 +314,13 @@ function PerFrameOf({ latest, newest }: { latest: Summary; newest: boolean }) {
           GPU per frame
         </Typography>
         <Typography variant="caption-md" color="textSecondary" render={<dd />}>
-          Timer queries on the GPU's own clock, each measured frame counted
-          once. 1.x: WebGL 2's TIME_ELAPSED query, from the frame's first
+          Each engine's own timer queries on the GPU's clock, the median of the
+          frames measured in the motion: subsampled when results arrive faster
+          than frames, never counted twice. Under {FEW_FRAMES} frames, the count
+          shows. 1.x: WebGL 2's TIME_ELAPSED query, from the frame's first
           command to its last. 2.0: WebGPU timestamp queries, the time any of
-          its passes ran.
+          its passes ran. They don't cover quite the same work, so no ratio is
+          taken: the GPU-paced orbit's frame interval compares the engines.
           {gpuMeasured ? "" : " This run measured neither engine's."}
         </Typography>
         <Typography variant="caption-md" color="textSecondary" render={<dt />}>

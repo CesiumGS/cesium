@@ -7,7 +7,12 @@
 // only when the bootstrap intervals separate; gaps (scenes an engine can't
 // draw yet) are shown, not hidden.
 import { ratio, summarize } from "./stats.mjs";
-import { currentGpuTimer, GPU_TIMER } from "./gpuTimer.mjs";
+import {
+  comparableGpu,
+  currentGpuTimer,
+  GPU_METRICS,
+  GPU_TIMER,
+} from "./gpuTimer.mjs";
 import { engineLabel, isRelease } from "./engines.mjs";
 import { readSweep } from "./settings.mjs";
 import { referenceCellValues } from "./reference.mjs";
@@ -59,10 +64,11 @@ const METRICS = [
   ["frameP95", "frame interval p95", "ms", 1],
   ["over33", "frames > 2 vsyncs", "", 1],
   ["over100", "hitches > 100 ms", "", 1],
-  ["frameP999", "frame p99.9", "ms", 1],
-  ["frameStdDev", "frame time std. dev.", "ms", 1],
+  ["frameP999", "frame interval p99.9", "ms", 1],
+  ["frameStdDev", "frame interval std. dev.", "ms", 1],
   ["cpuP50", "CPU / frame p50", "ms", 1],
   ["gpuP50", "GPU / frame p50", "ms", 1],
+  ["gpuSamples", "GPU frames measured", "", 1],
   // GPU-paced: the frame call's return to the GPU done.
   ["gpuWaitP50", "GPU wait / frame p50, GPU-paced", "ms", 1],
   ["longFrames", "long frames", "", 1],
@@ -548,7 +554,7 @@ const HEADLINES = [
   [
     "gpuP50",
     "GPU per frame",
-    "GPU timer queries around the frame, median measured frame",
+    "each engine's own GPU timer, median measured frame; a ratio only between runs of one timer (1.x's and 2.0's compare in the GPU-paced orbit)",
   ],
   [
     "frameP95",
@@ -651,6 +657,16 @@ export function renderReport(results, options = {}) {
     (group.byConfig.get(config) ?? [])
       .filter((m) => m.status === "ok")
       .map((m) => metricValue(m, key));
+  // A GPU metric's ratio only between runs of one timer (comparableGpu):
+  // 1.x's and 2.0's GPU times aren't measured alike (FRAME_TIMING.md).
+  const timerOf = (group, config) =>
+    (group.byConfig.get(config) ?? []).find(
+      (m) => m.status === "ok" && m.gpuP50 !== undefined,
+    )?.gpuTimer;
+  const pairValues = (group, a, b, key) =>
+    key in GPU_METRICS && !comparableGpu(timerOf(group, a), timerOf(group, b))
+      ? [[], []]
+      : [okValues(group, a, key), okValues(group, b, key)];
   // The headlines' scenes: group D's are shown below, not averaged.
   const headlineGroups = [...groups.values()].filter((g) =>
     isHeadlineGroup(g.run.group),
@@ -675,10 +691,7 @@ export function renderReport(results, options = {}) {
     let better = 0;
     let worse = 0;
     for (const group of headlineGroups) {
-      const r = ratio(
-        okValues(group, baseline, key),
-        okValues(group, candidate, key),
-      );
+      const r = ratio(...pairValues(group, baseline, candidate, key));
       if (r?.value !== undefined) {
         ratios.push(r.value);
         if (r.separated && r.value < 1) {
@@ -729,10 +742,7 @@ export function renderReport(results, options = {}) {
       let better = 0;
       let worse = 0;
       for (const group of headlineGroups) {
-        const r = ratio(
-          okValues(group, baseline, key),
-          okValues(group, config, key),
-        );
+        const r = ratio(...pairValues(group, baseline, config, key));
         if (r?.value !== undefined) {
           ratios.push(r.value);
           if (r.separated && r.value < 1) {
@@ -939,7 +949,7 @@ ${cpu.length ? chart("CPU speed (% of nominal)", "%", cpu, 1) + chart("CPU utili
             : "–";
           let vs = "";
           if (c !== baseline) {
-            const r = ratio(values.get(baseline), values.get(c));
+            const r = ratio(...pairValues(group, baseline, c, key));
             if (r?.value !== undefined) {
               const cls = r.separated
                 ? r.value < 1
@@ -969,14 +979,14 @@ ${cpu.length ? chart("CPU speed (% of nominal)", "%", cpu, 1) + chart("CPU utili
         }));
     const charts = [
       lineChart({
-        title: "Frame time while orbiting",
+        title: "Frame interval while orbiting",
         subtitle: "Each line is one repetition; 16.7 ms is 60 Hz.",
         xLabel: "s into the orbit",
         unit: "ms",
         series: frameSeries("motion", 1),
       }),
       lineChart({
-        title: "Frame time while loading",
+        title: "Frame interval while loading",
         subtitle:
           "From the start of the load until the view settled; spikes are hitches.",
         xLabel: "s since load start",
@@ -1109,6 +1119,10 @@ export function summarizeRun(results) {
     if (run.metrics.gpuP50 !== undefined) {
       cells[key].gpuTimer ??= run.metrics.gpuTimer;
     }
+    // How its motion started (gpuTimer.mjs): stored summaries keep it.
+    if (run.metrics.motionStart !== undefined) {
+      cells[key].motionStart ??= run.metrics.motionStart;
+    }
     // The catalog's metrics, then the development metrics (example
     // scenes: per tileset, host class and pass, by key).
     const keys = new Set([
@@ -1166,6 +1180,7 @@ export function summarizeRun(results) {
     config: c.config,
     warnings: c.verdicts.filter((v) => v !== "valid").length,
     ...(c.values.gpuP50 ? { gpuTimer: c.gpuTimer ?? GPU_TIMER } : {}),
+    ...(c.motionStart !== undefined ? { motionStart: c.motionStart } : {}),
     metrics: Object.fromEntries(
       Object.entries(c.values).map(([k, v]) => [
         k,

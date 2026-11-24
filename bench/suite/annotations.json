@@ -43,9 +43,9 @@
     {
       "date": "2026-11-24T00:00:00Z",
       "kind": "method",
-      "short": "GPU per frame: each measured frame once; 1.x measured",
-      "text": "GPU time per frame is the median of the measured frames in the motion, each counted once (CS-1152, bench/suite/FRAME_TIMING.md). Before, 2.0's was its smoothed value read every tick, so in an uncapped orbit, where the queue backs up and few results come back, it held a value from before the motion. 1.x now records GPU time too, from WebGL 2's TIME_ELAPSED query (timer 101, its own series). The motion also starts with the GPU idle, and a GPU-paced orbit joins the full tier.",
-      "metrics": ["gpuP50"]
+      "short": "GPU timer 3: each measured frame once; 1.x measured; uncapped orbit starts idle",
+      "text": "2.0's GPU time per frame is now the median of the measured frames in the motion, never counted twice: timer 3 (CS-1152, bench/suite/FRAME_TIMING.md). Before, timer 2's value was read smoothed every tick, so in an uncapped orbit, where the queue backs up and few results come back, it held a value from before the motion; timer 2's gpuP50 is kept apart as gpuSmoothedP50 and never compared, so gpuP50 starts here. 1.x records GPU time too, from WebGL 2's TIME_ELAPSED query (timer 101, its own series, never divided by 2.0's). Every orbit's motion now starts with the GPU idle (motionStart 2): an uncapped run without it has its frame intervals kept apart, so the uncapped orbit's frame series start here too. A GPU-paced orbit joins the full tier.",
+      "metrics": ["gpuP50", "frameP50", "frameP95", "frameP999", "over100"]
     }
   ]
 }

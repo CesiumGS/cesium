@@ -28,7 +28,7 @@ const FASTER_BY = 0.05;
 
 /** Columns of the motion series: seconds, frame ms, CPU ms, GPU ms. */
 export const PATH_METRICS = {
-  frame: [1, "Frame time", "ms"],
+  frame: [1, "Frame interval", "ms"],
   cpu: [2, "CPU per frame", "ms"],
   gpu: [3, "GPU per frame", "ms"],
 };

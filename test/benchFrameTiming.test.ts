@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  DeviceLostError,
+  failure,
   fenceDone,
+  MotionGpuSamples,
   pollUntil,
   promiseDone,
+  waitForGpu,
   WebGlFrameTimer,
   type FenceGl,
+  type GpuSampled,
   type TimerGl,
 } from "../bench/suite/frameTiming.ts";
 import { WEBGL_GPU_TIMER } from "../bench/suite/gpuTimer.mjs";
@@ -109,6 +114,42 @@ describe("1.x's GPU time per frame (WebGL 2's TIME_ELAPSED query)", () => {
     expect(timer.ms).toBeNaN();
   });
 
+  it("reads a result's availability before the disjoint flag, and then drops every pending result", () => {
+    const { gl, state, resolve } = timerGl();
+    const timer = new WebGlFrameTimer(gl);
+    timer.begin();
+    timer.end();
+    timer.begin();
+    timer.end();
+    state.disjoint = true;
+    // Nothing has arrived: the flag isn't read (reading it clears it).
+    timer.poll();
+    expect(state.disjoint).toBe(true);
+    resolve(1, 4e6);
+    timer.poll();
+    expect(state.disjoint).toBe(false);
+    // Both go, the unfinished one too: it ran across the disjoint period.
+    expect(timer.disjoint).toBe(2);
+    resolve(2, 3e6);
+    timer.poll();
+    expect(timer.samples).toBe(0);
+  });
+
+  it("counts a zero result apart: a query that timed no GPU work isn't a free frame", () => {
+    const { gl, resolve } = timerGl();
+    const timer = new WebGlFrameTimer(gl);
+    timer.begin();
+    timer.end();
+    timer.begin();
+    timer.end();
+    resolve(1, 0);
+    resolve(2, 2e6);
+    timer.poll();
+    expect(timer.zeros).toBe(1);
+    expect(timer.samples).toBe(1);
+    expect(timer.ms).toBe(2);
+  });
+
   it("reuses queries, and leaves frames unmeasured while too many wait", () => {
     const { gl, log, resolve } = timerGl();
     const timer = new WebGlFrameTimer(gl);
@@ -187,5 +228,142 @@ describe("the GPU-paced wait, the same for both engines", () => {
     expect(ok()).toBe(false);
     expect(await pollUntil(ok, 1000)).toBe(true);
     expect(await pollUntil(lost, 1000)).toBe(true);
+  });
+});
+
+/**
+ * A fake engine adapter for the motion's GPU sampling: results arrive
+ * when the test says, the GPU drains after `busyPolls` checks, and the
+ * device can be lost.
+ */
+function fakeAdapter({ busyPolls = 0 } = {}) {
+  const state = {
+    samples: 0,
+    ms: Number.NaN,
+    tick: 0 as number | undefined,
+    engineTick: 0,
+    busy: busyPolls,
+    drained: 0,
+    lost: undefined as string | undefined,
+    /** Results queued on the GPU that arrive once it drains. */
+    queued: 0,
+  };
+  const adapter: GpuSampled & { gpuMs(): number } = {
+    gpuDone: () => () => {
+      if (state.busy > 0) {
+        state.busy--;
+        return false;
+      }
+      state.drained++;
+      // What the settle left queued arrives as the GPU drains.
+      state.samples += state.queued;
+      state.queued = 0;
+      return true;
+    },
+    gpuSample: () => ({
+      samples: state.samples,
+      ms: state.ms,
+      ...(state.tick === undefined ? {} : { tick: state.tick }),
+    }),
+    tick: () => state.engineTick,
+    lost: () => state.lost,
+    // The smoothed value the old sampling read every tick.
+    gpuMs: () => 99,
+  };
+  const arrive = (ms: number, tick = state.engineTick) => {
+    state.samples++;
+    state.ms = ms;
+    state.tick = tick;
+  };
+  return { adapter, state, arrive };
+}
+
+describe("the motion's GPU sampling (MotionGpuSamples)", () => {
+  it("counts each result once, however many frames pass before the next", async () => {
+    const { adapter, arrive } = fakeAdapter();
+    const gpu = new MotionGpuSamples(adapter);
+    await gpu.start();
+    arrive(600);
+    for (let i = 0; i < 5; i++) {
+      gpu.afterFrame();
+    }
+    arrive(610);
+    gpu.afterFrame();
+    gpu.afterFrame();
+    expect(gpu.values).toEqual([600, 610]);
+  });
+
+  it("waits for queued work to drain before the motion, and counts only results after", async () => {
+    const { adapter, state, arrive } = fakeAdapter({ busyPolls: 3 });
+    // Two settle frames' results are still on the GPU.
+    state.queued = 2;
+    state.ms = 250;
+    const gpu = new MotionGpuSamples(adapter);
+    await gpu.start();
+    expect(state.drained).toBe(1);
+    // The settle's results arrived while draining: not the motion's.
+    gpu.afterFrame();
+    expect(gpu.values).toEqual([]);
+    arrive(600);
+    gpu.afterFrame();
+    expect(gpu.values).toEqual([600]);
+  });
+
+  it("fails the run on a lost device", async () => {
+    const { adapter, state, arrive } = fakeAdapter();
+    const gpu = new MotionGpuSamples(adapter);
+    await gpu.start();
+    arrive(600);
+    state.lost = "destroyed";
+    expect(() => gpu.afterFrame()).toThrow(DeviceLostError);
+    expect(gpu.values).toEqual([]);
+  });
+
+  it("drops a result from before the motion's first tick, and one that isn't finite", async () => {
+    const { adapter, state, arrive } = fakeAdapter();
+    state.engineTick = 10;
+    const gpu = new MotionGpuSamples(adapter);
+    await gpu.start();
+    arrive(250, 9);
+    gpu.afterFrame();
+    arrive(Number.NaN, 11);
+    gpu.afterFrame();
+    arrive(600, 11);
+    gpu.afterFrame();
+    expect(gpu.values).toEqual([600]);
+  });
+
+  it("without the engine's GPU, samples nothing and waits for nothing", async () => {
+    const gpu = new MotionGpuSamples({});
+    await gpu.start();
+    expect(gpu.afterFrame()).toBeUndefined();
+    expect(gpu.values).toEqual([]);
+  });
+});
+
+describe("waiting for the GPU", () => {
+  it("names what timed out: queued work that didn't drain, or a frame", async () => {
+    const never = { gpuDone: () => () => false };
+    await expect(waitForGpu(never, "drain", 1)).rejects.toThrow(
+      "queued GPU work didn't drain in 0.001 s",
+    );
+    await expect(waitForGpu(never, "frame", 1)).rejects.toThrow(
+      "the GPU didn't finish a frame in 0.001 s",
+    );
+  });
+
+  it("fails with the device-lost reason when the device is lost", async () => {
+    const lost = { gpuDone: () => () => true, lost: () => "unknown" };
+    const error = await waitForGpu(lost, "frame").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DeviceLostError);
+    expect(failure(error)).toEqual({
+      status: "error",
+      message: "the WebGPU device was lost (unknown)",
+      reason: "device-lost",
+    });
+    expect(failure(new Error("other"))).toEqual({
+      status: "error",
+      message: "other",
+    });
   });
 });

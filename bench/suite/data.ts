@@ -30,6 +30,8 @@ export interface Cell {
   warnings?: number;
   /** The GPU timer its gpuP50 is from (gpuTimer.mjs); absent: none, or 1. */
   gpuTimer?: number;
+  /** How its runs' motion started (gpuTimer.mjs `MOTION_START`); absent: behind queued frames. */
+  motionStart?: number;
   metrics: Record<
     string,
     { median: number; low: number; high: number; values: number[] }

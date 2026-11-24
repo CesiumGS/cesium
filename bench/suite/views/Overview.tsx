@@ -26,6 +26,7 @@ import {
   dateOf,
   HEADLINES,
   headline,
+  incomparableScenes,
   pairOf,
   sceneChanges,
   sceneCount,
@@ -310,6 +311,7 @@ export function Overview() {
               better: changes.filter((c) => c.separated && c.value < 1).length,
               worse: changes.filter((c) => c.separated && c.value > 1).length,
               before: previous ? headline(previous, h.key).ratio : undefined,
+              incomparable: incomparableScenes(latest, h.key),
             };
           })
         : [],
@@ -440,7 +442,9 @@ export function Overview() {
                 <Typography variant="caption-md" color="textSecondary">
                   {t.scenes
                     ? `${t.better} better, ${t.worse} worse of ${plural(t.scenes, "scene")}`
-                    : "Not measured"}
+                    : t.incomparable
+                      ? "Each engine's own GPU timer: no ratio. Compare in the GPU-paced orbit below."
+                      : "Not measured"}
                 </Typography>
                 {t.before !== undefined && (
                   <Typography variant="caption-md" color="textTertiary">

@@ -897,7 +897,7 @@
       "setup": "2.0",
       "scenario": "cold-orbit",
       "max": 17.5,
-      "label": "Frame p95 within 17.5 ms (60 Hz)"
+      "label": "Frame interval p95 within 17.5 ms (60 Hz)"
     },
     {
       "$comment": "No hitches over 100 ms while orbiting.",

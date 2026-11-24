@@ -81,8 +81,8 @@ const DEFAULT_SHOWN = ["new", "acknowledged"];
 const NAMES: Record<string, string> = {
   cpuP50: "CPU time per frame",
   gpuP50: "GPU time per frame",
-  frameP95: "95th-percentile frame time",
-  frameP999: "99.9th-percentile frame time",
+  frameP95: "95th-percentile frame interval",
+  frameP999: "99.9th-percentile frame interval",
   over100: "Hitches over 100 ms",
   firstContentMs: "Time to first content",
   settleMs: "Time to settle",
