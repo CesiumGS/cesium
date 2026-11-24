@@ -4,6 +4,7 @@ import { Board, type BoardStep } from "../diagram.tsx";
 import {
   C,
   CodeBlock,
+  DataTable,
   Figure,
   Note,
   Page,
@@ -165,7 +166,7 @@ const PIECES: BoardStep[] = [
     lane: 3,
     row: 0,
     title: "Views that read results",
-    body: "Overview, Trends, Runs and reports, Compare, Alerts, Scenes, Images and Analysis. The command line reads the same files.",
+    body: "Overview, Trends, Runs and reports, Compare, Alerts, Scenes, Images, Analysis and Work. The command line reads the same files.",
   },
   {
     id: "live",
@@ -289,6 +290,18 @@ const GROUPS: readonly { title: string; views: readonly ViewNote[] }[] = [
         what: "Two tabs. Sweeps plots each metric against a varied parameter or a range of releases. Machines shows the latest run on each machine.",
         when: "To tune a setting, find which release changed something, or compare machines.",
         how: "Analysis in the rail, or g n, after a sweep or runs on several machines.",
+      },
+      {
+        name: "Machines",
+        what: "In the Overview: the latest ordinary run on each machine, candidate against baseline per headline metric, as a geometric mean over scenes. How each engine scales across GPUs shows where it is bound.",
+        when: "To see whether a result holds on another GPU.",
+        how: "Machines in the Overview.",
+      },
+      {
+        name: "Work and Projects",
+        what: "The work items of this repository on the branch Dyno is served from, read and never edited here: what waits on a decision, what is ready, what is moving and what is blocked. Projects shows each project as a row on one grid, by its next release.",
+        when: "To see what the measurements are for, and what depends on them.",
+        how: "Work in the rail.",
       },
       {
         name: "Lab",
@@ -581,35 +594,96 @@ const NETWORK = [
   },
 ];
 
-const COMMANDS = `# The app, on http://127.0.0.1:5190
-npm run dev
+const DYNO_COMMANDS: { command: string; what: string; state: string }[] = [
+  {
+    command: "status",
+    what: "busy, waiting-for-quiet or quiet; who measures and for how long",
+    state: "Built",
+  },
+  {
+    command: "suite",
+    what: "The catalog, runs, image checks, cold starts, reports, change points and comparisons",
+    state: "Built",
+  },
+  {
+    command: "lab",
+    what: "The Lab's harnesses: spikes, benchmarks and parity suites, writing to bench/results",
+    state: "Built",
+  },
+  {
+    command: "measure",
+    what: "Measurements a program starts and watches, asynchronously, by handle",
+    state: "Built",
+  },
+  {
+    command: "result, runs, show, pin",
+    what: "The results store: list runs, show a run's verdict, keep a run from being pruned",
+    state: "Built",
+  },
+  {
+    command: "study, studies",
+    what: "A question, its runs, its pre-stated criteria and its verdict",
+    state: "Built",
+  },
+  {
+    command: "data, storage",
+    what: "Setup's datasets against what the code reads, and the stores outside the repository",
+    state: "Built",
+  },
+  {
+    command: "serve",
+    what: "Dyno's and the handbook's servers, detached, one per worktree on a free port",
+    state: "Built",
+  },
+  {
+    command: "device, runner, store",
+    what: "Other devices, a runner that takes measurements from a queue, and a shared results store",
+    state: "Planned (CS-406 to CS-408)",
+  },
+];
 
-# One scene in both engines, while developing
-node bench/suite/cli.mjs run --scenes osm-philadelphia --engines 1.147.0,2.0 --tier quick
+const COMMANDS = `# Dyno's command line is the workspace package @cesium/dyno. Always give the scope:
+# the bare name "dyno" on npm is an unrelated package.
+npx @cesium/dyno --help
 
-# Only the scenes a change can touch
-node bench/suite/cli.mjs run --changed --tier standard
+# Is the machine free? Start no heavy work while it says busy or waiting-for-quiet.
+npx @cesium/dyno status
+
+# The app, on a free port of your own (5190 is the owner's)
+npx @cesium/dyno serve start dyno
+
+# A measurement, queued until the machine is quiet; it returns a handle at once
+npx @cesium/dyno measure start suite --changed --tier quick --caller <you>
+npx @cesium/dyno measure status <handle>
+
+# One scene in both engines, in the foreground, under the same run lock
+npx @cesium/dyno suite run --scenes osm-philadelphia --engines 1.147.0,2.0 --tier quick
 
 # Image checks, and change points. Each exits 1 when there's something to look at
-node bench/suite/cli.mjs images
-node bench/suite/cli.mjs alerts --fail-on-new
+npx @cesium/dyno suite images
+npx @cesium/dyno suite alerts
 
-# The engine's own suites, against a commit so work can carry on
-BENCH_COMMIT=HEAD node bench/run.mjs baseline alloc hitch
-node bench/lod-matrix.mjs --links fast,slow`;
+# A run's verdict, never its measured values unless you add --values
+npx @cesium/dyno result list
+npx @cesium/dyno result show <run-id>
+
+# The engine's own suites (the Lab's harnesses), against a commit so work can carry on
+npx @cesium/dyno lab baseline alloc hitch --commit HEAD`;
 
 export function Dyno() {
   const fullReps = data.catalog.tiers.find((t) => t.id === "full")?.reps ?? 3;
   return (
     <Page
+      tab="dyno"
       title="Dyno"
-      status="current"
       lede={
         <>
           Dyno is the workbench for measuring the engine, comparing it with 1.x,
           and exploring what each one does. It's a browser app and a command
-          line over the same results, both local to your machine. It isn't part
-          of the engine, and most of the numbers in this handbook come from it.
+          line, <C>npx @cesium/dyno</C>, over the same results, both local to
+          your machine. It isn't part of the engine, and the performance figures
+          in this handbook come from its runs or from the engine suites it
+          starts, each cited by run ID.
         </>
       }
     >
@@ -641,6 +715,40 @@ export function Dyno() {
             </tbody>
           </table>
         </div>
+      </Section>
+
+      <Section title="The command line">
+        <p>
+          Every command takes <C>--json</C>, prints one object, and never asks a
+          question, so coding agents and scripts use it as people do. The exit
+          code says what happened: 0 for success, 1 for a problem found or a
+          failed run, 2 for a usage error, 3 for a command that is planned, and
+          4 for a refusal because data is out of date, the machine is busy or a
+          port is held.
+        </p>
+        <DataTable
+          label="Dyno's commands"
+          columns={[
+            { head: "Command", cell: (r) => <C>{r.command}</C> },
+            { head: "What it does", cell: (r) => r.what },
+            { head: "State", cell: (r) => r.state },
+          ]}
+          rows={DYNO_COMMANDS}
+        />
+        <p>
+          A measurement taken while tests or builds run measures them, so{" "}
+          <C>dyno status</C> is the gate. A measurement that starts through{" "}
+          <C>dyno measure</C> waits in a queue until the machine is quiet, and
+          only one runs at a time. Measured values and machine details stay in
+          the results store, outside the repository. <C>dyno result show</C>{" "}
+          gives a run's verdict in words (pass, marginal or fail, how the main
+          metric moved and which guardrails broke) and leaves the values out
+          unless asked.
+        </p>
+        <Written
+          from="dyno --help and the commands under bench/suite/commands"
+          on="2026-11-23"
+        />
       </Section>
 
       <Section title="How the pieces fit">
@@ -1233,15 +1341,17 @@ export function Dyno() {
         <CodeBlock language="shell" code={COMMANDS} />
         <ul>
           <li>
-            <C>cli.mjs</C> writes to <C>~/.cesium-bench/results</C>, or{" "}
-            <C>BENCH_RESULTS</C>, as a JSON file and a summary per run. Dyno
-            serves that folder, and triage state and notes sit beside the runs.
+            <C>dyno suite</C> and <C>dyno measure</C> write to{" "}
+            <C>~/.cesium-bench/results</C>, or <C>BENCH_RESULTS</C>, as a JSON
+            file and a summary per run. Dyno serves that folder, and triage
+            state, notes and pins sit beside the runs.
           </li>
           <li>
-            <C>bench/run.mjs</C> writes one JSON file per run to{" "}
-            <C>bench/results</C>, which this handbook's Benchmarks tab reads. It
-            holds {count(data.bench.runs)} runs on the machine that built this
-            page.
+            <C>dyno lab</C> writes one JSON file per run to <C>bench/results</C>
+            , which this handbook's Benchmarks tab reads. It holds{" "}
+            {count(data.bench.runs)} runs on the machine that built this page.
+            The older <C>node bench/run.mjs</C> and{" "}
+            <C>node bench/suite/cli.mjs</C> still work and name the new command.
           </li>
           <li>
             <C>lod-matrix.mjs</C> runs the quality check across content and
