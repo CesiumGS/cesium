@@ -2,13 +2,17 @@ import ionSource from "cesium-engine-oracle/Core/Ion.js?raw";
 
 /**
  * The Cesium ion token every Dyno view, example, Lab page and benchmark
- * uses, first found: the one pasted in Dyno's ion token settings (this
- * session, or remembered on this device), VITE_ION_TOKEN from .env.local
- * (dev server only: production builds never contain it), CesiumJS's
- * evaluation token (public assets only).
+ * uses, first found: the one pasted in Dyno's ion token settings in this
+ * browser (this session, or remembered on this device), VITE_ION_TOKEN from
+ * .env.local (dev server only: production builds never contain it), the
+ * one pasted in Dyno and saved on this machine by the dev server (dev
+ * server only, ionTokenStore.mjs), CesiumJS's evaluation token (public
+ * assets only). A headless run resolves its own (headlessToken.mjs) and
+ * seeds it in as a pasted one.
  *
  * The token never goes into a URL, a log, a report or the console: code
- * passes it to ion requests and nothing else.
+ * passes it to ion requests, and to this machine's own dev server in a
+ * request body, and nothing else.
  */
 
 /**
@@ -27,7 +31,7 @@ export const DEFAULT_ION_TOKEN = /defaultAccessToken =\s*"([^"]+)"/.exec(
 export const TOKEN_KEY = "viewer.ionToken";
 
 /** Where the token in use came from. */
-export type TokenSource = "pasted" | "env" | "evaluation" | "none";
+export type TokenSource = "pasted" | "env" | "saved" | "evaluation" | "none";
 
 const nonEmpty = (value: string | null | undefined): string | undefined =>
   value?.trim() ? value.trim() : undefined;
@@ -66,8 +70,66 @@ export function envToken(): string | undefined {
     : undefined;
 }
 
-/** A token of the person's own (pasted, or .env.local in dev), not the evaluation one. */
-export const userToken = (): string | undefined => readToken() ?? envToken();
+/** The dev server's token store (bench/suite/ionTokenStore.mjs). */
+const TOKEN_STORE = "/dyno-api/ion-token";
+const STORE_HEADERS = { "X-Dyno-Token": "1" };
+
+/** The token pasted in Dyno and saved on this machine, once read (dev only). */
+let savedToken: string | undefined;
+
+const inDevPage = (): boolean =>
+  import.meta.env.DEV && typeof window !== "undefined";
+
+/**
+ * Reads the saved token from the dev server, once, when this page has no
+ * nearer one (pasted here, or .env.local), so a seeded or .env.local page
+ * makes no request for it. Every view hears of it (`onTokenChange`).
+ */
+function loadSavedToken(): void {
+  if (!inDevPage() || readToken() || envToken()) {
+    return;
+  }
+  fetch(TOKEN_STORE, { headers: STORE_HEADERS, cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : undefined))
+    .then((body: { token?: string | null } | undefined) => {
+      const token = nonEmpty(body?.token ?? undefined);
+      if (token && token !== savedToken) {
+        savedToken = token;
+        dispatchEvent(new Event(CHANGED));
+      }
+    })
+    .catch(() => {
+      // No store (not Dyno's dev server, or another machine): none saved.
+    });
+}
+
+/**
+ * Saves `token` on this machine through the dev server, in a request body
+ * (never a URL), or clears it there; dev only, so a production build has
+ * none of this.
+ */
+function storeToken(token: string | undefined): void {
+  if (!inDevPage()) {
+    return;
+  }
+  savedToken = token;
+  fetch(
+    TOKEN_STORE,
+    token
+      ? {
+          method: "PUT",
+          headers: { ...STORE_HEADERS, "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        }
+      : { method: "DELETE", headers: STORE_HEADERS },
+  ).catch(() => {
+    // No store: the token stays in this browser only.
+  });
+}
+
+/** A token of the person's own (pasted, .env.local in dev, or saved), not the evaluation one. */
+export const userToken = (): string | undefined =>
+  readToken() ?? envToken() ?? savedToken;
 
 /** The token to use now. */
 export const ionToken = (): string | undefined =>
@@ -79,20 +141,26 @@ export function tokenSource(): TokenSource {
     ? "pasted"
     : envToken()
       ? "env"
-      : DEFAULT_ION_TOKEN
-        ? "evaluation"
-        : "none";
+      : savedToken
+        ? "saved"
+        : DEFAULT_ION_TOKEN
+          ? "evaluation"
+          : "none";
 }
 
 const CHANGED = "dyno:ion-token";
 const OPEN_SETTINGS = "dyno:ion-token-settings";
 
+loadSavedToken();
+
 /**
- * Keeps `token` for this session, or on this device with `remember`; none
- * clears it. Every view hears of it (`onTokenChange`).
+ * Keeps `token` for this session, or on this device with `remember`, and on
+ * this machine for headless runs (the dev server's store); none clears it
+ * everywhere. Every view hears of it (`onTokenChange`).
  */
 export function saveToken(token: string | undefined, remember: boolean): void {
   const value = nonEmpty(token);
+  storeToken(value);
   try {
     sessionStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(TOKEN_KEY);

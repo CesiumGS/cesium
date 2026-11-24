@@ -28,6 +28,12 @@ import { basename, dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { keepAwake } from "../telemetry.mjs";
+import {
+  headlessToken,
+  redactDeep,
+  redactor,
+  seedToken,
+} from "../headlessToken.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** bench/ at the repository's root. */
@@ -308,6 +314,14 @@ export async function main(names = [], { env = process.env } = {}) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
   });
+  // The ion token (headlessToken.mjs): .env.local, else the one pasted in
+  // Dyno and saved on this machine, else the Keychain; held in memory and
+  // seeded into the page's sessionStorage before its scripts run.
+  const ion = headlessToken(join(bench, ".."), { env });
+  const redact = redactor(ion.token);
+  console.log(ion.note);
+  await seedToken(page, ion.token, [BASE]);
+  // What the page logs, hidden of the token and anything shaped like one.
   const errors = [];
   page.on("console", (message) => {
     // Resource failures are reported with their URL by the response handler.
@@ -315,13 +329,13 @@ export async function main(names = [], { env = process.env } = {}) {
       message.type() === "error" &&
       !message.text().startsWith("Failed to load resource")
     ) {
-      errors.push(message.text());
+      errors.push(redact(message.text()));
     }
   });
-  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("pageerror", (error) => errors.push(redact(String(error))));
   page.on("response", (response) => {
     if (response.status() >= 400 && !response.url().endsWith("/favicon.ico")) {
-      errors.push(`HTTP ${response.status()} ${response.url()}`);
+      errors.push(redact(`HTTP ${response.status()} ${response.url()}`));
     }
   });
 
@@ -358,12 +372,14 @@ export async function main(names = [], { env = process.env } = {}) {
     await page.waitForFunction((f) => typeof globalThis[f] === "function", fn, {
       timeout: 60_000,
     });
-    results[name] =
+    results[name] = redactDeep(
       name === "alloc"
         ? await allocSuite(page)
         : name === "lod" && env.THROTTLE
           ? await throttledLod(page)
-          : await page.evaluate((f) => globalThis[f](), fn);
+          : await page.evaluate((f) => globalThis[f](), fn),
+      redact,
+    );
     console.log(`${((performance.now() - started) / 1000).toFixed(1)} s`);
   }
   await browser.close();
@@ -381,7 +397,9 @@ export async function main(names = [], { env = process.env } = {}) {
   const file = join(outDir, `${stamp}-${gpu}.json`);
   writeFileSync(
     file,
-    `${JSON.stringify({ date: new Date().toISOString(), ...(commit ? { commit } : {}), environment, errors, results }, null, 2)}\n`,
+    redact(
+      `${JSON.stringify({ date: new Date().toISOString(), ...(commit ? { commit } : {}), environment, errors, results }, null, 2)}\n`,
+    ),
   );
   console.log(`wrote ${file}`);
   if (errors.length > 0) {

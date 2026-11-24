@@ -70,7 +70,8 @@
 // the report's scorecard tests them.
 //
 // The ion token (headlessToken.mjs): read at run time from VITE_ION_TOKEN
-// in the root .env.local, else the login Keychain item
+// in the root .env.local, else the token pasted in Dyno and saved on this
+// machine (ionTokenStore.mjs), else the login Keychain item
 // cesium-dyno-ion-token (macOS, read only), held in memory and seeded into
 // each page's sessionStorage by an init script; never in a build, a URL, a
 // file or a log. Without one, a run whose scenes need it is refused.
@@ -1033,8 +1034,9 @@ async function run() {
   if (sweep) {
     checkSweepCost(sweep, { specs, scenes, scenariosOf, reps });
   }
-  // The ion token (headlessToken.mjs, CS-1127): read now from .env.local or
-  // the login Keychain, held in memory and seeded into each page, since a
+  // The ion token (headlessToken.mjs, CS-1127): read now from .env.local,
+  // the token pasted in Dyno and saved on this machine, or the login
+  // Keychain, held in memory and seeded into each page, since a
   // production build never holds one. Scenes that need it are refused by
   // name without it, rather than recorded as invalid runs.
   const found = headlessToken(root);
@@ -1042,7 +1044,7 @@ async function run() {
   if (needing.length && !found.token) {
     const others = scenes.filter((s) => !needing.includes(s));
     fail(
-      `${needing.map((s) => s.id).join(", ")} need${needing.length === 1 ? "s" : ""} a Cesium ion token, and this run has none: set VITE_ION_TOKEN in .env.local at the repository root, or add a login Keychain item with the service name ${KEYCHAIN_SERVICE} (the dyno skill says how)${
+      `${needing.map((s) => s.id).join(", ")} need${needing.length === 1 ? "s" : ""} a Cesium ion token, and this run has none: set VITE_ION_TOKEN in .env.local at the repository root, paste one in Dyno (ion token, in the rail: it is saved on this machine), or add a login Keychain item with the service name ${KEYCHAIN_SERVICE} (the dyno skill says how)${
         others.length
           ? `; or run the other scenes alone (--scenes ${others.map((s) => s.id).join(",")})`
           : ""

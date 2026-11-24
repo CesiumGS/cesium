@@ -63,6 +63,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { headlessToken, redactor, seedToken } from "./headlessToken.mjs";
 
 /**
  * The goal, ms from navigation to the first drawn frame: the owner's "used
@@ -419,7 +420,7 @@ export function cpuByCategory(profile, startUs, endMs) {
 async function coldLoad(
   chromium,
   url,
-  { channel, headless, blockWork, cpuProfile },
+  { channel, headless, blockWork, cpuProfile, ion },
 ) {
   const profile = mkdtempSync(join(tmpdir(), "dyno-cold-"));
   const context = await chromium.launchPersistentContext(profile, {
@@ -431,6 +432,9 @@ async function coldLoad(
     ignoreHTTPSErrors: url.startsWith("https:"),
   });
   try {
+    // The run's ion token, into sessionStorage before the page's scripts
+    // run (headlessToken.mjs).
+    await seedToken(context, ion?.token, [new URL(url).origin]);
     const page = context.pages()[0] ?? (await context.newPage());
     const cdp = await context.newCDPSession(page);
     if (blockWork) {
@@ -456,12 +460,13 @@ async function coldLoad(
     }
     await page.addInitScript(pageHooks);
     const errors = [];
+    const redact = ion?.redact ?? redactor(undefined);
     page.on("console", (m) => {
       if (m.type() === "error") {
-        errors.push(m.text().slice(0, 300));
+        errors.push(redact(m.text()).slice(0, 300));
       }
     });
-    page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
+    page.on("pageerror", (e) => errors.push(redact(String(e)).slice(0, 300)));
     // Every request the page and its workers make (resource timing in the
     // page sees none of a worker's, and the content loads in one), on the
     // page's clock: wall-clock start less the page's time origin.
@@ -689,6 +694,10 @@ export function overBudget(results, budgetMs) {
  * setting, configuration per served commit.
  */
 export async function measureColdStart(opts, { root, log }) {
+  // The ion token (headlessToken.mjs), resolved once for every load.
+  const found = headlessToken(root);
+  const ion = { token: found.token, redact: redactor(found.token) };
+  log(found.note);
   const { chromium } = await import("@playwright/test");
   const channel = process.env.BENCH_CHANNEL ?? "msedge";
   const headless = !process.env.BENCH_HEADED;
@@ -743,6 +752,7 @@ export async function measureColdStart(opts, { root, log }) {
         channel,
         headless,
         blockWork: true,
+        ion,
       });
     }
     return server;
@@ -760,6 +770,7 @@ export async function measureColdStart(opts, { root, log }) {
         headless,
         blockWork,
         cpuProfile,
+        ion,
       });
       // The whole machine during the load, this load's browser included.
       background.duringPercent = Math.round(busyShare(busyBefore, cpuTimes()));

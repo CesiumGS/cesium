@@ -2,11 +2,15 @@
 //
 // A headless `dyno suite run` serves the working tree frozen and built for
 // production, and a production build never holds VITE_ION_TOKEN, by design
-// (ionToken.ts's `envToken`, vite.config.ts's `keepEnvSecretsOut`). So the
-// runner reads the token itself, at run time, in its own Node process:
+// (ionToken.ts's `envToken`, vite.config.ts's `keepEnvSecretsOut`). So every
+// headless command (`suite run`, `suite images`, `suite coldstart`, `lab`,
+// and the measurements that run them) resolves the token itself, at run
+// time, in its own Node process, with `headlessToken`:
 //
 //   1. VITE_ION_TOKEN in the root `.env.local` (the one the dev server reads);
-//   2. else, on macOS, the login Keychain's generic password under the
+//   2. else the token pasted in Dyno, which Dyno's dev server saved on this
+//      machine (ionTokenStore.mjs: a mode-600 file in Dyno's state folder);
+//   3. else, on macOS, the login Keychain's generic password under the
 //      service KEYCHAIN_SERVICE, read with `security find-generic-password
 //      -w` (read only: Dyno never creates or changes a Keychain item).
 //
@@ -21,6 +25,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
+import { readSavedToken } from "./ionTokenStore.mjs";
 
 /**
  * Where a pasted token is kept in the page: ionToken.ts's TOKEN_KEY (a
@@ -98,12 +103,18 @@ export function keychainToken(
 
 /**
  * The run's token and where it came from: `.env.local` first, then the
- * Keychain. `note` says where it came from, or where none was found, for
- * the run's first lines; it never holds the token.
+ * token saved from Dyno's settings, then the Keychain. Every headless
+ * command calls this. `note` says where it came from, or where none was
+ * found, for the run's first lines; it never holds the token.
  */
 export function headlessToken(
   root,
-  { keychain = () => keychainToken(), platform = process.platform } = {},
+  {
+    env = process.env,
+    saved = () => readSavedToken(env),
+    keychain = () => keychainToken(),
+    platform = process.platform,
+  } = {},
 ) {
   const fromFile = envLocalToken(root);
   if (fromFile) {
@@ -111,6 +122,14 @@ export function headlessToken(
       token: fromFile,
       source: "env.local",
       note: "ion token: VITE_ION_TOKEN from .env.local, held in memory and seeded into each page",
+    };
+  }
+  const fromDyno = saved();
+  if (fromDyno) {
+    return {
+      token: fromDyno,
+      source: "saved",
+      note: "ion token: the one pasted in Dyno, saved on this machine, held in memory and seeded into each page",
     };
   }
   const fromKeychain = keychain();
@@ -126,8 +145,8 @@ export function headlessToken(
     source: "none",
     note:
       platform === "darwin"
-        ? `ion token: none (no VITE_ION_TOKEN in .env.local, and no "${KEYCHAIN_SERVICE}" item in the login Keychain)`
-        : "ion token: none (no VITE_ION_TOKEN in .env.local)",
+        ? `ion token: none (no VITE_ION_TOKEN in .env.local, none pasted in Dyno, and no "${KEYCHAIN_SERVICE}" item in the login Keychain)`
+        : "ion token: none (no VITE_ION_TOKEN in .env.local, and none pasted in Dyno)",
   };
 }
 

@@ -33,6 +33,7 @@ import {
 import { isRunFile } from "./bench/suite/identity.mjs";
 import { pinned1x } from "./bench/suite/pinned1x.mjs";
 import { studiesEndpoint } from "./bench/suite/studiesEndpoint.mjs";
+import { ionTokenStore } from "./bench/suite/ionTokenStore.mjs";
 import { framesDataDirectory } from "./scripts/frameData.mjs";
 import { framesDataExclusion, projGridsPlugin } from "./scripts/projGrids.mjs";
 import { slangWasmDirectory, slangWasmStatus } from "./scripts/slangTools.mjs";
@@ -474,6 +475,9 @@ export default defineConfig({
     }),
     // The inspector's recorder posts its rows here (dev server only).
     recordEndpoint(),
+    // The ion token pasted in Dyno, saved on this machine for headless runs
+    // (bench/suite/ionTokenStore.mjs; dev server only, this machine only).
+    ionTokenStore(),
     // The tracker's read API for Dyno's Work board (scripts/workBoard.mjs, over hitld's).
     workApi(),
     serveDirectory("/cesium1x", cesium1x),

@@ -1347,6 +1347,7 @@ function TokenNote({
   const inUse = {
     pasted: "your token",
     env: "VITE_ION_TOKEN from .env.local (dev server only)",
+    saved: "your token, saved on this machine",
     evaluation: "CesiumJS's evaluation token, for public assets",
     none: "none: ion assets won't load",
   }[source];
@@ -1356,7 +1357,9 @@ function TokenNote({
         Access token in use: {inUse}. Every Dyno view shares it.
       </Typography>
       <Button variant="text" size="small" onClick={onChange}>
-        {source === "pasted" ? "Change token" : "Paste a token"}
+        {source === "pasted" || source === "saved"
+          ? "Change token"
+          : "Paste a token"}
       </Button>
     </div>
   );

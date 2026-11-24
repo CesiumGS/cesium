@@ -46,6 +46,7 @@ const STATUS: Record<
 > = {
   pasted: { badge: "Your token", short: "Yours", color: "success" },
   env: { badge: "From .env.local", short: ".env.local", color: "info" },
+  saved: { badge: "Saved on this machine", short: "Saved", color: "success" },
   evaluation: {
     badge: "Evaluation token",
     short: "Evaluation",
@@ -123,6 +124,8 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
   }, []);
   const status = STATUS[source];
   const pasted = source === "pasted";
+  // Pasted here, or earlier and saved on this machine: either can be cleared.
+  const own = pasted || source === "saved";
   const where = (keep: boolean) =>
     keep ? "remembered on this device" : "kept for this session";
   const use = () => {
@@ -158,6 +161,12 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
               {where(remembered).slice(1)}.
             </>
           )}
+          {source === "saved" && (
+            <>
+              Pasted in Dyno earlier and saved on this machine, where headless
+              runs read it too. Every view and example uses it.
+            </>
+          )}
           {source === "env" && (
             <>
               <code>VITE_ION_TOKEN</code>, on the dev server only: builds never
@@ -181,8 +190,8 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
         fullWidth
         inputRef={field}
         type={shown ? "text" : "password"}
-        label={pasted ? "Replace the token" : "Paste a token"}
-        placeholder={pasted ? "Saved. Paste another to replace it" : ""}
+        label={own ? "Replace the token" : "Paste a token"}
+        placeholder={own ? "Saved. Paste another to replace it" : ""}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -245,7 +254,7 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
         }
       />
       <div className="token-popover-actions">
-        {pasted ? (
+        {own ? (
           <Button
             variant="text"
             onClick={() => {
@@ -277,7 +286,8 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
         >
           Access Tokens in your ion account
         </Link>
-        . It stays in this browser and goes only to Cesium ion.
+        . It stays in this browser and on this machine (Dyno saves it outside
+        the repository, for headless runs), and goes only to Cesium ion.
       </Typography>
     </section>
   );

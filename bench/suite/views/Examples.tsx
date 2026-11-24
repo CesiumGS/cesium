@@ -285,7 +285,7 @@ export function ExamplePage() {
       )}
       {error && needsToken(error) && (
         <TokenPrompt className="examples-error">
-          {tokenSource() === "pasted"
+          {tokenSource() === "pasted" || tokenSource() === "saved"
             ? `${info.title} can't load its Cesium ion content with the token pasted in Dyno.`
             : `${info.title} loads Cesium ion content that needs your own token.`}{" "}
           The example runs again with the new one. ({error})

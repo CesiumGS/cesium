@@ -3,7 +3,7 @@ export const TOKEN_KEY: string;
 export const KEYCHAIN_SERVICE: string;
 export const HIDDEN: string;
 
-export type HeadlessTokenSource = "env.local" | "keychain" | "none";
+export type HeadlessTokenSource = "env.local" | "saved" | "keychain" | "none";
 
 export interface HeadlessToken {
   token: string | undefined;
@@ -27,7 +27,12 @@ export function keychainToken(
 
 export function headlessToken(
   root: string,
-  options?: { keychain?: () => string | undefined; platform?: string },
+  options?: {
+    env?: Record<string, string | undefined>;
+    saved?: () => string | undefined;
+    keychain?: () => string | undefined;
+    platform?: string;
+  },
 ): HeadlessToken;
 
 export function seedToken(

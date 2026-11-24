@@ -19,6 +19,7 @@ import process from "node:process";
 import { sceneDatasets, unsupportedReason } from "./manifest.mjs";
 import { resolveEngine } from "./engineBuilds.mjs";
 import { closingLines, runFields } from "./identity.mjs";
+import { headlessToken, redactor, seedToken } from "./headlessToken.mjs";
 
 /** Regression thresholds: the same engine on the same renderer class. */
 export const REGRESSION = { mean: 0.01, p95: 0.05 };
@@ -116,6 +117,12 @@ export async function runImages({ catalog, opts, root, directory, identity }) {
   });
   await server.listen();
   const base = server.resolvedUrls.local[0].replace(/\/$/, "");
+  // The ion token (headlessToken.mjs): .env.local, else the one pasted in
+  // Dyno and saved on this machine, else the Keychain; seeded into each
+  // page, and hidden in every message the run keeps.
+  const ion = headlessToken(root);
+  const redact = redactor(ion.token);
+  console.log(ion.note);
   const { chromium } = await import("@playwright/test");
   const software = !!opts.software;
   const args = [
@@ -160,6 +167,7 @@ export async function runImages({ catalog, opts, root, directory, identity }) {
       viewport: { width: 1400, height: 900 },
       deviceScaleFactor: 1,
     });
+    await seedToken(context, ion.token, [base]);
     const page = await context.newPage();
     let png;
     await page.exposeFunction("captureMoment", async () => {
@@ -206,7 +214,8 @@ export async function runImages({ catalog, opts, root, directory, identity }) {
       progress: check.progress,
       config: candidate.id,
       status: result.status,
-      message: result.message,
+      message:
+        result.message === undefined ? undefined : redact(result.message),
     };
     if (result.status === "ok" && png) {
       row.image = `${slug(key)}.png`;
