@@ -1,3 +1,4 @@
+import { destroyGpu } from "./deferredDestroys.ts";
 import iblWgsl from "../shaders/generated/ibl.wgsl?raw";
 import { MipGenerator } from "./MipGenerator.ts";
 import { GpuTimer } from "./GpuTimer.ts";
@@ -233,10 +234,10 @@ export class Environment {
     if (this.current === probe) {
       this.current = undefined;
     }
-    probe.skyCube.destroy();
-    probe.specularCube.destroy();
-    probe.irradianceCube.destroy();
-    probe.sh.destroy();
+    destroyGpu(probe.skyCube);
+    destroyGpu(probe.specularCube);
+    destroyGpu(probe.irradianceCube);
+    destroyGpu(probe.sh);
   }
 
   /** Renders `sky` into the procedural probe, builds it and selects it. */
@@ -253,7 +254,7 @@ export class Environment {
     this.build(this.procedural, encoder);
     this.select(encoder, this.procedural);
     this.device.queue.submit([encoder.finish()]);
-    params.destroy();
+    destroyGpu(params);
   }
 
   /**
@@ -362,7 +363,7 @@ export class Environment {
     this.device.queue.submit([encoder.finish()]);
     await readback.mapAsync(GPUMapMode.READ);
     const halves = new Uint16Array(readback.getMappedRange().slice(0));
-    readback.destroy();
+    destroyGpu(readback);
     // Rows are 256 bytes (128 halves) apart; texels 4 halves.
     const channel = (k: number) =>
       [0, 128, 4, 132].reduce(
@@ -383,7 +384,7 @@ export class Environment {
     this.device.queue.submit([encoder.finish()]);
     await readback.mapAsync(GPUMapMode.READ);
     const data = new Float32Array(readback.getMappedRange().slice(0));
-    readback.destroy();
+    destroyGpu(readback);
     return Array.from({ length: 9 }, (_, i) => [
       data[i * 4]!,
       data[i * 4 + 1]!,

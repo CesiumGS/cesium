@@ -2,6 +2,7 @@
 // gathered in mapped staging chunks and flushed in one batch at `sync`.
 // The scene side queues through `WorldMirror.queueUpload`, naming a slab
 // and arena (src/render/world/worldMirror.ts).
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { World } from "../../scene/World.ts";
 import type { WorldRaster } from "./worldRaster.ts";
 
@@ -66,7 +67,7 @@ export function flushUploads(world: UploadWorld): void {
   }
   world.ctx.device.queue.submit([encoder.finish()]);
   for (const chunk of world.raster.uploadChunks) {
-    chunk.buffer.destroy(); // released once the copies have run
+    destroyGpu(chunk.buffer); // released once the copies have run
   }
   world.raster.uploadChunks.length = 0;
   world.raster.pendingUploads.length = 0;

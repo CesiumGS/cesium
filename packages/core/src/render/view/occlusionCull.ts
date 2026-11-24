@@ -31,6 +31,7 @@
 // changed) costs time, never an image. Only opaque triangles in the engine's
 // pipelines are culled (bundles.ts `occludable`): translucent draws never,
 // and they are no occluders (the pyramid is built from the opaque depth).
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import { OCCLUSION_COUNTERS } from "../drawArguments.ts";
 import type { Engine } from "../../scene/Engine.ts";
@@ -279,9 +280,9 @@ export class ViewOcclusionCull {
   }
 
   destroy(): void {
-    this.params.destroy();
+    destroyGpu(this.params);
     for (const b of [...this.free, ...this.reading]) {
-      b.destroy();
+      destroyGpu(b);
     }
     this.free.length = 0;
     this.reading.length = 0;

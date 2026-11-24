@@ -67,3 +67,25 @@ export class DeferredDestroys {
     }
   }
 }
+
+/**
+ * The realm's list. JavaScript records one tick at a time, and WebGPU
+ * keeps what a submitted command buffer uses alive until the GPU is done
+ * with it (a destroy after `queue.submit` is legal), so the one window to
+ * guard is a tick's synchronous recording, and one list covers every
+ * engine and device on the page. `render` begins it around each tick; every
+ * render context's `destroys` is this list.
+ */
+export const gpuDestroys = new DeferredDestroys();
+
+/**
+ * Destroys a GPU buffer, texture or query set through the realm's list:
+ * after the tick's submit when a tick is being recorded, else at once. The
+ * one way code under `scene/` and `render/` destroys one
+ * (test/gpuDestroySeam.test.ts refuses any other).
+ */
+export function destroyGpu(resource: Destroyable | null | undefined): void {
+  if (resource) {
+    gpuDestroys.destroy(resource);
+  }
+}

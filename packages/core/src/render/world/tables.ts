@@ -1,5 +1,6 @@
 // A world's GPU tables and the bind groups over them: growing them, and
 // rebuilding what referred to them.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { WorldDraws } from "../../scene/world/worldDraws.ts";
 import { MATERIAL_SIZE, DRAW_ITEM_SIZE, ALL_VIEWS } from "../layout.ts";
 import { resized, grownSize } from "../../scene/CpuTable.ts";
@@ -193,7 +194,7 @@ export function growDraws(world: TableWorld, count: number): void {
   const rows = grownSize(world.raster.drawRows, count, world.maxDraws);
   world.raster.records.growGpu(rows);
   world.recordBuffer = world.raster.records.buffer;
-  world.raster.batchBuffer.destroy();
+  destroyGpu(world.raster.batchBuffer);
   world.raster.batchBuffer = createBatchBuffer(world, rows);
   world.raster.drawArguments.growBatches(rows);
   world.raster.drawRows = rows;
@@ -217,7 +218,7 @@ export function growMaterials(world: TableWorld, count: number): void {
     count,
     world.maxMaterials,
   );
-  world.materialBuffer.destroy();
+  destroyGpu(world.materialBuffer);
   world.materialBuffer = world.ctx.device.createBuffer({
     label: "world.materials",
     size: world.raster.materialRows * MATERIAL_SIZE,
@@ -248,7 +249,7 @@ export function growClips(world: TableWorld, count: number): void {
   const encoder = device.createCommandEncoder({ label: "world.grow" });
   encoder.copyBufferToBuffer(old, 0, world.clipBuffer, 0, old.size);
   device.queue.submit([encoder.finish()]);
-  old.destroy();
+  destroyGpu(old);
   world.raster.clipRows = rows;
   tablesReplaced(world);
 }
@@ -262,7 +263,7 @@ export function growPointSets(world: TableWorld, count: number): void {
     return;
   }
   if (world.raster.pointCounts.size < count * 4) {
-    world.raster.pointCounts.destroy();
+    destroyGpu(world.raster.pointCounts);
     world.raster.pointCounts = world.ctx.device.createBuffer({
       label: "world.pointCounts",
       size: count * 4,
@@ -295,7 +296,7 @@ export function createBatchBuffer(
 function recreateItemBuffers(world: SlabBindWorld): void {
   const items = world.raster.drawRows + world.raster.instances.gpuRows;
   const { device } = world.ctx;
-  world.itemBuffer.destroy();
+  destroyGpu(world.itemBuffer);
   world.itemBuffer = device.createBuffer({
     label: "world.items",
     size: items * DRAW_ITEM_SIZE,

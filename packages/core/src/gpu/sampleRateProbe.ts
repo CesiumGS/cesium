@@ -1,4 +1,6 @@
 /** What the probes found: a value, or `unknown` where one errored or hasn't run. */
+import { destroyGpu } from "./deferredDestroys.ts";
+
 export interface ProbeResults {
   storageWritesRunPerSample: boolean | "unknown";
 }
@@ -96,9 +98,9 @@ export async function storageWritesRunPerSample(
     results.set(device, { storageWritesRunPerSample: "unknown" });
     return true;
   } finally {
-    runs.destroy();
-    readback.destroy();
-    target.destroy();
+    destroyGpu(runs);
+    destroyGpu(readback);
+    destroyGpu(target);
   }
 }
 

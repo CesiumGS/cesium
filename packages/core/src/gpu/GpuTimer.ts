@@ -9,6 +9,8 @@
  * frame time is the union of the passes' intervals, not their sum, so it
  * isn't comparable with numbers from before `version` 2.
  */
+import { destroyGpu } from "./deferredDestroys.ts";
+
 export class GpuTimer {
   /**
    * What `milliseconds` means, as benchmark results record it
@@ -665,10 +667,10 @@ export class GpuTimer {
     if (GpuTimer.timers.get(this.device) === this) {
       GpuTimer.timers.delete(this.device);
     }
-    this.querySet?.destroy();
-    this.resolveBuffer?.destroy();
+    destroyGpu(this.querySet);
+    destroyGpu(this.resolveBuffer);
     for (const buffer of this.readbacks) {
-      buffer.destroy();
+      destroyGpu(buffer);
     }
   }
 }

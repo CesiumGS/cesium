@@ -1,4 +1,5 @@
 // Rays against a world's draws: `World.castRays` and the jobs it dispatches.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { WorldDraws } from "./worldDraws.ts";
 import { splitHigh } from "../../math/transforms.ts";
 import {
@@ -393,7 +394,7 @@ async function castOnce(
     readback.unmap();
   } finally {
     for (const b of [rayBuffer, ...jobBuffers, hitBuffer, readback]) {
-      b.destroy();
+      destroyGpu(b);
     }
   }
   return out;

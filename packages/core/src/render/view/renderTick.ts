@@ -1,4 +1,5 @@
 // One tick's GPU work: every view's blocks and graph, encoded and submitted.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { updateEnvironment } from "./environment.ts";
 import { updateExposure, adaptExposure } from "./exposure.ts";
 import { resolvePicks, whenMapped, halfToFloat } from "./picks.ts";
@@ -176,10 +177,25 @@ export function render(
   // revoking a render feature or destroying a world) is destroyed after
   // the tick's submit, which binds it (gpu/deferredDestroys.ts).
   engine.ctx.destroys.begin();
+  let failed = false;
+  let failure: unknown;
   try {
     recordAndSubmit(engine, tilesetsUpdated, targets, dirtyViews);
-  } finally {
+  } catch (error) {
+    failed = true;
+    failure = error;
+  }
+  // The tick's own error comes first: a destroy that fails after it
+  // never replaces it.
+  try {
     engine.ctx.destroys.end();
+  } catch (error) {
+    if (!failed) {
+      throw error;
+    }
+  }
+  if (failed) {
+    throw failure;
   }
 }
 
@@ -399,8 +415,8 @@ function recordAndSubmit(
       const [sum, count, rodSum, rodCount] = new Float32Array(
         meter.readback.getMappedRange(),
       );
-      meter.readback.destroy();
-      meter.scratch.forEach((b) => b.destroy());
+      destroyGpu(meter.readback);
+      meter.scratch.forEach((b) => destroyGpu(b));
       adaptExposure(
         engine,
         meter.view,
@@ -412,8 +428,8 @@ function recordAndSubmit(
   for (const range of engine.raster.depthRanges.splice(0)) {
     whenMapped(range.readback, () => {
       const [near, far] = new Float32Array(range.readback.getMappedRange());
-      range.readback.destroy();
-      range.scratch.forEach((b) => b.destroy());
+      destroyGpu(range.readback);
+      range.scratch.forEach((b) => destroyGpu(b));
       range.frame.rangePending = false;
       // Nothing but sky: no range.
       range.frame.depthRange =
@@ -428,7 +444,7 @@ function recordAndSubmit(
   for (const readback of engine.raster.listCounts.splice(0)) {
     whenMapped(readback, () => {
       const words = new Uint32Array(readback.getMappedRange().slice(0));
-      readback.destroy();
+      destroyGpu(readback);
       readListCounts(engine.raster, words, () => engine.requestRender());
     });
   }
@@ -445,7 +461,7 @@ function recordAndSubmit(
         }
       }
       read.buffer.unmap();
-      read.buffer.destroy();
+      destroyGpu(read.buffer);
       const image = { width: read.width, height: read.height, data };
       for (const resolve of read.resolvers) {
         resolve(image);
@@ -502,7 +518,7 @@ function persistentImage(
 ): PersistentImage {
   let image = engine.raster.persistent.get(view);
   if (!image || image.rect.width !== width || image.rect.height !== height) {
-    image?.texture.destroy();
+    destroyGpu(image?.texture);
     const texture = engine.ctx.device.createTexture({
       label: "view.image",
       size: [width, height],
@@ -523,7 +539,7 @@ function persistentImage(
 export function dropPersistent(engine: TickTargetEngine, view: View): void {
   const image = engine.raster.persistent.get(view);
   if (image) {
-    image.texture.destroy();
+    destroyGpu(image.texture);
     engine.raster.persistent.delete(view);
   }
 }

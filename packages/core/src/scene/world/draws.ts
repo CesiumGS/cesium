@@ -1,5 +1,6 @@
 // A world's draws: their records and batches, instances and shader or material
 // changes. Records are written only through `drawConstants` (the seam).
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { WorldDraws } from "./worldDraws.ts";
 import {
   MAX_DIRECTORY_ENTRIES,
@@ -1012,7 +1013,7 @@ export function removeDraw(world: DrawWorld, handle: DrawHandle): void {
         pointDraw.list,
         Math.max(4, pointDraw.mesh.points.capacity * 4),
       );
-    pointDraw.params.destroy();
+    destroyGpu(pointDraw.params);
     world.raster.freePointCounters.push(pointDraw.counter);
     world.raster.pointDraws.delete(handle.index);
   }

@@ -1,6 +1,7 @@
 // The bodies of a view's passes from the composite to the target: the meter, the
 // readbacks, the eye's adaptation and the present pass. buildViewFrame registers
 // them.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import type { ResolveView, TextureHandle } from "../FrameGraph.ts";
@@ -84,7 +85,7 @@ function drawOverlays(
   const device = engine.ctx.device;
   let resources = engine.raster.overlayResources.get(view);
   if (!resources || resources.capacity < vertices) {
-    resources?.buffer.destroy();
+    destroyGpu(resources?.buffer);
     const capacity = Math.max(vertices, 256);
     const buffer = device.createBuffer({
       size: capacity * 12,

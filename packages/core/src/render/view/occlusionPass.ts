@@ -12,6 +12,7 @@
 // The pyramid is built from the opaque depth alone, so translucent content
 // blocks nothing, and the sky (depth 0) hides nothing. Shadow cascades and
 // height captures are other passes: they build none and read none.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import type { ViewFrame } from "./viewFrameData.ts";
 import { newLens } from "../../scene/Camera.ts";
@@ -195,7 +196,7 @@ export class DepthPyramid {
   }
 
   destroy(): void {
-    this.texture.destroy();
+    destroyGpu(this.texture);
   }
 }
 
@@ -334,10 +335,10 @@ export class FrameOcclusion {
   destroy(): void {
     this.pyramid.destroy();
     for (const slot of this.slots) {
-      slot.params.destroy();
-      slot.queries.destroy();
-      slot.hidden.destroy();
-      slot.readback.destroy();
+      destroyGpu(slot.params);
+      destroyGpu(slot.queries);
+      destroyGpu(slot.hidden);
+      destroyGpu(slot.readback);
     }
   }
 }

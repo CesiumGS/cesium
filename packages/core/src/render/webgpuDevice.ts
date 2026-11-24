@@ -2,6 +2,7 @@
 // device, its render context and the sky's tables, the engine-wide
 // rasterizer state (`EngineRaster`), each world's mirror and each view's
 // renderer. `Engine` reaches the WebGPU renderer only through this object.
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import { GpuDevice, type GpuDeviceOptions } from "../gpu/GpuDevice.ts";
 import { enableGpuWork } from "../gpu/GpuWork.ts";
 import { GpuTimer } from "../gpu/GpuTimer.ts";
@@ -231,7 +232,7 @@ export class WebGpuDevice implements RenderDevice {
   destroy(): void {
     const raster = this.raster;
     raster.pool.destroy();
-    raster.lists?.destroy();
+    destroyGpu(raster.lists);
     raster.timer.destroy();
     raster.glareKernels.destroy();
     raster.sky.atmosphere.destroy();
@@ -277,8 +278,8 @@ export class WebGpuViewRenderer implements ViewRenderer {
       destroyViewFrame(frame);
     }
     raster.viewFrames.delete(view);
-    raster.overlayResources.get(view)?.buffer.destroy();
-    raster.overlayResources.get(view)?.params.destroy();
+    destroyGpu(raster.overlayResources.get(view)?.buffer);
+    destroyGpu(raster.overlayResources.get(view)?.params);
     raster.overlayResources.delete(view);
   }
 }

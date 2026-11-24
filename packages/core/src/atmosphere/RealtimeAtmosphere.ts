@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import atmosphereWgsl from "../shaders/generated/atmosphere.wgsl?raw";
 import { GpuTimer } from "../gpu/GpuTimer.ts";
 import {
@@ -328,10 +329,10 @@ export class RealtimeAtmosphere {
     device.queue.submit([encoder.finish()]);
     await readback.mapAsync(GPUMapMode.READ);
     const spectral = new Float32Array(readback.getMappedRange().slice(0));
-    readback.destroy();
-    outs.forEach((b) => b.destroy());
-    dirBuffer.destroy();
-    probeBuffer.destroy();
+    destroyGpu(readback);
+    outs.forEach((b) => destroyGpu(b));
+    destroyGpu(dirBuffer);
+    destroyGpu(probeBuffer);
     const rgb = new Float64Array(count * 3);
     for (let i = 0; i < count; i++) {
       for (let band = 0; band < 8; band++) {
@@ -362,11 +363,11 @@ export class RealtimeAtmosphere {
 
   destroy(): void {
     for (const g of this.groups) {
-      g.transmittance.destroy();
-      g.multipleScattering.destroy();
-      g.uniforms.destroy();
+      destroyGpu(g.transmittance);
+      destroyGpu(g.multipleScattering);
+      destroyGpu(g.uniforms);
     }
-    this.zero.destroy();
+    destroyGpu(this.zero);
   }
 }
 

@@ -2191,6 +2191,9 @@ export class World {
   private destroyed_ = false;
 
   destroy(): void {
+    if (this.destroyed_) {
+      return;
+    }
     this.destroyed_ = true;
     // Its draws stop counting as their custom shaders' users.
     dropDrawShaders(this);
@@ -2202,14 +2205,9 @@ export class World {
       }
     }
     this.scene.tableColumns.clear();
-    // Its buffers go after the tick's submit when a tick is being recorded
-    // (a post stage's `perView` may destroy a world): its bundle binds them.
-    const { mirror, slabs } = this;
-    this.ctx.destroys.destroy({
-      destroy: () => {
-        mirror.destroy();
-        slabs.destroy();
-      },
-    });
+    // Each of its buffers goes through the realm's list (`destroyGpu`):
+    // after the tick's submit when a tick is being recorded.
+    this.mirror.destroy();
+    this.slabs.destroy();
   }
 }

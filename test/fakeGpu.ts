@@ -509,27 +509,31 @@ export function strictSubmits(gpuDevice: GPUDevice): StrictSubmits {
       },
     });
   };
-  /** Whether `o` reaches a destroyed buffer through what it uses. */
-  const reaches = (o: object, seen: Set<object>): boolean => {
+  /** The destroyed buffer `o` reaches through what it uses, if any. */
+  const reaches = (o: object, seen: Set<object>): object | undefined => {
     if (destroyed.has(o)) {
-      return true;
+      return o;
     }
     if (seen.has(o)) {
-      return false;
+      return undefined;
     }
     seen.add(o);
     for (const u of uses.get(o) ?? []) {
-      if (reaches(u, seen)) {
-        return true;
+      const found = reaches(u, seen);
+      if (found) {
+        return found;
       }
     }
-    return false;
+    return undefined;
   };
   device.queue = fake("queue", {
     submit: (commands: Iterable<object>) => {
       for (const c of commands) {
-        if (reaches(c, new Set())) {
-          rejected.push("a command buffer uses a destroyed buffer");
+        const found = reaches(c, new Set());
+        if (found) {
+          rejected.push(
+            `a command buffer uses a destroyed buffer (${String((found as { label?: unknown }).label)})`,
+          );
         }
       }
     },

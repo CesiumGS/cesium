@@ -1,4 +1,5 @@
 // Heights: most-detailed samples, and captures of the ground below a point.
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import * as m4 from "../math/mat4.ts";
 import { eastNorthUpToFixedFrame } from "../math/transforms.ts";
 import * as v3 from "../math/vec3.ts";
@@ -193,7 +194,7 @@ export function removeHeightCapture(
   const i = engine.raster.captures.indexOf(capture);
   if (i >= 0) {
     engine.raster.captures.splice(i, 1);
-    capture.texture.destroy();
-    capture.block.destroy();
+    destroyGpu(capture.texture);
+    destroyGpu(capture.block);
   }
 }

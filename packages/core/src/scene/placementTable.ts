@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import { attributeHash } from "../render/layout.ts";
 import { PLACEMENT_TERMS } from "./placement.ts";
 import { latticeDisplacement } from "./curvilinearEvaluate.ts";
@@ -192,7 +193,7 @@ export class PlacementTable {
   }
 
   destroy(): void {
-    this.gpu.destroy();
+    destroyGpu(this.gpu);
   }
 
   private create(rows: number): GPUBuffer {
@@ -205,7 +206,7 @@ export class PlacementTable {
 
   /** The rows grew: a buffer for all of them, holding their words. */
   private grow(): void {
-    this.gpu.destroy();
+    destroyGpu(this.gpu);
     this.bufferRows = this.contents.capacity;
     this.gpu = this.create(this.bufferRows);
     this.device.queue.writeBuffer(

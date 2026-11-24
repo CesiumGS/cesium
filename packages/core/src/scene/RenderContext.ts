@@ -59,7 +59,7 @@ import type { RouteVariant } from "./routeVariant.ts";
 import { CLIP_TABLE_BYTES, isClipped, unclipped } from "./world/clips.ts";
 import { ShaderCache } from "./ShaderCache.ts";
 import { ShaderBindings } from "./ShaderBindings.ts";
-import { DeferredDestroys } from "../gpu/deferredDestroys.ts";
+import { gpuDestroys, type DeferredDestroys } from "../gpu/deferredDestroys.ts";
 import { checkLinkedModule } from "../render/features/shaderSeam.ts";
 import { UNIFORM_BINDING, textureBinding } from "./uniforms.ts";
 
@@ -677,7 +677,8 @@ export async function createRenderContext(
   );
   const whiteView = white.createView();
   const errors = new EngineErrors();
-  const destroys = new DeferredDestroys();
+  // The realm's list: render begins it around each tick.
+  const destroys = gpuDestroys;
   return {
     device,
     errors,

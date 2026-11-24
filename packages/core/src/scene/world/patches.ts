@@ -3,6 +3,7 @@
 // control points (src/brep/gpuPatches.ts) in a slab's arena, and a draw of it
 // owns the per-view dice's parameters and chunk list. The dice and the vertex
 // stage are shaders/dice.slang and surface.slang `patchVertex`.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { WorldDraws } from "./worldDraws.ts";
 import type { GpuPatchData } from "../../brep/gpuPatches.ts";
 import {
@@ -210,9 +211,9 @@ export function writePatchParams(
 
 /** Frees a patch draw's buffers. */
 export function releasePatchDraw(draw: PatchDraw): void {
-  draw.params.destroy();
-  draw.chunks.destroy();
-  draw.stats.destroy();
+  destroyGpu(draw.params);
+  destroyGpu(draw.chunks);
+  destroyGpu(draw.stats);
 }
 
 /** What a view's dice made of one patch draw (`World.readPatchStats`). */
@@ -273,7 +274,7 @@ export async function readPatchStats(
   device.queue.submit([encoder.finish()]);
   await readback.mapAsync(GPUMapMode.READ);
   const words = new Uint32Array(readback.getMappedRange().slice(0));
-  readback.destroy();
+  destroyGpu(readback);
   const side = PATCH_CHUNK_CELLS + 1;
   return draws.map(([record, draw], i) => {
     const cells = words[i * 4 + 1]!;

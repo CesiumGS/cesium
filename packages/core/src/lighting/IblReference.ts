@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import iblReferenceWgsl from "../shaders/generated/iblReference.wgsl?raw";
 
 type V3 = ArrayLike<number>;
@@ -161,10 +162,10 @@ export class IblReference {
     device.queue.submit([encoder.finish()]);
     await readback.mapAsync(GPUMapMode.READ);
     const sums = new Float32Array(readback.getMappedRange().slice(0));
-    readback.destroy();
-    accum.destroy();
-    sphereBuffer.destroy();
-    paramsBuffer.destroy();
+    destroyGpu(readback);
+    destroyGpu(accum);
+    destroyGpu(sphereBuffer);
+    destroyGpu(paramsBuffer);
     const data = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
       const n = sums[i * 4 + 3]! * SAMPLES_PER_DISPATCH;

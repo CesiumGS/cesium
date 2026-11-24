@@ -1,6 +1,8 @@
 // What a view draws into: a canvas or an offscreen texture, and rectangles on it.
 
 /** A normalized rectangle within a target, origin at the top-left. */
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
+
 export interface Viewport {
   x: number;
   y: number;
@@ -233,7 +235,7 @@ export class OffscreenTarget implements RenderTarget {
 
   acquire(device: GPUDevice, format: GPUTextureFormat): GPUTextureView {
     if (!this.texture || this.device !== device) {
-      this.texture?.destroy();
+      destroyGpu(this.texture);
       this.device = device;
       this.format = format;
       this.texture = device.createTexture({
@@ -283,11 +285,11 @@ export class OffscreenTarget implements RenderTarget {
       }
     }
     buffer.unmap();
-    buffer.destroy();
+    destroyGpu(buffer);
     return out;
   }
 
   destroy(): void {
-    this.texture?.destroy();
+    destroyGpu(this.texture);
   }
 }

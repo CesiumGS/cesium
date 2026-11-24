@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import poolWgsl from "../shaders/generated/modelPool.wgsl?raw";
 import {
   POOL_STYLE_BOUNDARY,
@@ -304,10 +305,10 @@ export class ModelPool {
   destroy(): void {
     this.removeHook();
     this.placement.remove();
-    this.partBuffer.destroy();
-    this.params.destroy();
-    this.counters.destroy();
-    this.bins.destroy();
-    this.styleBuffer.destroy();
+    destroyGpu(this.partBuffer);
+    destroyGpu(this.params);
+    destroyGpu(this.counters);
+    destroyGpu(this.bins);
+    destroyGpu(this.styleBuffer);
   }
 }

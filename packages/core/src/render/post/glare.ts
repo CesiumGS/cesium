@@ -1,6 +1,7 @@
 // Glare (docs/design/custom-post-processing.md, docs/design/sky-light-and-points-unifications.md): settings to passes. It comes after the
 // meter and the eye's adaptation, so neither sees it. Its light list (glare.slang
 // `glareSources`) gives the sun's record, and the stars that get a sprite.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { Sky } from "../../atmosphere/Sky.ts";
 import { GLARE_BRIGHT_STARS } from "../../atmosphere/starCells.ts";
 import type { GpuTimer } from "../../gpu/GpuTimer.ts";
@@ -169,7 +170,7 @@ export class GlareKernels {
 
   destroy(): void {
     for (const texture of this.textures) {
-      texture.destroy();
+      destroyGpu(texture);
     }
   }
 }
@@ -451,8 +452,8 @@ export class GlareViewState {
   }
 
   destroy(): void {
-    this.sources.destroy();
-    this.frameBuffer.destroy();
+    destroyGpu(this.sources);
+    destroyGpu(this.frameBuffer);
   }
 }
 

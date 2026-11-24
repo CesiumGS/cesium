@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import pointsWgsl from "../shaders/generated/points.wgsl?raw";
 import { eastNorthUpToFixedFrame } from "../math/transforms.ts";
 import * as m4 from "../math/mat4.ts";
@@ -455,7 +456,7 @@ export class PointSource {
     }
     const { device } = this.engine.gpu;
     if (!this.incoming || this.incoming.size < samples.byteLength) {
-      this.incoming?.destroy();
+      destroyGpu(this.incoming);
       this.incoming = device.createBuffer({
         label: "points.samples",
         size: Math.max(16, samples.byteLength),
@@ -561,13 +562,13 @@ export class PointSource {
     this.world.removeDraw(this.carrier);
     this.world.removeMesh(this.carrierMesh);
     this.world.removeMesh(this.mesh);
-    this.stateBuffer.destroy();
-    this.params.destroy();
-    this.updateParams.destroy();
-    this.incoming?.destroy();
+    destroyGpu(this.stateBuffer);
+    destroyGpu(this.params);
+    destroyGpu(this.updateParams);
+    destroyGpu(this.incoming);
     if (this.heights) {
       this.engine.removeHeightCapture(this.heights);
     }
-    this.noHeights?.destroy();
+    destroyGpu(this.noHeights);
   }
 }

@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import type { DrawConstants } from "./drawConstants.ts";
 import {
   BATCH_WORD,
@@ -149,15 +150,15 @@ export class DrawArguments {
   /** Arguments for `rows` batches (the old ones are rewritten per view). */
   growBatches(rows: number): void {
     this.rows = rows;
-    this.arguments.destroy();
+    destroyGpu(this.arguments);
     this.arguments = this.createArguments(rows);
   }
 
   /** Item lists for `items` items (rewritten by the cull and the batches). */
   growItems(items: number): void {
     this.itemRows = items;
-    this.items.destroy();
-    this.direct.destroy();
+    destroyGpu(this.items);
+    destroyGpu(this.direct);
     [this.items, this.direct] = this.createLists(items);
   }
 
@@ -290,10 +291,10 @@ export class DrawArguments {
   }
 
   destroy(): void {
-    this.arguments.destroy();
-    this.items.destroy();
-    this.direct.destroy();
-    this.patchIndices.destroy();
+    destroyGpu(this.arguments);
+    destroyGpu(this.items);
+    destroyGpu(this.direct);
+    destroyGpu(this.patchIndices);
   }
 
   private createArguments(rows: number): GPUBuffer {

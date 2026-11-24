@@ -1,5 +1,6 @@
 // A world's GPU work for a tick: the cull, its render bundles and its translucent
 // draws.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { WorldDraws } from "../../scene/world/worldDraws.ts";
 import {
   MATERIAL_SIZE,
@@ -422,9 +423,9 @@ export function encodeCull(
     if ([...world.raster.pointDraws.values()].some((d) => d.tiny > 0)) {
       if (pixels > world.raster.splats.pixels) {
         // Larger buffers: every point draw's group binds them.
-        world.raster.splats.depth.destroy();
-        world.raster.splats.color.destroy();
-        world.raster.splats.feature.destroy();
+        destroyGpu(world.raster.splats.depth);
+        destroyGpu(world.raster.splats.color);
+        destroyGpu(world.raster.splats.feature);
         world.raster.splats = createSplats(world, pixels);
         for (const draw of world.raster.pointDraws.values()) {
           draw.group = pointGroup(world, draw);

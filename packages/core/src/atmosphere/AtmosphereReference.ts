@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import referenceWgsl from "../shaders/generated/reference.wgsl?raw";
 import { EARTH, type AtmosphereParameters } from "./model.ts";
 import {
@@ -173,10 +174,10 @@ export class AtmosphereReference {
     device.queue.submit([encoder.finish()]);
     await readback.mapAsync(GPUMapMode.READ);
     const sums = new Float32Array(readback.getMappedRange().slice(0));
-    readback.destroy();
-    directions.destroy();
-    accum.destroy();
-    paramsBuffer.destroy();
+    destroyGpu(readback);
+    destroyGpu(directions);
+    destroyGpu(accum);
+    destroyGpu(paramsBuffer);
 
     const rgb = new Float64Array(count * 3);
     const luminance = new Float64Array(count);
@@ -195,7 +196,7 @@ export class AtmosphereReference {
   }
 
   destroy(): void {
-    this.spectra.destroy();
+    destroyGpu(this.spectra);
   }
 }
 

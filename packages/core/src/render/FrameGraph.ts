@@ -13,6 +13,8 @@
  * buffers declare `sideEffect: true`.
  */
 
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
+
 export interface TextureDesc {
   label?: string;
   format: GPUTextureFormat;
@@ -401,7 +403,7 @@ export class TexturePool implements TextureAllocator {
   }
 
   private destroyEntry(entry: PoolEntry): void {
-    entry.texture.destroy();
+    destroyGpu(entry.texture);
     this.freeBytes -= entry.bytes;
     this.allocatedBytes -= entry.bytes;
     this.textureCount--;
@@ -452,7 +454,7 @@ export class TexturePool implements TextureAllocator {
   destroy(): void {
     for (const bucket of this.bucketList) {
       for (const entry of bucket.free) {
-        entry.texture.destroy();
+        destroyGpu(entry.texture);
       }
     }
     this.buckets.clear();

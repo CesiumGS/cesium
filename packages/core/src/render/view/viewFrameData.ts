@@ -1,4 +1,5 @@
 // What a view keeps between ticks: its graph, its readbacks and its bind groups.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { SkyView } from "../../atmosphere/Sky.ts";
 import type { FrameGraph, TextureHandle } from "../FrameGraph.ts";
 import type { View } from "../../scene/View.ts";
@@ -204,19 +205,19 @@ export function drawsAerialPerspective(view: View): boolean {
 export function destroyViewFrame(frame: ViewFrame): void {
   frame.chain.destroy();
   frame.glare?.destroy();
-  frame.presentParams.destroy();
-  frame.adaptParams.destroy();
-  frame.fxaaParams.destroy();
-  frame.aoParams.destroy();
-  frame.translucentParams.destroy();
-  frame.sky.buffer.destroy();
-  frame.sky.starUniform.destroy();
-  frame.sky.starArgs.destroy();
-  frame.sky.table.destroy();
-  frame.sky.faceUniforms.destroy();
-  frame.clipBuffer?.destroy();
-  frame.ids.destroy();
-  frame.depth.destroy();
+  destroyGpu(frame.presentParams);
+  destroyGpu(frame.adaptParams);
+  destroyGpu(frame.fxaaParams);
+  destroyGpu(frame.aoParams);
+  destroyGpu(frame.translucentParams);
+  destroyGpu(frame.sky.buffer);
+  destroyGpu(frame.sky.starUniform);
+  destroyGpu(frame.sky.starArgs);
+  destroyGpu(frame.sky.table);
+  destroyGpu(frame.sky.faceUniforms);
+  destroyGpu(frame.clipBuffer);
+  destroyGpu(frame.ids);
+  destroyGpu(frame.depth);
   frame.occlusion?.destroy();
   frame.cull?.destroy();
 }

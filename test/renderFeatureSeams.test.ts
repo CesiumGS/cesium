@@ -253,6 +253,49 @@ function strictBuffers(engine: Engine): {
   };
 }
 
+/** A fresh engine on the strict fake device, and views whose post stage runs host code inside a tick. */
+async function tickEngine() {
+  const own = await fakeEngine();
+  const device = strictSubmits(own.gpu.device);
+  const world = (options: { slabBytes?: number } = {}) =>
+    own.createWorld({
+      maxDraws: 64,
+      vertexBytes: 1 << 26,
+      indexBytes: 1 << 26,
+      ...(options.slabBytes !== undefined && { slabBytes: options.slabBytes }),
+    });
+  /** A view of `on`; `inTick` runs once, from its post stage's `perView`, when set. */
+  const view = (on: World) => {
+    const host: { inTick?: () => void } = {};
+    const made = own.addView({
+      target: new OffscreenTarget(64, 36),
+      world: on,
+      observer: {
+        stages: [
+          createPostStage({
+            name: "host",
+            slot: "scene",
+            kind: "look",
+            label: "host (a look)",
+            uniforms: { limit: { type: "f32", value: 1 } },
+            shader: `fn postStage(input: PostInput) -> vec4<f32> {
+  return postColorAt(input.pixel) * uniforms.limit;
+}`,
+            perView: () => {
+              const run = host.inTick;
+              host.inTick = undefined;
+              run?.();
+            },
+          }),
+        ],
+      },
+    });
+    made.camera.lookAt(v3.vec3(6_378_137, 0, 0), 0, -Math.PI / 2, 100);
+    return { view: made, host };
+  };
+  return { own, device, world, view };
+}
+
 describe("the render feature context's detectors flag bypasses", () => {
   it("a WebGPU object, or a holder of one, reachable from a context's types", () => {
     const path = join(repo, "test", "plantedContext.ts");
@@ -869,6 +912,138 @@ describe("a render feature's context", () => {
       "addDraw: the world was destroyed.",
     );
     world.destroy();
+  });
+
+  it("a revoke that empties a slab, inside a tick, waits for its submit", async () => {
+    const { own, device, world, view } = await tickEngine();
+    // Small slabs: the host's meshes fill the first, the feature's opens a second.
+    const scene = world({ slabBytes: 512 });
+    const hostMeshes = [];
+    while (scene.slabs.slabs.length < 2) {
+      hostMeshes.push(scene.addMesh(square));
+    }
+    scene.removeMesh(hostMeshes.pop()!);
+    for (const mesh of hostMeshes) {
+      scene.addDraw({ mesh });
+    }
+    const grant = renderFeatureContext("slab", scene, own.queries);
+    const mesh = grant.context.draws.addMesh(square);
+    expect(mesh.slab).toBe(1);
+    grant.context.draws.addDraw({ mesh });
+    const { host } = view(scene);
+    own.renderFrame();
+    const slab = scene.slabs.slabs[1]!;
+    const buffers = [
+      slab.vertexBuffer,
+      slab.indexBuffer,
+    ] as unknown as object[];
+    let inTick: boolean[] = [];
+    host.inTick = () => {
+      grant.revoke();
+      inTick = buffers.map((b) => device.destroyed(b));
+    };
+    own.renderFrame();
+    expect(inTick).toEqual([false, false]);
+    expect(device.rejected).toEqual([]);
+    expect(buffers.map((b) => device.destroyed(b))).toEqual([true, true]);
+    own.destroy();
+  });
+
+  it("a view removed inside a later view's tick waits for its submit", async () => {
+    const { own, device, world, view } = await tickEngine();
+    const scene = world();
+    scene.addDraw({ mesh: scene.addMesh(square) });
+    const first = view(scene).view;
+    const { host } = view(scene);
+    own.renderFrame();
+    const frame = own.raster.viewFrames.get(first)!;
+    const held = frame.presentParams as unknown as object;
+    let inTick: boolean | undefined;
+    host.inTick = () => {
+      own.removeView(first);
+      inTick = device.destroyed(held);
+    };
+    own.renderFrame();
+    expect(inTick).toBe(false);
+    expect(device.rejected).toEqual([]);
+    expect(device.destroyed(held)).toBe(true);
+    own.destroy();
+  });
+
+  it("a world removed inside a tick waits for its submit", async () => {
+    const { own, device, world, view } = await tickEngine();
+    const gone = world();
+    gone.addDraw({ mesh: gone.addMesh(square) });
+    view(gone);
+    const stays = world();
+    stays.addDraw({ mesh: stays.addMesh(square) });
+    const { host } = view(stays);
+    own.renderFrame();
+    const records = gone.recordBuffer as unknown as object;
+    let inTick: boolean | undefined;
+    let queuedTwice: number | undefined;
+    host.inTick = () => {
+      own.removeWorld(gone);
+      inTick = device.destroyed(records);
+      // A second destroy of the removed world queues nothing more.
+      const waiting = gone.ctx.destroys.waiting;
+      gone.destroy();
+      queuedTwice = gone.ctx.destroys.waiting - waiting;
+    };
+    own.renderFrame();
+    expect(inTick).toBe(false);
+    expect(device.rejected).toEqual([]);
+    expect(device.destroyed(records)).toBe(true);
+    expect(queuedTwice).toBe(0);
+    own.destroy();
+  });
+
+  it("a tick's own error comes first, before a destroy that fails after it", async () => {
+    const { own, world, view } = await tickEngine();
+    const scene = world();
+    scene.addDraw({ mesh: scene.addMesh(square) });
+    const { host } = view(scene);
+    own.renderFrame();
+    const queue = own.gpu.device.queue as unknown as Record<string, unknown>;
+    const submit = queue.submit;
+    queue.submit = () => {
+      throw new Error("tick failed");
+    };
+    host.inTick = () =>
+      scene.ctx.destroys.destroy({
+        destroy() {
+          throw new Error("destroy failed");
+        },
+      });
+    expect(() => own.renderFrame()).toThrow("tick failed");
+    expect(scene.ctx.destroys.waiting).toBe(0);
+    queue.submit = submit;
+    own.destroy();
+  });
+
+  it("a slab that grows on a host's mesh inside a tick waits for its submit", async () => {
+    const { own, device, world, view } = await tickEngine();
+    // The first slab's indices start at 8 MiB and may double to 16 MiB:
+    // a host mesh of just over 8 MiB of indices makes it grow.
+    const scene = world({ slabBytes: 1 << 24 });
+    scene.addDraw({ mesh: scene.addMesh(square) });
+    const { host } = view(scene);
+    own.renderFrame();
+    const before = scene.slabs.slabs[0]!.indexBuffer as unknown as object;
+    let inTick: boolean | undefined;
+    host.inTick = () => {
+      scene.addMesh({
+        positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        indices: new Uint32Array(((8 << 20) >> 2) + 3),
+      });
+      inTick = device.destroyed(before);
+    };
+    own.renderFrame();
+    expect(scene.slabs.slabs[0]!.indexBuffer).not.toBe(before);
+    expect(inTick).toBe(false);
+    expect(device.rejected).toEqual([]);
+    expect(device.destroyed(before)).toBe(true);
+    own.destroy();
   });
 
   it("a shader's resources live while any world draws with it, and come back fresh", async () => {

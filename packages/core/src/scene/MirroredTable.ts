@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import type { CpuTable } from "./CpuTable.ts";
 import type { RenderContext } from "./RenderContext.ts";
 
@@ -69,7 +70,7 @@ export class MirroredTable {
     const encoder = device.createCommandEncoder({ label: "world.grow" });
     encoder.copyBufferToBuffer(old, 0, this.buffer, 0, old.size);
     device.queue.submit([encoder.finish()]);
-    old.destroy();
+    destroyGpu(old);
     // The scatter's group binds the table.
     this.bindGroup = undefined;
   }
@@ -105,7 +106,7 @@ export class MirroredTable {
     if (this.scratch.length < total) {
       const size = 1 << Math.ceil(Math.log2(total));
       this.scratch = new Uint32Array(size);
-      this.staging?.destroy();
+      destroyGpu(this.staging);
       this.staging = this.ctx.device.createBuffer({
         label: "world.scatter.staging",
         size: size * 4,
@@ -143,8 +144,8 @@ export class MirroredTable {
   }
 
   destroy(): void {
-    this.buffer.destroy();
-    this.params.destroy();
-    this.staging?.destroy();
+    destroyGpu(this.buffer);
+    destroyGpu(this.params);
+    destroyGpu(this.staging);
   }
 }

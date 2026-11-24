@@ -2,6 +2,7 @@
 // which of them feeds what in a tick. A disabled stage keeps its pass, which does
 // nothing, and acquires no texture: the next stage reads the latest one that ran.
 // Changing the list rebuilds the view's graph (`viewFrameFor`), as a resize does.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { EngineErrors } from "../../gpu/EngineErrors.ts";
 import type { FrameGraph, ResolveView, TextureHandle } from "../FrameGraph.ts";
 import { compileFailure } from "../../shaders/link/index.ts";
@@ -632,10 +633,10 @@ export class ViewChain {
 
   destroy(): void {
     for (const buffer of this.buffers) {
-      buffer.destroy();
+      destroyGpu(buffer);
     }
     for (const image of this.images) {
-      image.destroy();
+      destroyGpu(image);
     }
   }
 }

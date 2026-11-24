@@ -3,6 +3,7 @@
 // layer's compute compositor. Moved from gltfModel.ts, SlicePool.ts and
 // GlobeImagery.ts unchanged; content now describes what to make and hands
 // the device these handles back.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { GpuTimer } from "../../gpu/GpuTimer.ts";
 import { MipGenerator } from "../../gpu/MipGenerator.ts";
 import {
@@ -35,7 +36,7 @@ class WebGpuTexture implements ContentTexture {
     this.view = texture.createView();
   }
   destroy(): void {
-    this.texture.destroy();
+    destroyGpu(this.texture);
   }
 }
 
@@ -207,7 +208,7 @@ function uploadCompressed(
   });
   staging.unmap();
   device.queue.submit([encoder.finish()]);
-  staging.destroy(); // released once the copies have run
+  destroyGpu(staging); // released once the copies have run
   if (generate) {
     mips.generate(texture);
   }
@@ -223,7 +224,7 @@ class WebGpuSliceArray implements SliceArray {
     readonly layers: number,
   ) {}
   destroy(): void {
-    this.texture.destroy();
+    destroyGpu(this.texture);
   }
 }
 
@@ -231,7 +232,7 @@ class WebGpuSliceArray implements SliceArray {
 class WebGpuSource implements DeviceTexture {
   constructor(readonly texture: GPUTexture) {}
   destroy(): void {
-    this.texture.destroy();
+    destroyGpu(this.texture);
   }
 }
 
@@ -509,7 +510,7 @@ class WebGpuImageryCompositor implements ImageryCompositor {
   }
 
   destroy(): void {
-    this.params.destroy();
+    destroyGpu(this.params);
   }
 
   private dispatch(

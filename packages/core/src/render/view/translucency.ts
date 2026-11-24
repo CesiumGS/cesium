@@ -1,5 +1,6 @@
 // A view's translucency per tick: its parameters, its list buffer, and the bind
 // groups of its passes.
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { LIST_HEADER, type ViewFrame } from "./viewFrameData.ts";
 import type { EngineRaster } from "./engineRaster.ts";
 import type { Engine } from "../../scene/Engine.ts";
@@ -103,7 +104,7 @@ export function writeTranslucency(
     capacity = Math.max(Math.min(engine.raster.listNodes, most), 0);
     const size = heads + capacity * 16;
     if (!engine.raster.lists || engine.raster.lists.size < size) {
-      engine.raster.lists?.destroy();
+      destroyGpu(engine.raster.lists);
       engine.raster.lists = engine.ctx.device.createBuffer({
         label: "translucent.lists",
         size,

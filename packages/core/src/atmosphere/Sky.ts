@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import skyWgsl from "../shaders/generated/sky.wgsl?raw";
 import type { RealtimeAtmosphere } from "./RealtimeAtmosphere.ts";
 import type { AerosolType } from "./model.ts";
@@ -559,21 +560,21 @@ export class Sky {
 
   /** Releases the sun-light table and the aerial-perspective volumes. */
   destroy(): void {
-    this.aerialScreen.destroy();
-    this.sunLight.destroy();
-    this.glareStarsBuffer?.destroy();
-    this.aerialVolume.destroy();
+    destroyGpu(this.aerialScreen);
+    destroyGpu(this.sunLight);
+    destroyGpu(this.glareStarsBuffer);
+    destroyGpu(this.aerialVolume);
     {
-      this.aerialPartial.destroy();
+      destroyGpu(this.aerialPartial);
     }
-    this.air.destroy();
-    this.airTransmittance.destroy();
-    this.airScattering.destroy();
-    this.starCells.destroy();
+    destroyGpu(this.air);
+    destroyGpu(this.airTransmittance);
+    destroyGpu(this.airScattering);
+    destroyGpu(this.starCells);
     this.cancelUpload();
-    this.starBackground.destroy();
-    this.starPoints.destroy();
-    this.moonMap.destroy();
+    destroyGpu(this.starBackground);
+    destroyGpu(this.starPoints);
+    destroyGpu(this.moonMap);
   }
 
   /**
@@ -599,8 +600,8 @@ export class Sky {
       this.starLevels = 1;
       this.faintShare = 1;
       this.meanBackground = 0;
-      oldBackground.destroy();
-      oldPoints.destroy();
+      destroyGpu(oldBackground);
+      destroyGpu(oldPoints);
       return;
     }
     const levels = field.backgroundLevels[0]?.length ?? 1;
@@ -687,15 +688,15 @@ export class Sky {
       0,
       cells.table.length,
     );
-    oldBackground.destroy();
-    oldPoints.destroy();
+    destroyGpu(oldBackground);
+    destroyGpu(oldPoints);
     return false;
   }
 
   private cancelUpload(): void {
     if (this.upload) {
-      this.upload.points.destroy();
-      this.upload.background.destroy();
+      destroyGpu(this.upload.points);
+      destroyGpu(this.upload.background);
       this.upload = null;
     }
   }
@@ -730,7 +731,7 @@ export class Sky {
       (this.mips ??= new MipGenerator(this.device)).generate(this.moonMap);
       this.moonMean = mean ?? readMeanAlbedo(image);
     }
-    old.destroy();
+    destroyGpu(old);
   }
 
   private createMoonMap(width: number, height: number): GPUTexture {
@@ -1227,7 +1228,7 @@ export class Sky {
     }
     pass.end();
     device.queue.submit([encoder.finish()]);
-    weights.destroy();
+    destroyGpu(weights);
   }
 
   static async create(

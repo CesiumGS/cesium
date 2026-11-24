@@ -10,6 +10,7 @@
 // The pass is the world's cull and a bundle (`World.pickBundle`) over a view
 // block made for the window: the view's block as last written, with the
 // planes of the window's frustum and the window itself (`writePickBlock`).
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { Camera } from "../../scene/Camera.ts";
 import {
   PICK_DEPTH_FORMAT,
@@ -350,7 +351,7 @@ export function readDomain(
   domain.readback.unmap();
   pickDomainResources(engine).readback.push(domain.readback);
   for (const buffer of domain.disposables) {
-    buffer.destroy();
+    destroyGpu(buffer);
   }
   return readSample(words);
 }

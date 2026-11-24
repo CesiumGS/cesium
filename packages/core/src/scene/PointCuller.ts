@@ -1,5 +1,6 @@
 // The point cull's kernels (pointCull.slang); the style is appended, the
 // runtime boundary that module declares.
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import pointCullWgsl from "../shaders/generated/pointCull.wgsl?raw";
 import {
   POINT_STYLE_BOUNDARY,
@@ -159,6 +160,6 @@ export class PointCuller {
 
   destroy(): void {
     this.destroyed = true;
-    this.buffer.destroy();
+    destroyGpu(this.buffer);
   }
 }

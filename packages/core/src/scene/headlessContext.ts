@@ -4,7 +4,7 @@
 // made so holds no geometry (its slab budgets are 0, and adding a mesh is
 // refused with the budget's message) and draws nothing. CS-36 gives `World` a
 // neutral host and this goes away.
-import { DeferredDestroys } from "../gpu/deferredDestroys.ts";
+import { gpuDestroys } from "../gpu/deferredDestroys.ts";
 import type { RenderContext } from "./RenderContext.ts";
 import type { WorldMirror } from "./renderSeam.ts";
 import type { World } from "./World.ts";
@@ -37,7 +37,7 @@ export function headlessContext(host: HeadlessHost): RenderContext {
     capacities: { storageBindingBytes: BINDING_BYTES },
     errors: host.errors,
     wake: () => host.wake(),
-    destroys: new DeferredDestroys(),
+    destroys: gpuDestroys,
     createMirror: (world: World) => host.createMirror(world),
   } as unknown as RenderContext;
 }

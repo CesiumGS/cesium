@@ -25,6 +25,7 @@
 // a route whose pipelines failed to compile. The draw's culling sphere is the
 // route's image of its own, from interval evaluation of the IR
 // (transform/bounds.ts).
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import {
   curvilinearScaleOf,
   withScalesAt,
@@ -1103,7 +1104,7 @@ class GpuCenters {
     pass.dispatchWorkgroups(Math.ceil(draws.length / 64));
     void device.queue.onSubmittedWorkDone().then(() => {
       for (const buffer of buffers) {
-        buffer.destroy();
+        destroyGpu(buffer);
       }
     });
     return true;

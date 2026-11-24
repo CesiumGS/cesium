@@ -1,3 +1,4 @@
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import { RangeAllocator } from "../gpu/RangeAllocator.ts";
 
 /**
@@ -213,8 +214,8 @@ export class Slabs {
 
   destroy(): void {
     for (const slab of this.slabs) {
-      slab?.vertexBuffer.destroy();
-      slab?.indexBuffer.destroy();
+      destroyGpu(slab?.vertexBuffer);
+      destroyGpu(slab?.indexBuffer);
     }
     this.slabs.length = 0;
   }
@@ -315,7 +316,7 @@ export class Slabs {
     }
     this.device.queue.submit([encoder.finish()]);
     for (const b of old) {
-      b.destroy(); // released once the copy has run
+      destroyGpu(b); // released once the copy has run
     }
     slab.generation = this.nextGeneration++;
     this.replaced(slab);
@@ -350,8 +351,8 @@ export class Slabs {
       return;
     }
     this.beforeReplace();
-    slab.vertexBuffer.destroy();
-    slab.indexBuffer.destroy();
+    destroyGpu(slab.vertexBuffer);
+    destroyGpu(slab.indexBuffer);
     this.slabs[slab.id] = undefined;
     slab.generation = this.nextGeneration++;
     this.replaced(slab);

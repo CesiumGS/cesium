@@ -2,6 +2,7 @@
 // the GPU tables mirroring `World.draws`, the bundles and the cull. `World`
 // reaches its rasterizer only through this object; its state is
 // `World.raster` (`WorldRaster`).
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { onTextureDestroyed } from "../../gpu/textureTracking.ts";
 import { INITIAL_ROWS } from "../../scene/CpuTable.ts";
 import { MirroredTable } from "../../scene/MirroredTable.ts";
@@ -246,15 +247,15 @@ export class WebGpuWorldMirror implements WorldMirror {
     const { raster } = this.world;
     this.stopTracking();
     for (const chunk of raster.uploadChunks) {
-      chunk.buffer.destroy();
+      destroyGpu(chunk.buffer);
     }
     for (const draw of raster.pointDraws.values()) {
-      draw.params.destroy();
+      destroyGpu(draw.params);
     }
-    raster.splats.depth.destroy();
-    raster.splats.color.destroy();
-    raster.splats.feature.destroy();
-    raster.pointCounts.destroy();
+    destroyGpu(raster.splats.depth);
+    destroyGpu(raster.splats.color);
+    destroyGpu(raster.splats.feature);
+    destroyGpu(raster.pointCounts);
     raster.records.destroy();
     raster.drawArguments.destroy();
     raster.placementTable.destroy();
@@ -267,9 +268,9 @@ export class WebGpuWorldMirror implements WorldMirror {
       raster.batchBuffer,
       raster.cullParams,
     ]) {
-      buffer.destroy();
+      destroyGpu(buffer);
     }
     // Not left on a device that lives on (a shared engine, a parked one).
-    this.imageryPlaceholder.destroy();
+    destroyGpu(this.imageryPlaceholder);
   }
 }

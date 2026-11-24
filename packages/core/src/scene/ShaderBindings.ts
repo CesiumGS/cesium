@@ -1,5 +1,5 @@
 import { engineFetch } from "../io/fetchProvider.ts";
-import { DeferredDestroys } from "../gpu/deferredDestroys.ts";
+import type { DeferredDestroys } from "../gpu/deferredDestroys.ts";
 import type { MipGenerator } from "../gpu/MipGenerator.ts";
 import type { CustomShader } from "./CustomShader.ts";
 import {
@@ -59,7 +59,7 @@ export class ShaderBindings {
     private readonly defaults: { whiteView: GPUTextureView },
     private readonly mips: MipGenerator,
     /** Where a release's buffer and textures go: destroyed after the tick's submit, or now. */
-    private readonly destroys: DeferredDestroys = new DeferredDestroys(),
+    private readonly destroys: DeferredDestroys,
   ) {}
 
   /**
@@ -193,9 +193,13 @@ export class ShaderBindings {
   destroy(): void {
     for (const r of this.resources.values()) {
       r.unsubscribe();
-      r.buffer?.destroy();
+      if (r.buffer) {
+        this.destroys.destroy(r.buffer);
+      }
       for (const t of r.textures.values()) {
-        t.texture?.destroy();
+        if (t.texture) {
+          this.destroys.destroy(t.texture);
+        }
       }
     }
     this.resources.clear();
@@ -288,7 +292,9 @@ export class ShaderBindings {
             [image.width, image.height],
           );
           this.mips.generate(texture);
-          latest.texture?.destroy();
+          if (latest.texture) {
+            this.destroys.destroy(latest.texture);
+          }
           latest.texture = texture;
           latest.view = texture.createView();
           latest.sampler = sampler;

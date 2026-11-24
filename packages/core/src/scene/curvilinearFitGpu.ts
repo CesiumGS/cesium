@@ -13,6 +13,7 @@
 // the form's frame is the one float64 triple the draw has), a lattice carries
 // no clip field (the kernel writes 0 in each row's w), and a form is a
 // closed form from `scene/curvilinearForms.ts`.
+import { destroyGpu } from "../gpu/deferredDestroys.ts";
 import curvilinearFitWgsl from "../shaders/generated/curvilinearFitGpu.wgsl?raw";
 import {
   FORM_KINDS,
@@ -71,10 +72,10 @@ export class GpuFitBatch {
   }
 
   destroy(): void {
-    this.jobs.destroy();
-    this.cellList.destroy();
-    this.params.destroy();
-    this.errors.destroy();
+    destroyGpu(this.jobs);
+    destroyGpu(this.cellList);
+    destroyGpu(this.params);
+    destroyGpu(this.errors);
   }
 }
 
@@ -382,13 +383,13 @@ export class GpuCurvilinearFitter {
     await read.mapAsync(GPUMapMode.READ);
     const out = new Float32Array(read.getMappedRange().slice(0));
     read.unmap();
-    read.destroy();
+    destroyGpu(read);
     return out;
   }
 
   destroy(): void {
-    this.#solve.destroy();
-    this.#spare.forEach((b) => b.destroy());
+    destroyGpu(this.#solve);
+    this.#spare.forEach((b) => destroyGpu(b));
   }
 }
 
