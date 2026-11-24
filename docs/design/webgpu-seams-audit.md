@@ -12,6 +12,7 @@
 - **Every bypass test bit when a bypass was planted** in what it guards. "How the tests were checked" lists each plant and the failure it gave, and the few tests that were not planted.
 - **The tests have holes.** Five more plants, each outside what its test guards but inside what its seam is for, passed. Two more holes are plain in the code. "Where the tests do not reach" lists all seven. Each is cheap to close, and none changes the WebGPU path.
 - **Six seams are still missing.** Two pass the rule today: the property textures behind an accessor, and the acceleration hook's per-tick event. One passes on cost and waits on a format: cluster data in the content format. Three do not pass today, and the document says why: picks through the query interface, per-pass constants, and queue affinity in the pass graph.
+- **A tenth seam, the render feature context, was added later (CS-972, 2026-11-23).** A render feature, which may be a module from outside the engine, reaches the GPU only through the seams above. Its tests and its plants are in section 10 and in "How the tests were checked".
 - **Two of the spec's "not touched by plan 5" items need no seam.** The capability registry already is the seam for subgroup and 64-bit atomic paths. Slang per capability is in place by absence: nothing reads a capability in Slang.
 
 ## The seams in place
@@ -27,6 +28,7 @@
 | Acceleration-structure hook | A tile's placement and unload, a draw's add and removal | `packages/core/src/streaming/acceleration.ts` | `test/acceleration.test.ts` (not a bypass test) |
 | Capability registry | What the device offers, and the paths chosen from it | `packages/core/src/gpu/GpuDevice.ts`, `packages/core/src/profile/paths.ts` | `test/deviceFactsSeam.test.ts`, and `test/paths.test.ts` (not a bypass test) |
 | Renderer seam | What the scene's holders reach of a renderer | `packages/core/src/scene/renderSeam.ts` | `test/importBoundary.test.ts`: `SEAM_EDGES` and the tier tests |
+| Render feature context (added by CS-972) | What a render feature, from inside or outside the engine, reaches of the GPU | `packages/core/src/render/features/context.ts` | `test/renderFeatureSeams.test.ts`, and `test/seams.test.ts`, "render features from outside the engine" |
 
 ### 1. Per-draw constants
 
@@ -111,6 +113,26 @@
   - The tiers: "content imports no renderer, GPU types or the classes holding them, but for its named exceptions" (eight named exceptions), "content never reads a world's rasterizer data or an engine's GPU context", "only the renderer and World import the draw bundles", "the GPU layer imports nothing above it, but for the environment kernel" and "the renderer reaches content only where named".
   - The `webgl2` tier: "the webgl2 tier imports only the scene, the utilities and itself", "the webgl2 tier names no WebGPU type", and "no other tier imports the webgl2 tier, but the engine's device choice, dynamically". `packages/core/src/webgl2` does not exist at this commit, so these pass over zero files. "refuses a webgl2 file that imports the WebGPU renderer…" shows the detector bites.
 
+### 10. The render feature context (CS-972)
+
+Added 2026-11-23, after the owner's answer A to CS-968: a public render feature's context reaches the GPU only through the seams above. `RenderFeature` itself, its slots and its declarations are CS-848's. The context is internal until CS-848 exports it.
+
+- **What goes through it.** Everything a render feature does to the engine: meshes and draws (`draws`), material records (`materials`) and rays (`rays`). A feature's look is a `CustomShader`, and its images are the shader's texture uniforms, which the engine loads and binds.
+- **Where it lives.** `renderFeatureContext(feature, world, queries)` in `packages/core/src/render/features/context.ts` returns the context and a `revoke`. Each call goes to the world's own methods, so a draw's record is written by `DrawConstants`, its arguments and binds by `DrawArguments`, and its rays answered by `SpatialQueries`.
+- **What it promises.**
+  - No WebGPU object (device, queue, encoder, buffer, texture, bind group) and no object that holds one (the engine, a world, a view, their raster data) is reachable from the context, directly or through anything it hands out or calls back with. It is plain data and functions, frozen, with no getters.
+  - A feature touches only what it made. A mesh, draw or material it didn't add through its context is refused, including a handle forged with the same slot and generation. What it is handed are frozen copies of the world's handles, so it can't change one to name another draw or mesh.
+  - A feature's custom shader may not name a seam's table in its own code (`SEAM_TABLES`: group 1 of `surface.slang` and `placement.slang`, and group 2's material and property textures), and may not declare a binding outside its uniforms' range of group 2. `addDraw` and `setShader` refuse it.
+  - `revoke` removes what the feature added and makes every later call throw.
+- **What replaces it.** A later backend changes the seams behind the context, not the context. CS-848's additions (passes in named slots, a feature's own rows) join it as opaque handles or plain data, and the same tests hold them.
+- **Its bypass tests.**
+  - `test/renderFeatureSeams.test.ts`, "reaches no WebGPU object, nor anything that holds one, by its types". The detector is `reachable` in `test/renderFeatureSeam.ts`. It walks the TypeScript checker's view of every type reachable from `RenderFeatureContext`: properties (private ones too), methods' parameters and results, callbacks' arguments, index signatures, unions and type arguments. It fails on a `GPU…` type, `Navigator`, `Engine`, `World`, `View`, `RenderContext`, anything declared in `src/gpu/` or `src/render/` outside `src/render/features/`, and on `any`, `unknown` and `object`, which could hold anything.
+  - "reaches no WebGPU object, the engine, a world or a view at run time". It builds the context on the fake device, adds a mesh, a material, a draw and a standing query through it, and walks every own property and prototype of the context and of what it handed out. A fake WebGPU object answers any key, so the walk asks each object for a key no real object has. A getter or setter fails too.
+  - "touches only what it made", "refuses a shader that goes around the seams", "ends with revoke", and "names every table the surface's and placements' Slang binds in groups 1 and 2", which pins `SEAM_TABLES` to the Slang.
+  - `test/seams.test.ts`, "render features from outside the engine". It finds every module outside the engine that names the context's type, however it imports it, in `examples/`, the other packages' `src/` and `test/renderFeatures/`. A sample feature there (`test/renderFeatures/sampleFeature.ts`) is the positive control. Each found module is held to `featureBypasses` (an import of the GPU layer, the renderer or the classes that hold their objects; any expression or type that is a WebGPU object or such a class; a cast to `any` or `unknown`; a member read from a value typed `any`), and to the per-draw constants, seam-buffer, content-draw and buffer-bind detectors above.
+  - Each detector is first shown to flag a bypass in "the render feature context's detectors flag bypasses".
+- **What these tests do not catch.** A feature module that is not in a scanned root, or that never names the context's type (it receives the context untyped). A host that registers a feature also holds the engine, so it lives in another module. The raw routes that are public today, listed under "Where the tests do not reach".
+
 ## How the tests were checked
 
 Before any plant, the six test files ran green: `npx vitest run test/seams.test.ts test/bindless.test.ts test/deviceFactsSeam.test.ts test/paths.test.ts test/importBoundary.test.ts test/acceleration.test.ts`, six files and 64 tests. For each plant below, one line or one small function was added to the file named, the test file named was run, and the file was restored. No planted line is committed.
@@ -136,6 +158,15 @@ Before any plant, the six test files ran green: `npx vitest run test/seams.test.
 | Renderer seam, a "type:" edge | `import { PATCH_CHUNK_CELLS } from "../render/layout.ts";` (a value) in `src/scene/View.ts` | `src/scene/View.ts → src/render/layout.ts` |
 | Content tier | `import { RECORD_WORDS } from "../render/layout.ts";` in `src/streaming/Tile.ts` | `src/streaming/Tile.ts → src/render/layout.ts` |
 | `webgl2` tier | a new `src/webgl2/planted.ts` that imports `../render/layout.ts` and declares `let device: GPUDevice` | "imports only the scene…": `src/webgl2/planted.ts:1 → src/render/layout.ts`; "names no WebGPU type": `src/webgl2/planted.ts:3 GPUDevice` |
+| Render feature context, "by its types" | `readonly world: World` added to `RenderFeatureContext` (CS-972) | `context.world: World (holds the engine's GPU objects)` |
+| Render feature context, "at run time" | the same plant, with `world` in the built context | `context.world: a world` |
+| Render feature context, "touches only what it made" | `addDraw` hands out the world's own handle instead of a frozen copy | "expected function to throw an error, but it didn't" (the handle's `index` could be changed) |
+| Render feature context, the seam tables pinned to the Slang | `"pickIndices"` dropped from `SEAM_TABLES` | the Slang's list has `pickIndices` and the context's doesn't |
+| Render feature context, a feature's shader | `let planted = records[0].flags;` in the sample feature's fragment stage | `Render feature "ends": sample feature goes around the seams (fragment stage:3 names records).` |
+| Render features from outside the engine, "reach the GPU only through their context" | a function in `test/renderFeatures/sampleFeature.ts` that takes a `GPUDevice` and a `GPURenderPassEncoder`, writes a buffer through `device.queue` and calls `pass.drawIndexed(3)` | `sampleFeature.ts:55: GPUDevice`, `:56: GPURenderPassEncoder`, `:59: GPUQueue`, `GPUDevice`, `GPUBuffer`, `:60: GPURenderPassEncoder` |
+| Render features from outside the engine, the seams' detectors | the same plant | `test/renderFeatures/sampleFeature.ts:60 issues a content draw` |
+
+The CS-972 plants (2026-11-23) were made together, one in each test, run as `npx vitest run test/renderFeatureSeams.test.ts test/seams.test.ts` (7 failed, 26 passed), and restored.
 
 Not planted: "the query interface's backends are where rays are reached" (a positive control that needs the backends to stop calling rays), "packs texture references two to a word" (a layout test), and the `paths.test.ts` tests other than the dead-choice one. They check what is there, not a bypass.
 
@@ -152,6 +183,8 @@ Each of these was planted and passed, or is visible in the code and shown by a t
 | **Property textures bypass the bindless seam.** `propertyTexture0` and `propertyTexture1` (group 2, bindings 20 and 21 in `surface.slang`) are read with `Load` at `surface.slang:603` to `609`, outside `materialTexture`. The detector knows five names. | Plant: `return propertyTexture0.Load(int3(p, 0));` at the end of `surface.slang` passed `bindless.test.ts`. The real reads at lines 603 to 609 pass too. |
 | **The capability detector uses hand lists.** `CAPABILITY_FIELDS` and `LIMIT_NAMES` in `deviceFactsSeam.test.ts` name today's fields and limits. A field added later is invisible until someone adds it to the list. | Plant: `caps.cooperativeMatrix` in `src/scene/World.ts` passed. |
 | **Plain `draw(` is not a content draw to the geometry test.** | The fixture in "content draws and buffer binds" asserts `pass.draw(3)` is not flagged. |
+| **Three public routes give outside code raw WebGPU access, beside the render feature context.** `GraphStage.register` gets `ChainIo.device` (a `GPUDevice`) and the view's graph, `World.addFrameCompute` hands its callback a `GPUComputePassEncoder`, and `Engine.gpu` is the engine's `GpuDevice`. `examples/night-sky/sprites.ts` makes its own pipelines and buffers through `ChainIo.device`, and `examples/translucency/main.ts` writes through `engine.gpu.device.queue`. The render feature tests hold the context and feature modules, not these routes. | Read in the code at `9dacab2432` (CS-972). Whether they stay public at alpha.1 is the owner's call. |
+| **Custom shaders' `provides` isn't enforced outside render features.** The linker checks a boundary's `requires` only (`packages/core/src/shaders/link/linker.ts`), so a custom shader's own WGSL can name `records` or bind group 1 and read the world's tables. The render feature context refuses that for a feature's shader (`shaderSeamBypasses`); a shader given to `World.addDraw` directly isn't checked. | Read in the code at `9dacab2432` (CS-972). |
 
 ## The seams still missing
 

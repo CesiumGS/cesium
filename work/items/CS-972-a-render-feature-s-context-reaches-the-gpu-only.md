@@ -2,7 +2,7 @@
 id: CS-972
 title: A render feature's context reaches the GPU only through the seams, under the seams' bypass tests (CS-968 A)
 kind: work
-state: in-progress
+state: done
 created: 2026-11-22
 project: CS-191
 needs: [CS-968]

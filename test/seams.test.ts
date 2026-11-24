@@ -7,6 +7,11 @@ import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { fakeEngine } from "./fakeGpu.ts";
 import { RAY_MODULES, rayBypasses, rayProgram } from "./raySeam.ts";
+import {
+  featureBypasses,
+  featureProgram,
+  isFeatureModule,
+} from "./renderFeatureSeam.ts";
 
 /**
  * Seams for later WebGPU features (docs/design/risks.md, "Bindless textures: not in the PoC, designed for in 2.0"'s bindless
@@ -30,7 +35,12 @@ import { RAY_MODULES, rayBypasses, rayProgram } from "./raySeam.ts";
  *   `measure` reach rays only through the query interface
  *   (`src/query/queries.ts`, `Engine.queries`), never `castTerrainRay`, a
  *   tileset's ray target, `World.castRays` or a tileset's retained
- *   geometry, so swapping the engine changes the answers, not the callers.
+ *   geometry, so swapping the engine changes the answers, not the callers;
+ * - render features (CS-968's answer A, CS-972): a feature's module from
+ *   outside the engine reaches the GPU only through its context
+ *   (`src/render/features/context.ts`), and the TypeScript checks above
+ *   scan it as they scan `src/` (test/renderFeatureSeams.test.ts holds the
+ *   context itself).
  *
  * Like test/bindless.test.ts, each check scans the sources, and each
  * detector is first shown to flag a bypass.
@@ -1435,5 +1445,68 @@ describe("the content-source seam reads outside-keyed records through own()", ()
       "8: out[name]",
       "9: samples.values![name]",
     ]);
+
+describe("render features from outside the engine", () => {
+  // Where a module outside the engine lives: the examples, the other
+  // packages, and the tests' own outside features.
+  const roots = [
+    join(repo, "examples"),
+    ...["cesium", "crs", "frames", "measure", "time", "ui"].map((name) =>
+      join(repo, "packages", name, "src"),
+    ),
+    join(repo, "test", "renderFeatures"),
+  ];
+  const sample = join(repo, "test", "renderFeatures", "sampleFeature.ts");
+  let program: ReturnType<typeof featureProgram>;
+  let features: string[];
+  beforeAll(() => {
+    const scanned = roots.flatMap((r) => files(r, /\.ts$/));
+    program = featureProgram(scanned);
+    features = scanned.filter((path) =>
+      isFeatureModule(program, program.getSourceFile(path)!),
+    );
+  }, 120_000);
+
+  it("finds every render feature module, by the context's type however it's imported", () => {
+    // A positive control: the sample is found, so an empty scan isn't a pass by mistake.
+    expect(features).toContain(sample);
+  });
+
+  it("reach the GPU only through their context", () => {
+    const violations: string[] = [];
+    for (const path of features) {
+      const where = relative(repo, path).replaceAll("\\", "/");
+      for (const found of featureBypasses(
+        program,
+        program.getSourceFile(path)!,
+      )) {
+        violations.push(`${where}:${found}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("write no draw record, no seam's GPU table, issue no content draw and bind no buffer", () => {
+    const violations: string[] = [];
+    for (const path of features) {
+      const where = relative(repo, path).replaceAll("\\", "/");
+      const text = readFileSync(path, "utf8");
+      for (const line of recordWritesOutsideSeam(text)) {
+        violations.push(`${where}:${line} writes a draw record`);
+      }
+      for (const line of [
+        ...seamBufferWrites(text),
+        ...seamBufferWrites(text, PLACEMENT_BUFFERS),
+      ]) {
+        violations.push(`${where}:${line} writes a seam's GPU table`);
+      }
+      for (const line of contentDraws(text)) {
+        violations.push(`${where}:${line} issues a content draw`);
+      }
+      for (const bind of bufferBinds(text)) {
+        violations.push(`${where}: ${bind} binds a vertex or index buffer`);
+      }
+    }
+    expect(violations).toEqual([]);
   });
 });
