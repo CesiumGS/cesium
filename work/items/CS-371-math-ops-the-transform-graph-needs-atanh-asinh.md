@@ -2,10 +2,11 @@
 id: CS-371
 title: "Math ops the transform graph needs: `atanh`, `asinh`, `acosh`, `expm1`, `log1p`, `%`, `hypot`"
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-13
 project: CS-10
 needs: [CS-48]
+claimed_by: orch-11-CS-371
 ---
 
 ## Done when
