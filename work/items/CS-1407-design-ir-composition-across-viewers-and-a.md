@@ -26,7 +26,8 @@ A design note (in `docs/design/styling-runtime.md`, or one it links to, with `co
 4. **Custom stages as IR.** A custom shader is an IR stage after the style. It reads `StyleOutputs` as typed inputs, declares any other inputs by name (a per-feature column, an attribute, a uniform, a viewer input), and writes `MaterialOutput`. How a value arrived is invisible to it.
 5. **One between-stage budget, allocated per draw.** The compiler fills it from what a draw uses. When the budget runs out, it first moves values to a cheaper transport, and then fails with a message that names what didn't fit. Nothing is reserved globally.
 6. **Exact, reproducible semantics, and provenance.** The Rust runtime's evaluator is the reference, and the conformance vectors define each operation (±0, NaN, float32 against float64). A baked result records the IR version, the program's hash and its inputs' versions, so it can be invalidated and reproduced.
-7. **Where data stages fit.** How CS-1345's data stages and this composition meet: a tiling stage is a data stage.
+7. **Time as declared inputs** (the owner's CS-1247, 2026-11-25): phase over a declared period and elapsed time since a declared start, each computed in float64 on the CPU per tick. User shaders and styles see no absolute time.
+8. **Where data stages fit.** How CS-1345's data stages and this composition meet: a tiling stage is a data stage.
 
 It lists, for the main session to file:
 

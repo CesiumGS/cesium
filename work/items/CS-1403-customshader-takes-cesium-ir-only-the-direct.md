@@ -16,3 +16,4 @@ needs: [CS-1401, CS-58]
 - Every example and test that used the direct paths moves to the IR path, and the handbook and `core-ir.md` say user shader code enters only through the IR.
 - The engine's own Slang shaders and render features' internal Slang are unaffected ("Slang inside").
 - Users get a convenient runtime path (the owner, 2026-11-25): a small public helper that fetches the Slang compiler's WebAssembly (from a URL the app gives, or a documented default), compiles Slang source to Cesium IR, and hands the result to `CustomShader`. It loads lazily, as runtime Slang does today, so a page that never compiles Slang never fetches it. An example shows the runtime path and the build-time path (CS-373) side by side.
+- Today's user-facing `fsInput.time`, `vsInput.time` and `${view.time}` go with the direct inputs; time reaches user shaders only as CS-1407's declared inputs (the owner's CS-1247).
