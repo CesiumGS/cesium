@@ -553,6 +553,70 @@ export interface RunIdentity {
   machine: string;
   /** The machine whose servers the pages came from (the same, locally). */
   servedFrom: string;
+  /** The device, its configuration and the state before the run (CS-733). */
+  device?: RunDevice;
+  configuration?: RunConfiguration;
+  state?: RunState;
+}
+
+/** One computer that runs measurements (bench/suite/devices.mjs). */
+export interface RunDevice {
+  /** 128 random bits in base32; absent on a machine that hasn't enrolled. */
+  id?: string;
+  enrolled?: false;
+  /** What views and run ids show; fixed once enrolled. */
+  alias: string;
+  label?: string;
+  /** No serial number, UUID, MAC, IP, host name or user name. */
+  hardware: {
+    platform: string;
+    cpu: string;
+    cores: number;
+    memoryGiB: number;
+    gpus: Array<{ vendor: string; architecture: string; description: string }>;
+    form: "laptop" | "desktop" | "unknown";
+    source: "os";
+  };
+  hardwareKey: string;
+  /** `<gpu vendor>-<gpu architecture>-<form>`: the stratum for studies. */
+  class: string;
+  /** The live hardware differs from enrollment (a memory upgrade, a new GPU). */
+  hardwareChanged?: { enrolledKey: string; fields: string[] };
+}
+
+/** What the software and settings were. `configKey` hashes every field but the tools. */
+export interface RunConfiguration {
+  os?: string;
+  browser?: string;
+  browserMode?: string;
+  browserArgs?: string[];
+  uncappedArgs?: string[];
+  viewport?: string;
+  gpuDriver?: string;
+  gpuMaxClockMHz?: number;
+  powerPlan?: string;
+  servedFrom?: string;
+  tools?: Record<string, string | undefined>;
+  configKey: string;
+  /** `configKey` without version numbers: what a Trends series follows. */
+  seriesKey: string;
+}
+
+/** What the machine was doing: recorded, never part of a key. */
+export interface RunState {
+  before: {
+    power?: "ac" | "battery";
+    battery?: number;
+    loadAverage?: number[];
+    thermal?: string;
+    memoryPressure?: string;
+    gpuComputeProcesses?: number;
+    idleGpuTemperatureC?: number;
+    idleGpuHeadroomC?: number;
+    idleCpuUtility?: number;
+  };
+  /** The whole run's span, summarized; the samples are the run's `timeline`. */
+  during?: Record<string, unknown>;
 }
 
 /** A study's kind (bench/suite/studies.mjs; work/studies/README.md). */

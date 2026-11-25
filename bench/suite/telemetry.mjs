@@ -11,6 +11,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { loadavg, platform } from "node:os";
 import process from "node:process";
+import { ownNames, scrub } from "./devices.mjs";
 
 /** nvidia-smi `clocks_event_reasons` bits that mean slowed down. */
 const SLOWDOWN = {
@@ -137,7 +138,8 @@ export function gpuBusy({ os = platform(), run = tryExecLarge } = {}) {
  * The machine's state for a study's health bar (CS-404): power source
  * ("ac" or "battery"), battery charge in percent, the load average (1, 5
  * and 15 minutes; not on Windows, where Node reports zeros) and the thermal
- * state ("nominal", or what slowed the machine). A field the platform
+ * state ("nominal", or what slowed the machine), the memory pressure
+ * (macOS) and how many compute processes an NVIDIA GPU has. A field the platform
  * doesn't tell is left out, so a check of it says "not recorded" instead of
  * passing. Nothing names the machine: macOS's battery line carries an id,
  * which is never kept. On macOS it also keeps foreground and background
@@ -175,6 +177,12 @@ export function machineState({
             ? `thermal warning level ${level}`
             : "nominal";
     }
+    // The kernel's memory pressure level: 1 normal, 2 warning, 4 critical.
+    const pressure = run("sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]);
+    const named = { 1: "normal", 2: "warning", 4: "critical" }[Number(pressure)];
+    if (named) {
+      out.memoryPressure = named;
+    }
     const cpu = cpuSplit({ os, run });
     if (cpu) {
       out.cpu = {
@@ -203,13 +211,27 @@ export function machineState({
       out.power = online === "1" ? "ac" : "battery";
     }
   }
+  // Other processes computing on an NVIDIA GPU, by count (never a name or an
+  // id). Only compute processes: nvidia-smi doesn't list every graphics user,
+  // and elsewhere the OS says nothing, so the field is left out.
+  const apps = run("nvidia-smi", [
+    "--query-compute-apps=pid",
+    "--format=csv,noheader",
+  ]);
+  if (apps !== undefined) {
+    out.gpuComputeProcesses = apps.split("\n").filter((l) => l.trim()).length;
+  }
   return out;
 }
 
 /** Static conditions: power source, power plan, GPU driver and clocks. */
-export function conditions() {
+export function conditions({
+  run = tryExec,
+  os = platform(),
+  names = ownNames(),
+} = {}) {
   const out = {};
-  const gpu = tryExec("nvidia-smi", [
+  const gpu = run("nvidia-smi", [
     "--query-gpu=driver_version,clocks.max.graphics,clocks.max.memory,power.limit",
     "--format=csv,noheader,nounits",
   ]);
@@ -228,7 +250,7 @@ export function conditions() {
     });
     // The GPU's own thermal limits: its target temperature and how far
     // below the throttle limit slowdown starts (T.Limit offsets, °C).
-    const q = tryExec("nvidia-smi", ["-q", "-d", "TEMPERATURE"]) ?? "";
+    const q = run("nvidia-smi", ["-q", "-d", "TEMPERATURE"]) ?? "";
     const field = (name) => {
       const v = Number(q.match(new RegExp(`${name}\\s*:\\s*(-?\\d+)`))?.[1]);
       return Number.isFinite(v) ? v : undefined;
@@ -242,10 +264,13 @@ export function conditions() {
       out.gpuSlowdownTLimitC = slowdown;
     }
   }
-  if (platform() === "win32") {
-    const plan = tryExec("powercfg", ["/getactivescheme"]);
-    out.powerPlan = plan?.match(/\(([^)]+)\)/)?.[1];
-    const battery = tryExec("powershell", [
+  if (os === "win32") {
+    const plan = run("powercfg", ["/getactivescheme"]);
+    // A plan is often named after its owner: scrubbed here, where it is
+    // read, so every writer of a run gets the clean value (CS-733).
+    const planName = plan?.match(/\(([^)]+)\)/)?.[1];
+    out.powerPlan = planName === undefined ? undefined : scrub(planName, names);
+    const battery = run("powershell", [
       "-NoProfile",
       "-Command",
       "(Get-CimInstance Win32_Battery | Select-Object -First 1).BatteryStatus",
@@ -257,7 +282,7 @@ export function conditions() {
         ? "AC"
         : "battery";
   }
-  out.machineState = machineState();
+  out.machineState = machineState({ os, run });
   return out;
 }
 

@@ -43,6 +43,8 @@ export const BASELINE_KINDS = ["bench", "images"];
 
 const STAMP = "\\d{4}-\\d\\d-\\d\\dT\\d\\d-\\d\\d-\\d\\d-\\d{3}Z";
 const ALIAS = "[a-z0-9]+(?:-[a-z0-9]+)*";
+/** The pattern an alias must match (devices.mjs checks it at enrollment). */
+export const ALIAS_PATTERN = ALIAS;
 const RUN_ID = new RegExp(`^(${STAMP})(?:-(${ALIAS}))?$`);
 
 /** `2026-11-14T09-12-03-512Z` for a date. */
@@ -80,11 +82,11 @@ export const isRunFile = (name) =>
 
 // ------------------------------------------------------------ the machine
 
-const OS_NAMES = { darwin: "mac", win32: "win", linux: "linux" };
+export const OS_NAMES = { darwin: "mac", win32: "win", linux: "linux" };
 /** The vendors an alias may name, strongest GPU first. */
-const VENDORS = ["nvidia", "amd", "apple", "intel"];
+export const VENDORS = ["nvidia", "amd", "apple", "intel"];
 
-function tryExec(file, args) {
+export function tryExec(file, args) {
   try {
     return execFileSync(file, args, {
       encoding: "utf8",
@@ -98,7 +100,7 @@ function tryExec(file, args) {
 }
 
 /** The vendor named in free text (a GPU's name), from the fixed list. */
-const vendorIn = (text) => {
+export const vendorIn = (text) => {
   const t = String(text ?? "").toLowerCase();
   if (/nvidia|geforce|quadro/.test(t)) {
     return "nvidia";

@@ -15,9 +15,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { arch, platform, release, version as osVersion } from "node:os";
 import process from "node:process";
+import { conditions } from "./telemetry.mjs";
 import { sceneDatasets, unsupportedReason } from "./manifest.mjs";
 import { resolveEngine } from "./engineBuilds.mjs";
+import { prepareDevice, runRecords } from "./devices.mjs";
 import { closingLines, runFields } from "./identity.mjs";
 import {
   needsTokenMessage,
@@ -183,6 +186,24 @@ export async function runImages({
     args,
   });
 
+  // What the machine and browser were before the run (CS-733).
+  const environment = {
+    os: `${osVersion()} (${platform()} ${release()}, ${arch()})`,
+    browser: `${process.env.BENCH_CHANNEL ?? "msedge"} ${browser.version()}`,
+    browserMode: process.env.BENCH_HEADED ? "headed" : "headless",
+    browserArgs: args,
+    viewport: "1400×900 CSS px, device scale 1",
+    ...conditions(),
+  };
+  // Before any capture: an unreadable device file stops the run here.
+  const { enrolled, hardware } = prepareDevice();
+  const records = runRecords({
+    environment,
+    enrolled,
+    hardware,
+    alias: identity.machine,
+    servedFrom: identity.servedFrom,
+  });
   // The renderer class: what the baselines are valid for.
   const probe = await browser.newPage();
   await probe.goto(`${base}/bench/suite/suite.html?bench`);
@@ -324,6 +345,7 @@ export async function runImages({
   const run = {
     date: started.toISOString(),
     ...fields,
+    ...records,
     branch: identity.branch,
     commit: git(root, "rev-parse HEAD"),
     subject: git(root, "log -1 --format=%s"),

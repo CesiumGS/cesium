@@ -6,8 +6,11 @@
 // repetitions of an engine (never the candidate's) when it finds enough
 // of them with the same keys:
 //
-//   machine  OS, CPU, memory, browser, GPU driver and clocks, power, the
-//            browser's flags and viewport
+//   device   the device (its ID), its hardware (a memory or GPU upgrade
+//            starts fresh baselines) and its configuration (OS, browser and
+//            its flags, GPU driver and clocks, viewport, power plan, where
+//            the pages were served from), with the same power source
+//            before the run (reuseKey; devices.mjs)
 //   method   the harness that measures (the suite page and its script, the
 //            CLI, telemetry and the build), from the frozen tree
 //   engine   the build (version and integrity, or commit) and its settings
@@ -19,6 +22,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { powerSource } from "./devices.mjs";
 import { parseRunId } from "./identity.mjs";
 
 const hash = (value) =>
@@ -27,23 +31,21 @@ const hash = (value) =>
     .digest("hex")
     .slice(0, 16);
 
-/** The machine and browser a run measured on. */
-export function machineKey(environment) {
-  const e = environment;
+/**
+ * The device ID, its hardware key and its configuration key (CS-733),
+ * replacing the old machine key that mixed hardware, software and power. A
+ * hardware change (a memory upgrade, a new GPU) changes the key, so earlier
+ * baselines aren't reused (the owner, 2026-11-25). A run with no enrolled
+ * device has no ID, so its hardware key alone stands for the device (not
+ * counted twice), and reuse still works before `dyno device enroll`. The
+ * power source is not in the key: stored runs are filtered by the same one
+ * (`storedRuns`).
+ */
+export function reuseKey({ device, configuration }) {
   return hash({
-    os: e.os,
-    cpu: e.cpu,
-    cores: e.cores,
-    memoryGiB: e.memoryGiB,
-    browser: e.browser,
-    browserMode: e.browserMode,
-    browserArgs: e.browserArgs,
-    uncappedArgs: e.uncappedArgs,
-    viewport: e.viewport,
-    gpuDriver: e.gpuDriver,
-    gpuMaxClockMHz: e.gpuMaxClockMHz,
-    power: e.power,
-    powerPlan: e.powerPlan,
+    device: device.id ?? "unenrolled",
+    hardware: device.hardwareKey,
+    config: configuration.configKey,
   });
 }
 
@@ -100,9 +102,12 @@ export function sceneKey(spec) {
 
 /**
  * Stored runs, indexed once per invocation: the newest first, from result
- * files no older than `days` with the same machine and method.
+ * files no older than `days` with the same reuse key, power source before
+ * the run (`power`, undefined when not recorded) and method. Runs stored
+ * before CS-733 have no reuse key, so they don't match: one full baseline
+ * per scene, then reuse resumes.
  */
-export function storedRuns(directory, { machine, method, days }) {
+export function storedRuns(directory, { reuseKey: key, power, method, days }) {
   if (!existsSync(directory)) {
     return [];
   }
@@ -125,8 +130,9 @@ export function storedRuns(directory, { machine, method, days }) {
       continue;
     }
     if (
-      results.reuse?.machine !== machine ||
-      results.reuse?.method !== method
+      results.reuse?.reuseKey !== key ||
+      results.reuse?.method !== method ||
+      powerSource(results.environment) !== power
     ) {
       continue;
     }

@@ -24,10 +24,12 @@
 // and the high-performance GPU on dual-GPU machines. Results record the
 // adapter so numbers from different GPUs are never mixed up.
 import { mkdirSync, writeFileSync } from "node:fs";
+import { arch, platform, release, version as osVersion } from "node:os";
 import { basename, dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { keepAwake } from "../telemetry.mjs";
+import { prepareDevice, runAlias, runRecords } from "../devices.mjs";
+import { conditions, keepAwake } from "../telemetry.mjs";
 import {
   checkSeedOrigins,
   isolateTokenStore,
@@ -284,6 +286,10 @@ export async function main(names = [], { env = process.env } = {}) {
       );
     }
   }
+  // The device, read before anything runs: an unreadable device file stops
+  // the run here (CS-733).
+  const prepared = prepareDevice({ env });
+  const alias = runAlias({ env });
   // The ion token (headlessToken.mjs): VITE_ION_TOKEN as the dev server
   // sees it, else the one pasted in Dyno and remembered (saved on this
   // machine), else the Keychain (only when a suite needs it); held in
@@ -361,18 +367,35 @@ export async function main(names = [], { env = process.env } = {}) {
   // The machine and display stay awake for the run (a GPU clocked down
   // mid-run reads as a regression).
   const awake = keepAwake();
+  const browserArgs = [
+    "--enable-unsafe-webgpu",
+    // Lets pages force a major GC to reach a known idle state before timing.
+    "--js-flags=--expose-gc",
+    "--enable-webgpu-developer-features",
+    "--force_high_performance_gpu",
+  ];
+  const channel = env.BENCH_CHANNEL ?? "msedge";
   const browser = await chromium.launch({
     headless: env.BENCH_HEADED ? false : true,
     // Edge: Chromium with the same WebGPU stack, installed under Program Files.
     // (Playwright's bundled Chromium may be blocked from running on managed PCs.)
-    channel: env.BENCH_CHANNEL ?? "msedge",
-    args: [
-      "--enable-unsafe-webgpu",
-      // Lets pages force a major GC to reach a known idle state before timing.
-      "--js-flags=--expose-gc",
-      "--enable-webgpu-developer-features",
-      "--force_high_performance_gpu",
-    ],
+    channel,
+    args: browserArgs,
+  });
+  // The device, its configuration and the state before the run (CS-733).
+  const records = runRecords({
+    environment: {
+      os: `${osVersion()} (${platform()} ${release()}, ${arch()})`,
+      browser: `${channel} ${browser.version()}`,
+      browserMode: env.BENCH_HEADED ? "headed" : "headless",
+      browserArgs,
+      viewport: "1280×900 CSS px",
+      ...conditions(),
+    },
+    enrolled: prepared.enrolled,
+    alias,
+    hardware: prepared.hardware,
+    servedFrom: alias,
   });
   const page = await browser.newPage({
     viewport: { width: 1280, height: 900 },
@@ -459,7 +482,7 @@ export async function main(names = [], { env = process.env } = {}) {
   writeFileSync(
     file,
     redact(
-      `${JSON.stringify({ date: new Date().toISOString(), ...(commit ? { commit } : {}), environment, errors, results }, null, 2)}\n`,
+      `${JSON.stringify({ date: new Date().toISOString(), ...(commit ? { commit } : {}), machine: alias, ...records, environment, errors, results }, null, 2)}\n`,
     ),
   );
   console.log(`wrote ${file}`);

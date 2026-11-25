@@ -22,4 +22,8 @@ export function machineState(options?: {
   cpu?: { foregroundCores: number; backgroundCores: number };
   gpuBusyPercent?: number;
 };
-export function conditions(): Record<string, unknown>;
+export function conditions(options?: {
+  run?: (file: string, args: string[]) => string | undefined;
+  os?: string;
+  names?: string[];
+}): Record<string, unknown>;

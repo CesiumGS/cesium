@@ -33,6 +33,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { readDevice } from "../bench/suite/devices.mjs";
 import { machineAlias } from "../bench/suite/identity.mjs";
 import { pinned1x } from "../bench/suite/pinned1x.mjs";
 import { ensureRelease, releasesDirectory } from "../bench/suite/release.mjs";
@@ -70,11 +71,14 @@ const gridSets = parseGrids(
 
 const here = dirname(fileURLToPath(import.meta.url));
 // This machine's name in benchmark runs: their ids end with it
-// (bench/suite/identity.mjs). By default the operating system and the GPU's
-// vendor, never the host name; BENCH_MACHINE=<alias> picks another, which a
-// second machine with the same hardware needs.
+// (bench/suite/identity.mjs). An enrolled device's alias (`dyno device
+// enroll`, bench/suite/devices.mjs); before that, by default the operating
+// system and the GPU's vendor, never the host name, or BENCH_MACHINE=<alias>.
+const enrolledDevice = readDevice();
 console.log(
-  `benchmark machine: ${machineAlias()} (BENCH_MACHINE=<alias> names it otherwise)`,
+  enrolledDevice
+    ? `benchmark machine: ${enrolledDevice.alias} (enrolled; \`npx @cesium/dyno device show\`)`
+    : `benchmark machine: ${machineAlias()} (not enrolled: \`npx @cesium/dyno device enroll --alias <name>\` gives it an identity)`,
 );
 
 // The pinned 1.x (cesium-1x, a dev dependency of the workspace root), which

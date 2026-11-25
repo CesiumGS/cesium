@@ -1215,6 +1215,26 @@ export function summarizeRun(results) {
     ...(results.skipped?.length ? { skipped: results.skipped } : {}),
     ...(results.machine ? { machine: results.machine } : {}),
     ...(results.servedFrom ? { servedFrom: results.servedFrom } : {}),
+    // The device (alias, class, id) and the configuration's keys (CS-733):
+    // never its hardware or flags, which stay in the full result.
+    ...(results.device
+      ? {
+          device: {
+            ...(results.device.id ? { id: results.device.id } : {}),
+            alias: results.device.alias,
+            class: results.device.class,
+          },
+        }
+      : {}),
+    ...(results.configuration
+      ? {
+          configKey: results.configuration.configKey,
+          seriesKey: results.configuration.seriesKey,
+        }
+      : {}),
+    ...(results.state?.before?.power
+      ? { power: results.state.before.power }
+      : {}),
     commit: results.commit,
     subject: results.subject,
     baseline: results.baseline,

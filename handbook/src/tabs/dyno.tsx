@@ -156,8 +156,10 @@ const PIECES: BoardStep[] = [
     body: (
       <>
         One JSON file and a summary per run, in <C>~/.cesium-bench/results</C>,
-        with triage state and notes beside them. They carry machine details, so
-        they stay on your machine.
+        with triage state and notes beside them. Each run records its device (a
+        random ID and an alias you choose, never the host name or user name),
+        its configuration and the machine's state, such as the power source.
+        They carry machine details, so they stay on your machine.
       </>
     ),
   },

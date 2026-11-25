@@ -56,6 +56,7 @@ import { performance } from "node:perf_hooks";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { renderReport, summarizeRun } from "./report.mjs";
+import { ownNames, scrubDeep } from "./devices.mjs";
 import { conditions } from "./telemetry.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -297,7 +298,10 @@ async function measure(config, root, xdg, cold, warm) {
 
 // ------------------------------------------------------------ the run
 
-const configs = opt("configs", "live,today,ten-times").split(",");
+// `--configs none` measures nothing (the file still gets its environment).
+const configs = opt("configs", "live,today,ten-times")
+  .split(",")
+  .filter((c) => c !== "none");
 const cold = Number(opt("cold", "3"));
 const warm = Number(opt("warm", "20"));
 const tmp = mkdtempSync(join(tmpdir(), "work-api-run-"));
@@ -353,6 +357,9 @@ const results = {
   },
   runs,
 };
+// The machine's names out of the environment (a power plan is named after
+// its owner), as the suite does (CS-733).
+results.environment = scrubDeep(results.environment, ownNames());
 const dir = process.env.BENCH_RESULTS ?? join(homedir(), ".cesium-bench", "results");
 mkdirSync(dir, { recursive: true });
 const stamp = results.date.replace(/[:.]/g, "-");

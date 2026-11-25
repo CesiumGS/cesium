@@ -86,7 +86,7 @@ The two are kept apart because they play different causal roles (section 6): the
 | --- | --- | --- |
 | Paired comparison (baseline against candidate) | Same run: device, configuration and state window are shared by construction, configurations interleaved | everything |
 | One Trends series | `device.id`, `seriesKey`, scene, scenario, engine setup | versions (as change markers), state (as filters) |
-| Reused repetitions (`reuse.mjs`) | `device.id`, `configKey`, `methodKey`, `engineKey`, `sceneKey`, the same power source before the run, within the reuse window | the rest of the state |
+| Reused repetitions (`reuse.mjs`) | `device.id`, `hardwareKey`, `configKey`, `methodKey`, `engineKey`, `sceneKey`, the same power source before the run, within the reuse window | the rest of the state |
 | A study's stratum | `device.class` (and the device within it) | configuration and state, as covariates and health checks |
 | Across devices | never in one series or one pair | each device's own effect, side by side |
 
@@ -94,7 +94,7 @@ Identical hardware on two devices (one `hardwareKey`) stays two series. The clas
 
 ### How `machineKey` migrates
 
-- `machineKey(environment)` in `bench/suite/reuse.mjs` is replaced by `reuseKey({ device, configuration })`: the device ID and `configKey`. `power` leaves the key and becomes a filter on stored runs (the same power source before the run); `powerPlan`, the driver and clocks move into `configKey`, where they already belong.
+- `machineKey(environment)` in `bench/suite/reuse.mjs` is replaced by `reuseKey({ device, configuration })`: the device ID, its `hardwareKey` (a memory or GPU upgrade starts fresh baselines; the owner's answer, 2026-11-25) and `configKey`. `power` leaves the key and becomes a filter on stored runs (the same power source before the run); `powerPlan`, the driver and clocks move into `configKey`, where they already belong.
 - Stored runs keep their old `results.reuse.machine`. They are not rewritten, and reuse doesn't read them: its window is 14 days (`--reuse-days`), so after the change each baseline engine runs all its repetitions once per scene, and reuse resumes. No compatibility shim: the cost is one full baseline per scene, and adding a shim later is cheap.
 - **Old runs read** through `legacyIdentity(environment)`: their `environment` already holds the OS, CPU, cores, memory, browser, flags, viewport, driver, power and plan, so configuration and state derive from it. The device comes from enrollment: `dyno device enroll` on a machine whose store has legacy runs claims every legacy run whose CPU, cores, memory and GPU adapter description (the hardware fields old runs hold) match the device's, in one record (`legacy.json`: the device ID and the fields it matched on). No run file changes.
 - With power moved to state, the series that split on every battery and AC switch join again.
@@ -427,7 +427,7 @@ For milestone CS-722 unless marked. Touches are from the repository root. Every 
 - **Kind**: work. **Size**: medium.
 - **Done when**:
   - A run records `device` (id, alias, hardware, hardware key, class), `configuration` (fields, `configKey`, `seriesKey`) and `state` (before the run, and the timeline) beside CS-390's `machine`; `dyno device enroll`, `show` and `list` work, and `enroll` refuses the host or user name as an alias (tested).
-  - On fixture environments, switching the power source changes only `state`: the device, `configKey` and `seriesKey` stay the same, and reuse matches on `reuseKey` with the same power source (tested).
+  - On fixture environments, switching the power source changes only `state`: the device, `configKey` and `seriesKey` stay the same, and reuse matches on `reuseKey` (device ID, `hardwareKey` and `configKey`) with the same power source; a hardware change stops reuse (tested).
   - A denylist test over every identity field finds no host name, user name, serial, GPU UUID, MAC or IP address.
   - An existing store loads in Dyno unchanged; after `enroll`, its legacy runs read under the device, and no file changes (tested on a fixture store).
 - **Needs**: CS-390, CS-721.

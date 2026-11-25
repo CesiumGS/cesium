@@ -38,7 +38,15 @@ export interface Cell {
   >;
 }
 
-export interface Summary extends Partial<RunIdentity> {
+export interface Summary extends Partial<
+  Omit<RunIdentity, "device" | "configuration" | "state">
+> {
+  /** The device's alias, class and ID (never its hardware); CS-733. */
+  device?: { id?: string; alias: string; class: string };
+  /** The configuration's keys, and the power source before the run. */
+  configKey?: string;
+  seriesKey?: string;
+  power?: "ac" | "battery";
   /** The results file's name (`<id>.json`). */
   name: string;
   /** What the run was for; runs from before identity read as baselines. */

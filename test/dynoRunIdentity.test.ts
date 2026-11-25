@@ -443,7 +443,7 @@ describe("old runs read as baseline runs", () => {
     try {
       const body = (n: number) =>
         JSON.stringify({
-          reuse: { machine: "m", method: "x" },
+          reuse: { reuseKey: "k1", method: "x" },
           configs: [{ id: "1.146.0", engineKey: "k" }],
           runs: [
             {
@@ -464,7 +464,11 @@ describe("old runs read as baseline runs", () => {
         "{}",
       );
       writeFileSync(join(dir, "triage.json"), "{}");
-      const found = storedRuns(dir, { machine: "m", method: "x", days: 3650 });
+      const found = storedRuns(dir, {
+        reuseKey: "k1",
+        method: "x",
+        days: 3650,
+      });
       expect(found.map((s: { file: string }) => s.file)).toEqual([
         "2026-11-11T10-00-00-000Z-mac-apple",
         "2026-11-10T10-00-00-000Z",

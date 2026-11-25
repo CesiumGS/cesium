@@ -139,6 +139,15 @@ import {
   resolveIdentity,
   runFields,
 } from "../identity.mjs";
+import {
+  identityRecords,
+  ownNames,
+  powerSource,
+  prepareDevice,
+  scrubDeep,
+  runAlias,
+  shadowedAlias,
+} from "../devices.mjs";
 import { acquireRunLock, defaultLockFile } from "../runLock.mjs";
 import { compareTable, defaultPlan, scorecard } from "../scorecard.mjs";
 import { ALERT_METRICS, detectAlerts } from "../changepoints.mjs";
@@ -181,8 +190,8 @@ import {
   engineKey,
   findStored,
   immutable,
-  machineKey,
   methodKey,
+  reuseKey,
   sceneKey,
   storedRuns,
 } from "../reuse.mjs";
@@ -319,7 +328,19 @@ function beginRun(kind) {
   }
   let identity;
   try {
-    identity = resolveIdentity({ kind, opts, root });
+    // The enrolled device's alias, else BENCH_MACHINE or the default.
+    identity = resolveIdentity({
+      kind,
+      opts,
+      root,
+      machine: runAlias({ env: process.env }),
+    });
+    const shadowed = shadowedAlias({ env: process.env });
+    if (shadowed) {
+      identity.warnings.push(
+        `BENCH_MACHINE "${shadowed}" is ignored: this machine is enrolled as "${identity.machine}" (dyno device show)`,
+      );
+    }
   } catch (error) {
     fail(error.message);
   }
@@ -380,7 +401,7 @@ async function takeLock(identity) {
     // checked again against what it will measure.
     if (identity.purpose === "baseline") {
       try {
-        resolveIdentity({ kind, opts, root });
+        resolveIdentity({ kind, opts, root, machine: identity.machine });
       } catch (error) {
         lock.release();
         fail(error.message);
@@ -684,6 +705,9 @@ async function coldStart() {
     }
   }
   const lock = await takeLock(identity);
+  // The device and the state before the run, read before it measures (CS-733).
+  const prepared = prepareDevice();
+  const before = conditions();
   const started = new Date();
   const measured = await measureColdStart(opts, {
     root,
@@ -732,13 +756,20 @@ async function coldStart() {
       browserMode: measured.headless ? "headless" : "headed",
       cpuProfile: measured.cpuProfile,
       viewport: "1400×900 CSS px",
-      ...conditions(),
+      ...before,
     },
     runs: measured.runs,
   };
+  Object.assign(
+    results,
+    identityRecords({ environment: results.environment, identity, prepared }),
+  );
   const directory = resultsDirectory();
   mkdirSync(directory, { recursive: true });
   const file = join(directory, `${results.id}.json`);
+  // Scrubbed once more as the file is written: what was set after the
+  // records were made (the page, the adapter) is covered too.
+  results.environment = scrubDeep(results.environment, ownNames());
   writeRunFiles(file, results, coldIon.redact);
   console.log(file);
   lock.release();
@@ -1426,6 +1457,11 @@ async function run() {
       : {}),
   };
   results.environment.render = render;
+  // The device, its configuration and the state before the run (CS-733).
+  Object.assign(
+    results,
+    identityRecords({ environment: results.environment, identity }),
+  );
   results.budgets = catalog.budgets;
   if (sweep) {
     results.sweep = sweep.record;
@@ -1452,7 +1488,7 @@ async function run() {
   // candidate (reuse.mjs): one calibration repetition, then the rest from
   // earlier runs on this machine, method and data. --no-reuse turns it off.
   results.reuse = {
-    machine: machineKey(results.environment),
+    reuseKey: reuseKey(results),
     method: methodKey(benchRoot),
   };
   results.configs = configs.map((c) => ({
@@ -1465,6 +1501,7 @@ async function run() {
   const stored = reusing
     ? storedRuns(resultsDir, {
         ...results.reuse,
+        power: powerSource(results.environment),
         days: Number(opts["reuse-days"] ?? 14),
       })
     : [];
@@ -1832,6 +1869,9 @@ async function run() {
     }
   }
   results.timeline = timeline(sampler.samples(), t0);
+  // The state during the run: its whole span, summarized (the timeline above
+  // has the samples).
+  results.state.during = sampler.window(t0, Date.now());
   sampler.stop();
   awake.release();
 
@@ -1887,6 +1927,9 @@ async function run() {
 
   mkdirSync(directory, { recursive: true });
   const file = join(directory, `${stamp}.json`);
+  // Scrubbed once more as the file is written: what was set after the
+  // records were made (the page, the adapter) is covered too.
+  results.environment = scrubDeep(results.environment, ownNames());
   writeRunFiles(file, results);
   // The verdict and the benchstat table for the declared plan.
   const card = scorecard(results);

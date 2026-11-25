@@ -396,6 +396,57 @@ const dateOption = {
   date: o("the date to write (default today)", "YYYY-MM-DD", { hidden: true }),
 };
 
+const DEVICE_COMMANDS = {
+  enroll: {
+    summary: "give this machine its identity: a random ID, your alias, its hardware and class",
+    usage: "dyno device enroll --alias <name> [--label text] [--class c]",
+    options: {
+      alias: o(
+        "a short role-like name (laptop-a); never the host name or the user name",
+        "name",
+      ),
+      label: o("a display name, free text", "text"),
+      class: o("the hardware class (default: gpu vendor, architecture and form)", "class"),
+    },
+    details: [
+      "Once per machine. Writes device.json and legacy.json beside the results store",
+      "(BENCH_DEVICE_DIR, default ~/.cesium-bench), outside the repository. The ID is random",
+      "and says nothing about the machine; the alias is fixed afterward, so run ids stay",
+      "valid. Earlier runs whose CPU, cores, memory and GPU match read under the device;",
+      "no result file changes. --json prints { enrolled, device, legacyRuns }.",
+    ],
+    async run(ctx) {
+      const { enroll } = await import("./device.mjs");
+      return enroll(ctx);
+    },
+  },
+  show: {
+    summary: "this machine's device, and whether its hardware changed since enrollment",
+    usage: "dyno device show",
+    details: [
+      "--json prints { enrolled, device, hardwareChanged, legacyRuns }; for a machine that",
+      "isn't enrolled, { enrolled: false, hardwareKey, class }.",
+    ],
+    async run(ctx) {
+      const { show } = await import("./device.mjs");
+      return show(ctx);
+    },
+  },
+  list: {
+    summary: "the devices the store's runs came from",
+    usage: "dyno device list",
+    details: [
+      "Reads each run's record. Runs from before ids are listed under the machine alias",
+      "in their file name, or as (before ids). --json prints { devices: [{ id, alias,",
+      "class, runs, claimedLegacy, enrolled, here }] }.",
+    ],
+    async run(ctx) {
+      const { list } = await import("./device.mjs");
+      return list(ctx);
+    },
+  },
+};
+
 const STUDY_COMMANDS = {
   new: studyCommand("studyNew", {
     summary:
@@ -1170,8 +1221,8 @@ export const TABLE = {
     },
   },
   device: {
-    summary: "other devices: pairing and device runs",
-    planned: "CS-408",
+    summary: "this machine's identity: enroll it, show it, list the store's devices",
+    children: DEVICE_COMMANDS,
   },
   runner: {
     summary: "the runner that takes measurements from a queue",

@@ -176,14 +176,14 @@ describe("the dispatch", () => {
   });
 
   it("says a planned command is planned, with exit 3 and its item", async () => {
-    const { code, body } = await json("device");
+    const { code, body } = await json("runner");
     expect(code).toBe(EXIT["not-built"]);
     expect(body).toMatchObject({
       ok: false,
       error: "not-built",
-      item: "CS-408",
+      item: "CS-407",
     });
-    for (const words of [["runner"], ["store"], ["result", "pin"]]) {
+    for (const words of [["store"], ["result", "pin"]]) {
       expect((await dyno(...words)).code).toBe(EXIT["not-built"]);
     }
   });
