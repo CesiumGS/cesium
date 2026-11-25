@@ -10,15 +10,15 @@ import {
  * docs/design/bodies-frames-and-engineering-coordinates.md). Views see a body's sky and light (`View.body`); content will
  * belong to a body (a tileset's `3DTILES_ellipsoid`, or 3D Tiles 2.0's
  * georeference), each in its own fixed frame. Earth only for now: the
- * engine builds Earth's atmosphere; the Moon and Mars follow with
- * per-body frames.
+ * engine builds Earth's atmosphere; the Moon has none, and Mars's is not
+ * modeled yet (a black sky).
  */
 export interface Body {
   readonly name: string;
   /** The reference ellipsoid: heights, normals, the horizon. */
   readonly ellipsoid: Ellipsoid;
   /**
-   * Its NAIF integer id (399 Earth, 301 Moon), which names the body's fixed
+   * Its NAIF integer id (399 Earth, 301 Moon, 499 Mars), which names the body's fixed
    * frame in the frame tree (`Frames.bodyFixed`).
    */
   readonly naifId?: number;
@@ -55,6 +55,41 @@ export const MOON: Body = {
   naifId: 301,
   // The lunar datum is the 1,737.4 km sphere: the South Pole-Aitken floor to the highest rim, rounded out.
   terrainBand: { min: -9_200, max: 10_800 },
+};
+
+/**
+ * Mars: the IAU's triaxial ellipsoid, 3,396.19 km by 3,396.19 km by 3,376.20
+ * km (the equatorial and polar radii, `BODY499_RADII` in NAIF's
+ * `pck00011.tpc`, which takes them from the Report of the IAU Working Group
+ * on Cartographic Coordinates and Rotational Elements: 2015, Archinal et al.,
+ * Celestial Mechanics and Dynamical Astronomy 130, 22, 2018). NAIF says the
+ * report gives north (3,373.19 km) and south (3,379.21 km) polar radii and
+ * that it uses their average; 3,376.20 km is that mean. The figure is what a
+ * Mars tileset's `3DTILES_ellipsoid` declares.
+ *
+ * Mars is a known body for content only: a tileset on it loads on this
+ * ellipsoid, with its horizon and selection there. A view on it (`View.body`)
+ * is a placeholder. Its sky is black (no atmosphere is modeled), but its
+ * light is the Earth's: the sun's direction is the Earth's, in Earth-fixed
+ * axes, and its strength the Earth's distance's (`SOLAR_ILLUMINANCE`), about
+ * 2.3 times too bright at Mars. Adding a view on it reports that once
+ * (`Engine.errors`, kind "support"). CS-202 turns the sun's direction into the
+ * body's axes; CS-1339 sets its strength by the body's distance and removes
+ * that report. The frame tree has no Mars fixed frame
+ * either (`Frames.bodyFixed` throws for NAIF id 499).
+ */
+export const MARS: Body = {
+  name: "Mars",
+  ellipsoid: new Ellipsoid(3_396_190, 3_396_190, 3_376_200),
+  naifId: 499,
+  // A margin, not a measured extreme. MOLA's extremes are -8,200 m (Hellas
+  // Planitia's floor) and +21,300 m (Olympus Mons's summit) above the Mars
+  // areoid (NASA PDS Geosciences Node, "The Whole MOLA Catalog",
+  // https://pgda.gsfc.nasa.gov/products/62), and the areoid is not this
+  // ellipsoid. The offset between them is not cited here, so the band takes
+  // 2.8 km below and 2.7 km above those extremes to cover it, and a span
+  // outside the band is clear of terrain only if that offset is smaller.
+  terrainBand: { min: -11_000, max: 24_000 },
 };
 
 /** @internal Names a body by its name and NAIF id (`World.bodyAnchor`). */

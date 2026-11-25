@@ -102,8 +102,37 @@ frame in the type, so converting is an explicit walk up and down the tree
 **Design rule (r41): every option and API that involves the globe, the
 sky, light, heights or coordinates names its body, Earth by default.** A
 `Body` is a name, a reference ellipsoid and an optional atmosphere
-(`src/scene/Body.ts`; `EARTH` today, the Moon and Mars to come with their
-frames). What is body-aware so far: `View.body` (whose sky and light a view
+(`packages/core/src/scene/Body.ts`; `EARTH`, `MOON` and `MARS`: Mars's
+ellipsoid is known, but its frame is still to come).
+
+**Mars (CS-569).** Mars's radii are 3,396.19 km, 3,396.19 km and 3,376.20 km
+(equatorial and polar), NAIF's `pck00011.tpc` reading of the IAU Working
+Group's 2015 report. The Cesium Mars tileset (ion asset 3644333) declares, in
+its `3DTILES_ellipsoid`, the radii 3,396,190 m, 3,396,190 m and 3,376,200 m:
+the same to the meter, so there is no difference to state, and `MARS` uses
+both. A tileset's radii match within 0.01 m per axis, so rounded radii
+(3,396.2 km) refuse by design. Read through ion on 2026-11-24, and loaded in a
+browser on the engine: the tileset resolves to `MARS` (NAIF id 499), its tiles
+are built on Mars's ellipsoid, and its selection view reads a camera 2,000 km
+and then 5 km above the equator as exactly those heights above Mars's
+ellipsoid.
+
+What Mars does not have yet. The frame tree has no Mars frame, so a view that
+resolves the Mars anchor logs once that the tree holds only the Earth's ITRF
+and the Moon's MOON_ME and has no Mars rotation model or ephemeris; that
+anchor has no placement of its own, so the view draws it at the render root's
+origin, and every other anchor is placed as before. A view on Mars
+(`View.body`) is lit with the Earth's sun as a placeholder: the sun's direction
+is the Earth's, in Earth-fixed axes, and its strength is the Earth's distance's
+(about 2.3 times too bright at Mars); adding such a view reports that once
+(`Engine.errors`, kind "support", rule `body.placeholderSun`). Its terrain band
+(-11,000 m to 24,000 m) is MOLA's extremes (-8,200 m and +21,300 m above the
+areoid) with a margin of about 2.7 km, not a measured extreme: the areoid's
+offset from the IAU ellipsoid is not cited. Only `3DTILES_ellipsoid` content
+finds Mars: the crs georeference reader and `lineOfSight`'s default bodies
+still list only the Earth and the Moon.
+
+What is body-aware so far: `View.body` (whose sky and light a view
 sees), the sky and the sky-view table (heights and horizon from the body's
 ellipsoid), the per-pixel sunlight (the body's radii in the view uniform,
 no WGS84 constants in shaders), and a body without an atmosphere (a black

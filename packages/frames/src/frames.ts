@@ -1,4 +1,5 @@
 import type { FrameData } from "./ephemeris/loadFrameData.ts";
+import { noFixedFrame } from "./noFixedFrame.ts";
 import { EARTH, MOON, type Body } from "@cesium/core";
 import { EME2000_TO_PARENT, MOON_PA_TO_PARENT } from "./analytic.ts";
 import { bodyEdge, gcrfEdge, moonMeEdge } from "./edges.ts";
@@ -104,9 +105,7 @@ export function createFrames(data: FrameData): Frames {
       if (body.naifId === 301) {
         return moonMe;
       }
-      throw new Error(
-        `frames: "${body.name}" has no fixed frame in the built-in tree (NAIF id ${body.naifId ?? "unset"})`,
-      );
+      throw noFixedFrame(body);
     },
     bodyOf(frame: Frame): Body | undefined {
       for (let f: Frame | undefined = frame; f; f = f.parent) {

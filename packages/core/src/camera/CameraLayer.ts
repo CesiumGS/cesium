@@ -36,7 +36,7 @@ export interface CameraLayerHost {
 
 /** What a failed placement keeps, said of the reference frame (no string built per tick). */
 const PLACEMENT = (key: FrameKey) =>
-  `a view keeps its last good placement of ${key.name}`;
+  `a view keeps its last good placement of ${key.name} (until it has one, the view draws it at the render root's origin)`;
 
 /** Report keys for what isn't a reference frame failing to resolve. */
 const POSE = "pose";

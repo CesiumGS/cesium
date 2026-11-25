@@ -17,7 +17,7 @@ import { Frame, frameTransform } from "../packages/frames/src/Frame.ts";
 import { createFrames } from "../packages/frames/src/frames.ts";
 import { createSkyState, skyState } from "../packages/frames/src/sky.ts";
 import type { FrameDataWarning } from "../packages/frames/src/ephemeris/loadFrameData.ts";
-import { EARTH, MOON } from "../packages/core/src/scene/Body.ts";
+import { EARTH, MARS, MOON } from "../packages/core/src/scene/Body.ts";
 import { icrfToFixed } from "../packages/time/src/celestial.ts";
 import { Instant } from "../packages/time/src/Instant.ts";
 import { LeapSeconds } from "../packages/time/src/leapSeconds.ts";
@@ -580,9 +580,11 @@ describe("the frame catalog", () => {
     expect(tree.bodyFixed(MOON)).toBe(tree.moonMe);
     expect(tree.bodyOf(tree.moonPa)).toBe(MOON);
     expect(tree.bodyOf(tree.gcrf)).toBeUndefined();
-    expect(() =>
-      tree.bodyFixed({ ...EARTH, name: "Mars", naifId: 499 }),
-    ).toThrow(/Mars/);
+    // Mars is a known body, but the tree has no frame for it: the refusal
+    // names what is missing.
+    expect(() => tree.bodyFixed(MARS)).toThrow(
+      /"Mars" has no fixed frame.*NAIF id 499.*ITRF.*MOON_ME.*no Mars rotation model or ephemeris/,
+    );
     expect(fetchCalls()).toEqual([]);
   });
 

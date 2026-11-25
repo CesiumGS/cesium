@@ -4,6 +4,7 @@ import {
   type EngineError,
   type EngineErrorKind,
   type EngineErrorLog,
+  type Notice,
 } from "../gpu/EngineErrors.ts";
 import { RequestScheduler } from "../streaming/RequestScheduler.ts";
 import type { GpuDevice, GpuDeviceOptions } from "../gpu/GpuDevice.ts";
@@ -13,7 +14,7 @@ import type { Vec3 } from "../math/vec3.ts";
 import type { RenderContext, ShaderOverrides } from "./RenderContext.ts";
 import { createBox } from "./meshes.ts";
 import { View, type ViewOptions } from "./View.ts";
-import { SupportNotices } from "../profile/notices.ts";
+import { SupportNotices, noticeMessage } from "../profile/notices.ts";
 import { ViewProfile } from "../profile/viewProfile.ts";
 import { PostStage, PostStageError } from "./postStage.ts";
 import {
@@ -23,7 +24,7 @@ import {
 } from "./renderTarget.ts";
 import { ViewLink, type ViewLinkOptions } from "./ViewLink.ts";
 import type { AerosolType } from "../atmosphere/model.ts";
-import type { Body } from "./Body.ts";
+import { EARTH, MOON, type Body } from "./Body.ts";
 import type { LoadedSkyPack, SkyPackManifest } from "../atmosphere/skyPack.ts";
 import type { StarField } from "../atmosphere/stars.ts";
 import { Camera } from "./Camera.ts";
@@ -1569,6 +1570,21 @@ export class Engine {
       throw new Error(
         `Only the Earth's atmosphere is built so far (view body ${view.body.name}).`,
       );
+    }
+    // The sun is the Earth's for any body but the Earth and the Moon (the
+    // Moon is at the Earth's distance from the sun): say so once per view.
+    if (!this.warming && view.body !== EARTH && view.body !== MOON) {
+      const notice: Notice = {
+        kind: "limited",
+        feature: "light",
+        asked: `${view.body.name}'s sun`,
+        given: "the Earth's sun, a placeholder",
+        rule: "body.placeholderSun",
+        reason: `the sun's direction is the Earth's, in Earth-fixed axes, and its strength is the Earth's distance's, because ${view.body.name} has no reference frame in the frame tree yet`,
+        accuracy:
+          "the sun's strength is the Earth's distance's, not the body's (CS-202 turns the direction into the body's axes; CS-1339 sets the strength by distance and removes this notice)",
+      };
+      this.errors_.report("support", noticeMessage(notice), { notice });
     }
     // Its look on this device: under `strict` a notice that warns throws
     // here, before the view is added.

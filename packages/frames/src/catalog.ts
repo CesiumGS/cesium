@@ -7,6 +7,7 @@
 // the data arrives. The providers own the edges of plan 5a's ruling 1: Earth
 // orientation owns ITRF's; the ephemeris owns GCRF, EARTH_ICRF, HCRS,
 // MOON_ICRF and MOON_ME. EME2000 and MOON_PA are constant and built in.
+import { noFixedFrame } from "./noFixedFrame.ts";
 import {
   FrameUnavailableError,
   Emitter,
@@ -444,9 +445,7 @@ class Catalog implements FrameCatalog {
     if (body.naifId === 301) {
       return this.get("MOON_ME");
     }
-    throw new Error(
-      `frames: "${body.name}" has no fixed frame in the built-in tree (NAIF id ${body.naifId ?? "unset"})`,
-    );
+    throw noFixedFrame(body);
   }
 
   bodyOf(frame: Frame): Body | undefined {

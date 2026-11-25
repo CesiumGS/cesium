@@ -315,10 +315,11 @@ export const API_ROWS: readonly ApiRow[] = [
       "Body",
       "EARTH",
       "MOON",
+      "MARS",
       "GlobeStepwiseSelection",
     ],
     status: "changed",
-    note: 'The globe is a tileset: `engine.addTerrain` or `engine.addEllipsoid` returns a `Globe`, a `Tileset3D` with terrain regions, and `Viewer` takes `globe: "terrain"`.',
+    note: "The globe is a tileset: `engine.addTerrain` or `engine.addEllipsoid` returns a `Globe`, a `Tileset3D` with terrain regions, and `Viewer` takes `globe: \"terrain\"`. `EARTH`, `MOON` and `MARS` are the known bodies. `MARS` is the IAU's ellipsoid (3,396.19 km by 3,396.19 km by 3,376.20 km, as NAIF reads the IAU's 2015 report): a tileset that declares those radii loads on it. A view on Mars has a black sky and the Earth's sun as a placeholder, its terrain band is a margin and not a measured extreme, and the reference frame tree has no Mars frame yet.",
     snippet: "viewer",
   },
   {

@@ -233,6 +233,7 @@ entry	name	kind	tier
 .	LiveEdgeOptions	interface	-
 .	LoadProgress	type	-
 .	LodTransitions	type	-
+.	MARS	const	-
 .	MAX_ANCHORS	const	-
 .	MAX_CLIP_FRAGMENT_EDGES	const	-
 .	MAX_CLIP_POLYGON_VERTICES	const	-
@@ -1226,6 +1227,7 @@ ui	zoneOf	function	-
 @cesium/core	LiveEdgeOptions	interface	-
 @cesium/core	LoadProgress	type	-
 @cesium/core	LodTransitions	type	-
+@cesium/core	MARS	const	-
 @cesium/core	MAX_ANCHORS	const	-
 @cesium/core	MAX_CLIP_FRAGMENT_EDGES	const	-
 @cesium/core	MAX_CLIP_POLYGON_VERTICES	const	-

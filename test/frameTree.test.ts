@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Ellipsoid } from "../packages/core/src/math/ellipsoid.ts";
 import type { Ephemeris } from "../packages/frames/src/ephemeris/Ephemeris.ts";
 import { C, GM_MOON, GM_SUN, L_C } from "../packages/measure/src/constants.ts";
-import { EARTH, MOON } from "../packages/core/src/scene/Body.ts";
+import { EARTH, MARS, MOON } from "../packages/core/src/scene/Body.ts";
 import { frameTransform } from "../packages/frames/src/Frame.ts";
 import { createFrames } from "../packages/frames/src/frames.ts";
 import { frameBias } from "../packages/frames/src/time/erfa/bias.ts";
@@ -100,6 +100,20 @@ describe("the frame tree", () => {
     expect(() =>
       frames.bodyFixed({ name: "Mars", ellipsoid: Ellipsoid.WGS84 }),
     ).toThrow(/Mars/);
+  });
+
+  it("refuses Mars, a known body, saying the tree has no Mars frame or ephemeris", () => {
+    expect(MARS.naifId).toBe(499);
+    expect(() => frames.bodyFixed(MARS)).toThrow(
+      /"Mars" has no fixed frame.*NAIF id 499.*ITRF.*MOON_ME.*no Mars rotation model or ephemeris/,
+    );
+  });
+
+  it("MARS is the IAU's 3,396.19 km by 3,376.20 km ellipsoid with no atmosphere", () => {
+    expect(Array.from(MARS.ellipsoid.radii)).toEqual([
+      3_396_190, 3_396_190, 3_376_200,
+    ]);
+    expect(MARS.atmosphere).toBeUndefined();
   });
 
   it("MOON is a 1,737,400 m sphere with NAIF id 301 and no atmosphere", () => {

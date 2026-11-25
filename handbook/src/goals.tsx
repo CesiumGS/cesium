@@ -328,7 +328,7 @@ const goals = (): readonly Goal[] => [
       ],
       [
         "planned",
-        "Mars as 3D Tiles in its own reference frame. The plan names it; there's no Mars body or reference frame in the code yet. Cesium Mars, on ion, is data that exists, with testing still to come: nothing in the engine has drawn it.",
+        "Mars as 3D Tiles in its own reference frame. Mars is a known body now: a tileset that declares Mars's radii (the IAU's 3,396.19 km by 3,376.20 km ellipsoid) loads on it, with horizon culling and selection on that ellipsoid. The frame tree has no Mars reference frame yet, so a view can't resolve Mars's position or rotation: it says why once and draws Mars's content at its render root's origin. A view on Mars is lit with the Earth's sun as a placeholder, and says so once. Cesium Mars, on ion, loads this way in the engine (checked in a browser on 2026-11-24, with no globe drawn): its declared radii are the IAU's.",
       ],
       [
         "idea",

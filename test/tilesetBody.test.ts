@@ -8,7 +8,12 @@ import { createFramesResolver } from "../packages/frames/src/resolver.ts";
 import { curvilinearFrame } from "../packages/frames/src/curvilinearFrame.ts";
 import { verticalExaggeration } from "../packages/core/src/georeference/heightCurvilinearMaps.ts";
 import { Ellipsoid } from "../packages/core/src/math/ellipsoid.ts";
-import { EARTH, MOON, type Body } from "../packages/core/src/scene/Body.ts";
+import {
+  EARTH,
+  MARS,
+  MOON,
+  type Body,
+} from "../packages/core/src/scene/Body.ts";
 import { Camera } from "../packages/core/src/scene/Camera.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { View } from "../packages/core/src/scene/View.ts";
@@ -32,6 +37,19 @@ const URL_ = `${BASE}tileset.json`;
 const moonDeclaration = {
   "3DTILES_ellipsoid": { body: "Moon", radii: [MOON_R, MOON_R, MOON_R] },
 };
+// Mars's IAU radii, m (3,396.19 km, 3,396.19 km, 3,376.20 km), as the
+// Cesium Mars tileset's `3DTILES_ellipsoid` declares them.
+const MARS_RADII = [3_396_190, 3_396_190, 3_376_200];
+const marsDeclaration = {
+  "3DTILES_ellipsoid": { body: "Mars", radii: MARS_RADII },
+};
+// Venus's mean radius as a sphere (6,051.8 km): a body the engine doesn't know.
+const venusDeclaration = {
+  "3DTILES_ellipsoid": {
+    body: "Venus",
+    radii: [6_051_800, 6_051_800, 6_051_800],
+  },
+};
 const earthDeclaration = {
   "3DTILES_ellipsoid": {
     body: "Earth",
@@ -46,9 +64,29 @@ describe("tilesetBody: what 3DTILES_ellipsoid declares", () => {
     expect(tilesetBody({ EXT_other: {} })).toBeUndefined();
   });
 
-  it("finds the Earth and the Moon by their radii, within 0.01 m", () => {
+  it("finds the Earth, the Moon and Mars by their radii, within 0.01 m", () => {
     expect(tilesetBody(earthDeclaration)).toBe(EARTH);
     expect(tilesetBody(moonDeclaration)).toBe(MOON);
+    expect(tilesetBody(marsDeclaration)).toBe(MARS);
+    expect(tilesetBody({ "3DTILES_ellipsoid": { radii: MARS_RADII } })).toBe(
+      MARS,
+    );
+    // Within 0.01 m per axis resolves; beyond it refuses. Rounded radii
+    // (3,396.2 km) refuse by design.
+    const marsPlus = (extra: number) => ({
+      "3DTILES_ellipsoid": {
+        radii: [MARS_RADII[0]! + extra, MARS_RADII[1]!, MARS_RADII[2]! - extra],
+      },
+    });
+    expect(tilesetBody(marsPlus(0.009))).toBe(MARS);
+    expect(() => tilesetBody(marsPlus(0.011))).toThrow(TilesetBodyError);
+    expect(() => tilesetBody(marsPlus(10))).toThrow(TilesetBodyError);
+    // Mars is a triaxial ellipsoid: its polar radius alone doesn't pass for a sphere.
+    expect(() =>
+      tilesetBody({
+        "3DTILES_ellipsoid": { radii: [3_396_190, 3_396_190, 3_396_190] },
+      }),
+    ).toThrow(TilesetBodyError);
     const near = (extra: number) => ({
       "3DTILES_ellipsoid": { radii: [MOON_R + extra, MOON_R, MOON_R] },
     });
@@ -68,12 +106,16 @@ describe("tilesetBody: what 3DTILES_ellipsoid declares", () => {
   });
 
   it("refuses other radii and a name for another body, naming the field", () => {
-    const mars = {
-      "3DTILES_ellipsoid": { radii: [3396190, 3396190, 3376200] },
-    };
-    expect(() => tilesetBody(mars)).toThrow(
+    expect(() => tilesetBody(venusDeclaration)).toThrow(
       /extensions\.3DTILES_ellipsoid\.radii/,
     );
+    expect(() => tilesetBody(venusDeclaration)).toThrow(
+      /neither the Earth's \(WGS 84\), the Moon's nor Mars's/,
+    );
+    const mislabeledMars = {
+      "3DTILES_ellipsoid": { body: "Moon", radii: MARS_RADII },
+    };
+    expect(() => tilesetBody(mislabeledMars)).toThrow(/radii are Mars's/);
     const mislabeled = {
       "3DTILES_ellipsoid": { body: "Earth", radii: [MOON_R, MOON_R, MOON_R] },
     };
@@ -249,13 +291,40 @@ describe("Tileset3D: its body, anchor and volumes", () => {
   });
 
   it("refuses an unknown body at load", async () => {
+    await expect(load(tilesetJson(venusDeclaration))).rejects.toThrow(
+      /3DTILES_ellipsoid\.radii/,
+    );
+  });
+
+  it("a tileset declaring Mars loads on Mars's ellipsoid, under Mars's anchor", async () => {
+    const { tileset, world } = await load(
+      tilesetJson(marsDeclaration, regionVolume),
+    );
+    expect(tileset.body).toBe(MARS);
+    expect(tileset.ellipsoid).toBe(MARS.ellipsoid);
+    expect(tileset.anchor).toBe(world.bodyAnchor(MARS));
+    expect(tileset.anchor).not.toBe(world.bodyAnchor(EARTH));
+    // Region volumes are built on Mars's ellipsoid, not the Earth's.
+    const volume = tileset.root.volume;
+    expect(volume.kind).toBe("region");
+    if (volume.kind === "region") {
+      const corner = MARS.ellipsoid.cartographicToCartesian(
+        { longitude: -0.01, latitude: -0.01, height: 0 },
+        new Float64Array(3),
+      );
+      expect(Math.hypot(...volume.region.southwestCorner)).toBeCloseTo(
+        Math.hypot(...corner),
+        6,
+      );
+      // On the Earth's ellipsoid the same corner is about 3,000 km farther out.
+      expect(Math.hypot(...volume.region.southwestCorner)).toBeLessThan(
+        3_400_000,
+      );
+    }
+    // A body option that disagrees is refused, naming both.
     await expect(
-      load(
-        tilesetJson({
-          "3DTILES_ellipsoid": { radii: [3396190, 3396190, 3376200] },
-        }),
-      ),
-    ).rejects.toThrow(/3DTILES_ellipsoid\.radii/);
+      load(tilesetJson(marsDeclaration), { body: MOON }),
+    ).rejects.toThrow(/3DTILES_ellipsoid.*Mars.*TilesetOptions\.body.*Moon/);
   });
 
   it("refuses region volumes in a tileset with no body, naming the tile", async () => {
@@ -340,6 +409,21 @@ describe("selection views on the anchor's body", () => {
       Math.hypot(...sel!.position) - MOON_R,
       6,
     );
+    expect(sel!.cartographic.height).toBeCloseTo(10_000, 3);
+    expect(sel!.cartographic.latitude).toBeCloseTo(0, 9);
+  });
+
+  it("the Mars anchor's selection view is on Mars's ellipsoid", () => {
+    const { world, view } = setup();
+    const mars = world.bodyAnchor(MARS);
+    const camera = new Camera();
+    camera.position.set([MARS_RADII[0]! + 10_000, 0, 0]);
+    camera.direction.set([-1, 0, 0]);
+    camera.orient(Float64Array.of(0, 0, 1));
+    view.setCameraFromAnchor(mars, camera);
+    const [sel] = selectionViews(engine as never, world, mars);
+    expect(sel!.ellipsoid).toBe(MARS.ellipsoid);
+    expect(sel!.noBody).toBeUndefined();
     expect(sel!.cartographic.height).toBeCloseTo(10_000, 3);
     expect(sel!.cartographic.latitude).toBeCloseTo(0, 9);
   });

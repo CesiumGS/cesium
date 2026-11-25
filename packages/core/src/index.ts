@@ -739,7 +739,7 @@ export {
   NO_ACCELERATION,
   type AccelerationStructures,
 } from "./streaming/acceleration.ts";
-export { EARTH, MOON, type Body } from "./scene/Body.ts";
+export { EARTH, MARS, MOON, type Body } from "./scene/Body.ts";
 export {
   FrameUnavailableError,
   type FrameKey,
