@@ -13,3 +13,7 @@ project: CS-8
 
 - Every user shader path (`CustomShader` WGSL and Slang for models and tilesets, and `CustomShader.fromSlang`) runs through the loop guard, or is refused with a message that names the loop.
 - A test feeds an unbounded loop through each path, and none reaches the GPU unguarded.
+
+## Note (2026-11-25)
+
+The owner's CS-1400 removes the direct Slang and WGSL inputs (CS-1403). This guard covers those paths only until then, as an interim GPU-safety fix.

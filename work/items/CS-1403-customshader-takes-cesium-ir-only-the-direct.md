@@ -1,0 +1,17 @@
+---
+id: CS-1403
+title: "CustomShader takes Cesium IR only: the direct Slang and WGSL inputs are removed"
+kind: work
+state: planned
+created: 2026-11-25
+project: CS-10
+needs: [CS-1401, CS-58]
+---
+
+> **Committed by the owner (2026-11-25), through CS-1400:** "let's just use this to drive IR features, i don't want a Slang back door into the system here, instead, the IR should support Slang and we remove the Slang direct input into the engine (Slang inside is still ok)". Removing the direct path is a public API change, so it lands before beta.1's freeze.
+
+## Done when
+
+- `CustomShader` takes Cesium IR (from the Slang or WGSL front ends, or built directly) and nothing else. `CustomShader.fromSlang` and raw WGSL input are removed, and the loop guard on those paths (CS-1029) is no longer needed.
+- Every example and test that used the direct paths moves to the IR path, and the handbook and `core-ir.md` say user shader code enters only through the IR.
+- The engine's own Slang shaders and render features' internal Slang are unaffected ("Slang inside").

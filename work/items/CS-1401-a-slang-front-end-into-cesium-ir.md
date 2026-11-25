@@ -1,0 +1,17 @@
+---
+id: CS-1401
+title: A Slang front end into Cesium IR
+kind: work
+state: planned
+created: 2026-11-25
+project: CS-10
+needs: [CS-1400, CS-57, CS-58]
+---
+
+> **Committed by the owner (2026-11-25), through CS-1400:** "let's just use this to drive IR features, i don't want a Slang back door into the system here, instead, the IR should support Slang and we remove the Slang direct input into the engine (Slang inside is still ok)". Slang emits SPIR-V, so this reuses the SPIR-V bridge the WGSL front end (CS-58) builds; the executor says whether Slang goes to SPIR-V directly or through WGSL.
+
+## Done when
+
+- A user's Slang function lowers into Cesium IR at build time (`scripts/slangShader.mjs` and CS-373's CLI emit IR, not WGSL) and at runtime (lazily, as runtime Slang loads today), with every IR pass: CPU evaluation, autodiff, intervals, literals to uniforms, and the WebGL 2 renderer.
+- What the IR can't yet express is refused with a diagnostic that names the construct, its span and the gap-list item that will add it.
+- The spike's functions and the engine examples' custom shaders lower and evaluate exactly against their float64 forms.

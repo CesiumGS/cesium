@@ -15,3 +15,7 @@ needs: [CS-61]
 `npx @cesium/next slang` and a Vite or Rollup plugin compile an app's Slang at the engine's pinned version into `CustomShader` options, reporting version mismatches in the author's terms.
 
 Detail: `docs/design/shaders.md`, "Later (with the 2.0 package's tooling)".
+
+## Note (2026-11-25)
+
+Under the owner's CS-1400, the CLI and bundler plugin emit Cesium IR, not WGSL, through CS-1401's Slang front end.

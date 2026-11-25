@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-14
 project: CS-10
 outcome: "WGSL, MaterialX and `KHR_interactivity` graphs come into Cesium IR through one public API, with diagnostics and an inspector, so one program runs on both renderers and the CPU."
-constraints: [CS-59 c?, CS-60 c?, CS-62 c?, CS-63 c?]
+constraints: [CS-59 c?, CS-60 c?, CS-62 c?, CS-63 c?, CS-1401 c?, CS-1403 c?]
 ---
 
 ## Done when
@@ -20,3 +20,7 @@ Migrated on 2026-11-14 from the milestone "front ends and surface" of CS-10 (its
 Renamed on 2026-11-14 from "Front ends and surface" to its outcome, since HITLd names milestones by the state they reach, with its `outcome` written.
 
 On 2026-11-24, CS-55, CS-56, CS-61, CS-58 and CS-57 moved to CS-421 (alpha.2), since alpha.2 already needs them through CS-106 (functions as Cesium IR programs). The Health tab showed them as release crossings.
+
+## Note (2026-11-25)
+
+CS-1401 (a Slang front end into Cesium IR) and CS-1403 (CustomShader takes Cesium IR only) joined on the owner's CS-1400: user Slang and WGSL reach the engine only through the IR. CS-1403 changes the public API, so it lands before beta.1.
