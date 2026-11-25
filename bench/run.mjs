@@ -10,4 +10,9 @@ const names = process.argv.slice(2);
 console.error(
   `run.mjs is now \`dyno lab${names.length ? ` ${names.join(" ")}` : ""}\` (node bench/dyno.mjs lab --help)`,
 );
-await main(names);
+const run = await main(names);
+// A failing case of a gated suite (irWgsl) exits 1, as `dyno lab` does.
+for (const line of run.lines ?? []) {
+  console.log(line);
+}
+process.exitCode = run.exitCode ?? 0;

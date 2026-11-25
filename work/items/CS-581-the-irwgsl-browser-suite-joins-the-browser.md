@@ -2,10 +2,11 @@
 id: CS-581
 title: The irWgsl browser suite joins the browser-suite gate for changes under src/ir
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-195
 needs: [CS-575]
+claimed_by: orch-11-CS-581
 touches: [packages/next/bench/run.mjs]
 tier_override: 2
 ---

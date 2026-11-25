@@ -18,4 +18,8 @@ export function main(
   suites: string[];
   errors: number;
   commit?: string;
+  /** Set when a gated suite ran (labGate.mjs): 1 when a case failed. */
+  exitCode?: number;
+  lines?: string[];
+  gates?: unknown[];
 }>;

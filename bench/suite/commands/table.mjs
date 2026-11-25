@@ -7,7 +7,9 @@
 // add it to that command's options below: an option not listed is refused.
 // A planned command has `planned: "<item>"`: it is listed, and running it
 // exits 3 and names the item that builds it.
+import { dirname, join } from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { settingsList } from "../settings.mjs";
 import {
   API_VERSION,
@@ -271,6 +273,11 @@ const LAB_OPTIONS = {
   channel: o(
     "the browser channel (BENCH_CHANNEL; msedge by default)",
     "channel",
+  ),
+  changed: o(
+    "also run the gated suites (irWgsl for packages/core/src/ir) the files changed since ref call for; with no suite named, runs only those",
+    "ref",
+    { optional: true },
   ),
   "allow-remote-token": o(
     "seed the ion token into --url even when it isn't this machine's (BENCH_ALLOW_REMOTE_TOKEN)",
@@ -740,7 +747,7 @@ export const TABLE = {
     summary:
       "the Lab's harnesses: spikes, benchmarks and parity suites (bench/results)",
     usage:
-      "dyno lab [suite ...] [--commit rev] [--url origin] [--port n] [--headed] [--channel c] | --list",
+      "dyno lab [suite ...] [--changed [ref]] [--commit rev] [--url origin] [--port n] [--headed] [--channel c] | --list",
     args: [{ name: "suite", variadic: true }],
     options: LAB_OPTIONS,
     details: [
@@ -751,6 +758,10 @@ export const TABLE = {
       "workspace packages (@cesium/*); third-party packages are the worktree's when",
       "the lockfiles agree, else the snapshot installs its own. Suites that load 1.x",
       "(baseline, parity) load the pinned one, cesium-1x, at every commit.",
+      "--changed [ref] adds the gated suites the files changed since ref (HEAD by default,",
+      "uncommitted files included) call for: irWgsl for a change under packages/core/src/ir",
+      "(labGate.mjs). With no suite named and none called for, it runs nothing.",
+      "A failing case of a gated suite exits 1 and names the case and its error ratio.",
     ],
     async run({ args, opts, env }) {
       const { LAB_SUITES, LabRefusal, LabUsage, main } =
@@ -767,6 +778,23 @@ export const TABLE = {
             "usage",
             `unknown suite "${name}" (dyno lab --list)`,
           );
+        }
+      }
+      if (opts.changed) {
+        const { changedFiles } = await import("../areas.mjs");
+        const { suitesToRun } = await import("../labGate.mjs");
+        const ref = opts.changed === true ? "HEAD" : String(opts.changed);
+        const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+        const files = changedFiles(root, ref);
+        args = suitesToRun(args, files);
+        if (args.length === 0) {
+          return {
+            suites: [],
+            changed: files.length,
+            lines: [
+              `no gated suite for the ${files.length} files changed since ${ref}`,
+            ],
+          };
         }
       }
       const settings = {

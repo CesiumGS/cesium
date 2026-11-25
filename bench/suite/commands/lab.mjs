@@ -39,6 +39,7 @@ import {
   runIon,
   seedToken,
 } from "../headlessToken.mjs";
+import { gateOutcome } from "../labGate.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** bench/ at the repository's root. */
@@ -274,7 +275,8 @@ export function labNeedsToken(name, env = process.env) {
 /**
  * Runs the named harnesses (all of them when `names` is empty) and writes
  * one results file. Returns the file, the suites and the console errors
- * the pages logged.
+ * the pages logged, and for the gated suites (labGate.mjs) a report each,
+ * the lines to print and `exitCode` 1 when a case failed.
  */
 export async function main(names = [], { env = process.env } = {}) {
   const suites = labSuites(env);
@@ -491,7 +493,12 @@ export async function main(names = [], { env = process.env } = {}) {
   if (errors.length > 0) {
     console.log(`${errors.length} console errors recorded`);
   }
+  // A failing case of a gated suite (irWgsl, CS-581) blocks: exit 1, naming it.
+  const gate = gateOutcome(results, environment.adapter);
   return {
+    ...(gate.gates.length
+      ? { exitCode: gate.exitCode, lines: gate.lines, gates: gate.gates }
+      : {}),
     file,
     // The results file's name is the run's id until CS-401 records Lab
     // runs in the store; `measure` keeps it in its completion record.
