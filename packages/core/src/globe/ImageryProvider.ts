@@ -61,9 +61,13 @@ export interface ImageryProvider {
    * Fetches a tile itself, in place of the engine's request for
    * `tileUrl`: its bytes or its image, or undefined where the provider has
    * no imagery (the globe uses the nearest ancestor's). Aborting `signal`
-   * cancels it. Requests go through `FetchProvider.default`, with
-   * `headers` (so a `Credential` renews on a 401). A rejection fails the
-   * tile, as a failed request does.
+   * cancels it; the engine stops waiting at once either way. Requests go
+   * through `FetchProvider.default`, with `headers` (so a `Credential`
+   * renews on a 401). A rejection fails the tile, as a failed request does,
+   * and so does anything but bytes or an image with a size. The engine
+   * takes an `ImageBitmap` it is given and closes it when it is done, or at
+   * once if the tile was canceled: return a new one each time, never one
+   * the provider keeps.
    */
   fetchTile?(
     x: number,
@@ -72,9 +76,12 @@ export interface ImageryProvider {
     signal: AbortSignal,
   ): Promise<ImageryTile | undefined>;
   /**
-   * Headers for its tile requests: a plain record, or a renewable
-   * `Credential`'s `headers` (its query parameters go with them). Sent only
-   * to the tiles' origin, or to the `Credential`'s `origins`.
+   * Headers for the engine's requests for its tiles: a plain record, or a
+   * renewable `Credential`'s `headers` (its query parameters go with
+   * them). Sent to each tile URL's own origin, so to every host the
+   * provider's own URLs name (a template's `{s}` hosts among them), and on
+   * redirects only as the fetch provider allows; or only to the
+   * `Credential`'s `origins`.
    */
   readonly headers?: Record<string, string>;
   /** Required on-screen credits (provider logos, ion). */
@@ -95,8 +102,11 @@ export interface ImageryProvider {
  * - `{tileMatrix}`: the level's matrix name in the tiling scheme (WMTS's
  *   `TileMatrix`), the level itself in the built-in quadtrees;
  * - `{bbox}`: the tile's bounding box, `minX,minY,maxX,maxY` in the
- *   tiling scheme's units (`TilingScheme.tileBounds`), for WMS `GetMap`
- *   and OGC API Maps; `{width}` and `{height}`: the tile size in pixels.
+ *   tiling scheme's units (`TilingScheme.tileBounds`), always easting
+ *   (longitude) first, for WMS `GetMap` and OGC API Maps; `{width}` and
+ *   `{height}`: the tile size in pixels. WMS 1.3 with `CRS=EPSG:4326` wants
+ *   latitude first: name `CRS=CRS:84` (or use WMS 1.1.1's `SRS=EPSG:4326`),
+ *   whose order this is.
  *
  * Web Mercator unless `tilingScheme` says otherwise. A key the service
  * wants belongs in a `Credential` given as `headers`, not in the template.

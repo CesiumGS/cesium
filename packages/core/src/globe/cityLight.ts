@@ -10,7 +10,7 @@
 
 import { engineFetch } from "../io/fetchProvider.ts";
 import type { ImageryProvider } from "./ImageryProvider.ts";
-import { TilingScheme } from "./TilingScheme.ts";
+import { bytesOf, isImageBitmap } from "./providerFetch.ts";
 
 /**
  * The night image's brightest white, cd/m² (opaque.wgsl
@@ -50,7 +50,8 @@ export class CityLight {
    */
   around(longitude: number, latitude: number): number | undefined {
     // Its sampling is Web Mercator's quadtree's.
-    if (this.provider.tilingScheme !== TilingScheme.webMercator) {
+    const scheme = this.provider.tilingScheme;
+    if (!(scheme.quadtree && scheme.projection === "webMercator")) {
       return undefined;
     }
     const n = 2 ** this.level;
@@ -155,22 +156,26 @@ export class CityLight {
     return out;
   }
 
-  /** A tile's image: the provider's own (`fetchTile`), or its URL's. */
+  /**
+   * A tile's image: the provider's own (`fetchTile`), or its URL's. Like the
+   * URL's request, the provider's is never canceled and takes no request
+   * window: a few coarse tiles, each fetched once. Anything but bytes or an
+   * image counts as none.
+   */
   private async image(x: number, y: number): Promise<ImageBitmap | undefined> {
     const options = { colorSpaceConversion: "none" } as const;
     if (this.provider.fetchTile) {
-      const tile = await this.provider.fetchTile(
+      const tile: unknown = await this.provider.fetchTile(
         x,
         y,
         this.level,
         new AbortController().signal,
       );
-      if (tile === undefined) {
-        return undefined;
+      const body = bytesOf(tile);
+      if (body) {
+        return createImageBitmap(body, options);
       }
-      return tile instanceof ArrayBuffer || tile instanceof Blob
-        ? createImageBitmap(new Blob([tile]), options)
-        : tile;
+      return isImageBitmap(tile) ? tile : undefined;
     }
     const response = await engineFetch(
       this.provider.tileUrl(x, y, this.level),

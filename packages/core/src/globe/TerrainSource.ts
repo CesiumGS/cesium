@@ -29,7 +29,7 @@ import {
   type TerrainProvider,
   type TerrainTile,
 } from "./TerrainProvider.ts";
-import { TilingScheme } from "./TilingScheme.ts";
+import { arrayBufferOf, untilAborted } from "./providerFetch.ts";
 import { Tile, type TileJson, type TileTree } from "../streaming/Tile.ts";
 import type { Job, JobSpec } from "../io/Jobs.ts";
 import { volumeFromJson } from "../streaming/volumes.ts";
@@ -209,6 +209,11 @@ export class TerrainSource {
   readonly geometricError: number;
   /** The ellipsoid: every tile exists, generated rather than fetched. */
   readonly flat: boolean;
+  /**
+   * Quantized mesh's availability listings (its metadata extension): tiles
+   * whose content lists the availability below them.
+   */
+  private readonly listings: QuantizedMeshTerrain | undefined;
   private readonly levelZeroError: number;
   /**
    * Refit each tile's geometric error from its decoded mesh and its
@@ -262,6 +267,8 @@ export class TerrainSource {
     public tree: TileTree,
   ) {
     this.flat = provider === undefined;
+    this.listings =
+      provider instanceof QuantizedMeshTerrain ? provider : undefined;
     this.levelZeroError = this.flat
       ? ELLIPSOID_LEVEL_ZERO_ERROR
       : (provider!.levelZeroError ?? LEVEL_ZERO_ERROR);
@@ -321,7 +328,8 @@ export class TerrainSource {
     load: TerrainLoader,
     tree: TileTree,
   ): TerrainSource {
-    if (provider.tilingScheme !== TilingScheme.geographic) {
+    const scheme = provider.tilingScheme;
+    if (!(scheme.quadtree && scheme.projection === "geographic")) {
       throw new Error(
         `terrain provider ${provider.name}: tiling scheme ${provider.tilingScheme.id} is not the geographic quadtree`,
       );
@@ -643,10 +651,11 @@ export class TerrainSource {
     const skirtHeight = data
       ? skirtDepths(a, data.globe!, skirt(data.globe!.level), skirt(a.level))
       : skirt(a.level);
-    const headers = this.provider?.headers;
     // A provider that fetches its own tiles does so here, on the page;
-    // the worker decodes the bytes.
+    // the worker decodes the bytes and fetches nothing, so the job carries
+    // no headers.
     const fetched = this.provider?.fetchTile;
+    const headers = fetched ? undefined : this.provider?.headers;
     const body = fetched && !data ? await this.fetchOwn(a, signal) : undefined;
     const dataBody =
       fetched && data && !data.globe!.heights
@@ -683,7 +692,7 @@ export class TerrainSource {
         apply: ({ asset, info }) => {
           a.decoding = undefined;
           this.loaded(tile, a, info);
-          return asset;
+          return this.credited(a, asset);
         },
       });
       a.decoding = job;
@@ -697,26 +706,53 @@ export class TerrainSource {
     }
     const { asset, info } = await this.load(request, signal);
     this.loaded(tile, a, info);
+    return this.credited(a, asset);
+  }
+
+  /**
+   * The provider's data credits for the tile (`TerrainProvider.tileCredits`)
+   * as its content's copyright, which the globe lists while the tile is
+   * drawn (`Tileset3D.credits`), as a glTF's `asset.copyright` is.
+   */
+  private credited(a: Address, asset: GltfAsset): GltfAsset {
+    const credits = this.provider?.tileCredits?.(a.x, northRow(a), a.level);
+    if (credits && credits.length > 0) {
+      asset.copyright = [asset.copyright, ...credits]
+        .filter((c): c is string => Boolean(c))
+        .join(";");
+    }
     return asset;
   }
 
-  /** A tile's quantized-mesh bytes from its provider (`fetchTile`). */
+  /**
+   * A tile's quantized-mesh bytes from its provider (`fetchTile`). A cancel
+   * stops the wait at once (`untilAborted`), so the tile's request slot
+   * goes back even if the provider never settles. What comes back is
+   * checked: quantized mesh, as an `ArrayBuffer` or a view of one.
+   */
   private async fetchOwn(
     a: Address,
     signal: AbortSignal,
   ): Promise<ArrayBuffer> {
-    const tile: TerrainTile = await this.provider!.fetchTile!(
-      a.x,
-      northRow(a),
-      a.level,
+    const provider = this.provider!;
+    const tile: unknown = await untilAborted<TerrainTile>(
+      () => provider.fetchTile!(a.x, northRow(a), a.level, signal),
       signal,
+      "terrain tile",
     );
-    if (tile.format !== "quantized-mesh") {
+    const format = (tile as TerrainTile | undefined)?.format;
+    if (format !== "quantized-mesh") {
       throw new Error(
-        `terrain provider ${this.provider!.name}: a ${tile.format} tile where quantized mesh was promised`,
+        `terrain provider ${provider.name}: fetchTile gave ${format ? `a ${format} tile` : "no tile"} where quantized mesh was promised`,
       );
     }
-    return tile.bytes;
+    const bytes = arrayBufferOf((tile as { bytes?: unknown }).bytes);
+    if (!bytes) {
+      throw new Error(
+        `terrain provider ${provider.name}: fetchTile gave no bytes`,
+      );
+    }
+    return bytes;
   }
 
   /**
@@ -792,7 +828,7 @@ export class TerrainSource {
   private loaded(tile: Tile, g: GlobeTile, info: TerrainTileInfo): void {
     g.morphs = info.morphs === true;
     if (info.available) {
-      this.provider?.listedAvailability?.(g.level + 1, info.available);
+      this.listings?.listedAvailability(g.level + 1, info.available);
       g.metadata = true;
     }
     if (info.heights) {
@@ -1063,7 +1099,7 @@ export class TerrainSource {
   }
 
   private availabilityKnown(tile: Tile, level: number): boolean {
-    const source = this.provider?.availabilityListedAt?.(level);
+    const source = this.listings?.availabilityListedAt(level);
     if (source === undefined) {
       return true;
     }
@@ -1072,7 +1108,7 @@ export class TerrainSource {
 
   /**
    * The tile at level `source` whose content lists the availability of a
-   * level under `tile` (`TerrainProvider.availabilityListedAt`), if `tile`
+   * level under `tile` (`QuantizedMeshTerrain.availabilityListedAt`), if `tile`
    * is under it.
    */
   private listing(tile: Tile, source: number): Tile | undefined {
@@ -1090,7 +1126,7 @@ export class TerrainSource {
    * and its imagery stop there.
    */
   metadataTile(tile: Tile): Tile | undefined {
-    const source = this.provider?.availabilityListedAt?.(tile.globe!.level + 1);
+    const source = this.listings?.availabilityListedAt(tile.globe!.level + 1);
     if (source === undefined) {
       return undefined;
     }

@@ -35,6 +35,7 @@ import {
 import type { DrawHandle } from "../scene/world/types.ts";
 import type { ImageryProvider, ImageryTile } from "./ImageryProvider.ts";
 import { SlicePool, type SliceUser } from "./SlicePool.ts";
+import { bytesOf, isImageBitmap, untilAborted } from "./providerFetch.ts";
 import { MORPH_SECONDS } from "../streaming/tileMorph.ts";
 
 /** What a layer asks of the world it composites for. */
@@ -624,7 +625,10 @@ export class GlobeImagery implements SliceUser {
 
   /**
    * A tile the provider fetches itself (`ImageryProvider.fetchTile`): its
-   * image as is, or its bytes decoded in a worker.
+   * image as is, or its bytes decoded in a worker. A cancel stops the wait
+   * at once (`untilAborted`), so the slot goes back even if the provider
+   * never settles; an image that arrives later is closed. What comes back
+   * is checked: bytes, an image with a size, or nothing.
    */
   private async fetchOwn(
     x: number,
@@ -632,30 +636,40 @@ export class GlobeImagery implements SliceUser {
     level: number,
     signal: AbortSignal,
   ): Promise<DecodedTile> {
-    const tile: ImageryTile | undefined = await this.provider.fetchTile!(
-      x,
-      y,
-      level,
+    const provider = this.provider;
+    const tile: unknown = await untilAborted<ImageryTile | undefined>(
+      () => provider.fetchTile!(x, y, level, signal),
       signal,
+      "imagery tile",
+      (late) => {
+        if (isImageBitmap(late)) {
+          late.close();
+        }
+      },
     );
-    const bytes = tile instanceof ArrayBuffer || tile instanceof Blob;
-    if (signal.aborted) {
-      if (tile !== undefined && !bytes) {
-        tile.close();
-      }
-      throw new DOMException("imagery tile canceled", "AbortError");
-    }
     if (tile === undefined) {
       return { bytes: 0, empty: true };
     }
-    if (bytes) {
-      const body = tile instanceof Blob ? tile : new Blob([tile]);
+    const body = bytesOf(tile);
+    if (body) {
       if (body.size === 0) {
         return { bytes: 0, empty: true };
       }
       return this.workers.request<DecodedTile>("image", { body }, signal);
     }
-    return { bitmap: tile, bytes: 0 };
+    if (isImageBitmap(tile)) {
+      if (!(tile.width > 0 && tile.height > 0)) {
+        tile.close();
+        throw new Error(
+          `imagery provider ${provider.name}: fetchTile gave an empty image`,
+        );
+      }
+      // Counted as it lies decoded: four bytes a texel.
+      return { bitmap: tile, bytes: tile.width * tile.height * 4 };
+    }
+    throw new Error(
+      `imagery provider ${provider.name}: fetchTile gave neither bytes nor an image`,
+    );
   }
 
   // ------------------------------------------------------------- compositing

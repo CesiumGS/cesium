@@ -158,7 +158,20 @@ export async function addTerrain(
     throw new Error("addTerrain: the world was destroyed while it loaded");
   }
   source.jobs = engine.scene.workers;
-  return addGlobeSource(engine, world, source, options);
+  // The provider's required credits are the globe's, after the caller's
+  // (an ion asset's); its per-tile credits come with each tile's content.
+  const credits = source.provider?.attributions ?? [];
+  return addGlobeSource(
+    engine,
+    world,
+    source,
+    credits.length > 0
+      ? {
+          ...options,
+          attributions: [...(options.attributions ?? []), ...credits],
+        }
+      : options,
+  );
 }
 
 export function addEllipsoid(

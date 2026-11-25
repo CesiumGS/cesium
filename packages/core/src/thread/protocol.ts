@@ -157,7 +157,7 @@ const TABLE: Record<string, EntryTable> = {
       StandingQuery StyleExpression StyleField StyleLayer StyleParameter
       StyleScale SubmissionMode SurfaceIdentity SurfacePatch SurfaceSample
       ImageryTile TerrainFormat TerrainTile TileBounds TileMatrix
-      TileProjection TileRange
+      TileProjection
       TerrainQueryOptions TerrainRayPatch
       TerrainRayTile TerrainRegion TerrainRegionOptions TerrainRegionPosition
       TerrainRegionRectangle TerrainRegionShape TessellateOptions
@@ -1108,8 +1108,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         attributions format headers levelZeroError name tilingScheme
       `,
       callback: `
-        available availabilityListedAt fetchTile listedAvailability
-        tileCredits tileUrl
+        available fetchTile tileCredits tileUrl
       `,
     },
     TerrainRayTarget: {

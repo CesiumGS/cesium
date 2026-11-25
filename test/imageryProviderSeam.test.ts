@@ -20,7 +20,7 @@ import {
   type FetchTransport,
 } from "../packages/core/src/io/fetchProvider.ts";
 import type { Attribution } from "../packages/core/src/io/ion.ts";
-import type { WorkerPool } from "../packages/core/src/io/WorkerPool.ts";
+import { WorkerPool } from "../packages/core/src/io/WorkerPool.ts";
 import type { RequestScheduler } from "../packages/core/src/streaming/RequestScheduler.ts";
 import type { Tile } from "../packages/core/src/streaming/Tile.ts";
 import { fakeDevice, installGpuGlobals } from "./fakeGpu.ts";
@@ -341,7 +341,8 @@ describe("a planted token", () => {
       cacheKeys: layers.map((layer) => [
         ...(layer as unknown as Internals).sources.keys(),
       ]),
-      payloads: payloads.map((p) => ({ ...p, headers: undefined })),
+      // Their headers too: the query credential's record holds none.
+      payloads,
       hooked: net.hooked,
       logged,
       error: String(error),
@@ -405,5 +406,218 @@ describe("a planted token", () => {
     });
     expect(kept).not.toContain(BING_KEY);
     expect(kept).not.toContain(ION_TOKEN);
+  });
+});
+
+/** Requests that count the slots taken and given back. */
+function countingRequests(): RequestScheduler & { held: number } {
+  const counter = {
+    held: 0,
+    register: () => {},
+    unregister: () => {},
+    tryAcquire: () => {
+      counter.held++;
+      return true;
+    },
+    canceled: () => {},
+    release: () => {
+      counter.held--;
+    },
+  };
+  return counter as unknown as RequestScheduler & { held: number };
+}
+
+/** A decoded image's stand-in, where Node has no `ImageBitmap`. */
+class FakeBitmap {
+  closed = false;
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {}
+  close(): void {
+    this.closed = true;
+  }
+}
+
+/** A provider whose `fetchTile` answers with `answer`. */
+function answering(
+  answer: (signal: AbortSignal) => Promise<unknown>,
+): ImageryProvider {
+  return {
+    name: "answering",
+    tilingScheme: TilingScheme.webMercator,
+    minimumLevel: 0,
+    maximumLevel: 4,
+    tileSize: 256,
+    attributions: [],
+    tileUrl: (x, y, level) => `https://answering.test/${level}/${x}/${y}.png`,
+    fetchTile: (_x, _y, _level, signal) =>
+      answer(signal) as Promise<ImageryTile | undefined>,
+  };
+}
+
+interface FetchOwn {
+  fetchOwn(
+    x: number,
+    y: number,
+    level: number,
+    signal: AbortSignal,
+  ): Promise<{ bitmap?: unknown; bytes: number; empty?: true }>;
+}
+
+describe("what the engine takes from fetchTile", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("gives the origin's slot back on a cancel, though the provider never settles", async () => {
+    const requests = countingRequests();
+    const imagery = new GlobeImagery(
+      imageryOn(fakeDevice({}), fakeWorld()),
+      fakeWorld(),
+      answering(() => new Promise(() => {})),
+      requests,
+      workers([]),
+    );
+    const tile = terrainTile(
+      { west: 0.1, east: 0.2, south: 0.3, north: 0.4 },
+      8000,
+    );
+    imagery.update(new Map([[tile, 0]]));
+    await settle();
+    expect(requests.held).toBeGreaterThan(0);
+    // Wanted by no tile for long enough, its sources are canceled.
+    for (let i = 0; i < 40; i++) {
+      imagery.update(new Map());
+    }
+    await settle();
+    expect(requests.held).toBe(0);
+    expect(imagery.stats.canceled).toBeGreaterThan(0);
+  });
+
+  it("counts an image's texels, closes one that comes after a cancel, and refuses what isn't bytes or an image", async () => {
+    vi.stubGlobal("ImageBitmap", FakeBitmap);
+    const run = (answer: (signal: AbortSignal) => Promise<unknown>) => {
+      const imagery = new GlobeImagery(
+        imageryOn(fakeDevice({}), fakeWorld()),
+        fakeWorld(),
+        answering(answer),
+        requests,
+        workers([]),
+      ) as unknown as FetchOwn;
+      return (signal: AbortSignal) => imagery.fetchOwn(0, 0, 1, signal);
+    };
+    const image = new FakeBitmap(256, 128);
+    const result = await run(async () => image)(new AbortController().signal);
+    expect(result.bytes).toBe(256 * 128 * 4);
+    expect(result.bitmap).toBe(image);
+
+    let deliver: (value: unknown) => void = () => {};
+    const late = new FakeBitmap(256, 256);
+    const controller = new AbortController();
+    const canceled = run(() => new Promise((resolve) => (deliver = resolve)))(
+      controller.signal,
+    );
+    controller.abort();
+    await expect(canceled).rejects.toMatchObject({ name: "AbortError" });
+    deliver(late);
+    await settle();
+    expect(late.closed).toBe(true);
+
+    await expect(
+      run(async () => "not a tile")(new AbortController().signal),
+    ).rejects.toThrow(/answering: fetchTile gave neither bytes nor an image/);
+    const empty = new FakeBitmap(0, 0);
+    await expect(
+      run(async () => empty)(new AbortController().signal),
+    ).rejects.toThrow(/answering: fetchTile gave an empty image/);
+    expect(empty.closed).toBe(true);
+    // A view of bytes goes to a worker as bytes (its fake answers "empty").
+    const view = await run(async () => new Uint8Array([0]))(
+      new AbortController().signal,
+    );
+    expect(view.empty).toBe(true);
+  });
+});
+
+describe("a header credential through a real worker pool", () => {
+  it("is added on the page: no message to or from the worker carries it", async () => {
+    const TOKEN = "planted-header-token-c7d2";
+    const sent: string[] = [];
+    FetchProvider.default = new FetchProvider({
+      transport: async (url, init) => {
+        sent.push(
+          `${url} ${(init?.headers as Record<string, string>)["Authorization"]}`,
+        );
+        return new Response(new Uint8Array([137, 80, 78, 71]));
+      },
+    });
+    const posted: unknown[] = [];
+    const received: unknown[] = [];
+    // A worker that asks the page for its job's URL, then answers the job.
+    const worker = {
+      onmessage: null as ((event: { data: unknown }) => void) | null,
+      postMessage(message: Record<string, unknown>) {
+        posted.push(message);
+        const reply = (data: unknown) => {
+          received.push(data);
+          this.onmessage?.({ data });
+        };
+        if (message.type === "image") {
+          reply({
+            fetch: 1,
+            url: message.url,
+            kind: "imagery",
+            scope: message.id,
+          });
+        } else if ("fetchReply" in message) {
+          const job = posted.find(
+            (m) => (m as { type?: string }).type === "image",
+          ) as { id: number };
+          reply({ id: job.id, ok: true, result: { empty: true, bytes: 0 } });
+        }
+      },
+      terminate: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const pool = new WorkerPool(1, () => worker as unknown as Worker);
+    try {
+      const credential = new Credential({
+        headers: { Authorization: `Bearer ${TOKEN}` },
+      });
+      const imagery = new GlobeImagery(
+        imageryOn(fakeDevice({}), fakeWorld()),
+        fakeWorld(),
+        new UrlTemplateImagery(
+          "header",
+          "https://header.test/{z}/{x}/{y}.png",
+          {
+            headers: credential.headers,
+            maximumLevel: 2,
+          },
+        ),
+        requests,
+        pool,
+      );
+      imagery.update(
+        new Map([
+          [
+            terrainTile({ west: 0.1, east: 0.2, south: 0.3, north: 0.4 }, 8000),
+            0,
+          ],
+        ]),
+      );
+      await settle();
+      expect(sent.length).toBeGreaterThan(0);
+      expect(sent.every((s) => s.endsWith(`Bearer ${TOKEN}`))).toBe(true);
+      expect(
+        posted.some((m) => (m as { type?: string }).type === "image"),
+      ).toBe(true);
+      const messages = JSON.stringify([posted, received], (_key, v: unknown) =>
+        v instanceof ArrayBuffer ? "[bytes]" : v,
+      );
+      expect(messages).not.toContain(TOKEN);
+    } finally {
+      pool.destroy();
+    }
   });
 });

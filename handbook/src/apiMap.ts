@@ -368,9 +368,9 @@ export const API_ROWS: readonly ApiRow[] = [
       "QuantizedMeshTerrainData",
     ],
     next: ["TerrainProvider", "QuantizedMeshTerrain"],
-    supporting: ["TerrainTile", "TerrainFormat", "TileRange"],
+    supporting: ["TerrainTile", "TerrainFormat"],
     status: "changed",
-    note: "A `TerrainProvider` says which tiles have data (`available`, or a level listed in an ancestor's content, as quantized mesh's metadata does) and where each comes from (`tileUrl`, or `fetchTile`), and `engine.addTerrain(world, provider)` streams it. Decoding stays in the engine, so there's no `TerrainData` to implement.",
+    note: "A `TerrainProvider` says which tiles have data (`available`), where each comes from (`tileUrl`, or `fetchTile`) and what to credit, and `engine.addTerrain(world, provider)` streams it. Decoding stays in the engine, so there's no `TerrainData` to implement, and quantized mesh's metadata availability is `QuantizedMeshTerrain`'s own.",
   },
   {
     group: "globe",
@@ -502,7 +502,7 @@ export const API_ROWS: readonly ApiRow[] = [
     nextLabel: "Not built yet: the interface exists",
     status: "absent",
     gap: "later",
-    note: "An app can write these today: a template covers TMS (`{reverseY}`) and a WMS bounding box (`{bbox}`), and a provider can fetch each tile itself with a renewable `Credential`. The plan chooses which to ship from demand, each as an optional module, so none is promised.",
+    note: "None ships as a class, but an app can write these today: a template covers TMS (`{reverseY}`) and a WMS bounding box (`{bbox}`, longitude first, so `CRS=CRS:84` in WMS 1.3), and a provider can fetch each tile itself with a renewable `Credential`. The plan chooses which to ship from demand, each as an optional module, so none is promised.",
     source:
       'The design note docs/design/ion-as-a-module.md, "Two layers, not one"',
   },

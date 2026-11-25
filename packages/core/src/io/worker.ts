@@ -128,7 +128,13 @@ self.onmessage = async (
     body: Blob | ArrayBuffer | undefined,
     url: string,
   ): Promise<ArrayBuffer> => {
-    if (body instanceof ArrayBuffer) {
+    if (body !== undefined) {
+      // Never a fetch in its place: the provider took the request over.
+      if (!(body instanceof ArrayBuffer)) {
+        throw new Error(
+          "terrain tile: its provider's bytes are not an ArrayBuffer",
+        );
+      }
       return body;
     }
     const response = await request(url, "terrain", TERRAIN_ACCEPT);

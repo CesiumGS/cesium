@@ -17,11 +17,11 @@
  *   engine fetches `tileUrl` through the fetch provider (CS-809) unless the
  *   provider has `fetchTile`; `headers` may be a renewable `Credential`'s;
  *   `tileUrl` carries no secret.
- * - **Availability:** `available` answers for every tile, or, where the
- *   content lists what lies below it (quantized mesh's metadata
- *   extension), `availabilityListedAt` names the level whose tiles list it,
- *   and the source hands each listing to `listedAvailability` as its tile
- *   decodes.
+ * - **Availability:** `available` answers for every tile. Quantized mesh's
+ *   metadata extension, where a tile's content lists the availability
+ *   below it, is `QuantizedMeshTerrain`'s own, not part of the seam.
+ * - **Credits:** `attributions` show while the globe does, and
+ *   `tileCredits` while each tile is drawn.
  */
 import { bindToSource, engineFetch } from "../io/fetchProvider.ts";
 import type { Attribution } from "../io/ion.ts";
@@ -67,18 +67,6 @@ export interface TerrainProvider {
    */
   available(x: number, y: number, level: number): boolean;
   /**
-   * Where availability isn't all known up front: the level whose tiles'
-   * content lists the availability of `level` (an ancestor's), so tiles
-   * wait for it to load before refining there; undefined when `available`
-   * already knows.
-   */
-  availabilityListedAt?(level: number): number | undefined;
-  /**
-   * The availability a decoded tile at `level - 1` listed for `level` and
-   * below (one list of ranges per level), as its content gives it.
-   */
-  listedAvailability?(level: number, ranges: readonly TileRange[][]): void;
-  /**
    * A tile's URL: its identity and its origin's request window, and what
    * the engine fetches unless the provider has `fetchTile`. It carries no
    * credential.
@@ -86,7 +74,10 @@ export interface TerrainProvider {
   tileUrl(x: number, y: number, level: number): string;
   /**
    * Fetches a tile itself, through `FetchProvider.default` with `headers`.
-   * Aborting `signal` cancels it. A rejection fails the tile.
+   * Aborting `signal` cancels it; the engine stops waiting at once either
+   * way. A rejection, or anything but quantized mesh's bytes (an
+   * `ArrayBuffer`), fails the tile. The worker then decodes the bytes and
+   * makes no request of its own.
    */
   fetchTile?(
     x: number,
@@ -95,14 +86,18 @@ export interface TerrainProvider {
     signal: AbortSignal,
   ): Promise<TerrainTile>;
   /**
-   * Headers for its tile requests: a plain record or a renewable
-   * `Credential`'s, sent only to the tiles' origin (or the `Credential`'s
-   * `origins`).
+   * Headers for the engine's requests for its tiles: a plain record or a
+   * renewable `Credential`'s, sent to each tile URL's own origin, so to
+   * every host the provider's own URLs name (and on redirects only as the
+   * fetch provider allows), or only to the `Credential`'s `origins`.
    */
   readonly headers?: Record<string, string>;
-  /** Required on-screen credits. */
+  /** Required on-screen credits: the globe's, while it is shown. */
   readonly attributions: Attribution[];
-  /** Data credits for one tile, where they vary by place. */
+  /**
+   * Data credits for one tile, where they vary by place: listed while the
+   * tile is drawn (`Tileset3D.credits`).
+   */
   tileCredits?(x: number, y: number, level: number): string[];
 }
 
@@ -188,6 +183,11 @@ export class QuantizedMeshTerrain implements TerrainProvider {
     );
   }
 
+  /**
+   * @internal The level whose tiles' metadata lists the availability of
+   * `level` (an ancestor's), so tiles wait for it to load before refining
+   * there; undefined where `layer.json` lists it.
+   */
   availabilityListedAt(level: number): number | undefined {
     const per = this.metadataAvailability;
     if (per === 0 || level < this.layerLevels) {
@@ -196,6 +196,11 @@ export class QuantizedMeshTerrain implements TerrainProvider {
     return Math.floor((level - 1) / per) * per;
   }
 
+  /**
+   * @internal The availability a decoded tile at `level - 1` listed in its
+   * metadata for `level` and below: one list of ranges per level, in TMS
+   * rows, counted from the south, as quantized mesh writes them.
+   */
   listedAvailability(level: number, ranges: readonly TileRange[][]): void {
     ranges.forEach((r, i) => this.addRanges(level + i, r));
   }

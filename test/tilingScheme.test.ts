@@ -164,6 +164,29 @@ describe("a tile matrix set (WMTS, OGC API Tiles)", () => {
     expect(set.row(0, 0)).toBeCloseTo(1, 6);
   });
 
+  it("reads 1.0's encoding: geographic from a scale denominator, at OGC's 111,319.49 m a degree", () => {
+    const set = TilingScheme.fromTileMatrixSet({
+      identifier: "WorldCRS84Quad",
+      supportedCRS: "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+      tileMatrix: [
+        {
+          identifier: "0",
+          scaleDenominator: 279541132.0143589,
+          topLeftCorner: [-180, 90],
+          tileWidth: 256,
+          tileHeight: 256,
+          matrixWidth: 2,
+          matrixHeight: 1,
+        },
+      ],
+    });
+    expect(set.projection).toBe("geographic");
+    // 0.703125° a pixel: two 180° tiles.
+    expect(set.matrix(0).tileWidth).toBeCloseTo(Math.PI, 9);
+    expect(set.matrix(0).north).toBeCloseTo(Math.PI / 2, 12);
+    expect(set.tileRectangle(1, 0, 0).east).toBeCloseTo(Math.PI, 9);
+  });
+
   it("refuses what the compositor can't map, saying why", () => {
     expect(() =>
       TilingScheme.fromTileMatrixSet({
@@ -189,5 +212,22 @@ describe("a tile matrix set (WMTS, OGC API Tiles)", () => {
       }),
     ).toThrow(/bottomLeft is not supported/);
     expect(() => scheme.matrix(4)).toThrow(RangeError);
+    // Longitudes aren't wrapped: a set centered on the Pacific is refused.
+    expect(() =>
+      TilingScheme.fromTileMatrixSet({
+        id: "Pacific",
+        crs: "http://www.opengis.net/def/crs/OGC/1.3/CRS84",
+        tileMatrices: [
+          {
+            id: "0",
+            cellSize: 1.40625,
+            pointOfOrigin: [0, 90],
+            tileWidth: 256,
+            matrixWidth: 1,
+            matrixHeight: 1,
+          },
+        ],
+      }),
+    ).toThrow(/origin is at 0° longitude; only sets that start at 180° west/);
   });
 });

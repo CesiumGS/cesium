@@ -461,7 +461,6 @@ entry	name	kind	tier
 .	TileGeometry	interface	-
 .	TileMatrix	interface	-
 .	TileProjection	type	-
-.	TileRange	interface	-
 .	TileSection	interface	-
 .	Tileset3D	class	-
 .	TilesetBodyError	class	-
@@ -1442,7 +1441,6 @@ ui	zoneOf	function	-
 @cesium/core	TileGeometry	interface	-
 @cesium/core	TileMatrix	interface	-
 @cesium/core	TileProjection	type	-
-@cesium/core	TileRange	interface	-
 @cesium/core	TileSection	interface	-
 @cesium/core	Tileset3D	class	-
 @cesium/core	TilesetBodyError	class	-

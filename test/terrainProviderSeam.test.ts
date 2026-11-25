@@ -4,7 +4,7 @@
 // before; any other provider, here one that fetches its own tiles with a
 // renewable credential, streams through the same `TerrainSource`. A planted
 // token reaches the server and nothing else. Every token here is a fake.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   QuantizedMeshTerrain,
   type TerrainProvider,
@@ -23,6 +23,7 @@ import {
 import type { GltfAsset } from "../packages/core/src/io/gltfTypes.ts";
 import type { Tile } from "../packages/core/src/streaming/Tile.ts";
 import { gridTile } from "./terrainRayFixtures.ts";
+import { fakeEngine } from "./fakeGpu.ts";
 
 const PLANTED = "planted-terrain-token-41aa";
 const ROTATED = "rotated-terrain-token-0f3e";
@@ -44,7 +45,8 @@ function recordingLoader(requests: Request[]): TerrainLoader {
   return async (request) => {
     requests.push(request);
     return {
-      asset: EMPTY_ASSET,
+      // Its own copy: the source writes a tile's credits on it.
+      asset: { ...EMPTY_ASSET },
       info: {
         minimumHeight: 50,
         maximumHeight: 50,
@@ -218,7 +220,8 @@ describe("any provider's terrain", () => {
     const request = requests[0]!;
     expect([...new Uint8Array(request.body!)]).toEqual([1, 2, 3, 4]);
     expect(request.url).toBe(provider.tileUrl(1, 0, 0));
-    expect(request.headers).toBe(provider.headers);
+    // The provider fetched it: the job holds no headers to send.
+    expect(request.headers).toBeUndefined();
     // Refused with the planted token, renewed once, sent again.
     expect(sent).toEqual([
       `${provider.tileUrl(1, 0, 0)} Bearer ${PLANTED}`,
@@ -263,5 +266,117 @@ describe("any provider's terrain", () => {
     expect(() => TerrainSource.fromProvider(mercator, load, tree)).toThrow(
       /WebMercatorQuad is not the geographic quadtree/,
     );
+  });
+});
+
+/** A provider whose `fetchTile` answers with `answer`, crediting each tile. */
+function answering(
+  answer: (signal: AbortSignal) => Promise<unknown>,
+): TerrainProvider {
+  return {
+    name: "answering",
+    tilingScheme: TilingScheme.geographic,
+    format: "quantized-mesh",
+    headers: { "X-Gateway": "terrain" },
+    attributions: [{ html: "Answering terrain", collapsible: false }],
+    available: () => true,
+    tileUrl: (x, y, level) => `https://answering.test/${level}/${x}/${y}`,
+    tileCredits: (x, y, level) => [`Survey ${level}/${x}/${y}`],
+    fetchTile: (_x, _y, _level, signal) =>
+      answer(signal) as Promise<TerrainTile>,
+  };
+}
+
+describe("what the terrain source takes from fetchTile", () => {
+  const tree = () => ({ warnings: new Set<string>() });
+
+  it("stops waiting on a cancel, though the provider never settles", async () => {
+    const source = TerrainSource.fromProvider(
+      answering(() => new Promise(() => {})),
+      recordingLoader([]),
+      tree(),
+    );
+    const controller = new AbortController();
+    const loading = source.loadTile(
+      source.root.children[0]!,
+      controller.signal,
+    );
+    controller.abort();
+    await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+  }, 2000);
+
+  it("takes a view of bytes, refuses anything else, sends the job no headers, and credits the tile", async () => {
+    const requests: Request[] = [];
+    const run = async (answer: () => Promise<unknown>) => {
+      const source = TerrainSource.fromProvider(
+        answering(answer),
+        recordingLoader(requests),
+        tree(),
+      );
+      return source.loadTile(
+        source.root.children[1]!,
+        new AbortController().signal,
+      );
+    };
+    const asset = await run(async () => ({
+      format: "quantized-mesh",
+      bytes: new Uint8Array([9, 8, 7, 6, 5]).subarray(1, 4),
+    }));
+    const request = requests.at(-1)!;
+    expect([...new Uint8Array(request.body!)]).toEqual([8, 7, 6]);
+    // The worker fetches nothing for it, so it holds no headers.
+    expect(request.headers).toBeUndefined();
+    // East tile, level 0, row 0 from the north.
+    expect(asset.copyright).toBe("Survey 0/1/0");
+    await expect(
+      run(async () => ({ format: "quantized-mesh", bytes: "not bytes" })),
+    ).rejects.toThrow(/answering: fetchTile gave no bytes/);
+    await expect(run(async () => undefined)).rejects.toThrow(
+      /answering: fetchTile gave no tile/,
+    );
+    await expect(
+      run(async () => ({
+        format: "heightmap",
+        width: 2,
+        height: 2,
+        heights: new Float32Array(4),
+      })),
+    ).rejects.toThrow(/answering: fetchTile gave a heightmap tile/);
+  });
+});
+
+describe("terrain credits on the globe", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("a provider's attributions join the globe's, after the caller's, on both of addTerrain's paths", async () => {
+    const engine = await fakeEngine();
+    const world = engine.createWorld();
+    const caller = { html: "Caller's credit", collapsible: false };
+    const globe = await engine.addTerrain(
+      world,
+      answering(async () => ({
+        format: "quantized-mesh",
+        bytes: new ArrayBuffer(4),
+      })),
+      { attributions: [caller] },
+    );
+    expect(globe.attributions).toEqual([
+      caller,
+      { html: "Answering terrain", collapsible: false },
+    ]);
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        format: "quantized-mesh-1.0",
+        tiles: ["{z}/{x}/{y}.terrain"],
+        attribution: "Layer credit",
+      }),
+    );
+    const layered = await engine.addTerrain(
+      world,
+      "https://terrain.test/layer.json",
+    );
+    expect(layered.attributions).toEqual([
+      { html: "Layer credit", collapsible: true },
+    ]);
   });
 });

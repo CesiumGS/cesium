@@ -383,7 +383,6 @@ export {
   type TerrainProvider,
   type TerrainTile,
 } from "./globe/TerrainProvider.ts";
-export type { TileRange } from "./globe/quantizedMesh.ts";
 export {
   TilingScheme,
   type TileBounds,

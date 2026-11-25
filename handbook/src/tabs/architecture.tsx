@@ -99,6 +99,20 @@ const SEAMS = [
       "Where an asset lives: a reference in; its URL, credentials, credits, version and kind out",
     default: "The URL resolver; a host adds its own",
   },
+  {
+    seam: "Fetch and credential provider",
+    fills:
+      "How every request the engine makes is sent: renewable credentials retried once after a 401, proxies, per-origin headers and credentials mode, request and response hooks",
+    default:
+      "FetchProvider over the browser's fetch, with Credential, DefaultProxy and ForwardingProxy",
+  },
+  {
+    seam: "Imagery and terrain providers",
+    fills:
+      "Where a globe's imagery and terrain tiles come from: a tiling scheme (the two quadtrees or an OGC tile matrix set), each tile's URL or the provider's own fetch, renewable credentials, required and per-tile credits",
+    default:
+      "URL templates, ion's own imagery, Bing through ion, and quantized mesh",
+  },
 ];
 
 /** The package map's three kinds (docs/design/package-map.md), proposed. */
@@ -387,8 +401,8 @@ export function Architecture() {
           the code, and goes with the public API review (CS-102).
         </p>
         <Written
-          from="the plan 5 spec, sections 7.2, 7.7, 7.9 and 7.10, and the design note docs/design/geometry-through-placement-review.md"
-          on="2026-11-12"
+          from="the plan 5 spec, sections 7.2, 7.7, 7.9 and 7.10, the design note docs/design/geometry-through-placement-review.md, and the fetch provider and the provider seams in the code (CS-809, CS-810)"
+          on="2026-11-24"
         />
       </Section>
 

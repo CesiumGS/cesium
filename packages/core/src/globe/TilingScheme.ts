@@ -68,7 +68,11 @@ const RADIUS = 6378137;
 const DEG = Math.PI / 180;
 /** Web Mercator's latitude limit, radians (85.05112878°). */
 const MAX_LATITUDE = 1.4844222297453324;
-/** Levels the built-in quadtrees list: 2³⁰ tiles across is finer than a centimeter. */
+/**
+ * Levels the built-in quadtrees list: at level 30 a Web Mercator tile is
+ * about 3.7 cm across at the equator (40,075 km over 2³⁰), its texels well
+ * under a millimeter.
+ */
 const QUAD_LEVELS = 31;
 /** OGC's standardized rendering pixel, meters (WMTS 1.0, 6.1). */
 const STANDARD_PIXEL = 0.00028;
@@ -128,7 +132,10 @@ export class TilingScheme {
    * reference system must be Web Mercator (EPSG:3857) or geographic
    * (EPSG:4326, CRS84); EPSG:4326's corners are read latitude first unless
    * `orderedAxes` says otherwise. Matrices are its levels, coarsest first.
-   * Throws, saying why, for anything else.
+   * Each must start at 180° west: longitudes aren't wrapped, so a set
+   * centered elsewhere (on the Pacific, say) would draw nothing west of its
+   * origin, and it is refused instead. Throws, saying why, for anything
+   * else.
    */
   static fromTileMatrixSet(json: unknown): TilingScheme {
     const set = json as TileMatrixSetJson;
@@ -301,8 +308,9 @@ export class TilingScheme {
 
   /**
    * The tile one level up that holds this one's center: its quadtree
-   * parent in the built-ins; in a matrix set whose levels don't halve, the
-   * one that covers most of it.
+   * parent in the built-ins. In a matrix set whose levels don't nest, that
+   * tile may not cover all of this one, so while it stands in for it the
+   * base color can show at the edges.
    */
   parent(x: number, y: number, level: number): [number, number] {
     if (this.quad) {
@@ -473,9 +481,15 @@ function matrixFrom(
   const [first, second] = origin;
   const x = latitudeFirst ? second : first;
   const y = latitudeFirst ? first : second;
+  const west = x / perRadian;
+  if (Math.abs(west + Math.PI) > 1e-9) {
+    throw new Error(
+      `${where}: its origin is at ${+(west / DEG).toFixed(6)}° longitude; only sets that start at 180° west are drawn`,
+    );
+  }
   return {
     id,
-    west: x / perRadian,
+    west,
     north: y / perRadian,
     tileWidth: (pixelWidth * cell!) / perRadian,
     tileHeight: (pixelHeight * cell!) / perRadian,
