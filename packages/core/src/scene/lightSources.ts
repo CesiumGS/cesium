@@ -2,14 +2,15 @@
 import { Ellipsoid } from "../math/ellipsoid.ts";
 import * as v3 from "../math/vec3.ts";
 import type { Vec3 } from "../math/vec3.ts";
-import type { Engine } from "./Engine.ts";
 import type { View } from "./View.ts";
+import type { ViewSkyInputs } from "./viewSky.ts";
 
-/** Scene side: the Moon's place and the shadow light. */
-export type LightSourceEngine = Pick<
-  Engine,
-  "icrfToFixed" | "moonAxes" | "moonPosition" | "sunDirection"
->;
+/**
+ * Scene side: the Moon's place and the shadow light, from the sky's inputs
+ * in a view's shading axes (`viewSkyInputs`; an `Engine`'s are the Earth
+ * anchor's).
+ */
+export type LightSourceEngine = ViewSkyInputs;
 
 /** The Moon as a view sees it (`moonFrom`). */
 const scratchMoon = {
@@ -33,8 +34,41 @@ const scratchShadowUp = v3.vec3();
 const scratchMoonAxis = v3.vec3();
 
 /**
- * The Moon as a camera at `position` (Earth-fixed, m) sees it, for the
- * sky, and its light, for the scene; undefined without `moonPosition`.
+ * The Moon's axes when none are set (`moonAxes` undefined), from its
+ * center `moon` and `icrfToFixed` (row-major), in the axes both are in:
+ * its face toward the Earth's center (`meridian`), its pole the
+ * ecliptic's (1.5° off), turned to those axes and square to the face's
+ * axis (`north`). Both are written and unit length.
+ */
+export function defaultMoonAxes(
+  moon: ArrayLike<number>,
+  icrfToFixed: ArrayLike<number>,
+  meridian: Vec3,
+  north: Vec3,
+): void {
+  v3.set(meridian, -moon[0]!, -moon[1]!, -moon[2]!);
+  v3.normalize(meridian, meridian);
+  const r = icrfToFixed;
+  const ey = -Math.sin(OBLIQUITY);
+  const ez = Math.cos(OBLIQUITY);
+  for (let i = 0; i < 3; i++) {
+    north[i] = r[i * 3 + 1]! * ey + r[i * 3 + 2]! * ez;
+  }
+  v3.normalize(
+    north,
+    v3.sub(
+      north,
+      north,
+      v3.scale(scratchMoonAxis, meridian, v3.dot(north, meridian)),
+    ),
+  );
+}
+
+/**
+ * The Moon as a camera at `position` (m, in the axes of `engine`'s inputs:
+ * Earth-fixed for an `Engine`, a view's shading axes from `viewSkyInputs`)
+ * sees it, for the sky, and its light, for the scene; undefined without
+ * `moonPosition`.
  */
 export function moonFrom(
   engine: LightSourceEngine,
@@ -49,30 +83,13 @@ export function moonFrom(
   const distance = v3.length(toward);
   v3.scale(toward, toward, 1 / distance);
   const axes = engine.moonAxes;
-  const north = m.north;
   if (axes) {
     for (let i = 0; i < 3; i++) {
       m.meridian[i] = axes[i]!;
-      north[i] = axes[i + 3]!;
+      m.north[i] = axes[i + 3]!;
     }
   } else {
-    // Its face toward the Earth's center; its pole the ecliptic's (1.5°
-    // off), turned to Earth-fixed axes and square to the face's axis.
-    v3.normalize(m.meridian, v3.negate(m.meridian, moon));
-    const r = engine.icrfToFixed;
-    const ey = -Math.sin(OBLIQUITY);
-    const ez = Math.cos(OBLIQUITY);
-    for (let i = 0; i < 3; i++) {
-      north[i] = r[i * 3 + 1]! * ey + r[i * 3 + 2]! * ez;
-    }
-    v3.normalize(
-      north,
-      v3.sub(
-        north,
-        north,
-        v3.scale(scratchMoonAxis, m.meridian, v3.dot(north, m.meridian)),
-      ),
-    );
+    defaultMoonAxes(moon, engine.icrfToFixed, m.meridian, m.north);
   }
   // Toward the sun from the Moon (the sun's direction is the Earth's).
   const sun = engine.sunDirection;

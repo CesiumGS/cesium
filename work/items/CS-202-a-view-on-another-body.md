@@ -2,10 +2,11 @@
 id: CS-202
 title: A view on another body
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-188
 needs: [CS-201]
+claimed_by: orch-11-CS-202
 ---
 
 ## Done when

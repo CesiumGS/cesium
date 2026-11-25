@@ -13,6 +13,7 @@ import {
 } from "../packages/core/src/render/post/glare.ts";
 import { brightestStars } from "../packages/core/src/atmosphere/starCells.ts";
 import { STAR_FLOATS } from "../packages/core/src/atmosphere/stars.ts";
+import { SOLAR_ILLUMINANCE } from "../packages/core/src/scene/Body.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import { lightListFor } from "../packages/core/src/scene/lightList.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
@@ -274,22 +275,35 @@ describe("lightListFor", () => {
   });
 
   it("names the sun and the bright stars", () => {
-    expect(lightListFor(view({}), 2048)).toEqual({ sun: true, stars: 2048 });
+    expect(lightListFor(view({}), 2048)).toEqual({
+      sun: true,
+      stars: 2048,
+      sunIlluminance: -1,
+    });
   });
 
   it("has no sun with no sky, or no disk", () => {
     expect(lightListFor(view({ background: "color" }), 9)).toEqual({
       sun: false,
       stars: 0,
+      sunIlluminance: -1,
     });
     expect(lightListFor(view({ sunDisk: false }), 9)).toEqual({
       sun: false,
       stars: 9,
+      sunIlluminance: -1,
     });
     expect(lightListFor(view({ body: {} }), 9)).toEqual({
       sun: false,
       stars: 0,
+      sunIlluminance: SOLAR_ILLUMINANCE,
     });
+    // A sun the view sets is its own, with air or without.
+    const set = { lighting: { sunIlluminance: 90_000 } };
+    expect(lightListFor(view(set), 9).sunIlluminance).toBe(90_000);
+    expect(lightListFor(view({ ...set, body: {} }), 9).sunIlluminance).toBe(
+      90_000,
+    );
   });
 
   it("has no stars with no field", () => {

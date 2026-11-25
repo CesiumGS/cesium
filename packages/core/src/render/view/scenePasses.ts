@@ -34,7 +34,14 @@ import {
 /** Rasterizer side: pass bodies up to the opaque image. */
 export interface ScenePassEngine extends Pick<
   Engine,
-  "bodyCamera" | "ctx" | "occlusionCulling" | "stats" | "sunDirection"
+  | "bodyCamera"
+  | "ctx"
+  | "icrfToFixed"
+  | "moonAxes"
+  | "moonPosition"
+  | "occlusionCulling"
+  | "stats"
+  | "sunDirection"
 > {
   readonly raster: Pick<
     EngineRaster,

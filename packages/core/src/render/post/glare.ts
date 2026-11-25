@@ -288,7 +288,11 @@ export class GlareViewState {
   readonly sources: GPUBuffer;
   private readonly frameBuffer: GPUBuffer;
   private readonly data = new Float32Array(FRAME_FLOATS);
-  private readonly list: LightList = { sun: false, stars: 0 };
+  private readonly list: LightList = {
+    sun: false,
+    stars: 0,
+    sunIlluminance: -1,
+  };
   private group: GPUBindGroup | undefined;
   private pipelines: GlarePipelines | undefined;
   private kernel: LoadedKernel | undefined;
@@ -331,8 +335,7 @@ export class GlareViewState {
     const { sky } = engine.raster;
     lightListFor(view, sky.glareStarCount, list);
     sky.writeGlareFrame(data, view.body.ellipsoid, camera.position);
-    const sun = view.lighting.sunIlluminance;
-    data[22] = sun === "atmosphere" ? -1 : sun;
+    data[22] = list.sunIlluminance;
     data[23] = list.sun ? 1 : 0;
     // Sprites show nothing until a kernel says how far they reach.
     const spikes = view.observer.glare?.spikes;

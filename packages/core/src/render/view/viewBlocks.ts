@@ -21,6 +21,7 @@ import type { View } from "../../scene/View.ts";
 import { observerPointSpread } from "../../scene/observer.ts";
 import { computeAnchorEyes, writeAnchorEyes } from "../../scene/anchorEyes.ts";
 import { moonFrom } from "../../scene/lightSources.ts";
+import { viewSkyInputs } from "../../scene/viewSky.ts";
 import {
   packViewLights,
   LIGHTS_SIZE,
@@ -222,9 +223,13 @@ export function writeView(
   block.transitionSeconds = engine.scene.transitionSeconds;
   engine.raster.viewCityLight = cityLightAt(engine, view);
   block.aerial = undefined;
+  // The sun, the stars and the Moon in the view's shading axes (plan 5c's
+  // call 8): the engine's own on the Earth.
+  const inputs = viewSkyInputs(view, engine);
+  block.sunDirection = inputs.sunDirection;
   // The Moon's light: its full disk gives the albedo's share of the sun's
   // light times its solid angle over π, then less by phase (Allen).
-  const moon = moonFrom(engine, camera.position);
+  const moon = moonFrom(inputs, camera.position);
   const moonShare = moon
     ? MOON_ALBEDO *
       moon.sinRadius *
@@ -236,7 +241,7 @@ export function writeView(
   // million times more).
   if (moon) {
     const up = v3.normalize(scratchMoonAxis, camera.position);
-    moon.airShare = v3.dot(up, engine.sunDirection) < 0 ? moonShare : 0;
+    moon.airShare = v3.dot(up, inputs.sunDirection) < 0 ? moonShare : 0;
   }
   block.moonAir = moon?.airShare ?? 0;
   if (drawsSky(view)) {
@@ -248,7 +253,7 @@ export function writeView(
       aspect,
       rect.width,
       rect.height,
-      engine.sunDirection,
+      inputs.sunDirection,
       view.exposureScale,
       view.sunDisk,
       observerPointSpread(view.observer),
@@ -257,7 +262,7 @@ export function writeView(
     );
     engine.raster.sky.writeStars(
       sky,
-      engine.icrfToFixed,
+      inputs.icrfToFixed,
       starSubmission(view.world.submission, engine.ctx.paths.starSubmission),
       observerShadowGain(view.observer),
     );

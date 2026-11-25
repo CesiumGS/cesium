@@ -17,6 +17,7 @@ import { AO_MAX_PIXELS } from "../../scene/RenderContext.ts";
 import type { View } from "../../scene/View.ts";
 import { writeAnchorEyes } from "../../scene/anchorEyes.ts";
 import { shadowLight } from "../../scene/lightSources.ts";
+import { viewSkyInputs } from "../../scene/viewSky.ts";
 import {
   fitShadowCascades,
   shadowRange,
@@ -171,7 +172,7 @@ export function writeViewShadows(
   const frame = engine.raster.viewFrames.get(view)!;
   const camera = engine.bodyCamera(view);
   const light = shadowLight(
-    engine,
+    viewSkyInputs(view, engine),
     view,
     camera.position,
     engine.raster.viewBlock.moon,

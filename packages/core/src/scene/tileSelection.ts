@@ -10,6 +10,7 @@ import type { View } from "./View.ts";
 import type { World } from "./World.ts";
 import type { AnchorHandle } from "./world/types.ts";
 import { shadowLight, moonFrom } from "./lightSources.ts";
+import { viewSkyInputs } from "./viewSky.ts";
 import { CanvasTarget } from "./renderTarget.ts";
 import { fitShadowCascades, casterPlanes } from "./shadows.ts";
 import type { SelectionView } from "../streaming/Stepwise.ts";
@@ -263,11 +264,13 @@ function selectionCasters(
   aspect: number,
 ): Float64Array | undefined {
   const body = engine.bodyCamera(view);
+  // The sun and the Moon in the view's shading axes (plan 5c's call 8).
+  const inputs = viewSkyInputs(view, engine);
   const light = shadowLight(
-    engine,
+    inputs,
     view,
     body.position,
-    moonFrom(engine, body.position),
+    moonFrom(inputs, body.position),
   );
   if (!light) {
     return undefined;

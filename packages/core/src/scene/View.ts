@@ -173,7 +173,13 @@ export interface ViewOptions {
    * a camera set for daylight.
    */
   observer?: Partial<ObserverSettings>;
-  /** The body whose sky and light the view sees. Default: the Earth. */
+  /**
+   * The body whose sky and light the view sees. Default: the Earth. The
+   * view shades in its body anchor's axes (`bodyAnchor`), and the sun, the
+   * stars and the Moon are turned into them. A view on the Moon has no Moon
+   * in its sky; on a body with no air it draws no sky, and its sun is the
+   * light outside air.
+   */
   body?: Body;
   /**
    * Behind the scene: the body's sky from its atmosphere (the default) or
@@ -349,7 +355,7 @@ export class View {
     /** At least one reading arrived (the first is taken as is). */
     metered: boolean;
   };
-  /** The body whose sky and light the view sees. */
+  /** The body whose sky and light the view sees (`ViewOptions.body`). */
   readonly body: Body;
   shadows: boolean;
   ambientOcclusion: boolean;

@@ -9,12 +9,19 @@ import type { Vec3 } from "../../math/vec3.ts";
 import { type ViewFrame, drawsSky } from "./viewFrameData.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
+import { viewSkyInputs } from "../../scene/viewSky.ts";
 import type { EngineRaster } from "./engineRaster.ts";
 
 /** Rasterizer side: environment probes. */
 export interface EnvironmentEngine extends Pick<
   Engine,
-  "bodyCamera" | "ctx" | "stats" | "sunDirection"
+  | "bodyCamera"
+  | "ctx"
+  | "icrfToFixed"
+  | "moonAxes"
+  | "moonPosition"
+  | "stats"
+  | "sunDirection"
 > {
   readonly raster: Pick<
     EngineRaster,
@@ -93,7 +100,7 @@ export function updateEnvironment(engine: EnvironmentEngine, view: View): void {
   const ellipsoid = view.body.ellipsoid;
   const position = engine.bodyCamera(view).position;
   const frame = environmentFrame(position, ellipsoid);
-  const sun = engine.sunDirection;
+  const sun = viewSkyInputs(view, engine).sunDirection;
   const east = v3.dot(frame[0], sun);
   const up = v3.dot(frame[1], sun);
   const south = v3.dot(frame[2], sun);
@@ -174,7 +181,7 @@ export function encodeEnvironment(
       ellipsoid,
       position,
       environmentFrame(position, ellipsoid),
-      engine.sunDirection,
+      viewSkyInputs(view, engine).sunDirection,
       drawsSky(view) && frame.sky.inside
         ? { exposure: view.exposureScale }
         : undefined,
