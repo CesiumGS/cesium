@@ -6,8 +6,8 @@
 // The points are the ones the old code got worst: near the equator, 1 km
 // above or below the surface. Newton's loop used to stop on a test of the
 // step before it, without applying that step, so the height was off by up
-// to 3 micrometers there. Over 400 sampled points it is now off by 4
-// nanometers or less, a few steps of the point's own doubles (0.93
+// to 3 micrometers there. Over 400 sampled points it is now off by 2
+// nanometers or less, two steps of the point's own doubles (0.93
 // nanometers a step at Earth's radius). This test claims no more than 10.
 import { describe, expect, it } from "vitest";
 import { Ellipsoid } from "../packages/core/src/math/ellipsoid.ts";
