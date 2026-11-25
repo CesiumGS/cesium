@@ -719,6 +719,7 @@ export async function refiningSnap(
     if (signal?.aborted) {
       return settled;
     }
+    outOfSightRuns.delete(server); // a thrown error ends the run too
     warning = SNAP_SERVER_FAILED;
   }
   if (warning !== undefined) {

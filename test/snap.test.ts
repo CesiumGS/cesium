@@ -679,6 +679,41 @@ describe("refiningSnap: the client's snap, then the server's", () => {
     expect([...other.warnings]).toEqual([]);
   });
 
+  it("ends the out-of-sight run when the server throws", async () => {
+    const pl = placement();
+    const snapPoint = Float64Array.from([R - 1.5, 32.32, 6.06]);
+    const hiddenAnswer = () =>
+      answer({
+        snapPoint,
+        design: designPoint(frame, pl.designOf(snapPoint), {
+          how: "snap",
+          tolerance: 0,
+          kind: "point",
+        }),
+      });
+    const ts = tileset({ placement: pl });
+    // Nine hidden answers, one thrown error, nine more hidden answers: the
+    // error is an answer that isn't out of sight, so 18 hidden answers never
+    // make a run of 10.
+    let n = 0;
+    const flaky = server(async () => {
+      if (n++ === OUT_OF_SIGHT_WARNING - 1) {
+        throw new Error("the server is down");
+      }
+      return hiddenAnswer();
+    });
+    for (let i = 0; i < 2 * OUT_OF_SIGHT_WARNING - 1; i++) {
+      await refiningSnap(
+        { view: view(), x: 517, y: 248, aperture: 6 },
+        new ClientSnapService([ts]),
+        flaky.service,
+        () => {},
+      );
+    }
+    expect(flaky.fn).toHaveBeenCalledTimes(2 * OUT_OF_SIGHT_WARNING - 1);
+    expect([...ts.warnings]).toEqual([SNAP_SERVER_FAILED]);
+  });
+
   describe("refuses a server answer that doesn't check out", () => {
     const pl = placement();
     const behind = Float64Array.from([R - 10, 32.32, 6.06]);
