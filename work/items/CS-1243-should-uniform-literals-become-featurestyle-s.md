@@ -2,10 +2,14 @@
 id: CS-1243
 title: Should uniform literals become FeatureStyle's default, with the frozen style tests rewritten?
 kind: decision
-state: planned
+state: done
 created: 2026-11-24
 project: CS-10
 decider: owner
+answer: A
+answered_at: 2026-11-25T22:41:23.770Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 > **Decision for the owner.** Source: CS-55's review, relayed by orch-11 (2026-11-24). Filed 2026-11-24.
