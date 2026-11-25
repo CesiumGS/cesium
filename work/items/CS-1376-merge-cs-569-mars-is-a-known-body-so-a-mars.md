@@ -2,10 +2,14 @@
 id: CS-1376
 title: Merge CS-569, Mars is a known body, so a Mars tileset loads on its own ellipsoid
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-188
 decider: owner
+answer: "A. A. Merge it: It joins the next batch; once the batch's full suite passes, the orchestrator merges it with merge-item.sh. A Mars tileset then loads on Mars, and CS-202 and CS-1339 build on it."
+answered_at: 2026-11-25T20:45:57.908Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

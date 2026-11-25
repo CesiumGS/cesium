@@ -2,10 +2,14 @@
 id: CS-1362
 title: Merge CS-443, small engine fixes
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-189
 decider: owner
+answer: "A. A. Merge it: It joins the next batch; once the batch's full suite passes, the orchestrator merges it with merge-item.sh."
+answered_at: 2026-11-25T15:48:14.500Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

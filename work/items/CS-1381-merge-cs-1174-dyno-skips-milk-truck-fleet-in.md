@@ -2,10 +2,14 @@
 id: CS-1381
 title: Merge CS-1174, Dyno skips milk-truck-fleet in the uncapped orbit
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-199
 decider: owner
+answer: "A. A. Merge it: It joins the next batch, merging with merge-item.sh once the batch's full suite passes; suite runs stop measuring milk-truck-fleet's uncapped orbit."
+answered_at: 2026-11-25T20:45:58.692Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

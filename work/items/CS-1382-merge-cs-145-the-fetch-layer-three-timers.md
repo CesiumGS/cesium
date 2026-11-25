@@ -2,10 +2,14 @@
 id: CS-1382
 title: "Merge CS-145, the fetch layer: three timers, structured failures, isCancel"
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-16
 decider: owner
+answer: "A. A. Merge it: It joins the next batch, merging with merge-item.sh once the batch's full suite passes. CS-146, CS-147 and CS-150 build on its failures and timers."
+answered_at: 2026-11-25T20:45:59.844Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
