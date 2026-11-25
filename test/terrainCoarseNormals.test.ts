@@ -87,7 +87,7 @@ const LEVEL_1: Rectangle = {
 
 function normalsOf(rect: Rectangle) {
   const { asset, info } = decodeQuantizedMesh(tile(ALONG_Y), rect, 0);
-  return { normals: asset.meshes[0]!.normals, heights: info.heights! };
+  return { normals: asset.meshes[0]!.normals!, heights: info.heights! };
 }
 
 /** The ellipsoid's up at a tile's corner `k` (0..3, south-west first). */
