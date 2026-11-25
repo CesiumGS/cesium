@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-17
 project: CS-191
 outcome: CZML, KML, GPX, GeoJSON, other 3D Tiles servers, PostGIS, GeoParquet, voxels, point clouds and splats load through the content-source seam, and providers plug in through one interface.
-constraints: [CS-658 c?, CS-659 c?, CS-660 c?, CS-661 c?, CS-662 c?, CS-663 c?, CS-664 c?, CS-666 c?, CS-279 c?, CS-339 c?, CS-276 c?, CS-277 c?, CS-991 c?, CS-992 c?]
+constraints: [CS-658 c?, CS-659 c?, CS-660 c?, CS-661 c?, CS-662 c?, CS-663 c?, CS-664 c?, CS-666 c?, CS-279 c?, CS-339 c?, CS-276 c?, CS-277 c?, CS-991 c?, CS-992 c?, CS-1388 c?]
 ---
 
 ## Done when
@@ -22,3 +22,7 @@ On 2026-11-24, CS-991 joined. It was planned outside every release, and the owne
 ## Note (2026-11-24, CS-992)
 
 CS-992 (Dyno loads an outside module and benchmarks it as it does the built-in sources) moved here from CS-484 at the owner's word, beside CS-991, the outside-module path it benchmarks.
+
+## Note (2026-11-25)
+
+CS-1388 (point clouds and splats take surface projections) joined: the owner answered CS-654's Q3 "before beta.1", and it needs CS-276 and CS-277, which are here.
