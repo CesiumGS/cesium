@@ -265,7 +265,16 @@ whole ice sheet.
   (none committed). The polygon is gone: the ice sheet runs into the limb
   and fades with the air only. A sunlit pixel inside the old polygon went
   from ocean-blue (34, 45, 75 with the air off) to ice (219, 182, 134). The
-  Lab's `globe` and `parity` suites, base against this change, scored the
+  `n·l` diagnostic was rerun at that camera with the fix (a temporary shader
+  edit again, reverted; the camera still selects only 0/0/0 and 0/1/0): of
+  434 sampled points on the globe (latitudes -88° to -40°, every 4° by every
+  10° of longitude) 398 agree with the ellipsoid's `n·l`, and no sunlit point
+  renders dark. Before the fix 15 sampled points did, at latitudes -68° to
+  -80° and longitudes 90° to 150°; now 0 of the 42 sampled in East Antarctica
+  do. The 36 that differ render lit just past the terminator (true `n·l`
+  from -0.002 to -0.22), where geodetic up interpolated across a 20° triangle
+  puts the line a few degrees off; it is a smooth crescent, not a polygon.
+  The Lab's `globe` and `parity` suites, base against this change, scored the
   same everywhere; neither renders a lit far-out globe, so they cannot see
   this.
 - Not fixed, not reproduced: the level-0 tiles' chord sag (picks 40 to 85
