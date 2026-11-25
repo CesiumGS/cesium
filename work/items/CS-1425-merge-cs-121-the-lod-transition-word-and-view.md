@@ -2,10 +2,14 @@
 id: CS-1425
 title: Merge CS-121, the LOD transition word and View.lodTransitions
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-14
 decider: owner
+answer: "A. A. Merge it: It joins the next batch and merges with merge-item.sh once the batch's full suite passes."
+answered_at: 2026-11-25T23:45:19.972Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

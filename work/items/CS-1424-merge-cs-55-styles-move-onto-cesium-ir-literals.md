@@ -2,10 +2,14 @@
 id: CS-1424
 title: Merge CS-55, styles move onto Cesium IR, literals as uniforms
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-10
 decider: owner
+answer: "A. A. Merge it: It joins the next batch and merges with merge-item.sh once the batch's full suite passes."
+answered_at: 2026-11-25T23:45:12.732Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

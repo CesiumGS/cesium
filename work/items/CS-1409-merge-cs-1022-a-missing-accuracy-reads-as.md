@@ -2,10 +2,14 @@
 id: CS-1409
 title: Merge CS-1022, a missing accuracy reads as unstated, and a time-dependent operation with no epoch says so
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-196
 decider: owner
+answer: "A. A. Merge it: It joins the next batch and merges with merge-item.sh once the batch's full suite passes; accuracy reads as declared everywhere."
+answered_at: 2026-11-25T23:45:06.926Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
