@@ -15,3 +15,4 @@ needs: [CS-1401]
 - A corpus of real user shaders is gathered: 1.x's `CustomShader` gallery examples, 2.0's examples' custom shaders, and the custom shaders in this repository's tests. Each is written in Slang.
 - Each one is run through the Slang front end, and the result recorded: lowers, or refused by which construct.
 - The gap list (CS-64 to CS-69) is reordered by how many corpus shaders each item unblocks, with any missing item filed, and the corpus becomes a test that ratchets toward every shader lowering.
+- The Slang and WGSL grammars are examined alongside the corpus (the owner, 2026-11-25). Each construct (types, control flow, built-in functions, resources, generics and interfaces) is classed as lowers today, on the gap list, to be added, or refused by design (for example, unbounded loops, which the IR never takes), with the reason. The classification is a table in `docs/design/core-ir.md`, each row citing its grammar's source and the date it was read.

@@ -15,3 +15,4 @@ needs: [CS-1401, CS-58]
 - `CustomShader` takes Cesium IR (from the Slang or WGSL front ends, or built directly) and nothing else. `CustomShader.fromSlang` and raw WGSL input are removed, and the loop guard on those paths (CS-1029) is no longer needed.
 - Every example and test that used the direct paths moves to the IR path, and the handbook and `core-ir.md` say user shader code enters only through the IR.
 - The engine's own Slang shaders and render features' internal Slang are unaffected ("Slang inside").
+- Users get a convenient runtime path (the owner, 2026-11-25): a small public helper that fetches the Slang compiler's WebAssembly (from a URL the app gives, or a documented default), compiles Slang source to Cesium IR, and hands the result to `CustomShader`. It loads lazily, as runtime Slang does today, so a page that never compiles Slang never fetches it. An example shows the runtime path and the build-time path (CS-373) side by side.
