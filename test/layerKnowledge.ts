@@ -3,7 +3,7 @@
 // table of layers, which test/layerKnowledge.test.ts checks the sources
 // against. Plain TypeScript: it reads sources, it loads none of them.
 import ts from "typescript";
-import { listTs } from "./packageGraph.ts";
+import { listTs, resolveSpecifier } from "./packageGraph.ts";
 
 /** One layer of section 7.2's table, as far as the sources can say what it knows. */
 export interface Layer {
@@ -105,13 +105,27 @@ export function signatureNames(
   return out;
 }
 
-/** Each module specifier `text` imports or re-exports, and each name it takes. */
+/** How an import or re-export takes its names. */
+export type ImportKind = "module" | "named" | "star" | "namespace" | "default";
+
+/**
+ * Each module specifier `text` imports or re-exports, and each name it takes:
+ * one `module` entry per declaration, one `named` per name, and a `star` for
+ * `export * from`, a `namespace` for `import * as`, a `default` for a default
+ * import, each with the local name it binds (`alias`, empty for a star).
+ */
 export function importedNames(
   file: string,
   text: string,
-): { specifier: string; name: string; line: number }[] {
+): {
+  specifier: string;
+  name: string;
+  line: number;
+  kind: ImportKind;
+  alias: string;
+}[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const out: { specifier: string; name: string; line: number }[] = [];
+  const out: ReturnType<typeof importedNames> = [];
   for (const node of source.statements) {
     const specifier =
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
@@ -124,27 +138,138 @@ export function importedNames(
     }
     const line =
       source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-    const bindings = ts.isImportDeclaration(node)
-      ? node.importClause?.namedBindings
-      : ts.isExportDeclaration(node)
-        ? node.exportClause
-        : undefined;
-    const names =
-      bindings && (ts.isNamedImports(bindings) || ts.isNamedExports(bindings))
-        ? bindings.elements.map((e) => (e.propertyName ?? e.name).text)
-        : [];
-    out.push({ specifier, name: "*", line });
-    for (const name of names) {
-      out.push({ specifier, name, line });
+    const add = (name: string, kind: ImportKind, alias = "") =>
+      out.push({ specifier, name, line, kind, alias });
+    add("*", "module");
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      if (clause?.name) {
+        add("default", "default", clause.name.text);
+      }
+      const bindings = clause?.namedBindings;
+      if (bindings && ts.isNamespaceImport(bindings)) {
+        add("*", "namespace", bindings.name.text);
+      } else if (bindings) {
+        for (const e of bindings.elements) {
+          add((e.propertyName ?? e.name).text, "named", e.name.text);
+        }
+      }
+    } else if (ts.isExportDeclaration(node)) {
+      const clause = node.exportClause;
+      if (!clause) {
+        add("*", "star");
+      } else if (ts.isNamespaceExport(clause)) {
+        add("*", "namespace", clause.name.text);
+      } else {
+        for (const e of clause.elements) {
+          add((e.propertyName ?? e.name).text, "named", e.name.text);
+        }
+      }
     }
   }
   return out;
 }
 
-/** Every leak of `layer` in the sources `sources` (path from the root → text). */
+/** The names `text` exports: declarations, `export { … }` and `export default`. */
+export function exportedNames(file: string, text: string): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const out: string[] = [];
+  for (const node of source.statements) {
+    if (ts.isExportDeclaration(node)) {
+      if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+        out.push(...node.exportClause.elements.map((e) => e.name.text));
+      }
+    } else if (hasModifier(node, ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isVariableStatement(node)) {
+        for (const d of node.declarationList.declarations) {
+          if (ts.isIdentifier(d.name)) {
+            out.push(d.name.text);
+          }
+        }
+      } else if (
+        (ts.isFunctionDeclaration(node) ||
+          ts.isClassDeclaration(node) ||
+          ts.isInterfaceDeclaration(node) ||
+          ts.isTypeAliasDeclaration(node) ||
+          ts.isEnumDeclaration(node)) &&
+        node.name
+      ) {
+        out.push(node.name.text);
+      }
+    }
+  }
+  return out;
+}
+
+/** The declared name of `text`'s default export (`export default class X`, `export default X`). */
+export function defaultExportName(file: string, text: string): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const out: string[] = [];
+  for (const node of source.statements) {
+    if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
+      out.push(node.expression.text);
+    } else if (
+      (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) &&
+      hasModifier(node, ts.SyntaxKind.DefaultKeyword) &&
+      node.name
+    ) {
+      out.push(node.name.text);
+    }
+  }
+  return out;
+}
+
+/** The text of a source the detector may follow (a star re-export's target). */
+export type SourceReader = (file: string) => string | undefined;
+
+/** The names a module's star re-exports reach, `depth` hops deep. */
+function reachedNames(
+  file: string,
+  text: string,
+  read: SourceReader,
+  depth: number,
+  seen = new Set<string>(),
+): string[] {
+  seen.add(file);
+  const out = exportedNames(file, text);
+  if (depth === 0) {
+    return out;
+  }
+  for (const i of importedNames(file, text)) {
+    if (i.kind !== "star") {
+      continue;
+    }
+    const target = resolveTarget(file, i.specifier);
+    const targetText = target === undefined ? undefined : read(target);
+    if (target !== undefined && targetText !== undefined && !seen.has(target)) {
+      out.push(...reachedNames(target, targetText, read, depth - 1, seen));
+    }
+  }
+  return out;
+}
+
+/** The file a specifier loads, or undefined for an outside package. */
+function resolveTarget(from: string, specifier: string): string | undefined {
+  try {
+    const path = resolveSpecifier(from, specifier);
+    return path !== undefined && !/\.[cm]?[jt]sx?$/.test(path)
+      ? `${path}.ts`
+      : path;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Every leak of `layer` in the sources `sources` (path from the root →
+ * text). `read` lets a star re-export, a namespace import or a default import
+ * be followed to the module it loads, whose exported names are then checked
+ * as if named; without it only the specifier is checked.
+ */
 export function leaksOf(
   layer: Layer,
   sources: ReadonlyMap<string, string>,
+  read: SourceReader = (file) => sources.get(file),
 ): Leak[] {
   const out: Leak[] = [];
   const seen = new Set<string>();
@@ -156,39 +281,82 @@ export function leaksOf(
     }
   };
   for (const [file, text] of sources) {
+    const flag = (line: number, name: string, how: Leak["how"] = "import") =>
+      add({ layer: layer.name, file, line, name, how });
     for (const i of importedNames(file, text)) {
-      if (i.name === "*") {
+      if (i.kind === "module") {
         if (layer.modules?.test(i.specifier)) {
-          add({
-            layer: layer.name,
-            file,
-            line: i.line,
-            name: i.specifier,
-            how: "import",
-          });
+          flag(i.line, i.specifier);
         }
-      } else if (layer.names.test(i.name)) {
-        add({
-          layer: layer.name,
-          file,
-          line: i.line,
-          name: i.name,
-          how: "import",
-        });
+        continue;
+      }
+      if (i.kind === "named" && layer.names.test(i.name)) {
+        flag(i.line, i.name);
+      }
+      if (i.kind === "default" && layer.names.test(i.alias)) {
+        flag(i.line, i.alias);
+      }
+      if (i.kind === "star" || i.kind === "default") {
+        // The module it loads: a star re-export republishes every name it
+        // reaches; a default import is whatever the module's default is.
+        const target = resolveTarget(file, i.specifier);
+        const targetText = target === undefined ? undefined : read(target);
+        if (target !== undefined && targetText !== undefined) {
+          const names =
+            i.kind === "star"
+              ? reachedNames(target, targetText, read, 3)
+              : defaultExportName(target, targetText);
+          for (const name of names) {
+            if (layer.names.test(name)) {
+              flag(i.line, name);
+            }
+          }
+        }
+      }
+      if (i.kind === "namespace" && i.alias !== "") {
+        for (const use of namespaceUses(file, text, i.alias)) {
+          if (layer.names.test(use.name)) {
+            flag(use.line, use.name);
+          }
+        }
       }
     }
-    for (const s of signatureNames(file, text)) {
-      if (layer.names.test(s.name)) {
-        add({
-          layer: layer.name,
-          file,
-          line: s.line,
-          name: s.name,
-          how: "signature",
-        });
+    for (const sig of signatureNames(file, text)) {
+      if (layer.names.test(sig.name)) {
+        flag(sig.line, sig.name, "signature");
       }
     }
   }
+  return out;
+}
+
+/** Each `alias.Name` (a value or a type) in `text`. */
+function namespaceUses(
+  file: string,
+  text: string,
+  alias: string,
+): { name: string; line: number }[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const out: { name: string; line: number }[] = [];
+  const visit = (node: ts.Node) => {
+    const line = () =>
+      source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+    if (
+      ts.isPropertyAccessExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === alias
+    ) {
+      out.push({ name: node.name.text, line: line() });
+    } else if (
+      ts.isQualifiedName(node) &&
+      ts.isIdentifier(node.left) &&
+      node.left.text === alias
+    ) {
+      out.push({ name: node.right.text, line: line() });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
   return out;
 }
 
@@ -292,3 +460,38 @@ export const LAYERS: readonly Layer[] = [
     ),
   },
 ];
+
+/**
+ * The folders of `packages/core/src` that are not a layer of section 7.2's
+ * table, each with why it is outside the camera chain. Every folder is in a
+ * layer above or here; a new folder fails until it is placed. Being outside
+ * means the table has no row for it, not that it may name anything: the
+ * import-boundary test's tiers still bound it.
+ */
+export const OUTSIDE_THE_CHAIN: Readonly<Record<string, string>> = {
+  atmosphere:
+    "the sky and its light, an effect a view draws; the table has no row for it (spec section 12)",
+  brep: "boundary-representation geometry and its kernel workers: content, not a camera layer",
+  core: "small shared utilities (emitter, bulk work, disposal); its scene clock interface is checked as the animation core's",
+  geometry: "geometry values and builders content is made of",
+  georeference:
+    "placing content on a body by its coordinates: content, below the scene core",
+  globe: "the globe's surface and its terrain content",
+  io: "loading and decoding files",
+  ir: "the shader and transform intermediate representation",
+  lighting: "lights and shadows as content of a world",
+  math: "vectors, matrices and ellipsoids: no layer of its own",
+  profile: "device and limits facts",
+  query: "the query interface (picks, rays); the seams test bounds it",
+  shaders:
+    "Slang sources the renderer compiles: they hold no reference frame names, and the build checks them",
+  source: "data sources a world's content comes from",
+  streaming:
+    "the budgeted streaming of tiles and uploads: content pipeline under the scene core",
+  thread: "the worker facade and its protocol: a transport, not a layer",
+  tiles: "tileset content and its selection",
+  transform:
+    "the transform graph's math (routes, curves, programs): the tier the scene core and the camera layer share",
+  transforms: "the transform graph's edge kinds (bend, blend, bump, …)",
+  vector: "vector content (points, lines, polygons)",
+};

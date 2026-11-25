@@ -12,14 +12,20 @@
 // shrinks as the moves land.
 //
 // What it sees: the names an exported signature carries, and every name a
-// file imports. It doesn't see a name used only in a body through a value
-// it was handed (`set.frame.name`); the review lists those by hand.
-import { readFileSync } from "node:fs";
+// file imports, re-exports with a star (followed to the module it loads, to
+// three hops), or takes by a default or namespace import (`ns.Name` uses). It
+// doesn't see a name used only in a body through a value it was handed. The
+// body uses known today, for the API review to list by hand:
+//   - render/view/clipTable.ts reads `set.frame.name` (a clip set's reference
+//     frame, to word an error), so the GPU renderer knows a set has one. Move:
+//     the clip planner hands the renderer a label with the set.
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import {
   LAYERS,
+  OUTSIDE_THE_CHAIN,
   describeLeak,
   layerFiles,
   leakKey,
@@ -117,7 +123,7 @@ const KNOWN: readonly Breach[] = [
   {
     layer: "Frames module",
     leaks: { "packages/frames/src/presets.ts": ["Rig"] },
-    move: "The rig presets (section 9.2) are rig data built from two-vector reference frames, so they know `Rig`. Either the table lets the frames module know the rig's shape (a data type), or the presets move to the camera layer's side (`@cesium/ui`, or an entry of `@cesium/core` that takes frames as arguments).",
+    move: "The rig presets (section 9.2) are rig data built from two-vector reference frames, so they know `Rig`. Either the table lets the frames module know the rig's shape (a data type), or the presets move to the camera layer's side (`@cesium/ui`, or an entry of `@cesium/core` that takes reference frames as arguments).",
     breaks:
       "`rigPreset` and its types are exported by `@cesium/frames`; its callers are 3 tests, no example and no file of ui.",
   },
@@ -167,6 +173,29 @@ describe("what each layer of the camera chain may know", () => {
       ).toEqual([]);
     });
   }
+
+  it("places every folder of the core in a layer or outside the chain, with why", () => {
+    const placed = new Set(
+      LAYERS.flatMap((l) => l.dirs)
+        .filter((d) => d.startsWith(`${CORE}/`))
+        .map((d) => d.slice(CORE.length + 1).split("/")[0]!),
+    );
+    const folders = readdirSync(join(repo, CORE), { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+    const outside = new Set(Object.keys(OUTSIDE_THE_CHAIN));
+    expect(
+      folders.filter((f) => !placed.has(f) && !outside.has(f)),
+      "a folder of the core in no layer: place it, or say why it is outside",
+    ).toEqual([]);
+    expect(
+      [...outside].filter((f) => placed.has(f) || !folders.includes(f)),
+      "listed outside, but it is a layer's or gone",
+    ).toEqual([]);
+    for (const [folder, why] of Object.entries(OUTSIDE_THE_CHAIN)) {
+      expect(why.length, folder).toBeGreaterThan(15);
+    }
+  });
 
   it("lists each breach once, in a file its layer owns", () => {
     for (const b of KNOWN) {
@@ -269,6 +298,79 @@ describe("the detector flags a planted breach, naming the layer and the name", (
     ).toEqual([
       expect.stringMatching(/^Frames module knows Camera \(signature/),
       expect.stringMatching(/^Frames module knows Rig \(signature/),
+    ]);
+  });
+  const files = new Map([
+    [
+      `${CORE}/camera/frameResolver.ts`,
+      "export interface FrameKey { readonly name: string }\nexport class Rig {}\n",
+    ],
+    [`${CORE}/camera/barrel.ts`, 'export * from "./frameResolver.ts";\n'],
+    [`${CORE}/camera/dflt.ts`, "export default class FrameResolver {}\n"],
+  ]);
+  const plantWith = (layerName: string, file: string, text: string) =>
+    leaksOf(layerNamed(layerName), new Map([[file, text]]), (f) =>
+      files.get(f),
+    ).map((l) => describeLeak(l, layerNamed(layerName)));
+
+  it("a renderer that re-exports a module's names with a star", () => {
+    expect(
+      plantWith(
+        "GPU renderer",
+        `${CORE}/render/x.ts`,
+        'export * from "../camera/barrel.ts";\n',
+      ),
+    ).toEqual([
+      expect.stringMatching(
+        /^GPU renderer knows FrameKey \(import, .*x\.ts:1\)/,
+      ),
+      expect.stringMatching(/^GPU renderer knows Rig \(import/),
+    ]);
+  });
+  it("a renderer that takes a banned default export under another name", () => {
+    expect(
+      plantWith(
+        "GPU renderer",
+        `${CORE}/render/x.ts`,
+        'import Thing from "../camera/dflt.ts";\nexport const t = Thing;\n',
+      ),
+    ).toEqual([
+      expect.stringMatching(/^GPU renderer knows FrameResolver \(import/),
+    ]);
+  });
+  it("a renderer that takes a default import named for a reference frame", () => {
+    expect(
+      plantWith(
+        "GPU renderer",
+        `${CORE}/render/x.ts`,
+        'import FrameKey from "./k.ts";\n',
+      ),
+    ).toEqual([expect.stringMatching(/^GPU renderer knows FrameKey \(import/)]);
+  });
+  it("a renderer that reaches a name through a namespace import", () => {
+    expect(
+      plantWith(
+        "GPU renderer",
+        `${CORE}/render/x.ts`,
+        'import * as camera from "../camera/frameResolver.ts";\nlet k: camera.FrameKey;\nconst r = new camera.Rig();\n',
+      ),
+    ).toEqual([
+      expect.stringMatching(
+        /^GPU renderer knows FrameKey \(import, .*x\.ts:2\)/,
+      ),
+      expect.stringMatching(/^GPU renderer knows Rig \(import, .*x\.ts:3\)/),
+    ]);
+  });
+  it("a namespace import of a library, and a star re-export of one, name the module", () => {
+    expect(
+      plant(
+        "Camera layer",
+        `${CORE}/camera/x.ts`,
+        'import * as time from "@cesium/time";\nexport * from "@cesium/frames";\n',
+      ),
+    ).toEqual([
+      expect.stringMatching(/^Camera layer knows @cesium\/time \(import/),
+      expect.stringMatching(/^Camera layer knows @cesium\/frames \(import/),
     ]);
   });
   it("a body and a private member are not a signature", () => {

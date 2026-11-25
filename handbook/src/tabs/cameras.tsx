@@ -101,9 +101,11 @@ export function Cameras() {
         </p>
         <ul>
           <li>
-            The GPU renderer names no reference frame, rig or time. It did
-            import the resolver's error type, only to print a message; that
-            import is gone.
+            The GPU renderer names no reference frame, rig or time in its
+            imports and signatures. It did import the resolver's error type,
+            only to print a message; that import is gone. One use remains in a
+            body, which the test can't see: it reads a clip set's reference
+            frame name to word an error, and the review lists it.
           </li>
           <li>
             The camera layer imports neither the frames library nor the time
