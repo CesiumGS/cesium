@@ -2,10 +2,14 @@
 id: CS-1257
 title: "How should CS-121 finish: one last small round, merge as is, or hold?"
 kind: decision
-state: planned
+state: done
 created: 2026-11-24
 project: CS-14
 decider: owner
+answer: A
+answered_at: 2026-11-25T22:33:27.257Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 > **Decision for the owner.** Source: CS-121 (the signed transition word and the hourly clock rebase), after two fix rounds, relayed by orch-11 (2026-11-24). Under orch-11's rule, a third Important after two fix rounds goes to the owner. Filed 2026-11-24.
