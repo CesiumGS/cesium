@@ -28,3 +28,5 @@ The chief of staff recommended A.
 The owner, 2026-11-25: "let's just use this to drive IR features, i don't want a Slang back door into the system here, instead, the IR should support Slang and we remove the Slang direct input into the engine (Slang inside is still ok)".
 
 So: B, extended. User Slang and WGSL enter only through Cesium IR. The IR gains a Slang front end. The direct Slang and WGSL inputs to the engine are removed. What real user shaders need drives the IR's gap list. The engine's own Slang ("Slang inside") is unaffected.
+
+A follow-up the same day. Asked whether a public render feature's code (CS-848) counts as "Slang inside" or a back door, the owner chose "Through IR too (Recommended)". Public render features take only IR functions and the built-in kinds, and engine-internal features keep native Slang. So CS-654's Q1 (what may go in the ground slot) is answered A: entries of the built-in kinds only.
