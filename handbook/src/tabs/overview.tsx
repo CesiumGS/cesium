@@ -74,7 +74,7 @@ const MILESTONES: { work: string; what: string; state: ReactNode }[] = [
     work: "Level of detail and culling under curvilinear maps",
     what: "An error exponent, exact drawn height ranges, geomorphing and imagery cross-fades, mixed LOD with exact holes, horizon culling from the drawn terrain, two-phase GPU occlusion culling of draws, and coarsening of long-hidden tiles. Debug views, and an inspector with a recorder, for seeing what they do",
     state:
-      "Built; the exponent's default is 0.3, from a re-sweep. A runaway at exponent 1 is still to be tracked down",
+      "Built; the exponent's default is 0.3, from a re-sweep. At exponent 1 under a steep map, terrain converges but needs more imagery slices than a device has; what gives there is open",
   },
   {
     work: "Core IR (the design note docs/design/core-ir.md)",

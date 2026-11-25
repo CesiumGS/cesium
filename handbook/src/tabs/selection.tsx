@@ -1243,18 +1243,25 @@ export function Selection() {
           </li>
           <li>
             <strong>
-              At α = 1, selection runs away under a steep curvilinear map.
+              At α = 1 under a steep curvilinear map, terrain converges but its
+              imagery runs out of slices.
             </strong>{" "}
             Valley ×10 reached 9,546 terrain tiles and 23,512 imagery requests,
-            still rising after 120 s. Valley ×4 made 14,559 imagery requests
-            against 2,117 at α 0.75. An exact as-drawn error should converge, so
-            something about the stretched error or the imagery choice under it
-            diverges. The cause isn't found. The new default of 0.3 stays clear
-            of it, but the cause is still to be tracked down.
+            still rising after 120 s. Terrain selection does stop: the stretch
+            is the same at every level, so each level's error is ten times
+            larger and reaches about ten times farther, and the valley at ×10
+            stops near 10,500 tiles, against about 1,000 at α 0.3. But each
+            drawn terrain tile needs its own imagery slice, a layer of one
+            texture array, and a device has at most a few thousand (2,048 on the
+            Mac measured). Past that the imagery layer keeps fetching the same
+            tiles again: at ×4, once terrain had stopped, requests rose by more
+            than 5,000 in 41 s with no new imagery tile among them. What should
+            give at that limit is for the owner to decide. The default of 0.3
+            stays well under it in these views.
           </li>
         </ul>
         <Written
-          from="the transform-graph plan, task 12 and its notes on the ×10 views, and docs/design/terrain-cracks-spike.md"
+          from="the transform-graph plan, task 12 and its notes on the ×10 views (the α 1 item from CS-165's probes), and docs/design/terrain-cracks-spike.md"
           on="2026-11-25"
         />
       </Section>
