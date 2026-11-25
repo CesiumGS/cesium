@@ -7,9 +7,11 @@
  * client's answer and then updates it with the server's.
  */
 import {
-  isCentered,
-  projectThrough,
-  projectToPixel,
+  type CameraLens,
+  lensOf,
+  lensProject,
+  lensStart,
+  projectThroughMatrix,
   routeMap,
   routeForward,
   type Route,
@@ -741,20 +743,70 @@ function cursorDistance(
   cursor: { readonly x: number; readonly y: number },
 ): number {
   const at = new Float64Array(2);
-  // Through the pick's lens: centered, the field of view's math as always.
-  const depth = isCentered(camera)
-    ? projectToPixel(
-        camera,
-        camera.fovy,
-        camera.width,
-        camera.height,
-        point,
-        at,
-      )
-    : projectThrough(camera, camera, point, at);
-  return depth > 0 && depth >= camera.near
+  // Through the pick's projection, as `projectToPixel` with its record.
+  const { matrix, near, far } = camera.projection;
+  const depth = projectThroughMatrix(
+    camera,
+    matrix,
+    camera.width,
+    camera.height,
+    point,
+    at,
+  );
+  return depth >= near && depth <= far
     ? Math.hypot(at[0]! - cursor.x, at[1]! - cursor.y)
     : NaN;
+}
+
+/** The lens of a snap camera's projection (`CameraLens`). */
+function lensOfCamera(camera: SnapCamera): CameraLens {
+  const { matrix, near, far } = camera.projection;
+  return lensOf(matrix, near, far);
+}
+
+/**
+ * Where the line of sight to `p` (relative to the camera's position)
+ * starts, relative to the camera's position, into `out`: on `p`'s ray, at
+ * the camera's plane or at the near plane where that is behind it
+ * (`lensStart`, as `Camera.ray` starts). That is the camera's position
+ * itself where every ray meets there (a perspective), a point across the
+ * view otherwise (an orthographic's parallel rays). Everything drawn on the
+ * line is past its start.
+ */
+function sightOrigin(
+  camera: SnapCamera,
+  lens: CameraLens,
+  px: number,
+  py: number,
+  pz: number,
+  out: Float64Array,
+): Float64Array {
+  const r = camera.right,
+    u = camera.up,
+    d = camera.direction;
+  const ndc = lensProject(
+    lens,
+    px * r[0]! + py * r[1]! + pz * r[2]!,
+    px * u[0]! + py * u[1]! + pz * u[2]!,
+    px * d[0]! + py * d[1]! + pz * d[2]!,
+    out,
+  );
+  void ndc;
+  // Through one eye point the spans are 0: no NDC needed (nor finite).
+  let ox =
+      lens.spanX === 0 ? lens.offsetX : out[0]! * lens.spanX + lens.offsetX,
+    oy = lens.spanY === 0 ? lens.offsetY : out[1]! * lens.spanY + lens.offsetY;
+  // Back along the ray to the near plane where that is behind the camera's
+  // plane (0 for any perspective, whose near plane is in front).
+  const start = lensStart(lens);
+  if (start !== 0) {
+    ox += start * (out[0]! - lens.shiftX) * lens.tanX;
+    oy += start * (out[1]! - lens.shiftY) * lens.tanY;
+  }
+  for (let i = 0; i < 3; i++) {
+    out[i] = r[i]! * ox + u[i]! * oy + d[i]! * start;
+  }
+  return out;
 }
 
 const finite3 = (p: unknown): boolean =>
@@ -862,13 +914,15 @@ function refusal(
 
 /**
  * Where triangle `t` (first index into `indices`, vertices eye-relative in
- * `rel`) crosses the ray from the eye (0) along `p` (Möller–Trumbore), as a
- * fraction of the way to `p`; NaN when it doesn't.
+ * `rel`) crosses the ray from `from` (eye-relative; the eye, 0, through one
+ * eye point) along `p` (Möller–Trumbore), as a fraction of the way along
+ * `p`; NaN when it doesn't.
  */
 function crossing(
   rel: Float64Array,
   indices: Uint32Array,
   t: number,
+  from: Float64Array,
   px: number,
   py: number,
   pz: number,
@@ -876,15 +930,15 @@ function crossing(
   const i0 = 3 * indices[t]!,
     i1 = 3 * indices[t + 1]!,
     i2 = 3 * indices[t + 2]!;
-  const ox = rel[i0]!,
-    oy = rel[i0 + 1]!,
-    oz = rel[i0 + 2]!;
-  const e1x = rel[i1]! - ox,
-    e1y = rel[i1 + 1]! - oy,
-    e1z = rel[i1 + 2]! - oz;
-  const e2x = rel[i2]! - ox,
-    e2y = rel[i2 + 1]! - oy,
-    e2z = rel[i2 + 2]! - oz;
+  const ox = rel[i0]! - from[0]!,
+    oy = rel[i0 + 1]! - from[1]!,
+    oz = rel[i0 + 2]! - from[2]!;
+  const e1x = rel[i1]! - rel[i0]!,
+    e1y = rel[i1 + 1]! - rel[i0 + 1]!,
+    e1z = rel[i1 + 2]! - rel[i0 + 2]!;
+  const e2x = rel[i2]! - rel[i0]!,
+    e2y = rel[i2 + 1]! - rel[i0 + 1]!,
+    e2z = rel[i2 + 2]! - rel[i0 + 2]!;
   const qx = py * e2z - pz * e2y,
     qy = pz * e2x - px * e2z,
     qz = px * e2y - py * e2x;
@@ -919,18 +973,35 @@ function hiddenFrom(
   epsilon: number,
 ): boolean {
   const e = camera.position;
-  const px = point[0]! - e[0]!,
-    py = point[1]! - e[1]!,
-    pz = point[2]! - e[2]!;
+  const lens = lensOfCamera(camera);
+  // Where the line of sight starts: the eye through one eye point, and at
+  // the near plane where that is behind the camera's plane.
+  const o = sightOrigin(
+    camera,
+    lens,
+    point[0]! - e[0]!,
+    point[1]! - e[1]!,
+    point[2]! - e[2]!,
+    new Float64Array(3),
+  );
+  const from = Float64Array.from([e[0]! + o[0]!, e[1]! + o[1]!, e[2]! + o[2]!]);
+  const px = point[0]! - from[0]!,
+    py = point[1]! - from[1]!,
+    pz = point[2]! - from[2]!;
   const limit = 1 - Math.max(1e-6, epsilon / Math.hypot(px, py, pz));
   const d = camera.direction;
-  const first = camera.near / (px * d[0]! + py * d[1]! + pz * d[2]!);
+  // The fraction of the way where the near plane is: 0 where the line
+  // starts on it, near / depth from the eye through one.
+  const first =
+    (camera.projection.near - lensStart(lens)) /
+    (px * d[0]! + py * d[1]! + pz * d[2]!);
   return (
     meshGeometry(g).rayHit(
-      { from: e, to: point },
+      { from, to: point },
       {
-        origin: e,
-        tMin: Math.max(first, Number.MIN_VALUE),
+        origin: from,
+        // From the near plane on.
+        tMin: first,
         tMax: limit,
         anyHit: true,
       },
@@ -1027,26 +1098,25 @@ function nearest(
   const u0 = camera.up[0]!,
     u1 = camera.up[1]!,
     u2 = camera.up[2]!;
-  const { width, height, near: nearPlane } = camera;
-  const tan = Math.tan(camera.fovy / 2);
-  const aspect = width / height;
-  // Off center, or pixels not square: through the intrinsics (a pixel is
-  // c + f · slope). Centered, the field of view's math as always.
-  const centered = isCentered(camera);
-  // The aperture's box as bounds on right/depth and up/depth: a cheap
+  const { width, height } = camera;
+  const { matrix: P, near: nearPlane, far: farPlane } = camera.projection;
+  const lens = lensOfCamera(camera);
+  // The projection's terms (`CameraProjection`: x and y don't mix, and
+  // depth and w read only the view depth), with s = −z along the view.
+  const xx = P[0]!,
+    xs = -P[8]!,
+    xw = P[12]!,
+    yy = P[5]!,
+    ys = -P[9]!,
+    yw = P[13]!,
+    ws = -P[11]!,
+    ww = P[15]!;
+  // The aperture's box in NDC: bounds on clip x and y over w, a cheap
   // reject (no division) before any vertex is projected to a pixel.
-  const left = centered
-      ? ((2 * (cx - aperture)) / width - 1) * tan * aspect
-      : (cx - aperture - camera.cx) / camera.fx,
-    right = centered
-      ? ((2 * (cx + aperture)) / width - 1) * tan * aspect
-      : (cx + aperture - camera.cx) / camera.fx,
-    above = centered
-      ? (1 - (2 * (cy - aperture)) / height) * tan
-      : (camera.cy - (cy - aperture)) / camera.fy,
-    below = centered
-      ? (1 - (2 * (cy + aperture)) / height) * tan
-      : (camera.cy - (cy + aperture)) / camera.fy;
+  const left = (2 * (cx - aperture)) / width - 1,
+    right = (2 * (cx + aperture)) / width - 1,
+    above = 1 - (2 * (cy - aperture)) / height,
+    below = 1 - (2 * (cy + aperture)) / height;
   for (let v = 0; v < count; v++) {
     const x = positions[3 * v]!,
       y = positions[3 * v + 1]!,
@@ -1067,16 +1137,18 @@ function nearest(
     rel[3 * v] = px;
     rel[3 * v + 1] = py;
     rel[3 * v + 2] = pz;
-    const w = px * d0 + py * d1 + pz * d2;
-    if (!(w > 0 && w >= nearPlane)) {
+    // Its distance along the view, and its clip w.
+    const along = px * d0 + py * d1 + pz * d2;
+    const w = ws * along + ww;
+    if (!(w > 0 && along >= nearPlane && along <= farPlane)) {
       depth[v] = NaN;
       code[v] = 0;
       continue;
     }
     depth[v] = w;
-    // Camera-space right and up, made pixels only where needed.
-    const sx = px * r0 + py * r1 + pz * r2,
-      sy = px * u0 + py * u1 + pz * u2;
+    // Clip x and y, made pixels only where needed.
+    const sx = xx * (px * r0 + py * r1 + pz * r2) + xs * along + xw,
+      sy = yy * (px * u0 + py * u1 + pz * u2) + ys * along + yw;
     pixel[2 * v] = sx;
     pixel[2 * v + 1] = sy;
     code[v] =
@@ -1084,6 +1156,8 @@ function nearest(
       (sy > above * w ? ABOVE : sy < below * w ? BELOW : 0);
   }
   const valid = (v: number) => !Number.isNaN(depth[v]!);
+  // A line of sight's start (`sightOrigin`), reused.
+  const from = new Float64Array(3);
 
   // The triangles the aperture may touch: not all beyond one side of its box.
   // They hold every candidate, and every occluder of a line of sight through
@@ -1111,15 +1185,8 @@ function nearest(
         continue;
       }
       projected[v] = s.stamp;
-      if (centered) {
-        const f = tan * depth[v]!;
-        pixel[2 * v] = ((pixel[2 * v]! / (f * aspect) + 1) / 2) * width;
-        pixel[2 * v + 1] = ((1 - pixel[2 * v + 1]! / f) / 2) * height;
-      } else {
-        pixel[2 * v] = camera.cx + (camera.fx * pixel[2 * v]!) / depth[v]!;
-        pixel[2 * v + 1] =
-          camera.cy - (camera.fy * pixel[2 * v + 1]!) / depth[v]!;
-      }
+      pixel[2 * v] = ((pixel[2 * v]! / depth[v]! + 1) / 2) * width;
+      pixel[2 * v + 1] = ((1 - pixel[2 * v + 1]! / depth[v]!) / 2) * height;
     }
   }
 
@@ -1185,7 +1252,8 @@ function nearest(
   for (const { a, b, s: f, d } of edges) {
     const wa = depth[a]!,
       wb = depth[b]!;
-    // A screen fraction f is the fraction f·wa / (f·wa + (1 - f)·wb) in 3D.
+    // A screen fraction f is the fraction f·wa / (f·wa + (1 - f)·wb) in 3D,
+    // with w the clip w (1 throughout for parallel rays: the same fraction).
     const u = (f * wa) / (f * wa + (1 - f) * wb);
     for (let i = 0; i < 3; i++) {
       at[i] = rel[3 * a + i]! + u * (rel[3 * b + i]! - rel[3 * a + i]!);
@@ -1226,26 +1294,30 @@ function nearest(
   }
 
   /**
-   * Whether a triangle other than `skip`'s crosses the line of sight from
-   * the eye to `p` (eye-relative) before it, by more than a millionth of the
-   * distance (and a millimeter), and beyond the near plane (nearer isn't
-   * drawn).
+   * Whether a triangle other than `skip`'s crosses the line of sight to `p`
+   * (eye-relative; from the eye through one eye point, `sightOrigin`)
+   * before it, by more than a millionth of the distance (and a millimeter),
+   * and beyond the near plane (nearer isn't drawn).
    */
   function hidden(p: Float64Array, skip: (t: number) => boolean): boolean {
-    const px = p[0]!,
-      py = p[1]!,
-      pz = p[2]!;
+    const o = sightOrigin(camera, lens, p[0]!, p[1]!, p[2]!, from);
+    const px = p[0]! - o[0]!,
+      py = p[1]! - o[1]!,
+      pz = p[2]! - o[2]!;
     const limit = 1 - Math.max(1e-6, 1e-3 / Math.hypot(px, py, pz));
     const d = camera.direction;
-    // The fraction of the way to p where the near plane is.
-    const first = camera.near / (px * d[0]! + py * d[1]! + pz * d[2]!);
+    // The fraction of the way to p where the near plane is: 0 where the
+    // line starts on it, near / depth from the eye through one.
+    const first =
+      (nearPlane - lensStart(lens)) / (px * d[0]! + py * d[1]! + pz * d[2]!);
     for (let i = 0; i < near; i++) {
       const t = triangles[i]!;
       if (skip(t)) {
         continue;
       }
-      const along = crossing(rel, indices, t, px, py, pz);
-      if (along >= first && along > 0 && along < limit) {
+      const along = crossing(rel, indices, t, o, px, py, pz);
+      // From the near plane on.
+      if (along >= first && along < limit) {
         return true;
       }
     }
@@ -1285,8 +1357,14 @@ function nearest(
       if (!(length > 0)) {
         continue;
       }
-      // The eye is at 0: facing it is a negative dot with p.
-      const facing = n[0]! * p[0]! + n[1]! * p[1]! + n[2]! * p[2]! < 0;
+      // Facing the camera is a negative dot with the line of sight to p
+      // (from the eye, 0, through one eye point).
+      const o = sightOrigin(camera, lens, p[0]!, p[1]!, p[2]!, from);
+      const facing =
+        n[0]! * (p[0]! - o[0]!) +
+          n[1]! * (p[1]! - o[1]!) +
+          n[2]! * (p[2]! - o[2]!) <
+        0;
       // Which way the triangle faces is as it is drawn; its normal is the
       // true triangle's, wound as drawn.
       const normal = toDrawn

@@ -7,7 +7,8 @@ import type { Ellipsoid, Cartographic } from "../math/ellipsoid.ts";
 import * as v3 from "../math/vec3.ts";
 import { MipGenerator } from "../gpu/MipGenerator.ts";
 import type { Vec3 } from "../math/vec3.ts";
-import { type Camera, newLens } from "../scene/Camera.ts";
+import type { Camera } from "../scene/Camera.ts";
+import { newLens } from "../scene/projection.ts";
 import type { PointSpread } from "../scene/observer.ts";
 import { STAR_FLOATS, backgroundLevel, type StarField } from "./stars.ts";
 import {

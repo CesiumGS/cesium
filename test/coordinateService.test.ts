@@ -35,6 +35,7 @@ import {
   Camera,
   centeredIntrinsics,
 } from "../packages/core/src/scene/Camera.ts";
+import { projectionFromIntrinsics } from "../packages/core/src/scene/projection.ts";
 import { View } from "../packages/core/src/scene/View.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
 import type { World } from "../packages/core/src/scene/World.ts";
@@ -578,9 +579,12 @@ describe("the hosted placement mode", () => {
         direction: Float64Array.of(-1, 0, 0),
         up: Float64Array.of(0, 0, 1),
         right: Float64Array.of(0, 1, 0),
-        fovy: 1,
-        near: 0.1,
-        ...centeredIntrinsics(1, 64, 48),
+        projection: projectionFromIntrinsics(
+          centeredIntrinsics(1, 64, 48),
+          0.1,
+        ),
+        width: 64,
+        height: 48,
       },
     };
   }

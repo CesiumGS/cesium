@@ -1383,12 +1383,10 @@ float terrainAlpha(DrawRecord r, SurfaceVaryings in) {
 // air do to it. The varying (`relPosition`) is the draw's transform on the
 // vertex's position before its placement, which for a draw without one is
 // where it is drawn: used as it is. A placed draw's is rebuilt from the
-// fragment's window position and depth, through the view's rotation-only
-// perspective (reverse-Z, infinite far): `viewProj`'s rows 0, 1 and 3 are
-// orthogonal (right scaled by f / aspect, up by f, and the view direction,
-// which is clip w), so with x and y in NDC and w = near / depth the point is
-// w * (right * x / |row0|² + up * y / |row1|² + direction). Camera-relative,
-// so nothing large. Billboards and the underlay draw somewhere other than
+// fragment's window position and depth, through the view's projection,
+// whatever matrix it is (`View.lensRays`, `lensOrigins`, `depthMap`): the
+// depth's distance along the view, then the point at that distance on the
+// pixel's ray. Camera-relative, so nothing large. Billboards and the underlay draw somewhere other than
 // their surface, and a shadow cascade's or height capture's view
 // (View.time.z, y) is orthographic with a window of its own: they keep the
 // varying (where the transform alone puts a placed draw, as the clips do).
@@ -1396,10 +1394,9 @@ float3 drawnPosition(SurfaceVaryings in, DrawRecord r) {
   float3 p = in.relPosition;
   if (r.placement != NO_PLACEMENT && (r.flags & 24u) == 0u && view.time.y + view.time.z < 0.5) {
     float2 ndc = in.position.xy * view.viewport.zw * float2(2.0, -2.0) + float2(-1.0, 1.0);
-    float3 right = view.viewProj[0].xyz;
-    float3 up = view.viewProj[1].xyz;
-    float w = view.near / in.position.z;
-    p = (right * (ndc.x / dot(right, right)) + up * (ndc.y / dot(up, up)) + view.viewProj[3].xyz) * w;
+    float s = lensDistance(view.depthMap, in.position.z);
+    float3 q = lensPoint(view.lensRays, view.lensOrigins, ndc, s);
+    p = view.viewRotation[0].xyz * q.x + view.viewRotation[1].xyz * q.y - view.viewRotation[2].xyz * q.z;
   }
   return p;
 }

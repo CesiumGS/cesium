@@ -25,6 +25,7 @@ import type { GltfAsset } from "../packages/core/src/io/gltfTypes.ts";
 import * as m4 from "../packages/core/src/math/mat4.ts";
 import { EARTH } from "../packages/core/src/scene/Body.ts";
 import { Camera, projectToPixel } from "../packages/core/src/scene/Camera.ts";
+import { projectionFromOrthographic } from "../packages/core/src/scene/projection.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import { View } from "../packages/core/src/scene/View.ts";
 import {
@@ -63,6 +64,19 @@ function geometry(): TileGeometry {
     positions: new Float32Array([0, 0, 0, 0, 40, 0, 0, 0, 40, 0, 40, 40]),
     indices: new Uint32Array([0, 1, 3, 0, 3, 2]),
     matrix,
+  };
+}
+
+/** `geometry()`'s square and a wall in front of it, 60 m square, at local x = `at`. */
+function withWall(at: number): TileGeometry {
+  const square = geometry();
+  return {
+    ...square,
+    positions: new Float32Array([
+      ...square.positions,
+      ...[at, -10, -10, at, 50, -10, at, -10, 50, at, 50, 50],
+    ]),
+    indices: new Uint32Array([...square.indices, 4, 5, 7, 4, 7, 6]),
   };
 }
 
@@ -148,6 +162,122 @@ function view(
 }
 
 describe("ClientSnapService", () => {
+  describe("an orthographic camera whose near plane is behind it", () => {
+    // `above` m above the square (R, 0, 0) (20 by default) looking down −x,
+    // 1 m a CSS pixel (1000 × 500 m), the near plane 10 m behind the
+    // camera. A wall at x = R + `wall` (25 by default: 5 m behind the
+    // camera) is drawn, and hides the square.
+    const ortho = (
+      wall: number | false,
+      above = 20,
+    ): { ts: Tileset3D; v: PickView } => {
+      const g = wall === false ? geometry() : withWall(wall);
+      const camera = new Camera();
+      camera.position.set([R + above, 0, 0]);
+      camera.direction.set([-1, 0, 0]);
+      camera.orient(Float64Array.from([0, 0, 1]));
+      camera.setProjection(
+        projectionFromOrthographic(
+          { left: -500, right: 500, bottom: -250, top: 250 },
+          -10,
+          1000,
+        ),
+      );
+      const v: PickView = {
+        pick: async () => standInPick(7n, DRAW),
+        pickPosition: async (x, y) =>
+          positionHit(
+            Float64Array.from([R, x - 500, 250 - y]),
+            camera,
+            1000,
+            500,
+          ),
+        body: EARTH,
+        camera,
+        target: { kind: "canvas", width: 1000, pixelRatio: 1 },
+        pixelRect: () => ({ width: 1000, height: 500 }),
+      };
+      return { ts: tileset({ placement: placement(), geometry: g }), v };
+    };
+
+    it("snaps to the vertex the screen shows, through parallel rays", async () => {
+      const { ts, v } = ortho(false);
+      // Vertex B (40, 0) shows at pixel (540, 250).
+      const r = await new ClientSnapService([ts]).snap({
+        view: v,
+        x: 543,
+        y: 250,
+        aperture: 6,
+      });
+      expect(r?.kind).toBe("point");
+      expect(Array.from(r!.snapPoint)).toEqual([R, 40, 0]);
+      expect(r!.distance).toBeCloseTo(3, 9);
+    });
+
+    it("doesn't snap to a vertex a wall between the near plane and the camera hides", async () => {
+      const { ts, v } = ortho(25);
+      const r = await new ClientSnapService([ts]).snap({
+        view: v,
+        x: 543,
+        y: 250,
+        aperture: 6,
+      });
+      // No vertex or edge: the raw hit, as a surface snap.
+      expect(r?.kind).toBe("surface");
+    });
+
+    it("hides a point behind such a wall (`hides`, a server's answer checked)", async () => {
+      for (const [wall, hidden] of [
+        [25, true],
+        [false, false],
+      ] as const) {
+        const { ts, v } = ortho(wall);
+        const client = new ClientSnapService([ts]);
+        const r = await client.snap({ view: v, x: 543, y: 250, aperture: 6 });
+        expect(r, `wall ${wall}`).toBeDefined();
+        // Vertex B, 20 m along the view; the wall at −5 m.
+        expect(client.hides(r!, [R, 40, 0]), `wall ${wall}`).toBe(hidden);
+      }
+    });
+
+    it("doesn't snap to a vertex between the near plane and the camera behind a wall nearer still", async () => {
+      // The camera 3 m below the square's plane (it is 3 m behind the
+      // camera, at s = −3), the wall at s = −6, both past the near plane.
+      for (const [wall, kind] of [
+        [3, "surface"],
+        [false, "point"],
+      ] as const) {
+        const { ts, v } = ortho(wall, -3);
+        const r = await new ClientSnapService([ts]).snap({
+          view: v,
+          x: 543,
+          y: 250,
+          aperture: 6,
+        });
+        expect(r?.kind, `wall ${wall}`).toBe(kind);
+      }
+    });
+  });
+
+  it("a perspective snap still sees through what is nearer than its near plane", async () => {
+    // A wall 300 m from the eye, the near plane at 500 m: not drawn, so it
+    // hides nothing, and vertex B snaps as without it.
+    const ts = tileset({ placement: placement(), geometry: withWall(700) });
+    const [x, y] = toScreen(40, 0);
+    for (const [near, kind] of [
+      [500, "point"],
+      [100, "surface"],
+    ] as const) {
+      const r = await new ClientSnapService([ts]).snap({
+        view: view({ aim: (c) => (c.near = near) }),
+        x: x + 3,
+        y,
+        aperture: 6,
+      });
+      expect(r?.kind, `near ${near}`).toBe(kind);
+    }
+  });
+
   it("snaps to a vertex within the aperture, exactly", async () => {
     const [x, y] = toScreen(40, 0);
     const ts = tileset({ placement: placement() });
@@ -195,7 +325,12 @@ describe("ClientSnapService", () => {
     expect(r?.kind).toBe("point");
     expect(Array.from(r!.snapPoint)).toEqual([R, 40, 0]);
     expect(r!.distance).toBeCloseTo(3, 9);
-    expect(r!.camera!.cx).toBeCloseTo(620, 9);
+    // The principal point the pick read with, from its projection (CSS
+    // pixels: 1 − 2 cx / width is the matrix's x term in depth).
+    expect(((1 - r!.camera!.projection.matrix[8]!) * 1000) / 2).toBeCloseTo(
+      620,
+      9,
+    );
   });
 
   it("snaps to the nearest point of an edge", async () => {

@@ -5,6 +5,7 @@ import * as m4 from "../math/mat4.ts";
 import * as v3 from "../math/vec3.ts";
 import type { Vec3 } from "../math/vec3.ts";
 import type { Camera } from "./Camera.ts";
+import { type CameraLens, lensMeetsAtEye } from "./projection.ts";
 import type { Engine } from "./Engine.ts";
 import type { View } from "./View.ts";
 import type { World } from "./World.ts";
@@ -173,7 +174,8 @@ export function selectionViews(
     const p = camera.position;
     const d = camera.direction;
     // World-space planes in float64: camera-relative planes shifted by the
-    // camera position, plus 1.x's far plane (5e8 m).
+    // camera position, plus a far plane: the projection's, or 1.x's (5e8 m)
+    // where that is nearer.
     const worldPlanes = (c: Camera, widen: number) => {
       const planes = new Float64Array(24);
       const cp = c.position;
@@ -189,10 +191,19 @@ export function selectionViews(
       planes[20] = -cd[0]!;
       planes[21] = -cd[1]!;
       planes[22] = -cd[2]!;
-      planes[23] = cd[0]! * cp[0]! + cd[1]! * cp[1]! + cd[2]! * cp[2]! + 5e8;
+      planes[23] =
+        cd[0]! * cp[0]! +
+        cd[1]! * cp[1]! +
+        cd[2]! * cp[2]! +
+        Math.min(c.far, 5e8);
       return planes;
     };
     const planes = worldPlanes(camera, 1);
+    // What the projection says of sizes on screen, and whether its rays
+    // meet at the camera's position (what horizon and occlusion tests see
+    // from).
+    const lens = camera.lens(aspect);
+    const eye = lensMeetsAtEye(lens);
     const casters = selectionCasters(engine, view, anchor, camera, aspect);
     // Prefetch: the view the camera will have shortly at its current
     // velocity, so only content it is about to reveal loads ahead. None
@@ -229,9 +240,10 @@ export function selectionViews(
       ...(ellipsoid ? { ellipsoid } : { noBody: true }),
       planes,
       ...(casters ? { casterPlanes: casters } : {}),
-      ...(occlusionOn(engine, view)
+      ...(eye && occlusionOn(engine, view)
         ? { occlusion: view.occlusionState.forCamera(camera) }
         : {}),
+      ...selectionLens(lens),
       ...(ahead && motion
         ? {
             prefetchPlanes: worldPlanes(ahead, PREFETCH_MARGIN),
@@ -243,12 +255,27 @@ export function selectionViews(
       ...(view.lodExponent !== DEFAULT_LOD_EXPONENT
         ? { lodExponent: view.lodExponent }
         : {}),
-      sseDenominator: 2 * Math.tan(camera.fovy(aspect) / 2),
       height: rect.height / pixelRatio,
       pixelRatio,
     });
   }
   return out;
+}
+
+/**
+ * @internal What a view's projection gives selection (`SelectionView`): the
+ * view's height in meters at a distance (`sseDenominator` per meter, plus
+ * `sseOffset`), for its screen-space error, and whether its rays meet at the
+ * camera's position, which horizon and occlusion tests see from.
+ */
+export function selectionLens(
+  lens: CameraLens,
+): Pick<SelectionView, "sseDenominator" | "sseOffset" | "noEyePoint"> {
+  return {
+    sseDenominator: 2 * lens.tanY,
+    ...(lens.spanY !== 0 ? { sseOffset: 2 * lens.spanY } : {}),
+    ...(lensMeetsAtEye(lens) ? {} : { noEyePoint: true }),
+  };
 }
 
 /**

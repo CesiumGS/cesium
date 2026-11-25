@@ -41,6 +41,7 @@ entry	name	kind	tier
 .	CameraIntrinsics	interface	-
 .	CameraLayer	class	-
 .	CameraPose	interface	-
+.	CameraProjection	interface	experimental
 .	CameraRecord	interface	-
 .	CameraRecordPose	interface	-
 .	CanvasTarget	class	-
@@ -329,6 +330,7 @@ entry	name	kind	tier
 .	PostStageTarget	interface	-
 .	PostStageViewInfo	interface	-
 .	PostStageViewValues	interface	-
+.	ProjectionExtents	interface	experimental
 .	PropertyColumn	type	experimental
 .	ProviderRequestInit	interface	-
 .	PurposeStats	interface	-
@@ -586,6 +588,11 @@ entry	name	kind	tier
 .	parseStableId	function	-
 .	placePosition	function	-
 .	pointIn	function	-
+.	projectionFromFrustum	function	experimental
+.	projectionFromIntrinsics	function	experimental
+.	projectionFromMatrix	function	experimental
+.	projectionFromOrthographic	function	experimental
+.	projectionWithPlanes	function	experimental
 .	radialDistortion	function	-
 .	readBrepExtension	function	-
 .	readWithProgress	function	-
@@ -1027,6 +1034,7 @@ ui	zoneOf	function	-
 @cesium/core	CameraIntrinsics	interface	-
 @cesium/core	CameraLayer	class	-
 @cesium/core	CameraPose	interface	-
+@cesium/core	CameraProjection	interface	experimental
 @cesium/core	CameraRecord	interface	-
 @cesium/core	CameraRecordPose	interface	-
 @cesium/core	CanvasTarget	class	-
@@ -1315,6 +1323,7 @@ ui	zoneOf	function	-
 @cesium/core	PostStageTarget	interface	-
 @cesium/core	PostStageViewInfo	interface	-
 @cesium/core	PostStageViewValues	interface	-
+@cesium/core	ProjectionExtents	interface	experimental
 @cesium/core	PropertyColumn	type	experimental
 @cesium/core	ProviderRequestInit	interface	-
 @cesium/core	PurposeStats	interface	-
@@ -1572,6 +1581,11 @@ ui	zoneOf	function	-
 @cesium/core	parseStableId	function	-
 @cesium/core	placePosition	function	-
 @cesium/core	pointIn	function	-
+@cesium/core	projectionFromFrustum	function	experimental
+@cesium/core	projectionFromIntrinsics	function	experimental
+@cesium/core	projectionFromMatrix	function	experimental
+@cesium/core	projectionFromOrthographic	function	experimental
+@cesium/core	projectionWithPlanes	function	experimental
 @cesium/core	radialDistortion	function	-
 @cesium/core	readBrepExtension	function	-
 @cesium/core	readWithProgress	function	-
@@ -1627,6 +1641,7 @@ ui	zoneOf	function	-
 @cesium/core	wgslUnit	function	-
 @cesium/core	writeBrepExtension	function	-
 @cesium/core/internal	C	const	-
+@cesium/core/internal	CameraLens	interface	internal
 @cesium/core/internal	CurvilinearFrameSpec	type	-
 @cesium/core/internal	CurvilinearMap	interface	-
 @cesium/core/internal	CurvilinearScale	interface	-
@@ -1664,12 +1679,16 @@ ui	zoneOf	function	-
 @cesium/core/internal	eastNorthUpToFixedFrame	function	-
 @cesium/core/internal	identity	function	-
 @cesium/core/internal	invertAffine	function	-
-@cesium/core/internal	isCentered	function	internal
 @cesium/core/internal	isOnPolarAxis	function	-
+@cesium/core/internal	lensDepth	function	internal
+@cesium/core/internal	lensOf	function	internal
+@cesium/core/internal	lensProject	function	internal
+@cesium/core/internal	lensStart	function	internal
 @cesium/core/internal	mat4	function	-
 @cesium/core/internal	multiply	function	-
 @cesium/core/internal	obbDistanceSquaredTo	function	-
-@cesium/core/internal	projectThrough	function	internal
+@cesium/core/internal	pixelSizeAt	function	internal
+@cesium/core/internal	projectThroughMatrix	function	internal
 @cesium/core/internal	projectToPixel	function	-
 @cesium/core/internal	rigidMatrixError	function	-
 @cesium/core/internal	routeForward	function	-

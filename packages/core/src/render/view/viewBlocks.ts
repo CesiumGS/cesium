@@ -7,7 +7,7 @@ import { CityLight } from "../../globe/cityLight.ts";
 import type { Cartographic } from "../../math/ellipsoid.ts";
 import * as m4 from "../../math/mat4.ts";
 import * as v3 from "../../math/vec3.ts";
-import { newLens } from "../../scene/Camera.ts";
+import { lensMeetsAtEye, newLens } from "../../scene/projection.ts";
 import {
   writeViewBlock,
   VIEW_STRIDE,
@@ -81,6 +81,7 @@ export interface ViewBlockEngine extends Pick<
 export const scratchView = m4.mat4();
 const scratchProj = m4.mat4();
 const scratchLens = newLens();
+const viewLens = newLens();
 export const scratchViewProj = m4.mat4();
 export const scratchPlanes = new Float32Array(20);
 const scratchMoonAxis = v3.vec3();
@@ -162,12 +163,21 @@ function writeLights(
 ): void {
   const frame = engine.raster.viewFrames.get(view)!;
   const camera = engine.bodyCamera(view);
-  const { tanX, tanY, shiftX, shiftY } = camera.lens(aspect, scratchLens);
+  const lens = camera.lens(aspect, scratchLens);
+  const { tanX, tanY, shiftX, shiftY } = lens;
   frame.tanY = tanY;
+  // The light grid's froxels are slices of the frustum from one eye point
+  // (lights.slang): a view whose rays don't meet there (an orthographic's)
+  // gets no point or spot lights yet.
+  const eye = lensMeetsAtEye(lens);
   const count = packViewLights(
     engine.raster.lightData,
     0,
-    (visit) => view.world.forEachLight(visit),
+    (visit) => {
+      if (eye) {
+        view.world.forEachLight(visit);
+      }
+    },
     {
       position: camera.position,
       direction: camera.direction,
@@ -209,6 +219,7 @@ export function writeView(
   const block = engine.raster.viewBlock;
   block.cameraPosition = camera.position;
   block.near = camera.near;
+  block.lens = camera.lens(aspect, viewLens);
   block.aspect = aspect;
   block.width = rect.width;
   block.height = rect.height;

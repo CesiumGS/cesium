@@ -305,7 +305,7 @@ const REASON_MORPH = bit("morph");
 const REASON_JOBS = bit("jobs");
 
 /** Values in one view's on-demand fingerprint (see `viewChanged`). */
-const VIEW_KEY_LENGTH = 36;
+const VIEW_KEY_LENGTH = 53;
 
 /** Options for a globe surface: terrain or the ellipsoid. */
 export interface GlobeOptions extends TilesetOptions {
@@ -2344,6 +2344,13 @@ export class Engine {
     s[n++] = c.shiftY;
     s[n++] = c.pixelAspect;
     s[n++] = c.near;
+    // A projection given as a matrix (`Camera.setProjection`): its 16
+    // numbers and far plane (zeros without one).
+    const given = c.givenProjection;
+    for (let k = 0; k < 16; k++) {
+      s[n++] = given ? given.matrix[k]! : 0;
+    }
+    s[n++] = given ? given.far : 0;
     s[n++] = this.renderers.get(view)!.exposure();
     s[n++] = view.clearColor[0];
     s[n++] = view.clearColor[1];

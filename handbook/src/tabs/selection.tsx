@@ -359,6 +359,12 @@ export function Selection() {
           code="sse = error × height ÷ (distance × 2 tan(fovy ÷ 2))"
         />
         <p>
+          The view's height in meters at that distance comes from the camera's
+          projection matrix, whatever it is: 2 tan(fovy ÷ 2) per meter for a
+          perspective, as above, and the extent itself for an orthographic,
+          where a tile's size on screen doesn't change with distance.
+        </p>
+        <p>
           A tile refines while its error is above the threshold: 16 pixels for
           3D Tiles and 2 for terrain, as in 1.x. Dynamic screen-space error
           lowers it for distant tiles, by up to 24 pixels, the way fog would

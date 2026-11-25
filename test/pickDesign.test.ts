@@ -305,9 +305,14 @@ describe("pickDesign on View.pickPoint", () => {
           direction: Float64Array.from(at.direction),
           up: Float64Array.from(at.up),
           right: Float64Array.from(at.right),
-          fovy: at.fovy(rect.width / rect.height),
-          near: at.near,
-          ...at.intrinsics(rect.width / ratio, rect.height / ratio),
+          projection: at.record(
+            rect.width,
+            rect.height,
+            { name: "render root" },
+            0,
+          ).projection,
+          width: rect.width / ratio,
+          height: rect.height / ratio,
         },
       };
     });

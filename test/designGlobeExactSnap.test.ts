@@ -16,6 +16,7 @@ import {
   centeredIntrinsics,
   projectToPixel,
 } from "../packages/core/src/scene/Camera.ts";
+import { projectionFromIntrinsics } from "../packages/core/src/scene/projection.ts";
 import { positionHit } from "./positionHit.ts";
 import type { DrawHandle } from "../packages/core/src/scene/world/types.ts";
 import type { TileGeometry } from "../packages/core/src/streaming/Tile.ts";
@@ -97,9 +98,12 @@ function cameraOver(over: Float64Array): SnapCamera {
     direction: Float64Array.from([-1, 0, 0]),
     up: Float64Array.from([0, 0, 1]),
     right: Float64Array.from([0, 1, 0]),
-    fovy: 2 * Math.atan(0.5),
-    near: 0.1,
-    ...centeredIntrinsics(2 * Math.atan(0.5), 1000, 500),
+    projection: projectionFromIntrinsics(
+      centeredIntrinsics(2 * Math.atan(0.5), 1000, 500),
+      0.1,
+    ),
+    width: 1000,
+    height: 500,
   };
 }
 
@@ -288,7 +292,7 @@ describe("ExactSnapService: no design answer (Review Focus 4)", () => {
     const hitPoint = placement.displayed(design);
     const camera = cameraOver(hitPoint);
     const at = new Float64Array(2);
-    projectToPixel(camera, camera.fovy, 1000, 500, hitPoint, at);
+    projectToPixel(camera, hitPoint, at);
     const found: SnapResult = {
       snapPoint: Float64Array.from(hitPoint),
       hitPoint,

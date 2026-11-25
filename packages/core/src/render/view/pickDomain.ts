@@ -10,6 +10,12 @@
 // The pass is the world's cull and a bundle (`World.pickBundle`) over a view
 // block made for the window: the view's block as last written, with the
 // planes of the window's frustum and the window itself (`writePickBlock`).
+import {
+  type CameraLens,
+  lensPlanes,
+  lensWindow,
+  newLens,
+} from "../../scene/projection.ts";
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { Camera } from "../../scene/Camera.ts";
 import {
@@ -119,35 +125,25 @@ export function pickDomainResources(engine: PickEngine): PickDomainResources {
 /**
  * The planes of the frustum of a window of the view, inward normals and
  * camera-relative (as `Camera.frustumPlanes`: left, right, bottom, top, near),
- * for the cull: `x0` to `x1` and `y0` to `y1` in NDC, `tanX` and `tanY` the
- * tangents of the view's half angles.
+ * for the cull: `x0` to `x1` and `y0` to `y1` in the view's NDC, through the
+ * view's projection (`lens`, any matrix: the window's side planes are
+ * offset where its edge rays start, as an orthographic's are).
  */
 export function windowPlanes(
   out: Float32Array | Float64Array,
-  camera: Pick<Camera, "direction" | "right" | "up" | "near">,
-  tanX: number,
-  tanY: number,
-  [x0, x1, y0, y1]: readonly [number, number, number, number],
+  camera: Pick<Camera, "direction" | "right" | "up">,
+  lens: CameraLens,
+  window: readonly [number, number, number, number],
 ): void {
-  const d = camera.direction;
-  const r = camera.right;
-  const u = camera.up;
-  for (let k = 0; k < 3; k++) {
-    out[k] = r[k]! - x0 * tanX * d[k]!;
-    out[4 + k] = -r[k]! + x1 * tanX * d[k]!;
-    out[8 + k] = u[k]! - y0 * tanY * d[k]!;
-    out[12 + k] = -u[k]! + y1 * tanY * d[k]!;
-    out[16 + k] = d[k]!;
-  }
-  out[3] = out[7] = out[11] = out[15] = 0;
-  out[19] = -camera.near;
-  for (let i = 0; i < 16; i += 4) {
-    const length = Math.hypot(out[i]!, out[i + 1]!, out[i + 2]!);
-    out[i] = out[i]! / length;
-    out[i + 1] = out[i + 1]! / length;
-    out[i + 2] = out[i + 2]! / length;
-  }
+  lensPlanes(
+    lensWindow(lens, window, scratchWindow),
+    camera.direction,
+    camera.up,
+    camera.right,
+    out,
+  );
 }
+const scratchWindow = newLens();
 
 /**
  * Encodes the pick variant for the pixel (`x`, `y`) of the view's frame, and
@@ -184,15 +180,14 @@ export function encodeDomainPick(
   const hx = PICK_SIZE / width;
   const hy = PICK_SIZE / height;
   const camera = engine.bodyCamera(view);
-  // The planes' rays leave from the principal point (`Camera.lens`); the
-  // window itself stays in the view's NDC, as the pass's clip space is.
-  const { tanX, tanY, shiftX, shiftY } = camera.lens(width / height);
+  // The window in the view's NDC, as the pass's clip space is, through the
+  // view's projection (`Camera.lens`).
   const planes = new Float32Array(20);
-  windowPlanes(planes, camera, tanX, tanY, [
-    cx - hx - shiftX,
-    cx + hx - shiftX,
-    cy - hy - shiftY,
-    cy + hy - shiftY,
+  windowPlanes(planes, camera, camera.lens(width / height), [
+    cx - hx,
+    cx + hx,
+    cy - hy,
+    cy + hy,
   ]);
   const { stops, through } = terrain;
   const block = frame.block.slice();

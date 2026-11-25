@@ -137,13 +137,17 @@ CapOut fs(float4 frag : SV_Position) {
   uint4 head = asuint(clipRow(0u));
   uint count = min(head.w, CAP_MAX_FACES);
   uint sets = min(head.x, MAX_CLIP_SETS);
-  // The pixel's ray, as `drawnPosition` rebuilds a point: the point at view depth t
-  // is t times this (its view-axis part is 1).
+  // The pixel's ray through the view's projection, as `drawnPosition` rebuilds a
+  // point: the point at view depth t is `start + t * ray` (the ray's view-axis
+  // part is 1; `start` is 0 through one eye point).
   float2 ndc = frag.xy * view.viewport.zw * float2(2.0, -2.0) + float2(-1.0, 1.0);
-  float3 right = view.viewProj[0].xyz;
-  float3 up = view.viewProj[1].xyz;
-  float3 ray = right * (ndc.x / dot(right, right)) + up * (ndc.y / dot(up, up)) +
-               view.viewProj[3].xyz;
+  float3 right = view.viewRotation[0].xyz;
+  float3 up = view.viewRotation[1].xyz;
+  float3 forward = -view.viewRotation[2].xyz;
+  float3 start = right * (ndc.x * view.lensOrigins.x + view.lensOrigins.z) +
+                 up * (ndc.y * view.lensOrigins.y + view.lensOrigins.w);
+  float3 ray = forward + right * ((ndc.x - view.lensRays.z) * view.lensRays.x) +
+               up * ((ndc.y - view.lensRays.w) * view.lensRays.y);
   float best = 1e30;
   uint face = 0u;
   for (uint k = 0u; k < CAP_MAX_FACES; k++) {
@@ -156,12 +160,13 @@ CapOut fs(float4 frag : SV_Position) {
     if (bit < 0.5 || along <= 1e-6) {
       continue;
     }
-    // The camera is on the plane's negative side: the ray crosses it at t > 0.
-    float t = -plane.w / along;
-    if (t <= 0.0 || t >= best) {
+    // The ray's start is on the plane's negative side: the ray crosses it at
+    // t past the near plane.
+    float t = -(plane.w + dot(plane.xyz, start)) / along;
+    if (t <= view.near || t >= best) {
       continue;
     }
-    float3 p = ray * t;
+    float3 p = start + ray * t;
     uint own = asuint(clipRow(head.z + 3u * k + 1u).w);
     // The face is where its set keeps just past it and not just before it, and
     // every other set keeps the point.
@@ -191,14 +196,14 @@ CapOut fs(float4 frag : SV_Position) {
   float4 plane = clipRow(head.z + 3u * face);
   float4 origin = clipRow(head.z + 3u * face + 1u);
   float4 along = clipRow(head.z + 3u * face + 2u);
-  float3 p = ray * best;
+  float3 p = start + ray * best;
   float3 u = along.xyz;
   float3 v = cross(plane.xyz, u);
   float2 on = float2(dot(p - origin.xyz, u), dot(p - origin.xyz, v));
   // A pixel in meters on the plane: the view's at this depth, stretched where the
   // plane is oblique to the ray.
   float stretch = max(abs(dot(plane.xyz, ray)) / length(ray), 0.2);
-  float pixel = 2.0 * best * view.viewport.w / length(up) / stretch;
+  float pixel = 2.0 * (view.lensOrigins.y + view.lensRays.y * best) * view.viewport.w / stretch;
   float spacing = max(hatch.x, 1e-3);
   float angle = hatch.z;
   float h = (on.x * cos(angle) + on.y * sin(angle)) / spacing;
@@ -208,6 +213,6 @@ CapOut fs(float4 frag : SV_Position) {
   o.color = float4(0.0);
   o.featureId = uint2(0u, 0u);
   o.display = float4(rgb * look.a, look.a);
-  o.depth = view.near / best;
+  o.depth = lensDepth(view.depthMap, best);
   return o;
 }

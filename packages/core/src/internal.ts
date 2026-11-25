@@ -52,7 +52,15 @@ export { projectToPixel } from "./scene/Camera.ts";
  * @internal Tagged where they're declared: library declarations strip them,
  * and this re-export with them (crs uses them in code only).
  */
-export { isCentered, projectThrough } from "./scene/Camera.ts";
+export { projectThroughMatrix } from "./scene/Camera.ts";
+export {
+  lensDepth,
+  lensOf,
+  lensProject,
+  lensStart,
+  pixelSizeAt,
+} from "./scene/projection.ts";
+export type { CameraLens } from "./scene/projection.ts";
 export { routeMap } from "./scene/curvilinearBounds.ts";
 export type {
   CurvilinearTerm,

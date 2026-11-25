@@ -1,16 +1,17 @@
 // The nearest and farthest surface a view shows, along its axis (the
 // shadow cascades fit their splits to it: Lauritzen, Salvi and Lefohn
-// 2011, sample distribution shadow maps, the splits' part). Reverse-Z,
-// infinite far: a sample's distance along the view is near / depth; depth
-// 0 is the sky (left out). One sample a pixel (the first), the dispatch's
+// 2011, sample distribution shadow maps, the splits' part). A sample's
+// distance along the view is through the view's projection, whatever
+// matrix it is (`depthMap`, common.slang `lensDistance`: near / depth for a
+// perspective with an infinite far plane); depth 0 is the sky (left out). One sample a pixel (the first), the dispatch's
 // threads striding over the image; the result as order-preserving bits of
 // positive floats.
 
 struct RangeParams {
-  float near;
+  float4 depthMap; // the projection's depth and w terms: zz, zw, wz, ww
   uint width;
   uint height;
-  uint pad;
+  uint2 pad;
 };
 
 [[vk::binding(0, 0)]] DepthTexture2DMS depth;
@@ -48,7 +49,8 @@ void main(uint3 id : SV_DispatchThreadID, uint local : SV_GroupIndex) {
       }
       float d = depth.Load(int2(x, y), 0);
       if (d > 0.0) {
-        float distance = params.near / d;
+        float4 m = params.depthMap;
+        float distance = (m.y - d * m.w) / (m.x - d * m.z);
         lo = min(lo, distance);
         hi = max(hi, distance);
       }

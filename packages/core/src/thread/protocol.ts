@@ -92,7 +92,7 @@ const TABLE: Record<string, EntryTable> = {
       BrepForm BrepGeometry BrepGeometryOptions BrepMesh BrepProblem BrepUse
       BudgetedOptions BulkOptions BulkProgress CameraDistortion
       CameraDistortionModel CameraExposure CameraIntrinsics CameraPose
-      CameraRecord CameraRecordPose
+      CameraProjection CameraRecord CameraRecordPose ProjectionExtents
       CapBias CapColor CapDrawOptions CapDraws CapFace CapHatch CapPlacement
       EmbeddingSpace EmbeddingTable Embeddings Identified Identity
       IdentityDeclaration Labels PickBasis StableId StableKey
@@ -185,6 +185,8 @@ const TABLE: Record<string, EntryTable> = {
       TICK_REASONS TerrainRegionError TilesetBodyError UNITLESS_EXPOSURE
       UNITLESS_SKY DEFAULT_TAXONOMY canonicalSource parseStableId stableIdOf stableIdToHex
       UNITLESS_SUN_ILLUMINANCE UrlTemplateImagery accuracyAlong
+      projectionFromFrustum projectionFromIntrinsics projectionFromMatrix
+      projectionFromOrthographic projectionWithPlanes
       bend brepGeometry bump cameraGlare cameraObserver
       capPlanes cartographic clipFilter clipSetDistance
       clipSetKeeps clipSetsOf collectFullDetailContents compileVectorStyle
@@ -440,17 +442,17 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
     },
     Camera: {
       snapshot: `
-        version
+        far givenProjection version
       `,
       mutation: `
         copyFrom direction fov lookAt lookAtInFrame near orient position
-        right rotateAroundCenter setIntrinsics up
+        right rotateAroundCenter setIntrinsics setProjection up
       `,
       event: `
         watch
       `,
       "sync-read": `
-        fovy frustumPlanes intrinsics projection rayDirection record
+        fovy frustumPlanes intrinsics projection ray rayDirection record
         viewRotation
       `,
       "cannot-cross": `

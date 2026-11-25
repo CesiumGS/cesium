@@ -2,10 +2,10 @@
 // (scripts/slangBuild.mjs). Do not edit: change the .slang and regenerate.
 struct RangeParams_std140_0
 {
-    @align(16) near_0 : f32,
-    @align(4) width_0 : u32,
-    @align(8) height_0 : u32,
-    @align(4) pad_0 : u32,
+    @align(16) depthMap_0 : vec4<f32>,
+    @align(16) width_0 : u32,
+    @align(4) height_0 : u32,
+    @align(8) pad_0 : vec2<u32>,
 };
 
 @binding(1) @group(0) var<uniform> params_0 : RangeParams_std140_0;
@@ -74,7 +74,7 @@ fn main(@builtin(global_invocation_id) id_0 : vec3<u32>, @builtin(local_invocati
             var d_0 : f32 = (textureLoad((depth_0), (vec2<i32>(i32(x_0), i32(y_0))), (i32(0))));
             if((d_0 > 0.0f))
             {
-                var distance_0 : f32 = params_0.near_0 / d_0;
+                var distance_0 : f32 = (params_0.depthMap_0.y - d_0 * params_0.depthMap_0.w) / (params_0.depthMap_0.x - d_0 * params_0.depthMap_0.z);
                 var _S4 : f32 = max(hi_1, distance_0);
                 lo_1 = min(lo_1, distance_0);
                 hi_1 = _S4;

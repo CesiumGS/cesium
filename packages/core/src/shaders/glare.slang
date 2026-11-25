@@ -98,7 +98,12 @@ struct GlareFrame {
 [[vk::binding(5, 0)]] RWStructuredBuffer<GlareSource> sources;
 
 // Where a direction falls on the view, pixels, and whether in front of it.
+// A direction projects to a point only through one eye point: with
+// parallel rays (an orthographic view's slopes are 0) it is off the view.
 float2 toPixel(float3 d, float z) {
+  if (!(frame.tanY > 0.0)) {
+    return float2(-1.0e30);
+  }
   float2 ndc = float2(dot(d, frame.right) / (z * frame.tanX), dot(d, frame.up) / (z * frame.tanY)) + frame.shift;
   return float2((ndc.x * 0.5 + 0.5) * frame.size.x, (0.5 - ndc.y * 0.5) * frame.size.y);
 }

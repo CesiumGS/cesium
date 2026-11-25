@@ -177,22 +177,48 @@ function pointsAhead(camera: Camera): Float64Array[] {
   return points;
 }
 
+/**
+ * A pinhole record's intrinsics, read from its projection matrix
+ * (`projectionFromIntrinsics`'s inverse; w is −z, so the matrix isn't scaled).
+ */
+function pinholeOf(record: CameraRecord): CameraIntrinsics {
+  const m = record.projection.matrix;
+  const { width, height } = record;
+  return {
+    width,
+    height,
+    fx: (m[0]! * width) / 2,
+    fy: (m[5]! * height) / 2,
+    cx: ((1 - m[8]!) * width) / 2,
+    cy: ((m[9]! + 1) * height) / 2,
+  };
+}
+
 describe("a centered record", () => {
-  it("leaves the projection, the culling planes and the rays exactly as they were", () => {
+  it("leaves the projection and the culling planes exactly as they were, and the rays and widened planes to a bit", () => {
     const camera = above();
     camera.fov = 1.1;
     for (const aspect of [WIDTH / HEIGHT, 0.75, 1]) {
       expect(camera.projection(m4.mat4(), aspect)).toEqual(
         today.projection(camera, aspect),
       );
-      for (const widen of [1, 1.5]) {
-        expect(
-          camera.frustumPlanes(new Float64Array(20), aspect, widen),
-        ).toEqual(today.frustumPlanes(camera, aspect, widen));
+      expect(camera.frustumPlanes(new Float64Array(20), aspect)).toEqual(
+        today.frustumPlanes(camera, aspect, 1),
+      );
+      // Widened (prefetch), the edges move about the view's center (CS-1117):
+      // centered, the same planes to the last bit.
+      const wide = camera.frustumPlanes(new Float64Array(20), aspect, 1.5);
+      const widened = today.frustumPlanes(camera, aspect, 1.5);
+      for (let i = 0; i < 20; i++) {
+        expect(Math.abs(wide[i]! - widened[i]!)).toBeLessThanOrEqual(1e-15);
       }
-      expect(
-        camera.rayDirection(0.3, -0.8, aspect, new Float64Array(3)),
-      ).toEqual(today.rayDirection(camera, 0.3, -0.8, aspect));
+      // The rays come from the projection's lens now (CS-1117): its
+      // tangent across is formed before the ray, a last-bit difference.
+      const ray = camera.rayDirection(0.3, -0.8, aspect, new Float64Array(3));
+      const before = today.rayDirection(camera, 0.3, -0.8, aspect);
+      for (let i = 0; i < 3; i++) {
+        expect(Math.abs(ray[i]! - before[i]!)).toBeLessThanOrEqual(1e-15);
+      }
     }
   });
 
@@ -225,16 +251,16 @@ describe("a centered record", () => {
     const camera = above();
     camera.fov = 0.9;
     const record = camera.record(WIDTH, HEIGHT, ROOT, 12.5);
-    expect(record.cx).toBe(WIDTH / 2);
-    expect(record.cy).toBe(HEIGHT / 2);
-    expect(record.fx).toBeCloseTo(record.fy, 12);
+    expect(pinholeOf(record).cx).toBe(WIDTH / 2);
+    expect(pinholeOf(record).cy).toBe(HEIGHT / 2);
+    expect(pinholeOf(record).fx).toBeCloseTo(pinholeOf(record).fy, 12);
     expect(record.distortion).toEqual({ model: "none", coefficients: [] });
     expect(record.pose.referenceFrame).toBe(ROOT);
     expect(record.pose.seconds).toBe(12.5);
     expect(Array.from(record.pose.position)).toEqual(
       Array.from(camera.position),
     );
-    const applied = new Camera().setIntrinsics(record);
+    const applied = new Camera().setIntrinsics(pinholeOf(record));
     const got = applied.projection(m4.mat4(), WIDTH / HEIGHT);
     const want = today.projection(camera, WIDTH / HEIGHT);
     for (let i = 0; i < 16; i++) {
@@ -292,7 +318,7 @@ describe("an off-center record", () => {
     const camera = above().setIntrinsics(OFF_CENTER);
     const record = camera.record(2 * WIDTH, 2 * HEIGHT, ROOT, 0);
     for (const key of ["fx", "fy", "cx", "cy"] as const) {
-      expect(record[key]).toBeCloseTo(2 * OFF_CENTER[key], 10);
+      expect(pinholeOf(record)[key]).toBeCloseTo(2 * OFF_CENTER[key], 10);
     }
     const out = new Float64Array(2);
     for (const point of pointsAhead(camera)) {
@@ -538,8 +564,8 @@ describe("views and picks", () => {
     }
     const pick = (await point)!;
     const record = pick.camera;
-    expect(record.cx).toBeCloseTo(OFF_CENTER.cx, 10);
-    expect(record.cy).toBeCloseTo(OFF_CENTER.cy, 10);
+    expect(pinholeOf(record).cx).toBeCloseTo(OFF_CENTER.cx, 10);
+    expect(pinholeOf(record).cy).toBeCloseTo(OFF_CENTER.cy, 10);
     expect(record.pose.referenceFrame).toBe(pick.root);
     expect(record.pose.seconds).toBe(pick.seconds);
     expect(record.distortion.model).toBe("none");
@@ -549,7 +575,7 @@ describe("views and picks", () => {
     // through the record it came with (on the default rig, render space and
     // the body anchor's coordinates are the same).
     const own = (await position)!;
-    expect(own.camera.cx).toBeCloseTo(OFF_CENTER.cx, 10);
+    expect(pinholeOf(own.camera).cx).toBeCloseTo(OFF_CENTER.cx, 10);
     expect(own.camera.pose.referenceFrame).toBe(earth);
     for (const [p, r] of [
       [pick.position, record],
@@ -575,8 +601,8 @@ describe("views and picks", () => {
       await settle();
     }
     const record = (await result)!.camera;
-    expect(record.cx).toBe(WIDTH / 2);
-    expect(record.cy).toBe(HEIGHT / 2);
+    expect(pinholeOf(record).cx).toBe(WIDTH / 2);
+    expect(pinholeOf(record).cy).toBe(HEIGHT / 2);
     expect(record.width).toBe(WIDTH);
     expect(record).toEqual((await point)!.camera);
   });

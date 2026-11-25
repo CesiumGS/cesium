@@ -250,6 +250,15 @@ export {
   type CameraRecord,
   type CameraRecordPose,
 } from "./scene/Camera.ts";
+export {
+  projectionFromFrustum,
+  projectionFromIntrinsics,
+  projectionFromMatrix,
+  projectionFromOrthographic,
+  projectionWithPlanes,
+  type CameraProjection,
+  type ProjectionExtents,
+} from "./scene/projection.ts";
 export { OrbitController } from "./scene/OrbitController.ts";
 export {
   InspectController,

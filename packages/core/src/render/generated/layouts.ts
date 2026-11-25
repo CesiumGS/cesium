@@ -4,7 +4,7 @@
 
 /** `View` as `view` holds it: byte offsets. */
 export const ViewLayout = {
-  size: 2992,
+  size: 3040,
   align: 16,
   viewProj: 0,
   viewRotation: 64,
@@ -29,7 +29,10 @@ export const ViewLayout = {
   moonLight: 384,
   time: 400,
   transition: 416,
-  anchors: 432,
+  lensRays: 432,
+  lensOrigins: 448,
+  depthMap: 464,
+  anchors: 480,
 } as const;
 
 /** `DrawRecord` as `records` holds it: byte offsets. */

@@ -2,10 +2,11 @@
 id: CS-1117
 title: The camera record carries a general projective transform, and the engine derives level of detail, culling, picking and depth from it
 kind: work
-state: planned
+state: done
 created: 2026-11-23
 project: CS-191
 needs: [CS-1122]
+claimed_by: orch-11-CS-1117
 ---
 
 > **Committed by the owner (2026-11-23), through CS-1122 A, for alpha.1.** It replaces CS-1111's projection kind. Generic: a host's orthographic CAD views, off-axis views and tiled captures are all one projective matrix.

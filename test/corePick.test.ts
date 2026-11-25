@@ -224,8 +224,12 @@ describe("View.pickPoint", () => {
     expect(Array.from(pick.pose.direction)).toEqual(
       Array.from(view.camera.direction),
     );
-    expect(pick.pose.fovy).toBe(fovy);
-    expect(pick.pose.near).toBe(view.camera.near);
+    // The projection it drew with: the record's, at the view's size.
+    expect(pick.pose.projection).toBe(pick.camera.projection);
+    expect(pick.pose.projection.near).toBe(view.camera.near);
+    expect(Array.from(pick.pose.projection.matrix)).toEqual(
+      Array.from(view.camera.projection(new Float64Array(16), WIDTH / HEIGHT)),
+    );
     expect(pick.pose.width).toBe(WIDTH);
     expect(pick.pose.height).toBe(HEIGHT);
   });

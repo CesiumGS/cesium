@@ -11,7 +11,7 @@ import {
   viewBlockBytes,
   VIEW_STRIDE,
 } from "../layout.ts";
-import { newLens } from "../../scene/Camera.ts";
+import { newLens } from "../../scene/projection.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import { AO_MAX_PIXELS } from "../../scene/RenderContext.ts";
 import type { View } from "../../scene/View.ts";
@@ -59,7 +59,7 @@ export interface ShadowBlockEngine extends Pick<
 const scratchCaptureAnchor = new Float64Array(16);
 const scratchCaptureOrigin = v3.vec3();
 const scratchCaptureAxes = [v3.vec3(), v3.vec3(), v3.vec3()] as const;
-const scratchAo = new Float32Array(20);
+const scratchAo = new Float32Array(28);
 const scratchLens = newLens();
 
 const scratchCapture = m4.mat4();
@@ -230,7 +230,8 @@ export function writeViewShadows(
   frame.ambient =
     view.ambientOcclusion && frame.width * frame.height <= AO_MAX_PIXELS;
   if (frame.ambient) {
-    const { tanX, tanY, shiftX, shiftY } = camera.lens(aspect, scratchLens);
+    const lens = camera.lens(aspect, scratchLens);
+    const { tanX, tanY, shiftX, shiftY } = lens;
     const a = scratchAo;
     a.set(camera.right, 0);
     a[3] = tanX;
@@ -242,9 +243,18 @@ export function writeViewShadows(
     a[13] = frame.height;
     a[14] = view.ambientOcclusionRadius;
     a[15] = Math.max(32, 0.15 * frame.height);
-    // The principal point (ao.slang `shift`).
+    // The rays' slopes' center (ao.slang `shift`), where they start
+    // (`origins`) and the projection's depth (`depthMap`).
     a[16] = shiftX;
     a[17] = shiftY;
+    a[20] = lens.spanX;
+    a[21] = lens.spanY;
+    a[22] = lens.offsetX;
+    a[23] = lens.offsetY;
+    a[24] = lens.zz;
+    a[25] = lens.zw;
+    a[26] = lens.wz;
+    a[27] = lens.ww;
     engine.ctx.device.queue.writeBuffer(frame.aoParams, 0, a);
   }
   writeShadows(

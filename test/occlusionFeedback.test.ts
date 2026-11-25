@@ -849,6 +849,7 @@ describe("what may block", () => {
       direction: Float64Array.of(0, 1, 0),
       near: 1,
       fovy: () => 1,
+      lens: () => new Camera().lens(64 / 48),
     };
     const engine = {
       occlusionFeedback: opts.engine ?? "on",

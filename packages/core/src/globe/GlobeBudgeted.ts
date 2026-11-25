@@ -145,7 +145,9 @@ export class GlobeBudgetedSelection extends BudgetedSelection {
     rootGeometricError: number,
     view: SelectionView,
   ): SelectionResult {
-    this.passDensity = this.fog ? fogDensity(view) : 0;
+    // No fog where the view's rays don't meet at one eye point (an
+    // orthographic's): it thickens with distance from that point.
+    this.passDensity = this.fog && !view.noEyePoint ? fogDensity(view) : 0;
     this.expandUntil = performance.now() + EXPAND_MS;
     this.metadataWanted.clear();
     const result = super.select(root, rootGeometricError, view);

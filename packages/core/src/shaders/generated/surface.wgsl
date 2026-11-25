@@ -86,6 +86,9 @@ struct View_std140_0
     @align(16) moonLight_0 : vec4<f32>,
     @align(16) time_0 : vec4<f32>,
     @align(16) transition_0 : vec4<f32>,
+    @align(16) lensRays_0 : vec4<f32>,
+    @align(16) lensOrigins_0 : vec4<f32>,
+    @align(16) depthMap_0 : vec4<f32>,
     @align(16) anchors_0 : _Array_std140_AnchorEye32_0,
 };
 
@@ -281,19 +284,31 @@ fn clipRow_0( row_0 : u32) -> vec4<f32>
     return clipTable_0[min(row_0, u32(4095))];
 }
 
+fn lensDistance_0( depthMap_1 : vec4<f32>,  depth_0 : f32) -> f32
+{
+    return (depthMap_1.y - depth_0 * depthMap_1.w) / (depthMap_1.x - depth_0 * depthMap_1.z);
+}
+
+fn lensPoint_0( rays_0 : vec4<f32>,  origins_0 : vec4<f32>,  ndc_0 : vec2<f32>,  s_0 : f32) -> vec3<f32>
+{
+    var _S2 : f32 = ndc_0.x;
+    var _S3 : f32 = ndc_0.y;
+    return vec3<f32>(_S2 * origins_0.x + origins_0.z + (_S2 - rays_0.z) * rays_0.x * s_0, _S3 * origins_0.y + origins_0.w + (_S3 - rays_0.w) * rays_0.y * s_0, s_0);
+}
+
 fn clipVertex_0( first_0 : u32,  i_0 : u32) -> vec2<f32>
 {
     var v_0 : vec4<f32> = clipRow_0(first_0 + ((i_0 >> (u32(1)))));
-    var _S2 : vec2<f32>;
+    var _S4 : vec2<f32>;
     if(((i_0 & (u32(1)))) == u32(0))
     {
-        _S2 = v_0.xy;
+        _S4 = v_0.xy;
     }
     else
     {
-        _S2 = v_0.zw;
+        _S4 = v_0.zw;
     }
-    return _S2;
+    return _S4;
 }
 
 fn insideClipShape_0( at_0 : u32,  p_0 : vec3<f32>) -> bool
@@ -301,8 +316,8 @@ fn insideClipShape_0( at_0 : u32,  p_0 : vec3<f32>) -> bool
     var head_0 : vec4<u32> = (bitcast<vec4<u32>>((clipRow_0(at_0))));
     var a_0 : vec4<f32> = clipRow_0(at_0 + u32(1));
     var ua_0 : f32 = dot(a_0.xyz, p_0) + a_0.w;
-    var _S3 : u32 = head_0.x;
-    if(_S3 == u32(0))
+    var _S5 : u32 = head_0.x;
+    if(_S5 == u32(0))
     {
         return (ua_0 <= 0.0f);
     }
@@ -310,7 +325,7 @@ fn insideClipShape_0( at_0 : u32,  p_0 : vec3<f32>) -> bool
     var c_0 : vec4<f32> = clipRow_0(at_0 + u32(3));
     var ub_0 : f32 = dot(b_0.xyz, p_0) + b_0.w;
     var uc_0 : f32 = dot(c_0.xyz, p_0) + c_0.w;
-    if(_S3 == u32(1))
+    if(_S5 == u32(1))
     {
         return ((max(abs(ua_0), max(abs(ub_0), abs(uc_0)))) <= 1.0f);
     }
@@ -328,7 +343,7 @@ fn insideClipShape_0( at_0 : u32,  p_0 : vec3<f32>) -> bool
     {
         return false;
     }
-    var _S4 : u32 = min(head_0.z, u32(128));
+    var _S6 : u32 = min(head_0.z, u32(128));
     inside_0 = false;
     var i_1 : u32 = u32(0);
     loop
@@ -340,30 +355,30 @@ fn insideClipShape_0( at_0 : u32,  p_0 : vec3<f32>) -> bool
         {
             break;
         }
-        if((i_1 >= _S4))
+        if((i_1 >= _S6))
         {
             break;
         }
-        var _S5 : u32 = at_0 + u32(5);
-        var s_0 : vec2<f32> = clipVertex_0(_S5, i_1);
-        var _S6 : u32 = i_1 + u32(1);
-        var _S7 : u32;
-        if(_S6 == _S4)
+        var _S7 : u32 = at_0 + u32(5);
+        var s_1 : vec2<f32> = clipVertex_0(_S7, i_1);
+        var _S8 : u32 = i_1 + u32(1);
+        var _S9 : u32;
+        if(_S8 == _S6)
         {
-            _S7 = u32(0);
+            _S9 = u32(0);
         }
         else
         {
-            _S7 = _S6;
+            _S9 = _S8;
         }
-        var e_0 : vec2<f32> = clipVertex_0(_S5, _S7);
-        var _S8 : f32 = s_0.y;
-        var _S9 : f32 = e_0.y;
-        if((_S8 > ub_0) != (_S9 > ub_0))
+        var e_0 : vec2<f32> = clipVertex_0(_S7, _S9);
+        var _S10 : f32 = s_1.y;
+        var _S11 : f32 = e_0.y;
+        if((_S10 > ub_0) != (_S11 > ub_0))
         {
-            var _S10 : f32 = s_0.x;
+            var _S12 : f32 = s_1.x;
             var inside_1 : bool;
-            if((ua_0 < (_S10 + (ub_0 - _S8) * (e_0.x - _S10) / (_S9 - _S8))))
+            if((ua_0 < (_S12 + (ub_0 - _S10) * (e_0.x - _S12) / (_S11 - _S10))))
             {
                 inside_1 = !inside_0;
             }
@@ -373,7 +388,7 @@ fn insideClipShape_0( at_0 : u32,  p_0 : vec3<f32>) -> bool
             }
             inside_0 = inside_1;
         }
-        i_1 = _S6;
+        i_1 = _S8;
     }
     return inside_0;
 }
@@ -383,7 +398,7 @@ fn clipDither_0( position_0 : vec2<f32>) -> f32
     return fract(52.982917785644531f * fract(dot(floor(position_0), vec2<f32>(0.067110560834407806f, 0.0058371499180793762f))));
 }
 
-fn _S11() -> vec4<f32>
+fn _S13() -> vec4<f32>
 {
     return vec4<f32>(1.0f, 1.0f, 1.0f, 0.0f);
 }
@@ -394,25 +409,25 @@ fn clipShapeDistance_0( at_1 : u32,  p_1 : vec3<f32>) -> f32
 {
     var head_1 : vec4<u32> = (bitcast<vec4<u32>>((clipRow_0(at_1))));
     var a_1 : vec4<f32> = clipRow_0(at_1 + u32(1));
-    var _S12 : vec3<f32> = a_1.xyz;
-    var ua_1 : f32 = dot(_S12, p_1) + a_1.w;
-    var _S13 : u32 = head_1.x;
-    if(_S13 == u32(0))
+    var _S14 : vec3<f32> = a_1.xyz;
+    var ua_1 : f32 = dot(_S14, p_1) + a_1.w;
+    var _S15 : u32 = head_1.x;
+    if(_S15 == u32(0))
     {
         return ua_1;
     }
     var b_1 : vec4<f32> = clipRow_0(at_1 + u32(2));
     var c_1 : vec4<f32> = clipRow_0(at_1 + u32(3));
-    var _S14 : vec3<f32> = b_1.xyz;
-    var ub_1 : f32 = dot(_S14, p_1) + b_1.w;
-    var _S15 : vec3<f32> = c_1.xyz;
-    var uc_1 : f32 = dot(_S15, p_1) + c_1.w;
-    if(_S13 == u32(1))
+    var _S16 : vec3<f32> = b_1.xyz;
+    var ub_1 : f32 = dot(_S16, p_1) + b_1.w;
+    var _S17 : vec3<f32> = c_1.xyz;
+    var uc_1 : f32 = dot(_S17, p_1) + c_1.w;
+    if(_S15 == u32(1))
     {
-        return max((abs(ua_1) - 1.0f) / length(_S12), max((abs(ub_1) - 1.0f) / length(_S14), (abs(uc_1) - 1.0f) / length(_S15)));
+        return max((abs(ua_1) - 1.0f) / length(_S14), max((abs(ub_1) - 1.0f) / length(_S16), (abs(uc_1) - 1.0f) / length(_S17)));
     }
     var zRange_1 : vec2<f32> = clipRow_0(at_1 + u32(4)).xy;
-    var _S16 : u32 = min(head_1.z, u32(128));
+    var _S18 : u32 = min(head_1.z, u32(128));
     var nearest_0 : f32 = 3.39999995214436425e+38f;
     var inside_2 : bool = false;
     var i_2 : u32 = u32(0);
@@ -425,33 +440,33 @@ fn clipShapeDistance_0( at_1 : u32,  p_1 : vec3<f32>) -> f32
         {
             break;
         }
-        if((i_2 >= _S16))
+        if((i_2 >= _S18))
         {
             break;
         }
-        var _S17 : u32 = at_1 + u32(5);
-        var s_1 : vec2<f32> = clipVertex_0(_S17, i_2);
-        var _S18 : u32 = i_2 + u32(1);
-        var _S19 : u32;
-        if(_S18 == _S16)
+        var _S19 : u32 = at_1 + u32(5);
+        var s_2 : vec2<f32> = clipVertex_0(_S19, i_2);
+        var _S20 : u32 = i_2 + u32(1);
+        var _S21 : u32;
+        if(_S20 == _S18)
         {
-            _S19 = u32(0);
+            _S21 = u32(0);
         }
         else
         {
-            _S19 = _S18;
+            _S21 = _S20;
         }
-        var e_1 : vec2<f32> = clipVertex_0(_S17, _S19);
-        var edge_0 : vec2<f32> = e_1 - s_1;
-        var toPoint_0 : vec2<f32> = vec2<f32>(ua_1, ub_1) - s_1;
-        var _S20 : f32 = min(nearest_0, length(toPoint_0 - edge_0 * vec2<f32>(clamp(dot(toPoint_0, edge_0) / max(dot(edge_0, edge_0), 9.99999968265522539e-21f), 0.0f, 1.0f))));
-        var _S21 : f32 = s_1.y;
-        var _S22 : f32 = e_1.y;
-        if((_S21 > ub_1) != (_S22 > ub_1))
+        var e_1 : vec2<f32> = clipVertex_0(_S19, _S21);
+        var edge_0 : vec2<f32> = e_1 - s_2;
+        var toPoint_0 : vec2<f32> = vec2<f32>(ua_1, ub_1) - s_2;
+        var _S22 : f32 = min(nearest_0, length(toPoint_0 - edge_0 * vec2<f32>(clamp(dot(toPoint_0, edge_0) / max(dot(edge_0, edge_0), 9.99999968265522539e-21f), 0.0f, 1.0f))));
+        var _S23 : f32 = s_2.y;
+        var _S24 : f32 = e_1.y;
+        if((_S23 > ub_1) != (_S24 > ub_1))
         {
-            var _S23 : f32 = s_1.x;
+            var _S25 : f32 = s_2.x;
             var inside_3 : bool;
-            if((ua_1 < (_S23 + (ub_1 - _S21) * (e_1.x - _S23) / (_S22 - _S21))))
+            if((ua_1 < (_S25 + (ub_1 - _S23) * (e_1.x - _S25) / (_S24 - _S23))))
             {
                 inside_3 = !inside_2;
             }
@@ -461,8 +476,8 @@ fn clipShapeDistance_0( at_1 : u32,  p_1 : vec3<f32>) -> f32
             }
             inside_2 = inside_3;
         }
-        nearest_0 = _S20;
-        i_2 = _S18;
+        nearest_0 = _S22;
+        i_2 = _S20;
     }
     if(inside_2)
     {
@@ -477,7 +492,7 @@ var<private> clipDistanceOut_0 : f32;
 
 var<private> clipFlagsOut_0 : u32;
 
-fn _S24() -> vec4<f32>
+fn _S26() -> vec4<f32>
 {
     return vec4<f32>(0.0f);
 }
@@ -534,8 +549,8 @@ fn materialTextureRef_0( m_1 : ptr<function, Material_std430_0>,  slot_1 : u32) 
 
 fn materialHasTexture_0( m_2 : ptr<function, Material_std430_0>,  slot_2 : u32) -> bool
 {
-    var _S25 : u32 = materialTextureRef_0(&((*m_2)), slot_2);
-    return _S25 != u32(65535);
+    var _S27 : u32 = materialTextureRef_0(&((*m_2)), slot_2);
+    return _S27 != u32(65535);
 }
 
 struct MaterialOutput
@@ -600,10 +615,10 @@ struct SplitPosition_0
 
 fn SplitPosition_x24init_0( hi_1 : vec3<f32>,  lo_1 : vec3<f32>) -> SplitPosition_0
 {
-    var _S26 : SplitPosition_0;
-    _S26.hi_0 = hi_1;
-    _S26.lo_0 = lo_1;
-    return _S26;
+    var _S28 : SplitPosition_0;
+    _S28.hi_0 = hi_1;
+    _S28.lo_0 = lo_1;
+    return _S28;
 }
 
 fn SplitPosition_approximate_0( this_0 : SplitPosition_0) -> vec3<f32>
@@ -636,7 +651,7 @@ struct SurfaceVaryings_0
 
 fn fragmentOf_0( in_0 : SurfaceVaryings_0,  geometric_0 : vec3<f32>,  drawn_1 : vec3<f32>) -> CesiumFragment
 {
-    var _S27 : u32 = in_0.ids_0.x;
+    var _S29 : u32 = in_0.ids_0.x;
     cesiumAnchor_0 = drawn_1;
     var f_0 : CesiumFragment;
     f_0.positionMC = in_0.positionMC_0;
@@ -645,28 +660,28 @@ fn fragmentOf_0( in_0 : SurfaceVaryings_0,  geometric_0 : vec3<f32>,  drawn_1 : 
     f_0.truePositionEC = in_0.relPosition_0;
     f_0.normal = geometric_0;
     f_0.texCoord0 = in_0.uv_1;
-    f_0.color0 = in_0.color_1 * records_0[_S27].color_0;
-    var _S28 : u32 = in_0.ids_0.y;
-    f_0.featureId = _S28;
+    f_0.color0 = in_0.color_1 * records_0[_S29].color_0;
+    var _S30 : u32 = in_0.ids_0.y;
+    f_0.featureId = _S30;
     f_0.screen = in_0.position_1.xy;
     f_0.time = view_0.time_0.x;
     f_0.instanceIndex = ((in_0.ids_0.z) & (u32(2147483647)));
-    if((((records_0[_S27].flags_0) & (u32(128)))) != u32(0))
+    if((((records_0[_S29].flags_0) & (u32(128)))) != u32(0))
     {
         f_0.instanceIndex = u32(0);
     }
-    f_0.draw = _S27;
-    f_0.directory = records_0[_S27].attributes_0;
-    var _S29 : u32;
-    if(_S28 == u32(0))
+    f_0.draw = _S29;
+    f_0.directory = records_0[_S29].attributes_0;
+    var _S31 : u32;
+    if(_S30 == u32(0))
     {
-        _S29 = u32(4294967295);
+        _S31 = u32(4294967295);
     }
     else
     {
-        _S29 = _S28 - records_0[_S27].featureId_0;
+        _S31 = _S30 - records_0[_S29].featureId_0;
     }
-    f_0.localFeature = _S29;
+    f_0.localFeature = _S31;
     f_0.named0 = in_0.named0_0;
     f_0.named1 = in_0.named1_0;
     f_0.named2 = in_0.named2_0;
@@ -687,8 +702,8 @@ fn clampIndex_0( at_2 : u32,  count_0 : u32) -> u32
 
 fn clipBoxRow_0( row_1 : u32) -> vec4<f32>
 {
-    var _S30 : vec2<u32> = vec2<u32>(arrayLength(&clipBoxes_0), 16);
-    return clipBoxes_0[clampIndex_0(row_1, _S30.x)];
+    var _S32 : vec2<u32> = vec2<u32>(arrayLength(&clipBoxes_0), 16);
+    return clipBoxes_0[clampIndex_0(row_1, _S32.x)];
 }
 
 fn SplitPosition_difference_0( this_1 : SplitPosition_0,  b_2 : SplitPosition_0) -> vec3<f32>
@@ -696,38 +711,38 @@ fn SplitPosition_difference_0( this_1 : SplitPosition_0,  b_2 : SplitPosition_0)
     return vec3<f32>(vec3<i32>(this_1.hi_0) - vec3<i32>(b_2.hi_0)) + (this_1.lo_0 - b_2.lo_0);
 }
 
-fn segmentsCross_0( a_2 : vec2<f32>,  b_3 : vec2<f32>,  q_0 : vec2<f32>,  s_2 : vec2<f32>) -> bool
+fn segmentsCross_0( a_2 : vec2<f32>,  b_3 : vec2<f32>,  q_0 : vec2<f32>,  s_3 : vec2<f32>) -> bool
 {
     var e_2 : vec2<f32> = b_3 - a_2;
-    var t_0 : vec2<f32> = s_2 - q_0;
-    var _S31 : f32 = e_2.x;
-    var _S32 : f32 = q_0.y;
-    var _S33 : f32 = a_2.y;
-    var _S34 : f32 = e_2.y;
-    var _S35 : f32 = q_0.x;
-    var _S36 : f32 = a_2.x;
-    var _S37 : f32 = t_0.x;
-    var _S38 : f32 = t_0.y;
-    var aSide_0 : bool = ((_S37 * (_S33 - _S32) - _S38 * (_S36 - _S35)) > 0.0f);
-    var bSide_0 : bool = ((_S37 * (b_3.y - _S32) - _S38 * (b_3.x - _S35)) > 0.0f);
-    var _S39 : bool;
-    if(((_S31 * (_S32 - _S33) - _S34 * (_S35 - _S36)) > 0.0f) != ((_S31 * (s_2.y - _S33) - _S34 * (s_2.x - _S36)) > 0.0f))
+    var t_0 : vec2<f32> = s_3 - q_0;
+    var _S33 : f32 = e_2.x;
+    var _S34 : f32 = q_0.y;
+    var _S35 : f32 = a_2.y;
+    var _S36 : f32 = e_2.y;
+    var _S37 : f32 = q_0.x;
+    var _S38 : f32 = a_2.x;
+    var _S39 : f32 = t_0.x;
+    var _S40 : f32 = t_0.y;
+    var aSide_0 : bool = ((_S39 * (_S35 - _S34) - _S40 * (_S38 - _S37)) > 0.0f);
+    var bSide_0 : bool = ((_S39 * (b_3.y - _S34) - _S40 * (b_3.x - _S37)) > 0.0f);
+    var _S41 : bool;
+    if(((_S33 * (_S34 - _S35) - _S36 * (_S37 - _S38)) > 0.0f) != ((_S33 * (s_3.y - _S35) - _S36 * (s_3.x - _S38)) > 0.0f))
     {
-        _S39 = aSide_0 != bSide_0;
+        _S41 = aSide_0 != bSide_0;
     }
     else
     {
-        _S39 = false;
+        _S41 = false;
     }
-    return _S39;
+    return _S41;
 }
 
 fn terrainOpacity_0( mask_0 : u32,  p_2 : vec3<f32>,  which_0 : u32) -> f32
 {
-    var _S40 : SplitPosition_0 = SplitPosition_x24init_0(view_0.cameraHi_0, view_0.cameraLo_0);
+    var _S42 : SplitPosition_0 = SplitPosition_x24init_0(view_0.cameraHi_0, view_0.cameraLo_0);
     var opacity_0 : f32 = 1.0f;
     var n_0 : u32 = u32(0);
-    var _S41 : u32 = mask_0;
+    var _S43 : u32 = mask_0;
     var budget_0 : u32 = u32(128);
     loop
     {
@@ -738,119 +753,119 @@ fn terrainOpacity_0( mask_0 : u32,  p_2 : vec3<f32>,  which_0 : u32) -> f32
         {
             break;
         }
-        if(_S41 == u32(0))
+        if(_S43 == u32(0))
         {
             break;
         }
-        var _S42 : u32 = (_S41 & ((_S41 - u32(1))));
-        var entry_0 : vec4<u32> = (bitcast<vec4<u32>>((clipBoxRow_0(firstbitlow_0(_S41)))));
-        var _S43 : f32 = (bitcast<f32>((entry_0.y)));
+        var _S44 : u32 = (_S43 & ((_S43 - u32(1))));
+        var entry_0 : vec4<u32> = (bitcast<vec4<u32>>((clipBoxRow_0(firstbitlow_0(_S43)))));
+        var _S45 : f32 = (bitcast<f32>((entry_0.y)));
         var alpha_1 : f32;
         if(which_0 == u32(2))
         {
             if((entry_0.w) != u32(0))
             {
                 n_0 = n_0 + u32(1);
-                _S41 = _S42;
+                _S43 = _S44;
                 continue;
             }
             alpha_1 = 0.0f;
         }
         else
         {
-            alpha_1 = _S43;
+            alpha_1 = _S45;
         }
-        var _S44 : bool;
+        var _S46 : bool;
         if((alpha_1 >= opacity_0))
         {
-            _S44 = true;
+            _S46 = true;
         }
         else
         {
             if(which_0 == u32(1))
             {
-                _S44 = (alpha_1 > 0.0f);
+                _S46 = (alpha_1 > 0.0f);
             }
             else
             {
-                _S44 = false;
+                _S46 = false;
             }
         }
-        if(_S44)
+        if(_S46)
         {
             n_0 = n_0 + u32(1);
-            _S41 = _S42;
+            _S43 = _S44;
             continue;
         }
         if((entry_0.z) != u32(0))
         {
             opacity_0 = alpha_1;
             n_0 = n_0 + u32(1);
-            _S41 = _S42;
+            _S43 = _S44;
             continue;
         }
         var o_0 : u32 = entry_0.x;
         var hi_2 : vec4<f32> = clipBoxRow_0(o_0);
         var lo_2 : vec4<f32> = clipBoxRow_0(o_0 + u32(1));
-        var d_0 : vec3<f32> = p_2 - SplitPosition_difference_0(SplitPosition_x24init_0(hi_2.xyz, lo_2.xyz), _S40);
-        var _S45 : f32 = dot(clipBoxRow_0(o_0 + u32(2)).xyz, d_0);
-        var _S46 : f32 = dot(clipBoxRow_0(o_0 + u32(3)).xyz, d_0);
-        var _S47 : f32 = hi_2.w;
-        var denominator_0 : f32 = _S47 + dot(clipBoxRow_0(o_0 + u32(4)).xyz, d_0);
+        var d_0 : vec3<f32> = p_2 - SplitPosition_difference_0(SplitPosition_x24init_0(hi_2.xyz, lo_2.xyz), _S42);
+        var _S47 : f32 = dot(clipBoxRow_0(o_0 + u32(2)).xyz, d_0);
+        var _S48 : f32 = dot(clipBoxRow_0(o_0 + u32(3)).xyz, d_0);
+        var _S49 : f32 = hi_2.w;
+        var denominator_0 : f32 = _S49 + dot(clipBoxRow_0(o_0 + u32(4)).xyz, d_0);
         if((denominator_0 <= 0.0f))
         {
             n_0 = n_0 + u32(1);
-            _S41 = _S42;
+            _S43 = _S44;
             continue;
         }
-        var q_1 : vec2<f32> = vec2<f32>(_S45, _S46) * vec2<f32>((_S47 / denominator_0));
+        var q_1 : vec2<f32> = vec2<f32>(_S47, _S48) * vec2<f32>((_S49 / denominator_0));
         var box_0 : vec4<f32> = clipBoxRow_0(o_0 + u32(5));
-        var _S48 : f32 = q_1.x;
-        var _S49 : bool;
-        if((_S48 < (box_0.x)))
-        {
-            _S49 = true;
-        }
-        else
-        {
-            _S49 = ((q_1.y) < (box_0.y));
-        }
-        var _S50 : bool;
-        if(_S49)
-        {
-            _S50 = true;
-        }
-        else
-        {
-            _S50 = (_S48 > (box_0.z));
-        }
+        var _S50 : f32 = q_1.x;
         var _S51 : bool;
-        if(_S50)
+        if((_S50 < (box_0.x)))
         {
             _S51 = true;
         }
         else
         {
-            _S51 = ((q_1.y) > (box_0.w));
+            _S51 = ((q_1.y) < (box_0.y));
         }
+        var _S52 : bool;
         if(_S51)
         {
+            _S52 = true;
+        }
+        else
+        {
+            _S52 = (_S50 > (box_0.z));
+        }
+        var _S53 : bool;
+        if(_S52)
+        {
+            _S53 = true;
+        }
+        else
+        {
+            _S53 = ((q_1.y) > (box_0.w));
+        }
+        if(_S53)
+        {
             n_0 = n_0 + u32(1);
-            _S41 = _S42;
+            _S43 = _S44;
             continue;
         }
         var sizes_0 : u32 = (bitcast<u32>((lo_2.w)));
         var size_0 : vec2<u32> = clamp(vec2<u32>((sizes_0 & (u32(65535))), (sizes_0 >> (u32(16)))), vec2<u32>(u32(1)), vec2<u32>(u32(128)));
         var grid_0 : u32 = o_0 + u32(6);
-        var _S52 : u32 = size_0.x;
-        var _S53 : u32 = grid_0 + _S52 * size_0.y;
-        var _S54 : vec2<f32> = box_0.xy;
-        var _S55 : vec2<u32> = min(vec2<u32>(max((q_1 - _S54) / max((box_0.zw - _S54) / vec2<f32>(size_0), vec2<f32>(9.99999997475242708e-07f)), vec2<f32>(0.0f))), size_0 - vec2<u32>(u32(1)));
-        var c_2 : vec4<f32> = clipBoxRow_0(grid_0 + _S55.y * _S52 + _S55.x);
-        var _S56 : u32 = (bitcast<u32>((c_2.x)));
+        var _S54 : u32 = size_0.x;
+        var _S55 : u32 = grid_0 + _S54 * size_0.y;
+        var _S56 : vec2<f32> = box_0.xy;
+        var _S57 : vec2<u32> = min(vec2<u32>(max((q_1 - _S56) / max((box_0.zw - _S56) / vec2<f32>(size_0), vec2<f32>(9.99999997475242708e-07f)), vec2<f32>(0.0f))), size_0 - vec2<u32>(u32(1)));
+        var c_2 : vec4<f32> = clipBoxRow_0(grid_0 + _S57.y * _S54 + _S57.x);
+        var _S58 : u32 = (bitcast<u32>((c_2.x)));
         var word_1 : u32 = (bitcast<u32>((c_2.y)));
-        var _S57 : u32 = min((word_1 & (u32(2147483647))), min(u32(32), budget_0));
-        var budget_1 : u32 = budget_0 - _S57;
+        var _S59 : u32 = min((word_1 & (u32(2147483647))), min(u32(32), budget_0));
+        var budget_1 : u32 = budget_0 - _S59;
         var inside_4 : bool = ((word_1 >> (u32(31)))) != u32(0);
         var j_0 : u32 = u32(0);
         loop
@@ -862,11 +877,11 @@ fn terrainOpacity_0( mask_0 : u32,  p_2 : vec3<f32>,  which_0 : u32) -> f32
             {
                 break;
             }
-            if((j_0 >= _S57))
+            if((j_0 >= _S59))
             {
                 break;
             }
-            var edge_1 : vec4<f32> = clipBoxRow_0(_S53 + _S56 + j_0);
+            var edge_1 : vec4<f32> = clipBoxRow_0(_S55 + _S58 + j_0);
             if(segmentsCross_0(edge_1.xy, edge_1.zw, q_1, c_2.zw))
             {
                 inside_4 = !inside_4;
@@ -889,41 +904,39 @@ fn terrainOpacity_0( mask_0 : u32,  p_2 : vec3<f32>,  which_0 : u32) -> f32
         opacity_0 = opacity_1;
         budget_0 = budget_1;
         n_0 = n_0 + u32(1);
-        _S41 = _S42;
+        _S43 = _S44;
     }
     return opacity_0;
 }
 
-fn drawnPosition_0( _S58 : SurfaceVaryings_0,  _S59 : u32) -> vec3<f32>
+fn drawnPosition_0( _S60 : SurfaceVaryings_0,  _S61 : u32) -> vec3<f32>
 {
-    var _S60 : bool;
-    if((records_0[_S59].placement_0) != u32(4294967295))
+    var _S62 : bool;
+    if((records_0[_S61].placement_0) != u32(4294967295))
     {
-        _S60 = (((records_0[_S59].flags_0) & (u32(24)))) == u32(0);
+        _S62 = (((records_0[_S61].flags_0) & (u32(24)))) == u32(0);
     }
     else
     {
-        _S60 = false;
+        _S62 = false;
     }
-    if(_S60)
+    if(_S62)
     {
-        _S60 = ((view_0.time_0.y + view_0.time_0.z) < 0.5f);
+        _S62 = ((view_0.time_0.y + view_0.time_0.z) < 0.5f);
     }
     else
     {
-        _S60 = false;
+        _S62 = false;
     }
     var p_3 : vec3<f32>;
-    if(_S60)
+    if(_S62)
     {
-        var ndc_0 : vec2<f32> = _S58.position_1.xy * view_0.viewport_0.zw * vec2<f32>(2.0f, -2.0f) + vec2<f32>(-1.0f, 1.0f);
-        var _S61 : vec3<f32> = vec3<f32>(view_0.viewProj_0.data_0[i32(0)][i32(0)], view_0.viewProj_0.data_0[i32(1)][i32(0)], view_0.viewProj_0.data_0[i32(2)][i32(0)]);
-        var _S62 : vec3<f32> = vec3<f32>(view_0.viewProj_0.data_0[i32(0)][i32(1)], view_0.viewProj_0.data_0[i32(1)][i32(1)], view_0.viewProj_0.data_0[i32(2)][i32(1)]);
-        p_3 = (_S61 * vec3<f32>((ndc_0.x / dot(_S61, _S61))) + _S62 * vec3<f32>((ndc_0.y / dot(_S62, _S62))) + vec3<f32>(view_0.viewProj_0.data_0[i32(0)][i32(3)], view_0.viewProj_0.data_0[i32(1)][i32(3)], view_0.viewProj_0.data_0[i32(2)][i32(3)])) * vec3<f32>((view_0.near_0 / _S58.position_1.z));
+        var q_2 : vec3<f32> = lensPoint_0(view_0.lensRays_0, view_0.lensOrigins_0, _S60.position_1.xy * view_0.viewport_0.zw * vec2<f32>(2.0f, -2.0f) + vec2<f32>(-1.0f, 1.0f), lensDistance_0(view_0.depthMap_0, _S60.position_1.z));
+        p_3 = vec3<f32>(view_0.viewRotation_0.data_0[i32(0)][i32(0)], view_0.viewRotation_0.data_0[i32(1)][i32(0)], view_0.viewRotation_0.data_0[i32(2)][i32(0)]) * vec3<f32>(q_2.x) + vec3<f32>(view_0.viewRotation_0.data_0[i32(0)][i32(1)], view_0.viewRotation_0.data_0[i32(1)][i32(1)], view_0.viewRotation_0.data_0[i32(2)][i32(1)]) * vec3<f32>(q_2.y) - vec3<f32>(view_0.viewRotation_0.data_0[i32(0)][i32(2)], view_0.viewRotation_0.data_0[i32(1)][i32(2)], view_0.viewRotation_0.data_0[i32(2)][i32(2)]) * vec3<f32>(q_2.z);
     }
     else
     {
-        p_3 = _S58.relPosition_0;
+        p_3 = _S60.relPosition_0;
     }
     return p_3;
 }
@@ -948,21 +961,21 @@ fn clipsKeep_0( _S63 : SurfaceVaryings_0,  _S64 : u32) -> bool
     {
         _S66 = _S63.relPosition_0;
     }
-    var s_3 : u32 = u32(0);
+    var s_4 : u32 = u32(0);
     loop
     {
-        if((s_3 < u32(8)))
+        if((s_4 < u32(8)))
         {
         }
         else
         {
             break;
         }
-        if((s_3 >= _S65))
+        if((s_4 >= _S65))
         {
             break;
         }
-        var entry_1 : vec4<u32> = (bitcast<vec4<u32>>((clipRow_0(u32(1) + s_3))));
+        var entry_1 : vec4<u32> = (bitcast<vec4<u32>>((clipRow_0(u32(1) + s_4))));
         var _S67 : u32 = entry_1.z;
         if(((_S67 & (u32(8)))) != u32(0))
         {
@@ -970,7 +983,7 @@ fn clipsKeep_0( _S63 : SurfaceVaryings_0,  _S64 : u32) -> bool
             {
                 return false;
             }
-            s_3 = s_3 + u32(1);
+            s_4 = s_4 + u32(1);
             continue;
         }
         var _S68 : vec3<f32>;
@@ -1033,7 +1046,7 @@ fn clipsKeep_0( _S63 : SurfaceVaryings_0,  _S64 : u32) -> bool
         {
             if(((_S67 & (u32(64)))) != u32(0))
             {
-                s_3 = s_3 + u32(1);
+                s_4 = s_4 + u32(1);
                 continue;
             }
             if(((_S67 & (u32(16)))) != u32(0))
@@ -1044,14 +1057,14 @@ fn clipsKeep_0( _S63 : SurfaceVaryings_0,  _S64 : u32) -> bool
                 {
                     if(clipGhosts_0)
                     {
-                        s_3 = s_3 + u32(1);
+                        s_4 = s_4 + u32(1);
                         continue;
                     }
                     if(((clipDither_0(_S63.position_1.xy)) < alpha_2))
                     {
                         clipGhosted_0 = true;
                         clipGhostTint_0 = clipRow_0(effect_0);
-                        s_3 = s_3 + u32(1);
+                        s_4 = s_4 + u32(1);
                         continue;
                     }
                 }
@@ -1062,14 +1075,14 @@ fn clipsKeep_0( _S63 : SurfaceVaryings_0,  _S64 : u32) -> bool
                         clipGhosted_0 = true;
                         clipGhostAlpha_0 = clipGhostAlpha_0 * alpha_2;
                         clipGhostTint_0 = clipRow_0(effect_0);
-                        s_3 = s_3 + u32(1);
+                        s_4 = s_4 + u32(1);
                         continue;
                     }
                 }
             }
             return false;
         }
-        s_3 = s_3 + u32(1);
+        s_4 = s_4 + u32(1);
     }
     return true;
 }
@@ -1105,25 +1118,25 @@ fn clipsReport_0( _S71 : SurfaceVaryings_0,  _S72 : u32)
     {
         _S76 = _S71.relPosition_0;
     }
-    var s_4 : u32 = u32(0);
+    var s_5 : u32 = u32(0);
     loop
     {
-        if((s_4 < u32(8)))
+        if((s_5 < u32(8)))
         {
         }
         else
         {
             break;
         }
-        if((s_4 >= _S75))
+        if((s_5 >= _S75))
         {
             break;
         }
-        var entry_2 : vec4<u32> = (bitcast<vec4<u32>>((clipRow_0(u32(1) + s_4))));
+        var entry_2 : vec4<u32> = (bitcast<vec4<u32>>((clipRow_0(u32(1) + s_5))));
         var _S77 : u32 = entry_2.z;
         if(((_S77 & (u32(128)))) == u32(0))
         {
-            s_4 = s_4 + u32(1);
+            s_5 = s_5 + u32(1);
             continue;
         }
         var _S78 : vec3<f32>;
@@ -1196,7 +1209,7 @@ fn clipsReport_0( _S71 : SurfaceVaryings_0,  _S72 : u32)
         if(_S73)
         {
             clipDistanceOut_0 = d_2;
-            clipIdOut_0 = s_4;
+            clipIdOut_0 = s_5;
             var _S82 : u32;
             if((d_2 > 0.0f))
             {
@@ -1218,7 +1231,7 @@ fn clipsReport_0( _S71 : SurfaceVaryings_0,  _S72 : u32)
             clipFlagsOut_0 = (_S82 | (_S83));
             clipParamsOut_0 = clipRow_0(((_S77 >> (u32(8)))) + u32(2));
         }
-        s_4 = s_4 + u32(1);
+        s_5 = s_5 + u32(1);
     }
     return;
 }
@@ -1560,11 +1573,11 @@ fn shadowFs( _S125 : pixelInput_0, @builtin(position) position_2 : vec4<f32>)
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -1596,11 +1609,11 @@ fn heightFs( _S127 : pixelInput_1, @builtin(position) position_3 : vec4<f32>)
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -1633,11 +1646,11 @@ fn shadowPlaceholderFs( _S129 : pixelInput_2, @builtin(position) position_4 : ve
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -1688,11 +1701,11 @@ fn prepassFs( _S134 : pixelInput_3, @builtin(front_facing) frontFacing_0 : bool,
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -1843,20 +1856,20 @@ fn crossings_0( _S137 : u32,  _S138 : vec2<f32>,  _S139 : vec2<f32>) -> Crossing
         {
             _S153 = d_4;
         }
-        var q_2 : f32 = b_5 + _S153;
+        var q_3 : f32 = b_5 + _S153;
         var t1_0 : f32;
         if(((abs(a_3)) > 1.00000000317107685e-30f))
         {
-            t1_0 = q_2 / a_3;
+            t1_0 = q_3 / a_3;
         }
         else
         {
             t1_0 = 1.00000001504746622e+30f;
         }
         var t2_0 : f32;
-        if(q_2 != 0.0f)
+        if(q_3 != 0.0f)
         {
-            t2_0 = y0_0 / q_2;
+            t2_0 = y0_0 / q_3;
         }
         else
         {
@@ -2091,11 +2104,11 @@ fn shadowTrimmedFs( _S185 : pixelInput_4, @builtin(position) position_6 : vec4<f
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2150,11 +2163,11 @@ fn shadowPatchFs( _S191 : pixelInput_5, @builtin(position) position_7 : vec4<f32
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2263,11 +2276,11 @@ fn capParityFs( _S201 : pixelInput_6, @builtin(position) position_8 : vec4<f32>)
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2299,11 +2312,11 @@ fn capParityTrimmedFs( _S203 : pixelInput_7, @builtin(position) position_9 : vec
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2350,11 +2363,11 @@ fn capParityPatchFs( _S209 : pixelInput_8, @builtin(position) position_10 : vec4
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2396,11 +2409,11 @@ fn prepassTrimmedFs( _S213 : pixelInput_9, @builtin(front_facing) frontFacing_1 
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2463,11 +2476,11 @@ fn prepassPatchFs( _S218 : pixelInput_10, @builtin(front_facing) frontFacing_2 :
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2520,11 +2533,11 @@ fn depthCoverageFs( _S222 : pixelInput_11, @builtin(position) position_13 : vec4
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2588,28 +2601,28 @@ fn pickGoesThrough_0( _S228 : u32,  _S229 : vec3<f32>) -> bool
 
 fn pickOutput_0( in_6 : SurfaceVaryings_0,  triangle_0 : u32,  trimmed_0 : bool) -> PickOut_0
 {
-    var s_5 : SurfaceVaryings_0 = in_6;
-    var _S232 : vec2<f32> = pickFramePixel_0(s_5.position_1.xy);
-    s_5.position_1.x = _S232.x;
-    s_5.position_1.y = _S232.y;
+    var s_6 : SurfaceVaryings_0 = in_6;
+    var _S232 : vec2<f32> = pickFramePixel_0(s_6.position_1.xy);
+    s_6.position_1.x = _S232.x;
+    s_6.position_1.y = _S232.y;
     var covered_1 : bool;
     if(trimmed_0)
     {
-        covered_1 = trimCovered_0(s_5);
+        covered_1 = trimCovered_0(s_6);
     }
     else
     {
         covered_1 = true;
     }
-    cutOut_0(s_5);
-    var _S233 : u32 = s_5.ids_0.x;
+    cutOut_0(s_6);
+    var _S233 : u32 = s_6.ids_0.x;
     if(!covered_1)
     {
         covered_1 = true;
     }
     else
     {
-        covered_1 = pickGoesThrough_0(_S233, s_5.relPosition_0);
+        covered_1 = pickGoesThrough_0(_S233, s_6.relPosition_0);
     }
     if(covered_1)
     {
@@ -2617,8 +2630,8 @@ fn pickOutput_0( in_6 : SurfaceVaryings_0,  triangle_0 : u32,  trimmed_0 : bool)
     }
     var patched_0 : bool = (((records_0[_S233].flags_0) & (u32(128)))) != u32(0);
     var o_2 : PickOut_0;
-    var _S234 : u32 = s_5.ids_0.x;
-    var _S235 : u32 = s_5.ids_0.y;
+    var _S234 : u32 = s_6.ids_0.x;
+    var _S235 : u32 = s_6.ids_0.y;
     var _S236 : u32;
     if(patched_0)
     {
@@ -2635,17 +2648,17 @@ fn pickOutput_0( in_6 : SurfaceVaryings_0,  triangle_0 : u32,  trimmed_0 : bool)
     }
     else
     {
-        _S237 = ((s_5.ids_0.z) & (u32(2147483647)));
+        _S237 = ((s_6.ids_0.z) & (u32(2147483647)));
     }
     o_2.ids_13 = vec4<u32>(_S234, _S235, _S236, _S237);
     var _S238 : vec4<f32>;
     if(patched_0)
     {
-        _S238 = vec4<f32>(s_5.uv_1, s_5.airInscatter_0.xy);
+        _S238 = vec4<f32>(s_6.uv_1, s_6.airInscatter_0.xy);
     }
     else
     {
-        _S238 = vec4<f32>(s_5.airInscatter_0, 0.0f);
+        _S238 = vec4<f32>(s_6.airInscatter_0, 0.0f);
     }
     o_2.domain_0 = _S238;
     return o_2;
@@ -2676,11 +2689,11 @@ fn pickFs( _S239 : pixelInput_12, @builtin(position) position_14 : vec4<f32>) ->
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2713,11 +2726,11 @@ fn pickTrimmedFs( _S242 : pixelInput_13, @builtin(position) position_15 : vec4<f
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -2764,12 +2777,12 @@ struct Surface_0
 
 fn surface_0( color_18 : vec3<f32>,  alpha_6 : f32,  unlit_2 : bool) -> Surface_0
 {
-    var s_6 : Surface_0;
-    s_6.color_17 = color_18;
-    s_6.alpha_5 = alpha_6;
-    s_6.unlit_1 = unlit_2;
-    s_6.sceneShare_0 = 1.0f;
-    return s_6;
+    var s_7 : Surface_0;
+    s_7.color_17 = color_18;
+    s_7.alpha_5 = alpha_6;
+    s_7.unlit_1 = unlit_2;
+    s_7.sceneShare_0 = 1.0f;
+    return s_7;
 }
 
 fn fresnelSchlick_0( f0_0 : vec3<f32>,  f90_0 : vec3<f32>,  cosTheta_0 : f32) -> vec3<f32>
@@ -2817,8 +2830,8 @@ fn shadowCascade_0( relPosition_15 : vec3<f32>) -> u32
     {
         return u32(4);
     }
-    var depth_0 : f32 = dot(relPosition_15, shadows_0.forward_0.xyz);
-    if((depth_0 >= (shadows_0.fade_0.y)))
+    var depth_1 : f32 = dot(relPosition_15, shadows_0.forward_0.xyz);
+    if((depth_1 >= (shadows_0.fade_0.y)))
     {
         return u32(4);
     }
@@ -2832,7 +2845,7 @@ fn shadowCascade_0( relPosition_15 : vec3<f32>) -> u32
         {
             break;
         }
-        if(!(depth_0 > (shadows_0.splits_0[c_4])))
+        if(!(depth_1 > (shadows_0.splits_0[c_4])))
         {
             break;
         }
@@ -2908,7 +2921,7 @@ fn sunShadow_0( relPosition_17 : vec3<f32>,  n_10 : vec3<f32>) -> f32
     {
         return 1.0f;
     }
-    var depth_1 : f32 = dot(relPosition_17, shadows_0.forward_0.xyz);
+    var depth_2 : f32 = dot(relPosition_17, shadows_0.forward_0.xyz);
     var lit_0 : f32 = cascadeLight_0(c_6, relPosition_17, n_10);
     var lit_1 : f32;
     if((c_6 < u32(3)))
@@ -2923,7 +2936,7 @@ fn sunShadow_0( relPosition_17 : vec3<f32>,  n_10 : vec3<f32>) -> f32
             near_1 = 0.0f;
         }
         var band_1 : f32 = 0.10000000149011612f * (shadows_0.splits_0[c_6] - near_1);
-        var w_3 : f32 = clamp((depth_1 - (shadows_0.splits_0[c_6] - band_1)) / max(band_1, 0.0010000000474974513f), 0.0f, 1.0f);
+        var w_3 : f32 = clamp((depth_2 - (shadows_0.splits_0[c_6] - band_1)) / max(band_1, 0.0010000000474974513f), 0.0f, 1.0f);
         if((w_3 > 0.0f))
         {
             lit_1 = mix(lit_0, cascadeLight_0(c_6 + u32(1), relPosition_17, n_10), w_3);
@@ -2937,7 +2950,7 @@ fn sunShadow_0( relPosition_17 : vec3<f32>,  n_10 : vec3<f32>) -> f32
     {
         lit_1 = lit_0;
     }
-    return mix(lit_1, 1.0f, clamp((depth_1 - shadows_0.fade_0.x) / max(shadows_0.fade_0.y - shadows_0.fade_0.x, 0.0010000000474974513f), 0.0f, 1.0f));
+    return mix(lit_1, 1.0f, clamp((depth_2 - shadows_0.fade_0.x) / max(shadows_0.fade_0.y - shadows_0.fade_0.x, 0.0010000000474974513f), 0.0f, 1.0f));
 }
 
 fn sunLightTableUv_0( mu_0 : f32,  heightShare_0 : f32) -> vec2<f32>
@@ -3654,15 +3667,15 @@ fn shadeSurface_0( in_7 : SurfaceVaryings_0,  frontFacing_3 : bool,  translucent
         lit_3 = lit_2;
         shown_0 = emissive_3;
     }
-    var s_7 : Surface_0 = surface_0(min(lit_3 + shown_0, vec3<f32>(60000.0f)), baseColor_2.w, false);
+    var s_8 : Surface_0 = surface_0(min(lit_3 + shown_0, vec3<f32>(60000.0f)), baseColor_2.w, false);
     const luminance_0 : vec3<f32> = vec3<f32>(0.2125999927520752f, 0.71520000696182251f, 0.072200000286102295f);
     var shownLuminance_0 : f32 = dot(shown_0, luminance_0);
     if((shownLuminance_0 > 0.0f))
     {
         var _S367 : f32 = dot(lit_3, luminance_0);
-        s_7.sceneShare_0 = clamp(_S367 / (_S367 + shownLuminance_0), 0.0f, 1.0f);
+        s_8.sceneShare_0 = clamp(_S367 / (_S367 + shownLuminance_0), 0.0f, 1.0f);
     }
-    return s_7;
+    return s_8;
 }
 
 fn debugCascadeTint_0( relPosition_22 : vec3<f32>) -> vec3<f32>
@@ -3778,7 +3791,7 @@ fn debugShade_0( _S370 : SurfaceVaryings_0,  _S371 : u32,  _S372 : u32) -> vec3<
 
 fn shadeOpaque_0( in_8 : SurfaceVaryings_0,  frontFacing_4 : bool) -> FsOut_0
 {
-    var s_8 : Surface_0 = shadeSurface_0(in_8, frontFacing_4, false);
+    var s_9 : Surface_0 = shadeSurface_0(in_8, frontFacing_4, false);
     var _S374 : bool;
     if(!cutOutInDepth_0)
     {
@@ -3790,7 +3803,7 @@ fn shadeOpaque_0( in_8 : SurfaceVaryings_0,  frontFacing_4 : bool) -> FsOut_0
     }
     if(_S374)
     {
-        _S374 = ((s_8.alpha_5) < 0.99900001287460327f);
+        _S374 = ((s_9.alpha_5) < 0.99900001287460327f);
     }
     else
     {
@@ -3852,15 +3865,15 @@ fn shadeOpaque_0( in_8 : SurfaceVaryings_0,  frontFacing_4 : bool) -> FsOut_0
         }
         else
         {
-            if(s_8.unlit_1)
+            if(s_9.unlit_1)
             {
                 out_0.color_19 = vec4<f32>(0.0f);
-                out_0.display_2 = vec4<f32>(mix(s_8.color_17 * tint_1, patchLine_0.xyz, vec3<f32>(lined_0)), 1.0f);
+                out_0.display_2 = vec4<f32>(mix(s_9.color_17 * tint_1, patchLine_0.xyz, vec3<f32>(lined_0)), 1.0f);
             }
             else
             {
                 var _S376 : f32 = 1.0f - lined_0;
-                out_0.color_19 = vec4<f32>(s_8.color_17 * tint_1 * vec3<f32>(_S376), s_8.sceneShare_0 * _S376);
+                out_0.color_19 = vec4<f32>(s_9.color_17 * tint_1 * vec3<f32>(_S376), s_9.sceneShare_0 * _S376);
                 out_0.display_2 = vec4<f32>(patchLine_0.xyz * vec3<f32>(lined_0), lined_0);
             }
         }
@@ -3892,11 +3905,11 @@ fn fs( _S377 : pixelInput_14, @builtin(front_facing) frontFacing_5 : bool, @buil
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -3928,11 +3941,11 @@ fn fsTrimmed( _S380 : pixelInput_15, @builtin(front_facing) frontFacing_6 : bool
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -3985,16 +3998,16 @@ fn fsPoints( _S382 : pixelInput_16, @builtin(front_facing) frontFacing_7 : bool,
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
-    var s_9 : Surface_0 = shadeSurface_0(_S383, frontFacing_7, false);
-    var samples_0 : u32 = u32(round(clamp(s_9.alpha_5, 0.0f, 1.0f) * 4.0f));
+    var s_10 : Surface_0 = shadeSurface_0(_S383, frontFacing_7, false);
+    var samples_0 : u32 = u32(round(clamp(s_10.alpha_5, 0.0f, 1.0f) * 4.0f));
     if(samples_0 == u32(0))
     {
         discard;
@@ -4005,14 +4018,14 @@ fn fsPoints( _S382 : pixelInput_16, @builtin(front_facing) frontFacing_7 : bool,
     out_2.mask_1 = (((((covered_3 << (turn_0))) | (((covered_3 >> ((u32(4) - turn_0))))))) & (u32(15)));
     var _S384 : u32 = _S382.ids_18.y;
     out_2.featureId_2 = vec2<u32>((_S384 & (u32(65535))), (_S384 >> (u32(16))));
-    if(s_9.unlit_1)
+    if(s_10.unlit_1)
     {
         out_2.color_24 = vec4<f32>(0.0f);
-        out_2.display_3 = vec4<f32>(s_9.color_17, 1.0f);
+        out_2.display_3 = vec4<f32>(s_10.color_17, 1.0f);
     }
     else
     {
-        out_2.color_24 = vec4<f32>(s_9.color_17, s_9.sceneShare_0);
+        out_2.color_24 = vec4<f32>(s_10.color_17, s_10.sceneShare_0);
         out_2.display_3 = vec4<f32>(0.0f);
     }
     return out_2;
@@ -4112,9 +4125,9 @@ fn listNode_0( in_10 : SurfaceVaryings_0,  color_26 : vec3<f32>,  alpha_13 : f32
     return;
 }
 
-fn appendNode_0( in_11 : SurfaceVaryings_0,  slope_1 : vec2<f32>,  s_10 : Surface_0,  mask_3 : u32)
+fn appendNode_0( in_11 : SurfaceVaryings_0,  slope_1 : vec2<f32>,  s_11 : Surface_0,  mask_3 : u32)
 {
-    var shown_1 : f32 = translucentAlpha_0(in_11, s_10.alpha_5);
+    var shown_1 : f32 = translucentAlpha_0(in_11, s_11.alpha_5);
     if((shown_1 >= 0.99949997663497925f))
     {
         return;
@@ -4134,15 +4147,15 @@ fn appendNode_0( in_11 : SurfaceVaryings_0,  slope_1 : vec2<f32>,  s_10 : Surfac
     {
         return;
     }
-    if(s_10.unlit_1)
+    if(s_11.unlit_1)
     {
-        listNode_0(in_11, s_10.color_17, - alpha_14, visible_2);
+        listNode_0(in_11, s_11.color_17, - alpha_14, visible_2);
         return;
     }
-    listNode_0(in_11, s_10.color_17 * vec3<f32>(s_10.sceneShare_0), alpha_14, visible_2);
-    if(((s_10.sceneShare_0) < 1.0f))
+    listNode_0(in_11, s_11.color_17 * vec3<f32>(s_11.sceneShare_0), alpha_14, visible_2);
+    if(((s_11.sceneShare_0) < 1.0f))
     {
-        listNode_0(in_11, s_10.color_17 * vec3<f32>((1.0f - s_10.sceneShare_0)) * vec3<f32>(alpha_14), 2.0f, visible_2);
+        listNode_0(in_11, s_11.color_17 * vec3<f32>((1.0f - s_11.sceneShare_0)) * vec3<f32>(alpha_14), 2.0f, visible_2);
     }
     return;
 }
@@ -4171,17 +4184,17 @@ fn fsList( _S394 : pixelInput_17, @builtin(front_facing) frontFacing_8 : bool, @
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
     var slope_2 : vec2<f32> = depthSlope_0(position_21);
-    var s_11 : Surface_0 = shadeSurface_0(_S395, frontFacing_8, true);
-    appendNode_0(_S395, slope_2, s_11, mask_4);
+    var s_12 : Surface_0 = shadeSurface_0(_S395, frontFacing_8, true);
+    appendNode_0(_S395, slope_2, s_12, mask_4);
     return;
 }
 
@@ -4209,21 +4222,21 @@ fn fsListSamples( _S396 : pixelInput_18, @builtin(front_facing) frontFacing_9 : 
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
     var slope_3 : vec2<f32> = depthSlope_0(position_22);
     var writes_0 : bool = sample_0 == (firstbitlow_0(mask_5));
     surfaceLight_0 = writes_0;
-    var s_12 : Surface_0 = shadeSurface_0(_S397, frontFacing_9, true);
+    var s_13 : Surface_0 = shadeSurface_0(_S397, frontFacing_9, true);
     if(writes_0)
     {
-        appendNode_0(_S397, slope_3, s_12, mask_5);
+        appendNode_0(_S397, slope_3, s_13, mask_5);
     }
     return;
 }
@@ -4252,22 +4265,22 @@ fn fsPatchList( _S398 : pixelInput_19, @builtin(front_facing) frontFacing_10 : b
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
     var covered_4 : bool = trimCovered_0(_S399);
     var slope_4 : vec2<f32> = depthSlope_0(position_23);
-    var s_13 : Surface_0 = shadeSurface_0(_S399, frontFacing_10, true);
+    var s_14 : Surface_0 = shadeSurface_0(_S399, frontFacing_10, true);
     if(!covered_4)
     {
         discard;
     }
-    appendNode_0(_S399, slope_4, s_13, mask_6);
+    appendNode_0(_S399, slope_4, s_14, mask_6);
     return;
 }
 
@@ -4295,11 +4308,11 @@ fn fsPatchListSamples( _S400 : pixelInput_20, @builtin(front_facing) frontFacing
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -4307,14 +4320,14 @@ fn fsPatchListSamples( _S400 : pixelInput_20, @builtin(front_facing) frontFacing
     var slope_5 : vec2<f32> = depthSlope_0(position_24);
     var writes_1 : bool = sample_1 == (firstbitlow_0(mask_7));
     surfaceLight_0 = writes_1;
-    var s_14 : Surface_0 = shadeSurface_0(_S401, frontFacing_11, true);
+    var s_15 : Surface_0 = shadeSurface_0(_S401, frontFacing_11, true);
     if(!covered_5)
     {
         discard;
     }
     if(writes_1)
     {
-        appendNode_0(_S401, slope_5, s_14, mask_7);
+        appendNode_0(_S401, slope_5, s_15, mask_7);
     }
     return;
 }
@@ -4402,11 +4415,11 @@ fn fsMoments( _S404 : pixelInput_21, @builtin(position) position_26 : vec4<f32>)
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -4438,11 +4451,11 @@ fn fsPatchMoments( _S407 : pixelInput_22, @builtin(position) position_27 : vec4<
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -4530,8 +4543,8 @@ struct AccumulatedOut_0
 fn momentColorOf_0( in_14 : SurfaceVaryings_0,  frontFacing_12 : bool) -> AccumulatedOut_0
 {
     var slope_8 : vec2<f32> = depthSlope_0(in_14.position_1);
-    var s_15 : Surface_0 = shadeSurface_0(in_14, frontFacing_12, true);
-    var shown_2 : f32 = translucentAlpha_0(in_14, s_15.alpha_5);
+    var s_16 : Surface_0 = shadeSurface_0(in_14, frontFacing_12, true);
+    var shown_2 : f32 = translucentAlpha_0(in_14, s_16.alpha_5);
     var alpha_17 : f32 = clamp(shown_2, 0.0f, 1.0f) * uncovered_0(in_14.position_1, slope_8);
     var _S418 : bool;
     if((alpha_17 <= 0.0f))
@@ -4551,10 +4564,10 @@ fn momentColorOf_0( in_14 : SurfaceVaryings_0,  frontFacing_12 : bool) -> Accumu
     var b0_1 : f32 = _S420.x;
     var sums_1 : vec4<f32> = (textureLoad(momentsHigher, (_S419)));
     var w_5 : f32 = transmittanceBefore_0(b0_1, sums_1, momentDepth_0(drawnPosition_0(in_14, in_14.ids_0.x))) * alpha_17;
-    var _S421 : vec3<f32> = min(s_15.color_17 * vec3<f32>(w_5), vec3<f32>(16384.0f));
+    var _S421 : vec3<f32> = min(s_16.color_17 * vec3<f32>(w_5), vec3<f32>(16384.0f));
     var out_5 : AccumulatedOut_0;
     var _S422 : vec3<f32>;
-    if(s_15.unlit_1)
+    if(s_16.unlit_1)
     {
         _S422 = vec3<f32>(0.0f);
     }
@@ -4563,9 +4576,9 @@ fn momentColorOf_0( in_14 : SurfaceVaryings_0,  frontFacing_12 : bool) -> Accumu
         _S422 = _S421;
     }
     out_5.lit_4 = vec4<f32>(_S422, w_5);
-    var sceneLuminance_0 : f32 = dot(_S421, vec3<f32>(0.2125999927520752f, 0.71520000696182251f, 0.072200000286102295f)) * s_15.sceneShare_0;
+    var sceneLuminance_0 : f32 = dot(_S421, vec3<f32>(0.2125999927520752f, 0.71520000696182251f, 0.072200000286102295f)) * s_16.sceneShare_0;
     var _S423 : vec4<f32>;
-    if(s_15.unlit_1)
+    if(s_16.unlit_1)
     {
         _S423 = vec4<f32>(_S421, 0.0f);
     }
@@ -4601,11 +4614,11 @@ fn fsMomentColor( _S424 : pixelInput_23, @builtin(front_facing) frontFacing_13 :
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -4637,11 +4650,11 @@ fn fsPatchMomentColor( _S427 : pixelInput_24, @builtin(front_facing) frontFacing
     clipGhosts_0 = false;
     clipGhosted_0 = false;
     clipGhostAlpha_0 = 1.0f;
-    clipGhostTint_0 = _S11();
+    clipGhostTint_0 = _S13();
     clipIdOut_0 = u32(4294967295);
     clipDistanceOut_0 = 3.39999995214436425e+38f;
     clipFlagsOut_0 = u32(0);
-    clipParamsOut_0 = _S24();
+    clipParamsOut_0 = _S26();
     terrainSeen_0 = true;
     patchLine_0 = _S124();
     surfaceLight_0 = true;
@@ -5327,7 +5340,7 @@ fn casteljau_0( p_9 : array<vec4<f32>, i32(4)>,  n_17 : u32,  t_10 : f32,  value
     return;
 }
 
-fn bezierPatch_0( sp_1 : PatchSpan_0,  net_0 : array<vec4<f32>, i32(16)>,  s_16 : f32,  t_11 : f32,  position_30 : ptr<function, vec3<f32>>,  ds_0 : ptr<function, vec3<f32>>,  dt_0 : ptr<function, vec3<f32>>)
+fn bezierPatch_0( sp_1 : PatchSpan_0,  net_0 : array<vec4<f32>, i32(16)>,  s_17 : f32,  t_11 : f32,  position_30 : ptr<function, vec3<f32>>,  ds_0 : ptr<function, vec3<f32>>,  dt_0 : ptr<function, vec3<f32>>)
 {
     var rowValue_0 : array<vec4<f32>, i32(4)>;
     var rowDerivative_0 : array<vec4<f32>, i32(4)>;
@@ -5377,7 +5390,7 @@ fn bezierPatch_0( sp_1 : PatchSpan_0,  net_0 : array<vec4<f32>, i32(16)>,  s_16 
         }
         var _S469 : vec4<f32> = rowValue_0[_S464];
         var _S470 : vec4<f32> = rowDerivative_0[_S466];
-        casteljau_0(p_10, sp_1.degreeU_0, s_16, &(_S469), &(_S470));
+        casteljau_0(p_10, sp_1.degreeU_0, s_17, &(_S469), &(_S470));
         rowValue_0[_S464] = _S469;
         rowDerivative_0[_S466] = _S470;
         j_1 = j_1 + u32(1);
@@ -5409,14 +5422,14 @@ fn evaluateBezier_0( sp_2 : PatchSpan_0,  net_1 : array<vec4<f32>, i32(16)>,  u_
     var _S475 : f32 = sp_2.domain_1.z;
     var _S476 : f32 = sp_2.domain_1.w - _S475;
     var _S477 : bool = (_S474 > 0.0f);
-    var s_17 : f32;
+    var s_18 : f32;
     if(_S477)
     {
-        s_17 = clamp((u_2 - _S473) / _S474, 0.0f, 1.0f);
+        s_18 = clamp((u_2 - _S473) / _S474, 0.0f, 1.0f);
     }
     else
     {
-        s_17 = 0.0f;
+        s_18 = 0.0f;
     }
     var _S478 : bool = (_S476 > 0.0f);
     var t_12 : f32;
@@ -5432,7 +5445,7 @@ fn evaluateBezier_0( sp_2 : PatchSpan_0,  net_1 : array<vec4<f32>, i32(16)>,  u_
     var _S479 : vec3<f32> = point_0.position_31;
     var ds_1 : vec3<f32>;
     var dt_1 : vec3<f32>;
-    bezierPatch_0(sp_2, net_1, s_17, t_12, &(_S479), &(ds_1), &(dt_1));
+    bezierPatch_0(sp_2, net_1, s_18, t_12, &(_S479), &(ds_1), &(dt_1));
     point_0.position_31 = _S479;
     var n_18 : vec3<f32> = cross(ds_1, dt_1);
     var _S480 : f32 = max(dot(ds_1, ds_1), dot(dt_1, dt_1));
@@ -5494,15 +5507,15 @@ fn sign1_0( x_4 : f32) -> f32
     return _S482;
 }
 
-fn evaluateAnalytic_0( s_18 : PatchSpan_0,  u_3 : f32,  v_10 : f32) -> PatchPoint_0
+fn evaluateAnalytic_0( s_19 : PatchSpan_0,  u_3 : f32,  v_10 : f32) -> PatchPoint_0
 {
     var cu_0 : f32 = cos(u_3);
     var su_0 : f32 = sin(u_3);
-    var p0_0 : f32 = s_18.params_0.x;
-    var p1_0 : f32 = s_18.params_0.y;
+    var p0_0 : f32 = s_19.params_0.x;
+    var p1_0 : f32 = s_19.params_0.y;
     var local_0 : vec3<f32>;
     var n_20 : vec3<f32>;
-    switch(s_18.kind_1)
+    switch(s_19.kind_1)
     {
     case u32(0):
         {
@@ -5543,10 +5556,10 @@ fn evaluateAnalytic_0( s_18 : PatchSpan_0,  u_3 : f32,  v_10 : f32) -> PatchPoin
             n_20 = _S488;
         }
     }
-    var z_5 : vec3<f32> = cross(s_18.axisX_0, s_18.axisY_0);
+    var z_5 : vec3<f32> = cross(s_19.axisX_0, s_19.axisY_0);
     var point_1 : PatchPoint_0;
-    point_1.position_31 = s_18.origin_0 + vec3<f32>(local_0.x) * s_18.axisX_0 + vec3<f32>(local_0.y) * s_18.axisY_0 + vec3<f32>(local_0.z) * z_5;
-    point_1.normal_27 = normalize(vec3<f32>(n_20.x) * s_18.axisX_0 + vec3<f32>(n_20.y) * s_18.axisY_0 + vec3<f32>(n_20.z) * z_5);
+    point_1.position_31 = s_19.origin_0 + vec3<f32>(local_0.x) * s_19.axisX_0 + vec3<f32>(local_0.y) * s_19.axisY_0 + vec3<f32>(local_0.z) * z_5;
+    point_1.normal_27 = normalize(vec3<f32>(n_20.x) * s_19.axisX_0 + vec3<f32>(n_20.y) * s_19.axisY_0 + vec3<f32>(n_20.z) * z_5);
     return point_1;
 }
 
@@ -5605,12 +5618,12 @@ fn latticeDisplacement_0( body_0 : u32,  cells_0 : u32,  p_11 : vec3<f32>,  jaco
     {
         var n_21 : f32 = f32(cells_0);
         var _S499 : vec3<f32> = vec3<f32>(1.0f);
-        var s_19 : vec3<f32> = (v_11 + _S499) * vec3<f32>((0.5f * n_21));
-        var f_4 : vec3<f32> = clamp(floor(s_19), vec3<f32>(0.0f), vec3<f32>((n_21 - 1.0f)));
+        var s_20 : vec3<f32> = (v_11 + _S499) * vec3<f32>((0.5f * n_21));
+        var f_4 : vec3<f32> = clamp(floor(s_20), vec3<f32>(0.0f), vec3<f32>((n_21 - 1.0f)));
         var _S500 : vec3<u32> = vec3<u32>(f_4);
         var _S501 : u32 = (_S500.z * cells_0 + _S500.y) * cells_0 + _S500.x;
         var dvdp_1 : f32 = _S498 * n_21;
-        v_12 = vec3<f32>(2.0f) * (s_19 - f_4) - _S499;
+        v_12 = vec3<f32>(2.0f) * (s_20 - f_4) - _S499;
         cell_0 = _S501;
         dvdp_0 = dvdp_1;
     }
@@ -6060,49 +6073,49 @@ fn loadSpan_0( _S595 : u32) -> PatchSpan_0
     var _S596 : u32 = arenaWords_0();
     var base_3 : u32 = clampSpan_0(_S595, u32(48), _S596);
     var k_6 : u32 = (bitcast<u32>((vertices_0[base_3])));
-    var s_20 : PatchSpan_0;
+    var s_21 : PatchSpan_0;
     var _S597 : u32 = (k_6 & (u32(255)));
-    s_20.kind_1 = _S597;
-    s_20.reversed_0 = ((k_6 & (u32(256)))) != u32(0);
+    s_21.kind_1 = _S597;
+    s_21.reversed_0 = ((k_6 & (u32(256)))) != u32(0);
     var d_11 : u32 = (bitcast<u32>((vertices_0[base_3 + u32(1)])));
-    s_20.degreeU_0 = min((d_11 & (u32(255))), u32(7));
-    s_20.degreeV_0 = min((((d_11 >> (u32(8)))) & (u32(255))), u32(7));
-    s_20.face_0 = (bitcast<u32>((vertices_0[base_3 + u32(2)])));
-    s_20.controls_0 = (bitcast<u32>((vertices_0[base_3 + u32(3)])));
+    s_21.degreeU_0 = min((d_11 & (u32(255))), u32(7));
+    s_21.degreeV_0 = min((((d_11 >> (u32(8)))) & (u32(255))), u32(7));
+    s_21.face_0 = (bitcast<u32>((vertices_0[base_3 + u32(2)])));
+    s_21.controls_0 = (bitcast<u32>((vertices_0[base_3 + u32(3)])));
     var _S598 : vec4<f32> = load4_0(base_3 + u32(19));
-    s_20.rect_0 = _S598;
+    s_21.rect_0 = _S598;
     var _S599 : vec2<f32> = load2_0(base_3 + u32(23));
-    s_20.corner_0 = _S599;
-    s_20.trim_0 = (bitcast<u32>((vertices_0[base_3 + u32(41)])));
+    s_21.corner_0 = _S599;
+    s_21.trim_0 = (bitcast<u32>((vertices_0[base_3 + u32(41)])));
     var _S600 : vec3<f32> = vec3<f32>(0.0f);
-    s_20.origin_0 = _S600;
-    s_20.axisX_0 = _S600;
-    s_20.axisY_0 = _S600;
+    s_21.origin_0 = _S600;
+    s_21.axisX_0 = _S600;
+    s_21.axisY_0 = _S600;
     var _S601 : vec2<f32> = vec2<f32>(0.0f);
-    s_20.params_0 = _S601;
+    s_21.params_0 = _S601;
     var _S602 : vec4<f32> = vec4<f32>(0.0f);
-    s_20.domain_1 = _S602;
-    s_20.sphere_0 = _S602;
-    s_20.faceSphere_0 = _S602;
-    s_20.density_0 = _S600;
-    s_20.speed_0 = _S601;
+    s_21.domain_1 = _S602;
+    s_21.sphere_0 = _S602;
+    s_21.faceSphere_0 = _S602;
+    s_21.density_0 = _S600;
+    s_21.speed_0 = _S601;
     if(_S597 == u32(5))
     {
         var _S603 : vec4<f32> = load4_0(base_3 + u32(15));
-        s_20.domain_1 = _S603;
+        s_21.domain_1 = _S603;
     }
     else
     {
         var _S604 : vec3<f32> = load3_0(base_3 + u32(4));
-        s_20.origin_0 = _S604;
+        s_21.origin_0 = _S604;
         var _S605 : vec3<f32> = load3_0(base_3 + u32(7));
-        s_20.axisX_0 = _S605;
+        s_21.axisX_0 = _S605;
         var _S606 : vec3<f32> = load3_0(base_3 + u32(10));
-        s_20.axisY_0 = _S606;
+        s_21.axisY_0 = _S606;
         var _S607 : vec2<f32> = load2_0(base_3 + u32(13));
-        s_20.params_0 = _S607;
+        s_21.params_0 = _S607;
     }
-    return s_20;
+    return s_21;
 }
 
 fn loadFaceExtent_0( _S608 : u32) -> vec2<f32>

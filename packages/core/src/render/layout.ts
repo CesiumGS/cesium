@@ -12,6 +12,7 @@ import {
   ViewLayout,
 } from "./generated/layouts.ts";
 import { CLIP_BOXES } from "../scene/contentLimits.ts";
+import type { CameraLens } from "../scene/projection.ts";
 export {
   CLIP_BLOCK_ROWS,
   CLIP_BOX_FLOATS,
@@ -66,6 +67,12 @@ export interface ViewBlock {
   viewRotation: Mat4;
   cameraPosition: Vec3;
   near: number;
+  /**
+   * What the view's projection says of rays and depth (`Camera.lens`);
+   * absent: a perspective with an infinite far plane from `near` (a shadow
+   * cascade's or a capture's view, whose own window is in `viewProj`).
+   */
+  lens?: CameraLens;
   aspect: number;
   /** 5 planes × (nx, ny, nz, d), camera-relative world space. */
   planes: Float32Array;
@@ -211,6 +218,19 @@ export function writeViewBlock(
   out[o + V.transition + 1] = 0;
   out[o + V.transition + 2] = 0;
   out[o + V.transition + 3] = 0;
+  const lens = block.lens;
+  out[o + V.lensRays] = lens?.tanX ?? 0;
+  out[o + V.lensRays + 1] = lens?.tanY ?? 0;
+  out[o + V.lensRays + 2] = lens?.shiftX ?? 0;
+  out[o + V.lensRays + 3] = lens?.shiftY ?? 0;
+  out[o + V.lensOrigins] = lens?.spanX ?? 0;
+  out[o + V.lensOrigins + 1] = lens?.spanY ?? 0;
+  out[o + V.lensOrigins + 2] = lens?.offsetX ?? 0;
+  out[o + V.lensOrigins + 3] = lens?.offsetY ?? 0;
+  out[o + V.depthMap] = lens?.zz ?? 0;
+  out[o + V.depthMap + 1] = lens?.zw ?? block.near;
+  out[o + V.depthMap + 2] = lens?.wz ?? -1;
+  out[o + V.depthMap + 3] = lens?.ww ?? 0;
   // The anchor table (`View.anchors`) is the caller's to write after:
   // scene/anchorEyes.ts `writeAnchorEyes`, through `writeAnchorEye`.
 }

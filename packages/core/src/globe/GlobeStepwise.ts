@@ -14,11 +14,12 @@
  *   slice, bounds the work per frame.
  */
 import type { Tile } from "../streaming/Tile.ts";
-import type {
-  RequestPurpose,
-  SelectionResult,
-  SelectionView,
-  TileSelection,
+import {
+  type RequestPurpose,
+  type SelectionResult,
+  type SelectionView,
+  type TileSelection,
+  screenSpaceError,
 } from "../streaming/Stepwise.ts";
 import {
   OUTSIDE,
@@ -150,7 +151,13 @@ export class GlobeStepwiseSelection implements TileSelection {
 
   select(root: Tile, _rootError: number, view: SelectionView): SelectionResult {
     this.waiting.clear();
-    const fogEnabled = this.fog && view.cartographic.height <= FOG_MAX_HEIGHT;
+    // Fog thickens with distance from one eye point: a view whose rays
+    // don't meet there (an orthographic's, `noEyePoint`) has none, or it
+    // would cull tiles beside the camera that are in the image.
+    const fogEnabled =
+      this.fog &&
+      view.noEyePoint !== true &&
+      view.cartographic.height <= FOG_MAX_HEIGHT;
     const density = fogEnabled ? fogDensity(view) : 0;
     const P: Pass = {
       view,
@@ -467,9 +474,11 @@ export class GlobeStepwiseSelection implements TileSelection {
         return (state.visible = false);
       }
     }
-    // Two level-zero tiles: the ellipsoid occludes.
+    // Two level-zero tiles: the ellipsoid occludes (seen from one eye
+    // point: parallel rays have none, and nothing is horizon-culled).
     state.visible =
       !b.occludee ||
+      view.noEyePoint === true ||
       isScaledSpacePointVisible(view.position, b.occludee, b.minimumHeight);
     return state.visible;
   }
@@ -492,8 +501,7 @@ export class GlobeStepwiseSelection implements TileSelection {
         )
       : tile.geometricError;
     // view.height is already divided by the pixel ratio.
-    let error =
-      (geometricError * P.view.height) / (distance * P.view.sseDenominator);
+    let error = screenSpaceError(geometricError, distance, P.view);
     if (P.fogEnabled) {
       error -= (fog(distance, P.density) * FOG_SSE) / P.pixelRatio;
     }

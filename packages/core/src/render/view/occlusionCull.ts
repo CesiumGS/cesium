@@ -31,6 +31,7 @@
 // changed) costs time, never an image. Only opaque triangles in the engine's
 // pipelines are culled (bundles.ts `occludable`): translucent draws never,
 // and they are no occluders (the pyramid is built from the opaque depth).
+import { lensMeetsAtEye } from "../../scene/projection.ts";
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import { OCCLUSION_COUNTERS } from "../drawArguments.ts";
@@ -308,7 +309,11 @@ export function prepareOcclusionCull(
 ): GPUBindGroup | undefined {
   const { device, pipelines } = engine.ctx;
   const active = cullsByOcclusion({
-    on: occlusionCullingOn(engine, view),
+    // The pyramid test sees from one eye point (hzbTest.slang): views whose
+    // rays don't meet there (an orthographic's) aren't culled by it.
+    on:
+      occlusionCullingOn(engine, view) &&
+      lensMeetsAtEye(engine.bodyCamera(view).lens(frame.width / frame.height)),
     depthPrepass: pipelines.depthPrepass,
     indirect: view.world.submission === "indirect",
     clipped: frame.clipBytes > 0,

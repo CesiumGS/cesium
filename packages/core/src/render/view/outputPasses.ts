@@ -241,12 +241,14 @@ export function depthRangePass(
     }
     frame.rangePending = true;
     const params = device.createBuffer({
-      size: 16,
+      size: 32,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
-    const data = new ArrayBuffer(16);
-    new Float32Array(data, 0, 1)[0] = engine.bodyCamera(view).near;
-    new Uint32Array(data, 4, 2).set([width, height]);
+    const data = new ArrayBuffer(32);
+    // The projection's depth and w terms (depthRange.slang `depthMap`).
+    const lens = engine.bodyCamera(view).lens(width / height);
+    new Float32Array(data, 0, 4).set([lens.zz, lens.zw, lens.wz, lens.ww]);
+    new Uint32Array(data, 16, 2).set([width, height]);
     device.queue.writeBuffer(params, 0, data);
     const result = device.createBuffer({
       size: 8,

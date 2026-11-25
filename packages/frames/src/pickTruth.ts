@@ -9,6 +9,7 @@
 import {
   routeForward,
   routeInverse,
+  pixelSizeAt,
   routeIsAffine,
   type Route,
 } from "@cesium/core/internal";
@@ -88,7 +89,7 @@ export function pixelFootprint(pick: CorePick): number {
     p[1]! - c.position[1]!,
     p[2]! - c.position[2]!,
   );
-  return (distance * 2 * Math.tan(c.fovy / 2)) / c.height;
+  return pixelSizeAt(c.projection, distance, c.height);
 }
 
 /** Where a pick's content point is, and how that was found: what `truePick` and `pickIn` build on. */

@@ -93,8 +93,9 @@ float4 placePoint(uint i) {
                  float4(x, asfloat(arena[a + 1u]), asfloat(arena[a + 2u]), 1.0))
                  .xyz;
   // `margin` pixels at the point's distance, as meters (a 90° field of
-  // view's, wider than any view's: points are kept, never lost).
-  float slack = length(c) * pointCull.margin * 2.0 * view.viewport.w;
+  // view's, wider than any view's, plus the extent where the view's rays
+  // start across it, 0 through one eye point: points are kept, never lost).
+  float slack = (length(c) + abs(view.lensOrigins.y)) * pointCull.margin * 2.0 * view.viewport.w;
   for (uint p = 0u; p < 5u; p++) {
     float4 plane = view.planes[p];
     if (dot(plane.xyz, c) + plane.w < -slack) {

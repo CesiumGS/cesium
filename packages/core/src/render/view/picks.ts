@@ -7,11 +7,17 @@ import type { View } from "../../scene/View.ts";
 import {
   type PickTick,
   corePick,
+  alongRay,
   depthDistance,
   pickResult,
 } from "../../scene/pick.ts";
 import { CanvasTarget } from "../../scene/renderTarget.ts";
 import type { CameraRecord } from "../../scene/Camera.ts";
+import {
+  type CameraLens,
+  lensDepth,
+  lensStart,
+} from "../../scene/projection.ts";
 import {
   type PendingDomain,
   encodeDomainPick,
@@ -85,9 +91,7 @@ interface PendingCamera {
   direction: Float64Array;
   up: Float64Array;
   right: Float64Array;
-  near: number;
-  tanX: number;
-  tanY: number;
+  lens: CameraLens;
   ndcX: number;
   ndcY: number;
 }
@@ -200,13 +204,11 @@ export function encodePick(
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
   enc.copyBufferToBuffer(engine.raster.pickResult, 0, readback, 0, 16);
-  // The pixel's center, from the principal point (`Camera.lens`): with it
-  // centered, the plain NDC.
-  const { tanX, tanY, shiftX, shiftY } = view.camera.lens(width / height);
-  const ndcX =
-    ((engine.raster.pickParamsData[0]! + 0.5) / width) * 2 - 1 - shiftX;
-  const ndcY =
-    1 - ((engine.raster.pickParamsData[1]! + 0.5) / height) * 2 - shiftY;
+  // The pixel's center in NDC, and what the view sees through there (its
+  // projection's rays and depth, `Camera.lens`).
+  const lens = view.camera.lens(width / height);
+  const ndcX = ((engine.raster.pickParamsData[0]! + 0.5) / width) * 2 - 1;
+  const ndcY = 1 - ((engine.raster.pickParamsData[1]! + 0.5) / height) * 2;
   const ratio =
     view.target instanceof CanvasTarget ? view.target.pixelRatio : 1;
   // The record the pick used: CSS pixels, the view's render root, the
@@ -224,11 +226,11 @@ export function encodePick(
     request,
     tick:
       request.resolvePoint &&
-      pickTick(engine, view, frame, cameraRecord, tanX, tanY, ndcX, ndcY),
+      pickTick(engine, view, frame, cameraRecord, lens, ndcX, ndcY),
     camera:
       request.resolvePosition &&
-      positionCamera(engine, view, frame, ratio, tanX, tanY, ndcX, ndcY),
-    translucent: translucentTerrainPick(engine, view, tanX, tanY, ndcX, ndcY),
+      positionCamera(engine, view, frame, ratio, lens, ndcX, ndcY),
+    translucent: translucentTerrainPick(engine, view, lens, ndcX, ndcY),
     domain:
       request.resolvePoint || placedGlobes(engine, view).length > 0
         ? encodeDomainPick(
@@ -258,8 +260,7 @@ export function encodePick(
 function translucentTerrainPick(
   engine: PickEngine,
   view: View,
-  tanX: number,
-  tanY: number,
+  lens: CameraLens,
   ndcX: number,
   ndcY: number,
 ): { depth: number; featureId: number } | undefined {
@@ -275,24 +276,28 @@ function translucentTerrainPick(
     return undefined;
   }
   const camera = engine.bodyCamera(view);
-  // Along the view axis this direction is 1 long, so distances along it
-  // are the depth's.
+  // The ray's origin, where everything drawn on it is at or past (the
+  // camera's plane, or an orthographic near plane behind it: `lensStart`),
+  // and its direction: along the view axis it is 1 long, so distances along
+  // it are the depth's, from the start.
+  const start = lensStart(lens);
+  const origin = alongRay(camera, lens, ndcX, ndcY, start);
+  const x = (ndcX - lens.shiftX) * lens.tanX,
+    y = (ndcY - lens.shiftY) * lens.tanY;
   const direction = [0, 1, 2].map(
-    (k) =>
-      camera.direction[k]! +
-      ndcX * tanX * camera.right[k]! +
-      ndcY * tanY * camera.up[k]!,
+    (k) => camera.direction[k]! + x * camera.right[k]! + y * camera.up[k]!,
   );
   const id = engine.scene.viewIds.get(view);
   const mask = id === undefined ? undefined : 1 << id;
   let best: { depth: number; featureId: number } | undefined;
   for (const globe of globes) {
-    const hit = globe.stoppingTerrainHit(camera.position, direction, mask);
-    if (!hit || !(hit.distance >= camera.near)) {
+    const hit = globe.stoppingTerrainHit(origin, direction, mask);
+    const along = hit && start + hit.distance;
+    if (!hit || !(along! >= lens.near && along! <= lens.far)) {
       continue;
     }
-    // Reverse-Z, infinite far (`depthDistance`).
-    const depth = camera.near / hit.distance;
+    // The depth buffer's value there (`depthDistance`'s inverse).
+    const depth = lensDepth(lens, along!);
     if (best === undefined || depth > best.depth) {
       best = {
         depth,
@@ -313,8 +318,7 @@ function positionCamera(
   view: View,
   frame: ViewFrame,
   ratio: number,
-  tanX: number,
-  tanY: number,
+  lens: CameraLens,
   ndcX: number,
   ndcY: number,
 ): PendingCamera {
@@ -330,9 +334,8 @@ function positionCamera(
     direction: Float64Array.from(camera.direction),
     up: Float64Array.from(camera.up),
     right: Float64Array.from(camera.right),
-    near: camera.near,
-    tanY,
-    tanX,
+    // The body camera's lens: the view's projection.
+    lens: camera.lens(frame.width / frame.height),
     ndcX,
     ndcY,
   };
@@ -351,8 +354,7 @@ function pickTick(
   view: View,
   frame: ViewFrame,
   cameraRecord: CameraRecord,
-  tanX: number,
-  tanY: number,
+  lens: CameraLens,
   ndcX: number,
   ndcY: number,
 ): PickTick {
@@ -373,12 +375,9 @@ function pickTick(
       up: Float64Array.from(c.up),
       right: Float64Array.from(c.right),
     },
-    near: c.near,
-    fovy: c.fovy(frame.width / frame.height),
+    lens,
     width: frame.width / ratio,
     height: frame.height / ratio,
-    tanX,
-    tanY,
     ndcX,
     ndcY,
   };
@@ -419,22 +418,14 @@ export function resolvePicks(engine: PickEngine, picks: PendingPick[]): void {
         return;
       }
       if (request.resolvePosition && c) {
-        // Reverse-Z, infinite far: distance along the view axis is
-        // near / depth (`depthDistance`).
-        const z = depthDistance(c.near, depth);
+        // The distance along the view axis, through the projection
+        // (`depthDistance`), then along the pixel's ray.
+        const z = depthDistance(c.lens, depth);
         if (z === undefined) {
           request.resolvePosition(undefined);
           return;
         }
-        const p = new Float64Array(3);
-        for (let i = 0; i < 3; i++) {
-          p[i] =
-            c.position[i]! +
-            z *
-              (c.direction[i]! +
-                c.ndcX * c.tanX * c.right[i]! +
-                c.ndcY * c.tanY * c.up[i]!);
-        }
+        const p = alongRay(c, c.lens, c.ndcX, c.ndcY, z);
         request.resolvePosition({ position: p, camera: c.cameraRecord });
         return;
       }

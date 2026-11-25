@@ -303,6 +303,7 @@ export const RULES = [
   { entry: ".", from: "core/src/scene/HeightClamping.ts", group: "core.world" },
 
   { entry: ".", from: "core/src/scene/Camera.ts", group: "core.camera" },
+  { entry: ".", from: "core/src/scene/projection.ts", group: "core.camera" },
   { entry: ".", from: "core/src/camera/", group: "core.camera" },
   { entry: ".", from: "core/src/scene/GlobeController.ts", group: "core.camera" },
   { entry: ".", from: "core/src/scene/InspectController.ts", group: "core.camera" },

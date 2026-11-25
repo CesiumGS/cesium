@@ -10,6 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Globe } from "../packages/core/src/globe/Globe.ts";
 import { EARTH } from "../packages/core/src/scene/Body.ts";
 import { Camera } from "../packages/core/src/scene/Camera.ts";
+import {
+  lensDepth,
+  projectionFromOrthographic,
+} from "../packages/core/src/scene/projection.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import { createBox } from "../packages/core/src/scene/meshes.ts";
 import { type View } from "../packages/core/src/scene/View.ts";
@@ -181,6 +185,34 @@ describe("a pick that translucent terrain may stop", () => {
       0,
     );
     expect(alongAxis).toBeCloseTo(400, 3);
+  });
+
+  it("finds terrain between an orthographic near plane and the camera, behind it", async () => {
+    // Near 10 m behind the camera; terrain drawn 5 m behind it (x = R + 1005).
+    view.camera.setProjection(
+      projectionFromOrthographic(
+        { left: -32, right: 32, bottom: -24, top: 24 },
+        -10,
+        2000,
+      ),
+    );
+    gpu.depth = Math.fround(lensDepth(view.camera.lens(WIDTH / HEIGHT), 1000));
+    // The real ray only looks forward from its origin (`near` ≥ 0 in
+    // `stoppingTerrainHit`): the plane is found only from behind it.
+    addGlobe((origin, direction) => {
+      const t = (R + 1005 - origin[0]!) / direction[0]!;
+      return t >= 0 ? { distance: t, draw: tileDraw } : undefined;
+    });
+    const pick = (await pickAt())!;
+    expect(pick.draw?.index).toBe(tileDraw.index);
+    const alongAxis = [0, 1, 2].reduce(
+      (sum, k) =>
+        sum +
+        (pick.position[k]! - view.camera.position[k]!) *
+          view.camera.direction[k]!,
+      0,
+    );
+    expect(alongAxis).toBeCloseTo(-5, 3);
   });
 
   it("leaves the GPU's pick where its own is nearer", async () => {

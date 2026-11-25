@@ -11,15 +11,20 @@
 // environment's light. Full resolution with a 5 × 5 blur took 13 ms at 2.6
 // megapixels.
 //
-// Positions are camera-relative, rebuilt from reverse-Z depth: a pixel's
-// distance along the view is near / depth.
+// Positions are camera-relative, rebuilt from the reversed depth through
+// the view's projection, whatever matrix it is (scene/projection.ts
+// `CameraLens`): a pixel's distance along the view is `depthMap`'s
+// (near / depth for a perspective with an infinite far plane), and its ray
+// starts where `origins` says (at the camera through one eye point).
 
 struct AoParams {
-  float4 right;    // camera right (xyz); w: tan of the half field of view, x
-  float4 up;       // camera up (xyz); w: the same, y
+  float4 right;    // camera right (xyz); w: the rays' slope across (tanX)
+  float4 up;       // camera up (xyz); w: the same, up (tanY)
   float4 forward;  // camera forward (xyz); w: near plane, m
   float4 size;     // width, height (pixels); radius, m; largest radius, pixels
-  float4 shift;    // the principal point, NDC (xy; 0 while centered); zw unused
+  float4 shift;    // the rays' slopes' center, NDC (xy; 0 while centered); zw unused
+  float4 origins;  // where the rays start: spanX, spanY, offsetX, offsetY (0 through one eye point)
+  float4 depthMap; // the projection's depth and w terms: zz, zw, wz, ww
 };
 
 [[vk::binding(0, 0)]] ConstantBuffer<AoParams> params;
@@ -35,8 +40,18 @@ static const float PI = 3.14159265358979;
 static const uint SLICES = 2u;
 static const uint STEPS = 6u;
 
-float distanceAt(float depth, float near) {
-  return near / max(depth, 1e-30);
+// A depth's distance along the view (common.slang `lensDistance`).
+float distanceAt(float depth) {
+  float d = max(depth, 1e-30);
+  float4 m = params.depthMap;
+  return (m.y - d * m.w) / (m.x - d * m.z);
+}
+
+// Where a pixel's ray starts (camera-relative; 0 through one eye point).
+float3 startAt(float2 pixel) {
+  float2 ndc = float2(pixel.x / params.size.x * 2.0 - 1.0, 1.0 - pixel.y / params.size.y * 2.0);
+  return params.right.xyz * (ndc.x * params.origins.x + params.origins.z) +
+         params.up.xyz * (ndc.y * params.origins.y + params.origins.w);
 }
 
 float3 positionAt(float2 pixel, float depth) {
@@ -44,7 +59,7 @@ float3 positionAt(float2 pixel, float depth) {
                params.shift.xy;
   float3 ray = params.forward.xyz + params.right.xyz * (ndc.x * params.right.w) +
                params.up.xyz * (ndc.y * params.up.w);
-  return ray * distanceAt(depth, params.forward.w);
+  return startAt(pixel) + ray * distanceAt(depth);
 }
 
 // Jimenez's interleaved gradient noise.
@@ -82,11 +97,13 @@ void gtao(uint3 id : SV_DispatchThreadID) {
   float2 pixel = float2(full) + 0.5;
   float3 center = positionAt(pixel, depth);
   float3 normal = normalize(normalTexture.Load(int3(int2(full), 0)).xyz);
-  float3 viewVec = normalize(-center);
+  // Toward where the pixel's ray starts (the eye through one eye point).
+  float3 viewVec = normalize(startAt(pixel) - center);
   float radius = params.size.z;
-  // The radius on screen: the focal length in pixels over the distance.
-  float focal = params.size.y * 0.5 / params.up.w;
-  float screenRadius = min(radius * focal / distanceAt(depth, params.forward.w), params.size.w);
+  // The radius on screen: half the height in pixels over the view's half
+  // height in meters at the distance (tanY times it through one eye point).
+  float halfHeight = params.origins.y + params.up.w * distanceAt(depth);
+  float screenRadius = min(radius * (params.size.y * 0.5) / halfHeight, params.size.w);
   if (screenRadius < 1.0) {
     rawAo.Store(id.xy, 1.0);
     return;
@@ -178,7 +195,7 @@ void denoise(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint lane
     int2 at = int2(int(t) % TILE_X, int(t) / TILE_X);
     int2 q = clamp(origin + at, int2(0), half - 1);
     float d = depthTexture.Load(int3(min(q * 2, size - 1), 0));
-    tileDistance[at.y][at.x] = d > 0.0 ? params.forward.w / max(d, 1e-30) : -1.0;
+    tileDistance[at.y][at.x] = d > 0.0 ? distanceAt(d) : -1.0;
     tileAo[at.y][at.x] = rawInput.Load(int3(q, 0));
   }
   GroupMemoryBarrierWithGroupSync();
@@ -193,7 +210,7 @@ void denoise(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint lane
     if (p.x < size.x) {
       float depth = depthTexture.Load(int3(p, 0));
       if (depth > 0.0) {
-        float distance = params.forward.w / depth;
+        float distance = distanceAt(depth);
         float sum = 0.0;
         float total = 0.0;
         int2 center = p / 2 - origin;

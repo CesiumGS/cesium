@@ -1,6 +1,8 @@
 // Picks, measurements, accuracy, bounds, clips and tessellation through the
 // transform graph's routes (plan 2026-11-12, task 5): float64 queries, and
 // the adapters that bridge today's frame-based picks and clip sets to nodes.
+import { projectionFromIntrinsics } from "../packages/core/src/scene/projection.ts";
+import { centeredIntrinsics } from "../packages/core/src/scene/Camera.ts";
 import { describe, expect, it } from "vitest";
 import {
   NonAffineRouteError,
@@ -521,7 +523,10 @@ describe("a core pick in any node", () => {
       seconds: 0,
       pose: {
         position: Float64Array.of(local[0]!, local[1]!, local[2]! + 500),
-        fovy: 1,
+        projection: projectionFromIntrinsics(
+          centeredIntrinsics(1, 600, 600),
+          0.1,
+        ),
         height: 600,
       },
     };

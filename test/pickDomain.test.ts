@@ -23,6 +23,11 @@ import {
   windowPlanes,
 } from "../packages/core/src/render/view/pickDomain.ts";
 import { EARTH } from "../packages/core/src/scene/Body.ts";
+import {
+  projectionFromFrustum,
+  projectionFromOrthographic,
+} from "../packages/core/src/scene/projection.ts";
+import { alongRay } from "../packages/core/src/scene/pick.ts";
 import { Camera } from "../packages/core/src/scene/Camera.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import { createBox } from "../packages/core/src/scene/meshes.ts";
@@ -503,7 +508,7 @@ describe("the pick's window", () => {
   it("has the view's own planes when it is the whole view", () => {
     const own = camera.frustumPlanes(new Float64Array(20), aspect);
     const window = new Float64Array(20);
-    windowPlanes(window, camera, tanX, tanY, [-1, 1, -1, 1]);
+    windowPlanes(window, camera, camera.lens(aspect), [-1, 1, -1, 1]);
     for (let i = 0; i < 20; i++) {
       expect(window[i]!).toBeCloseTo(own[i]!, 12);
     }
@@ -517,7 +522,7 @@ describe("the pick's window", () => {
     const hx = PICK_SIZE / WIDTH;
     const hy = PICK_SIZE / HEIGHT;
     const planes = new Float64Array(20);
-    windowPlanes(planes, camera, tanX, tanY, [
+    windowPlanes(planes, camera, camera.lens(aspect), [
       cx - hx,
       cx + hx,
       cy - hy,
@@ -561,6 +566,61 @@ describe("the pick's window", () => {
     // Before the near plane.
     expect(inside(along(px, py, 0.01))).toBe(false);
   });
+
+  it.each([
+    [
+      "orthographic",
+      projectionFromOrthographic(
+        { left: -32, right: 32, bottom: -24, top: 24 },
+        -10,
+        5000,
+      ),
+    ],
+    [
+      "off-axis",
+      projectionFromFrustum(
+        { left: -0.1, right: 0.3, bottom: -0.05, top: 0.25 },
+        0.5,
+      ),
+    ],
+  ] as const)(
+    "%s: keeps what the clicked pixel shows and culls its neighbor a window away",
+    (_, projection) => {
+      const view = new Camera().copyFrom(camera).setProjection(projection);
+      const lens = view.lens(aspect);
+      const px = 20;
+      const py = 30;
+      const ndc = (x: number, y: number) =>
+        [((x + 0.5) / WIDTH) * 2 - 1, 1 - ((y + 0.5) / HEIGHT) * 2] as const;
+      const [cx, cy] = ndc(px, py);
+      const hx = PICK_SIZE / WIDTH;
+      const hy = PICK_SIZE / HEIGHT;
+      const planes = new Float64Array(20);
+      windowPlanes(planes, view, lens, [cx - hx, cx + hx, cy - hy, cy + hy]);
+      // A sphere of `radius` at distance s on pixel (x, y)'s ray, kept
+      // unless it is wholly outside a plane (as the cull keeps draws).
+      const kept = (x: number, y: number, s: number, radius: number) => {
+        const [nx, ny] = ndc(x, y);
+        const c = alongRay(view, lens, nx, ny, s);
+        const rel = [0, 1, 2].map((i) => c[i]! - view.position[i]!);
+        return [0, 4, 8, 12, 16].every(
+          (o) =>
+            planes[o]! * rel[0]! +
+              planes[o + 1]! * rel[1]! +
+              planes[o + 2]! * rel[2]! +
+              planes[o + 3]! >=
+            -radius,
+        );
+      };
+      for (const s of [projection.near + 1, 50, 900]) {
+        // The object at the pixel, small against a pixel.
+        expect(kept(px, py, s, 1e-3), `at ${s}`).toBe(true);
+        // One the size of a pixel, four pixels over: outside the window.
+        expect(kept(px + 4, py, s, 1e-3), `beside, at ${s}`).toBe(false);
+        expect(kept(px, py - 4, s, 1e-3), `above, at ${s}`).toBe(false);
+      }
+    },
+  );
 
   it("is written into the view block's shading-only fields, the masks as exact halves", () => {
     const block = new Float32Array(ViewLayout.size / 4);

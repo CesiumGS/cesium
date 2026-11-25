@@ -200,7 +200,7 @@ export class BudgetedSelection extends StepwiseSelection {
     if (!this.horizonCulling) {
       return false;
     }
-    if (view.noBody) {
+    if (view.noBody || view.noEyePoint) {
       return false;
     }
     if (view.curvilinearMap === undefined) {
@@ -996,7 +996,10 @@ export class BudgetedSelection extends StepwiseSelection {
     if (sweep <= 0) {
       return true;
     }
-    const fov = 2 * Math.atan(view.sseDenominator / 2);
+    // The view's angular size at the tile (its field of view through one
+    // eye point; its extent over the distance for parallel rays).
+    const fov =
+      2 * Math.atan((view.sseDenominator + (view.sseOffset ?? 0) / d) / 2);
     return fov / sweep >= this.motionBenefit * load;
   }
 

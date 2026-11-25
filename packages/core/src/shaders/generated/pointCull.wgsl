@@ -121,6 +121,9 @@ struct View_std140_0
     @align(16) moonLight_0 : vec4<f32>,
     @align(16) time_0 : vec4<f32>,
     @align(16) transition_0 : vec4<f32>,
+    @align(16) lensRays_0 : vec4<f32>,
+    @align(16) lensOrigins_0 : vec4<f32>,
+    @align(16) depthMap_0 : vec4<f32>,
     @align(16) anchors_1 : _Array_std140_AnchorEye32_0,
 };
 
@@ -205,7 +208,7 @@ fn placePoint_0( i_0 : u32) -> vec4<f32>
     }
     var _S7 : mat4x4<f32> = relativeMatrix_0(&(_S5));
     var c_0 : vec3<f32> = (((vec4<f32>(x_0, (bitcast<f32>((arena_0[a_0 + u32(1)]))), (bitcast<f32>((arena_0[a_0 + u32(2)]))), 1.0f)) * (_S7))).xyz;
-    var _S8 : f32 = length(c_0) * pointCull_0.margin_0 * 2.0f * view_0.viewport_0.w;
+    var _S8 : f32 = (length(c_0) + abs(view_0.lensOrigins_0.y)) * pointCull_0.margin_0 * 2.0f * view_0.viewport_0.w;
     var p_0 : u32 = u32(0);
     loop
     {

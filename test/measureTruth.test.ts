@@ -6,6 +6,7 @@
 // curve; a snap works in drawn space and answers with true points; a
 // pixel's tolerance goes to true meters by σ_min; a bound and a 1σ stay
 // apart. CPU only: fake views and picks, no engine.
+import { projectionFromIntrinsics } from "../packages/core/src/scene/projection.ts";
 import { describe, expect, it, vi } from "vitest";
 import {
   routeForward,
@@ -643,9 +644,12 @@ function curvilinearView(
           direction: Float64Array.of(-1, 0, 0),
           up: Float64Array.of(0, 0, 1),
           right: Float64Array.of(0, 1, 0),
-          fovy: 2 * Math.atan(0.5),
-          near: 0.1,
-          ...centeredIntrinsics(2 * Math.atan(0.5), 1000, 500),
+          projection: projectionFromIntrinsics(
+            centeredIntrinsics(2 * Math.atan(0.5), 1000, 500),
+            0.1,
+          ),
+          width: 1000,
+          height: 500,
         },
         ...(domain && {
           domain: { draw: DRAW, kind: "triangle" as const },
@@ -869,9 +873,12 @@ describe("accuracy keeps a bound and a σ apart", () => {
         direction,
         up: Float64Array.of(0, 0, 1),
         right: Float64Array.of(0, 1, 0),
-        fovy: 0.8,
-        near: 1,
-        ...centeredIntrinsics(0.8, 800, 800),
+        projection: projectionFromIntrinsics(
+          centeredIntrinsics(0.8, 800, 800),
+          1,
+        ),
+        width: 800,
+        height: 800,
       },
       truePosition: { position: truePoint, frame: rig.itrf },
       accuracy: { meters: 0.01, exact: false, note: "on the triangle" },

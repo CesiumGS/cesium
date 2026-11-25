@@ -150,14 +150,11 @@ export class ExactSnapService implements SnapService {
     }
     const cursor = new Float64Array(2);
     const depth = projectToPixel(
-      camera,
-      camera.fovy,
-      request.canvasWidth,
-      request.canvasHeight,
+      { ...camera, width: request.canvasWidth, height: request.canvasHeight },
       testPoint,
       cursor,
     );
-    if (!(depth > 0 && depth >= camera.near)) {
+    if (!(depth >= camera.projection.near && depth <= camera.projection.far)) {
       return undefined;
     }
     const judge = { request, placement, cursor };
@@ -211,14 +208,11 @@ export class ExactSnapService implements SnapService {
       shownDesign === undefined ? undefined : placement.displayed(shownDesign);
     const at = new Float64Array(2);
     const depth = projectToPixel(
-      camera,
-      camera.fovy,
-      request.canvasWidth,
-      request.canvasHeight,
+      { ...camera, width: request.canvasWidth, height: request.canvasHeight },
       shownPoint ?? snapPoint,
       at,
     );
-    if (!(depth > 0 && depth >= camera.near)) {
+    if (!(depth >= camera.projection.near && depth <= camera.projection.far)) {
       return undefined;
     }
     const pixels = Math.hypot(at[0]! - cursor[0]!, at[1]! - cursor[1]!);

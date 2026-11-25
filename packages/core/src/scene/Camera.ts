@@ -5,16 +5,32 @@ import type { Mat4 } from "../math/mat4.ts";
 import { Ellipsoid } from "../math/ellipsoid.ts";
 import { eastNorthUpToFixedFrame } from "../math/transforms.ts";
 import type { FrameKey } from "../camera/frameResolver.ts";
+import {
+  type CameraLens,
+  type CameraProjection,
+  lensOf,
+  lensPlanes,
+  lensStart,
+  newLens,
+  projectionFromMatrix,
+  projectionWithPlanes,
+} from "./projection.ts";
 
 /**
- * A perspective camera in the Earth-fixed frame (float64). Rendering is
- * camera-relative: the view matrix is rotation-only, and draws are translated
- * by (origin - position) on the GPU.
+ * A camera in the Earth-fixed frame (float64). Rendering is camera-relative:
+ * the view matrix is rotation-only, and draws are translated by (origin -
+ * position) on the GPU.
  *
- * `fov` follows 1.x `PerspectiveFrustum` semantics: it is the field of view of
- * the larger viewport dimension. `setIntrinsics` sets it from a pinhole's
- * intrinsics instead, with an off-center principal point and pixels that
- * need not be square; `record` reports the camera as a `CameraRecord`.
+ * Its projection is a general projective matrix (`projection`,
+ * `CameraProjection`), and everything the engine draws, culls, picks and
+ * selects with is derived from that matrix. By default the matrix follows a
+ * field of view that fits any view's aspect: `fov` follows 1.x
+ * `PerspectiveFrustum` semantics (the field of view of the larger viewport
+ * dimension), and `setIntrinsics` sets it from a pinhole's intrinsics, with
+ * an off-center principal point and pixels that need not be square.
+ * `setProjection` gives a matrix instead (an orthographic, an off-axis or
+ * any other one), used as given. `record` reports the camera as a
+ * `CameraRecord`.
  */
 export class Camera {
   /**
@@ -36,26 +52,101 @@ export class Camera {
   private shiftX_ = 0;
   private shiftY_ = 0;
   private pixelAspect_ = 1;
+  // A projection given as a matrix (`setProjection`), used as given at any
+  // aspect: undefined while the field of view sets it.
+  private given_: CameraProjection | undefined = undefined;
 
   /**
    * The field of view of the larger viewport dimension (radians). Setting
-   * it bumps `version`.
+   * it goes back to the field of view's projection (from a given one,
+   * `setProjection`), and bumps `version`.
    */
   get fov(): number {
     return this.fov_;
   }
   set fov(fov: number) {
     this.fov_ = fov;
+    this.given_ = undefined;
     this.version++;
   }
 
-  /** The near plane's distance (meters). Setting it bumps `version`. */
+  /**
+   * The near plane's distance along the view direction (meters). Setting
+   * it bumps `version`; on a given projection (`setProjection`) it writes
+   * the matrix's depth rows again, keeping its far plane.
+   */
   get near(): number {
-    return this.near_;
+    return this.given_ ? this.given_.near : this.near_;
   }
   set near(near: number) {
+    if (this.given_) {
+      this.given_ = projectionWithPlanes(this.given_, near, this.given_.far);
+    }
     this.near_ = near;
     this.version++;
+  }
+
+  /**
+   * @experimental The far plane's distance along the view direction
+   * (meters): `Infinity` for the field of view's projection, the given
+   * one's otherwise (`setProjection`).
+   */
+  get far(): number {
+    return this.given_ ? this.given_.far : Infinity;
+  }
+
+  /**
+   * @experimental The projection given as a matrix (`setProjection`), or
+   * undefined while the field of view sets it.
+   */
+  get givenProjection(): CameraProjection | undefined {
+    // A copy: the camera's own changes only through `setProjection` and
+    // `near`, which bump `version`.
+    const given = this.given_;
+    return (
+      given && {
+        matrix: Float64Array.from(given.matrix),
+        near: given.near,
+        far: given.far,
+      }
+    );
+  }
+
+  /**
+   * @experimental Projects through `projection` (`CameraProjection`: from
+   * `projectionFromIntrinsics`, `projectionFromOrthographic`,
+   * `projectionFromFrustum` or `projectionFromMatrix`), used as given at
+   * any view's aspect: a host that gives one sizes it to its view. The
+   * matrix is checked as `projectionFromMatrix` checks one, and its near and
+   * far planes must be the matrix's; the camera keeps a copy. Its near plane
+   * becomes the camera's. Undefined goes back to the field of view's
+   * projection. Bumps `version`.
+   */
+  setProjection(projection: CameraProjection | undefined): this {
+    if (projection) {
+      const read = projectionFromMatrix(projection.matrix);
+      const agrees = (given: number, own: number) =>
+        given === own ||
+        Math.abs(given - own) <= 1e-9 * Math.max(1, Math.abs(own));
+      if (
+        !agrees(projection.near, read.near) ||
+        !agrees(projection.far, read.far)
+      ) {
+        throw new RangeError(
+          `setProjection: near ${projection.near} and far ${projection.far} aren't the matrix's (${read.near} and ${read.far}).`,
+        );
+      }
+      this.given_ = {
+        matrix: read.matrix,
+        near: projection.near,
+        far: projection.far,
+      };
+      this.near_ = projection.near;
+    } else {
+      this.given_ = undefined;
+    }
+    this.version++;
+    return this;
   }
   private readonly watchers: Array<() => void> = [];
 
@@ -105,6 +196,11 @@ export class Camera {
     this.shiftX_ = other.shiftX_;
     this.shiftY_ = other.shiftY_;
     this.pixelAspect_ = other.pixelAspect_;
+    // Not shared: each camera its own matrix.
+    this.given_ = other.given_ && {
+      ...other.given_,
+      matrix: Float64Array.from(other.given_.matrix),
+    };
     this.version++;
     return this;
   }
@@ -116,7 +212,9 @@ export class Camera {
    * intrinsics scale with it (as an image resized), and at another aspect
    * the field of view follows `fov`'s rule. Undefined goes back to a
    * centered principal point and square pixels, keeping `fov`. Setting
-   * `fov` later keeps the principal point and the pixel aspect.
+   * `fov` later keeps the principal point and the pixel aspect. Either
+   * goes back to the field of view's projection from a given one
+   * (`setProjection`).
    *
    * Everything that reads the lens follows an off-center principal point:
    * the projection, the culling planes, `rayDirection`, `View.toPixel`,
@@ -136,6 +234,7 @@ export class Camera {
     if (distortion !== undefined) {
       checkDistortion(distortion);
     }
+    this.given_ = undefined;
     if (intrinsics === undefined) {
       this.shiftX_ = 0;
       this.shiftY_ = 0;
@@ -180,6 +279,25 @@ export class Camera {
    * (width / 2, height / 2).
    */
   intrinsics(width: number, height: number): CameraIntrinsics {
+    const given = this.given_;
+    if (given) {
+      // A given matrix's own pinhole, where its rays meet at the eye.
+      const m = given.matrix;
+      const wz = -m[11]!;
+      if (m[15] !== 0 || m[12] !== 0 || m[13] !== 0 || !(wz > 0)) {
+        throw new RangeError(
+          "intrinsics: the given projection's rays don't meet at the camera's position, so it has no pinhole intrinsics.",
+        );
+      }
+      return {
+        width,
+        height,
+        fx: ((m[0]! / wz) * width) / 2,
+        fy: ((m[5]! / wz) * height) / 2,
+        cx: ((1 - m[8]! / wz) * width) / 2,
+        cy: ((m[9]! / wz + 1) * height) / 2,
+      };
+    }
     const tanY = Math.tan(this.fovy(width / height) / 2);
     // fy / fx is the pixel aspect: with square pixels fx is fy exactly.
     const fy = height / (2 * tanY);
@@ -195,7 +313,7 @@ export class Camera {
 
   /**
    * A record of the camera now, for an image of `width` × `height` pixels
-   * (`CameraRecord`): its intrinsics at that size, its pose (copied) in
+   * (`CameraRecord`): its projection at that size, its pose (copied) in
    * `referenceFrame` at `seconds` on the scene clock, and its distortion.
    * Picks report the one they used (`PickResult.camera`,
    * `CorePick.camera`), in CSS pixels and the view's render root.
@@ -207,7 +325,13 @@ export class Camera {
     seconds: number,
   ): CameraRecord {
     return {
-      ...this.intrinsics(width, height),
+      width,
+      height,
+      projection: {
+        matrix: this.projection(new Float64Array(16), width / height),
+        near: this.near,
+        far: this.far,
+      },
       pose: {
         position: Float64Array.from(this.position),
         direction: Float64Array.from(this.direction),
@@ -222,10 +346,15 @@ export class Camera {
 
   /**
    * @internal The lens is the symmetric one of `fov`: the principal point
-   * centered, the pixels square (`setIntrinsics`).
+   * centered, the pixels square (`setIntrinsics`), and no projection given.
    */
   get centered(): boolean {
-    return this.shiftX_ === 0 && this.shiftY_ === 0 && this.pixelAspect_ === 1;
+    return (
+      this.given_ === undefined &&
+      this.shiftX_ === 0 &&
+      this.shiftY_ === 0 &&
+      this.pixelAspect_ === 1
+    );
   }
 
   /**
@@ -245,22 +374,46 @@ export class Camera {
   }
 
   /**
-   * @internal What a view at `aspect` sees through: the tangents of the half
-   * fields of view across and up, and the principal point in normalized
-   * device coordinates. A ray through `(ndcX, ndcY)` is `direction +
-   * right · (ndcX − shiftX) · tanX + up · (ndcY − shiftY) · tanY`.
+   * @internal What a view at `aspect` sees through, derived from its
+   * projection matrix (`CameraLens`): where its rays start and which way
+   * they run, its depth's distances and its planes. The field of view's
+   * projection gives its tangents as it always has, bit for bit.
    */
   lens(aspect: number, out: CameraLens = newLens()): CameraLens {
+    const given = this.given_;
+    if (given) {
+      return lensOf(given.matrix, given.near, given.far, out);
+    }
     const tanY = Math.tan(this.fovy(aspect) / 2);
     out.tanX = tanY * aspect * this.pixelAspect_;
     out.tanY = tanY;
     out.shiftX = this.shiftX_;
     out.shiftY = this.shiftY_;
+    out.spanX = 0;
+    out.spanY = 0;
+    out.offsetX = 0;
+    out.offsetY = 0;
+    // `perspectiveReverseZInfinite`'s depth and w rows.
+    out.zz = 0;
+    out.zw = this.near_;
+    out.wz = -1;
+    out.ww = 0;
+    out.near = this.near_;
+    out.far = Infinity;
     return out;
   }
 
-  /** Vertical field of view for an aspect ratio, as computed by 1.x. */
+  /**
+   * Vertical field of view for an aspect ratio, as computed by 1.x. For a
+   * given projection (`setProjection`), its rays' spread up and down
+   * (0 where they are parallel).
+   */
   fovy(aspect: number): number {
+    const given = this.given_;
+    if (given) {
+      const m = given.matrix;
+      return 2 * Math.atan(-m[11]! / m[5]!);
+    }
     return aspect <= 1
       ? this.fov
       : Math.atan(Math.tan(this.fov * 0.5) / aspect) * 2.0;
@@ -355,11 +508,17 @@ export class Camera {
   }
 
   /**
-   * Reverse-Z, infinite far plane, WebGPU clip space. With a centered
-   * principal point and square pixels (the default) it is exactly
-   * `mat4.perspectiveReverseZInfinite` of `fovy(aspect)`.
+   * The projection matrix for a view at `aspect` (`CameraProjection` says
+   * its convention: column-major, WebGPU clip space, reversed depth). A
+   * given one (`setProjection`) as given. Otherwise the field of view's,
+   * with an infinite far plane: with a centered principal point and square
+   * pixels (the default) it is exactly `mat4.perspectiveReverseZInfinite`
+   * of `fovy(aspect)`.
    */
   projection(out: Mat4, aspect: number): Mat4 {
+    if (this.given_) {
+      return m4.copy(out, this.given_.matrix);
+    }
     m4.perspectiveReverseZInfinite(out, this.fovy(aspect), aspect, this.near);
     if (this.pixelAspect_ !== 1) {
       out[0] = out[0]! / this.pixelAspect_;
@@ -376,62 +535,75 @@ export class Camera {
 
   /**
    * World-space (camera-relative) frustum planes as (nx, ny, nz, d) with
-   * normals pointing inward: left, right, bottom, top, near. Far is infinite.
-   * `widen` scales the tangents of the half-angles (1: the view itself).
+   * normals pointing inward: left, right, bottom, top, near, derived from
+   * the projection matrix (`lensPlanes`). The far plane is left out.
+   * `widen` scales the view about its center (1: the view itself).
    */
   frustumPlanes<T extends Float32Array | Float64Array>(
     out: T,
     aspect: number,
     widen = 1,
   ): T {
-    const fovy = this.fovy(aspect);
-    const t = Math.tan(fovy / 2) * widen;
-    const r = t * aspect * this.pixelAspect_;
-    // Each side's tangent: the principal point's offset moves the edges
-    // (with it centered, each is r or t exactly).
-    const left = (1 + this.shiftX_) * r,
-      right = (1 - this.shiftX_) * r,
-      bottom = (1 + this.shiftY_) * t,
-      top = (1 - this.shiftY_) * t;
-    const d = this.direction,
-      u = this.up,
-      x = this.right;
-    // Unnormalized normals first; side planes pass through the camera
-    // (origin), so d = 0.
-    for (let k = 0; k < 3; k++) {
-      out[k] = d[k]! * left + x[k]!;
-      out[4 + k] = d[k]! * right - x[k]!;
-      out[8 + k] = d[k]! * bottom + u[k]!;
-      out[12 + k] = d[k]! * top - u[k]!;
-      out[16 + k] = d[k]!;
-    }
-    out[3] = out[7] = out[11] = out[15] = 0;
-    out[19] = -this.near;
-    for (let i = 0; i < 16; i += 4) {
-      const len = Math.sqrt(
-        out[i]! * out[i]! +
-          out[i + 1]! * out[i + 1]! +
-          out[i + 2]! * out[i + 2]!,
-      );
-      out[i] = out[i]! / len;
-      out[i + 1] = out[i + 1]! / len;
-      out[i + 2] = out[i + 2]! / len;
-    }
-    return out;
+    return lensPlanes(
+      this.lens(aspect, scratchLens),
+      this.direction,
+      this.up,
+      this.right,
+      out,
+      widen,
+    );
   }
 
-  /** World-space ray through a normalized viewport point (x, y in [-1, 1], y up). */
+  /**
+   * World-space direction of the ray through a normalized viewport point
+   * (x, y in [-1, 1], y up), unit length. Where the rays don't all start at
+   * the camera's position (an orthographic), `ray` gives its origin too.
+   */
   rayDirection(ndcX: number, ndcY: number, aspect: number, out: Vec3): Vec3 {
-    const t = Math.tan(this.fovy(aspect) / 2);
-    const x = ndcX - this.shiftX_,
-      y = ndcY - this.shiftY_;
+    const lens = this.lens(aspect, scratchLens);
+    const x = (ndcX - lens.shiftX) * lens.tanX,
+      y = (ndcY - lens.shiftY) * lens.tanY;
     for (let i = 0; i < 3; i++) {
-      out[i] =
-        this.direction[i]! +
-        this.right[i]! * x * t * aspect * this.pixelAspect_ +
-        this.up[i]! * y * t;
+      out[i] = this.direction[i]! + this.right[i]! * x + this.up[i]! * y;
     }
     return v3.normalize(out, out);
+  }
+
+  /**
+   * @experimental The ray through a normalized viewport point (x, y in
+   * [-1, 1], y up), derived from the projection matrix: its origin into
+   * `origin` (Earth-fixed meters) and its unit direction into `direction`.
+   * The origin is where the ray crosses the camera's plane (the camera's
+   * position through one eye point; across the view for an orthographic,
+   * whose rays are parallel), or the near plane where that is behind the
+   * camera (an orthographic's may be): everything the view draws on the
+   * ray is at or past the origin.
+   */
+  ray(
+    ndcX: number,
+    ndcY: number,
+    aspect: number,
+    origin: Vec3,
+    direction: Vec3,
+  ): void {
+    const lens = this.lens(aspect, scratchLens);
+    const start = lensStart(lens);
+    const ox =
+        ndcX * lens.spanX +
+        lens.offsetX +
+        start * (ndcX - lens.shiftX) * lens.tanX,
+      oy =
+        ndcY * lens.spanY +
+        lens.offsetY +
+        start * (ndcY - lens.shiftY) * lens.tanY;
+    for (let i = 0; i < 3; i++) {
+      origin[i] =
+        this.position[i]! +
+        this.right[i]! * ox +
+        this.up[i]! * oy +
+        this.direction[i]! * start;
+    }
+    this.rayDirection(ndcX, ndcY, aspect, direction);
   }
 }
 
@@ -487,27 +659,21 @@ export interface CameraRecordPose extends CameraPose {
 }
 
 /**
- * Everything needed to project a point into an image, and back: the
- * intrinsics, the pose (with its reference frame and time) and the lens
- * distortion. Camera.record makes one; picks report the one they used.
- * One pose covers the whole image: rolling shutter is out of scope.
+ * Everything needed to project a point into an image, and back: the image's
+ * size, the projection (a general projective matrix with its near and far
+ * planes, `CameraProjection`; no kind), the pose (with its reference frame
+ * and time) and the lens distortion. Camera.record makes one; picks report
+ * the one they used. One pose covers the whole image: rolling shutter is
+ * out of scope.
  */
-export interface CameraRecord extends CameraIntrinsics {
+export interface CameraRecord {
+  /** The image's size, pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** @experimental The projection the image was made with, at its size. */
+  readonly projection: CameraProjection;
   readonly pose: CameraRecordPose;
   readonly distortion: CameraDistortion;
-}
-
-/** @internal What a view sees through (`Camera.lens`), written in place. */
-export interface CameraLens {
-  tanX: number;
-  tanY: number;
-  shiftX: number;
-  shiftY: number;
-}
-
-/** @internal A lens to write into (`Camera.lens`'s `out`), centered. */
-export function newLens(): CameraLens {
-  return { tanX: 1, tanY: 1, shiftX: 0, shiftY: 0 };
 }
 
 const NO_DISTORTION: CameraDistortion = Object.freeze({
@@ -542,8 +708,12 @@ export function checkDistortion(distortion: CameraDistortion): void {
  * front of the camera, and `out` is then left as it was.
  *
  * With a `CameraRecord` instead, it projects through the record's pose and
- * intrinsics (an off-center principal point included) onto its image; a
- * distortion that isn't built is refused by name.
+ * projection matrix (any projection: perspective, orthographic or off-axis)
+ * onto its image, and returns the point's distance along the view
+ * direction; it returns NaN for a point behind the eye (w not positive),
+ * `out` left as it was. A distortion that isn't built is refused by name.
+ * A pick's camera (a pose with its `projection`, `width` and `height`, as
+ * `PickCamera`) projects the same way.
  */
 export function projectToPixel(
   pose: CameraPose,
@@ -554,19 +724,45 @@ export function projectToPixel(
   out: Float64Array,
 ): number;
 export function projectToPixel(
-  record: CameraRecord,
+  record:
+    | CameraRecord
+    | (CameraPose & {
+        readonly projection: CameraProjection;
+        readonly width: number;
+        readonly height: number;
+      }),
   point: ArrayLike<number>,
   out: Float64Array,
 ): number;
 export function projectToPixel(
   ...args:
     | [CameraPose, number, number, number, ArrayLike<number>, Float64Array]
-    | [CameraRecord, ArrayLike<number>, Float64Array]
+    | [
+        (
+          | CameraRecord
+          | (CameraPose & {
+              readonly projection: CameraProjection;
+              readonly width: number;
+              readonly height: number;
+            })
+        ),
+        ArrayLike<number>,
+        Float64Array,
+      ]
 ): number {
   if (args.length === 3) {
     const [record, point, out] = args;
-    checkDistortion(record.distortion);
-    return projectThrough(record.pose, record, point, out);
+    if ("distortion" in record) {
+      checkDistortion(record.distortion);
+    }
+    return projectThroughMatrix(
+      "pose" in record ? record.pose : record,
+      record.projection.matrix,
+      record.width,
+      record.height,
+      point,
+      out,
+    );
   }
   const [pose, fovy, width, height, point, out] = args;
   const e = pose.position,
@@ -589,31 +785,37 @@ export function projectToPixel(
 }
 
 /**
- * @internal `projectToPixel` through a pose and a pinhole's intrinsics
- * (no distortion): pixels from the top-left, y down, into `out`; returns
- * the depth along the view direction (not positive: behind, `out` as it was).
+ * @internal `projectToPixel` through a pose and a projection matrix
+ * (`CameraProjection`'s convention) onto a `width` × `height` image: pixels
+ * from the top-left, y down, into `out`; returns the point's distance along
+ * the view direction, or NaN behind the eye (w not positive, `out` as it
+ * was).
  */
-export function projectThrough(
+export function projectThroughMatrix(
   pose: CameraPose,
-  intrinsics: CameraIntrinsics,
+  m: ArrayLike<number>,
+  width: number,
+  height: number,
   point: ArrayLike<number>,
   out: Float64Array,
 ): number {
   const { position: e, direction: d, up: u, right: r } = pose;
-  const x = point[0]! - e[0]!,
-    y = point[1]! - e[1]!,
-    z = point[2]! - e[2]!;
-  const depth = x * d[0]! + y * d[1]! + z * d[2]!;
-  if (!(depth > 0)) {
-    return depth;
+  const px = point[0]! - e[0]!,
+    py = point[1]! - e[1]!,
+    pz = point[2]! - e[2]!;
+  // View space: x right, y up, z back (−distance).
+  const x = px * r[0]! + py * r[1]! + pz * r[2]!;
+  const y = px * u[0]! + py * u[1]! + pz * u[2]!;
+  const s = px * d[0]! + py * d[1]! + pz * d[2]!;
+  const w = m[3]! * x + m[7]! * y - m[11]! * s + m[15]!;
+  if (!(w > 0)) {
+    return NaN;
   }
-  out[0] =
-    intrinsics.cx +
-    (intrinsics.fx * (x * r[0]! + y * r[1]! + z * r[2]!)) / depth;
-  out[1] =
-    intrinsics.cy -
-    (intrinsics.fy * (x * u[0]! + y * u[1]! + z * u[2]!)) / depth;
-  return depth;
+  const cx = m[0]! * x + m[4]! * y - m[8]! * s + m[12]!;
+  const cy = m[1]! * x + m[5]! * y - m[9]! * s + m[13]!;
+  out[0] = ((cx / w + 1) / 2) * width;
+  out[1] = ((1 - cy / w) / 2) * height;
+  return s;
 }
 
 /**
@@ -629,20 +831,8 @@ export function centeredIntrinsics(
   return { width, height, fx: fy, fy, cx: width / 2, cy: height / 2 };
 }
 
-/**
- * @internal The intrinsics are centered with square pixels, exactly (as
- * `Camera.intrinsics` gives them for a centered camera): the symmetric
- * field of view's math applies, bit for bit.
- */
-export function isCentered(intrinsics: CameraIntrinsics): boolean {
-  return (
-    intrinsics.cx === intrinsics.width / 2 &&
-    intrinsics.cy === intrinsics.height / 2 &&
-    intrinsics.fx === intrinsics.fy
-  );
-}
-
 const scratchMat = m4.mat4();
+const scratchLens = newLens();
 const scratchA = v3.vec3();
 const scratchB = v3.vec3();
 

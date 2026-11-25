@@ -56,6 +56,10 @@ struct GlareSource_std430_0
 
 fn toPixel_0( d_0 : vec3<f32>,  z_0 : f32) -> vec2<f32>
 {
+    if(!((frame_0.tanY_0) > 0.0f))
+    {
+        return vec2<f32>(-1.00000001504746622e+30f);
+    }
     var ndc_0 : vec2<f32> = vec2<f32>(dot(d_0, frame_0.right_0) / (z_0 * frame_0.tanX_0), dot(d_0, frame_0.up_0) / (z_0 * frame_0.tanY_0)) + frame_0.shift_0;
     return vec2<f32>((ndc_0.x * 0.5f + 0.5f) * frame_0.size_0.x, (0.5f - ndc_0.y * 0.5f) * frame_0.size_0.y);
 }

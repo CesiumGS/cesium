@@ -10,7 +10,13 @@ import type { Route } from "../camera/route.ts";
 import type { GeometryAccuracy } from "../geometry/query.ts";
 import type { Body } from "./Body.ts";
 import { UNDERLAY_DEPTH } from "../render/layout.ts";
-import type { CameraIntrinsics, CameraPose, CameraRecord } from "./Camera.ts";
+import type { CameraPose, CameraRecord } from "./Camera.ts";
+import {
+  type CameraLens,
+  type CameraProjection,
+  lensDistance,
+  lensHalfHeight,
+} from "./projection.ts";
 import { type PickResult, type View } from "./View.ts";
 import { inverseRotate } from "./viewAnchors.ts";
 import {
@@ -28,27 +34,20 @@ import type { AnchorHandle, DrawHandle, FeatureInfo } from "./world/types.ts";
  * into that same tick (`projectToPixel`); public as `SnapCamera`. In a core
  * pick, in the hit anchor's coordinates (as `CorePick.anchorPosition`).
  */
-export interface PickCamera extends CameraPose, CameraIntrinsics {
+export interface PickCamera extends CameraPose {
   readonly position: Float64Array;
   readonly direction: Float64Array;
   readonly up: Float64Array;
   readonly right: Float64Array;
-  /** The vertical field of view (radians): for a pixel's size, 2 tan(fovy / 2) / height. */
-  readonly fovy: number;
-  /** Meters: nothing nearer is drawn. */
-  readonly near: number;
+  /**
+   * @experimental The projection the view drew with, for its size
+   * (`CameraProjection`: a general projective matrix with its near and far
+   * planes; nothing nearer than `near` is drawn). Project with it.
+   */
+  readonly projection: CameraProjection;
   /** The view's size in CSS pixels. */
   readonly width: number;
   readonly height: number;
-  /**
-   * The pinhole's intrinsics in CSS pixels (`CameraIntrinsics`): an
-   * off-center principal point and pixels that aren't square included.
-   * Project with these, not with `fovy` alone.
-   */
-  readonly fx: number;
-  readonly fy: number;
-  readonly cx: number;
-  readonly cy: number;
 }
 
 /** A point a pick reports, with the reference frame it is in (`CorePick.truePosition`). */
@@ -182,18 +181,12 @@ export interface PickTick {
   readonly camera: CameraPose;
   /** The camera record the pick used (`CorePick.camera`). */
   readonly cameraRecord: CameraRecord;
-  readonly near: number;
-  readonly fovy: number;
+  /** What the view saw through at that tick, from its projection (`Camera.lens`). */
+  readonly lens: CameraLens;
   /** The view's size in CSS pixels. */
   readonly width: number;
   readonly height: number;
-  /** Tangents of the half fields of view, across and up. */
-  readonly tanX: number;
-  readonly tanY: number;
-  /**
-   * The pixel's center in normalized device coordinates, from the principal
-   * point (`Camera.lens`): the plain NDC while it is centered.
-   */
+  /** The pixel's center in normalized device coordinates (y up). */
   readonly ndcX: number;
   readonly ndcY: number;
 }
@@ -238,37 +231,48 @@ export function pickResult(
 }
 
 /**
- * The distance along the view axis of a reverse-Z depth (infinite far:
- * near / depth), or undefined over the sky. Underlay draws (the bare
- * ellipsoid) scale their depth down.
+ * The distance along the view axis of a reversed depth, through the lens's
+ * projection (`lensDistance`: near / depth for a perspective with an
+ * infinite far plane), or undefined over the sky (depth 0). Underlay draws
+ * (the bare ellipsoid) scale their depth down.
  */
-export function depthDistance(near: number, depth: number): number | undefined {
+export function depthDistance(
+  lens: CameraLens,
+  depth: number,
+): number | undefined {
   if (!(depth > 0)) {
     return undefined;
   }
-  return near / (depth <= UNDERLAY_DEPTH ? depth / UNDERLAY_DEPTH : depth);
+  return lensDistance(
+    lens,
+    depth <= UNDERLAY_DEPTH ? depth / UNDERLAY_DEPTH : depth,
+  );
 }
 
 /**
- * The point at distance `z` along the view axis through a pixel, seen from
- * `pose` (as the pick pass's position is computed for every pick).
+ * The point at distance `z` along the view axis on the ray through a pixel
+ * (NDC `ndcX`, `ndcY`, y up), seen from `pose` through `lens` (as the pick
+ * pass's position is computed for every pick): the ray starts where the
+ * projection says (at the camera's position through one eye point) and runs
+ * along its direction.
  */
 export function alongRay(
   pose: CameraPose,
-  tanX: number,
-  tanY: number,
+  lens: CameraLens,
   ndcX: number,
   ndcY: number,
   z: number,
 ): Float64Array {
   const p = new Float64Array(3);
+  const x = (ndcX - lens.shiftX) * lens.tanX,
+    y = (ndcY - lens.shiftY) * lens.tanY;
+  const ox = ndcX * lens.spanX + lens.offsetX,
+    oy = ndcY * lens.spanY + lens.offsetY;
   for (let i = 0; i < 3; i++) {
     p[i] =
       pose.position[i]! +
-      z *
-        (pose.direction[i]! +
-          ndcX * tanX * pose.right[i]! +
-          ndcY * tanY * pose.up[i]!);
+      (ox * pose.right[i]! + oy * pose.up[i]!) +
+      z * (pose.direction[i]! + x * pose.right[i]! + y * pose.up[i]!);
   }
   return p;
 }
@@ -285,12 +289,12 @@ export function corePick(
   depth: number,
   sample?: DomainSample,
 ): CorePick | undefined {
-  const z = depthDistance(tick.near, depth);
+  const z = depthDistance(tick.lens, depth);
   if (z === undefined) {
     return undefined;
   }
-  const { tanX, tanY } = tick;
-  const position = alongRay(tick.camera, tanX, tanY, tick.ndcX, tick.ndcY, z);
+  const { lens } = tick;
+  const position = alongRay(tick.camera, lens, tick.ndcX, tick.ndcY, z);
   const info = tick.world.feature(featureId);
   const draw = info?.draw;
   let anchor = draw ? tick.world.drawAnchor(draw) : tick.bodyAnchor;
@@ -305,14 +309,9 @@ export function corePick(
     direction: new Float64Array(3),
     up: new Float64Array(3),
     right: new Float64Array(3),
-    fovy: tick.fovy,
-    near: tick.near,
+    projection: tick.cameraRecord.projection,
     width: tick.width,
     height: tick.height,
-    fx: tick.cameraRecord.fx,
-    fy: tick.cameraRecord.fy,
-    cx: tick.cameraRecord.cx,
-    cy: tick.cameraRecord.cy,
   };
   inverseRotate(m, c.position, pose.position, true);
   inverseRotate(m, c.direction, pose.direction, false);
@@ -327,7 +326,7 @@ export function corePick(
           info.draw,
           info.localId,
           // A pixel's size at the hit, m (a CSS pixel's; the device's is no larger).
-          (2 * z * tick.tanY) / tick.height,
+          (2 * lensHalfHeight(lens, z)) / tick.height,
         )
       : undefined;
   const route = tick.placements.routes?.[anchor?.slot ?? 0];
@@ -337,7 +336,7 @@ export function corePick(
     root: tick.root,
     anchor,
     ...(anchor?.body !== undefined && { body: anchor.body }),
-    anchorPosition: alongRay(pose, tanX, tanY, tick.ndcX, tick.ndcY, z),
+    anchorPosition: alongRay(pose, lens, tick.ndcX, tick.ndcY, z),
     ...(route && { route }),
     draw,
     feature: pickResult(tick.world, featureId, info, tick.cameraRecord),

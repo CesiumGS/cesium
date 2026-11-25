@@ -1153,23 +1153,15 @@ export class View {
     const out = new Float64Array(2);
     const width = rect.width / ratio,
       height = rect.height / ratio;
-    // An off-center or non-square lens projects through its record; the
-    // centered one as it always has, bit for bit.
-    const depth = this.camera.centered
-      ? projectToPixel(
-          this.camera,
-          this.camera.fovy(rect.width / rect.height),
-          width,
-          height,
-          position,
-          out,
-        )
-      : projectToPixel(
-          this.camera.record(width, height, this.world.root, 0),
-          position,
-          out,
-        );
-    return depth >= this.camera.near && depth > 0 ? out : undefined;
+    // Through the camera's record: its projection matrix, any kind.
+    const depth = projectToPixel(
+      this.camera.record(width, height, this.world.root, 0),
+      position,
+      out,
+    );
+    return depth >= this.camera.near && depth <= this.camera.far
+      ? out
+      : undefined;
   }
 
   /** True when a point in target pixels falls inside this view. */

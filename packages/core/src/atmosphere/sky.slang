@@ -238,7 +238,9 @@ StarSplat starVertex(uint corner : SV_VertexID, uint index : SV_InstanceID) {
   // ICRF to Earth-fixed: the rows' transpose.
   float3 d = stars.rows[0].xyz * a.x + stars.rows[1].xyz * a.y + stars.rows[2].xyz * a.z;
   float z = dot(d, sky.forward);
-  if (z < 0.01) {
+  // A star is a direction: it projects to a point only through one eye
+  // point. Parallel rays (an orthographic view's slopes are 0) show none.
+  if (z < 0.01 || !(sky.tanY > 0.0)) {
     return out;
   }
   float2 ndc = float2(dot(d, sky.right) / (z * sky.tanX), dot(d, sky.up) / (z * sky.tanY)) + sky.shift;

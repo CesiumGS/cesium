@@ -30,14 +30,36 @@ public struct AnchorEye {
   public float4 axes[3];         // the rotation by row (xyz)
 };
 
+// The distance along the view direction of a reversed depth value through
+// a projection's depth and w terms (`View.depthMap`; scene/projection.ts
+// `lensDistance`): near / depth exactly for a perspective with an infinite
+// far plane.
+public float lensDistance(float4 depthMap, float depth) {
+  return (depthMap.y - depth * depthMap.w) / (depthMap.x - depth * depthMap.z);
+}
+
+// The depth value at a distance along the view (`lensDistance`'s inverse).
+public float lensDepth(float4 depthMap, float distance) {
+  return (depthMap.y - depthMap.x * distance) / (depthMap.w - depthMap.z * distance);
+}
+
+// The camera-space point (x right, y up, z forward) at distance `s` along
+// the view on the ray through NDC `ndc` (y up), through a projection's rays
+// (`View.lensRays`, `View.lensOrigins`).
+public float3 lensPoint(float4 rays, float4 origins, float2 ndc, float s) {
+  return float3(ndc.x * origins.x + origins.z + (ndc.x - rays.z) * rays.x * s,
+                ndc.y * origins.y + origins.w + (ndc.y - rays.w) * rays.y * s,
+                s);
+}
+
 public struct View {
-  public float4x4 viewProj;      // rotation-only view × reverse-Z projection
+  public float4x4 viewProj;      // rotation-only view × the projection (reversed depth)
   public float4x4 viewRotation;
   public float3 cameraHi;
   public float near;
   public float3 cameraLo;
   public float aspect;
-  public float4 planes[5];       // camera-relative, inward normals; far is infinite
+  public float4 planes[5];       // camera-relative, inward normals; far left out
   // Toward the sun (unit, Earth-fixed axes, xyz), and the Moon's
   // illuminance share for the air's light (w; 0 by day, `moonLight`).
   public float4 sunDirection;
@@ -72,6 +94,15 @@ public struct View {
   // How long a geomorph or an imagery cross-fade takes, seconds (x); the engine
   // writes it each render (streaming/tileMorph.ts `transitionSeconds`).
   public float4 transition;
+  // What the projection says of rays and depth (scene/projection.ts
+  // `CameraLens`), whatever matrix it is: `lensRays` the rays' slopes
+  // (tanX, tanY, shiftX, shiftY), `lensOrigins` where they start across
+  // the view (spanX, spanY, offsetX, offsetY; 0 through one eye point), and
+  // `depthMap` the matrix's depth and w terms (zz, zw, wz, ww), for
+  // `lensDistance`. `near` above is the near plane's distance.
+  public float4 lensRays;
+  public float4 lensOrigins;
+  public float4 depthMap;
   // Per anchor slot (Transform.flags bits 8 to 15): the eye in the
   // anchor's coordinates and its axes into the shading axes (cullTables
   // `relativeMatrix`). The body anchor's eye is `cameraHi`/`cameraLo`'s.

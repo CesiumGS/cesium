@@ -314,7 +314,7 @@ function buildViewFrame(
     cascadeRange: undefined,
     aoParams: device.createBuffer({
       label: "aoParams",
-      size: 80,
+      size: 112,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     }),
     translucent: false,

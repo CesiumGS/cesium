@@ -12,6 +12,7 @@ import type {
   DrawHandle,
   Georeference,
 } from "@cesium/core";
+import { lensDepth, lensOf, pixelSizeAt } from "@cesium/core/internal";
 import type { Instant } from "@cesium/time";
 import type { DrawnThrough } from "./drawn.ts";
 import { truePick, type TruePick } from "./pickTruth.ts";
@@ -402,22 +403,28 @@ function pickTerms(
       frame,
       kind: "pick",
       part: "footprint",
-      meters: ((distance * 2 * Math.tan(c.fovy / 2)) / c.height) * toTrue,
+      meters: pixelSizeAt(c.projection, distance, c.height) * toTrue,
       basis: "bound",
       note: `one CSS pixel's footprint at the hit${where}: the pick reads the pixel's center, which may be this far from where the click was meant`,
     },
   ];
-  // Reverse-Z: the stored depth is near / z, z along the view axis; its
-  // rounding moves z, and the hit along the ray, by the same fraction.
+  // The stored depth, through the projection (`lensDepth`: near / z for a
+  // perspective with an infinite far plane), z along the view axis: half
+  // its float32 step moves z by the slope of z in depth, and the hit along
+  // the ray by that over z's share of the ray.
+  const lens = lensOf(c.projection.matrix, c.projection.near, c.projection.far);
   const z = dx * c.direction[0]! + dy * c.direction[1]! + dz * c.direction[2]!;
-  const depth = Math.fround(c.near / z);
+  const depth = Math.fround(lensDepth(lens, z));
   if (z > 0 && depth > 0 && Number.isFinite(depth)) {
     const step = 2 ** (Math.floor(Math.log2(depth)) - 23);
+    const slope =
+      Math.abs(lens.wz * lens.zw - lens.ww * lens.zz) /
+      (lens.zz - depth * lens.wz) ** 2;
     terms.push({
       frame,
       kind: "pick",
       part: "depth",
-      meters: ((distance * step) / 2 / depth) * toTrue,
+      meters: ((slope * step) / 2) * (distance / z) * toTrue,
       basis: "bound",
       note: `half a float32 step of the depth buffer's depth at the hit, along the ray${where}`,
     });

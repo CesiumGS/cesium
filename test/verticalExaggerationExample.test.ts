@@ -5,6 +5,8 @@
 // module) answered in true coordinates while k goes from 1 to 10. Checked on
 // the CPU against the route's own float64 map, as curvilinearGlobe.test.ts does; the
 // example's page is examples/vertical-exaggeration (run in a browser).
+import { projectionFromIntrinsics } from "../packages/core/src/scene/projection.ts";
+import { centeredIntrinsics } from "../packages/core/src/scene/Camera.ts";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createExaggeration,
@@ -236,7 +238,10 @@ function pickAt(s: Setup, drawn: Float64Array, route?: Route): CorePick {
     ...(route && { route }),
     pose: {
       position: Float64Array.of(drawn[0]! + 1000, drawn[1]!, drawn[2]!),
-      fovy: 1,
+      projection: projectionFromIntrinsics(
+        centeredIntrinsics(1, 480, 480),
+        0.1,
+      ),
       height: 480,
     },
   } as unknown as CorePick;

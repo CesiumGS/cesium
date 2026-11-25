@@ -28,6 +28,10 @@ import {
   Camera,
   centeredIntrinsics,
 } from "../packages/core/src/scene/Camera.ts";
+import {
+  lensOf,
+  projectionFromIntrinsics,
+} from "../packages/core/src/scene/projection.ts";
 import { View } from "../packages/core/src/scene/View.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
 import type { World } from "../packages/core/src/scene/World.ts";
@@ -140,9 +144,9 @@ function corePick(
       direction: Float64Array.of(-1, 0, 0),
       up: Float64Array.of(0, 0, 1),
       right: Float64Array.of(0, 1, 0),
-      fovy: 1,
-      near: 0.1,
-      ...centeredIntrinsics(1, 64, 48),
+      projection: projectionFromIntrinsics(centeredIntrinsics(1, 64, 48), 0.1),
+      width: 64,
+      height: 48,
     },
   };
 }
@@ -186,7 +190,9 @@ describe("createFramesPickInterpreter", () => {
       // z = 990 m along the view axis; near 0.1 m: depth = 0.1 / 990.
       const d = Math.fround(0.1 / 990);
       const step = 2 ** (Math.floor(Math.log2(d)) - 23);
-      expect(depth.meters).toBeCloseTo((distance * step) / 2 / d, 15);
+      // Through the projection's depth slope (near / d² for this one), to
+      // the precision of the float32 depth it rounds.
+      expect(depth.meters! / ((distance * step) / 2 / d)).toBeCloseTo(1, 6);
       // About 30 µm at a kilometer: a float32 step is 2⁻²³ to 2⁻²⁴ of it.
       expect(depth.meters).toBeGreaterThan(distance * 2 ** -25);
       expect(depth.meters).toBeLessThan(distance * 2 ** -24);
@@ -492,12 +498,18 @@ describe("a pick on another body (plan 5c, Task 2)", () => {
         up: Float64Array.of(0, 0, 1),
         right: Float64Array.of(0, 1, 0),
       },
-      near: 0.1,
-      fovy: 1,
+      lens: {
+        ...lensOf(
+          projectionFromIntrinsics(centeredIntrinsics(1, 64, 64), 0.1).matrix,
+          0.1,
+          Infinity,
+        ),
+        // tan(0.5) across and up, as the field of view's lens gives them.
+        tanX: Math.tan(0.5),
+        tanY: Math.tan(0.5),
+      },
       width: 64,
       height: 48,
-      tanX: Math.tan(0.5),
-      tanY: Math.tan(0.5),
       ndcX: 0,
       ndcY: 0,
     };
@@ -578,7 +590,10 @@ describe("a pick on another body (plan 5c, Task 2)", () => {
       seconds: 0,
       camera: {
         position: Float64Array.of(ground[0]!, ground[1]!, ground[2]! + 500),
-        fovy: 1,
+        projection: projectionFromIntrinsics(
+          centeredIntrinsics(1, 600, 600),
+          0.1,
+        ),
         height: 600,
       },
     } as unknown as CorePick;

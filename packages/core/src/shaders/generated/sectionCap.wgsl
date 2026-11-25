@@ -48,6 +48,9 @@ struct View_std140_0
     @align(16) moonLight_0 : vec4<f32>,
     @align(16) time_0 : vec4<f32>,
     @align(16) transition_0 : vec4<f32>,
+    @align(16) lensRays_0 : vec4<f32>,
+    @align(16) lensOrigins_0 : vec4<f32>,
+    @align(16) depthMap_0 : vec4<f32>,
     @align(16) anchors_0 : _Array_std140_AnchorEye32_0,
 };
 
@@ -231,6 +234,11 @@ fn hatchCover_0( h_0 : f32,  width_0 : f32,  pixel_0 : f32) -> f32
     return 1.0f - smoothstep(half_0 - _S14, half_0 + _S14, 0.5f - abs(fract(h_0) - 0.5f));
 }
 
+fn lensDepth_0( depthMap_1 : vec4<f32>,  distance_0 : f32) -> f32
+{
+    return (depthMap_1.y - depthMap_1.x * distance_0) / (depthMap_1.w - depthMap_1.z * distance_0);
+}
+
 struct CapOut_0
 {
     @location(0) color_0 : vec4<f32>,
@@ -251,9 +259,12 @@ fn fs(@builtin(position) frag_0 : vec4<f32>) -> CapOut_0
     var _S19 : u32 = min(head_1.w, u32(8));
     var _S20 : u32 = min(head_1.x, u32(8));
     var ndc_0 : vec2<f32> = _S15 * view_0.viewport_0.zw * vec2<f32>(2.0f, -2.0f) + vec2<f32>(-1.0f, 1.0f);
-    var _S21 : vec3<f32> = vec3<f32>(view_0.viewProj_0.data_0[i32(0)][i32(0)], view_0.viewProj_0.data_0[i32(1)][i32(0)], view_0.viewProj_0.data_0[i32(2)][i32(0)]);
-    var _S22 : vec3<f32> = vec3<f32>(view_0.viewProj_0.data_0[i32(0)][i32(1)], view_0.viewProj_0.data_0[i32(1)][i32(1)], view_0.viewProj_0.data_0[i32(2)][i32(1)]);
-    var ray_0 : vec3<f32> = _S21 * vec3<f32>((ndc_0.x / dot(_S21, _S21))) + _S22 * vec3<f32>((ndc_0.y / dot(_S22, _S22))) + vec3<f32>(view_0.viewProj_0.data_0[i32(0)][i32(3)], view_0.viewProj_0.data_0[i32(1)][i32(3)], view_0.viewProj_0.data_0[i32(2)][i32(3)]);
+    var _S21 : vec3<f32> = vec3<f32>(view_0.viewRotation_0.data_0[i32(0)][i32(0)], view_0.viewRotation_0.data_0[i32(1)][i32(0)], view_0.viewRotation_0.data_0[i32(2)][i32(0)]);
+    var _S22 : vec3<f32> = vec3<f32>(view_0.viewRotation_0.data_0[i32(0)][i32(1)], view_0.viewRotation_0.data_0[i32(1)][i32(1)], view_0.viewRotation_0.data_0[i32(2)][i32(1)]);
+    var _S23 : f32 = ndc_0.x;
+    var _S24 : f32 = ndc_0.y;
+    var start_0 : vec3<f32> = _S21 * vec3<f32>((_S23 * view_0.lensOrigins_0.x + view_0.lensOrigins_0.z)) + _S22 * vec3<f32>((_S24 * view_0.lensOrigins_0.y + view_0.lensOrigins_0.w));
+    var ray_0 : vec3<f32> = (vec3<f32>(0) - vec3<f32>(view_0.viewRotation_0.data_0[i32(0)][i32(2)], view_0.viewRotation_0.data_0[i32(1)][i32(2)], view_0.viewRotation_0.data_0[i32(2)][i32(2)])) + _S21 * vec3<f32>(((_S23 - view_0.lensRays_0.z) * view_0.lensRays_0.x)) + _S22 * vec3<f32>(((_S24 - view_0.lensRays_0.w) * view_0.lensRays_0.y));
     var best_0 : f32 = 1.00000001504746622e+30f;
     var face_0 : u32 = u32(0);
     var k_1 : u32 = u32(0);
@@ -278,52 +289,52 @@ fn fs(@builtin(position) frag_0 : vec4<f32>) -> CapOut_0
         {
             cover_0 = _S18[k_1 - u32(4)];
         }
-        var _S23 : u32 = head_1.z + u32(3) * k_1;
-        var plane_0 : vec4<f32> = clipRow_0(_S23);
-        var _S24 : vec3<f32> = plane_0.xyz;
-        var along_0 : f32 = dot(_S24, ray_0);
-        var _S25 : bool;
+        var _S25 : u32 = head_1.z + u32(3) * k_1;
+        var plane_0 : vec4<f32> = clipRow_0(_S25);
+        var _S26 : vec3<f32> = plane_0.xyz;
+        var along_0 : f32 = dot(_S26, ray_0);
+        var _S27 : bool;
         if((cover_0 < 0.5f))
         {
-            _S25 = true;
+            _S27 = true;
         }
         else
         {
-            _S25 = (along_0 <= 9.99999997475242708e-07f);
+            _S27 = (along_0 <= 9.99999997475242708e-07f);
         }
-        if(_S25)
+        if(_S27)
         {
             k_1 = k_1 + u32(1);
             continue;
         }
-        var t_0 : f32 = - plane_0.w / along_0;
-        var _S26 : bool;
-        if((t_0 <= 0.0f))
-        {
-            _S26 = true;
-        }
-        else
-        {
-            _S26 = (t_0 >= best_0);
-        }
-        if(_S26)
-        {
-            k_1 = k_1 + u32(1);
-            continue;
-        }
-        var p_2 : vec3<f32> = ray_0 * vec3<f32>(t_0);
-        var own_0 : u32 = (bitcast<u32>((clipRow_0(_S23 + u32(1)).w)));
-        var _S27 : vec3<f32> = _S24 * vec3<f32>((0.0010000000474974513f + 1.9999999494757503e-05f * t_0));
+        var t_0 : f32 = - (plane_0.w + dot(_S26, start_0)) / along_0;
         var _S28 : bool;
-        if(!setKeeps_0(own_0, p_2 + _S27))
+        if((t_0 <= (view_0.near_0)))
         {
             _S28 = true;
         }
         else
         {
-            _S28 = setKeeps_0(own_0, p_2 - _S27);
+            _S28 = (t_0 >= best_0);
         }
         if(_S28)
+        {
+            k_1 = k_1 + u32(1);
+            continue;
+        }
+        var p_2 : vec3<f32> = start_0 + ray_0 * vec3<f32>(t_0);
+        var own_0 : u32 = (bitcast<u32>((clipRow_0(_S25 + u32(1)).w)));
+        var _S29 : vec3<f32> = _S26 * vec3<f32>((0.0010000000474974513f + 1.9999999494757503e-05f * t_0));
+        var _S30 : bool;
+        if(!setKeeps_0(own_0, p_2 + _S29))
+        {
+            _S30 = true;
+        }
+        else
+        {
+            _S30 = setKeeps_0(own_0, p_2 - _S29);
+        }
+        if(_S30)
         {
             k_1 = k_1 + u32(1);
             continue;
@@ -343,16 +354,16 @@ fn fs(@builtin(position) frag_0 : vec4<f32>) -> CapOut_0
             {
                 break;
             }
-            var _S29 : bool;
+            var _S31 : bool;
             if(s_2 != own_0)
             {
-                _S29 = !setKeeps_0(s_2, p_2);
+                _S31 = !setKeeps_0(s_2, p_2);
             }
             else
             {
-                _S29 = false;
+                _S31 = false;
             }
-            if(_S29)
+            if(_S31)
             {
                 others_0 = false;
             }
@@ -378,21 +389,21 @@ fn fs(@builtin(position) frag_0 : vec4<f32>) -> CapOut_0
     {
         discard;
     }
-    var _S30 : u32 = head_1.z;
-    var look_0 : vec4<f32> = clipRow_0(_S30 - u32(2));
-    var hatch_0 : vec4<f32> = clipRow_0(_S30 - u32(1));
-    var _S31 : u32 = _S30 + u32(3) * face_0;
-    var u_0 : vec3<f32> = clipRow_0(_S31 + u32(2)).xyz;
-    var _S32 : vec3<f32> = clipRow_0(_S31).xyz;
-    var _S33 : vec3<f32> = ray_0 * vec3<f32>(best_0) - clipRow_0(_S31 + u32(1)).xyz;
-    var pixel_1 : f32 = 2.0f * best_0 * view_0.viewport_0.w / length(_S22) / max(abs(dot(_S32, ray_0)) / length(ray_0), 0.20000000298023224f);
-    var _S34 : f32 = max(hatch_0.x, 0.0010000000474974513f);
+    var _S32 : u32 = head_1.z;
+    var look_0 : vec4<f32> = clipRow_0(_S32 - u32(2));
+    var hatch_0 : vec4<f32> = clipRow_0(_S32 - u32(1));
+    var _S33 : u32 = _S32 + u32(3) * face_0;
+    var u_0 : vec3<f32> = clipRow_0(_S33 + u32(2)).xyz;
+    var _S34 : vec3<f32> = clipRow_0(_S33).xyz;
+    var _S35 : vec3<f32> = start_0 + ray_0 * vec3<f32>(best_0) - clipRow_0(_S33 + u32(1)).xyz;
+    var pixel_1 : f32 = 2.0f * (view_0.lensOrigins_0.y + view_0.lensRays_0.y * best_0) * view_0.viewport_0.w / max(abs(dot(_S34, ray_0)) / length(ray_0), 0.20000000298023224f);
+    var _S36 : f32 = max(hatch_0.x, 0.0010000000474974513f);
     var angle_0 : f32 = hatch_0.z;
-    var h_1 : f32 = (dot(_S33, u_0) * cos(angle_0) + dot(_S33, cross(_S32, u_0)) * sin(angle_0)) / _S34;
-    var _S35 : f32 = hatch_0.y;
-    if((_S35 > 0.0f))
+    var h_1 : f32 = (dot(_S35, u_0) * cos(angle_0) + dot(_S35, cross(_S34, u_0)) * sin(angle_0)) / _S36;
+    var _S37 : f32 = hatch_0.y;
+    if((_S37 > 0.0f))
     {
-        cover_0 = hatchCover_0(h_1, _S35, pixel_1 / _S34) * hatch_0.w;
+        cover_0 = hatchCover_0(h_1, _S37, pixel_1 / _S36) * hatch_0.w;
     }
     else
     {
@@ -402,9 +413,9 @@ fn fs(@builtin(position) frag_0 : vec4<f32>) -> CapOut_0
     var o_0 : CapOut_0;
     o_0.color_0 = vec4<f32>(0.0f);
     o_0.featureId_0 = vec2<u32>(u32(0), u32(0));
-    var _S36 : f32 = look_0.w;
-    o_0.display_0 = vec4<f32>(rgb_0 * vec3<f32>(_S36), _S36);
-    o_0.depth_0 = view_0.near_0 / best_0;
+    var _S38 : f32 = look_0.w;
+    o_0.display_0 = vec4<f32>(rgb_0 * vec3<f32>(_S38), _S38);
+    o_0.depth_0 = lensDepth_0(view_0.depthMap_0, best_0);
     return o_0;
 }
 

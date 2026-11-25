@@ -1,6 +1,7 @@
 // Scene items: a tileset drawn more than once in its world. The same loaded
 // tiles, one selection, one cache, one set of bounds. Through the real tileset
 // on the fake engine (test/fakeGpu.ts).
+import { projectionFromIntrinsics } from "../packages/core/src/scene/projection.ts";
 import { recordBundle } from "../packages/core/src/render/world/bundles.ts";
 import { rayJobs } from "../packages/core/src/scene/world/rays.ts";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -755,13 +756,22 @@ describe("scene items", () => {
       direction: Float64Array.from([-1, 0, 0]),
       up: Float64Array.from([0, 0, 1]),
       right: Float64Array.from([0, 1, 0]),
-      fovy: 1,
-      near: 0.1,
-      ...centeredIntrinsics(1, 100, 100),
+      projection: projectionFromIntrinsics(
+        centeredIntrinsics(1, 100, 100),
+        0.1,
+      ),
+      width: 100,
+      height: 100,
     };
     const fake = {
       body: s.view.body,
-      camera: { ...pose, version: 1, fovy: () => 1 },
+      camera: {
+        ...pose,
+        near: 0.1,
+        version: 1,
+        projection: (out: Float64Array) =>
+          out.set(pose.projection.matrix) ?? out,
+      },
       target: { kind: "offscreen", width: 100 },
       pixelRect: () => ({ width: 100, height: 100 }),
       world: s.world,

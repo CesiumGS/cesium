@@ -10,6 +10,7 @@ import type {
   PickInterpreter,
 } from "@cesium/core";
 import {
+  pixelSizeAt,
   sphereDistance,
   obbDistanceSquaredTo,
   volumeObb,
@@ -58,7 +59,11 @@ export interface PickView {
     readonly near?: number;
     /** Bumped on every camera change. */
     readonly version: number;
-    fovy(aspect: number): number;
+    /**
+     * The projection matrix for a view at `aspect` (`Camera.projection`,
+     * `CameraProjection`'s convention), written into `out`.
+     */
+    projection(out: Float64Array, aspect: number): Float64Array;
   };
   /** A canvas target must give its `pixelRatio`; an offscreen one is at 1. */
   readonly target: {
@@ -192,6 +197,14 @@ export async function pickDesign(
 
 const copy3 = (v: ArrayLike<number>) =>
   Float64Array.from([v[0]!, v[1]!, v[2]!]);
+const sameMatrix = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+  for (let i = 0; i < 16; i++) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+  return true;
+};
 const same3 = (a: ArrayLike<number>, b: ArrayLike<number>) =>
   a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const sameRect = (
@@ -250,7 +263,7 @@ function framed(
   );
   const tolerance = truth
     ? truth.trueFootprint + truth.bound
-    : (distance * 2 * Math.tan(camera.fovy / 2)) / camera.height;
+    : pixelSizeAt(camera.projection, distance, camera.height);
   let tileset: Tileset3D | undefined;
   let volume: TileVolume | undefined;
   let hitDraw: DrawHandle | undefined;
@@ -340,7 +353,7 @@ export async function pickInFrame(
     const rect = view.pixelRect();
     const width = rect.width;
     const height = rect.height;
-    const fovy = cam.fovy(width / height);
+    const matrix = cam.projection(new Float64Array(16), width / height);
     const [hit, feature] = await Promise.all([
       view.pickPosition(px, py),
       view.pick(px, py),
@@ -349,21 +362,15 @@ export async function pickInFrame(
       return undefined;
     }
     const position = hit.position;
-    // The lens the pick used (its record's intrinsics, CSS pixels).
-    const { fx, fy, cx, cy } = hit.camera;
+    // The projection the pick used (its record's).
     const camera: PickCamera = {
       position: eye,
       direction,
       up,
       right,
-      fovy,
-      near,
+      projection: hit.camera.projection,
       width: width / ratio,
       height: height / ratio,
-      fx,
-      fy,
-      cx,
-      cy,
     };
     const moved =
       cam.version !== version ||
@@ -371,7 +378,10 @@ export async function pickInFrame(
       !same3(cam.direction, direction) ||
       !same3(cam.up, up) ||
       (cam.near ?? 0) !== near ||
-      cam.fovy(width / height) !== fovy ||
+      !sameMatrix(
+        cam.projection(new Float64Array(16), width / height),
+        matrix,
+      ) ||
       !sameRect(view.pixelRect(), width, height);
     if (moved) {
       if (attempt === 0) {

@@ -27,15 +27,19 @@
                     "name": "RangeParams",
                     "fields": [
                         {
-                            "name": "near",
+                            "name": "depthMap",
                             "type": {
-                                "kind": "scalar",
-                                "scalarType": "float32",
+                                "kind": "vector",
+                                "elementCount": 4,
+                                "elementType": {
+                                    "kind": "scalar",
+                                    "scalarType": "float32"
+                                },
                                 "sizes": [
-                                    {"kind": "uniform", "value": 4, "alignment": 4}
+                                    {"kind": "uniform", "value": 16, "alignment": 16}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 0, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
                         },
                         {
                             "name": "width",
@@ -46,7 +50,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 4, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 16, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "height",
@@ -57,22 +61,26 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 8, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 20, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "pad",
                             "type": {
-                                "kind": "scalar",
-                                "scalarType": "uint32",
+                                "kind": "vector",
+                                "elementCount": 2,
+                                "elementType": {
+                                    "kind": "scalar",
+                                    "scalarType": "uint32"
+                                },
                                 "sizes": [
-                                    {"kind": "uniform", "value": 4, "alignment": 4}
+                                    {"kind": "uniform", "value": 8, "alignment": 8}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 12, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 24, "size": 8, "elementStride": 4}
                         }
                     ],
                     "sizes": [
-                        {"kind": "uniform", "value": 16, "alignment": 16}
+                        {"kind": "uniform", "value": 32, "alignment": 16}
                     ]
                 },
                 "containerVarLayout": {
@@ -84,15 +92,19 @@
                         "name": "RangeParams",
                         "fields": [
                             {
-                                "name": "near",
+                                "name": "depthMap",
                                 "type": {
-                                    "kind": "scalar",
-                                    "scalarType": "float32",
+                                    "kind": "vector",
+                                    "elementCount": 4,
+                                    "elementType": {
+                                        "kind": "scalar",
+                                        "scalarType": "float32"
+                                    },
                                     "sizes": [
-                                        {"kind": "uniform", "value": 4, "alignment": 4}
+                                        {"kind": "uniform", "value": 16, "alignment": 16}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 0, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
                             },
                             {
                                 "name": "width",
@@ -103,7 +115,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 4, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 16, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "height",
@@ -114,25 +126,29 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 8, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 20, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "pad",
                                 "type": {
-                                    "kind": "scalar",
-                                    "scalarType": "uint32",
+                                    "kind": "vector",
+                                    "elementCount": 2,
+                                    "elementType": {
+                                        "kind": "scalar",
+                                        "scalarType": "uint32"
+                                    },
                                     "sizes": [
-                                        {"kind": "uniform", "value": 4, "alignment": 4}
+                                        {"kind": "uniform", "value": 8, "alignment": 8}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 12, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 24, "size": 8, "elementStride": 4}
                             }
                         ],
                         "sizes": [
-                            {"kind": "uniform", "value": 16, "alignment": 16}
+                            {"kind": "uniform", "value": 32, "alignment": 16}
                         ]
                     },
-                    "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 0}
+                    "binding": {"kind": "uniform", "offset": 0, "size": 32, "elementStride": 0}
                 },
                 "sizes": [
                     {"kind": "descriptorTableSlot", "value": 1}
@@ -188,15 +204,19 @@
                         "name": "RangeParams",
                         "fields": [
                             {
-                                "name": "near",
+                                "name": "depthMap",
                                 "type": {
-                                    "kind": "scalar",
-                                    "scalarType": "float32",
+                                    "kind": "vector",
+                                    "elementCount": 4,
+                                    "elementType": {
+                                        "kind": "scalar",
+                                        "scalarType": "float32"
+                                    },
                                     "sizes": [
-                                        {"kind": "uniform", "value": 4, "alignment": 4}
+                                        {"kind": "uniform", "value": 16, "alignment": 16}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 0, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
                             },
                             {
                                 "name": "width",
@@ -207,7 +227,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 4, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 16, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "height",
@@ -218,22 +238,26 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 8, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 20, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "pad",
                                 "type": {
-                                    "kind": "scalar",
-                                    "scalarType": "uint32",
+                                    "kind": "vector",
+                                    "elementCount": 2,
+                                    "elementType": {
+                                        "kind": "scalar",
+                                        "scalarType": "uint32"
+                                    },
                                     "sizes": [
-                                        {"kind": "uniform", "value": 4, "alignment": 4}
+                                        {"kind": "uniform", "value": 8, "alignment": 8}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 12, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 24, "size": 8, "elementStride": 4}
                             }
                         ],
                         "sizes": [
-                            {"kind": "uniform", "value": 16, "alignment": 16}
+                            {"kind": "uniform", "value": 32, "alignment": 16}
                         ]
                     },
                     "containerVarLayout": {
@@ -245,15 +269,19 @@
                             "name": "RangeParams",
                             "fields": [
                                 {
-                                    "name": "near",
+                                    "name": "depthMap",
                                     "type": {
-                                        "kind": "scalar",
-                                        "scalarType": "float32",
+                                        "kind": "vector",
+                                        "elementCount": 4,
+                                        "elementType": {
+                                            "kind": "scalar",
+                                            "scalarType": "float32"
+                                        },
                                         "sizes": [
-                                            {"kind": "uniform", "value": 4, "alignment": 4}
+                                            {"kind": "uniform", "value": 16, "alignment": 16}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 0, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
                                 },
                                 {
                                     "name": "width",
@@ -264,7 +292,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 4, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 16, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "height",
@@ -275,25 +303,29 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 8, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 20, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "pad",
                                     "type": {
-                                        "kind": "scalar",
-                                        "scalarType": "uint32",
+                                        "kind": "vector",
+                                        "elementCount": 2,
+                                        "elementType": {
+                                            "kind": "scalar",
+                                            "scalarType": "uint32"
+                                        },
                                         "sizes": [
-                                            {"kind": "uniform", "value": 4, "alignment": 4}
+                                            {"kind": "uniform", "value": 8, "alignment": 8}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 12, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 24, "size": 8, "elementStride": 4}
                                 }
                             ],
                             "sizes": [
-                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                {"kind": "uniform", "value": 32, "alignment": 16}
                             ]
                         },
-                        "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 0}
+                        "binding": {"kind": "uniform", "offset": 0, "size": 32, "elementStride": 0}
                     },
                     "sizes": [
                         {"kind": "descriptorTableSlot", "value": 1}

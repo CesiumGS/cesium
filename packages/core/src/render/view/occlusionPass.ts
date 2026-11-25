@@ -15,7 +15,7 @@
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import type { ViewFrame } from "./viewFrameData.ts";
-import { newLens } from "../../scene/Camera.ts";
+import { lensMeetsAtEye, newLens } from "../../scene/projection.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import {
@@ -403,6 +403,8 @@ export function occlusionPass(
     // included, so it isn't an occluder.
     if (
       !occlusionOn(engine, view) ||
+      // The queries see from one eye point (hzbTest.slang).
+      !lensMeetsAtEye(camera.lens(frame.width / frame.height, scratchLens)) ||
       !list ||
       list.count === 0 ||
       (frame.splatted && !built) ||

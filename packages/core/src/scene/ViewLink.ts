@@ -135,12 +135,11 @@ export class ViewLink {
    */
   private groundPoint(ndcX: number, ndcY: number, out: Vec3): Vec3 {
     const camera = this.sourceCamera;
-    const direction = camera.rayDirection(
-      ndcX,
-      ndcY,
-      this.source.aspect,
-      scratchDirection,
-    );
+    // The ray through the point: from the camera's position through one
+    // eye point, from across the view for parallel rays.
+    camera.ray(ndcX, ndcY, this.source.aspect, scratchOrigin, scratchDirection);
+    const direction = scratchDirection;
+    const origin = scratchOrigin;
     const altitude = Math.max(
       this.ellipsoid.cartesianToCartographic(camera.position, scratchCarto)
         ?.height ?? 0,
@@ -148,11 +147,11 @@ export class ViewLink {
     );
     // A floor keeps level, near-ground views on their real ground hits.
     const cap = Math.max(altitude * 20, 5000);
-    const hit = this.ellipsoid.rayIntersection(camera.position, direction, out);
-    if (hit && v3.distance(hit, camera.position) <= cap) {
+    const hit = this.ellipsoid.rayIntersection(origin, direction, out);
+    if (hit && v3.distance(hit, origin) <= cap) {
       return hit;
     }
-    v3.scaleAndAdd(out, camera.position, direction, cap);
+    v3.scaleAndAdd(out, origin, direction, cap);
     return this.subPoint(out, out);
   }
 
@@ -188,3 +187,4 @@ const scratchHitB = v3.vec3();
 const scratchFocus = v3.vec3();
 const scratchCarto = cartographic();
 const scratchDirection = v3.vec3();
+const scratchOrigin = v3.vec3();

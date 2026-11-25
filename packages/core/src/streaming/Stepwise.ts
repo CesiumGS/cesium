@@ -38,6 +38,22 @@ import type { Occluder } from "./occluders.ts";
 /** Planes per box in `SelectionView.casterPlanes`. */
 export const CASTER_PLANES = 6;
 
+/**
+ * A geometric error's size on screen, pixels, at a distance along `view`:
+ * `error · height / (distance · sseDenominator + sseOffset)` (1.x's
+ * perspective formula when the offset is 0, as it is for a perspective).
+ */
+export function screenSpaceError(
+  error: number,
+  distance: number,
+  view: Pick<SelectionView, "height" | "sseDenominator" | "sseOffset">,
+): number {
+  return (
+    (error * view.height) /
+    (distance * view.sseDenominator + (view.sseOffset ?? 0))
+  );
+}
+
 /** What a policy needs to know about a view for one selection pass. */
 export interface SelectionView {
   /** View id: index into `Tile.views` and bit in record view masks. */
@@ -80,8 +96,24 @@ export interface SelectionView {
    * motion by benefit (`Budgeted`).
    */
   motion?: { velocity: Vec3; angular: Vec3 };
-  /** 2 tan(fovy / 2). */
+  /**
+   * The view's height in meters per meter of distance along it (`2 ·
+   * tanY`, derived from the projection: 2 tan(fovy / 2) for a
+   * perspective, 0 for parallel rays). With `sseOffset`, the view is
+   * `distance · sseDenominator + sseOffset` meters high at a distance.
+   */
   sseDenominator: number;
+  /**
+   * The view's height in meters at its eye (twice the projection's span:
+   * 0 for a perspective, the extent for an orthographic). Absent: 0.
+   */
+  sseOffset?: number;
+  /**
+   * The view's rays don't all meet at `position` (an orthographic's are
+   * parallel): nothing is horizon-culled, nor culled by occluders or the
+   * occlusion feedback, which see from one point.
+   */
+  noEyePoint?: boolean;
   /** Drawing-buffer height divided by the pixel ratio (1.x `pixelRatio`). */
   height: number;
   /** 1.x `frameState.pixelRatio` (the globe divides its fog term by it). */
@@ -663,7 +695,7 @@ export class StepwiseSelection implements TileSelection {
     }
     // Distance is the one stored by updateVisibility for this tile.
     const distance = Math.max(tile.viewState(view.id).distance, 1e-7);
-    let sse = (error * view.height) / (distance * view.sseDenominator);
+    let sse = screenSpaceError(error, distance, view);
     if (this.dynamicScreenSpaceError) {
       const fog = 1 - Math.exp(-((distance * this.density) ** 2));
       sse -= fog * this.dynamicScreenSpaceErrorFactor;

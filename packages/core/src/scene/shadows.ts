@@ -1,5 +1,6 @@
 import { CASTER_PLANES } from "../streaming/Stepwise.ts";
-import { type Camera, newLens } from "./Camera.ts";
+import type { Camera } from "./Camera.ts";
+import { newLens } from "./projection.ts";
 import { shadowTuneRow } from "./shadowTuning.ts";
 
 /** Cascades of the sun's shadow map (each a layer of a 2D array). */
@@ -109,10 +110,14 @@ export function fitShadowCascades(
   out.fadeStart = far * 0.85;
   const lambda = 0.9;
   // The farthest corner's tangents: past the centered ones by the
-  // principal point's offset (`Camera.lens`; centered, exactly them).
+  // principal point's offset (`Camera.lens`; centered, exactly them). Its
+  // offsets across the view where it starts (0 through one eye point; an
+  // orthographic's half extents, past center by its offset).
   const lens = camera.lens(aspect, scratchLens);
   const tanX = (1 + Math.abs(lens.shiftX)) * lens.tanX;
   const tanY = (1 + Math.abs(lens.shiftY)) * lens.tanY;
+  const spanX = Math.abs(lens.spanX) + Math.abs(lens.offsetX);
+  const spanY = Math.abs(lens.spanY) + Math.abs(lens.offsetY);
   // The light's axes: z toward the sun, x and y across it.
   const lz = [sun[0]!, sun[1]!, sun[2]!];
   const reference = Math.abs(lz[2]!) < 0.9 ? [0, 0, 1] : [1, 0, 0];
@@ -132,14 +137,34 @@ export function fitShadowCascades(
     // farthest corners of both ends are equally far (rotation invariant).
     // It reaches back over the last tenth of the cascade before, where
     // receivers blend the two (opaque.wgsl `sunShadow`).
-    const d0 = c === 0 ? previous : previous - 0.1 * (previous - before);
+    // The first reaches back to the near plane where that is behind the
+    // camera (an orthographic's may be): the splits' logarithm needs a
+    // positive start, but what is drawn from the near plane on receives.
+    const d0 =
+      c === 0
+        ? lens.near < 0
+          ? lens.near
+          : previous
+        : previous - 0.1 * (previous - before);
     const d1 = split;
+    // The corner's squared distance from the axis at distance d:
+    // at most d²k0 + 2|d|·k1 + k2 (k1 and k2 are 0 through one eye point;
+    // |d| keeps it a bound where a slice starts behind the camera).
     const k0 = tanX * tanX + tanY * tanY;
-    // Center at distance t along the view: |t − d0|² + d0²k0 = |d1 − t|² +
-    // d1²k0, clamped to the far end's (a wide view's slice is tallest there).
-    let t = (d1 * d1 * (1 + k0) - d0 * d0 * (1 + k0)) / (2 * (d1 - d0));
+    const k1 = tanX * spanX + tanY * spanY;
+    const k2 = spanX * spanX + spanY * spanY;
+    // Center at distance t along the view: |t − d0|² + L(d0)² = |d1 − t|² +
+    // L(d1)², clamped to the far end's (a wide view's slice is tallest there).
+    let t =
+      (d1 * d1 * (1 + k0) +
+        2 * Math.abs(d1) * k1 +
+        k2 -
+        (d0 * d0 * (1 + k0) + 2 * Math.abs(d0) * k1 + k2)) /
+      (2 * (d1 - d0));
     t = Math.min(t, d1);
-    let radius = Math.sqrt((d1 - t) * (d1 - t) + d1 * d1 * k0);
+    let radius = Math.sqrt(
+      (d1 - t) * (d1 - t) + d1 * d1 * k0 + 2 * Math.abs(d1) * k1 + k2,
+    );
     // Quantized, so the sphere (and the texel size) doesn't wobble.
     radius = Math.ceil(radius * 16) / 16;
     before = c === 0 ? 0 : previous;
