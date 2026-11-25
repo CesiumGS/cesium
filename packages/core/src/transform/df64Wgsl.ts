@@ -412,7 +412,7 @@ export const DF64_MATH_ACCURACY: Readonly<
   df_expm1: { relative: 2e-14, range: "|x| up to 1" },
   // Beyond 1, df_exp's own error: 5e-14 near x = 20.
   df_expm1Large: { relative: 1e-13, range: "|x| from 1 to 20" },
-  df_log1p: { relative: 2e-14, range: "x above -0.99" },
+  df_log1p: { relative: 2e-14, range: "x from -0.99 to 1e34" },
   df_atanh: { relative: 2e-14, range: "|x| up to 0.99999999" },
   // Above 1e18 both take df_log(2x); df_log itself fails near 4.5e34, where
   // the Veltkamp split's 4097 x overflows float32.

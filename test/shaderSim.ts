@@ -8,7 +8,9 @@
 // they call. With `float32`, every float operation is rounded to float32
 // (Math.fround) and exp, log, sqrt, sin, cos and atan are taken correctly
 // rounded: an idealized GPU with no fused multiply-add and no reordering.
-// Nothing here evaluates source as JavaScript.
+// Nothing here evaluates source as JavaScript. Where it differs from a GPU:
+// `u32()` wraps a negative where WGSL saturates, and `min`/`max` return NaN
+// for a NaN operand where Metal returns the other operand.
 
 /** A value: a scalar, a bool, or a vector's lanes. */
 export type ShaderValue = number | boolean | number[];

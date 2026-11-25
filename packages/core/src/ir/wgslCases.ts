@@ -251,7 +251,8 @@ export function wgslCases(): WgslCase[] {
     // log and sqrt correctly rounded). The claims here add WebGPU's
     // allowances for those built-ins: log's 2^-21 absolute error inside
     // [0.5, 2] and 3 ulps outside it, exp's 3 + 2|x| ulps. The GPU readback
-    // has not run for them yet: they are derived, not held.
+    // held them: run 2026-11-25T02-34-11-255Z-apple-metal-3 (irWgsl and
+    // irGlsl, 159 of 159).
     unary(
       "math/asinh",
       [

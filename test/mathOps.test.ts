@@ -1288,6 +1288,9 @@ describe.each(["glsl", "wgsl"] as const)("residual helpers in %s", (lang) => {
       [1e9, 1.5, 1, 0],
       [1e9, -0.25, 1, 0],
       [6378137, 1.25, 2.5, 0],
+      // a negative divisor
+      [6378137, 0.9, -1, 0],
+      [6378137, 1.25, -2.5, 0],
       [6378137.25, 0.5, 1, 1e-3],
       // across zero, where trunc turns
       [-0.2, 0.5, 1, 0],
