@@ -36,3 +36,7 @@ Per your handbook answer ("In the branches, plus one item"), the branch now upda
 ## Answer
 
 Recorded in the front matter once answered.
+
+## Note (orch-11, 2026-11-25)
+
+After your answer, a gate fix on today's main changed two owner paths: `packages/ui/src/index.ts` and `api/surface.txt` gain two type exports from @cesium/ui, `ProfileFeature` and `ProfileSnapshot`. The public `InspectorSnapshot` already named them, so the packed declaration check failed without them; hosts implementing `Inspectable` need the profile's shape. Replay c0c9f5abcd. The orchestrator merges it on your answer A unless you say otherwise.
