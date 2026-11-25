@@ -15,7 +15,12 @@ interface Held {
   readonly feature: string;
   readonly steps: readonly Step[];
   readonly reason: string;
+  /** The plan row that says so. */
+  readonly provenance: string;
 }
+
+const FEATURES_TABLE =
+  "docs/superpowers/plans/2026-11-13-webgl2-renderer.md, section 1, features table";
 
 /** What WebGL 2 holds back, with why. */
 const HELD: readonly Held[] = [
@@ -24,21 +29,25 @@ const HELD: readonly Held[] = [
     steps: ["full", "reduced", "sources"],
     reason:
       "glare is a compute pass, and WebGL 2 has no compute shaders; it has no step in the PoC",
+    provenance: FEATURES_TABLE,
   },
   {
     feature: "cityLights",
     steps: ["on"],
     reason: "the PoC's WebGL 2 renderer has no step for city lights",
+    provenance: FEATURES_TABLE,
   },
   {
     feature: "translucency",
     steps: ["exact"],
     reason: "exact per-pixel lists need storage buffers, and WebGL 2 has none",
+    provenance:
+      "docs/superpowers/plans/2026-11-13-webgl2-renderer.md, section 1, content table (advanced translucency)",
   },
 ];
 
 export const WEBGL2_RULES: readonly Rule[] = HELD.flatMap(
-  ({ feature, steps, reason }) =>
+  ({ feature, steps, reason, provenance }) =>
     steps.map((step): Rule => ({
       id: `${feature}.webgl2.${String(step)}`,
       kind: "requires",
@@ -46,5 +55,6 @@ export const WEBGL2_RULES: readonly Rule[] = HELD.flatMap(
       step,
       needs: WEBGPU_ONLY,
       reason: `WebGL 2: ${reason}`,
+      provenance,
     })),
 );

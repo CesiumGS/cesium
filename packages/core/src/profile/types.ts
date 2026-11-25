@@ -93,6 +93,8 @@ export interface SupportRule extends RuleBase {
   readonly kind: "requires";
   readonly step: Step;
   readonly needs: Predicate;
+  /** Where the requirement comes from (a plan section, a spec), where it isn't plain from the reason. */
+  readonly provenance?: string;
 }
 
 /** Where `when` holds, `auto` gives no step better than `cap`. Never touches accuracy features. */
