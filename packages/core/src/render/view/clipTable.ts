@@ -2,7 +2,6 @@
 // sets placed into its shading axes, camera-relative, in float64, packed and
 // uploaded into a buffer of the view's own, which the view's passes copy into
 // the shared one before they draw (`clipTablePass`).
-import { FrameUnavailableError } from "../../camera/frameResolver.ts";
 import { packCapFaces } from "../../scene/world/capFaces.ts";
 import {
   CLIP_TABLE_BYTES,
@@ -53,12 +52,7 @@ export function writeClips(
       const plan = planClip(set, placement);
       (plan.space === "curvilinear" ? curvilinear : plans).push(plan);
     } catch (error) {
-      const reason =
-        error instanceof FrameUnavailableError
-          ? `${error.message}`
-          : error instanceof Error
-            ? error.message
-            : String(error);
+      const reason = error instanceof Error ? error.message : String(error);
       engine.ctx.errors.report(
         "camera",
         `a clip in ${set.frame.name} is left out of a view this tick: ${reason}`,

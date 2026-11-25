@@ -93,6 +93,42 @@ export function Cameras() {
         </p>
       </Section>
 
+      <Section title="Which layer knows what, checked against the code">
+        <p>
+          <C>test/layerKnowledge.test.ts</C> reads each layer's sources and
+          fails, naming the layer and the name that leaked, when a layer names
+          what its row says it knows nothing about. Today:
+        </p>
+        <ul>
+          <li>
+            The GPU renderer names no reference frame, rig or time. It did
+            import the resolver's error type, only to print a message; that
+            import is gone.
+          </li>
+          <li>
+            The camera layer imports neither the frames library nor the time
+            library, and the animation core's one file today (the scene clock
+            interface) names no <C>Instant</C>. The animation core itself is not
+            built yet.
+          </li>
+          <li>
+            The application (the examples, the demo and the standalone pages)
+            names no render root.
+          </li>
+          <li>
+            The scene core still names reference frames: the world holds the
+            frame resolver, and the transform table hands out nodes as reference
+            frames. The frames module still knows three things of the other
+            side: a view, an engine and the rig type. Each is listed in the test
+            with the move that would mend it, for the public API review.
+          </li>
+        </ul>
+        <Written
+          from="test/layerKnowledge.test.ts and the plan 5 spec, sections 7.2 and 15.2"
+          on="2026-11-25"
+        />
+      </Section>
+
       <Section title="What happens each tick, per view">
         <Figure caption="One tick, from what an application does to what the GPU reads. The precision of the values crossing to the GPU is on the Precision and accuracy tab.">
           <CameraTick />
