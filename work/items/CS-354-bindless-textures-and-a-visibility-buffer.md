@@ -15,3 +15,7 @@ needs: [CS-351]
 Reassessed at 2.0 GA: bindless materials on the existing seam, then a visibility-buffer main pass if measured to win.
 
 Detail: `docs/design/risks.md`; `docs/design/geometry-through-placement-review.md`.
+
+## Note (2026-11-25)
+
+CS-1407 (the IR composition design) asks for a measurement of whether a visibility-buffer path frees most of the engine's own between-stage values (9 engine locations and 4 named slots today, 13 of WebGPU's 16). That measurement belongs here rather than in an item of its own.
