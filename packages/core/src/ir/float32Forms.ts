@@ -186,13 +186,22 @@ const acoshForm = (() => {
   );
 })();
 
-// M sqrt(1 + (N / M)²) with M the larger of |x| and |y|: the squares of an
-// operand above 1.8e19 or below 1e-19 never appear. A zero M divides by the
-// smallest normal number instead, giving 0.
+// M sqrt(1 + r²) with M the larger of |x| and |y| and r = N / M, N the smaller:
+// the squares of an operand above 1.8e19 or below 1e-19 never appear. A zero
+// (or denormal) M divides by 1 instead, giving 0.
+//
+// r is clamped by `min(·, 1)`, which is no change to its value (N <= M) and
+// is there for the compiler: Metal's relaxed math (`fp math_mode(relaxed)`)
+// rewrites (N / M) * (N / M) as N N / (M M), which brings back the overflow
+// and underflow the scaling avoids, and turns 0 / 0 for zeros, 1e-20 and 1e30
+// into NaN (measured on Apple Metal 3, CS-371). The clamp stands between the
+// quotient and the square, where that rewrite can't reach, and `min` and
+// `select` are in both shading languages (GLSL ES 3.00 has no `fma`).
 const hypotForm = (() => {
   const big = bin("max", fn("abs", X), fn("abs", Y));
   const small = bin("min", fn("abs", X), fn("abs", Y));
-  const r = div(small, bin("max", big, n(SMALLEST_NORMAL)));
+  const divisor = pick(big, n(1), big, n(SMALLEST_NORMAL));
+  const r = bin("min", div(small, divisor), n(1));
   return mul(big, fn("sqrt", add(n(1), mul(r, r))));
 })();
 
@@ -263,9 +272,27 @@ export function spellFloat32Form(
 }
 
 const f32 = Math.fround;
+/** A float32 below the smallest normal, as relaxed math flushes it: zero. */
+const flush = (v: number): number =>
+  Math.abs(f32(v)) < SMALLEST_NORMAL ? 0 * Math.sign(v) : f32(v);
+
+/** What `evalFloat32Form` can model beyond float32 arithmetic. */
+export interface Float32FormOptions {
+  /**
+   * Model Metal's relaxed math as measured (CS-371): a product of two equal
+   * quotients is computed as the quotient of the products, and a product
+   * below the smallest normal float32 is flushed to zero.
+   */
+  readonly relaxed?: boolean;
+}
 
 /** The form for `op` run in float32 arithmetic, with exp, log and sqrt correctly rounded. */
-export function evalFloat32Form(op: string, x: number, y = 0): number {
+export function evalFloat32Form(
+  op: string,
+  x: number,
+  y = 0,
+  options: Float32FormOptions = {},
+): number {
   const form = FORMS[op];
   if (!form) {
     throw new Error(`no float32 form for '${op}'`);
@@ -285,8 +312,22 @@ export function evalFloat32Form(op: string, x: number, y = 0): number {
             ? Math.sign(go(e.a))
             : f32(Math[e.f](go(e.a)));
       case "b": {
+        if (
+          options.relaxed &&
+          e.f === "*" &&
+          e.a.k === "b" &&
+          e.a.f === "/" &&
+          JSON.stringify(e.a) === JSON.stringify(e.b)
+        ) {
+          return f32(
+            flush(go(e.a.a) * go(e.a.a)) / flush(go(e.a.b) * go(e.a.b)),
+          );
+        }
         const a = go(e.a);
         const b = go(e.b);
+        if (options.relaxed && e.f === "*") {
+          return flush(f32(a * b));
+        }
         return e.f === "max"
           ? Math.max(a, b)
           : e.f === "min"

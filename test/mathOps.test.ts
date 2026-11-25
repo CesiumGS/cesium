@@ -26,6 +26,7 @@ import {
   type CompiledRoute,
 } from "../packages/core/src/transform/compile.ts";
 import { emitGlsl, emitWgsl } from "../packages/core/src/ir/index.ts";
+import { wgslCases } from "../packages/core/src/ir/wgslCases.ts";
 import { Builder } from "../packages/core/src/ir/builder.ts";
 import { applyValue, OPS } from "../packages/core/src/ir/ops.ts";
 import {
@@ -609,6 +610,42 @@ describe("float32 forms", () => {
     );
   });
 
+  it("hypot is 0 at zero, with signed zeros, strictly and under Metal's relaxed math", () => {
+    for (const relaxed of [false, true]) {
+      for (const [x, y] of [
+        [0, 0],
+        [0, -0],
+        [-0, 0],
+        [-0, -0],
+      ] as const) {
+        const got = evalFloat32Form("math/hypot", x, y, { relaxed });
+        expect(
+          Object.is(got, 0),
+          `hypot(${x}, ${y}) relaxed ${relaxed}: ${got}`,
+        ).toBe(true);
+      }
+      expect(evalFloat32Form("math/hypot", 0, 5, { relaxed })).toBe(5);
+    }
+  });
+
+  it("hypot stays finite and accurate over the Lab's own rows under relaxed math", () => {
+    // Metal rewrites (N / M) * (N / M) as N N / (M M) and flushes small
+    // products, which gave NaN for zero, 1e-20 and 1e30 (measured on Apple
+    // Metal 3): `evalFloat32Form`'s `relaxed` option models that.
+    const hypotCase = wgslCases().find((c) => c.name === "math/hypot")!;
+    expect(hypotCase.rows.length).toBeGreaterThan(40);
+    for (const row of hypotCase.rows) {
+      const x = row.a as number;
+      const y = row.b as number;
+      const want = Math.hypot(x, y);
+      const got = evalFloat32Form("math/hypot", x, y, { relaxed: true });
+      expect(Number.isFinite(got), `hypot(${x}, ${y}) = ${got}`).toBe(true);
+      expect(Math.abs(got - want), `hypot(${x}, ${y})`).toBeLessThanOrEqual(
+        hypotCase.tolerance.rel * Math.abs(want) + hypotCase.tolerance.abs,
+      );
+    }
+  });
+
   it("keeps the sign of zero, and the domain's edges", () => {
     expect(same(evalFloat32Form("math/asinh", -0), -0)).toBe(true);
     expect(same(evalFloat32Form("math/atanh", -0), -0)).toBe(true);
@@ -740,6 +777,60 @@ function runSpelled(
   return values;
 }
 
+/**
+ * The products in `text` whose two factors are the same parenthesized
+ * quotient, `(a / b) * (a / b)`: Metal's relaxed math rewrites those as
+ * `a a / (b b)` (measured, CS-371), which overflows or flushes the scaled
+ * operands the quotient was there to keep in range. A call such as
+ * `min(a / b, 1.0)` is no bare group and not counted.
+ */
+function squaredQuotients(text: string): string[] {
+  const out: string[] = [];
+  const groupBefore = (end: number): [number, string] | undefined => {
+    if (text[end] !== ")") {
+      return undefined;
+    }
+    let depth = 0;
+    for (let k = end; k >= 0; k--) {
+      depth += text[k] === ")" ? 1 : text[k] === "(" ? -1 : 0;
+      if (depth === 0) {
+        return [k, text.slice(k, end + 1)];
+      }
+    }
+    return undefined;
+  };
+  for (
+    let at = text.indexOf(") * (");
+    at >= 0;
+    at = text.indexOf(") * (", at + 1)
+  ) {
+    const left = groupBefore(at);
+    const rightStart = at + 4;
+    let depth = 0;
+    let rightEnd = rightStart;
+    for (; rightEnd < text.length; rightEnd++) {
+      depth += text[rightEnd] === "(" ? 1 : text[rightEnd] === ")" ? -1 : 0;
+      if (depth === 0) {
+        break;
+      }
+    }
+    const right = text.slice(rightStart, rightEnd + 1);
+    if (!left || left[1] !== right || /\w/.test(text[left[0] - 1] ?? "")) {
+      continue;
+    }
+    // A top-level quotient: a " / " outside any nested parentheses.
+    let nested = 0;
+    for (let k = 1; k < right.length - 1; k++) {
+      nested += right[k] === "(" ? 1 : right[k] === ")" ? -1 : 0;
+      if (nested === 0 && right.startsWith(" / ", k)) {
+        out.push(right);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 describe("the IR's WGSL and GLSL emitters", () => {
   const unaryProgram = (op: string, type: "float" | "float3" = "float") => {
     const b = new Builder();
@@ -818,6 +909,54 @@ describe("the IR's WGSL and GLSL emitters", () => {
           3e-6 * Math.abs(want) + 1e-30,
         );
       }
+    }
+  });
+
+  it("hypot squares no bare quotient, which Metal's relaxed math rewrites", () => {
+    for (const type of ["float", "float3"] as const) {
+      for (const code of [
+        emitWgsl(hypotProgram(type)).code,
+        emitGlsl(hypotProgram(type)).code,
+      ]) {
+        expect(squaredQuotients(code)).toEqual([]);
+      }
+    }
+    // The finder does find the form that failed: (a / b) * (a / b).
+    expect(squaredQuotients("sqrt((1.0 + ((a / b) * (a / b))))")).toEqual([
+      "(a / b)",
+    ]);
+    expect(squaredQuotients("min((a / b), 1.0) * min((a / b), 1.0)")).toEqual(
+      [],
+    );
+  });
+
+  it("hypot of a zero vector is zero, lane by lane, in WGSL and GLSL", () => {
+    // A float3 program's constants are splats (vec3f(0.5), vec3(0.5)):
+    // the lanes are independent, so each splat becomes its scalar and the
+    // same text is run on one lane. GLSL's float3 form picks with mix and
+    // lessThan, which runSpelled doesn't read: its scalar form does.
+    const wgsl = emitWgsl(hypotProgram("float3")).code.replace(
+      /vec3f\(([^(),]+)\)/g,
+      "$1",
+    );
+    // The zero case is where the rewritten square gave 0 / 0 on Metal.
+    expect(squaredQuotients(wgsl)).toEqual([]);
+    for (const [x, y] of [
+      [0, 0],
+      [0, -0],
+      [-0, -0],
+    ] as const) {
+      const got = Object.values(runSpelled(wgsl, { in_x: x, in_y: y })).at(-1)!;
+      expect(
+        Object.is(got, 0),
+        `hypot(${x}, ${y}) in float3 WGSL: ${got}`,
+      ).toBe(true);
+      const scalar = Object.values(
+        runSpelled(emitGlsl(hypotProgram()).code, { in_x: x, in_y: y }),
+      ).at(-1)!;
+      expect(Object.is(scalar, 0), `hypot(${x}, ${y}) in GLSL: ${scalar}`).toBe(
+        true,
+      );
     }
   });
 
