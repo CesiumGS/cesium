@@ -24,11 +24,19 @@ export type TranslucencyListsPath = "per-sample" | "per-pixel";
 /** Whether the GPU's time is measured, with timestamp queries. */
 export type GpuTimingPath = "timestamps" | "unavailable";
 
+/**
+ * Who remakes a compiled route's records when a dynamic parameter or a place
+ * changes, for a route with 16 or more draws (scene/world/routes.ts): the
+ * df64 compute pass, or the CPU in float64 (as for fewer draws).
+ */
+export type RouteCentersPath = "gpu-df64" | "cpu-float64";
+
 export interface Paths {
   readonly starSubmission: StarSubmissionPath;
   readonly textureTranscode: TextureTranscodePath;
   readonly translucencyLists: TranslucencyListsPath;
   readonly gpuTiming: GpuTimingPath;
+  readonly routeCenters: RouteCentersPath;
 }
 
 /** One choice of a path: taken where `needs` holds (always, without it), if no earlier one was. */
@@ -105,6 +113,20 @@ export const PATHS = {
       reason: "without timestamp-query the GPU's time can't be measured",
     },
   ],
+  // Was "always the GPU" for 16 or more draws (scene/world/routes.ts, CS-955).
+  routeCenters: [
+    {
+      choice: "gpu-df64",
+      needs: { equals: ["probes.df64CenterPass", true] },
+      reason:
+        "the df64 center pass's self-test is within its stated 10⁻⁷ m at the Earth's surface",
+    },
+    {
+      choice: "cpu-float64",
+      reason:
+        "the df64 center pass's self-test was off by more than its stated 10⁻⁷ m at the Earth's surface, or hasn't run yet (it runs when a route first needs the pass): the CPU makes those records in float64",
+    },
+  ],
 } as const satisfies PathTable;
 
 function choose<Choice extends string>(
@@ -127,6 +149,7 @@ export function paths(facts: Facts, table: PathTable = PATHS): Paths {
     textureTranscode: choose(table.textureTranscode, facts).choice,
     translucencyLists: choose(table.translucencyLists, facts).choice,
     gpuTiming: choose(table.gpuTiming, facts).choice,
+    routeCenters: choose(table.routeCenters, facts).choice,
   };
 }
 

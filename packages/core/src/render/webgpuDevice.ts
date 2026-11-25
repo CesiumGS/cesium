@@ -9,7 +9,7 @@ import { GpuTimer } from "../gpu/GpuTimer.ts";
 import { runStartupProbes } from "../gpu/sampleRateProbe.ts";
 import { RealtimeAtmosphere } from "../atmosphere/RealtimeAtmosphere.ts";
 import { Sky } from "../atmosphere/Sky.ts";
-import { deviceChoices } from "../profile/paths.ts";
+import { deviceChoices, paths } from "../profile/paths.ts";
 import { support } from "../profile/support.ts";
 import type { SupportReport } from "../profile/types.ts";
 import { EARTH } from "../scene/Body.ts";
@@ -118,13 +118,32 @@ export class WebGpuDevice implements RenderDevice {
     this.ctx = ctx;
     // A replacement device has facts of its own, and so a support report:
     // views resolve their looks again from them. The render context keeps
-    // the paths it was made with (nothing rebuilds it after a loss yet).
+    // the paths it was made with (nothing rebuilds it after a loss yet), but
+    // for `routeCenters`, which reads a probe that runs later.
     gpu.events.on("restored", () => {
       this.facts_ = undefined;
       this.support_ = undefined;
+      // The new device's center pass hasn't been checked: the CPU's until it is.
+      ctx.paths = { ...ctx.paths, routeCenters: paths(gpu.facts).routeCenters };
       engine.wake();
     });
     ctx.createMirror = (world) => this.createWorld(world);
+    // The df64 center pass's self-test, on its first use (CS-955), loaded
+    // then too: its answer is a fact of the device, so the support report is
+    // made again.
+    ctx.checkRouteCenters = async (test) => {
+      const device = gpu.device;
+      const { checkCenterPass } = await import("../gpu/centerPassProbe.ts");
+      await checkCenterPass(device, test);
+      if (gpu.device === device) {
+        this.facts_ = undefined;
+        this.support_ = undefined;
+        ctx.paths = {
+          ...ctx.paths,
+          routeCenters: paths(gpu.facts).routeCenters,
+        };
+      }
+    };
     const raster = this.raster;
     raster.sky = sky;
     const device = ctx.device;

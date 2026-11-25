@@ -40,6 +40,11 @@ function read(subject: Subject, path: FactPath): Scalar {
       return facts.renderer === "webgpu"
         ? facts.probes.storageWritesRunPerSample
         : "unknown";
+    // WebGL 2 has no center pass: its records are the CPU's.
+    case "probes.df64CenterPass":
+      return facts.renderer === "webgpu"
+        ? facts.probes.df64CenterPass
+        : "unknown";
     case "context.pixels":
     case "context.altitudeKm": {
       if (!context) {

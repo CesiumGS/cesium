@@ -5,7 +5,11 @@
 // Earth to 1e-7 m, a projection's easting to a micrometer) where float32
 // would be off by meters. The same building blocks as shaders/exactSum.slang
 // and curvilinearFitDf64.slang (Knuth's two-sum, Veltkamp-split two-product, no fma),
-// which need the compiler to keep the order of float operations.
+// which need the compiler to keep the order of float operations. Where it
+// doesn't (an Apple M2 under Chrome, CS-955), the error terms fold and the
+// center pass is off by tenths of a meter to meters at the Earth's surface:
+// the engine's self-test (gpu/centerPassProbe.ts) then makes those records
+// on the CPU (docs/design/transform-graph.md).
 //
 // Accuracy, with the range of arguments each is meant for:
 // - add, sub, mul, div, sqrt: about 1e-14 relative.

@@ -3,13 +3,33 @@ import { destroyGpu } from "./deferredDestroys.ts";
 
 export interface ProbeResults {
   storageWritesRunPerSample: boolean | "unknown";
+  /**
+   * Whether the df64 center pass keeps its stated accuracy on this device
+   * (gpu/centerPassProbe.ts, CS-955): run on the pass's first use, so
+   * `unknown` until a route needs it.
+   */
+  df64CenterPass: boolean | "unknown";
+  /** The center pass self-test's largest error, in meters at the Earth's surface, once it has run. */
+  df64CenterPassErrorM?: number;
 }
 
-const results = new WeakMap<GPUDevice, ProbeResults>();
+const results = new WeakMap<GPUDevice, Partial<ProbeResults>>();
 
 /** The probe results recorded so far for `device` (`DeviceFacts.probes`). */
 export function probeResultsFor(device: GPUDevice): ProbeResults {
-  return { storageWritesRunPerSample: "unknown", ...results.get(device) };
+  return {
+    storageWritesRunPerSample: "unknown",
+    df64CenterPass: "unknown",
+    ...results.get(device),
+  };
+}
+
+/** Records what a probe found on `device`, beside what the others found. */
+export function recordProbe(
+  device: GPUDevice,
+  found: Partial<ProbeResults>,
+): void {
+  results.set(device, { ...results.get(device), ...found });
 }
 
 /**
@@ -91,11 +111,11 @@ export async function storageWritesRunPerSample(
     readback.unmap();
     // Every pixel fully covered: once a pixel is exactly one run each.
     const perSample = count !== size * size;
-    results.set(device, { storageWritesRunPerSample: perSample });
+    recordProbe(device, { storageWritesRunPerSample: perSample });
     return perSample;
   } catch {
     // Unknown: per sample is right either way, only slower.
-    results.set(device, { storageWritesRunPerSample: "unknown" });
+    recordProbe(device, { storageWritesRunPerSample: "unknown" });
     return true;
   } finally {
     destroyGpu(runs);

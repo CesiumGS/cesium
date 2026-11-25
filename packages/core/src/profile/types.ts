@@ -30,6 +30,7 @@ export type FactPath =
   | "adapter.architecture"
   | "adapter.isFallbackAdapter"
   | "probes.storageWritesRunPerSample"
+  | "probes.df64CenterPass"
   | "context.pixels"
   | "context.altitudeKm";
 

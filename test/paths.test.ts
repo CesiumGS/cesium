@@ -45,6 +45,12 @@ describe("paths(facts)", () => {
       expect(chosen.gpuTiming, name).toBe(
         has("timestamp-query") ? "timestamps" : "unavailable",
       );
+      // The center pass's self-test runs on first use: unknown at the start.
+      expect(chosen.routeCenters, name).toBe(
+        (facts.probes.df64CenterPass as boolean | "unknown") === true
+          ? "gpu-df64"
+          : "cpu-float64",
+      );
       expect(momentsStep(facts), name).toBe(
         has("float32-blendable") ? "moments32" : "moments16",
       );
@@ -64,7 +70,11 @@ describe("paths(facts)", () => {
       ),
     );
     // ETC2 is never best on a persona: every one with it has BC7 or ASTC.
-    const unreachable = new Set(["textureTranscode:etc2-rgba8"]);
+    // No persona has run the center pass's self-test (it runs on first use).
+    const unreachable = new Set([
+      "textureTranscode:etc2-rgba8",
+      "routeCenters:gpu-df64",
+    ]);
     for (const [path, choices] of Object.entries(PATHS)) {
       for (const { choice } of choices) {
         const key = `${path}:${choice}`;
@@ -76,6 +86,11 @@ describe("paths(facts)", () => {
       features: ["texture-compression-etc2"] as GPUFeatureName[],
     };
     expect(paths(etc2Only).textureTranscode).toBe("etc2-rgba8");
+    const checked = {
+      ...personas["intel-uhd-4k"],
+      probes: { storageWritesRunPerSample: false, df64CenterPass: true },
+    };
+    expect(paths(checked).routeCenters).toBe("gpu-df64");
   });
 
   it("names each path and why, and survives structuredClone", () => {

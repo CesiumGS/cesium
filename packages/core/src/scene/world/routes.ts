@@ -14,9 +14,11 @@
 //    center-dependent parameters stay as they are. When they change (a
 //    parameter that is not a uniform, a time-varying place), a df64 compute
 //    pass in the frame's cull pass makes them for the draws the views show
-//    (`World.addFrameCompute`), the others when they come into view; a route
-//    with linear normals (per-draw CPU data) has none, and the CPU makes them
-//    again;
+//    (`World.addFrameCompute`), the others when they come into view, where
+//    the device's self-test found the pass keeps its stated accuracy (the
+//    `routeCenters` path, CS-955; elsewhere, and until it has answered, the
+//    CPU makes them); a route with linear normals (per-draw CPU data) has
+//    none, and the CPU makes them again;
 //  - per vertex: the residual, in the route's pipeline variant.
 //
 // Fits stay for what the compiler refuses (a curvilinear map with no curvilinear spec, JS
@@ -181,6 +183,8 @@ export class WorldRoutes {
   readonly #said = new Set<string>();
   #nextId = 1;
   #gpu: GpuCenters | undefined;
+  /** The device whose center pass self-test this world has started (`#gpuCenters`). */
+  #checking: GPUDevice | undefined;
 
   constructor(private readonly world: World) {}
 
@@ -753,7 +757,11 @@ export class WorldRoutes {
     for (const d of this.#draws.values()) {
       count += d.anchor === anchor && d.at >= 0 ? 1 : 0;
     }
-    if (anchor.compiled.centerConstantsWgsl && count >= GPU_MIN_DRAWS) {
+    if (
+      anchor.compiled.centerConstantsWgsl &&
+      count >= GPU_MIN_DRAWS &&
+      this.#gpuCenters()
+    ) {
       if (!this.#gpu) {
         this.#gpu = new GpuCenters(this.world);
         this.world.addFrameCompute((pass) => this.#encode(pass));
@@ -767,6 +775,34 @@ export class WorldRoutes {
         this.#queue.add(index);
       }
     }
+  }
+
+  /**
+   * Whether the df64 center pass remakes records on this device (the
+   * `routeCenters` path, CS-955). Its self-test runs on the first call, and
+   * until it has answered the CPU makes them: the CPU's records are float64,
+   * so a route's accuracy doesn't change when its draw count crosses
+   * `GPU_MIN_DRAWS` unless the pass has shown it keeps its stated accuracy.
+   */
+  #gpuCenters(): boolean {
+    const { ctx } = this.world;
+    if (ctx.paths.routeCenters === "gpu-df64") {
+      return true;
+    }
+    const passes = irPasses();
+    if (ctx.checkRouteCenters && passes && this.#checking !== ctx.device) {
+      this.#checking = ctx.device;
+      // The test is plain data from the transform side, built when it is
+      // needed, so a world with no such route never loads it.
+      const check = ctx.checkRouteCenters;
+      void import("../../transform/centerPass.ts")
+        .then((m) => check(m.centerPassSelfTest(passes.compileRoute)))
+        .then(
+          () => ctx.wake(),
+          () => {},
+        );
+    }
+    return false;
   }
 
   /** Writes the draw's block, its center constants and sphere, and gives it its route's pipelines. */
@@ -975,8 +1011,16 @@ export class WorldRoutes {
    * encodes); the others stay stale until they are shown.
    */
   #encode(pass: GPUComputePassEncoder): void {
+    const gpu = this.world.ctx.paths.routeCenters === "gpu-df64";
     for (const anchor of this.#anchors.values()) {
       if (!anchor.gpuStale) {
+        continue;
+      }
+      if (!gpu) {
+        // The path went back to the CPU (a new device not checked yet).
+        anchor.gpuStale = false;
+        this.#invalidate(anchor);
+        this.world.ctx.wake();
         continue;
       }
       const draws: RoutedDraw[] = [];

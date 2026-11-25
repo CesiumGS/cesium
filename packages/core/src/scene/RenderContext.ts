@@ -1,6 +1,7 @@
 import type { WebGpuDevice } from "../render/webgpuDevice.ts";
 import { EngineErrors } from "../gpu/EngineErrors.ts";
 import type { DeviceChoices, Paths } from "../profile/paths.ts";
+import type { CenterPassSelfTest } from "../gpu/centerPassProbe.ts";
 import { deviceCapacities, type DeviceCapacities } from "../gpu/limits.ts";
 import { MipGenerator } from "../gpu/MipGenerator.ts";
 import { Environment } from "../gpu/Environment.ts";
@@ -502,6 +503,15 @@ export interface RenderContext {
    * (`RenderDevice.createWorld`). Set when the engine is made.
    */
   createMirror?: WebGpuDevice["createWorld"];
+  /**
+   * @internal Runs the df64 center pass's self-test on this context's device,
+   * once a device (gpu/centerPassProbe.ts, CS-955), and sets
+   * `paths.routeCenters` from its answer. A compiled route hands it the
+   * test, plain data from the transform side, when it first needs the pass
+   * (scene/world/routes.ts); until it resolves, the path is the CPU's. Set
+   * when the engine is made.
+   */
+  checkRouteCenters?: (test: CenterPassSelfTest) => Promise<void>;
   defaults: Defaults;
   mips: MipGenerator;
   environment: Environment;

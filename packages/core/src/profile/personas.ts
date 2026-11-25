@@ -40,7 +40,7 @@ export const personas = {
       architecture: "metal-3",
       isFallbackAdapter: false,
     },
-    probes: { storageWritesRunPerSample: true },
+    probes: { storageWritesRunPerSample: true, df64CenterPass: "unknown" },
     canvasFormat: "bgra8unorm",
   },
   "intel-uhd-4k": {
@@ -52,7 +52,7 @@ export const personas = {
       architecture: "gen-12lp",
       isFallbackAdapter: false,
     },
-    probes: { storageWritesRunPerSample: false },
+    probes: { storageWritesRunPerSample: false, df64CenterPass: "unknown" },
     canvasFormat: "bgra8unorm",
   },
   swiftshader: {
@@ -64,7 +64,7 @@ export const personas = {
       architecture: "swiftshader",
       isFallbackAdapter: true,
     },
-    probes: { storageWritesRunPerSample: false },
+    probes: { storageWritesRunPerSample: false, df64CenterPass: "unknown" },
     canvasFormat: "rgba8unorm",
   },
   "minimum-limits": {
@@ -72,7 +72,7 @@ export const personas = {
     features: [...ALL_FEATURES],
     limitsTier: "minimum",
     adapter: fake,
-    probes: { storageWritesRunPerSample: "unknown" },
+    probes: { storageWritesRunPerSample: "unknown", df64CenterPass: "unknown" },
     canvasFormat: "bgra8unorm",
   },
   "no-optional-features": {
@@ -80,7 +80,7 @@ export const personas = {
     features: [],
     limitsTier: "base",
     adapter: fake,
-    probes: { storageWritesRunPerSample: "unknown" },
+    probes: { storageWritesRunPerSample: "unknown", df64CenterPass: "unknown" },
     canvasFormat: "bgra8unorm",
   },
   "no-float32-blendable": {
@@ -88,7 +88,7 @@ export const personas = {
     features: without("float32-blendable"),
     limitsTier: "base",
     adapter: fake,
-    probes: { storageWritesRunPerSample: "unknown" },
+    probes: { storageWritesRunPerSample: "unknown", df64CenterPass: "unknown" },
     canvasFormat: "bgra8unorm",
   },
 } as const satisfies Record<string, DeviceFacts>;

@@ -2,9 +2,10 @@
 id: CS-955
 title: The df64 route-center pass is measured on an Apple GPU, with a CPU fallback where a self-test fails
 kind: work
-state: planned
+state: done
 created: 2026-11-22
 project: CS-10
+claimed_by: orch-11-CS-955
 ---
 
 > **Committed by the owner (2026-11-22), through CS-954's answer A, for alpha.1.** Source: the Fable accuracy review (`fable-review-accuracy.md`, finding F1).

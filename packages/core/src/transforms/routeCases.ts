@@ -4,6 +4,7 @@
 // answers and the bounds are `src/transform/routeReadback.ts`; this file names
 // the built-ins, which the transform core doesn't import. The browser suites
 // (`bench/irWgsl.ts`, `bench/irGlsl.ts`) run these cases on both backends.
+// The df64 center pass's cases (`centerPassCases`, CS-955) run on WebGPU only.
 //
 // Not exported from the entry point: it is test support.
 
@@ -36,7 +37,11 @@ import {
   type CorridorOptions,
   type TransformDescriptor,
 } from "./index.ts";
-import { clearCompileCache } from "../transform/compile.ts";
+import {
+  centerPassCase,
+  type CenterPassReadbackCase,
+} from "../transform/centerPassReadback.ts";
+import { clearCompileCache, compileRoute } from "../transform/compile.ts";
 import { affine, TransformGraph, type Params } from "../transform/graph.ts";
 import { routeBetween, type Route } from "../transform/route.ts";
 import {
@@ -632,4 +637,58 @@ export function routeCases(): RouteCase[] {
     drawn: { abs: CORRIDOR_DRAWN_M, rel: 0 },
   });
   return out;
+}
+
+/**
+ * The df64 center pass's cases (CS-955): routes with a dynamic parameter (or,
+ * for geographic to geocentric, a place that may change), each with 32 draws
+ * spread about one of its draw centers, so the engine would remake their
+ * records on the GPU. Four routes end at the Earth's surface in meters; the
+ * corridor and the twist are local.
+ */
+export function centerPassCases(): CenterPassReadbackCase[] {
+  clearCompileCache();
+  const cases: {
+    name: string;
+    spread: Vec3;
+    earthMeters: boolean;
+  }[] = [
+    {
+      name: "verticalExaggeration",
+      spread: [3e3, 3e3, 3e3],
+      earthMeters: true,
+    },
+    { name: "flatten", spread: [3e3, 3e3, 3e3], earthMeters: true },
+    {
+      name: "geographicToGeocentric",
+      spread: [0.05, 0.05, 200],
+      earthMeters: true,
+    },
+    { name: "transverseMercator", spread: [0.5, 0.5, 200], earthMeters: true },
+    {
+      name: "corridorUnroll, lines and arcs",
+      spread: [300, 20, 2],
+      earthMeters: false,
+    },
+    { name: "twist", spread: [5, 5, 5], earthMeters: false },
+  ];
+  return cases.map((k) => {
+    const b = BUILTINS.find((x) => x.name === k.name)!;
+    const route = builtinRoute(b);
+    const compiled = compileRoute(route, { normals: "exact" });
+    if (!compiled.ok) {
+      throw new Error(compiled.reason);
+    }
+    return centerPassCase({
+      name: b.name,
+      units: b.units,
+      earthMeters: k.earthMeters,
+      route,
+      compiled,
+      center: b.centers[b.centers.length > 2 ? 1 : 0]!,
+      spread: k.spread,
+      half: b.half,
+      position: b.position ?? POSITION,
+    });
+  });
 }
