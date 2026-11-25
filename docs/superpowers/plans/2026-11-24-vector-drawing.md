@@ -115,7 +115,9 @@ Per the cost rules: Sonnet by default, Opus for V1 (the kernel interface and the
 
 ### 3.7 CS-1334, vector draping through CS-654's mechanism
 
-- Strokes and fills with `clamp: "terrain"` draw on the terrain through the mechanism CS-654 chooses, from the coverage functions the design's section 6 hands it. `clamp: "all"` follows when that mechanism reaches tilesets and models.
+CS-654 chose the mechanism: a compute pass resolves draped marks per pixel from the depth prepass and screen bins into a projection buffer, which receivers load before lighting ([surface-projection.md](../../design/surface-projection.md), section 4). [Its plan](2026-11-24-surface-projection.md), section 3.1, adds what CS-1334 builds for it to the points below.
+
+- Strokes and fills with `clamp: "terrain"` draw on the terrain through the mechanism CS-654 chose, from the coverage functions the design's section 6 hands it. `clamp: "all"` (terrain, tilesets and models) follows on the same mechanism in the surface plan's P9, so alpha.1's path carries terrain only.
 - CS-261's "not drawn yet" branch and its report go.
 - A pick on a draped mark returns the feature's stable ID.
 - A Dyno measurement of an in-memory layer the size of a city's streets and blocks, draped on terrain, with run IDs cited.

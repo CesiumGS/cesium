@@ -208,6 +208,8 @@ A style may instead ask for a stroke's vertices to be clamped one by one, for a 
 
 **What the path hands a draping mechanism.** For a draped record: its bounds, its items in the record's plane (the tile's projection), and its coverage functions: a stroke's distance to its centerline and a fill's winding number, both evaluable at any point of that plane. A mechanism that draws into a texture evaluates them per texel; one that projects from depth evaluates them per pixel at the ground point it reconstructs. The functions are the same, so the path doesn't constrain CS-654's choice.
 
+**CS-654's answer** ([surface-projection.md](surface-projection.md), sections 4.4 and 5.1): the record's plane for draped records is the gnomonic plane tangent to the ellipsoid at the record's origin, not the tile's projection; and a draped fill is its triangles with the signed distances to their edges and outline bits, the winding number being the later per-record form. The mechanism is a projection buffer resolved per pixel from the depth prepass.
+
 ## 7. CAD display extensions on the path
 
 What each extension carries, _checked_ against 1.x (`@cesium/engine` 26.5.0, `GltfLoader.js`, `ModelComponents.js`, `EdgeVisibilityPipelineStage.js`):

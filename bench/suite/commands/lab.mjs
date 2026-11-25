@@ -53,6 +53,13 @@ export function labSuites(env = process.env) {
     atmosphere: ["/spikes/atmosphere.html?bench", "runAtmosphere"],
     // 2.0's image-based lighting vs a Monte Carlo reference (docs/design/lighting-and-shading.md).
     ibl: ["/spikes/ibl.html?bench", "runIbl"],
+    // Marks onto receivers: the projection buffer, receiver-side loops, volumes
+    // and texture space (CS-654, docs/design/surface-projection.md), on
+    // synthetic data. SURFACE_INJECT=gpu-error checks that it stops on a GPU error.
+    surfaceProjection: [
+      `/spikes/surfaceProjection.html?bench${env.SURFACE_INJECT ? `&inject=${encodeURIComponent(env.SURFACE_INJECT)}` : ""}`,
+      "runSurfaceProjection",
+    ],
     // The real-time atmosphere vs the reference (docs/design/lighting-and-shading.md).
     sky: ["/spikes/sky.html?bench", "runSky"],
     // The observer's chain: stages, and later the sky and glare (sky and observer plan).

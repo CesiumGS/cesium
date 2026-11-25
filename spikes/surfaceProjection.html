@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Surface projection mechanisms</title>
+  </head>
+  <body>
+    <!-- The runner's entry (dyno lab surfaceProjection); in Dyno: /#/lab/surface-projection. -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./surfaceProjection.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runSurfaceProjection");
+    </script>
+  </body>
+</html>

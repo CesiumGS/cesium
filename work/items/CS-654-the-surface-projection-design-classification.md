@@ -2,10 +2,11 @@
 id: CS-654
 title: "The surface-projection design: classification, draping and decals"
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-190
 needs: [CS-258]
+claimed_by: orch-11-CS-654
 ---
 
 ## Done when

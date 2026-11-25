@@ -83,10 +83,10 @@ export function Vector() {
             that return the feature.
           </li>
           <li>
-            Lines and fills draped on terrain wait for the surface-projection
-            design to choose how draping works. Until then, lines and fills with
-            heights will draw at those heights. Ones meant for the terrain
-            won&apos;t be drawn, and the engine will say why.
+            Lines and fills draped on terrain wait for the surface projection
+            below to be built. Until then, lines and fills with heights will
+            draw at those heights. Ones meant for the terrain won&apos;t be
+            drawn, and the engine will say why.
           </li>
           <li>
             Labels will be drawn here. Shaping their text, placing them and
@@ -100,6 +100,73 @@ export function Vector() {
         <Written
           from="the design note docs/design/vector-drawing.md and its plan"
           on="2026-11-24"
+        />
+      </Section>
+
+      <Section title="Draping, classification and decals: the design">
+        <p>
+          One design covers everything projected onto the surfaces it lies on:
+          lines and fills draped on the ground, imagery on 3D Tiles and models,
+          classification volumes, decals, and images projected from a point.
+          Each projection is a region, the surfaces it targets, and what it does
+          there, the same words clip sets use. Its targets are terrain,
+          tilesets, models or named scene items, a superset of 1.x&apos;s{" "}
+          <C>ClassificationType</C>, and a set can apply to what none of its
+          regions covers, as 1.x&apos;s inverted classification does. None of it
+          is built yet.
+        </p>
+        <ul>
+          <li>
+            Every tick, a compute pass sorts the projections into small tiles of
+            the screen. A second works out, for each pixel, what the projections
+            there add to the surface under it, from a first pass of the
+            scene&apos;s depth (the one ambient occlusion uses, drawn for
+            projections too when ambient occlusion is off). Each surface then
+            reads its pixel&apos;s result and changes its color before lighting.
+            So a draped road is lit, shadowed and hazed like the hill under it,
+            and no stencil or extra volumes are needed. Lines and fills on
+            terrain come first; on tilesets and models next, also before the
+            first beta.
+          </li>
+          <li>
+            Imagery on tilesets and models works as it does on terrain: a
+            texture per tile, made from the imagery&apos;s own tiles at the
+            detail that tile needs.
+          </li>
+          <li>
+            Classification by any closed mesh counts how many of the mesh&apos;s
+            faces lie behind each pixel, as section caps already do. An odd
+            count is inside.
+          </li>
+          <li>
+            1.x also classifies point clouds and translucent tilesets, and both
+            are planned to take projections before the first beta. Gaussian
+            splats come with point clouds where the same path fits. The design
+            finds they won&apos;t be classified by closed meshes, because that
+            count needs the first depth pass, which blended splats don&apos;t
+            draw into; translucent surfaces meet the same limit, and their
+            measured design will say how they handle it.
+          </li>
+        </ul>
+        <p>
+          The way was chosen by measuring four on one GPU, an Apple M2, with a
+          synthetic city of streets and blocks on hills: the one above, the same
+          work in every surface&apos;s own shader, 1.x&apos;s volumes without a
+          stencil, and textures per terrain tile. Doing the work in each
+          surface&apos;s own shader cost five to twenty-two times as much.
+          Volumes cost about half as much from high up, about the same at a
+          slant, and two and a half to three and a half times as much at street
+          level, and they blend over light already computed. Textures were
+          cheapest per tick, but rebuilding them for one street-level view took
+          about two ticks&apos; time at 60 per second, and they fix a
+          line&apos;s width in pixels per tile. Other GPUs aren&apos;t measured
+          yet. A run on an NVIDIA GPU comes before building it, and could reopen
+          the choice if doing the work in each surface&apos;s own shader comes
+          within twice the cost there.
+        </p>
+        <Written
+          from="the design note docs/design/surface-projection.md, its plan, and the spike spikes/surfaceProjection.ts"
+          on="2026-11-25"
         />
       </Section>
 

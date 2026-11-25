@@ -259,6 +259,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../spikes/ibl.ts").then((m) => m.harness),
   },
   {
+    id: "surface-projection",
+    group: "spikes",
+    title: "Surface projection mechanisms",
+    description:
+      "Strokes and fills drawn onto a synthetic terrain four ways: a projection buffer (a depth prepass, a binned compute resolve, a load in each receiver), the same loop in each receiver's own shader, 1.x-style volumes without a stencil, and texture slices. GPU time per tick and each one's sharpness, for CS-654.",
+    page: "/spikes/surfaceProjection.html",
+    entry: "runSurfaceProjection",
+    load: () => import("../spikes/surfaceProjection.ts").then((m) => m.harness),
+  },
+  {
     id: "indirect",
     group: "spikes",
     title: "Indirect draws",
