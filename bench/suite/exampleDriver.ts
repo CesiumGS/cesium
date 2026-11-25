@@ -13,7 +13,17 @@ import { EXAMPLES, type ExampleInfo } from "../../examples/index.ts";
 import { ionToken, needsToken, NEEDS_TOKEN } from "./ionToken.ts";
 import { limitsTier } from "./limitsTier.ts";
 import type { EngineConfig, ExampleScene, RunMetrics } from "./schema.ts";
-import { applyViewSettings, readViewSettings } from "./settings.mjs";
+import {
+  DEFAULT_SHADOW_CASTER_BIAS,
+  shadowCasterBias,
+  shadowTuningOf,
+} from "../../packages/core/src/scene/shadowTuning.ts";
+import {
+  applyTuneSettings,
+  applyViewSettings,
+  readTuneSettings,
+  readViewSettings,
+} from "./settings.mjs";
 // The browser's description (WebGPU adapter, refresh), which the CLI asks
 // the first page of a run for; the catalog page's module, whose own UI
 // starts only on its page.
@@ -56,6 +66,8 @@ export interface ExampleRunSpec {
   probe?: boolean;
   /** Ticks of GPU time per pass, rendered continuously after settling. */
   gpuTicks?: number;
+  /** The tilesets the scene streams (terrain and 3D Tiles datasets): the settle rule waits for them. */
+  tilesets?: number;
 }
 
 const POLL_MS = 250;
@@ -130,6 +142,14 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
     const camera = info.pose === false ? undefined : parseCamera(params.camera);
     let current: Record<string, string> = { ...params };
     const token = ionToken();
+    // Development knobs (`tune.`): the casters' bias is read when the
+    // engine makes its pipelines, so it goes first, from the defaults.
+    Object.assign(shadowCasterBias, DEFAULT_SHADOW_CASTER_BIAS);
+    applyTuneSettings(
+      { shadow: undefined, caster: shadowCasterBias },
+      config.tune,
+      "caster",
+    );
     engine = await Engine.create({ limits: limitsTier() });
     viewer = await Viewer.create(container, {
       engine,
@@ -144,6 +164,11 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
     });
     const viewSettings = { ...scene.view, ...config.view };
     applyViewSettings({ engine, view: v.view }, viewSettings);
+    const tuneTarget = () => ({
+      shadow: shadowTuningOf(v.view),
+      caster: shadowCasterBias,
+    });
+    applyTuneSettings(tuneTarget(), config.tune, "view");
     const module = await info.load();
     const run = normalizeRun(
       await module.run({
@@ -173,6 +198,7 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
     // The example's own setup is done: the scene's view settings again
     // (the example may set its own), then the host's pose.
     applyViewSettings({ engine, view: v.view }, viewSettings);
+    applyTuneSettings(tuneTarget(), config.tune, "view");
     if (camera) {
       v.view.camera.lookAt(
         Ellipsoid.WGS84.cartographicToCartesian(
@@ -193,6 +219,7 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
     const rule = createSettleRule({
       holdMs: scene.settle?.holdMs ?? DEFAULT_HOLD_MS,
       capMs: (scene.settle?.capSeconds ?? DEFAULT_CAP_SECONDS) * 1000,
+      tilesets: spec.tilesets ?? 0,
     });
     let decided: ReturnType<typeof rule>;
     while (!decided) {
@@ -243,6 +270,9 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
     dev.triangles = engine.stats.triangles;
     dev.draws = engine.stats.draws;
     metrics.view = readViewSettings({ engine, view: v.view });
+    if (config.tune) {
+      metrics.tune = readTuneSettings(tuneTarget());
+    }
 
     // GPU time per pass: continuous ticks, each new timed sample.
     const ticks = spec.gpuTicks ?? 120;

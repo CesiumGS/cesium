@@ -1192,21 +1192,21 @@ export function Selection() {
         <ul>
           <li>
             <strong>
-              The streaks on cliffs are a shadow artifact, most likely shadow
-              acne.
+              The streaks on cliffs are shadows of terrain skirts.
             </strong>{" "}
             At vertical exaggeration ×10 in the Zermatt close view, dark
-            straight bands cross the cliffs. They are not skirts: with{" "}
-            <C>"skirts"</C> on, the streaked cliffs show no magenta. They aren't
-            stretched imagery, whose streaks would be soft and run down the fall
-            line. With shadows off, or the sun off, the bands vanish; ambient
-            occlusion off changes nothing; at ×4 they are fainter, and at ×1
-            absent. They form a regular grid seen at an angle, which real ridge
-            shadows wouldn't: the shadow map's texel grid projected onto a wall
-            the sun grazes, where the bias is too small. The suspects are the
-            receiver's normal offset, which may not use the drawn (curvilinear)
-            normal, and a slope-scaled bias that doesn't see the wall's drawn
-            slope. The check is a sweep of both at ×10 with a tint by cascade.
+            straight bands cross the cliffs. With shadows off, or the sun off,
+            they vanish; at ×4 they are fainter, and at ×1 absent. Skirts hang
+            below each tile's edges to hide cracks, and the exaggeration
+            stretches them with the terrain, about ten times as deep at ×10,
+            just inside a steep wall. In the sun's shadow map they lie within
+            the small offset that keeps a surface from shadowing itself, so the
+            wall beside them reads as shadowed. Dyno runs on 2026-11-24 showed
+            it: the bands go when skirts are left out of the shadow map, or with
+            a four times larger offset, and stay when the offset follows the
+            drawn surface instead of the stored one. Leaving skirts out also
+            seems to let sunlight through a crack at ×4, so the fix is still to
+            be chosen.
           </li>
           <li>
             <strong>
@@ -1222,7 +1222,7 @@ export function Selection() {
         </ul>
         <Written
           from="the transform-graph plan, task 12 and its notes on the ×10 views"
-          on="2026-11-13"
+          on="2026-11-24"
         />
       </Section>
 

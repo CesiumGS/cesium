@@ -14,6 +14,7 @@ import {
 } from "../render/layout.ts";
 import aoWgsl from "../shaders/generated/ao.wgsl?raw";
 import { SHADOW_CASCADES, SHADOW_SIZE, SHADOWS_SIZE } from "./shadows.ts";
+import { casterBiasForPipelines } from "./shadowTuning.ts";
 import cullWgsl from "../shaders/generated/cull.wgsl?raw";
 import diceWgsl from "../shaders/generated/dice.wgsl?raw";
 import pointCullWgsl from "../shaders/generated/pointCull.wgsl?raw";
@@ -1350,8 +1351,9 @@ async function createPipelines(
         depthCompare: "greater",
         // Away from the sun (reverse-Z: smaller), more where the surface
         // slopes away from it; none for height captures.
-        depthBias: bias ? -2 : 0,
-        depthBiasSlopeScale: bias ? -1.5 : 0,
+        // (scene/shadowTuning.ts: development knobs, the defaults -2 and -1.5.)
+        depthBias: bias ? casterBiasForPipelines().depthBias : 0,
+        depthBiasSlopeScale: bias ? casterBiasForPipelines().slopeBias : 0,
         depthBiasClamp: 0,
       },
     });

@@ -10,15 +10,18 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { engineLabel, parseEngine, setupOf } from "../bench/suite/engines.mjs";
 import {
+  applyTuneSettings,
   applyViewSettings,
   checkSetting,
   checkVariants,
   findSetting,
   planSweep,
   readSweep,
+  readTuneSettings,
   readViewSettings,
   SETTINGS,
   SettingError,
+  unappliedTuneSettings,
   unappliedViewSettings,
 } from "../bench/suite/settings.mjs";
 import { summarizeRun } from "../bench/suite/report.mjs";
@@ -84,8 +87,13 @@ describe("the registry", () => {
     }
     expect(message).toMatch(/unknown setting "lodExponent"/);
     expect(message).toMatch(/did you mean view\.lodExponent\?/);
+    // The list is what a bench run takes: example-only settings stay out.
     for (const s of SETTINGS) {
-      expect(message).toContain(s.id);
+      if (s.kinds.includes("bench")) {
+        expect(message).toContain(s.id);
+      } else {
+        expect(message).not.toContain(s.id);
+      }
     }
   });
 
@@ -504,6 +512,124 @@ describe("view settings reach the view", () => {
     expect(applied).toBeGreaterThan(0);
     expect(applied).toBeLessThan(setup.indexOf("engine.addTileset("));
     expect(source).toMatch(/metrics\.view = view;/);
+  });
+});
+
+describe("tune settings (CS-166)", () => {
+  const ids = [
+    "tune.shadow.normalOffsetTexels",
+    "tune.shadow.offsetNormal",
+    "tune.shadow.skirtCasters",
+    "tune.shadow.depthBias",
+    "tune.shadow.slopeBias",
+  ];
+  const target = () => ({
+    shadow: {
+      normalOffsetTexels: 2,
+      offsetNormal: "drawn",
+      skirtCasters: true,
+    },
+    caster: { depthBias: -2, slopeBias: -1.5 },
+  });
+
+  it("declares the shadows' knobs, for example runs only", () => {
+    for (const id of ids) {
+      expect(findSetting(id)?.id, id).toBe(id);
+    }
+    expect(
+      checkSetting("tune.shadow.offsetNormal", "geometric", {
+        engine: "2.0",
+        kind: "example",
+      }).value,
+    ).toBe("geometric");
+    expect(
+      checkSetting("tune.shadow.slopeBias", "-6", { kind: "example" }).value,
+    ).toBe(-6);
+    expect(() =>
+      checkSetting("tune.shadow.depthBias", "1.5", { kind: "example" }),
+    ).toThrow(SettingError);
+    expect(() =>
+      checkSetting("tune.shadow.normalOffsetTexels", "4", { kind: "bench" }),
+    ).toThrow(/a bench run doesn't take tune.shadow.normalOffsetTexels/);
+    expect(() =>
+      checkSetting("tune.shadow.normalOffsetTexels", "4", { engine: "1.x" }),
+    ).toThrow(SettingError);
+  });
+
+  it("puts a variant under the configuration's tune", () => {
+    const [variant] = checkVariants(
+      parseEngine("2.0+tune.shadow.normalOffsetTexels=4"),
+      "example",
+    );
+    expect(variant!.setting.id).toBe("tune.shadow.normalOffsetTexels");
+    expect(variant!.value).toBe(4);
+  });
+
+  it("sets the casters' bias before the engine and the view's offset after, and reads them back", () => {
+    const t = target();
+    const tune = {
+      shadow: {
+        normalOffsetTexels: 8,
+        offsetNormal: "geometric",
+        skirtCasters: false,
+        depthBias: -4,
+        slopeBias: -6,
+      },
+    };
+    expect(applyTuneSettings(t, tune, "caster")).toEqual([
+      "tune.shadow.depthBias",
+      "tune.shadow.slopeBias",
+    ]);
+    expect(t.shadow).toEqual({
+      normalOffsetTexels: 2,
+      offsetNormal: "drawn",
+      skirtCasters: true,
+    });
+    expect(t.caster).toEqual({ depthBias: -4, slopeBias: -6 });
+    expect(applyTuneSettings(t, tune, "view")).toEqual([
+      "tune.shadow.normalOffsetTexels",
+      "tune.shadow.offsetNormal",
+      "tune.shadow.skirtCasters",
+    ]);
+    expect(t.shadow).toEqual({
+      normalOffsetTexels: 8,
+      offsetNormal: "geometric",
+      skirtCasters: false,
+    });
+    const held = readTuneSettings(t);
+    expect(held).toEqual({
+      "tune.shadow.normalOffsetTexels": 8,
+      "tune.shadow.offsetNormal": "geometric",
+      "tune.shadow.skirtCasters": false,
+      "tune.shadow.depthBias": -4,
+      "tune.shadow.slopeBias": -6,
+    });
+    expect(unappliedTuneSettings(tune, held)).toEqual([]);
+    expect(unappliedTuneSettings({ shadow: { slopeBias: -3 } }, held)).toEqual([
+      "tune.shadow.slopeBias: asked -3, the page has -6",
+    ]);
+    expect(unappliedTuneSettings({ shadow: { slopeBias: -3 } })).toEqual([
+      "tune.shadow.slopeBias: asked -3, the page has nothing",
+    ]);
+  });
+
+  it("is applied by the example host: casters before the engine, the view's after the example", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(
+      new URL("../bench/suite/exampleDriver.ts", import.meta.url),
+      "utf8",
+    );
+    const caster = source.indexOf('config.tune,\n      "caster",');
+    const created = source.indexOf("engine = await Engine.create(");
+    expect(caster).toBeGreaterThan(0);
+    expect(caster).toBeLessThan(created);
+    const views = [
+      ...source.matchAll(
+        /applyTuneSettings\(tuneTarget\(\), config\.tune, "view"\)/g,
+      ),
+    ];
+    expect(views).toHaveLength(2);
+    expect(source).toContain("metrics.tune = readTuneSettings(tuneTarget());");
   });
 });
 

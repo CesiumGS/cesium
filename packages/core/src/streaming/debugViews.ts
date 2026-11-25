@@ -12,9 +12,16 @@
 
 /** What a view's debug shading shows (`View.debug`). */
 export type DebugView =
-  "off" | "level" | "tiles" | "error" | "state" | "stretch" | "skirts";
+  | "off"
+  | "level"
+  | "tiles"
+  | "error"
+  | "state"
+  | "stretch"
+  | "skirts"
+  | "cascade";
 
-/** The modes, in the order the shader numbers them (1 to 6; "off" is 0). */
+/** The modes, in the order the shader numbers them (1 to 7; "off" is 0). */
 export const DEBUG_VIEWS: readonly DebugView[] = [
   "off",
   "level",
@@ -23,6 +30,7 @@ export const DEBUG_VIEWS: readonly DebugView[] = [
   "state",
   "stretch",
   "skirts",
+  "cascade",
 ];
 
 /** The shader's number for a mode (`View.time.w`): 0 for "off". */
@@ -108,6 +116,17 @@ export const DEBUG_STATE_COLORS: readonly Rgb[] = [
   [230, 159, 0],
   [213, 94, 0],
   [86, 180, 233],
+];
+
+/**
+ * The sun's shadow cascades, nearest first: the "cascade" view tints the
+ * shading halfway toward these (Okabe-Ito, as the levels).
+ */
+export const DEBUG_CASCADE_COLORS: readonly Rgb[] = [
+  [230, 159, 0],
+  [86, 180, 233],
+  [0, 158, 115],
+  [204, 121, 167],
 ];
 
 /** The color of a tile with no data for the view (a tile not yet selected). */
@@ -282,6 +301,18 @@ export function debugLegend(mode: DebugView): DebugLegend {
           "Terrain skirts, the curtains hung below each tile's edges to hide cracks, are magenta. Everything else is shaded as normal.",
         kind: "categories",
         entries: [{ label: "Skirt", color: "#ff00ff" }],
+      };
+    case "cascade":
+      return {
+        mode,
+        title: "Shadow cascades",
+        description:
+          "Shading is tinted by the sun's shadow cascade each point reads, nearest first. Past the shadows' reach it is untinted. Development: a shadow artifact whose spacing changes at a tint's edge follows the cascade's texel size.",
+        kind: "categories",
+        entries: DEBUG_CASCADE_COLORS.map((c, i) => ({
+          label: `Cascade ${i + 1}`,
+          color: hex(c),
+        })),
       };
     default:
       return {

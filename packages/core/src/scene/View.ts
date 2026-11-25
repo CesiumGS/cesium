@@ -637,6 +637,10 @@ export class View {
    * - "stretch": how much the curvilinear map under the tile stretches its error
    *   (cividis); 1 where there is no curvilinear map.
    * - "skirts": terrain skirts magenta, everything else shaded as normal.
+   * - "cascade": everything shaded as normal and tinted by the sun's shadow
+   *   cascade it reads (four colors, nearest first); untinted past the
+   *   shadows' reach. For looking into shadow artifacts. The tint reaches the
+   *   exposure meter too, so exposure shifts a little in this mode.
    *
    * A tile's numbers (error, state, stretch) are from this view's own
    * selection; when several views of one world have a mode on, the first

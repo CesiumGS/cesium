@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
+  DEBUG_CASCADE_COLORS,
   DEBUG_ERROR_RAMP,
   DEBUG_LEVEL_COLORS,
   DEBUG_STATE_COLORS,
@@ -67,7 +68,8 @@ describe("debug view words", () => {
   });
 
   it("numbers the modes from 1, with off as 0", () => {
-    expect(DEBUG_VIEWS.map(debugModeId)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(DEBUG_VIEWS.map(debugModeId)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(debugModeId("cascade")).toBe(7);
   });
 });
 
@@ -90,6 +92,12 @@ describe("legends", () => {
     expect(debugLegend("stretch").kind).toBe("ramp");
     expect(debugLegend("skirts").entries).toEqual([
       { label: "Skirt", color: "#ff00ff" },
+    ]);
+    expect(debugLegend("cascade").entries).toEqual([
+      { label: "Cascade 1", color: "#e69f00" },
+      { label: "Cascade 2", color: "#56b4e9" },
+      { label: "Cascade 3", color: "#009e73" },
+      { label: "Cascade 4", color: "#cc79a7" },
     ]);
   });
 
@@ -123,6 +131,20 @@ describe("the shader's colors", () => {
     expect(slangColors("DEBUG_ERROR_RAMP")).toEqual(DEBUG_ERROR_RAMP);
     expect(slangColors("DEBUG_STRETCH_RAMP")).toEqual(DEBUG_STRETCH_RAMP);
     expect(slangColors("DEBUG_STATE_COLORS")).toEqual(DEBUG_STATE_COLORS);
+    expect(slangColors("DEBUG_CASCADE_COLORS")).toEqual(DEBUG_CASCADE_COLORS);
+  });
+
+  it("tints the shading by cascade in mode 7 and leaves it shaded", () => {
+    // shadeOpaque: mode 7 is neither a flat view nor skirts' magenta.
+    expect(source).toContain(
+      "float3 tint = debugMode == 7u ? debugCascadeTint(drawnPosition(in, drawRecord(in.ids.x))) : float3(1.0);",
+    );
+    expect(source).toContain(
+      "if (debugMode != 0u && debugMode != 6u && debugMode != 7u) {",
+    );
+    expect(source).toContain(
+      "out.color = float4(s.color * tint * (1.0 - lined), s.sceneShare * (1.0 - lined));",
+    );
   });
 });
 

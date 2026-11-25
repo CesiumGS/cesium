@@ -239,6 +239,19 @@ export const allScenes = (catalog) => [
 ];
 
 /**
+ * How many tilesets a scene's datasets (`sceneDatasets`) stream: its
+ * terrain and 3D Tiles. An example scene's settle rule waits until that
+ * many are known (exampleHost.ts `createSettleRule`). It assumes the
+ * example adds one tileset for each such dataset its scene lists: a scene
+ * that lists one its example adds only under some `param.` value would
+ * reach its settle cap whenever that value is off.
+ */
+export function streamedTilesets(datasets = []) {
+  return datasets.filter((d) => d?.kind === "terrain" || d?.kind === "3dtiles")
+    .length;
+}
+
+/**
  * The datasets a scene uses, in order: terrain, imagery, layers (an
  * example scene: the ones it lists).
  */

@@ -252,6 +252,29 @@ export interface EngineConfig {
    * { x: 10 }), over the example scene's own. Example scenes only.
    */
   param?: Record<string, string | number | boolean>;
+  /**
+   * Development-only engine knobs from `tune.` variants
+   * (2.0+tune.shadow.normalOffsetTexels=4 → { shadow: { normalOffsetTexels: 4 } }).
+   * Example scenes only.
+   */
+  tune?: TuneSettings;
+}
+
+/** A configuration's `tune.` settings (settings.mjs's registry). */
+export interface TuneSettings {
+  /** The sun's shadows (packages/core/src/scene/shadowTuning.ts). */
+  shadow?: {
+    /** `ShadowTuning.normalOffsetTexels`. */
+    normalOffsetTexels?: number;
+    /** `ShadowTuning.offsetNormal`. */
+    offsetNormal?: "geometric" | "drawn";
+    /** `ShadowTuning.skirtCasters`. */
+    skirtCasters?: boolean;
+    /** `ShadowCasterBias.depthBias`. */
+    depthBias?: number;
+    /** `ShadowCasterBias.slopeBias`. */
+    slopeBias?: number;
+  };
 }
 
 /** A configuration's `view.` settings (settings.mjs's registry). */
@@ -261,7 +284,15 @@ export interface ViewSettings {
   /** `View.shadows`. */
   shadows?: boolean;
   /** `View.debug`. */
-  debug?: "off" | "level" | "tiles" | "error" | "state" | "stretch" | "skirts";
+  debug?:
+    | "off"
+    | "level"
+    | "tiles"
+    | "error"
+    | "state"
+    | "stretch"
+    | "skirts"
+    | "cascade";
   /** `View.occlusionCulling`. */
   occlusionCull?: "on" | "off";
   /** `OcclusionFeedback.coarsen`. */
@@ -391,6 +422,11 @@ export interface RunMetrics {
    * read back from the page: the CLI checks the asked ones against it.
    */
   view?: Record<string, unknown>;
+  /**
+   * What the page held for every `tune.` setting after settling, by id
+   * (example runs with `tune.` settings only): checked as `view` is.
+   */
+  tune?: Record<string, unknown>;
   /** Every motion frame interval, ms (percentile curves). */
   intervals?: number[];
   /**

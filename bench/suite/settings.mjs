@@ -47,6 +47,7 @@ const DEBUG_VIEWS = [
   "state",
   "stretch",
   "skirts",
+  "cascade",
 ];
 
 /**
@@ -194,6 +195,74 @@ export const SETTINGS = [
     kinds: VIEW_RUNS,
     apply: ({ view }, v) => (view.lodTransitions = v),
     read: ({ view }) => view.lodTransitions,
+  },
+  // The sun's shadows (CS-166; packages/core/src/scene/shadowTuning.ts). The
+  // page applies them (`applyTuneSettings`) to `{ shadow, caster }`: the
+  // view's receiver offset, and the caster bias the next engine's pipelines
+  // are made with, so the host sets `caster` before it creates the engine.
+  {
+    id: "tune.shadow.normalOffsetTexels",
+    label: "normal offset",
+    description:
+      "how far a shadow receiver is pushed along its normal, cascade texels (default 2)",
+    type: "number",
+    min: 0,
+    max: 16,
+    engines: ["2.0"],
+    kinds: ["example"],
+    apply: ({ shadow }, v) => (shadow.normalOffsetTexels = v),
+    read: ({ shadow }) => shadow.normalOffsetTexels,
+  },
+  {
+    id: "tune.shadow.offsetNormal",
+    label: "offset normal",
+    description:
+      "the normal a shadow receiver is pushed along: a placed draw's triangle as drawn, or the interpolated one (default)",
+    type: "enum",
+    values: ["drawn", "geometric"],
+    engines: ["2.0"],
+    kinds: ["example"],
+    apply: ({ shadow }, v) => (shadow.offsetNormal = v),
+    read: ({ shadow }) => shadow.offsetNormal,
+  },
+  {
+    id: "tune.shadow.skirtCasters",
+    label: "skirts cast shadows",
+    description:
+      "whether terrain skirts cast shadows (default true; false leaves them out of the cascades)",
+    type: "boolean",
+    engines: ["2.0"],
+    kinds: ["example"],
+    apply: ({ shadow }, v) => (shadow.skirtCasters = v),
+    read: ({ shadow }) => shadow.skirtCasters,
+  },
+  {
+    id: "tune.shadow.depthBias",
+    label: "depth bias",
+    description:
+      "the shadow casters' constant depth bias, depth steps (default -2; negative: away from the sun)",
+    type: "integer",
+    min: -64,
+    max: 64,
+    engines: ["2.0"],
+    kinds: ["example"],
+    caster: true,
+    apply: ({ caster }, v) => (caster.depthBias = v),
+    read: ({ caster }) => caster.depthBias,
+  },
+  {
+    id: "tune.shadow.slopeBias",
+    label: "slope bias",
+    description:
+      "the shadow casters' slope-scaled depth bias (default -1.5; negative: away from the sun)",
+    type: "number",
+    min: -16,
+    max: 16,
+    engines: ["2.0"],
+    kinds: ["example"],
+    caster: true,
+    apply: ({ caster }, v) => (caster.slopeBias = v),
+    read: ({ caster }) => caster.slopeBias,
   },
 ];
 
@@ -685,6 +754,62 @@ export function readSweep(sweep) {
 }
 
 // ------------------------------------------------------- the page (view.)
+
+/** The `tune.` settings, by their path below `tune` ("shadow.slopeBias"). */
+const TUNE_SETTINGS = SETTINGS.filter((s) => s.id.startsWith("tune."));
+const tuneValue = (tune, s) =>
+  s.id
+    .slice("tune.".length)
+    .split(".")
+    .reduce((at, key) => at?.[key], tune);
+
+/**
+ * Sets a configuration's `tune` settings ({ shadow: { slopeBias: -3 } }) on
+ * `target` ({ shadow, caster }: packages/core/src/scene/shadowTuning.ts's
+ * view tuning and caster bias). `phase` "caster" sets only those read when
+ * an engine is made (before `Engine.create`), "view" only the rest (after
+ * the view is made). Returns the ids it set.
+ */
+export function applyTuneSettings(target, tune = {}, phase) {
+  const set = [];
+  for (const s of TUNE_SETTINGS) {
+    if (!!s.caster !== (phase === "caster")) {
+      continue;
+    }
+    const value = tuneValue(tune, s);
+    if (value !== undefined) {
+      s.apply(target, value);
+      set.push(s.id);
+    }
+  }
+  return set;
+}
+
+/** What `target` holds for every `tune.` setting, by id. */
+export function readTuneSettings(target) {
+  return Object.fromEntries(TUNE_SETTINGS.map((s) => [s.id, s.read(target)]));
+}
+
+/**
+ * The `tune.` settings a run asked for and the page doesn't hold
+ * (`metrics.tune`, by id), as `unappliedViewSettings` says them.
+ */
+export function unappliedTuneSettings(asked = {}, held) {
+  const out = [];
+  for (const s of TUNE_SETTINGS) {
+    const want = tuneValue(asked, s);
+    if (want === undefined) {
+      continue;
+    }
+    const have = held?.[s.id];
+    if (have !== want) {
+      out.push(
+        `${s.id}: asked ${want}, the page has ${have === undefined ? "nothing" : have}`,
+      );
+    }
+  }
+  return out;
+}
 
 /** The `view.` settings, by the key a configuration's `view` holds. */
 const VIEW_SETTINGS = SETTINGS.filter((s) => s.id.startsWith("view."));

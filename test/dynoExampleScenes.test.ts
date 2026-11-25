@@ -13,6 +13,7 @@ import {
   isExampleScene,
   loadCatalog,
   sceneDatasets,
+  streamedTilesets,
   unsupportedReason,
 } from "../bench/suite/manifest.mjs";
 import { parseEngine } from "../bench/suite/engines.mjs";
@@ -254,6 +255,37 @@ describe("the example host", () => {
       settled: true,
       settleMs: 2000,
     });
+  });
+
+  it("waits for the scene's tilesets before anything drawn can settle it", () => {
+    // A model drawn first, before the example adds its terrain and
+    // buildings (CS-166): never quiet while fewer tilesets are known.
+    const rule = createSettleRule({
+      holdMs: 3000,
+      capMs: 120_000,
+      tilesets: 2,
+    });
+    expect(rule(500, [], 3624)).toBeUndefined();
+    expect(rule(4000, [], 3624)).toBeUndefined();
+    expect(rule(8000, [quiet(5)], 3624)).toBeUndefined();
+    expect(rule(9000, [quiet(5), quiet(7)], 9000)).toBeUndefined();
+    expect(rule(12_000, [quiet(5), quiet(7)], 9000)).toEqual({
+      settled: true,
+      settleMs: 9000,
+    });
+    const capped = createSettleRule({ holdMs: 0, capMs: 1000, tilesets: 2 });
+    expect(capped(1000, [quiet(5)], 3624)).toEqual({
+      settled: false,
+      reason: "cap of 1 s: 1 of 2 tilesets added",
+    });
+  });
+
+  it("counts the tilesets a scene streams: terrain and 3D Tiles, not imagery", () => {
+    const catalog = loadCatalog();
+    const scene = allScenes(catalog).find((s) => s.id === "vex-x10-zermatt")!;
+    expect(streamedTilesets(sceneDatasets(catalog, scene))).toBe(2);
+    expect(streamedTilesets([])).toBe(0);
+    expect(streamedTilesets([undefined, { kind: "imagery" }])).toBe(0);
   });
 
   it("reports a capped run as not settled, with what was pending", () => {

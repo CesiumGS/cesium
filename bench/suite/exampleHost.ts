@@ -106,9 +106,18 @@ export function pendingWords(tilesets: readonly TilesetState[]): string {
 export function createSettleRule({
   holdMs,
   capMs,
+  tilesets: expected = 0,
 }: {
   holdMs: number;
   capMs: number;
+  /**
+   * The tilesets the scene streams (its terrain and 3D Tiles datasets):
+   * the view isn't quiet until that many are known. An example adds them
+   * when its sources answer, which can take longer than `holdMs`; without
+   * this, whatever it drew first (a model) held still and "settled" the
+   * run with no terrain at all (CS-166).
+   */
+  tilesets?: number;
 }) {
   let key = "";
   let since: number | undefined;
@@ -120,7 +129,8 @@ export function createSettleRule({
     | { settled: true; settleMs: number }
     | { settled: false; reason: string }
     | undefined => {
-    const quiet = triangles > 0 && !tilesets.some(busy);
+    const quiet =
+      triangles > 0 && tilesets.length >= expected && !tilesets.some(busy);
     const next = `${triangles}/${tilesets.map((t) => t.drawn).join(",")}`;
     if (!quiet) {
       key = "";
@@ -134,7 +144,7 @@ export function createSettleRule({
     if (at >= capMs) {
       return {
         settled: false,
-        reason: `cap of ${Math.round(capMs / 1000)} s: ${triangles > 0 ? pendingWords(tilesets) : "nothing drawn"}`,
+        reason: `cap of ${Math.round(capMs / 1000)} s: ${triangles === 0 ? "nothing drawn" : tilesets.length < expected ? `${tilesets.length} of ${expected} tilesets added` : pendingWords(tilesets)}`,
       };
     }
     return undefined;

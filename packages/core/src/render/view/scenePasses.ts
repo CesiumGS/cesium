@@ -73,8 +73,17 @@ export function shadowsPass(
   };
   return (enc) => {
     // The view's clip table first: every pass of the view that draws, this
-    // one's casters included, reads it.
+    // one's casters included, reads it. And its `Shadows` block: the casters
+    // read its development knobs (scene/shadowTuning.ts), and `select-view`,
+    // which copies it again for the passes after, runs later.
     encodeClipTable(engine, enc, frame);
+    enc.copyBufferToBuffer(
+      engine.raster.shadowStaging,
+      frame.slot * SHADOWS_STRIDE,
+      engine.ctx.currentShadowsBuffer,
+      0,
+      SHADOWS_SIZE,
+    );
     if (!frame.shadowed) {
       return;
     }

@@ -12,6 +12,8 @@ export interface Setting {
   engines: Array<"1.x" | "2.0">;
   kinds: string[];
   aliases?: string[];
+  /** `tune.` settings read when an engine is made (`applyTuneSettings` phase "caster"). */
+  caster?: boolean;
   /** `param.` settings: the examples that declare it. */
   examples?: string[];
 }
@@ -111,6 +113,30 @@ export interface ViewTarget {
 export function applyViewSettings(target: ViewTarget, settings?: object): void;
 export function readViewSettings(target: ViewTarget): Record<string, unknown>;
 export function unappliedViewSettings(
+  asked?: object,
+  held?: Record<string, unknown>,
+): string[];
+
+/**
+ * `{ shadow, caster }`: a view's shadow tuning and the caster bias
+ * (packages/core/src/scene/shadowTuning.ts).
+ */
+export interface TuneTarget {
+  shadow: {
+    normalOffsetTexels: number;
+    offsetNormal: string;
+    skirtCasters: boolean;
+  };
+  caster: { depthBias: number; slopeBias: number };
+}
+/** Each phase sets only its half: "caster" needs no `shadow`, "view" no `caster`. */
+export function applyTuneSettings(
+  target: Partial<TuneTarget>,
+  tune?: object,
+  phase?: "caster" | "view",
+): string[];
+export function readTuneSettings(target: TuneTarget): Record<string, unknown>;
+export function unappliedTuneSettings(
   asked?: object,
   held?: Record<string, unknown>,
 ): string[];

@@ -111,6 +111,7 @@ import {
   isExampleScene,
   loadCatalog,
   sceneDatasets,
+  streamedTilesets,
   scenarioPlan,
   unsupportedReason,
 } from "../manifest.mjs";
@@ -126,6 +127,7 @@ import {
   checkVariants,
   paramsNotTaken,
   registerExampleParams,
+  unappliedTuneSettings,
   unappliedViewSettings,
 } from "../settings.mjs";
 import { renderReport, summarizeRun } from "../report.mjs";
@@ -1637,8 +1639,15 @@ async function run() {
           // that didn't reach the view fails the run instead of measuring
           // the default under the setting's name.
           const unapplied =
-            config.view && result.metrics.status === "ok"
-              ? unappliedViewSettings(config.view, result.metrics.view)
+            result.metrics.status === "ok"
+              ? [
+                  ...(config.view
+                    ? unappliedViewSettings(config.view, result.metrics.view)
+                    : []),
+                  ...(config.tune
+                    ? unappliedTuneSettings(config.tune, result.metrics.tune)
+                    : []),
+                ]
               : [];
           if (unapplied.length) {
             result.metrics.status = "error";
@@ -2067,6 +2076,7 @@ export async function runOne(
           capture: spec.capture,
           probe: spec.probe,
           gpuTicks: spec.gpuTicks,
+          tilesets: streamedTilesets(spec.datasets),
         })
       : await page.evaluate((s) => globalThis.runScene(s), spec);
     context.off("requestfinished", count);

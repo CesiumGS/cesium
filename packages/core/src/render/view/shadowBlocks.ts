@@ -24,6 +24,7 @@ import {
   writeShadows,
   SHADOWS_STRIDE,
 } from "../../scene/shadows.ts";
+import { shadowTuneRow } from "../../scene/shadowTuning.ts";
 import { rotateVector } from "../../scene/tileSelection.ts";
 import type { EngineRaster } from "./engineRaster.ts";
 import type { EngineScene } from "../../scene/engineScene.ts";
@@ -253,5 +254,6 @@ export function writeViewShadows(
     frame.shadowed,
     frame.ambient,
     frame.shadowed && moonUp,
+    shadowTuneRow(view),
   );
 }

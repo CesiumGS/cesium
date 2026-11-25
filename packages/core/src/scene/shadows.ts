@@ -1,12 +1,13 @@
 import { CASTER_PLANES } from "../streaming/Stepwise.ts";
 import { type Camera, newLens } from "./Camera.ts";
+import { shadowTuneRow } from "./shadowTuning.ts";
 
 /** Cascades of the sun's shadow map (each a layer of a 2D array). */
 export const SHADOW_CASCADES = 4;
 /** Each cascade's resolution, texels. */
 export const SHADOW_SIZE = 2048;
-/** Bytes of opaque.wgsl's `Shadows` (four matrices, then four vectors). */
-export const SHADOWS_SIZE = 4 * 64 + 4 * 16;
+/** Bytes of surface.slang's `Shadows` (four matrices, then five vectors). */
+export const SHADOWS_SIZE = 4 * 64 + 5 * 16;
 /** One view's `Shadows` in the staging buffer (uniform offsets: 256). */
 export const SHADOWS_STRIDE = 512;
 
@@ -270,9 +271,12 @@ function normalize(a: number[]): number[] {
 }
 
 /**
- * Writes a view's `Shadows` uniform (opaque.wgsl); `enabled` false: none.
- * It also says whether the ambient-occlusion buffer holds the view's, and
- * whether the cascades follow the Moon (at night) rather than the sun.
+ * Writes a view's `Shadows` uniform (surface.slang); `enabled` false: none.
+ * It also says whether the ambient-occlusion buffer holds the view's,
+ * whether the cascades follow the Moon (at night) rather than the sun, and
+ * how far along which normal a receiver is pushed and whether skirts cast
+ * (`tune`, shadowTuning.ts `shadowTuneRow`: texels, 0 geometric or 1 drawn,
+ * 1 when the cascades leave skirts out).
  */
 export function writeShadows(
   out: Float32Array,
@@ -282,6 +286,7 @@ export function writeShadows(
   enabled: boolean,
   ambientOcclusion: boolean,
   moonlight = false,
+  tune: readonly [number, number, number] = shadowTuneRow(undefined),
 ): void {
   const o = offsetFloats;
   out.set(cascades.matrices, o);
@@ -295,4 +300,8 @@ export function writeShadows(
   out[o + 77] = cascades.far;
   out[o + 78] = ambientOcclusion ? 1 : 0;
   out[o + 79] = moonlight ? 1 : 0;
+  out[o + 80] = tune[0];
+  out[o + 81] = tune[1];
+  out[o + 82] = tune[2];
+  out[o + 83] = 0;
 }

@@ -96,6 +96,12 @@ struct Shadows {
   // ambient-occlusion buffer holds this view's; w: 1 when the cascades
   // follow the Moon (at night) rather than the sun.
   float4 fade;
+  // x: how far a receiver is pushed along its normal, in its cascade's
+  // texels; y: along which normal, 0 the interpolated one, 1 a placed draw's
+  // triangle as drawn; z: 1 when the cascades leave terrain skirts out, 0
+  // (today's casters, and a buffer never written) when skirts cast
+  // (scene/shadowTuning.ts, development knobs).
+  float4 tune;
 };
 [[vk::binding(12, 0)]] ConstantBuffer<Shadows> shadows;
 [[vk::binding(13, 0)]] DepthTexture2DArray shadowMap;
@@ -1772,10 +1778,23 @@ float materialAlpha(SurfaceVaryings in) {
   return custom.alpha * terrainAlpha(r, in) * skirts;
 }
 
+// A globe tile's skirt fragment in a shadow cascade's view, when the cascades
+// leave skirts out (`shadows.tune.z` 1, a development knob: skirts hide
+// cracks from the camera, and under a steep curvilinear map they hang out of a
+// wall's face). A record with skirts (`skirtStart`) only: a patch draw's
+// `ids.z` is its trim.
+bool skirtCastsNone(DrawRecord r, SurfaceVaryings in) {
+  return view.time.z > 0.5 && shadows.tune.z > 0.5 && r.skirtStart != 0xffffffffu
+      && (in.ids.z & SKIRT_BIT) != 0u;
+}
+
 // The opaque pass's discards: alpha cutoff, blended surfaces' translucent
 // parts, mixed-LOD placeholders.
 void cutOut(SurfaceVaryings in) {
   DrawRecord r = drawRecord(in.ids.x);
+  if (skirtCastsNone(r, in)) {
+    discard;
+  }
   Material material = materials[r.materialIndex];
   float alpha = materialAlpha(in);
   if ((material.flags & 12u) != 0u) {
@@ -1814,7 +1833,7 @@ void heightFs(SurfaceVaryings in) {
 [shader("fragment")]
 void shadowPlaceholderFs(SurfaceVaryings in) {
   DrawRecord r = drawRecord(in.ids.x);
-  if (clippedAway(r, in)) {
+  if (skirtCastsNone(r, in) || clippedAway(r, in)) {
     discard;
   }
 }
@@ -2252,11 +2271,12 @@ static const float SHADOW_SIZE = 2048.0;
 // comparisons from 9 bilinear ones (Castaño's optimized PCF, as The
 // Witness and MJP's shadow samples): smooth edges where a 3 × 3 box of
 // texel-spaced comparisons drew stair-steps wherever a texel spans several
-// pixels. The point is pushed along its normal by 2 of the cascade's
-// texels (the filter's reach); 1 outside the cascade. Its 3 × 3 taps
-// unrolled: their weights are a small array indexed by them.
+// pixels. The point is pushed along its normal by `shadows.tune.x` of the
+// cascade's texels (2 by default: the filter's reach); 1 outside the
+// cascade. Its 3 × 3 taps unrolled: their weights are a small array indexed
+// by them.
 float cascadeLight(uint c, float3 relPosition, float3 n) {
-  float4 p = mul(shadows.matrices[c], float4(relPosition + n * (shadows.texels[c] * 2.0), 1.0));
+  float4 p = mul(shadows.matrices[c], float4(relPosition + n * (shadows.texels[c] * shadows.tune.x), 1.0));
   float2 uv = float2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
   if (any(uv < float2(0.0)) || any(uv > float2(1.0)) || p.z > 1.0) {
     return 1.0;
@@ -2282,18 +2302,15 @@ float cascadeLight(uint c, float3 relPosition, float3 n) {
   return lit / 144.0;
 }
 
-// How much of the sun reaches a camera-relative position on a surface with
-// geometric normal `n`: a 5 × 5 tent of comparisons (`cascadeLight`: a
-// smooth edge about four texels wide), offset along the normal (no acne
-// on surfaces at grazing angles to the sun), fading out at the
-// shadows' far distance, blending between cascades.
-float sunShadow(float3 relPosition, float3 n) {
+// The cascade a camera-relative position falls in: 0 to 3, and 4 where
+// there are no shadows (off, or past their far distance).
+uint shadowCascade(float3 relPosition) {
   if (shadows.forward.w < 0.5) {
-    return 1.0;
+    return 4u;
   }
   float depth = dot(relPosition, shadows.forward.xyz);
   if (depth >= shadows.fade.y) {
-    return 1.0;
+    return 4u;
   }
   uint c = 0u;
   for (uint split = 0u; split < 3u; split++) {
@@ -2302,6 +2319,21 @@ float sunShadow(float3 relPosition, float3 n) {
     }
     c = split + 1u;
   }
+  return c;
+}
+
+// How much of the sun reaches a camera-relative position on a surface with
+// normal `n` (`receiverNormal`: the surface as drawn, which its caster was
+// rasterized from): a 5 × 5 tent of comparisons (`cascadeLight`: a smooth
+// edge about four texels wide), offset along the normal (no acne on
+// surfaces at grazing angles to the sun), fading out at the shadows' far
+// distance, blending between cascades.
+float sunShadow(float3 relPosition, float3 n) {
+  uint c = shadowCascade(relPosition);
+  if (c > 3u) {
+    return 1.0;
+  }
+  float depth = dot(relPosition, shadows.forward.xyz);
   float lit = cascadeLight(c, relPosition, n);
   // Over the last tenth of a cascade, blend into the next: their texels
   // differ in size (and their bias with them), and a seam shows where one
@@ -2368,6 +2400,32 @@ Surface surface(float3 color, float alpha, bool unlit) {
 
 // Whether `shadeSurface` lights the surface (else stops at its alpha).
 static bool surfaceLight = true;
+
+// The normal a shadow receiver is pushed along before it is compared with
+// the shadow map (`sunShadow`). The map holds the casters as drawn, so the
+// offset has to leave the drawn surface. A placement's terms turn the
+// interpolated normal with the surface only when they have a Jacobian (a
+// lattice, a route): an attribute's term, such as a terrain tile's height
+// profile under a vertical exaggeration, leaves the mesh's own, and a ×10
+// wall would be pushed along its ×1 normal, too little off the wall for
+// the shadow map's texels across it (acne: a regular grid of dark bands).
+// So a placed draw (`shadows.tune.y` 1, "drawn") is pushed along its
+// triangle as drawn, from the drawn position's derivatives (`dPdx`, `dPdy`,
+// taken in uniform control flow), on the side `geometric` faces. Billboards
+// and the underlay draw elsewhere than their surface (`drawnPosition`), and
+// every unplaced draw's normal is already its drawn one: they keep `geometric`.
+float3 receiverNormal(DrawRecord r, float3 geometric, float3 dPdx, float3 dPdy) {
+  if (shadows.tune.y < 0.5 || r.placement == NO_PLACEMENT || (r.flags & 24u) != 0u) {
+    return geometric;
+  }
+  float3 facet = cross(dPdx, dPdy);
+  float length2 = dot(facet, facet);
+  if (!(length2 > 0.0)) {
+    return geometric;
+  }
+  facet *= rsqrt(length2);
+  return dot(facet, geometric) < 0.0 ? -facet : facet;
+}
 
 Surface shadeSurface(SurfaceVaryings in, bool frontFacing, bool translucent) {
   DrawRecord r = drawRecord(in.ids.x);
@@ -2524,6 +2582,8 @@ Surface shadeSurface(SurfaceVaryings in, bool frontFacing, bool translucent) {
     }
   }
 
+  float3 shadowNormal = receiverNormal(r, geometric, dPdx, dPdy);
+
   // The custom shader's material (CustomShader.ts's defaults: unchanged).
   CesiumFragment fragment = fragmentOf(in, geometric, drawn);
   MaterialOutput custom = materialOutput(
@@ -2574,7 +2634,7 @@ Surface shadeSurface(SurfaceVaryings in, bool frontFacing, bool translucent) {
   bool moonShadows = shadows.fade.w > 0.5;
   float sunVisible = dot(n, l) > 0.0 ? 1.0 : 0.0;
   if (sunVisible > 0.0 && !moonShadows) {
-    sunVisible *= sunShadow(drawn, geometric);
+    sunVisible *= sunShadow(drawn, shadowNormal);
   }
   float3 direct = sunReflected * sunIlluminance(drawn) * sunVisible;
   // The Moon's light: the sun's, reflected (its share in `moonLight.w`),
@@ -2583,7 +2643,7 @@ Surface shadeSurface(SurfaceVaryings in, bool frontFacing, bool translucent) {
   if (view.moonLight.w > 0.0 && view.sunLight.z > 0.5 && dot(n, moonward) > 0.0) {
     float moonVisible = 1.0;
     if (moonShadows) {
-      moonVisible = sunShadow(drawn, geometric);
+      moonVisible = sunShadow(drawn, shadowNormal);
     }
     direct += directReflectance(n, v, moonward, f0, diffuseColor, alpha, nDotV)
         * sunlightThroughAir(drawn, moonward) * view.moonLight.w * moonVisible;
@@ -2689,6 +2749,19 @@ static const float3 DEBUG_STATE_COLORS[4] = {
   float3(0.0, 158.0, 115.0), float3(230.0, 159.0, 0.0), float3(213.0, 94.0, 0.0),
   float3(86.0, 180.0, 233.0)};
 static const float3 DEBUG_NO_DATA = float3(90.0, 90.0, 90.0);
+static const float3 DEBUG_CASCADE_COLORS[4] = {
+  float3(230.0, 159.0, 0.0), float3(86.0, 180.0, 233.0), float3(0.0, 158.0, 115.0),
+  float3(204.0, 121.0, 167.0)};
+
+// The "cascade" view (7): the light, as shaded, times its shadow cascade's
+// color (half of it, so the shading still shows); untinted past the shadows.
+float3 debugCascadeTint(float3 relPosition) {
+  uint c = shadowCascade(relPosition);
+  if (c > 3u) {
+    return float3(1.0);
+  }
+  return lerp(float3(1.0), srgbToLinear(DEBUG_CASCADE_COLORS[c] / 255.0), 0.5);
+}
 
 // A byte of the debug word (1 to 255, 0 is none) as 0 to 1 along a scale.
 float debugScale(uint byteValue) {
@@ -2707,7 +2780,8 @@ float3 debugStretchColor(float t) {
   return lerp(DEBUG_STRETCH_RAMP[i], DEBUG_STRETCH_RAMP[i + 1u], x - float(i));
 }
 
-// The display color (linear) of a fragment in debug mode `mode` (1 to 5; 6, "skirts", is shadeOpaque's).
+// The display color (linear) of a fragment in debug mode `mode` (1 to 5; 6,
+// "skirts", and 7, "cascade", are shadeOpaque's).
 // Derivatives: call it in uniform control flow.
 float3 debugShade(SurfaceVaryings in, DrawRecord r, uint mode) {
   float2 edgeRate = fwidth(in.uv);
@@ -2760,7 +2834,9 @@ FsOut shadeOpaque(SurfaceVaryings in, bool frontFacing) {
   // display target carries them premultiplied, the scene's light the rest.
   float lined = patchLine.w;
   uint debugMode = uint(view.time.w);
-  if (debugMode != 0u && debugMode != 6u) {
+  // The "cascade" view tints the shading below; the others replace it.
+  float3 tint = debugMode == 7u ? debugCascadeTint(drawnPosition(in, drawRecord(in.ids.x))) : float3(1.0);
+  if (debugMode != 0u && debugMode != 6u && debugMode != 7u) {
     // A debug view: a flat display-referred color, the depth as drawn.
     // (The mode is uniform, so the derivatives in debugShade are too.)
     out.color = float4(0.0);
@@ -2778,9 +2854,9 @@ FsOut shadeOpaque(SurfaceVaryings in, bool frontFacing) {
     // and alpha 0 keeps it out of the exposure meter (meter.slang): a view
     // full of symbols, or of unlit photogrammetry, doesn't meter as black.
     out.color = float4(0.0);
-    out.display = float4(lerp(s.color, patchLine.rgb, lined), 1.0);
+    out.display = float4(lerp(s.color * tint, patchLine.rgb, lined), 1.0);
   } else {
-    out.color = float4(s.color * (1.0 - lined), s.sceneShare * (1.0 - lined));
+    out.color = float4(s.color * tint * (1.0 - lined), s.sceneShare * (1.0 - lined));
     out.display = float4(patchLine.rgb * lined, lined);
   }
   return out;

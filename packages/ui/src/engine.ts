@@ -269,6 +269,7 @@ const URL_DEBUG_VIEWS: ReadonlySet<string> = new Set<DebugView>([
   "state",
   "stretch",
   "skirts",
+  "cascade",
 ]);
 
 /** What occlusion culling left undrawn, when some view culls by occlusion. */

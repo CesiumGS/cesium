@@ -22,6 +22,10 @@ export function sceneDatasets(
   catalog: Catalog,
   scene: Scene | ExampleScene,
 ): Array<Dataset | undefined>;
+/** How many of `datasets` stream as tilesets (terrain and 3D Tiles). */
+export function streamedTilesets(
+  datasets?: ReadonlyArray<{ kind?: string } | undefined>,
+): number;
 export interface SkippedScenario {
   scene: string;
   sceneTitle: string;
