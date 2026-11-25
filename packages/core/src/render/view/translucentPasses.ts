@@ -11,7 +11,7 @@ import { type ViewFrame, type PassBody, LIST_HEADER } from "./viewFrameData.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import type { EngineRaster } from "./engineRaster.ts";
-import type { SurfaceKey } from "../../scene/RenderContext.ts";
+import { translucentKeyOf } from "../world/surfaceKeys.ts";
 
 /** Rasterizer side: translucent and composite pass bodies. */
 export interface TranslucentPassEngine extends Pick<
@@ -29,15 +29,6 @@ export interface TranslucentPassEngine extends Pick<
     | "translucentDummies"
     | "viewFrames"
   >;
-}
-
-/** A translucent pass's pipeline for a mesh or patch draw, one- or double-sided. */
-function translucentKey(
-  pass: "translucentList" | "translucentMoments" | "translucentColor",
-  doubleSided: boolean,
-  patches: boolean,
-): SurfaceKey {
-  return `${pass}${patches ? "Patch" : ""}${doubleSided ? "DoubleSided" : ""}`;
 }
 
 export function translucentPass(
@@ -103,7 +94,7 @@ export function translucentPass(
       world.encodeTranslucent(
         pass,
         (doubleSided, patches) =>
-          translucentKey("translucentList", doubleSided, patches),
+          translucentKeyOf("translucentList", doubleSided, patches),
         translucentGroup(engine, frame, 0, [
           lists,
           dummies.zero,
@@ -164,7 +155,7 @@ export function translucentPass(
     world.encodeTranslucent(
       first,
       (doubleSided, patches) =>
-        translucentKey("translucentMoments", doubleSided, patches),
+        translucentKeyOf("translucentMoments", doubleSided, patches),
       translucentGroup(engine, frame, 1, [
         dummies.buffer,
         dummies.zero,
@@ -182,7 +173,7 @@ export function translucentPass(
     world.encodeTranslucent(
       second,
       (doubleSided, patches) =>
-        translucentKey("translucentColor", doubleSided, patches),
+        translucentKeyOf("translucentColor", doubleSided, patches),
       translucentGroup(engine, frame, 2, [dummies.buffer, zero, higher]),
       frame.clipBytes > 0,
       frame.clipGhost !== undefined,

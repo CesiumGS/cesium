@@ -899,12 +899,12 @@ describe("what may block", () => {
     // The opaque pass drops a blended material's translucent fragments...
     expect(surface).toMatch(/flags & 8u\) != 0u \? OPAQUE_ALPHA/);
     // ...and a draw blended whole (an opacity under 1, a clip ghost, translucent
-    // terrain) is left out of its bundle altogether.
-    const bundles = readFileSync(
-      "packages/core/src/render/world/bundles.ts",
+    // terrain) is left out of its bundle altogether (`recordedIn`).
+    const keys = readFileSync(
+      "packages/core/src/render/world/surfaceKeys.ts",
       "utf8",
     );
-    expect(bundles).toMatch(/MaterialFlags\.blendedOnly\) ===/);
+    expect(keys).toMatch(/MaterialFlags\.blendedOnly\) !== 0/);
   });
 });
 

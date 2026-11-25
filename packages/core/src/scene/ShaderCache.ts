@@ -104,6 +104,25 @@ export class ShaderCache {
   }
 
   /**
+   * Whether the shader failed to compile, or its pipeline for `key` failed
+   * (reported through the engine's errors when it did): content drawing
+   * with it uses the engine's shader in that pass for good. With a `route`,
+   * the shader (or the engine's stages: undefined) over that compiled
+   * route's vertex stage, which is an entry of its own.
+   */
+  failed(
+    shader: CustomShader | undefined,
+    key: PipelineKey,
+    route?: RouteVariant,
+  ): boolean {
+    if (!shader && !route) {
+      return false;
+    }
+    const entry = this.entries.get(entryKey(shader, route));
+    return entry !== undefined && (entry.failed || entry.failedKeys.has(key));
+  }
+
+  /**
    * Compiles the shader and makes all of its pipelines; settles when they
    * are ready or the shader failed.
    */

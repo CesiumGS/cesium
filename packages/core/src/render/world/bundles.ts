@@ -33,6 +33,13 @@ import {
 } from "../../scene/world/points.ts";
 import { resolveTransforms } from "../../scene/world/transforms.ts";
 import type { Batch, PatchMesh } from "../../scene/world/types.ts";
+import {
+  drawnTranslucent,
+  masked,
+  recordedIn,
+  surfaceKeyOf,
+  translucent,
+} from "./surfaceKeys.ts";
 import type { WorldRaster } from "./worldRaster.ts";
 import type { WorldScene } from "../../scene/world/worldScene.ts";
 
@@ -677,94 +684,18 @@ export function recordBundle(
   // Blended surfaces draw their opaque parts here, cut out where they're
   // translucent (opaque.wgsl `cutOut`); the rest in the translucent
   // passes (`encodeTranslucent`). Glass lets the sun through.
-  const masked = (batch: Batch) =>
-    (world.draws.materialsU32[batch.material * MATERIAL_WORDS + 12]! &
-      (MaterialFlags.alphaMask | MaterialFlags.alphaBlend)) !==
-    0;
-  // Patch draws: their own pipelines, with the chunk vertex stage; their
-  // materials are opaque here (cut-outs are not drawn through them, and
-  // blended ones draw in the translucent passes alone).
-  // A draw of faces with a trim has its own (`...Trimmed`: the fragment stage
-  // tests the trim), so the rest keep early depth.
-  const patchKey = (batch: Batch): SurfaceKey => {
-    const pass = pick
-      ? "pickSurface"
-      : prepass
-        ? "prepass"
-        : depth
-          ? "depth"
-          : height
-            ? "height"
-            : shadow
-              ? "shadow"
-              : "opaque";
-    const trimmed = (batch.mesh as PatchMesh).patches.trimmed;
-    return `${pass}Patch${trimmed ? "Trimmed" : ""}${batch.doubleSided ? "DoubleSided" : ""}`;
-  };
+  // The pipeline of each batch, and which batches a bundle records,
+  // are `surfaceKeys.ts`: a shader swap asks the same.
   const keyOf = (batch: Batch): SurfaceKey =>
-    batch.patches
-      ? patchKey(batch)
-      : pick
-        ? batch.doubleSided
-          ? "pickSurfaceDoubleSided"
-          : "pickSurface"
-        : prepass
-          ? batch.doubleSided
-            ? "prepassDoubleSided"
-            : "prepass"
-          : depth
-            ? masked(batch)
-              ? batch.doubleSided
-                ? "depthMaskedDoubleSided"
-                : "depthMasked"
-              : batch.doubleSided
-                ? "depthDoubleSided"
-                : "depth"
-            : height
-              ? masked(batch)
-                ? batch.doubleSided
-                  ? "heightMaskedDoubleSided"
-                  : "heightMasked"
-                : batch.doubleSided
-                  ? "heightDoubleSided"
-                  : "height"
-              : shadow
-                ? masked(batch)
-                  ? batch.doubleSided
-                    ? "shadowMaskedDoubleSided"
-                    : "shadowMasked"
-                  : batch.doubleSided
-                    ? "shadowDoubleSided"
-                    : "shadow"
-                : batch.points
-                  ? "opaquePoints"
-                  : batch.mesh.topology === "line-list"
-                    ? "opaqueLines"
-                    : batch.instanced
-                      ? batch.doubleSided
-                        ? "opaqueInstancedDoubleSided"
-                        : "opaqueInstanced"
-                      : batch.doubleSided
-                        ? "opaqueDoubleSided"
-                        : "opaque";
+    surfaceKeyOf(
+      kind as Exclude<BundleKind, "caps">,
+      batch,
+      masked(world, batch),
+    );
   const rank = (batch: Batch) =>
     batch.mesh.topology === "line-list" ? 2 : Number(batch.doubleSided);
-  // Only batches some view draws (`Batch.shown`), and for shadows those
-  // some view's cascades alone do: the cache's resident tiles that no
-  // view selected cost nothing here.
   const order = world.draws.batchList
-    .filter(
-      (batch) =>
-        (batch.shown > 0 || (kind === "shadow" && batch.casters > 0)) &&
-        // Only the translucent passes draw it (`encodeTranslucent`); lines
-        // can't blend, and stay here. A patch draw's blended faces have no
-        // opaque part here either (the passes' patch stages don't cut by alpha).
-        (batch.mesh.topology === "line-list" ||
-          ((world.draws.materialsU32[batch.material * MATERIAL_WORDS + 12]! &
-            MaterialFlags.blendedOnly) ===
-            0 &&
-            !(batch.patches && translucent(world, batch)))),
-    )
+    .filter((batch) => recordedIn(world, kind, batch))
     .sort(
       (a, b) =>
         rank(a) - rank(b) ||
@@ -779,25 +710,7 @@ export function recordBundle(
   let group: GPUBindGroup | undefined;
   let slab = -1;
   for (const batch of order) {
-    if (
-      batch.items === 0 ||
-      (retest && !occludable(batch, world.draws.materialsU32)) ||
-      world.raster.brokenTextureSets.has(batch.textureSet) ||
-      ((shadow || prepass || depth || pick || caps) &&
-        batch.mesh.topology === "line-list") ||
-      // Picks of points and billboards are the depth's: their corners are
-      // offsets on screen, not a surface of the content's.
-      (pick && (batch.points || batch.billboard)) ||
-      // Nor are they solids.
-      (caps && (batch.points || batch.billboard)) ||
-      // Point sets and instances shade outside the opaque pass's depth
-      // prepass; point sets aren't ground either (their strips are the
-      // opaque pass's alone).
-      (depth && (batch.points || batch.instanced)) ||
-      (height && batch.points) ||
-      // Billboards face the camera: no shadows, no ambient occlusion.
-      ((shadow || prepass) && batch.billboard)
-    ) {
+    if (retest && !occludable(batch, world.draws.materialsU32)) {
       continue;
     }
     if (batch.mesh.slab !== slab) {
@@ -977,16 +890,6 @@ function setGroup(
   return group;
 }
 
-/** A batch of blended triangles (alpha mode "BLEND"); lines stay opaque. */
-function translucent(world: BundleWorld, batch: Batch): boolean {
-  return (
-    batch.mesh.topology !== "line-list" &&
-    (world.draws.materialsU32[batch.material * MATERIAL_WORDS + 12]! &
-      MaterialFlags.alphaBlend) !==
-      0
-  );
-}
-
 export function translucentRange(
   owner: BundleWorld,
   eye: ArrayLike<number>,
@@ -1091,12 +994,7 @@ export function encodeTranslucent(
     // translucent passes draw from every opaque triangle batch too (the
     // fragment stage keeps only what is ghosted, surface.slang). A patch
     // draw's chunks are its view's dice (the same the opaque pass draws).
-    if (
-      batch.shown === 0 ||
-      (!ghosts && !translucent(world, batch)) ||
-      (ghosts && batch.mesh.topology !== "triangle-list") ||
-      world.raster.brokenTextureSets.has(batch.textureSet)
-    ) {
+    if (!drawnTranslucent(world, batch, ghosts)) {
       continue;
     }
     if (batch.mesh.slab !== slab) {

@@ -41,6 +41,7 @@ import type {
   TransformHandle,
 } from "./world/types.ts";
 import type { CustomShader } from "./CustomShader.ts";
+import { ShaderSwap } from "./ShaderSwap.ts";
 import type {
   DrawIdentity,
   FeatureIdSetInfo,
@@ -1149,6 +1150,8 @@ export class ModelPlacement implements Disposable {
   readonly instanceFrames: readonly InstanceFrame[] | undefined;
   private clamp_: Clamp | undefined;
   private removed_ = false;
+  /** A `setShader` swap waiting for its pipelines. */
+  private readonly swap: ShaderSwap;
 
   /** @internal Use `ModelResource.place`. */
   constructor(
@@ -1169,6 +1172,15 @@ export class ModelPlacement implements Disposable {
     this.transform = transform;
     this.instanceCount = instanceCount;
     this.instanceFrames = instanceFrames;
+    this.swap = new ShaderSwap({
+      world: model.world,
+      draws: () => this.draws,
+      apply: (shader) => {
+        if (!this.removed_) {
+          this.applyShader(shader);
+        }
+      },
+    });
   }
 
   /**
@@ -1243,10 +1255,37 @@ export class ModelPlacement implements Disposable {
 
   /**
    * Changes the custom shader of every draw (undefined: the default), in
-   * place: the draws move between batches, nothing is placed again.
+   * place: the draws move between batches, nothing is placed again. They
+   * draw the engine's default material until the new shader's pipelines are
+   * made. With `swap: "whenReady"` they keep drawing the current shader
+   * until the new one's pipelines for the passes drawn are made and its
+   * textures are loaded, then change in one step. A newer `setShader`
+   * (either kind) replaces a swap still waiting, so only the latest wins. A
+   * shader that fails to compile is never swapped to: the model keeps the
+   * current one and `Engine.errors` has the failure.
    */
-  setShader(shader: CustomShader | undefined): void {
+  setShader(
+    shader: CustomShader | undefined,
+    options?: { swap?: "whenReady" },
+  ): void {
     this.alive("setShader");
+    if (options?.swap === "whenReady") {
+      this.swap.request(shader, this.currentShader());
+      return;
+    }
+    this.swap.cancel();
+    this.applyShader(shader);
+  }
+
+  /** What its draws draw with: the first one's (they are changed together). */
+  private currentShader(): CustomShader | undefined {
+    const first = this.draws[0];
+    return first
+      ? this.model.world.draws.drawBatches[first.index]?.shader
+      : undefined;
+  }
+
+  private applyShader(shader: CustomShader | undefined): void {
     for (const draw of this.draws) {
       this.model.world.setDrawShader(draw, shader);
     }
@@ -1310,6 +1349,7 @@ export class ModelPlacement implements Disposable {
       return;
     }
     this.removed_ = true;
+    this.swap.cancel();
     this.clamp_?.remove();
     this.clamp_ = undefined;
     const world = this.model.world;
