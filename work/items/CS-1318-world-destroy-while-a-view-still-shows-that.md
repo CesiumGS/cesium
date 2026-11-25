@@ -2,7 +2,8 @@
 id: CS-1318
 title: "World.destroy while a view still shows that world: detach the views, or refuse"
 kind: work
-state: proposed
+state: dropped
+reason: "Folded into CS-1049 on the owner's word (2026-11-25, \"Yes, one note\"): the ownership tree detaches the views that show a world when it ends."
 created: 2026-11-24
 project: CS-191
 needs: [CS-972]
