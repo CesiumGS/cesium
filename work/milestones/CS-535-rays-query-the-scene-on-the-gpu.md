@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-197
 outcome: Rays query the scene on the GPU, from user code too, for a viewshed, a near-field terrain trace and a progressive path-traced view.
-constraints: [CS-344 c?, CS-345 c?, CS-346 c?, CS-347 c?, CS-348 c?, CS-349 c?, CS-1125 c?, CS-351 c?, CS-296 c?]
+constraints: [CS-344 c?, CS-345 c?, CS-346 c?, CS-347 c?, CS-348 c?, CS-349 c?, CS-1125 c?, CS-351 c?, CS-296 c?, CS-1426 c?, CS-1427 c?]
 ---
 
 ## Notes
@@ -20,3 +20,7 @@ On 2026-11-24, CS-1125 and CS-351 joined. They were planned outside every releas
 ## Note (2026-11-24, CS-296)
 
 CS-296 (black hole visualization: how much physics, engine feature or gallery example) moved here from CS-492 at the owner's word: the ray-marching pass its note recommends lives with the ray work.
+
+## Note (2026-11-25, the path tracer)
+
+The owner approved the path tracer design (`docs/superpowers/specs/2026-11-25-path-tracer-design.md`). CS-1426 plans it, and CS-1427 adds offline frame sequences from any renderer. CS-344, CS-345, CS-346 and CS-347 are planned now, since the design builds on them; CS-347 becomes the plan's last task.

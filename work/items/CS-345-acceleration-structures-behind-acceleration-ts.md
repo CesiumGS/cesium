@@ -2,7 +2,7 @@
 id: CS-345
 title: Acceleration structures behind `acceleration.ts`
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-197
 needs: [CS-344]
@@ -15,3 +15,7 @@ needs: [CS-344]
 Bottom- and top-level structures replace the brute-force job list in `raycast.slang`.
 
 Detail: `docs/design/ray-queries-and-path-tracing.md`.
+
+## Note (2026-11-25)
+
+Planned now: the owner approved the path tracer design (`docs/superpowers/specs/2026-11-25-path-tracer-design.md`), which builds on this item; CS-1426 writes the plan that orders it.
