@@ -22,7 +22,7 @@ This is the normative interchange form of a Cesium IR program (the overall plan 
 ```
 
 - **`format`:** `cesium-ir/<major>.<minor>`.
-- **`vocabulary`:** the name of the op vocabulary. It is `KHR_interactivity`: its math and type nodes, with its meanings, float64 included. `math/expm1`, `math/log1p` and `math/hypot` (CS-371) are not KHR nodes: each has the float64 meaning of its JavaScript `Math` namesake.
+- **`vocabulary`:** the name of the op vocabulary. It is `KHR_interactivity`: its math and type nodes, with its meanings, float64 included. `math/expm1`, `math/log1p` and `math/hypot` (CS-371) are not KHR nodes: each means the mathematical function, rounded to float64 (ECMAScript's `Math` versions are approximations).
 - **`extensions`:** the `cesium/` extension ops the equations use, sorted. Empty in 0.1.
 - **`inputs`:** each has a name, a type (`bool`, `int`, `float`, `float2`, `float3`, `float4`) and a rate (`uniform`, `feature`, `vertex`, `fragment`).
 - **`equations`:** in dependency order. An equation's number is its place in the list. Each has an `op` and a `type`:
@@ -93,5 +93,5 @@ The writer lists in `extensions` each extension op the program uses. A file that
 
 - **CS-56 (tables):** add the ops to `extensions.json` and `EXTENSIONS` with their type rules, then a schema for the next version (a new 0.x while the format is experimental) with the optional `tables` field and the op's branch in `equation`. This build always writes 0.1.
 - **CS-59 (KHR graph JSON):** reads and writes `Program`, so it goes through the same structure. It can take this form as its reference for what survives a round trip: the shape key and the literal values, signs of zero included.
-- **CS-54 (routes on both emitters):** nothing here changes the emitters. Programs it builds are written and read as any other, so new ops it adds to the vocabulary need a line in `ops.ts` and in the schema's op lists (a test compares the two), and a new vocabulary op is a new version (a new 0.x while the format is experimental).
+- **CS-54 (routes on both emitters):** nothing here changes the emitters. Programs it builds are written and read as any other, so new ops it adds to the vocabulary need a line in `ops.ts` and in the schema's op lists (a test compares the two), and while the format is experimental a new vocabulary op goes into 0.1 in place, since a 0.x release may change a released 0.x schema (CS-1316; CS-371 added seven this way). From 1.0, a new vocabulary op is a new minor version.
 - **A new op or type** in `src/ir` has to be added to the schema's lists too. `test/irJson.test.ts` fails, naming the difference, when `OPS` and the schema disagree.
