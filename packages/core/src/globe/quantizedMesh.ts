@@ -234,7 +234,8 @@ const EXT_OCT_NORMALS = 1;
 
 /**
  * A tile wider than this takes geodetic up for its normals, not the data's
- * oct normals: level 0 is a half turn wide, level 1 a quarter. Cesium World
+ * oct normals: in the geographic scheme (`TerrainSource`: two tiles at level
+ * 0) level 0 is a half turn wide and level 1 a quarter. Cesium World
  * Terrain's level-0 normals describe its coarse mesh (triangles up to 20
  * degrees across), not the surface: up to 71 degrees off up over the flat
  * ice sheet of East Antarctica (90th percentile 43 degrees), where the sun

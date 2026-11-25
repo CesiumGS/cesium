@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decodeQuantizedMesh,
+  upsampleTerrainTile,
   type Rectangle,
 } from "../packages/core/src/globe/quantizedMesh.ts";
 import { Ellipsoid } from "../packages/core/src/index.ts";
@@ -128,4 +129,45 @@ describe("terrain normals on a tile wider than a quadrant", () => {
     }
     expect(heights.normals).toBeDefined();
   });
+
+  it("the tiles upsampled from level 0 take geodetic up too", () => {
+    const { heights } = normalsOf(LEVEL_0);
+    const child = LEVEL_1; // The level-0 tile's north-west quadrant.
+    const { asset } = upsampleTerrainTile(heights, LEVEL_0, child, 0);
+    const mesh = asset.meshes[0]!;
+    expectUp(mesh.normals!, mesh.uvs!, child);
+  });
+
+  it("a level-0 tile's skirt vertices take geodetic up too", () => {
+    const { asset } = decodeQuantizedMesh(tile(ALONG_Y), LEVEL_0, 1000);
+    const mesh = asset.meshes[0]!;
+    expect(mesh.skirtStart).toBe(4);
+    const count = mesh.positions.length / 3;
+    expect(count).toBeGreaterThan(4);
+    expectUp(mesh.normals!, mesh.uvs!, LEVEL_0, mesh.skirtStart!);
+  });
 });
+
+/** Every vertex from `from` on has the ellipsoid's up at its (u, v) in `rect`. */
+function expectUp(
+  normals: Float32Array,
+  uvs: Float32Array,
+  rect: Rectangle,
+  from = 0,
+): void {
+  const up = new Float64Array(3);
+  expect(normals.length / 3).toBeGreaterThan(from);
+  for (let i = from; i < normals.length / 3; i++) {
+    Ellipsoid.WGS84.geodeticSurfaceNormalCartographic(
+      {
+        longitude: rect.west + uvs[i * 2]! * (rect.east - rect.west),
+        latitude: rect.south + uvs[i * 2 + 1]! * (rect.north - rect.south),
+        height: 0,
+      },
+      up,
+    );
+    for (let c = 0; c < 3; c++) {
+      expect(normals[i * 3 + c]).toBeCloseTo(up[c]!, 4);
+    }
+  }
+}

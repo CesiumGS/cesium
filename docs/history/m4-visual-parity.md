@@ -226,6 +226,8 @@ whole ice sheet.
   Next: what in the lit path uses the fragment's position or depth
   (the sagged chord is far below the ground), beginning with the IBL
   and specular terms and the deferred aerial-perspective volume.
+  (Superseded by the CS-284 bullets below: the cause was the level-0
+  tile's vertex normals, not the sagged position.)
 
 - Rerun (CS-284, 2026-11-24): the repro camera no longer selects 0/1/0.
   Today it selects 1/0/0, 1/1/0, 1/0/1, 1/1/1, 1/2/0, 1/3/0 and 1/2/1, so
@@ -240,14 +242,33 @@ whole ice sheet.
   -87°, longitudes 90° to 157°), over a nearly flat ice sheet. The shader
   lights with those normals, so `n·l` fell below zero where the sun stands 3°
   to 8° above the horizon, and the fragments got no direct sunlight (a
-  diagnostic of `n·l`, the shadow and the facing showed the polygon was
-  exactly the `n·l ≤ 0` area). The air's inscattered light then drew the
-  unlit ice ocean-blue. It was never the drawn position, the imagery, the
-  shadows or the air: each was toggled off with no change.
-- Data across levels (sampled tiles per level, normals against geodetic up,
-  90th percentile): level 0 43°; levels 1 to 4 within 10°; levels 5 and 6
-  reach 29° to 88° on real relief.
-- Fix: a tile wider than three quarters of a half turn (level 0) takes
-  geodetic up for its normals, and keeps no oct normals for the tiles
-  upsampled from it (`COARSE_NORMALS_SPAN`, `globe/quantizedMesh.ts`).
-  `test/terrainCoarseNormals.test.ts` fails without it.
+  diagnostic of `n·l`, the shadow and the facing, rendered at the 1.5-times
+  camera, matched the polygon with the `n·l ≤ 0` area; the diagnostic was a
+  temporary shader edit and is reverted). The air's inscattered light then
+  drew the unlit ice ocean-blue. A fixed sun illuminance, shadows off,
+  ambient occlusion off, aerial perspective off and the back-face flip
+  skipped for globe tiles each left the polygon as it was.
+- Data across levels: normals against geodetic up, 90th percentile per
+  tile, for a sample of Cesium World Terrain's tiles (ion asset 1, tiles
+  fetched with `extensions=octvertexnormals`, oct normals decoded from the
+  bytes by a throwaway script, not kept): levels 0 to 2 all 2, 8 and 32
+  tiles, levels 3 to 6 about 40 tiles each at an even stride. Level 0: 43°
+  (the 71° maximum is 0/1/0's, read the same way). Levels 1 to 4: within
+  10°. Levels 5 and 6: 29° to 88°, on real relief.
+- Fix: a tile wider than three quarters of a half turn (level 0 of the
+  geographic scheme, two tiles) takes geodetic up for its normals, and keeps
+  no oct normals for the tiles upsampled from it (`COARSE_NORMALS_SPAN`,
+  `globe/quantizedMesh.ts`). `test/terrainCoarseNormals.test.ts` fails
+  without it: the decode, the upsampled child and the skirt vertices.
+- Checked on the failing view: the 1.5-times camera, sun at 14:00 UTC on
+  2026-11-03, rendered with the fix and read by eye on a cropped image
+  (none committed). The polygon is gone: the ice sheet runs into the limb
+  and fades with the air only. A sunlit pixel inside the old polygon went
+  from ocean-blue (34, 45, 75 with the air off) to ice (219, 182, 134). The
+  Lab's `globe` and `parity` suites, base against this change, scored the
+  same everywhere; neither renders a lit far-out globe, so they cannot see
+  this.
+- Not fixed, not reproduced: the level-0 tiles' chord sag (picks 40 to 85
+  km below the ellipsoid) is untouched, and levels 1 to 4 keep normals up
+  to about 10° off up, which could still flip `n·l` near the terminator at
+  a sun 3° to 8° above the horizon.
