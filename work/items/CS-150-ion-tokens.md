@@ -18,6 +18,7 @@ ion tokens.
 - No token or query string appears in any output.
 - The 403 refresh is kept or dropped according to what the real Cesium ion service returns for a stale token, measured with a token the owner supplies.
 - The token tests cover the first three.
+- The credential renewal's endpoint request is timed, so a hung single-flight renewal can't make every later 401 wait out the first-byte timer (tested). Added 2026-11-25 from CS-145's review.
 
 ## Plan
 

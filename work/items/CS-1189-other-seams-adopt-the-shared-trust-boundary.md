@@ -16,3 +16,7 @@ needs: [CS-1188]
 - The list names `sinks.draws` and `SourceHost.fetch`, which CS-1188's review (2026-11-24) left outside its boundary.
 - Each one routes its inlets through CS-1188's boundary module, with a schema table of its own, and its tests check I1 to I3.
 - What can't adopt it is named, with the reason.
+- It follows CS-1049 (one lifetime and boundary design): `sinks.draws` becomes a frozen capability object, not a Proxy over the live World. Today the Proxy hands back any world property that isn't a function (`content.ts`, about lines 861-864), so a source can reach `World.items`, then an item's content, its content source and that source's host. A render feature's `addMesh` goes through the boundary too.
+- GltfSource's host becomes a real `#host` field. Today it is private to TypeScript only.
+
+Added 2026-11-25 from CS-556's scoped check and the boundary review.

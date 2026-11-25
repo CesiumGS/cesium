@@ -16,3 +16,4 @@ Content decode onto `Jobs`, with priorities and cancellation. Needs nothing beyo
 - Content decode runs at its tile's request priority.
 - A decode is cancelled when its tile is deselected or evicted.
 - Decoded content prepares its uploads in the apply phase.
+- A tileset's JSON (`fetchTilesetJson`) is parsed in a job, not on the main thread. Placed here on 2026-11-25 from CS-145's review: no Jobs item named it.
