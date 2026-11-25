@@ -17,6 +17,7 @@
 import type { Tile } from "../streaming/Tile.ts";
 import type { RequestScheduler } from "../streaming/RequestScheduler.ts";
 import type { WorkerPool } from "../io/WorkerPool.ts";
+import { isCancel } from "../io/fetchFailure.ts";
 import type { ModelPlacement } from "../scene/gltfModel.ts";
 import {
   MAX_IMAGERY_LEVELS_UP,
@@ -608,8 +609,9 @@ export class GlobeImagery implements SliceUser {
       .catch((error: unknown) => {
         this.requests.release(this.origin);
         source.controller = undefined;
-        if (error instanceof DOMException && error.name === "AbortError") {
-          // Canceled: requested again if wanted later.
+        if (isCancel(error)) {
+          // Canceled (a timeout fails instead): requested again if wanted
+          // later.
           if (this.sources.get(key) === source) {
             this.sources.delete(key);
           }

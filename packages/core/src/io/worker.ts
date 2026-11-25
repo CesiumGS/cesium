@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { parseGltf } from "./gltfParse.ts";
 import { settleWorkerFetch, workerFetch } from "./workerFetch.ts";
+import { failedReply, requireOk } from "./fetchFailure.ts";
 import { BUILT_IN_JOB_TYPES, WorkerDecoders } from "./workerDecoders.ts";
 import {
   decodeQuantizedMesh,
@@ -138,9 +139,7 @@ self.onmessage = async (
       return body;
     }
     const response = await request(url, "terrain", TERRAIN_ACCEPT);
-    if (!response.ok) {
-      throw new Error(`terrain tile: ${response.status}`);
-    }
+    requireOk(response, "terrain tile");
     return response.arrayBuffer();
   };
   try {
@@ -248,9 +247,7 @@ self.onmessage = async (
       const faces: StarMapFace[] = await Promise.all(
         (event.data.urls ?? []).map(async (url) => {
           const response = await request(url, "asset");
-          if (!response.ok) {
-            throw new Error(`star map: ${response.status}`);
-          }
+          requireOk(response, "star map");
           const bitmap = await createImageBitmap(await response.blob(), {
             colorSpaceConversion: "none",
             premultiplyAlpha: "none",
@@ -311,9 +308,7 @@ self.onmessage = async (
         blob = event.data.body;
       } else {
         const response = await request(event.data.url, "imagery");
-        if (!response.ok) {
-          throw new Error(`imagery tile: ${response.status}`);
-        }
+        requireOk(response, "imagery tile");
         blob = await response.blob();
       }
       if (blob.size === 0) {
@@ -357,11 +352,9 @@ self.onmessage = async (
     );
     self.postMessage({ id, ok: true, result: asset }, transfer);
   } catch (error) {
-    self.postMessage({
-      id,
-      ok: false,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    // What failed, as data (CS-145): a request's `FetchError` keeps its
+    // kind and status; any other error is a decode. None for a cancel.
+    self.postMessage(failedReply(id, error));
   } finally {
     controllers.delete(id);
   }

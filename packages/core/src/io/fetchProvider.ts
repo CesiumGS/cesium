@@ -403,7 +403,12 @@ export interface FetchProviderOptions {
    */
   onRequest?: (request: OutgoingRequest) => void | Promise<void>;
   onResponse?: (response: IncomingResponse) => void | Promise<void>;
-  /** Sends the request. Default: the global `fetch`, read per request. */
+  /**
+   * Sends the request. Default: the global `fetch`, read per request.
+   * Return the transport's own `Response` where you can: one rewrapped
+   * (`new Response(r.body, { headers })`) loses its `type`, so the engine's
+   * length check may then call a decoded cross-origin body short.
+   */
   transport?: FetchTransport;
 }
 

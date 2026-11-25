@@ -1,4 +1,5 @@
 // Requests a tileset's tiles and decodes them, within the tick's budget.
+import { isCancel } from "../io/fetchFailure.ts";
 import type { TilesetHost } from "./DrawSink.ts";
 import type { RequestSample } from "./RequestScheduler.ts";
 import type { RequestPurpose } from "./Stepwise.ts";
@@ -209,8 +210,10 @@ async function loadContent(
         }
       : undefined;
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      tile.state = "unloaded"; // canceled: request again when needed
+    if (isCancel(error)) {
+      // Canceled, not a timeout (a `TimeoutError` fails): request again
+      // when needed.
+      tile.state = "unloaded";
       return undefined;
     }
     const message = error instanceof Error ? error.message : String(error);

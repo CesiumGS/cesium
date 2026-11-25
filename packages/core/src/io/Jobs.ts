@@ -3,6 +3,7 @@
 // main-thread steps run in one apply phase of the engine's loop, within a
 // time budget.
 import { jobMemory, type JobMemory } from "./sharedMemory.ts";
+import { FetchError, readFailure, type FetchFailure } from "./fetchFailure.ts";
 
 /** Where a job is. */
 export type JobState =
@@ -114,6 +115,11 @@ export interface JobReply {
   ok: boolean;
   result?: unknown;
   error?: string;
+  /**
+   * What failed (CS-145): a request's failure as the worker caught it, or
+   * `"decode"` for anything else. The job then rejects with a `FetchError`.
+   */
+  failure?: FetchFailure;
 }
 
 /** The workers the jobs run on (`WorkerPool`; a fake in tests). */
@@ -369,7 +375,13 @@ export class Jobs {
     }
     this.release(entry);
     if (!reply.ok) {
-      this.fail(entry, new Error(reply.error));
+      const failure = readFailure(reply.failure);
+      this.fail(
+        entry,
+        failure
+          ? new FetchError(failure, reply.error ?? "job failed")
+          : new Error(reply.error),
+      );
     } else if (entry.spec.apply && this.phased_) {
       entry.state = "done";
       entry.result = reply.result;

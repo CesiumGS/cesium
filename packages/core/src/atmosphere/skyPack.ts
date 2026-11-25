@@ -15,6 +15,7 @@
  * the star map's (+x, −x, +y, −y, +z, −z, rows down the image), linear
  * sRGB, cd/m².
  */
+import { FetchError, httpError } from "../io/fetchFailure.ts";
 import { STAR_FLOATS, type StarField } from "./stars.ts";
 
 /**
@@ -36,8 +37,17 @@ export const MAX_BACKGROUND_SIZE = 4096;
 export class SkyPackError extends Error {
   readonly file: string;
   readonly field: string;
-  constructor(file: string, field: string, detail: string) {
-    super(`sky pack ${file}, ${field}: ${detail}`);
+  /**
+   * `options.cause`: a request's `FetchError`, so its failure kind (a status,
+   * a timeout's phase) reaches the job's reply (`failureOf`).
+   */
+  constructor(
+    file: string,
+    field: string,
+    detail: string,
+    options?: { cause?: FetchError },
+  ) {
+    super(`sky pack ${file}, ${field}: ${detail}`, options);
     this.name = "SkyPackError";
     this.file = file;
     this.field = field;
@@ -557,10 +567,21 @@ export async function loadSkyPack(
       if (abort?.aborted) {
         throw error;
       }
-      throw new SkyPackError(file, "fetch", "the request failed");
+      // The fetch layer's failure (no URL in it) keeps its kind; another
+      // fetcher's error isn't kept, since its message may name the URL.
+      // For CS-147: so a foreign fetcher's network error reaches the job's
+      // reply as "decode" (permanent), not "network".
+      throw new SkyPackError(
+        file,
+        "fetch",
+        "the request failed",
+        error instanceof FetchError ? { cause: error } : undefined,
+      );
     }
     if (!response.ok) {
-      throw new SkyPackError(file, "fetch", `status ${response.status}`);
+      throw new SkyPackError(file, "fetch", `status ${response.status}`, {
+        cause: httpError(response, `status ${response.status}`),
+      });
     }
     return response;
   };

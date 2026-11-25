@@ -20,8 +20,8 @@
  * comes from the seed, so a seed repeats a run exactly.
  */
 import { vi } from "vitest";
+import { fetchResponse } from "../packages/core/src/io/fetchBytes.ts";
 import {
-  engineFetch,
   FetchProvider,
   type FetchTransport,
 } from "../packages/core/src/io/fetchProvider.ts";
@@ -670,7 +670,8 @@ export interface FaultLoad {
 /**
  * Replaces `engine.loadGltf` (as tests already `vi.spyOn` it) with the
  * engine's real loader run in process: `parseGltf`, which requests the
- * content through `engineFetch` with `kind: "content"` and so through
+ * content through the fetch layer (`fetchResponse`, with its three timers)
+ * with `kind: "content"` and so through
  * `FetchProvider.default` (set to the provider under test): origin rules,
  * hooks, credentials, the 401 renewal, then `net`'s script. The response is
  * read and turned into an asset by the engine's own code, so its status
@@ -701,7 +702,7 @@ export function faultLoadGltf(
         engine.ctx.paths.textureTranscode,
         headers
           ? (target, fetchSignal) =>
-              engineFetch(target, {
+              fetchResponse(target, {
                 kind: "content",
                 headers,
                 signal: fetchSignal,

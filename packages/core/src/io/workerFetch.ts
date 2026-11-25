@@ -8,11 +8,27 @@
  *
  * Worker to page: `{ fetch: n, url, kind, accept?, scope? }` (`scope`: the
  * job it serves, whose headers it carries). Page to worker:
- * `{ fetchReply: n, status, contentType, body? }` (a body only for a 2xx),
- * or `{ fetchReply: n, error, abort? }`. Worker to page `{ fetchCancel: n }`
- * stops one.
+ * `{ fetchReply: n, status, contentType, retryAfter?, body? }` (a body only
+ * for a 2xx), or `{ fetchReply: n, error, abort?, failure? }`. Worker to
+ * page `{ fetchCancel: n }` stops one.
+ *
+ * The page makes each request with `fetchTimed` (CS-145): its three timers
+ * run here, and a timeout or a network failure reaches the worker as a
+ * `FetchError` with its `FetchFailure`, never as a cancel.
  */
 
+import {
+  DEFAULT_NET_POLICY,
+  fetchTimed,
+  NO_BODY,
+  type NetPolicy,
+} from "./fetchBytes.ts";
+import {
+  FetchError,
+  isCancel,
+  readFailure,
+  type FetchFailure,
+} from "./fetchFailure.ts";
 import {
   FetchProvider,
   type ProviderRequestInit,
@@ -38,9 +54,18 @@ export type WorkerFetchReply =
       fetchReply: number;
       status: number;
       contentType: string | null;
+      /** The response's `Retry-After`, outside 2xx. */
+      retryAfter?: string;
       body?: ArrayBuffer;
     }
-  | { fetchReply: number; error: string; abort?: true };
+  | {
+      fetchReply: number;
+      /** For people; never a URL. */
+      error: string;
+      abort?: true;
+      /** What failed, for anything but a cancel. */
+      failure?: FetchFailure;
+    };
 
 /** Whether a worker's message is one of the bridge's (not a job reply). */
 export function isWorkerFetchMessage(
@@ -126,18 +151,26 @@ export function settleWorkerFetch(data: unknown): boolean {
     return true;
   }
   if ("error" in reply) {
+    const failure = readFailure(reply.failure);
     entry.reject(
       reply.abort
         ? new DOMException("Aborted", "AbortError")
-        : new Error(reply.error),
+        : failure
+          ? new FetchError(failure, reply.error)
+          : new Error(reply.error),
     );
   } else {
+    const headers: Record<string, string> = {};
+    if (reply.contentType) {
+      headers["Content-Type"] = reply.contentType;
+    }
+    if (reply.retryAfter) {
+      headers["Retry-After"] = reply.retryAfter;
+    }
     entry.resolve(
-      new Response(reply.status === 204 ? null : (reply.body ?? null), {
+      new Response(NO_BODY.has(reply.status) ? null : (reply.body ?? null), {
         status: reply.status,
-        ...(reply.contentType
-          ? { headers: { "Content-Type": reply.contentType } }
-          : {}),
+        headers,
       }),
     );
   }
@@ -168,6 +201,9 @@ export class WorkerFetchServer {
     private readonly port: WorkerFetchPort,
     private readonly provider: () => FetchProvider = () =>
       FetchProvider.default,
+    /** A request's timers (CS-146 derives them per origin). */
+    private readonly policy: (url: string) => NetPolicy = () =>
+      DEFAULT_NET_POLICY,
   ) {}
 
   /**
@@ -219,33 +255,44 @@ export class WorkerFetchServer {
           ? { headers: this.headers.get(scope) }
           : {}),
       };
-      const response = await this.provider().fetch(request.url, init);
-      const ok = response.status >= 200 && response.status < 300;
-      const body = ok ? await response.arrayBuffer() : undefined;
-      if (!ok) {
-        void response.body?.cancel().catch(() => {});
-      }
+      const response = await fetchTimed(request.url, init, {
+        provider: this.provider(),
+        policy: this.policy(request.url),
+      });
+      const body = response.bytes;
+      const retryAfter = response.ok
+        ? null
+        : response.headers.get("Retry-After");
       this.port.postMessage(
         {
           fetchReply: request.fetch,
           status: response.status,
           contentType: response.headers.get("Content-Type"),
+          ...(retryAfter ? { retryAfter } : {}),
           ...(body ? { body } : {}),
         },
         body ? [body] : [],
       );
     } catch (error) {
-      const abort =
-        controller.signal.aborted ||
-        (error instanceof DOMException && error.name === "AbortError");
+      const abort = controller.signal.aborted || isCancel(error);
+      // A request that failed before any bytes arrived: never "decode".
+      const failure: FetchFailure | undefined = abort
+        ? undefined
+        : error instanceof FetchError
+          ? error.failure
+          : { kind: "network" };
       this.port.postMessage(
         {
           fetchReply: request.fetch,
-          // A transport's own message (no URL: the provider adds none).
+          // `fetchTimed`'s message, which names no URL; anything else is
+          // named by its kind only.
           error: abort
             ? "aborted"
-            : `request failed (${error instanceof Error ? error.name : "error"})`,
+            : error instanceof FetchError
+              ? error.message
+              : `request failed (${error instanceof Error ? error.name : "error"})`,
           ...(abort ? { abort: true as const } : {}),
+          ...(failure ? { failure } : {}),
         },
         [],
       );

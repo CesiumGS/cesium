@@ -25,7 +25,8 @@ import {
 } from "./composite.ts";
 import { splitGlb } from "./glb.ts";
 import { resolveUri } from "./resolveUri.ts";
-import { engineFetch } from "./fetchProvider.ts";
+import { fetchResponse } from "./fetchBytes.ts";
+import { FetchError, httpError, isCancel } from "./fetchFailure.ts";
 import type {
   GltfAsset,
   GltfDraw,
@@ -115,7 +116,7 @@ export async function parseGltf(
   url: string,
   textureTarget: TextureTranscodePath,
   get: GltfFetch = (target, signal) =>
-    engineFetch(target, { kind: "content", signal }),
+    fetchResponse(target, { kind: "content", signal }),
   signal?: AbortSignal,
 ): Promise<{ asset: GltfAsset; transfer: Transferable[] }> {
   // Every request under the asset goes through `get` (the provider, with
@@ -124,7 +125,7 @@ export async function parseGltf(
   const fetchStart = performance.now();
   const response = await get(url, init.signal);
   if (!response.ok) {
-    throw new Error(`content request failed (${response.status})`);
+    throw httpError(response, `content request failed (${response.status})`);
   }
   const bytes: Uint8Array = new Uint8Array(await response.arrayBuffer());
   const decodeStart = performance.now();
@@ -225,12 +226,14 @@ async function parseComposite(
       }
     }
     const { index, reason } = first.failure;
-    if (reason instanceof DOMException) {
+    if (isCancel(reason)) {
       throw reason; // a canceled load stays a canceled load
     }
-    throw new Error(
-      `composite inner tile ${index}: ${reason instanceof Error ? reason.message : String(reason)}`,
-    );
+    const message = `composite inner tile ${index}: ${reason instanceof Error ? reason.message : String(reason)}`;
+    // A request's failure keeps its kind and status (a timeout stays one).
+    throw reason instanceof FetchError
+      ? new FetchError(reason.failure, message)
+      : new Error(message);
   }
   const asset = mergeAssets(parsed.map((p) => p.asset));
   const images: Record<string, number> = {};
@@ -270,10 +273,20 @@ async function parseTile(
 ): Promise<Parsed> {
   // External resources resolve against the glTF (an i3dm may point at one).
   let base = url;
-  const fetchUri = (uri: string) =>
-    uri.startsWith("data:")
-      ? Promise.resolve(dataUriResponse(uri))
-      : init.get(resolveUri(uri, base), init.signal);
+  // A sub-resource that fails fails the tile's attempt, as one failure.
+  const fetchUri = async (uri: string) => {
+    if (uri.startsWith("data:")) {
+      return dataUriResponse(uri);
+    }
+    const response = await init.get(resolveUri(uri, base), init.signal);
+    if (!response.ok) {
+      throw httpError(
+        response,
+        `glTF resource request failed (${response.status})`,
+      );
+    }
+    return response;
+  };
   let bytes = tileBytes;
   const imageTypes: Record<string, number> = {};
   let b3dm: B3dm | undefined;
@@ -294,7 +307,7 @@ async function parseTile(
       base = resolveUri(i3dm.uri!, url);
       const gltf = await init.get(base, init.signal);
       if (!gltf.ok) {
-        throw new Error(`i3dm glTF request failed (${gltf.status})`);
+        throw httpError(gltf, `i3dm glTF request failed (${gltf.status})`);
       }
       bytes = new Uint8Array(await gltf.arrayBuffer());
     }

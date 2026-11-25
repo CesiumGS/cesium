@@ -90,12 +90,17 @@ export function Ion() {
       <Section title="Still to write">
         <ul>
           <li>
-            Fetch failures: the fetch provider renews a credential after a 401
-            and retries that request once (CS-809,{" "}
-            <C>packages/core/src/io/fetchProvider.ts</C>). There is still no
-            timeout or retry beyond that, and a failed tile stays failed for the
-            session. Planned: a timeout from observed latency, and retries with
-            backoff (CS-146 and CS-147).
+            Fetch failures: since 2026-11-24 every tile request and tileset JSON
+            request the engine makes itself has three timers (15 s to the
+            response headers, 10 s between chunks of the body, and a deadline
+            for the whole body from its stated size), so a request that stops
+            answering fails instead of waiting. The fetch provider renews a
+            credential after a 401 and retries that request once (CS-809,{" "}
+            <C>packages/core/src/io/fetchProvider.ts</C>). There's no other
+            retry yet, and a failed tile stays failed for the session. Planned:
+            timeouts from each origin's observed latency, retries with backoff
+            (CS-146 and CS-147), a refresh after a 403 as well, and timers and
+            retries for the endpoint request itself.
           </li>
           <li>
             How ion's archive and tiling pipelines fit with design content.

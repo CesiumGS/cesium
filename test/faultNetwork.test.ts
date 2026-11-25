@@ -19,6 +19,8 @@ import {
   FetchProvider,
 } from "../packages/core/src/io/fetchProvider.ts";
 import { fetchTilesetJson } from "../packages/core/src/streaming/Tile.ts";
+import { DEFAULT_NET_POLICY } from "../packages/core/src/io/fetchBytes.ts";
+import { FetchError, isCancel } from "../packages/core/src/io/fetchFailure.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import {
   FakeClock,
@@ -1070,12 +1072,15 @@ describe("the adapter on the real request path", () => {
       },
     ]);
     adapt();
+    // The fetch layer (CS-145) makes both a `FetchError` of kind "network".
     const dropped = track(engine.loadGltf(URL_));
     await clock.advance(50);
-    expect(dropped.error).toBeInstanceOf(TypeError);
+    expect(dropped.error).toBeInstanceOf(FetchError);
+    expect((dropped.error as FetchError).failure).toEqual({ kind: "network" });
     const short = track(engine.loadGltf(URL_));
     await clock.advance(50);
-    expect(short.error).toBeInstanceOf(TypeError);
+    expect(short.error).toBeInstanceOf(FetchError);
+    expect((short.error as FetchError).failure).toEqual({ kind: "network" });
     expect(net.log.map((e) => e.outcome)).toEqual([
       "dropped:mid-body",
       "dropped:mid-body",
@@ -1091,7 +1096,7 @@ describe("the adapter on the real request path", () => {
     expect(state.error).not.toBeInstanceOf(TypeError);
   });
 
-  it("a cancel is an AbortError and a stall ends only when aborted", async () => {
+  it("a cancel is an AbortError, and a stall times out (CS-145)", async () => {
     setup().rule(URL_, {
       stall: "mid-body",
       bodyMs: 40,
@@ -1099,12 +1104,24 @@ describe("the adapter on the real request path", () => {
     });
     adapt();
     const controller = new AbortController();
-    const state = track(engine.loadGltf(URL_, { signal: controller.signal }));
-    await clock.advance(30 * 1000);
-    expect(state.done).toBe(false);
+    const canceled = track(
+      engine.loadGltf(URL_, { signal: controller.signal }),
+    );
+    await clock.advance(1000);
+    expect(canceled.done).toBe(false);
     controller.abort();
     await clock.advance(0);
-    expect((state.error as DOMException).name).toBe("AbortError");
+    expect((canceled.error as DOMException).name).toBe("AbortError");
+    expect(isCancel(canceled.error)).toBe(true);
+    // Left alone, the stalled body times out at the default stall timer.
+    const stalled = track(engine.loadGltf(URL_));
+    await clock.advance(DEFAULT_NET_POLICY.stallMs + 100);
+    expect(stalled.done).toBe(true);
+    expect(isCancel(stalled.error)).toBe(false);
+    expect((stalled.error as FetchError).failure).toEqual({
+      kind: "timeout",
+      phase: "stall",
+    });
   });
 
   it("drives the provider's renewal: a 401 refreshes the credential, once, and retries", async () => {
