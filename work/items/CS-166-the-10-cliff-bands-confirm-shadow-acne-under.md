@@ -2,10 +2,10 @@
 id: CS-166
 title: "The ×10 cliff bands: confirm shadow acne under the warp and fix it"
 kind: work
-state: in-progress
+state: planned
 created: 2026-11-13
+needs: [CS-1293]
 project: CS-17
-claimed_by: orch-11-CS-166
 ---
 
 The ×10 cliff bands form a regular grid: shadow acne under the warp, not ridge shadows, skirts or stretched imagery. The plan lists the suspects (the shadow bias, the receiver normal) and the check to run.
@@ -36,3 +36,7 @@ The study form waits for CS-397 (image checks for development scenes) and CS-405
 - `2026-11-24T20-13-51-689Z-mac-apple` (run E, two settings of this branch): leaving skirts out changes a small share of the image at ×1 and ×4 and a few percent at ×10, all beyond the reference's floor (its captures agreed exactly). At ×4 it cuts a lit, straight-edged wedge into a large cast shadow, which looks like sunlight through a crack the skirts sealed.
 - The crop's difference from shadows off doesn't show the bands: it is dominated by exposure (the image with shadows off meters differently). Judge the bands by eye, or by the difference between two shadowed settings.
 - Run `2026-11-24T15-51-29-445Z-mac-apple` is void: four of its runs settled before the example added its tilesets (fixed here: the settle rule waits for the scene's tilesets).
+
+## Note (orch-11, 2026-11-25)
+
+Merged as partial (the owner's CS-1387 answer A). The rest waits on CS-1293, the owner's choice of skirt fix after the spike CS-1292, so the item is planned again and needs it; the claim is released.
