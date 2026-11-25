@@ -2,9 +2,10 @@
 id: CS-582
 title: The tracks parity suite's billboards draw on the first run after a cold server start
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-195
+claimed_by: orch-11-CS-582
 touches: [packages/next/bench/**, packages/next/src/vector/**]
 tier_override: 2
 ---

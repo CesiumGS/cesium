@@ -113,6 +113,36 @@ function line(count: number, x0 = 0, heading = 90, spacing = 30): Float32Array {
 
 const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
 
+/** Longest wait for a world's pipelines, ms: a cold shader compile takes seconds at worst. */
+const READY_TIMEOUT = 30_000;
+
+/**
+ * Draws frames by hand until `world` shows what it should (`World.ready`,
+ * the signal behind `Engine.whenReady`: no draw uses a stand-in while its
+ * custom shader's pipeline compiles; the billboards' do, and on a cold
+ * start that takes longer than any fixed number of frames), then four
+ * more for the kernels' work to land. This page never starts the engine's
+ * loop, so `whenReady` has no frames to wait on. Throws if the pipelines
+ * aren't ready in time, rather than capturing a half-drawn image.
+ */
+async function settle(engine: Engine, world: World): Promise<void> {
+  const start = performance.now();
+  engine.renderFrame();
+  while (!world.ready()) {
+    if (performance.now() - start > READY_TIMEOUT) {
+      throw new Error(
+        `the world's pipelines weren't ready after ${READY_TIMEOUT} ms`,
+      );
+    }
+    await frame();
+    engine.renderFrame();
+  }
+  for (let i = 0; i < 4; i++) {
+    engine.renderFrame();
+    await frame();
+  }
+}
+
 /** Hills in a frame's east and north (m): ±40 m, a few hundred m across. */
 const hill = (x: number, y: number) =>
   40 * Math.sin(x / 300) * Math.cos(y / 250);
@@ -296,10 +326,7 @@ async function runTracks(): Promise<Row[]> {
         clearColor: [0.03, 0.04, 0.06],
         lighting: { environment: "procedural" },
       });
-      for (let i = 0; i < 4; i++) {
-        engine.renderFrame();
-        await frame();
-      }
+      await settle(engine, world);
       const image = new ImageData(await target.read(), WIDTH, HEIGHT);
       engine.removeView(view);
       return image;
@@ -471,10 +498,7 @@ async function runTracks(): Promise<Row[]> {
       background: "color",
       clearColor: [0.03, 0.04, 0.06],
     });
-    for (let i = 0; i < 4; i++) {
-      engine.renderFrame();
-      await frame();
-    }
+    await settle(engine, world);
     const image = new ImageData(await target.read(), WIDTH, HEIGHT);
     const e = await clampErrors(engine, world, tracks, reference);
     add(
@@ -566,10 +590,7 @@ async function runTracks(): Promise<Row[]> {
       new Float32Array(points.flatMap(([x, y]) => [x, y, 0, 0])),
     );
     tracks.count = points.length;
-    for (let i = 0; i < 4; i++) {
-      engine.renderFrame();
-      await frame();
-    }
+    await settle(engine, world);
     const image = new ImageData(await target.read(), WIDTH, HEIGHT);
     const e = await clampErrors(engine, world, tracks, reference);
     add(
