@@ -54,7 +54,7 @@ The form: analytic surfaces kept as they are (plane, cylinder, cone, sphere, tor
 - **Drawing:** on regular faces the Catmull-Clark limit surface is a bicubic B-spline patch, so it converts exactly to Bézier patches and draws through step 5's patch path. Faces at extraordinary vertices need adaptive subdivision toward the vertex, or an approximating patch with a stated error. Creases, corners and boundary rules (as OpenSubdiv defines them) change the patches.
 - **Queries:** exact limit-surface evaluation at (face, u, v) (Stam's method, or the patches above), so picks, closest points and normals are exact, with accuracy stated where an approximating patch is used.
 - **Input:** USD's subdivision attributes on meshes; glTF has no standard for it that this plan relies on. A fallback mesh stays the coarse cage or a pre-subdivided level.
-- **Open:** whether to use OpenSubdiv (its license, its size in WebAssembly) or write the patch conversion in TypeScript, and whether the tessellation engine evaluates subdivision patches directly or only through Bézier conversion.
+- **Open:** whether to use OpenSubdiv (its license, its size in WebAssembly) or write the patch conversion in TypeScript, and whether the tessellation engine evaluates subdivision patches directly or only through Bézier conversion. The CS-577 spike measured both routes on the same cages ([spikes/subdivision/README.md](../../spikes/subdivision/README.md)): the same patches, OpenSubdiv's end caps a little closer to the limit surface and faster on cages full of extraordinary vertices, the TypeScript conversion about a twenty-third of the download; the choice is a decision for the owner.
 
 **Order.**
 

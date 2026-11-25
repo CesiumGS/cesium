@@ -2,10 +2,11 @@
 id: CS-577
 title: "Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured"
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-193
 needs: [CS-300]
+claimed_by: orch-11-CS-577
 touches: [packages/next/spikes/**]
 tier_override: 3
 ---

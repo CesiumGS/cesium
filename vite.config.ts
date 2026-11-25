@@ -504,6 +504,11 @@ export default defineConfig({
     serveDirectory("/smlib", smlibDirectory),
     ...(occt ? [serveDirectory("/occt", occt)] : []),
     serveDirectory("/step-samples", stepSamplesDirectory),
+    // CS-577's OpenSubdiv build (spikes/subdivision/osd/build.sh), outside
+    // the repository; dev only, when OPENSUBDIV_WASM_DIR names it.
+    ...(process.env.OPENSUBDIV_WASM_DIR
+      ? [serveDirectory("/opensubdiv-wasm", process.env.OPENSUBDIV_WASM_DIR)]
+      : []),
   ],
   // Worker bundles take their own plugins (the Basis glue is decoded there).
   worker: { plugins: () => [basisTranscoderEsm(), skyPackGuard()] },

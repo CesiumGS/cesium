@@ -76,6 +76,8 @@ export function labSuites(env = process.env) {
       "runModels",
     ],
     "slang-probes": ["/spikes/slang-probes.html?bench", "runSlangProbes"],
+    // CS-577: OpenSubdiv in WebAssembly against a TypeScript patch conversion (OPENSUBDIV_WASM_DIR).
+    subdivision: ["/spikes/subdivision.html?bench", "runSubdivision"],
     "slang-kernels": ["/spikes/slang-kernels.html?bench", "runSlangKernels"],
     baseline: ["/bench/baseline.html?bench", "runBaseline"],
     // Content in and out of a live world (needs VITE_ION_TOKEN).
