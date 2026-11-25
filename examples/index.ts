@@ -88,6 +88,19 @@ export const EXAMPLES: ExampleInfo[] = [
     source: () => import("./csg/main.ts?raw").then((m) => m.default),
   },
   {
+    id: "mesh-editing",
+    title: "Mesh editing: vertices, edges and faces",
+    description:
+      "A plain polygon mesh the page owns, edited directly beside the CSG sample's B-reps: hover, pick and drag a vertex, an edge or a face, in the plane facing you or along its normal, with undo. Each drag says what it cost the engine, measured per tick, and compares two ways of feeding it the edit: only the faces the drag touches, or the whole mesh.",
+    labels: ["Editing", "Meshes", "Picking"],
+    globe: false,
+    layout: "side",
+    panelTitle: "Mesh editing",
+    stackNarrow: true,
+    load: () => import("./mesh-editing/main.ts"),
+    source: () => import("./mesh-editing/main.ts?raw").then((m) => m.default),
+  },
+  {
     id: "frames-explorer",
     title: "Frames and projections",
     description:
