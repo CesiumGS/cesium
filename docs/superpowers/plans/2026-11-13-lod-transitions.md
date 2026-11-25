@@ -209,6 +209,8 @@ Three cases.
 
 - A pop is a spike of the share in one step. A transition spreads the same change over the transition's frames, so its peak share falls.
 - **A new script,** `scripts/frameJumps.mjs <recording folder>`: reads the recorder's PNG dumps (`widgets/recorder.ts`, `frames=every:1`) in tick order and writes a CSV of tick, share and the largest change. It prints the peak share and the count of steps above 1%. It was done by hand for geomorph's A/B; this makes it repeatable.
+  - It is an analysis step, not a measurement. A Dyno run that records with `frames=every:1` would call it on the recording folder once the run ends, and keep its CSV and summary with the run's results. That wiring isn't built; until it is, a person runs the script on a recording by hand. `scripts/frameJumps.mjs --help` says the same, and `test/frameJumps.test.ts` holds its tests.
+  - Options: `--threshold` (default 0.1), `--step-share` (default 0.01) and `--out` (default `<folder>/frame-jumps.csv`). The recorder's images are `frame-<tick>.png`, read in tick order by the number in the name. The luminance is linear (each sRGB channel decoded to light, Rec. 709 weights) and the alpha channel is ignored.
 
 **Protocols,** each run with `&lod=pop` and `&lod=smooth`, with the recorder on and a fixed clock:
 
