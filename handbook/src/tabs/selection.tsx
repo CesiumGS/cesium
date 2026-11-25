@@ -1209,6 +1209,19 @@ export function Selection() {
             be chosen.
           </li>
           <li>
+            <strong>A spike compared two fixes.</strong> Both find each drawn
+            tile's drawn neighbors when the drawn tiles change. Gap-sized skirts
+            hang each edge's skirt only as deep as the largest drop to its
+            neighbors' edges; zipper strips replace skirts with strips that join
+            the two edges where they differ. On the Zermatt views at ×1, ×4 and
+            ×10, gap-sized skirts removed nearly all the bands and kept the
+            shadows whole, at today's cost in tiles and GPU time. Zipper strips
+            removed the bands but left the seams between matching edges open:
+            light came through them in the shadow map, and occlusion saw through
+            them, so two to three times as many tiles were drawn. The choice is
+            still open; the spike recommends gap-sized skirts.
+          </li>
+          <li>
             <strong>
               At α = 1, selection runs away under a steep curvilinear map.
             </strong>{" "}
@@ -1221,8 +1234,8 @@ export function Selection() {
           </li>
         </ul>
         <Written
-          from="the transform-graph plan, task 12 and its notes on the ×10 views"
-          on="2026-11-24"
+          from="the transform-graph plan, task 12 and its notes on the ×10 views, and docs/design/terrain-cracks-spike.md"
+          on="2026-11-25"
         />
       </Section>
 

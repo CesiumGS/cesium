@@ -2,9 +2,10 @@
 id: CS-1292
 title: "Spike: gap-sized skirts against zipper strips for terrain cracks, measured"
 kind: work
-state: planned
+state: done
 created: 2026-11-24
 project: CS-17
+claimed_by: orch-11-CS-1292
 ---
 
 > **Committed by the owner (2026-11-24).** Source: CS-166 (the ×10 cliff bands are shadows of terrain skirts). Asked which skirt fix to build, the owner said: "let's do a spike on this, i want to understand the performance, shadow robustness, and memory tradeoffs (among other things) between gap-sized skirts and zipper strips". Filed 2026-11-24.
