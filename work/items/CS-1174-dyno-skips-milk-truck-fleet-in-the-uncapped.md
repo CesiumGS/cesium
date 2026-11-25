@@ -2,7 +2,7 @@
 id: CS-1174
 title: Dyno skips milk-truck-fleet in the uncapped orbit
 kind: work
-state: in-progress
+state: done
 created: 2026-11-23
 project: CS-199
 needs: [CS-1173]

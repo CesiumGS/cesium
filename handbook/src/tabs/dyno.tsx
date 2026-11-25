@@ -419,7 +419,7 @@ const BROWSER_LIMITS = [
   "Clock speeds and power states. The browser can't set them, and Dyno only reads them, on the machines above. Timings aren't scaled by clock, because the relation isn't linear.",
   "Other work on the machine. It waits for quiet, and can't stop an update or a scan starting mid-run.",
   "Timer resolution. Chrome quantizes GPU timestamps to 100 µs unless a developer flag is set, so the runner sets it, and small passes need many draws per reading. The page's own clock is coarsened to 0.1 ms, so very small CPU numbers are upper bounds.",
-  "Vsync, which hides anything under 16.7 ms. So an uncapped scenario runs in a second browser, with no frame-rate limit. Since 1.x has no GPU timer in Chromium, that's the only view of its GPU-bound cost.",
+  "Vsync, which hides anything under 16.7 ms. So an uncapped scenario runs in a second browser, with no frame-rate limit. Since 1.x has no GPU timer in Chromium, that's the only view of its GPU-bound cost. A scene can skip a scenario with a stated reason: the 100,000 milk trucks skip the uncapped one, because the GPU is shared with other apps and an uncapped run there queued enough work to lose the device. Every run lists its skips.",
   "The network for streamed content. Philadelphia's first content ranged 1.3 to 2.7 s for 1.x alone over the live network.",
 ];
 

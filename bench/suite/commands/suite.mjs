@@ -111,6 +111,7 @@ import {
   isExampleScene,
   loadCatalog,
   sceneDatasets,
+  splitSkipped,
   unsupportedReason,
 } from "../manifest.mjs";
 import { SPECS_DATA, fetchDatasets, verify } from "../store.mjs";
@@ -1040,8 +1041,18 @@ async function run() {
   // Example scenes load and settle, with no motion: the startup scenario,
   // whatever the run's scenarios are.
   const exampleScenario = catalog.scenarios.find((s) => s.id === "cold-start");
+  // A scene may skip a scenario, with a reason (CS-1174): left out of the
+  // run and listed in its results, never a blank cell.
   const scenariosOf = (scene) =>
-    isExampleScene(scene) ? [exampleScenario] : scenarios;
+    isExampleScene(scene)
+      ? [exampleScenario]
+      : splitSkipped(scene, scenarios).run;
+  const skipped = scenes.flatMap((scene) =>
+    isExampleScene(scene) ? [] : splitSkipped(scene, scenarios).skipped,
+  );
+  for (const s of skipped) {
+    console.log(`skipped: ${s.scene} ${s.scenario}: ${s.reason}`);
+  }
   // Every engine's settings, checked before anything runs.
   for (const spec of specs) {
     checkSpec(spec, kind);
@@ -1371,6 +1382,8 @@ async function run() {
       }),
     ),
     catalogSha256: sha256(JSON.stringify(catalog)),
+    // Scenarios the catalog skips for these scenes, with the reason.
+    skipped,
     datasets: checked,
     catalog: catalog.sources > 1 ? "public+private" : "public",
     environment: {

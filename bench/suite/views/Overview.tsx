@@ -405,6 +405,15 @@ export function Overview() {
         </Typography>
       </div>
 
+      {latest.skipped?.length ? (
+        <Alert severity="info" className="res-gap">
+          Skipped by the catalog:{" "}
+          {latest.skipped
+            .map((s) => `${s.sceneTitle} · ${s.scenario} (${s.reason})`)
+            .join("; ")}
+        </Alert>
+      ) : null}
+
       {!cand && (
         <Alert severity="info" className="res-gap">
           The latest run measured only {engineLabel(base)}. Run a release and

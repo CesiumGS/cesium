@@ -141,6 +141,16 @@ function validate(catalog) {
     if (!scene.camera?.kind) {
       problems.push(`scene ${scene.id}: no camera`);
     }
+    for (const [scenario, reason] of Object.entries(scene.skip ?? {})) {
+      if (!catalog.scenarios.some((s) => s.id === scenario)) {
+        problems.push(`scene ${scene.id}: skips unknown scenario "${scenario}"`);
+      }
+      if (typeof reason !== "string" || !reason.trim()) {
+        problems.push(
+          `scene ${scene.id}: skips "${scenario}" with no reason`,
+        );
+      }
+    }
   }
   const ids = new Set(catalog.scenes.map((s) => s.id));
   for (const scene of catalog.exampleScenes) {
@@ -176,6 +186,33 @@ function validate(catalog) {
   if (problems.length > 0) {
     throw new Error(`catalog:\n  ${problems.join("\n  ")}`);
   }
+}
+
+/** Why a scene never runs a scenario (its `skip`), or undefined. */
+export const skipReason = (scene, scenarioId) =>
+  scene?.skip?.[scenarioId] || undefined;
+
+/**
+ * The scenarios a scene runs of the given ones, and the skips among them
+ * as `{ scene, sceneTitle, scenario, reason }` (CS-1174).
+ */
+export function splitSkipped(scene, scenarios) {
+  const run = [];
+  const skipped = [];
+  for (const scenario of scenarios) {
+    const reason = skipReason(scene, scenario.id);
+    if (reason) {
+      skipped.push({
+        scene: scene.id,
+        sceneTitle: scene.title,
+        scenario: scenario.id,
+        reason,
+      });
+    } else {
+      run.push(scenario);
+    }
+  }
+  return { run, skipped };
 }
 
 /** Whether a scene is group D's: a gallery example (dev.json). */

@@ -614,6 +614,19 @@ function validitySummary(scenes) {
   }</div>`;
 }
 
+/** Scenarios the catalog skipped in this run, each with its reason (CS-1174). */
+export function skippedSummary(skipped) {
+  if (!skipped?.length) {
+    return "";
+  }
+  return `<div class="validity"><b>${skipped.length}</b> scenario${skipped.length === 1 ? "" : "s"} skipped by the catalog<ul>${skipped
+    .map(
+      (s) =>
+        `<li><b>${escape(s.sceneTitle)}</b> · ${escape(s.scenario)}: ${escape(s.reason)}</li>`,
+    )
+    .join("")}</ul></div>`;
+}
+
 const geomean = (values) =>
   values.length
     ? Math.exp(values.reduce((s, v) => s + Math.log(v), 0) / values.length)
@@ -1048,6 +1061,7 @@ table.kv td { text-align: left; white-space: normal; max-width: 640px; padding: 
 <p class="meta">${escape(new Date(results.date).toLocaleString())} · commit ${escape(results.commit.slice(0, 12))}${results.dirty ? " (uncommitted changes)" : ""}${results.note ? ` · ${escape(results.note)}` : ""}${results.tags?.length ? ` · ${results.tags.map(escape).join(", ")}` : ""}<br>
 ${escape(env.adapter?.description ?? "unknown GPU")} · ${escape(env.cpu)} · ${escape(env.os ?? env.platform)} · ${escape(env.browser)} · ${groups.size} scenes × ${configs.length} configurations × ${Math.max(...results.runs.map((r) => r.rep + 1))} repetitions</p>
 ${validitySummary(sceneValidity)}
+${skippedSummary(results.skipped)}
 ${scorecardHtml(scorecard(results, { baseline, candidate }))}
 ${budgetsHtml(checkBudgets(results, results.budgets ?? options.budgets))}
 <p class="lede">Ratios are ${escape(engineLabel(candidate))} over ${escape(engineLabel(baseline))} (lower is better for every metric), the geometric mean across scenes on the tiles. A scene counts as better or worse only when the 95% bootstrap intervals separate.</p>
@@ -1198,6 +1212,7 @@ export function summarizeRun(results) {
     ...(results.study ? { study: results.study } : {}),
     ...(results.worktree ? { worktree: results.worktree } : {}),
     ...(results.base ? { base: results.base } : {}),
+    ...(results.skipped?.length ? { skipped: results.skipped } : {}),
     ...(results.machine ? { machine: results.machine } : {}),
     ...(results.servedFrom ? { servedFrom: results.servedFrom } : {}),
     commit: results.commit,

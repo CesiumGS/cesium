@@ -22,6 +22,20 @@ export function sceneDatasets(
   catalog: Catalog,
   scene: Scene | ExampleScene,
 ): Array<Dataset | undefined>;
+export interface SkippedScenario {
+  scene: string;
+  sceneTitle: string;
+  scenario: string;
+  reason: string;
+}
+export function skipReason(
+  scene: Scene | ExampleScene,
+  scenarioId: string,
+): string | undefined;
+export function splitSkipped(
+  scene: Scene | ExampleScene,
+  scenarios: Array<{ id: string }>,
+): { run: Array<{ id: string }>; skipped: SkippedScenario[] };
 export const ENGINE_FORMATS: Record<string, string[]>;
 export function unsupportedReason(
   catalog: Catalog,

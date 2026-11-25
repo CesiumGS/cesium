@@ -60,6 +60,13 @@ export interface Summary extends Partial<RunIdentity> {
   validity?: { valid: number; warning: number; invalid: number };
   render?: unknown;
   sweep?: unknown;
+  /** Scenarios the catalog skipped in the run, with the reason (CS-1174). */
+  skipped?: {
+    scene: string;
+    sceneTitle: string;
+    scenario: string;
+    reason: string;
+  }[];
   scenes: Cell[];
 }
 

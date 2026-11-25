@@ -6,6 +6,14 @@ export function renderReport(
   options?: { budgets?: unknown[] },
 ): string;
 export function summarizeRun(results: unknown): unknown;
+export function skippedSummary(
+  skipped?: Array<{
+    scene: string;
+    sceneTitle: string;
+    scenario: string;
+    reason: string;
+  }>,
+): string;
 export function runPurpose(results: unknown): "baseline" | "dev";
 export const DEV_FAMILIES: Array<[string, string, string, number]>;
 export function metricRow(

@@ -125,6 +125,11 @@ export interface Scene {
   render?: Partial<RenderSettings>;
   id: string;
   title: string;
+  /**
+   * Scenarios this scene never runs, by scenario id, each with the reason
+   * (CS-1174). A run lists every skip and its reason.
+   */
+  skip?: Record<string, string>;
   /** Catalog group (docs/design/benchmark-suite.md, "Catalog (initial)"): A classic Cesium, B large public, C 2.0's architecture. */
   group: "A" | "B" | "C";
   description?: string;
