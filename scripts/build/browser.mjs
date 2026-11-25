@@ -5,7 +5,7 @@
 //   packages/cesium/dist/browser/cesium-next.mjs   the core's ES module (shaders inlined)
 //   packages/cesium/dist/browser/cesium-next-{time,frames,crs,measure,ui}.mjs
 //                                                  the other entry points (`@cesium/next/time`, ...)
-//   packages/cesium/dist/browser/assets/           the content worker, its chunks, and the
+//   packages/cesium/dist/browser/assets/           the content worker (worker-<version>.mjs), its chunks, and the
 //                                                  Draco and Basis wasm, each found relative to
 //                                                  the module that loads it (import.meta.url)
 //   packages/cesium/dist/browser/LICENSE.md        the license and third-party notices
@@ -28,6 +28,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, defaultClientConditions } from "vite";
 import { basisTranscoderEsm } from "./basisTranscoderEsm.ts";
+import { workerFile } from "./library.mjs";
 import { skyPackGuard } from "./vitePluginSkyPack.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,6 +47,12 @@ function licenses() {
       });
     },
   };
+}
+
+/** The umbrella's version, which names the workers' files (`workerFile`). */
+export function umbrellaVersion() {
+  return JSON.parse(readFileSync(join(umbrella, "package.json"), "utf8"))
+    .version;
 }
 
 /** Output names for chunks, workers and assets. */
@@ -105,7 +112,12 @@ export async function buildBrowser(options = {}) {
       // Worker bundles take their own plugins (the Basis glue is decoded there).
       plugins: () => [basisTranscoderEsm(), skyPackGuard()],
       rolldownOptions: {
-        output: { entryFileNames: "assets/[name]-[hash].mjs", ...ASSETS },
+        // Named by the version, as the packages' (`workerFile`): the
+        // classic script's build writes the same files.
+        output: {
+          entryFileNames: workerFile(umbrellaVersion(), "[name]", ".mjs"),
+          ...ASSETS,
+        },
       },
     },
   });

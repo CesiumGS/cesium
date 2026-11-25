@@ -178,6 +178,24 @@ export interface EngineOptions extends GpuDeviceOptions {
    * outside CI. It can only remove capabilities. Names the WebGL 2 device.
    */
   emulate?: Webgl2PersonaName;
+  /**
+   * Where the content workers' script is (a URL or a path, read against the
+   * page). By default the engine starts the script built beside the
+   * library, found from the library's own URL. Name your own copy to serve
+   * it yourself: a page that loads the library from a CDN can then keep
+   * WebAssembly out of its own Content Security Policy, since the workers
+   * (Draco, meshopt and Basis decoding) take their policy from the response
+   * that serves this script, as long as it is from the page's origin (a
+   * script from another origin starts through a `blob:` URL that takes the
+   * page's policy). Serve the whole `assets/` folder the script is in, since
+   * its chunks and wasm are found from its URL. The script is named by the
+   * release: `assets/worker-<version>.js` in `@cesium/core`'s `dist/` (with
+   * the package's version), and `assets/worker-<version>.mjs` beside the
+   * browser builds (`cesium-next.mjs` and `cesium-next.js`). The Slang
+   * compiler's and the Moon map's workers are not affected. `create`
+   * rejects, before it opens a device, when this isn't a URL.
+   */
+  workerUrl?: string | URL;
 }
 
 export interface FrameStats {
@@ -905,6 +923,15 @@ export class Engine {
   }
 
   static async create(options: EngineOptions = {}): Promise<Engine> {
+    // Checked first, so a bad URL never leaves a device open.
+    if (
+      options.workerUrl !== undefined &&
+      !URL.canParse(options.workerUrl, globalThis.location?.href)
+    ) {
+      throw new TypeError(
+        `Engine.create: workerUrl ${JSON.stringify(String(options.workerUrl))} is not a URL or a path`,
+      );
+    }
     // The probe runs where the engine will; the real device is made once, after it.
     const probes: Probes = {
       webgpu: probeWebgpu,
@@ -933,6 +960,9 @@ export class Engine {
       options.maxViews ?? 16,
       options,
     );
+    if (options.workerUrl !== undefined) {
+      engine.scene.workers.useScript(options.workerUrl);
+    }
     engine.curvilinearBudgetMs =
       options.curvilinearBudgetMs ?? CURVILINEAR_BUDGET_MS;
     engine.jobBudgetMs = options.jobBudgetMs ?? JOB_BUDGET_MS;

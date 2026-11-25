@@ -24,6 +24,8 @@ export class WorkerPool {
   /** Decoders loaded into every worker, in the order registered (`loadDecoder`). */
   private readonly decoders: DecoderLoadMessage[] = [];
   readonly jobs: Jobs;
+  /** Where this pool's workers start, when the application named the script (`useScript`). */
+  private script: string | undefined;
 
   constructor(
     readonly size = Math.max(
@@ -32,7 +34,7 @@ export class WorkerPool {
     ),
     /** Starts worker `index` (default: the content worker); a test's own threads. */
     private readonly start: (index: number) => Worker = () =>
-      new Worker(workerScript(), { type: "module" }),
+      new Worker(this.script ?? workerScript(), { type: "module" }),
   ) {
     this.jobs = new Jobs({
       size,
@@ -118,6 +120,23 @@ export class WorkerPool {
   /** Submits a job (`Jobs.submit`). */
   submit<R, A = R>(spec: JobSpec<R, A>): Job<A> {
     return this.jobs.submit(spec);
+  }
+
+  /**
+   * Starts this pool's workers from the script at `url` (a URL or a path,
+   * read against the page) instead of the one built beside the library: the
+   * application serves the script itself, from its own origin, so a page
+   * that loads the library from a CDN can keep WebAssembly out of its own
+   * policy (`Engine.create`'s `workerUrl`). Throws once a worker has
+   * started.
+   */
+  useScript(url: string | URL): void {
+    if (this.workers.length > 0) {
+      throw new Error(
+        "The content workers have started: name their script before the first one does.",
+      );
+    }
+    this.script = workerStart(new URL(url, globalThis.location?.href));
   }
 
   /**

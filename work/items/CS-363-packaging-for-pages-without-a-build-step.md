@@ -2,9 +2,10 @@
 id: CS-363
 title: Packaging for pages without a build step
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-199
+claimed_by: orch-11-CS-363
 ---
 
 ## Done when

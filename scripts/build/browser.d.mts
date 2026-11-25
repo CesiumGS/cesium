@@ -11,3 +11,6 @@ export function buildBrowser(options?: {
   outDir?: string;
   logLevel?: "info" | "warn" | "error" | "silent";
 }): ReturnType<typeof build>;
+
+/** The umbrella's version, which names the workers' files. */
+export function umbrellaVersion(): string;

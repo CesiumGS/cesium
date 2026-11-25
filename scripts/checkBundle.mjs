@@ -43,6 +43,13 @@
 // it, and a dropped static import there shows only in the tests that use it
 // (test/packedChecks.test.ts lists every module with effects of its own).
 //
+// A last build, of an app that creates an Engine (CS-363), is the library
+// re-bundled by an application's own Vite build, and the library's
+// dist/assets holds what an application serves for its workers: the content
+// worker under its release's name, the Draco and Basis wasm, and every file the
+// modules there name relative to themselves (a chunk they import, a wasm they
+// fetch) beside them.
+//
 // Every page is built against the packages as they publish (CS-612): their
 // `exports` without the `@cesium/source` condition, so the packages' dist/,
 // which `npm run build` writes first. A wrong `sideEffects` shows here, as
@@ -55,6 +62,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -63,8 +71,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { build } from "vite";
+import { build, parseAst } from "vite";
 import { basisTranscoderEsm } from "./build/basisTranscoderEsm.ts";
+import { workerFile } from "./build/library.mjs";
 import { skyPackGuard } from "./build/vitePluginSkyPack.ts";
 import { streamingBaseline, streamingReport } from "./build/streamingCost.ts";
 import { sp } from "../packages/frames/src/time/erfa/s06Table.ts";
@@ -270,7 +279,86 @@ async function buildPage(work, name, code, logLevel = "error") {
       queue.push(...chunk.imports, ...chunk.dynamicImports);
     }
   }
-  return { main, eager, lazy, outDir };
+  const assets = outputs.filter((o) => o.type === "asset").map((o) => o.fileName);
+  return { main, eager, lazy, outDir, assets, chunks: [...chunks.keys()] };
+}
+
+/**
+ * What a module names relative to itself, in code: the string literal in
+ * `new URL("x", import.meta.url)`, and each `./` or `../` source of an
+ * import, an export-from or an `import()`.
+ */
+function relativeReferences(ast) {
+  const names = [];
+  const isMetaUrl = (n) =>
+    n?.type === "MemberExpression" &&
+    n.object?.type === "MetaProperty" &&
+    n.property?.name === "url";
+  const literal = (n) =>
+    n?.type === "Literal" && typeof n.value === "string" ? n.value : undefined;
+  const walk = (node) => {
+    if (!node || typeof node.type !== "string") {
+      return;
+    }
+    if (
+      node.type === "NewExpression" &&
+      node.callee?.name === "URL" &&
+      isMetaUrl(node.arguments?.[1]) &&
+      literal(node.arguments[0]) !== undefined
+    ) {
+      names.push(literal(node.arguments[0]));
+    }
+    const source =
+      node.type === "ImportDeclaration" ||
+      node.type === "ExportNamedDeclaration" ||
+      node.type === "ExportAllDeclaration" ||
+      node.type === "ImportExpression"
+        ? literal(node.source)
+        : undefined;
+    if (source !== undefined && /^\.{1,2}\//.test(source)) {
+      names.push(source);
+    }
+    for (const value of Object.values(node)) {
+      if (Array.isArray(value)) {
+        value.forEach(walk);
+      } else if (value && typeof value === "object") {
+        walk(value);
+      }
+    }
+  };
+  walk(ast);
+  return names;
+}
+
+/**
+ * The files an emitted module names relative to itself that aren't in the
+ * output: `new URL("x", import.meta.url)` (a wasm, a worker, an image) and
+ * a static or dynamic import of a sibling chunk. A bundler that follows the
+ * first pattern into a library's file but doesn't read that file's own
+ * references leaves such a name dangling.
+ * @returns {string[]} "<file> names <target>", for each
+ */
+function dangling(outDir) {
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(path);
+      } else if (/\.m?js$/.test(entry.name)) {
+        // Read from the parsed module, so a comment or a string that
+        // looks like an import names nothing.
+        const names = relativeReferences(parseAst(readFileSync(path, "utf8")));
+        for (const name of names) {
+          if (!existsSync(resolve(dirname(path), name))) {
+            found.push(`${path.slice(outDir.length + 1)} names ${name}`);
+          }
+        }
+      }
+    }
+  };
+  walk(outDir);
+  return found;
 }
 
 const work = mkdtempSync(join(tmpdir(), "cesium-next-bundle-"));
@@ -534,6 +622,59 @@ try {
       `console.log(GpuDevice, ModelResource, fromFunction);\n`,
   );
   found.push(...sideEffectsMissing(effects));
+  // The library as an application re-bundles it (CS-363). Its Vite build
+  // follows `new URL(file, import.meta.url)` into the content worker and
+  // copies that file as it is: the worker's own wasm, which only it names,
+  // isn't emitted. So an application serves core's `dist/assets/` itself and
+  // starts the workers from it (`Engine.create`'s `workerUrl`), and these
+  // checks hold that folder to what it needs: the worker under a name that
+  // doesn't change, the Draco and Basis wasm beside it, and nothing any file
+  // there names beside itself missing. scripts/checkNoBuildPages.mjs runs the
+  // result in a browser.
+  const rebundled = await buildPage(
+    work,
+    "rebundledEngine",
+    `import { Engine } from ${JSON.stringify(published("@cesium/core"))};\n` +
+      `void Engine.create();\n`,
+  );
+  if (!rebundled.assets.some((a) => /^assets\/worker-.+\.js$/.test(a))) {
+    found.push(
+      `the re-bundled app's output has no content worker (${rebundled.assets.join(", ")})`,
+    );
+  }
+  const coreAssets = join(published("@cesium/core"), "..", "assets");
+  const coreVersion = JSON.parse(
+    readFileSync(join(coreAssets, "..", "..", "package.json"), "utf8"),
+  ).version;
+  // The name `workerUrl` takes: the release's (scripts/build/library.mjs).
+  const workerName = workerFile(coreVersion).slice("assets/".length);
+  const stable = join(coreAssets, workerName);
+  const wasmIn = existsSync(coreAssets)
+    ? readdirSync(coreAssets).filter((f) => f.endsWith(".wasm"))
+    : [];
+  if (!existsSync(stable)) {
+    found.push(
+      `core's dist/assets has no ${workerName}, the content worker under the name \`workerUrl\` takes`,
+    );
+  }
+  for (const [what, pattern] of [
+    ["Draco's wasm", /^draco/i],
+    ["Basis's wasm", /^basis/i],
+  ]) {
+    if (!wasmIn.some((f) => pattern.test(f))) {
+      found.push(`${what} is not in core's dist/assets (${wasmIn.join(", ") || "no wasm at all"})`);
+    }
+  }
+  const missingFiles = dangling(join(coreAssets, ".."));
+  if (missingFiles.length > 0) {
+    found.push(
+      `core's dist names files it doesn't have: ${missingFiles.slice(0, 6).join("; ")}${missingFiles.length > 6 ? `; and ${missingFiles.length - 6} more` : ""}`,
+    );
+  } else if (existsSync(stable) && wasmIn.length >= 2) {
+    console.log(
+      `checkBundle: core's dist/assets has ${workerName} and ${wasmIn.join(", ")}, and every file the modules there name beside themselves exists; an app's own build emits the worker (${rebundled.assets.filter((a) => /worker/.test(a)).join(", ")}) but not its wasm, so it serves that folder itself`,
+    );
+  }
   if (found.length > 0) {
     console.error(
       `checkBundle: ${found.length} problem(s), each in the named page's build (the precise providers, the Slang compiler, Cesium IR and the WebGL 2 tier load by dynamic import(); core's side-effect modules stay in its \`sideEffects\`):\n  - ${found.join("\n  - ")}`,

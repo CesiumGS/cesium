@@ -301,18 +301,28 @@ max)`, `Color(r, g, b)` (linear RGB), `Toggle(on)` and `Label("…")`. A
     in view settles (tiles loaded, shaders compiled), so callers needn't
     say when.
 
-**Pages without a build step (r39).** `npm run build:lib` writes
-`dist-lib/`: one ES module (`cesium-next.mjs`, WGSL inlined), the content
-worker and the Draco and Basis wasm under `assets/` (each located from its
-importer's `import.meta.url`), and declarations under `types/`. A static
-page (Sandcastle-style, no bundler, no TypeScript) imports it with a module
-script. From another origin (a CDN) the files need CORS, and the worker
-starts through a same-origin `blob:` module that imports the real script,
-since browsers start workers only from the page's origin (`WorkerPool`);
-`standalone/index.html` is the check, tested with the page and the library
-on different origins (workers, wasm and KTX2 transcoding included). Not
-yet: a classic-script (global) build, publishing, or a stable public API
-surface; `exports` still points at the source for the workspace.
+**Pages without a build step (r39, CS-363).** `npm run build` writes
+`packages/cesium/dist/browser/`: the umbrella's browser build, in two forms of
+the same code. As ES modules, `cesium-next.mjs` (WGSL inlined) and one file
+per other entry point (`cesium-next-time.mjs`, `-frames`, `-crs`, `-measure`
+and `-ui`), with what they share in chunks under `assets/`. As a classic
+script, `cesium-next.js`: one file that defines the global `CesiumNext` (the
+core's names on it, the other entry points as `CesiumNext.time`, `.frames`,
+`.crs`, `.measure` and `.ui`), for a page that loads it with
+`<script src>`. Beside both, `assets/` holds the content worker and the Draco
+and Basis wasm, each located from its importer's URL (`import.meta.url` in a
+module; in the classic script, the script's own URL). Declarations are each
+package's `dist/types/`. A static page (Sandcastle-style, no bundler, no
+TypeScript) loads either form. From another origin (a CDN) the files need
+CORS (a classic script itself doesn't, but the worker's import does), and the
+worker starts through a same-origin `blob:` module that imports the real
+script, since browsers start workers only from the page's origin
+(`WorkerPool`); `standalone/index.html` is the check for modules, and
+`scripts/checkNoBuildPages.mjs` runs the classic script, the CDN case and a
+strict policy in a browser. Each package's `exports` already point at its
+built files (`dist/index.js` and `dist/types/index.d.ts`, the `@cesium/source`
+condition aside, which a release strips). Not yet: publishing, or a stable
+public API surface.
 
 How cross-origin loading works, step by step:
 
@@ -338,10 +348,24 @@ How cross-origin loading works, step by step:
    (whatever the content server allows, as in 1.x). The worker's origin is
    the page's, so content requests carry the page's origin.
 5. **Not covered:** `file://` pages (browsers load no modules or workers
-   there; the page says so). A consumer's own bundler re-bundling
-   `dist-lib` is untested: bundlers that follow `new URL(…,
-import.meta.url)` (Vite, webpack 5) should copy the worker, but the
-   worker's wasm is referenced only from inside it.
+   there; the page says so).
+6. **Re-bundling the packages.** An application with a bundler of its
+   own imports `@cesium/core` and the rest as they publish (`dist/`). Vite
+   follows `new URL(file, import.meta.url)` into the content worker and
+   copies that file as it is; the worker's own wasm (Draco, Basis), named
+   only inside it, isn't emitted. (`scripts/checkBundle.mjs` builds such an
+   app and finds the worker but no wasm.) So the application serves core's
+   `dist/assets/` itself, from its own origin, and starts the workers from
+   it: `Engine.create({ workerUrl: "/cesium/assets/worker-<version>.js" })`.
+   Each worker's file is named by the release (`assets/worker-<version>.js`
+   in core's `dist/`, with core's version; `assets/worker-<version>.mjs`
+   beside the browser builds, with the umbrella's, the same in the
+   lockstep release), so the name is known ahead, and a cache or a copy that
+   keeps `assets/` can't pair an older worker with a newer library. The wasm
+   and chunks beside it keep their content hashes. Worker and library
+   exchange no build ID yet, so between two releases (an unreleased build)
+   a stale copy isn't caught. `scripts/checkNoBuildPages.mjs` builds such an
+   app with Vite, copies the folder and loads both models in a browser.
 
 **Content Security Policy** (with CesiumJS PR #13669, open, which moves
 1.x's WebAssembly into workers and adds a CSP guide): 2.0 already runs all
@@ -373,16 +397,42 @@ way:
   alternative, rebuilding the transcoder with Emscripten, stays open if the
   glue is ever updated.
 
-Still open:
+Strict separation takes same-origin workers. A worker started from a
+`blob:` URL (the cross-origin path) takes the page's policy, so the page
+must allow `blob:` and the CDN in `worker-src` and `script-src`, and
+`'wasm-unsafe-eval'` itself; a policy on the CDN's worker response can't
+narrow it. As in 1.x. So `Engine.create` takes the worker's URL
+(`workerUrl`, a URL or a path read against the page), served by the
+application from its own origin, as the guide's `workerModuleUrl`: the
+library itself can then load from a CDN as a classic or module script, and
+the page's policy has no `'wasm-unsafe-eval'` and no `blob:`. The response
+that serves the worker carries the policy for it
+(`script-src 'self' 'wasm-unsafe-eval'`). The worker's wasm and chunks
+resolve against its URL, so the application serves the whole `assets/`
+folder with it. Tested in a browser with the page's policy
+`default-src 'none'; script-src 'self' <the CDN>; worker-src 'self'`: the
+page can neither compile WebAssembly nor evaluate strings, and both models
+load; the same page without `workerUrl` fails on the policy, which is the
+check that the first run means something. `workerUrl` names the content
+workers. The Slang compiler's worker and the Moon map's start as before
+(through `blob:` from another origin), since neither is part of loading
+content; an application that uses `CustomShader.fromSlang` from a CDN under
+a strict policy still needs to allow them.
 
-- **Strict separation needs same-origin workers.** A worker started from a
-  `blob:` URL (the cross-origin path) takes the page's policy, so the page
-  must allow `blob:` and the CDN in `worker-src` and `script-src`, and
-  `'wasm-unsafe-eval'` itself; a policy on the CDN's worker response can't
-  narrow it. As in 1.x. To let an application load the library from a CDN
-  yet keep WebAssembly out of its page, `Engine.create` could take the
-  worker's URL (served by the application, the guide's
-  `workerModuleUrl`).
+**The classic script's own URL.** A classic script has no
+`import.meta.url`, so `cesium-next.js` reads `document.currentScript` once,
+when it first runs, and names its workers and other files from that. Only a
+real `<script>` element counts: `document` lets a named element shadow its
+properties (DOM clobbering), so HTML alone, such as
+`<img name="currentScript" src="https://elsewhere/x">`, could otherwise move
+the workers to another origin, where the same-origin blob would run them
+with the page's origin (the class of webpack's CVE-2024-43788 and Vite's
+CVE-2024-45812). When the element isn't an `HTMLScriptElement` with a `src`
+(or the script runs from an `eval` or a shadow root), the URL is unknown:
+there is no fallback to the page's base URL, which an injected `<base>`
+would move. The first worker start then throws, asking for `workerUrl`, and
+with `workerUrl` the engine works. `scripts/checkNoBuildPages.mjs` checks
+both with a named image and a named form in a browser.
 
 1.x already starts cross-origin workers through the same blob shim
 (`TaskProcessor.createWorker`); what differs is step 1: 1.x finds workers,

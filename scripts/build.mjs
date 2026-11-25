@@ -10,7 +10,9 @@
 //    function (scripts/build/library.mjs): ES modules, one file per module,
 //    dependencies external, into dist/.
 // 3. The umbrella's browser build: every package bundled, into
-//    packages/cesium/dist/browser/ (scripts/build/browser.mjs).
+//    packages/cesium/dist/browser/ (scripts/build/browser.mjs), and beside
+//    it the classic-script build, `cesium-next.js`, a global for a page with
+//    no module support of its own (scripts/build/classic.mjs, CS-363).
 // 4. The packed result: `npm pack` per package, then
 //    scripts/checkDeclarations.mjs over every package, and publint and attw
 //    on each tarball (scripts/build/pack.mjs). `--no-checks` skips them;
@@ -22,6 +24,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { buildBrowser } from "./build/browser.mjs";
+import { buildClassic } from "./build/classic.mjs";
 import { emitDeclarations, packageDirs } from "./build/declarations.mjs";
 import { buildLibrary, readManifest } from "./build/library.mjs";
 import { checkPacked } from "./build/pack.mjs";
@@ -69,6 +72,9 @@ try {
 
   await buildBrowser();
   step("browser build: packages/cesium/dist/browser");
+
+  await buildClassic();
+  step("classic script: packages/cesium/dist/browser/cesium-next.js");
 
   if (checks) {
     await checkPacked(dirs, { keep });

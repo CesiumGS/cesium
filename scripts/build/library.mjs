@@ -126,6 +126,20 @@ function plainDynamicImports() {
   };
 }
 
+/**
+ * A worker's file in a build, by the package's version:
+ * `assets/<name>-<version><ext>` (CS-363). The name changes with every
+ * release, so a cache that keeps `assets/` (served immutable, or a copy an
+ * application made) can't pair an older worker with a newer library, and an
+ * application that serves the workers itself (`Engine.create`'s `workerUrl`)
+ * knows the name: `assets/worker-<version>.js`, with @cesium/core's version.
+ * Between two releases the name stays, so a build of unreleased code is no
+ * more than a development build.
+ */
+export function workerFile(version, name = "worker", ext = ".js") {
+  return `assets/${name}-${version}${ext}`;
+}
+
 /** Output names for workers' bundles and assets, beside the modules. */
 const ASSETS = {
   entryFileNames: "assets/[name]-[hash].js",
@@ -186,7 +200,13 @@ export async function buildLibrary(packageDir, options = {}) {
       // A worker is a file of its own that no bundler revisits: it carries
       // what it imports, dependencies included.
       plugins: () => [basisTranscoderEsm(), skyPackGuard()],
-      rolldownOptions: { output: ASSETS },
+      // A worker's own file is named by the package's version (`workerFile`).
+      rolldownOptions: {
+        output: {
+          ...ASSETS,
+          entryFileNames: workerFile(manifest.version, "[name]"),
+        },
+      },
     },
   });
   const outputs = (Array.isArray(result) ? result : [result]).flatMap(
