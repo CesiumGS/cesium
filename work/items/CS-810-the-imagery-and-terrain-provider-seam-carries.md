@@ -2,7 +2,7 @@
 id: CS-810
 title: The imagery and terrain provider seam carries any tiling scheme, renewable credentials and per-tile credits
 kind: work
-state: in-progress
+state: done
 created: 2026-11-21
 project: CS-191
 needs: [CS-809]
