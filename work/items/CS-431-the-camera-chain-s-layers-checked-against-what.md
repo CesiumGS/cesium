@@ -2,10 +2,11 @@
 id: CS-431
 title: The camera chain's layers checked against what each may know
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-14
 project: CS-437
 needs: [CS-101]
+claimed_by: orch-11-CS-431
 ---
 
 ## Done when
