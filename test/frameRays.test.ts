@@ -327,4 +327,72 @@ describe("rays through the frame tree", () => {
     expect(ray.hit!.frame).toBe(moon);
     expect(ray.hit!.target).toMatchObject({ kind: "tileset" });
   });
+
+  it("a tileset drawn under the memory limit's raise of the threshold says what it added, through the frame tree (CS-365)", async () => {
+    setup();
+    const moon = world.bodyAnchor(MOON);
+    const o = obb(
+      Float64Array.from([MOON_R, 0, 0]),
+      Float64Array.from([20_000, 0, 0, 0, 20_000, 0, 0, 0, 20_000]),
+    );
+    const volume = { kind: "box", obb: o, sphere: sphereFromObb(o) };
+    const matrix = new Float64Array(16);
+    matrix[0] = matrix[5] = matrix[10] = matrix[15] = 1;
+    matrix[12] = MOON_R;
+    const fake = {
+      anchor: moon,
+      retainGeometry: true,
+      root: {
+        // A finer child not drawn: the configured threshold would draw it.
+        children: [
+          {
+            children: [],
+            volume,
+            viewMask: 0,
+            standInMask: 0,
+            geometricError: 2,
+          },
+        ],
+        volume,
+        viewMask: 1,
+        standInMask: 0,
+        geometricError: 40,
+        views: [{ sse: 30 }],
+        // The thresholds view 0's selection pass used.
+        tileset: {
+          state: {
+            selectedThresholds: [
+              {
+                maximumScreenSpaceError: 16,
+                memoryAdjustedScreenSpaceError: 32,
+              },
+            ],
+          },
+        },
+        geometry: [
+          {
+            positions: Float32Array.from([
+              0, -5000, -5000, 0, 5000, -5000, 0, 5000, 5000, 0, -5000, 5000,
+            ]),
+            indices: Uint32Array.from([0, 1, 2, 0, 2, 3]),
+            matrix,
+          },
+        ],
+      },
+    } as unknown as Tileset3D;
+    const answer = await engine.queries.castRays({
+      anchor: undefined,
+      world,
+      frame: moon,
+      seconds: 0,
+      rays: [{ from: [MOON_R + 3000, 0, 0], to: [MOON_R - 3000, 0, 0] }],
+      targets: [{ kind: "tileset", tileset: fake }],
+    });
+    const ray = answer.rays[0]!;
+    expect(ray.verdict).toBe("blocked");
+    expect(ray.accuracy.limited).toMatchObject({
+      meters: 40,
+      note: expect.stringMatching(/from 16 px to 32 px/),
+    });
+  });
 });

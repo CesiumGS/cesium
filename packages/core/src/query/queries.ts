@@ -31,6 +31,7 @@ import type { World } from "../scene/World.ts";
 import type { AnchorHandle } from "../scene/world/types.ts";
 import type { ClipsOption } from "../scene/world/clips.ts";
 import type { Tileset3D } from "../streaming/Tileset3D.ts";
+import { combineLimited } from "../streaming/thresholdRaise.ts";
 
 /** The targets the anchor-level backends answer: the drawn terrain, or the world's draws. */
 export type RayTargetName = "terrain" | "draws";
@@ -187,8 +188,24 @@ export interface RayAnswer {
    * have some (beyond, or before, the block); "unknown" has at least one.
    */
   readonly unknown: readonly UnknownSpan[];
-  /** How far what it decided may be off, m, when stated, and in words. */
-  readonly accuracy: { readonly meters?: number; readonly note: string };
+  /**
+   * How far what it decided may be off, m, when stated, and in words.
+   *
+   * `limited` is there when the memory limit had raised the screen-space
+   * error threshold of streamed content the answer rests on (over its
+   * budget, a tileset draws coarser tiles rather than none): an upper
+   * bound, m, on the error the raise may have added (at most the geometric
+   * error of that content drawn coarser than configured; 0 when none was),
+   * with no `meters` when the engine can't tell, and the same in words.
+   * It never exceeds `meters` when both are stated. Like `meters`, it is in
+   * the target's own coordinates: across a curvilinear route through the
+   * frame tree it is not scaled by the route's stretch at the hit.
+   */
+  readonly accuracy: {
+    readonly meters?: number;
+    readonly note: string;
+    readonly limited?: { readonly meters?: number; readonly note: string };
+  };
   /**
    * Heights above the surface the ray was traced against, when the engine
    * measures them (the drawn terrain's does): the lowest over the decided
@@ -605,7 +622,11 @@ export function unsupported(target: RayTarget | undefined): RayAnswer {
 /**
  * One ray's answers from each of `targets`, as one: blocked when any is (at
  * the nearest hit), else unknown when any is, else clear; the undecided
- * spans of all; the largest stated error; each target's note; the
+ * spans of all; the largest error, stated only when every target states
+ * one (a target that states none may be off by more, so the whole can't
+ * tell); each target's note; the raise's effect (`limited`: the largest
+ * bound, none when a target can't tell; it never exceeds the error when
+ * both are stated, as in each target's answer); the
  * clearance only when its target's block decides, or nothing blocks. A
  * single target's answer is returned as it is.
  */
@@ -632,12 +653,15 @@ export function combineRayAnswers(
   const unknown = parts
     .flatMap((p) => p.unknown)
     .sort((a, b) => a.from - b.from || a.to - b.to);
-  const stated = parts
-    .map((p) => p.accuracy.meters)
-    .filter((m): m is number => m !== undefined);
+  const stated = parts.map((p) => p.accuracy.meters);
+  const told = stated.every((m) => m !== undefined);
   const note = parts
     .map((p, i) => `${targetName(targets[i])}: ${p.accuracy.note}`)
     .join("; ");
+  const limited = combineLimited(
+    parts.map((p) => p.accuracy.limited),
+    targets.map((t) => targetName(t)),
+  );
   // Heights above one target's surface: kept only when that target
   // decides (its block is the nearest), or when nothing blocks.
   const measured = parts.find((p) => p.clearance);
@@ -649,8 +673,11 @@ export function combineRayAnswers(
     verdict,
     ...(hit && { hit }),
     unknown,
-    accuracy:
-      stated.length > 0 ? { meters: Math.max(...stated), note } : { note },
+    accuracy: {
+      ...(told && { meters: Math.max(...(stated as number[])) }),
+      note,
+      ...(limited && { limited }),
+    },
     ...(clearance && { clearance }),
   };
 }

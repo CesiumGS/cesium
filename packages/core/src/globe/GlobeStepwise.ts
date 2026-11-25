@@ -224,8 +224,11 @@ export class GlobeStepwiseSelection implements TileSelection {
     ancestorMeetsSse: boolean,
     out: Details,
   ): void {
-    const meetsSse =
-      this.screenSpaceError(P, tile) < this.memoryAdjustedScreenSpaceError;
+    // Kept per view: a query reads whether the memory limit's raise of the
+    // threshold drew this tile coarser than configured (thresholdRaise.ts).
+    const sse = this.screenSpaceError(P, tile);
+    tile.viewState(P.view.id).sse = sse;
+    const meetsSse = sse < this.memoryAdjustedScreenSpaceError;
     const last = lastResult(P, tile);
 
     if (meetsSse || ancestorMeetsSse) {

@@ -13,6 +13,11 @@ import type { World } from "../scene/World.ts";
 import type { CastOptions, CastRay } from "../scene/world/types.ts";
 import type { Tile } from "../streaming/Tile.ts";
 import type { StableId } from "../scene/identity.ts";
+import {
+  RaiseTally,
+  raisedDraw,
+  type RaisedDraw,
+} from "../streaming/thresholdRaise.ts";
 import type {
   RayAnswer,
   RayBackend,
@@ -38,6 +43,16 @@ export interface DrawRoute {
 }
 
 const ALL_VIEWS = 0xffffffff;
+
+/**
+ * A drawn tile a segment crosses (its bounding sphere, fractions of the way)
+ * while the memory limit raises its selection's threshold.
+ */
+export interface DrawnCrossing {
+  readonly from: number;
+  readonly to: number;
+  readonly draw: RaisedDraw;
+}
 /** Tiles visited per ray at most; past it the rest of a root is unknown. */
 const MAX_VISITS = 100_000;
 
@@ -53,7 +68,7 @@ export function drawBackend(
         {
           route: DrawRoute;
           rays: CastRay[];
-          slots: [number, number, number, UnknownSpan[]][];
+          slots: [number, number, number, UnknownSpan[], DrawnCrossing[]][];
         }
       >();
       queries.forEach((query, q) => {
@@ -85,13 +100,15 @@ export function drawBackend(
             group = { route, rays: [], slots: [] };
             groups.set(route.key, group);
           }
+          const crossed: DrawnCrossing[] = [];
           const untested = untestedSpans(
             route.tilesets ?? [],
             ray.from,
             ray.to,
             route.options.viewMask ?? ALL_VIEWS,
+            crossed,
           );
-          group.slots.push([q, r, length, untested]);
+          group.slots.push([q, r, length, untested, crossed]);
           group.rays.push({
             origin: ray.from,
             direction: d.map((x) => x / length),
@@ -118,9 +135,16 @@ export function drawBackend(
               : { distance };
           });
           hits.forEach((hit, i) => {
-            const [q, r, length, untested] = slots[i]!;
+            const [q, r, length, untested, crossed] = slots[i]!;
             const ray = queries[q]!.rays[r]!;
-            out[q]![r] = drawAnswer(ray, rays[i]!, hit, length, untested);
+            out[q]![r] = drawAnswer(
+              ray,
+              rays[i]!,
+              hit,
+              length,
+              untested,
+              crossed,
+            );
           });
         }),
       );
@@ -135,11 +159,26 @@ function drawAnswer(
   hit: { distance: number; id?: StableId } | undefined,
   length: number,
   untested: readonly UnknownSpan[],
+  crossed: readonly DrawnCrossing[],
 ): RayAnswer {
   const distance = hit?.distance;
+  /**
+   * What the memory limit's raise added, over the drawn tiles crossed up
+   * to `t`: the cast doesn't say which tile it hit, so any of them may be.
+   */
+  const limitedTo = (t: number) => {
+    const tally = new RaiseTally();
+    for (const c of crossed) {
+      if (c.from <= t) {
+        tally.add(c.draw);
+      }
+    }
+    return tally.limited();
+  };
   const bounds =
     "tiles not drawn are bounded by their bounding spheres, so their spans may run wider than the tiles";
   if (distance === undefined) {
+    const limited = limitedTo(1);
     if (untested.length > 0) {
       const share = untested.reduce((n, s) => n + (s.to - s.from), 0);
       return {
@@ -147,6 +186,7 @@ function drawAnswer(
         unknown: untested,
         accuracy: {
           note: `clear of the draws drawn now (ray cast on the GPU against their triangles), but ${percent(share)}% of the ray crosses tiles not drawn yet (not loaded, out of view, or a coarser tile standing in), untested there; ${bounds}`,
+          ...(limited && { limited }),
         },
       };
     }
@@ -155,6 +195,7 @@ function drawAnswer(
       unknown: [],
       accuracy: {
         note: "clear of the draws (ray cast on the GPU against their triangles); every streamed tile it crosses is drawn at the selection's error",
+        ...(limited && { limited }),
       },
     };
   }
@@ -168,6 +209,7 @@ function drawAnswer(
   const before = untested
     .filter((s) => s.from < t)
     .map((s) => (s.to > t ? { ...s, to: t } : s));
+  const limited = limitedTo(t);
   return {
     verdict: "blocked",
     hit: {
@@ -179,6 +221,7 @@ function drawAnswer(
     unknown: before,
     accuracy: {
       note: `the nearest draw's triangle, ray cast on the GPU in 32-bit floats${before.length > 0 ? `; tiles not drawn yet before it are untested, so it may be blocked sooner; ${bounds}` : ""}`,
+      ...(limited && { limited }),
     },
   };
 }
@@ -192,12 +235,15 @@ function drawAnswer(
  * selection didn't refine is tested at the selection's error: its finer
  * tiles aren't needed. Each tile is bounded by its bounding sphere, in the
  * anchor's coordinates (as the tileset places it). Per reason, merged.
+ * With `drawnOut`, it also collects the drawn tiles the segment crosses, for
+ * what the memory limit's raise of the threshold added (`DrawnCrossing`).
  */
 export function untestedSpans(
   roots: readonly Tile[],
   from: ArrayLike<number>,
   to: ArrayLike<number>,
   viewMask: number,
+  drawnOut?: DrawnCrossing[],
 ): UnknownSpan[] {
   const mask = viewMask >>> 0;
   const found: Record<"notLoaded" | "notRefined", [number, number][]> = {
@@ -251,12 +297,18 @@ export function untestedSpans(
         }
       }
     };
-    const drawn =
-      tile.renderable &&
-      tile.state === "ready" &&
-      tile.placement !== undefined &&
-      ((tile.tileset.shownViews?.(tile) ?? tile.appliedMask) & mask) !== 0;
+    // The views of the mask that draw it: what "drawn" means here and what
+    // the raise is read for, one mask for both.
+    const shown =
+      tile.renderable && tile.state === "ready" && tile.placement !== undefined
+        ? ((tile.tileset.shownViews?.(tile) ?? tile.appliedMask) & mask) >>> 0
+        : 0;
+    const drawn = shown !== 0;
     if (drawn) {
+      const draw = drawnOut && raisedDraw(tile, shown);
+      if (draw) {
+        drawnOut!.push({ from: span[0], to: span[1], draw });
+      }
       if ((tile.standInMask & mask) !== 0) {
         found.notRefined.push(span); // drawn whole for finer tiles loading
       } else if ((tile.placeholderMask & mask) !== 0) {

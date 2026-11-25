@@ -1032,7 +1032,15 @@ export class Tileset3D implements TileTree {
       this.imagery?.busy === true ||
       this.imageryPending ||
       this.state.policy.memoryAdjustedScreenSpaceError !==
-        this.state.policy.maximumScreenSpaceError
+        this.state.policy.maximumScreenSpaceError ||
+      // The upload after a pass moved the threshold: one more pass selects
+      // under it, so what is drawn (and what queries say of it) catches up.
+      this.state.selectedThresholds.some(
+        (t) =>
+          t !== undefined &&
+          t.memoryAdjustedScreenSpaceError !==
+            this.state.policy.memoryAdjustedScreenSpaceError,
+      )
     );
   }
 

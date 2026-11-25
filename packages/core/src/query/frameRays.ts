@@ -207,6 +207,8 @@ async function inAnchor(
     const accuracy = {
       ...(meters !== undefined && { meters }),
       note: `route: ${route.note}; target: ${own.note}${carriedPointwise ? "; the route crosses a curvilinear edge, so each ray is carried by its ends and is straight in the target's frame" : ""}`,
+      // The memory limit's effect is the target's alone: the route adds none.
+      ...(own.limited && { limited: own.limited }),
     };
     if (!a.hit) {
       return { ...a, accuracy };

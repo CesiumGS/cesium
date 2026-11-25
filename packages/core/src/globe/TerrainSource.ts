@@ -61,6 +61,7 @@ import {
 import { GlobeStepwiseSelection } from "./GlobeStepwise.ts";
 import { GlobeBudgetedSelection } from "./GlobeBudgeted.ts";
 import { TerrainClips } from "./terrainClip.ts";
+import { raisedDraw } from "../streaming/thresholdRaise.ts";
 import type {
   TerrainRayPatch,
   TerrainRayTarget,
@@ -560,7 +561,16 @@ export class TerrainSource {
     if (standIn || inHole) {
       return { rectangle, unknown: "not refined" };
     }
-    return { rectangle, tile: this.rayTile(shown) };
+    const drawnTile = this.rayTile(shown);
+    // Under the memory limit's raise of the threshold, a tile drawn coarser
+    // than configured adds error; an upsampled one has no finer data.
+    const raise = raisedDraw(
+      shown,
+      shown.viewMask & mask,
+      drawnTile.geometricError,
+      shown.globe!.upsampledFrom === undefined,
+    );
+    return { rectangle, tile: drawnTile, ...(raise && { raise }) };
   }
 
   /** A drawn tile as a ray reads it, kept while its heights are. */

@@ -55,7 +55,16 @@ export interface TerrainLineOfSight {
   };
   /** Share of the path's length over unknown terrain, 0 to 1. */
   unknownFraction: number;
-  accuracy: { meters?: number; note: string };
+  /**
+   * `limited`: what the memory limit's raise of the terrain's screen-space
+   * error threshold may have added (`RayAnswer.accuracy.limited`), when
+   * one was in force.
+   */
+  accuracy: {
+    meters?: number;
+    note: string;
+    limited?: { meters?: number; note: string };
+  };
 }
 
 /**
@@ -132,10 +141,13 @@ export async function terrainLineOfSight(
           ? false
           : undefined,
     unknownFraction: Math.min(1, unknown),
-    accuracy:
-      ray.accuracy.meters === undefined
-        ? { note: ray.accuracy.note }
-        : { meters: ray.accuracy.meters, note: ray.accuracy.note },
+    accuracy: {
+      ...(ray.accuracy.meters !== undefined && {
+        meters: ray.accuracy.meters,
+      }),
+      note: ray.accuracy.note,
+      ...(ray.accuracy.limited && { limited: { ...ray.accuracy.limited } }),
+    },
   };
   const min = ray.clearance?.min;
   if (min !== undefined) {

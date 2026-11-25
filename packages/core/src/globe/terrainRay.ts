@@ -37,6 +37,11 @@
 import type { ClipFilter } from "../geometry/query.ts";
 import { Ellipsoid, type Cartographic } from "../math/ellipsoid.ts";
 import type { Rectangle, TerrainHeights } from "./quantizedMesh.ts";
+import {
+  RaiseTally,
+  type LimitedAccuracy,
+  type RaisedDraw,
+} from "../streaming/thresholdRaise.ts";
 
 /** A drawn terrain tile as a ray reads it. Nothing in it is written. */
 export interface TerrainRayTile {
@@ -72,6 +77,12 @@ export interface TerrainRayPatch {
    * while finer ones load ("not refined").
    */
   readonly unknown?: "not drawn" | "not refined";
+  /**
+   * With a `tile`, while the memory limit raises the screen-space error
+   * threshold of the selection that drew it: its part (`raisedDraw`), so the
+   * answer can say what the raise added.
+   */
+  readonly raise?: RaisedDraw;
 }
 
 /**
@@ -165,6 +176,12 @@ export interface TerrainRayResult {
   }[];
   /** Levels the known spans crossed, and the largest geometric error. */
   known?: { minLevel: number; maxLevel: number; geometricError: number };
+  /**
+   * What the memory limit's raise of the screen-space error threshold added
+   * to the known spans' error (`TerrainRayPatch.raise`); undefined when no
+   * raise was in force for them.
+   */
+  limited?: LimitedAccuracy;
 }
 
 /** Quantized coordinate range. */
@@ -629,6 +646,7 @@ export function castTerrainRay(
   };
 
   let known: TerrainRayResult["known"];
+  const raise = new RaiseTally();
   /** Whether the footprint over [t0, t1] stays inside `r`. */
   const inside = (r: Rectangle, t0: number, t1: number): boolean => {
     for (const t of [(t0 + t1) / 2, Math.max(t0, t1 - probe)]) {
@@ -675,6 +693,7 @@ export function castTerrainRay(
     }
     if (patch.tile && kept && traverse(patch.tile, cur, exit)) {
       const tile = patch.tile;
+      raise.add(patch.raise);
       known = known
         ? {
             minLevel: Math.min(known.minLevel, tile.level),
@@ -779,6 +798,10 @@ export function castTerrainRay(
   }
   if (known) {
     result.known = known;
+    const limited = raise.limited();
+    if (limited) {
+      result.limited = limited;
+    }
   }
   return result;
 }

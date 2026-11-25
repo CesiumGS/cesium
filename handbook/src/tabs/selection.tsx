@@ -691,6 +691,20 @@ export function Selection() {
             budget too, so a pool that fills under the byte budget doesn't yet
             ask for coarser content.
           </li>
+          <li>
+            <strong>What queries say:</strong> a ray query answered from tiles
+            selected under a raised threshold says so in its accuracy, under{" "}
+            <C>accuracy.limited</C>: the raise, and how many meters of error it
+            may have added. That is at most the geometric error of the tiles met
+            that were drawn coarser than the configured threshold and have finer
+            content, and 0 when none were. It reads the threshold each
+            view&apos;s selection pass used, since the upload after the pass
+            moves the threshold in the same tick, and a moved threshold gets one
+            more pass. When a view kept no record of a tile&apos;s screen-space
+            error, it says it can&apos;t tell. Like the answer&apos;s other
+            meters, the bound isn&apos;t yet scaled by a curvilinear
+            route&apos;s stretch.
+          </li>
         </ul>
       </Section>
 

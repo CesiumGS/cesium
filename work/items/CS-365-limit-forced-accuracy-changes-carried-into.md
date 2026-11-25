@@ -2,10 +2,11 @@
 id: CS-365
 title: Limit-forced accuracy changes carried into query results
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-8
 needs: [CS-23]
+claimed_by: orch-11-CS-365
 ---
 
 ## Done when

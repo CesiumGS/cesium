@@ -10,9 +10,18 @@ import { dot, meshGeometry, sub, type V3 } from "../geometry/mesh.ts";
 import type { ClipFilter } from "../geometry/query.ts";
 import { crossing } from "./ellipsoidBackend.ts";
 import type { QueryRay, RayAnswer, UnknownSpan } from "./queries.ts";
+import {
+  RaiseTally,
+  raisedDraw,
+  type RaiseTile,
+} from "../streaming/thresholdRaise.ts";
 
-/** What a ray reads of a tile: `Tile` satisfies it. */
-export interface RayTile {
+/**
+ * What a ray reads of a tile: `Tile` satisfies it. Its selection state and
+ * tileset (`RaiseTile`) say whether the memory limit's raise of the
+ * screen-space error threshold drew it coarser than configured.
+ */
+export interface RayTile extends RaiseTile {
   readonly children: readonly RayTile[];
   readonly volume: TileVolume;
   readonly geometry?: readonly {
@@ -111,7 +120,8 @@ function merge(spans: [number, number][]): [number, number][] {
  * Each ray against `tileset`'s retained geometry (plan 5b's call 32), in its
  * anchor's coordinates. A tileset that keeps no triangles answers `unknown`
  * with `"unsupported"`. The answer's accuracy is the largest geometric
- * error among the drawn tiles the ray crosses.
+ * error among the drawn tiles the ray crosses, and what the memory limit's
+ * raise of the threshold added to it (`limited`).
  */
 export function castTilesetRays(
   tileset: RayTileset,
@@ -170,6 +180,7 @@ export function castTilesetRays(
     const covered: [number, number][] = [];
     let hit: number | undefined;
     let error = 0;
+    const raise = new RaiseTally();
     const visit = (tile: RayTile): void => {
       const box = volumeObb(tile.volume);
       let grown: [number, number] | undefined = [lo, hi];
@@ -201,6 +212,7 @@ export function castTilesetRays(
           covered.push([Math.max(own[0]!, lo), Math.min(own[1]!, hi)]);
         }
         error = Math.max(error, tile.geometricError);
+        raise.add(raisedDraw(tile, tile.viewMask));
         let nearest: number | undefined;
         let near = Infinity;
         for (const g of tile.geometry) {
@@ -269,9 +281,11 @@ export function castTilesetRays(
       error > 0
         ? `${extra}the drawn tiles' geometric error`
         : extra || "the drawn tiles' geometry";
+    const limited = raise.limited();
     const accuracy = {
       ...(error > 0 && { meters: error }),
       note: noteOf(""),
+      ...(limited && { limited }),
     };
     // The nearest block: a triangle, or the lower edge of the band.
     const blockAt =

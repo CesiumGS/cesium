@@ -282,7 +282,9 @@ describe("asynchronous and batched", () => {
       "terrain: terrain words; draws: draw words",
     );
     expect(answer.rays[1]!.verdict).toBe("unknown");
-    expect(answer.rays[1]!.accuracy.meters).toBe(5);
+    // The draws state no error, so the whole can't tell (CS-365): not the
+    // terrain's 5 m alone.
+    expect(answer.rays[1]!.accuracy.meters).toBeUndefined();
   });
 
   it("refuses a target named twice", async () => {

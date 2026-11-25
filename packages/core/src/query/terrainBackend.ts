@@ -31,7 +31,8 @@ import {
  * otherwise, with the spans not drawn ("notLoaded") or drawn only as a
  * coarse stand-in ("notRefined"), or where it passes within the error
  * ("withinError"). Above the terrain's height band it is clear by
- * construction.
+ * construction. Where the memory limit had raised the screen-space error
+ * threshold of the drawn tiles, `accuracy.limited` says what that added.
  */
 export function terrainRayAnswer(
   from: ArrayLike<number>,
@@ -188,7 +189,11 @@ export function terrainRayAnswer(
       hit: { t: ray.hit.t, position: ray.hit.point, basis: "surface" },
     }),
     unknown: spans,
-    accuracy: meters === undefined ? { note } : { meters, note },
+    accuracy: {
+      ...(meters !== undefined && { meters }),
+      note,
+      ...(ray.limited && { limited: ray.limited }),
+    },
     ...(clearance && { clearance }),
   };
 }

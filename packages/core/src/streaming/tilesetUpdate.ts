@@ -108,6 +108,7 @@ export interface TilesetUpdate extends Pick<
     | "recent"
     | "recentCasterBytes"
     | "revisionSeen"
+    | "selectedThresholds"
     | "source"
     | "standIns"
     | "terrainRegions"
@@ -329,11 +330,14 @@ export function update(
   };
   const waiting = new Set<Tile>();
   for (const view of views) {
-    const result = tileset.state.policy.select(
-      tileset.root,
-      tileset.geometricError,
-      view,
-    );
+    const policy = tileset.state.policy;
+    // What this pass selects under: a query reads it, not the threshold the
+    // upload below moves (thresholdRaise.ts).
+    tileset.state.selectedThresholds[view.id] = {
+      maximumScreenSpaceError: policy.maximumScreenSpaceError,
+      memoryAdjustedScreenSpaceError: policy.memoryAdjustedScreenSpaceError,
+    };
+    const result = policy.select(tileset.root, tileset.geometricError, view);
     const bit = (1 << view.id) >>> 0;
     for (const tile of result.selected) {
       tile.viewMask = (tile.viewMask | bit) >>> 0;
@@ -382,6 +386,7 @@ export function update(
     if (!views.some((view) => view.id === id)) {
       tileset.lastSelected.delete(id);
       tileset.stats.selected.delete(id);
+      tileset.state.selectedThresholds[id] = undefined;
     }
   }
   tileset.state.viewBytes = viewBytes;

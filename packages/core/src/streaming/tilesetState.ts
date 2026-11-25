@@ -3,6 +3,7 @@
 import { TouchOrder } from "./TouchOrder.ts";
 import { COLD_AGE_MS } from "./tilesetCasters.ts";
 import type { TileSelection } from "./Stepwise.ts";
+import type { SelectionThresholds } from "./thresholdRaise.ts";
 import type { TilesetOptions, TileSource } from "./tilesetTypes.ts";
 import type { ModelResourceOptions } from "../scene/gltfModel.ts";
 import * as m4 from "../math/mat4.ts";
@@ -32,6 +33,12 @@ export class TilesetState {
     readonly transform?: unknown;
   };
   policy!: TileSelection;
+  /**
+   * The thresholds each view's latest selection pass used, by view id: what
+   * the tiles it drew were selected under, kept because the upload after it
+   * moves the policy's threshold in the same tick (`thresholdRaise.ts`).
+   */
+  readonly selectedThresholds: (SelectionThresholds | undefined)[] = [];
   options!: TilesetOptions;
   /** How its content is turned upright (`asset.gltfUpAxis`). */
   contentAxes!: ModelResourceOptions["axes"];

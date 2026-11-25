@@ -15,6 +15,7 @@ import type { ContentSummary } from "./pipeline.ts";
 import type { SceneItem } from "../scene/SceneItem.ts";
 import type { RequestPurpose } from "./Stepwise.ts";
 import type { DrawnCache } from "./tileCurvilinearMap.ts";
+import type { SelectionThresholds } from "./thresholdRaise.ts";
 import { Ellipsoid } from "../math/ellipsoid.ts";
 import { TilesetBodyError, tilesetBody } from "./tilesetBody.ts";
 import * as m4 from "../math/mat4.ts";
@@ -84,6 +85,7 @@ export interface TileViewState {
   planeMask: number;
   distance: number;
   centerZDepth: number;
+  /** Screen-space error, px, from the latest pass that visited it; NaN before one has. */
   sse: number;
   refines: boolean;
   /**
@@ -590,7 +592,8 @@ export class Tile {
         planeMask: 0,
         distance: 0,
         centerZDepth: 0,
-        sse: 0,
+        // No selection pass has written it yet: a query can't tell.
+        sse: Number.NaN,
         refines: false,
         occludedTicks: 0,
         occludedAt: 0,
@@ -640,6 +643,14 @@ export interface TileTree {
    * second position leave out. Without it, the selected views.
    */
   shownViews?(tile: Tile): number;
+  /**
+   * The thresholds each view's latest selection pass used, by view id
+   * (`TilesetState.selectedThresholds`): queries read whether the memory
+   * limit had raised them for the tiles drawn (`thresholdRaise.ts`).
+   */
+  readonly state?: {
+    readonly selectedThresholds: readonly (SelectionThresholds | undefined)[];
+  };
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- tileset JSON is untyped */
