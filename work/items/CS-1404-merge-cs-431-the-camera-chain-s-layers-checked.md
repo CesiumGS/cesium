@@ -2,10 +2,14 @@
 id: CS-1404
 title: Merge CS-431, the camera chain's layers checked against what each may know
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-437
 decider: owner
+answer: "A. A. Merge it: It joins the next batch; new layer leaks then fail the test, and the list shrinks as CS-102's moves land."
+answered_at: 2026-11-25T21:14:08.608Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

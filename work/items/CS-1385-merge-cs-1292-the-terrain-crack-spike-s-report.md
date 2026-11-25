@@ -2,10 +2,14 @@
 id: CS-1385
 title: Merge CS-1292, the terrain-crack spike's report and CS-1293's options
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-17
 decider: owner
+answer: "A. A. Merge it: It joins a batch after CS-166; the report and CS-1293's options are on main, and CS-1293's answer is built from them."
+answered_at: 2026-11-25T21:13:48.035Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

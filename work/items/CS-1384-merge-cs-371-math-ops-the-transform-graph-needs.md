@@ -2,10 +2,14 @@
 id: CS-1384
 title: Merge CS-371, math ops the transform graph needs
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-10
 decider: owner
+answer: "A. A. Merge it: It joins the next batch; once the batch's full suite passes, the orchestrator merges it with merge-item.sh."
+answered_at: 2026-11-25T21:13:41.167Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

@@ -2,10 +2,14 @@
 id: CS-1387
 title: Merge CS-166 as partial, the ×10 cliff bands found to be skirt shadows
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-17
 decider: owner
+answer: "A. A. Merge it as partial: It joins the next batch; once the batch's full suite passes, the orchestrator merges it with merge-item.sh. CS-166 stays in progress, needing CS-1293, and CS-1292's spike starts from main."
+answered_at: 2026-11-25T21:14:00.710Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
