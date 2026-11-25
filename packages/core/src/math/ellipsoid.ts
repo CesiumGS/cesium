@@ -116,7 +116,7 @@ export class Ellipsoid {
     return out;
   }
 
-  /** Newton iteration onto the surface along the geodetic normal (1.x algorithm). */
+  /** Newton iteration onto the surface along the geodetic normal (1.x algorithm, plus the last step). */
   scaleToGeodeticSurface(p: Vec3, out: Vec3): Vec3 | undefined {
     const px = p[0]!,
       py = p[1]!,
@@ -167,6 +167,14 @@ export class Ellipsoid {
         x2 * xm2 * xm * osx + y2 * ym2 * ym * osy + z2 * zm2 * zm * osz;
       correction = func / (-2.0 * denominator);
     } while (Math.abs(func) > EPSILON12);
+    // The loop stops on a test of the step before `correction`. Apply it, or
+    // the surface point stays up to 3 micrometers off along its normal near
+    // the equator. Newton's method converges quadratically, so one step more
+    // leaves the point within a few nanometers: the rounding of the doubles.
+    lambda -= correction;
+    xm = 1.0 / (1.0 + lambda * osx);
+    ym = 1.0 / (1.0 + lambda * osy);
+    zm = 1.0 / (1.0 + lambda * osz);
 
     return v3.set(out, px * xm, py * ym, pz * zm);
   }

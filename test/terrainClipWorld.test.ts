@@ -30,7 +30,11 @@ import type {
   ClipBox,
 } from "../packages/core/src/scene/world/types.ts";
 import { Ellipsoid } from "../packages/core/src/math/ellipsoid.ts";
+import { flatTerrainTile } from "../packages/core/src/globe/quantizedMesh.ts";
+import type { Tile } from "../packages/core/src/streaming/Tile.ts";
 import type { Tileset3D } from "../packages/core/src/streaming/Tileset3D.ts";
+import { unload } from "../packages/core/src/streaming/tilesetEviction.ts";
+import { upload } from "../packages/core/src/streaming/tilesetUpload.ts";
 import { fakeEngine } from "./fakeGpu.ts";
 
 const R = Math.PI / 180;
@@ -363,6 +367,149 @@ describe("tiles' masks as regions come and go", () => {
     east.remove();
     expect(mask(beside)).toBe(0);
     loaded.clear();
+    engine.removeTileset(globe);
+  });
+});
+
+/**
+ * A globe whose two level-0 tiles load and unload through the tileset's own
+ * upload and unload, as the tick does them. The east tile (longitude 0 to
+ * 180) holds the sites below; the west tile (-180 to 0) is the other side.
+ */
+async function globeWithLevelZero() {
+  const engine = await fakeEngine();
+  const world = engine.createWorld();
+  const globe = engine.addEllipsoid(world);
+  const [west, east] = globe.root.children as [Tile, Tile];
+  const load = (tile: Tile) => {
+    const { asset } = flatTerrainTile(tile.globe!.rectangle, 50, 9);
+    globe.state.ready.push({ tile, asset, arrivedAt: 0 });
+    upload(globe);
+    expect(tile.placement).toBeDefined();
+  };
+  const u = world.draws.recordsU32;
+  const mask = (tile: Tile) =>
+    u[tile.placement!.draws[0]!.index * RECORD_WORDS + TERRAIN_CLIP_WORD];
+  return { engine, world, globe, west, east, load, mask };
+}
+
+const EAST_SITE = {
+  rectangle: { west: 7.42, south: 46.92, east: 7.44, north: 46.94 },
+};
+const WEST_SITE = {
+  rectangle: { west: -122.44, south: 37.76, east: -122.42, north: 37.78 },
+};
+
+describe("tiles loading and unloading under regions", () => {
+  it("masks a tile as it loads under a region, and only that tile", async () => {
+    const { engine, globe, west, east, load, mask } =
+      await globeWithLevelZero();
+    const site = globe.terrain.addRegion(EAST_SITE);
+    load(east);
+    load(west);
+    expect(mask(east)).toBe(1);
+    expect(mask(west)).toBe(0);
+    site.remove();
+    expect(mask(east)).toBe(0);
+    engine.removeTileset(globe);
+  });
+
+  it("gives a tile that loads under a region of opacity below 1 the blended material", async () => {
+    const { engine, world, globe, west, east, load } =
+      await globeWithLevelZero();
+    globe.terrain.addRegion(EAST_SITE, { opacity: 0.4 });
+    load(east);
+    load(west);
+    expect(world.drawMaterial(east.placement!.draws[0]!)).not.toBe(
+      world.drawMaterial(west.placement!.draws[0]!),
+    );
+    engine.removeTileset(globe);
+  });
+
+  it("frees an unloaded tile's draw, which a tile loaded later takes unmasked", async () => {
+    const { engine, globe, west, east, load, mask } =
+      await globeWithLevelZero();
+    const site = globe.terrain.addRegion(EAST_SITE);
+    load(east);
+    expect(mask(east)).toBe(1);
+    const index = east.placement!.draws[0]!.index;
+    unload(globe, east);
+    expect(east.placement).toBeUndefined();
+    expect(globe.state.loaded.has(east)).toBe(false);
+    // No tile is left to mask: the region leaves, and nothing throws.
+    site.remove();
+    // The next tile takes the freed draw. Its record starts at no mask,
+    // not at the one the east tile left in it.
+    load(west);
+    expect(west.placement!.draws[0]!.index).toBe(index);
+    expect(mask(west)).toBe(0);
+    engine.removeTileset(globe);
+  });
+
+  it("leaves an unloaded tile alone as regions come and go, and masks it again when it reloads", async () => {
+    const { engine, globe, east, load, mask } = await globeWithLevelZero();
+    load(east);
+    unload(globe, east);
+    const site = globe.terrain.addRegion(EAST_SITE);
+    site.opacity = 0.5;
+    site.remove();
+    const again = globe.terrain.addRegion(EAST_SITE);
+    load(east);
+    expect(mask(east)).toBe(1);
+    again.remove();
+    engine.removeTileset(globe);
+  });
+});
+
+describe("regions' slots, reused, under loaded tiles", () => {
+  it("gives a freed slot to the next region, and a tile never keeps the old region's bit", async () => {
+    const { engine, globe, west, east, load, mask } =
+      await globeWithLevelZero();
+    load(east);
+    load(west);
+    const a = globe.terrain.addRegion(EAST_SITE); // slot 0
+    const b = globe.terrain.addRegion(WEST_SITE); // slot 1
+    expect(mask(east)).toBe(0b01);
+    expect(mask(west)).toBe(0b10);
+    a.remove();
+    expect(mask(east)).toBe(0);
+    expect(mask(west)).toBe(0b10);
+    // Slot 0 is free: the next region takes it, over the east tile again.
+    const c = globe.terrain.addRegion(EAST_SITE);
+    expect(mask(east)).toBe(0b01);
+    expect(mask(west)).toBe(0b10);
+    // The same slot, now over the west tile: the east tile lets go of it.
+    c.remove();
+    const d = globe.terrain.addRegion(WEST_SITE);
+    expect(mask(east)).toBe(0);
+    expect(mask(west)).toBe(0b11);
+    b.remove();
+    d.remove();
+    expect(mask(west)).toBe(0);
+    engine.removeTileset(globe);
+  });
+
+  it("frees the whole globe's slot above opacity 1 for another region, and takes one again below it", async () => {
+    const { engine, globe, west, east, load, mask } =
+      await globeWithLevelZero();
+    load(east);
+    load(west);
+    const all = globe.terrain.addRegion("everywhere", { opacity: 0.5 });
+    expect(mask(east)).toBe(0b1);
+    expect(mask(west)).toBe(0b1);
+    all.opacity = 1; // frees slot 0
+    expect(mask(east)).toBe(0);
+    const site = globe.terrain.addRegion(EAST_SITE, { opacity: 0.3 });
+    expect(mask(east)).toBe(0b1); // the freed slot
+    expect(mask(west)).toBe(0);
+    all.opacity = 0.5; // takes the next free slot, 1
+    expect(mask(east)).toBe(0b11);
+    expect(mask(west)).toBe(0b10);
+    site.remove();
+    expect(mask(east)).toBe(0b10);
+    all.remove();
+    expect(mask(east)).toBe(0);
+    expect(mask(west)).toBe(0);
     engine.removeTileset(globe);
   });
 });

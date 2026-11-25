@@ -2,7 +2,7 @@
 id: CS-443
 title: "Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error"
 kind: work
-state: in-progress
+state: done
 created: 2026-11-14
 project: CS-189
 claimed_by: orch-11-CS-443

@@ -2067,11 +2067,8 @@ real work. The wording and test-strength nits the reviews raised are left out.
   rule); a refetch per child after eviction, which bypasses the terrain
   request window; imagery slices sit outside the byte budget; the worker path
   of upsampling has not been run.
-- **Smaller engine items.** `Ellipsoid.cartesianToCartographic` loses about
-  0.3 micrometers of height near the equator. Tile load, unload and slot reuse
-  have no clip tests. A thrown server error does not reset the snap run. The
-  design globe shows a thin line where its item switches to opaque, and its
-  rigid normals stay as they are until the [geometry-through-placement-review.md](geometry-through-placement-review.md) review.
+- **Smaller engine items.** The design globe shows a thin line where its
+  item switches to opaque, and its rigid normals stay as they are until the [geometry-through-placement-review.md](geometry-through-placement-review.md) review.
 - **Content the engine doesn't load yet.** Implicit tiling, all of a tile's
   multiple contents, S2 volumes, metadata and glTF 1.0 content; point clouds
   and vector tiles (`pnts`, `vctr`, `geom`) wait for the vector renderer.
