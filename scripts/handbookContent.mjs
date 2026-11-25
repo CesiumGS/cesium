@@ -276,8 +276,8 @@ export const TAB_HEADERS = {
     files: ["tessellation.tsx"],
   },
   vector: {
-    status: "stub",
-    checked: "2026-11-22",
+    status: "sketch",
+    checked: "2026-11-24",
     pathsMoved: "2026-11-23",
     files: ["vector.tsx"],
   },

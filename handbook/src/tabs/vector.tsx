@@ -10,8 +10,9 @@ export function Vector() {
         <>
           So far this means live points: tracks, vehicles and symbols, styled
           and clamped on the GPU. A point isn't a JavaScript object on the hot
-          path, which is what lets the count reach millions. Polylines, polygons
-          and vector tiles are later work.
+          path, which is what lets the count reach millions. Lines, polygons,
+          labels and vector tiles are designed to draw on the same path, and
+          aren't built yet.
         </>
       }
     >
@@ -64,11 +65,47 @@ export function Vector() {
         />
       </Section>
 
+      <Section title="Lines, polygons and labels: the design">
+        <p>
+          One drawing path is designed for four kinds of mark: points, strokes,
+          fills and glyphs. Vector sources (GeoJSON, MVT, feature services), CAD
+          line and point styles, mesh and B-rep edges, and the engine&apos;s own
+          overlay lines all draw on it, so a line looks and costs the same
+          wherever it comes from. Each kind is culled on the GPU, styled by the
+          same style stage, expanded from its stored points in the vertex stage,
+          and antialiased by its coverage per pixel. Only points are built, and
+          not yet on this shared path.
+        </p>
+        <ul>
+          <li>
+            The first step will draw wide lines with joins and caps, filled
+            polygons with holes, and points, from vector features, with picks
+            that return the feature.
+          </li>
+          <li>
+            Lines and fills draped on terrain wait for the surface-projection
+            design to choose how draping works. Until then, lines and fills with
+            heights will draw at those heights. Ones meant for the terrain
+            won&apos;t be drawn, and the engine will say why.
+          </li>
+          <li>
+            Labels will be drawn here. Shaping their text, placing them and
+            hiding the ones that collide belong to the styling runtime: a shared
+            component, written in Rust and compiled to WebAssembly, that turns
+            any styling language into work a viewer runs. Its first pieces,
+            collision on the GPU each tick among them, are planned as part of
+            the vector work, and labels wait for them.
+          </li>
+        </ul>
+        <Written
+          from="the design note docs/design/vector-drawing.md and its plan"
+          on="2026-11-24"
+        />
+      </Section>
+
       <Section title="Still to write">
         <ul>
           <li>The style language, and how it relates to 3D Tiles styling.</li>
-          <li>Labels and decluttering, and picking per point.</li>
-          <li>The plan for polylines, polygons and vector tile content.</li>
           <li>A comparison against 1.x entities and billboard collections.</li>
         </ul>
       </Section>

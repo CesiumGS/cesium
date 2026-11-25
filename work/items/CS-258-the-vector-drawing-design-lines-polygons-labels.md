@@ -2,9 +2,10 @@
 id: CS-258
 title: "The vector drawing design: lines, polygons, labels and CAD styles on one path"
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-190
+claimed_by: orch-11-CS-258
 ---
 
 ## Done when
