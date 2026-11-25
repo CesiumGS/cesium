@@ -686,7 +686,7 @@
       "id": "milk-truck-fleet",
       "title": "100,000 instanced milk trucks",
       "skip": {
-        "uncapped-orbit": "With no frame cap, 2.0 queues about 600 ms of GPU time per frame on this scene, and a run lost the WebGPU device there. The GPU is shared with every other app on the machine; the display-paced orbit still measures it (CS-1173)."
+        "uncapped-orbit": "With no frame cap, 2.0 queues about 600 ms of GPU time per frame on this scene (measured on one Mac, run 2026-11-24T02-58-14-658Z-mac-apple), and a run lost the WebGPU device there. The GPU is shared with every other app on the machine; the display-paced orbit still measures it (CS-1173)."
       },
       "group": "C",
       "areas": ["instancing", "render"],

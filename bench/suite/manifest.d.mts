@@ -36,6 +36,11 @@ export function splitSkipped(
   scene: Scene | ExampleScene,
   scenarios: Array<{ id: string }>,
 ): { run: Array<{ id: string }>; skipped: SkippedScenario[] };
+export function scenarioPlan<T extends { id: string }>(
+  scene: Scene | ExampleScene,
+  scenarios: T[],
+  exampleScenario: T,
+): { run: T[]; skipped: SkippedScenario[] };
 export const ENGINE_FORMATS: Record<string, string[]>;
 export function unsupportedReason(
   catalog: Catalog,

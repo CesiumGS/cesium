@@ -219,6 +219,19 @@ export function splitSkipped(scene, scenarios) {
 export const isExampleScene = (scene) =>
   scene?.group === "D" && typeof scene.example === "string";
 
+/**
+ * What one scene runs, and what it skips, of the given scenarios (CS-1174).
+ * A gallery example (group D) runs only the example scenario and skips
+ * nothing; any other scene runs the scenarios it doesn't skip. The one
+ * place a run decides this: suite.mjs only calls it.
+ */
+export function scenarioPlan(scene, scenarios, exampleScenario) {
+  if (isExampleScene(scene)) {
+    return { run: [exampleScenario], skipped: [] };
+  }
+  return splitSkipped(scene, scenarios);
+}
+
 /** Every scene a run may name: the catalog's, then group D's. */
 export const allScenes = (catalog) => [
   ...catalog.scenes,
