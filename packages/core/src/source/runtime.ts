@@ -51,15 +51,20 @@
 import type { FetchProvider } from "../io/fetchProvider.ts";
 import { ContentName } from "../scene/identity.ts";
 import type { Job, Jobs, JobSpec } from "../io/Jobs.ts";
+import { inlet } from "../boundary/copyIn.ts";
+import type { Parameter } from "../boundary/schema.ts";
 import {
-  admit,
+  admitCopy,
+  admitRefused,
   invalidation,
+  type Admitted,
   type CheckedFeatures,
   type CheckedInvalidation,
   type CheckedSamples,
 } from "./admit.ts";
 import { BudgetArbiter, type BudgetOptions } from "./budget.ts";
 import { SourceContent } from "./content.ts";
+import { INLETS } from "./inlets.ts";
 import type { ChangeOp } from "./editing.ts";
 import {
   SourceKinds,
@@ -72,13 +77,16 @@ import type {
   AssetRef,
   AssetResolver,
   BudgetClient,
+  ContentKey,
   ContentSinks,
   ContentSource,
   SourceClock,
   SourceHost,
   SourceJobs,
+  RowSink,
   SourceJobSpec,
   SourceView,
+  Want,
 } from "./types.ts";
 
 /**
@@ -419,43 +427,71 @@ export class SourceRuntime {
     this.samplesHead = 0;
   }
 
+  /**
+   * What `opened`'s source gets. Every function on it is an inlet
+   * (`../boundary/`, CS-1188): each argument is copied in by its schema
+   * (`inlets.ts`) before the engine reads it, so the engine never reads a
+   * source's value but through the boundary. Two exceptions, other seams'
+   * own (CS-1189): `sinks.draws`, the streaming seam's `DrawSink`, and
+   * `fetch`, CS-809's `FetchProvider`.
+   */
   private host(opened: Opened, types: ReadonlySet<string>): SourceHost {
     const { pool, fetch, clock } = this.options;
+    const label = opened.content.label;
     const jobs: SourceJobs = {
-      submit<R, A = R>(spec: SourceJobSpec<R, A>): Job<A> {
-        if (opened.content.destroyed) {
-          throw new Error("SourceJobs.submit: the content is destroyed.");
-        }
-        if (!types.has(spec.type)) {
-          throw new Error(
-            `SourceJobs.submit: "${spec.type}" isn't one of ${opened.content.label}'s kind's decoders.`,
-          );
-        }
-        const job = pool.submit<R, A>(spec as JobSpec<R, A>);
-        opened.jobs.add(job);
-        job.promise.finally(() => opened.jobs.delete(job)).catch(() => {}); // the source's own promise reports its failure
-        return job;
-      },
+      submit: inlet(
+        INLETS.submit.name,
+        INLETS.submit.parameters,
+        <R, A>(spec: SourceJobSpec<R, A>): Job<A> => {
+          if (opened.content.destroyed) {
+            throw new Error("SourceJobs.submit: the content is destroyed.");
+          }
+          if (!types.has(spec.type)) {
+            throw new Error(
+              `SourceJobs.submit: a job's type isn't one of ${label}'s kind's decoders.`,
+            );
+          }
+          const job = pool.submit<R, A>(spec as JobSpec<R, A>);
+          opened.jobs.add(job);
+          job.promise.finally(() => opened.jobs.delete(job)).catch(() => {}); // the source's own promise reports its failure
+          return job;
+        },
+      ) as SourceJobs["submit"],
     };
     const client = opened.client;
     const budget: BudgetClient = {
-      want: (want) => client.want(want),
-      settle: (key, bytes) => {
-        client.settle(key, bytes);
-        this.options.wake?.(); // a slot freed: waiting wants may go
-      },
-      release: (key) => client.release(key),
+      want: inlet(INLETS.want.name, INLETS.want.parameters, (want: Want) =>
+        client.want(want),
+      ),
+      settle: inlet(
+        INLETS.settle.name,
+        INLETS.settle.parameters,
+        (key: ContentKey, bytes: number | undefined) => {
+          client.settle(key, bytes);
+          this.options.wake?.(); // a slot freed: waiting wants may go
+        },
+      ),
+      release: inlet(
+        INLETS.release.name,
+        INLETS.release.parameters,
+        (key: ContentKey) => client.release(key),
+      ),
       get resident() {
         return client.resident;
       },
     };
-    const rowSinks = opened.content.rows.sinks();
+    const rows = opened.content.rows.sinks();
     const sinks: ContentSinks = {
       draws: opened.content.drawSink,
-      images: rowSinks.images,
-      features: rowSinks.features,
-      points: rowSinks.points,
-      custom: (feature) => rowSinks.custom(feature),
+      images: rowSinkInlets(INLETS.imagesPut, rows.images),
+      features: rowSinkInlets(INLETS.featuresPut, rows.features),
+      points: rowSinkInlets(INLETS.pointsPut, rows.points),
+      custom: inlet(
+        INLETS.custom.name,
+        INLETS.custom.parameters,
+        (feature: string) =>
+          rowSinkInlets(INLETS.customPut, rows.custom(feature)),
+      ),
     };
     return {
       get fetch() {
@@ -467,16 +503,22 @@ export class SourceRuntime {
       get clock() {
         return clock(opened.content);
       },
-      changed: (change) => this.push(opened, change),
+      changed: inlet(
+        INLETS.changed.name,
+        INLETS.changed.parameters,
+        (change: Parameters<typeof admitCopy>[0]) =>
+          this.push(opened, admitCopy(change)),
+        (refusal) => this.push(opened, admitRefused(refusal)),
+      ),
     };
   }
 
   /**
-   * A source's push: admitted (`admit`), then queued for the apply phase,
+   * A source's push, admitted (`admit`), then queued for the apply phase,
    * and the engine wakes. A kind it doesn't know is ignored; a known kind
    * malformed in any way becomes an invalidation of everything, reported.
    */
-  private push(opened: Opened, pushed: unknown): void {
+  private push(opened: Opened, admitted: Admitted | undefined): void {
     if (this.destroyed || opened.content.destroyed) {
       return;
     }
@@ -487,7 +529,6 @@ export class SourceRuntime {
       );
       return;
     }
-    const admitted = admit(pushed);
     if (admitted === undefined) {
       return; // a kind it doesn't know: the union is open (CS-831's S5)
     }
@@ -836,6 +877,22 @@ export class SourceRuntime {
       console.error(message);
     }
   }
+}
+
+/**
+ * A row sink behind the boundary: `put` copies its batch in by `put`'s
+ * schema, and `remove` its key, before `sink` reads either.
+ */
+function rowSinkInlets<B>(
+  put: { readonly name: string; readonly parameters: readonly Parameter[] },
+  sink: RowSink<B>,
+): RowSink<B> {
+  return {
+    put: inlet(put.name, put.parameters, (batch: B) => sink.put(batch)),
+    remove: inlet(INLETS.remove.name, INLETS.remove.parameters, (key: string) =>
+      sink.remove(key),
+    ),
+  };
 }
 
 /**

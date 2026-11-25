@@ -71,9 +71,28 @@ import {
 import { ContentRows } from "../packages/core/src/source/sinks.ts";
 import type {
   SampleBatch as SampleBatchOf,
+  SourceCapabilities,
   SourceChange,
   SourceClock,
+  SourceHost,
 } from "../packages/core/src/source/types.ts";
+import {
+  BoundaryRefusal,
+  isInlet,
+  messagesOf,
+} from "../packages/core/src/boundary/copyIn.ts";
+import { INLETS, MAX_ROWS } from "../packages/core/src/source/inlets.ts";
+import {
+  canary as boundaryCanary,
+  leaked,
+  model,
+  random as boundaryRandom,
+  reads,
+  rereads,
+  scramble,
+  word as boundaryWord,
+  wrap,
+} from "./fixtures/boundary/generate.ts";
 import { HOSTILE_KEYS, HOSTILE_VALUES } from "./fixtures/sources/hostile.ts";
 import { ModelServer, ModelSource } from "./fixtures/sources/modelKind.ts";
 import { SUM, SampleSource } from "./fixtures/sources/sampleKind.ts";
@@ -519,7 +538,7 @@ describe("the budget arbiter", () => {
         cost: { bytes: 1 },
         origin,
       }),
-    ).toThrow(/benefit is NaN/);
+    ).toThrow(/benefit takes a finite number from 0/);
   });
 });
 
@@ -977,7 +996,7 @@ describe("CS-831's types: write capabilities and change sets", () => {
           ops: 1,
         },
       ),
-    ).toThrow(/more than its limit/);
+    ).toThrow(/more ops than its limit/);
     try {
       changeSetFromJson(
         wrap({
@@ -1238,11 +1257,13 @@ describe("the budget refuses what it can't read", () => {
     expect(c.resident).toBe(300);
     expect(arbiter.inFlight(origin)).toBe(0);
     expect(reports).toHaveLength(3);
-    expect(reports[0]).toMatch(
-      /settled a key at NaN bytes; it takes a finite number from 0/,
-    );
-    expect(reports[1]).toMatch(/settled a key at -500 bytes/);
-    expect(reports[2]).toMatch(/settled a key at Infinity bytes/);
+    // Fixed text: no size in it (CS-1188).
+    for (const report of reports) {
+      expect(report).toMatch(
+        /settled a key at a size that isn't a finite number from 0; counted at the bytes its want asked/,
+      );
+      expect(report).not.toMatch(/NaN|500|Infinity/);
+    }
     load("fine", 50); // loading goes on, within the budget
     expect(arbiter.resident).toBe(350);
     // A class that is an Object member, and a decode time it can't read.
@@ -1257,7 +1278,7 @@ describe("the budget refuses what it can't read", () => {
       });
     expect(ask({ class: "toString" })).toThrow(/a want's class is/);
     expect(ask({ cost: { bytes: 1, decodeMs: Number.NaN } })).toThrow(
-      /cost\.decodeMs is NaN/,
+      /cost\.decodeMs takes a finite number from 0/,
     );
   });
 
@@ -1467,7 +1488,7 @@ describe("what the sinks, the edit layer and the change sets refuse", () => {
       /holes start inside it/,
     );
     expect(() => features.put(lines([0, 4, 8], [[2]]))).toThrow(
-      /holes has 1 entries/,
+      /holes has one entry per feature/,
     );
     features.put(lines([0, 4, 8], [[2], []]));
   });
@@ -1503,7 +1524,7 @@ describe("what the sinks, the edit layer and the change sets refuse", () => {
     // Two ops that aren't even objects: the count is refused first.
     expect(() =>
       changeSetFromJson(wrap({ ...ok, ops: [1, 2] }), { ops: 1 }),
-    ).toThrow(/2 ops, more than its limit/);
+    ).toThrow(/change set: more ops than its limit/);
     expect(() =>
       changeSetFromJson(wrap(ok, { version: "1.0.0-secret-tag" })),
     ).toThrow(/version isn't one this reads/);
@@ -1522,7 +1543,7 @@ describe("what the sinks, the edit layer and the change sets refuse", () => {
       changeSetFromJson(wrap({ ...ok, meta: { author: "a", mood: "x" } })),
     ).toThrow(/its meta has a field it doesn't know/);
     expect(() => changeSetFromJson(wrap({ ...ok, meta: { time: 5 } }))).toThrow(
-      /meta's time is a string/,
+      /meta's fields are strings/,
     );
     expect(() =>
       changeSetFromJson(
@@ -1579,7 +1600,7 @@ describe("a want larger than the whole budget", () => {
       expect(arbiter.takeGrant(b).keys).toEqual([`extra-${tick}`]);
     }
     expect(reports).toEqual([
-      "BudgetClient.want: a source wants a key of 5000 bytes, more than the whole budget of 3000; refused.",
+      "BudgetClient.want: a source wants a key larger than the whole budget; refused.",
     ]);
     // Wanted again after a tick without it: news again.
     arbiter.arbitrate();
@@ -1850,7 +1871,7 @@ describe("the bounds turn what doesn't fit into an invalidation, and say what th
     expect(admitted.change).toMatchObject({ keys: ["t1"] });
   });
 
-  it("admits each field of a push from one read: getters that answer differently later, and later changes to the source's object, change nothing queued; each getter is read once (CS-1168 A)", () => {
+  it("admits each field of a push from one read: a getter is refused without being called, and later changes to the source's object change nothing queued (CS-1168 A, CS-1188)", () => {
     /** Reads per field, by its path. */
     const reads = new Map<string, number>();
     /** An object whose fields are getters: `first` on the first read, `later` after. */
@@ -1871,72 +1892,65 @@ describe("the bounds turn what doesn't fit into an invalidation, and say what th
       }
       return out as Record<string, unknown>;
     };
+    // Getters at the top and nested: each push refused, no getter called.
+    const fickles = [
+      fickle("invalidate", { kind: ["invalidate"], keys: [["t1"], "x"] }),
+      {
+        kind: "invalidate",
+        region: { region: fickle("region", { west: [0, "x"] }) },
+      },
+      {
+        kind: "features",
+        changes: fickle("changes", { id: ["cs-1", 5], source: ["s"] }),
+      },
+      {
+        kind: "samples",
+        samples: fickle("batch", { times: [Float64Array.of(1)] }),
+      },
+    ];
+    for (const push of fickles) {
+      const admitted = admit(push)!;
+      expect(admitted.refused?.message).toMatch(/is an accessor, not data\.$/);
+    }
+    expect([...reads]).toEqual([]);
     const keys = ["t1"];
     const region = {
-      region: fickle("region.region", {
-        west: [0, "x"],
-        south: [0, "x"],
-        east: [1, "x"],
-        north: [1, "x"],
-      }),
-      box: fickle("region.box", {
-        crs: ["EPSG:4978", 5],
-        min: [[0, 0, 0], "x"],
-        max: [[1, 1, 1], "x"],
-      }),
+      region: { west: 0, south: 0, east: 1, north: 1 },
+      box: { crs: "EPSG:4978", min: [0, 0, 0], max: [1, 1, 1] },
     };
-    const invalidate = admit(
-      fickle("invalidate", {
-        kind: ["invalidate"],
-        keys: [keys, "x"],
-        region: [region, "x"],
-        version: ["v1", 5],
-      }),
-    )!;
+    const invalidate = admit({
+      kind: "invalidate",
+      keys,
+      region,
+      version: "v1",
+    })!;
     const ops = [
-      fickle("op", {
-        op: ["update", "x"],
-        key: ["k1", 5],
-        patch: [{ properties: { n: 1 } }, "x"],
-      }),
-    ];
-    const changes = fickle("changes", {
-      id: ["cs-1", 5],
-      source: ["s", 5],
-      ops: [ops, "x"],
-    });
-    const features = admit(
-      fickle("features", { kind: ["features"], changes: [changes, "x"] }),
-    )!;
+      { op: "update", key: "k1", patch: { properties: { n: 1 } } },
+    ] as ChangeSet["ops"][number][];
+    const features = admit({
+      kind: "features",
+      changes: { id: "cs-1", source: "s", ops },
+    })!;
     const times = Float64Array.of(1, 2);
-    const samples = admit(
-      fickle("samples", {
-        kind: ["samples"],
-        samples: [
-          fickle("batch", {
-            times: [times, "x"],
-            names: [["a", "b"], "x"],
-            positions: [new Float64Array(6), "x"],
-            values: [{ speed: Float64Array.of(3, 4) }, "x"],
-          }),
-          "x",
-        ],
-      }),
-    )!;
-    // Each a checked change, not a refusal: the first read was well formed.
+    const samples = admit({
+      kind: "samples",
+      samples: {
+        times,
+        names: ["a", "b"],
+        positions: new Float64Array(6),
+        values: { speed: Float64Array.of(3, 4) },
+      },
+    })!;
     expect([invalidate, features, samples].map((a) => a.refused)).toEqual([
       undefined,
       undefined,
       undefined,
     ]);
-    // Every getter was read exactly once.
-    const twice = [...reads].filter(([, n]) => n !== 1);
-    expect(twice).toEqual([]);
-    expect(reads.size).toBe(25); // 11 in the invalidation, 8 in the change set, 6 in the samples
-    // Later reads, and changes to what the first reads gave, change nothing queued.
+    // Changes to the source's objects after the push change nothing queued.
     keys.push("t2");
     ops.push(ops[0]!);
     times[0] = 99;
+    region.region.west = 5;
     expect(invalidate.change).toMatchObject({
       keys: ["t1"],
       version: "v1",
@@ -3458,95 +3472,184 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
     return out;
   }
 
-  it("T1, return to baseline: after any sequence over fresh keys, the budget included, undoing what the host and the source own leaves the seam's reachable tables as they were, and no canary anywhere in the heap", async () => {
+  /** Steps in T1's round; its last round runs four times as many. */
+  const T1_STEPS = 1500;
+  /**
+   * How far T1's retained data may move from its baseline: measured at
+   * about 11 KiB after the 4N round, with array buffers' slabs adding up
+   * to 72 KiB at times; a table that keeps one fresh 64-character key per
+   * want (about 150 bytes, some 2000 wants in the 4N round) passes it
+   * several times over.
+   */
+  const T1_BOUND = 128 * 1024;
+
+  it("T1, return to baseline: rounds of puts, pushes, edits, labels, wants and forged inputs over fresh keys, each undone, leave the seam's reachable tables as they were, and the retained heap within a fixed bound of its baseline after a round of N steps and after one of 4N (a heap-growth oracle, CS-1188)", async () => {
     // What it covers: the reflective walk counts the entries of every Map,
     // Set and array reachable from the content, the runtime and the
-    // identity table, by path, and reads their strings; it can't see `#`
-    // fields, closures or module state. So after a full collection a heap
-    // snapshot is searched for every canary: anything the engine keeps
-    // anywhere. The sequence runs in its own function, so no frame of the
-    // test's holds a canary, and the test keeps only their suffixes.
+    // identity table, by path; it can't see `#` fields, closures or module
+    // state. The heap can: after full collections, what any of them keeps
+    // shows as retained bytes, whatever a string's layout in V8, so a
+    // table that grows with the keys a round used grows four times as much
+    // in the 4N round. Bytes, not canaries: a search for text misses a
+    // string kept in pieces (CS-847's review 9).
     const engine = await fakeEngine();
     try {
-      const { prefix, suffixes } = await t1Sequence(engine);
-      const t0 = performance.now();
-      const held = await heldInHeap(prefix);
-      const ms = performance.now() - t0;
-      expect.soft(held, "canaries the heap holds").toEqual([]);
-      expect(suffixes.size).toBeGreaterThan(300);
-      expect(ms, "the heap search's time").toBeLessThan(30_000);
+      const rig = await t1Rig(engine);
+      const held = retainedData;
+      // Warm: compiled code, V8's feedback and caches, the walk's baseline.
+      rig.round(T1_STEPS, 1101);
+      rig.round(4 * T1_STEPS, 1102);
+      const base = await held();
+      const fresh = rig.round(T1_STEPS, 1103);
+      const afterN = await held();
+      const fresh4 = rig.round(4 * T1_STEPS, 1104);
+      const after4N = await held();
+      expect(fresh).toBeGreaterThan(T1_STEPS);
+      expect(fresh4).toBeGreaterThan(4 * T1_STEPS);
+      const growth = { afterN: afterN - base, after4N: after4N - base };
+      expect(growth.afterN, JSON.stringify(growth)).toBeLessThan(T1_BOUND);
+      expect(growth.after4N, JSON.stringify(growth)).toBeLessThan(T1_BOUND);
     } finally {
       engine.destroy();
     }
   });
 
   /**
-   * T1's sequence, over `engine`: returns the canaries' prefix and suffixes
-   * only, after checking the walk returned to its baseline.
+   * Bytes of JavaScript data the heap retains, after full collections, and
+   * array buffers': the self sizes of a heap snapshot's objects, arrays,
+   * strings, closures and numbers. V8's own nodes (compiled code, shapes,
+   * its system lists) are left out: they grow with what a long round
+   * optimizes, and are no table of the engine's.
    */
-  async function t1Sequence(
-    engine: Engine,
-  ): Promise<{ prefix: string; suffixes: Set<string> }> {
-    {
-      const world = engine.createWorld();
-      engine.sources.registerKind({ id: "sample", module: SAMPLE });
-      const jobs = engine.scene.workers.jobs;
-      jobs.phased = true; // pushes wait for the apply phase, so a queue can overflow
-      const content = await engine.open(
-        {
-          url: "https://data.test/base.sample",
-          options: { keys: [], writes: false },
-        },
-        { id: "base" },
-      );
-      world.add(content);
-      const settle = () => {
-        for (let i = 0; i < 3; i++) {
-          jobs.apply(Infinity);
-          engine.sources.tick();
-        }
-        jobs.apply(Infinity);
-      };
-      settle();
-      const source = sourceOf(content);
-      const { sinks } = source.host;
-      sinks.custom("test:splats"); // its one render feature, made once
-      const mesh = sinks.draws.addMesh(createBox());
-      const stop = new Set<unknown>([
-        engine,
-        world,
-        source,
-        engine.scene.workers,
-        (world.identities as unknown as { world: unknown }).world,
-      ]);
-      const roots = {
-        content,
-        runtime: engine.sources,
-        identity: world.identities,
-      };
-      const before = reach(roots, stop);
+  async function retainedData(): Promise<number> {
+    v8.setFlagsFromString("--expose-gc");
+    const gc = vm.runInNewContext("gc") as () => void;
+    for (let i = 0; i < 4; i++) {
+      gc();
+    }
+    // Before the snapshot, whose own chunks are array buffers too.
+    const buffers = process.memoryUsage().arrayBuffers;
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of v8.getHeapSnapshot()) {
+      chunks.push(chunk as Uint8Array);
+    }
+    const snapshot = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+      snapshot: { meta: { node_fields: string[]; node_types: [string[]] } };
+      nodes: number[];
+      strings: string[];
+    };
+    const fields = snapshot.snapshot.meta.node_fields;
+    const types = snapshot.snapshot.meta.node_types[0];
+    const [type, name, size] = ["type", "name", "self_size"].map((f) =>
+      fields.indexOf(f),
+    ) as [number, number, number];
+    const data = new Set([
+      "object",
+      "array",
+      "string",
+      "concatenated string",
+      "sliced string",
+      "closure",
+      "number",
+      "bigint",
+      "regexp",
+    ]);
+    let bytes = 0;
+    for (let i = 0; i < snapshot.nodes.length; i += fields.length) {
+      if (
+        data.has(types[snapshot.nodes[i + type]!]!) &&
+        !snapshot.strings[snapshot.nodes[i + name]!]!.startsWith("system /")
+      ) {
+        bytes += snapshot.nodes[i + size]!;
+      }
+    }
+    return bytes + buffers;
+  }
 
-      const r = random(1101);
+  /**
+   * T1's rig over `engine`: one content, placed; `round(steps, seed)` runs
+   * a seeded sequence over fresh keys, forged inputs among them, then undoes
+   * what the host and the source own, checks the walk returned to where it
+   * was, and returns how many fresh keys it made. Nothing of a round is
+   * kept outside the engine once it returns.
+   */
+  async function t1Rig(
+    engine: Engine,
+  ): Promise<{ round(steps: number, seed: number): number }> {
+    const world = engine.createWorld();
+    engine.sources.registerKind({ id: "sample", module: SAMPLE });
+    const jobs = engine.scene.workers.jobs;
+    jobs.phased = true; // pushes wait for the apply phase, so a queue can overflow
+    const content = await engine.open(
+      {
+        url: "https://data.test/base.sample",
+        options: { keys: [], writes: false },
+      },
+      { id: "base" },
+    );
+    world.add(content);
+    const settle = () => {
+      for (let i = 0; i < 3; i++) {
+        jobs.apply(Infinity);
+        engine.sources.tick();
+      }
+      jobs.apply(Infinity);
+    };
+    settle();
+    const source = sourceOf(content);
+    const { sinks, budget } = source.host;
+    sinks.custom("test:splats"); // its one render feature, made once
+    const mesh = sinks.draws.addMesh(createBox());
+    const stop = new Set<unknown>([
+      engine,
+      world,
+      source,
+      engine.scene.workers,
+      (world.identities as unknown as { world: unknown }).world,
+    ]);
+    const roots = {
+      content,
+      runtime: engine.sources,
+      identity: world.identities,
+    };
+    // Assembled here, so no source text holds it whole.
+    const prefix = ["Qk", "9v", "Zx"].join("");
+    /** Forged and hostile inputs: each refused, and none may leave anything behind. */
+    const forgedLength = () => {
+      const f = Object.create(Float64Array.prototype) as object;
+      Object.defineProperty(f, "length", { value: 2 ** 30 });
+      return f as Float64Array;
+    };
+    const sparse = () => {
+      const keys: string[] = [];
+      keys.length = 2 ** 30;
+      return keys;
+    };
+    const getter = (value: unknown) =>
+      Object.defineProperty({}, "kind", { enumerable: true, get: () => value });
+
+    const round = (steps: number, seed: number): number => {
+      const before = reach(roots, stop);
+      const r = random(seed);
       let fresh = 0;
-      // Assembled here, so no source text holds it whole.
-      const prefix = ["Qk", "9v", "Zx"].join("");
-      const suffixes = new Set<string>();
-      const canary = () => {
-        const suffix = `${word(r, 10)}${fresh++}`;
-        suffixes.add(suffix);
-        return `${prefix}${suffix}`;
-      };
-      const key = () => (r() < 0.2 ? canary() : `f${fresh++}`);
+      /** A fresh 64-character key, flat (one string, not a cons of two). */
+      const key = () =>
+        [
+          r() < 0.2 ? prefix : "f",
+          word(r, 52),
+          String(fresh++).padStart(8, "0"),
+        ]
+          .join("")
+          .slice(0, 64);
       const batches: string[] = [];
       const resident: string[] = [];
       const draws: DrawHandle[] = [];
       const labeled = new Set<string>();
       const wanted = new Set<string>();
-      const { budget } = source.host;
       const push = (ops: ChangeSet["ops"], step: number) =>
         source.push({
           kind: "features",
-          changes: { id: `cs-${step}`, source: content.source, ops },
+          changes: { id: `cs-${seed}-${step}`, source: content.source, ops },
         });
       const op = (step: number): ChangeSet["ops"][number] => {
         const k = r() < 0.5 && resident.length > 0 ? pick(r, resident) : key();
@@ -3557,9 +3660,51 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
             ? { op: kind, key: k, patch: { properties: { speed: step } } }
             : { op: kind, key: k };
       };
-      for (let step = 0; step < 2500; step++) {
+      const forged: (() => unknown)[] = [
+        () =>
+          sinks.points.put({
+            key: key(),
+            crs: "EPSG:4978",
+            count: 1,
+            positions: forgedLength(),
+          }),
+        () =>
+          sinks.features.put({
+            key: key(),
+            geometry: "point",
+            crs: "EPSG:4978",
+            count: 1,
+            positions: new Float64Array(3),
+            names: sparse(),
+          }),
+        () =>
+          sinks
+            .custom("test:splats")
+            .put({ key: key(), count: 1 << 22, columns: {} }),
+        () => source.push({ kind: "invalidate", keys: sparse() }),
+        () => source.push(getter("invalidate") as never),
+        () =>
+          source.push({
+            kind: "samples",
+            samples: { times: forgedLength(), names: [key()] },
+          }),
+        () =>
+          budget.want({
+            key: key(),
+            class: "now",
+            benefit: 1,
+            cost: getter(5) as never,
+            origin: "https://data.test",
+          }),
+        () =>
+          source.host.jobs.submit({
+            type: SUM,
+            payload: { values: forgedLength() },
+          }),
+      ];
+      for (let step = 0; step < steps; step++) {
         const roll = r();
-        if (roll < 0.2) {
+        if (roll < 0.18) {
           const count = 1 + Math.floor(r() * 3);
           const names = Array.from({ length: count }, () =>
             r() < 0.3 && resident.length > 0 ? pick(r, resident) : key(),
@@ -3575,9 +3720,9 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
           });
           batches.push(batch);
           resident.push(...names);
-        } else if (roll < 0.27 && batches.length > 0) {
+        } else if (roll < 0.25 && batches.length > 0) {
           sinks.points.remove(pick(r, batches));
-        } else if (roll < 0.35) {
+        } else if (roll < 0.33) {
           if (r() < 0.5 && draws.length > 0) {
             sinks.draws.removeDraw(draws.splice(r() * draws.length, 1)[0]!);
           } else {
@@ -3589,7 +3734,7 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
               }),
             );
           }
-        } else if (roll < 0.48) {
+        } else if (roll < 0.45) {
           const k =
             r() < 0.5 && resident.length > 0 ? pick(r, resident) : key();
           const edit = r();
@@ -3602,27 +3747,32 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
           } else {
             content.edits.clear(k);
           }
-        } else if (roll < 0.54) {
+        } else if (roll < 0.5) {
           const k =
             r() < 0.5 && resident.length > 0 ? pick(r, resident) : key();
           content.setLabels(k, "kind", [pick(r, ["a", "b", "c"])]);
           labeled.add(k);
-        } else if (roll < 0.88) {
+        } else if (roll < 0.78) {
           push(
             Array.from({ length: 1 + Math.floor(r() * 3) }, () => op(step)),
             step,
           );
-        } else if (roll < 0.94) {
+        } else if (roll < 0.83) {
           source.push(
             r() < 0.7 && batches.length > 0
               ? { kind: "invalidate", keys: [pick(r, batches)] }
               : { kind: "invalidate" },
           );
-        } else if (r() < 0.5) {
+        } else if (roll < 0.9) {
+          try {
+            pick(r, forged)();
+          } catch {
+            // Refused: thrown to the source, which drops it.
+          }
+        } else if (r() < 0.6) {
           // The budget: wants by fresh keys, granted and settled by the
-          // source, and some released.
-          // A release doesn't withdraw a want not yet granted, so the undo
-          // below releases every key ever wanted.
+          // source, and some released. A release doesn't withdraw a want
+          // not yet granted, so the undo releases every key ever wanted.
           if (r() < 0.3 && wanted.size > 0) {
             budget.release(pick(r, [...wanted]));
           } else {
@@ -3637,14 +3787,27 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
             wanted.add(k);
           }
         } else {
-          // Reads: a cache of keys would show up in the walk.
+          // Reads: a cache of keys would show up in the walk and the heap.
           const k =
             r() < 0.5 && resident.length > 0 ? pick(r, resident) : key();
           content.keyOf(content.featureId(k));
           content.feature(content.featureId(k));
           Array.from(content.features());
         }
-        if (step === 1200) {
+        if (r() < 0.3) {
+          // A want of a fresh key every few steps: a table of the budget's
+          // that kept keys would grow with the round.
+          const k = key();
+          budget.want({
+            key: k,
+            class: "prefetch",
+            benefit: r(),
+            cost: { bytes: 1 },
+            origin: "https://data.test",
+          });
+          wanted.add(k);
+        }
+        if (step === Math.floor(steps / 2)) {
           // An overflow: more than the queue's bound between ticks.
           for (let i = 0; i <= MAX_QUEUED_CHANGES + 5; i++) {
             push([op(step)], step * 100_000 + i);
@@ -3655,7 +3818,7 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
         }
       }
       // Undo what the host and the source own: every batch and draw, every
-      // edit and label; then the queue drains.
+      // edit and label, every want; then the queue drains.
       settle();
       for (const batch of batches) {
         sinks.points.remove(batch);
@@ -3671,46 +3834,15 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
         budget.release(k);
       }
       settle();
+      source.ticks.length = 0;
       const after = reach(roots, stop);
       expect.soft(grown(before.sizes, after.sizes)).toEqual([]);
       expect
         .soft([...after.strings].filter((s) => s.includes(prefix)))
         .toEqual([]);
-      expect(fresh).toBeGreaterThan(2000);
-      // The test's own references go: what it and its fixture recorded.
-      batches.length = 0;
-      resident.length = 0;
-      draws.length = 0;
-      labeled.clear();
-      wanted.clear();
-      source.ticks.length = 0;
-      return { prefix, suffixes };
-    }
-  }
-
-  /**
-   * Strings in a heap snapshot, taken after a full collection, that hold
-   * `prefix` and a canary's suffix: what anything in the process keeps,
-   * private fields, closures and module state included.
-   */
-  async function heldInHeap(prefix: string): Promise<string[]> {
-    v8.setFlagsFromString("--expose-gc");
-    const gc = vm.runInNewContext("gc") as () => void;
-    for (let i = 0; i < 3; i++) {
-      gc();
-    }
-    const pattern = new RegExp(`${prefix}[A-Za-z0-9]+`, "g");
-    const found = new Set<string>();
-    const decoder = new TextDecoder();
-    let tail = "";
-    for await (const chunk of v8.getHeapSnapshot()) {
-      const text = tail + decoder.decode(chunk as Uint8Array, { stream: true });
-      for (const match of text.matchAll(pattern)) {
-        found.add(match[0].slice(0, 40));
-      }
-      tail = text.slice(-64);
-    }
-    return [...found];
+      return fresh;
+    };
+    return { round };
   }
 
   it("T2, convergence against a model: after any commits pushed as change sets, with or without invalidations, overflowing or malformed, and pushes of every kind with a field from the hostile pool, every resident tile shows the model", async () => {
@@ -4975,5 +5107,597 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
       expect(id).not.toBe(0n);
     }
     expect(made.length).toBeGreaterThan(1000);
+  });
+});
+
+describe("the trust boundary at every inlet (CS-1188, docs/design/trust-boundary.md)", () => {
+  /** Bytes the heap and array buffers hold now, after full collections. */
+  function heldBytes(): number {
+    v8.setFlagsFromString("--expose-gc");
+    const gc = vm.runInNewContext("gc") as () => void;
+    gc();
+    gc();
+    return (
+      v8.getHeapStatistics().used_heap_size + process.memoryUsage().arrayBuffers
+    );
+  }
+
+  /**
+   * Every function a host hands its source, by path, found by walking it
+   * (a new one can't hide), with a custom sink's too. Its two named
+   * exceptions, other seams' inlets (CS-1189), are left out: `sinks.draws`
+   * and `fetch`.
+   */
+  function hostFunctions(host: SourceHost): [string, unknown][] {
+    const out: [string, unknown][] = [];
+    const walk = (value: object, path: string) => {
+      for (const key of Reflect.ownKeys(value)) {
+        const where = path ? `${path}.${String(key)}` : String(key);
+        if (where === "sinks.draws" || where === "fetch") {
+          continue;
+        }
+        const d = Object.getOwnPropertyDescriptor(value, key)!;
+        if (!("value" in d)) {
+          continue; // a getter: an outlet (fetch, clock, resident)
+        }
+        if (typeof d.value === "function") {
+          out.push([where, d.value]);
+        } else if (typeof d.value === "object" && d.value !== null) {
+          walk(d.value as object, where);
+        }
+      }
+    };
+    walk(host, "");
+    walk(host.sinks.custom("test:splats"), "sinks.custom()");
+    return out;
+  }
+
+  it("every function a SourceHost hands its source is an inlet, but the two named exceptions", async () => {
+    const { rt } = runtime();
+    const content = await rt.open({ url: "https://data.test/inlets.sample" });
+    const found = hostFunctions(sourceOf(content).host);
+    expect(found.map(([path]) => path).sort()).toEqual([
+      "budget.release",
+      "budget.settle",
+      "budget.want",
+      "changed",
+      "jobs.submit",
+      "sinks.custom",
+      "sinks.custom().put",
+      "sinks.custom().remove",
+      "sinks.features.put",
+      "sinks.features.remove",
+      "sinks.images.put",
+      "sinks.images.remove",
+      "sinks.points.put",
+      "sinks.points.remove",
+    ]);
+    expect(
+      found.filter(([, fn]) => !isInlet(fn)).map(([path]) => path),
+    ).toEqual([]);
+  });
+
+  it("I1 through every inlet: a source's values, wrapped in counting proxies revoked when each call returns, are read once and never after while the engine runs until its queues are empty, and what it holds is the snapshot", async () => {
+    const made = { calls: 0 };
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = boundaryRandom(seed * 7_919);
+      const { rt, jobs, place } = runtime({ phased: true });
+      const log = reads();
+      const targets: object[] = [];
+      const wrapIn = <T>(value: T): T => {
+        const w = wrap(value, log);
+        targets.push(...w.targets);
+        made.calls++;
+        return w.wrapped as T;
+      };
+      let declared: unknown;
+      SampleSource.capabilitiesOf = (capabilities) => {
+        declared = model(capabilities);
+        return wrapIn(capabilities);
+      };
+      let content: SourceContent;
+      try {
+        content = await rt.open({ url: `https://data.test/i1-${seed}.sample` });
+      } finally {
+        SampleSource.capabilitiesOf = undefined;
+      }
+      place(content);
+      const { host } = sourceOf(content);
+      const n = 1 + Math.floor(r() * 4);
+      const named = (prefix: string) =>
+        Array.from(
+          { length: n },
+          (_, i) => `${prefix}${i}-${boundaryWord(r, 5)}`,
+        );
+      const featureNames = named("f");
+      const batches = {
+        points: {
+          key: "i1-p",
+          crs: "EPSG:4978",
+          count: n,
+          positions: Float64Array.from({ length: 3 * n }, () => r()),
+          names: named("p"),
+          properties: {
+            speed: Float64Array.from({ length: n }, () => r()),
+            label: Array.from({ length: n }, () => boundaryWord(r, 3)),
+          },
+          credits: [{ html: boundaryWord(r, 6) }],
+        },
+        custom: {
+          key: "i1-c",
+          count: n,
+          columns: { scale: Float32Array.from({ length: n }, () => r()) },
+          names: named("c"),
+        },
+        image: {
+          key: "i1-i",
+          footprint: { scheme: "wgs84", level: 1, x: 0, y: 0 },
+          width: 2,
+          height: 2,
+          pixels: {
+            format: "rgba8" as const,
+            data: Uint8Array.from({ length: 16 }, () => r() * 255),
+          },
+        },
+      };
+      const models = {
+        points: model(batches.points),
+        custom: model(batches.custom),
+        image: model(batches.image),
+      };
+      host.sinks.features.put(
+        wrapIn({
+          key: "i1-f",
+          geometry: "point" as const,
+          crs: "EPSG:4978",
+          count: n,
+          positions: new Float64Array(3 * n),
+          names: featureNames,
+          properties: { speed: new Float64Array(n) },
+        }),
+      );
+      host.sinks.points.put(wrapIn(batches.points));
+      host.sinks.custom("test:splats").put(wrapIn(batches.custom));
+      host.sinks.images.put(wrapIn(batches.image));
+      host.budget.want(
+        wrapIn({
+          key: "i1-w",
+          class: "now" as const,
+          benefit: r(),
+          cost: { bytes: 10, decodeMs: 1 },
+          origin: "https://data.test",
+        }),
+      );
+      host.jobs.submit(
+        wrapIn({
+          type: SUM,
+          payload: { values: Float64Array.of(1, 2), nested: { a: [1, "b"] } },
+          priority: 1,
+        }),
+      );
+      host.changed(
+        wrapIn({
+          kind: "invalidate" as const,
+          keys: ["i1-gone"],
+          region: { region: { west: 0, south: 0, east: 1, north: 1 } },
+        }),
+      );
+      host.changed(
+        wrapIn({
+          kind: "features" as const,
+          changes: {
+            id: `cs-${seed}`,
+            source: content.source,
+            ops: [
+              {
+                op: "update" as const,
+                key: featureNames[0]!,
+                patch: { properties: { speed: 5 } },
+              },
+              { op: "delete" as const, key: featureNames[n - 1]! },
+            ],
+          },
+        }),
+      );
+      host.changed(
+        wrapIn({
+          kind: "samples" as const,
+          samples: {
+            times: Float64Array.of(0),
+            names: [featureNames[0]!],
+            positions: new Float64Array(3),
+          },
+        }),
+      );
+      // Every call has returned: any read from now on is late.
+      log.revoked = true;
+      scramble(targets);
+      for (let i = 0; i < 4; i++) {
+        jobs.apply(Infinity);
+        rt.tick();
+      }
+      Array.from(content.features());
+      content.feature(content.featureId(featureNames[0]!));
+      const where = `seed ${seed}`;
+      expect(log.late, where).toEqual([]);
+      expect(rereads(log), where).toEqual([]);
+      expect(model(content.capabilities), where).toEqual(declared);
+      expect(model(content.rows.points.get("i1-p")!.batch), where).toEqual(
+        models.points,
+      );
+      expect(
+        model(content.rows.custom.get("test:splats")!.get("i1-c")!.batch),
+        where,
+      ).toEqual(models.custom);
+      expect(model(content.rows.images.get("i1-i")), where).toEqual(
+        models.image,
+      );
+      content.destroy();
+    }
+    expect(made.calls).toBe(12 * 10); // capabilities, four sinks, a want, a job, three pushes
+  });
+
+  it("I2 through the sinks, the pushes and the jobs: a count no array backs, or a forged length, is refused before any allocation sized by it", async () => {
+    const { rt, jobs, place, reports } = runtime({ phased: true });
+    const content = await rt.open({ url: "https://data.test/i2.sample" });
+    place(content);
+    const { host } = sourceOf(content);
+    const forged = () => {
+      const f = Object.create(Float64Array.prototype) as object;
+      Object.defineProperty(f, "length", { value: 2 ** 30 });
+      return f as Float64Array;
+    };
+    const sparse = () => {
+      const keys: string[] = [];
+      keys.length = 2 ** 30;
+      return keys;
+    };
+    // One 32 MiB column aliased 4096 times: 128 GiB to copy, refused at
+    // the batch's byte budget before any copy (CS-1188's fix round 1).
+    const column = new Float64Array(MAX_ROWS);
+    const aliased = Object.fromEntries(
+      Array.from({ length: 4096 }, (_, i) => [`c${i}`, column]),
+    );
+    const start = heldBytes();
+    const custom = host.sinks.custom("test:splats");
+    const t0 = performance.now();
+    expect(() =>
+      custom.put({ key: "i2", count: MAX_ROWS, columns: aliased }),
+    ).toThrow("CustomSink.put: batch.columns[*] is longer than its bound.");
+    expect(performance.now() - t0).toBeLessThan(1000);
+    // MAX_ROWS rows' feature IDs would take 32 MiB.
+    expect(() =>
+      custom.put({ key: "i2", count: MAX_ROWS, columns: {} }),
+    ).toThrow(/backed by a column or by its names/);
+    expect(() =>
+      custom.put({
+        key: "i2",
+        count: MAX_ROWS,
+        columns: { scale: Float32Array.of(1) },
+      }),
+    ).toThrow(/a column's rows don't agree with its count/);
+    expect(() =>
+      host.sinks.points.put({
+        key: "i2",
+        crs: "EPSG:4978",
+        count: MAX_ROWS,
+        positions: Float64Array.of(0, 0, 0),
+      }),
+    ).toThrow(/positions are float64 x, y, z triples/);
+    expect(() =>
+      host.sinks.points.put({
+        key: "i2",
+        crs: "EPSG:4978",
+        count: 2 ** 40,
+        positions: Float64Array.of(0, 0, 0),
+      }),
+    ).toThrow("PointSink.put: batch.count is out of range.");
+    expect(() =>
+      host.sinks.points.put({
+        key: "i2",
+        crs: "EPSG:4978",
+        count: 1,
+        positions: forged(),
+      }),
+    ).toThrow("PointSink.put: batch.positions has the wrong type.");
+    expect(() =>
+      host.sinks.features.put({
+        key: "i2",
+        geometry: "point",
+        crs: "EPSG:4978",
+        count: 1,
+        positions: new Float64Array(3),
+        names: sparse(),
+      }),
+    ).toThrow("FeatureSink.put: batch.names is longer than its bound.");
+    expect(() =>
+      host.jobs.submit({ type: SUM, payload: { values: forged() } }),
+    ).toThrow(BoundaryRefusal);
+    host.changed({ kind: "invalidate", keys: sparse() });
+    host.changed({
+      kind: "samples",
+      samples: { times: forged(), names: sparse() },
+    });
+    for (let i = 0; i < 3; i++) {
+      jobs.apply(Infinity);
+      rt.tick();
+    }
+    expect(reports.filter((m) => /is refused/.test(m))).toHaveLength(2);
+    expect(content.rows.custom.get("test:splats")?.has("i2") ?? false).toBe(
+      false,
+    );
+    expect(heldBytes() - start).toBeLessThan(8 * 1024 * 1024);
+  });
+
+  it("I3 through every inlet: canaries in strings, keys, symbols, functions, thrown messages and traps reach no error's message, cause or stack, no report and no console line, not even in pieces; every boundary refusal is one of its inlet's closed set", async () => {
+    const { rt, jobs, place, reports, notices } = runtime({ phased: true });
+    const r = boundaryRandom(1_188);
+    const canaries = new Set<string>();
+    const bird = () => {
+      const c = boundaryCanary(r);
+      canaries.add(c);
+      return c;
+    };
+    const texts: string[] = [];
+    const console_ = (["error", "warn", "log", "info", "debug"] as const).map(
+      (method) =>
+        vi
+          .spyOn(console, method)
+          .mockImplementation(
+            (...args: unknown[]) => void texts.push(args.map(String).join(" ")),
+          ),
+    );
+    /** A thrown value's every text: message, stack and cause, all the way down. */
+    const textsOf = (error: unknown): string[] => {
+      const out: string[] = [];
+      for (let e = error, depth = 0; e !== undefined && depth < 8; depth++) {
+        if (e instanceof Error) {
+          out.push(e.message, e.stack ?? "");
+          e = e.cause;
+        } else {
+          out.push(String(e));
+          e = undefined;
+        }
+      }
+      return out;
+    };
+    const closed = new Map<string, Set<string>>(
+      Object.values(INLETS).map(({ name, parameters }) => [
+        name,
+        messagesOf(name, parameters),
+      ]),
+    );
+    const outside: string[] = [];
+    const attempt = (run: () => unknown) => {
+      try {
+        run();
+      } catch (error) {
+        texts.push(...textsOf(error));
+        if (error instanceof BoundaryRefusal) {
+          if (!closed.get(error.inlet)?.has(error.message)) {
+            outside.push(error.message);
+          }
+        }
+      }
+    };
+    const thrower = (c: string) => {
+      const t = () => {
+        throw new Error(c);
+      };
+      return new Proxy({}, { ownKeys: t, getOwnPropertyDescriptor: t, get: t });
+    };
+    const getter = (c: string) =>
+      Object.defineProperty({}, "key", {
+        enumerable: true,
+        get: () => {
+          throw new Error(c);
+        },
+      });
+    const fn = (c: string) => new Function(`return "${c}";`);
+    const subclassNamed = (c: string) =>
+      ({ [c]: class extends Float64Array {} })[c]!;
+    const valid = (key: string) => ({
+      key,
+      crs: "EPSG:4978",
+      count: 1,
+      positions: new Float64Array(3),
+    });
+    // Capabilities at open: an unknown field, and a polling interval under a second.
+    for (const hostile of [
+      (c: SourceCapabilities) => ({ ...c, [bird()]: bird() }),
+      (c: SourceCapabilities) => ({ ...c, outputs: [bird(), 5] }),
+      (c: SourceCapabilities) => ({ ...c, polls: { intervalSeconds: 0.25 } }),
+      () => thrower(bird()),
+    ]) {
+      SampleSource.capabilitiesOf = hostile as (
+        c: SourceCapabilities,
+      ) => SourceCapabilities;
+      try {
+        await rt.open({ url: "https://data.test/i3-refused.sample" });
+      } catch (error) {
+        texts.push(...textsOf(error));
+      } finally {
+        SampleSource.capabilitiesOf = undefined;
+      }
+    }
+    const content = await rt.open({ url: "https://data.test/i3.sample" });
+    place(content);
+    const { host } = sourceOf(content);
+    const sinks = [host.sinks.points, host.sinks.features] as const;
+    for (let round = 0; round < 3; round++) {
+      for (const sink of sinks) {
+        attempt(() => sink.put({ ...valid("i3"), [bird()]: bird() } as never));
+        attempt(() =>
+          sink.put({ ...valid("i3"), [Symbol(bird())]: 1 } as never),
+        );
+        attempt(() =>
+          sink.put({ ...valid(bird()), crs: Symbol(bird()) } as never),
+        );
+        attempt(() =>
+          sink.put({
+            ...valid("i3"),
+            properties: { [bird()]: Float64Array.of(1, 2, 3) },
+          } as never),
+        );
+        attempt(() =>
+          sink.put({ ...valid("i3"), names: [bird(), bird()] } as never),
+        );
+        attempt(() =>
+          sink.put({
+            ...valid("i3"),
+            positions: new (subclassNamed(bird()))(2),
+          } as never),
+        );
+        attempt(() => sink.put(getter(bird()) as never));
+        attempt(() => sink.put(thrower(bird()) as never));
+        attempt(() =>
+          sink.put({
+            ...valid("i3"),
+            credits: [{ html: fn(bird()) }],
+          } as never),
+        );
+        attempt(() => sink.remove({ toString: () => bird() } as never));
+      }
+      attempt(() =>
+        host.sinks.custom("test:splats").put({
+          key: bird(),
+          count: 1,
+          columns: { [bird()]: [bird(), bird()] },
+        }),
+      );
+      attempt(() => host.sinks.custom(Symbol(bird()) as never));
+      attempt(() =>
+        host.sinks.images.put({
+          key: bird(),
+          footprint: { scheme: bird(), level: 0, x: 0, y: 0, crs: bird() },
+          width: 1,
+          height: 1,
+          pixels: { format: "rgba8", data: new Uint8Array(4) },
+        } as never),
+      );
+      attempt(() =>
+        host.sinks.images.put({
+          key: "i3",
+          footprint: { scheme: "s", level: 0, x: 0, y: 0 },
+          width: 1,
+          height: 1,
+          pixels: { format: bird(), data: new Uint8Array(4) },
+        } as never),
+      );
+      attempt(() =>
+        host.budget.want({
+          key: bird(),
+          class: bird(),
+          benefit: 1,
+          cost: { bytes: 1 },
+          origin: bird(),
+        } as never),
+      );
+      attempt(() =>
+        host.budget.want({
+          key: bird(),
+          class: "now",
+          benefit: bird(),
+          cost: { bytes: 1, [bird()]: 1 },
+          origin: "o",
+        } as never),
+      );
+      attempt(() => host.budget.settle(bird(), bird() as never));
+      attempt(() => host.budget.settle(bird(), 5)); // a key not in flight: reported
+      attempt(() => host.budget.release(Symbol(bird()) as never));
+      attempt(() => host.jobs.submit({ type: bird() }));
+      attempt(() =>
+        host.jobs.submit({ type: SUM, payload: { v: fn(bird()) } }),
+      );
+      attempt(() =>
+        host.jobs.submit({
+          type: SUM,
+          payload: { [bird()]: Symbol(bird()) },
+        }),
+      );
+      attempt(() => host.jobs.submit({ type: SUM, priority: bird() as never }));
+      for (const push of [
+        { kind: "invalidate", keys: [bird(), 5] },
+        { kind: "invalidate", version: bird().repeat(20) },
+        { kind: "invalidate", region: { [bird()]: bird() } },
+        {
+          kind: "features",
+          changes: {
+            id: bird(),
+            source: bird(),
+            ops: [
+              {
+                op: "insert",
+                key: bird(),
+                feature: { properties: { [bird()]: Number.NaN } },
+              },
+            ],
+          },
+        },
+        {
+          kind: "features",
+          changes: { id: "c", source: "s", ops: [{ op: bird(), key: bird() }] },
+        },
+        {
+          kind: "features",
+          changes: {
+            id: "c",
+            source: "s",
+            ops: [{ op: "delete", key: bird(), [bird()]: bird() }],
+          },
+        },
+        {
+          kind: "features",
+          changes: {
+            id: "c",
+            source: content.source,
+            ops: [{ op: "delete", key: bird(), id: 5n }],
+          },
+        },
+        {
+          kind: "features",
+          changes: {
+            id: "c",
+            source: "s",
+            ops: [
+              {
+                op: "update",
+                key: "k",
+                patch: { properties: { [bird()]: fn(bird()) } },
+              },
+            ],
+          },
+        },
+        {
+          kind: "samples",
+          samples: { times: Float64Array.of(1), names: [bird(), bird()] },
+        },
+        {
+          kind: "samples",
+          samples: {
+            times: Float64Array.of(1),
+            names: [bird()],
+            values: { [bird()]: Float64Array.of(Number.NaN) },
+          },
+        },
+        { kind: "invalidate", [Symbol(bird())]: 1 },
+        thrower(bird()),
+        getter(bird()),
+      ]) {
+        attempt(() => host.changed(push as never));
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      jobs.apply(Infinity);
+      rt.tick();
+    }
+    for (const spy of console_) {
+      spy.mockRestore();
+    }
+    texts.push(...reports, ...notices);
+    expect(canaries.size).toBeGreaterThan(150);
+    expect(reports.length).toBeGreaterThan(30);
+    expect(outside).toEqual([]);
+    expect(leaked(texts.join("\n"), canaries)).toEqual([]);
   });
 });

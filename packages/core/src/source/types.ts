@@ -373,9 +373,10 @@ export interface SourceHost {
   /** The scene time of its content's world, and wall time apart (CS-960 A). */
   readonly clock: SourceClock;
   /**
-   * A push: content changed. Checked once, here: a known kind malformed in
-   * any way (a field of the wrong type or one it doesn't know, arrays that
-   * don't agree in length) becomes an invalidation of everything, reported.
+   * A push: content changed. Copied in once, here, through the trust
+   * boundary (CS-1188): a known kind malformed in any way (a field of the
+   * wrong type or one it doesn't know, a getter, arrays that don't agree in
+   * length) becomes an invalidation of everything, reported.
    * Wakes the engine; it applies in the apply phase.
    */
   changed(change: SourceChange): void;
@@ -650,8 +651,9 @@ export interface RowSink<B> {
    * putting, or requests again. The engine holds nothing of a push for a
    * key that isn't resident, so a stale batch would show a change as
    * undone; the engine can't tell, and only the source knows its own
-   * requests and versions. The engine holds the batch by reference: a
-   * source doesn't change its arrays, `names` above all, once put.
+   * requests and versions. The engine copies the batch in at `put`
+   * (CS-1188's trust boundary), so a source may reuse its arrays
+   * afterward; a getter, a symbol or a non-enumerable field is refused.
    */
   put(batch: B): void;
   remove(key: ContentKey): void;

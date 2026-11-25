@@ -20,6 +20,7 @@ import {
 import type {
   ContentSource,
   ResolvedAsset,
+  SourceCapabilities,
   SourceChange,
   SourceHost,
   SourceKind,
@@ -71,8 +72,14 @@ interface SampleOptions {
 export class SampleSource implements ContentSource {
   /** Every sample source made, in order: a test finds one its kind refused. */
   static readonly made: SampleSource[] = [];
+  /**
+   * What the next sources declare in place of their capabilities, given
+   * them: a test's proxy or hostile value (CS-1188). Unset: as they are.
+   */
+  static capabilitiesOf:
+    ((capabilities: SourceCapabilities) => SourceCapabilities) | undefined;
   readonly kind = "sample";
-  readonly capabilities;
+  readonly capabilities: SourceCapabilities;
   readonly ready = Promise.resolve();
   readonly credits = [{ html: "Sample data" }];
   readonly writer: SourceWriter | undefined;
@@ -117,7 +124,7 @@ export class SampleSource implements ContentSource {
     const write: WriteCapabilities = this.options.writable
       ? { ...READ_ONLY, update: true, versioned: "feature" }
       : READ_ONLY;
-    this.capabilities = {
+    this.capabilities = (SampleSource.capabilitiesOf ?? ((c) => c))({
       selection: "whole",
       outputs: ["meshes", "raster", "features", "points", "test:splats"],
       settles: true,
@@ -126,7 +133,7 @@ export class SampleSource implements ContentSource {
         ? { polls: { intervalSeconds: this.options.polls } }
         : {}),
       write,
-    } as const;
+    } as const) as SourceCapabilities;
     if (this.options.writable) {
       this.server.set("road-0", {
         version: "1",

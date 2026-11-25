@@ -1448,6 +1448,104 @@ describe("the content-source seam reads outside-keyed records through own()", ()
   });
 });
 
+/**
+ * The trust boundary's seam (CS-1188, docs/design/trust-boundary.md): what
+ * `SourceRuntime.host` hands a source. Every function written in it, or in
+ * a function of runtime.ts whose name ends in `Inlets`, that takes a
+ * parameter is the body (or the refusal handler) of an `inlet(...)` call,
+ * so a source's value reaches the engine only as the boundary's copy. Any
+ * other is named by its line. What an inlet's body does with its copies
+ * isn't read: they are the engine's.
+ */
+export function inletBypasses(text: string, file = "runtime.ts"): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
+  const scopes: ts.Node[] = [];
+  const find = (n: ts.Node) => {
+    if (
+      ts.isMethodDeclaration(n) &&
+      n.name.getText(source) === "host" &&
+      n.body
+    ) {
+      scopes.push(n.body);
+    } else if (
+      ts.isFunctionDeclaration(n) &&
+      n.name &&
+      /Inlets$/.test(n.name.text) &&
+      n.body
+    ) {
+      scopes.push(n.body);
+    }
+    ts.forEachChild(n, find);
+  };
+  find(source);
+  if (scopes.length === 0) {
+    return ["0: no host method"];
+  }
+  const out: string[] = [];
+  const isInletCall = (n: ts.Node): n is ts.CallExpression =>
+    ts.isCallExpression(n) &&
+    ts.isIdentifier(n.expression) &&
+    n.expression.text === "inlet";
+  const visit = (n: ts.Node) => {
+    if (isInletCall(n)) {
+      // Its name and parameters are the engine's; its body and refusal
+      // handler take copies.
+      n.arguments.slice(0, 2).forEach(visit);
+      return;
+    }
+    if (
+      (ts.isArrowFunction(n) ||
+        ts.isFunctionExpression(n) ||
+        ts.isMethodDeclaration(n) ||
+        ts.isFunctionDeclaration(n)) &&
+      n.parameters.length > 0
+    ) {
+      const line = source.getLineAndCharacterOfPosition(
+        n.getStart(source),
+      ).line;
+      out.push(`${line + 1}: ${n.getText(source).split("\n")[0]!.trim()}`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  scopes.forEach(visit);
+  return out;
+}
+
+describe("the trust boundary's seam: what SourceRuntime.host hands a source (CS-1188)", () => {
+  it("every function host() writes for a source is an inlet: none reads a source's value but through the boundary", () => {
+    const text = readFileSync(join(src, "source", "runtime.ts"), "utf8");
+    expect(text).toMatch(/private host\(/);
+    expect(text).toMatch(/function rowSinkInlets</);
+    expect(inletBypasses(text)).toEqual([]);
+  });
+
+  it("its detector names each bypass by line: a method, an arrow, a helper's, and leaves inlet bodies alone", () => {
+    const text = [
+      "class R {",
+      "  private host(opened: unknown) {",
+      "    return {",
+      "      want: (want: unknown) => client.want(want),",
+      "      settle: inlet(N, P, (key: string) => client.settle(key)),",
+      "      changed(change: unknown) { push(change); },",
+      "      get resident() { return 0; },",
+      "      sinks: { custom: inlet(N, P, (f: string) => [f].map((x) => x)) },",
+      "    };",
+      "  }",
+      "}",
+      "function rowSinkInlets(sink: unknown) {",
+      "  return { put: (batch: unknown) => sink.put(batch) };",
+      "}",
+      "function other(x: unknown) { return (y: unknown) => y; }",
+    ].join("\n");
+    expect(inletBypasses(text)).toEqual([
+      "4: (want: unknown) => client.want(want)",
+      "6: changed(change: unknown) { push(change); }",
+      "13: (batch: unknown) => sink.put(batch)",
+    ]);
+    expect(inletBypasses("class R {}")).toEqual(["0: no host method"]);
+  });
+});
+
 describe("render features from outside the engine", () => {
   // Where a module outside the engine lives: the examples, the other
   // packages, and the tests' own outside features.

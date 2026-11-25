@@ -636,11 +636,13 @@ function withoutRows<B extends FeatureBatch | PointBatch | CustomRows>(
 // ---------------------------------------------------------------------------
 // What a sink refuses, naming the field and never a value
 
+// Each runs on the copy the trust boundary made (`inlets.ts`), which
+// checked every field's type and bound: what is left is that lengths agree.
+// Fixed text: no count, length or name in a message (CS-1188).
+
 function checkCount(count: number, where: string): void {
   if (!Number.isInteger(count) || count < 0) {
-    throw new RangeError(
-      `${where}: count is ${count}; it takes a whole number from 0.`,
-    );
+    throw new RangeError(`${where}: count takes a whole number from 0.`);
   }
 }
 
@@ -655,10 +657,10 @@ function checkColumns(
   count: number,
   where: string,
 ): void {
-  for (const [name, column] of Object.entries(columns ?? {})) {
+  for (const column of Object.values(columns ?? {})) {
     if (column.length !== count) {
       throw new RangeError(
-        `${where}: column "${name}" has ${column.length} rows, not ${count}.`,
+        `${where}: a column's rows don't agree with its count.`,
       );
     }
   }
@@ -678,7 +680,7 @@ function checkPositions(
     positions.length !== vertices * 3
   ) {
     throw new RangeError(
-      `${where}: positions are ${vertices} float64 x, y, z triples (${vertices * 3} numbers).`,
+      `${where}: positions are float64 x, y, z triples, one per vertex.`,
     );
   }
 }
@@ -690,9 +692,7 @@ function checkFeatures(batch: FeatureBatch): void {
   let vertices = batch.count;
   if (batch.offsets) {
     if (batch.offsets.length !== batch.count + 1) {
-      throw new RangeError(
-        `${where}: offsets has ${batch.offsets.length} entries, not count + 1.`,
-      );
+      throw new RangeError(`${where}: offsets has count + 1 entries.`);
     }
     const offsets = batch.offsets;
     if (offsets[0] !== 0) {
@@ -701,20 +701,18 @@ function checkFeatures(batch: FeatureBatch): void {
     for (let i = 0; i < batch.count; i++) {
       if (!(offsets[i + 1]! > offsets[i]!)) {
         throw new RangeError(
-          `${where}: offsets increase: feature ${i} has no vertices.`,
+          `${where}: offsets increase: every feature has vertices.`,
         );
       }
     }
     vertices = offsets[batch.count]!;
     checkHoles(batch, where);
   } else if (batch.geometry === "line" || batch.geometry === "polygon") {
-    throw new TypeError(`${where}: a ${batch.geometry} batch has offsets.`);
+    throw new TypeError(`${where}: a line or polygon batch has offsets.`);
   }
   checkPositions(batch.positions, vertices, batch.crs, where);
   if (batch.text && batch.text.length !== batch.count) {
-    throw new RangeError(
-      `${where}: text has ${batch.text.length} entries, not ${batch.count}.`,
-    );
+    throw new RangeError(`${where}: text has one entry per feature.`);
   }
   checkColumns(batch.properties, batch.count, where);
 }
@@ -726,9 +724,7 @@ function checkHoles(batch: FeatureBatch, where: string): void {
     return;
   }
   if (holes.length !== batch.count) {
-    throw new RangeError(
-      `${where}: holes has ${holes.length} entries, not count (${batch.count}).`,
-    );
+    throw new RangeError(`${where}: holes has one entry per feature.`);
   }
   const offsets = batch.offsets!;
   for (let i = 0; i < batch.count; i++) {
@@ -740,7 +736,7 @@ function checkHoles(batch: FeatureBatch, where: string): void {
     for (const start of starts) {
       if (!(start > previous) || start >= offsets[i + 1]!) {
         throw new RangeError(
-          `${where}: feature ${i}'s holes start inside it, after its outer ring, in increasing order.`,
+          `${where}: a feature's holes start inside it, after its outer ring, in increasing order.`,
         );
       }
       previous = start;
@@ -761,6 +757,16 @@ function checkCustom(batch: CustomRows): void {
   checkKey(batch.key, where);
   checkCount(batch.count, where);
   checkColumns(batch.columns, batch.count, where);
+  // Its rows' IDs are allocated by its count: a count no array backs is refused first.
+  if (
+    batch.count > 0 &&
+    Object.keys(batch.columns).length === 0 &&
+    batch.names === undefined
+  ) {
+    throw new RangeError(
+      `${where}: a batch's rows are backed by a column or by its names.`,
+    );
+  }
 }
 
 function checkRaster(image: RasterImage): void {
@@ -774,6 +780,24 @@ function checkRaster(image: RasterImage): void {
   ) {
     throw new RangeError(
       `${where}: width and height are whole numbers above 0.`,
+    );
+  }
+  const footprint = image.footprint as Partial<
+    Record<"scheme" | "level" | "x" | "y" | "crs" | "box", unknown>
+  >;
+  const tile =
+    footprint.scheme !== undefined &&
+    footprint.level !== undefined &&
+    footprint.x !== undefined &&
+    footprint.y !== undefined;
+  const box =
+    footprint.crs !== undefined &&
+    Array.isArray(footprint.box) &&
+    footprint.box.length === 4;
+  const parts = Object.keys(footprint).length;
+  if (!((tile && !box && parts === 4) || (box && !tile && parts === 2))) {
+    throw new TypeError(
+      `${where}: a footprint is a tile (scheme, level, x, y) or a box in a CRS (crs, box).`,
     );
   }
   if (
@@ -794,9 +818,7 @@ function checkNames(
   writable: boolean,
 ): void {
   if (batch.names && batch.names.length !== batch.count) {
-    throw new RangeError(
-      `a batch's names have ${batch.names.length} entries, not ${batch.count}.`,
-    );
+    throw new RangeError("a batch's names have one entry per row.");
   }
   if (writable && (!batch.names || batch.names.some((n) => n === undefined))) {
     throw new TypeError(

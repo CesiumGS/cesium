@@ -106,7 +106,7 @@ class Client implements BudgetClient {
       // negative value would enlarge the budget. It settles at what its
       // grant reserved, so its slot frees.
       this.arbiter.report(
-        `BudgetClient.settle: ${this.label} settled a key at ${Number(bytes)} bytes; it takes a finite number from 0. Counted at the ${flight.bytes} bytes its want asked.`,
+        `BudgetClient.settle: ${this.label} settled a key at a size that isn't a finite number from 0; counted at the bytes its want asked.`,
       );
       held = flight.bytes;
     }
@@ -226,7 +226,7 @@ export class BudgetArbiter {
           // holds back nothing else (it never makes the bytes busy).
           if (!client.oversized.has(want.key)) {
             this.report(
-              `BudgetClient.want: ${client.label} wants a key of ${want.cost.bytes} bytes, more than the whole budget of ${this.bytes}; refused.`,
+              `BudgetClient.want: ${client.label} wants a key larger than the whole budget; refused.`,
             );
           }
           oversized.add(want.key);
@@ -345,12 +345,12 @@ function checkWant(want: Want): void {
   }
   if (!(want.benefit >= 0) || !Number.isFinite(want.benefit)) {
     throw new RangeError(
-      `BudgetClient.want: benefit is ${want.benefit}; it takes a finite number from 0.`,
+      "BudgetClient.want: benefit takes a finite number from 0.",
     );
   }
   if (!(want.cost.bytes >= 0) || !Number.isFinite(want.cost.bytes)) {
     throw new RangeError(
-      `BudgetClient.want: cost.bytes is ${want.cost.bytes}; it takes a finite number from 0.`,
+      "BudgetClient.want: cost.bytes takes a finite number from 0.",
     );
   }
   const decodeMs = want.cost.decodeMs;
@@ -359,7 +359,7 @@ function checkWant(want: Want): void {
     (!(decodeMs >= 0) || !Number.isFinite(decodeMs))
   ) {
     throw new RangeError(
-      `BudgetClient.want: cost.decodeMs is ${decodeMs}; it takes a finite number from 0.`,
+      "BudgetClient.want: cost.decodeMs takes a finite number from 0.",
     );
   }
   if (typeof want.origin !== "string" || want.origin.length === 0) {

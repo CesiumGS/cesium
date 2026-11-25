@@ -414,9 +414,9 @@ export function checkChangeSet(
       throw new TypeError("change set: its meta is an object.");
     }
     checkFields(changes.meta, META_FIELDS, "change set: its meta");
-    for (const [name, value] of Object.entries(changes.meta)) {
+    for (const value of Object.values(changes.meta)) {
       if (value !== undefined && typeof value !== "string") {
-        throw new TypeError(`change set: its meta's ${name} is a string.`);
+        throw new TypeError("change set: its meta's fields are strings.");
       }
     }
   }
@@ -429,11 +429,11 @@ export function checkChangeSet(
 
 function checkOpCount(count: number, limits: ChangeSetLimits): void {
   if (count > (limits.ops ?? DEFAULT_OPS)) {
-    throw new TypeError(`change set: ${count} ops, more than its limit.`);
+    throw new TypeError("change set: more ops than its limit.");
   }
 }
 
-/** Throws naming the first field of `record` not in `known` (its name only, up to 64 characters). */
+/** Throws when `record` has a field not in `known`, naming where and never the field: its name is outside text (CS-1188). */
 function checkFields(
   record: object,
   known: ReadonlySet<string>,
@@ -442,7 +442,7 @@ function checkFields(
   for (const name of Object.keys(record)) {
     if (!known.has(name)) {
       throw new TypeError(
-        `${where} has a field it doesn't know (${JSON.stringify(name.slice(0, 64))}); 0.x refuses it.`,
+        `${where} has a field it doesn't know; 0.x refuses it.`,
       );
     }
   }
@@ -516,12 +516,9 @@ function checkFeature(feature: unknown, where: string): void {
     if (!isRecord(feature.properties)) {
       throw new TypeError(`${where}'s properties are an object.`);
     }
-    for (const [name, value] of Object.entries(feature.properties)) {
-      checkPlain(
-        value,
-        `${where}'s property ${JSON.stringify(name.slice(0, 64))}`,
-        0,
-      );
+    for (const value of Object.values(feature.properties)) {
+      // Named as properties[*]: a property's name is outside text.
+      checkPlain(value, `${where}'s properties[*]`, 0);
     }
   }
   if (feature.geometry !== undefined) {

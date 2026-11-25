@@ -2,10 +2,11 @@
 id: CS-1188
 title: One trust boundary for every content-source inlet, as a shared module, tested by snapshot, bounded-work and closed-text invariants
 kind: work
-state: planned
+state: done
 created: 2026-11-23
 project: CS-191
 needs: [CS-847, CS-1187]
+claimed_by: orch-11-CS-1188
 touches: [packages/core/src/source/**, packages/core/src/boundary/**, packages/core/test/**, packages/core/DESIGN.md]
 ---
 

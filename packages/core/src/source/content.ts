@@ -60,6 +60,8 @@ import {
   type FeatureAddress,
 } from "./editLayer.ts";
 import { invalidation, type CheckedInvalidation } from "./admit.ts";
+import { copyIn } from "../boundary/copyIn.ts";
+import { INLETS } from "./inlets.ts";
 import { ContentRows, type HeldRows } from "./sinks.ts";
 import type {
   ContentSource,
@@ -71,6 +73,7 @@ import type {
   PlainValue,
   PointBatch,
   ResolvedAsset,
+  SourceCapabilities,
 } from "./types.ts";
 
 /**
@@ -202,6 +205,8 @@ export class SourceContent {
   /** Its name, hashed once: what its feature IDs are projected in. Never handed out. */
   readonly #namespace: FeatureNamespace;
   private source_: ContentSource | undefined;
+  /** What its source declared at open, copied in once (CS-1188). */
+  private capabilities_: SourceCapabilities | undefined;
   private world_: ContentWorld | undefined;
   private readonly items_: ContentItem[] = [];
   /** By the source's handle (`index`, which only this content gives out). */
@@ -269,13 +274,22 @@ export class SourceContent {
 
   /** @internal Its kind opened it. */
   attach(source: ContentSource): void {
-    const writable = !isReadOnly(source.capabilities.write);
+    // Read once, through the trust boundary: the engine reads this copy
+    // from then on, never the source's object.
+    const { name, parameters } = INLETS.capabilities;
+    const capabilities = copyIn<SourceCapabilities>(
+      parameters[0].schema,
+      source.capabilities,
+      name,
+      parameters[0].name,
+    );
+    const writable = !isReadOnly(capabilities.write);
     if (writable && !source.writer) {
       throw new Error(
         `open: ${this.label}'s source declares write capabilities but has no writer.`,
       );
     }
-    const polls = source.capabilities.polls;
+    const polls = capabilities.polls;
     if (
       polls !== undefined &&
       !(
@@ -284,15 +298,16 @@ export class SourceContent {
       )
     ) {
       throw new RangeError(
-        `open: ${this.label}'s source polls every ${polls.intervalSeconds} s; a declared interval is at least ${MIN_POLL_SECONDS} s (CS-863).`,
+        `open: ${this.label}'s source declares a polling interval under ${MIN_POLL_SECONDS} s; a declared interval is at least ${MIN_POLL_SECONDS} s (CS-863).`,
       );
     }
-    if (polls !== undefined && !source.capabilities.pushes) {
+    if (polls !== undefined && !capabilities.pushes) {
       throw new Error(
         `open: ${this.label}'s source polls but doesn't push: what it learns reaches the engine only as pushes (CS-863).`,
       );
     }
     this.source_ = source;
+    this.capabilities_ = capabilities;
     // A writable source names every row (CS-831's S7).
     this.rows.writable = writable;
   }
@@ -303,8 +318,11 @@ export class SourceContent {
   }
 
   /** What its source declares. */
-  get capabilities(): ContentSource["capabilities"] {
-    return this.contentSource.capabilities;
+  get capabilities(): SourceCapabilities {
+    if (!this.capabilities_) {
+      throw new Error("SourceContent: its source isn't open yet.");
+    }
+    return this.capabilities_;
   }
 
   /** The world it draws in, once added. */

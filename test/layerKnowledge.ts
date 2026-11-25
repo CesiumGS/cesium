@@ -471,6 +471,8 @@ export const LAYERS: readonly Layer[] = [
 export const OUTSIDE_THE_CHAIN: Readonly<Record<string, string>> = {
   atmosphere:
     "the sky and its light, an effect a view draws; the table has no row for it (spec section 12)",
+  boundary:
+    "the trust boundary: copies values a registered source hands a seam in, with fixed refusal text; no camera layer, and it imports nothing of the engine",
   brep: "boundary-representation geometry and its kernel workers: content, not a camera layer",
   core: "small shared utilities (emitter, bulk work, disposal); its scene clock interface is checked as the animation core's",
   geometry: "geometry values and builders content is made of",
