@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-190
 outcome: "The owner has decided the styling language's form, where its spec lives, its semantics, and what editing the engine supports."
-constraints: [CS-1140 c?, CS-1108 c?, CS-453 c?, CS-1345 c?]
+constraints: [CS-1140 c?, CS-1108 c?, CS-453 c?, CS-1345 c?, CS-1407 c?]
 ---
 
 ## Done when
@@ -26,3 +26,7 @@ CS-265 and CS-266 closed as superseded by the owner's piecewise answers (CS-1108
 ## Note (2026-11-24)
 
 CS-1345 joined: the design for data stages and sandboxed modules above Cesium IR, which settles the plan format's stage kinds and what the meter counts. The owner asked for it on 2026-11-24, and asked that no planned work sit outside the release chain.
+
+## Note (2026-11-25, CS-1407)
+
+CS-1407 (IR composition across viewers and a tiling pipeline) joined at the owner's word, beside CS-1345.
