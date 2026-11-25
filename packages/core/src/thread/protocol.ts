@@ -333,10 +333,11 @@ const TABLE: Record<string, EntryTable> = {
   },
   time: {
     type: `
-      ClockMode SunTimes TimeParts TimeZone ZoneLookup
+      ClockMode IntervalIntersectionOptions IntervalMergeOptions
+      IntervalOptions IntervalSetOptions SunTimes TimeParts TimeZone ZoneLookup
     `,
     local: `
-      Clock Instant LeapSeconds MOON_RADIUS greenwichSiderealTime
+      Clock Instant Interval IntervalSet LeapSeconds MOON_RADIUS greenwichSiderealTime
       ianaAbbreviation ianaOffsetMinutes icrfToFixed julianDate moonAxes
       moonPosition placeZone sunDirection sunElevation sunPosition sunTimes
       tdbMinusTt timeParts

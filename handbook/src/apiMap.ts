@@ -1606,17 +1606,24 @@ export const API_ROWS: readonly ApiRow[] = [
   },
   {
     group: "time",
-    old: [
-      "TimeInterval",
-      "TimeIntervalCollection",
-      "VideoSynchronizer",
-      "GregorianDate",
-      "isLeapYear",
-      "getTimestamp",
+    old: ["TimeInterval", "TimeIntervalCollection"],
+    next: [
+      "time:Interval",
+      "time:IntervalSet",
+      "time:IntervalOptions",
+      "time:IntervalSetOptions",
+      "time:IntervalMergeOptions",
+      "time:IntervalIntersectionOptions",
     ],
+    status: "renamed",
+    note: "`Interval` carries data and has open or closed ends. `IntervalSet` keeps sorted, disjoint intervals, finds the one at an instant, and has `union` and `intersection`. Every comparison is exact on the stored TT value.",
+  },
+  {
+    group: "time",
+    old: ["VideoSynchronizer", "GregorianDate", "isLeapYear", "getTimestamp"],
     status: "absent",
     gap: "unknown",
-    note: "No interval or calendar types on 2.0's surface, and no plan says whether they'll be added.",
+    note: "No calendar types on 2.0's surface, and no plan says whether they'll be added.",
   },
 
   // -------------------------------------------- Reference frames and coordinates

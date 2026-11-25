@@ -917,6 +917,12 @@ measure	terrainLineOfSight	function	-
 time	Clock	class	-
 time	ClockMode	type	-
 time	Instant	class	-
+time	Interval	class	-
+time	IntervalIntersectionOptions	interface	-
+time	IntervalMergeOptions	interface	-
+time	IntervalOptions	interface	-
+time	IntervalSet	class	-
+time	IntervalSetOptions	interface	-
 time	LeapSeconds	class	-
 time	MOON_RADIUS	const	-
 time	SunTimes	interface	-
@@ -1962,6 +1968,12 @@ ui	zoneOf	function	-
 @cesium/time	Clock	class	-
 @cesium/time	ClockMode	type	-
 @cesium/time	Instant	class	-
+@cesium/time	Interval	class	-
+@cesium/time	IntervalIntersectionOptions	interface	-
+@cesium/time	IntervalMergeOptions	interface	-
+@cesium/time	IntervalOptions	interface	-
+@cesium/time	IntervalSet	class	-
+@cesium/time	IntervalSetOptions	interface	-
 @cesium/time	LeapSeconds	class	-
 @cesium/time	MOON_RADIUS	const	-
 @cesium/time	SunTimes	interface	-

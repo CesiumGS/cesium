@@ -2,9 +2,10 @@
 id: CS-649
 title: Intervals and interval sets in /time
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-647
+claimed_by: orch-11-CS-649
 ---
 
 ## Done when

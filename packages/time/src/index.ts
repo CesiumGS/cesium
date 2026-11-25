@@ -4,6 +4,13 @@
 // more (spec section 7.7).
 export { Instant } from "./Instant.ts";
 export { LeapSeconds } from "./leapSeconds.ts";
+export { Interval, type IntervalOptions } from "./Interval.ts";
+export {
+  IntervalSet,
+  type IntervalIntersectionOptions,
+  type IntervalMergeOptions,
+  type IntervalSetOptions,
+} from "./IntervalSet.ts";
 export { Clock, type ClockMode } from "./Clock.ts";
 export { tdbMinusTt } from "./erfa/dtdb.ts";
 export { icrfToFixed } from "./celestial.ts";
