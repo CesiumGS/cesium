@@ -14,3 +14,13 @@ needs: [CS-1407, CS-1208]
 
 - Cesium IR 0.2 has abstract rates (uniform, per feature, per element, per sample) and declared output rates, as `ir-composition.md` defines them; `ir/rates.ts`'s vertex and fragment become one viewer's mapping.
 - The conformance vectors (CS-1208) cover the new rates, and the reader refuses an undeclared output rate by name.
+
+## Note (2026-11-25): lessons from PTX
+
+The owner asked what PTX, NVIDIA's virtual instruction set, teaches Cesium IR, and asked for these notes. For the rate and input model:
+
+- No ambient state: every input is declared, including thread and element indices. There is no clock input; time comes only through the declared time inputs (CS-1415, CS-1419).
+- Functions are first-order and never recursive, so every program stays total.
+- Capabilities a program needs, such as float16 behind WebGPU's `shader-f16`, subgroups and a transcendental precision contract (CS-1414), are declared in its header. The reader refuses an unknown one by name, as PTX's `.version` and `.target` do.
+- Front ends carry source spans through to diagnostics, as PTX's `.loc` does, so a refused construct points at the source line.
+- A compiled program is cached by its hash, so it compiles once per device.

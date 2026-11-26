@@ -14,3 +14,7 @@ General bounded loops, in the owner's order of the gaps. Needs CS-67.
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-cesium-ir.md`, its milestone table.
+
+## Note (2026-11-25): lessons from PTX
+
+The owner asked what PTX, NVIDIA's virtual instruction set, teaches Cesium IR, and asked for these notes. PTX has no loops, only branches, which is why a hang or a barrier deadlock in divergent code can't be ruled out ahead of time. Cesium IR keeps structured control flow only: loops bounded by a constant, with an early exit, and never jumps. Conditional loops with a declared maximum and a step budget belong to data stages (CS-1345). There are no barriers or atomics in user IR; collectives are total operations (scan, reduce, sort).
