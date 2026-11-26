@@ -27,4 +27,4 @@ CS-1401 (a Slang front end into Cesium IR) and CS-1403 (CustomShader takes Cesiu
 
 ## Note (2026-11-26, naga)
 
-CS-1454 (the owner: naga becomes Cesium IR's only shader back end, now) and CS-1455 (the lowering into naga's IR) joined, beside the shader-language items.
+CS-1454 (the owner: our emitters behind a back-end seam, with naga loaded lazily for native targets) and CS-1455 (the seam) joined, beside the shader-language items.

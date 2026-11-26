@@ -25,4 +25,4 @@ A design note, a section of `styling-runtime.md` or one it links to, says how Ce
 
 ## Note (2026-11-26)
 
-The owner chose naga as Cesium IR's only shader back end (CS-1454, CS-1455). naga writes whole programs, while 1.x splices GLSL functions into its own shader text, so this design says how 1.x consumes naga's output: by adopting whole programs, or through a small function writer of its own.
+Through CS-1454 (answer C), our function emitters stay behind a back-end seam (CS-1455), and one of them writes a GLSL function that 1.x can splice into its own shader text, so 1.x doesn't need to take whole programs. naga sits behind the same seam for native targets.

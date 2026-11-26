@@ -6,9 +6,9 @@ state: done
 created: 2026-11-25
 project: CS-10
 decider: owner
-answer: A
-answered_at: 2026-11-26T03:16:22.238Z
-answered_via: question-tool
+answer: C
+answered_at: 2026-11-26T03:26:16.000Z
+answered_via: main-session
 answered_by: owner
 ---
 
@@ -34,4 +34,6 @@ Recommended (the reviewer, orch-11 and the chief of staff): C.
 
 ## Answer
 
-Recorded in the front matter. The owner chose A: "naga only, now".
+Recorded in the front matter. The owner first chose A, "naga only, now", through the question tool. Then they asked to see the trade-offs: which is more future-proof, which compiles faster, and the balance between package size and user flexibility. After that, they changed the answer to C, in their words: "the seam with our emitters, and can we lazy load naga in the rust modules? native viewers will be a fast follow here so would be good to build the architecture with that in mind."
+
+CS-1455 is rescoped to match: a back-end seam, our emitters behind it, and naga behind it too, loaded lazily for native targets.
