@@ -16,3 +16,6 @@ needs: [CS-1432, CS-1324]
 - `test/lazyIr.test.ts`'s rule (CS-794: a view with no style loads no IR) is replaced by a test that IR and the runtime load concurrently during `Engine.create`.
 - Dyno measures what IR and the runtime add to time-to-first-frame, against the commit before, cited by run ID (CS-859). The runtime's size and start time are recorded, closing `styling-runtime.md`'s open point 9.
 - 2.0 imports the runtime only by package name, never by a path into its sources, so its move to its own repository (CS-1324) is a dependency change. The import-boundary test enforces it.
+- `scripts/checkBundle.mjs`'s rule for a Viewer page (no `src/ir` in what the page loads, with IR core in a chunk of its own) changes to match: IR loads during `Engine.create`.
+- The `lazyIr.ts` seam (`irPasses()` and `loadIr()`, with "IR not loaded yet" paths in queries, the world's routes and the function maps) is kept only if it still earns its place, and the call is recorded either way.
+- Source comments citing CS-794 are updated, including `packages/core/src/index.ts:347`, an owner path. The `it.todo` CS-55 left in `test/lazyIr.test.ts` for the `Engine.create` assertion is filled in.
