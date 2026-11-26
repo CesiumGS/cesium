@@ -1,0 +1,18 @@
+---
+id: CS-1433
+title: Cesium IR and the styling runtime load during Engine.create, measured in time-to-first-frame
+kind: work
+state: planned
+created: 2026-11-25
+project: CS-10
+needs: [CS-1432, CS-1324]
+---
+
+> **Committed by the owner (2026-11-25), through CS-1432:** Cesium IR and the styling runtime are built into 2.0 and load during `Engine.create`.
+
+## Done when
+
+- `Engine.create` loads Cesium IR and the styling runtime's WebAssembly at the same time as GPU device creation and pipeline compilation, compiling the WebAssembly while it downloads. When it resolves, every IR user is synchronous.
+- `test/lazyIr.test.ts`'s rule (CS-794: a view with no style loads no IR) is replaced by a test that IR and the runtime load concurrently during `Engine.create`.
+- Dyno measures what IR and the runtime add to time-to-first-frame, against the commit before, cited by run ID (CS-859). The runtime's size and start time are recorded, closing `styling-runtime.md`'s open point 9.
+- 2.0 imports the runtime only by package name, never by a path into its sources, so its move to its own repository (CS-1324) is a dependency change. The import-boundary test enforces it.
