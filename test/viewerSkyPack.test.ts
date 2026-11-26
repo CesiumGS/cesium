@@ -121,9 +121,8 @@ beforeEach(async () => {
       ? Promise.resolve({ manifest: manifest(), notes: [], field: field() })
       : new Promise(() => {}),
   );
-  (
-    engine as unknown as { scene: { workers: { request: unknown } } }
-  ).scene.workers.request = request;
+  (engine.scene as unknown as { backgroundLoad: unknown }).backgroundLoad =
+    request;
 });
 afterEach(() => {
   engine.stop();

@@ -101,9 +101,17 @@ const FRONTIER = 1e12;
  * Frontier tiles the view's own depth hides (`ViewOcclusion`): after every
  * visible request, before content outside the view.
  */
-const OCCLUDED = 5e12;
+export const OCCLUDED = 5e12;
 /** Content outside the view, after everything visible. */
-const PREFETCH = 1e13;
+export const PREFETCH = 1e13;
+/**
+ * The priority of a one-off engine load that no visible content waits on
+ * (the glare kernel, a star map, a sky pack: `EngineScene.backgroundLoad`,
+ * CS-88), between the visible bands and prefetch. A request's priority is
+ * its band plus a distance in meters, so "after every visible band" holds
+ * except for an occluded request farther than about 4e12 m (27 AU).
+ */
+export const BACKGROUND_PRIORITY = 9e12;
 /** Shadow casters off screen, after everything else. */
 const CASTER = 2e13;
 /**

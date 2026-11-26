@@ -1028,6 +1028,8 @@ export class Engine {
       return this.noSky("setStarMap");
     }
     const token = ++this.starToken;
+    this.starLoad?.abort(); // a star map still being read is replaced
+    this.starLoad = null;
     this.packToken++;
     this.packLoad?.abort();
     this.packLoad = null;
@@ -1038,18 +1040,23 @@ export class Engine {
       return;
     }
     const urls = faces.map((url) => new URL(url, location.href).href);
-    void this.scene.workers.request<StarField>("stars", { urls }).then(
-      (field) => {
-        if (token === this.starToken) {
-          this.raster.sky.setStarField(field);
-          this.requestRender();
-        }
-      },
-      () => {},
-    );
+    const load = (this.starLoad = new AbortController());
+    void this.scene
+      .backgroundLoad<StarField>("stars", { urls }, load.signal)
+      .then(
+        (field) => {
+          if (token === this.starToken) {
+            this.starLoad = null;
+            this.raster.sky.setStarField(field);
+            this.requestRender();
+          }
+        },
+        () => {}, // replaced, destroyed, or unreadable: what is drawn stays
+      );
   }
 
   private starToken = 0;
+  private starLoad: AbortController | null = null;
   private packToken = 0;
   private packLoad: AbortController | null = null;
   private starMapFaces: readonly (string | URL)[] | null = null;
@@ -1083,7 +1090,7 @@ export class Engine {
     const href = new URL(url, location.href).href;
     const load = (this.packLoad = new AbortController());
     try {
-      const loaded = await this.scene.workers.request<LoadedSkyPack>(
+      const loaded = await this.scene.backgroundLoad<LoadedSkyPack>(
         "skyPack",
         { url: href },
         load.signal,
@@ -1100,12 +1107,14 @@ export class Engine {
         );
       }
       this.starToken++; // a star map still being read is replaced
+      this.starLoad?.abort();
+      this.starLoad = null;
       this.raster.sky.setStarField(loaded.field);
       this.requestRender();
       return loaded.manifest;
     } catch (error) {
-      if (load.signal.aborted) {
-        return undefined; // replaced
+      if (load.signal.aborted || this.scene.loads.signal.aborted) {
+        return undefined; // replaced, or the engine was destroyed
       }
       this.warnSkyPack(error instanceof Error ? error.message : String(error));
       return undefined;
@@ -2454,6 +2463,11 @@ export class Engine {
   }
 
   destroy(): void {
+    // Cancels the one-off loads (`EngineScene.backgroundLoad`). A canceled job rejects
+    // asynchronously, after this method has run, so the order against the job
+    // system's own `destroy` doesn't matter: `GlareKernels` and `setSkyPack`
+    // know the engine is gone and report nothing.
+    this.scene.loads.abort();
     this.sourcesClosed = true;
     this.sources_?.destroy();
     this.scene.workers.jobs.destroy();

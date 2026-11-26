@@ -103,11 +103,14 @@ export interface LoadedKernel {
 /**
  * The engine's kernels, one per aperture: computed once in a worker, on first use. Until
  * one is here its spikes draw nothing, and the veil runs. Its arrival asks for one tick.
+ * The engine destroys these after canceling the loads (`EngineScene.backgroundLoad`): a load
+ * that ends after that is dropped, unreported.
  */
 export class GlareKernels {
   private readonly loaded = new Map<GlarePupil, LoadedKernel | "waiting">();
   private readonly textures: GPUTexture[] = [];
   private sampler_: GPUSampler | undefined;
+  private destroyed = false;
 
   constructor(
     private readonly device: GPUDevice,
@@ -128,10 +131,16 @@ export class GlareKernels {
     this.loaded.set(aperture, "waiting");
     this.request(aperture, KERNEL_SIZE).then(
       (image) => {
+        if (this.destroyed) {
+          return;
+        }
         this.loaded.set(aperture, this.upload(aperture, image));
         this.arrived();
       },
       (reason: unknown) => {
+        if (this.destroyed) {
+          return;
+        }
         this.failed(`A ${aperture} kernel for glare: ${String(reason)}`);
       },
     );
@@ -169,6 +178,7 @@ export class GlareKernels {
   }
 
   destroy(): void {
+    this.destroyed = true;
     for (const texture of this.textures) {
       destroyGpu(texture);
     }

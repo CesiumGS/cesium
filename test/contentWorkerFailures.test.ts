@@ -125,11 +125,23 @@ describe("the content worker's failed replies", () => {
   it("a star map face's 503 is http 503", async () => {
     const reply = await run(
       4,
-      { type: "stars", urls: ["https://s.test/px.png"] },
+      { type: "starMapFetch", urls: ["https://s.test/px.png"] },
       http503,
     );
     expect(reply).toMatchObject({
       error: "star map: 503",
+      failure: { kind: "http", status: 503 },
+    });
+  });
+
+  it("a sky pack's 503 is http 503, naming the file", async () => {
+    const reply = await run(
+      7,
+      { type: "skyPackFetch", url: "https://p.test/pack/" },
+      http503,
+    );
+    expect(reply).toMatchObject({
+      error: expect.stringContaining("manifest.json, fetch: status 503"),
       failure: { kind: "http", status: 503 },
     });
   });

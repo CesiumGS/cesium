@@ -1025,7 +1025,15 @@ describe("decoders can't take the built-in job types, and a hung one frees its s
         ).toThrow(/WorkerPool\.loadDecoder: /);
         expect(pool.hasDecoder(type)).toBe(false);
       }
-      for (const type of ["gltf", "terrain", "image", "stars", "skyPack"]) {
+      for (const type of [
+        "gltf",
+        "terrain",
+        "image",
+        "starMapFetch",
+        "starMapDecode",
+        "skyPackFetch",
+        "skyPackDecode",
+      ]) {
         expect(BUILT_IN_JOB_TYPES.has(type)).toBe(true);
       }
       expect(() =>

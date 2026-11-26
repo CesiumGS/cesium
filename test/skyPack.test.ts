@@ -11,6 +11,8 @@ import {
   SkyPackError,
   SkyPackOutOfDateError,
   backgroundBytes,
+  decodeSkyPack,
+  fetchSkyPack,
   isPackBinary,
   loadSkyPack,
   parseManifest,
@@ -272,6 +274,28 @@ describe("loadSkyPack", () => {
     expect(loaded.field.meanBackground).toBeCloseTo(1e-4, 12);
   });
 
+  it("fetches a pack's files whole, then reads them apart (the engine runs the halves as two jobs)", async () => {
+    const files = {
+      "manifest.json": new Response(JSON.stringify(manifestJson())),
+      "points.bin": bytes(pointsFile(10)),
+      "background.bin": bytes(backgroundFile(4, 3)),
+    };
+    const fetched = await fetchSkyPack("https://p.test/pack/", fetcher(files));
+    expect(fetched.points.byteLength).toBe(pointsFile(10).byteLength);
+    expect(fetched.background.byteLength).toBe(backgroundFile(4, 3).byteLength);
+    const loaded = decodeSkyPack(fetched);
+    expect(loaded.field.count).toBe(10);
+    expect(loaded.field.backgroundLevels[0]).toHaveLength(3);
+    expect(loaded.manifest).toBe(fetched.manifest);
+    // A short file is refused in the fetch half, naming it.
+    await expect(
+      fetchSkyPack(
+        "https://p.test/pack/",
+        fetcher({ ...files, "points.bin": bytes(pointsFile(9)) }),
+      ),
+    ).rejects.toThrow(/points\.bin/);
+  });
+
   it("says a manifest that isn't JSON, or is format 1, is out of date", async () => {
     const asked = (body: string) =>
       loadSkyPack(
@@ -497,15 +521,14 @@ describe("Engine.setSkyPack", () => {
   let engine: Engine;
   let request: ReturnType<typeof vi.fn>;
   let warn: ReturnType<typeof vi.spyOn>;
-  const workers = (e: Engine) =>
-    (e as unknown as { scene: { workers: { request: unknown } } }).scene
-      .workers;
+  const loads = (e: Engine) =>
+    e.scene as unknown as { backgroundLoad: unknown };
 
   beforeEach(async () => {
     vi.stubGlobal("location", { href: "https://app.test/" });
     engine = await fakeEngine();
     request = vi.fn();
-    workers(engine).request = request;
+    loads(engine).backgroundLoad = request;
     warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   });
   afterEach(() => {
@@ -619,13 +642,12 @@ describe("a pack and the on-demand loop", () => {
     engine.start();
     await frames(30);
     expect(queue.size).toBe(0);
-    (
-      engine as unknown as { scene: { workers: { request: unknown } } }
-    ).scene.workers.request = async () => ({
-      manifest: manifest(),
-      notes: [],
-      field: field(300_000),
-    });
+    (engine.scene as unknown as { backgroundLoad: unknown }).backgroundLoad =
+      async () => ({
+        manifest: manifest(),
+        notes: [],
+        field: field(300_000),
+      });
     await engine.setSkyPack("https://p.test/pack/");
     expect(skyOf(engine).uploading).toBe(true);
     expect(await frames(30)).toBeGreaterThan(1);

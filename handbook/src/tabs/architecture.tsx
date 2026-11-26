@@ -483,7 +483,10 @@ export function Architecture() {
             docs/design/job-system.md): priorities, dependencies, cancellation,
             a budgeted apply phase (4 ms by default) and shared memory when
             isolated. Terrain decode completion and the refit fallback run on
-            it. Moving the other work onto it (CS-87 to CS-98), app jobs and the
+            it, and so do the engine's one-off loads: the glare kernel, a star
+            map and a sky pack queue below visible content (a fetch never holds
+            a CPU slot) and are canceled when the engine is destroyed. Moving
+            the other work onto it (CS-87 to CS-98), app jobs and the
             inspector's Jobs section are planned. On its before-and-after runs
             the tick spacing differed between runs of one build by more than
             between builds, so the slice is not shown to change smoothness; what

@@ -25,9 +25,11 @@ export const BUILT_IN_JOB_TYPES: ReadonlySet<string> = new Set([
   "image",
   "terrain",
   "terrainDeviation",
-  "stars",
+  "starMapFetch",
+  "starMapDecode",
   "glareKernel",
-  "skyPack",
+  "skyPackFetch",
+  "skyPackDecode",
 ]);
 
 /**

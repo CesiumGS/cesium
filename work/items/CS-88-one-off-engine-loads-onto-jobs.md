@@ -2,10 +2,11 @@
 id: CS-88
 title: One-off engine loads onto `Jobs`
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-12
 needs: [CS-86]
+claimed_by: orch-11-CS-88
 touches: [packages/next/src/scene/Engine.ts]
 ---
 

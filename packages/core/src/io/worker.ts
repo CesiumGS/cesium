@@ -18,7 +18,11 @@ import { deviationFromParent } from "../globe/terrainRefit.ts";
 const TERRAIN_ACCEPT =
   "application/vnd.quantized-mesh;extensions=octvertexnormals-metadata,application/octet-stream;q=0.9,*/*;q=0.01";
 import type { TextureTranscodePath } from "../profile/paths.ts";
-import { loadSkyPack } from "../atmosphere/skyPack.ts";
+import {
+  decodeSkyPack,
+  fetchSkyPack,
+  type FetchedSkyPack,
+} from "../atmosphere/skyPack.ts";
 import { withStarCells } from "../atmosphere/starCells.ts";
 import { computeKernel, kernelImage } from "../render/post/glareKernel.ts";
 import type { GlarePupil } from "../scene/observer.ts";
@@ -83,8 +87,12 @@ self.onmessage = async (
     };
     /** A tile's bytes its provider fetched (imagery: a `Blob`; terrain: an `ArrayBuffer`). */
     body?: Blob | ArrayBuffer;
-    /** "stars": the star map's six faces. */
+    /** "starMapFetch": the star map's six faces. */
     urls?: string[];
+    /** "starMapDecode": the faces' files, as fetched. */
+    faces?: ArrayBuffer[];
+    /** "skyPackDecode": the pack's files, as fetched. */
+    fetched?: FetchedSkyPack;
     /** "glareKernel": the pupil, and its grid. */
     aperture?: GlarePupil;
     size?: number;
@@ -241,14 +249,25 @@ self.onmessage = async (
       });
       return;
     }
-    if (type === "stars") {
-      // The stars read out of a star map (atmosphere/stars.ts): about a
-      // second of work, here rather than on the page.
-      const faces: StarMapFace[] = await Promise.all(
+    if (type === "starMapFetch") {
+      // A star map's six faces, as their files (the network half of
+      // `Engine.setStarMap`; "starMapDecode" is the CPU half).
+      const faces = await Promise.all(
         (event.data.urls ?? []).map(async (url) => {
           const response = await request(url, "asset");
           requireOk(response, "star map");
-          const bitmap = await createImageBitmap(await response.blob(), {
+          return response.arrayBuffer();
+        }),
+      );
+      self.postMessage({ id, ok: true, result: { faces } }, faces);
+      return;
+    }
+    if (type === "starMapDecode") {
+      // The stars read out of a star map (atmosphere/stars.ts): about a
+      // second of work, here rather than on the page.
+      const faces: StarMapFace[] = await Promise.all(
+        (event.data.faces ?? []).map(async (file) => {
+          const bitmap = await createImageBitmap(new Blob([file]), {
             colorSpaceConversion: "none",
             premultiplyAlpha: "none",
           });
@@ -279,9 +298,10 @@ self.onmessage = async (
       ]);
       return;
     }
-    if (type === "skyPack") {
-      // A sky data pack (atmosphere/skyPack.ts): read and checked here.
-      const loaded = await loadSkyPack(
+    if (type === "skyPackFetch") {
+      // A sky data pack (atmosphere/skyPack.ts): its manifest checked and
+      // its two files fetched here ("skyPackDecode" reads them).
+      const fetched = await fetchSkyPack(
         event.data.url,
         ((input: RequestInfo | URL, init?: RequestInit) =>
           workerFetch(String(input), {
@@ -291,6 +311,14 @@ self.onmessage = async (
           })) as typeof fetch,
         controller.signal,
       );
+      self.postMessage({ id, ok: true, result: fetched }, [
+        fetched.points,
+        fetched.background,
+      ]);
+      return;
+    }
+    if (type === "skyPackDecode") {
+      const loaded = decodeSkyPack(event.data.fetched!);
       const result = { ...loaded, field: withStarCells(loaded.field) };
       self.postMessage(
         { id, ok: true, result },

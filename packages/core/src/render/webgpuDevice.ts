@@ -152,7 +152,7 @@ export class WebGpuDevice implements RenderDevice {
     raster.glareKernels = new GlareKernels(
       device,
       (aperture, size) =>
-        engine.scene.workers.request("glareKernel", { aperture, size }),
+        engine.scene.backgroundLoad("glareKernel", { aperture, size }),
       () => engine.requestRender(),
       (message) => ctx.errors.report("frame", message),
     );

@@ -2,7 +2,9 @@
 // select for, whichever renderer draws them. The rasterizer's half is
 // `EngineRaster`.
 import { MORPH_SECONDS, transitionSeconds } from "../streaming/tileMorph.ts";
+import type { Job } from "../io/Jobs.ts";
 import { WorkerPool } from "../io/WorkerPool.ts";
+import { BACKGROUND_PRIORITY } from "../streaming/Budgeted.ts";
 import { Camera } from "./Camera.ts";
 import { createAnchorEyes } from "./anchorEyes.ts";
 import { createShadowCascades } from "./shadows.ts";
@@ -18,6 +20,62 @@ import type { SelectionView } from "../streaming/Stepwise.ts";
 /** One per engine, made once with it, and filled by its constructor. */
 export class EngineScene {
   readonly workers = new WorkerPool();
+  /** Aborted by `Engine.destroy`: cancels every one-off load (`backgroundLoad`). */
+  readonly loads = new AbortController();
+
+  /**
+   * A one-off load on the content workers that no visible
+   * content waits on (CS-88): jobs (`Jobs`) at `BACKGROUND_PRIORITY`,
+   * canceled when `signal` aborts or the engine is destroyed (the promise
+   * then rejects with an AbortError). The glare kernel is one CPU job. A
+   * star map or a sky pack is two: its fetch as an io job, which never
+   * holds a CPU slot while it waits on the network (a stalled one blocks no
+   * visible job), then its decode as a CPU job that runs after it, queued
+   * below visible content.
+   */
+  backgroundLoad<T>(
+    kind: "glareKernel" | "stars" | "skyPack",
+    payload: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const workers = this.workers;
+    const common = {
+      priority: BACKGROUND_PRIORITY,
+      signal: signal
+        ? AbortSignal.any([signal, this.loads.signal])
+        : this.loads.signal,
+    };
+    if (kind === "glareKernel") {
+      return workers.submit<T>({ type: kind, payload, ...common }).promise;
+    }
+    const fetched = workers.submit<unknown>({
+      type: kind === "stars" ? "starMapFetch" : "skyPackFetch",
+      payload,
+      io: true,
+      ...common,
+    });
+    const decoded: Job<T> = workers.submit<T>({
+      type: kind === "stars" ? "starMapDecode" : "skyPackDecode",
+      payload: ([result]) =>
+        kind === "stars"
+          ? (result as Record<string, unknown>)
+          : { fetched: result },
+      transfer: (message) =>
+        kind === "stars"
+          ? (message.faces as ArrayBuffer[])
+          : [
+              (message.fetched as { points: ArrayBuffer }).points,
+              (message.fetched as { background: ArrayBuffer }).background,
+            ],
+      after: [fetched],
+      ...common,
+    });
+    // The fetch's own failure reaches the caller, not "a job it runs after
+    // failed"; the decode's rejection is then the same one, already handled.
+    decoded.promise.catch(() => {});
+    return fetched.promise.then(() => decoded.promise);
+  }
+
   /** Stable per-view bit index (0–31) for record view masks. */
   readonly viewIds = new Map<View, number>();
   readonly viewMotion = new Map<View, ViewMotion>();

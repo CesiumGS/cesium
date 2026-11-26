@@ -546,6 +546,19 @@ export interface LoadedSkyPack {
 }
 
 /**
+ * A pack's manifest and the bytes of its two files, fetched and sized but
+ * not yet read as numbers (`decodeSkyPack`): the network half of a load,
+ * which the engine runs as an io job apart from the CPU half.
+ */
+export interface FetchedSkyPack {
+  manifest: SkyPackManifest;
+  /** What was read leniently (a missing `distributable`). */
+  notes: string[];
+  points: ArrayBuffer;
+  background: ArrayBuffer;
+}
+
+/**
  * Reads a pack from its manifest's URL (or its folder's, ending in a slash).
  * A failed fetch or a bad file throws a `SkyPackError` naming the file.
  */
@@ -554,6 +567,19 @@ export async function loadSkyPack(
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<LoadedSkyPack> {
+  return decodeSkyPack(await fetchSkyPack(url, fetcher, signal));
+}
+
+/**
+ * Fetches a pack's manifest, checks it, and fetches its two files at their
+ * expected sizes. A failed fetch, a bad manifest or a file of the wrong
+ * length throws a `SkyPackError` naming the file.
+ */
+export async function fetchSkyPack(
+  url: string,
+  fetcher: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<FetchedSkyPack> {
   const manifestUrl = url.endsWith("/") ? `${url}${MANIFEST}` : url;
   const get = async (
     target: string,
@@ -633,12 +659,18 @@ export async function loadSkyPack(
         both.abort();
         throw error;
       });
-  const [pointBytes, backgroundBytes_] = await Promise.all([
+  const [points, background] = await Promise.all([
     read(manifest.points.file, pointsExpected),
     read(manifest.background.file, backgroundExpected),
   ]);
-  const points = readPoints(pointBytes, manifest);
-  const backgroundLevels = readBackground(backgroundBytes_, manifest);
+  return { manifest, notes, points, background };
+}
+
+/** Reads a fetched pack's two files (`readPoints`, `readBackground`) into its star field. */
+export function decodeSkyPack(fetched: FetchedSkyPack): LoadedSkyPack {
+  const { manifest, notes } = fetched;
+  const points = readPoints(fetched.points, manifest);
+  const backgroundLevels = readBackground(fetched.background, manifest);
   return {
     manifest,
     notes,
