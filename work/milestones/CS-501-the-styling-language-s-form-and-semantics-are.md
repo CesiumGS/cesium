@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-190
 outcome: "The owner has decided the styling language's form, where its spec lives, its semantics, and what editing the engine supports."
-constraints: [CS-1140 c?, CS-1108 c?, CS-453 c?, CS-1345 c?, CS-1407 c?]
+constraints: [CS-1140 c?, CS-1108 c?, CS-453 c?, CS-1345 c?, CS-1407 c?, CS-1434 c?, CS-1435 c?]
 ---
 
 ## Done when
@@ -30,3 +30,7 @@ CS-1345 joined: the design for data stages and sandboxed modules above Cesium IR
 ## Note (2026-11-25, CS-1407)
 
 CS-1407 (IR composition across viewers and a tiling pipeline) joined at the owner's word, beside CS-1345.
+
+## Note (2026-11-25, the layout)
+
+CS-1434 (the owner's layout: cesium-ir, then cesium-runtime with each front end its own crate, then 2.0) and CS-1435 (the split itself) joined. CS-1401's Slang front end now needs CS-1435, so it is built as its own crate.
