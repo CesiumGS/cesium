@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-14
 project: CS-10
 outcome: "WGSL, MaterialX and `KHR_interactivity` graphs come into Cesium IR through one public API, with diagnostics and an inspector, so one program runs on both renderers and the CPU."
-constraints: [CS-59 c?, CS-60 c?, CS-62 c?, CS-63 c?, CS-1401 c?, CS-1403 c?]
+constraints: [CS-59 c?, CS-60 c?, CS-62 c?, CS-63 c?, CS-1401 c?, CS-1403 c?, CS-1454 c?, CS-1455 c?]
 ---
 
 ## Done when
@@ -24,3 +24,7 @@ On 2026-11-24, CS-55, CS-56, CS-61, CS-58 and CS-57 moved to CS-421 (alpha.2), s
 ## Note (2026-11-25)
 
 CS-1401 (a Slang front end into Cesium IR) and CS-1403 (CustomShader takes Cesium IR only) joined on the owner's CS-1400: user Slang and WGSL reach the engine only through the IR. CS-1403 changes the public API, so it lands before beta.1.
+
+## Note (2026-11-26, naga)
+
+CS-1454 (the owner: naga becomes Cesium IR's only shader back end, now) and CS-1455 (the lowering into naga's IR) joined, beside the shader-language items.

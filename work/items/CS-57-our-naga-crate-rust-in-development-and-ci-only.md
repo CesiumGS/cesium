@@ -24,3 +24,7 @@ Our naga crate (Rust in development and CI only). Needs nothing.
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-cesium-ir.md`, its milestone table.
+
+## Note (2026-11-26)
+
+The owner's CS-1454 takes naga into production builds as Cesium IR's only shader back end, reversing "development and CI only" for that use. CS-1455 builds the lowering.

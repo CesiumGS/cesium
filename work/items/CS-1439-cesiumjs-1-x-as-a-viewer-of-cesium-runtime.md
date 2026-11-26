@@ -22,3 +22,7 @@ A design note, a section of `styling-runtime.md` or one it links to, says how Ce
 - **The changes 1.x needs,** listed for 1.x's own repository and its team (CS-629): what's new, what's replaced, and how 1.x's current `Cesium3DTileStyle` maps onto the runtime path without breaking existing styles.
 - **What becomes a public commitment earlier,** because a second consumer depends on it: the plan format, the output layouts and the runtime's JavaScript and WebAssembly interface, each listed for CS-102.
 - **A proof:** one 1.x Sandcastle example styled through the runtime, matching its 1.x look within a stated bound, measured, and a 2.0 example running the same style.
+
+## Note (2026-11-26)
+
+The owner chose naga as Cesium IR's only shader back end (CS-1454, CS-1455). naga writes whole programs, while 1.x splices GLSL functions into its own shader text, so this design says how 1.x consumes naga's output: by adopting whole programs, or through a small function writer of its own.
