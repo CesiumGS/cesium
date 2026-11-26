@@ -19,6 +19,7 @@ import { Ellipsoid } from "../math/ellipsoid.ts";
 import { horizonCullingPoint } from "../math/horizon.ts";
 import type { GltfAsset, GltfMesh } from "../io/gltfTypes.ts";
 import { parentSurfaceHeights } from "./terrainRefit.ts";
+import { ContentLimitError, checkFits } from "../io/contentLimits.ts";
 import {
   HEIGHT_MORPH_ATTRIBUTE,
   HEIGHT_NORMAL_ATTRIBUTE,
@@ -381,8 +382,16 @@ export function decodeQuantizedMesh(
   };
   const horizonOcclusionPoint: [number, number, number] = [f64(), f64(), f64()];
 
+  // Every count the tile states is checked against the bytes that hold it
+  // before anything is allocated for it (CS-969).
   const vertexCount = view.getUint32(pos, true);
   pos += 4;
+  checkFits(
+    pos,
+    vertexCount * 6,
+    view.byteLength,
+    "a quantized-mesh vertex list",
+  );
   const encoded = new Uint16Array(buffer.slice(pos, pos + vertexCount * 6));
   pos += vertexCount * 6;
   const u = encoded.subarray(0, vertexCount);
@@ -395,7 +404,8 @@ export function decodeQuantizedMesh(
   if (pos % bytesPerIndex !== 0) {
     pos += bytesPerIndex - (pos % bytesPerIndex);
   }
-  const readIndices = (count: number): Uint32Array => {
+  const readIndices = (count: number, what: string): Uint32Array => {
+    checkFits(pos, count * bytesPerIndex, view.byteLength, what);
     const out = new Uint32Array(count);
     for (let i = 0; i < count; i++) {
       out[i] = wide
@@ -405,13 +415,24 @@ export function decodeQuantizedMesh(
     pos += count * bytesPerIndex;
     return out;
   };
+  checkFits(pos, 4, view.byteLength, "a quantized-mesh triangle list");
   const triangleCount = view.getUint32(pos, true);
   pos += 4;
-  const triangles = readIndices(triangleCount * 3);
-  // High-water-mark decoding.
+  const triangles = readIndices(
+    triangleCount * 3,
+    "a quantized-mesh triangle list",
+  );
+  // High-water-mark decoding. A code past the mark would wrap below zero,
+  // and a mark past the vertices would name vertices the tile hasn't.
   let highest = 0;
   for (let i = 0; i < triangles.length; i++) {
     const code = triangles[i]!;
+    if (code > highest || (code === 0 && highest >= vertexCount)) {
+      throw new ContentLimitError(
+        "BYTES_PRESENT",
+        "a quantized-mesh index past its vertices",
+      );
+    }
     triangles[i] = highest - code;
     if (code === 0) {
       highest++;
@@ -419,9 +440,19 @@ export function decodeQuantizedMesh(
   }
   const edges: Uint32Array[] = [];
   for (let e = 0; e < 4; e++) {
+    checkFits(pos, 4, view.byteLength, "a quantized-mesh edge list");
     const n = view.getUint32(pos, true);
     pos += 4;
-    edges.push(readIndices(n));
+    const edge = readIndices(n, "a quantized-mesh edge list");
+    for (let i = 0; i < edge.length; i++) {
+      if (edge[i]! >= vertexCount) {
+        throw new ContentLimitError(
+          "BYTES_PRESENT",
+          "a quantized-mesh edge index past its vertices",
+        );
+      }
+    }
+    edges.push(edge);
   }
 
   let octNormals: Uint8Array | undefined;

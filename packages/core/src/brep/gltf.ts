@@ -1,9 +1,19 @@
 // The BENTLEY_brep glTF extension (draft, src/brep/BENTLEY_brep.md): a b-rep
 // (src/brep/form.ts) beside a primitive's fallback triangles. The root
 // extension lists the b-reps; each typed array is one bufferView of
-// little-endian bytes, its type fixed by the schema below. The reader never
-// throws: a b-rep that does not read cleanly is skipped, with a warning.
+// little-endian bytes, its type fixed by the schema below. A b-rep that does
+// not read cleanly is skipped, with a warning. What the file states is
+// bounded as the content workers bound it (io/contentLimits.ts, CS-969):
+// the number of b-reps, and every copy and ID charged to the content's work
+// budget before it is made. Past either, the whole content is refused.
+// Warnings and errors hold fixed text and indices, nothing from the file.
 import type { BezierCurves, BrepForm } from "./form.ts";
+import {
+  ContentBudget,
+  ContentLimitError,
+  LIMITS,
+  checkCount,
+} from "../io/contentLimits.ts";
 
 type ArrayType =
   | Uint8ArrayConstructor
@@ -49,6 +59,9 @@ const CURVE_ARRAYS: ReadonlyArray<readonly [keyof BezierCurves, ArrayType]> = [
 /** Padding, bytes, after each array in the writer's chunk. */
 const PAD = 8;
 
+/** What one more ArrayBuffer costs beyond its bytes (V8's object and backing store), charged with each copy. */
+const COPY_OVERHEAD = 128;
+
 /** Thrown inside the reader to skip one b-rep, naming the property. */
 class BrepReadError extends Error {}
 
@@ -57,11 +70,15 @@ class BrepReadError extends Error {}
  * a warning naming it. The result has one entry per b-rep of the extension,
  * `undefined` for one that was skipped. Each array is a copy, in a buffer of
  * its own, so a caller may transfer it without detaching the glTF's bytes.
+ * Every copy is charged to `budget` before it is made (entries may share
+ * buffer views, so each copy counts), and more than MAX_BREPS b-reps or a
+ * spent budget refuse the content with a `ContentLimitError`.
  */
 export function readBrepExtension(
   json: unknown,
   bufferView: (index: number) => Uint8Array,
   warnings: string[],
+  budget: ContentBudget = new ContentBudget(),
 ): (BrepForm | undefined)[] {
   const list = (json as { extensions?: { BENTLEY_brep?: { breps?: unknown } } })
     ?.extensions?.BENTLEY_brep?.breps;
@@ -69,11 +86,15 @@ export function readBrepExtension(
     warnings.push("BENTLEY_brep: the root extension has no breps list");
     return [];
   }
+  checkCount(list.length, LIMITS.breps);
   return list.map((entry, index) => {
     try {
-      return readOne(entry, bufferView);
+      return readOne(entry, bufferView, budget);
     } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
+      if (error instanceof ContentLimitError) {
+        throw error; // a limit refuses the content, not one b-rep
+      }
+      const why = error instanceof BrepReadError ? error.message : "unreadable";
       warnings.push(`BENTLEY_brep: b-rep ${index}: ${why}; dropped`);
       return undefined;
     }
@@ -83,6 +104,7 @@ export function readBrepExtension(
 function readOne(
   entry: unknown,
   bufferView: (index: number) => Uint8Array,
+  budget: ContentBudget,
 ): BrepForm {
   if (typeof entry !== "object" || entry === null) {
     throw new BrepReadError("not an object");
@@ -94,12 +116,15 @@ function readOne(
   }
   const form: Record<string, unknown> = { version };
   for (const [name, type] of ARRAYS) {
+    const surfaces = (form.surfaceKind as Uint8Array | undefined)?.length ?? 0;
     if (e[name] === undefined && name === "surfaceIdentity") {
+      budget.bytes(surfaces);
       form[name] = (form.surfaceKind as Uint8Array).slice();
     } else if (e[name] === undefined && name === "surfaceError") {
-      form[name] = new Float32Array((form.surfaceKind as Uint8Array).length);
+      budget.bytes(surfaces * 4);
+      form[name] = new Float32Array(surfaces);
     } else {
-      form[name] = readArray(e[name], name, type, bufferView);
+      form[name] = readArray(e[name], name, type, bufferView, budget);
     }
   }
   for (const name of ["curves2", "curves3"] as const) {
@@ -109,7 +134,13 @@ function readOne(
     }
     const out: Record<string, unknown> = {};
     for (const [key, type] of CURVE_ARRAYS) {
-      out[key] = readArray(curves[key], `${name}.${key}`, type, bufferView);
+      out[key] = readArray(
+        curves[key],
+        `${name}.${key}`,
+        type,
+        bufferView,
+        budget,
+      );
     }
     form[name] = out;
   }
@@ -117,16 +148,23 @@ function readOne(
   if (typeof ids !== "object" || ids === null) {
     throw new BrepReadError("ids: missing");
   }
-  const values = readArray(ids.values, "ids.values", Uint8Array, bufferView);
+  const values = readArray(
+    ids.values,
+    "ids.values",
+    Uint8Array,
+    bufferView,
+    budget,
+  );
   const offsets = readArray(
     ids.offsets,
     "ids.offsets",
     Uint32Array,
     bufferView,
+    budget,
   );
   const f = form as unknown as BrepForm;
   checkCounts(f);
-  form.ids = readIds(values, offsets, f);
+  form.ids = readIds(values, offsets, f, budget);
   return f;
 }
 
@@ -136,6 +174,7 @@ function readArray<T extends ArrayType>(
   name: string,
   type: T,
   bufferView: (index: number) => Uint8Array,
+  budget: ContentBudget,
 ): InstanceType<T> {
   // An empty array has no bufferView, as glTF forbids zero-length ones; the
   // counts check below catches a property missing from a form that needs it.
@@ -149,21 +188,27 @@ function readArray<T extends ArrayType>(
   let bytes: Uint8Array;
   try {
     bytes = bufferView(index);
-  } catch {
-    throw new BrepReadError(`${name}: bufferView ${index} does not exist`);
+  } catch (error) {
+    if (error instanceof ContentLimitError) {
+      throw error; // decoding the view (meshopt) passed a limit
+    }
+    throw new BrepReadError(`${name}: its bufferView does not exist`);
   }
   if (!(bytes instanceof Uint8Array)) {
-    throw new BrepReadError(`${name}: bufferView ${index} does not exist`);
+    throw new BrepReadError(`${name}: its bufferView does not exist`);
   }
   const size = type.BYTES_PER_ELEMENT;
   if (bytes.byteLength % size !== 0) {
     throw new BrepReadError(
-      `${name}: ${bytes.byteLength} bytes is not a whole number of ${size}-byte elements`,
+      `${name}: its bytes are not a whole number of ${size}-byte elements`,
     );
   }
   // A typed array needs its byteOffset to be a multiple of its element size,
   // and a bufferView's bytes can start anywhere in their buffer. Copying
-  // always satisfies that, and gives the form buffers it alone owns.
+  // always satisfies that, and gives the form buffers it alone owns. Each
+  // copy is charged, with its buffer's own cost: entries may name the same
+  // bufferView many times.
+  budget.bytes(bytes.byteLength + COPY_OVERHEAD);
   const copy = bytes.slice().buffer;
   const Typed = type;
   return new Typed(copy) as InstanceType<T>;
@@ -173,14 +218,12 @@ function readArray<T extends ArrayType>(
 function checkCounts(f: BrepForm): void {
   const need = (name: string, got: number, want: number, rule: string) => {
     if (got !== want) {
-      throw new BrepReadError(`${name}: ${got} elements, expected ${rule}`);
+      throw new BrepReadError(`${name}: its length isn't ${rule}`);
     }
   };
   const multiple = (name: string, got: number, of: number) => {
     if (got % of !== 0) {
-      throw new BrepReadError(
-        `${name}: ${got} elements is not a multiple of ${of}`,
-      );
+      throw new BrepReadError(`${name}: its length isn't a multiple of ${of}`);
     }
   };
   const surfaces = f.surfaceKind.length;
@@ -232,6 +275,7 @@ function readIds(
   values: Uint8Array,
   offsets: Uint32Array,
   f: BrepForm,
+  budget: ContentBudget,
 ): string[] {
   const count =
     f.faceSurface.length +
@@ -239,7 +283,7 @@ function readIds(
     f.vertexPosition.length / 3;
   if (offsets.length !== count + 1) {
     throw new BrepReadError(
-      `ids.offsets: ${offsets.length} elements, expected ${count + 1} (one more than the IDs)`,
+      "ids.offsets: its length isn't one more than the IDs",
     );
   }
   const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -250,6 +294,8 @@ function readIds(
     if (from > to || to > values.length) {
       throw new BrepReadError(`ids.offsets: entry ${i} is out of range`);
     }
+    // Each ID charged by its length and its slot, before it is decoded.
+    budget.bytes(2 * (to - from) + 32);
     try {
       ids.push(decoder.decode(values.subarray(from, to)));
     } catch {

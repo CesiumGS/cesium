@@ -13,6 +13,12 @@ import type { FeatureTable, FeatureValue } from "./gltfTypes.ts";
 import type { FeatureIdSetInfo } from "../scene/identity.ts";
 import { Ellipsoid } from "../math/ellipsoid.ts";
 import { eastNorthUpToFixedFrame } from "../math/transforms.ts";
+import {
+  ContentBudget,
+  LIMITS,
+  checkCount,
+  checkFits,
+} from "./contentLimits.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- glTF / 3D Tiles JSON is untyped here */
 type Json = any;
@@ -50,7 +56,9 @@ export function featureIdSets(
     primitive.extensions?.EXT_mesh_features?.featureIds ?? [];
   const out: FeatureIdSetInfo[] = sets.map((set, index) => ({
     index,
-    featureCount: set.featureCount,
+    // The draws add it to a counter the whole scene shares: a string or a
+    // huge number there would break every later draw's IDs (CS-969).
+    featureCount: checkCount(set.featureCount, LIMITS.features),
     kind:
       set.attribute !== undefined
         ? "attribute"
@@ -98,7 +106,7 @@ export function featureIdSource(
     if (set.attribute !== undefined) {
       return {
         attribute: `_FEATURE_ID_${set.attribute}`,
-        featureCount: set.featureCount,
+        featureCount: checkCount(set.featureCount, LIMITS.features),
         table: set.propertyTable,
         nullFeatureId: set.nullFeatureId,
         set: index,
@@ -237,6 +245,7 @@ export function readPropertyTables(
   json: Json,
   bufferView: (index: number) => Uint8Array,
   warnings: string[],
+  budget: ContentBudget = new ContentBudget(),
 ): FeatureTable[] {
   const metadata = json.extensions?.EXT_structural_metadata;
   if (!metadata) {
@@ -249,20 +258,29 @@ export function readPropertyTables(
   const schema = metadata.schema;
   return (metadata.propertyTables ?? []).map((table: Json) => {
     const cls = schema.classes?.[table.class] ?? { properties: {} };
-    const count: number = table.count;
+    // Every column below has a slot per feature: the count is checked
+    // first, and each column checked against its bytes and charged.
+    const count = checkCount(table.count, LIMITS.features);
     const columns: Record<string, FeatureValue[]> = {};
+    // Warnings name a property by its place in its class: its name is the
+    // file's text.
+    let k = -1;
     for (const [name, definition] of Object.entries<Json>(
       cls.properties ?? {},
     )) {
+      k++;
       const property = table.properties?.[name];
       if (!property) {
         if (definition.default !== undefined) {
+          budget.bytes(count * 8);
           columns[name] = new Array(count).fill(defaultValue(definition));
         }
         continue;
       }
       if (definition.array && definition.count === undefined) {
-        warnings.push(`property ${name}: variable-length arrays not supported`);
+        warnings.push(
+          `property ${k} of a property table's class: variable-length arrays not supported`,
+        );
         continue;
       }
       const column = readColumn(
@@ -271,12 +289,13 @@ export function readPropertyTables(
         count,
         bufferView,
         schema.enums,
+        budget,
       );
       if (column) {
         columns[name] = column;
       } else {
         warnings.push(
-          `property ${name}: type ${definition.type} not supported`,
+          `property ${k} of a property table's class: its type is not supported`,
         );
       }
     }
@@ -352,6 +371,7 @@ function readColumn(
   count: number,
   bufferView: (index: number) => Uint8Array,
   enums: Json,
+  budget: ContentBudget,
 ): FeatureValue[] | undefined {
   const values = bufferView(property.values);
   const data = new DataView(
@@ -359,8 +379,13 @@ function readColumn(
     values.byteOffset,
     values.byteLength,
   );
+  const perFeature = definition.array
+    ? checkCount(definition.count, LIMITS.arrayElements)
+    : 1;
+  // A slot per feature, and per element an item (a number, a string, an
+  // array's entry), charged before the loops below fill them.
+  budget.bytes(count * (8 + (perFeature > 1 ? 32 : 0) + perFeature * 16));
   const out: FeatureValue[] = new Array(count);
-  const perFeature = definition.array ? definition.count : 1;
 
   if (definition.type === "STRING") {
     const offsets = bufferView(property.stringOffsets);
@@ -370,12 +395,23 @@ function readColumn(
       offsets.byteOffset,
       offsets.byteLength,
     );
-    const size = COMPONENT_BYTES[offsetType]!;
+    const size = COMPONENT_BYTES[offsetType];
+    if (size === undefined) {
+      return undefined;
+    }
+    checkFits(
+      0,
+      (count * perFeature + 1) * size,
+      offsets.byteLength,
+      "a string property's offsets",
+    );
     const decoder = new TextDecoder();
     const strings: string[] = [];
     for (let i = 0; i < count * perFeature; i++) {
       const begin = readComponent(offsetView, i * size, offsetType);
       const end = readComponent(offsetView, (i + 1) * size, offsetType);
+      // Offsets may overlap, so each string is charged by its own length.
+      budget.bytes(2 * Math.max(0, end - begin));
       strings.push(decoder.decode(values.subarray(begin, end)));
     }
     for (let i = 0; i < count; i++) {
@@ -387,6 +423,12 @@ function readColumn(
   }
 
   if (definition.type === "BOOLEAN") {
+    checkFits(
+      0,
+      Math.ceil((count * perFeature) / 8),
+      values.byteLength,
+      "a boolean property",
+    );
     for (let i = 0; i < count; i++) {
       const bits: boolean[] = [];
       for (let k = 0; k < perFeature; k++) {
@@ -406,7 +448,16 @@ function readColumn(
     const names = new Map<string, string>(
       (e?.values ?? []).map((v: Json) => [String(v.value), v.name]),
     );
-    const size = COMPONENT_BYTES[valueType]!;
+    const size = COMPONENT_BYTES[valueType];
+    if (size === undefined) {
+      return undefined;
+    }
+    checkFits(
+      0,
+      count * perFeature * size,
+      values.byteLength,
+      "an enum property",
+    );
     for (let i = 0; i < count; i++) {
       const items: string[] = [];
       for (let k = 0; k < perFeature; k++) {
@@ -423,7 +474,16 @@ function readColumn(
   if (!components || !componentType) {
     return undefined;
   }
-  const size = COMPONENT_BYTES[componentType]!;
+  const size = COMPONENT_BYTES[componentType];
+  if (size === undefined) {
+    return undefined;
+  }
+  checkFits(
+    0,
+    count * components * perFeature * size,
+    values.byteLength,
+    "a property",
+  );
   const offset = property.offset ?? definition.offset;
   const scale = property.scale ?? definition.scale;
   // 3D Tiles Metadata, "Offset and Scale" (read 2026-11-22): offset and scale
@@ -503,7 +563,10 @@ export function isB3dm(bytes: Uint8Array): boolean {
  * Splits a b3dm tile into its GLB, RTC center and batch table. Handles the
  * current 28-byte header and the two deprecated 3D Tiles 1.0 layouts.
  */
-export function unwrapB3dm(bytes: Uint8Array): B3dm {
+export function unwrapB3dm(
+  bytes: Uint8Array,
+  budget: ContentBudget = new ContentBudget(),
+): B3dm {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const byteLength = view.getUint32(8, true);
   let ftJsonLength = view.getUint32(12, true);
@@ -543,13 +606,17 @@ export function unwrapB3dm(bytes: Uint8Array): B3dm {
   offset += btBinLength;
   const glb = bytes.subarray(offset, byteLength);
 
-  const batchLength: number =
-    legacyBatchLength ?? featureTable.BATCH_LENGTH ?? 0;
+  const batchLength = checkCount(
+    legacyBatchLength ?? featureTable.BATCH_LENGTH ?? 0,
+    LIMITS.features,
+  );
   let rtcCenter: [number, number, number] | undefined;
   const rtc = featureTable.RTC_CENTER;
   if (Array.isArray(rtc)) {
     rtcCenter = [rtc[0], rtc[1], rtc[2]];
   } else if (rtc && typeof rtc.byteOffset === "number") {
+    // Within the feature table's binary, not anywhere in the file.
+    checkFits(rtc.byteOffset, 12, ftBinary.byteLength, "RTC_CENTER");
     const d = new DataView(
       ftBinary.buffer,
       ftBinary.byteOffset + rtc.byteOffset,
@@ -566,7 +633,7 @@ export function unwrapB3dm(bytes: Uint8Array): B3dm {
     glb,
     rtcCenter,
     batchLength,
-    batchTable: readLegacyBatchTable(batchJson, btBinary, batchLength),
+    batchTable: readLegacyBatchTable(batchJson, btBinary, batchLength, budget),
   };
 }
 
@@ -575,6 +642,7 @@ function readLegacyBatchTable(
   batchJson: Json,
   btBinary: Uint8Array,
   batchLength: number,
+  budget: ContentBudget,
 ): FeatureTable {
   const columns: Record<string, FeatureValue[]> = {};
   const binary = new DataView(
@@ -595,6 +663,13 @@ function readLegacyBatchTable(
         continue;
       }
       const size = COMPONENT_BYTES[componentType]!;
+      checkFits(
+        property.byteOffset,
+        batchLength * components * size,
+        btBinary.byteLength,
+        "a batch table property",
+      );
+      budget.bytes(batchLength * (8 + 32 + components * 16));
       const column: FeatureValue[] = [];
       for (let i = 0; i < batchLength; i++) {
         const items: number[] = [];
@@ -614,7 +689,7 @@ function readLegacyBatchTable(
   }
   const hierarchy = batchJson.extensions?.["3DTILES_batch_table_hierarchy"];
   if (hierarchy) {
-    readBatchTableHierarchy(hierarchy, binary, batchLength, columns);
+    readBatchTableHierarchy(hierarchy, binary, batchLength, columns, budget);
   }
   return { name: "batch table", count: batchLength, columns };
 }
@@ -655,7 +730,10 @@ export function isI3dm(bytes: Uint8Array): boolean {
  * NORMAL_RIGHT (columns right, up, right × up), their oct-encoded forms,
  * EAST_NORTH_UP at the position, or none; SCALE and SCALE_NON_UNIFORM.
  */
-export function unwrapI3dm(bytes: Uint8Array): I3dm {
+export function unwrapI3dm(
+  bytes: Uint8Array,
+  budget: ContentBudget = new ContentBudget(),
+): I3dm {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const byteLength = view.getUint32(8, true);
   const ftJsonLength = view.getUint32(12, true);
@@ -679,14 +757,12 @@ export function unwrapI3dm(bytes: Uint8Array): I3dm {
   offset += btBinLength;
   const gltf = bytes.subarray(offset, byteLength);
 
-  const n: number = ft.INSTANCES_LENGTH ?? 0;
+  const n = checkCount(ft.INSTANCES_LENGTH ?? 0, LIMITS.features);
   // The smallest position is 6 bytes (POSITION_QUANTIZED): a count the
   // feature table can't hold would size the arrays below from a bad header.
-  if (!Number.isInteger(n) || n < 0 || n * 6 > ftBinLength) {
-    throw new Error(
-      `i3dm: INSTANCES_LENGTH ${n} doesn't fit a ${ftBinLength}-byte feature table`,
-    );
-  }
+  checkFits(0, n * 6, ftBinary.byteLength, "i3dm INSTANCES_LENGTH");
+  // The matrices and IDs below, and the loop's working arrays.
+  budget.bytes(n * (16 * 8 + 4 + 256));
   const fb = new DataView(
     ftBinary.buffer,
     ftBinary.byteOffset,
@@ -734,6 +810,13 @@ export function unwrapI3dm(bytes: Uint8Array): I3dm {
     }
     const type: string = value.componentType ?? defaultType;
     const size = SIZES[type] ?? 4;
+    checkFits(
+      value.byteOffset,
+      n * components * size,
+      ftBinary.byteLength,
+      "an i3dm property",
+    );
+    budget.bytes(n * components * 8);
     const out = new Float64Array(n * components);
     for (let i = 0; i < out.length; i++) {
       out[i] = readOne(value.byteOffset + i * size, type);
@@ -747,6 +830,12 @@ export function unwrapI3dm(bytes: Uint8Array): I3dm {
       return value as number[];
     }
     if (value && typeof value.byteOffset === "number") {
+      checkFits(
+        value.byteOffset,
+        components * 4,
+        ftBinary.byteLength,
+        "an i3dm global",
+      );
       return Array.from({ length: components }, (_, k) =>
         fb.getFloat32(value.byteOffset + k * 4, true),
       );
@@ -762,6 +851,7 @@ export function unwrapI3dm(bytes: Uint8Array): I3dm {
     if (!quantized || !qOffset || !qScale) {
       throw new Error("i3dm: no POSITION or POSITION_QUANTIZED");
     }
+    budget.bytes(quantized.byteLength);
     positions = quantized.map(
       (q, i) => (q / 65535) * qScale[i % 3]! + qOffset[i % 3]!,
     );
@@ -841,8 +931,18 @@ export function unwrapI3dm(bytes: Uint8Array): I3dm {
     batchIds[i] = batch ? batch[i]! : i;
   }
 
-  const batchLength: number =
-    ft.BATCH_LENGTH ?? (batch ? Math.max(0, ...Array.from(batchIds)) + 1 : n);
+  // The largest batch ID by a loop: spread into Math.max, 10^5 of them
+  // overflow the stack.
+  let highestId = -1;
+  if (batch && ft.BATCH_LENGTH === undefined) {
+    for (let i = 0; i < n; i++) {
+      highestId = Math.max(highestId, batchIds[i]!);
+    }
+  }
+  const batchLength = checkCount(
+    ft.BATCH_LENGTH ?? (batch ? highestId + 1 : n),
+    LIMITS.features,
+  );
   return {
     ...(gltfFormat === 1
       ? { glb: gltf }
@@ -851,7 +951,7 @@ export function unwrapI3dm(bytes: Uint8Array): I3dm {
     origin,
     batchIds,
     batchLength,
-    batchTable: readLegacyBatchTable(batchJson, btBinary, batchLength),
+    batchTable: readLegacyBatchTable(batchJson, btBinary, batchLength, budget),
   };
 }
 
@@ -877,6 +977,7 @@ function legacyArray(
   binary: DataView,
   count: number,
   defaultComponentType: string,
+  budget: ContentBudget,
 ): FeatureValue[] | undefined {
   if (Array.isArray(value)) {
     return value as FeatureValue[];
@@ -891,6 +992,14 @@ function legacyArray(
   }
   const components = TYPE_COMPONENTS[value.type ?? "SCALAR"] ?? 1;
   const size = COMPONENT_BYTES[componentType]!;
+  checkCount(count, LIMITS.features);
+  checkFits(
+    value.byteOffset,
+    count * components * size,
+    binary.byteLength,
+    "a batch table hierarchy array",
+  );
+  budget.bytes(count * (8 + 32 + components * 16));
   const out: FeatureValue[] = [];
   for (let i = 0; i < count; i++) {
     const items: number[] = [];
@@ -919,13 +1028,15 @@ function readBatchTableHierarchy(
   binary: DataView,
   batchLength: number,
   columns: Record<string, FeatureValue[]>,
+  budget: ContentBudget,
 ): void {
-  const instances: number = hierarchy.instancesLength;
+  const instances = checkCount(hierarchy.instancesLength ?? 0, LIMITS.features);
   const classIds = legacyArray(
     hierarchy.classIds,
     binary,
     instances,
     "UNSIGNED_SHORT",
+    budget,
   ) as number[] | undefined;
   if (!classIds) {
     return;
@@ -936,6 +1047,7 @@ function readBatchTableHierarchy(
         binary,
         instances,
         "UNSIGNED_SHORT",
+        budget,
       ) as number[])
     : undefined;
   const parentIndexes: number[] = [];
@@ -946,6 +1058,7 @@ function readBatchTableHierarchy(
       parentIndexes.push(parentIdsLength);
       parentIdsLength += parentCounts[i]!;
     }
+    checkCount(parentIdsLength, LIMITS.features);
   }
   const parentIds = hierarchy.parentIds
     ? (legacyArray(
@@ -953,6 +1066,7 @@ function readBatchTableHierarchy(
         binary,
         parentIdsLength,
         "UNSIGNED_SHORT",
+        budget,
       ) as number[])
     : undefined;
   const classes: Array<{ properties: Record<string, FeatureValue[]> }> = (
@@ -960,7 +1074,7 @@ function readBatchTableHierarchy(
   ).map((cls: Json) => {
     const properties: Record<string, FeatureValue[]> = {};
     for (const [name, value] of Object.entries<Json>(cls.instances ?? {})) {
-      const column = legacyArray(value, binary, cls.length, "FLOAT");
+      const column = legacyArray(value, binary, cls.length, "FLOAT", budget);
       if (column) {
         properties[name] = column;
       }
@@ -970,6 +1084,9 @@ function readBatchTableHierarchy(
   const classCounts = new Array<number>(classes.length).fill(0);
   const classIndexes = classIds.map((id) => classCounts[id]!++);
 
+  // Each feature walks its chain of parents: batchLength times the chain's
+  // length, which a file can make quadratic in its size, so every step and
+  // every column is charged.
   for (let feature = 0; feature < batchLength; feature++) {
     const visited = new Set<number>();
     const stack = [feature];
@@ -978,10 +1095,15 @@ function readBatchTableHierarchy(
       if (visited.has(instance)) {
         continue;
       }
+      budget.steps(4);
       visited.add(instance);
       const cls = classes[classIds[instance]!];
       if (cls) {
         for (const [name, column] of Object.entries(cls.properties)) {
+          budget.steps(1);
+          if (!columns[name]) {
+            budget.bytes(batchLength * 8);
+          }
           const target = (columns[name] ??= new Array<FeatureValue>(
             batchLength,
           ).fill(null));
@@ -993,6 +1115,7 @@ function readBatchTableHierarchy(
       if (parentIds) {
         const count = parentCounts ? parentCounts[instance]! : 1;
         const base = parentCounts ? parentIndexes[instance]! : instance;
+        budget.steps(count > 0 ? count : 0);
         for (let k = 0; k < count; k++) {
           const parent = parentIds[base + k]!;
           if (parent !== instance) {

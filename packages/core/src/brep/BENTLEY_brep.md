@@ -144,7 +144,10 @@ exact.
 The primitive's triangles stand for the b-rep. A client without the extension
 draws the triangles. A client with it may draw the b-rep instead, and then
 must not also draw the triangles. If the b-rep is missing, malformed or
-truncated, the client drops it with a warning and draws the triangles.
+truncated, the client drops it with a warning and draws the triangles. This
+engine's reader also bounds what a file states, as for any content
+(`src/io/contentLimits.ts`): more than `MAX_BREPS` b-reps, or copies past the
+content's work budget, refuse the whole content rather than one b-rep.
 
 ## Open questions
 

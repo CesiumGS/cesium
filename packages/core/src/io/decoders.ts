@@ -18,6 +18,12 @@ import createBasisModule from "./ThirdParty/basis_transcoder.js?basis-esm";
 import basisWasmUrl from "./ThirdParty/basis_transcoder.wasm?url";
 import type { CompressedImage, CompressedFormat } from "./gltfTypes.ts";
 import type { TextureTranscodePath } from "../profile/paths.ts";
+import {
+  ContentBudget,
+  LIMITS,
+  checkCount,
+  checkKtx2,
+} from "./contentLimits.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Emscripten modules are untyped */
 
@@ -60,71 +66,99 @@ export interface DracoResult {
   indices: Uint32Array;
 }
 
-/** Decodes a Draco-compressed triangle mesh into float streams and uint32 indices. */
+/**
+ * Decodes a Draco-compressed triangle mesh into float streams and uint32
+ * indices. The decoded point and face counts are checked against
+ * MAX_ACCESSOR_COUNT, and what is copied out charged to `budget`, before
+ * anything is allocated for them; the decoder and mesh are freed however
+ * it ends.
+ */
 export async function decodeDraco(
   data: Uint8Array,
   requests: Map<string, DracoAttributeRequest>,
+  budget: ContentBudget = new ContentBudget(),
 ): Promise<DracoResult> {
   const d = await dracoModule();
   const decoder = new d.Decoder();
   const buffer = new d.DecoderBuffer();
-  buffer.Init(data, data.byteLength);
-  if (decoder.GetEncodedGeometryType(buffer) !== d.TRIANGULAR_MESH) {
-    d.destroy(buffer);
-    d.destroy(decoder);
-    throw new Error("Draco: only triangle meshes are supported.");
-  }
-  const mesh = new d.Mesh();
-  const status = decoder.DecodeBufferToMesh(buffer, mesh);
-  d.destroy(buffer);
-  if (!status.ok() || mesh.ptr === 0) {
-    d.destroy(mesh);
-    d.destroy(decoder);
-    throw new Error(`Draco: ${status.error_msg()}`);
-  }
+  let mesh: any;
+  try {
+    buffer.Init(data, data.byteLength);
+    if (decoder.GetEncodedGeometryType(buffer) !== d.TRIANGULAR_MESH) {
+      throw new Error("Draco: only triangle meshes are supported.");
+    }
+    mesh = new d.Mesh();
+    const status = decoder.DecodeBufferToMesh(buffer, mesh);
+    if (!status.ok() || mesh.ptr === 0) {
+      throw new Error(`Draco: ${status.error_msg()}`);
+    }
 
-  const points = mesh.num_points();
-  const attributes = new Map<string, Float32Array>();
-  for (const [name, request] of requests) {
-    const attribute = decoder.GetAttributeByUniqueId(mesh, request.id);
-    const count = points * request.components;
-    const bytes = count * 4;
-    const ptr = d._malloc(bytes);
-    decoder.GetAttributeDataArrayForAllPoints(
-      mesh,
-      attribute,
-      d.DT_FLOAT32,
-      bytes,
-      ptr,
-    );
-    const values = new Float32Array(d.HEAPF32.buffer, ptr, count).slice();
-    d._free(ptr);
-    if (request.normalizeFrom !== undefined) {
-      const max = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[
-        request.normalizeFrom as 5120
-      ];
-      if (max) {
-        for (let i = 0; i < values.length; i++) {
-          values[i] = Math.max(values[i]! / max, -1);
+    const points = checkCount(mesh.num_points(), LIMITS.accessor);
+    const faces = checkCount(mesh.num_faces(), LIMITS.accessor);
+    const attributes = new Map<string, Float32Array>();
+    for (const [name, request] of requests) {
+      const attribute = decoder.GetAttributeByUniqueId(mesh, request.id);
+      if (!attribute || attribute.ptr === 0) {
+        throw new Error(
+          "Draco: an attribute the glTF names isn't in the mesh.",
+        );
+      }
+      const count = points * request.components;
+      const bytes = count * 4;
+      // Twice: once in Draco's heap, once copied out.
+      budget.bytes(bytes * 2);
+      const ptr = d._malloc(bytes);
+      try {
+        if (
+          !decoder.GetAttributeDataArrayForAllPoints(
+            mesh,
+            attribute,
+            d.DT_FLOAT32,
+            bytes,
+            ptr,
+          )
+        ) {
+          throw new Error("Draco: an attribute couldn't be read.");
         }
+        const values = new Float32Array(d.HEAPF32.buffer, ptr, count).slice();
+        if (request.normalizeFrom !== undefined) {
+          const max = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[
+            request.normalizeFrom as 5120
+          ];
+          if (max) {
+            for (let i = 0; i < values.length; i++) {
+              values[i] = Math.max(values[i]! / max, -1);
+            }
+          }
+        }
+        attributes.set(name, values);
+      } finally {
+        d._free(ptr);
       }
     }
-    attributes.set(name, values);
-  }
 
-  const indexCount = mesh.num_faces() * 3;
-  const indexBytes = indexCount * 4;
-  const indexPtr = d._malloc(indexBytes);
-  decoder.GetTrianglesUInt32Array(mesh, indexBytes, indexPtr);
-  const indices = new Uint32Array(
-    d.HEAPU32.buffer,
-    indexPtr,
-    indexCount,
-  ).slice();
-  d._free(indexPtr);
-  d.destroy(mesh);
-  d.destroy(decoder);
-  return { attributes, indices };
+    const indexCount = faces * 3;
+    const indexBytes = indexCount * 4;
+    budget.bytes(indexBytes * 2);
+    const indexPtr = d._malloc(indexBytes);
+    try {
+      decoder.GetTrianglesUInt32Array(mesh, indexBytes, indexPtr);
+      const indices = new Uint32Array(
+        d.HEAPU32.buffer,
+        indexPtr,
+        indexCount,
+      ).slice();
+      return { attributes, indices };
+    } finally {
+      d._free(indexPtr);
+    }
+  } finally {
+    if (mesh) {
+      d.destroy(mesh);
+    }
+    d.destroy(buffer);
+    d.destroy(decoder);
+  }
 }
 
 /**
@@ -136,7 +170,11 @@ export async function decodeDraco(
 export async function transcodeKtx2(
   data: Uint8Array,
   target: TextureTranscodePath,
+  budget: ContentBudget = new ContentBudget(),
 ): Promise<CompressedImage> {
+  // Its header's size, levels and layers first: ktx-parse and the
+  // transcoder size their work from them.
+  checkKtx2(data, budget);
   const b = await basisModule();
   const header = readKtx2(data);
   const file = new b.KTX2File(data);

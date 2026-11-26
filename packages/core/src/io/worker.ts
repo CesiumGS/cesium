@@ -3,6 +3,8 @@ import { parseGltf } from "./gltfParse.ts";
 import { settleWorkerFetch, workerFetch } from "./workerFetch.ts";
 import { failedReply, requireOk } from "./fetchFailure.ts";
 import { BUILT_IN_JOB_TYPES, WorkerDecoders } from "./workerDecoders.ts";
+import { answerWatchdog } from "./workerWatchdog.ts";
+import { ContentBudget, checkImage } from "./contentLimits.ts";
 import {
   decodeQuantizedMesh,
   flatTerrainTile,
@@ -98,7 +100,12 @@ self.onmessage = async (
     size?: number;
   }>,
 ) => {
-  if (settleWorkerFetch(event.data) || decoders.handleLoad(event.data)) {
+  // The watchdog's ping first: answered at once, whatever else is queued.
+  if (
+    answerWatchdog(event.data, (pong) => self.postMessage(pong)) ||
+    settleWorkerFetch(event.data) ||
+    decoders.handleLoad(event.data)
+  ) {
     return;
   }
   const { id, type } = event.data;
@@ -345,6 +352,9 @@ self.onmessage = async (
         return;
       }
       const decodeStart = performance.now();
+      // Its stated size is checked before the decoder sizes its pixels
+      // from it (`contentLimits.ts`).
+      checkImage(new Uint8Array(await blob.arrayBuffer()), new ContentBudget());
       const bitmap = await createImageBitmap(blob, {
         colorSpaceConversion: "none",
         premultiplyAlpha: "none",

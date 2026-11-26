@@ -469,6 +469,36 @@ export class Jobs {
     };
   }
 
+  /** Whether worker `worker` holds a job now (running, or canceled and not yet answered). */
+  busy(worker: number): boolean {
+    return (this.cpuLoad[worker] ?? 0) + (this.ioLoad[worker] ?? 0) > 0;
+  }
+
+  /**
+   * Worker `worker` is gone (the watchdog ended it, `workerWatchdog.ts`):
+   * every job it held fails with `error`, and the jobs that run after
+   * them fail too. None is posted again. Its slot is free, and the next
+   * job posted to it goes to the worker that replaces it.
+   */
+  workerLost(worker: number, error: Error): void {
+    for (const [id, orphan] of this.orphans) {
+      if (orphan.worker === worker) {
+        this.orphans.delete(id);
+        this.release(orphan);
+      }
+    }
+    for (const entry of [...this.entries.values()]) {
+      if (entry.state === "running" && entry.worker === worker) {
+        this.fail(entry, error);
+      }
+    }
+    if (worker < this.started) {
+      this.cpuLoad[worker] = 0;
+      this.ioLoad[worker] = 0;
+    }
+    this.pump();
+  }
+
   /** Cancels every job (AbortError). */
   destroy(): void {
     for (const entry of [...this.entries.values()]) {

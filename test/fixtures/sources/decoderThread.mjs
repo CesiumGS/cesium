@@ -3,10 +3,15 @@
 // WorkerDecoders). It answers the pool's messages with Jobs' reply shape.
 import { parentPort } from "node:worker_threads";
 import { WorkerDecoders } from "../../../packages/core/src/io/workerDecoders.ts";
+import { answerWatchdog } from "../../../packages/core/src/io/workerWatchdog.ts";
 
 const decoders = new WorkerDecoders();
 const controllers = new Map();
 parentPort.on("message", (data) => {
+  // The pool's watchdog pings a busy worker (workerWatchdog.ts).
+  if (answerWatchdog(data, (pong) => parentPort.postMessage(pong))) {
+    return;
+  }
   if (decoders.handleLoad(data)) {
     return;
   }

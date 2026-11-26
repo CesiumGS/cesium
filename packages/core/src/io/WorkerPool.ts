@@ -10,20 +10,37 @@ import {
   decoderTypeRefusal,
   type DecoderLoadMessage,
 } from "./workerDecoders.ts";
+import {
+  WorkerHangError,
+  WorkerWatchdog,
+  isWatchdogPong,
+  type WatchdogOptions,
+} from "./workerWatchdog.ts";
+
+/** The watchdog's timing, for tests (`WorkerWatchdog`). */
+export type WorkerPoolWatchdog = Pick<
+  WatchdogOptions,
+  "hangMs" | "pingMs" | "now" | "every"
+>;
 
 /**
  * A small pool of content workers, started lazily up to `size`, with the
  * job system in front of them (`Jobs`, docs/design/job-system.md): `submit` takes a job
  * with a priority, dependencies, cancellation and a main-thread step for
  * the engine's apply phase; `request` is a job with none of these.
+ *
+ * A watchdog (`workerWatchdog.ts`) pings each busy worker; one that gives
+ * no answer for `WORKER_HANG_MS` is terminated, its jobs fail with
+ * `WorkerHangError`, and a fresh worker takes its slot.
  */
 export class WorkerPool {
-  private readonly workers: Worker[] = [];
+  private readonly workers: Array<Worker | undefined> = [];
   /** Each worker's requests, made on the page (`workerFetch.ts`). */
   private readonly servers: WorkerFetchServer[] = [];
   /** Decoders loaded into every worker, in the order registered (`loadDecoder`). */
   private readonly decoders: DecoderLoadMessage[] = [];
   readonly jobs: Jobs;
+  private readonly watchdog: WorkerWatchdog;
   /** Where this pool's workers start, when the application named the script (`useScript`). */
   private script: string | undefined;
 
@@ -35,7 +52,15 @@ export class WorkerPool {
     /** Starts worker `index` (default: the content worker); a test's own threads. */
     private readonly start: (index: number) => Worker = () =>
       new Worker(this.script ?? workerScript(), { type: "module" }),
+    watchdog: WorkerPoolWatchdog = {},
   ) {
+    this.watchdog = new WorkerWatchdog({
+      ...watchdog,
+      size,
+      busy: (index) => this.jobs.busy(index),
+      ping: (index, message) => this.workers[index]?.postMessage(message),
+      hung: (index) => this.replace(index),
+    });
     this.jobs = new Jobs({
       size,
       post: (worker, message, transfer) => {
@@ -52,9 +77,11 @@ export class WorkerPool {
             headers as Readonly<Record<string, string>> | undefined,
           );
           target.postMessage(rest, transfer);
+          this.watchdog.arm();
           return;
         }
         target.postMessage(message, transfer);
+        this.watchdog.arm();
       },
     });
   }
@@ -151,12 +178,27 @@ export class WorkerPool {
   }
 
   destroy(): void {
+    // Jobs first: canceling posts to the workers, which would arm the
+    // watchdog again.
     this.jobs.destroy();
+    this.watchdog.dispose();
     for (const worker of this.workers) {
       worker?.terminate();
     }
     this.workers.length = 0;
     this.servers.length = 0;
+  }
+
+  /**
+   * Ends worker `index`, which stopped answering: its requests stop, its
+   * jobs fail, and the next job posted to its slot starts a fresh one.
+   */
+  private replace(index: number): void {
+    this.workers[index]?.terminate();
+    this.servers[index]?.closeAll();
+    this.workers[index] = undefined;
+    this.watchdog.forget(index);
+    this.jobs.workerLost(index, new WorkerHangError(this.watchdog.hangMs));
   }
 
   private worker(index: number): Worker {
@@ -165,6 +207,10 @@ export class WorkerPool {
       worker = this.start(index);
       const server = new WorkerFetchServer(worker);
       worker.onmessage = (event: MessageEvent<JobReply>) => {
+        if (isWatchdogPong(event.data)) {
+          this.watchdog.answered(index, event.data.seq);
+          return;
+        }
         if (isWorkerFetchMessage(event.data)) {
           server.serve(event.data);
           return;

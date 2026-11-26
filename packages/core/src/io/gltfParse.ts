@@ -38,6 +38,15 @@ import type {
   GltfTexture,
 } from "./gltfTypes.ts";
 import { readLight } from "./gltfLights.ts";
+import {
+  ContentBudget,
+  ContentLimitError,
+  LIMITS,
+  checkCount,
+  checkFits,
+  checkImage,
+  checkKtx2,
+} from "./contentLimits.ts";
 import { brepBuffers, readBrepExtension } from "../brep/gltf.ts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- glTF JSON is untyped here */
@@ -59,6 +68,16 @@ const SUPPORTED_EXTENSIONS = new Set([
   "KHR_lights_punctual", // point and spot lights (directional ones skipped)
   "BENTLEY_brep", // draft: b-rep beside a fallback mesh (src/brep/BENTLEY_brep.md)
 ]);
+
+/** Bytes per component, by glTF component type. */
+const COMPONENT_BYTES: Record<number, number> = {
+  5120: 1,
+  5121: 1,
+  5122: 2,
+  5123: 2,
+  5125: 4,
+  5126: 4,
+};
 
 const COMPONENTS: Record<string, number> = {
   SCALAR: 1,
@@ -106,10 +125,14 @@ export type GltfFetch = (
   signal: AbortSignal | undefined,
 ) => Promise<Response>;
 
-/** What a tile's requests share: how they are made, and what stops them. */
+/**
+ * What a content's parts share: how its requests are made, what stops
+ * them, and the work budget every part charges (`contentLimits.ts`).
+ */
 interface Fetching {
   get: GltfFetch;
   signal?: AbortSignal | undefined;
+  budget: ContentBudget;
 }
 
 export async function parseGltf(
@@ -118,10 +141,16 @@ export async function parseGltf(
   get: GltfFetch = (target, signal) =>
     fetchResponse(target, { kind: "content", signal }),
   signal?: AbortSignal,
+  /** The content's work budget (`contentLimits.ts`); a test's smaller one. */
+  budget: ContentBudget = new ContentBudget(),
 ): Promise<{ asset: GltfAsset; transfer: Transferable[] }> {
   // Every request under the asset goes through `get` (the provider, with
   // the asset's headers on the page: workerFetch.ts).
-  const init: Fetching = { get, ...(signal ? { signal } : {}) };
+  const init: Fetching = {
+    get,
+    budget,
+    ...(signal ? { signal } : {}),
+  };
   const fetchStart = performance.now();
   const response = await get(url, init.signal);
   if (!response.ok) {
@@ -273,6 +302,7 @@ async function parseTile(
 ): Promise<Parsed> {
   // External resources resolve against the glTF (an i3dm may point at one).
   let base = url;
+  const budget = init.budget;
   // A sub-resource that fails fails the tile's attempt, as one failure.
   const fetchUri = async (uri: string) => {
     if (uri.startsWith("data:")) {
@@ -294,13 +324,16 @@ async function parseTile(
   const magic = String.fromCharCode(...bytes.subarray(0, 4));
   const deferred = deferredReason(magic);
   if (deferred) {
-    throw new Error(`unsupported tile format: ${magic} (${deferred})`);
+    // The format's name and reason come from the engine's table, never the file.
+    throw new Error(
+      `unsupported tile format: ${deferred.format} (${deferred.reason})`,
+    );
   }
   if (isB3dm(bytes)) {
-    b3dm = unwrapB3dm(bytes);
+    b3dm = unwrapB3dm(bytes, budget);
     bytes = b3dm.glb;
   } else if (isI3dm(bytes)) {
-    i3dm = unwrapI3dm(bytes);
+    i3dm = unwrapI3dm(bytes, budget);
     if (i3dm.glb) {
       bytes = i3dm.glb;
     } else {
@@ -310,6 +343,7 @@ async function parseTile(
         throw httpError(gltf, `i3dm glTF request failed (${gltf.status})`);
       }
       bytes = new Uint8Array(await gltf.arrayBuffer());
+      budget.bytes(bytes.byteLength);
     }
   }
   const isGlb =
@@ -318,17 +352,27 @@ async function parseTile(
   const { json, bin } = splitGlb(bytes);
   const warnings: string[] = [];
 
-  for (const name of json.extensionsRequired ?? []) {
-    if (!SUPPORTED_EXTENSIONS.has(name)) {
-      throw new Error(`Unsupported required glTF extension: ${name}`);
+  // Messages name an extension by its index: its name is the file's text.
+  (json.extensionsRequired ?? []).forEach((name: unknown, i: number) => {
+    if (!SUPPORTED_EXTENSIONS.has(name as string)) {
+      throw new Error(
+        `glTF: extensionsRequired[${i}] is an extension this engine doesn't support`,
+      );
     }
-  }
-  for (const name of json.extensionsUsed ?? []) {
-    if (!SUPPORTED_EXTENSIONS.has(name)) {
-      warnings.push(`ignored extension ${name}`);
+  });
+  (json.extensionsUsed ?? []).forEach((name: unknown, i: number) => {
+    if (!SUPPORTED_EXTENSIONS.has(name as string)) {
+      warnings.push(`glTF: extensionsUsed[${i}] isn't supported; ignored`);
     }
-  }
+  });
 
+  // Each buffer or image can be a fetch, and each node a step of the walk
+  // below: their counts are checked before any of them is.
+  checkCount(
+    (json.buffers?.length ?? 0) + (json.images?.length ?? 0),
+    LIMITS.resources,
+  );
+  checkCount(json.nodes?.length ?? 0, LIMITS.nodes);
   const buffers = await Promise.all(
     (json.buffers ?? []).map(async (buffer: Json, i: number) => {
       if (buffer.uri === undefined) {
@@ -346,7 +390,9 @@ async function parseTile(
         throw new Error(`Buffer ${i} has no data.`);
       }
       const r = await fetchUri(buffer.uri);
-      return new Uint8Array(await r.arrayBuffer());
+      const data = new Uint8Array(await r.arrayBuffer());
+      budget.bytes(data.byteLength);
+      return data;
     }),
   );
 
@@ -357,7 +403,7 @@ async function parseTile(
   const bufferView = (index: number): Uint8Array => {
     let view = viewCache.get(index);
     if (!view) {
-      view = decodeBufferView(json, buffers, index);
+      view = decodeBufferView(json, buffers, index, budget);
       viewCache.set(index, view);
     }
     return view;
@@ -370,14 +416,29 @@ async function parseTile(
     if (accessor.sparse) {
       warnings.push(`accessor ${index}: sparse data ignored`);
     }
-    const components = COMPONENTS[accessor.type]!;
-    const count: number = accessor.count;
+    const components = COMPONENTS[accessor.type];
+    const size = COMPONENT_BYTES[accessor.componentType];
+    if (components === undefined || size === undefined) {
+      throw new Error("glTF: an accessor's type or component type is unknown");
+    }
+    // Its count is checked and its floats charged before they're allocated;
+    // with a buffer view, every element read must lie within it.
+    const count = checkCount(accessor.count, LIMITS.accessor);
+    budget.bytes(count * components * 4);
     const out = new Float32Array(count * components);
     if (accessor.bufferView === undefined) {
       return { data: out, components, count };
     }
     const view = bufferView(accessor.bufferView);
     const stride = json.bufferViews[accessor.bufferView].byteStride ?? 0;
+    if (count > 0) {
+      checkFits(
+        accessor.byteOffset ?? 0,
+        (count - 1) * (stride || size * components) + size * components,
+        view.byteLength,
+        "an accessor",
+      );
+    }
     readComponents(
       view,
       accessor.byteOffset ?? 0,
@@ -394,8 +455,22 @@ async function parseTile(
   const readIndices = (index: number): Uint32Array => {
     const accessor = json.accessors[index];
     const view = bufferView(accessor.bufferView);
+    const count = checkCount(accessor.count, LIMITS.accessor);
+    const size =
+      accessor.componentType === 5121
+        ? 1
+        : accessor.componentType === 5123
+          ? 2
+          : 4;
+    // Read within its buffer view, never past it into the rest of the file.
+    checkFits(
+      accessor.byteOffset ?? 0,
+      count * size,
+      view.byteLength,
+      "an index accessor",
+    );
+    budget.bytes(count * (4 + size));
     const offset = view.byteOffset + (accessor.byteOffset ?? 0);
-    const count: number = accessor.count;
     switch (accessor.componentType) {
       case 5121:
         return Uint32Array.from(new Uint8Array(view.buffer, offset, count));
@@ -421,8 +496,35 @@ async function parseTile(
   }> = [];
   const lights: GltfLight[] = [];
   const lightDefs: Json[] = json.extensions?.KHR_lights_punctual?.lights ?? [];
-  const visit = (nodeIndex: number, parent: Float64Array) => {
+  // The scene graph, walked depth first with a stack of its own (no
+  // recursion to overflow), each node at most once: glTF's nodes form
+  // strict trees, and a graph that reaches a node twice would otherwise
+  // fan out (n nodes that each name the next twice make 2^n visits).
+  const reached = new Set<number>();
+  let repeated = false;
+  const walk: Array<{ node: number; parent: Float64Array; depth: number }> = [];
+  const reach = (node: number, parent: Float64Array, depth: number) => {
+    if (reached.has(node)) {
+      if (!repeated) {
+        repeated = true;
+        warnings.push(
+          "glTF: a node is reached more than once; drawn where first reached",
+        );
+      }
+      return;
+    }
+    if (depth >= LIMITS.depth.max) {
+      throw new ContentLimitError(
+        LIMITS.depth.name,
+        `${LIMITS.depth.what} past ${LIMITS.depth.name} (${LIMITS.depth.max})`,
+      );
+    }
+    reached.add(node);
+    walk.push({ node, parent, depth });
+  };
+  const visit = (nodeIndex: number, parent: Float64Array, depth: number) => {
     const node = json.nodes[nodeIndex];
+    budget.bytes(128 + 64 * (node.children?.length ?? 0));
     const world = multiply(parent, nodeMatrix(node));
     const lightIndex = node.extensions?.KHR_lights_punctual?.light;
     if (lightIndex !== undefined) {
@@ -432,8 +534,9 @@ async function parseTile(
       }
     }
     if (node.mesh !== undefined) {
-      const gpuInstances = gpuInstancing(node, readAccessor, warnings);
+      const gpuInstances = gpuInstancing(node, readAccessor, warnings, budget);
       json.meshes[node.mesh].primitives.forEach((_: Json, p: number) => {
+        budget.bytes(128);
         instances.push({
           key: `${node.mesh}/${p}`,
           meshIndex: node.mesh,
@@ -444,18 +547,26 @@ async function parseTile(
         });
       });
     }
-    for (const child of node.children ?? []) {
-      visit(child, world);
+    // Pushed last to first, so the first child is walked first (as the
+    // recursion this replaced did).
+    const children: number[] = node.children ?? [];
+    for (let c = children.length - 1; c >= 0; c--) {
+      reach(children[c]!, world, depth + 1);
     }
   };
   const scene = json.scenes?.[json.scene ?? 0];
-  for (const root of scene?.nodes ?? []) {
-    visit(root, identity());
+  const roots: number[] = scene?.nodes ?? [];
+  for (let r = roots.length - 1; r >= 0; r--) {
+    reach(roots[r]!, identity(), 0);
+  }
+  while (walk.length > 0) {
+    const { node, parent, depth } = walk.pop()!;
+    visit(node, parent, depth);
   }
 
   // The b-reps are read before the meshes, which name them.
   const breps = json.extensions?.BENTLEY_brep
-    ? readBrepExtension(json, bufferView, warnings)
+    ? readBrepExtension(json, bufferView, warnings, budget)
     : undefined;
   const meshes: GltfMesh[] = [];
   const built = new Map<string, { mesh: number; material: number } | null>();
@@ -470,8 +581,9 @@ async function parseTile(
       bufferView,
       readAccessor,
       readIndices,
+      budget,
     );
-    const mesh = buildMesh(primitive, source, warnings, key);
+    const mesh = buildMesh(primitive, source, warnings, key, budget);
     const features = featureIdSource(primitive, b3dm?.batchLength, warnings);
     const sets = featureIdSets(primitive, b3dm?.batchLength);
     if (mesh && sets.length > 0) {
@@ -479,6 +591,7 @@ async function parseTile(
     }
     const ids = features && source.attribute(features.attribute);
     if (mesh && features && ids) {
+      budget.bytes(ids.data.length * 4 + (mesh.unwelded?.length ?? 0) * 4);
       const local = toFeatureIds(ids.data, features.nullFeatureId);
       // flatShaded unwelds through the index list, as recorded in `unwelded`.
       mesh.featureIds = mesh.unwelded
@@ -491,7 +604,12 @@ async function parseTile(
       }
     }
     if (mesh) {
-      const attributes = namedAttributes(primitive, source, mesh.unwelded);
+      const attributes = namedAttributes(
+        primitive,
+        source,
+        mesh.unwelded,
+        budget,
+      );
       if (attributes) {
         mesh.attributes = attributes;
       }
@@ -501,6 +619,7 @@ async function parseTile(
         source,
         mesh.unwelded,
         warnings,
+        budget,
       );
       if (metadata) {
         mesh.metadata = metadata;
@@ -544,19 +663,40 @@ async function parseTile(
     }
   }
 
-  const materials: GltfMaterial[] = (json.materials ?? []).map((m: Json) =>
-    parseMaterial(m, warnings),
+  const materials: GltfMaterial[] = (json.materials ?? []).map(
+    (m: Json, i: number) => parseMaterial(m, warnings, i),
   );
-  const textures: GltfTexture[] = (json.textures ?? []).map((t: Json) => ({
-    image: t.extensions?.KHR_texture_basisu?.source ?? t.source,
-    sampler: parseSampler(json.samplers?.[t.sampler]),
-  }));
+  // Only images a texture names through what this engine reads (its
+  // `source`, or KHR_texture_basisu's) are fetched and decoded, renumbered
+  // in that order. An image reachable only through an unsupported optional
+  // extension (EXT_texture_avif's, beside a PNG fallback) is left alone, as
+  // is one no texture names.
+  const imageSlot = new Map<unknown, number>();
+  const decoded: Json[] = [];
+  const textures: GltfTexture[] = (json.textures ?? []).map((t: Json) => {
+    const source = t.extensions?.KHR_texture_basisu?.source ?? t.source;
+    if (
+      typeof source === "number" &&
+      json.images?.[source] !== undefined &&
+      !imageSlot.has(source)
+    ) {
+      imageSlot.set(source, decoded.length);
+      decoded.push(json.images[source]);
+    }
+    return {
+      // No image (none named, or only an unsupported one): undefined, as a
+      // texture with no source always was.
+      image: imageSlot.get(source) as number,
+      sampler: parseSampler(json.samplers?.[t.sampler]),
+    };
+  });
   const images: GltfImage[] = await Promise.all(
-    (json.images ?? []).map(async (image: Json) => {
+    decoded.map(async (image: Json) => {
       const bytes =
         image.bufferView !== undefined
           ? bufferView(image.bufferView).slice()
           : new Uint8Array(await (await fetchUri(image.uri)).arrayBuffer());
+      budget.bytes(bytes.byteLength);
       const ktx2 =
         image.mimeType === "image/ktx2" || /\.ktx2$/i.test(image.uri ?? "");
       const type = ktx2
@@ -564,9 +704,14 @@ async function parseTile(
         : (image.mimeType ??
           (/\.png$/i.test(image.uri ?? "") ? "image/png" : "image/jpeg"));
       imageTypes[type] = (imageTypes[type] ?? 0) + 1;
+      // Its stated size is checked, and its pixels charged, before a
+      // decoder sizes anything from it. (`transcodeKtx2` checks a KTX2's
+      // header again, for its other callers.)
       if (ktx2) {
+        checkKtx2(bytes, budget);
         return transcodeKtx2(bytes, textureTarget);
       }
+      checkImage(bytes, budget);
       return createImageBitmap(new Blob([bytes], { type: image.mimeType }), {
         colorSpaceConversion: "none",
         premultiplyAlpha: "none",
@@ -578,9 +723,19 @@ async function parseTile(
     ? [b3dm.batchTable]
     : i3dm
       ? [i3dm.batchTable]
-      : readPropertyTables(json, bufferView, warnings);
+      : readPropertyTables(json, bufferView, warnings, budget);
 
   const transfer: Transferable[] = [];
+  // Buffers already listed: a set, since a file decides how many there are
+  // (thousands of b-reps or primitives), and searching the list for each
+  // would be quadratic in them.
+  const listed = new Set<Transferable>();
+  const once = (buffer: Transferable) => {
+    if (!listed.has(buffer)) {
+      listed.add(buffer);
+      transfer.push(buffer);
+    }
+  };
   for (const image of images) {
     if (image instanceof ImageBitmap) {
       transfer.push(image);
@@ -594,9 +749,7 @@ async function parseTile(
   for (const form of breps ?? []) {
     if (form) {
       for (const buffer of brepBuffers(form)) {
-        if (!transfer.includes(buffer)) {
-          transfer.push(buffer);
-        }
+        once(buffer);
       }
     }
   }
@@ -613,8 +766,8 @@ async function parseTile(
       ...Object.values(mesh.metadata ?? {}).map((a) => a.data),
     ]) {
       // Streams may share a buffer (an attribute not unwelded).
-      if (array && !transfer.includes(array.buffer)) {
-        transfer.push(array.buffer);
+      if (array) {
+        once(array.buffer);
       }
     }
   }
@@ -673,21 +826,37 @@ function decodeBufferView(
   json: Json,
   buffers: Uint8Array[],
   index: number,
+  budget: ContentBudget,
 ): Uint8Array {
   const view = json.bufferViews[index];
   const meshopt =
     view.extensions?.EXT_meshopt_compression ??
     view.extensions?.KHR_meshopt_compression;
   if (meshopt) {
-    const source = buffers[meshopt.buffer]!.subarray(
+    // The decoded size is the file's to state: checked and charged before
+    // it is allocated, and the compressed bytes must lie in their buffer.
+    const count = checkCount(meshopt.count, LIMITS.accessor);
+    const stride = checkCount(meshopt.byteStride, LIMITS.meshoptStride);
+    const buffer = buffers[meshopt.buffer];
+    if (!buffer) {
+      throw new Error("glTF: a meshopt buffer view names no buffer");
+    }
+    checkFits(
+      meshopt.byteOffset ?? 0,
+      meshopt.byteLength,
+      buffer.byteLength,
+      "a meshopt buffer view",
+    );
+    const source = buffer.subarray(
       meshopt.byteOffset ?? 0,
       (meshopt.byteOffset ?? 0) + meshopt.byteLength,
     );
-    const target = new Uint8Array(meshopt.count * meshopt.byteStride);
+    budget.bytes(count * stride);
+    const target = new Uint8Array(count * stride);
     MeshoptDecoder.decodeGltfBuffer(
       target,
-      meshopt.count,
-      meshopt.byteStride,
+      count,
+      stride,
       source,
       meshopt.mode,
       meshopt.filter ?? "NONE",
@@ -779,6 +948,7 @@ async function attributeSource(
     count: number;
   },
   readIndices: (i: number) => Uint32Array,
+  budget: ContentBudget,
 ): Promise<AttributeSource> {
   const fromAccessors = (name: string) => {
     const index = primitive.attributes[name];
@@ -808,7 +978,11 @@ async function attributeSource(
           : undefined,
     });
   }
-  const decoded = await decodeDraco(bufferView(draco.bufferView), requests);
+  const decoded = await decodeDraco(
+    bufferView(draco.bufferView),
+    requests,
+    budget,
+  );
   return {
     attribute: (name) => {
       const data = decoded.attributes.get(name);
@@ -825,6 +999,7 @@ function buildMesh(
   source: AttributeSource,
   warnings: string[],
   key: string,
+  budget: ContentBudget,
 ): (GltfMesh & { unwelded?: Uint32Array }) | undefined {
   const mode = primitive.mode ?? 4;
   if (mode === 0) {
@@ -845,13 +1020,20 @@ function buildMesh(
     colors = color.components === 4 ? color.data : expandRgb(color.data);
   }
   const tangents = source.attribute("TANGENT")?.data;
+  if (!source.indices) {
+    budget.bytes(vertexCount * 4);
+  }
   let indices =
     source.indices ?? Uint32Array.from({ length: vertexCount }, (_, i) => i);
+  // Each conversion below is charged by what it builds, before it builds it.
   if (mode === 5) {
+    budget.bytes(indices.length * 3 * 12);
     indices = stripToList(indices);
   } else if (mode === 6) {
+    budget.bytes(indices.length * 3 * 12);
     indices = fanToList(indices);
   } else if (mode === 2 || mode === 3) {
+    budget.bytes(indices.length * 8 + 8);
     indices = lineStripToList(indices, mode === 2);
   }
   const mesh: GltfMesh = { positions, indices };
@@ -876,6 +1058,8 @@ function buildMesh(
     }
     return mesh;
   }
+  // Unwelded: positions, normals, uvs, colors, new indices and the vertex map.
+  budget.bytes(mesh.indices.length * (12 + 12 + 8 + 16 + 4 + 4));
   return flatShaded(mesh);
 }
 
@@ -892,6 +1076,7 @@ function namedAttributes(
   primitive: Json,
   source: AttributeSource,
   unwelded: Uint32Array | undefined,
+  budget: ContentBudget,
 ): GltfMesh["attributes"] {
   let out: GltfMesh["attributes"];
   for (const semantic of Object.keys(primitive.attributes)) {
@@ -900,7 +1085,7 @@ function namedAttributes(
     }
     const attribute = source.attribute(semantic);
     if (attribute) {
-      (out ??= {})[semantic] = unweld(attribute, unwelded);
+      (out ??= {})[semantic] = unweld(attribute, unwelded, budget);
     }
   }
   return out;
@@ -927,6 +1112,7 @@ function propertyAttributes(
   source: AttributeSource,
   unwelded: Uint32Array | undefined,
   warnings: string[],
+  budget: ContentBudget,
 ): GltfMesh["metadata"] {
   const metadata = json.extensions?.EXT_structural_metadata;
   const used: number[] =
@@ -941,18 +1127,23 @@ function propertyAttributes(
       );
       continue;
     }
+    let k = -1;
     for (const [id, property] of Object.entries(
       table.properties as Record<string, Json>,
     )) {
+      k++;
       const definition = schema.properties?.[id];
       const components = PROPERTY_COMPONENTS[definition?.type];
       const attribute = source.attribute(property.attribute);
       if (!definition || components === undefined || !attribute) {
-        warnings.push(`EXT_structural_metadata: property ${id} not read`);
+        warnings.push(
+          `EXT_structural_metadata: property attribute ${index}'s property ${k} not read`,
+        );
         continue;
       }
       const offset = property.offset ?? definition.offset;
       const scale = property.scale ?? definition.scale;
+      budget.bytes(attribute.data.byteLength);
       const data = Float32Array.from(attribute.data);
       if (offset !== undefined || scale !== undefined) {
         const component = (
@@ -966,7 +1157,7 @@ function propertyAttributes(
           data[i] = data[i]! * component(scale, c, 1) + component(offset, c, 0);
         }
       }
-      (out ??= {})[id] = unweld({ data, components }, unwelded);
+      (out ??= {})[id] = unweld({ data, components }, unwelded, budget);
     }
   }
   return out;
@@ -1006,28 +1197,31 @@ function propertyTextures(
       );
       continue;
     }
+    let k = -1;
     for (const [id, property] of Object.entries(
       table.properties as Record<string, Json>,
     )) {
+      k++;
       const definition = schema.properties?.[id];
       const components = PROPERTY_COMPONENTS[definition?.type];
       const componentType = definition?.componentType ?? "UINT8";
+      // Fixed reasons: nothing from the file goes into the warning.
       const why = !definition
         ? "no definition"
         : components === undefined
-          ? `type ${definition.type}`
+          ? "its type"
           : definition.array
             ? "arrays"
             : !COMPONENT_TYPES.has(componentType)
-              ? componentType
+              ? "its component type"
               : (property.texCoord ?? 0) !== 0
-                ? `TEXCOORD_${property.texCoord}`
+                ? "a texture coordinate set other than 0"
                 : property.extensions?.KHR_texture_transform
                   ? "texture transforms"
                   : undefined;
       if (why !== undefined) {
         warnings.push(
-          `EXT_structural_metadata: property texture ${id} not read (${why})`,
+          `EXT_structural_metadata: property texture ${index}'s property ${k} not read (${why})`,
         );
         continue;
       }
@@ -1054,11 +1248,13 @@ function propertyTextures(
 function unweld(
   stream: { data: Float32Array; components: number },
   unwelded: Uint32Array | undefined,
+  budget: ContentBudget,
 ): { data: Float32Array; components: number } {
   if (!unwelded) {
     return stream;
   }
   const { data: welded, components } = stream;
+  budget.bytes(unwelded.length * components * 4);
   const data = new Float32Array(unwelded.length * components);
   for (let i = 0; i < unwelded.length; i++) {
     const v = unwelded[i]!;
@@ -1170,7 +1366,11 @@ function flatShaded(mesh: GltfMesh): GltfMesh & { unwelded?: Uint32Array } {
   return out;
 }
 
-function parseMaterial(m: Json, warnings: string[]): GltfMaterial {
+function parseMaterial(
+  m: Json,
+  warnings: string[],
+  index: number,
+): GltfMaterial {
   const pbr = m.pbrMetallicRoughness ?? {};
   const textureIndex = (info: Json, slot: string): number | undefined => {
     if (!info) {
@@ -1178,14 +1378,12 @@ function parseMaterial(m: Json, warnings: string[]): GltfMaterial {
     }
     if ((info.texCoord ?? 0) !== 0) {
       warnings.push(
-        `material ${m.name ?? ""}: ${slot} uses TEXCOORD_${info.texCoord}; ignored`,
+        `material ${index}: ${slot} uses a texture coordinate set other than 0; ignored`,
       );
       return undefined;
     }
     if (info.extensions?.KHR_texture_transform) {
-      warnings.push(
-        `material ${m.name ?? ""}: ${slot} KHR_texture_transform ignored`,
-      );
+      warnings.push(`material ${index}: ${slot} KHR_texture_transform ignored`);
     }
     return info.index;
   };
@@ -1327,6 +1525,7 @@ function gpuInstancing(
   node: Json,
   readAccessor: (i: number) => { data: Float32Array; count: number },
   warnings: string[],
+  budget: ContentBudget,
 ): { matrices: Float32Array; featureIds?: Uint32Array } | undefined {
   const attributes = node.extensions?.EXT_mesh_gpu_instancing?.attributes;
   if (!attributes) {
@@ -1342,6 +1541,7 @@ function gpuInstancing(
     warnings.push("EXT_mesh_gpu_instancing: no instance attributes");
     return undefined;
   }
+  budget.bytes(count * 16 * 4);
   const out = new Float32Array(count * 16);
   for (let i = 0; i < count; i++) {
     const [x, y, z, w] = r
@@ -1377,6 +1577,9 @@ function gpuInstancing(
       ? `_FEATURE_ID_${featureIds.attribute}`
       : "_FEATURE_ID_0",
   );
+  if (ids) {
+    budget.bytes(ids.data.length * 4);
+  }
   return ids
     ? {
         matrices: out,

@@ -22,9 +22,20 @@ const SKIPPED: Record<string, string> = {
   vctr: "vector tiles are deferred until the vector renderer",
   geom: "geometry tiles are deferred until the vector renderer",
 };
-/** Why a format isn't drawn, for a tile that is only that format. */
-export function deferredReason(magic: string): string | undefined {
-  return SKIPPED[magic];
+/**
+ * Why a format isn't drawn, for a tile that is only that format: the
+ * format's name and the reason, both the engine's own text (the table's
+ * key, never the file's bytes).
+ */
+export function deferredReason(
+  magic: string,
+): { format: string; reason: string } | undefined {
+  for (const [format, reason] of Object.entries(SKIPPED)) {
+    if (format === magic) {
+      return { format, reason };
+    }
+  }
+  return undefined;
 }
 /** Parsed by `parseGltf`; 1.x's composites accept a glb as well. */
 const DRAWN = new Set(["b3dm", "i3dm", "glTF"]);
@@ -83,25 +94,25 @@ function walkComposite(
   }
   if (bytes.byteLength < HEADER_BYTES) {
     throw new CompositeFormatError(
-      `${bytes.byteLength} bytes can't hold the ${HEADER_BYTES}-byte header`,
+      `too short for the ${HEADER_BYTES}-byte header`,
     );
   }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const version = view.getUint32(4, true);
   if (version !== 1) {
-    throw new CompositeFormatError(`version ${version}, not 1`);
+    throw new CompositeFormatError("its version isn't 1");
   }
   const byteLength = view.getUint32(8, true);
   if (byteLength < HEADER_BYTES || byteLength > bytes.byteLength) {
     throw new CompositeFormatError(
-      `byteLength ${byteLength} with ${bytes.byteLength} bytes present`,
+      "its byteLength doesn't match the bytes present",
     );
   }
   const tilesLength = view.getUint32(12, true);
   const room = Math.floor((byteLength - HEADER_BYTES) / INNER_HEADER_BYTES);
   if (tilesLength > room) {
     throw new CompositeFormatError(
-      `tilesLength ${tilesLength}, with room for ${room}`,
+      "its tilesLength is more than its byteLength has room for",
     );
   }
   let offset = HEADER_BYTES;
@@ -113,14 +124,14 @@ function walkComposite(
     }
     if (offset + INNER_HEADER_BYTES > byteLength) {
       throw new CompositeFormatError(
-        `inner tile ${i} starts ${byteLength - offset} bytes from the end`,
+        `inner tile ${i} starts too close to the end for its header`,
       );
     }
     const magic = magicAt(bytes, offset);
     const length = view.getUint32(offset + 8, true);
     if (length < INNER_HEADER_BYTES || offset + length > byteLength) {
       throw new CompositeFormatError(
-        `inner tile ${i} claims ${length} bytes, with ${byteLength - offset} left`,
+        `inner tile ${i}'s byteLength doesn't fit the composite`,
       );
     }
     if (magic === "cmpt") {
@@ -133,11 +144,11 @@ function walkComposite(
       );
     } else if (DRAWN.has(magic)) {
       out.push(aligned(bytes.subarray(offset, offset + length)));
-    } else if (SKIPPED[magic]) {
-      skipped.add(magic);
+    } else if (Object.hasOwn(SKIPPED, magic)) {
+      skipped.add(magic); // one of the table's own keys
     } else {
       throw new CompositeFormatError(
-        `inner tile ${i} has unknown format ${JSON.stringify(magic)}`,
+        `inner tile ${i} has a format this engine doesn't know`,
       );
     }
     offset += length;

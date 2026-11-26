@@ -2,9 +2,10 @@
 id: CS-969
 title: "Content workers bound what a file states: allocation, recursion and graph limits, and a watchdog that ends a hung worker"
 kind: work
-state: planned
+state: done
 created: 2026-11-22
 project: CS-191
+claimed_by: orch-11-CS-969
 ---
 
 > **Committed by the owner (2026-11-22), for alpha.1.** Source: the Fable security review (`fable-review-security.md`).

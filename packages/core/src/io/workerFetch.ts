@@ -225,6 +225,15 @@ export class WorkerFetchServer {
     this.headers.delete(scope);
   }
 
+  /** Stops every request (its worker was ended) and forgets every scope's headers. */
+  closeAll(): void {
+    for (const controller of this.inFlight.values()) {
+      controller.abort();
+    }
+    this.byScope.clear();
+    this.headers.clear();
+  }
+
   /** Serves a bridge message from the worker. */
   serve(message: WorkerFetchRequest | WorkerFetchCancel): void {
     if ("fetchCancel" in message) {

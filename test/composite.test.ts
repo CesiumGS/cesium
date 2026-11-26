@@ -164,7 +164,12 @@ describe("splitComposite", () => {
 
   it.each<[string, () => Uint8Array, RegExp]>([
     ["a short header", () => composite([]).subarray(0, 10), /header/],
-    ["another version", () => composite([], { version: 2 }), /version 2/],
+    // Messages hold no file text: the stated version or magic isn't echoed.
+    [
+      "another version",
+      () => composite([], { version: 2 }),
+      /version isn't 1$/,
+    ],
     [
       "a byteLength past the bytes",
       () => composite([inner("b3dm")], { byteLength: 1 << 20 }),
@@ -201,7 +206,7 @@ describe("splitComposite", () => {
     [
       "an unknown inner format",
       () => composite([inner("abcd")]),
-      /inner tile 0.*"abcd"/,
+      /inner tile 0 has a format this engine doesn't know$/,
     ],
   ])("refuses %s with a named error", (_name, build, message) => {
     let error: unknown;
@@ -532,7 +537,7 @@ describe("parseGltf on composites", () => {
   it("fails the content with the named error on malformed lengths", async () => {
     await expect(
       parseGltf(dataUrl(composite([], { version: 7 })), textures),
-    ).rejects.toThrow(/malformed composite tile: version 7/);
+    ).rejects.toThrow(/malformed composite tile: its version isn't 1/);
   });
 
   it("calls a composite with nothing to draw unsupported, saying why", async () => {
@@ -575,8 +580,9 @@ describe("parseGltf on composites", () => {
     view.setUint32(12, json.byteLength, true);
     view.setUint32(28, 1, true);
     out.set(json, 32);
+    // Refused by name, before anything is sized from it (CS-969).
     await expect(parseGltf(dataUrl(out), textures)).rejects.toThrow(
-      /INSTANCES_LENGTH/,
+      /ContentLimitError: features past MAX_FEATURES/,
     );
   });
 });
