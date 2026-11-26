@@ -16,3 +16,7 @@ needs: [CS-813, CS-1415]
 - Each frame is written as linear HDR plus the observer's output, with its camera record and render products (CS-813). An example turns a sequence into a video.
 - Engine-clock effects (presentation-only) are frozen during a sequence, so frames reproduce.
 - A design note comes first, covering how a sequence steps time, waits for streaming to settle per frame, and reports progress and cancelation.
+
+## Note (2026-11-25)
+
+CS-826 (an example: synthetic data capture, stepping a scene and exporting color, depth and IDs with each camera record) overlaps this. The sequence mechanism here is what that example would use; the two should share it.
