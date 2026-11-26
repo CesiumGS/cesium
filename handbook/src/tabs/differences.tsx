@@ -179,6 +179,7 @@ const FINDINGS = [
   "Terrain height callbacks pass terrain-only heights, so a clamp-to-ground billboard can drop off a tileset's roof.",
   "Model.pick passes 5 arguments to pickModel's 7, so result lands in ellipsoid. Tile content works by accident.",
   "HeightmapTerrainData's mesh-path heights ignore heightScale and heightOffset after createMesh.",
+  "@cesium/core 0.1.x's typings declare an ambient module named @cesium/core, which collides with 2.0's @cesium/core types when a host's compile loads both (CS-1448).",
 ];
 
 const BACKPORTS = [
