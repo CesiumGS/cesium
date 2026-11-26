@@ -1,5 +1,5 @@
-// Globe imagery cross-fades (`View.lodTransitions` "morph"): a drawn tile whose
-// imagery changes eases from the old to the new over MORPH_SECONDS. These test
+// Globe imagery cross-fades (`View.lodTransitions` "smooth"): a drawn tile whose
+// imagery changes eases from the old to the new over TRANSITION_SECONDS. These test
 // the bookkeeping (when a fade starts, what it pins, when it ends) and that
 // the record and the shader agree with it.
 import { readFileSync } from "node:fs";
@@ -17,7 +17,7 @@ import {
 } from "../packages/core/src/render/generated/layouts.ts";
 import { packImagery } from "../packages/core/src/scene/contentLimits.ts";
 import type { World } from "../packages/core/src/scene/World.ts";
-import { MORPH_SECONDS } from "../packages/core/src/streaming/tileMorph.ts";
+import { TRANSITION_SECONDS } from "../packages/core/src/streaming/transitions.ts";
 import type { Tile } from "../packages/core/src/streaming/Tile.ts";
 import { installGpuGlobals } from "./fakeGpu.ts";
 import { layer, tile } from "./sliceFakes.ts";
@@ -155,8 +155,8 @@ describe("imagery cross-fade bookkeeping", () => {
     expect(internals.recycle(1000)).toBe(3); // takes the old tile's
     internals.slices.get(child)!.used = 1000; // wanted now
     expect(internals.recycle(1000)).toBeUndefined();
-    // After MORPH_SECONDS the fade ends and the slice is free again.
-    imagery.update(new Map([[child, 1]]), 2100 + MORPH_SECONDS * 1000);
+    // After TRANSITION_SECONDS the fade ends and the slice is free again.
+    imagery.update(new Map([[child, 1]]), 2100 + TRANSITION_SECONDS * 1000);
     expect(fades.at(-1)).toEqual([1, 0, 0]);
     expect(imagery.fading).toBe(false);
     expect(internals.recycle(1000)).toBe(7);

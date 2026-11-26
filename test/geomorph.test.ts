@@ -17,7 +17,7 @@ import * as m4 from "../packages/core/src/math/mat4.ts";
 import * as v3 from "../packages/core/src/math/vec3.ts";
 import {
   attributeHash,
-  MORPH_WORD,
+  TRANSITION_WORD,
   RECORD_WORDS,
 } from "../packages/core/src/render/layout.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
@@ -25,15 +25,16 @@ import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
 import type { SelectionView } from "../packages/core/src/streaming/Stepwise.ts";
 import type { Tile } from "../packages/core/src/streaming/Tile.ts";
 import {
-  endMorphs,
-  MORPH_SECONDS,
-  MORPH_FRAMES,
-  MORPH_MAX_SECONDS,
+  endTransitions,
+  TRANSITION_SECONDS,
+  TRANSITION_FRAMES,
+  TRANSITION_MAX_SECONDS,
+  TransitionClock,
   transitionSeconds,
   morphFactor,
-  startMorphs,
-  type MorphHost,
-} from "../packages/core/src/streaming/tileMorph.ts";
+  startTransitions,
+  type TransitionHost,
+} from "../packages/core/src/streaming/transitions.ts";
 import { gridTile } from "./terrainRayFixtures.ts";
 
 const PARENT: Rectangle = { west: 0.3, south: 0.2, east: 0.302, north: 0.202 };
@@ -360,22 +361,22 @@ describe("the morph's clock", () => {
   function host() {
     const written: Array<[number, number]> = [];
     const set = {
-      engine: { scene: { startTime: 1000 } },
+      engine: { scene: { clock: new TransitionClock(1000) } },
       world: {
-        setDrawMorph: (draw: { index: number }, seconds: number) =>
+        setDrawTransition: (draw: { index: number }, seconds: number) =>
           written.push([draw.index, seconds]),
       },
-      state: { morphs: new Map<Tile, number>() },
-    } as unknown as MorphHost;
+      state: { transitions: new Map<Tile, number>() },
+    } as unknown as TransitionHost;
     return { set, written };
   }
-  const morphing: SelectionView = { id: 0, morph: true } as SelectionView;
+  const morphing: SelectionView = { id: 0, smooth: true } as SelectionView;
   const popping: SelectionView = { id: 0 } as SelectionView;
 
-  it("eases from 0 to 1 over MORPH_SECONDS, as the vertex stage computes it", () => {
+  it("eases from 0 to 1 over TRANSITION_SECONDS, as the vertex stage computes it", () => {
     expect(morphFactor(2, 2)).toBe(0);
-    expect(morphFactor(2, 2 + MORPH_SECONDS / 2)).toBeCloseTo(0.5, 6);
-    expect(morphFactor(2, 2 + MORPH_SECONDS)).toBe(1);
+    expect(morphFactor(2, 2 + TRANSITION_SECONDS / 2)).toBeCloseTo(0.5, 6);
+    expect(morphFactor(2, 2 + TRANSITION_SECONDS)).toBe(1);
     expect(morphFactor(2, 9)).toBe(1);
     expect(morphFactor(2, 1)).toBe(0);
   });
@@ -383,63 +384,65 @@ describe("the morph's clock", () => {
   it("starts a tile first drawn over a drawn ancestor, and not the first tiles", () => {
     const { set, written } = host();
     const root = tile(undefined);
-    startMorphs(set, [morphing], [root], 2000);
+    startTransitions(set, [morphing], [root], 2000);
     expect(written).toEqual([]); // nothing was drawn before it
     const child = tile(root);
-    startMorphs(set, [morphing], [child], 2500);
+    startTransitions(set, [morphing], [child], 2500);
     // Seconds on the engine's clock: (2500 - 1000) / 1000, both draws.
     expect(written).toEqual([
       [1, 1.5],
       [2, 1.5],
     ]);
-    expect(set.state.morphs.get(child)).toBeCloseTo(
-      2500 + MORPH_SECONDS * 1000,
+    expect(set.state.transitions.get(child)).toBeCloseTo(
+      2500 + TRANSITION_SECONDS * 1000,
     );
     // Drawn again, it doesn't begin again.
-    startMorphs(set, [morphing], [child], 2600);
+    startTransitions(set, [morphing], [child], 2600);
     expect(written).toHaveLength(2);
   });
 
   it("counts a grandparent's surface too, and skips a tile with no parent heights", () => {
     const { set, written } = host();
     const root = tile(undefined);
-    startMorphs(set, [morphing], [root], 2000);
+    startTransitions(set, [morphing], [root], 2000);
     const middle = tile(root, { morphs: false }); // never drawn
     const leaf = tile(middle);
-    startMorphs(set, [morphing], [leaf, middle], 2100);
+    startTransitions(set, [morphing], [leaf, middle], 2100);
     expect(written.map((w) => w[0])).toEqual([1, 2]); // the leaf alone
-    expect(set.state.morphs.has(middle)).toBe(false);
+    expect(set.state.transitions.has(middle)).toBe(false);
   });
 
   it("pop: a view not morphing writes nothing and starts nothing", () => {
     const { set, written } = host();
     const root = tile(undefined);
-    startMorphs(set, [popping], [root], 2000);
+    startTransitions(set, [popping], [root], 2000);
     const child = tile(root);
-    startMorphs(set, [popping], [child], 2100);
+    startTransitions(set, [popping], [child], 2100);
     expect(written).toEqual([]);
-    expect(set.state.morphs.size).toBe(0);
+    expect(set.state.transitions.size).toBe(0);
     // A view that morphs but isn't one the tile is drawn in doesn't either.
     const other = tile(root, { mask: 2 });
-    startMorphs(set, [morphing], [other], 2200);
+    startTransitions(set, [morphing], [other], 2200);
     expect(written).toEqual([]);
   });
 
   it("ends each morph at its time and clears the draw's word; false once none is left", () => {
     const { set, written } = host();
     const root = tile(undefined);
-    startMorphs(set, [morphing], [root], 2000);
+    startTransitions(set, [morphing], [root], 2000);
     const child = tile(root);
-    startMorphs(set, [morphing], [child], 2000);
+    startTransitions(set, [morphing], [child], 2000);
     written.length = 0;
-    expect(endMorphs(set, 2000 + MORPH_SECONDS * 1000 - 1)).toBe(true);
+    expect(endTransitions(set, 2000 + TRANSITION_SECONDS * 1000 - 1)).toBe(
+      true,
+    );
     expect(written).toEqual([]);
-    expect(endMorphs(set, 2000 + MORPH_SECONDS * 1000)).toBe(false);
+    expect(endTransitions(set, 2000 + TRANSITION_SECONDS * 1000)).toBe(false);
     expect(written).toEqual([
       [1, 0],
       [2, 0],
     ]);
-    expect(set.state.morphs.size).toBe(0);
+    expect(set.state.transitions.size).toBe(0);
   });
 });
 
@@ -456,19 +459,21 @@ describe("the shader's twins", () => {
     expect(slang).not.toMatch(
       /static const float (MORPH|IMAGERY_FADE)_SECONDS/,
     );
-    expect(slang).toContain("(view.time.x - r.morph) / max(view.transition.x");
+    expect(slang).toContain(
+      "(view.time.x - abs(r.transition)) / max(view.transition.x",
+    );
     expect(slang).toContain(
       "(view.time.x - r.imageryFade) / max(view.transition.x",
     );
   });
 
   it("transitionSeconds: 0.3 s, or 8 frames if longer, at most 1 s", () => {
-    expect(transitionSeconds(0)).toBe(MORPH_SECONDS);
-    expect(transitionSeconds(Number.NaN)).toBe(MORPH_SECONDS);
-    expect(transitionSeconds(16)).toBe(MORPH_SECONDS); // 8 × 16 ms = 0.128 s
+    expect(transitionSeconds(0)).toBe(TRANSITION_SECONDS);
+    expect(transitionSeconds(Number.NaN)).toBe(TRANSITION_SECONDS);
+    expect(transitionSeconds(16)).toBe(TRANSITION_SECONDS); // 8 × 16 ms = 0.128 s
     expect(transitionSeconds(100)).toBeCloseTo(0.8, 9);
-    expect(transitionSeconds(150)).toBe(MORPH_MAX_SECONDS);
-    expect(MORPH_FRAMES).toBe(8);
+    expect(transitionSeconds(150)).toBe(TRANSITION_MAX_SECONDS);
+    expect(TRANSITION_FRAMES).toBe(8);
     // A morph lasts its duration: half way at half of it.
     expect(morphFactor(2, 2.4, 0.8)).toBeCloseTo(0.5, 6);
   });
@@ -544,23 +549,24 @@ describe("the engine side", () => {
     return callbacks;
   }
 
-  it("names a morph wake reason", async () => {
+  it("names a transition wake reason", async () => {
     const { TICK_REASONS } =
       await import("../packages/core/src/scene/Engine.ts");
-    expect(TICK_REASONS).toContain("morph");
+    expect(TICK_REASONS).toContain("transition");
+    expect(TICK_REASONS).not.toContain("morph");
   });
 
-  it("a view morphs by default and 'pop' is a setting", () => {
+  it("a view transitions smoothly by default and 'pop' is a setting", () => {
     const view = engine.addView({
       target: new OffscreenTarget(64, 48),
       world: engine.createWorld(),
     });
-    expect(view.lodTransitions).toBe("morph");
+    expect(view.lodTransitions).toBe("smooth");
     view.lodTransitions = "pop";
     expect(view.lodTransitions).toBe("pop");
   });
 
-  it("writes a draw's morph start through the constants seam", () => {
+  it("writes a draw's transition start through the constants seam", () => {
     const world = engine.createWorld({
       maxDraws: 4,
       vertexBytes: 1 << 16,
@@ -575,11 +581,11 @@ describe("the engine side", () => {
     } as never);
     const draw = world.addDraw({ mesh });
     const word = () =>
-      world.draws.recordsF32[draw.index * RECORD_WORDS + MORPH_WORD]!;
+      world.draws.recordsF32[draw.index * RECORD_WORDS + TRANSITION_WORD]!;
     expect(word()).toBe(0);
-    world.setDrawMorph(draw, 1.5);
+    world.setDrawTransition(draw, 1.5);
     expect(word()).toBe(1.5);
-    world.setDrawMorph(draw, 0);
+    world.setDrawTransition(draw, 0);
     expect(word()).toBe(0);
   });
 
@@ -604,21 +610,21 @@ describe("the engine side", () => {
     await frames(120);
     expect(tileset.stats.loaded).toBe(1);
     expect(queue.size).toBe(0);
-    expect(tileset.morphing).toBe(false);
+    expect(tileset.transitioning).toBe(false);
     // A tile begins to morph: the loop runs on, with the reason, for its time.
     const tile = [...tileset.state.masked][0]!;
-    tileset.state.morphs.set(tile, now + MORPH_SECONDS * 1000);
+    tileset.state.transitions.set(tile, now + TRANSITION_SECONDS * 1000);
     engine.wake();
     let reasons = 0;
     let ticks = 0;
-    while (tileset.morphing && ticks < 120) {
+    while (tileset.transitioning && ticks < 120) {
       await frames(1);
       reasons |= engine.stats.tickReasons;
       ticks++;
     }
     expect(ticks).toBeGreaterThan(10);
     expect(ticks).toBeLessThan(40);
-    expect(reasons & (1 << TICK_REASONS.indexOf("morph"))).not.toBe(0);
+    expect(reasons & (1 << TICK_REASONS.indexOf("transition"))).not.toBe(0);
     // Done: settled again.
     await frames(5);
     expect(await frames(600)).toBe(0);

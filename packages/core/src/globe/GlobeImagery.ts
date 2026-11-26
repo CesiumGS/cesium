@@ -37,7 +37,7 @@ import type { DrawHandle } from "../scene/world/types.ts";
 import type { ImageryProvider, ImageryTile } from "./ImageryProvider.ts";
 import { SlicePool, type SliceUser } from "./SlicePool.ts";
 import { bytesOf, isImageBitmap, untilAborted } from "./providerFetch.ts";
-import { MORPH_SECONDS } from "../streaming/tileMorph.ts";
+import { TRANSITION_SECONDS } from "../streaming/transitions.ts";
 
 /** What a layer asks of the world it composites for. */
 export interface GlobeImageryWorld {
@@ -170,7 +170,7 @@ export class GlobeImagery implements SliceUser {
   /** The tiles the last update pointed, re-pointed on relocation. */
   private drawn: Tile[] = [];
   /**
-   * Imagery cross-fades under way (`View.lodTransitions` "morph"): per tile,
+   * Imagery cross-fades under way (`View.lodTransitions` "smooth"): per tile,
    * the packed imagery it fades from and when the fade is done
    * (`performance.now()` ms). The slice a fade leaves is pinned until then.
    */
@@ -181,8 +181,8 @@ export class GlobeImagery implements SliceUser {
    * is the default. The engine sets it.
    */
   fadeStart?: (nowMs: number) => number;
-  /** How long a fade takes, seconds (`transitionSeconds`); the engine sets it. Default `MORPH_SECONDS`. */
-  fadeSeconds: () => number = () => MORPH_SECONDS;
+  /** How long a fade takes, seconds (`transitionSeconds`); the engine sets it. Default `TRANSITION_SECONDS`. */
+  fadeSeconds: () => number = () => TRANSITION_SECONDS;
   /** The update's time, `performance.now()` ms. */
   private now = 0;
   /**
@@ -278,7 +278,7 @@ export class GlobeImagery implements SliceUser {
     return undefined;
   }
 
-  /** Some tile's imagery is cross-fading: the loop keeps ticking (`Tileset3D.morphing`). */
+  /** Some tile's imagery is cross-fading: the loop keeps ticking (`Tileset3D.transitioning`). */
   get fading(): boolean {
     return this.fades.size > 0;
   }

@@ -32,7 +32,10 @@ import type { PointProperty } from "./PointSource.ts";
  * `heading` and `scale`. Scopes: properties (`${name}`, enums compared
  * with their names), `${heading}` (the source's, degrees), `${param.…}`,
  * `${view.distance}` (meters from the camera, per point and view) and
- * `${view.time}`.
+ * `${view.time}` (interim and experimental: it goes away with the declared IR
+ * time inputs, CS-1403; the shader clock, seconds: it drops by a whole number of
+ * hours about once an hour, as `fsInput.time` does, the same on point and
+ * model layers; `EngineScene.styleTime`).
  */
 
 export type StyleField =

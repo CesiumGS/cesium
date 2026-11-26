@@ -86,13 +86,15 @@ public struct View {
   // Toward the Moon from the camera (unit, xyz), and its illuminance as a
   // share of the sun's above the atmosphere (w; 0: none).
   public float4 moonLight;
-  // Seconds since the engine started (x), for custom shaders' animation;
+  // The shader clock, seconds (x), for custom shaders' animation (INTERIM, goes away with the IR time inputs, CS-1403): since the engine
+  // started, less the whole hours its rebases took off (streaming/transitions.ts
+  // `TransitionClock`), so it drops by 3600 about once an hour;
   // y: 1 in a height capture's view; z: 1 in a shadow cascade's, whose cull
   // also draws its view's casters (cull `drawable`); w: the view's debug
   // mode (`View.debug`, streaming/debugViews.ts `debugModeId`), 0: off.
   public float4 time;
-  // How long a geomorph or an imagery cross-fade takes, seconds (x); the engine
-  // writes it each render (streaming/tileMorph.ts `transitionSeconds`).
+  // How long a LOD transition (a geomorph, an imagery cross-fade) takes, seconds
+  // (x); the engine writes it each render (streaming/transitions.ts `transitionSeconds`).
   public float4 transition;
   // What the projection says of rays and depth (scene/projection.ts
   // `CameraLens`), whatever matrix it is: `lensRays` the rays' slopes
@@ -148,7 +150,7 @@ public struct DrawRecord {
   public uint skirtStart;        // a globe tile's first skirt vertex (mesh-local); 0xffffffff = none
   public uint casterMask;        // views whose shadow cascades alone draw this record
   public uint debug;             // a tile's debug-view data (streaming/debugViews.ts `packTileDebug`); 0: none
-  public float morph;            // a globe tile's geomorph: the time it began (View.time.x's clock, seconds); 0: none (render/layout.ts MORPH_WORD)
+  public float transition;       // a LOD transition's signed start (View.time.x's clock, seconds): + coming in, - going out, 0 none; RecordFlags.ditherTransition says how (render/layout.ts TRANSITION_WORD)
   public uint imageryFrom;       // a globe tile's imagery before its last change (packImagery), cross-faded to imagerySlice; read only while imageryFade > 0
   public float imageryFade;      // when that cross-fade began (View.time.x's clock, seconds); 0: none (render/layout.ts IMAGERY_FADE_WORD)
 };

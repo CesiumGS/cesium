@@ -20,7 +20,7 @@ import {
   writeTileDebug,
 } from "./tilesetDebug.ts";
 import { cancelLoad, request } from "./tilesetLoad.ts";
-import { endMorphs, startMorphs } from "./tileMorph.ts";
+import { endTransitions, startTransitions } from "./transitions.ts";
 import { serveQueries } from "./tilesetQueries.ts";
 import { upload } from "./tilesetUpload.ts";
 import { volumeObb } from "./volumes.ts";
@@ -95,7 +95,7 @@ export interface TilesetUpdate extends Pick<
     | "loaded"
     | "loading"
     | "masked"
-    | "morphs"
+    | "transitions"
     | "options"
     | "order"
     | "origin"
@@ -439,9 +439,9 @@ export function update(
     }
   }
   tileset.state.masked = nowMasked;
-  // Terrain tiles drawn for the first time over a coarser one morph in.
-  startMorphs(tileset, views, nowMasked, now);
-  endMorphs(tileset, now);
+  // Terrain tiles drawn for the first time over a coarser one transition in.
+  startTransitions(tileset, views, nowMasked, now);
+  endTransitions(tileset, now);
   // Off-screen casters: as for view masks, and the tint's callback sees
   // them too (it may hide a tile, and a hidden draw doesn't cast).
   for (const tile of new Set([...tileset.state.casters, ...nowCasters])) {

@@ -74,7 +74,7 @@ export interface ViewBlockEngine extends Pick<
   >;
   readonly scene: Pick<
     EngineScene,
-    "anchorEyes" | "startTime" | "transitionSeconds"
+    "anchorEyes" | "styleTime" | "transitionSeconds"
   >;
 }
 
@@ -230,7 +230,7 @@ export function writeView(
   block.body = view.body;
   block.cityLights = view.cityLights;
   block.debug = view.debugMode;
-  block.time = (performance.now() - engine.scene.startTime) / 1000;
+  block.time = engine.scene.styleTime();
   block.transitionSeconds = engine.scene.transitionSeconds;
   engine.raster.viewCityLight = cityLightAt(engine, view);
   block.aerial = undefined;

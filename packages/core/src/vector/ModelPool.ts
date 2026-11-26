@@ -287,7 +287,8 @@ export class ModelPool {
       cameras++;
     }
     u32[7] = cameras;
-    f32[8] = this.engine.time;
+    // The style language's time (`${view.time}`), as the point layers' view block has it.
+    f32[8] = this.engine.scene.styleTime();
     this.engine.gpu.device.queue.writeBuffer(this.params, 0, this.paramsData);
     pass.setBindGroup(0, this.group);
     pass.setPipeline(this.kernels.reset);

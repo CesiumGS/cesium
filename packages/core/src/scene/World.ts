@@ -1830,16 +1830,27 @@ export class World {
   }
 
   /**
-   * A globe tile draw's geomorph start, in seconds on the views' clock
-   * (`View.time`; 0: none). A draw changed from what it has marks the world
-   * dirty.
+   * A draw's LOD transition start, in seconds on the views' clock
+   * (`View.time`), signed: positive, coming in; negative, going out; 0:
+   * none. A draw changed from what it has marks the world dirty.
    */
-  setDrawMorph(handle: DrawHandle, seconds: number): void {
+  setDrawTransition(handle: DrawHandle, seconds: number): void {
     if (
       this.hasDraw(handle) &&
-      this.draws.drawConstants.setMorph(handle.index, seconds)
+      this.draws.drawConstants.setTransition(handle.index, seconds)
     ) {
       this.markDirty(handle.index);
+    }
+  }
+
+  /**
+   * The views' clock moved forward by `seconds` (`TransitionClock.rebase`):
+   * every record's transition and imagery fade start moves back by the same,
+   * so the shaders keep working with small times.
+   */
+  rebaseClock(seconds: number): void {
+    for (const row of this.draws.drawConstants.rebaseClock(seconds)) {
+      this.markDirty(row);
     }
   }
 

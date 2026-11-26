@@ -72,7 +72,7 @@ public struct VertexInput {
   public uint featureId0;    // local feature ID; 0xffffffff: none
   public uint vertexIndex;
   public uint instanceIndex; // index among the draw's instances
-  public float time;         // seconds since the engine started
+  public float time;         // the shader clock, INTERIM: seconds since the engine started less whole hours, dropping by 3600 about hourly; goes away with the IR time inputs (CS-1403)
   public Attributes attributes;
   public Metadata metadata;
   public InstanceValues instance;  // per-instance values (exact)
@@ -95,7 +95,7 @@ public struct FragmentInput {
   public float4 color0;      // vertex color times the draw's tint
   public uint featureId;     // global feature ID (picking's); 0: none
   public float2 screen;      // framebuffer pixel
-  public float time;
+  public float time;         // the shader clock (as vsInput.time)
   public Attributes attributes;  // interpolated
   public Metadata metadata;      // interpolated
   public uint instanceIndex;     // index among the draw's instances

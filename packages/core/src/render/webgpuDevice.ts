@@ -208,7 +208,7 @@ export class WebGpuDevice implements RenderDevice {
       moonAir: 0,
       cityLights: true,
       time: 0,
-      // MORPH_SECONDS until the engine sets its own (`EngineScene`).
+      // TRANSITION_SECONDS until the engine sets its own (`EngineScene`).
       transitionSeconds: engine.scene.transitionSeconds,
     };
     raster.pickParams = device.createBuffer({

@@ -54,6 +54,8 @@ export __extern_cpp float pointF32(uint i, uint word) {
 export __extern_cpp uint pointU32(uint i, uint word) {
   return arena[pointCull.streams + i * pointCull.stride + word];
 }
+// The style language's time, `${view.time}`: the view block's time (the shader
+// clock; scene/engineScene.ts `styleTime`), the model pool's `time` the same.
 export __extern_cpp float styleTime() {
   return view.time.x;
 }

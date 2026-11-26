@@ -298,7 +298,7 @@ export interface ViewSettings {
   /** `OcclusionFeedback.coarsen`. */
   coarsen?: boolean;
   /** `View.lodTransitions`. */
-  lod?: "morph" | "pop";
+  lod?: "smooth" | "pop";
 }
 
 /**

@@ -100,10 +100,11 @@ export interface DrawSink {
    */
   setDrawDebug?(handle: DrawHandle, word: number): void;
   /**
-   * A tile draw's geomorph start, seconds on the views' clock (`View.time`;
-   * 0: none). Optional: a sink that doesn't morph ignores it.
+   * A tile draw's LOD transition start, seconds on the views' clock
+   * (`View.time`), signed: positive, coming in; negative, going out; 0: none.
+   * Optional: a sink that doesn't transition ignores it.
    */
-  setDrawMorph?(handle: DrawHandle, seconds: number): void;
+  setDrawTransition?(handle: DrawHandle, seconds: number): void;
   setCollision(handle: DrawHandle, collision: boolean): void;
   setGround(handle: DrawHandle, ground: boolean): void;
   setTerrainClip(handle: DrawHandle, mask: number): void;
@@ -120,7 +121,7 @@ export interface TilesetHost {
   readonly uploadBytesPerFrame: number;
   readonly scene: Pick<
     EngineScene,
-    "uploadBudget" | "startTime" | "transitionSeconds"
+    "uploadBudget" | "clock" | "transitionSeconds"
   >;
   loadGltf(
     url: string | URL,

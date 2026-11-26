@@ -251,7 +251,7 @@ export function selectionViews(
           }
         : {}),
       ...(view.debug !== "off" ? { debug: view.debug } : {}),
-      ...(view.lodTransitions === "morph" ? { morph: true } : {}),
+      ...(view.lodTransitions === "smooth" ? { smooth: true } : {}),
       ...(view.lodExponent !== DEFAULT_LOD_EXPONENT
         ? { lodExponent: view.lodExponent }
         : {}),

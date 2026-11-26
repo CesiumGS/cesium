@@ -46,7 +46,7 @@ struct DrawRecord_std430_0
     @align(4) skirtStart_0 : u32,
     @align(8) casterMask_0 : u32,
     @align(4) debug_0 : u32,
-    @align(16) morph_0 : f32,
+    @align(16) transition_0 : f32,
     @align(4) imageryFrom_0 : u32,
     @align(8) imageryFade_0 : f32,
 };
@@ -110,7 +110,7 @@ struct View_std140_0
     @align(16) bodyRadii_0 : vec4<f32>,
     @align(16) moonLight_0 : vec4<f32>,
     @align(16) time_0 : vec4<f32>,
-    @align(16) transition_0 : vec4<f32>,
+    @align(16) transition_1 : vec4<f32>,
     @align(16) lensRays_0 : vec4<f32>,
     @align(16) lensOrigins_0 : vec4<f32>,
     @align(16) depthMap_0 : vec4<f32>,
@@ -1227,7 +1227,7 @@ struct DrawRecord_0
      skirtStart_0 : u32,
      casterMask_0 : u32,
      debug_0 : u32,
-     morph_0 : f32,
+     transition_0 : f32,
      imageryFrom_0 : u32,
      imageryFade_0 : f32,
 };
@@ -1286,7 +1286,7 @@ fn retestOccluded(@builtin(global_invocation_id) gid_6 : vec3<u32>)
         r_0.skirtStart_0 = _S123.skirtStart_0;
         r_0.casterMask_0 = _S123.casterMask_0;
         r_0.debug_0 = _S123.debug_0;
-        r_0.morph_0 = _S123.morph_0;
+        r_0.transition_0 = _S123.transition_0;
         r_0.imageryFrom_0 = _S123.imageryFrom_0;
         r_0.imageryFade_0 = _S123.imageryFade_0;
         m_2 = _S125;
@@ -1333,7 +1333,7 @@ fn retestOccluded(@builtin(global_invocation_id) gid_6 : vec3<u32>)
         r_0.skirtStart_0 = _S127.skirtStart_0;
         r_0.casterMask_0 = _S127.casterMask_0;
         r_0.debug_0 = _S127.debug_0;
-        r_0.morph_0 = _S127.morph_0;
+        r_0.transition_0 = _S127.transition_0;
         r_0.imageryFrom_0 = _S127.imageryFrom_0;
         r_0.imageryFade_0 = _S127.imageryFade_0;
         m_2 = _S129;

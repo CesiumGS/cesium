@@ -73,6 +73,9 @@ static const float EARTH_RADIUS = 6371000.0;
 
 // --- the boundary: what the style reads, by name ------------------------------
 
+// The style language's time, `${view.time}`: the shader clock, as the view block's
+// time is (scene/engineScene.ts `styleTime` writes both), so one style agrees on
+// point and model layers.
 export __extern_cpp float styleTime() {
   return pool.time;
 }

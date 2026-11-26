@@ -222,7 +222,7 @@ function addGlobeSource(
   // Tiles carry their parent's height per vertex while a view morphs LOD
   // transitions (`View.lodTransitions`).
   source.wantsMorph = () =>
-    engine.views.some((view) => view.lodTransitions === "morph");
+    engine.views.some((view) => view.lodTransitions === "smooth");
   const drape = (provider: ImageryProvider) => {
     const imagery = new GlobeImagery(
       world.mirror.imagery,
@@ -234,8 +234,8 @@ function addGlobeSource(
     );
     // Imagery cross-fades while a view morphs LOD transitions.
     imagery.fadeStart = (nowMs) =>
-      engine.views.some((view) => view.lodTransitions === "morph")
-        ? Math.max((nowMs - engine.scene.startTime) / 1000, 1e-3)
+      engine.views.some((view) => view.lodTransitions === "smooth")
+        ? Math.max(engine.scene.clock.seconds(nowMs), 1e-3)
         : 0;
     imagery.fadeSeconds = () => engine.scene.transitionSeconds;
     return imagery;

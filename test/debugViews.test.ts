@@ -17,7 +17,7 @@ import {
 import { ViewLayout } from "../packages/core/src/render/generated/layouts.ts";
 import {
   DEBUG_WORD,
-  MORPH_WORD,
+  TRANSITION_WORD,
   RECORD_SIZE,
   RECORD_WORDS,
   VIEW_STRIDE,
@@ -240,9 +240,9 @@ describe("the engine side", () => {
     return { world, view };
   }
 
-  it("keeps the record at 176 bytes with the debug word just before the morph word", () => {
+  it("keeps the record at 176 bytes with the debug word just before the transition word", () => {
     expect(RECORD_SIZE).toBe(176);
-    expect(MORPH_WORD).toBe(DEBUG_WORD + 1);
+    expect(TRANSITION_WORD).toBe(DEBUG_WORD + 1);
   });
 
   it("is off by default, and its legend follows the mode", () => {

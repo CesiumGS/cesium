@@ -15,7 +15,7 @@ export interface LookSource {
   readonly cityLights: boolean;
   readonly sunDisk: boolean;
   readonly aerialPerspective: boolean;
-  readonly lodTransitions: "morph" | "pop";
+  readonly lodTransitions: "smooth" | "pop";
 }
 
 /** The features a view's options set, in a fixed order (`lookValues`). */

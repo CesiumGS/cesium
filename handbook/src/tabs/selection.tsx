@@ -1166,8 +1166,9 @@ export function Selection() {
         </p>
         <ul>
           <li>
-            <C>View.lodTransitions</C> is <C>"morph"</C> (the default) or{" "}
-            <C>"pop"</C>. Pop is the old behavior: no per-vertex data is read,
+            <C>View.lodTransitions</C> is <C>"smooth"</C> (the default) or{" "}
+            <C>"pop"</C> (<C>&amp;lod=smooth</C> or <C>&amp;lod=pop</C> in a
+            page's URL). Pop is the old behavior: no per-vertex data is read,
             and a draw costs one record word compared with zero.
           </li>
           <li>
@@ -1180,7 +1181,7 @@ export function Selection() {
           </li>
           <li>
             <strong>Imagery cross-fade:</strong> when a drawn tile's imagery
-            changes from one picture to another, in morph mode, the fragment
+            changes from one picture to another, in smooth mode, the fragment
             stage blends the old and the new over that same duration. The draw
             record keeps its 176 bytes. A slice a fade leaves isn't recycled
             until the fade ends.
@@ -1198,13 +1199,22 @@ export function Selection() {
             too.
           </li>
           <li>
+            <strong>One signed word, one clock.</strong> A draw record's{" "}
+            <C>transition</C> word is the start time of its transition, positive
+            for a tile coming in (negative, for one leaving, is read by the
+            vertex stage and not yet written), with a record flag for the dither
+            that 3D Tiles content will use. The clock it counts on is kept on
+            the CPU in float64 and rebased each hour, with every start in the
+            records, so the shader's times stay small.
+          </li>
+          <li>
             The loop keeps ticking while a tile morphs or fades (the wake reason{" "}
-            <C>"morph"</C>) and sleeps once all are done.
+            <C>"transition"</C>) and sleeps once all are done.
           </li>
         </ul>
         <Written
           from="the transform-graph plan, task 12, fix 8, and test/geomorph.test.ts"
-          on="2026-11-13"
+          on="2026-11-24"
         />
       </Section>
 

@@ -15,13 +15,14 @@ import {
   INSTANCE_COUNT_WORD,
   LIGHTS_SLICE_WORD,
   MATERIAL_INDEX_WORD,
-  MORPH_WORD,
   PLACEHOLDER_MASK_WORD,
   PLACEMENT_WORD,
   RADIUS_WORD,
   RECORD_WORDS,
   RecordFlags,
+  rebasedStart,
   TERRAIN_CLIP_WORD,
+  TRANSITION_WORD,
   VIEW_MASK_WORD,
   writeDrawRecord,
   type DrawRecordData,
@@ -109,13 +110,14 @@ export class DrawConstants {
   }
 
   /**
-   * The draw's geomorph start, seconds on the views' clock (`View.time`); 0
-   * for none. True when it changed. A globe tile's draws carry it while the
-   * tile morphs in (`View.lodTransitions`).
+   * The draw's LOD transition start, seconds on the views' clock (`View.time`),
+   * signed: positive, the draw is coming in; negative, going out; 0 for none.
+   * True when it changed. A draw carries it while its tile transitions
+   * (`View.lodTransitions`); `RecordFlags.ditherTransition` says how it shows.
    */
-  setMorph(index: number, seconds: number): boolean {
+  setTransition(index: number, seconds: number): boolean {
     const f = this.table.f32;
-    const at = index * RECORD_WORDS + MORPH_WORD;
+    const at = index * RECORD_WORDS + TRANSITION_WORD;
     if (f[at] === Math.fround(seconds)) {
       return false;
     }
@@ -261,6 +263,40 @@ export class DrawConstants {
     u32[o + IMAGERY_FROM_WORD] = fromWord;
     f32[o + IMAGERY_FADE_WORD] = start;
     this.table.mark(index);
+    return true;
+  }
+
+  /**
+   * The views' clock moved forward by `seconds` (`TransitionClock.rebase`):
+   * every record's transition start and imagery fade start moves back by the
+   * same, keeping its sign (0 stays 0), so the shaders keep working with small
+   * times. Returns the rows that changed. A word older than the shift (one
+   * that should have ended) keeps its sign and goes to a hair from 0, still
+   * long done.
+   */
+  rebaseClock(seconds: number): number[] {
+    const rows: number[] = [];
+    const f32 = this.table.f32;
+    const last = this.table.rows * RECORD_WORDS;
+    for (let o = 0; o < last; o += RECORD_WORDS) {
+      // Both words, whatever the first says: a tile can be geomorphing while
+      // its imagery fades.
+      const transition = this.rebaseWord(f32, o + TRANSITION_WORD, seconds);
+      const fade = this.rebaseWord(f32, o + IMAGERY_FADE_WORD, seconds);
+      if (transition || fade) {
+        this.table.mark(o / RECORD_WORDS);
+        rows.push(o / RECORD_WORDS);
+      }
+    }
+    return rows;
+  }
+
+  private rebaseWord(f32: Float32Array, at: number, seconds: number): boolean {
+    const word = f32[at]!;
+    if (word === 0) {
+      return false;
+    }
+    f32[at] = rebasedStart(word, seconds);
     return true;
   }
 

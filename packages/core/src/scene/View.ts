@@ -160,8 +160,8 @@ function clampExponent(value: number): number {
     : Math.min(1, Math.max(0, value));
 }
 
-/** How a terrain tile replaces a coarser one (`View.lodTransitions`). */
-export type LodTransitions = "morph" | "pop";
+/** How a level of detail replaces another on screen (`View.lodTransitions`). */
+export type LodTransitions = "smooth" | "pop";
 
 export interface ViewOptions {
   target: RenderTarget;
@@ -226,7 +226,7 @@ export interface ViewOptions {
   cityLights?: boolean;
   /** A debug view (`View.debug`). Default "off". */
   debug?: DebugView;
-  /** How a terrain tile replaces a coarser one (`View.lodTransitions`). Default "morph". */
+  /** How a level of detail replaces another on screen (`View.lodTransitions`). Default "smooth". */
   lodTransitions?: LodTransitions;
   /** The error exponent (`View.lodExponent`), in [0, 1]. Default 0.3. */
   lodExponent?: number;
@@ -691,7 +691,7 @@ export class View {
   }
 
   /**
-   * How terrain refines on screen: "morph" (the default) eases each new
+   * How terrain refines on screen: "smooth" (the default) eases each new
    * tile's surface from the nearest ancestor that was drawn, over 0.3 seconds
    * (selection can skip levels, so that is not always the parent), so a tile
    * replacing a coarser one doesn't jump (geomorphing; most visible when a curvilinear map such as
@@ -710,8 +710,8 @@ export class View {
    *
    * Only terrain morphs, and only when it refines: tiles that coarsen leave
    * at once, and 3D Tiles content pops. A tile drawn in several views
-   * morphs if any of them says "morph". Tiles carry the data (their nearest drawn
-   * ancestor's height per vertex) from when they load: a view that turns morph on later
+   * morphs if any of them says "smooth". Tiles carry the data (their nearest drawn
+   * ancestor's height per vertex) from when they load: a view that turns "smooth" on later
    * morphs the tiles that load after.
    */
   get lodTransitions(): LodTransitions {
@@ -795,7 +795,7 @@ export class View {
     this.fxaa = options.fxaa ?? false;
     this.cityLights = options.cityLights ?? true;
     this.state.debug = options.debug ?? "off";
-    this.state.lodTransitions = options.lodTransitions ?? "morph";
+    this.state.lodTransitions = options.lodTransitions ?? "smooth";
     this.state.lodExponent = clampExponent(
       options.lodExponent ?? DEFAULT_LOD_EXPONENT,
     );

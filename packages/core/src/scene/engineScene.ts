@@ -1,7 +1,11 @@
 // An engine's scene data: its views' cameras, tick timing and what tilesets
 // select for, whichever renderer draws them. The rasterizer's half is
 // `EngineRaster`.
-import { MORPH_SECONDS, transitionSeconds } from "../streaming/tileMorph.ts";
+import {
+  TRANSITION_SECONDS,
+  TransitionClock,
+  transitionSeconds,
+} from "../streaming/transitions.ts";
 import type { Job } from "../io/Jobs.ts";
 import { WorkerPool } from "../io/WorkerPool.ts";
 import { BACKGROUND_PRIORITY } from "../streaming/Budgeted.ts";
@@ -88,8 +92,50 @@ export class EngineScene {
   cameraTick = 0;
   /** The view being written's anchor table, float64 (`writeView`). */
   readonly anchorEyes = createAnchorEyes();
-  /** When the engine was created (`performance.now()`): views' `time`. */
+  /** When the engine was created (`performance.now()`): `Engine.time`'s zero, which never moves. */
   readonly startTime = performance.now();
+  /**
+   * The shader clock: what views' `time` and the records' transition and
+   * imagery fade starts share, seconds since an epoch that starts at
+   * `startTime` and moves forward each hour (`TransitionClock`). It is not
+   * `Engine.time`: that one only counts up.
+   */
+  readonly clock = new TransitionClock(this.startTime);
+
+  /** `styleTime` of the render under way (`fixStyleTime`); 0 before the first. */
+  private styleSeconds = 0;
+
+  /**
+   * Fixes the style time for the render that begins at `nowMs`
+   * (`performance.now()`), after the clock's rebase for it: once a render, so
+   * every writer in the render reads the same value.
+   */
+  fixStyleTime(nowMs: number): void {
+    this.styleSeconds = this.clock.seconds(nowMs);
+  }
+
+  /**
+   * The time the style language's `${view.time}` and the shaders'
+   * `fsInput.time` and `vsInput.time` show, seconds, for the render under way.
+   * The view block's `time` (which the point kernels' `styleTime()` read) and
+   * the model pool's `pool.time` both take it from here, so a style's
+   * `${view.time}` is one value on a point layer and a model layer, within a
+   * tick too. It is the shader clock, which drops by whole hours at a rebase
+   * (`TransitionClock`).
+   *
+   * INTERIM. These user-facing times are experimental and go away: user
+   * shaders and styles are to get time only as declared IR viewer inputs (a
+   * phase over a declared period, and the elapsed time since a declared
+   * start, both float64 on the CPU), CS-1407 and CS-1403 (CS-1247). The engine
+   * keeps this internal rebased clock for its transitions. A monotonic time
+   * would not be a change to this function alone: it needs a separate field,
+   * since the records' transition and imagery fade words keep a time against
+   * the engine's (rebased) clock and must not move to it.
+   */
+  styleTime(): number {
+    return this.styleSeconds;
+  }
+
   /** When the last render began (`performance.now()` ms; 0: none yet). */
   lastRenderAt = 0;
   /**
@@ -102,7 +148,7 @@ export class EngineScene {
    * (`transitionSeconds`): computed once per render, written into the view
    * block, and read by the tilesets for when their transitions end.
    */
-  transitionSeconds = MORPH_SECONDS;
+  transitionSeconds = TRANSITION_SECONDS;
   renderRequested = true;
 
   /**

@@ -33,7 +33,7 @@ public export __extern_cpp struct CesiumVertex {
   public __extern_cpp uint featureId0;    // local feature ID; 0xffffffff: none
   public __extern_cpp uint vertexIndex;
   public __extern_cpp uint instanceIndex; // index among the draw's instances; 0 when not instanced
-  public __extern_cpp float time;         // seconds since the engine started
+  public __extern_cpp float time;         // the shader clock, INTERIM: seconds since the engine started less whole hours, dropping by 3600 about hourly; goes away with the IR time inputs (CS-1403)
   public __extern_cpp uint draw;
   public __extern_cpp uint directory;     // DrawRecord.attributes
   public __extern_cpp uint tableFeature;
@@ -61,7 +61,7 @@ public export __extern_cpp struct CesiumFragment {
   public __extern_cpp float4 color0;      // the vertex color times the draw's and instance's tint
   public __extern_cpp uint featureId;     // global feature ID (the one picking returns); 0: none
   public __extern_cpp float2 screen;      // framebuffer pixel
-  public __extern_cpp float time;
+  public __extern_cpp float time;         // the shader clock (as vsInput.time)
   public __extern_cpp uint instanceIndex; // index among the draw's instances
   public __extern_cpp uint draw;
   public __extern_cpp uint directory;     // DrawRecord.attributes

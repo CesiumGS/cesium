@@ -800,27 +800,33 @@ PatchVertex patchVertex(DrawRecord r, uint vertexIndex) {
   return result;
 }
 
-// Geomorphing (View.lodTransitions "morph"): a terrain tile carries, per
+// Geomorphing (View.lodTransitions "smooth"): a terrain tile carries, per
 // vertex, (n, d): the ellipsoid's unit normal and its parent's surface height
 // there less its own (globe/heightNormal.ts HEIGHT_MORPH_ATTRIBUTE). From the
-// time its draw record says it began (`DrawRecord.morph`), the vertex goes
-// from the parent's height to its own over `view.transition.x` seconds, eased with a
-// smoothstep. Returns the move so far, along n (xyz, meters), and the change
-// of height (w). MORPH_HASH is `attributeHash("_HEIGHT_MORPH")`;
-// test/geomorph.test.ts holds it to its twin. The duration is the view block's
-// `transition.x` (streaming/tileMorph.ts `transitionSeconds`, written each
-// render), the one number every transition reads.
+// time its draw record says it began (`DrawRecord.transition`, signed), the
+// vertex goes from the parent's height to its own (a tile coming in, the word
+// positive) or from its own to the parent's (going out, negative) over
+// `view.transition.x` seconds, eased with a smoothstep. Returns the move so
+// far, along n (xyz, meters), and the change of height (w). MORPH_HASH is
+// `attributeHash("_HEIGHT_MORPH")`; test/geomorph.test.ts holds it to its twin.
+// The duration is the view block's `transition.x` (streaming/transitions.ts
+// `transitionSeconds`, written each render), the one number every transition
+// reads. A record with `RecordFlags.ditherTransition` dithers instead
+// (CS-125), and the vertex stage leaves it be.
 static const uint MORPH_HASH = 2431764312u;
+// `RecordFlags.ditherTransition`: the transition word shows as a dither.
+static const uint DITHER_TRANSITION_FLAG = 16384u;
 
-// Imagery cross-fade (View.lodTransitions "morph"): a tile whose imagery
+// Imagery cross-fade (View.lodTransitions "smooth"): a tile whose imagery
 // changed (a finer slice composited over its ancestor's) shows the old imagery
 // (`DrawRecord.imageryFrom`) easing into the new over `view.transition.x` seconds,
 // from the time `DrawRecord.imageryFade` says.
 
 float4 morphOf(DrawRecord r, uint vertexIndex) {
   float4 m = readNamed(r.attributes, MORPH_HASH, vertexIndex, 0u);
-  float t = clamp((view.time.x - r.morph) / max(view.transition.x, 0.001), 0.0, 1.0);
-  float shift = (1.0 - t * t * (3.0 - 2.0 * t)) * m.w;
+  float t = clamp((view.time.x - abs(r.transition)) / max(view.transition.x, 0.001), 0.0, 1.0);
+  float e = t * t * (3.0 - 2.0 * t);
+  float shift = (r.transition > 0.0 ? 1.0 - e : e) * m.w;
   return float4(m.xyz * shift, shift);
 }
 
@@ -871,10 +877,10 @@ SurfaceVertex vertexOut(uint vertexIndex, uint item, bool withAir) {
   } else {
     position = read3(r.positionOffset, vertexIndex);
   }
-  // A terrain tile morphing in: its true position moves first, so every
+  // A terrain tile morphing in or out: its true position moves first, so every
   // curvilinear map acts on the height it is at now.
   float4 morph = float4(0.0);
-  if (!points && !patched && r.morph > 0.0) {
+  if (!points && !patched && r.transition != 0.0 && (r.flags & DITHER_TRANSITION_FLAG) == 0u) {
     morph = morphOf(r, vertexIndex);
     position += morph.xyz;
   }

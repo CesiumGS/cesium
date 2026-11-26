@@ -54,6 +54,19 @@ export type {
  * be left out (unchanged). Helpers and constants may sit beside them; names
  * the engine's shaders use are taken.
  *
+ * **The time (interim, experimental).** It goes away: user shaders are to get
+ * time only as declared IR viewer inputs (a phase over a declared period, and
+ * the elapsed time since a declared start, in float64 on the CPU), CS-1403.
+ * `vsInput.time` and `fsInput.time` (and `${view.time}` in a
+ * style) are the shader clock: seconds since the engine started, in float32.
+ * To keep it precise it is rebased about once an hour, when the engine takes
+ * a whole number of hours (3,600 s each) off it: it drops by 3,600 s then,
+ * and an animation that reads it directly jumps once an hour. To keep one
+ * continuous, use a period that divides 3,600 (`sin(2π t / 12)`, say), or
+ * pass `Engine.time` (seconds since the engine started, in float64, only
+ * counting up) through a uniform, at the cost of float32's steps in it after
+ * hours.
+ *
  * Content using a shader draws with the default material until its
  * pipelines have compiled (in the background, once per distinct source),
  * and stays that way if they fail; the error is logged.

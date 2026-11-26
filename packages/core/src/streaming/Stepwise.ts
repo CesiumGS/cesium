@@ -123,8 +123,8 @@ export interface SelectionView {
    * it draws carry the numbers the mode shows (`writeTileDebug`).
    */
   debug?: DebugView;
-  /** The view morphs terrain in as it refines (`View.lodTransitions` "morph"); else it pops. */
-  morph?: boolean;
+  /** The view morphs terrain in as it refines (`View.lodTransitions` "smooth"); else it pops. */
+  smooth?: boolean;
   /**
    * The error exponent α in [0, 1] (`View.lodExponent`): under a curvilinear map,
    * selection uses its stretch s as s^α. Absent: 1. A curvilinear map's own

@@ -1323,7 +1323,7 @@
                             "binding": {"kind": "uniform", "offset": 156, "size": 4, "elementStride": 0}
                         },
                         {
-                            "name": "morph",
+                            "name": "transition",
                             "type": {
                                 "kind": "scalar",
                                 "scalarType": "float32",
@@ -3399,7 +3399,7 @@
                                 "binding": {"kind": "uniform", "offset": 156, "size": 4, "elementStride": 0}
                             },
                             {
-                                "name": "morph",
+                                "name": "transition",
                                 "type": {
                                     "kind": "scalar",
                                     "scalarType": "float32",

@@ -111,9 +111,14 @@ export interface ViewBlock {
   moonAir: number;
   /** The globe's night lights show (`View.cityLights`). */
   cityLights: boolean;
-  /** Seconds since the engine started (custom shaders' `fsInput.time`). */
+  /**
+   * The shader clock, seconds (custom shaders' `fsInput.time`, interim: it goes
+   * away with the declared IR time inputs, CS-1403): since the
+   * engine started, less the whole hours its rebases took off
+   * (`TransitionClock`), so it drops by 3,600 s about once an hour.
+   */
   time: number;
-  /** How long a geomorph or an imagery cross-fade takes, seconds (`transitionSeconds`). */
+  /** How long a LOD transition (a geomorph, an imagery cross-fade) takes, seconds (`transitionSeconds`). */
   transitionSeconds: number;
   /** The view's debug mode (`debugModeId`); 0 or absent: off. */
   debug?: number;
@@ -380,8 +385,24 @@ export const INSTANCE_FIRST_WORD = R.instanceFirst;
 export const INSTANCE_COUNT_WORD = R.instanceCount;
 /** Word offset of `DrawRecord.debug`: a tile's debug-view data (streaming/debugViews.ts `packTileDebug`). */
 export const DEBUG_WORD = R.debug;
-/** Word offset of `DrawRecord.morph`: a globe tile's geomorph start, seconds on `View.time`'s clock (f32); 0: none. */
-export const MORPH_WORD = R.morph;
+/**
+ * Word offset of `DrawRecord.transition`: a LOD transition's start, seconds on
+ * `View.time`'s clock (f32), signed: positive, the tile is coming in; negative,
+ * going out; 0: none. `RecordFlags.ditherTransition` says how it shows.
+ */
+export const TRANSITION_WORD = R.transition;
+/**
+ * A record's start `word` after the clock rebased by `shift` seconds: the same
+ * moment on the new clock, with the sign kept. A start older than the shift
+ * (a transition that should have ended long ago) goes to a hair above 0, still
+ * done by any duration.
+ */
+export function rebasedStart(word: number, shift: number): number {
+  if (word === 0) {
+    return 0;
+  }
+  return Math.sign(word) * Math.max(Math.abs(word) - shift, 1e-3);
+}
 /** Word offset of `DrawRecord.imageryFrom`: the packed imagery (`packImagery`) a cross-fade leaves. */
 export const IMAGERY_FROM_WORD = R.imageryFrom;
 /** Word offset of `DrawRecord.imageryFade`: a globe tile's imagery cross-fade start, seconds on `View.time`'s clock (f32); 0: none. */
@@ -504,6 +525,15 @@ export const RecordFlags = {
    * it. Not for open surfaces: they would flip the count behind them.
    */
   solid: 8192,
+  /**
+   * The record's `transition` word shows as a screen-space dither in the
+   * fragment stage (3D Tiles content, and globe tiles without morph data).
+   * Clear: a geomorph in the vertex stage (globe tiles with `_HEIGHT_MORPH`).
+   * One word and this flag cover both, since no draw needs both. Nothing
+   * sets the flag yet: the dither's shader work (CS-125) and the transitions
+   * that use it will.
+   */
+  ditherTransition: 16384,
 } as const;
 
 /** Where `RecordFlags.patchIso`'s division count sits in a record's flags. */
@@ -682,7 +712,7 @@ export function writeDrawRecord(
   u32[o + R.skirtStart] = r.skirtStart ?? NO_SKIRT;
   u32[o + R.casterMask] = 0;
   u32[o + R.debug] = 0;
-  u32[o + R.morph] = 0;
+  u32[o + R.transition] = 0;
   u32[o + R.imageryFrom] = 0;
   u32[o + R.imageryFade] = 0;
 }

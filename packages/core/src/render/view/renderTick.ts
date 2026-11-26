@@ -145,7 +145,9 @@ export interface RenderTickEngine extends Pick<
     | "selectionAhead"
     | "selectionCascades"
     | "selections"
-    | "startTime"
+    | "clock"
+    | "styleTime"
+    | "fixStyleTime"
     | "beginRender"
     | "transitionSeconds"
     | "tilesetRotation"
@@ -208,6 +210,16 @@ function recordAndSubmit(
 ): void {
   const start = performance.now();
   engine.scene.beginRender(start);
+  // The clock's hourly rebase: the views' time and every record's transition
+  // and fade starts move together, before this render's blocks are written.
+  const shift = engine.scene.clock.rebase(start);
+  if (shift > 0) {
+    for (const world of engine.worlds) {
+      world.rebaseClock(shift);
+    }
+  }
+  // The style time, once for this render: view blocks and model pools read it.
+  engine.scene.fixStyleTime(start);
   engine.scene.renderRequested = false;
   engine.scene.cameraTick++;
   engine.stats.idle = false;

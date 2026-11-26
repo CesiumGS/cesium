@@ -190,7 +190,7 @@ export const SETTINGS = [
     label: "terrain LOD",
     description: "View.lodTransitions: how terrain changes level",
     type: "enum",
-    values: ["morph", "pop"],
+    values: ["smooth", "pop"],
     engines: ["2.0"],
     kinds: VIEW_RUNS,
     apply: ({ view }, v) => (view.lodTransitions = v),

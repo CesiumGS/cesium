@@ -561,7 +561,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
       `,
       command: `
         freeClip removeDraw removeMesh removeTransform setCollision setColor
-        setCurvilinearAt setDrawDebug setDrawMorph setViewMask setVisible
+        setCurvilinearAt setDrawDebug setDrawTransition setViewMask setVisible
       `,
       handle: `
         addDraw addMesh addTransform allocateClip
@@ -756,9 +756,9 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
       snapshot: `
         active anchor attributions body casterIdle changedAt createdAt
         credits extensions firstContentAt geometricError idle
-        imageryPending isDestroyed isGlobe items lastSelected morphing
-        needsFrames pipeline resident retainGeometry root settledAt stats
-        terrain undrawnReasons url warnings world
+        imageryPending isDestroyed isGlobe items lastSelected needsFrames
+        pipeline resident retainGeometry root settledAt stats terrain
+        transitioning undrawnReasons url warnings world
       `,
       mutation: `
         debugColorizeTiles debugShowBoundingVolume
@@ -1134,10 +1134,11 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         contentAvailable contentOrigin contentUrl contentVolume copyright
         debugColor debugWord depth drawnOnce empty external fetchStartAt
         fillFromParent geometricError geometry hasContent headerKey
-        lastBytes morphStart noFitAt ownContentVolume ownVolume
+        lastBytes noFitAt ownContentVolume ownVolume
         placeholderMask purpose refine renderable requestPriority
         requestVolume residentBelow standInMask state summary touchSeq
-        touchedFrame transform viewMask viewedAt volume wantedAt
+        touchedFrame transform transitionStart viewMask viewedAt volume
+        wantedAt
       `,
       "sync-read": `
         viewState
@@ -1151,8 +1152,8 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
       snapshot: `
         active anchor attributions body casterIdle changedAt createdAt
         credits extensions firstContentAt geometricError idle
-        imageryPending isDestroyed isGlobe items lastSelected morphing
-        needsFrames pipeline resident retainGeometry root settledAt stats
+        imageryPending isDestroyed isGlobe items lastSelected needsFrames
+        pipeline resident retainGeometry root settledAt stats transitioning
         undrawnReasons url warnings world
       `,
       mutation: `
@@ -1260,11 +1261,11 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         submission
       `,
       command: `
-        destroy flushUploads freeClip placeAnchor rebind removeAnchor
-        removeClip removeDraw removeLight removeMaterial removeMesh
-        removeTextureSet removeTransform setCasterMask setClip
+        destroy flushUploads freeClip placeAnchor rebaseClock rebind
+        removeAnchor removeClip removeDraw removeLight removeMaterial
+        removeMesh removeTextureSet removeTransform setCasterMask setClip
         setClipExempt setCollision setColor setCurvilinearAt setDrawDebug
-        setDrawMorph setDrawShader setImagery setImageryFade setInstance
+        setDrawShader setDrawTransition setImagery setImageryFade setInstance
         setInstanceStreams setLight setLights setPlaceholder setPlacement
         setPointCuller setPointProperties setSolid setTransform
         setTransformVisible setViewMask setVisible

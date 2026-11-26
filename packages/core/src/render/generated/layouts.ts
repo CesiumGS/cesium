@@ -74,7 +74,7 @@ export const DrawRecordLayout = {
   skirtStart: 148,
   casterMask: 152,
   debug: 156,
-  morph: 160,
+  transition: 160,
   imageryFrom: 164,
   imageryFade: 168,
 } as const;

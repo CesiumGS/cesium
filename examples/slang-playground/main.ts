@@ -30,8 +30,11 @@ import { plane, sphere } from "./shapes.ts";
  *
  * A shader imports the `cesium` module (the custom shader contract,
  * src/shaders/cesium.slang) and defines `vertexMain`, `fragmentMain` or
- * both. `fsInput.time` and `vsInput.time` are seconds since the engine
- * started, so the view renders continuously while this example is open.
+ * both. `fsInput.time` and `vsInput.time` are the shader clock (seconds since
+ * the engine started, less the whole hours rebased off it, so it drops by
+ * 3,600 about once an hour). That time is interim and experimental: it goes
+ * away with the declared IR time inputs (CS-1403). The view renders
+ * continuously while this example is open.
  * The editor is CodeMirror with the Slang language server (completion,
  * hover, diagnostics as you type); compiling keeps the last shader that
  * compiled, so an error leaves the model drawing the last good one.

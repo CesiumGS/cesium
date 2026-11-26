@@ -10,6 +10,7 @@ import {
   modelUsage,
   type ContentSummary,
   type DebugView,
+  type LodTransitions,
   type Engine,
   type RequestPurpose,
   type Tileset3D,
@@ -155,6 +156,15 @@ function debugHandle(engine: Engine, options: EngineInspectOptions): void {
 }
 let latest: DebugEntry | undefined;
 
+/**
+ * `&lod=pop` or `&lod=smooth` in a page's URL (`View.lodTransitions`): the
+ * setting it names, or none for an absent or unknown value (the old name
+ * "morph" is gone, with no alias).
+ */
+export function lodSetting(value: string | null): LodTransitions | undefined {
+  return value === "pop" || value === "smooth" ? value : undefined;
+}
+
 /** One recorder per engine, made on first use so a page that never records loads none of it. */
 const recordables = new WeakMap<Engine, Recordable>();
 
@@ -218,9 +228,9 @@ function recordable(
   }
   // `&debug=level` (or tiles, error, state, stretch, skirts) turns a debug view on
   // in every view the engine has now, for diagnosis without a UI.
-  // `&lod=pop` or `&lod=morph` sets how terrain changes level (A/B checks).
-  const lod = params.get("lod");
-  if (lod === "pop" || lod === "morph") {
+  // `&lod=pop` or `&lod=smooth` sets how levels of detail change on screen (A/B checks).
+  const lod = lodSetting(params.get("lod"));
+  if (lod) {
     for (const view of engine.views) {
       view.lodTransitions = lod;
     }

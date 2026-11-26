@@ -113,11 +113,11 @@ export const CATALOG = {
   },
   lodTransitions: {
     scope: "view",
-    steps: ["morph", "pop"],
+    steps: ["smooth", "pop"],
     defaultLook: true,
     importance: "preferred",
     class: "appearance",
-    stepKind: runtime("morph", "pop"),
+    stepKind: runtime("smooth", "pop"),
     fallback: "pop",
     doc: "How a tile's level of detail changes: blended, or all at once.",
   },

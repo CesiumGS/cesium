@@ -302,7 +302,7 @@ export const TICK_REASONS = [
   "animation", // a tick listener or the camera layer is still moving something
   "continuous", // the render mode draws every animation frame
   "loading", // content still loading or settling, clamping busy
-  "morph", // terrain tiles are morphing in (`View.lodTransitions`)
+  "transition", // tiles are changing level on screen (`View.lodTransitions`)
   "jobs", // finished jobs wait for the apply phase (`Engine.jobBudgetMs`)
 ] as const;
 
@@ -320,7 +320,7 @@ const REASON_WAKE = bit("wake");
 const REASON_ANIMATION = bit("animation");
 const REASON_CONTINUOUS = bit("continuous");
 const REASON_LOADING = bit("loading");
-const REASON_MORPH = bit("morph");
+const REASON_TRANSITION = bit("transition");
 const REASON_JOBS = bit("jobs");
 
 /** Values in one view's on-demand fingerprint (see `viewChanged`). */
@@ -1883,7 +1883,16 @@ export class Engine {
     removeHeightCapture(this, capture);
   }
 
-  /** Seconds since the engine started: `View.time`'s clock. */
+  /**
+   * Seconds since the engine started, in float64, only ever counting up. It
+   * is the default clock of the state the engine keeps against a time: a
+   * `PointSource`'s samples (its `clock` option replaces it), the sources'
+   * `wallSeconds`. Not the views' `time` the shaders and the style language
+   * read (`fsInput.time`, `vsInput.time`, `${view.time}`: `EngineScene.styleTime`):
+   * that one is rebased about once an hour, so it stays small enough for
+   * float32, and drops by a whole number of hours (3,600 s each) then
+   * (`TransitionClock`).
+   */
   get time(): number {
     return (performance.now() - this.scene.startTime) / 1000;
   }
@@ -2195,8 +2204,8 @@ export class Engine {
       return true;
     }
     for (let i = 0; i < tilesets.length; i++) {
-      if (tilesets[i]!.morphing) {
-        this.reasons |= REASON_MORPH;
+      if (tilesets[i]!.transitioning) {
+        this.reasons |= REASON_TRANSITION;
         return true;
       }
     }
@@ -2228,12 +2237,14 @@ export class Engine {
     // A custom shader's uniform or texture changed: everything may show it.
     const uniforms = this.webgpu_?.ctx.shaderBindings.flush() ?? false;
     const globalMoved = this.globalChanged();
-    // Terrain morphing in changes the image with the clock alone.
-    const morphing = this.tilesets.some((tileset) => tileset.morphing);
+    // A tile transitioning changes the image with the clock alone.
+    const transitioning = this.tilesets.some(
+      (tileset) => tileset.transitioning,
+    );
     const all =
-      globalMoved || this.scene.renderRequested || uniforms || morphing;
+      globalMoved || this.scene.renderRequested || uniforms || transitioning;
     const why = this.stats;
-    why.tickReasons |= morphing ? REASON_MORPH : 0;
+    why.tickReasons |= transitioning ? REASON_TRANSITION : 0;
     why.tickReasons |= globalMoved ? REASON_GLOBAL : 0;
     why.tickReasons |= this.scene.renderRequested ? REASON_REQUESTED : 0;
     why.tickReasons |= uniforms ? REASON_UNIFORMS : 0;
@@ -2422,7 +2433,7 @@ export class Engine {
     s[n++] = view.lighting.specularIbl;
     s[n++] = view.world.id;
     s[n++] = view.debugMode;
-    s[n++] = view.lodTransitions === "morph" ? 1 : 0;
+    s[n++] = view.lodTransitions === "smooth" ? 1 : 0;
     s[n++] = view.lodExponent;
     // The placements, and the body anchor (the body camera's).
     s[n++] = view.anchorRevision;

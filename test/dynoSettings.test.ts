@@ -105,7 +105,7 @@ describe("the registry", () => {
     expect(() => checkSetting("view.lodExponent", "2")).toThrow(/0 to 1/);
     expect(() => checkSetting("view.lodExponent", "")).toThrow(SettingError);
     expect(() => checkSetting("view.shadows", "yes")).toThrow(/true or false/);
-    expect(() => checkSetting("view.lod", "fade")).toThrow(/morph or pop/);
+    expect(() => checkSetting("view.lod", "fade")).toThrow(/smooth or pop/);
     expect(() => checkSetting("engine.skipLevels", "1.5")).toThrow(
       /an integer/,
     );
@@ -191,7 +191,7 @@ describe("sweeps", () => {
 
   it("marks a reference on a swept axis, and repeats it", () => {
     const plan = planSweep({
-      sweeps: ["view.lodExponent=0,0.5,1", "view.lod=morph,pop"],
+      sweeps: ["view.lodExponent=0,0.5,1", "view.lod=smooth,pop"],
       reference: "view.lodExponent=1",
       referenceReps: "3",
     })!;
@@ -202,7 +202,7 @@ describe("sweeps", () => {
     });
     expect(plan.points.filter((p) => p.reference).map((p) => p.coords)).toEqual(
       [
-        { "view.lodExponent": 1, "view.lod": "morph" },
+        { "view.lodExponent": 1, "view.lod": "smooth" },
         { "view.lodExponent": 1, "view.lod": "pop" },
       ],
     );
@@ -687,7 +687,7 @@ describe("the CLI checks a sweep before it runs", () => {
         "--sweep",
         "view.lodExponent=0,0.5,1",
         "--sweep",
-        "view.lod=morph,pop",
+        "view.lod=smooth,pop",
         "--reps",
         "3",
       ],
