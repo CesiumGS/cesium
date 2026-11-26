@@ -151,7 +151,7 @@ describe("emulate", () => {
     expect(choice.webgl2!.limits).toEqual(basic.facts.limits);
   });
 
-  it("is refused for a WebGPU device, and for a name that isn't a WebGL 2 persona", async () => {
+  it("is refused for a WebGPU device, and for a name that isn't a persona", async () => {
     await expect(
       chooseDevice(
         { emulate: "webgl2-basic", renderer: "webgpu" },
@@ -159,11 +159,34 @@ describe("emulate", () => {
       ),
     ).rejects.toThrow(/can't run/);
     await expect(
+      chooseDevice({ emulate: "nope" as never }, probes({ ok: true }, basic)),
+    ).rejects.toThrow(/not a persona.*m2-chrome.*webgl2-basic/);
+  });
+
+  it("runs a WebGPU persona on the WebGPU device, and never asks WebGL 2", async () => {
+    const p = probes({ ok: true }, chrome);
+    const choice = await chooseDevice({ emulate: "intel-uhd-4k" }, p);
+    expect(choice).toMatchObject({
+      renderer: "webgpu",
+      requested: "webgpu",
+      reason: "emulating intel-uhd-4k",
+      emulating: "intel-uhd-4k",
+      fellBack: false,
+    });
+    expect(choice.webgl2).toBeUndefined();
+    expect(p.asked).toEqual(["webgpu"]);
+  });
+
+  it("refuses a WebGPU persona on WebGL 2, or where WebGPU is missing", async () => {
+    await expect(
       chooseDevice(
-        { emulate: "m2-chrome" as never },
-        probes({ ok: true }, basic),
+        { emulate: "swiftshader", renderer: "webgl2" },
+        probes({ ok: true }, chrome),
       ),
-    ).rejects.toThrow(/not a WebGL 2 persona/);
+    ).rejects.toThrow(/WebGPU persona.*can't run/);
+    await expect(
+      chooseDevice({ emulate: "swiftshader" }, probes(NO_ADAPTER, chrome)),
+    ).rejects.toThrow(NoRendererError);
   });
 });
 

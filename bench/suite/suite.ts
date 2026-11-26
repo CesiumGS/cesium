@@ -48,6 +48,7 @@ import type {
   Scene,
 } from "./schema.ts";
 import { limitsTier } from "./limitsTier.ts";
+import { personaOption } from "./persona.ts";
 import { applyViewSettings, readViewSettings } from "./settings.mjs";
 import { DEFAULT_ION_TOKEN, NEEDS_TOKEN, userToken } from "./ionToken.ts";
 
@@ -631,6 +632,7 @@ export class NextAdapter implements Adapter {
     }
     const engine = (this.engine = await Engine.create({
       limits: limitsTier(),
+      ...personaOption(),
     }));
     // A lost device fails the measurement rather than timing nothing: its
     // `onSubmittedWorkDone` resolves at once (FRAME_TIMING.md).

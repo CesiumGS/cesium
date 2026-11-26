@@ -571,13 +571,22 @@ export function Architecture() {
             and after device loss. Glare's automatic tier comes from the
             resolver. Notices go to the engine's errors as kind <C>"support"</C>
             ; those that matter warn once, and <C>strict</C> makes them throw.
-            The view's options are its look for now; resolution, multisampling,
-            the inspector's section and the advanced entry point are next.
+            The inspector has a Profile section that shows the device's facts,
+            the paths chosen and each feature as asked, given and why. Notices
+            that only record a step taken for cost appear there as notes, and
+            the ones that warn appear as warnings.{" "}
+            <C>Engine.create({"{ emulate }"})</C> runs a named synthetic device
+            (<C>intel-uhd-4k</C>, <C>swiftshader</C>) on the real one by hiding
+            what that device lacks, so an app sees its look on weaker hardware;
+            the inspector names it, and the engine never keeps it. It can't
+            reproduce a slow GPU's timings. The view's options are its look for
+            now; resolution, multisampling and the advanced entry point are
+            next.
           </li>
         </ul>
         <Written
           from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts and packages/core/src/profile"
-          on="2026-11-23"
+          on="2026-11-24"
         />
       </Section>
 

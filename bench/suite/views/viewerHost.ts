@@ -28,6 +28,7 @@ import {
 } from "../../../packages/core/src/index.ts";
 import { DEFAULT_ION_TOKEN } from "../ionToken.ts";
 import { limitsTier } from "../limitsTier.ts";
+import { personaOption } from "../persona.ts";
 import {
   engineSnapshot,
   Viewer,
@@ -307,7 +308,7 @@ export class NextViewerHost implements ViewerHost {
     settings: ViewSettings,
   ): Promise<NextViewerHost> {
     const viewer = await Viewer.create(element, {
-      engine: { limits: limitsTier() },
+      engine: { limits: limitsTier(), ...personaOption() },
       globe: settings.terrain ? "terrain" : "ellipsoid",
       policy: settings.policy,
       renderMode: settings.continuous ? "continuous" : "onDemand",
@@ -610,6 +611,7 @@ export class NextViewerHost implements ViewerHost {
           ? {
               ...s,
               problems: {
+                ...s.problems,
                 errors: s.problems?.errors ?? [],
                 warnings: [...(s.problems?.warnings ?? []), ...warnings],
               },

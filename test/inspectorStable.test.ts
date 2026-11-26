@@ -14,6 +14,30 @@ import {
   type TickEntry,
 } from "../packages/ui/src/inspector.ts";
 import type { InspectorSnapshot } from "../packages/ui/src/inspectable.ts";
+import { profileSnapshot } from "../packages/ui/src/inspectProfile.ts";
+import { personas } from "../packages/core/src/profile/personas.ts";
+import { resolve } from "../packages/core/src/profile/resolve.ts";
+import { support } from "../packages/core/src/profile/support.ts";
+import type { Facts, Look } from "../packages/core/src/profile/types.ts";
+
+/** The Profile section's snapshot for a device and a look. */
+function profile(
+  facts: Facts,
+  look: Look,
+  pixels: number,
+): NonNullable<InspectorSnapshot["profile"]> {
+  return profileSnapshot({
+    facts,
+    support: support(facts),
+    effective: resolve({
+      facts,
+      look,
+      fidelity: "auto",
+      context: { pixels, altitudeKm: pixels > 1e7 ? 2000 : 1 },
+    }),
+    thread: "main",
+  });
+}
 
 const SERIES = [
   "cache",
@@ -223,6 +247,15 @@ function snapshot(scale: number): InspectorSnapshot {
       renderTargetBytes: big(1e6),
       canvas: [800, 600],
     },
+    // Idle: the device as it is; heavy: emulating a fallback adapter, with
+    // features stepped, dropped and pinned below what runs.
+    profile: heavy
+      ? profile(
+          { ...personas.swiftshader, emulating: "swiftshader" },
+          { glare: true, translucency: "exact", fxaa: true },
+          big(1e5),
+        )
+      : profile(personas["m2-chrome"], {}, 1e5),
     camera: [0, 0, 0],
   };
 }

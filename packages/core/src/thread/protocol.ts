@@ -352,7 +352,7 @@ const TABLE: Record<string, EntryTable> = {
       InspectorOptions InspectorSnapshot MemoryRow ModelLoad
       ObserverControlKind ObserverPanelHandle ObserverPanelOptions
       ObserverPanelSection OrbitContext OrbitOptions OrbitPlan PickInfo
-      Recordable StagePercentiles TickEvent TilesetSource TimeControlsHandle
+      ProfileFeature ProfileSnapshot Recordable StagePercentiles TickEvent TilesetSource TimeControlsHandle
       TimeControlsOptions TimeMark TimeZoneChoice ViewerOptions ViewerWarning
       ZoomTarget
     `,

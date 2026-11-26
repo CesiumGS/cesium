@@ -10,7 +10,12 @@ import {
   clampWebgl2Facts,
   type Webgl2Facts,
 } from "../profile/webgl2Facts.ts";
-import { webgl2Personas, type Webgl2PersonaName } from "../profile/personas.ts";
+import {
+  personas,
+  webgl2Personas,
+  type PersonaName,
+  type Webgl2PersonaName,
+} from "../profile/personas.ts";
 
 /** Which device `Engine.create` picks: WebGPU, then WebGL 2 if WebGPU is missing (auto), or the one named. */
 export type RendererOption = "auto" | "webgpu" | "webgl2";
@@ -37,7 +42,7 @@ export interface Probes {
 /** The choice, and why: what the inspector shows ("WebGL 2 · WebGPU unavailable: no adapter"). */
 export interface DeviceChoice {
   readonly renderer: RendererName;
-  /** The option as asked (`emulate` makes it "webgl2"). */
+  /** The option as asked (`emulate` makes it the persona's renderer). */
   readonly requested: RendererOption;
   /** Why this device, in one phrase. */
   readonly reason: string;
@@ -45,7 +50,7 @@ export interface DeviceChoice {
   readonly fellBack: boolean;
   /** WebGL 2's facts, when it was chosen: the probe's, clamped toward the persona when emulating. */
   readonly webgl2?: Webgl2Facts;
-  /** The persona the device was clamped toward. */
+  /** The persona the device is clamped toward (a WebGPU one is clamped as it is made). */
   readonly emulating?: string;
 }
 
@@ -53,9 +58,18 @@ export interface ChoiceOptions {
   renderer?: RendererOption;
   /** A fallback that `auto` would make is refused instead. */
   strict?: boolean;
-  /** Run the WebGL 2 device with what a persona lacks hidden (`webgl2-basic`, for tests). */
-  emulate?: Webgl2PersonaName;
+  /**
+   * Run the persona's device with what the persona lacks hidden: a WebGL 2
+   * persona (`webgl2-basic`) on WebGL 2, a WebGPU one (`intel-uhd-4k`) on
+   * WebGPU.
+   */
+  emulate?: PersonaName | Webgl2PersonaName;
 }
+
+const isWebgpuPersona = (name: string): name is PersonaName =>
+  Object.hasOwn(personas, name);
+const isWebgl2Persona = (name: string): name is Webgl2PersonaName =>
+  Object.hasOwn(webgl2Personas, name);
 
 /** No device can run here; the message names what is missing. */
 export class NoRendererError extends Error {
@@ -76,13 +90,38 @@ export async function chooseDevice(
   options: ChoiceOptions,
   probes: Probes,
 ): Promise<DeviceChoice> {
-  const emulate = options.emulate;
-  if (emulate !== undefined && !(emulate in webgl2Personas)) {
+  const named = options.emulate as string | undefined;
+  if (
+    named !== undefined &&
+    !isWebgpuPersona(named) &&
+    !isWebgl2Persona(named)
+  ) {
     throw new TypeError(
-      `emulate: "${String(emulate)}" is not a WebGL 2 persona (${Object.keys(webgl2Personas).join(", ")}); emulating a WebGPU persona is not built yet`,
+      `emulate: "${String(named)}" is not a persona (WebGPU: ${Object.keys(personas).join(", ")}; WebGL 2: ${Object.keys(webgl2Personas).join(", ")})`,
     );
   }
   let requested = options.renderer ?? "auto";
+  if (named !== undefined && isWebgpuPersona(named)) {
+    if (requested === "webgl2") {
+      throw new TypeError(
+        `emulate: "${named}" is a WebGPU persona, which renderer: "webgl2" can't run`,
+      );
+    }
+    const webgpu = await probes.webgpu();
+    if (!webgpu.ok) {
+      throw new NoRendererError(
+        `Engine.create: emulate "${named}" needs WebGPU, which is unavailable: ${webgpu.reason}.`,
+      );
+    }
+    return {
+      renderer: "webgpu",
+      requested: "webgpu",
+      reason: `emulating ${named}`,
+      fellBack: false,
+      emulating: named,
+    };
+  }
+  const emulate = named as Webgl2PersonaName | undefined;
   if (emulate !== undefined) {
     if (requested === "webgpu") {
       throw new TypeError(

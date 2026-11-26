@@ -108,7 +108,7 @@ import {
 } from "./deviceChoice.ts";
 import { headlessContext } from "./headlessContext.ts";
 import type { DeviceHost, RenderDevice, ViewRenderer } from "./renderSeam.ts";
-import type { Webgl2PersonaName } from "../profile/personas.ts";
+import type { PersonaName, Webgl2PersonaName } from "../profile/personas.ts";
 import {
   emptyGeometry,
   type GeometryStats,
@@ -172,12 +172,17 @@ export interface EngineOptions extends GpuDeviceOptions {
    */
   renderer?: RendererOption;
   /**
-   * Runs the WebGL 2 device with what a persona lacks hidden
-   * (`webgl2-basic`: the floor, no clip control, no multi-draw), so a
-   * developer sees the engine on weak hardware, and the fallback paths run
-   * outside CI. It can only remove capabilities. Names the WebGL 2 device.
+   * Runs the device with what a persona lacks hidden, so a developer sees
+   * the look on weak hardware, and the fallback paths run outside CI. A
+   * WebGPU persona (`intel-uhd-4k`, `swiftshader`, `no-float32-blendable`
+   * …) runs on WebGPU: the device gets only the features both have, the
+   * lower limits tier, and the persona's adapter for the cost rules. A
+   * WebGL 2 persona (`webgl2-basic`: the floor, no clip control, no
+   * multi-draw) runs on WebGL 2. It can only remove capabilities, and a
+   * real slow GPU's timings can't be emulated. The inspector shows it; the
+   * engine never keeps it.
    */
-  emulate?: Webgl2PersonaName;
+  emulate?: PersonaName | Webgl2PersonaName;
   /**
    * Where the content workers' script is (a URL or a path, read against the
    * page). By default the engine starts the script built beside the
@@ -950,7 +955,10 @@ export class Engine {
     }
     const opened =
       choice.renderer === "webgpu"
-        ? await WebGpuDevice.open(options)
+        ? await WebGpuDevice.open(
+            options,
+            choice.emulating as PersonaName | undefined,
+          )
         : undefined;
     const webgl2 = opened ? undefined : await loadWebgl2();
     const engine = new Engine(

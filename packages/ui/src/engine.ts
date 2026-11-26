@@ -4,6 +4,7 @@
  * pools.
  */
 import { parseAlpha } from "./urlAlpha.ts";
+import { problemLists, profileSnapshot } from "./inspectProfile.ts";
 import { SlicePool } from "@cesium/core/internal";
 import {
   TICK_REASONS,
@@ -348,15 +349,33 @@ export function engineSnapshot(
       },
     },
   };
-  const warnings = [...new Set(tilesets.flatMap((t) => [...t.warnings]))];
-  // The engine's errors (`Engine.errors`), newest first, with their counts.
-  const errors = [...engine.errors]
-    .reverse()
-    .map(
-      (e) => `${e.kind}: ${e.message}${e.count > 1 ? ` (×${e.count})` : ""}`,
-    );
-  if (warnings.length > 0 || errors.length > 0) {
-    out.problems = { errors, warnings };
+  // The look of the first named view (else the engine's first), on this device.
+  const [viewName, profiled] = options.views?.()[0] ?? [
+    undefined,
+    engine.views[0],
+  ];
+  const effective = profiled?.effective;
+  if (profiled && effective) {
+    out.profile = profileSnapshot({
+      facts: engine.device.facts,
+      support: supportOf(profiled),
+      effective,
+      ...(viewName !== undefined && { view: viewName }),
+    });
+  }
+  // The engine's errors (`Engine.errors`), newest first, with their counts:
+  // support notices that warn are warnings, the rest of them notes.
+  const lists = problemLists(engine.errors, effective);
+  const warnings = [
+    ...new Set(tilesets.flatMap((t) => [...t.warnings])),
+    ...lists.warnings,
+  ];
+  if (
+    warnings.length > 0 ||
+    lists.errors.length > 0 ||
+    lists.notes.length > 0
+  ) {
+    out.problems = { errors: lists.errors, warnings, notes: lists.notes };
   }
 
   if (tilesets.length > 0) {
@@ -619,6 +638,15 @@ export function engineSnapshot(
       : {}),
   };
   return out;
+}
+
+/** The view's support report, or undefined while its renderer has none. */
+function supportOf(view: View): View["support"] | undefined {
+  try {
+    return view.support;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

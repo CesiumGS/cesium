@@ -5,7 +5,9 @@
  * CesiumInspector was a widget, not core). Collapsed, it is one summary
  * line; expanded: problems, the frame (CPU and GPU time over the last 30 s,
  * the geometry it submitted), streaming (rates, load, requests), the content
- * pipeline and mix, memory, the GPU's facts, the last pick and the recorder.
+ * pipeline and mix, memory, the GPU's facts, the profile (the look on this
+ * device: facts, paths, and each feature asked, given and why), the last
+ * pick and the recorder. A device emulating a persona says so in the header.
  *
  * The layout never depends on the values. Values change; structure changes
  * only when a feature turns on or the viewer opens or closes a section.
@@ -34,6 +36,8 @@ import type {
   Inspectable,
   InspectorSnapshot,
   PickInfo,
+  ProfileFeature,
+  ProfileSnapshot,
   TickEvent,
 } from "./inspectable.ts";
 
@@ -77,6 +81,7 @@ const SECTIONS = [
   ["pipeline", "Content pipeline"],
   ["memory", "Memory"],
   ["gpu", "GPU"],
+  ["profile", "Profile"],
   ["pick", "Pick"],
   ["record", "Record"],
 ] as const;
@@ -90,6 +95,8 @@ const SECTION_INFO: Partial<Record<SectionKey, string>> = {
     "Sparklines show the last 30 s on their own scales (shape, not size). Hover one to freeze it and read every chart at that moment.",
   memory:
     "Sparklines show the last 30 s on their own scales (shape, not size). Bars fill against the budget or capacity; a warning icon appears past 90%.",
+  profile:
+    "The look on this device, for the inspected view: the facts the engine read from the device, the paths it chose from them, and each feature of the look as asked, as given here and why. Emulating, the device is clamped toward a persona: it has only what both have, and the persona's adapter decides the cost rules. A real slow GPU's timings can't be emulated.",
   record:
     "Writes one row per tick, and each GPU time under the tick it belongs to, through the dev server. Follow it with tail -F ~/.cesium-bench/inspector/latest.csv.",
 };
@@ -247,6 +254,8 @@ export function attachInspector(
   const name = document.createElement("span");
   name.className = "ci-name";
   name.textContent = source.name;
+  // Cut when long (the summary's first cells keep their room): whole here.
+  name.title = source.name;
   const summary = document.createElement("span");
   summary.className = "ci-summary";
   const chevron = document.createElement("span");
@@ -268,7 +277,8 @@ export function attachInspector(
   for (const [key, title] of SECTIONS) {
     const details = document.createElement("details");
     details.className = "ci-section";
-    details.open = opened[key] ?? (key !== "gpu" && key !== "memory");
+    details.open =
+      opened[key] ?? (key !== "gpu" && key !== "memory" && key !== "profile");
     const s = document.createElement("summary");
     s.append(document.createTextNode(title));
     const bar = document.createElement("span");
@@ -1198,7 +1208,11 @@ export function renderSections(
   const problems = s.problems;
   return {
     problems:
-      problems && problems.errors.length + problems.warnings.length > 0
+      problems &&
+      problems.errors.length +
+        problems.warnings.length +
+        (problems.notes?.length ?? 0) >
+        0
         ? problemsHtml(problems)
         : undefined,
     frame: frameHtml(v),
@@ -1212,6 +1226,7 @@ export function renderSections(
         ? memoryHtml(v)
         : undefined,
     gpu: s.gpu ? gpuHtml(s.gpu) : undefined,
+    profile: s.profile ? profileHtml(s.profile) : undefined,
     pick: undefined,
     record: undefined,
   };
@@ -1232,7 +1247,15 @@ const problemsReason = (s: InspectorSnapshot): string | undefined => {
  * width so a change in one never moves another.
  */
 export function summaryHtml(s: InspectorSnapshot, expanded: boolean): string {
-  const cells: string[] = [];
+  // First, so it is never cut: a device emulating a persona is not this one.
+  const emulating = s.profile?.emulating;
+  const cells: string[] = [
+    `<span class="ci-chip ci-emuchip" data-on="${emulating ? 1 : 0}"${
+      emulating
+        ? ` title="${escape(`The device is clamped toward the persona ${emulating}: see Profile`)}"`
+        : ""
+    }>${emulating ? `emulating ${escape(emulating)}` : ""}</span>`,
+  ];
   if (!expanded) {
     if (s.frame?.cpuMs !== undefined) {
       cells.push(
@@ -2250,7 +2273,7 @@ export function gpuHtml(g: NonNullable<InspectorSnapshot["gpu"]>): string {
   );
 }
 
-function problemsHtml(p: { errors: string[]; warnings: string[] }): string {
+function problemsHtml(p: NonNullable<InspectorSnapshot["problems"]>): string {
   return `<ul class="ci-problems">${[
     ...p.errors.map(
       (e) => `<li class="error"><strong>✖ Error</strong> ${escape(e)}</li>`,
@@ -2258,7 +2281,128 @@ function problemsHtml(p: { errors: string[]; warnings: string[] }): string {
     ...p.warnings.map(
       (w) => `<li><strong>⚠ Warning</strong> ${escape(w)}</li>`,
     ),
+    // Support notices that are only recorded: the look stepped for cost.
+    ...(p.notes ?? []).map(
+      (n) => `<li class="note"><strong>↓ Note</strong> ${escape(n)}</li>`,
+    ),
   ].join("")}</ul>`;
+}
+
+/** The catalog's features in words; the option name is in each row's title. */
+const FEATURE_LABELS: Record<string, string> = {
+  glare: "Glare",
+  shadows: "Shadows",
+  ambientOcclusion: "Ambient occlusion",
+  translucency: "Translucency",
+  fxaa: "FXAA",
+  resolution: "Resolution",
+  msaa: "MSAA",
+  aerialPerspective: "Aerial perspective",
+  sunDisk: "Sun disk",
+  cityLights: "City lights",
+  lodTransitions: "LOD transitions",
+  normals: "Normals",
+};
+
+const IMPORTANCE_GROUPS = [
+  ["essential", "Essential"],
+  ["preferred", "Preferred"],
+  ["extra", "Extra"],
+] as const;
+
+/** A key and value row whose value may carry a warning (`kv` with state). */
+function kvRow(
+  key: string,
+  value: string,
+  warn = false,
+  title = value,
+): string {
+  return `<span>${key}</span><span class="ci-num ci-vtext" data-warn="${warn ? 1 : 0}" title="${escape(title)}">${escape(value)}</span>`;
+}
+
+/** A feature's row: its label, the look's ask, the step given, and the rule that decided it. */
+function profileFeatureRow(f: ProfileFeature): string {
+  const label = FEATURE_LABELS[f.name] ?? f.name;
+  // The rule's id without the feature it belongs to (the row says that).
+  const rule =
+    f.ruled && f.why.startsWith(`${f.name}.`)
+      ? f.why.slice(f.name.length + 1)
+      : f.why;
+  return (
+    `<tr data-zero="${f.given === "off" ? 1 : 0}" title="${escape(`${label} (${f.name}), ${f.scope === "engine" ? "engine-wide" : "per view"}`)}">` +
+    `<td>${escape(label)}</td>` +
+    `<td class="ci-asked">${escape(f.asked)}</td>` +
+    `<td class="ci-given" data-warn="${f.lowered ? 1 : 0}"><span class="ci-down" aria-hidden="true">↓</span>${escape(f.given)}</td>` +
+    `<td class="ci-why"><span class="ci-why-cell"><span class="ci-rule" data-ruled="${f.ruled ? 1 : 0}" title="${escape(f.why)}">${f.ruled ? escape(rule) : "—"}</span>` +
+    `<span class="ci-est" data-on="${f.estimated ? 1 : 0}" title="estimated, not measured">≈</span>` +
+    `${info(f.trail, `profile-${f.name}`)}</span></td></tr>`
+  );
+}
+
+/**
+ * The Profile section: the renderer, thread, fidelity and emulation; the
+ * device's facts with every optional feature in its slot; the paths; and
+ * the look's features grouped by importance, each asked, given and why.
+ */
+export function profileHtml(p: ProfileSnapshot): string {
+  const head = `<div class="ci-kv">${[
+    kvRow("Renderer", `${p.renderer} · ${p.thread} thread`),
+    kvRow("Fidelity", p.fidelity),
+    kvRow(
+      "Emulating",
+      p.emulating ?? "no",
+      p.emulating !== undefined,
+      p.emulating
+        ? `The device is clamped toward the persona ${p.emulating}`
+        : "The device as it is",
+    ),
+    ...(p.view !== undefined ? [kvRow("View", p.view)] : []),
+  ].join("")}</div>`;
+  const facts =
+    `${chartTitle(
+      "Facts",
+      "What the engine read from the device, under its renderer's names. Every optional feature the engine asks for has its slot: ✓ the device has it, – it doesn't. Emulating, the adapter is the persona's.",
+      "profile-facts",
+    )}<div class="ci-kv">${[
+      kvRow(
+        "Adapter",
+        p.emulating && p.renderer === "WebGPU"
+          ? `${p.facts.adapter} (persona)`
+          : p.facts.adapter,
+      ),
+      ...p.facts.rows.map(([k, v]) => kvRow(k, v)),
+    ].join("")}</div>` +
+    `<ul class="ci-flags">${p.facts.features
+      .map(
+        (f) =>
+          `<li data-zero="${f.on ? 0 : 1}" title="${escape(`${f.name}: ${f.on ? "the device has it" : "the device lacks it"}`)}"><span class="ci-flag-mark" aria-label="${f.on ? "has" : "lacks"}">${f.on ? "✓" : "–"}</span><span class="ci-flag-name">${escape(f.name)}</span></li>`,
+      )
+      .join("")}</ul>`;
+  const paths = `${chartTitle(
+    "Paths",
+    "Implementation choices made from the facts that make no visible difference, each with why. Their names are diagnostic and may change.",
+    "profile-paths",
+  )}<table class="ci-geometry ci-ptab"><colgroup><col><col class="ci-pt-choice"></colgroup><tbody>${p.paths
+    .map(
+      (x) =>
+        `<tr><td>${escape(x.name)}</td><td><span class="ci-why-cell"><span class="ci-rule" data-ruled="1">${escape(x.choice)}</span>${info(x.reason || x.choice, `profile-path-${x.name}`)}</span></td></tr>`,
+    )
+    .join("")}</tbody></table>`;
+  const features =
+    `${chartTitle(
+      "Features",
+      "Each feature of the look, grouped by importance. Asked: on (the engine picks the step), off, or a pinned step. Given: the step this device runs; ↓ marks one lower than asked, with a notice in Problems. Why: the rule that decided it, ≈ when its cost is estimated rather than measured, — when no rule matched (the best step offered here). Each row's i holds the whole trail.",
+      "profile-features",
+    )}<table class="ci-geometry ci-ptab ci-ftab"><colgroup><col><col class="ci-ft-asked"><col class="ci-ft-given"><col class="ci-ft-why"></colgroup>` +
+    `<thead><tr><th>Feature</th><th class="ci-asked">Asked</th><th>Given</th><th>Why</th></tr></thead>${IMPORTANCE_GROUPS.map(
+      ([level, title]) => {
+        const rows = p.features.filter((f) => f.importance === level);
+        return `<tbody><tr class="ci-tgroup" data-zero="${rows.length === 0 ? 1 : 0}"><th colspan="4">${title}</th></tr>${rows
+          .map(profileFeatureRow)
+          .join("")}</tbody>`;
+      },
+    ).join("")}</table>`;
+  return head + facts + paths + features;
 }
 
 function pickHtml(pick: PickInfo | undefined): string {
@@ -2467,7 +2611,8 @@ const CSS = `
 }
 .cesium-inspector .ci-header:focus-visible { outline: 2px solid var(--ci-series-1); outline-offset: -2px; }
 .cesium-inspector .ci-swatch { inline-size: 10px; block-size: 10px; border-radius: 2px; flex: none; }
-.cesium-inspector .ci-name { color: var(--ci-strong); font-weight: 600; flex: none; }
+/* A long name is cut at 45% of the header, so the summary's first cells (the emulation chip, the status) show. */
+.cesium-inspector .ci-name { color: var(--ci-strong); font-weight: 600; flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .cesium-inspector .ci-summary {
   display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
   font-variant-numeric: tabular-nums; overflow: hidden;
@@ -2542,7 +2687,7 @@ const CSS = `
   background: var(--ci-bg); border: 1px solid var(--ci-border);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); backdrop-filter: blur(6px);
 }
-.cesium-inspector .ci-tip.ci-tip-prose { white-space: normal; max-inline-size: 240px; z-index: 2; background: #151514; }
+.cesium-inspector .ci-tip.ci-tip-prose { white-space: pre-line; max-inline-size: 240px; z-index: 2; background: #151514; }
 .cesium-inspector .ci-tip[hidden] { display: none; }
 .cesium-inspector .ci-tip-when { color: var(--ci-muted); margin-bottom: 3px; }
 .cesium-inspector .ci-tip-row { display: flex; gap: 8px; }
@@ -2664,6 +2809,45 @@ const CSS = `
 .cesium-inspector .ci-problems li { color: var(--ci-text); margin-bottom: 4px; }
 .cesium-inspector .ci-problems strong { color: var(--ci-warning); margin-inline-end: 4px; }
 .cesium-inspector .ci-problems li.error strong { color: var(--ci-bad); }
+.cesium-inspector .ci-problems li.note strong { color: var(--ci-muted); }
+.cesium-inspector .ci-emuchip { border-color: var(--ci-warning); background: rgba(250, 178, 25, 0.12); color: var(--ci-strong); }
+.cesium-inspector .ci-emuchip[data-on="0"] { display: none; }
+.cesium-inspector .ci-flags { list-style: none; margin: 4px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(22ch, 1fr)); gap: 1px 12px; font-size: 11px; }
+.cesium-inspector .ci-flags li { display: flex; gap: 4px; min-width: 0; color: var(--ci-text); }
+.cesium-inspector .ci-flags li[data-zero="1"] { color: var(--ci-muted); }
+.cesium-inspector .ci-flag-mark { flex: none; inline-size: 1.2ch; text-align: center; color: var(--ci-good); }
+.cesium-inspector .ci-flags li[data-zero="1"] .ci-flag-mark { color: var(--ci-muted); }
+.cesium-inspector .ci-flag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cesium-inspector .ci-ptab { font-size: 11px; margin-top: 2px; }
+.cesium-inspector .ci-ptab td { padding: 1px 0; }
+.cesium-inspector .ci-ptab td + td { padding-inline-start: 8px; }
+.cesium-inspector .ci-ptab col.ci-pt-choice { inline-size: 42%; }
+/* Shares of the panel, so the 380 px page keeps every column readable. */
+.cesium-inspector .ci-ftab col.ci-ft-asked { inline-size: 21%; }
+.cesium-inspector .ci-ftab col.ci-ft-given { inline-size: 21%; }
+.cesium-inspector .ci-ftab col.ci-ft-why { inline-size: 29%; }
+.cesium-inspector .ci-ftab th, .cesium-inspector .ci-ftab th:not(:first-child) { text-align: start; padding-inline-start: 0; }
+.cesium-inspector .ci-ftab thead th + th { padding-inline-start: 8px; }
+.cesium-inspector .ci-ftab th:first-child { display: table-cell; }
+.cesium-inspector .ci-tgroup th { color: var(--ci-muted); font-size: 10px; letter-spacing: 0.02em; text-transform: uppercase; padding: 5px 0 1px; border-bottom: 1px solid var(--ci-grid); }
+.cesium-inspector .ci-tgroup[data-zero="1"] th { opacity: 0.6; }
+.cesium-inspector .ci-given[data-warn="1"] { color: var(--ci-warning); }
+/* A narrow panel folds Asked away: ↓ and each row's trail still say it. */
+.cesium-inspector .ci-body { container-type: inline-size; }
+@container (max-width: 300px) {
+  .cesium-inspector .ci-ftab col.ci-ft-asked { inline-size: 0; }
+  .cesium-inspector .ci-ftab .ci-asked { padding: 0; visibility: hidden; }
+  .cesium-inspector .ci-ftab col.ci-ft-given { inline-size: 30%; }
+  .cesium-inspector .ci-ftab col.ci-ft-why { inline-size: 30%; }
+}
+/* In the cell's left padding, so the step keeps the cell's width. */
+.cesium-inspector .ci-down { display: inline-block; inline-size: 1.2ch; margin-inline-start: -1.2ch; visibility: hidden; }
+.cesium-inspector .ci-given[data-warn="1"] .ci-down { visibility: visible; }
+.cesium-inspector .ci-why-cell { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cesium-inspector .ci-rule { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ci-strong); }
+.cesium-inspector .ci-rule[data-ruled="0"] { color: var(--ci-muted); }
+.cesium-inspector .ci-est { flex: none; inline-size: 1.4ch; text-align: center; color: var(--ci-warning); visibility: hidden; }
+.cesium-inspector .ci-est[data-on="1"] { visibility: visible; }
 .cesium-inspector .ci-switch {
   all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px;
   cursor: pointer; color: var(--ci-strong); padding: 2px 0;

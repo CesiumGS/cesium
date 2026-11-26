@@ -1,6 +1,8 @@
 import "./dyno.css";
-// First: reads the page's `?limits=` before the router rewrites the URL.
+// First: reads the page's `?limits=` and `?persona=` before the router
+// rewrites the URL.
 import "./limitsTier.ts";
+import "./persona.ts";
 import {
   createHashHistory,
   createRouter,

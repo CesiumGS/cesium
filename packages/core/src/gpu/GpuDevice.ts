@@ -51,7 +51,24 @@ export interface DeviceFacts {
   /** Startup probe results (`unknown` where one hasn't run or errored). */
   probes: ProbeResults;
   canvasFormat: GPUTextureFormat;
+  /** The persona the device is clamped toward (`Engine.create({ emulate })`), if any. */
+  emulating?: string;
 }
+
+/**
+ * A named synthetic device to clamp the real one toward
+ * (`src/profile/personas.ts`): its features and limits tier, and its adapter.
+ */
+export interface DevicePersona {
+  readonly name: string;
+  readonly facts: DeviceFacts;
+}
+
+const TIER_ORDER: readonly LimitsTier[] = ["minimum", "base", "adapter"];
+
+/** The lower of two limits tiers. */
+const lowerTier = (a: LimitsTier, b: LimitsTier): LimitsTier =>
+  TIER_ORDER.indexOf(a) <= TIER_ORDER.indexOf(b) ? a : b;
 
 export interface GpuDeviceOptions {
   powerPreference?: GPUPowerPreference;
@@ -100,6 +117,7 @@ export class GpuDevice {
     adapter: GPUAdapter,
     device: GPUDevice,
     private readonly options: Required<GpuDeviceOptions>,
+    private readonly persona: DevicePersona | undefined,
   ) {
     this._adapter = adapter;
     this._device = device;
@@ -108,17 +126,29 @@ export class GpuDevice {
     this.watch(device);
   }
 
-  static async create(options: GpuDeviceOptions = {}): Promise<GpuDevice> {
+  /**
+   * Requests the device. With a `persona`, the device is clamped toward it:
+   * it is asked only for the features both have, at the lower limits tier
+   * of the two, and its facts carry the persona's adapter (which cost rules
+   * read) and its name. Nothing is added that the real device lacks; the
+   * probes and the canvas format stay the device's own.
+   */
+  static async create(
+    options: GpuDeviceOptions = {},
+    persona?: DevicePersona,
+  ): Promise<GpuDevice> {
+    const asked = options.limits ?? "base";
     const resolved: Required<GpuDeviceOptions> = {
       powerPreference: options.powerPreference ?? "high-performance",
       recoverFromLoss: options.recoverFromLoss ?? true,
-      limits: options.limits ?? "base",
+      limits: persona ? lowerTier(asked, persona.facts.limitsTier) : asked,
     };
     const { adapter, device } = await requestDevice(
       resolved.powerPreference,
       resolved.limits,
+      persona,
     );
-    return new GpuDevice(adapter, device, resolved);
+    return new GpuDevice(adapter, device, resolved, persona);
   }
 
   get device(): GPUDevice {
@@ -145,15 +175,20 @@ export class GpuDevice {
     return this.info!;
   }
 
-  /** What was observed about the current device (see `DeviceFacts`). */
+  /**
+   * What was observed about the current device (see `DeviceFacts`). When
+   * emulating, the adapter is the persona's and `emulating` names it.
+   */
   get facts(): DeviceFacts {
+    const persona = this.persona;
     return {
       renderer: "webgpu",
       features: [...this._device.features].sort() as GPUFeatureName[],
       limitsTier: this.options.limits,
-      adapter: { ...this.adapterInfo },
+      adapter: { ...(persona ? persona.facts.adapter : this.adapterInfo) },
       probes: probeResultsFor(this._device),
       canvasFormat: this.preferredCanvasFormat,
+      ...(persona && { emulating: persona.name }),
     };
   }
 
@@ -197,6 +232,7 @@ export class GpuDevice {
       const { adapter, device: replacement } = await requestDevice(
         this.options.powerPreference,
         this.options.limits,
+        this.persona,
       );
       this._adapter = adapter;
       this._device = replacement;
@@ -210,6 +246,7 @@ export class GpuDevice {
 async function requestDevice(
   powerPreference: GPUPowerPreference,
   tier: LimitsTier,
+  persona: DevicePersona | undefined,
 ): Promise<{ adapter: GPUAdapter; device: GPUDevice }> {
   if (typeof navigator === "undefined" || !navigator.gpu) {
     throw new Error("WebGPU is not available in this browser.");
@@ -218,8 +255,12 @@ async function requestDevice(
   if (!adapter) {
     throw new Error("No WebGPU adapter is available.");
   }
-  const requiredFeatures = OPTIONAL_FEATURES.filter((f) =>
-    adapter.features.has(f),
+  // Emulating, only what the persona has too: the device really lacks the
+  // rest, so the fallback paths run.
+  const requiredFeatures = OPTIONAL_FEATURES.filter(
+    (f) =>
+      adapter.features.has(f) &&
+      (!persona || persona.facts.features.includes(f)),
   );
   // Capacities at the adapter's values (vertex pulling and draw records live
   // in large storage buffers; imagery in array layers); binding counts at

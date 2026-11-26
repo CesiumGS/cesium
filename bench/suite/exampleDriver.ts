@@ -12,6 +12,7 @@ import { startSseProbe } from "../../packages/ui/src/sseProbe.ts";
 import { EXAMPLES, type ExampleInfo } from "../../examples/index.ts";
 import { ionToken, needsToken, NEEDS_TOKEN } from "./ionToken.ts";
 import { limitsTier } from "./limitsTier.ts";
+import { personaOption } from "./persona.ts";
 import type { EngineConfig, ExampleScene, RunMetrics } from "./schema.ts";
 import {
   DEFAULT_SHADOW_CASTER_BIAS,
@@ -150,7 +151,10 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
       config.tune,
       "caster",
     );
-    engine = await Engine.create({ limits: limitsTier() });
+    engine = await Engine.create({
+      limits: limitsTier(),
+      ...personaOption(),
+    });
     viewer = await Viewer.create(container, {
       engine,
       globe: info.globe,

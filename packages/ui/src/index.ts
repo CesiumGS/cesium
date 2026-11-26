@@ -58,6 +58,8 @@ export type {
   InspectorSnapshot,
   MemoryRow,
   PickInfo,
+  ProfileFeature,
+  ProfileSnapshot,
   Recordable,
   StagePercentiles,
   TickEvent,

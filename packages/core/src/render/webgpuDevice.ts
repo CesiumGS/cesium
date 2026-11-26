@@ -10,6 +10,7 @@ import { runStartupProbes } from "../gpu/sampleRateProbe.ts";
 import { RealtimeAtmosphere } from "../atmosphere/RealtimeAtmosphere.ts";
 import { Sky } from "../atmosphere/Sky.ts";
 import { deviceChoices, paths } from "../profile/paths.ts";
+import { personas, type PersonaName } from "../profile/personas.ts";
 import { support } from "../profile/support.ts";
 import type { SupportReport } from "../profile/types.ts";
 import { EARTH } from "../scene/Body.ts";
@@ -64,14 +65,19 @@ export class WebGpuDevice implements RenderDevice {
   private support_: SupportReport | undefined;
 
   /**
-   * Opens the device: requests it, runs the startup probes while the
-   * atmosphere precomputes, then makes the render context from the paths
-   * the device's facts choose.
+   * Opens the device: requests it (clamped toward the persona `emulating`
+   * names, if any), runs the startup probes while the atmosphere
+   * precomputes, then makes the render context from the paths the device's
+   * facts choose.
    */
   static async open(
     options: GpuDeviceOptions & { shaders?: ShaderOverrides } = {},
+    emulating?: PersonaName,
   ): Promise<OpenedWebGpu> {
-    const gpu = await GpuDevice.create(options);
+    const gpu = await GpuDevice.create(
+      options,
+      emulating && { name: emulating, facts: personas[emulating] },
+    );
     // The startup probes record into the device's facts, which the paths
     // are chosen from; they run while the atmosphere precomputes.
     const probed = runStartupProbes(gpu.device);

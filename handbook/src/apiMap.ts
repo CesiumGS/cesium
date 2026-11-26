@@ -2193,6 +2193,8 @@ export const API_ROWS: readonly ApiRow[] = [
       "ui:InspectorOptions",
       "ui:InspectorSnapshot",
       "ui:MemoryRow",
+      "ui:ProfileFeature",
+      "ui:ProfileSnapshot",
     ],
     status: "changed",
     note: "One inspector replaces these, with a different layout and what it shows.",

@@ -47,11 +47,66 @@ export interface PickInfo {
   properties?: Record<string, unknown>;
 }
 
+/** One feature of a view's look on this device: asked, given and why. */
+export interface ProfileFeature {
+  /** The look's option name (`ambientOcclusion`). */
+  name: string;
+  scope: "engine" | "view";
+  importance: string;
+  /** "on" (the engine picks the step), "off", or the pinned step. */
+  asked: string;
+  /** The step given, or "off". */
+  given: string;
+  /** A notice was raised: the step given is lower than asked. */
+  lowered: boolean;
+  /** The rule that decided the step, or why none did. */
+  why: string;
+  /** `why` names a rule. */
+  ruled: boolean;
+  /** That rule's provenance says it is estimated, not measured. */
+  estimated: boolean;
+  /** The whole explain trail, one line a reason. */
+  trail: string;
+}
+
+/**
+ * The look on this device (docs/superpowers/plans/2026-11-13-engine-profiles.md,
+ * section 6, "Inspector"): from one view's `support` and `effective`, and the
+ * device's facts.
+ */
+export interface ProfileSnapshot {
+  /** "WebGPU" or "WebGL 2". */
+  renderer: string;
+  /** Where the engine runs: "main" or "worker". */
+  thread: string;
+  /** "auto" or "fixed". */
+  fidelity: string;
+  /** The persona the device is clamped toward (`Engine.create({ emulate })`). */
+  emulating?: string;
+  /** The view whose look this is, when it has a name. */
+  view?: string;
+  facts: {
+    adapter: string;
+    /** Fact and value, a fixed set per renderer. */
+    rows: Array<[string, string]>;
+    /** The optional features (WebGPU) or extensions (WebGL 2) the engine reads, in a fixed order. */
+    features: Array<{ name: string; on: boolean }>;
+  };
+  /** The implementation paths chosen, each with why. */
+  paths: Array<{ name: string; choice: string; reason: string }>;
+  /** Every feature in the catalog, in its order. */
+  features: ProfileFeature[];
+}
+
 export interface InspectorSnapshot {
   /** Streaming state: tiles up to date, loading, or paused by the user. */
   state: "settled" | "loading" | "paused";
-  /** Errors and warnings from loading content. */
-  problems?: { errors: string[]; warnings: string[] };
+  /**
+   * Errors and warnings from loading content and the engine; `notes` are
+   * support notices that are only recorded (a feature stepped or dropped
+   * for cost).
+   */
+  problems?: { errors: string[]; warnings: string[]; notes?: string[] };
   frame?: {
     /** Main-thread time per frame, ms. */
     cpuMs?: number;
@@ -224,6 +279,8 @@ export interface InspectorSnapshot {
     /** Render-target bytes (for the history). */
     renderTargetBytes?: number;
   };
+  /** The look on this device: facts, paths and features (2.0 only). */
+  profile?: ProfileSnapshot;
   /**
    * The camera (any numbers that change when it moves), for the cost of the
    * last move: from when it stopped to settled, in requests and bytes.

@@ -43,6 +43,7 @@ import { needsToken, tokenSource } from "../ionToken.ts";
 import { TokenPrompt } from "../IonTokenSettings.tsx";
 import { useIonToken } from "../useIonToken.ts";
 import { limitsTier } from "../limitsTier.ts";
+import { personaOption } from "../persona.ts";
 import devCatalog from "../catalog/dev.json";
 import type { ExampleScene } from "../schema.ts";
 import { variantWords } from "../settings.mjs";
@@ -77,7 +78,7 @@ const MAX_INSTANCES = 1 << 20;
 const ENGINE_GRACE_MS = 20_000;
 
 const engineKeeper = createEngineKeeper<Engine>({
-  create: () => Engine.create({ limits: limitsTier() }),
+  create: () => Engine.create({ limits: limitsTier(), ...personaOption() }),
   destroy: (engine) => engine.destroy(),
   graceMs: ENGINE_GRACE_MS,
 });

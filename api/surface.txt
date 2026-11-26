@@ -971,6 +971,8 @@ ui	OrbitContext	interface	-
 ui	OrbitOptions	interface	-
 ui	OrbitPlan	interface	-
 ui	PickInfo	interface	-
+ui	ProfileFeature	interface	-
+ui	ProfileSnapshot	interface	-
 ui	Recordable	interface	-
 ui	StagePercentiles	interface	-
 ui	TickEvent	type	-
@@ -2035,6 +2037,8 @@ ui	zoneOf	function	-
 @cesium/ui	OrbitOptions	interface	-
 @cesium/ui	OrbitPlan	interface	-
 @cesium/ui	PickInfo	interface	-
+@cesium/ui	ProfileFeature	interface	-
+@cesium/ui	ProfileSnapshot	interface	-
 @cesium/ui	Recordable	interface	-
 @cesium/ui	StagePercentiles	interface	-
 @cesium/ui	TickEvent	type	-
