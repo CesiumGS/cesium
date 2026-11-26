@@ -21,3 +21,7 @@ needs: [CS-1401, CS-58, CS-55]
 ## Note (2026-11-25)
 
 It also needs CS-55 (styles move onto Cesium IR): FeatureStyle hands IR programs to the custom-shader stage, never WGSL text, so styles keep working when the direct inputs go (CS-1407).
+
+## Note (2026-11-25, CS-89)
+
+CS-89 gives `CustomShader.fromSlang` a temporary `jobs` option, so the Slang compiler worker is kept and reused (the owner: "Yes, until CS-1403"). It is marked deprecated and is removed here with `fromSlang`. CS-1401's runtime Slang-to-IR helper takes `jobs` from then on.
