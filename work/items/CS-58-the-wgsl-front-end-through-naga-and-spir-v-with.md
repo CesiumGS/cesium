@@ -25,3 +25,7 @@ The WGSL front end, through naga and SPIR-V, with diagnostics. Needs CS-48 and C
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-cesium-ir.md`, its milestone table.
+
+## Note (2026-11-26)
+
+CS-1438's design changes this item's approach: the WGSL front end lifts naga's IR into Cesium IR (CS-1450), so the SPIR-V bridge serves Slang.

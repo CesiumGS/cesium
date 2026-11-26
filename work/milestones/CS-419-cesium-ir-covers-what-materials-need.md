@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-14
 project: CS-10
 outcome: "Cesium IR has noise, textures and samplers, matrices, screen-space derivatives, bounded loops and structs, so the MaterialX and user programs that use them compile."
-constraints: [CS-64 c?, CS-65 c?, CS-66 c?, CS-67 c?, CS-68 c?, CS-69 c?, CS-548 c?, CS-549 c?, CS-550 c?, CS-571 c?, CS-905 c?, CS-1402 c?, CS-1413 c?, CS-1414 c?, CS-1415 c?, CS-1416 c?, CS-1417 c?, CS-1418 c?, CS-1419 c?, CS-1420 c?]
+constraints: [CS-64 c?, CS-65 c?, CS-66 c?, CS-67 c?, CS-68 c?, CS-69 c?, CS-548 c?, CS-549 c?, CS-550 c?, CS-571 c?, CS-905 c?, CS-1402 c?, CS-1413 c?, CS-1414 c?, CS-1415 c?, CS-1416 c?, CS-1417 c?, CS-1418 c?, CS-1419 c?, CS-1420 c?, CS-1449 c?, CS-1451 c?, CS-1452 c?, CS-1453 c?]
 ---
 
 ## Done when
@@ -28,3 +28,7 @@ CS-1402 (a corpus of real user shaders orders the IR's gap list) joined on the o
 ## Note (2026-11-25, CS-1407's follow-ups)
 
 CS-1413 to CS-1420 joined from CS-1407 (the IR composition design): the bit-for-bit spike and its open decision (CS-1413, CS-1414), the clock decision as answered (CS-1415), IR 0.2's rates (CS-1416), the split pass (CS-1417), instances as a rate (CS-1418), the time inputs (CS-1419) and the bake-provenance format (CS-1420).
+
+## Note (2026-11-26, CS-1438's follow-ups)
+
+CS-1449 (the owner allowed Z3, Kani and cargo-fuzz in CI), CS-1451 (Z3 proves the rules), CS-1452 (fuzz and model-check the reader) and CS-1453 (one grammar file) joined from CS-1438.
