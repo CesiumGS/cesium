@@ -2,12 +2,12 @@
 id: CS-1445
 title: Worker assets survive Vite's pre-bundling, or a tested recipe for hosts
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-199
 ---
 
-> **Proposal.** Source: a host application's report from using 2.0 through a packed set (built at 1e2faf0819), relayed on 2026-11-25. Why now: Vite's pre-bundling of `@cesium/next` breaks its worker URLs (`new URL("../assets/worker-*.js", import.meta.url)`). Nothing is reported, and tiles never load. Size: small to medium. Decider: owner. Filed 2026-11-25.
+> **Planned at the owner's word (2026-11-25, "plan both"): tiles fail silently for a host, which can't diagnose it.** Proposal text follows. Source: a host application's report from using 2.0 through a packed set (built at 1e2faf0819), relayed on 2026-11-25. Why now: Vite's pre-bundling of `@cesium/next` breaks its worker URLs (`new URL("../assets/worker-*.js", import.meta.url)`). Nothing is reported, and tiles never load. Size: small to medium. Decider: owner. Filed 2026-11-25.
 
 ## Done when
 

@@ -14,3 +14,7 @@ project: CS-199
 - The finding is checked first against current main (bf1eaf1192 or later), since later merges may have changed it. If it no longer reproduces, the item closes with the evidence.
 - `@cesium/next`'s `package.json` has a `browser` export condition pointing at `dist/browser`, and the packed checks cover it.
 - The clash with the other `@cesium/core` is named in CS-629's agenda, and the docs say how a host that has both resolves it.
+
+## Note (2026-11-25)
+
+A second report from the same host, on set bf1eaf1192: the clash arrives transitively. Any 1.x tooling brings 1.x's `@cesium/core` in, for example through a tiles validator, then `cesium` 1.147, then `@cesium/engine` 26.5, then `@cesium/core` 0.1.1. The six content-source seam types are declared only in `@cesium/core`, and `@cesium/next` reaches them through `export * from "@cesium/core"`, so a host's type paths must resolve `@cesium/core` even when it depends on `@cesium/next` alone. The owner's naming decision is CS-616.
