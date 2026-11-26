@@ -339,3 +339,62 @@ export function pipelineVerticalShifts(pipeline: Pipeline): readonly string[] {
     ),
   ];
 }
+
+/** The Helmert parameters that are rates (per year): a step with one that isn't zero moves with time. `dtheta` is the 2D Helmert's rotation rate. */
+const HELMERT_RATES: readonly string[] = [
+  "dx",
+  "dy",
+  "dz",
+  "drx",
+  "dry",
+  "drz",
+  "ds",
+  "dtheta",
+];
+
+/** How a pipeline depends on the coordinate time. */
+export interface TimeDependence {
+  /** A step with rates (a dynamic datum's Helmert, a velocity grid shift): with no coordinate time, PROJ leaves the rates out. */
+  readonly rates: boolean;
+  /** A `deformation` or `defmodel` step: PROJ refuses a point with no coordinate time. */
+  readonly model: boolean;
+}
+
+/**
+ * How the pipeline's answer depends on the coordinate time: `rates` for a
+ * Helmert step (`helmert`, with a rate that isn't zero) or a grid shift
+ * (`hgridshift`, `vgridshift`) that names `+t_epoch` or `+t_final`; `model`
+ * for a `deformation` or `defmodel` step.
+ */
+export function pipelineTimeDependence(pipeline: Pipeline): TimeDependence {
+  let rates = false;
+  let model = false;
+  for (const step of pipeline.steps) {
+    if (step.operation === "deformation" || step.operation === "defmodel") {
+      model = true;
+    } else if (step.operation === "helmert") {
+      rates ||= HELMERT_RATES.some((key) => {
+        const value = step.params?.[key];
+        return typeof value === "string" && Number(value) !== 0;
+      });
+    } else if (
+      step.operation === "hgridshift" ||
+      step.operation === "vgridshift"
+    ) {
+      rates ||=
+        step.params?.["t_epoch"] !== undefined ||
+        step.params?.["t_final"] !== undefined;
+    }
+  }
+  return { rates, model };
+}
+
+/**
+ * Whether the pipeline's answer depends on the coordinate time
+ * (`pipelineTimeDependence`). Run with no coordinate epoch, the answer is for
+ * no stated time.
+ */
+export function pipelineTimeDependent(pipeline: Pipeline): boolean {
+  const { rates, model } = pipelineTimeDependence(pipeline);
+  return rates || model;
+}

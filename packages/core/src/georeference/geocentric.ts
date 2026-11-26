@@ -74,6 +74,7 @@ export function geographicToGeocentricDescriptor(
   const frame = heightFrame();
   return {
     id: "geographicToGeocentric",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {},
     forward(p, _params, out, jacobian) {
       toGeocentric(a, e2, p[0]!, p[1]!, p[2]!, out, jacobian);
@@ -146,6 +147,7 @@ export function geocentricToGeographicDescriptor(
   const forwardJ = new Float64Array(9);
   return {
     id: "geocentricToGeographic",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {},
     forward(p, _params, out, jacobian) {
       const x = p[0]!;

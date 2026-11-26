@@ -945,7 +945,7 @@ export function TransformGraph() {
             },
             {
               call: "`accuracyAlong(route, point, σ)`",
-              does: "Σ_out = J Σ Jᵀ, plus each curvilinear node's declared σ, with J chained edge by edge. Affine edges' figures come from `FrameGraph.accuracy`, which agrees with `pointAccuracy`.",
+              does: "Σ_out = J Σ Jᵀ, plus each node's declared σ (an affine edge's `accuracy`, or `FrameGraph.accuracy`, which agrees with `pointAccuracy`), with J chained edge by edge. A node that declares none is unstated, and so is the route through it.",
             },
             {
               call: "`graphOfFrames(catalog, resolver)` from `/frames`",
@@ -969,8 +969,18 @@ export function TransformGraph() {
           <em>σ</em> (from the frames layer, surveys, ephemerides), which
           composes in quadrature. A curvilinear node that states a σ joins the
           route&apos;s accuracy; one that states only a bound leaves it
-          unstated, naming the bound; one that states nothing is exact by
-          definition.
+          unstated, naming the bound; one that states nothing is unstated too,
+          never exact (&quot;can&apos;t tell&quot;). Exactness is declared,
+          never inferred from a transform&apos;s form (decision CS-1322), and an
+          affine node is no exception: <C>affine()</C> takes an <C>accuracy</C>,
+          and one that states none is unstated, as is the route through it,
+          whether the transform graph or a host&apos;s resolver serves it. A
+          node that is exact by definition says so with 0 m, as the projections,
+          conversions and display deformations do, each by its own declaration,
+          and as the engine&apos;s own identity and copied nodes do. A velocity
+          model, a lens model, a fitted lattice and a height offset each state
+          nothing until given a σ: what they model is often measured (decision
+          CS-1323).
         </p>
         <h3>Clips</h3>
         <p>

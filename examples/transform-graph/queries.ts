@@ -89,6 +89,8 @@ export function createQueries(
         {
           ...(view !== undefined && { view }),
           ...(seconds !== undefined && { seconds }),
+          // A frame's edge states its accuracy through the frames, not the graph.
+          accuracy: { affine: graph.accuracy(seconds) },
         },
       );
     },
@@ -103,6 +105,7 @@ export function createQueries(
         {
           ...(view !== undefined && { view }),
           ...(seconds !== undefined && { seconds }),
+          accuracy: { affine: graph.accuracy(seconds) },
         },
       );
     },

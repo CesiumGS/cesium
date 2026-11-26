@@ -23,6 +23,7 @@ export function webMercatorDescriptor(
   const a = radii[0];
   return {
     id: "webMercator",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {},
     forward(p, _params, out, jacobian) {
       const lon = p[0]!;
@@ -102,6 +103,7 @@ export function webMercatorToGeographicDescriptor(
   const a = radii[0];
   return {
     id: "webMercatorToGeographic",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {},
     forward(q, _params, out, jacobian) {
       out[0] = q[0]! / a / RAD;

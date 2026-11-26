@@ -624,9 +624,9 @@ export function unsupported(target: RayTarget | undefined): RayAnswer {
  * the nearest hit), else unknown when any is, else clear; the undecided
  * spans of all; the largest error, stated only when every target states
  * one (a target that states none may be off by more, so the whole can't
- * tell); each target's note; the raise's effect (`limited`: the largest
- * bound, none when a target can't tell; it never exceeds the error when
- * both are stated, as in each target's answer); the
+ * tell, and the note names it); each target's note; the raise's effect
+ * (`limited`: the largest bound, none when a target can't tell; it never
+ * exceeds the error when both are stated, as in each target's answer); the
  * clearance only when its target's block decides, or nothing blocks. A
  * single target's answer is returned as it is.
  */
@@ -655,9 +655,24 @@ export function combineRayAnswers(
     .sort((a, b) => a.from - b.from || a.to - b.to);
   const stated = parts.map((p) => p.accuracy.meters);
   const told = stated.every((m) => m !== undefined);
-  const note = parts
-    .map((p, i) => `${targetName(targets[i])}: ${p.accuracy.note}`)
-    .join("; ");
+  // Each target once: a target answered in several anchors joins as several
+  // parts under one name.
+  const silent = [
+    ...new Set(
+      parts
+        .map((p, i) =>
+          p.accuracy.meters === undefined ? targetName(targets[i]) : undefined,
+        )
+        .filter((name): name is string => name !== undefined),
+    ),
+  ];
+  const note =
+    (silent.length > 0
+      ? `not bounded: ${silent.join(", ")} ${silent.length === 1 ? "states" : "state"} no accuracy; `
+      : "") +
+    parts
+      .map((p, i) => `${targetName(targets[i])}: ${p.accuracy.note}`)
+      .join("; ");
   const limited = combineLimited(
     parts.map((p) => p.accuracy.limited),
     targets.map((t) => targetName(t)),

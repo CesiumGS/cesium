@@ -146,7 +146,8 @@ export function bridgeRoute(input: CameraRoute): BridgedRoute | BridgeRefusal {
       nodes[i] = graph.add(
         `affine ${i}`,
         parent,
-        affine({ matrix: step.matrix }),
+        // A copy of a route already resolved: its figure is the resolver's.
+        affine({ matrix: step.matrix, accuracy: 0 }),
       );
       matrices[i] = Float64Array.from(step.matrix);
     } else {

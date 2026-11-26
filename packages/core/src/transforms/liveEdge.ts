@@ -5,6 +5,7 @@
 // changeable and one float a slider moves.
 import type {
   CurvilinearFrameSpec,
+  CurvilinearMap,
   CurvilinearScale,
 } from "../camera/route.ts";
 import type {
@@ -13,6 +14,12 @@ import type {
   CurvilinearSpec,
 } from "../transform/graph.ts";
 import { LiveCurvilinearMap } from "./liveCurvilinearMap.ts";
+
+/** An edge that states 0 m: exact by definition, whoever wrote it. */
+const STATED_EXACT: NonNullable<CurvilinearMap["accuracy"]> = Object.freeze({
+  sigma: 0,
+  note: "exact by definition (stated 0 m)",
+});
 
 /** What `liveEdge` takes besides the edge. */
 export interface LiveEdgeOptions {
@@ -40,7 +47,7 @@ export class LiveEdge
 {
   readonly description: string;
   readonly scale: CurvilinearScale | undefined;
-  readonly accuracy: { readonly sigma: number } | undefined;
+  readonly accuracy: CurvilinearMap["accuracy"];
   readonly domain:
     { readonly center: ArrayLike<number>; readonly radius: number } | undefined;
   /** The closed-form inverse, when the edge has one; else the engine solves by Newton. */
@@ -57,10 +64,20 @@ export class LiveEdge
     this.domain = options.domain;
     this.description = options.description;
     this.scale = options.scale;
+    // The edge's own accuracy unless `sigma` replaces it. A built-in edge
+    // states 0 (`edgeOf`), so it is exact; an edge that states none is
+    // unstated, never exact.
+    const sigma = options.sigma ?? edge.spec.accuracy;
+    // A 0 m edge need not be a built-in (a host's edge may declare 0), so
+    // its note says only what was stated.
     this.accuracy =
-      options.sigma !== undefined ? { sigma: options.sigma } : undefined;
+      sigma === undefined ? undefined : sigma === 0 ? STATED_EXACT : { sigma };
     const identity = options.identity ?? edge.spec.identity;
-    this.spec = { ...edge.spec, ...(identity !== undefined && { identity }) };
+    this.spec = {
+      ...edge.spec,
+      ...(identity !== undefined && { identity }),
+      ...(sigma !== undefined && { accuracy: sigma }),
+    };
     this.values = { ...edge.spec.params };
     const inverse = edge.spec.inverse;
     if (inverse !== undefined) {

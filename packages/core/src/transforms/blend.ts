@@ -72,24 +72,26 @@ class BlendedCurvilinearMapImpl
     return `blend of ${name(this.first)} and ${name(this.second)}, ${this.weight} of the way to the second`;
   }
 
-  /** The weighted sum of the two stated accuracies, which is what perfectly correlated errors give: never optimistic. */
+  /**
+   * The weighted sum of the two stated accuracies, which is what perfectly
+   * correlated errors give: never optimistic. A figure either map leaves out
+   * is left out of the blend (unstated), never counted as 0 (exact).
+   */
   get accuracy(): CurvilinearMap["accuracy"] {
     const a = this.first.accuracy;
     const b = this.second.accuracy;
-    if (a === undefined && b === undefined) {
-      return undefined;
-    }
     const t = this.weight;
     const mix = (x: number | undefined, y: number | undefined) =>
-      x === undefined && y === undefined
-        ? undefined
-        : (1 - t) * (x ?? 0) + t * (y ?? 0);
+      x === undefined || y === undefined ? undefined : (1 - t) * x + t * y;
     const sigma = mix(a?.sigma, b?.sigma);
     const bound = mix(a?.bound, b?.bound);
     return {
       ...(sigma !== undefined && { sigma }),
       ...(bound !== undefined && { bound }),
-      note: "the weighted sum of the two curvilinear maps' stated accuracies",
+      note:
+        sigma === undefined && bound === undefined
+          ? "the two curvilinear maps state no figure in common (a σ or a bound), so the blend states none"
+          : "the weighted sum of the two curvilinear maps' stated accuracies",
     };
   }
 

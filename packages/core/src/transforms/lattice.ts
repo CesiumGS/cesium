@@ -252,6 +252,12 @@ export function lattice(options: {
   displacements?:
     | ArrayLike<number>
     | ((i: number, j: number, k: number) => ArrayLike<number>);
+  /**
+   * 1σ of the lattice against what it models, m. A lattice fitted to control
+   * points is measured, so without it the edge is unstated, never exact
+   * (decision CS-1323).
+   */
+  accuracy?: number;
 }): CurvilinearEdge {
   const degree = options.degree ?? [2, 2, 2];
   const descriptor = latticeDescriptor(degree);
@@ -291,5 +297,5 @@ export function lattice(options: {
       }
     }
   }
-  return edgeOf(descriptor, values);
+  return edgeOf(descriptor, values, options.accuracy);
 }

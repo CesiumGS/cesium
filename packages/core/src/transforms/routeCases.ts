@@ -484,7 +484,11 @@ function builtinRoute(b: Builtin): Route {
   const graph = new TransformGraph();
   const world = graph.root("world");
   const step = graph.add("step", world, edgeOf(b.descriptor, b.params));
-  const content = graph.add("content", step, affine({ matrix: IDENTITY }));
+  const content = graph.add(
+    "content",
+    step,
+    affine({ matrix: IDENTITY, accuracy: 0 }),
+  );
   return routeBetween(content, world);
 }
 

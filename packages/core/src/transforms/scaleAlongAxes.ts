@@ -81,6 +81,7 @@ function apply(
 
 export const scaleAlongAxesDescriptor: TransformDescriptor = {
   id: "scaleAlongAxes",
+  accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
   params: {
     ...vec3Specs("o", [0, 0, 0], "the fixed point"),
     sa: { default: 1, description: "the factor along the first axis" },

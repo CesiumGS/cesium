@@ -19,7 +19,13 @@ import { pickIn, graphOfCameraRoute } from "../packages/frames/src/pickIn.ts";
 import { pointAccuracy } from "../packages/frames/src/pointAccuracy.ts";
 import { locatePick, truePick } from "../packages/frames/src/pickTruth.ts";
 import { createFramesResolver } from "../packages/frames/src/resolver.ts";
-import { curvilinearFrame } from "../packages/frames/src/curvilinearFrame.ts";
+import {
+  curvilinearFrame,
+  switchFrame,
+  type SwitchChoice,
+} from "../packages/frames/src/curvilinearFrame.ts";
+import { bridgeRoute } from "../packages/core/src/scene/world/routeBridge.ts";
+import { loadIr } from "../packages/core/src/transform/lazyIr.ts";
 import {
   geocentricToGeographic,
   utm,
@@ -52,6 +58,7 @@ import {
   taylorBounds,
   TransformGraph,
   type Route,
+  type TransformNode,
 } from "../packages/core/src/transform/index.ts";
 import {
   radialDistortion,
@@ -185,7 +192,8 @@ function lensRoute() {
 }
 
 /** A z-stretch by `k` with its IR source: the simplest curvilinear edge with a closed form. */
-function stretch(k: number, accuracy?: number) {
+/** A z-stretch. It says it is exact (0 m) unless told a σ, or `"unstated"`: a host's node that states nothing. */
+function stretch(k: number, accuracy: number | "unstated" = 0) {
   return curvilinear({
     id: "stretch",
     params: { k },
@@ -200,7 +208,7 @@ function stretch(k: number, accuracy?: number) {
       out[2] = q[2]! / params.k!;
     },
     source: "(p, params) => [p[0], p[1], p[2] * params.k]",
-    ...(accuracy !== undefined && { accuracy }),
+    ...(accuracy !== "unstated" && { accuracy }),
   });
 }
 
@@ -269,6 +277,77 @@ describe("accuracy along a route", () => {
       ["inner", "curvilinear"],
     ]);
     expect(a.parts[1]!.meters).toBeCloseTo(Math.sqrt(0.75 * 2 + 3), 12);
+  });
+
+  it("reads a curvilinear node that states no accuracy as unstated: the total is unbounded, naming the node", () => {
+    const g = new TransformGraph();
+    const root = g.root("root");
+    const inner = g.add("inner", root, stretch(3, "unstated"));
+    const a = accuracyAlong(routeBetween(inner, root), [0, 0, 0], 0);
+    expect(a.meters).toBe(Number.POSITIVE_INFINITY);
+    expect(a.unboundedBy).toBe("inner");
+    // Naming 0 m is how a node says it is exact; it adds nothing and bounds nothing.
+    const exact = g.add("exact", root, stretch(3, 0));
+    const b = accuracyAlong(routeBetween(exact, root), [0, 0, 0], 0);
+    expect(b.meters).toBe(0);
+    expect(b.unboundedBy).toBeUndefined();
+    expect(b.parts.map((p) => p.node)).toEqual(["input"]);
+  });
+
+  it("measureIn's distance σ is unbounded through an unstated node, never 0", () => {
+    const g = new TransformGraph();
+    const root = g.root("root");
+    const warp = g.add("warp", root, stretch(3, "unstated"));
+    const line = [
+      { node: warp, position: [0, 0, 0] },
+      { node: warp, position: [0, 0, 10] },
+    ];
+    const through = measureIn(line, root);
+    expect(through.accuracies[0]!.unboundedBy).toBe("warp");
+    expect(through.distanceSigma).toBe(Number.POSITIVE_INFINITY);
+    // Whatever the distance: two points on one spot are no better known.
+    const same = measureIn(
+      [
+        { node: warp, position: [1, 2, 3] },
+        { node: warp, position: [1, 2, 3] },
+      ],
+      root,
+    );
+    expect(same.distanceSigma).toBe(Number.POSITIVE_INFINITY);
+    expect(
+      measureIn([{ node: warp, position: [1, 2, 3] }], root).distanceSigma,
+    ).toBe(Number.POSITIVE_INFINITY);
+    // A stated node keeps its finite σ; an exact one reads 0.
+    const stated = g.add("stated", root, stretch(3, 1.5));
+    const finite = measureIn(
+      [
+        { node: stated, position: [0, 0, 0] },
+        { node: stated, position: [0, 0, 10] },
+      ],
+      root,
+    ).distanceSigma;
+    expect(Number.isFinite(finite)).toBe(true);
+    expect(finite).toBeGreaterThan(0);
+    const exact = g.add("exact", root, stretch(3, 0));
+    expect(
+      measureIn(
+        [
+          { node: exact, position: [0, 0, 0] },
+          { node: exact, position: [0, 0, 10] },
+        ],
+        root,
+      ).distanceSigma,
+    ).toBe(0);
+  });
+
+  it("an unstated node anywhere on the route keeps the total unbounded, also under a stated one", () => {
+    const g = new TransformGraph();
+    const root = g.root("root");
+    const outer = g.add("outer", root, stretch(2, "unstated"));
+    const inner = g.add("inner", outer, stretch(3, 1.5));
+    const a = accuracyAlong(routeBetween(inner, root), [0, 0, 0], 0);
+    expect(a.meters).toBe(Number.POSITIVE_INFINITY);
+    expect(a.unboundedBy).toBe("outer");
   });
 
   it("uses the IR's autodiff Jacobian where the spec has IR, agreeing with the route's own", () => {
@@ -540,6 +619,51 @@ describe("a core pick in any node", () => {
   }
 
   const local = [120, -80, 900];
+
+  it("the engine's own copies of a resolved route declare 0 m: a pick, the compiled route's graph", async () => {
+    // The pick's graph: its affine step is a copy of the camera route.
+    const pg = graphOfCameraRoute(route);
+    const along = accuracyAlong(routeBetween(pg.true, pg.drawn), local, 0);
+    expect(along.unboundedBy).toBeUndefined();
+    expect(along.meters).toBe(0);
+    expect(
+      pickIn(pick(local, true), "drawn").accuracy.unboundedBy,
+    ).toBeUndefined();
+    // A pick with no curvilinear route: the view's own placement.
+    const placed = {
+      ...pick(local, true),
+      route: undefined,
+      view: { anchorPlacement: () => Float64Array.from(translate(5, 0, 0)) },
+    } as unknown as CorePick;
+    const flat = pickIn(placed, "drawn");
+    expect(flat.accuracy.unboundedBy).toBeUndefined();
+    expect(flat.accuracy.meters).toBe(0);
+    // The compiled route's graph: its affine steps copy the camera route's.
+    await loadIr();
+    const bridged = bridgeRoute(route);
+    if (!("graph" in bridged)) {
+      throw new Error(`not bridged: ${bridged.reason}`);
+    }
+    expect(accuracyAlong(bridged.route, local, 0).unboundedBy).toBeUndefined();
+  });
+
+  it("a switch frame's identity choice is exact in the frames' graph", () => {
+    const catalog = createFrameCatalog({ data: syntheticFrameData() });
+    const itrf = catalog.get("ITRF", { user: "application" });
+    const flat = { name: "plan" };
+    const chart = switchFrame("chart", itrf, {
+      byView: new Map<object, SwitchChoice>([[flat, "identity"]]),
+    });
+    catalog.add(chart);
+    const frames = graphOfFrames(catalog, createFramesResolver(catalog));
+    const a = accuracyAlong(
+      routeBetween(frames.node(chart)!, frames.node(itrf)!, { view: flat }),
+      [0, 0, 0],
+      0,
+    );
+    expect(a.unboundedBy).toBeUndefined();
+    expect(a.meters).toBe(0);
+  });
 
   it("represents the route as a graph whose nodes are its steps", () => {
     const pg = graphOfCameraRoute(route);
@@ -1044,6 +1168,158 @@ describe("clip sets placed at nodes", () => {
     // The earlier route is a snapshot.
     expect(routeForward(route, [0, 0, 0])[2]).toBe(5 * 10);
     g.setParams(exaggerated, { k: 10 });
+  });
+
+  it("states no accuracy for a route through a node that states none, naming the node; the others add up", () => {
+    const h = new TransformGraph();
+    const top = h.root("top");
+    const warp = h.add("warp", top, stretch(2, "unstated"));
+    const sure = h.add("sure", top, stretch(2, 0.5));
+    const made = nodeResolver(inner);
+    const unbounded = made.accuracy!([0, 0, 0], warp, top, 0);
+    expect(unbounded.meters).toBeUndefined();
+    expect(unbounded.note).toMatch(/not bounded: .*"warp" states no accuracy/);
+    expect(unbounded.note).not.toMatch(/declared σ/);
+    const bounded = made.accuracy!([0, 0, 0], sure, top, 0);
+    expect(bounded.meters).toBeCloseTo(0.5, 12);
+    expect(bounded.note).toMatch(/taken as exact/);
+  });
+
+  describe("an affine node declares its accuracy, or it is unstated (CS-1322)", () => {
+    /** A surveyed placement and a stated warp under it, on one graph. */
+    const surveyed = (accuracy?: number) => {
+      const h = new TransformGraph();
+      const top = h.root("top");
+      const site = h.add(
+        "site",
+        top,
+        affine({
+          matrix: translate(100, 0, 0),
+          ...(accuracy !== undefined && { accuracy }),
+        }),
+      );
+      const warp = h.add("warp", site, stretch(2, 0.5));
+      return { top, site, warp };
+    };
+    const line = (node: TransformNode) => [
+      { node, position: [0, 0, 0] },
+      { node, position: [0, 0, 10] },
+    ];
+
+    it("a site that states none is unstated through nodeResolver, pointIn and measureIn, and so is a stated warp under it", () => {
+      const { top, site, warp } = surveyed();
+      const made = nodeResolver(inner);
+      for (const node of [site, warp]) {
+        const a = made.accuracy!([0, 0, 0], node, top, 0);
+        expect(a.meters).toBeUndefined();
+        expect(a.note).toMatch(/"site" states no accuracy/);
+        expect(
+          pointIn({ node, position: [0, 0, 0] }, top).accuracy.unboundedBy,
+        ).toBe("site");
+        expect(measureIn(line(node), top).distanceSigma).toBe(
+          Number.POSITIVE_INFINITY,
+        );
+      }
+      // A route that stays under the site doesn't cross it.
+      expect(made.accuracy!([0, 0, 0], warp, site, 0).meters).toBeCloseTo(
+        0.5,
+        12,
+      );
+    });
+
+    it("a site that declares 0 is exact, and one that declares a σ adds it", () => {
+      const exact = surveyed(0);
+      const made = nodeResolver(inner);
+      expect(made.accuracy!([0, 0, 0], exact.site, exact.top, 0).meters).toBe(
+        0,
+      );
+      expect(
+        made.accuracy!([0, 0, 0], exact.warp, exact.top, 0).meters,
+      ).toBeCloseTo(0.5, 12);
+      expect(measureIn(line(exact.site), exact.top).distanceSigma).toBe(0);
+      const stated = surveyed(0.3);
+      expect(
+        made.accuracy!([0, 0, 0], stated.warp, stated.top, 0).meters,
+      ).toBeCloseTo(Math.hypot(0.3, 0.5), 12);
+      expect(
+        made.accuracy!([0, 0, 0], stated.site, stated.top, 0).note,
+      ).toMatch(/each node's declared σ/);
+    });
+
+    it("affine() refuses an accuracy that is not a finite number of meters, 0 or more, and a copy keeps it", () => {
+      expect(() =>
+        affine({ matrix: translate(1, 0, 0), accuracy: -1 }),
+      ).toThrow(RangeError);
+      expect(() =>
+        affine({ matrix: translate(1, 0, 0), accuracy: Number.NaN }),
+      ).toThrow(RangeError);
+      const h = new TransformGraph();
+      const top = h.root("top");
+      const edge = affine({ matrix: translate(1, 0, 0), accuracy: 0.2 });
+      const node = h.add("node", top, edge);
+      expect(
+        accuracyAlong(routeBetween(node, top), [0, 0, 0], 0).meters,
+      ).toBeCloseTo(0.2, 12);
+    });
+  });
+
+  it("built-in conversions on the graph declare 0 m: a route through them is exact", () => {
+    const h = new TransformGraph();
+    const top = h.root("top");
+    const lift = h.add(
+      "lift",
+      top,
+      verticalExaggerationEdge({ factor: 10, ceiling: 9000 }),
+    );
+    const made = nodeResolver(inner).accuracy!(
+      [6_378_137 + 100, 0, 0],
+      lift,
+      top,
+      0,
+    );
+    expect(made.meters).toBe(0);
+    expect(made.note).not.toMatch(/not bounded/);
+  });
+
+  it("a wrapped resolver with no accuracy: a route with a curvilinear map that states none is not exact", () => {
+    const warp = {
+      from: { name: "a" },
+      to: { name: "b" },
+      revision: 0,
+      description: "a host's warp",
+      forward: (p: ArrayLike<number>, out: Float64Array) => {
+        out.set([p[0]!, p[1]!, p[2]!]);
+        return out;
+      },
+    };
+    const routeOf = (map: typeof warp & { accuracy?: { sigma: number } }) => ({
+      frame: map.from,
+      base: map.to,
+      seconds: 0,
+      revision: 0,
+      steps: [
+        { kind: "curvilinear" as const, inverse: false, curvilinearMap: map },
+      ],
+    });
+    const wrapped = (map: typeof warp & { accuracy?: { sigma: number } }) =>
+      nodeResolver({ ...inner, route: () => routeOf(map) });
+    const [a, b] = [{ name: "a" }, { name: "b" }];
+    const silent = wrapped(warp).accuracy!([0, 0, 0], a, b, 0);
+    expect(silent.meters).toBeUndefined();
+    expect(silent.note).toMatch(/a host's warp states no accuracy/);
+    expect(
+      wrapped({ ...warp, accuracy: { sigma: 0 } }).accuracy!([0, 0, 0], a, b, 0)
+        .meters,
+    ).toBe(0);
+    expect(
+      wrapped({ ...warp, accuracy: { sigma: 2 } }).accuracy!([0, 0, 0], a, b, 0)
+        .meters,
+    ).toBe(2);
+    // An affine-only table that states nothing is unstated too: exactness is
+    // declared, never inferred from a matrix (CS-1322).
+    const table = nodeResolver(inner).accuracy!([0, 0, 0], a, b, 0);
+    expect(table.meters).toBeUndefined();
+    expect(table.note).toMatch(/affine placement of a in b/);
   });
 
   it("goes to the wrapped resolver for keys that are not nodes, and places an anchor at a node", () => {

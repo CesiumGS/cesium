@@ -21,7 +21,7 @@ import {
   type ViewId,
 } from "@cesium/core/internal";
 import { Frame } from "./Frame.ts";
-import type { FrameAccuracy } from "./frameAccuracy.ts";
+import { isUnstated, type FrameAccuracy } from "./frameAccuracy.ts";
 
 export type { CurvilinearFrameSpec };
 
@@ -32,8 +32,9 @@ export type { CurvilinearFrameSpec };
  * routes at once. Say so with `invalidate()` too, which also wakes whoever
  * `watch`es the frames resolver. The frame's accuracy is the curvilinear map's
  * `accuracy.sigma` (1σ); a curvilinear map stating only a `bound` has no accuracy stated
- * here, as a bound is not a σ; a curvilinear map stating neither is exact by definition
- * (an `accuracy` with only a note says the accuracy is unknown).
+ * here, as a bound is not a σ; a curvilinear map stating no `accuracy` at all is
+ * unstated ("can't tell"), never exact, as is one with only a note. A curvilinear
+ * map that is exact by definition says `accuracy: { sigma: 0 }`.
  */
 export class CurvilinearFrame<N extends string = string> extends Frame<N> {
   readonly curvilinearMap: CurvilinearMap;
@@ -126,7 +127,7 @@ export class SwitchFrame<N extends string = string> extends Frame<N> {
   constructor(name: N, parent: Frame, options: SwitchFrameOptions) {
     super(name, parent, (_instant, out) => void identity(out), {
       cache: false,
-      accuracy: () => accuracyOf(firstSpec(options)),
+      accuracy: () => switchAccuracy(name, options),
     });
     this.byView = options.byView;
     this.fallback = options.default;
@@ -239,18 +240,47 @@ export function isNonAffineFrame(f: Frame): boolean {
   return f instanceof CurvilinearFrame || f instanceof SwitchFrame;
 }
 
-function firstSpec(options: SwitchFrameOptions): CurvilinearFrameSpec {
+/**
+ * What a switch frame states: one figure for every view, so it covers each
+ * choice (as `blend` does, never optimistic). Exact by definition only if
+ * every choice is; unstated if any choice is; else the largest σ.
+ */
+function switchAccuracy(
+  name: string,
+  options: SwitchFrameOptions,
+): FrameAccuracy {
+  const specs = new Set<CurvilinearFrameSpec>();
   for (const choice of [...options.byView.values(), options.default]) {
     if (choice !== undefined && choice !== "identity") {
-      return choice;
+      specs.add(choice);
     }
   }
+  if (specs.size === 0) {
+    return {
+      byDefinition: true,
+      note: `switch "${name}": every view sees the identity: exact by definition`,
+    };
+  }
+  const figures = [...specs].map((spec) => ({
+    what: spec.description ?? "a curvilinear map",
+    accuracy: accuracyOf(spec),
+  }));
+  const silent = figures.filter((f) => isUnstated(f.accuracy));
+  if (silent.length > 0) {
+    return {
+      note: `switch "${name}": ${silent.map((f) => f.accuracy.note).join("; ")}; a switch states one figure for all its views, so it states none`,
+    };
+  }
+  const meters = Math.max(0, ...figures.map((f) => f.accuracy.meters ?? 0));
+  if (meters === 0) {
+    return {
+      byDefinition: true,
+      note: `switch "${name}": every choice is exact by definition`,
+    };
+  }
   return {
-    revision: 0,
-    forward: (p, out) => {
-      out.set(Array.from(p));
-      return out;
-    },
+    meters,
+    note: `switch "${name}": the largest of its choices' stated 1σ, which covers every view (${figures.map((f) => `${f.what}: ${f.accuracy.meters ?? 0} m`).join("; ")})`,
   };
 }
 
@@ -298,6 +328,12 @@ function curvilinearMapOf(
 function accuracyOf(spec: CurvilinearFrameSpec): FrameAccuracy {
   const a = spec.accuracy;
   const what = spec.description ?? "a curvilinear map";
+  if (a?.sigma === 0) {
+    return {
+      byDefinition: true,
+      note: a.note ?? `${what}: exact by definition (stated 0 m)`,
+    };
+  }
   if (a?.sigma !== undefined) {
     return {
       meters: a.sigma,
@@ -315,7 +351,6 @@ function accuracyOf(spec: CurvilinearFrameSpec): FrameAccuracy {
     return { note: `${what}: ${a.note ?? "states no accuracy"}` };
   }
   return {
-    byDefinition: true,
-    note: `${what}: exact by definition (no accuracy stated)`,
+    note: `${what}: states no accuracy: unstated, not exact`,
   };
 }

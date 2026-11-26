@@ -13,6 +13,7 @@ import {
   crsUnits,
   listOperations,
   MOON_GEOGRAPHIC_CRS,
+  noEpochNote,
   resolveOperation,
   type CrsRef,
   type OperationCandidate,
@@ -333,6 +334,55 @@ describe("coordinate epoch (a dynamic datum's time-dependent operation)", () => 
     // Without an epoch the rates do not apply, and the result repeats.
     expect(Array.from(at())).toEqual(Array.from(at()));
     expect(Array.from(at())).toEqual(Array.from(early));
+  });
+
+  it("states no accuracy, and says why, when the source has no epoch", async () => {
+    const P = await loadProj({ base, grids: GRIDS });
+    const withEpoch = resolveOperation(
+      P,
+      { ...itrf, epoch: 2030 },
+      "EPSG:6318",
+    );
+    const without = resolveOperation(P, itrf, "EPSG:6318");
+    // With an epoch the operation keeps what PROJ states for it.
+    expect(withEpoch.accuracy).toBeTypeOf("number");
+    expect(withEpoch.accuracyNote).toBeUndefined();
+    // Without one the rates do not apply, so it is for no stated time.
+    expect(without.accuracy).toBeUndefined();
+    expect(without.accuracyNote).toMatch(/coordinate epoch/);
+    // It says what to do, including for a WKT2 source, which has no epoch field.
+    expect(without.accuracyNote).toMatch(
+      /epoch.*CrsRef.*WKT2 CrsRef has no epoch/,
+    );
+    expect(without.accuracyNote).toMatch(/time-dependent part is left out/);
+    // A pinned pipeline with rates is the same.
+    const pinned = (epoch?: number) =>
+      resolveOperation(
+        P,
+        epoch === undefined ? itrf : { ...itrf, epoch },
+        "EPSG:6318",
+        { pipeline: without.pipeline },
+      );
+    expect(pinned().accuracy).toBeUndefined();
+    expect(pinned().accuracyNote).toMatch(/coordinate epoch/);
+    expect(pinned(2030).accuracyNote).toBeUndefined();
+  });
+
+  it("the note says rates are left out for a dynamic datum's Helmert, and that PROJ refuses a deformation model with no time", () => {
+    expect(noEpochNote({ rates: true, model: false })).toMatch(
+      /time-dependent part is left out/,
+    );
+    const model = noEpochNote({ rates: false, model: true });
+    expect(model).toMatch(/PROJ refuses a point without one/);
+    expect(model).not.toMatch(/time-dependent part is left out/);
+    // A pipeline with both is refused by PROJ all the same.
+    expect(noEpochNote({ rates: true, model: true })).toMatch(/refuses/);
+  });
+
+  it("a static operation keeps its stated accuracy with no epoch", async () => {
+    const P = await loadProj({ base, grids: GRIDS });
+    const op = resolveOperation(P, ref("EPSG:6420+6360"), "EPSG:4979");
+    expect(op.accuracyNote).toBeUndefined();
   });
 
   it("round trips at the same epoch", async () => {

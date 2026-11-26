@@ -75,6 +75,7 @@ export function lambertConformalConicDescriptor(
   };
   return {
     id: "lambertConformalConic",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {
       lon0: {
         default: 0,
@@ -215,6 +216,7 @@ export function lambertConformalConicToGeographicDescriptor(
   const { a, e2 } = revolution(radii, "lambertConformalConicToGeographic");
   return {
     id: "lambertConformalConicToGeographic",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: projection.params,
     forward: (q, params, out) => projection.inverse!(q, params, out),
     inverse: (p, params, out) => projection.forward(p, params, out),

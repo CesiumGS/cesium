@@ -158,6 +158,7 @@ export function verticalExaggerationDescriptor(
 ): TransformDescriptor {
   return {
     id: "verticalExaggeration",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {
       factor: {
         default: 1,

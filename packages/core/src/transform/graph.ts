@@ -68,7 +68,11 @@ export interface CurvilinearSpec {
   params: Params;
   /** What the function is, in a route's `shapeKey`; the node's name when left out. */
   id?: string;
-  /** 1σ in meters, kept for accuracy propagation (a later task). */
+  /**
+   * 1σ in meters, for accuracy propagation (`accuracyAlong`). Absent means
+   * unstated ("can't tell"): a route through the node has an unbounded
+   * accuracy. A node that is exact by definition says so with 0.
+   */
   accuracy?: number;
   /**
    * The function as restricted-JS text, for the compiler's IR (`parseTransform`),
@@ -109,6 +113,15 @@ export interface AffineEdge {
   /** Child to parent, column-major float64; the node's own copy. */
   readonly matrix: Float64Array | undefined;
   readonly at: ((seconds: number, out: Float64Array) => void) | undefined;
+  /**
+   * 1σ in meters the edge states for its placement, for `accuracyAlong`.
+   * Exactness is declared, never inferred from the matrix (decision
+   * CS-1322): absent, the placement is unstated, and a route through it is
+   * unbounded unless `accuracyAlong`'s `affine` option answers for it. An
+   * edge that is exact by definition (an identity, a copy of a route already
+   * resolved) says 0.
+   */
+  readonly accuracy?: number;
 }
 
 export interface CurvilinearEdge {
@@ -128,14 +141,26 @@ export interface SwitchEdge {
 
 export type Edge = PlainEdge | SwitchEdge;
 
-/** A constant child-to-parent matrix, or `at(seconds, out)` writing one that varies with time. */
+/**
+ * A constant child-to-parent matrix, or `at(seconds, out)` writing one that
+ * varies with time. `accuracy` is the placement's 1σ in meters; 0 declares
+ * it exact, and absent it is unstated (decision CS-1322).
+ */
 export function affine(
-  spec:
+  spec: (
     | { matrix: ArrayLike<number>; at?: undefined }
-    | { at: (seconds: number, out: Float64Array) => void; matrix?: undefined },
+    | { at: (seconds: number, out: Float64Array) => void; matrix?: undefined }
+  ) & { accuracy?: number },
 ): AffineEdge {
+  const { accuracy } = spec;
+  if (accuracy !== undefined && !(Number.isFinite(accuracy) && accuracy >= 0)) {
+    throw new RangeError(
+      `affine: accuracy must be a finite number of meters, 0 or more, got ${accuracy}`,
+    );
+  }
+  const stated = accuracy !== undefined ? { accuracy } : {};
   if (spec.at) {
-    return { kind: "affine", matrix: undefined, at: spec.at };
+    return { kind: "affine", matrix: undefined, at: spec.at, ...stated };
   }
   if (spec.matrix?.length !== 16) {
     throw new RangeError("affine: a matrix has 16 elements");
@@ -144,6 +169,7 @@ export function affine(
     kind: "affine",
     matrix: Float64Array.from(spec.matrix),
     at: undefined,
+    ...stated,
   };
 }
 
@@ -326,7 +352,13 @@ function ownEdge(edge: Edge): Edge {
   const own = (e: PlainEdge): PlainEdge => {
     let copy = copies.get(e);
     if (!copy) {
-      copy = e.kind === "affine" && e.matrix ? affine({ matrix: e.matrix }) : e;
+      copy =
+        e.kind === "affine" && e.matrix
+          ? affine({
+              matrix: e.matrix,
+              ...(e.accuracy !== undefined && { accuracy: e.accuracy }),
+            })
+          : e;
       copies.set(e, copy);
     }
     return copy;

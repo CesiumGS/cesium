@@ -206,6 +206,8 @@ export function createDesignFrame(
   const frame = curvilinearFrame("design", catalog.get("ITRF") as Frame, {
     revision: 1,
     description: "a design frame whose heights wave",
+    // The wave is the design: it states 0 m, or it would read unstated.
+    accuracy: { sigma: 0 },
     forward(p, out, jacobian) {
       const [x, y] = horizontal(p);
       const shift = bendAt(x, y);

@@ -127,7 +127,12 @@ export interface MeasureIn {
   readonly positions: readonly Float64Array[];
   /** The straight distance between the first and last point, m. */
   readonly distance: number;
-  /** 1σ of `distance`, m, when the points' accuracies are all known; the two ends' errors along the line, independent. */
+  /**
+   * 1σ of `distance`, m, when the points' accuracies are all known; the two
+   * ends' errors along the line, independent. Infinity ("can't tell") when
+   * either end's accuracy is unbounded (`accuracies[i].unboundedBy` names the
+   * node that states none), whatever the distance.
+   */
   readonly distanceSigma: number;
   /** The polyline through the points, m. */
   readonly length: number;
@@ -185,7 +190,14 @@ export function measureIn(
   const last = positions[positions.length - 1]!;
   const distance = chord(first, last);
   let distanceSigma = 0;
-  if (distance > 0) {
+  const ends =
+    points.length > 1
+      ? [carried[0]!, carried[carried.length - 1]!]
+      : [carried[0]!];
+  if (ends.some((c) => c.accuracy.unboundedBy !== undefined)) {
+    // `covariance` leaves an unstated term out, so it can't be read here.
+    distanceSigma = Number.POSITIVE_INFINITY;
+  } else if (distance > 0) {
     const u = [0, 1, 2].map((a) => (last[a]! - first[a]!) / distance);
     const along = (c: Float64Array): number => {
       let s = 0;

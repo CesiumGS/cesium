@@ -117,11 +117,19 @@ export interface FrameResolver {
   /**
    * How accurately a point in `frame` (meters, in its axes) is placed in
    * `base` at `seconds`, 1σ: `meters` is `undefined` when the route states
-   * none, and `note` says why or from what. Without it a route is taken as
-   * exact: "the transform table states no error". Across a curvilinear map, the curvilinear map's
-   * `accuracy.sigma` joins the 1σ composition; a curvilinear map that states only a
-   * `bound` leaves `meters` undefined (a bound is not a σ) and the note
-   * names it.
+   * none, and `note` says why or from what. Exactness is declared, never
+   * inferred from a transform's form (decision CS-1322): without `accuracy`,
+   * a route states none, whatever its steps, and reads `routeAccuracyAsked`: a
+   * frame in itself is exact, an affine step is unstated (a host's table
+   * that states no accuracy is not exact), and a curvilinear map adds its
+   * stated σ in quadrature (`meters` undefined when it states none). A
+   * built-in that is exact by definition (a unit change, an EPSG conversion,
+   * a reference frame defined by convention) declares 0 m, as the frames
+   * module and the transform graph's built-in edges do.
+   * With it, across a curvilinear map, the curvilinear map's
+   * `accuracy.sigma` joins the 1σ composition; a curvilinear map that states
+   * only a `bound`, or nothing, leaves `meters` undefined (a bound is not a
+   * σ, and nothing stated is not exact) and the note names it.
    */
   accuracy?(
     point: ArrayLike<number>,
@@ -145,4 +153,69 @@ export interface FrameResolver {
    * Returns a remover.
    */
   watch?(listener: () => void): () => void;
+}
+
+/**
+ * What a resolver with no `accuracy` says of a route. Exactness is declared,
+ * never inferred from a transform's form (decision CS-1322): a frame is exact
+ * in itself, an affine step states nothing (undefined, naming the step: a
+ * host's table that states no accuracy is not exact), and a curvilinear map
+ * reads its own `accuracy.sigma`, in quadrature (not carried through the
+ * route's Jacobian), undefined, naming the map, when it states none.
+ */
+export function routeAccuracyAsked(
+  resolver: Pick<FrameResolver, "route">,
+  frame: FrameKey,
+  base: FrameKey,
+  seconds: number,
+): { readonly meters: number | undefined; readonly note: string } {
+  if (frame === base) {
+    return {
+      meters: 0,
+      note: `${frame.name} is its own base: exact by definition`,
+    };
+  }
+  let steps: Route["steps"];
+  if (resolver.route) {
+    try {
+      steps = resolver.route(frame, base, seconds).steps;
+    } catch (error) {
+      return {
+        meters: undefined,
+        note: `the route from ${frame.name} to ${base.name} can't be read (${(error as Error).message}), so its accuracy is not stated`,
+      };
+    }
+  } else {
+    // A resolver without `route` has one affine step.
+    steps = [{ kind: "affine", matrix: new Float64Array(16) }];
+  }
+  let squares = 0;
+  for (const [i, step] of steps.entries()) {
+    if (step.kind === "affine") {
+      return {
+        meters: undefined,
+        note: `not bounded: the resolver states no accuracy for its affine placement of ${frame.name} in ${base.name}${steps.length > 1 ? ` (step ${i + 1} of ${steps.length})` : ""}; exactness is declared, never inferred from a transform's form`,
+      };
+    }
+    const map = step.curvilinearMap;
+    const sigma = map.accuracy?.sigma;
+    if (sigma === undefined) {
+      const what =
+        map.description ??
+        `the curvilinear map from ${map.from.name} to ${map.to.name}`;
+      const bound = map.accuracy?.bound;
+      return {
+        meters: undefined,
+        note:
+          bound !== undefined
+            ? `not bounded: ${what} states only a worst-case bound of ${bound} m, not a σ`
+            : `not bounded: ${what} states no accuracy`,
+      };
+    }
+    squares += sigma * sigma;
+  }
+  return {
+    meters: Math.sqrt(squares),
+    note: "the curvilinear maps' stated σ in quadrature, not carried through the route's Jacobian: the resolver states no accuracy of its own",
+  };
 }

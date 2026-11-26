@@ -87,7 +87,7 @@ export interface CurvilinearMap {
     readonly center: ArrayLike<number>;
     readonly radius: number;
   };
-  /** Its stated accuracy against what it models, m: a worst-case `bound` and a statistical `sigma` (1σ). Exact when absent. */
+  /** Its stated accuracy against what it models, m: a worst-case `bound` and a statistical `sigma` (1σ). Unstated ("can't tell") when absent or with no `sigma`, never exact: a map that is exact by definition says `sigma: 0`. */
   readonly accuracy?: {
     readonly bound?: number;
     readonly sigma?: number;

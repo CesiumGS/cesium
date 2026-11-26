@@ -118,6 +118,8 @@ export const planProfile: Scene = {
       {
         params: { tx: -total / 2, ty: 0, tz: SHEET_HEIGHT },
         description: "the strip as a straight sheet, floated above the site",
+        // A translation by definition: it states 0 m, or it would read unstated.
+        accuracy: { sigma: 0 },
         inverse: (q, params) => [
           q[0]! - params.tx!,
           q[1]! - params.ty!,

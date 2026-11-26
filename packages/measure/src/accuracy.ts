@@ -222,7 +222,7 @@ function projectionTerm(
     return {
       source: "projection",
       meters: accuracy,
-      note: `End ${end}: engineering frame "${frame.definition.name}": the host's coordinate operation (${description})${accuracy === undefined ? "; its accuracy is not known" : ": the accuracy the host states for it"}`,
+      note: `End ${end}: engineering frame "${frame.definition.name}": the host's coordinate operation (${description})${accuracy === undefined ? `; its accuracy is not known${frame.operation.accuracyNote === undefined ? "" : `: ${frame.operation.accuracyNote}`}` : ": the accuracy the host states for it"}`,
     };
   }
   const grids =
@@ -233,7 +233,7 @@ function projectionTerm(
       ? `; pinned: the accuracy PROJ states for the candidate it matches, "${operation.matchedCandidate}"`
       : "";
   const parts = [
-    `End ${end}: engineering frame "${frame.definition.name}": PROJ operation (${grids})${operation.ballpark ? ", a ballpark operation" : ""}${known ? "" : "; its accuracy is not known"}${matched}`,
+    `End ${end}: engineering frame "${frame.definition.name}": PROJ operation (${grids})${operation.ballpark ? ", a ballpark operation" : ""}${known ? "" : `; its accuracy is not known${operation.accuracyNote === undefined ? "" : `: ${operation.accuracyNote}`}`}${matched}`,
   ];
   if (fallback !== undefined) {
     parts.push(

@@ -14,6 +14,17 @@ export interface ChangeableCurvilinearMap extends CurvilinearFrameSpec {
   changed(): void;
 }
 
+/**
+ * What a built-in curvilinear map states of its accuracy: none to give, as it is
+ * exact by definition (0 m). A map that states no `accuracy` at all is read
+ * as unstated, never as exact, so a built-in says it.
+ */
+export const EXACT_BY_DEFINITION: NonNullable<CurvilinearMap["accuracy"]> =
+  Object.freeze({
+    sigma: 0,
+    note: "exact by definition: a built-in curvilinear map",
+  });
+
 /** What `liveCurvilinearMap` stands in for the ends of a curvilinear map with: only `name` is read, in messages. */
 export const NO_FRAME = { name: "(unattached)" };
 

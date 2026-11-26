@@ -27,6 +27,7 @@ describe("rays through the frame tree", () => {
   let broken: Set<FrameKey>;
   let station: FrameKey;
   let inertial: FrameKey;
+  let table: FrameResolver;
   beforeAll(async () => {
     engine = await fakeEngine();
   });
@@ -65,6 +66,7 @@ describe("rays through the frame tree", () => {
       },
       routeRevision: () => 0,
     };
+    table = resolver;
     engine.cameras.setResolver(world, resolver);
   }
   afterEach(() => {
@@ -94,7 +96,103 @@ describe("rays through the frame tree", () => {
     expect(ray.hit!.frame).toBe(station);
     expect(ray.hit!.target).toEqual({ kind: "body", body: MOON });
     expect(ray.accuracy.note).toMatch(/not its terrain/);
-    expect(ray.accuracy.note).toMatch(/transform table states no error/);
+    // The stub table states no accuracy, and exactness is declared, never
+    // inferred from a matrix: the route is unstated, naming the step (CS-1322).
+    expect(ray.accuracy.meters).toBeUndefined();
+    expect(ray.accuracy.note).toMatch(
+      /not bounded: the resolver states no accuracy for its affine placement of station in .*Moon/s,
+    );
+    expect(ray.accuracy.note).not.toMatch(/states no error/);
+  });
+
+  it("a table that declares its accuracy gives a figure; a declared 0 m adds nothing", async () => {
+    setup();
+    const ask = async () =>
+      (
+        await engine.queries.castRays({
+          anchor: undefined,
+          world,
+          frame: station,
+          seconds: 0,
+          rays: [toMoon()],
+          targets: [{ kind: "body", body: MOON }],
+        })
+      ).rays[0]!;
+    const declared = (meters: number): FrameResolver => ({
+      ...table,
+      accuracy: () => ({ meters, note: `declared ${meters} m` }),
+    });
+    engine.cameras.setResolver(world, declared(0));
+    const exact = await ask();
+    expect(exact.accuracy.meters).toBeTypeOf("number");
+    expect(exact.accuracy.note).toMatch(/declared 0 m/);
+    engine.cameras.setResolver(world, declared(3));
+    const stated = await ask();
+    expect(stated.accuracy.meters!).toBeGreaterThan(exact.accuracy.meters!);
+  });
+
+  it("a resolver with no accuracy whose route crosses a curvilinear map that states none can't bound the route: never 0 m", async () => {
+    setup();
+    /** The table's own placement, with an identity curvilinear map first. */
+    const through = (accuracy?: { sigma: number }): FrameResolver => ({
+      ...table,
+      route(frame, base, seconds) {
+        const matrix = table.resolve(
+          frame,
+          base,
+          seconds,
+          new Float64Array(16),
+        );
+        return {
+          frame,
+          base,
+          seconds,
+          revision: 0,
+          steps: [
+            {
+              kind: "curvilinear",
+              inverse: false,
+              curvilinearMap: {
+                from: frame,
+                to: frame,
+                revision: 0,
+                description: "a host's warp",
+                ...(accuracy !== undefined && { accuracy }),
+                forward: (p, out) => {
+                  out[0] = p[0]!;
+                  out[1] = p[1]!;
+                  out[2] = p[2]!;
+                  return out;
+                },
+              },
+            },
+            { kind: "affine", matrix },
+          ],
+        };
+      },
+    });
+    const ask = async () =>
+      (
+        await engine.queries.castRays({
+          anchor: undefined,
+          world,
+          frame: station,
+          seconds: 0,
+          rays: [toMoon()],
+          targets: [{ kind: "body", body: MOON }],
+        })
+      ).rays[0]!;
+    engine.cameras.setResolver(world, through());
+    const unstated = await ask();
+    expect(unstated.accuracy.meters).toBeUndefined();
+    expect(unstated.accuracy.note).toMatch(/a host's warp states no accuracy/);
+    expect(unstated.accuracy.note).not.toMatch(/states no error/);
+    // A stated σ doesn't make the affine step after it stated: the table
+    // still declares nothing about its own placement.
+    engine.cameras.setResolver(world, through({ sigma: 0 }));
+    const sigma = await ask();
+    expect(sigma.accuracy.meters).toBeUndefined();
+    expect(sigma.accuracy.note).toMatch(/affine placement of station/);
   });
 
   it("reports the hit in the reference frame asked for, at float64 precision", async () => {
@@ -326,6 +424,90 @@ describe("rays through the frame tree", () => {
     expect(ray.hit!.position[0]).toBeCloseTo(MOON_R, 6);
     expect(ray.hit!.frame).toBe(moon);
     expect(ray.hit!.target).toMatchObject({ kind: "tileset" });
+  });
+
+  it("joins a body whose route is exact and a tileset whose route is unstated: the whole states no figure, naming the tileset", async () => {
+    setup();
+    const earth = world.bodyAnchor(EARTH);
+    const moon = world.bodyAnchor(MOON);
+    const o = obb(
+      Float64Array.from([MOON_R, 0, 0]),
+      Float64Array.from([20_000, 0, 0, 0, 20_000, 0, 0, 0, 20_000]),
+    );
+    const tileset = {
+      anchor: moon,
+      retainGeometry: true,
+      root: {
+        children: [],
+        volume: { kind: "box", obb: o, sphere: sphereFromObb(o) },
+        viewMask: 1,
+        standInMask: 0,
+        geometricError: 0,
+        geometry: [
+          {
+            positions: Float32Array.from([
+              0, -5000, -5000, 0, 5000, -5000, 0, 5000, 5000, 0, -5000, 5000,
+            ]),
+            indices: Uint32Array.from([0, 1, 2, 0, 2, 3]),
+            matrix: Float64Array.from([
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              MOON_R,
+              0,
+              0,
+              1,
+            ]),
+          },
+        ],
+      },
+    } as unknown as Tileset3D;
+    // From above the Earth's surface, away from it, through the tileset's quad
+    // on the Moon's far side.
+    const ray = {
+      from: [R_EARTH + 1000, 0, 0],
+      to: [MOON_X + MOON_R + 3000, 0, 0],
+    };
+    const cast = (
+      targets: Parameters<typeof engine.queries.castRays>[0]["targets"],
+    ) =>
+      engine.queries.castRays({
+        anchor: undefined,
+        world,
+        frame: earth,
+        seconds: 0,
+        rays: [ray],
+        targets,
+      });
+    // The body alone: the frame is its own anchor, so its route is exact.
+    const body = (await cast([{ kind: "body", body: EARTH }])).rays[0]!;
+    expect(body.accuracy.meters).toBeTypeOf("number");
+    // The tileset alone: the table states no accuracy for the Earth-to-Moon route.
+    const far = (await cast([{ kind: "tileset", tileset }])).rays[0]!;
+    expect(far.verdict).toBe("blocked");
+    expect(far.accuracy.meters).toBeUndefined();
+    // Together: the tileset decides, and the body's figure is not the answer's.
+    const both = (
+      await cast([
+        { kind: "body", body: EARTH },
+        { kind: "tileset", tileset },
+      ])
+    ).rays[0]!;
+    expect(both.verdict).toBe("blocked");
+    expect(both.hit!.target).toMatchObject({ kind: "tileset" });
+    expect(both.accuracy.meters).toBeUndefined();
+    expect(both.accuracy.note).toMatch(
+      /^not bounded: .*tileset.* states no accuracy/,
+    );
   });
 
   it("a tileset drawn under the memory limit's raise of the threshold says what it added, through the frame tree (CS-365)", async () => {

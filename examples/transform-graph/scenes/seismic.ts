@@ -119,6 +119,9 @@ export const seismic: Scene = {
       },
     );
     host.catalog.add(depth);
+    // The model states no accuracy: the constants carry none from their source,
+    // so the section's depth is not bounded (decision CS-1323), only what the
+    // time pick adds is known.
     const velocity = liveEdge(velocityModel({ v0: V0, gradient: GRADIENT }), {
       description: "two-way time to depth for v(z) = v0 + g z",
     });
@@ -264,7 +267,7 @@ export const seismic: Scene = {
     const note = el(
       "p",
       { className: "tgx-small" },
-      "Click a reflector: its two-way time, its depth through the velocity model, and the depth's uncertainty from a one-sample (4 ms) time error.",
+      "Click a reflector: its two-way time, its depth through the velocity model, and the depth's uncertainty from a one-sample (4 ms) time error. The velocity model itself states no accuracy, so the depth is not bounded.",
     );
     const readout = el(
       "dl",
@@ -296,11 +299,17 @@ export const seismic: Scene = {
       out.where.textContent = `${(truth.position[0]! + width / 2).toFixed(0)} m from the start`;
       out.time.textContent = `${(truth.position[2]! * 1000).toFixed(0)} ms`;
       out.depth.textContent = length(down.position[2]!, 1);
+      const c = down.accuracy.covariance;
+      // The covariance leaves out a node that states no accuracy: here it is
+      // the time pick's own contribution.
+      const fromTime = Math.sqrt(c[0]! + c[4]! + c[8]!);
       out.sigma.textContent = Number.isFinite(down.accuracy.meters)
         ? `±${down.accuracy.meters.toFixed(1)} m`
-        : "not bounded";
+        : `±${fromTime.toFixed(1)} m (time pick only)`;
       out.drawn.textContent = length(-geodeticOf(drawn.position).height, 1);
-      note.textContent = `${truth.note}`;
+      note.textContent = Number.isFinite(down.accuracy.meters)
+        ? truth.note
+        : `${truth.note} The depth's σ shown is the time pick's alone: the velocity model states no accuracy, so the depth is not bounded.`;
       marker.set({ position: truth.position, anchor, view: v });
     });
     host.scope.defer(stopPicks);

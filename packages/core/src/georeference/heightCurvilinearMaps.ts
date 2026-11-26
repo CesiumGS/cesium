@@ -16,9 +16,14 @@
 // (it uses no latitude or longitude); it fails only where 1 + hκ = 0, a
 // center of curvature, deep inside the body.
 import { Ellipsoid } from "../math/ellipsoid.ts";
-import type { HeightScale, CurvilinearScale } from "../camera/route.ts";
+import type {
+  CurvilinearMap,
+  HeightScale,
+  CurvilinearScale,
+} from "../camera/route.ts";
 import type { CurvilinearSpec } from "../transform/graph.ts";
 import {
+  EXACT_BY_DEFINITION,
   LiveCurvilinearMap,
   type ChangeableCurvilinearMap,
 } from "../transforms/liveCurvilinearMap.ts";
@@ -300,6 +305,7 @@ function invert3(m: Float64Array, out: Float64Array): void {
 /** The curvilinear maps' common part: a height map h ↦ h′ along the reference's normals. */
 abstract class HeightCurvilinearMap extends LiveCurvilinearMap {
   readonly scale: CurvilinearScale | undefined;
+  readonly accuracy: CurvilinearMap["accuracy"];
   private readonly foot = new Float64Array(3);
   private readonly n = new Float64Array(3);
   private readonly s = new Float64Array(9);
@@ -310,9 +316,11 @@ abstract class HeightCurvilinearMap extends LiveCurvilinearMap {
   constructor(
     private readonly surface: Surface,
     scale: CurvilinearScale | undefined,
+    accuracy: CurvilinearMap["accuracy"],
   ) {
     super();
     this.scale = scale;
+    this.accuracy = accuracy;
   }
 
   protected get surfaceName(): string {
@@ -458,7 +466,12 @@ class VerticalExaggerationImpl
   private curvilinearSpec: CurvilinearSpec | undefined;
 
   constructor(options: VerticalExaggerationOptions) {
-    super(surfaceOf(options.reference ?? "ellipsoid"), options.scale);
+    // A display exaggeration: exact by definition.
+    super(
+      surfaceOf(options.reference ?? "ellipsoid"),
+      options.scale,
+      EXACT_BY_DEFINITION,
+    );
     this.k = checkFactor(options.factor);
     this.base = checkMeters("baseHeight", options.baseHeight ?? 0);
     this.top = options.ceiling;
@@ -644,6 +657,12 @@ export interface HeightOffsetOptions {
   readonly reference?: ReferenceSurface;
   /** A live number for a slider: at scale `s` the offset is `s·meters`. */
   readonly scale?: CurvilinearScale;
+  /**
+   * 1σ of the offset, m: 0 for a lift that is exact by definition, or how
+   * well a measured one (a datum shift between two heights) is known.
+   * Absent, the offset is unstated, never exact (decision CS-1323).
+   */
+  readonly accuracy?: number;
 }
 
 /** A constant offset along the normal; set `meters` to change it. */
@@ -652,13 +671,35 @@ export interface HeightOffset extends ChangeableCurvilinearMap {
   meters: number;
 }
 
+/** What a height offset states: unstated with no σ, exact by definition at 0 m, else its σ. */
+function accuracyOf(sigma: number | undefined): CurvilinearMap["accuracy"] {
+  if (sigma === undefined) {
+    return undefined;
+  }
+  if (sigma === 0) {
+    return EXACT_BY_DEFINITION;
+  }
+  if (!(Number.isFinite(sigma) && sigma > 0)) {
+    throw new RangeError(
+      `heightOffset: accuracy must be a finite number of meters, 0 or more, got ${sigma}`,
+    );
+  }
+  return { sigma };
+}
+
 class HeightOffsetImpl extends HeightCurvilinearMap implements HeightOffset {
+  private readonly sigma: number | undefined;
   private offset: number;
   private curvilinearRevision = -1;
   private curvilinearSpec: CurvilinearSpec | undefined;
 
   constructor(meters: number, options: HeightOffsetOptions) {
-    super(surfaceOf(options.reference ?? "ellipsoid"), options.scale);
+    super(
+      surfaceOf(options.reference ?? "ellipsoid"),
+      options.scale,
+      accuracyOf(options.accuracy),
+    );
+    this.sigma = options.accuracy;
     this.offset = checkMeters("heightOffset: meters", meters);
   }
 
@@ -682,6 +723,7 @@ class HeightOffsetImpl extends HeightCurvilinearMap implements HeightOffset {
       this.curvilinearSpec = heightOffsetEdge({
         radii,
         offset: this.offset,
+        ...(this.sigma !== undefined && { accuracy: this.sigma }),
       }).spec;
     }
     return this.curvilinearSpec;

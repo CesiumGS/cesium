@@ -11,6 +11,7 @@ import {
   type TransformDescriptor,
 } from "./descriptor.ts";
 import {
+  EXACT_BY_DEFINITION,
   LiveCurvilinearMap,
   type ChangeableCurvilinearMap,
 } from "./liveCurvilinearMap.ts";
@@ -29,6 +30,7 @@ const source = `(p, params) => {
 
 export const scaleAboutDescriptor: TransformDescriptor = {
   id: "scaleAbout",
+  accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
   params: {
     ...vec3Specs("c", [0, 0, 0], "the fixed point"),
     ...vec3Specs("s", [1, 1, 1], "the factor"),
@@ -131,6 +133,7 @@ function checkFactors(
 
 class ScaleAboutImpl extends LiveCurvilinearMap implements ScaleAbout {
   readonly scale: CurvilinearScale | undefined;
+  readonly accuracy = EXACT_BY_DEFINITION;
   private readonly center: Float64Array;
   /** Column-major east, north, up. */
   private readonly basis = new Float64Array(9);

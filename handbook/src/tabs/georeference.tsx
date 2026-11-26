@@ -668,6 +668,17 @@ export function Georeferencing() {
           and <C>accuracyAlong</C> carries a point&apos;s σ through the whole
           route: see the <a href="#/transform-graph">Transform graph tab</a>.
         </p>
+        <p>
+          Two gaps read as &quot;can&apos;t tell&quot;, never as exact. A
+          host&apos;s map or transform table that states no accuracy is
+          unstated: exactness is declared, never inferred from a
+          transform&apos;s form (decision CS-1322). A time-dependent coordinate
+          operation (a dynamic datum&apos;s Helmert with rates, a deformation
+          model) resolved for a CRS with no <C>epoch</C> states no accuracy, and
+          its note names the missing epoch: without one its time-dependent part
+          is left out, so the answer is for no stated time (a deformation model
+          needs a time, so PROJ refuses a point without one).
+        </p>
 
         <h3>The data behind it</h3>
         <DataTable

@@ -278,13 +278,41 @@ describe("asynchronous and batched", () => {
       verdict: "blocked",
       hit: { t: 0.3 },
     });
+    // The draw that decides states no accuracy, so the whole states none:
+    // the terrain's 5 m is not the answer's figure.
+    expect(answer.rays[0]!.accuracy.meters).toBeUndefined();
     expect(answer.rays[0]!.accuracy.note).toBe(
-      "terrain: terrain words; draws: draw words",
+      "not bounded: draws states no accuracy; terrain: terrain words; draws: draw words",
     );
     expect(answer.rays[1]!.verdict).toBe("unknown");
     // The draws state no error, so the whole can't tell (CS-365): not the
     // terrain's 5 m alone.
     expect(answer.rays[1]!.accuracy.meters).toBeUndefined();
+  });
+
+  it("joins targets' accuracies: the largest when every one states a figure, none when any states none", () => {
+    const part = (meters?: number): RayAnswer => ({
+      verdict: "clear",
+      unknown: [],
+      accuracy: { ...(meters !== undefined && { meters }), note: "words" },
+    });
+    expect(
+      combineRayAnswers([part(2), part(5)], ["terrain", "draws"]).accuracy
+        .meters,
+    ).toBe(5);
+    const mixed = combineRayAnswers([part(0), part()], ["terrain", "draws"]);
+    expect(mixed.accuracy.meters).toBeUndefined();
+    expect(mixed.accuracy.note).toMatch(
+      /^not bounded: draws states no accuracy/,
+    );
+    // One target answered in several anchors joins as several parts under
+    // one name: it is named once.
+    const twice = combineRayAnswers([part(), part()], ["draws", "draws"]);
+    expect(twice.accuracy.note).toMatch(
+      /^not bounded: draws states no accuracy; draws: words; draws: words$/,
+    );
+    const neither = combineRayAnswers([part(), part()], ["terrain", "draws"]);
+    expect(neither.accuracy.note).toMatch(/terrain, draws state no accuracy/);
   });
 
   it("refuses a target named twice", async () => {

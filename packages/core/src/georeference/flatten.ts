@@ -176,6 +176,7 @@ export function flattenDescriptor(
 
   return {
     id: `flatten${polygon.length}`,
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {
       height: { default: 0, description: "the height inside the polygon, m" },
       falloff: {

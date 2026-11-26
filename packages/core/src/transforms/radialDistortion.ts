@@ -116,7 +116,15 @@ export const radialDistortionDescriptor: TransformDescriptor = {
 
 /** Brown–Conrady distortion (radial k1, k2, k3; tangential p1, p2) of normalized camera space. */
 export function radialDistortion(
-  options: Partial<Record<K, number>> = {},
+  options: Partial<Record<K, number>> & {
+    /**
+     * 1σ of the lens model against the lens, in the output's units. A
+     * distortion fitted to a lens is measured, so without it the edge is
+     * unstated, never exact (decision CS-1323).
+     */
+    accuracy?: number;
+  } = {},
 ): CurvilinearEdge {
-  return edgeOf(radialDistortionDescriptor, options);
+  const { accuracy, ...coefficients } = options;
+  return edgeOf(radialDistortionDescriptor, coefficients, accuracy);
 }

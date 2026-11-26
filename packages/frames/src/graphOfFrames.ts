@@ -139,8 +139,12 @@ function edgeOfFrame(
   });
 }
 
+/** A switch's identity choice: exact by definition, so it declares 0 m. */
 const identityEdge = () =>
-  affine({ matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] });
+  affine({
+    matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    accuracy: 0,
+  });
 
 /** A curvilinear map (local to parent, at the scale it has now) as a curvilinear node. */
 function curvilinearEdgeOfCurvilinearMap(curvilinearMap: CurvilinearMap) {

@@ -22,6 +22,15 @@ import { blend } from "../packages/core/src/transforms/blend.ts";
 import { fromFunction } from "../packages/core/src/transforms/fromFunction.ts";
 import { liveCurvilinearMap } from "../packages/core/src/transforms/liveCurvilinearMap.ts";
 import { scaleAbout } from "../packages/core/src/transforms/scaleAbout.ts";
+import { liveEdge } from "../packages/core/src/transforms/liveEdge.ts";
+import {
+  accuracyAlong,
+  curvilinear,
+  routeBetween,
+} from "../packages/core/src/transform/index.ts";
+import { graphOfCameraRoute } from "../packages/frames/src/pickIn.ts";
+import { isUnstated } from "../packages/frames/src/frameAccuracy.ts";
+import { twist } from "../packages/core/src/transforms/twist.ts";
 import { curvilinearFrame } from "../packages/frames/src/curvilinearFrame.ts";
 import { EngineeringFrame } from "../packages/crs/src/engineering/EngineeringFrame.ts";
 import type { ProjApi } from "../packages/crs/src/engineering/projApi.ts";
@@ -474,9 +483,132 @@ describe("fromFunction", () => {
   });
 });
 
+describe("what a helper says of its accuracy", () => {
+  const identity = (p: ArrayLike<number>) => [p[0]!, p[1]!, p[2]!];
+
+  it("a built-in says it is exact (0 m); a function that says nothing is unstated, never exact", () => {
+    for (const exact of [
+      verticalExaggeration({ factor: 4 }),
+      heightOffset(500, { accuracy: 0 }),
+      scaleAbout(at(-75, 40, 0), 2),
+      liveEdge(twist({ rate: 1e-4 }), { description: "a twist" }),
+    ]) {
+      expect(exact.accuracy).toMatchObject({ sigma: 0 });
+      const step = exact.curvilinear;
+      if (step !== undefined) {
+        expect(step.accuracy).toBe(0);
+      }
+    }
+    const bare = fromFunction(identity);
+    expect(bare.accuracy).toBeUndefined();
+    expect(fromFunction(identity, { accuracy: { sigma: 0 } }).accuracy).toEqual(
+      { sigma: 0 },
+    );
+  });
+
+  it("a σ given to liveEdge replaces the built-in's 0 m, in the map and in its graph step", () => {
+    const edge = liveEdge(twist({ rate: 1e-4 }), {
+      description: "a twist",
+      sigma: 2.5,
+    });
+    expect(edge.accuracy).toEqual({ sigma: 2.5 });
+    expect(edge.curvilinear.accuracy).toBe(2.5);
+  });
+
+  describe("liveEdge over an edge that is not a built-in", () => {
+    const warp = (accuracy?: number) =>
+      curvilinear({
+        id: "survey warp",
+        params: {},
+        forward: (p, _params, out) => {
+          out[0] = p[0]!;
+          out[1] = p[1]!;
+          out[2] = p[2]!;
+        },
+        ...(accuracy !== undefined && { accuracy }),
+      });
+
+    /** The route accuracy of the edge as a pick's route graph reads it. */
+    const along = (edge: ReturnType<typeof liveEdge>) => {
+      const frame = { name: "content" };
+      const base = { name: "base" };
+      const pg = graphOfCameraRoute({
+        frame,
+        base,
+        seconds: 0,
+        revision: 0,
+        steps: [
+          {
+            kind: "curvilinear",
+            inverse: false,
+            curvilinearMap: {
+              ...liveCurvilinearMap(edge),
+              from: frame,
+              to: base,
+            },
+          },
+        ],
+      });
+      return accuracyAlong(routeBetween(pg.true, pg.drawn), [0, 0, 0], 0);
+    };
+
+    it("one that states nothing is unstated, never exact, and no built-in", () => {
+      const edge = liveEdge(warp(), { description: "survey warp" });
+      expect(edge.accuracy).toBeUndefined();
+      expect(edge.curvilinear.accuracy).toBeUndefined();
+      expect(along(edge).unboundedBy).toBeDefined();
+      const catalog = createFrameCatalog({ data: syntheticFrameData() });
+      const frame = curvilinearFrame("w", catalog.get("ITRF"), edge);
+      const stated = frame.accuracy(
+        createFramesResolver(catalog).instant(SECONDS),
+      );
+      expect(isUnstated(stated)).toBe(true);
+      expect(stated.byDefinition).toBeUndefined();
+    });
+
+    it("keeps the σ the edge states, and 0 is exact", () => {
+      const stated = liveEdge(warp(2.5), { description: "survey warp" });
+      expect(stated.accuracy).toEqual({ sigma: 2.5 });
+      expect(stated.curvilinear.accuracy).toBe(2.5);
+      expect(along(stated).meters).toBeCloseTo(2.5, 12);
+      const exact = liveEdge(warp(0), { description: "survey warp" });
+      expect(exact.accuracy).toMatchObject({ sigma: 0 });
+      expect(exact.curvilinear.accuracy).toBe(0);
+      // A host's edge that states 0 is exact, but it is no built-in.
+      expect(exact.accuracy?.note).not.toMatch(/built-in/);
+      expect(along(exact).meters).toBe(0);
+    });
+
+    it("a sigma option replaces it, and the pick's graph reads the same figure", () => {
+      const edge = liveEdge(warp(2.5), { description: "w", sigma: 4 });
+      expect(edge.accuracy).toEqual({ sigma: 4 });
+      expect(edge.curvilinear.accuracy).toBe(4);
+      expect(along(edge).meters).toBeCloseTo(4, 12);
+    });
+  });
+
+  it("a frame built on a function that states nothing is unstated; on a built-in, exact by definition", () => {
+    const catalog = createFrameCatalog({ data: syntheticFrameData() });
+    const itrf = catalog.get("ITRF");
+    const host = curvilinearFrame("host", itrf, fromFunction(identity));
+    const builtIn = curvilinearFrame(
+      "builtIn",
+      itrf,
+      verticalExaggeration({ factor: 2 }),
+    );
+    const instant = createFramesResolver(catalog).instant(SECONDS);
+    const unstated = host.accuracy(instant);
+    expect(unstated.byDefinition).toBeUndefined();
+    expect(unstated.meters).toBeUndefined();
+    expect(unstated.note).toMatch(/not exact/);
+    expect(builtIn.accuracy(instant).byDefinition).toBe(true);
+  });
+});
+
 describe("blend", () => {
   const a = verticalExaggeration({ factor: 4 });
-  const b = heightOffset(500);
+  // A lift declared exact: an undeclared heightOffset states nothing.
+  const b = heightOffset(500, { accuracy: 0 });
 
   it("is a at 0, b at 1, and the mix between, with the mix's Jacobian", () => {
     const p = at(-75, 40, 800);
@@ -508,6 +640,23 @@ describe("blend", () => {
     expect(mix.accuracy).toMatchObject({ sigma: 2.5, bound: 4.5 });
     expect(() => blend(first, second, 2)).toThrow(RangeError);
     expect(mix.description).toContain("blend of");
+  });
+
+  it("is unstated when either input is: a figure left out is never counted as 0 m", () => {
+    const states = fromFunction((p) => [p[0]!, p[1]!, p[2]!], {
+      accuracy: { sigma: 1, bound: 3 },
+    });
+    const silent = fromFunction((p) => [p[0]!, p[1]!, p[2]!]);
+    for (const mix of [
+      blend(states, silent, 0.5),
+      blend(silent, states, 0.5),
+    ]) {
+      expect(mix.accuracy?.sigma).toBeUndefined();
+      expect(mix.accuracy?.bound).toBeUndefined();
+    }
+    // Two built-ins are exact, so is their blend.
+    expect(blend(a, b, 0.5).accuracy?.sigma).toBe(0);
+    expect(blend(a, b, 0.5).accuracy?.bound).toBeUndefined();
   });
 });
 
@@ -565,6 +714,16 @@ describe("reprojectionCurvilinearMap", () => {
     expect(unstated.accuracy!.sigma).toBeUndefined();
     expect(unstated.accuracy!.bound).toBeUndefined();
     expect(unstated.accuracy!.note).toContain("no accuracy");
+  });
+
+  it("names the missing epoch when the operation says why it states no accuracy", () => {
+    const noEpoch: CoordinateOperation = {
+      ...mercator(undefined),
+      accuracyNote: "undefined until the source states a coordinate epoch",
+    };
+    const map = reprojectionCurvilinearMap(noEpoch);
+    expect(map.accuracy!.sigma).toBeUndefined();
+    expect(map.accuracy!.note).toMatch(/coordinate epoch/);
   });
 
   it("takes a coordinate service's answer, and an area of interest becomes its domain", () => {

@@ -38,7 +38,9 @@ import {
   formatPipeline,
   parsePipeline,
   pipelineGrids,
+  pipelineTimeDependence,
   pipelineVerticalShifts,
+  type TimeDependence,
   type Pipeline,
 } from "./pipeline.ts";
 import { isPlainGridName } from "./gridCatalog.ts";
@@ -115,7 +117,10 @@ export interface RecordedOperation extends CoordinateOperation {
   /**
    * PROJ's stated accuracy in meters; undefined when PROJ reports none. For
    * a pinned pipeline, the figure PROJ states for the listed candidate it
-   * matches (`matchedCandidate`); undefined when it matches none.
+   * matches (`matchedCandidate`); undefined when it matches none. Also
+   * undefined for a time-dependent operation (a dynamic datum's Helmert
+   * with rates, a deformation model) resolved for a source with no
+   * coordinate epoch: its answer is then for no stated time (`accuracyNote`).
    */
   readonly accuracy: number | undefined;
   /**
@@ -426,6 +431,15 @@ function checkUsedGrids(proj: ProjApi, pipeline: string): void {
   }
 }
 
+/** Why an operation with this time dependence states no accuracy for a source with no coordinate epoch. */
+export function noEpochNote(dependence: TimeDependence): string {
+  return `the source states no coordinate epoch and the operation is time-dependent (${
+    dependence.model
+      ? "a deformation model needs a coordinate time, so PROJ refuses a point without one"
+      : "without an epoch its time-dependent part is left out, so its answer is for no stated time"
+  }); give \`epoch\` on a CrsRef by authority and code (a WKT2 CrsRef has no epoch field)`;
+}
+
 function record(
   proj: ProjApi,
   pipeline: string,
@@ -441,10 +455,18 @@ function record(
   const operation = fixed(proj, pipeline);
   const forward = transformer(proj, operation, proj.PJ_FWD, epoch);
   const loaded = loadedGrids(proj);
+  // A time-dependent operation with no coordinate epoch is for no stated time:
+  // its figure is PROJ's for the epoch of its parameters, not for this one.
+  const dependence = pipelineTimeDependence(parsePipeline(pipeline));
+  const noEpoch =
+    !Number.isFinite(epoch) && (dependence.rates || dependence.model);
   return {
     pipeline,
     description: pipeline,
-    accuracy,
+    accuracy: noEpoch ? undefined : accuracy,
+    ...(noEpoch && {
+      accuracyNote: noEpochNote(dependence),
+    }),
     grids,
     optionalGrids,
     missingOptionalGrids: optionalGrids.filter((name) => !loaded.has(name)),

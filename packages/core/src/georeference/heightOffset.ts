@@ -31,6 +31,9 @@ export function heightOffsetDescriptor(
 ): TransformDescriptor {
   return {
     id: "heightOffset",
+    // No accuracy: an offset is often a datum shift, which is measured, so
+    // it is unstated unless the constructor is given one (the owner's answer
+    // on CS-1323). A lift that is exact by definition says 0.
     params: {
       offset: {
         default: 0,
@@ -104,8 +107,12 @@ export function heightOffsetDescriptor(
 export function heightOffsetEdge(options: {
   radii?: Radii;
   offset: number;
+  /** 1σ of the offset, m: 0 for a lift that is exact by definition. Absent, the edge is unstated, never exact (decision CS-1323). */
+  accuracy?: number;
 }): CurvilinearEdge {
-  return edgeOf(heightOffsetDescriptor(options.radii), {
-    offset: options.offset,
-  });
+  return edgeOf(
+    heightOffsetDescriptor(options.radii),
+    { offset: options.offset },
+    options.accuracy,
+  );
 }

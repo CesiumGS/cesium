@@ -107,6 +107,8 @@ export interface CoordinateOperation {
    * none (never 0 for "unknown").
    */
   readonly accuracy: number | undefined;
+  /** Why `accuracy` is undefined, when the operation can say (a time-dependent one with no epoch); absent otherwise. */
+  readonly accuracyNote?: string;
   /** What the operation is, for a person: PROJ's pipeline, or the host's own words. */
   readonly description: string;
 }

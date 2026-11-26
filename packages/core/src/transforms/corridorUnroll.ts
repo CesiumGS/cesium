@@ -274,6 +274,7 @@ function descriptorOf(
 
   return {
     id: `corridorUnroll:${kinds.map((k) => (k === "line" ? "L" : "A")).join("")}`,
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params,
     forward(p, values, out, jacobian) {
       const st = p[0]!;

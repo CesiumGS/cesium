@@ -58,6 +58,15 @@ export interface TransformDescriptor {
   readonly source: string;
   /** The entry point in `shaders/transforms.slang` that evaluates it with `fwd_diff`, when there is one. */
   readonly slang?: string;
+  /**
+   * 1σ in meters the descriptor states for its edge. Exactness is declared,
+   * never inferred (decisions CS-1016 and CS-1323): a projection, a
+   * conversion or a display deformation says `0` (exact by definition); one
+   * that models something measured (a velocity model, a lens, a fitted
+   * lattice) leaves it out, so its edge is unstated unless the constructor
+   * is given a σ.
+   */
+  readonly accuracy?: number;
 }
 
 /** A parameter record with these names, as a forward function reads it. */
@@ -102,8 +111,15 @@ export function checkParams(
 export function edgeOf(
   descriptor: TransformDescriptor,
   values: Params = {},
+  accuracy: number | undefined = undefined,
 ): CurvilinearEdge {
   checkParams(descriptor, values);
+  const sigma = accuracy ?? descriptor.accuracy;
+  if (sigma !== undefined && !(Number.isFinite(sigma) && sigma >= 0)) {
+    throw new RangeError(
+      `${descriptor.id}: accuracy must be a finite number of meters, 0 or more, got ${sigma}`,
+    );
+  }
   return curvilinear({
     id: descriptor.id,
     forward: descriptor.forward,
@@ -111,6 +127,8 @@ export function edgeOf(
     params: { ...defaultParams(descriptor), ...values },
     source: descriptor.source,
     separable: descriptor.separable,
+    // What the descriptor declares, or a σ the constructor was given; absent is unstated.
+    ...(sigma !== undefined && { accuracy: sigma }),
     ...(descriptor.identity !== undefined && { identity: descriptor.identity }),
     ...(descriptor.geographic !== undefined && {
       geographic: descriptor.geographic,

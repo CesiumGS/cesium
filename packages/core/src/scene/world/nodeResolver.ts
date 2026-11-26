@@ -12,7 +12,11 @@
 // curvilinear edge a `CurvilinearMap`, which is what `WorldCurvilinearClips` fits the signed
 // distance through (`resolveRoute`, `routeForward`). Every other key goes to
 // the resolver it wraps.
-import type { FrameKey, FrameResolver } from "../../camera/frameResolver.ts";
+import {
+  routeAccuracyAsked,
+  type FrameKey,
+  type FrameResolver,
+} from "../../camera/frameResolver.ts";
 import {
   NonAffineRouteError,
   type Route as CameraRoute,
@@ -185,15 +189,18 @@ export function nodeResolver(
       if (!route) {
         return inner.accuracy
           ? inner.accuracy(point, frame, base, seconds)
-          : {
-              meters: 0,
-              note: "the transform table states no error",
-            };
+          : routeAccuracyAsked(inner, frame, base, seconds);
       }
       const a = accuracyAlong(route, point, 0);
+      if (a.unboundedBy !== undefined) {
+        return {
+          meters: undefined,
+          note: `not bounded: the transform graph's node "${a.unboundedBy}" states no accuracy`,
+        };
+      }
       return {
         meters: a.meters,
-        note: `the transform graph's route from ${frame.name} to ${base.name}: curvilinear nodes' declared σ through the route's Jacobian`,
+        note: `the transform graph's route from ${frame.name} to ${base.name}: each node's declared σ through the route's Jacobian, the point taken as exact`,
       };
     },
     routeRevision(frame, base) {

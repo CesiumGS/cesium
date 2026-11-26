@@ -4,6 +4,8 @@ import {
   formatPipeline,
   parsePipeline,
   pipelineGrids,
+  pipelineTimeDependence,
+  pipelineTimeDependent,
   pipelineVerticalGrids,
   pipelineVerticalShifts,
 } from "../packages/crs/src/engineering/pipeline.ts";
@@ -218,5 +220,64 @@ describe("values come from an allowlist", () => {
         steps: [{ operation: "utm", params: { f: false as unknown as true } }],
       }),
     ).toThrow(/false/);
+  });
+});
+
+describe("pipelineTimeDependent", () => {
+  const dependent = (text: string) =>
+    pipelineTimeDependent(parsePipeline(text));
+
+  it("is true for a Helmert with a rate that isn't zero, in any step", () => {
+    expect(
+      dependent(
+        "+proj=helmert +x=1 +y=2 +z=3 +dx=0.0001 +t_epoch=2010 +convention=position_vector",
+      ),
+    ).toBe(true);
+    expect(
+      dependent(
+        "+proj=pipeline +step +proj=cart +ellps=GRS80 +step +proj=helmert +x=1 +drz=-0.5 +step +inv +proj=cart +ellps=GRS80",
+      ),
+    ).toBe(true);
+    expect(dependent("+proj=helmert +x=1 +ds=0.1")).toBe(true);
+  });
+
+  it("is true for a deformation or a deformation model", () => {
+    expect(dependent("+proj=deformation +xy_grids=a.tif +dt=1")).toBe(true);
+    expect(dependent("+proj=defmodel +model=m.json")).toBe(true);
+  });
+
+  it("is true for a 2D Helmert's rotation rate, and a grid shift that names a time", () => {
+    expect(
+      dependent(
+        "+proj=helmert +convention=position_vector +theta=1 +dtheta=0.1",
+      ),
+    ).toBe(true);
+    expect(
+      dependent("+proj=hgridshift +grids=v.tif +t_epoch=2010 +t_final=now"),
+    ).toBe(true);
+    expect(dependent("+proj=vgridshift +grids=v.tif +t_final=2020")).toBe(true);
+    // The same grid shifts with no time are static.
+    expect(dependent("+proj=hgridshift +grids=v.tif")).toBe(false);
+    expect(dependent("+proj=helmert +theta=1 +dtheta=0")).toBe(false);
+  });
+
+  it("says which kind: rates or a grid time are left out with no time, a deformation model is refused", () => {
+    const kind = (text: string) => pipelineTimeDependence(parsePipeline(text));
+    expect(kind("+proj=helmert +x=1 +dx=0.001")).toEqual({
+      rates: true,
+      model: false,
+    });
+    expect(kind("+proj=defmodel +model=m.json")).toEqual({
+      rates: false,
+      model: true,
+    });
+    expect(kind("+proj=utm +zone=10")).toEqual({ rates: false, model: false });
+  });
+
+  it("is false for a static Helmert, zero rates, grids and projections", () => {
+    expect(dependent("+proj=helmert +x=1 +y=2 +z=3 +rx=0.1 +s=1")).toBe(false);
+    expect(dependent("+proj=helmert +x=1 +dx=0 +dy=0 +drz=0")).toBe(false);
+    expect(dependent(TWO_GRIDS)).toBe(false);
+    expect(dependent("+proj=utm +zone=10 +ellps=GRS80")).toBe(false);
   });
 });

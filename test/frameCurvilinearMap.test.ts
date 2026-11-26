@@ -23,6 +23,7 @@ import {
   type CurvilinearFrameSpec,
   type SwitchChoice,
 } from "../packages/frames/src/curvilinearFrame.ts";
+import { isUnstated } from "../packages/frames/src/frameAccuracy.ts";
 import { fakeEngine } from "./fakeGpu.ts";
 import { syntheticFrameData } from "./syntheticFrames.ts";
 
@@ -311,9 +312,41 @@ describe("a curvilinear edge of the frame tree", () => {
     expect(result.note).toMatch(/bound of 2 m, not a 1σ/);
   });
 
-  it("a curvilinear map stating no accuracy is exact", () => {
-    const { exaggerated, itrf, resolver } = setup();
+  it("a curvilinear map stating no accuracy is unstated, never exact", () => {
+    const { exaggerated, itrf, mast, site, resolver } = setup();
+    const alone = resolver.accuracy(POINT, exaggerated, itrf, SECONDS);
+    expect(alone.meters).toBeUndefined();
+    expect(alone.note).toMatch(/height × 10 states no accuracy/);
+    // Unstated stays unstated across the affine edges after it.
+    expect(
+      resolver.accuracy([1, 2, 3], mast, site, SECONDS).meters,
+    ).toBeUndefined();
+    // The frame's own statement says so too.
+    const stated = exaggerated.accuracy(resolver.instant(SECONDS));
+    expect(isUnstated(stated)).toBe(true);
+    expect(stated.byDefinition).toBeUndefined();
+  });
+
+  it("a curvilinear map that says 0 m is exact by definition", () => {
+    const { exaggerated, itrf, mast, site, resolver } = setup(
+      exaggeration(10, { accuracy: { sigma: 0 } }),
+    );
     expect(resolver.accuracy(POINT, exaggerated, itrf, SECONDS).meters).toBe(0);
+    expect(
+      resolver.accuracy([1, 2, 3], mast, site, SECONDS).meters,
+    ).toBeCloseTo(Math.hypot(0.3, 0.4), 9);
+    expect(exaggerated.accuracy(resolver.instant(SECONDS)).byDefinition).toBe(
+      true,
+    );
+  });
+
+  it("a note without a figure is unstated too", () => {
+    const { exaggerated, itrf, resolver } = setup(
+      exaggeration(10, { accuracy: { note: "not assessed" } }),
+    );
+    expect(
+      resolver.accuracy(POINT, exaggerated, itrf, SECONDS).meters,
+    ).toBeUndefined();
   });
 });
 
@@ -369,6 +402,52 @@ describe("a switch frame chooses its edge per view", () => {
     expect(() =>
       resolver.route(chart, itrf, SECONDS, { name: "other" }),
     ).toThrow(/no choice/);
+  });
+
+  describe("states one figure that covers every view", () => {
+    const third = { name: "section" };
+    const exact = () => exaggeration(10, { accuracy: { sigma: 0 } });
+    const host = () => exaggeration(5);
+    const stated = (sigma: number) => exaggeration(2, { accuracy: { sigma } });
+    const accuracyOfChoices = (...choices: SwitchChoice[]) => {
+      const catalog = createFrameCatalog({ data: syntheticFrameData() });
+      const chart = switchFrame("chart", catalog.get("ITRF"), {
+        byView: new Map<object, SwitchChoice>(
+          choices.map((choice, i) => [
+            i === 0 ? exaggerating : i === 1 ? flat : third,
+            choice,
+          ]),
+        ),
+      });
+      catalog.add(chart);
+      return chart.accuracy(createFramesResolver(catalog).instant(SECONDS));
+    };
+
+    it("is unstated when any choice is, whatever the order: an exact built-in first doesn't hide a host's map", () => {
+      for (const choices of [
+        [exact(), host()],
+        [host(), exact()],
+        [stated(1), host()],
+      ]) {
+        const a = accuracyOfChoices(...choices);
+        expect(isUnstated(a)).toBe(true);
+        expect(a.byDefinition).toBeUndefined();
+        expect(a.note).toMatch(/states no accuracy/);
+      }
+    });
+
+    it("is exact only if every choice is, the identity included", () => {
+      expect(accuracyOfChoices(exact(), exact()).byDefinition).toBe(true);
+      expect(accuracyOfChoices(exact(), "identity").byDefinition).toBe(true);
+      expect(accuracyOfChoices("identity", "identity").byDefinition).toBe(true);
+    });
+
+    it("takes the largest σ among stated choices, saying it covers every view", () => {
+      const a = accuracyOfChoices(exact(), stated(2), stated(0.5));
+      expect(a.meters).toBe(2);
+      expect(a.note).toMatch(/covers every view/);
+      expect(accuracyOfChoices(stated(0.5), stated(2)).meters).toBe(2);
+    });
   });
 
   it("a default serves the views not named, and the revision counts every choice", () => {

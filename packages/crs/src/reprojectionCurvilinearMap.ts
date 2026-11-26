@@ -163,7 +163,12 @@ export function reprojectionCurvilinearMap(
               sigma: accuracy,
               note: "the coordinate operation's stated accuracy",
             }
-          : { note: "the coordinate operation states no accuracy" },
+          : {
+              note:
+                operation.accuracyNote !== undefined
+                  ? `the coordinate operation states no accuracy: ${operation.accuracyNote}`
+                  : "the coordinate operation states no accuracy",
+            },
       ...(options.scale !== undefined && { scale: options.scale }),
       ...(options.step !== undefined && { step: options.step }),
       inverse: (q, _params, out) => fromBody(q, out),

@@ -115,6 +115,7 @@ export function transverseMercatorDescriptor(
   const e2m = 1 - e2;
   return {
     id: "transverseMercator",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {
       centralMeridian: {
         default: 0,
@@ -302,6 +303,7 @@ export function transverseMercatorToGeographicDescriptor(
   const series = transverseMercatorSeries(n);
   return {
     id: "transverseMercatorToGeographic",
+    accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: projection.params,
     forward: (q, params, out) => projection.inverse!(q, params, out),
     inverse: (p, params, out) => projection.forward(p, params, out),
@@ -334,6 +336,11 @@ export function utmToGeographic(
  * Transverse Mercator about `centralMeridian` degrees (UTM's scale and false
  * easting by default); `latitudeOfOrigin` (degrees, default 0) puts the
  * false northing there instead of at the equator.
+ *
+ * The edge states 0 m (the projection is a definition), which holds within
+ * about 3900 km of the central meridian, where the series is good to
+ * nanometers. It states no domain, so beyond that distance its 0 m is not
+ * true: keep content inside it.
  */
 export function transverseMercator(options: {
   centralMeridian: number;
@@ -371,7 +378,7 @@ export function transverseMercator(options: {
   return edgeOf(descriptor, values);
 }
 
-/** UTM zone 1 to 60, north or south. */
+/** UTM zone 1 to 60, north or south. States 0 m within about 3900 km of the zone's central meridian, as `transverseMercator` does. */
 export function utm(options: {
   zone: number;
   hemisphere?: "north" | "south";

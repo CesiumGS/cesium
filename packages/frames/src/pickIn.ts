@@ -101,7 +101,8 @@ export function graphOfCameraRoute(route: CameraRoute): RouteGraph {
       name,
       parent,
       step.kind === "affine"
-        ? affine({ matrix: step.matrix })
+        ? // A copy of the camera route already resolved: drawn is defined by it.
+          affine({ matrix: step.matrix, accuracy: 0 })
         : curvilinear(edgeOf(step.curvilinearMap, step.inverse, i)),
     );
     parent = nodes[i]!;
@@ -224,6 +225,8 @@ export function pickIn(
       drawn,
       affine({
         matrix: placement ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+        // The view's own placement: drawn is defined by it.
+        accuracy: 0,
       }),
     );
     pg = { graph, true: content, drawn, nodes: [content, drawn] };

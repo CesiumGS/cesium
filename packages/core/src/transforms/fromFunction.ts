@@ -44,7 +44,7 @@ export interface FromFunctionOptions {
   readonly description?: string;
   /** Where the function is defined, in the frame's own meters; everywhere when absent. The derivative's step scales with its radius. */
   readonly domain?: CurvilinearMap["domain"];
-  /** What the function is accurate to against what it models; exact when absent. It says nothing of the derivative. */
+  /** What the function is accurate to against what it models; unstated ("can't tell") when absent, never exact: say `{ sigma: 0 }` for a function that is exact by definition. It says nothing of the derivative. */
   readonly accuracy?: CurvilinearMap["accuracy"];
   /** A live number moving the curvilinear map's strength (a slider): see `CurvilinearMap.scale`. */
   readonly scale?: CurvilinearScale;

@@ -42,6 +42,7 @@ const source = `(p, params) => {
 
 export const twistDescriptor: TransformDescriptor = {
   id: "twist",
+  accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
   params: {
     ...vec3Specs("o", [0, 0, 0], "a point on the axis"),
     ...vec3Specs("a", [0, 0, 1], "the axis direction (normalized)"),

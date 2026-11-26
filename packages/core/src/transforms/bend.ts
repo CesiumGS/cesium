@@ -24,6 +24,7 @@ const source = `(p, params) => {
 
 export const bendDescriptor: TransformDescriptor = {
   id: "bend",
+  accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
   params: {
     ox: { default: 0, description: "a point on the neutral line, x" },
     oz: { default: 0, description: "a point on the neutral line, z" },

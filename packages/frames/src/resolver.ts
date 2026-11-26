@@ -642,7 +642,7 @@ class Resolver implements FramesResolver {
    * the frames' composition, each curvilinear edge by its `accuracy.sigma`, the
    * point carried through the route to place each term; the 1σ terms add in
    * quadrature. A curvilinear map stating only a `bound` is not stated (a bound is
-   * not a σ).
+   * not a σ), and one stating nothing is not stated either, never exact.
    */
   private curvilinearAccuracy(
     p: number[],
@@ -667,6 +667,9 @@ class Resolver implements FramesResolver {
           );
         } else if (bound !== undefined) {
           unstated ??= `${label} states only a worst-case bound of ${bound} m, not a 1σ`;
+        } else {
+          // Nothing stated is not exact: a map that is exact says `sigma: 0`.
+          unstated ??= `${label} states no accuracy`;
         }
         if (leg.inverse) {
           curvilinearInverse(w, at, at);
@@ -941,7 +944,8 @@ function commonAncestor(from: Frame, to: Frame): Frame {
  *   one throw `NonAffineRouteError`; a route not crossing it is as it was. Its
  *   `revision` counts in `routeRevision`; `watch` hears `catalog.add` of
  *   it and its `invalidate()`. `accuracy` adds its `accuracy.sigma` in
- *   quadrature; one stating only a `bound` leaves `meters` undefined.
+ *   quadrature; one stating only a `bound`, or no accuracy, leaves `meters`
+ *   undefined.
  */
 export function createFramesResolver(
   catalog: FrameCatalog,

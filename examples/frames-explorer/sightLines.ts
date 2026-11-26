@@ -132,7 +132,11 @@ export function maskCheckText(
   const below = results.filter((x) => x.r.clear === true);
   const above = results.filter((x) => x.r.clear === false);
   const unsure = results.filter((x) => x.r.clear === undefined);
-  const err = Math.max(0, ...results.map((x) => x.r.accuracy.meters ?? 0));
+  // The ± only when every line states a figure: one that states none is not 0.
+  const stated = results.every((x) => x.r.accuracy.meters !== undefined);
+  const err = stated
+    ? Math.max(0, ...results.map((x) => x.r.accuracy.meters!))
+    : undefined;
   const at = (xs: typeof results) =>
     xs.map((x) => `${x.azimuth}° (${x.elevation.toFixed(1)}°)`).join(", ");
   return {
@@ -148,8 +152,8 @@ export function maskCheckText(
       above: above.length,
       unsure: unsure.length,
     },
-    text: `Our terrain against ${label} (measured data), at ${results.length} azimuths: ${below.length} below the mask${below.length ? ` (${at(below)})` : ""}; ${above.length} where it rises above the mask${above.length ? ` (${at(above)})` : ""}; ${unsure.length} it can't tell${unsure.length ? ` (${at(unsure)}: within our terrain's ±${length(err)}, or not drawn)` : ""}.`,
-    ...(err > 0 && { meters: err }),
+    text: `Our terrain against ${label} (measured data), at ${results.length} azimuths: ${below.length} below the mask${below.length ? ` (${at(below)})` : ""}; ${above.length} where it rises above the mask${above.length ? ` (${at(above)})` : ""}; ${unsure.length} it can't tell${unsure.length ? ` (${at(unsure)}: ${err !== undefined ? `within our terrain's ±${length(err)}` : "within our terrain's error, which a line doesn't state"}, or not drawn)` : ""}.`,
+    ...(err !== undefined && err > 0 && { meters: err }),
   };
 }
 

@@ -89,7 +89,9 @@ interface Setup {
   transform: ReturnType<World["addTransform"]>;
   /** Another view, choosing `choice`, one of the switch's. */
   addView(choice: SwitchChoice): View;
-  step(): void;
+  /** One tick of the curvilinear maps; whether fits or route pipelines are still pending. */
+  step(): boolean;
+  /** Ticks until the world's curvilinear maps have nothing pending (not for a wall-clock time). */
   settle(): Promise<void>;
   draw: DrawHandle;
 }
@@ -136,7 +138,7 @@ async function setup(
   const transform = world.addTransform(at(1000), earth);
   const step = () => {
     engine.cameras.update();
-    world.curvilinearMaps.frame(
+    return world.curvilinearMaps.frame(
       views
         .filter((view) => view.world === world)
         .map((view) => ({
@@ -149,11 +151,19 @@ async function setup(
       },
     );
   };
-  // A route's pipelines are made asynchronously: draws wait for them across ticks.
+  // A route's pipelines are made asynchronously: draws wait for them across
+  // ticks. Tick until the world says nothing is pending, not for a fixed
+  // number of 5 ms waits, which a loaded machine outlasts. At least five
+  // ticks (what the draws need to be requested and shown), and a wall-clock
+  // cap so a pipeline that never finishes fails the test, not the run.
   const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      step();
+    const until = Date.now() + 60_000;
+    for (let i = 0; Date.now() < until; i++) {
+      const busy = step();
       await new Promise((resolve) => setTimeout(resolve, 5));
+      if (!busy && i >= 4) {
+        break;
+      }
     }
     step();
   };

@@ -25,6 +25,7 @@ const source = `(p, params) => {
 
 export const bumpDescriptor: TransformDescriptor = {
   id: "bump",
+  accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
   params: {
     ...vec3Specs("c", [0, 0, 0], "the bump's center"),
     ...vec3Specs("u", [0, 0, 1], "the direction points move in (normalized)"),

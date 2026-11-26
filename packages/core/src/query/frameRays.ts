@@ -6,6 +6,7 @@
 // resolver's interface, not the frames module.
 import {
   FrameUnavailableError,
+  routeAccuracyAsked,
   type FrameKey,
   type FrameResolver,
 } from "../camera/frameResolver.ts";
@@ -193,10 +194,9 @@ async function inAnchor(
       ray.from[1]! + t * (ray.to[1]! - ray.from[1]!),
       ray.from[2]! + t * (ray.to[2]! - ray.from[2]!),
     ];
-    const route = resolver.accuracy?.(point, frame, anchor, s) ?? {
-      meters: 0,
-      note: "the transform table states no error",
-    };
+    const route =
+      resolver.accuracy?.(point, frame, anchor, s) ??
+      routeAccuracyAsked(resolver, frame, anchor, s);
     const own = a.accuracy;
     const meters =
       route.meters === undefined

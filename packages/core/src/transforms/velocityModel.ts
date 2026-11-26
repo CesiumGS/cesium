@@ -68,9 +68,19 @@ export const velocityModelDescriptor: TransformDescriptor = {
 export function velocityModel(options: {
   v0: number;
   gradient?: number;
+  /**
+   * 1σ of the model against the velocities it stands for, m. A velocity
+   * model is measured, so without it the edge is unstated, never exact
+   * (decision CS-1323).
+   */
+  accuracy?: number;
 }): CurvilinearEdge {
-  return edgeOf(velocityModelDescriptor, {
-    v0: options.v0,
-    g: options.gradient ?? 0,
-  });
+  return edgeOf(
+    velocityModelDescriptor,
+    {
+      v0: options.v0,
+      g: options.gradient ?? 0,
+    },
+    options.accuracy,
+  );
 }

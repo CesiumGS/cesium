@@ -1,9 +1,9 @@
 // Accuracy along a route (plan 2026-11-12, task 5): a point's covariance
 // carried edge by edge, Σ_out = J Σ Jᵀ with J the chain's Jacobian (the IR's
 // autodiff for a curvilinear edge that has IR, else its function's own or central
-// differences), plus what each edge declares of itself: a curvilinear edge's
-// `accuracy` (1σ, m) and, through a callback, an affine edge's (a reference
-// frame's `FrameAccuracy`). Conventions are the frames composer's
+// differences), plus what each edge declares of itself: its `accuracy` (1σ,
+// m), or, through a callback, a reference frame's `FrameAccuracy`. An edge
+// that declares none is unstated, whatever its form (decision CS-1322). Conventions are the frames composer's
 // (frames/pointAccuracy.ts): a figure in meters is the 1σ of the position
 // error's magnitude, so its covariance is σ²/3 in each axis and its trace
 // σ²; the total is the root of the composed trace; independent terms add.
@@ -89,16 +89,17 @@ export interface EdgeQuery {
 
 /**
  * What an edge adds to the error at its output, in the axes of the output:
- * a 1σ magnitude in meters, a row-major covariance (m²), or undefined for
- * nothing. Asked of affine edges (a frame's stated accuracy) and, to
- * override `spec.accuracy`, of curvilinear ones.
+ * a 1σ magnitude in meters, a row-major covariance (m²), `Infinity` for
+ * unstated, or undefined to leave it to the edge's own declaration. Asked of
+ * affine edges (a frame's stated accuracy) and, to override `spec.accuracy`,
+ * of curvilinear ones.
  */
 export type EdgeAccuracy = (
   edge: EdgeQuery,
 ) => number | ArrayLike<number> | undefined;
 
 export interface AccuracyOptions {
-  /** What affine edges add (`FrameGraph.accuracy`); none by default. */
+  /** What affine edges add (`FrameGraph.accuracy`); by default, what each edge declares (`AffineEdge.accuracy`), and unstated when it declares nothing. */
   readonly affine?: EdgeAccuracy;
 }
 
@@ -116,9 +117,14 @@ export interface RouteAccuracy {
   readonly meters: number;
   /** The first edge whose accuracy was given as non-finite (unstated): the total is then unbounded. */
   readonly unboundedBy?: string;
-  /** Σ_out, row-major 3×3, m², in the route's output axes. */
+  /**
+   * Σ_out, row-major 3×3, m², in the route's output axes. It leaves out the
+   * term of an edge that states no accuracy: when `unboundedBy` is set it
+   * holds only the stated terms, a lower bound, never the total. Read
+   * `unboundedBy` first.
+   */
   readonly covariance: Float64Array;
-  /** What each part adds at the output, nearest the input first. */
+  /** What each part adds at the output, nearest the input first. Leaves out the unbounded term too (see `covariance`). */
   readonly parts: readonly AccuracyPart[];
   /** The route's Jacobian at the point, column-major (the chain of the edges'). */
   readonly jacobian: Float64Array;
@@ -200,9 +206,11 @@ function multiplyColumns(a: Float64Array, b: Float64Array): Float64Array {
 /**
  * The accuracy of `point` (of `route.from`, with 1σ `sigmaIn`) once it is
  * carried to `route.to`: Σ_out = J Σ Jᵀ for the chain's Jacobian J, plus each
- * edge's own figure carried through the edges after it. A curvilinear edge's
+ * edge's own figure carried through the edges after it. An edge's
  * `accuracy` is a 1σ magnitude at its output, forward or undone; an affine
- * edge adds what `options.affine` says. Independent parts add.
+ * edge adds what `options.affine` says, else what it declares. An edge that
+ * declares nothing is unstated (decision CS-1322): the total is then
+ * unbounded and `unboundedBy` names it. Independent parts add.
  */
 export function accuracyAlong(
   route: Route,
@@ -233,10 +241,13 @@ export function accuracyAlong(
       congruence(a, c, c);
     }
     chain = multiplyColumns(j, chain);
-    let figure: number | ArrayLike<number> | undefined;
-    if (edge.kind === "curvilinear") {
-      figure = edge.spec!.accuracy;
-    }
+    // What the edge declares; absent means unstated, never exact, and makes
+    // the total unbounded. An edge that is exact says so with 0. Exactness
+    // is declared, never inferred from an edge's form (decision CS-1322):
+    // an affine edge is no exception.
+    let figure: number | ArrayLike<number> | undefined =
+      (edge.kind === "curvilinear" ? edge.spec!.accuracy : edge.accuracy) ??
+      Number.POSITIVE_INFINITY;
     const query: EdgeQuery = {
       node: edge.node,
       kind: edge.kind,

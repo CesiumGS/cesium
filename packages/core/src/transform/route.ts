@@ -52,6 +52,8 @@ export interface EdgeVisit {
   readonly params: Params | undefined;
   /** An affine edge's 4×4 as applied (the inverse when `down`), column-major. */
   readonly matrix: Float64Array | undefined;
+  /** An affine edge's declared 1σ, m (`AffineEdge.accuracy`); undefined when it states none, and for a curvilinear edge. */
+  readonly accuracy: number | undefined;
   /** The point before the edge, and after it. */
   readonly input: Float64Array;
   readonly output: Float64Array;
@@ -213,6 +215,7 @@ export class Route {
       down: boolean,
       spec: CurvilinearSpec | undefined,
       params: Params | undefined,
+      accuracy: number | undefined = undefined,
     ) =>
       visit({
         node,
@@ -221,6 +224,7 @@ export class Route {
         spec,
         params,
         matrix: kind === "affine" ? matrix : undefined,
+        accuracy,
         input: cur,
         output: next,
         jacobian,
@@ -241,7 +245,7 @@ export class Route {
           }
           transformPoint(matrix, cur, next);
           linearPart(matrix, jacobian);
-          emit(node, "affine", down, undefined, undefined);
+          emit(node, "affine", down, undefined, undefined, a.accuracy);
           [cur, next] = [next, cur];
         }
         continue;
