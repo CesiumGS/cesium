@@ -13,3 +13,5 @@ needs: [CS-507, CS-569]
 ## Done when
 
 - CS-569's placeholder-sun notice goes through `SupportNotices.limit`: it warns once, and throws under strict mode, like the other limits (tested).
+- The docs of `View.body` and `ViewOptions.body` (`packages/core/src/scene/View.ts`) say that a view on a body other than the Earth or the Moon is lit by the Earth's sun. That sun is a placeholder, which the engine reports once (rule `body.placeholderSun`), until CS-1339. CS-569 left these lines alone because CS-202 rewrote them.
+- CS-507's six review Minors, which touch the same notice path, are fixed in the same change. They are one allocation per world per tick, test gaps, "frame" used for "tick", and a stale `casterScale`. The full list is in the orchestrator's `pending-CS-507-minors.md`.
