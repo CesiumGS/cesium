@@ -14,6 +14,10 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+#### Fixes :wrench:
+
+- Fixed a model's hard edges (`EXT_mesh_primitive_edge_visibility`, `Model.edgeDisplayMode`) drawing nothing with an orthographic camera. [#14124](https://github.com/CesiumGS/cesium/pull/14124)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
