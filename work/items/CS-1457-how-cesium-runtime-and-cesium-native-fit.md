@@ -1,0 +1,32 @@
+---
+id: CS-1457
+title: How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime
+kind: work
+state: planned
+touches: [docs/design]
+created: 2026-11-25
+project: CS-1456
+---
+
+> **Committed by the owner (2026-11-26):** "for the native viewer project, we need to see how cesium-runtime (built with cesium-ir) interacts with cesium-native. Does cesium-runtime replace cesium-native? is cesium-native a thin shell around cesium-runtime? do cesium for unreal/unit/omniverse consume cesium-runtime natively? all to sort out. file that"
+
+## Done when
+
+- **What each has today.** A design note in `docs/design/` maps Cesium Native's libraries against cesium-runtime's crates and cesium-ir. Cesium Native has tile selection, request scheduling, caching, the ion client, glTF and 3D Tiles readers, raster overlays and geospatial math. cesium-runtime has the styling runtime, tileset flattening (CS-1436, CS-1437), the decoders and the language front ends. The note marks where they overlap and where each has what the other lacks.
+- **The relationship, as options with a recommendation:**
+  - A. cesium-runtime replaces Cesium Native, in part or in whole.
+  - B. Cesium Native becomes a thin C++ shell over cesium-runtime's C interface (CS-1129).
+  - C. They sit side by side, and Cesium Native calls cesium-runtime for Cesium IR, styling and shaders.
+  - Any other option the reading turns up.
+- **The integrations.** For each of Cesium for Unreal, Cesium for Unity and Cesium for Omniverse:
+  - whether it would consume cesium-runtime natively, through Cesium Native or directly over the C interface;
+  - what reaches the engine's material and shader system from Cesium IR, through the back-end seam (CS-1455) or another back end;
+  - what its build needs (Rust inside each engine's toolchain and its platforms).
+- **Our own native viewer:** where it sits (wgpu with naga behind CS-1455's seam, or on top of one of the integrations), and what it shares with the browser engine.
+- **Build and release:**
+  - Rust inside C++ builds (CMake);
+  - how the C interface is generated and versioned;
+  - versions across repositories, outside 2.0's lockstep;
+  - how CS-806 (Cesium Native in WebAssembly) fits in each option.
+- **Sources.** Facts about Cesium Native and the integrations are read from their public repositories and documentation, each with the date it was read. "Can't tell" is an acceptable answer.
+- **Decisions.** The owner's decisions come back as decision items, and the note settles none of them. Anything that needs agreement from the teams who maintain Cesium Native or the integrations is listed for "Follow-ups for other teams" (CS-19). No handbook change until the owner agrees.
