@@ -11,7 +11,7 @@ needs: [CS-258, CS-1458]
 
 > **Committed by the owner (2026-11-28):** "how might we design this system to give us flexibility in the engine to render vectors with different algorithms and innovate under the hood, while maintaing the styling expressivity in the language?", with "maybe there's a different representation that a different rendering algorithm would want (SDFs, for example?)" and "i'm very interested in what of this can live in the GPU". The owner answered "Yes, file it" to filing this design.
 
-`docs/design/vector-drawing.md` (CS-258) already has records and streams per kind, a cull, expand and cover interface, and coverage functions for draping (section 6). It also already draws some kinds by more than one method: fills by triangulation or by the coverage kernel, and glyphs by the coverage kernel or a distance-field atlas (CS-1333). This design makes that into a seam: the language says what to draw, and the engine's algorithms decide how.
+`docs/design/vector-drawing.md` (CS-258) already has quadratic curve pieces, records and streams per kind, a cull, expand and cover interface, and coverage functions for draping (section 6). It also already draws some kinds by more than one method: fills by triangulation or by the coverage kernel, and glyphs by the coverage kernel or a distance-field atlas (CS-1333). This design makes that into a seam: the language says what to draw, and the engine's algorithms decide how.
 
 ## Done when
 
@@ -25,6 +25,16 @@ needs: [CS-258, CS-1458]
     - compute binning and rasterization (prior art: Vello).
 
     It says which exist today and which are proposals.
+- **Curves and patches, not just lines** (the owner, 2026-11-28: "make sure that seam allows for curve types in addition to lines too, would be good to support various curves and patches, maybe leaning on our b-rep stuff").
+  - Records carry each mark's exact curve type as its source:
+    - line segments;
+    - quadratic and cubic Béziers;
+    - rational curves, so circular arcs and conics are exact;
+    - NURBS curves;
+    - patches (Bézier and NURBS surfaces, and trimmed faces) for marks that are surfaces.
+  - Each algorithm declares which types it takes directly and which it converts: to quadratic pieces with their error measured (as `breps-and-geometry-queries.md` does after placement), to segments, or to triangles. Each conversion is bounded by a screen-space error.
+  - The exact source is kept for snaps, measurements and picks.
+  - The note reuses the B-rep design's curve and trim contracts (`breps-and-geometry-queries.md`, CS-309) rather than defining new ones, and says what the B-rep side and the vector side share: curve evaluation, refinement by screen error, and trims through the coverage kernel.
 - **How the engine chooses an algorithm per record:** by what its paint reads, the device, and the mark's size on screen. Also what happens when no algorithm provides an input exactly: a stated approximation, or a refusal that names the input.
 - **CPU and GPU.** For each stage of the path, the note says where it runs and why.
   - The proposal to check: cull and show by feature (from the CPU's show table, so picks agree), curve refinement, stroke expansion, dashes, widths and colors driven by data, animated styles, coverage and label collision run on the GPU.
