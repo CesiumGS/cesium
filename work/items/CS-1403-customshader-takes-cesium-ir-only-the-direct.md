@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1401, CS-58, CS-55, CS-1459]
+needs: [CS-1401, CS-58, CS-1459]
 ---
 
 > **Committed by the owner (2026-11-25), through CS-1400:** "let's just use this to drive IR features, i don't want a Slang back door into the system here, instead, the IR should support Slang and we remove the Slang direct input into the engine (Slang inside is still ok)". Removing the direct path is a public API change, so it lands before beta.1's freeze.

@@ -2,7 +2,8 @@
 id: CS-1413
 title: "Spike: what bit-for-bit transcendentals cost across Cesium IR's evaluators, and how others do it"
 kind: work
-state: planned
+state: dropped
+reason: "Closed on the owner's word (2026-11-28) without merging: under CS-1458 and CS-1462, discrete results go from the CPU to the GPU as tables. Its findings (Dyno runs 2026-11-26T01-12-13-855Z-apple-metal-3 and 2026-11-26T01-23-16-343Z-apple-metal-3) are recorded in CS-1414. Branch hitld/CS-1413-bitforbit-spike stays."
 created: 2026-11-25
 project: CS-10
 ---

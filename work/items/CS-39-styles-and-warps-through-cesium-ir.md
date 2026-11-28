@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-9
-needs: [CS-38, CS-52, CS-54, CS-55, CS-1459]
+needs: [CS-38, CS-52, CS-54, CS-1459]
 touches: [packages/next/src/render/webgl2/**, packages/next/src/scene/styleExpression.ts]
 ---
 

@@ -32,3 +32,7 @@ If unanswered by 2026-11-27T12:00:00Z: B. Hold it.
 ## Answer
 
 Recorded in the front matter once answered.
+
+## Note (2026-11-28)
+
+Superseded: the owner closed CS-55 (styles move into cesium-runtime under CS-1458), so this merge answer isn't carried out.

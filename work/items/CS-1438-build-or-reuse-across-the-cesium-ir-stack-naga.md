@@ -2,7 +2,8 @@
 id: CS-1438
 title: "Build or reuse across the Cesium IR stack: naga as the only shader backend, egglog, Z3, KHR_interactivity, MLIR for native"
 kind: work
-state: planned
+state: dropped
+reason: "Closed on the owner's word (2026-11-28): CS-1454, CS-1458 and CS-1460 settled its build-or-reuse questions. CS-1459 reads its checked naga figures from branch hitld/CS-1438-ir-reuse."
 created: 2026-11-25
 project: CS-10
 ---

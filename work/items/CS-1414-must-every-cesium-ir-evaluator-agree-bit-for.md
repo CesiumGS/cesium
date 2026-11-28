@@ -5,7 +5,7 @@ kind: decision
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1413]
+needs: []
 decider: owner
 ---
 
@@ -30,3 +30,17 @@ A baked result records the contract each operation used (CS-1420). The decision 
 ## Answer
 
 Open.
+
+## Note (2026-11-28)
+
+CS-1413 closed without merging (the owner, 2026-11-28). This decision no longer waits on CS-1413: its findings are recorded below.
+
+## Note (2026-11-28): CS-1413's findings
+
+CS-1413's spike was closed without merging (its branch `hitld/CS-1413-bitforbit-spike` keeps `spikes/bitForBit/README.md`). In Dyno runs 2026-11-26T01-12-13-855Z-apple-metal-3 and 2026-11-26T01-23-16-343Z-apple-metal-3, on an Apple M2:
+
+- Today's CPU evaluators already disagree, and threshold tests flip between them. The TypeScript evaluator under Node 24 and under Edge 158 disagrees on 5.4 % of binary64 points. A native and a WebAssembly bake with platform math disagree on 12.6 %. For example, `exp(log(3))` is 3.0000000000000004 under one and 2.9999999999999996 under the other.
+- pxfm was bit for bit with CORE-MATH on every point, natively and in WebAssembly. It costs about what libm does natively, and up to about 6 times Math in WebAssembly in binary64 (pow). CORE-MATH costs 4 to 57 times Math in WebAssembly.
+- The spike recommended A: bit for bit on the CPU, with pxfm as the one library and CORE-MATH as the test oracle.
+
+The question still stands under CS-1458 and CS-1462, now between cesium-runtime's CPU builds: native for Cesium Native and WebAssembly for the browser, including CS-1463's interpreter. GPU and CPU need not agree on discrete results, since those go to the GPU as tables.

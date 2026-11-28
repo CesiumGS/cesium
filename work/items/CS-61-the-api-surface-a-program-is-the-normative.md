@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
-needs: [CS-49, CS-55, CS-56, CS-58, CS-1459]
+needs: [CS-49, CS-56, CS-58, CS-1459]
 touches: [packages/next/src/ir/**, packages/next/src/scene/CustomShader.ts, packages/next/src/index.ts, packages/next/api/surface.txt]
 ---
 

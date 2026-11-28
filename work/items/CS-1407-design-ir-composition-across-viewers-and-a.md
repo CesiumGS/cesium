@@ -2,7 +2,8 @@
 id: CS-1407
 title: "Design: IR composition across viewers and a tiling pipeline: abstract rates, baked and live parts, named outputs, one budget per draw"
 kind: work
-state: planned
+state: dropped
+reason: "Closed on the owner's word (2026-11-28): CS-1458 makes Cesium IR a private lowering, so this design for a public IR's composition doesn't merge. CS-1459 carries forward its rates, baked and live parts, named outputs and per-draw budget, reading branch hitld/CS-1407-ir-composition."
 created: 2026-11-25
 project: CS-190
 needs: [CS-1400]

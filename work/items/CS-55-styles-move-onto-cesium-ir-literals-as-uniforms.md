@@ -2,7 +2,8 @@
 id: CS-55
 title: Styles move onto Cesium IR, literals as uniforms
 kind: work
-state: planned
+state: dropped
+reason: "Closed on the owner's word (2026-11-28, closing the branches the styling decisions made obsolete): under CS-1458, styles lower in cesium-runtime's Rust tree, not onto the TypeScript Cesium IR. This supersedes CS-1424's merge answer. Branch hitld/CS-55-styles-on-ir stays as a reference for the port."
 created: 2026-11-13
 project: CS-10
 needs: [CS-50, CS-51, CS-52]

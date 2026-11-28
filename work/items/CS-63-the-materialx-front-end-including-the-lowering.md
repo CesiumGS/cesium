@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
-needs: [CS-50, CS-51, CS-55, CS-1459]
+needs: [CS-50, CS-51, CS-1459]
 touches: [packages/next/src/ir/**, packages/next/materialx/**]
 ---
 

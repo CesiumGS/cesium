@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-13
-needs: [CS-105, CS-53, CS-55, CS-56, CS-61, CS-1459]
+needs: [CS-105, CS-53, CS-56, CS-61, CS-1459]
 ---
 
 The program forms of the reshaped functions. Needs CS-105 and Cesium IR's CS-53, CS-55, CS-56 and CS-61; closures are refused only once CS-61 lands.
