@@ -2,10 +2,14 @@
 id: CS-1474
 title: Merge CS-90, the horizon occluder's walk on the apply phase's slices
 kind: decision
-state: planned
+state: done
 created: 2026-11-27
 project: CS-12
 decider: owner
+answer: "A. A. Merge it: It joins the next batch, and its Minors go to a follow-up."
+answered_at: 2026-11-28T05:19:27.175Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

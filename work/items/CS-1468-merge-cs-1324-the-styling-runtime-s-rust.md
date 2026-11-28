@@ -2,10 +2,14 @@
 id: CS-1468
 title: Merge CS-1324, the styling runtime's Rust workspace and its WebAssembly package, loaded as job types
 kind: decision
-state: planned
+state: done
 created: 2026-11-27
 project: CS-190
 decider: owner
+answer: "A. A. Merge it: It joins the next batch and merges with merge-item.sh once the batch's full suite passes; the next push runs CI's new runtime job."
+answered_at: 2026-11-28T05:17:54.522Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
