@@ -1,0 +1,17 @@
+---
+id: CS-1491
+title: sourceSeam T1's heap check runs under the stress lane
+kind: work
+state: planned
+created: 2026-11-28
+project: CS-199
+needs: [CS-1478]
+---
+
+> **Planned** from CS-1478's report (a deterministic suite), relayed by orch-11 on 2026-11-28, under CS-1477 (the owner: testing in tiers).
+
+`sourceSeam` T1 checks the heap, which can vary under load.
+
+## Done when
+
+- T1's heap check runs under the stress lane and passes there, or is restated as a bound that holds under load.
