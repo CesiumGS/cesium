@@ -2,10 +2,14 @@
 id: CS-1483
 title: Merge CS-1442, a pick on many primitives with large feature tables resolves, and every pick settles
 kind: decision
-state: planned
+state: done
 created: 2026-11-27
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It joins the next batch and merges with merge-item.sh once the batch's full suite passes; its Minors go to a follow-up."
+answered_at: 2026-11-28T15:39:35.375Z
+answered_via: main-session
+answered_by: owner
 ---
 
 ## Question
