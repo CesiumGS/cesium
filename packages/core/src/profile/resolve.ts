@@ -222,8 +222,14 @@ export function resolve(
       const rule =
         because.find((b) => b.layer === "support" && !b.rule.includes(".rank."))
           ?.rule ?? `${name}.offered`;
+      // A step held back only by rules that give its documented fallback
+      // (`SupportRule.documented`) is unsupported here, not unmet.
+      const held =
+        pinnedIndex < 0 ? [] : unmetSupport(name, asked as Step, facts, data);
+      const documented =
+        held.length > 0 && held.every((r) => r.documented === true);
       notices.push({
-        kind: "unmet",
+        kind: documented ? "unsupported" : "unmet",
         feature: name,
         asked: label(asked),
         given: label(given),

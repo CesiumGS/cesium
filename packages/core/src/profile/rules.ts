@@ -60,6 +60,9 @@ const WEBGPU_RULES = [
     },
     reason:
       "32-bit moments need float32-blendable (WebGPU) or EXT_float_blend (WebGL 2); without it the moments are 16-bit (bias 6 × 10⁻⁴ instead of 5 × 10⁻⁶)",
+    // A view's moments are the best moments the device has: 16-bit moments
+    // are moments32's documented fallback, so the notice is `unsupported`.
+    documented: true,
     provenance:
       "docs/superpowers/plans/2026-11-13-webgl2-renderer.md, section 1, features table (`moments32` with `EXT_float_blend`)",
   },

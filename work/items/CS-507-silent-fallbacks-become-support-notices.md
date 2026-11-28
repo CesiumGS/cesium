@@ -2,10 +2,11 @@
 id: CS-507
 title: Silent fallbacks become support notices
 kind: work
-state: planned
+state: done
 created: 2026-11-15
 project: CS-8
 needs: [CS-23]
+claimed_by: orch-11-CS-507
 ---
 
 Each fallback that is silent today raises a support notice, as the engine-profiles plan's section 4 table lists. Split from CS-23 on 2026-11-15, so the milestone's clause about notices has an item of its own.

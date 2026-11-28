@@ -94,6 +94,14 @@ export interface SupportRule extends RuleBase {
   readonly kind: "requires";
   readonly step: Step;
   readonly needs: Predicate;
+  /**
+   * What is given in this step's place is the feature's documented fallback
+   * for it (the same method, less precise), not a lower choice: a pinned
+   * step this rule holds back raises `unsupported`, not `unmet`
+   * (docs/superpowers/plans/2026-11-13-engine-profiles.md, section 4:
+   * moments32 to moments16).
+   */
+  readonly documented?: true;
   /** Where the requirement comes from (a plan section, a spec), where it isn't plain from the reason. */
   readonly provenance?: string;
 }

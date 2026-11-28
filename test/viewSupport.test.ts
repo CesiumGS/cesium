@@ -294,7 +294,7 @@ describe("after device loss", () => {
 });
 
 describe("notices, warnings and strict", () => {
-  it("warns once for a pinned step the device can't run, and records it", async () => {
+  it("warns once for moments the device can't run in 32 bits, and records it", async () => {
     const { engine } = track(await engineOn("no-float32-blendable"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const view = addView(engine);
@@ -304,11 +304,11 @@ describe("notices, warnings and strict", () => {
     });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toMatch(
-      /translucency unmet.*float32-blendable/,
+      /translucency unsupported.*float32-blendable/,
     );
     const [notice] = supportNotices(engine);
     expect(notice?.notice).toMatchObject({
-      kind: "unmet",
+      kind: "unsupported",
       feature: "translucency",
       asked: "moments32",
       given: "moments16",
@@ -335,12 +335,12 @@ describe("notices, warnings and strict", () => {
     expect(supportNotices(engine)).toHaveLength(1);
   });
 
-  it("throws under strict for a pinned step that can't run", async () => {
+  it("throws under strict for moments the device can't run in 32 bits", async () => {
     const { engine } = track(
       await engineOn("no-float32-blendable", { strict: true }),
     );
     expect(() => addView(engine)).toThrow(
-      /strict: translucency unmet: asked moments32, given moments16/,
+      /strict: translucency unsupported: asked moments32, given moments16/,
     );
     // The view wasn't added; the notice is recorded.
     expect(engine.views).toHaveLength(0);
@@ -350,7 +350,9 @@ describe("notices, warnings and strict", () => {
     const view = addView(engine, 100, 100, { translucencyMethod: "exact" });
     expect(engine.views).toEqual([view]);
     view.translucencyMethod = "moments";
-    expect(() => engine.renderFrame()).toThrow(/strict: translucency unmet/);
+    expect(() => engine.renderFrame()).toThrow(
+      /strict: translucency unsupported/,
+    );
   });
 
   it("doesn't throw under strict for a step taken for cost", async () => {

@@ -571,10 +571,11 @@ export function Architecture() {
             and after device loss. Glare's automatic tier comes from the
             resolver. Notices go to the engine's errors as kind <C>"support"</C>
             ; those that matter warn once, and <C>strict</C> makes them throw.
-            The inspector has a Profile section that shows the device's facts,
-            the paths chosen and each feature as asked, given and why. Notices
-            that only record a step taken for cost appear there as notes, and
-            the ones that warn appear as warnings.{" "}
+            The fallbacks that used to be silent are notices now, hard limits
+            included (the table below). The inspector has a Profile section that
+            shows the device's facts, the paths chosen and each feature as
+            asked, given and why. Notices that only record a step taken for cost
+            appear there as notes, and the ones that warn appear as warnings.{" "}
             <C>Engine.create({"{ emulate }"})</C> runs a named synthetic device
             (<C>intel-uhd-4k</C>, <C>swiftshader</C>) on the real one by hiding
             what that device lacks, so an app sees its look on weaker hardware;
@@ -584,9 +585,86 @@ export function Architecture() {
             next.
           </li>
         </ul>
+        <p>
+          Each support notice the engine raises today. A notice that warns does
+          so once in the console for each view (or for the engine), feature,
+          kind and step given, unless the host turns warnings off; under{" "}
+          <C>strict</C> it throws instead. Every notice is recorded in{" "}
+          <C>engine.errors</C> either way, and one that holds for many ticks
+          counts once until it lets go.
+        </p>
+        <DataTable
+          label="Support notices"
+          columns={[
+            { head: "When", cell: (r) => r.when },
+            { head: "Notice", cell: (r) => <C>{r.kind}</C> },
+            { head: "Console and strict", cell: (r) => r.loud },
+            { head: "Effect on accuracy", cell: (r) => r.accuracy },
+          ]}
+          rows={[
+            {
+              when: "Glare left to the engine is stepped down for cost (an Intel GPU, a large view, a software adapter)",
+              kind: "stepped",
+              loud: "Recorded only",
+              accuracy: "None: appearance",
+            },
+            {
+              when: "No float32-blendable: translucency's moments are 16-bit, not 32-bit",
+              kind: "unsupported",
+              loud: "Warns once; throws",
+              accuracy:
+                "None stated: appearance (moment bias about 6 × 10⁻⁴ instead of 5 × 10⁻⁶)",
+            },
+            {
+              when: "Any other step the app pinned that the device can't run",
+              kind: "unmet",
+              loud: "Warns once; throws",
+              accuracy: "As the feature's class says",
+            },
+            {
+              when: "Ambient occlusion in a view above 4096 × 4096 pixels",
+              kind: "limited",
+              loud: "Warns once; throws",
+              accuracy: "None: appearance",
+            },
+            {
+              when: "A world asks for more draws, transforms, materials or instances than one storage binding holds",
+              kind: "limited",
+              loud: "Warns once; throws, and no world is made",
+              accuracy: "None: content past the capacity isn't added",
+            },
+            {
+              when: "A world's imagery needs more slices than one texture array holds on the device",
+              kind: "limited",
+              loud: "Warns once; throws",
+              accuracy:
+                "Imagery resolution: tiles short of slices draw coarser imagery",
+            },
+            {
+              when: "Growing a world's imagery slices runs out of GPU memory",
+              kind: "limited",
+              loud: "Warns once; throws",
+              accuracy: "Imagery resolution, as above",
+            },
+            {
+              when: "A tileset over its cache budget raises its screen-space error",
+              kind: "limited",
+              loud: "Warns once; throws",
+              accuracy:
+                "Tiles refine less than asked, by the ratio of the raised error to the asked one",
+            },
+            {
+              when: "Off-screen shadow casters load coarser to fit a tileset's budget",
+              kind: "limited",
+              loud: "Warns once; throws",
+              accuracy:
+                "Shadows from off-screen content come from coarser tiles",
+            },
+          ]}
+        />
         <Written
-          from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts and packages/core/src/profile"
-          on="2026-11-24"
+          from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts and packages/core/src/profile; the support notices from packages/core/src/profile/rules.ts, packages/core/src/profile/limits.ts and packages/core/src/scene/engineLimits.ts"
+          on="2026-11-25"
         />
       </Section>
 

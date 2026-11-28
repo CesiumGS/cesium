@@ -398,7 +398,7 @@ describe("the first rules describe today's behavior", () => {
     expect(pinned.notices.filter((n) => n.feature === "glare")).toEqual([]);
   });
 
-  it("translucency's moments drop to 16 bits without float32-blendable", () => {
+  it("translucency's moments drop to 16 bits without float32-blendable, unsupported", () => {
     const context = { pixels: 1e6, altitudeKm: 1 };
     for (const name of GPU_NAMES) {
       const facts = personas[name];
@@ -414,8 +414,10 @@ describe("the first rules describe today's behavior", () => {
       expect(effective.features["translucency"]!.given).toBe(
         blendable ? "moments32" : "moments16",
       );
+      // 16-bit moments are 32-bit moments' documented fallback (the plan's
+      // section 4 table), so a pinned moments32 is unsupported, not unmet.
       expect(effective.notices.map((n) => n.kind)).toEqual(
-        blendable ? [] : ["unmet"],
+        blendable ? [] : ["unsupported"],
       );
     }
     // Asked for the best, the exact lists need nothing.
@@ -463,6 +465,26 @@ describe("the first rules describe today's behavior", () => {
     expect(best(499)).toBe("march");
     expect(best(500)).toBe("screen");
     expect(best(5000)).toBe("screen");
+  });
+
+  it("a pinned step held back by a rule that isn't a documented fallback is unmet", () => {
+    // WebGL 2 has no exact lists: it gives moments, a lower choice.
+    const effective = resolve({
+      facts: webgl2Personas["webgl2-chrome"],
+      look: { translucency: "exact" },
+      fidelity: "auto",
+      context: { pixels: 1e6, altitudeKm: 1 },
+    });
+    expect(effective.features["translucency"]!.given).not.toBe("exact");
+    expect(
+      effective.notices.filter((n) => n.feature === "translucency"),
+    ).toEqual([
+      expect.objectContaining({
+        kind: "unmet",
+        feature: "translucency",
+        rule: "translucency.webgl2.exact",
+      }),
+    ]);
   });
 
   it("a pinned aerial step that isn't offered at this altitude is unmet", () => {

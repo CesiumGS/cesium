@@ -16,6 +16,7 @@ import { createBox } from "./meshes.ts";
 import { View, type ViewOptions } from "./View.ts";
 import { SupportNotices, noticeMessage } from "../profile/notices.ts";
 import { ViewProfile } from "../profile/viewProfile.ts";
+import { reportLimits, reportWorldCapacities } from "./engineLimits.ts";
 import { PostStage, PostStageError } from "./postStage.ts";
 import {
   CanvasTarget,
@@ -1570,6 +1571,16 @@ export class Engine {
           }),
       options,
     );
+    // A capacity asked for that this device can't hold is a limit notice;
+    // under `strict` it throws, and there is no world.
+    if (!this.warming) {
+      try {
+        reportWorldCapacities(this.notices, world, options);
+      } catch (error) {
+        world.destroy();
+        throw error;
+      }
+    }
     // Content IDs and this world's item keys take one ordinal rule (CS-847).
     world.identities.reserved = (key) =>
       this.sources_?.reservesItemKey(key, world) ?? false;
@@ -2229,6 +2240,7 @@ export class Engine {
 
   private tick(): void {
     this.checkLooks();
+    this.checkLimits();
     this.advanceSkyUpload();
     if (this.renderMode === "continuous") {
       this.renderFrame();
@@ -2338,6 +2350,17 @@ export class Engine {
     for (let i = 0; i < views.length; i++) {
       const view = views[i]!;
       view.profile?.resolver.check(view, view.profileContext(), this.notices);
+    }
+  }
+
+  /**
+   * Reports the hard limits that started binding since the last tick (a
+   * tileset's raised screen-space error or caster scale, a world's imagery
+   * slices; scene/engineLimits.ts). Under `strict` one throws.
+   */
+  private checkLimits(): void {
+    if (!this.warming) {
+      reportLimits(this.notices, this.tilesets, this.worlds);
     }
   }
 
@@ -2470,6 +2493,7 @@ export class Engine {
   renderFrame(): void {
     if (!this.ticking) {
       this.checkLooks();
+      this.checkLimits();
       this.cameras.update();
       // Outside the loop nothing slices the fits: finish them, so a capture
       // shows every draw curvilinear.

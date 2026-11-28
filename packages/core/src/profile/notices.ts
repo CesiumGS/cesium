@@ -2,6 +2,7 @@
 // docs/superpowers/plans/2026-11-13-engine-profiles.md, section 4, in one place.
 // Every notice is recorded on the engine's errors as kind "support"; some warn
 // once in the console; under `strict` those throw instead.
+import type { LimitNotice } from "./limits.ts";
 import type { EffectiveFeature, Notice } from "./types.ts";
 
 /** What a notice does beyond its record. */
@@ -57,6 +58,12 @@ export interface NoticeSink {
   ): unknown;
 }
 
+/** A limit has no look behind it: `limited` warns and throws whatever the importance. */
+const NO_LOOK: Pick<EffectiveFeature, "importance" | "because"> = {
+  importance: "essential",
+  because: [],
+};
+
 /** The engine's notices: its errors, `strict`, `warnings`, and what already warned. */
 export class SupportNotices {
   private readonly warned = new Set<string>();
@@ -93,5 +100,13 @@ export class SupportNotices {
       console.warn(`[cesium/next] support: ${message}`);
     }
     this.warned.add(key);
+  }
+
+  /**
+   * Records a hard limit that isn't part of a view's look (src/profile/limits.ts):
+   * it warns once per scope and notice, and under `strict` throws instead.
+   */
+  limit(notice: LimitNotice, scope = "engine"): void {
+    this.report(notice, NO_LOOK, scope);
   }
 }

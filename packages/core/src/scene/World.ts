@@ -248,6 +248,11 @@ export class World {
   readonly maxTransforms: number;
   readonly maxInstances: number;
   readonly maxMaterials: number;
+  /**
+   * @internal The limit notices in force for this world's imagery, as
+   * `SlicePool.limits` bits, so the engine reports each as it starts.
+   */
+  limitNotices = 0;
   /** Geometry, in slabs of one storage binding each (scene/Slabs.ts). */
   readonly slabs: Slabs;
   /**

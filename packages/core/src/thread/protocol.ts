@@ -1298,7 +1298,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         encodeTranslucent featureIdOf findBodyAnchor forEachLight
         heightBundle identities identity instanceBuffer itemBuffer
         itemIdentity itemOfDraw itemRemoved
-        markDirty markGpuInstances materialBuffer materialWithFlags mirror
+        limitNotices markDirty markGpuInstances materialBuffer materialWithFlags mirror
         occluders occlusionLayout pickBundle pickSource placementBuffer
         placementOf positionRefusal prepareFrame prepassBundle raster
         readPatchStats ready recordBuffer releasePlacementParameter

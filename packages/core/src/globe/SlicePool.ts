@@ -29,6 +29,11 @@ export const SLICE_GROWTH_TIMEOUT = 120;
  */
 export const SLICE_GROWTH_RETRY_AFTER = 600;
 
+/** `SlicePool.limits`: this frame's need is past the ceiling. */
+export const SLICE_LIMIT_CEILING = 1;
+/** `SlicePool.limits`: growth stopped below the ceiling (out of memory). */
+export const SLICE_LIMIT_GROWTH = 2;
+
 /** A layer using the pool (GlobeImagery). */
 export interface SliceUser {
   /** Its slices, most recently used first. */
@@ -153,6 +158,27 @@ export class SlicePool {
       ceiling: pool.ceiling,
       ...(pool.warning ? { warning: pool.warning } : {}),
     };
+  }
+
+  /**
+   * The limits binding a world's pool now, as bits, for its support
+   * notices (`Engine`): `SLICE_LIMIT_CEILING` while this frame's tiles need
+   * more slices than the ceiling, `SLICE_LIMIT_GROWTH` while growth is
+   * stopped below it. 0 without imagery. Read each tick: no allocation.
+   */
+  static limits(world: SliceWorld): number {
+    const pool = SlicePool.pools.get(world);
+    if (!pool || pool.destroyed) {
+      return 0;
+    }
+    let needed = 0;
+    for (const user of pool.users.keys()) {
+      needed += user.needed;
+    }
+    return (
+      (needed > pool.ceiling ? SLICE_LIMIT_CEILING : 0) |
+      (pool.warning !== undefined ? SLICE_LIMIT_GROWTH : 0)
+    );
   }
 
   texture: SliceArray;

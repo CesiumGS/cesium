@@ -40,6 +40,11 @@ export class TilesetState {
    */
   readonly selectedThresholds: (SelectionThresholds | undefined)[] = [];
   options!: TilesetOptions;
+  /**
+   * The limit notices in force for this tileset (`TILESET_LIMIT_*` bits in
+   * scene/Engine.ts), so the engine reports each as it starts.
+   */
+  limitNotices = 0;
   /** How its content is turned upright (`asset.gltfUpAxis`). */
   contentAxes!: ModelResourceOptions["axes"];
   collision = false;
