@@ -13,6 +13,8 @@ import type { CameraRecord } from "../scene/Camera.ts";
 import type { StableId } from "../scene/identity.ts";
 import type { Credential, FetchProvider } from "../io/fetchProvider.ts";
 import type { Job } from "../io/Jobs.ts";
+import type { GltfAsset } from "../io/gltfTypes.ts";
+import type { TextureTranscodePath } from "../profile/paths.ts";
 import type { DrawSink } from "../streaming/DrawSink.ts";
 import type {
   ChangeSet,
@@ -373,6 +375,12 @@ export interface SourceHost {
   /** The scene time of its content's world, and wall time apart (CS-960 A). */
   readonly clock: SourceClock;
   /**
+   * What KTX2 and Basis textures transcode to on this engine's device: a
+   * block format it samples, else RGBA8 (CS-556). A decoder that transcodes
+   * takes it in its job's payload, since a worker can't ask the device.
+   */
+  readonly textureTarget: TextureTranscodePath;
+  /**
    * A push: content changed. Copied in once, here, through the trust
    * boundary (CS-1188): a known kind malformed in any way (a field of the
    * wrong type or one it doesn't know, a getter, arrays that don't agree in
@@ -669,12 +677,52 @@ export type PointSink = RowSink<PointBatch>;
 export type CustomSink = RowSink<CustomRows>;
 
 /**
+ * A decoded glTF asset (CS-556): the engine uploads its meshes, materials
+ * and textures once, and places it with its content's draws, once per item,
+ * as a source's own draws are. Each draw is named by the batch's key and
+ * its glTF node and primitive (`<key>/n3/p0`), so its stable IDs, and those
+ * of its `EXT_mesh_features` features, hold across reloads (CS-815).
+ *
+ * Engine-only: only the engine's own kinds (registered by a reserved
+ * `cesium:` URL) get a working sink, and it takes only an asset their own
+ * decode job made, once. The trust boundary (CS-1188) copies the batch's
+ * key, matrix and options in at `put`; the asset passes by reference, and
+ * its arrays and decoded images become the engine's: its images close once
+ * uploaded. The budget counts the upload's measured bytes, which the engine
+ * settles for the batch's key. A put places the new model before the old one goes,
+ * so both are held for that moment.
+ * @experimental
+ */
+export interface ModelBatch {
+  readonly key: ContentKey;
+  readonly asset: GltfAsset;
+  /**
+   * Its matrix under its anchor, column-major 4×4 (Earth-fixed under the
+   * Earth's, the default). Default: the identity.
+   */
+  readonly matrix?: readonly number[] | Float64Array;
+  /** Its axis convention (`ModelResourceOptions.axes`). Default "gltf": y-up. */
+  readonly axes?: "gltf" | "3d-tiles" | "3d-tiles-x-up" | "none";
+  /** How its color textures decode (`ModelResourceOptions.colorTransfer`). Default "srgb". */
+  readonly colorTransfer?: "srgb" | "gamma2.2";
+}
+
+/**
+ * Decoded glTF assets by content key: `put` replaces what the key held, and
+ * the GPU memory of what it replaced or `remove` removed is freed.
+ * @experimental
+ */
+export type ModelSink = RowSink<ModelBatch>;
+
+/**
  * Where a source's output goes.
  * @experimental
  */
 export interface ContentSinks {
   /** Meshes, transforms, draws, materials and clips: `DrawSink` as it is. */
   readonly draws: DrawSink;
+  /** Decoded glTF assets, uploaded and placed by the engine (`ModelBatch`). */
+  readonly models: ModelSink;
   /** Images with their footprints (`RasterImage`). */
   readonly images: RasterSink;
   readonly features: FeatureSink;

@@ -478,6 +478,7 @@ export const OUTSIDE_THE_CHAIN: Readonly<Record<string, string>> = {
   geometry: "geometry values and builders content is made of",
   georeference:
     "placing content on a body by its coordinates: content, below the scene core",
+  gltf: "the engine's own content-source kind for one glTF or GLB file and its decoder: content, with the other kinds under the scene core, and bounded as a source module by the seams test (CS-556)",
   globe: "the globe's surface and its terrain content",
   io: "loading and decoding files",
   ir: "the shader and transform intermediate representation",

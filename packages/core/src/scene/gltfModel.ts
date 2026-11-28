@@ -51,6 +51,7 @@ import type {
   TaxonomyDeclaration,
 } from "./identity.ts";
 import { checkItemIdentity, itemIdentity } from "./SceneItem.ts";
+import type { ModelDrawSink } from "../source/models.ts";
 
 /**
  * How a model is uploaded (`engine.loadModel`, `engine.uploadModel`): what
@@ -807,6 +808,148 @@ export function placeModel(
     }
     throw error;
   }
+}
+
+/** A model placed through a content's draw sink (`placeModelThrough`). */
+export interface SinkPlacement {
+  /** Its draws, in the asset's draw order. */
+  readonly draws: readonly DrawHandle[];
+  /** Removes its draws and transforms; the model is freed once released and unplaced. */
+  remove(): void;
+}
+
+/**
+ * @internal Places `model` through a content's draw sink (CS-556): a root
+ * transform with `matrix` under `anchor`, a transform per node below it and
+ * a draw per node primitive. Each draw is named `<key>/<node and primitive>`
+ * (`DrawOptions.id`) and carries no identity of its own: its content gives
+ * it its feature and instance IDs, keyed by its primitive's identity set
+ * and carrying every feature-ID set it has (`drawSets`, as `placeModel`'s
+ * `drawIdentity` keys them), and places it once per item. For one
+ * glTF file: a composite's parts and i3dm's instances are tile content's,
+ * and are refused; `EXT_mesh_gpu_instancing` draws its instances. Its
+ * lights aren't placed yet. Counts as one placement of `model` until
+ * removed; transactional, as `placeModel`.
+ */
+export function placeModelThrough(
+  model: ModelResource,
+  target: ModelDrawSink,
+  options: {
+    readonly key: string;
+    readonly matrix: ArrayLike<number>;
+    readonly anchor?: TransformHandle;
+  },
+): SinkPlacement {
+  if (model.released) {
+    throw new Error(
+      "placeModelThrough: the model was released: it can't be placed.",
+    );
+  }
+  const { upload, template: asset } = model;
+  const sink = target.sink;
+  if (asset.parts.length > 1 || asset.parts[0]?.instances) {
+    throw new Error(
+      "placeModelThrough: a composite's parts and i3dm's instances are tile content's, not a glTF file's.",
+    );
+  }
+  const draws: DrawHandle[] = [];
+  const transforms: TransformHandle[] = [];
+  let placed = false;
+  const remove = () => {
+    for (const draw of draws) {
+      sink.removeDraw(draw);
+    }
+    // Nodes first, then the root they hang under.
+    for (let i = transforms.length - 1; i >= 0; i--) {
+      sink.removeTransform(transforms[i]!);
+    }
+    draws.length = 0;
+    transforms.length = 0;
+    if (placed) {
+      placed = false;
+      model.unplaced();
+    }
+  };
+  try {
+    const root = sink.addTransform(options.matrix, options.anchor);
+    transforms.push(root);
+    model.placed();
+    placed = true;
+    const part = asset.parts[0];
+    const correction = m4.mat4();
+    if (part?.rtcCenter) {
+      correction[12] = part.rtcCenter[0];
+      correction[13] = part.rtcCenter[1];
+      correction[14] = part.rtcCenter[2];
+    }
+    if (model.axes !== "none") {
+      m4.multiply(
+        correction,
+        correction,
+        model.axes === "3d-tiles"
+          ? Y_UP_TO_Z_UP
+          : model.axes === "3d-tiles-x-up"
+            ? X_UP_TO_Z_UP
+            : AXIS_CORRECTION,
+      );
+    }
+    const rootMatrix = m4.mat4();
+    rootMatrix.set(Array.from(options.matrix).slice(0, 16));
+    const nodes = new Map<Float64Array, TransformHandle>();
+    for (let d = 0; d < asset.draws.length; d++) {
+      const draw = asset.draws[d]!;
+      const local = m4.multiply(m4.mat4(), correction, draw.matrix);
+      let node = nodes.get(draw.matrix);
+      if (!node) {
+        node = sink.addTransform(local, root);
+        transforms.push(node);
+        nodes.set(draw.matrix, node);
+      }
+      const material =
+        upload.drawMaterials[
+          draw.material >= 0 ? draw.material : upload.drawMaterials.length - 1
+        ]!;
+      // A mirroring transform flips the winding; draw those without
+      // culling. An anchor is rigid, so the root and node decide it.
+      const mirrored =
+        determinant3(m4.multiply(m4.mat4(), rootMatrix, local)) < 0;
+      const sets = asset.drawSets[d] ?? { set: -1 };
+      draws.push(
+        target.addDraw(
+          {
+            id: `${options.key}/${draw.path ?? `d${d}`}`,
+            mesh: upload.meshes[draw.mesh]!,
+            transform: node,
+            material: material.index,
+            textureSet:
+              upload.propertySets.get(`${draw.material}|${draw.mesh}`) ??
+              material.textureSet,
+            doubleSided: material.doubleSided || mirrored,
+            ...(model.name !== undefined ? { name: model.name } : {}),
+            ...(asset.drawTables[d] ? { features: asset.drawTables[d] } : {}),
+            ...(draw.instances
+              ? {
+                  instances: {
+                    matrices: draw.instances,
+                    ...(draw.instanceFeatureIds
+                      ? { featureIds: draw.instanceFeatureIds }
+                      : {}),
+                  },
+                }
+              : {}),
+          },
+          {
+            set: sets.set,
+            ...(sets.sets ? { sets: sets.sets } : {}),
+          },
+        ),
+      );
+    }
+  } catch (error) {
+    remove();
+    throw error;
+  }
+  return { draws, remove };
 }
 
 /**

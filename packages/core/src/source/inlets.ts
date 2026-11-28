@@ -13,6 +13,7 @@ import {
   type Schema,
 } from "../boundary/schema.ts";
 import { DEFAULT_OPS } from "./editing.ts";
+import { isDecoded } from "./models.ts";
 
 /** Most rows one batch holds: its feature IDs are allocated by its count. */
 export const MAX_ROWS = 1 << 22;
@@ -234,6 +235,25 @@ export const WANT: Schema = s.record({
   origin: s.string({ nonEmpty: true }),
 });
 
+/**
+ * `ModelBatch` (CS-556): its key, matrix and options copied. Its asset is
+ * kept by reference, as a brand: one the engine's own kind's decode job
+ * made (`markDecoded`), whose size the parser's budget bounded, so no
+ * schema of `GltfAsset`'s (with its images, which no copy can clone) reads it.
+ */
+export const MODEL_BATCH: Schema = s.record(
+  {
+    key: s.string({ nonEmpty: true }),
+    asset: s.brand("an asset the engine's decoder made", isDecoded),
+  },
+  {
+    // A matrix's length of 16 is checked on the copy (`ContentModels.put`).
+    matrix: s.oneOf(float64s(16), s.array(FINITE, 16)),
+    axes: s.string({ values: ["gltf", "3d-tiles", "3d-tiles-x-up", "none"] }),
+    colorTransfer: s.string({ values: ["srgb", "gamma2.2"] }),
+  },
+);
+
 /** `SourceJobSpec`: its payload copied, buffers included; its callbacks are code. */
 export const JOB_SPEC: Schema = s.record(
   { type: s.string() },
@@ -307,6 +327,12 @@ export const INLETS = {
     name: "CustomSink.put",
     parameters: [
       { name: "batch", schema: CUSTOM_ROWS, bytes: MAX_BATCH_BYTES },
+    ],
+  },
+  modelsPut: {
+    name: "ModelSink.put",
+    parameters: [
+      { name: "batch", schema: MODEL_BATCH, bytes: MAX_BATCH_BYTES },
     ],
   },
   imagesPut: {

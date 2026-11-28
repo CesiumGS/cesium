@@ -1399,6 +1399,8 @@ export const API_ROWS: readonly ApiRow[] = [
       "FeatureBatch",
       "PointSink",
       "PointBatch",
+      "ModelSink",
+      "ModelBatch",
       "CustomSink",
       "CustomRows",
       "PropertyColumn",
@@ -1407,7 +1409,7 @@ export const API_ROWS: readonly ApiRow[] = [
       "SampleBatch",
     ],
     status: "new",
-    note: "One interface for every kind of content, experimental: a kind is registered by module URL (`engine.sources.registerKind`), `engine.open(ref)` resolves a reference and opens its source, and `world.add(content)` places it. A source writes through sinks as plain data and pushes its changes; 3D Tiles, the globe and glTF still load as before until they move behind it.",
+    note: "One interface for every kind of content, experimental: a kind is registered by module URL (`engine.sources.registerKind`), `engine.open(ref)` resolves a reference and opens its source, and `world.add(content)` places it. A source writes through sinks as plain data and pushes its changes. glTF and GLB files are the first format behind it: they open as content, and their decoded models go to the engine's own model sink, which only the engine's kinds can use. 3D Tiles and the globe still load as before until they move behind it.",
     source: "The design note docs/design/content-source-seam.md",
   },
   {

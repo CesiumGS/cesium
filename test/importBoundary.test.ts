@@ -828,6 +828,9 @@ function tierOf(file: string): CoreTier | undefined {
   if (
     file.startsWith("src/streaming/") ||
     file.startsWith("src/source/") ||
+    // The engine's own source kinds (CS-556's glTF files), until CS-977
+    // moves them to their packages.
+    file.startsWith("src/gltf/") ||
     file.startsWith("src/globe/") ||
     file.startsWith("src/tiles/") ||
     (file.startsWith("src/io/") && layerOf(file) === "core")

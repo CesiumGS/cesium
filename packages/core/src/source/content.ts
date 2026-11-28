@@ -40,6 +40,7 @@
 import {
   namespaceOf,
   type ContentName,
+  type FeatureIdSetInfo,
   type FeatureNamespace,
   type ItemIdentity,
   type StableKey,
@@ -160,10 +161,27 @@ interface SourceDraw {
   readonly options: DrawOptions;
   /** Its feature ID when it has no features (one ID for the whole draw, from `options.id`). */
   readonly id: FeatureId | undefined;
+  /**
+   * A model draw's feature-ID sets (CS-556): its identity set among them
+   * and every set its primitive has, as the parser read them. Absent for a
+   * source's own draw, whose features are set 0.
+   */
+  readonly sets: DrawSets | undefined;
   /** The last arguments of each of `DRAW_SETTERS` called on it, after the handle. */
   readonly calls: Map<PropertyKey, unknown[]>;
   /** Each item's draw of it, in the world. */
   readonly placed: Map<ContentItem, DrawHandle>;
+}
+
+/**
+ * A model draw's feature-ID sets (`SourceContent.addModelDraw`): which set
+ * names its features (-1: none), and every `EXT_mesh_features` set its
+ * primitive has.
+ * @internal
+ */
+export interface DrawSets {
+  readonly set: number;
+  readonly sets?: readonly FeatureIdSetInfo[];
 }
 
 /**
@@ -217,6 +235,11 @@ export class SourceContent {
   private destroyed_ = false;
   /** The draw sink its source writes: the world's, once placed. @internal */
   readonly drawSink: DrawSink;
+  /** Adds a draw of its source's, with a model draw's sets when given. */
+  private readonly addSourceDraw: (
+    options: DrawOptions,
+    sets?: DrawSets,
+  ) => DrawHandle;
   /** Called when it's destroyed. @internal */
   onDestroy: (() => void) | undefined;
 
@@ -235,7 +258,9 @@ export class SourceContent {
     this.label = label;
     this.#namespace = namespaceOf(name);
     this.rows = new ContentRows(this.#namespace);
-    this.drawSink = this.makeDrawSink();
+    const { sink, addDraw } = this.makeDrawSink();
+    this.drawSink = sink;
+    this.addSourceDraw = addDraw;
     this.edits.onChange((ids) => this.refreshDraws(ids));
   }
 
@@ -536,6 +561,16 @@ export class SourceContent {
     return this.edits.showsBase(id);
   }
 
+  /**
+   * @internal A model draw the engine's model sink places (CS-556): as
+   * `DrawSink.addDraw`, with the feature-ID sets its glTF primitive has, so
+   * its features' keys name the set the parser drew them from. Not on the
+   * draw sink a source sees: only the engine's placer passes sets.
+   */
+  addModelDraw(options: DrawOptions, sets: DrawSets): DrawHandle {
+    return this.addSourceDraw(options, sets);
+  }
+
   /** @internal Places it in `world` (`World.add`). */
   addItem(
     world: ContentWorld,
@@ -706,7 +741,8 @@ export class SourceContent {
       identity: {
         source: this.source,
         content: options.id!,
-        set: options.features ? 0 : -1,
+        set: draw.sets?.set ?? (options.features ? 0 : -1),
+        ...(draw.sets?.sets ? { sets: draw.sets.sets } : {}),
         scope: "tile",
         item: item.identity,
         namespace: this.#namespace,
@@ -742,7 +778,10 @@ export class SourceContent {
    * hides it. The handle its source holds is the content's own: the calls
    * `DrawSink` names on one draw reach each item's.
    */
-  private makeDrawSink(): DrawSink {
+  private makeDrawSink(): {
+    sink: DrawSink;
+    addDraw: (options: DrawOptions, sets?: DrawSets) => DrawHandle;
+  } {
     const world = (): ContentWorld => {
       if (!this.world_) {
         throw new Error(
@@ -751,7 +790,7 @@ export class SourceContent {
       }
       return this.world_;
     };
-    const addDraw = (options: DrawOptions): DrawHandle => {
+    const addDraw = (options: DrawOptions, sets?: DrawSets): DrawHandle => {
       this.checkOpen("DrawSink.addDraw");
       if (typeof options.id !== "string" || options.id.length === 0) {
         throw new TypeError(
@@ -775,6 +814,7 @@ export class SourceContent {
         handle,
         options: { ...options },
         id,
+        sets,
         calls: new Map(),
         placed: new Map(),
       };
@@ -826,10 +866,12 @@ export class SourceContent {
       }
       return draw;
     };
-    return new Proxy({} as DrawSink, {
+    // A source's own draws take no sets: its features are set 0.
+    const sourceAddDraw = (options: DrawOptions) => addDraw(options);
+    const sink = new Proxy({} as DrawSink, {
       get: (_target, property) => {
         if (property === "addDraw") {
-          return addDraw;
+          return sourceAddDraw;
         }
         if (property === "removeDraw") {
           return removeDraw;
@@ -871,6 +913,7 @@ export class SourceContent {
       },
       has: (_target, property) => property in world(),
     });
+    return { sink, addDraw };
   }
 }
 

@@ -1305,7 +1305,10 @@ export class Engine {
 
   /**
    * Fetches, decodes and uploads a glTF, GLB or b3dm into `world`: a
-   * `ModelResource` to place (`model.place`) and release when done. Its
+   * `ModelResource` to place (`model.place`) and release when done. It is
+   * shorthand: through the content-source seam, `engine.open({ url })`
+   * opens a glTF or GLB file as content (the `gltf` kind) and `world.add`
+   * places it, with its features' stable IDs (CS-556). Its
    * source data is released once uploaded unless `releaseSourceData` is
    * false. Placements hang under the Earth's anchor unless they name
    * another (`PlacementOptions.anchor`) or a parent.

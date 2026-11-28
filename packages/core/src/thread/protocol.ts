@@ -124,7 +124,7 @@ const TABLE: Record<string, EntryTable> = {
       DecoderContext DecoderRef DecoderResult FeatureBatch FeatureData
       FeatureId FeaturePatch FeatureRef FeatureSchema FeatureVersion
       GeometryData InstanceId InvalidateChange
-      KindRef ModuleRef OpenOptions Override PlainData PlainValue PointBatch
+      KindRef ModelBatch ModuleRef OpenOptions Override PlainData PlainValue PointBatch
       PropertyColumn RasterImage ResolvedAsset RowIdentity SampleBatch
       SourceCapabilities SourceChange SourceClock SourceExtent SourceGrant
       SourceJobSpec SourceTick SourceView Want WantClass WriteCapabilities
@@ -222,7 +222,7 @@ const TABLE: Record<string, EntryTable> = {
     engine: `
       Credential FetchProvider RequestProxy
       AssetResolver BudgetClient ContentItem ContentSinks ContentSource
-      ContentWorld CustomSink Decoder EditLayer FeatureSink PointSink
+      ContentWorld CustomSink Decoder EditLayer FeatureSink ModelSink PointSink
       RasterSink RowSink SourceContent SourceHost SourceJobs SourceKind
       SourceKinds SourceQueries SourceRuntime SourceWriter
       AccelerationStructures BrepCaps BudgetedSelection Camera CameraLayer
@@ -541,7 +541,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
     },
     ContentSinks: {
       callback: `
-        custom draws features images points
+        custom draws features images models points
       `,
     },
     ContentSource: {
@@ -614,7 +614,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         edits
       `,
       "cannot-cross": `
-        addItem asset attach baseFeature contentSource drawCount drawSink
+        addItem addModelDraw asset attach baseFeature contentSource drawCount drawSink
         hasBase label noteInvalidated onDestroy placedDraws refreshDraws
         resolveOps restoreInvalidated rows shown showsBase takeInvalidated
         viewMask
@@ -622,7 +622,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
     },
     SourceHost: {
       callback: `
-        budget changed clock fetch jobs sinks
+        budget changed clock fetch jobs sinks textureTarget
       `,
     },
     SourceJobs: {
@@ -647,6 +647,9 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
       `,
       query: `
         kind pick
+      `,
+      "cannot-cross": `
+        isEngineKind
       `,
     },
     SourceQueries: {

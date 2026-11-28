@@ -3,6 +3,8 @@ import { parseGltf } from "./gltfParse.ts";
 import { settleWorkerFetch, workerFetch } from "./workerFetch.ts";
 import { failedReply, requireOk } from "./fetchFailure.ts";
 import { BUILT_IN_JOB_TYPES, WorkerDecoders } from "./workerDecoders.ts";
+import decodeGltf from "../gltf/gltfDecoder.ts";
+import { GLTF_DECODER_MODULE } from "../gltf/modules.ts";
 import { answerWatchdog } from "./workerWatchdog.ts";
 import { ContentBudget, checkImage } from "./contentLimits.ts";
 import {
@@ -43,10 +45,15 @@ const controllers = new Map<number, AbortController>();
 
 /**
  * Decoders source kinds registered (`WorkerPool.loadDecoder`): their jobs'
- * requests go through the page's provider, as the built-in types' do.
+ * requests go through the page's provider, as the built-in types' do. The
+ * engine's own kinds' decoders (the `gltf` kind's, CS-556) are bundled
+ * here, under reserved URLs that are never fetched.
  */
 const decoders = new WorkerDecoders(
-  undefined,
+  (url) =>
+    url === GLTF_DECODER_MODULE
+      ? Promise.resolve({ default: decodeGltf })
+      : import(/* @vite-ignore */ url),
   (id, signal) => (url, init) =>
     workerFetch(url, {
       kind: "content",

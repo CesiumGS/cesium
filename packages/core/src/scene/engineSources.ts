@@ -10,11 +10,27 @@
  * lands; a test passes its own clock to `SourceRuntime`.
  */
 import { FetchProvider } from "../io/fetchProvider.ts";
+import {
+  GLTF_DECODER_MODULE,
+  GLTF_JOB,
+  GLTF_KIND,
+  GLTF_KIND_MODULE,
+} from "../gltf/modules.ts";
 import type { SourceContent } from "../source/content.ts";
 import { SourceRuntime } from "../source/runtime.ts";
 import type { SourceClock, SourceView } from "../source/types.ts";
 import type { Engine } from "./Engine.ts";
 import type { World } from "./World.ts";
+import { contentModelPlacer } from "./contentModels.ts";
+
+/**
+ * How the engine imports a kind's module: its own kinds' (the `gltf`
+ * kind, CS-556) from the bundle, by their reserved URLs; any other by URL.
+ */
+const loadKind = (href: string): Promise<unknown> =>
+  href === GLTF_KIND_MODULE
+    ? import("../gltf/gltfKind.ts")
+    : import(/* @vite-ignore */ href);
 
 /** The runtime for `engine` (`Engine.sources`). */
 export function engineSources(
@@ -31,8 +47,13 @@ export function engineSources(
       stepped: false,
     };
   };
-  return new SourceRuntime({
+  const runtime = new SourceRuntime({
     pool: engine.scene.workers,
+    load: loadKind,
+    // A glTF asset a source hands over is uploaded and placed as
+    // `Engine.uploadModel` uploads one (CS-556).
+    models: contentModelPlacer({ clamping: engine.clamping }),
+    textureTarget: () => engine.ctx.paths.textureTranscode,
     wake: () => engine.wake(),
     fetch: () => FetchProvider.default,
     clock,
@@ -70,4 +91,11 @@ export function engineSources(
       return out;
     },
   });
+  // The engine's own kind: one glTF or GLB file (CS-556). Its kind ID and
+  // its decoder's job type are both taken now, before an application can
+  // register a kind, so no other module claims either, whichever content
+  // opens first.
+  runtime.registerKind({ id: GLTF_KIND, module: GLTF_KIND_MODULE });
+  engine.scene.workers.loadDecoder(GLTF_JOB, GLTF_DECODER_MODULE);
+  return runtime;
 }

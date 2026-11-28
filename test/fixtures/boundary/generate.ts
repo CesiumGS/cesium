@@ -2,9 +2,29 @@
 // docs/design/trust-boundary.md), made from a schema by a seeded generator
 // (mulberry32), so every run sees the same cases and a new inlet's schema is
 // tried with no new test code. Nothing here imports the boundary's code: a
-// schema is read as data, and the model of a value is this file's own.
+// schema is read as data, and the model of a value is this file's own. The
+// model sink's `markDecoded` is imported only to make an asset its brand
+// takes (CS-556).
 import vm from "node:vm";
 import type { Schema } from "../../../packages/core/src/boundary/schema.ts";
+import { markDecoded } from "../../../packages/core/src/source/models.ts";
+
+/**
+ * Model assets this generator made for the model sink's brand (CS-556): kept
+ * by reference, as an `AbortSignal` is, so neither wrapped nor modeled.
+ */
+const madeAssets = new WeakSet<object>();
+
+/** A benign value of brand `name`: a signal, or an asset the engine's decoder would mark. */
+function brandValue(name: string): object {
+  if (name === "AbortSignal") {
+    return new AbortController().signal;
+  }
+  const asset = {};
+  markDecoded(asset);
+  madeAssets.add(asset);
+  return asset;
+}
 
 /** A seeded generator (mulberry32). */
 export function random(seed: number): () => number {
@@ -127,7 +147,7 @@ function make(
     case "function":
       return () => 0;
     case "brand":
-      return new AbortController().signal;
+      return brandValue(schema.name);
     case "array": {
       const out: unknown[] = [];
       nodes.push({
@@ -667,6 +687,9 @@ export function model(value: unknown): unknown {
   if (value instanceof AbortSignal) {
     return "[signal]";
   }
+  if (madeAssets.has(value)) {
+    return "[asset]";
+  }
   const type = Reflect.apply(TAG, value, []) as string | undefined;
   if (type !== undefined) {
     const n = Reflect.apply(LENGTH, value, []) as number;
@@ -732,7 +755,8 @@ export function wrap(
       typeof v !== "object" ||
       v === null ||
       v instanceof ArrayBuffer ||
-      v instanceof AbortSignal
+      v instanceof AbortSignal ||
+      madeAssets.has(v)
     ) {
       return v;
     }

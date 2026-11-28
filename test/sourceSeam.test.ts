@@ -68,6 +68,7 @@ import {
   SourceRuntime,
   type SourceRuntimeOptions,
 } from "../packages/core/src/source/runtime.ts";
+import { refusingModels } from "../packages/core/src/source/models.ts";
 import { ContentRows } from "../packages/core/src/source/sinks.ts";
 import type {
   SampleBatch as SampleBatchOf,
@@ -5160,7 +5161,7 @@ describe("the trust boundary at every inlet (CS-1188, docs/design/trust-boundary
     return out;
   }
 
-  it("every function a SourceHost hands its source is an inlet, but the two named exceptions", async () => {
+  it("every function a SourceHost hands its source is an inlet, but the named exceptions", async () => {
     const { rt } = runtime();
     const content = await rt.open({ url: "https://data.test/inlets.sample" });
     const found = hostFunctions(sourceOf(content).host);
@@ -5177,11 +5178,22 @@ describe("the trust boundary at every inlet (CS-1188, docs/design/trust-boundary
       "sinks.features.remove",
       "sinks.images.put",
       "sinks.images.remove",
+      "sinks.models.put",
+      "sinks.models.remove",
       "sinks.points.put",
       "sinks.points.remove",
     ]);
+    // An outside kind's model sink takes nothing and reads nothing: its put
+    // throws before it reads its argument, and its remove does nothing
+    // (CS-556). An engine kind's is an inlet (test/gltfSource.test.ts).
+    const refusing = new Set<unknown>([
+      refusingModels.put,
+      refusingModels.remove,
+    ]);
     expect(
-      found.filter(([, fn]) => !isInlet(fn)).map(([path]) => path),
+      found
+        .filter(([, fn]) => !isInlet(fn) && !refusing.has(fn))
+        .map(([path]) => path),
     ).toEqual([]);
   });
 

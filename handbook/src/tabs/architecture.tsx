@@ -91,7 +91,7 @@ const SEAMS = [
     fills:
       "What a format or service is, as a kind registered by module URL: what it loads, its decoders on the worker pool, what it writes",
     default:
-      "The seam and its host are built; 3D Tiles, the globe and glTF still load as before and move behind it next",
+      "The seam and its host are built, and glTF files load through it; 3D Tiles and the globe still load as before and move behind it next",
   },
   {
     seam: "Asset resolvers",
@@ -674,8 +674,8 @@ export function Architecture() {
           files, vector tiles, Esri services, USD, and sources an application or
           its host writes. Each is a module, so an app pays only for the sources
           it imports (the design note docs/design/content-source-seam.md). The
-          seam's core is built, as experimental API; no existing format has
-          moved behind it yet.
+          seam's core is built, as experimental API, and glTF files are the
+          first format behind it; 3D Tiles and the globe follow.
         </p>
         <ul>
           <li>
@@ -774,6 +774,24 @@ export function Architecture() {
             what changed.
           </li>
           <li>
+            A glTF or GLB file is the engine's own kind, <C>gltf</C>:{" "}
+            <C>
+              engine.open({"{"} url: "model.glb" {"}"})
+            </C>{" "}
+            opens it, with where it goes (a matrix, or a longitude and latitude
+            in degrees and a height in meters above the WGS 84 ellipsoid) as
+            plain options, and <C>world.add</C> places it. It decodes on the
+            worker pool with the parser 3D Tiles content uses, and hands the
+            decoded model to the engine's model sink, which uploads its meshes,
+            materials and textures once and draws it in every item. Its draws
+            are named by the file's nodes and primitives, so each feature its{" "}
+            <C>EXT_mesh_features</C> IDs mark has a stable ID that a pick
+            returns, the same when the file is opened again under its name.{" "}
+            <C>engine.loadModel</C> stays as shorthand for a model the app
+            places itself. Animations, its lights and references to other files
+            that load by view aren't loaded through it yet.
+          </li>
+          <li>
             For editing: write capabilities (every source is read-only for now),
             change sets with patch updates, per-operation versions and typed
             conflicts, each feature named by the source's own key with the
@@ -790,8 +808,8 @@ export function Architecture() {
           under a source module that imports them.
         </p>
         <Written
-          from="the design note docs/design/content-source-seam.md, the stable IDs in packages/core/src/scene/identity.ts, and the seam in packages/core/src/source/"
-          on="2026-11-23"
+          from="the design note docs/design/content-source-seam.md, the stable IDs in packages/core/src/scene/identity.ts, the seam in packages/core/src/source/, and the glTF kind in packages/core/src/gltf/"
+          on="2026-11-24"
         />
       </Section>
     </Page>

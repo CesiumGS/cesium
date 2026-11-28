@@ -15,6 +15,13 @@ import type {
 } from "./types.ts";
 
 /**
+ * The scheme of the engine's own modules' reserved URLs (`cesium:kinds/gltf`):
+ * never fetched, mapped by the engine to modules in its bundle. A kind
+ * registered by one is the engine's own (CS-556).
+ */
+export const RESERVED_SCHEME = "cesium:";
+
+/**
  * A kind's registration: its ID and the module that holds it.
  * @experimental
  */
@@ -61,6 +68,15 @@ export class SourceKinds {
       );
     }
     this.refs.set(ref.id, href);
+  }
+
+  /**
+   * Whether kind `id` is the engine's own: registered by a reserved URL
+   * (`RESERVED_SCHEME`), which only the engine's loader maps to a module.
+   * @internal
+   */
+  isEngineKind(id: string): boolean {
+    return this.refs.get(id)?.startsWith(RESERVED_SCHEME) ?? false;
   }
 
   /** The registered kinds' IDs, in the order registered. */

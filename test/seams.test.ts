@@ -957,8 +957,9 @@ describe("the ray seam", () => {
  * the umbrella, or a relative `index.ts`). A barrel's names can't be
  * checked through a namespace import, `export *` or a dynamic `import()`,
  * so those are refused from a source module. The source modules are the
- * seam's own directory and every source and loader package (CS-845's
- * `source-*` and `loader-*`), as they come. The line of each bypass is
+ * seam's own directory, the engine's own kinds (`src/gltf/`, CS-556), and
+ * every source and loader package (CS-845's `source-*` and `loader-*`), as
+ * they come. The line of each bypass is
  * named; add to the seam, don't go around it.
  */
 const SOURCE_REFUSED_NAMES = new Set(["World", "Engine", "RenderContext"]);
@@ -1091,6 +1092,8 @@ function sourceModuleFiles(): string[] {
   );
   return [
     ...files(join(src, "source"), /\.ts$/),
+    // The engine's own kinds, held to the same rule (CS-556).
+    ...files(join(src, "gltf"), /\.ts$/),
     ...adapters.flatMap((name) => {
       const dir = join(packagesDir, name, "src");
       return statSync(dir, { throwIfNoEntry: false })?.isDirectory()
@@ -1511,7 +1514,94 @@ export function inletBypasses(text: string, file = "runtime.ts"): string[] {
   return out;
 }
 
+/**
+ * The sinks a source gets, by property (CS-556's review): every member of
+ * the `sinks` literal in `SourceRuntime.host` but `draws` (CS-1189's) is an
+ * `inlet(...)` or `rowSinkInlets(...)` call, or a choice between them and
+ * `refusingModels`, the outside kinds' model sink, which reads nothing. A
+ * sink handed over by reference (`models: opened.models`) passes
+ * `inletBypasses`, since it writes no function, so this names it by line.
+ */
+export function sinkMemberBypasses(
+  text: string,
+  file = "runtime.ts",
+): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
+  let literal: ts.ObjectLiteralExpression | undefined;
+  const find = (n: ts.Node) => {
+    if (
+      ts.isVariableDeclaration(n) &&
+      ts.isIdentifier(n.name) &&
+      n.name.text === "sinks" &&
+      n.initializer &&
+      ts.isObjectLiteralExpression(n.initializer)
+    ) {
+      literal = n.initializer;
+    }
+    ts.forEachChild(n, find);
+  };
+  find(source);
+  if (!literal) {
+    return ["0: no sinks literal"];
+  }
+  const ok = (e: ts.Expression): boolean => {
+    if (ts.isParenthesizedExpression(e)) {
+      return ok(e.expression);
+    }
+    if (ts.isConditionalExpression(e)) {
+      return ok(e.whenTrue) && ok(e.whenFalse);
+    }
+    if (ts.isIdentifier(e)) {
+      return e.text === "refusingModels";
+    }
+    return (
+      ts.isCallExpression(e) &&
+      ts.isIdentifier(e.expression) &&
+      (e.expression.text === "inlet" || e.expression.text === "rowSinkInlets")
+    );
+  };
+  const out: string[] = [];
+  for (const member of literal.properties) {
+    const name = member.name?.getText(source);
+    if (name === "draws") {
+      continue;
+    }
+    if (!ts.isPropertyAssignment(member) || !ok(member.initializer)) {
+      const line = source.getLineAndCharacterOfPosition(
+        member.getStart(source),
+      ).line;
+      out.push(`${line + 1}: ${member.getText(source).split("\n")[0]!.trim()}`);
+    }
+  }
+  return out;
+}
+
 describe("the trust boundary's seam: what SourceRuntime.host hands a source (CS-1188)", () => {
+  it("every sink but draws is an inlet, or the outside kinds' refusing model sink", () => {
+    const text = readFileSync(join(src, "source", "runtime.ts"), "utf8");
+    expect(sinkMemberBypasses(text)).toEqual([]);
+  });
+
+  it("its sink detector names a sink handed over by reference, by line", () => {
+    const text = [
+      "const sinks = {",
+      "  draws: content.drawSink,",
+      "  models: opened.models,",
+      "  images: rowSinkInlets(P, rows.images),",
+      "  points: opened.models ? rowSinkInlets(P, x) : refusingModels,",
+      "  features: rows.features,",
+      "  custom: inlet(N, P, (f: string) => rowSinkInlets(P, rows.custom(f))),",
+      "  other: cond ? rowSinkInlets(P, x) : elsewhere,",
+      "};",
+    ].join("\n");
+    expect(sinkMemberBypasses(text)).toEqual([
+      "3: models: opened.models",
+      "6: features: rows.features",
+      "8: other: cond ? rowSinkInlets(P, x) : elsewhere",
+    ]);
+    expect(sinkMemberBypasses("const x = 1;")).toEqual(["0: no sinks literal"]);
+  });
+
   it("every function host() writes for a source is an inlet: none reads a source's value but through the boundary", () => {
     const text = readFileSync(join(src, "source", "runtime.ts"), "utf8");
     expect(text).toMatch(/private host\(/);

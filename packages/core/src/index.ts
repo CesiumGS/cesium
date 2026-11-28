@@ -514,6 +514,8 @@ export {
   type FeatureSink,
   type InstanceId,
   type InvalidateChange,
+  type ModelBatch,
+  type ModelSink,
   type ModuleRef,
   type PlainData,
   type PlainValue,

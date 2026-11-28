@@ -49,6 +49,7 @@
  *   and `jobs.submit` throw from then on; its pushes are dropped.
  */
 import type { FetchProvider } from "../io/fetchProvider.ts";
+import type { TextureTranscodePath } from "../profile/paths.ts";
 import { ContentName } from "../scene/identity.ts";
 import type { Job, Jobs, JobSpec } from "../io/Jobs.ts";
 import { inlet } from "../boundary/copyIn.ts";
@@ -65,6 +66,12 @@ import {
 import { BudgetArbiter, type BudgetOptions } from "./budget.ts";
 import { SourceContent } from "./content.ts";
 import { INLETS } from "./inlets.ts";
+import {
+  ContentModels,
+  markDecoded,
+  refusingModels,
+  type ModelPlacer,
+} from "./models.ts";
 import type { ChangeOp } from "./editing.ts";
 import {
   SourceKinds,
@@ -125,6 +132,16 @@ export interface SourceRuntimeOptions {
   readonly budget?: BudgetOptions;
   /** How a kind's module is imported (default: `import()`). */
   readonly load?: ModuleLoader;
+  /**
+   * How the model sink uploads and places a glTF asset (CS-556,
+   * scene/contentModels.ts). Absent, `ContentSinks.models` refuses a put.
+   */
+  readonly models?: ModelPlacer;
+  /**
+   * What KTX2 and Basis textures transcode to (`SourceHost.textureTarget`):
+   * the engine's device's path. Default "rgba8", which every device samples.
+   */
+  readonly textureTarget?: () => TextureTranscodePath;
   /** Where a source's failure or a dropped change is reported. */
   readonly report?: (message: string) => void;
   /**
@@ -169,6 +186,13 @@ interface Opened {
   readonly client: BudgetClient;
   /** Its source's jobs not yet settled: canceled when it closes. */
   readonly jobs: Set<Job<unknown>>;
+  /**
+   * Its model sink, for an engine kind's source (CS-556): what it holds is
+   * freed when it closes. Undefined for any other kind's.
+   */
+  models: ContentModels | undefined;
+  /** Its kind is the engine's own (`SourceKinds.isEngineKind`). */
+  readonly engineKind: boolean;
   /** The ops of its changes in the queue now (`MAX_QUEUED_CHANGES`). */
   queued: number;
   /**
@@ -329,9 +353,18 @@ export class SourceRuntime {
       content,
       client,
       jobs: new Set(),
+      models: undefined,
+      engineKind: this.kinds.isEngineKind(kind.id),
       queued: 0,
       collapsed: false,
     };
+    if (opened.engineKind) {
+      // The engine settles what a model's upload measures, not the source.
+      opened.models = new ContentModels(content, this.options.models, {
+        settle: (key, bytes) => client.settle(key, bytes),
+        release: (key) => client.release(key),
+      });
+    }
     content.onDestroy = () => this.close(opened);
     let source: ContentSource | undefined;
     try {
@@ -431,12 +464,15 @@ export class SourceRuntime {
    * What `opened`'s source gets. Every function on it is an inlet
    * (`../boundary/`, CS-1188): each argument is copied in by its schema
    * (`inlets.ts`) before the engine reads it, so the engine never reads a
-   * source's value but through the boundary. Two exceptions, other seams'
-   * own (CS-1189): `sinks.draws`, the streaming seam's `DrawSink`, and
-   * `fetch`, CS-809's `FetchProvider`.
+   * source's value but through the boundary. `sinks.models` is one too, for
+   * an engine kind's source (`INLETS.modelsPut`); any other kind's refuses
+   * every put (`refusingModels`, CS-556). Two exceptions, other seams' own
+   * (CS-1189): `sinks.draws`, the streaming seam's `DrawSink`, and `fetch`,
+   * CS-809's `FetchProvider`. `textureTarget` is a value the engine gives,
+   * and takes nothing.
    */
   private host(opened: Opened, types: ReadonlySet<string>): SourceHost {
-    const { pool, fetch, clock } = this.options;
+    const { pool, fetch, clock, textureTarget } = this.options;
     const label = opened.content.label;
     const jobs: SourceJobs = {
       submit: inlet(
@@ -451,7 +487,20 @@ export class SourceRuntime {
               `SourceJobs.submit: a job's type isn't one of ${label}'s kind's decoders.`,
             );
           }
-          const job = pool.submit<R, A>(spec as JobSpec<R, A>);
+          // On the boundary's copy of the spec: an engine kind's results are
+          // marked before its source sees them, so the model sink takes only
+          // an asset its own decoder made (CS-556).
+          const apply = spec.apply;
+          const marked: JobSpec<R, A> = opened.engineKind
+            ? {
+                ...(spec as JobSpec<R, A>),
+                apply: (result: R) => {
+                  markDecoded(result);
+                  return apply ? apply(result) : (result as unknown as A);
+                },
+              }
+            : (spec as JobSpec<R, A>);
+          const job = pool.submit<R, A>(marked);
           opened.jobs.add(job);
           job.promise.finally(() => opened.jobs.delete(job)).catch(() => {}); // the source's own promise reports its failure
           return job;
@@ -483,6 +532,11 @@ export class SourceRuntime {
     const rows = opened.content.rows.sinks();
     const sinks: ContentSinks = {
       draws: opened.content.drawSink,
+      // The model sink is an inlet for an engine kind's source; any other
+      // kind's refuses every put (CS-556).
+      models: opened.models
+        ? rowSinkInlets(INLETS.modelsPut, opened.models)
+        : refusingModels,
       images: rowSinkInlets(INLETS.imagesPut, rows.images),
       features: rowSinkInlets(INLETS.featuresPut, rows.features),
       points: rowSinkInlets(INLETS.pointsPut, rows.points),
@@ -502,6 +556,9 @@ export class SourceRuntime {
       sinks,
       get clock() {
         return clock(opened.content);
+      },
+      get textureTarget() {
+        return textureTarget?.() ?? "rgba8";
       },
       changed: inlet(
         INLETS.changed.name,
@@ -822,6 +879,12 @@ export class SourceRuntime {
       .slice(this.samplesHead)
       .filter((s) => s.opened !== opened);
     this.samplesHead = 0;
+    // Its models' draws went with its items; their uploads go now.
+    try {
+      opened.models?.close();
+    } catch (error) {
+      this.report(`${opened.content.label}'s models`, error);
+    }
   }
 
   /**
