@@ -39,4 +39,4 @@ Recorded in the front matter. The owner's words, on 2026-11-27:
 - On a custom IR inside cesium-runtime: "don't want to reinvent the wheel here, seems like rust might be enough with all of its fancy features".
 - On where GLSL is written, WESL, and WebAssembly for the CPU side: "yeah, loading naga at runtime should be fine, that's pretty small. otherwise sounds good, let's update our plans". That approves the chief of staff's recommendations: GLSL inside the engine, privately; WESL's syntax with linking at build time or in cesium-runtime; and column-wise evaluation in WebAssembly. It drops the internal GLSL channel from cesium-runtime, since loading naga at run time is acceptable.
 
-Still open: whether pages may hand the engine WGSL they wrote by hand, or only WGSL produced by cesium-runtime and slangc. CS-1459's design brings it back as a decision.
+Then answered in CS-1460: pages may hand the engine WGSL they wrote by hand, validated, and may produce WGSL at run time with Slang's WebAssembly compiler, as `examples/slang-playground` does.
