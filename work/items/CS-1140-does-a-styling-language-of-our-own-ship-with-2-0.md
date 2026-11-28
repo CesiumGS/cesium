@@ -28,3 +28,7 @@ Recommended: A.
 ## Answer
 
 Recorded in the front matter (`answer:`, `answered_by`, `answered_at`).
+
+## Note (2026-11-28)
+
+CS-1462 supersedes "an experimental language of our own in 2.0" for the expressive language: it is Slang, with its discrete results interpreted on the CPU (spike: CS-1463). The front end for the 1.x styling language stands.
