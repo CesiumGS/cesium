@@ -2,10 +2,14 @@
 id: CS-1476
 title: Merge CS-1206, the viewer-input interface the styling runtime reads
 kind: decision
-state: planned
+state: done
 created: 2026-11-27
 project: CS-10
 decider: owner
+answer: "A. A. Merge it: It joins the next batch and merges with merge-item.sh once the batch's full suite passes; the styling runtime can then read its inputs."
+answered_at: 2026-11-28T15:40:19.184Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

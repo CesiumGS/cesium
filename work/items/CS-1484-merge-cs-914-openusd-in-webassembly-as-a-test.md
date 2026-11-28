@@ -2,10 +2,14 @@
 id: CS-1484
 title: Merge CS-914, OpenUSD in WebAssembly as a test oracle for the USD source
 kind: decision
-state: planned
+state: done
 created: 2026-11-27
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It joins the next batch; the oracle runs on demand with OPENUSD_ORACLE=1."
+answered_at: 2026-11-28T15:51:16.953Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

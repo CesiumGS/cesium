@@ -2,10 +2,14 @@
 id: CS-1482
 title: Merge CS-1410, Dyno marks measurements made on a busy machine
 kind: decision
-state: planned
+state: done
 created: 2026-11-27
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It joins the next batch; then CS-553's cold-start is measured on this machine with a 'busy machine' verdict."
+answered_at: 2026-11-28T15:50:56.477Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

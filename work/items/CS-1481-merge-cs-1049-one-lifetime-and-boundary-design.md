@@ -2,10 +2,14 @@
 id: CS-1481
 title: Merge CS-1049, one lifetime and boundary design, as proposed
 kind: decision
-state: planned
+state: done
 created: 2026-11-27
 project: CS-191
 decider: owner
+answer: "A. A. Merge it as proposed: It joins the next batch and merges with merge-item.sh; CS-848, CS-1338, CS-554, CS-432 and CS-368 can then be planned against it, and row 1 starts."
+answered_at: 2026-11-28T15:50:33.660Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
