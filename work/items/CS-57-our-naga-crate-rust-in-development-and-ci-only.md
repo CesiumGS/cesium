@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
+needs: [CS-1459]
 ---
 
 Our naga crate (Rust in development and CI only). Needs nothing.
@@ -28,3 +29,7 @@ Our naga crate (Rust in development and CI only). Needs nothing.
 ## Note (2026-11-26)
 
 Through CS-1454 (answer C), naga gains one use beyond "development and CI only": its writers for native targets, behind Cesium IR's back-end seam, in a crate loaded lazily (a cargo feature in native builds, a separate WebAssembly module in the browser). CS-1455 builds it.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

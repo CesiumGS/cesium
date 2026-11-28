@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-23
 project: CS-190
-needs: [CS-1169]
+needs: [CS-1169, CS-1459]
 ---
 
 The owner's CS-1169 A: MapLibre style expressions are an experimental front end that lowers to Cesium IR, alongside MVT vector tiles (CS-557). This item covers expressions only. Whole style documents are CS-1171.
@@ -17,3 +17,7 @@ The owner's CS-1169 A: MapLibre style expressions are an experimental front end 
 - It needs nothing new in the IR. If an expression does need something, that comes back as a question rather than an IR change.
 - Tests run each accepted expression against a reference result on fixture features, with no outside service.
 - It is marked experimental, with the experimental line's version semantics.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

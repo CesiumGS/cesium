@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1454, CS-1435, CS-57]
+needs: [CS-1454, CS-1435, CS-57, CS-1459]
 ---
 
 > **Committed by the owner (2026-11-26), through CS-1454's answer C:** "the seam with our emitters, and can we lazy load naga in the rust modules? native viewers will be a fast follow here so would be good to build the architecture with that in mind." Source: CS-1438's design note and its review.
@@ -24,3 +24,7 @@ needs: [CS-1454, CS-1435, CS-57]
 - **naga's open issues** that the native path hits (int-vector select, bool-vector `&&` and `||`, matrix stride and offsets in uniform blocks, packing, texture clamping) are tracked, each with its workaround or upstream fix.
 - **The decisions this touches:** `core-ir.md` gains the seam and the lazy naga module, beside decision 4 and finding 6, which stand. CS-57's "development and CI only" is amended to add naga's native writers, loaded lazily.
 - **naga upgrades:** a gate that runs the readback tests, the corpus test and the Lab parity suites.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

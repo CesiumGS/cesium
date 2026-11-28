@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-9
-needs: [CS-38, CS-52, CS-54, CS-55]
+needs: [CS-38, CS-52, CS-54, CS-55, CS-1459]
 touches: [packages/next/src/render/webgl2/**, packages/next/src/scene/styleExpression.ts]
 ---
 
@@ -18,3 +18,7 @@ Style rows, `vertical-exaggeration` and `transform-graph` within tolerance. The 
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-webgl2-renderer.md`, its milestone table.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

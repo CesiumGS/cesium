@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1432, CS-1324]
+needs: [CS-1432, CS-1324, CS-1459]
 ---
 
 > **Committed by the owner (2026-11-25), through CS-1432:** Cesium IR and the styling runtime are built into 2.0 and load during `Engine.create`.
@@ -19,3 +19,7 @@ needs: [CS-1432, CS-1324]
 - `scripts/checkBundle.mjs`'s rule for a Viewer page (no `src/ir` in what the page loads, with IR core in a chunk of its own) changes to match: IR loads during `Engine.create`.
 - The `lazyIr.ts` seam (`irPasses()` and `loadIr()`, with "IR not loaded yet" paths in queries, the world's routes and the function maps) is kept only if it still earns its place, and the call is recorded either way.
 - Source comments citing CS-794 are updated, including `packages/core/src/index.ts:347`, an owner path. The `it.todo` CS-55 left in `test/lazyIr.test.ts` for the `Engine.create` assertion is filled in.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

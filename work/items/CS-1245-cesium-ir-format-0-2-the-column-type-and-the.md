@@ -5,6 +5,7 @@ kind: decision
 state: planned
 created: 2026-11-24
 project: CS-10
+needs: [CS-1459]
 decider: owner
 ---
 
@@ -21,3 +22,7 @@ Should Cesium IR's format go to 0.2, adding the `column` type and the two extens
 - C. Not yet: keep them unpublished until CS-56's other parts land.
 
 No recommendation was relayed.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

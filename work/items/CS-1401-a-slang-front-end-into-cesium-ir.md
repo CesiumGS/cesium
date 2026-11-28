@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1400, CS-57, CS-58, CS-1435]
+needs: [CS-1400, CS-57, CS-58, CS-1435, CS-1459]
 ---
 
 > **Committed by the owner (2026-11-25), through CS-1400:** "let's just use this to drive IR features, i don't want a Slang back door into the system here, instead, the IR should support Slang and we remove the Slang direct input into the engine (Slang inside is still ok)". Slang emits SPIR-V, so this reuses the SPIR-V bridge the WGSL front end (CS-58) builds; the executor says whether Slang goes to SPIR-V directly or through WGSL.
@@ -19,3 +19,7 @@ needs: [CS-1400, CS-57, CS-58, CS-1435]
 ## Note (2026-11-25)
 
 The Slang front end is its own crate in the runtime workspace, depending only on cesium-ir (CS-1434, CS-1435).
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

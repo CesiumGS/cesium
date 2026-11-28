@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1401, CS-58, CS-55]
+needs: [CS-1401, CS-58, CS-55, CS-1459]
 ---
 
 > **Committed by the owner (2026-11-25), through CS-1400:** "let's just use this to drive IR features, i don't want a Slang back door into the system here, instead, the IR should support Slang and we remove the Slang direct input into the engine (Slang inside is still ok)". Removing the direct path is a public API change, so it lands before beta.1's freeze.
@@ -25,3 +25,7 @@ It also needs CS-55 (styles move onto Cesium IR): FeatureStyle hands IR programs
 ## Note (2026-11-25, CS-89)
 
 CS-89 gives `CustomShader.fromSlang` a temporary `jobs` option, so the Slang compiler worker is kept and reused (the owner: "Yes, until CS-1403"). It is marked deprecated and is removed here with `fromSlang`. CS-1401's runtime Slang-to-IR helper takes `jobs` from then on.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

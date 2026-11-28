@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
-needs: [CS-56, CS-64]
+needs: [CS-56, CS-64, CS-1459]
 touches: [packages/next/src/ir/**]
 ---
 
@@ -23,3 +23,7 @@ The owner asked what PTX, NVIDIA's virtual instruction set, teaches Cesium IR, a
 - The level of detail is explicit except at the per-sample rate. Implicit sampling is allowed only where screen-space derivatives exist (CS-67). Elsewhere a program gives the level or the gradients: per element, in data stages, and in the path tracer, where they come from the ray's footprint (`docs/superpowers/specs/2026-11-25-path-tracer-design.md`).
 - Every read is defined. Out-of-range coordinates follow the addressing mode. A texture that isn't resident yet gives a defined result plus a residency flag, the stated-accuracy rule applied to textures.
 - User IR only reads textures. Writes happen only as a stage's declared outputs.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
-needs: [CS-59, CS-56]
+needs: [CS-59, CS-56, CS-1459]
 ---
 
 Tables in the writer and reader for `KHR_interactivity`'s graph JSON (CS-59). Needs CS-59 and CS-56, which adds tables to the IR.
@@ -13,3 +13,7 @@ Tables in the writer and reader for `KHR_interactivity`'s graph JSON (CS-59). Ne
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-cesium-ir.md`, its milestone table.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

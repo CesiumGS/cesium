@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-23
 project: CS-10
-needs: [CS-1324]
+needs: [CS-1324, CS-1459]
 touches: [packages/core/src/ir/FORMAT.md, packages/core/test/**, test/**]
 ---
 
@@ -21,3 +21,7 @@ touches: [packages/core/src/ir/FORMAT.md, packages/core/test/**, test/**]
 ## Notes
 
 Planned by the owner on 2026-11-24 ("Plan all four"). It is in 2.0.0-alpha.1 through CS-1342, after CS-1324.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

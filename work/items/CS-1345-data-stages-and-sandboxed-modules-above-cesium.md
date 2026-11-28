@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-24
 project: CS-10
+needs: [CS-1459]
 ---
 
 - **Source:** the owner, 2026-11-24, in the chief of staff's session. They asked whether Cesium IR's constant-bounded loops are flexible enough for general data processing in jobs. They asked for this design, and added: "the sandbox thing we should explore too, i want those layers on top of the IR to be GPU executable as much as possible".
@@ -48,3 +49,7 @@ Today a Cesium IR program is a graph with no cycles: each equation uses only ear
 
 - The styling language's syntax (CS-1140).
 - CS-1325's constant-bounded loops, item rate and kernel stage. This design informs them, and doesn't wait on them.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

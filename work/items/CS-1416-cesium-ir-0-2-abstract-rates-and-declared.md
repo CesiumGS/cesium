@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1407, CS-1208]
+needs: [CS-1407, CS-1208, CS-1459]
 ---
 
 > **Planned through CS-1407.** Source: CS-1407's design (`docs/design/ir-composition.md`, section 12), relayed by orch-11 on 2026-11-25. The design is committed by the owner ("yep, lets do that design").
@@ -24,3 +24,7 @@ The owner asked what PTX, NVIDIA's virtual instruction set, teaches Cesium IR, a
 - Capabilities a program needs, such as float16 behind WebGPU's `shader-f16`, subgroups and a transcendental precision contract (CS-1414), are declared in its header. The reader refuses an unknown one by name, as PTX's `.version` and `.target` do.
 - Front ends carry source spans through to diagnostics, as PTX's `.loc` does, so a refused construct points at the source line.
 - A compiled program is cached by its hash, so it compiles once per device.
+
+## Note (2026-11-27)
+
+Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.

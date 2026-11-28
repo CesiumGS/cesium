@@ -37,3 +37,7 @@ Recommended (the reviewer, orch-11 and the chief of staff): C.
 Recorded in the front matter. The owner first chose A, "naga only, now", through the question tool. Then they asked to see the trade-offs: which is more future-proof, which compiles faster, and the balance between package size and user flexibility. After that, they changed the answer to C, in their words: "the seam with our emitters, and can we lazy load naga in the rust modules? native viewers will be a fast follow here so would be good to build the architecture with that in mind."
 
 CS-1455 is rescoped to match: a back-end seam, our emitters behind it, and naga behind it too, loaded lazily for native targets.
+
+## Note (2026-11-27)
+
+CS-1458 refines this answer: WGSL becomes the engine's input, our emitters move into cesium-runtime as a private lowering, and the engine loads naga at run time to write GLSL for WebGL 2. CS-1459 rescopes CS-1455.
