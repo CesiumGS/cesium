@@ -1,0 +1,8 @@
+[package]
+name = "cesium-3d-tiles"
+description = "The new 3D Tiles decoder (CS-1129 A). Empty for now."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true

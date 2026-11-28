@@ -1,0 +1,190 @@
+//! The runtime's WebAssembly module for browsers (CS-1324).
+//!
+//! A plain C interface, with no bindings generator: a caller reserves
+//! memory in the module (`cesium_runtime_alloc`), copies a column in, runs a
+//! job on it, copies the answer out and frees the memory. The same interface
+//! serves another engine's C caller later (CS-1129 A). The browser's side is
+//! `wasm/cesium_runtime_jobs.js`, which runs these exports as job types on a
+//! worker pool, on transferred buffers, with no shared memory.
+//!
+//! The exports don't panic on a bad argument they can see: a null or
+//! misaligned column pointer returns a status, and a zero-byte or failed
+//! allocation returns null. They can't see everything. `cesium_runtime_free`
+//! trusts its pointer and size, and `cesium_runtime_scale_f32` trusts that
+//! `count` values start at its pointer inside one block from
+//! `cesium_runtime_alloc`: an in-range pointer with a count that runs past
+//! its block is undefined behavior, and the caller (the job types in
+//! `wasm/cesium_runtime_jobs.js`) is what keeps it in range.
+
+use std::alloc::{Layout, alloc, dealloc};
+
+/// The alignment of every block `cesium_runtime_alloc` returns: enough for
+/// any column type a job takes (`f64`, `u64`).
+const ALIGN: usize = 8;
+
+/// A job's status: it ran.
+pub const STATUS_OK: u32 = 0;
+/// A job's status: its column's pointer was null, or wasn't aligned for its type.
+pub const STATUS_BAD_POINTER: u32 = 1;
+
+/// A decimal part of a version string (`"12"` is 12), or `None` when it has
+/// no digits, any other character, or a value of 256 or more: the packed
+/// version gives each part one byte, and a larger one would spill into its
+/// neighbor.
+const fn version_part(text: &str) -> Option<u32> {
+    let bytes = text.as_bytes();
+    if bytes.is_empty() {
+        return None;
+    }
+    let mut value = 0u32;
+    let mut i = 0;
+    while i < bytes.len() {
+        let digit = bytes[i];
+        if digit < b'0' || digit > b'9' {
+            return None;
+        }
+        value = value * 10 + (digit - b'0') as u32;
+        if value > 255 {
+            return None;
+        }
+        i += 1;
+    }
+    Some(value)
+}
+
+/// `major << 16 | minor << 8 | patch`, or `None` when a part is refused
+/// (`version_part`).
+const fn pack_version(major: &str, minor: &str, patch: &str) -> Option<u32> {
+    match (version_part(major), version_part(minor), version_part(patch)) {
+        (Some(major), Some(minor), Some(patch)) => Some((major << 16) | (minor << 8) | patch),
+        _ => None,
+    }
+}
+
+/// The package's version, `major << 16 | minor << 8 | patch`, from the
+/// workspace's version (Cargo.toml's `workspace.package.version`). A part of
+/// 256 or more stops the build.
+pub const VERSION: u32 = match pack_version(
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    env!("CARGO_PKG_VERSION_MINOR"),
+    env!("CARGO_PKG_VERSION_PATCH"),
+) {
+    Some(version) => version,
+    None => panic!("the workspace's version has a part that isn't 0 to 255"),
+};
+
+/// The module's version, `major << 16 | minor << 8 | patch`. Its job types
+/// refuse a module whose version isn't theirs.
+#[unsafe(no_mangle)]
+pub extern "C" fn cesium_runtime_version() -> u32 {
+    VERSION
+}
+
+/// Reserves `bytes` bytes, aligned to 8, or returns null for zero bytes or
+/// when there's no memory.
+#[unsafe(no_mangle)]
+pub extern "C" fn cesium_runtime_alloc(bytes: usize) -> *mut u8 {
+    match Layout::from_size_align(bytes, ALIGN) {
+        // SAFETY: the layout's size isn't zero.
+        Ok(layout) if bytes > 0 => unsafe { alloc(layout) },
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// Frees a block from `cesium_runtime_alloc`, given its size. Null is ignored.
+///
+/// # Safety
+///
+/// `ptr` is null or came from `cesium_runtime_alloc(bytes)` and wasn't freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cesium_runtime_free(ptr: *mut u8, bytes: usize) {
+    if ptr.is_null() {
+        return;
+    }
+    if let Ok(layout) = Layout::from_size_align(bytes, ALIGN) {
+        // SAFETY: the caller's contract above.
+        unsafe { dealloc(ptr, layout) }
+    }
+}
+
+/// The trivial job (`cesium_styling::scale_column`): multiplies `count`
+/// single-precision values at `ptr` by `factor`, in place.
+///
+/// # Safety
+///
+/// `ptr` points to `count` values the caller owns, inside one block from
+/// `cesium_runtime_alloc`. A count that runs past that block is undefined
+/// behavior: this function can refuse a null or misaligned pointer, but not
+/// a count that is too large. An empty column may pass any pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cesium_runtime_scale_f32(ptr: *mut f32, count: usize, factor: f32) -> u32 {
+    if count == 0 {
+        return STATUS_OK;
+    }
+    if ptr.is_null() || !ptr.is_aligned() {
+        return STATUS_BAD_POINTER;
+    }
+    // SAFETY: the caller's contract above; null and misalignment are refused.
+    let values = unsafe { std::slice::from_raw_parts_mut(ptr, count) };
+    cesium_styling::scale_column(values, factor);
+    STATUS_OK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packs_the_workspace_version() {
+        let major: u32 = env!("CARGO_PKG_VERSION_MAJOR").parse().unwrap();
+        let minor: u32 = env!("CARGO_PKG_VERSION_MINOR").parse().unwrap();
+        let patch: u32 = env!("CARGO_PKG_VERSION_PATCH").parse().unwrap();
+        assert_eq!(cesium_runtime_version(), (major << 16) | (minor << 8) | patch);
+    }
+
+    #[test]
+    fn packs_each_part_in_its_own_byte_and_refuses_a_part_of_256_or_more() {
+        assert_eq!(pack_version("0", "1", "0"), Some(0x0001_00));
+        assert_eq!(pack_version("1", "2", "3"), Some(0x01_02_03));
+        assert_eq!(pack_version("255", "255", "255"), Some(0xFF_FF_FF));
+        for refused in [
+            pack_version("0", "256", "0"),
+            pack_version("256", "0", "0"),
+            pack_version("0", "0", "256"),
+            pack_version("0", "0", "99999999999"),
+            pack_version("", "0", "0"),
+            pack_version("0", "1a", "0"),
+            pack_version("0", "-1", "0"),
+        ] {
+            assert_eq!(refused, None);
+        }
+    }
+
+    #[test]
+    fn runs_the_trivial_job_through_the_c_interface() {
+        let bytes = 4 * size_of::<f32>();
+        let ptr = cesium_runtime_alloc(bytes) as *mut f32;
+        assert!(!ptr.is_null());
+        assert_eq!(ptr as usize % ALIGN, 0);
+        unsafe {
+            std::slice::from_raw_parts_mut(ptr, 4).copy_from_slice(&[1.0, 2.0, -4.5, 0.25]);
+            assert_eq!(cesium_runtime_scale_f32(ptr, 4, 2.0), STATUS_OK);
+            assert_eq!(std::slice::from_raw_parts(ptr, 4), &[2.0, 4.0, -9.0, 0.5]);
+            cesium_runtime_free(ptr as *mut u8, bytes);
+        }
+    }
+
+    #[test]
+    fn refuses_a_null_or_misaligned_column_and_allows_an_empty_one() {
+        assert!(cesium_runtime_alloc(0).is_null());
+        unsafe {
+            assert_eq!(cesium_runtime_scale_f32(std::ptr::null_mut(), 0, 2.0), STATUS_OK);
+            assert_eq!(cesium_runtime_scale_f32(std::ptr::null_mut(), 3, 2.0), STATUS_BAD_POINTER);
+            let block = cesium_runtime_alloc(16);
+            let misaligned = block.add(1) as *mut f32;
+            assert_eq!(cesium_runtime_scale_f32(misaligned, 2, 2.0), STATUS_BAD_POINTER);
+            cesium_runtime_free(block, 16);
+            cesium_runtime_free(std::ptr::null_mut(), 16);
+        }
+    }
+}

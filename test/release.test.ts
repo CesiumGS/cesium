@@ -290,7 +290,7 @@ describe("the repository's Changesets config", () => {
     const { rootManifest } = repositoryPackages();
     expect(lineProblems(packages, stable, rootManifest)).toEqual([]);
   });
-  it("ignores every private workspace outside packages/, so Changesets never versions one", () => {
+  it("ignores every private workspace outside packages/ (apps, tools and the runtime's package), so Changesets never versions one", () => {
     const workspaces = ["apps", "tools"].flatMap((root) =>
       readdirSync(join(repo, root), { withFileTypes: true })
         .filter((e) => e.isDirectory())
@@ -300,6 +300,16 @@ describe("the repository's Changesets config", () => {
               readFileSync(join(repo, root, e.name, "package.json"), "utf8"),
             ).name as string,
         ),
+    );
+    // The runtime's WebAssembly package (CS-1324) is one too: its version
+    // is the Cargo workspace's, so no changeset may bump it alone.
+    workspaces.push(
+      JSON.parse(
+        readFileSync(
+          join(repo, "cesium-runtime", "wasm", "package.json"),
+          "utf8",
+        ),
+      ).name as string,
     );
     expect([...config.ignore].sort()).toEqual(workspaces.sort());
   });

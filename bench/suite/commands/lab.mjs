@@ -139,6 +139,9 @@ export function labSuites(env = process.env) {
     // of CS-802 B's features (CS-900). Needs spikes/usd-readers/serve.mjs as
     // the server (--url): its routes, builds and cross-origin isolation.
     usdReaders: ["/bench/usdReaders.html?bench", "runUsdReaders"],
+    // The styling runtime's WebAssembly package: its size, and its start on
+    // the content worker to a first job's answer (CS-1324).
+    stylingRuntime: ["/bench/stylingRuntime.html?bench", "runStylingRuntime"],
   };
 }
 

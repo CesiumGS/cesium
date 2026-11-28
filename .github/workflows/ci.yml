@@ -280,6 +280,37 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: npm run shaders:check
 
+  # The runtime's Rust workspace (CS-1324, cesium-runtime/): its tests, and
+  # its WebAssembly module built with the pinned toolchain and compared with
+  # the committed one, which 2.0's tests and builds use, so they need no
+  # Rust. rustup, on the runner image, reads cesium-runtime/rust-toolchain.toml
+  # and installs exactly that release with the WebAssembly target. Cargo
+  # fetches nothing else: the workspace has no third-party crates, and both
+  # commands run with --offline --locked.
+  runtime:
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The pinned Rust toolchain
+        working-directory: cesium-runtime
+        run: |
+          rustup toolchain install
+          rustc --version
+          cargo --version
+      - name: The workspace's tests
+        working-directory: cesium-runtime
+        run: cargo test --workspace --offline --locked
+      # The build script is plain Node, with no dependency to install.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: The committed WebAssembly module matches the sources
+        run: node cesium-runtime/scripts/build.mjs --check
+
   # The data tier: nightly, and on a change under packages/{time,frames,crs}.
   # `npm run setup` fills the store outside the repository (~/.cesium-bench,
   # the frames data included), cached by the scripts that define what it

@@ -273,6 +273,8 @@ importers:
         specifier: ^2.9.0
         version: 2.9.1
 
+  cesium-runtime/wasm: {}
+
   packages/cesium:
     dependencies:
       '@cesium/core':
@@ -305,6 +307,10 @@ importers:
       meshoptimizer:
         specifier: ^1.2.0
         version: 1.3.0
+    devDependencies:
+      '@cesium/runtime-wasm':
+        specifier: 0.1.0
+        version: link:../../cesium-runtime/wasm
 
   packages/crs:
     dependencies:

@@ -69,6 +69,19 @@ export default [
     },
   },
   {
+    // The runtime's Rust workspace (CS-1324): its build script runs in Node,
+    // and its package's job types in a browser's workers.
+    files: ["cesium-runtime/scripts/**/*.{js,mjs}"],
+    languageOptions: { globals: globals.node, sourceType: "module" },
+  },
+  {
+    files: ["cesium-runtime/wasm/**/*.js"],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.worker },
+      sourceType: "module",
+    },
+  },
+  {
     files: ["packages/**/*.js", "apps/**/*.js", "**/*.html"],
     ignores: ["apps/sandcastle/scripts/**/*.js"],
     ...configCesium.configs.browser,

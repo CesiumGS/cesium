@@ -1,0 +1,24 @@
+# The Cesium runtime's Rust workspace (CS-1129 A, CS-1324): the IR, the
+# styling runtime and the 3D Tiles decoder as separate crates, and the
+# WebAssembly module for browsers. It lives in Cesium 2.0's repository for
+# now and moves out to its own repository, cesium-runtime, later; nothing
+# here reads a file outside this folder.
+[workspace]
+resolver = "3"
+members = ["crates/ir", "crates/styling", "crates/tiles", "crates/wasm"]
+
+[workspace.package]
+# The WebAssembly package's version (wasm/package.json) is this one; a test
+# in 2.0 checks that they and 2.0's pin agree.
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

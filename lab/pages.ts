@@ -208,6 +208,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../bench/tracksBench.ts").then((m) => m.harness),
   },
   {
+    id: "styling-runtime",
+    group: "microbenchmarks",
+    title: "The styling runtime's package",
+    description:
+      "The styling runtime's WebAssembly package as 2.0 ships it: its size, and its start on the content worker from a first job's submit to its answer, then a job once loaded (CS-1324).",
+    page: "/bench/stylingRuntime.html",
+    entry: "runStylingRuntime",
+    load: () => import("../bench/stylingRuntime.ts").then((m) => m.harness),
+  },
+  {
     id: "alloc",
     group: "microbenchmarks",
     title: "Frame-loop allocations",

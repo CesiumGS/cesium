@@ -1,0 +1,14 @@
+[package]
+name = "cesium-runtime-wasm"
+description = "The runtime's WebAssembly module for browsers: a plain C interface, no bindings generator."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cesium-styling = { path = "../styling" }

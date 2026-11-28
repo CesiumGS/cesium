@@ -17,7 +17,7 @@
     ]
   ],
   "linked": [],
-  "ignore": ["@cesium/sandcastle", "@cesium/dyno"],
+  "ignore": ["@cesium/sandcastle", "@cesium/dyno", "@cesium/runtime-wasm"],
   "privatePackages": { "version": true, "tag": false },
   "updateInternalDependencies": "patch"
 }

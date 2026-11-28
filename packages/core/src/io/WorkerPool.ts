@@ -4,6 +4,7 @@
 import workerUrl from "./worker.ts?worker&url";
 
 import { Jobs, type Job, type JobReply, type JobSpec } from "./Jobs.ts";
+import { StylingRuntime } from "./stylingRuntime.ts";
 import { isWorkerFetchMessage, WorkerFetchServer } from "./workerFetch.ts";
 import {
   DECODER_LOAD,
@@ -39,6 +40,7 @@ export class WorkerPool {
   private readonly servers: WorkerFetchServer[] = [];
   /** Decoders loaded into every worker, in the order registered (`loadDecoder`). */
   private readonly decoders: DecoderLoadMessage[] = [];
+  private runtime: StylingRuntime | undefined;
   readonly jobs: Jobs;
   private readonly watchdog: WorkerWatchdog;
   /** Where this pool's workers start, when the application named the script (`useScript`). */
@@ -142,6 +144,15 @@ export class WorkerPool {
   /** Whether a decoder for `jobType` was loaded (`loadDecoder`). */
   hasDecoder(jobType: string): boolean {
     return this.decoders.some((d) => d.jobType === jobType);
+  }
+
+  /**
+   * The styling runtime's job types (CS-1324, io/stylingRuntime.ts),
+   * loaded into every worker on the first call.
+   */
+  stylingRuntime(): StylingRuntime {
+    this.runtime ??= new StylingRuntime(this);
+    return this.runtime;
   }
 
   /** Submits a job (`Jobs.submit`). */

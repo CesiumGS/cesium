@@ -10,6 +10,8 @@ CesiumJS is a JavaScript library for creating 3D globes and 2D maps in a web bro
 
 Built on open formats, CesiumJS is designed for robust interoperability and scaling for massive datasets.
 
+> **Cesium 2.0's runtime workspace.** `cesium-runtime/` is the Rust workspace of the shared styling runtime. It is designed to move to its own repository, `cesium-runtime`, and is kept free of imports from the rest of this repository until then. It ships only inside `@cesium/core`. `test/runtimeWorkspace.test.ts` fails on an import in either direction; see `cesium-runtime/README.md`.
+
 ---
 
 [**Examples**](https://sandcastle.cesium.com/) :earth_asia: [**Docs**](https://cesium.com/learn/cesiumjs-learn/) :earth_americas: [**Website**](https://cesium.com/cesiumjs) :earth_africa: [**Forum**](https://community.cesium.com/) :earth_asia: [**User Stories**](https://cesium.com/user-stories/)

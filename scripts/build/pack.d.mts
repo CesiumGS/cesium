@@ -5,6 +5,33 @@ export const AUDITED: readonly string[];
 export function publishedManifest<T extends { exports?: unknown }>(manifest: T): T;
 
 /**
+ * Packages whose files a package copies into its dist/ as assets and pins
+ * as a devDependency: the package's folder in the repository, and each
+ * file by its source name and the packed path it must match.
+ */
+export const BUNDLED_PACKAGES: Readonly<
+  Record<
+    string,
+    {
+      readonly dir: string;
+      readonly files: readonly { readonly source: string; readonly packed: RegExp }[];
+    }
+  >
+>;
+
+/**
+ * The problems with what a packed package carries of the packages it pins
+ * in BUNDLED_PACKAGES: an exact pin at the pinned package's version, and
+ * each of its files once in the tarball, byte for byte.
+ */
+export function bundledProblems(
+  manifest: { name: string; devDependencies?: Record<string, string> },
+  files: readonly string[],
+  readPacked: (file: string) => Buffer,
+  readSource: (dir: string, file: string) => Buffer,
+): string[];
+
+/**
  * The entries of a manifest's `files` that match nothing in the tarball's
  * file list (`packed`, paths relative to the package). An entry with a glob
  * character is left to npm.

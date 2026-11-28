@@ -1,0 +1,3 @@
+# Cargo's build output. The built WebAssembly module that ships is
+# wasm/cesium_runtime.wasm, written by scripts/build.mjs and committed.
+/target/

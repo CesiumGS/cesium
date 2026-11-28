@@ -11,6 +11,11 @@
 // The same first build checks the WebGL 2 tier: it must be a chunk loaded
 // on demand, with nothing of it in what the WebGPU path loads with the page.
 //
+// It also checks the styling runtime's WebAssembly package (CS-1324): its
+// module and its job types are emitted as files of their own, byte for byte
+// the pinned package's (cesium-runtime/wasm/), and no chunk holds the job
+// types' code, since the pool's workers load them by URL.
+//
 // The first build also reports, file by file, the bytes of the streaming code
 // (core's streaming/ and tiles/ and the glTF and tile parsers) that this page
 // loads without any tileset: the baseline the content-source seam's work is
@@ -136,6 +141,55 @@ function hasRun(numbers, values) {
     }
   }
   return false;
+}
+
+/** The styling runtime's package (CS-1324), which core pins and ships as assets. */
+const RUNTIME_PACKAGE = join(root, "cesium-runtime", "wasm");
+/** Its files, as an application's build emits them: each once, byte for byte. */
+const RUNTIME_FILES = [
+  { source: "cesium_runtime.wasm", emitted: /^cesium_runtime-[\w-]+\.wasm$/ },
+  {
+    source: "cesium_runtime_jobs.js",
+    emitted: /^cesium_runtime_jobs-[\w-]+\.js$/,
+  },
+];
+/**
+ * A string literal of the runtime's job types' module (a minifier keeps
+ * it): no chunk may hold that module's code, which workers load by URL.
+ */
+const RUNTIME_JOBS_MARKER = "cesium-runtime:scale: `values` is a Float32Array";
+
+/**
+ * The problems with the styling runtime's files in a build at `outDir`
+ * whose chunks are `chunks`: each file emitted once, as the package has it,
+ * and none of the job types' code in a chunk.
+ */
+function runtimeProblems(outDir, chunks) {
+  const problems = [];
+  const assets = readdirSync(join(outDir, "assets"));
+  for (const { source, emitted } of RUNTIME_FILES) {
+    const files = assets.filter((f) => emitted.test(f));
+    if (files.length !== 1) {
+      problems.push(
+        `the styling runtime's ${source} emitted ${files.length} times, not once as a file of its own`,
+      );
+    } else if (
+      !readFileSync(join(outDir, "assets", files[0])).equals(
+        readFileSync(join(RUNTIME_PACKAGE, source)),
+      )
+    ) {
+      problems.push(
+        `the styling runtime's ${source} emitted as ${files[0]}, not byte for byte the pinned package's`,
+      );
+    }
+  }
+  const holding = chunks.filter((c) => c.code.includes(RUNTIME_JOBS_MARKER));
+  if (holding.length > 0) {
+    problems.push(
+      `the styling runtime's job types' code in ${holding.map((c) => c.fileName).join(", ")}, not only in their own file`,
+    );
+  }
+  return problems;
 }
 
 /** naga-wasm's modules, a dev dependency that no build may include. */
@@ -396,6 +450,18 @@ try {
   }
   if (keep) {
     console.log(`build kept in ${outDir}`);
+  }
+  // The styling runtime's WebAssembly package (CS-1324): the engine's worker
+  // pool reaches it, so its module and its job types ship with every app as
+  // files of their own, byte for byte the pinned package's, and the workers
+  // load them by URL on the first job. No chunk holds the job types' code.
+  const runtime = runtimeProblems(outDir, [...eager, ...lazy]);
+  if (runtime.length > 0) {
+    found.push(...runtime);
+  } else {
+    console.log(
+      "checkBundle: the styling runtime's WebAssembly module and job types are files of their own, as the pinned package has them, and in no chunk of a globe-only Viewer",
+    );
   }
   // An app that styles 3D Tiles and could compile Slang shaders at run
   // time: the compiler must be a chunk of its own, loaded on demand.

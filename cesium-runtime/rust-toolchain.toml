@@ -1,0 +1,9 @@
+# The approved Rust toolchain (the owner's decision 4 of 2026-11-13, in
+# docs/superpowers/plans/2026-11-13-cesium-ir.md; CS-1133), pinned. rustup
+# reads this file and installs exactly this release, with the WebAssembly
+# target, on a development machine and in CI. Nothing else is fetched: the
+# workspace has no third-party crates.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]

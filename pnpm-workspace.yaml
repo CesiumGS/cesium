@@ -4,6 +4,9 @@ packages:
   - "packages/*"
   - "apps/*"
   - "tools/*"
+  # The runtime's WebAssembly package (CS-1324), built from cesium-runtime/'s
+  # Rust workspace; @cesium/core pins its version.
+  - "cesium-runtime/wasm"
 # Overrides, in pnpm's selector form. pnpm takes one parent only
 # ("parent>child"), so a rule applies under any parent of that name.
 overrides:

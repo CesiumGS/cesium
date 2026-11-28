@@ -45,6 +45,65 @@ export function publishedManifest(manifest) {
   return { ...manifest, exports };
 }
 
+/**
+ * Packages whose files a package copies into its dist/ as assets (`?url`)
+ * and pins as a devDependency (CS-1324): where the package is in this
+ * repository, and the files its tarball must carry, each by its source file
+ * and the name the build gives it (`[name]-[hash][extname]`).
+ */
+export const BUNDLED_PACKAGES = {
+  "@cesium/runtime-wasm": {
+    dir: "cesium-runtime/wasm",
+    files: [
+      { source: "cesium_runtime.wasm", packed: /^dist\/assets\/cesium_runtime-[\w-]+\.wasm$/ },
+      {
+        source: "cesium_runtime_jobs.js",
+        packed: /^dist\/assets\/cesium_runtime_jobs-[\w-]+\.js$/,
+      },
+    ],
+  },
+};
+
+/**
+ * The problems with what a packed package carries of the packages it pins
+ * in BUNDLED_PACKAGES: each pin an exact version, the pinned package's;
+ * each of its files in the tarball once, byte for byte the pinned one.
+ * @param {{ name: string, devDependencies?: Record<string, string> }} manifest the packed package.json
+ * @param {readonly string[]} files the tarball's files, relative to its package folder
+ * @param {(file: string) => Buffer} readPacked a tarball file's bytes
+ * @param {(dir: string, file: string) => Buffer} readSource a pinned package's file's bytes, from the repository
+ */
+export function bundledProblems(manifest, files, readPacked, readSource) {
+  const problems = [];
+  for (const [dep, range] of Object.entries(manifest.devDependencies ?? {})) {
+    const bundled = BUNDLED_PACKAGES[dep];
+    if (!bundled) {
+      continue;
+    }
+    const pinned = JSON.parse(readSource(bundled.dir, "package.json").toString("utf8"));
+    if (range !== pinned.version) {
+      problems.push(
+        `${manifest.name}: pins ${dep} at "${range}", not its version ${pinned.version} exactly`,
+      );
+    }
+    for (const { source, packed } of bundled.files) {
+      const found = files.filter((f) => packed.test(f));
+      if (found.length !== 1) {
+        problems.push(
+          `${manifest.name}: the tarball holds ${found.length} copies of ${dep}'s ${source}, not 1`,
+        );
+        continue;
+      }
+      if (!readPacked(found[0]).equals(readSource(bundled.dir, source))) {
+        problems.push(
+          `${manifest.name}: ${found[0]} isn't ${dep}'s ${source} byte for byte`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
 /** `npm pack`s the packages into `into`; returns each tarball's path, by folder. */
 function pack(packageDirs, into) {
   const out = execFileSync(
@@ -163,6 +222,14 @@ export async function checkPacked(packageDirs, options = {}) {
       const missing = missingFiles(
         (manifest.files ?? []).filter((entry) => entry !== "CHANGELOG.md"),
         files,
+      );
+      problems.push(
+        ...bundledProblems(
+          manifest,
+          files,
+          (file) => readFileSync(join(dir, file)),
+          (from, file) => readFileSync(join(repo, from, file)),
+        ),
       );
       const verdict = missingFilesVerdict(manifest, missing);
       if (verdict.verdict === "report") {

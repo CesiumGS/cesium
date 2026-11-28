@@ -16,6 +16,14 @@ const srcs = readdirSync(join(root, "packages"))
   .map((name) => join(root, "packages", name, "src"))
   .filter((dir) => existsSync(dir));
 
+/**
+ * Code that isn't a package's `src/` but runs in the engine's workers, so a
+ * request it makes is the engine's: the styling runtime's job types
+ * (CS-1324). They take the job's context `fetch`, which the decoder host
+ * makes through the provider, and never the global one. No exception.
+ */
+const WORKER_MODULES = ["cesium-runtime/wasm/cesium_runtime_jobs.js"];
+
 /** The provider itself: its default transport is the global `fetch`. */
 const PROVIDER = "packages/core/src/io/fetchProvider.ts";
 
@@ -210,6 +218,17 @@ describe("the request seam", () => {
     // Each entry is a request that skips the host's rules and credentials:
     // use `engineFetch` (or `workerFetch` in a worker) instead.
     expect(found).toEqual([]);
+  });
+
+  it("the runtime package's job types make no request of their own", () => {
+    for (const file of WORKER_MODULES) {
+      expect(existsSync(join(root, file)), `${file} exists`).toBe(true);
+      // `context.fetch` is a property: the host's, through the provider.
+      expect(
+        directFetches(readFileSync(join(root, file), "utf8"), file),
+        `${file} reaches the global fetch: use the job context's`,
+      ).toEqual([]);
+    }
   });
 
   it("each pending file still fetches directly (or leaves the list)", () => {

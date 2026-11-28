@@ -590,6 +590,51 @@ export function Architecture() {
         />
       </Section>
 
+      <Section title="The styling runtime">
+        <p>
+          Styles, generated geometry and labels are to be planned by a shared
+          styling runtime: a component written in Rust and compiled to
+          WebAssembly, which turns any styling language into work a viewer runs
+          on its own job system and GPU (the design note{" "}
+          docs/design/styling-runtime.md). Its workspace exists, at{" "}
+          <C>cesium-runtime/</C> in this repository for now, with crates for
+          Cesium IR, the styling runtime and a new 3D Tiles decoder, and moves
+          to a repository of its own later.
+        </p>
+        <ul>
+          <li>
+            The engine uses only the runtime&apos;s built WebAssembly package,
+            at a pinned version, and never its source; a test fails on an import
+            from the engine&apos;s packages into the workspace.
+          </li>
+          <li>
+            The engine&apos;s worker pool loads the package&apos;s job types
+            into each worker. One trivial job, scaling a column of numbers, runs
+            there end to end on transferred buffers, with no shared memory.
+            Nothing styles through the runtime yet.
+          </li>
+          <li>
+            The package ships inside <C>@cesium/core</C> as two files, the
+            WebAssembly module and its job types. Each worker imports the job
+            types when the pool first asks for the runtime; the module is
+            fetched, through the page&apos;s request provider, and instantiated
+            by a worker&apos;s first job, and a job can&apos;t name another
+            module. No size or start-time budget is set; Dyno&apos;s{" "}
+            <C>stylingRuntime</C> harness records both.
+          </li>
+          <li>
+            The workspace is designed to move to its own repository. Until then
+            it ships only inside <C>@cesium/core</C>, with no public name or
+            version of its own, and a test keeps it free of imports from the
+            rest of this repository.
+          </li>
+        </ul>
+        <Written
+          from="the design note docs/design/styling-runtime.md and cesium-runtime/README.md"
+          on="2026-11-25"
+        />
+      </Section>
+
       <Section title="The work, by project">
         <p>
           The work items in <C>work/</C>, one file per item, grouped by project;

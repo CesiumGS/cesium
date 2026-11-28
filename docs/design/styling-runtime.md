@@ -1,6 +1,6 @@
 # A shared styling runtime (design note, 2026-11-23)
 
-**What this holds:** The architecture the owner decided on 2026-11-23 for a styling runtime shared across viewers, what Cesium 2.0 must reserve for it before beta.1 (CS-531), and what stays open. The runtime is Rust compiled to WebAssembly. Any styling language lowers to Cesium IR, the runtime plans the work, and each viewer runs it. **Nothing here is built. The Rust workspace that will hold the runtime isn't started yet.**
+**What this holds:** The architecture the owner decided on 2026-11-23 for a styling runtime shared across viewers, what Cesium 2.0 must reserve for it before beta.1 (CS-531), and what stays open. The runtime is Rust compiled to WebAssembly. Any styling language lowers to Cesium IR, the runtime plans the work, and each viewer runs it. **Almost nothing here is built.** The Rust workspace exists at `cesium-runtime/` (CS-1324), with its crates, a WebAssembly package and one trivial job that 2.0 runs on its workers; the runtime's real work isn't started.
 
 **Read first:** "The decisions at a glance" (section 1), then "What 2.0 must reserve before beta.1" (section 11) and "Open" (section 12). The rest is the detail behind them.
 
@@ -30,7 +30,7 @@
 | A proposal to the 3D Tiles group               | For later | CS-1143: after the plan settles          |
 | The plan format's shape, the IR's new ops      | Open      | Section 12                               |
 | The experimental language's syntax             | Open      | Section 12                               |
-| The Rust workspace itself                      | Not begun | Section 2                                |
+| The Rust workspace itself                      | Begun     | Section 2; CS-1324                       |
 | The four shapes 2.0 reserves before beta.1     | Not begun | Section 11: proposals to file            |
 | Contours as the first test case                | Proposed  | Section 10.2; CS-337, rescoped           |
 
@@ -40,7 +40,7 @@ Any styling language lowers to Cesium IR. One runtime, written in Rust, turns th
 
 The runtime owns the parts that are costly to write twice and must agree across viewers: generators, operators, aggregation and clustering, and label placement and collision.
 
-**The workspace isn't started.** The Rust workspace, its crates and the new 3D Tiles decoder have no code yet, and where they will live is not settled beyond CS-1129. Everything below about the crates is the shape the owner chose, not a description of code.
+**The workspace exists, and holds almost nothing yet** (CS-1324, 2026-11-24). It lives at `cesium-runtime/` in this repository's root for now and moves out later to its own repository, `cesium-runtime` (the owner's Q6 answer, recorded in `docs/design/vector-drawing.md`, section 13). Its crates are `cesium-ir`, `cesium-styling` and `cesium-3d-tiles` (empty), with `cesium-runtime-wasm` for the WebAssembly module, a plain C interface with no bindings generator and no third-party crates. Nothing in `packages/` imports its source; 2.0 uses only the built package, `@cesium/runtime-wasm`, at a pinned version (`test/runtimeWorkspace.test.ts`, `test/stylingRuntime.test.ts`). The styling runtime's only job so far scales a column. The workspace is designed to move to its own repository, so it stays free of imports from the rest of this repository and ships only inside `@cesium/core`, with no public name or version of its own (the owner's answer of 2026-11-25, "Inside @cesium/core"); `test/runtimeWorkspace.test.ts` enforces it. `cesium-runtime/scripts/build.mjs --check` (run by CI's `runtime` job) fails unless the committed module is byte for byte what the sources build to, with the pinned toolchain. **Unverified:** that a macOS build and CI's Linux build give the same bytes; this was built and checked on macOS only. If CI's `runtime` job fails on it, the fallback is to compare what the module is and does, not its bytes: its exports (`memory`, `cesium_runtime_version`, `cesium_runtime_alloc`, `cesium_runtime_free`, `cesium_runtime_scale_f32`), and a behavior check through the scale job (`test/stylingRuntime.test.ts` runs the committed module on columns and checks the answers). Everything below about the crates beyond that is the shape the owner chose, not a description of code.
 
 - **CS-1129:** The runtime lives in one Rust workspace with the new 3D Tiles decoder: separate crates for the IR, the decoder and the styling runtime, WebAssembly packages for browsers, and a C interface for other engines.
 - **CS-1130:** Cesium IR's spec and conformance vectors live in that workspace's IR crate. 2.0 pins a version and runs the vectors in its tests.
@@ -236,12 +236,12 @@ Where the existing code stands:
 
 **The runtime plans and compiles; the viewer executes** (CS-1131).
 
-**The runtime is WebAssembly in the browser** (CS-1133). 2.0 requires WebAssembly to run. When the package loads, and how it is delivered, are open (item 9 of section 12).
+**The runtime is WebAssembly in the browser** (CS-1133). 2.0 requires WebAssembly to run. Today the package ships inside `@cesium/core`'s build as two files (the module and its job types), and each worker imports the job types' module when the pool first asks for the runtime (`stylingRuntime()`), while the WebAssembly module is fetched, through the page's provider, and instantiated by a worker's first job. The job types' URL pins the WebAssembly module's URL, so a payload can't name another. Whether the module should load eagerly is open (item 9 of section 12); the package is not published on its own.
 
 **CPU work is jobs on the viewer's job system.**
 
 - _Checked_ (`docs/design/job-system.md`, "The design"): a 2.0 job is a pure function of its payload on a worker, with large arrays transferred. Its main-thread step runs in the apply phase at the end of a tick, within a budget of 4 ms. Jobs have priorities, dependencies and cancellation.
-- The runtime's WebAssembly package is loaded into the pool's workers as job types. A plan's CPU step is a job: IR and input columns in, state columns or output-primitive rows out.
+- The runtime's WebAssembly package is loaded into the pool's workers as job types. A plan's CPU step is a job: IR and input columns in, state columns or output-primitive rows out. _Built_ (CS-1324): `WorkerPool.stylingRuntime()` loads the package's job types' module (`cesium_runtime_jobs.js`) into every worker by URL, and its trivial job, `cesium-runtime:scale`, runs on transferred buffers with no shared memory.
 - A changed input cancels the jobs it invalidates and posts new ones. This matches the job system's cancellation (_checked_, same section).
 - Shared memory can't be required (_checked_, same section: the engine detects cross-origin isolation and falls back to transfer). So the runtime's jobs must work on transferred buffers.
 
@@ -360,9 +360,9 @@ Also to settle before the freeze: custom shaders composing rather than replacing
 6. **Who takes a proposal to the 3D Tiles group,** and what "the plan settles" means (CS-1143). No date is set.
 7. **Strings and 64-bit IDs.** The IR gains strings (CS-1136). Their encoding on the GPU, and 64-bit properties and IDs, sit with CS-898 and CS-936.
 8. **The key's width on the GPU.** The feature-ID target holds 32 bits (_checked_, `architecture.md`, "Frame graph"). Whether an output primitive carries a 32-bit index into a key table or the key itself depends on CS-1081.
-9. **The WebAssembly package's size, start time and delivery.** CS-1133 sets no budget and doesn't say whether it loads eagerly or on first use. Its size and start time are measured when it exists.
+9. **The WebAssembly package's size, start time and delivery.** CS-1133 sets no budget and doesn't say whether it loads eagerly or on first use. Dyno's `stylingRuntime` harness measures its size and start (CS-1324); today the job types import when the pool first asks for the runtime, and the module loads on a worker's first job. It ships only inside `@cesium/core`, with no public name or version of its own, until the workspace moves to its own repository (the owner, 2026-11-25).
 10. **The C interface's stability,** and how another engine's job system and device meet the same contracts. No such viewer has been tried: _unverified_ that the contracts are enough.
-11. **The workspace.** It isn't started. Its crates, its layout and the decoder's state are for the work that starts it.
+11. **The workspace.** Started by CS-1324 at `cesium-runtime/`, with the crates and layout section 2 names; the decoder's crate is empty.
 12. **The output primitives' set and layouts,** and whether five is the right number.
 13. **How CPU and GPU forms of one generator agree,** and the bound per generator, as section 10 does for contours.
 14. **Does CS-1133's amendment of decision 4 cover naga in production builds?** The answer doesn't name it. For the owner.

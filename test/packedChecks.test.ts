@@ -9,7 +9,11 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { missingFiles, missingFilesVerdict } from "../scripts/build/pack.mjs";
+import {
+  bundledProblems,
+  missingFiles,
+  missingFilesVerdict,
+} from "../scripts/build/pack.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packages = join(repo, "packages");
@@ -33,6 +37,81 @@ describe("missingFiles", () => {
   });
   it("leaves a glob to npm", () => {
     expect(missingFiles(["*.md", "dist/**/*.css"], packed)).toEqual([]);
+  });
+});
+
+describe("bundledProblems: the runtime's package in core's tarball (CS-1324)", () => {
+  const source: Record<string, Buffer> = {
+    "package.json": Buffer.from(JSON.stringify({ version: "0.1.0" })),
+    "cesium_runtime.wasm": Buffer.from([0, 97, 115, 109, 1]),
+    "cesium_runtime_jobs.js": Buffer.from("export default () => {};\n"),
+  };
+  const readSource = (dir: string, file: string) => {
+    expect(dir).toBe("cesium-runtime/wasm");
+    return source[file]!;
+  };
+  const packed: Record<string, Buffer> = {
+    "dist/assets/cesium_runtime-AbC12_-x.wasm": source["cesium_runtime.wasm"]!,
+    "dist/assets/cesium_runtime_jobs-Zz9.js": source["cesium_runtime_jobs.js"]!,
+  };
+  const files = ["package.json", "dist/index.js", ...Object.keys(packed)];
+  const core = {
+    name: "@cesium/core",
+    devDependencies: { "@cesium/runtime-wasm": "0.1.0" },
+  };
+  const check = (
+    manifest: typeof core,
+    list = files,
+    read = (f: string) => packed[f]!,
+  ) => bundledProblems(manifest, list, read, readSource);
+
+  it("passes each file once, byte for byte, with an exact pin", () => {
+    expect(check(core)).toEqual([]);
+  });
+  it("ignores a package that pins nothing it bundles", () => {
+    expect(
+      bundledProblems(
+        { name: "@cesium/time" },
+        [],
+        () => {
+          throw new Error("read");
+        },
+        readSource,
+      ),
+    ).toEqual([]);
+  });
+  it("fails a range, or another version, as the pin", () => {
+    for (const range of ["^0.1.0", "0.2.0", "workspace:*"]) {
+      expect(
+        check({ ...core, devDependencies: { "@cesium/runtime-wasm": range } }),
+      ).toEqual([
+        `@cesium/core: pins @cesium/runtime-wasm at "${range}", not its version 0.1.0 exactly`,
+      ]);
+    }
+  });
+  it("fails a missing file and a second copy", () => {
+    expect(
+      check(
+        core,
+        files.filter((f) => !f.endsWith(".wasm")),
+      ),
+    ).toEqual([
+      "@cesium/core: the tarball holds 0 copies of @cesium/runtime-wasm's cesium_runtime.wasm, not 1",
+    ]);
+    expect(
+      check(core, [...files, "dist/assets/cesium_runtime_jobs-Other.js"]),
+    ).toEqual([
+      "@cesium/core: the tarball holds 2 copies of @cesium/runtime-wasm's cesium_runtime_jobs.js, not 1",
+    ]);
+  });
+  it("fails a file that isn't the pinned package's byte for byte", () => {
+    expect(
+      check(core, files, (f) =>
+        f.endsWith(".wasm") ? Buffer.from([0, 97, 115, 109, 2]) : packed[f]!,
+      ),
+    ).toEqual([
+      "@cesium/core: dist/assets/cesium_runtime-AbC12_-x.wasm isn't @cesium/runtime-wasm's cesium_runtime.wasm byte for byte",
+    ]);
   });
 });
 

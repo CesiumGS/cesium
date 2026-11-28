@@ -1,0 +1,23 @@
+{
+  "name": "@cesium/runtime-wasm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Cesium runtime's WebAssembly module for browsers, and its job types for a worker pool: a pure function of a payload, on transferred buffers.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./cesium_runtime_jobs.js": {
+      "types": "./cesium_runtime_jobs.d.ts",
+      "default": "./cesium_runtime_jobs.js"
+    },
+    "./cesium_runtime.wasm": "./cesium_runtime.wasm",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cesium_runtime.wasm",
+    "cesium_runtime_jobs.js",
+    "cesium_runtime_jobs.d.ts",
+    "README.md"
+  ]
+}

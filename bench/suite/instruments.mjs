@@ -94,6 +94,35 @@ export const INSTRUMENTS = [
     ],
     noiseFloor: UNMEASURED,
   },
+  {
+    // CS-1324: one Lab harness (bench/stylingRuntime.html) over the styling
+    // runtime's WebAssembly package as 2.0 ships it. CS-1133 set no budget,
+    // so its runs record the size and start time. Lab runs until CS-401
+    // records them in the store.
+    id: "stylingRuntime",
+    title:
+      "The styling runtime's WebAssembly package: size and start (dyno lab stylingRuntime)",
+    runKind: "lab",
+    metrics: [
+      {
+        key: "runtimeBytesRaw",
+        label: "the module and its job types' module, raw",
+        unit: "B",
+      },
+      { key: "runtimeBytesGzip", label: "the same, gzip", unit: "B" },
+      {
+        key: "runtimeStartMs",
+        label: "a started worker to a first job's answer, median",
+        unit: "ms",
+      },
+      {
+        key: "runtimeJobMs",
+        label: "a job once loaded, median",
+        unit: "ms",
+      },
+    ],
+    noiseFloor: UNMEASURED,
+  },
 ];
 
 export const instrumentIds = () => INSTRUMENTS.map((i) => i.id);

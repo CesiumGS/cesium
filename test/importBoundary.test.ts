@@ -49,6 +49,18 @@ const REEXPORTS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Packages whose files a package copies into its own build by asset import
+ * (`?url`), each with why. The build emits them beside the package's
+ * modules, so they ship in its tarball and an application installs nothing
+ * more; the package pins them as a devDependency. Only `?url` imports pass,
+ * and a stale entry fails.
+ */
+const BUNDLED_ASSETS: Readonly<Record<string, string>> = {
+  "@cesium/core → @cesium/runtime-wasm":
+    "the styling runtime's WebAssembly module and job types (CS-1324), built from cesium-runtime/",
+};
+
+/**
  * The names a sibling may import from an internal entry (CS-883): outside
  * the stable API, for lockstep siblings only. A name not here fails, and so
  * does one here that the entry doesn't export.
@@ -250,6 +262,7 @@ function packageViolations(
   }
   // The imports.
   const reexports = new Set<string>();
+  const bundled = new Set<string>();
   for (const [file, text] of sources) {
     const pkg = packageOf(file, all);
     if (!pkg) {
@@ -268,6 +281,15 @@ function packageViolations(
       }
       const named = namedPackage(edge.specifier, all);
       const name = named?.pkg.name ?? outsidePackage(edge.specifier);
+      const bundledKey = `${pkg.name} → ${name}`;
+      if (
+        bundledKey in BUNDLED_ASSETS &&
+        /\?url$/.test(edge.specifier) &&
+        !pkg.dependencies.includes(name)
+      ) {
+        bundled.add(bundledKey);
+        continue;
+      }
       if (name !== pkg.name && !pkg.dependencies.includes(name)) {
         out.push(
           `${where} imports ${edge.specifier}, not in ${pkg.name}'s dependencies`,
@@ -301,6 +323,11 @@ function packageViolations(
     for (const key of Object.keys(REEXPORTS)) {
       if (!reexports.has(key)) {
         out.push(`stale re-export exception: ${key}`);
+      }
+    }
+    for (const key of Object.keys(BUNDLED_ASSETS)) {
+      if (!bundled.has(key)) {
+        out.push(`stale bundled-asset exception: ${key}`);
       }
     }
   }

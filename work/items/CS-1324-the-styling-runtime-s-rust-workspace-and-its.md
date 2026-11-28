@@ -2,9 +2,10 @@
 id: CS-1324
 title: The styling runtime's Rust workspace and its WebAssembly package, loaded as job types
 kind: work
-state: planned
+state: done
 created: 2026-11-24
 project: CS-190
+claimed_by: orch-11-CS-1324
 ---
 
 > **Proposal.** Source: CS-258's plan (`docs/superpowers/plans/2026-11-24-vector-drawing.md`, section 3.9, its item RW), on CS-258's branch until it merges; the design is `docs/design/vector-drawing.md`. Relayed by orch-11 on 2026-11-24. Why now: the owner put the styling runtime's beginnings in this project (Q2: "no labels until styling runtime, which we'll build the beginnings of as part of this project"), and placed its workspace (Q6: "at the root is right, but i think it needs a name for the directory that will eventually become the new repo name", then "cesium-runtime (Recommended)"). This supersedes "outside 2.0's monorepo" (CS-1129 A) until the move. Size: large. Decider: owner. Filed 2026-11-24.
