@@ -11,7 +11,7 @@ project: CS-199
 
 - CS-1444 and CS-1448: an export condition, and a type declaration clash with 1.x's package;
 - CS-1445: worker assets broken by Vite's pre-bundling;
-- CS-1442: 4,803 one-feature primitives in one tile, each declaring the full table.
+- CS-1442: thousands of one-feature primitives in one tile, each declaring the full table.
 
 Our tests install nothing into a real app and use small feature tables. Related: CS-1446 (packed sets through a local registry) and CS-338 (per-element overrides at scale). Size: medium. Decider: the owner (new CI work). Filed: 2026-11-28.
 
