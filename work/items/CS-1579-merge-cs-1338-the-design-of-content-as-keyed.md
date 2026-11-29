@@ -2,10 +2,14 @@
 id: CS-1579
 title: Merge CS-1338, the design of content as keyed components, with every answer at a declared accuracy that can be refined
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: The design and its handbook section land; the code waits for CS-1511, CS-1512, CS-1189 and CS-1513 as CS-1049's rows order it."
+answered_at: 2026-11-29T17:49:12.384Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

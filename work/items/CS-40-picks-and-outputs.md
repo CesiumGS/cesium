@@ -13,7 +13,9 @@ The first half of the old milestone "picks, outputs and user code": picks and ou
 
 ## Done when
 
-Pick parity. `customShader` hook rows within tolerance for every hook Cesium IR accepts. Refused hooks report the same diagnostic on both renderers
+Output rows within tolerance. `customShader` hook rows within tolerance for every hook Cesium IR accepts. Refused hooks report the same diagnostic on both renderers.
+
+> **Narrowed** on 2026-11-29: the pick half moved to CS-1581 (picking on WebGL 2 through the pick query service), from CS-1503's round 2.
 
 ## Plan
 
