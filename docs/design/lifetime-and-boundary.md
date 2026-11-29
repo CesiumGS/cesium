@@ -24,7 +24,7 @@ It folds in CS-1318: a world ending while a view still shows it.
 
 The engine has three relations between its objects, and no fourth.
 
-**Containment** is ownership. Every node has exactly one container. A container's `dispose()` first marks it dead, then ends its children, newest first, then itself. A child's own `dispose()` takes it out of its container. Creating anything in a dead container throws, an async call rejects, and a call in flight when its container ends rejects with an `AbortError`. One signal tree follows containment: the engine's signal (CS-763's, when given) is the root, and each load or job takes a child of its container's signal.
+**Containment** is ownership. Every node has exactly one container. A container's `dispose()` first marks it dead, then ends its children, newest first, then itself. A child's own `dispose()` takes it out of its container. Creating anything in a dead container throws, an async call rejects, and a call in flight when its container ends rejects with an `AbortError`. A pick is the one stated exception (CS-1540, [pick-query-service.md](pick-query-service.md)): only the caller's own signal rejects it, and a pick whose container ends resolves with a reason. One signal tree follows containment: the engine's signal (CS-763's, when given) is the root, and each load or job takes a child of its container's signal.
 
 **Handles** are how one node names another it doesn't contain. A handle is `{ index, generation }` into a slot table its target's container owns, and it is resolved at use, inside the engine. Ending a node bumps its slot's generation, so every handle to it stops resolving at once. Draws, meshes and transforms already work this way (`scene/world/types.ts:352-357`).
 
@@ -87,7 +87,7 @@ Row 5 writes:
 
 **Q1, retained bytes: CS-1406, "Yes, engine measures" (2026-11-25).** The engine charges what it holds from its own meter: the bytes it copied in at a sink's `put`, and measured GPU bytes for uploads, as CS-556 does for models. `settle` covers only the source's own memory, capped at its want's bytes. Rule 9 follows this answer.
 
-**Q2, a view whose world ends: CS-1405, "View stays (Recommended)" (2026-11-25).** When its world ends, a view stays in the engine. `View.world` becomes optional, and the view draws only its background until it is given a world. Picks and queries through it answer nothing.
+**Q2, a view whose world ends: CS-1405, "View stays (Recommended)" (2026-11-25).** When its world ends, a view stays in the engine. `View.world` becomes optional, and the view draws only its background until it is given a world. Picks through it settle with the reason `"no-world"` ([pick-query-service.md](pick-query-service.md)), and queries through it answer nothing.
 
 ## Appendix A: today's code, by rule
 

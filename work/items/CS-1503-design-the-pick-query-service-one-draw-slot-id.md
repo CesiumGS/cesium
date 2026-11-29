@@ -2,11 +2,12 @@
 id: CS-1503
 title: "Design: the pick query service, one draw-slot ID space and an encode-only renderer seam, on both backends"
 kind: work
-state: planned
-touches: [docs/design, handbook/src/tabs]
+state: done
 created: 2026-11-28
 project: CS-191
 needs: [CS-1497]
+claimed_by: orch-11-CS-1503
+touches: [docs/design, handbook/src/tabs]
 ---
 
 > **Committed by the owner (2026-11-29)** through CS-1497 (restructure), CS-1499 (promise plus picker API), CS-1500 (a small window on demand) and CS-1501 (settle at once). CS-1498 holds CS-1442 until this lands. Source: orch-11's picking design and picking map.

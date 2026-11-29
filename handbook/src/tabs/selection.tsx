@@ -1358,6 +1358,117 @@ export function Selection() {
         />
       </Section>
 
+      <Section title="Picking a feature">
+        <p>
+          A pick answers one question: what did the user see at this point, in
+          this view, on the tick they saw it? The answer is an identity a host
+          application can keep (its own key on the item, or the engine&apos;s
+          stable ID), a position, and the tick it describes. Rays, snapping and
+          measurement ask the same question in another shape.
+        </p>
+        <h3>Today</h3>
+        <p>
+          <C>view.pick</C>, <C>pickPosition</C> and <C>pickPoint</C> take device
+          pixels and return a promise. Each tick, the opaque pass writes a
+          full-screen ID target, and a pick reads the ID and depth under its
+          pixel. <C>pickPoint</C> also redraws a three-pixel window around the
+          pixel to find the triangle hit, and so the content&apos;s own point.
+          Items drawn below full opacity are not picked.
+        </p>
+        <p>
+          A pick&apos;s life is spread over the view, the engine&apos;s loop,
+          the renderer and two separate ID lookups, and no module owns the ID
+          space. Known gaps follow from that: a pick on a disabled view waits
+          until the view is enabled again, one pick is served a tick with no way
+          to cancel, and the 32-bit ID space can wrap in a long session. By
+          reading the code, not yet by a test, a pick on WebGL 2 through the
+          engine&apos;s loop is not served.
+        </p>
+        <h3>Planned: one owner for every pick</h3>
+        <p>
+          Committed by the owner, with its four open questions answered, and not
+          built. The plan, in steps, is in the design note{" "}
+          <C>docs/design/pick-query-service.md</C>.
+        </p>
+        <ul>
+          <li>
+            <strong>One service owns each pick.</strong> A pick is a request
+            that is queued, bound to a tick, encoded and read back, then
+            resolved, failed or canceled. One service in the scene tier is the
+            only thing that settles it, and every request settles.
+          </li>
+          <li>
+            <strong>Picks answer about a tick.</strong> A pick resolves against
+            the draws of the tick it describes. Content unloaded before the
+            readback arrives still resolves to its own identity, never to
+            whatever took its place.
+          </li>
+          <li>
+            <strong>One ID space.</strong> The GPU writes the draw&apos;s slot
+            and the feature within the draw. Slots are reused, and a pick
+            computes identity for the one feature hit, never for a whole table.
+            That pair stays on the GPU side, inside the engine and the shaders a
+            host supplies: picks, queries, selections and styling take and
+            return stable IDs, and for a host&apos;s set of stable IDs the
+            engine binds what is drawn now on the GPU. A host stage or an export
+            that wants an ID for each pixel asks for a render product, written
+            only while something reads it: the pair for one tick, or a 64-bit
+            stable-ID image, whose per-draw tables are built within a budget.
+            Every answer holds plain values, with engine objects as handles.
+            Outlines, emphasis and other effects are the host&apos;s own code,
+            not the engine&apos;s.
+          </li>
+          <li>
+            <strong>A small window on demand.</strong> Every pick redraws a few
+            pixels around its point with wide IDs, so ticks without a pick pay
+            nothing for picking. A Dyno measurement of a pick&apos;s latency and
+            the per-tick cost comes before the full-screen ID target goes.
+          </li>
+          <li>
+            <strong>The renderer only encodes and reads back,</strong> through
+            one seam call, on WebGPU.
+          </li>
+          <li>
+            <strong>WebGL 2 picking is unsupported for now.</strong> A pick on
+            WebGL 2 settles at once with the reason{" "}
+            <C>&quot;unsupported&quot;</C>, rather than waiting. WebGL 2 does
+            not draw content yet, so its picking gets a design of its own once
+            it does, keeping the same IDs, service, reasons and answers.
+          </li>
+          <li>
+            <strong>An API that is easy to use well.</strong>{" "}
+            <C>view.pick(x, y, {"{ signal }"})</C> takes CSS pixels relative to
+            the view&apos;s top-left, and every hit carries its identity, its
+            position and the content&apos;s own point. A picker handle for hover
+            replaces its last request. Rectangle and drill picks are batch
+            variants of the same request. Every answer without a hit carries a
+            reason, for example nothing there, hidden by a style, view disabled
+            or removed, superseded, unsupported or failed. An answer made from
+            an image names the tick it describes. Only the caller&apos;s own
+            aborted signal rejects a pick, as with <C>fetch</C>, and an argument
+            out of bounds throws at once. Every other ending resolves, a
+            picker&apos;s own disposal included, so hover and teardown leave
+            nothing to catch. A pick that fails reports in <C>Engine.errors</C>{" "}
+            under its own kind, <C>&quot;pick&quot;</C>.
+          </li>
+          <li>
+            <strong>Pickable apart from opacity.</strong> Whether an item is
+            pickable is its own option, separate from its opacity. Items are
+            pickable at any opacity above 0 by default, and a host makes a
+            ghosted item unpickable with <C>pickable: false</C>.
+          </li>
+          <li>
+            <strong>One rule for which hit wins,</strong> shared by picks, rays,
+            snapping and measurement: the nearest pickable surface. CPU geometry
+            is a second backend, for refinement and for use without a GPU.
+          </li>
+        </ul>
+        <Written
+          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813"
+          on="2026-11-29"
+        />
+      </Section>
+
       <Section title="Still to write">
         <ul>
           <li>How selection behaves with several tilesets on one origin.</li>
