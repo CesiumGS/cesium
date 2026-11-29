@@ -1,0 +1,29 @@
+---
+id: CS-1518
+title: "Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform"
+kind: work
+state: planned
+touches: [docs/design, handbook/src/tabs]
+created: 2026-11-28
+project: CS-189
+---
+
+> **Committed by the owner (2026-11-29):** "lets take a wide angle look at those new items...let's be sure we're not just implementing what the other CoS wants, but we think about the underlying need and design the right solution that is general and solves their problem", then "Yes, file that". Source: a host application placing several contents in one scene, on 2.0 at bf1eaf1192, relayed on 2026-11-29. The host withdrew its narrower asks (anchors relative to anchors, a scale in `placeAnchor`, more anchor slots) once shown this direction.
+
+A host has its own placement graph: several contents in a site, each with a relative placement, sometimes including a small scale from geolocation. It wants to mirror that graph into 2.0 once, and have every content follow when its site moves.
+
+In 2.0 an anchor is a precision root: a rigid placement with a per-view eye slot (`MAX_ANCHORS`, 31 per world), so content far from the origin doesn't jitter in float32. Placement below an anchor is a transform tree: `addTransform` takes a parent and carries rotation and scale. A tileset takes an `anchor`, fixed at load, and a float64 `modelMatrix` that can change at run time and carry scale.
+
+## Done when
+
+- **A design note** in `docs/design/`, extending `transform-graph.md` and `bodies-frames-and-engineering-coordinates.md`, covering:
+  - **anchors stay rigid precision roots,** and the note says when content needs its own anchor (widely separated sites) and when a transform is enough;
+  - **every scene item hangs under any transform,** tilesets included: a `TransformHandle` parent, not only an anchor plus a matrix, so several items can share a placement node that the host moves once;
+  - optionally, **precision roots chosen by the engine** from where content sits, so most hosts never pick anchors;
+  - **answers in any node's coordinates:** picks and positions answer in any transform node's coordinates, and a pick says which content and which node it hit (this generalizes CS-1465);
+  - **scale at run time:** a tileset's selection follows a changed transform or `modelMatrix` scale, with its geometric errors scaled at run time and not only at load;
+  - **engineering frames** for contents in different coordinate systems (geolocation's shear and curvature), with a transform's similarity scale meanwhile;
+  - **a host guide:** one anchor per site, and a transform for each content in the site.
+- **Tests,** where the note specifies behavior: several items under one transform follow it; a scaled `modelMatrix` changes selection as it should.
+- **Decisions for the owner** come back as decision items.
+- **The handbook tab** that describes frames and placement is updated in the same change.

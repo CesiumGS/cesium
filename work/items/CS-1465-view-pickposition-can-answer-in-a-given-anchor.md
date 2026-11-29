@@ -16,3 +16,7 @@ project: CS-193
 - `pickPosition` takes an optional anchor and answers in that anchor's coordinates. Without one, it keeps today's answer, or the API review decides the default.
 - Tests cover a body anchor, a local anchor under it, and a body-less anchor.
 - `npm run surface` is rerun, and `api/surface.txt` changes in the same commit.
+
+## Note (2026-11-29)
+
+CS-1518 (a host's placement graph) generalizes this item: picks and positions answer in any transform node's coordinates, not only an anchor's. This item folds into it.

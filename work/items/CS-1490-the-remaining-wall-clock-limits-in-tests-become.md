@@ -16,3 +16,7 @@ CS-1478 turned several wall-clock limits into hang guards, but others remain.
 
 - Each remaining wall-clock limit in a test either becomes a counted bound (steps, calls, iterations) or moves to a Dyno measurement.
 - No test asserts on elapsed time, except as a generous guard against a hang.
+
+## Note (2026-11-29)
+
+Also `test/usdSubsetComposition.test.ts`, "every generated hostile file finishes within the stated ceiling": seed 9195 (arcGraph plus arcGraph) passes a 6000 ms wall-clock ceiling under load. It becomes a counted bound.

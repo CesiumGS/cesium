@@ -14,3 +14,7 @@ needs: [CS-145, CS-810]
 
 - layer.json, imagery metadata, the iTwin export, fullDetail, cityLight, ShaderBindings and the decoder WebAssembly go through the fetch layer, each with its timers and structured failures (tested).
 - Where CS-88 already moved a load onto Jobs, it keeps that path and gains the fetch layer's timers.
+
+## Note (2026-11-29, from CS-146)
+
+These fetches should also feed and read origin health (CS-146): the globe imagery's own tile fetch and the tileset JSON fetched on the page don't yet.

@@ -25,3 +25,8 @@ needs: [CS-1497]
   - **what folds in:** CS-1064, CS-1469's pick part, CS-1472, CS-1475, CS-40, CS-669, CS-961, CS-1442 (held by CS-1498) and its three Minors. Each gets a disposition.
 - **Decisions for the owner** come back as decision items.
 - **The handbook tab** that describes picking is updated in the same change.
+
+## Note (2026-11-29, from a host)
+
+- **Pickable separate from opacity.** Items with opacity below 1 (`SceneItemOptions.opacity`) aren't picked today, but a host picks translucent contents in its current product. The design adds a pickable option separate from opacity, and draws translucent items' IDs in the small window (CS-1500).
+- **Identity:** a pick names the content and the transform node it hangs under (CS-1518), with the host's own key on each item (CS-1441).

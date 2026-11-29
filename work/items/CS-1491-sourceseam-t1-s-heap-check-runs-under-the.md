@@ -16,3 +16,7 @@ needs: [CS-1478]
 
 - T1's heap check runs under the stress lane and passes there, or is restated as a bound that holds under load.
 - `trustBoundary` I2's heap check is in scope too, from CS-1478's report: it timed out under load in batch U2.
+
+## Note (2026-11-29)
+
+`trustBoundary` I2 failed again (16974952, not below 16777216), and passes alone with fixed seeds. It may depend on order in the unit project's shared module graph.

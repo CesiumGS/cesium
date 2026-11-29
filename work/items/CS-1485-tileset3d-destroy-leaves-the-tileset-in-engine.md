@@ -17,3 +17,7 @@ project: CS-191
 - A tick never throws because one item's anchor is gone. The item is skipped and reported once in `Engine.errors`, and everything else keeps loading.
 - `Engine.removeTileset` documents whether it destroys.
 - Tests: destroy and then remove the anchor; remove the anchor while the tileset is still registered. In both, the other content keeps loading.
+
+## Note (2026-11-29)
+
+The host still calls `Engine.removeTileset` before `destroy`. CS-1511 (the ownership tree) has tilesets contained by their world, which settles the order.
