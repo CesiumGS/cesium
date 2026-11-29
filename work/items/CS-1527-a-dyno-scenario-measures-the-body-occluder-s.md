@@ -16,3 +16,7 @@ CS-1502 A states a cost in culling: while tiles lack measured bounds, the occlud
 
 - A Dyno scenario flies a view under a curvilinear map while terrain streams, and records how many tiles the body occluder culls per tick, against an oracle that culls with true heights.
 - It runs on main before and after CS-90, cited by run ID, and the numbers go on CS-1502.
+
+## Note (2026-11-29, from CS-90 round 6)
+
+The measurement also covers `capCount` and `floorKeep` walking the tree again on every signature change while tiles stream.
