@@ -2,10 +2,14 @@
 id: CS-1596
 title: Merge CS-1480, the affected-tests gate that picks a commit's tests, with trains running the full suite
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-199
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train, and commits start using the gate."
+answered_at: 2026-11-29T18:45:19.265Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
