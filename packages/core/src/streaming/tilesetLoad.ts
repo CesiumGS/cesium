@@ -32,8 +32,13 @@ export interface TilesetLoad extends Pick<
     | "ready"
     | "source"
     | "wanted"
+    | "wantedPaused"
   >;
 }
+
+/** The tileset's warning while a server's `Retry-After` holds its requests. */
+export const PAUSED_WARNING =
+  "requests paused: a server asked the engine to wait (Retry-After)";
 
 /** Most distinct reasons kept for tiles that draw nothing. */
 export const MAX_UNDRAWN_REASONS = 20;
@@ -147,6 +152,34 @@ export function request(
         // reporting): stay active for the next updates.
         tileset.changed();
       });
+  }
+  countPaused(tileset);
+}
+
+/**
+ * How many wanted tiles wait on an origin a `Retry-After` paused, with the
+ * tileset's warning while any does. Those don't keep the loop ticking:
+ * the scheduler wakes it when the pause ends.
+ */
+function countPaused(tileset: TilesetLoad): void {
+  const requests = tileset.engine.requests;
+  let paused = 0;
+  if (requests.anyPaused) {
+    for (const tile of tileset.state.wanted.keys()) {
+      if (
+        tile.state === "unloaded" &&
+        requests.pausedUntil(tile.contentOrigin) > 0
+      ) {
+        paused++;
+      }
+    }
+  }
+  tileset.state.wantedPaused = paused;
+  // The warning says what holds now: it goes when the pause does.
+  if (paused > 0) {
+    tileset.warnings.add(PAUSED_WARNING);
+  } else {
+    tileset.warnings.delete(PAUSED_WARNING);
   }
 }
 

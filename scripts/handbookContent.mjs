@@ -213,7 +213,7 @@ export const TAB_HEADERS = {
   },
   architecture: {
     status: "current",
-    checked: "2026-11-26",
+    checked: "2026-11-29",
     files: ["architecture.tsx", "../modules.tsx"],
   },
   core: {
@@ -315,12 +315,12 @@ export const TAB_HEADERS = {
   },
   selection: {
     status: "sketch",
-    checked: "2026-11-24",
+    checked: "2026-11-29",
     files: ["selection.tsx"],
   },
   ion: {
     status: "stub",
-    checked: "2026-11-23",
+    checked: "2026-11-29",
     files: ["ion.tsx"],
   },
   benchmarks: {

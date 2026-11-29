@@ -303,6 +303,10 @@ const WINDOW = [
     stage: "Limits",
     what: "2 to 128 requests, 6 on HTTP/1.1. It holds while 32 decoded contents wait for upload, because then the network isn't the bottleneck",
   },
+  {
+    stage: "Throttling",
+    what: "A 429, a 503 or a timeout halves the window, once a second, down to 1, and it holds there until a request succeeds. A Retry-After (up to 60 s) pauses every request to that origin. A pinned window is not narrowed; only the pause applies",
+  },
 ];
 
 const OLD_NEW = [
@@ -639,6 +643,33 @@ export function Selection() {
           for the smallest window that keeps the throughput, without latency
           measurements, so it works where servers hide them. A tileset created
           with <C>maximumRequests</C> pins it instead, for parity runs.
+        </p>
+        <p>
+          The same origin has a record of how it has behaved, and a request is
+          given up only when it stops making progress, never because a model
+          predicted it should be done. Its timers come from the record once it
+          has 8 samples: 4 times the 95th-percentile time to the response
+          headers, within 5 and 30 s, and 4 times the 95th-percentile longest
+          gap between a body&apos;s chunks, within 5 and 20 s. A slow body that
+          keeps delivering bytes is never cut off for being slow; one hard cap
+          of 180 s per request is the last resort. A request that is waiting
+          behind its origin&apos;s own queue isn&apos;t stuck, so while the
+          origin keeps answering, its wait for headers is extended up to 60 s. A
+          request that does time out waiting for headers counts its wait as a
+          sample, and doubles the origin&apos;s header timer up to its cap until
+          answers come back fast, so an origin whose uncached tiles take longer
+          than its cached ones still loads them. The cost is that a dead origin
+          is detected at up to the 30 s cap after that backoff, not at 5 s, and
+          after it recovers the timer comes back down only as fast samples
+          replace the slow ones among the last 64. Body rates are recorded, in
+          bytes as sent, for the request window, and abort nothing. Tiles
+          waiting out a pause don&apos;t keep the engine&apos;s loop running: it
+          wakes when the pause ends, and the tileset warns while a server asks
+          it to wait. The record also holds a retry budget per origin (300
+          tokens, a retry costs 10, a success earns 1, 1 refills each second)
+          for the retries that come next. Its counters hold no URL and no header
+          value. It lives with the engine and outlives the tilesets on an
+          origin, so reloading a tileset doesn&apos;t get past a pause.
         </p>
         <DataTable
           label="How the request window adapts"

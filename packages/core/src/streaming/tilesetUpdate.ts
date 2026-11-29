@@ -118,6 +118,7 @@ export interface TilesetUpdate extends Pick<
     | "viewBytes"
     | "viewCapacityWait"
     | "wanted"
+    | "wantedPaused"
   >;
 }
 

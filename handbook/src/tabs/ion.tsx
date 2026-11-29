@@ -96,11 +96,18 @@ export function Ion() {
             for the whole body from its stated size), so a request that stops
             answering fails instead of waiting. The fetch provider renews a
             credential after a 401 and retries that request once (CS-809,{" "}
-            <C>packages/core/src/io/fetchProvider.ts</C>). There's no other
-            retry yet, and a failed tile stays failed for the session. Planned:
-            timeouts from each origin's observed latency, retries with backoff
-            (CS-146 and CS-147), a refresh after a 403 as well, and timers and
-            retries for the endpoint request itself.
+            <C>packages/core/src/io/fetchProvider.ts</C>). Since 2026-11-25 each
+            origin&apos;s timers come from what it has delivered: after 8
+            requests, 4 times the 95th-percentile time to the headers (within 5
+            to 30 s) and 4 times the 95th-percentile longest gap between chunks
+            (within 5 to 20 s), and the body deadline became one hard cap of 180
+            s per request, so a slow body that keeps delivering is never cut
+            off. A 429, a 503 or a timeout narrows the origin&apos;s request
+            window, and a <C>Retry-After</C> pauses requests to it. There's no
+            retry of a failed tile yet, and it stays failed for the session.
+            Planned: retries with backoff inside the origin&apos;s retry budget
+            (CS-147), a refresh after a 403 as well, and timers and retries for
+            the endpoint request itself.
           </li>
           <li>
             How ion's archive and tiling pipelines fit with design content.

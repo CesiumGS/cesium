@@ -13,10 +13,16 @@
  *   headers arrive (phase `ttfb`).
  * - *Stall*, armed when the headers arrive and reset on every chunk of the
  *   body (phase `stall`). A response with no stream is read in one call, so
- *   only the deadline bounds it.
- * - *Deadline*, armed when the headers arrive, for the whole body: from its
- *   stated `Content-Length` and the slowest rate the policy assumes, between
- *   a floor and a cap; the cap with no stated length (phase `deadline`).
+ *   only the hard cap bounds it.
+ * - *Hard cap*, armed with the request, for all of it, headers and body
+ *   (phase `deadline`): a last resort, never a prediction.
+ *
+ * **Aborted only when it stops making progress** (CS-146, the owner's
+ * CS-1550 A). A slow body that keeps delivering bytes is never cut off for
+ * being slow: no deadline is predicted from a rate, since a rate sampled from
+ * past requests predicts a new one only while the link, the compression, the
+ * concurrency and the server all hold still, and they don't. The stall timer
+ * tells a slow body from a dead one directly.
  *
  * The timers are plain `setTimeout`s, because a stall timer has to be reset
  * and `AbortSignal.timeout` can't be. The caller's signal is joined by a
@@ -48,52 +54,47 @@ export interface NetPolicy {
   readonly ttfbMs: number;
   /** The longest gap between body chunks, once the headers are in. */
   readonly stallMs: number;
-  /** The whole body's deadline is at least this. */
-  readonly deadlineFloorMs: number;
-  /** And at most this; a body of no stated length gets it. */
-  readonly deadlineCapMs: number;
-  /** The slowest rate the deadline assumes, bytes per second. */
-  readonly minBytesPerSecond: number;
   /**
-   * The origin's slow-end measured rate, bytes per second, when it has
-   * samples (CS-146): the deadline assumes the faster of this and
-   * `minBytesPerSecond`.
+   * The most a request may take, from its start to its last byte: a last
+   * resort, for a body that trickles forever.
    */
-  readonly bytesPerSecond?: number;
+  readonly hardCapMs: number;
+  /**
+   * The longest a request may wait for its headers while its origin is
+   * still answering others (CS-146): a request behind a deep queue (one
+   * shared link, a browser's connection limit) isn't stuck, so its
+   * `ttfbMs` timer rearms while the origin has delivered a response within
+   * the last `ttfbMs` (`FetchOptions.originActiveAt`). At this limit it is
+   * abandoned either way. Default `ttfbMs`: no rearming.
+   */
+  readonly ttfbLimitMs?: number;
 }
 
 /**
  * The policy of an origin with no samples yet (the plan's section 3, "Until
- * 8 samples exist"): 15 s to the headers, 10 s between chunks, and a body
- * deadline of 3 times its stated length at 20 KB per second, from 60 s to
- * 180 s. CS-146 derives a policy per origin from what it delivered.
+ * 8 samples exist"): 15 s to the headers (up to 60 s while the origin keeps
+ * answering others), 10 s between chunks, and 180 s for the whole request.
+ * CS-146 derives the first two per origin from what it delivered.
  */
 export const DEFAULT_NET_POLICY: NetPolicy = Object.freeze({
   ttfbMs: 15_000,
+  ttfbLimitMs: 60_000,
   stallMs: 10_000,
-  deadlineFloorMs: 60_000,
-  deadlineCapMs: 180_000,
-  minBytesPerSecond: 20 * 1024,
+  hardCapMs: 180_000,
 });
-
-/**
- * The whole body's deadline, ms: 3 times `length` bytes at the policy's
- * rate, between its floor and cap; the cap when no length is stated.
- */
-export function deadlineMs(policy: NetPolicy, length?: number): number {
-  if (length === undefined) {
-    return policy.deadlineCapMs;
-  }
-  const rate = Math.max(policy.bytesPerSecond ?? 0, policy.minBytesPerSecond);
-  const ms = (3 * length * 1000) / rate;
-  return Math.min(policy.deadlineCapMs, Math.max(policy.deadlineFloorMs, ms));
-}
 
 export interface FetchOptions {
   /** Default `DEFAULT_NET_POLICY`. */
   policy?: NetPolicy;
   /** Default `FetchProvider.default`. */
   provider?: FetchProvider;
+  /**
+   * When the request's origin last delivered a response, on
+   * `performance.now()` (CS-146: `OriginHealth`); `-Infinity` if never. With
+   * it, the time-to-first-byte timer rearms while the origin is alive, up
+   * to the policy's `ttfbLimitMs`. Without it, the timer is final.
+   */
+  originActiveAt?: () => number;
 }
 
 /** A response with its body read: the bytes for a 2xx, none otherwise. */
@@ -103,6 +104,21 @@ export interface TimedResponse {
   readonly headers: Headers;
   /** The body, for a 2xx (empty for a 204); undefined otherwise. */
   readonly bytes: ArrayBuffer | undefined;
+  /**
+   * How long it took, ms on `performance.now()` (cross-origin Resource
+   * Timing hides these without `Timing-Allow-Origin`): from the request to
+   * its headers, and from the headers to the last byte (0 outside 2xx); the
+   * longest gap between the headers and the chunks of a streamed body,
+   * which the stall timer is learned from; and the body's stated
+   * `Content-Length` when there is one, the size as sent (encoded, under
+   * gzip or brotli). The origin's samples (`OriginHealth`, CS-146).
+   */
+  readonly timing: {
+    readonly ttfbMs: number;
+    readonly transferMs: number;
+    readonly maxGapMs?: number;
+    readonly encodedBytes?: number;
+  };
 }
 
 /** A 2xx response's body. */
@@ -116,7 +132,7 @@ export interface FetchResult {
 export const NO_BODY: ReadonlySet<number> = new Set([204, 205, 304]);
 
 /**
- * One request, bounded by the three timers. Resolves with any status: a
+ * One request, bounded by its three timers. Resolves with any status: a
  * 2xx with its whole body, any other with its status and headers (its body
  * not read). Rejects with a `FetchError` for a timeout or a network failure
  * (a truncated body among them), and with the caller's reason when its
@@ -133,8 +149,11 @@ export async function fetchTimed(
   caller?.throwIfAborted();
   const controller = new AbortController();
   const signal = controller.signal;
+  const startedAt = performance.now();
   const fire = (phase: TimeoutPhase) =>
-    controller.abort(timeoutError(phase, policy));
+    controller.abort(
+      timeoutError(phase, policy, performance.now() - startedAt),
+    );
   const onCancel = () => controller.abort(caller!.reason);
   caller?.addEventListener("abort", onCancel, { once: true });
   // Settles when either the caller or a timer abandons the request, so a
@@ -146,15 +165,30 @@ export async function fetchTimed(
   });
   abandoned.catch(() => {});
   let gap: ReturnType<typeof setTimeout> | undefined;
-  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const hardCap = setTimeout(() => fire("deadline"), policy.hardCapMs);
   try {
-    gap = setTimeout(() => fire("ttfb"), policy.ttfbMs);
+    const limit = Math.max(policy.ttfbMs, policy.ttfbLimitMs ?? 0);
+    const armTtfb = (delay: number): void => {
+      gap = setTimeout(() => {
+        const now = performance.now();
+        const left = startedAt + limit - now;
+        const active = options.originActiveAt?.() ?? -Infinity;
+        if (left > 0 && active > now - policy.ttfbMs) {
+          // Not stuck, queued: its origin delivered something lately.
+          armTtfb(Math.min(policy.ttfbMs, left));
+          return;
+        }
+        fire("ttfb");
+      }, delay);
+    };
+    armTtfb(policy.ttfbMs);
     const response = await Promise.race([
       provider.fetch(url, { ...init, signal }),
       abandoned,
     ]);
     clearTimeout(gap);
     gap = undefined;
+    const headersAt = performance.now();
     const ok = response.status >= 200 && response.status < 300;
     if (!ok) {
       void response.body?.cancel().catch(() => {});
@@ -163,17 +197,35 @@ export async function fetchTimed(
         ok,
         headers: response.headers,
         bytes: undefined,
+        timing: { ttfbMs: headersAt - startedAt, transferMs: 0 },
       };
     }
     const stated = contentLength(response);
-    deadline = setTimeout(() => fire("deadline"), deadlineMs(policy, stated));
+    let lastChunkAt = headersAt;
+    let maxGapMs: number | undefined;
     const bytes = NO_BODY.has(response.status)
       ? new ArrayBuffer(0)
-      : await readBody(response, stated, signal, abandoned, () => {
-          clearTimeout(gap);
-          gap = setTimeout(() => fire("stall"), policy.stallMs);
+      : await readBody(response, stated, signal, abandoned, (ended) => {
+          const now = performance.now();
+          maxGapMs = Math.max(maxGapMs ?? 0, now - lastChunkAt);
+          lastChunkAt = now;
+          if (!ended) {
+            clearTimeout(gap);
+            gap = setTimeout(() => fire("stall"), policy.stallMs);
+          }
         });
-    return { status: response.status, ok, headers: response.headers, bytes };
+    return {
+      status: response.status,
+      ok,
+      headers: response.headers,
+      bytes,
+      timing: {
+        ttfbMs: headersAt - startedAt,
+        transferMs: performance.now() - headersAt,
+        ...(maxGapMs !== undefined ? { maxGapMs } : {}),
+        ...(stated !== undefined ? { encodedBytes: stated } : {}),
+      },
+    };
   } catch (error) {
     if (signal.aborted) {
       // The caller's reason, or the timer's `FetchError`: whichever came first.
@@ -189,7 +241,7 @@ export async function fetchTimed(
     );
   } finally {
     clearTimeout(gap);
-    clearTimeout(deadline);
+    clearTimeout(hardCap);
     caller?.removeEventListener("abort", onCancel);
   }
 }
@@ -231,13 +283,17 @@ export async function fetchResponse(
   );
 }
 
-function timeoutError(phase: TimeoutPhase, policy: NetPolicy): FetchError {
+function timeoutError(
+  phase: TimeoutPhase,
+  policy: NetPolicy,
+  waitedMs: number,
+): FetchError {
   const message =
     phase === "ttfb"
-      ? `no response within ${seconds(policy.ttfbMs)} (time to first byte)`
+      ? `no response within ${seconds(Math.max(policy.ttfbMs, Math.round(waitedMs)))} (time to first byte)`
       : phase === "stall"
         ? `the body stopped for ${seconds(policy.stallMs)} (stall)`
-        : "the body missed its deadline (deadline)";
+        : `the request passed its limit of ${seconds(policy.hardCapMs)} (hard cap)`;
   return new FetchError({ kind: "timeout", phase }, message);
 }
 
@@ -287,7 +343,7 @@ async function readBody(
   stated: number | undefined,
   signal: AbortSignal,
   abandoned: Promise<never>,
-  onChunk: () => void,
+  onChunk: (ended?: boolean) => void,
 ): Promise<ArrayBuffer> {
   const reader = response.body?.getReader();
   if (!reader) {
@@ -317,6 +373,9 @@ async function readBody(
         );
       }
       if (next.done) {
+        // The wait for the end of the stream is a gap too: the stall timer
+        // guards it, so the sample must see it.
+        onChunk(true);
         break;
       }
       const value = next.value;

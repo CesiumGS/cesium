@@ -33,7 +33,10 @@ export type TimeoutPhase =
   | "ttfb"
   /** The body stopped arriving for too long. */
   | "stall"
-  /** The whole body took longer than its deadline. */
+  /**
+   * The whole request passed its hard cap (`NetPolicy.hardCapMs`), a last
+   * resort: no deadline is predicted from a rate (CS-146).
+   */
   | "deadline";
 
 /** A failed request, as data. Holds no URL and no header value. */

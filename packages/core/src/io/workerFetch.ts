@@ -25,6 +25,7 @@ import {
 } from "./fetchBytes.ts";
 import {
   FetchError,
+  httpFailure,
   isCancel,
   readFailure,
   type FetchFailure,
@@ -179,6 +180,41 @@ export function settleWorkerFetch(data: unknown): boolean {
 
 // ---- Page side ------------------------------------------------------------
 
+/**
+ * What the page learns of each origin from its requests (CS-146:
+ * `RequestScheduler`): the policy a request takes, when the origin last
+ * answered, and each request's sample or failure. Keyed by origin
+ * (`scheme://host:port`), never by URL.
+ */
+export interface WorkerFetchHealth {
+  policy(origin: string): NetPolicy;
+  activeAt(origin: string): number;
+  observe(
+    origin: string,
+    sample: {
+      ttfbMs: number;
+      transferMs: number;
+      bytes: number;
+      maxGapMs?: number;
+    },
+  ): void;
+  failure(
+    origin: string,
+    failure: FetchFailure,
+    options?: { waitedMs?: number; stallMs?: number },
+  ): void;
+}
+
+/** A URL's origin as the scheduler keys it; undefined for one with none. */
+function originOf(url: string): string | undefined {
+  try {
+    const origin = new URL(url).origin;
+    return origin === "null" ? undefined : origin;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Where a worker's replies go (a `Worker`, or a fake in tests). */
 export interface WorkerFetchPort {
   postMessage(message: WorkerFetchReply, transfer: Transferable[]): void;
@@ -201,9 +237,16 @@ export class WorkerFetchServer {
     private readonly port: WorkerFetchPort,
     private readonly provider: () => FetchProvider = () =>
       FetchProvider.default,
-    /** A request's timers (CS-146 derives them per origin). */
+    /** A request's timers when no origin health is given. */
     private readonly policy: (url: string) => NetPolicy = () =>
       DEFAULT_NET_POLICY,
+    /**
+     * The engine's origin health, read per request (it may be set after the
+     * server): the timers derive from what the origin delivered, and each
+     * request's outcome feeds it back.
+     */
+    private readonly health: () => WorkerFetchHealth | undefined = () =>
+      undefined,
   ) {}
 
   /**
@@ -255,6 +298,9 @@ export class WorkerFetchServer {
       }
       set.add(request.fetch);
     }
+    const origin = originOf(request.url);
+    const startedAt = performance.now();
+    let stallMs: number | undefined;
     try {
       const init: ProviderRequestInit = {
         kind: request.kind,
@@ -264,11 +310,37 @@ export class WorkerFetchServer {
           ? { headers: this.headers.get(scope) }
           : {}),
       };
+      const health = origin === undefined ? undefined : this.health();
+      const policy =
+        health && origin !== undefined
+          ? health.policy(origin)
+          : this.policy(request.url);
+      stallMs = policy.stallMs;
       const response = await fetchTimed(request.url, init, {
         provider: this.provider(),
-        policy: this.policy(request.url),
+        policy,
+        ...(health && origin !== undefined
+          ? { originActiveAt: () => health.activeAt(origin) }
+          : {}),
       });
       const body = response.bytes;
+      if (health && origin !== undefined) {
+        if (response.ok && body) {
+          // The rate is of bytes as sent: the stated length, never the
+          // decoded size (a gzip or brotli body decodes larger). Without a
+          // stated length it measures no rate. Rates steer the window only.
+          const { ttfbMs, transferMs, maxGapMs, encodedBytes } =
+            response.timing;
+          health.observe(origin, {
+            ttfbMs,
+            transferMs,
+            bytes: encodedBytes ?? 0,
+            ...(maxGapMs !== undefined ? { maxGapMs } : {}),
+          });
+        } else if (!response.ok) {
+          health.failure(origin, httpFailure(response));
+        }
+      }
       const retryAfter = response.ok
         ? null
         : response.headers.get("Retry-After");
@@ -290,6 +362,12 @@ export class WorkerFetchServer {
         : error instanceof FetchError
           ? error.failure
           : { kind: "network" };
+      if (failure && origin !== undefined) {
+        this.health()?.failure(origin, failure, {
+          waitedMs: performance.now() - startedAt,
+          ...(stallMs !== undefined ? { stallMs } : {}),
+        });
+      }
       this.port.postMessage(
         {
           fetchReply: request.fetch,

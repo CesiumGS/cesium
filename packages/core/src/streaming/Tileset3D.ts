@@ -1025,8 +1025,9 @@ export class Tileset3D implements TileTree {
       this.state.ready.length > 0 ||
       this.state.externals.length > 0 ||
       // Wanted tiles still waiting for a request slot (the origin's window,
-      // shared with other tilesets, may be full).
-      this.state.wanted.size > 0 ||
+      // shared with other tilesets, may be full), but not those whose origin
+      // a `Retry-After` paused: the scheduler wakes the loop when it ends.
+      this.state.wanted.size > this.state.wantedPaused ||
       this.state.frame - this.state.lastChange < 3 ||
       this.state.casterWake ||
       this.imagery?.busy === true ||

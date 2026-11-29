@@ -46,9 +46,7 @@ import {
 const POLICY: NetPolicy = {
   ttfbMs: 1000,
   stallMs: 500,
-  deadlineFloorMs: 2000,
-  deadlineCapMs: 8000,
-  minBytesPerSecond: 1000,
+  hardCapMs: 8000,
 };
 
 const SECRET_URL = "https://tiles.test/secret-path/t.terrain?key=SECRET-KEY";

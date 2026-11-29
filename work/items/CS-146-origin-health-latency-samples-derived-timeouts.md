@@ -2,10 +2,11 @@
 id: CS-146
 title: Origin health (latency samples, derived timeouts, the retry bucket, throttling, `Retry-After` pauses)
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-16
 needs: [CS-145, CS-847]
+claimed_by: orch-11-CS-146
 touches: [packages/next/src/streaming/OriginHealth.ts, packages/next/src/streaming/RequestScheduler.ts, packages/next/src/io/worker.ts, packages/next/src/io/Jobs.ts]
 ---
 

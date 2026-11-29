@@ -903,6 +903,17 @@ export class Engine {
     options: Pick<EngineOptions, "strict" | "warnings"> = {},
   ) {
     this.choice = choice;
+    // The workers' requests take the origins' derived timers, and report
+    // their samples and failures to the same scheduler (CS-146).
+    this.scene.workers.network = this.requests;
+    // A `Retry-After` pause ends: tiles that waited on it ask again. They
+    // didn't keep the loop ticking meanwhile (`Tileset3D.needsFrames`).
+    this.requests.onResume = () => {
+      for (const tileset of this.tilesets) {
+        tileset.changed();
+      }
+      this.wake();
+    };
     // A WebGL 2 engine has no render context to own its errors: it makes its own.
     this.errors_ = opened ? opened.ctx.errors : new EngineErrors();
     this.notices = new SupportNotices(
@@ -2580,6 +2591,7 @@ export class Engine {
     }
     this.bulkSlices.dispose();
     this.scene.workers.destroy();
+    this.requests.dispose();
     this.device.destroy();
     this.errors_.dispose();
   }

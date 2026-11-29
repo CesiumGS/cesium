@@ -102,6 +102,12 @@ export class TilesetState {
   }> = [];
   /** Unloaded tiles wanted by some view, since when (queue time). */
   readonly wanted = new Map<Tile, number>();
+  /**
+   * Of `wanted`, those whose origin a `Retry-After` paused at the last
+   * request pass: they don't keep the loop ticking, since the scheduler
+   * wakes it when the pause ends.
+   */
+  wantedPaused = 0;
   readonly recent: StageTimes[] = [];
   /**
    * Median request-to-drawable time of recent loads, ms (until measured,

@@ -12,7 +12,11 @@ import {
 } from "./Jobs.ts";
 import { StylingRuntime } from "./stylingRuntime.ts";
 import { WorkerGroupPort } from "./workerGroupPort.ts";
-import { isWorkerFetchMessage, WorkerFetchServer } from "./workerFetch.ts";
+import {
+  isWorkerFetchMessage,
+  WorkerFetchServer,
+  type WorkerFetchHealth,
+} from "./workerFetch.ts";
 import {
   DECODER_LOAD,
   decoderTypeRefusal,
@@ -49,6 +53,12 @@ export class WorkerPool {
   private readonly decoders: DecoderLoadMessage[] = [];
   private runtime: StylingRuntime | undefined;
   readonly jobs: Jobs;
+  /**
+   * What the engine learns of each origin from its workers' requests
+   * (CS-146: the engine's `RequestScheduler`). Set once, before the workers
+   * start: their requests take the origin's derived timers and report back.
+   */
+  network: WorkerFetchHealth | undefined;
   private readonly watchdog: WorkerWatchdog;
   /** The app group's watchdog: its workers run the same script, which answers pings. */
   private readonly appWatchdog: WorkerWatchdog;
@@ -309,7 +319,12 @@ export class WorkerPool {
     let worker = this.workers[index];
     if (!worker) {
       worker = this.start(index);
-      const server = new WorkerFetchServer(worker);
+      const server = new WorkerFetchServer(
+        worker,
+        undefined,
+        undefined,
+        () => this.network,
+      );
       worker.onmessage = (event: MessageEvent<JobReply>) => {
         if (isWatchdogPong(event.data)) {
           this.watchdog.answered(index, event.data.seq);

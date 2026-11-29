@@ -23,10 +23,26 @@
  * - **Backpressure:** hold while decoded content backs up behind the
  *   upload: the network isn't the bottleneck then.
  * - HTTP/1.1 never exceeds 6: beyond it the browser queues.
+ * - **Throttling (CS-146).** A 429, a 503 or a timeout is a congestion
+ *   signal, as loss is to TCP: an adaptive window halves (once per period,
+ *   not below 1: a failing origin is probed one request at a time), holds
+ *   while the origin keeps failing, and adapts again from its first
+ *   success. In-flight requests aren't canceled. A `Retry-After` pauses the
+ *   origin: no slot for any tileset, imagery or terrain request on it until
+ *   it ends (`OriginHealth`, which also derives the request timers from
+ *   what the origin delivered and keeps the retry bucket).
  *
  * A tileset created with `maximumRequests` pins its origin's window instead
  * (parity runs and fixed-window comparisons).
  */
+
+import type { NetPolicy } from "../io/fetchBytes.ts";
+import type { FetchFailure } from "../io/fetchFailure.ts";
+import {
+  OriginHealth,
+  type HealthSample,
+  type OriginHealthStats,
+} from "./OriginHealth.ts";
 
 /** One origin's request window, for diagnostics. */
 export interface OriginStats {
@@ -42,6 +58,8 @@ export interface OriginStats {
   throughput: number;
   /** Requests canceled because no view needed them any more. */
   canceled: number;
+  /** What the origin has delivered and how it has failed (CS-146). */
+  health: OriginHealthStats;
 }
 
 /** What a finished request reports back. */
@@ -59,6 +77,8 @@ const BACKLOG_LIMIT = 32;
 const HISTORY = 10;
 /** Periods to hold after settling before probing upward again. */
 const HOLD = 6;
+/** A congestion signal narrows the window at most once per this, ms. */
+const CUT_INTERVAL_MS = PERIOD_MS;
 
 interface Origin {
   users: number;
@@ -78,10 +98,30 @@ interface Origin {
   hold: number;
   backlog: number;
   canceled: number;
+  /** A congestion signal and no success since: the window holds at its cut. */
+  failing: boolean;
+  /** When the window was last narrowed, ms. */
+  lastCutAt: number;
 }
 
 export class RequestScheduler {
   private readonly origins = new Map<string, Origin>();
+  /**
+   * What each origin has delivered and how it failed. The engine's, like the
+   * windows: it outlives an origin's tilesets (a reload doesn't get past a
+   * `Retry-After`).
+   */
+  private readonly health = new OriginHealth();
+  /** One timer per paused origin, to wake the loop when its pause ends. */
+  private readonly resumeTimers = new Map<
+    string,
+    { at: number; timer: ReturnType<typeof setTimeout> }
+  >();
+  /**
+   * Called when an origin's `Retry-After` pause ends (the engine wakes its
+   * loop: tiles waiting on the pause don't keep it ticking meanwhile).
+   */
+  onResume: (() => void) | undefined;
 
   /**
    * Registers a user (a tileset) of `origin`. The origin's state lives while
@@ -106,21 +146,139 @@ export class RequestScheduler {
         hold: 0,
         backlog: 0,
         canceled: 0,
+        failing: false,
+        lastCutAt: -Infinity,
       };
       this.origins.set(origin, o);
     }
     o.users++;
+    this.health.use(origin);
   }
 
   unregister(origin: string): void {
     const o = this.origins.get(origin);
+    if (o) {
+      this.health.release(origin);
+    }
     if (o && --o.users <= 0) {
       this.origins.delete(origin);
     }
   }
 
+  /** Origins whose health is kept (a bound's test). */
+  get healthOrigins(): number {
+    return this.health.size;
+  }
+
+  /**
+   * What the next request to `origin` may take (`OriginHealth.policy`): the
+   * default until the origin has 8 samples.
+   */
+  policy(origin: string): NetPolicy {
+    return this.health.policy(origin);
+  }
+
+  /**
+   * A request to `origin` finished: its time to first byte, body time and
+   * size feed the derived timeouts and the retry bucket, and a congestion
+   * hold ends. `retry` marks a retry's success.
+   */
+  observe(
+    origin: string,
+    sample: HealthSample,
+    options?: { retry?: boolean },
+  ): void {
+    const o = this.origins.get(origin);
+    this.health.record(origin, sample, options);
+    if (o) {
+      o.failing = false;
+    }
+  }
+
+  /**
+   * An attempt on `origin` failed. A 429, a 503 or a timeout narrows an
+   * adaptive window (a pinned one stays) and a `Retry-After` pauses the
+   * origin, for pinned windows too.
+   */
+  failure(
+    origin: string,
+    failure: FetchFailure,
+    options?: { waitedMs?: number; stallMs?: number },
+  ): void {
+    const { congested } = this.health.failure(origin, failure, options);
+    this.armResume(origin);
+    const o = this.origins.get(origin);
+    if (!congested || !o) {
+      return;
+    }
+    if (o.fixed) {
+      return;
+    }
+    o.failing = true;
+    const now = performance.now();
+    if (now - o.lastCutAt >= CUT_INTERVAL_MS) {
+      // Once per period, however many in-flight requests fail together.
+      o.window = Math.max(1, Math.floor(o.window / 2));
+      o.lastCutAt = now;
+    }
+    o.phase = "hold";
+    o.hold = HOLD;
+  }
+
+  /** When `origin` last delivered a response (`OriginHealth.activeAt`). */
+  activeAt(origin: string): number {
+    return this.health.activeAt(origin);
+  }
+
+  /** Spends a retry token of `origin` (`OriginHealth.tryRetry`). */
+  tryRetry(origin: string, options?: { free?: boolean }): boolean {
+    return this.health.tryRetry(origin, options);
+  }
+
+  /** `performance.now()` at which a `Retry-After` pause ends, or 0. */
+  pausedUntil(origin: string): number {
+    return this.health.pausedUntil(origin);
+  }
+
+  /** Whether any origin is paused now (a cheap test before a scan). */
+  get anyPaused(): boolean {
+    return this.resumeTimers.size > 0;
+  }
+
+  /** Stops the resume timers (the engine is destroyed). */
+  dispose(): void {
+    for (const { timer } of this.resumeTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.resumeTimers.clear();
+    this.onResume = undefined;
+  }
+
+  /** A timer at the end of `origin`'s pause, moved if the pause grew. */
+  private armResume(origin: string): void {
+    const at = this.health.pausedUntil(origin);
+    const armed = this.resumeTimers.get(origin);
+    if (at === 0 || armed?.at === at) {
+      return;
+    }
+    if (armed) {
+      clearTimeout(armed.timer);
+    }
+    const timer = setTimeout(
+      () => {
+        this.resumeTimers.delete(origin);
+        this.onResume?.();
+      },
+      Math.max(0, at - performance.now()),
+    );
+    this.resumeTimers.set(origin, { at, timer });
+  }
+
   /** Takes a request slot on `origin`, or returns false when it is full. */
   tryAcquire(origin: string): boolean {
+    if (this.health.pausedUntil(origin) > 0) {
+      return false; // the origin asked for a pause (`Retry-After`)
+    }
     const o = this.origins.get(origin);
     if (!o) {
       return true; // not registered (one-off loads): unlimited
@@ -149,7 +307,7 @@ export class RequestScheduler {
     if (sample.protocol && !o.seeded) {
       o.protocol = sample.protocol;
       o.seeded = true;
-      if (!o.fixed) {
+      if (!o.fixed && !o.failing) {
         o.window = /^http\/1/.test(sample.protocol)
           ? Math.min(o.window, 6)
           : Math.max(o.window, 24);
@@ -184,6 +342,7 @@ export class RequestScheduler {
           adaptive: !o.fixed,
           throughput: o.throughput,
           canceled: o.canceled,
+          health: this.health.stats(origin)!,
         }
       : undefined;
   }
@@ -196,7 +355,7 @@ export class RequestScheduler {
     const full = o.peakInFlight >= o.window;
     const h1 = o.protocol !== undefined && /^http\/1/.test(o.protocol);
     const max = h1 ? 6 : MAX_WINDOW;
-    if (o.peakInFlight === 0 && !o.fixed) {
+    if (o.peakInFlight === 0 && !o.fixed && !o.failing) {
       // Idle (as TCP's slow-start restart): the next burst starts up again
       // from the protocol's seed rather than trusting stale measurements.
       o.phase = "startup";
@@ -211,7 +370,7 @@ export class RequestScheduler {
       }
       o.throughput = throughput;
     }
-    if (!o.fixed && full && o.backlog < BACKLOG_LIMIT) {
+    if (!o.fixed && !o.failing && full && o.backlog < BACKLOG_LIMIT) {
       const best = Math.max(...o.throughputs);
       const up = () =>
         Math.min(max, Math.max(o.window + 1, Math.ceil(o.window * 1.25)));

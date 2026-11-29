@@ -4,7 +4,7 @@
 
 **Goal:** a content request that stalls, fails or is throttled costs the view a bounded, visible amount, and the view recovers by itself. Today a request that never answers holds its slot until no view needs the tile, and a failed tile stays failed for the session.
 
-- Every fetch has a deadline derived from what its origin has actually delivered.
+- Every fetch is bounded by timers derived from what its origin has actually delivered, and gives up only when it stops making progress, or at one hard cap (revised 2026-11-29, section 3).
 - Transient failures retry with backoff, within per-request and per-origin budgets, without starving fresh visible requests.
 - Status codes mean something: missing content is "empty", a rejected token is refreshed once, throttling slows the origin down.
 - A failed tile gets another chance later. Nothing stays failed for the session unless it can't succeed.
@@ -91,11 +91,10 @@ interface NetPolicy {
   ttfbMs: number;
   /** Longest gap between body chunks, once the headers are in. */
   stallMs: number;
-  /** Whole-body deadline: scales with the stated size, between these. */
-  deadlineFloorMs: number;
-  deadlineCapMs: number;
-  /** The slowest rate the deadline assumes, bytes per second. */
-  minBytesPerSecond: number;
+  /** The most a whole request may take, headers included: a last resort. */
+  hardCapMs: number;
+  /** While the origin answers others, the header timer rearms up to this. */
+  ttfbLimitMs?: number;
 }
 
 /** One request's result: bytes, or a `FetchError`. */
@@ -104,25 +103,27 @@ function fetchBytes(url: string, init: RequestInit, options: FetchOptions): Prom
 
 - **One `AbortController`, three timers.** `fetchBytes` joins the caller's signal and its own with `AbortSignal.any`, and arms `setTimeout` timers it can clear and reset:
   - *Time to first byte:* armed before `fetch`, cleared when the headers arrive. It abandons the request with reason `TimeoutError` and phase `ttfb`.
-  - *Stall:* reset on every chunk read from `response.body.getReader()`. Without a stream the body is one `arrayBuffer()` call, so only the deadline applies.
-  - *Deadline:* armed when the headers arrive, from `Content-Length` if stated: `clamp(3 * length / max(rate, minBytesPerSecond), floor, cap)`, where `rate` is the origin's slow-end measured rate. With no stated length, the cap.
+  - *Stall:* reset on every chunk read from `response.body.getReader()`. Without a stream the body is one `arrayBuffer()` call, so only the hard cap applies.
+  - *Hard cap:* armed with the request, headers included, 180 s (phase `deadline`, a name kept for the failure record). A last resort for a body that trickles on forever, never a prediction from a rate. (The first design armed a deadline at the headers from `Content-Length` and a measured rate; see the note at the head of section 3.)
 - **Why not `AbortSignal.timeout`.** It can't be cleared or reset, so it can't be a stall timer, and it would also keep running through the body after the headers arrive. `AbortSignal.any` is used only to join the cancel signal with ours.
 - **The abort's reason says which.** A canceled tile aborts with an `AbortError` (cancellation, not a failure). A timer aborts with a `TimeoutError` carrying the phase. `fetchBytes` returns the reason, never the DOM exception the browser makes from it (a `fetch` aborted with a custom reason rejects with that reason).
 - **The same function** serves the glTF and tileset JSON, terrain, imagery, the upsample refetch and sub-resources (external buffers and textures of an i3dm or glTF). Sub-resource fetches use the same policy and fail the tile's attempt as one failure.
 
 ### Where the numbers come from
 
+**Revised 2026-11-29 (the owner's CS-1550 A, "abort on stalls only").** A request is given up only when it stops making progress. The body deadline below, and its rate model, are gone from the abort path: a rate sampled from past requests predicts a new one only while the link, the compression, the concurrency and the server all hold still, and CS-146's reviews found each correction to the model broke another case. What CS-146 builds instead: the time to first byte as below, backed off after a timeout; a stall timer of 4 times the p95 of the longest gap between a body's chunks (floor 5 s, cap 20 s); and one hard cap of 180 s per request. Body rates are still recorded, for the scheduler's window (CS-1520), and abort nothing. The table and the "Large tiles on slow links" note below are corrected to match.
+
 Each origin keeps the last 64 successful requests' time to first byte and body rate (bodies of 16 KB or more; smaller ones measure nothing). We measure with `performance.now()` around `fetch`, because cross-origin Resource Timing hides these without `Timing-Allow-Origin`.
 
 | Value | Rule | Until 8 samples exist | Floor | Cap |
 | --- | --- | --- | --- | --- |
 | `ttfbMs` | 4 times the p95 of time to first byte | 15 s | 5 s | 30 s |
-| `stallMs` | same rule | 10 s | 5 s | 20 s |
-| deadline | 3 times (stated length over the origin's p10 body rate); `minBytesPerSecond` 20 KB per second; no stated length gets the cap | 60 s | 10 s | 180 s |
+| `stallMs` | 4 times the p95 of the longest gap between a body's chunks (not of the time to first byte) | 10 s | 5 s | 20 s |
+| hard cap | one value for the whole request, headers included; no rate | 180 s | 180 s | 180 s |
 
 - **Why p95 times 4.** The Builders' Library picks a timeout at the latency of the acceptable false-timeout rate (its example is p99.9). Sixty-four samples can't measure p99.9, so a high percentile with a large multiplier stands in. The floor protects a CDN's cold-cache misses, which can take seconds while its p95 reads tens of milliseconds.
 - **The constants are one object,** `NET_DEFAULTS`, in `src/streaming/OriginHealth.ts`, set per engine through `engine.network` (section 10). CS-146 checks them against the recorded throttled profiles (20 Mbit/s with 80 ms, the L1′ low-end profile of [tile-selection-and-memory.md](../../design/tile-selection-and-memory.md), "Budget-driven refinement"): zero timeouts on a healthy throttled run is a done-when, so the floors can be raised if a profile trips them.
-- **Large tiles on slow links.** A 20 MB tile at 200 KB per second takes 100 s; the deadline allows 3 times that, up to the cap. The stall timer is what notices a link that has actually stopped. A restart from zero after a deadline miss is the retry loop's problem, so a deadline miss is the most expensive kind: it counts as two attempts toward the per-tile limit.
+- **Large tiles on slow links.** A 20 MB tile at 200 KB per second takes 100 s and is never cut off for being slow: it keeps delivering, so the stall timer stays quiet. The stall timer is what notices a link that has actually stopped, and the hard cap bounds a body that trickles on. A restart from zero after a hard-cap miss is the retry loop's problem, so it is the most expensive kind: it counts as two attempts toward the per-tile limit.
 - **Main-thread fetches** (tileset JSON, `layer.json`, the ion endpoint, imagery metadata) use the same function with the engine's default policy, until the origin has samples.
 
 ## 4. Failures as data
@@ -174,7 +175,8 @@ function judge(failure: FetchFailure, ctx: JudgeContext): Verdict;
 | Condition | Class | Verdict |
 | --- | --- | --- |
 | Network error, truncated body, connection reset | transient | retry |
-| Timeout (time to first byte, stall or deadline) | transient | retry; a deadline miss counts as 2 attempts |
+| Timeout (time to first byte or stall) | transient | retry |
+| Hard-cap miss (phase `deadline`: 180 s of a request that kept delivering) | transient, costly | retry at most once: it counts as 2 of the 3 attempts, since a body that ran 180 s without a stall will likely run as long again, and each try holds a window slot for that long |
 | 408, 500, 502, 504 | transient | retry |
 | 503 | overload | retry, honoring `Retry-After`; slows the origin |
 | 429 | throttle | retry, honoring `Retry-After`; slows the origin; never marks the content bad |
@@ -432,7 +434,7 @@ class FaultNetwork {
 
 ### Unit and engine tests, by milestone
 
-- **`fetchBytes`** (`test/fetchBytes.test.ts`): each timer fires its phase at the policy's time and not before; a stall resets on each chunk; a deadline scales with `Content-Length`; a cancel is an `AbortError` and a timer a `TimeoutError`; a truncated body is `network`; 204 and 404 return `missing`; `Retry-After` parses in seconds and as an HTTP date.
+- **`fetchBytes`** (`test/fetchBytes.test.ts`): each timer fires its phase at the policy's time and not before; a stall resets on each chunk; a slow body that keeps delivering loads and only the hard cap bounds the whole request; a cancel is an `AbortError` and a timer a `TimeoutError`; a truncated body is `network`; 204 and 404 return `missing`; `Retry-After` parses in seconds and as an HTTP date.
 - **`judge`** (`test/netVerdict.test.ts`): the table in section 4, row by row, plus the attempts, budget, prefetch and suspended cases.
 - **`OriginHealth`** (`test/originHealth.test.ts`): derived timeouts for the recorded profiles stay at their floors; samples move them within floor and cap; a 429 halves an adaptive window and leaves a pinned one; `Retry-After` pauses `tryAcquire`; the bucket drains and refills.
 - **Episodes** (`test/tileRetry.test.ts`, `fakeEngine()` and a tileset as in `tilesetFrame.test.ts`): a transient 503 retries and loads; three failures cool; the cool-down releases and a wanted tile loads; a canceled tile in backoff is gone; a 404 child leaves its REPLACE parent drawn; a prefetch isn't retried; retries never take more than a quarter of a window; a 200-tile outage makes a bounded number of attempts (the retry-storm test).
@@ -489,7 +491,7 @@ Sized for one agent each; proposed as project CS-16. Per the cost rules: Sonnet 
 
 ## 15. Risks
 
-- **Timeouts too tight** produce retries on slow but healthy links. The floors, the multiplier, the p10 rate and the throttled-profile gates are there for this, and `engine.network.timeouts` is the escape hatch. A deadline miss on a huge tile costs a restart from zero; the stall timer, not the deadline, is the sharp tool.
+- **Timeouts too tight** produce retries on slow but healthy links. The floors, the multiplier, the backoff after a header timeout and the throttled-profile gates are there for this, and `engine.network.timeouts` is the escape hatch. A hard-cap miss on a huge tile costs a restart from zero; the stall timer is the sharp tool, and no deadline is predicted from a rate.
 - **Retries that make an outage worse.** The bucket, the retry slots, window halving and pauses are the defense; the retry-storm test is the check. The first request of a tile is never refused, so a dead origin still gets probed.
 - **Aborts recognized by name** are scattered. CS-145 searches for them and replaces each with `isCancel`; a missed one turns a timeout into a silent unload (a loop of re-requests). The harness's timeout tests would show it as repeated attempts.
 - **A refreshed header object mutated in place** relies on holders keeping the reference. Anything that copies `headers` (a spread) would keep the old token: CS-150 searches for copies, and the single-generation rule limits the damage to one extra cool-down.

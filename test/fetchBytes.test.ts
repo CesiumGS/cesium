@@ -1,15 +1,16 @@
 // The fetch layer (CS-145): `fetchBytes` and its three timers, on the fault
 // harness's virtual clock (test/faultNetwork.ts). Each timer fires its phase
-// at the policy's time and not before; a stall resets on each chunk; a
-// deadline scales with `Content-Length`; a cancel is an `AbortError` and a
-// timer a `TimeoutError`; a cut body is a network failure.
+// at the policy's time and not before; a stall resets on each chunk; a slow
+// body that keeps delivering loads, and only the hard cap bounds the whole
+// request (CS-146, CS-1550 A: no deadline predicted from a rate); a cancel
+// is an `AbortError` and a timer a `TimeoutError`; a cut body is a network
+// failure.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The decoders' wasm modules don't load in Node, and no test here decodes.
 vi.mock("../packages/core/src/io/decoders.ts", () => ({}));
 import {
   DEFAULT_NET_POLICY,
-  deadlineMs,
   fetchBytes,
   fetchResponse,
   fetchTimed,
@@ -25,9 +26,7 @@ const URL_ = "https://tiles.test/tile.glb";
 const POLICY: NetPolicy = {
   ttfbMs: 1000,
   stallMs: 500,
-  deadlineFloorMs: 2000,
-  deadlineCapMs: 8000,
-  minBytesPerSecond: 1000,
+  hardCapMs: 8000,
 };
 
 let clock: FakeClock;
@@ -145,42 +144,100 @@ describe("fetchBytes", () => {
   it("resets the stall timer on each chunk", async () => {
     // Chunks 400 ms apart, each inside the 500 ms stall: 2.4 s in all.
     net.rule(URL_, { size: 600, chunks: 6, bodyMs: 2400 });
-    const state = track(
-      fetchBytes(
-        URL_,
-        {},
-        { policy: { ...POLICY, deadlineFloorMs: 10_000 }, provider },
-      ),
-    );
+    const state = track(fetchBytes(URL_, {}, { policy: POLICY, provider }));
     await clock.advance(2500);
     expect(state.error).toBeUndefined();
     expect(state.value!.bytes.byteLength).toBe(600);
   });
 
-  it("times out a slow body at its deadline", async () => {
-    // 1,000 bytes stated: 3 s at 1,000 bytes per second, above the floor.
+  it("loads a slow body that keeps delivering, whatever its size", async () => {
+    // 1,000 bytes stated, at 250 bytes a second: no rate predicts its end.
     net.rule(URL_, { size: 1000, chunks: 10, bodyMs: 4000 });
     const state = track(fetchBytes(URL_, {}, { policy: POLICY, provider }));
-    await clock.advance(5 + 2999);
+    await clock.advance(5 + 4000);
+    expect(state.error).toBeUndefined();
+    expect(state.value!.bytes.byteLength).toBe(1000);
+    expect(clock.pending).toBe(0);
+  });
+
+  it("aborts a request at its hard cap, headers included", async () => {
+    // Chunks 400 ms apart never stall, but the request runs 600 ms plus 16 s.
+    net.rule(URL_, { ttfbMs: 600, size: 1000, chunks: 40, bodyMs: 16_000 });
+    const state = track(fetchBytes(URL_, {}, { policy: POLICY, provider }));
+    await clock.advance(7999);
     expect(state.done).toBe(false);
     await clock.advance(1);
     expect(failureOf(state.error)).toEqual({
       kind: "timeout",
       phase: "deadline",
     });
+    expect((state.error as Error).message).toBe(
+      "the request passed its limit of 8 s (hard cap)",
+    );
     // The body's own chunks stopped with it, and no timer is left.
     expect(clock.pending).toBe(0);
   });
 
-  it("scales the deadline with the stated length, between floor and cap", () => {
-    expect(deadlineMs(POLICY, 1000)).toBe(3000);
-    expect(deadlineMs(POLICY, 100)).toBe(2000); // the floor
-    expect(deadlineMs(POLICY, 1_000_000)).toBe(8000); // the cap
-    expect(deadlineMs(POLICY, undefined)).toBe(8000); // no length: the cap
-    // A measured rate faster than the minimum shortens it.
-    expect(deadlineMs({ ...POLICY, bytesPerSecond: 2000 }, 2000)).toBe(3000);
-    // The default policy: 1 MB at 20 KB per second is 150 s.
-    expect(deadlineMs(DEFAULT_NET_POLICY, 1024 * 1024)).toBeCloseTo(153_600);
+  it("reports the longest gap between chunks", async () => {
+    net.rule(URL_, { size: 600, chunks: 6, bodyMs: 2400 });
+    const state = track(fetchTimed(URL_, {}, { policy: POLICY, provider }));
+    await clock.advance(2500);
+    expect(state.value!.timing.maxGapMs).toBe(400);
+  });
+
+  it("counts the wait for the end of the stream in the longest gap", async () => {
+    // One chunk at 100 ms, then the stream ends 3 s later: a server that
+    // cleans up before its terminating chunk. The stall timer guards that
+    // wait, so the gap sample must see it.
+    const late = new FetchProvider({
+      transport: () => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            setTimeout(() => controller.enqueue(new Uint8Array(10)), 100);
+            setTimeout(() => controller.close(), 3100);
+          },
+        });
+        return Promise.resolve(new Response(stream, { status: 200 }));
+      },
+    });
+    const state = track(
+      fetchTimed(
+        URL_,
+        {},
+        { policy: { ...POLICY, stallMs: 5000 }, provider: late },
+      ),
+    );
+    await clock.advance(3200);
+    expect(state.error).toBeUndefined();
+    expect(state.value!.timing.maxGapMs).toBe(3000);
+  });
+
+  it("aborts a stream whose end lags past the stall time", async () => {
+    const late = new FetchProvider({
+      transport: () => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            setTimeout(() => controller.enqueue(new Uint8Array(10)), 100);
+            setTimeout(() => controller.close(), 9000);
+          },
+        });
+        return Promise.resolve(new Response(stream, { status: 200 }));
+      },
+    });
+    const state = track(
+      fetchTimed(URL_, {}, { policy: POLICY, provider: late }),
+    );
+    await clock.advance(100 + 500);
+    expect(failureOf(state.error)).toEqual({ kind: "timeout", phase: "stall" });
+  });
+
+  it("has a default of 15 s to the headers, 10 s of stall and 180 s in all", () => {
+    expect(DEFAULT_NET_POLICY).toEqual({
+      ttfbMs: 15_000,
+      ttfbLimitMs: 60_000,
+      stallMs: 10_000,
+      hardCapMs: 180_000,
+    });
   });
 
   it("rejects a cancel with the caller's AbortError, not a failure", async () => {

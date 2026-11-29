@@ -644,11 +644,15 @@ export function Architecture() {
             proxies, headers per origin, a hook on each request and response,
             credentials that go only to the source&apos;s own origin or the
             origins they list, and a renewable credential that refreshes after a
-            401 and retries once. <strong>Still planned:</strong> a deadline for
-            every fetch from its origin&apos;s measured latency, and retries
-            with backoff inside per-origin budgets (CS-146 and CS-147). A 404 or
-            204 on 3D Tiles content is empty content and the parent stays drawn.
-            Failed tiles get another chance after cool-downs.
+            401 and retries once. Each fetch has three timers, and a failure
+            carries its status as data. <strong>Origin health is built</strong>{" "}
+            (CS-146): each origin&apos;s timers come from what it has delivered,
+            a request is given up only when it stops making progress or after
+            180 s in all, a 429, a 503 or a timeout narrows its request window,
+            and a <C>Retry-After</C> pauses it. <strong>Still planned:</strong>{" "}
+            retries with backoff inside the per-origin retry budget (CS-147). A
+            404 or 204 on 3D Tiles content is empty content and the parent stays
+            drawn. Failed tiles get another chance after cool-downs.
           </li>
           <li>
             <strong>Cesium IR, MaterialX and a WebGL 2 renderer</strong> are
