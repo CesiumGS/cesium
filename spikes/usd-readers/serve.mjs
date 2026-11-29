@@ -19,13 +19,18 @@
 
 // esbuild and vite come from the repository root; spike tools only.
 import { build } from "esbuild";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { hostRequirements, shippedSizes } from "./host.ts";
+import {
+  SAMPLES,
+  sampleFiles as sampleFilesIn,
+  simreadyDirectory,
+} from "./samples.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const pkg = resolve(here, "..", "..");
@@ -35,37 +40,9 @@ const port = at > 0 ? Number(process.argv[at + 1]) : 4102;
 const store =
   process.env.USD_READERS_STORE ??
   join(homedir(), ".cesium-bench", "usd-readers");
-const data =
-  process.env.SIMREADY_DIR ??
-  join(homedir(), ".cesium-bench", "simready", "foundation-1abf3ae2");
+const data = simreadyDirectory();
 
-/** The six samples: one root layer per asset, as CS-833 measured them. */
-export const SAMPLES = [
-  [
-    "copper_brushed",
-    "common_assets/materials/copper_brushed/simready_usd/copper_brushed.usda",
-  ],
-  [
-    "alcohol_a01",
-    "common_assets/props_general/alcohol_a01/simready_usd/sm_alcohol_a01_01.usd",
-  ],
-  [
-    "apple_a01",
-    "common_assets/props_general/apple_a01/simready_usd/sm_apple_a01_01.usd",
-  ],
-  [
-    "industrialplasticpallet_a01",
-    "common_assets/props_general/industrialplasticpallet_a01/simready_usd/industrialplasticpallet_a01.usd",
-  ],
-  [
-    "obs_lamp_revolute_a01",
-    "common_assets/props_general/obs_lamp_revolute_a01/simready_usd/sm_obs_lamp_revolute_a01_01.usda",
-  ],
-  [
-    "traffic_cone_chn_red",
-    "common_assets/props_general/traffic_cone_chn_red/simready_usd/sm_traffic_cone_chn_red_01.usd",
-  ],
-];
+export { SAMPLES };
 
 /** The files each reader ships, from the setup store, and where each came from. */
 const READERS = {
@@ -120,29 +97,7 @@ async function subsetBundle() {
   return result.outputFiles[0].contents;
 }
 
-/** Every USD layer under a sample's simready_usd folder, relative to the data folder. */
-function sampleFiles(root) {
-  const top = join(
-    data,
-    root.slice(0, root.indexOf("simready_usd") + "simready_usd".length),
-  );
-  const out = [];
-  if (!existsSync(top)) {
-    return out;
-  }
-  const walk = (d) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      if (e.isDirectory()) {
-        walk(p);
-      } else if (/\.(usd|usda|usdc|usdz)$/.test(e.name)) {
-        out.push(relative(data, p).split(sep).join("/"));
-      }
-    }
-  };
-  walk(top);
-  return out.sort();
-}
+const sampleFiles = (root) => sampleFilesIn(root, data);
 
 function readerFiles(id, bundle) {
   const r = READERS[id];

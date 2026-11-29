@@ -2,10 +2,11 @@
 id: CS-914
 title: OpenUSD in WebAssembly as a test oracle for the USD source
 kind: work
-state: planned
+state: done
 created: 2026-11-22
 project: CS-191
 needs: [CS-901]
+claimed_by: orch-11-CS-914
 ---
 
 > **Committed by the owner (2026-11-22, through CS-901's answer A).** Source: CS-900's comparison (run `2026-11-22T10-56-32-200Z-apple-metal-3`). Filed 2026-11-22.

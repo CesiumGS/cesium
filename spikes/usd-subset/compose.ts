@@ -396,7 +396,7 @@ export const MAX_NAMESPACE_DEPTH = 256;
 /** The most arcs the composer follows from one site of a prim: a guard on untrusted input. */
 export const MAX_ARC_DEPTH = 32;
 /** The longest layer name or path an error message quotes in full. */
-const MAX_QUOTED = 200;
+export const MAX_QUOTED = 200;
 
 /** A layer name or path for an error message: control characters replaced, long ones cut. */
 export function quoted(text: string): string {

@@ -36,7 +36,22 @@ npx vitest run test/usdReaders.test.ts                        # the instrument's
 
 `dyno lab usdReaders --url http://127.0.0.1:4102` runs it at once instead, for a check. The result is a Lab results file in `bench/results/`; its name is the run's id. The page alone, `/bench/usdReaders.html` on that server, has a Run button.
 
-Rebuild the OpenUSD harness after changing `openusd/`: `spikes/usd-readers/openusd/build.sh`.
+Rebuild the OpenUSD harness after changing `openusd/`: `spikes/usd-readers/openusd/build.sh`, or `build.sh openusd_oracle` for the oracle's build alone.
+
+## The test oracle (CS-914)
+
+`test/usdOpenUsdOracle.test.ts` composes each fixture with OpenUSD 26.11.1 and with the subset reader, and states every difference in stage facts (`facts.ts`), prim paths and errors, with which reader is right where that can be told (`oracle.ts`). Its fixtures are the six samples and CS-913's hostile files (`test/usdHostileFiles.ts`).
+
+- **The build:** the same `openusd/harness.cpp`, linked for Node as `openusd_oracle.{js,wasm}` beside the browser's in the store's `harness/`. `openusd/oracle.mjs` runs it, one stage per child process, which `oracle.ts` kills at a deadline: a composition in WebAssembly can't be interrupted. The child also limits itself: a watchdog thread kills it at the deadline plus 2 seconds, or as soon as its parent goes away, and `oracle.ts` kills its live children when it exits or is signaled. Its memory stops at 2 GiB, and its stacks are 8 MiB (WebAssembly) and about 4 MB (V8), so deeply nested stages compose rather than overflow.
+- **Asking for it:** the OpenUSD tests run only with `OPENUSD_ORACLE=1`, as `test:data` needs `FRAMES_DATA`, because each starts children of up to 2 GiB: `npm run test:oracle`. A plain `npm test` skips them. They also check the oracle's files against the sha256 sums in the store's `SOURCES.md` (update those lines after a rebuild), and the hostile test fails when OpenUSD finishes neither pinned case ("machine too loaded to compare").
+- **Without the build** the oracle's tests skip, and the test file says why. The comparison's own tests run everywhere.
+- **What it compares:** the stage facts, the prim paths, each shared prim's type and authored API schemas (the harness gives OpenUSD's authored list apart, without the schemas its registry adds), and the errors.
+- **The verdicts,** per difference: `openusd` when both finished within their bounds (OpenUSD is the reference); `subset-limit` when the subset reader stopped at or applied one of its stated limits (its work limit, layer caps, the parsers' caps, the error list's cap, a message's cut) and `limitCanExplain` says the limit can explain the difference, which is only when something is missing from the subset reader's result; `cannot-tell` when OpenUSD ran past its deadline or crashed. Where the subset reader differs and OpenUSD is right, the test pins each case by name with why, and pins every finished fixture's count of each verdict, so a new case or a drift between verdicts fails.
+
+```sh
+spikes/usd-readers/openusd/build.sh openusd_oracle   # once, behind the heavy-job gate
+OPENUSD_ORACLE=1 npx vitest run test/usdOpenUsdOracle.test.ts --silent=false   # prints the hostile files' table
+```
 
 ## Settings and costs
 
@@ -54,6 +69,9 @@ Rebuild the OpenUSD harness after changing `openusd/`: `spikes/usd-readers/openu
 | `subsetRecords.ts`, `subsetEntry.ts`                                  | The subset reader's records, and its one-module entry                         |
 | `lightusdRecords.ts`                                                  | LightUSD's flattened layer, from its JSON export, as records                  |
 | `openusd/`                                                            | The OpenUSD harness (C++), its CMake file and build script                    |
+| `openusd/oracle.mjs`, `oracle.ts`                                     | The test oracle: OpenUSD in a child process, and the comparison (CS-914)      |
+| `samples.ts`                                                          | The six samples and the files each is read with                               |
 | `serve.mjs`                                                           | The dev server: routes, builds, manifest, isolation                           |
 | `../../bench/usdReaders.{html,ts}`, `../../bench/usdReadersWorker.ts` | The Lab harness and its worker                                                |
 | `../../test/usdReaders.test.ts`                                       | The instrument's own logic, on fixtures                                       |
+| `../../test/usdOpenUsdOracle.test.ts`                                 | The test oracle over the samples and CS-913's hostile files                   |

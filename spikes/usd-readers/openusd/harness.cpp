@@ -1,12 +1,14 @@
 // OpenUSD in WebAssembly, for CS-900's comparison only: opens a stage from
 // emscripten's in-memory file system and describes it as the prim records
-// spikes/usd-readers/facts.ts counts. Built outside the repository by
-// build.sh against an OpenUSD 26.11.1 wasm build; nothing here ships.
+// spikes/usd-readers/facts.ts counts. CS-914's test oracle links it for
+// Node too. Built outside the repository by build.sh against an OpenUSD
+// 26.11.1 wasm build; nothing here ships.
 //
 //   cs_open(path)  opens the stage with every payload loaded; returns the
 //                  number of composed prims, or -1.
 //   cs_describe()  the open stage as JSON: { upAxis, metersPerUnit,
-//                  defaultPrim, prims: [...], errors: [...] }.
+//                  defaultPrim, prims: [...], errors: [...] }; after a
+//                  failed open, { error: "no stage", errors: [...] }.
 //   cs_close()     drops the stage.
 
 #include <emscripten/emscripten.h>
@@ -23,6 +25,7 @@
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usd/tokens.h>
 #include <pxr/usd/sdf/listOp.h>
+#include <pxr/usd/sdf/primSpec.h>
 
 #include <algorithm>
 #include <cmath>
@@ -231,6 +234,22 @@ void Describe() {
             if (i) o << ',';
             Quote(o, schemas[i].GetString());
         }
+        // The authored list alone, for CS-914's oracle, composed from the
+        // prim's specs, weakest first: GetMetadata folds in the prim type's
+        // fallback (a Shader's NodeDefAPI), which no file authors.
+        TfTokenVector authoredOnly;
+        const SdfPrimSpecHandleVector stack = prim.GetPrimStack();
+        for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
+            const VtValue v = (*it)->GetInfo(UsdTokens->apiSchemas);
+            if (v.IsHolding<SdfTokenListOp>()) {
+                v.UncheckedGet<SdfTokenListOp>().ApplyOperations(&authoredOnly);
+            }
+        }
+        o << "],\"authoredApiSchemas\":[";
+        for (size_t i = 0; i < authoredOnly.size(); i++) {
+            if (i) o << ',';
+            Quote(o, authoredOnly[i].GetString());
+        }
         o << "],\"attrs\":{";
         bool firstAttr = true;
         for (const UsdAttribute &a : prim.GetAuthoredAttributes()) {
@@ -313,7 +332,17 @@ EMSCRIPTEN_KEEPALIVE int cs_open(const char *path) {
 
 EMSCRIPTEN_KEEPALIVE const char *cs_describe() {
     if (!g_stage) {
-        return "{\"error\":\"no stage\"}";
+        // What OpenUSD reported while failing to open it (CS-914's oracle
+        // compares these with the subset reader's).
+        std::ostringstream o;
+        o << "{\"error\":\"no stage\",\"errors\":[";
+        for (size_t i = 0; i < g_errors.size(); i++) {
+            if (i) o << ',';
+            Quote(o, g_errors[i]);
+        }
+        o << "]}";
+        g_json = o.str();
+        return g_json.c_str();
     }
     Describe();
     return g_json.c_str();
