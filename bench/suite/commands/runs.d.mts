@@ -22,3 +22,8 @@ export function listRuns(
   opts?: Record<string, string | boolean | undefined>,
   warn?: (line: string) => void,
 ): RunRow[];
+/** The lines `show` prints for one run (a busy-machine line included, CS-1410). */
+export function showLines(
+  row: { id: string; tags: string[] } & Partial<RunRow>,
+  summary: Record<string, unknown>,
+): string[];

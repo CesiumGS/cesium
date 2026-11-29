@@ -22,6 +22,7 @@ import { formatChange, Page, Section, useRuns } from "./common.tsx";
 import { Machines } from "./Machines.tsx";
 import { PerFrame } from "./PerFrame.tsx";
 import {
+  BusyMachineStatus,
   Change,
   dateOf,
   HEADLINES,
@@ -391,6 +392,7 @@ export function Overview() {
       <div className="res-run-line">
         <VerdictStatus verdict={verdictOf(latest)} />
         <ValidityStatus s={latest} />
+        <BusyMachineStatus s={latest} />
         <Typography variant="body-sm" color="textSecondary" render={<p />}>
           Latest run{" "}
           <Link render={<RouterLink to="/runs/$run" params={{ run }} />}>

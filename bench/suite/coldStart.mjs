@@ -63,6 +63,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { busyMachineText, isBusyMachine } from "./busyMachine.mjs";
 import { redactor, runIon, seedToken } from "./headlessToken.mjs";
 
 /**
@@ -688,6 +689,45 @@ export function overBudget(results, budgetMs) {
     }
   }
   return out;
+}
+
+/**
+ * The first-frame budget as a check, under the quiet bars the run had
+ * (CS-1410; the owner's "Warn, don't stop", 2026-11-25). With every bar at
+ * its default the budget stops the run: an over-budget configuration, or
+ * one with no load on a quiet machine, exits 1. With any bar loosened the
+ * machine is known to be busy, so the same findings are recorded as
+ * warnings and the run still measures, ends and exits 0; its verdict says
+ * it was measured on a busy machine. `bars` is busyMachine.mjs's record.
+ * Returns { mode: "stop" | "warn", over, lines, exitCode }.
+ */
+export function budgetCheck(results, budgetMs, bars) {
+  const busy = isBusyMachine(bars);
+  const over = Number.isFinite(budgetMs) ? overBudget(results, budgetMs) : [];
+  const lines = [];
+  for (const o of over) {
+    const finding = o.cantTell
+      ? `can't tell: ${o.config} had no load on a quiet machine; rerun when it is`
+      : `over budget: ${o.config} first frame ${o.firstFrameMs ?? "never"} ms (median of the loads on a quiet machine, without the board) > ${budgetMs} ms`;
+    lines.push(
+      busy ? `warning, not a stop (quiet bars are loosened): ${finding}` : finding,
+    );
+  }
+  if (Number.isFinite(budgetMs) && !over.length) {
+    lines.push(
+      `within budget: median first frame ≤ ${budgetMs} ms (the goal is ${COLD_START_GOAL_MS} ms)`,
+    );
+  }
+  const text = busyMachineText(bars);
+  if (text) {
+    lines.push(text);
+  }
+  return {
+    mode: busy ? "warn" : "stop",
+    over,
+    lines,
+    exitCode: over.length && !busy ? 1 : 0,
+  };
 }
 
 /**

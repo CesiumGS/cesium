@@ -1056,6 +1056,17 @@ const RunItem = memo(function RunItem({
               />
             </Tooltip>
           ) : null}
+          {s.busyMachine ? (
+            <Tooltip title={s.busyMachine}>
+              <Badge
+                variant="inline"
+                size="small"
+                type="outlined"
+                color="warning"
+                badgeContent="Busy machine"
+              />
+            </Tooltip>
+          ) : null}
         </div>
         {s.note || s.subject ? (
           <Typography

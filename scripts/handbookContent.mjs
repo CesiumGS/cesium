@@ -177,7 +177,8 @@ export function readPinnedRuns({ env = process.env } = {}) {
       candidate: summary.candidate,
       valid: summary.validity?.valid ?? 0,
       invalid: summary.validity?.invalid ?? 0,
-      verdict: verdictWords(summary.scorecard),
+      // A run under loosened quiet bars says so; the bars stay in the store.
+      verdict: `${verdictWords(summary.scorecard)}${summary.busyMachine ? "; measured on a busy machine" : ""}`,
     });
   }
   // Newest first; a pin whose run isn't in this store goes last.
@@ -324,7 +325,7 @@ export const TAB_HEADERS = {
   },
   dyno: {
     status: "current",
-    checked: "2026-11-23",
+    checked: "2026-11-25",
     figures: "observations",
     files: ["dyno.tsx"],
   },

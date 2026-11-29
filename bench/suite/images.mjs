@@ -20,6 +20,7 @@ import process from "node:process";
 import { conditions } from "./telemetry.mjs";
 import { sceneDatasets, unsupportedReason } from "./manifest.mjs";
 import { resolveEngine } from "./engineBuilds.mjs";
+import { busyMachineFields } from "./busyMachine.mjs";
 import { prepareDevice, runRecords } from "./devices.mjs";
 import { closingLines, runFields } from "./identity.mjs";
 import {
@@ -346,6 +347,7 @@ export async function runImages({
     date: started.toISOString(),
     ...fields,
     ...records,
+    ...busyMachineFields(),
     branch: identity.branch,
     commit: git(root, "rev-parse HEAD"),
     subject: git(root, "log -1 --format=%s"),
@@ -406,6 +408,9 @@ ${rows
     ),
   );
   console.log(`images: ${file}`);
+  if (run.busyMachine) {
+    console.log(run.busyMachine);
+  }
   for (const line of closingLines(identity, stamp)) {
     console.log(line);
   }

@@ -117,16 +117,34 @@ const run = (file, args) => {
  *                          priority. Where it can, the load is reported only.
  */
 export function quietBars(env = process.env) {
+  const settings = quietBarSettings(env);
+  return {
+    foreground: settings.foreground.value,
+    background: settings.background.value,
+    gpu: settings.gpu.value,
+    load: settings.load.value,
+  };
+}
+
+/**
+ * Each quiet bar with where it came from (CS-1410): `value` (null: the
+ * background bar is off), its `default`, and `source`, "default" or the
+ * setting that moved it. A setting that can't be read (not a number, or
+ * below 0) leaves the default, and the source says "default".
+ */
+export function quietBarSettings(env = process.env) {
   const bar = (name, fallback) => {
     const raw = env[name];
     if (raw === undefined || raw === "") {
-      return fallback;
+      return { value: fallback, default: fallback, source: "default" };
     }
     if (name === "DYNO_QUIET_BACKGROUND" && raw === "off") {
-      return null;
+      return { value: null, default: fallback, source: name };
     }
     const value = Number(raw);
-    return Number.isFinite(value) && value >= 0 ? value : fallback;
+    return Number.isFinite(value) && value >= 0
+      ? { value, default: fallback, source: name }
+      : { value: fallback, default: fallback, source: "default" };
   };
   return {
     foreground: bar("DYNO_QUIET_FOREGROUND", 0.2),

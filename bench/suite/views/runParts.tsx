@@ -154,6 +154,22 @@ export function ValidityStatus({ s }: { s: Summary }) {
   );
 }
 
+/**
+ * A run measured with any quiet bar above its default says so (CS-1410):
+ * a status beside its validity, the bars in the tooltip. Nothing when the
+ * run kept the default bars or predates the record.
+ */
+export function BusyMachineStatus({ s }: { s: Summary }) {
+  if (!s.busyMachine) {
+    return null;
+  }
+  return (
+    <Status tone="warning" title={s.busyMachine}>
+      Measured on a busy machine
+    </Status>
+  );
+}
+
 // ------------------------------------------------------------ words
 
 /**

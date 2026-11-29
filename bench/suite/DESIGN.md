@@ -1603,6 +1603,27 @@ store). A run's record keeps foreground and background CPU and the
 GPU's busy share in `environment.machineState`, beside the load
 average, so a later reader can see what ran beside a result.
 
+**Loosened bars are recorded and stated (CS-1410).** Every run records
+the bars it ran under (`quietBars` in its result and summary): for each
+of foreground CPU, background CPU, the GPU and the load, its value (null:
+off), its default, the setting that moved it (`default`, or the name of
+the `DYNO_QUIET_*` setting) and whether it is above its default. A
+measurement's record in the measure store keeps the same (`quiet_bars`),
+read from the environment its worker inherits. When any bar is above its
+default, the run's `busyMachine` says "measured on a busy machine" with
+the loosened bars, their defaults and their settings, and the words
+appear in the command line, in `dyno result show` (beside the verdict and
+inside it), in the completion record, in Dyno's views (a badge beside
+validity) and in the HTML report. The owner chose loosened bars for
+cold starts over a drain window or a scheduled one (CS-1408), so the
+numbers are kept and marked. Dyno's own first-frame budget follows the
+same line (the owner, 2026-11-25, "Warn, don't stop"): under the default
+bars an over-budget cold start stops the run (exit 1); under loosened
+bars it is recorded as a warning (`coldStart.budgetCheck`), the run still
+measures and ends (exit 0), and its verdict says it was measured on a busy
+machine. The cold start's own wait (`--quiet`, a CPU percentage) is a
+separate setting and isn't one of these bars.
+
 **Gates.** `dyno status --exit-code` exits 4 while a measurement runs or
 waits and 0 when none does, so a script can gate heavy work on the exit
 code alone. A waiting measurement starts as soon as the rule says quiet,

@@ -747,9 +747,24 @@ export function Dyno() {
           metric moved and which guardrails broke) and leaves the values out
           unless asked.
         </p>
+        <p>
+          A machine is quiet when four readings are under their bars: foreground
+          CPU, background CPU and the GPU's busy share, with the load average
+          where the CPU can't be split by priority. Each bar has a default and a
+          setting that moves it. Every run records the bars it ran under, with
+          where each came from (the default, or the setting). When any bar is
+          above its default, the run is marked{" "}
+          <em>measured on a busy machine</em> in its verdict: in the command
+          line, in <C>dyno result show</C> and the stored result, and in Dyno's
+          views and report, with the loosened bars named. Under the default
+          bars, Dyno's own cold-start first-frame budget stops a run that is
+          over it. Under loosened bars the same finding is recorded as a
+          warning, and the run still measures and ends, and its verdict says it
+          was measured on a busy machine.
+        </p>
         <Written
-          from="dyno --help and the commands under bench/suite/commands"
-          on="2026-11-23"
+          from="dyno --help, the commands under bench/suite/commands, and bench/suite/busyMachine.mjs"
+          on="2026-11-25"
         />
       </Section>
 

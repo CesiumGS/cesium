@@ -223,6 +223,7 @@ export function showLines(row, summary) {
     ...field("tags", row.tags.join(", ")),
     ...field("note", row.note),
     ...field("validity", v && `${v.valid} valid, ${v.warning} warning, ${v.invalid} invalid`),
+    ...field("busy", summary.busyMachine),
     ...field("pinned", row.pinned ? "yes" : "no"),
     ...(summary.scenes?.length
       ? [

@@ -14,6 +14,10 @@ export interface Measurement {
   result?: Record<string, unknown>;
   completion?: Record<string, unknown>;
   machine_at_start?: Record<string, unknown>;
+  /** The quiet bars it waited for, each with its source (CS-1410). */
+  quiet_bars?: import("../busyMachine.mjs").QuietBarRecords;
+  /** "measured on a busy machine: …" when any bar is above its default. */
+  busy_machine?: string | null;
 }
 export function storeDirectory(options?: {
   env?: Record<string, string | undefined>;

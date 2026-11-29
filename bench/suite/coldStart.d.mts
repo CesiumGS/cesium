@@ -57,6 +57,16 @@ export function overBudget(
   },
   budgetMs: number,
 ): Array<{ config: string; firstFrameMs?: number; cantTell?: boolean }>;
+export function budgetCheck(
+  results: Parameters<typeof overBudget>[0],
+  budgetMs: number,
+  bars: import("./busyMachine.mjs").QuietBarRecords | undefined,
+): {
+  mode: "stop" | "warn";
+  over: ReturnType<typeof overBudget>;
+  lines: string[];
+  exitCode: 0 | 1;
+};
 export function measureColdStart(
   opts: Record<string, unknown>,
   context: { root: string; log: (line: string) => void },

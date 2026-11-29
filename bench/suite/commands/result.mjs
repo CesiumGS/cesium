@@ -27,6 +27,7 @@ export function identity(summary, id) {
     candidate: summary.candidate,
     validity: summary.validity,
     tags: summary.tags ?? [],
+    ...(summary.quietBars ? { quiet_bars: summary.quietBars } : {}),
   };
 }
 
@@ -139,8 +140,15 @@ export function showResult({
       }),
     );
     return {
-      run: { id, date: m.finished, purpose: "dev", measurement: m.handle },
+      run: {
+        id,
+        date: m.finished,
+        purpose: "dev",
+        measurement: m.handle,
+        ...(m.quiet_bars ? { quiet_bars: m.quiet_bars } : {}),
+      },
       verdict: m.result.verdict,
+      ...(m.busy_machine ? { busy_machine: m.busy_machine } : {}),
       metrics,
       values_included: values,
     };
@@ -151,9 +159,16 @@ export function showResult({
     throw new DynoError("problem", `no run ${id} in ${directory}`);
   }
   const summary = JSON.parse(readFileSync(file, "utf8"));
+  const verdict = verdictOf(summary.scorecard);
   return {
     run: identity(summary, id),
-    verdict: verdictOf(summary.scorecard),
+    // A run under loosened quiet bars says so in its verdict (CS-1410).
+    verdict:
+      verdict && summary.busyMachine
+        ? { ...verdict, busy_machine: summary.busyMachine }
+        : verdict,
+    ...(summary.busyMachine ? { busy_machine: summary.busyMachine } : {}),
+    ...(summary.budgetCheck ? { budget_check: summary.budgetCheck } : {}),
     ...(values ? { scorecard: summary.scorecard ?? null } : {}),
     scenes: (summary.scenes ?? []).map((s) => ({
       scene: s.scene,

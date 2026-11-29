@@ -323,6 +323,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const measurementLines = (m) => [
   `${m.handle}: ${m.state} (${m.kind}${m.args.length ? ` ${m.args.join(" ")}` : ""}; ${m.target}, asked by ${m.requested_by.caller ?? m.requested_by.via}, ${m.for_seconds} s)`,
   ...(m.run_id ? [`run ${m.run_id}${m.verdict ? `: ${m.verdict}` : ""}`] : []),
+  ...(m.busy_machine ? [m.busy_machine] : []),
   ...(m.completion
     ? []
     : [`follow it: ${m.status_command.replace(/ --json$/, "")}`]),
@@ -344,6 +345,8 @@ const COMPLETION_FIELDS = [
   "run_id",
   "verdict",
   "exit_code",
+  "quiet_bars",
+  "busy_machine",
   "result_command",
 ];
 
@@ -1136,6 +1139,8 @@ export const TABLE = {
                 : v
                   ? `verdict: ${v.verdict}; ${v.primary.label} ${v.primary.moved}`
                   : "verdict: none (no scene measured by both engines)",
+              // Loosened quiet bars: the verdict says it (CS-1410).
+              ...(out.busy_machine ? [out.busy_machine] : []),
               ...(out.report ? [`report: ${out.report}`] : []),
             ],
           };

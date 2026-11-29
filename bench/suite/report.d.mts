@@ -6,6 +6,8 @@ export function renderReport(
   options?: { budgets?: unknown[] },
 ): string;
 export function summarizeRun(results: unknown): unknown;
+/** The report's busy-machine banner (CS-1410); empty without the words. */
+export function busyMachineSummary(text: string | undefined): string;
 export function skippedSummary(
   skipped?: Array<{
     scene: string;

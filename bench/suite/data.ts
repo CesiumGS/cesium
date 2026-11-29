@@ -66,6 +66,13 @@ export interface Summary extends Partial<
   baseline?: string;
   candidate?: string;
   validity?: { valid: number; warning: number; invalid: number };
+  /** The quiet bars the run ran under, each with its source (CS-1410). */
+  quietBars?: Record<
+    string,
+    { value: number | null; default: number; source: string; loosened: boolean }
+  >;
+  /** "measured on a busy machine: …", when any quiet bar was above its default. */
+  busyMachine?: string;
   render?: unknown;
   sweep?: unknown;
   /** Scenarios the catalog skipped in the run, with the reason (CS-1174). */

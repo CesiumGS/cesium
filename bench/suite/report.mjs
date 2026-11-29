@@ -614,6 +614,13 @@ function validitySummary(scenes) {
   }</div>`;
 }
 
+/** A run measured under loosened quiet bars says so (busyMachine.mjs, CS-1410). */
+export function busyMachineSummary(text) {
+  return text
+    ? `<div class="validity"><span class="badge warning">! busy machine</span> ${escape(text)}</div>`
+    : "";
+}
+
 /** Scenarios the catalog skipped in this run, each with its reason (CS-1174). */
 export function skippedSummary(skipped) {
   if (!skipped?.length) {
@@ -1061,6 +1068,7 @@ table.kv td { text-align: left; white-space: normal; max-width: 640px; padding: 
 <p class="meta">${escape(new Date(results.date).toLocaleString())} · commit ${escape(results.commit.slice(0, 12))}${results.dirty ? " (uncommitted changes)" : ""}${results.note ? ` · ${escape(results.note)}` : ""}${results.tags?.length ? ` · ${results.tags.map(escape).join(", ")}` : ""}<br>
 ${escape(env.adapter?.description ?? "unknown GPU")} · ${escape(env.cpu)} · ${escape(env.os ?? env.platform)} · ${escape(env.browser)} · ${groups.size} scenes × ${configs.length} configurations × ${Math.max(...results.runs.map((r) => r.rep + 1))} repetitions</p>
 ${validitySummary(sceneValidity)}
+${busyMachineSummary(results.busyMachine)}
 ${skippedSummary(results.skipped)}
 ${scorecardHtml(scorecard(results, { baseline, candidate }))}
 ${budgetsHtml(checkBudgets(results, results.budgets ?? options.budgets))}
@@ -1248,6 +1256,13 @@ export function summarizeRun(results) {
       invalid: verdicts.filter((v) => v === "invalid").length,
     },
     scorecard: scorecard(results),
+    // The quiet bars it ran under and, when any was loosened, the words
+    // for its verdict (busyMachine.mjs, CS-1410).
+    ...(results.quietBars ? { quietBars: results.quietBars } : {}),
+    ...(results.busyMachine ? { busyMachine: results.busyMachine } : {}),
+    ...(results.coldStart?.budgetCheck?.over?.length
+      ? { budgetCheck: results.coldStart.budgetCheck }
+      : {}),
     branch: results.branch,
     dirty: results.dirty,
     note: results.note,

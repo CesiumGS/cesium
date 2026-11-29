@@ -38,6 +38,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { busyMachineText, quietBarRecord } from "../busyMachine.mjs";
 import { API_VERSION, DynoError } from "./dispatch.mjs";
 import {
   dataRefusals,
@@ -145,6 +146,10 @@ export function completion(record) {
     run_id: record.result?.run_id ?? null,
     verdict: record.result?.verdict ?? null,
     exit_code: record.exit_code ?? null,
+    // The quiet bars it waited for, and the verdict's words when any was
+    // loosened (CS-1410).
+    ...(record.quiet_bars ? { quiet_bars: record.quiet_bars } : {}),
+    busy_machine: record.busy_machine ?? null,
     ...(record.result?.run_id
       ? {
           result_command: `dyno result show ${record.result.run_id}${record.target === "fake" ? " --fake" : ""} --json`,
@@ -297,7 +302,12 @@ export async function startMeasurement({
     requested_by: requestedBy(opts, env),
     requested: nowIso,
     state: "queued",
+    // The bars it waits for, from the environment its worker inherits
+    // (CS-1410): each with where it came from.
+    quiet_bars: quietBarRecord(env),
   };
+  const busy = busyMachineText(record.quiet_bars);
+  record.busy_machine = busy ?? null;
   if (fake) {
     const wait = Number(opts["fake-wait"] ?? 0);
     const steps = Number(opts["fake-steps"] ?? 2);
@@ -354,6 +364,8 @@ export function describeMeasurement(record, now) {
     ),
     run_id: record.result?.run_id ?? null,
     verdict: record.result?.verdict ?? null,
+    ...(record.quiet_bars ? { quiet_bars: record.quiet_bars } : {}),
+    busy_machine: record.busy_machine ?? null,
     completion: record.completion ?? null,
     status_command: `dyno measure status ${record.handle}${record.target === "fake" ? " --fake" : ""} --json`,
   };

@@ -131,6 +131,7 @@ import {
   unappliedViewSettings,
 } from "../settings.mjs";
 import { renderReport, summarizeRun } from "../report.mjs";
+import { busyMachineFields } from "../busyMachine.mjs";
 import {
   closingLines,
   identityLine,
@@ -163,8 +164,8 @@ import { applyStudy, studyForRun } from "./studies.mjs";
 import {
   COLD_START_BUDGET_MS,
   COLD_START_GOAL_MS,
+  budgetCheck,
   measureColdStart,
-  overBudget,
 } from "../coldStart.mjs";
 import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
 import {
@@ -719,6 +720,7 @@ async function coldStart() {
   const results = {
     date: started.toISOString(),
     ...runFields(identity, started),
+    ...busyMachineFields(),
     commit: git("rev-parse HEAD"),
     subject: git("log -1 --format=%s"),
     branch: treeRef(root),
@@ -764,6 +766,14 @@ async function coldStart() {
     results,
     identityRecords({ environment: results.environment, identity, prepared }),
   );
+  // The budget stops the run under the default quiet bars and warns under
+  // loosened ones (CS-1410); either way the findings are in the record.
+  const check = budgetCheck(results, budgetMs, results.quietBars);
+  results.coldStart.budgetCheck = {
+    mode: check.mode,
+    over: check.over,
+    lines: check.lines,
+  };
   const directory = resultsDirectory();
   mkdirSync(directory, { recursive: true });
   const file = join(directory, `${results.id}.json`);
@@ -773,21 +783,8 @@ async function coldStart() {
   writeRunFiles(file, results, coldIon.redact);
   console.log(file);
   lock.release();
-  let over = [];
-  if (Number.isFinite(budgetMs)) {
-    over = overBudget(results, budgetMs);
-    for (const o of over) {
-      console.log(
-        o.cantTell
-          ? `can't tell: ${o.config} had no load on a quiet machine; rerun when it is`
-          : `over budget: ${o.config} first frame ${o.firstFrameMs ?? "never"} ms (median of the loads on a quiet machine, without the board) > ${budgetMs} ms`,
-      );
-    }
-    if (!over.length) {
-      console.log(
-        `within budget: median first frame ≤ ${budgetMs} ms (the goal is ${COLD_START_GOAL_MS} ms)`,
-      );
-    }
+  for (const line of check.lines) {
+    console.log(line);
   }
   for (const line of closingLines(identity, results.id)) {
     console.log(line);
@@ -795,8 +792,11 @@ async function coldStart() {
   return {
     run_id: results.id,
     results: file,
-    over_budget: over,
-    exitCode: over.length ? 1 : 0,
+    over_budget: check.over,
+    budget_check: check.mode,
+    quiet_bars: results.quietBars,
+    busy_machine: results.busyMachine ?? null,
+    exitCode: check.exitCode,
   };
 }
 
@@ -1377,6 +1377,7 @@ async function run() {
   const results = {
     date: started.toISOString(),
     ...runFields(identity, started),
+    ...busyMachineFields(),
     commit: git("rev-parse HEAD"),
     subject: git("log -1 --format=%s"),
     branch: treeRef(root),
@@ -1973,6 +1974,10 @@ async function run() {
   }
   console.log(`results: ${file}\nreport:  ${file.replace(/\.json$/, ".html")}`);
   lock.release();
+  // Whether the quiet bars were loosened (CS-1410): the verdict says so.
+  if (results.busyMachine) {
+    console.log(results.busyMachine);
+  }
   for (const line of closingLines(identity, results.id)) {
     console.log(line);
   }
@@ -1981,6 +1986,8 @@ async function run() {
     results: file,
     report: file.replace(/\.json$/, ".html"),
     failed,
+    quiet_bars: results.quietBars,
+    busy_machine: results.busyMachine ?? null,
     exitCode: failed > 0 ? 1 : 0,
   };
 }

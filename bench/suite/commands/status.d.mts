@@ -8,6 +8,18 @@ export interface QuietBars {
   load: number;
 }
 export function quietBars(env?: Env): QuietBars;
+export interface QuietBarSetting<T = number> {
+  value: T;
+  default: number;
+  /** "default", or the setting that moved the bar (DYNO_QUIET_GPU). */
+  source: string;
+}
+export function quietBarSettings(env?: Env): {
+  foreground: QuietBarSetting;
+  background: QuietBarSetting<number | null>;
+  gpu: QuietBarSetting;
+  load: QuietBarSetting;
+};
 export interface MachineConditions {
   load: {
     one_minute: number | null;
