@@ -2,10 +2,14 @@
 id: CS-1603
 title: Merge CS-1503, the design of the pick query service, as a plan of eight steps each with its own design check
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train; the main session files the eight steps."
+answered_at: 2026-11-29T20:42:39.707Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
