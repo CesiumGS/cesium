@@ -445,6 +445,73 @@ export function Architecture() {
         </p>
       </Section>
 
+      <Section title="Lifetimes and boundaries">
+        <p>
+          A host embeds the core and registers its own code with it: content
+          sources, render features and queries. Two ideas keep that safe. Every
+          object has exactly one owner that ends it, and every other link
+          between objects either stops working cleanly when its target is gone
+          or counts its users. And each piece of registered code sees only a
+          narrow object that the engine built for it. This design was proposed
+          on 2026-11-25, with its two open questions since answered, and the
+          code will move to it one change at a time.
+        </p>
+        <ul>
+          <li>
+            <strong>One owner for everything.</strong> The engine owns its
+            worlds, views and queries. A world owns what is in it: content,
+            tilesets, render features, and its copy on the GPU device. Disposing
+            anything disposes what it owns, newest first, and nothing can be
+            created under something already disposed.
+          </li>
+          <li>
+            <strong>Every other link is a handle or a count.</strong> A view
+            shows a world, and a query asks about a view, through handles the
+            engine checks each time it uses them. Something that means nothing
+            without its target, such as a link between two views, ends with it.
+            Resources several users share, such as a canvas several views draw
+            into, are counted, and end with their last user. A view whose world
+            ends stays and draws only its background until it is given another
+            world, and a view that switches worlds starts afresh, with nothing
+            kept from the old one.
+          </li>
+          <li>
+            <strong>One way each resource ends.</strong> The engine's objects
+            end through their owners. A world's state on the GPU device ends
+            with the world. GPU memory is freed only after the work that uses it
+            has been submitted. Both devices, WebGPU and WebGL 2, end things the
+            same way.
+          </li>
+          <li>
+            <strong>Registered code gets a capability, not the engine.</strong>{" "}
+            A content source or render feature receives one frozen object. Every
+            function on it is an entry point that copies and checks its
+            arguments. It has no getters, no proxies and no way to reach the
+            engine's own objects. When its owner is disposed, the object stops
+            working. A render feature's shader code crosses as the engine's
+            intermediate representation.
+          </li>
+          <li>
+            <strong>Each entry point states its outcomes, in one unit.</strong>{" "}
+            What an entry point accepts, the bytes it charges, what happens when
+            it refuses a value, and what it does once its owner is gone are
+            written on its schema, and the reference table is generated from
+            them. Memory is counted in bytes everywhere: a typed array by its
+            size, a string at two bytes per UTF-16 code unit.
+          </li>
+          <li>
+            <strong>Declarations are checked where they take effect.</strong>{" "}
+            What registered code declares, such as which passes see its draws or
+            which device it needs, is enforced at the draw, the pass or the
+            device, not on a list at registration.
+          </li>
+        </ul>
+        <Written
+          from="the design note docs/design/lifetime-and-boundary.md, proposed, checked against the engine's code and the branches in flight"
+          on="2026-11-25"
+        />
+      </Section>
+
       <Section title="Threads, jobs, renderers and profiles: built and planned">
         <p>
           These are decisions in the plans, written down and reviewed on

@@ -307,6 +307,22 @@ Principles, each fixing a 1.x abstraction problem:
 - **Shader extension through a versioned WGSL-level ABI**, with Slang as the first-class authoring language. _Superseded (2026-11-13): through Cesium IR, with any front-end language; see [core-ir.md](core-ir.md)._
 - **UI and widgets live outside core.** Camera controllers are separate, replaceable modules.
 
+## Lifetimes and boundaries
+
+The design is [lifetime-and-boundary.md](lifetime-and-boundary.md) (CS-1049, 2026-11-25), merged as **proposed**, with both owner questions answered: a view stays when its world ends (CS-1405), and the engine charges retained bytes from its own meter (CS-1406). Its appendices check each rule against the code and list the work. In short:
+
+- **Three relations, no fourth.**
+  - Containment is ownership: each node has one container, whose `dispose()` ends its children, newest first, and nothing is created in a dead container.
+  - A generational handle (`{ index, generation }`), resolved at use inside the engine, names a node the holder doesn't contain, as draws and transforms already do.
+  - Shared counted use covers resources no single node contains (render targets, custom shaders, interned strings), which end with their last user.
+- **The tree.** The node kinds are a closed list. The Engine contains Worlds, Views, links, the source runtime, its standing queries, the jobs and the device. A World contains its content, tilesets, render features and device mirror.
+- **Dependents.** A holder that means nothing without its target, such as a link or a standing query naming a view, is ended by the target's container scanning its own children.
+- **No table keyed by a node.** Main's 26 such tables become slot tables, checked by key type and by use everywhere in the engine. View IDs gain a generation. The public view bit can't carry one, and its public form is CS-102's.
+- **One way each resource ends.** Engine-side children end through the tree, a world's device state through its mirror, GPU memory through `destroyGpu`, and shared resources through their pool. The internal device seam is engine code, bound by the table check and a test that it ends no scene node.
+- **Registered code gets a capability.** It is one frozen object the engine builds, where every function is an inlet or an outlet, with no accessors, proxies or copies of internals. Ending its container revokes it. A public render feature's code crosses as IR.
+- **Outcomes are annotations on the schema,** at any depth, and the inlets' table is generated from them. Typed arrays count their bytes, and strings 2 bytes per UTF-16 unit.
+- **Thread kinds follow the capability rule,** and declarations are enforced where their effect happens.
+
 ## Techniques considered and deferred
 
 | Technique                              | Verdict                                                                   | Why                                                                                                                                                                                                                                         |

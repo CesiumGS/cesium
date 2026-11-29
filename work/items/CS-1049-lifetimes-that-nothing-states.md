@@ -2,9 +2,10 @@
 id: CS-1049
 title: "One lifetime and boundary design: an ownership tree, and capability objects at every seam"
 kind: work
-state: planned
+state: done
 created: 2026-11-22
 project: CS-191
+claimed_by: orch-11-CS-1049
 ---
 
 > **Committed by the owner (2026-11-25): "Yes, one note".** CS-848's fourth round with new Importants made the owner ask for a step back: "the looks like a patch chain, no? let's take a step back. we already thought about disposal techniques hard before, right? was our design from that wrong? how does this intersect with that work? we need to think about this as a holistic system". On CS-1338's patch chain the owner asked for the same look. Two read-only reviews found one missing design behind both chains. This item grows from the Fable seams review's finding 14 (Minor, a paragraph on who destroys what) into that design, due before alpha.1 because render features are public there. It folds in CS-1318.
