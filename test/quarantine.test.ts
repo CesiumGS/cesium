@@ -39,6 +39,9 @@ describe("the quarantine", () => {
     for (const q of QUARANTINE) {
       expect(existsSync(join(root, q.file)), q.file).toBe(true);
       expect(q.file).toMatch(/^test\/.+\.test\.ts$/);
+      // The data tests run only with the store (FRAMES_DATA), in
+      // `integration`; the quarantine project has no such gate.
+      expect(q.file, `${q.file} reads the store`).not.toMatch(/^test\/data\//);
       expect(q.item, q.file).toMatch(/^CS-\d+$/);
       expect(q.why.length, q.file).toBeGreaterThan(0);
     }

@@ -61,15 +61,33 @@ function refusalOf(run: () => unknown): BoundaryRefusal | undefined {
   }
 }
 
-/** Bytes the heap and array buffers hold now, after full collections. */
+/**
+ * Bytes the heap and array buffers hold now, after full collections, taken
+ * until two in a row agree: V8 frees a dead array buffer's memory some
+ * time after the collection that found it, so one reading can still count
+ * a buffer (8 MiB here) that is already garbage, and another process's
+ * load or a sweep's timing decides which. This test has caught that as a
+ * 2 x 8 MiB overshoot of its bound about one run in three.
+ */
 function heldBytes(): number {
   v8.setFlagsFromString("--expose-gc");
   const gc = vm.runInNewContext("gc") as () => void;
-  gc();
-  gc();
-  return (
-    v8.getHeapStatistics().used_heap_size + process.memoryUsage().arrayBuffers
-  );
+  const read = () => {
+    gc();
+    gc();
+    return (
+      v8.getHeapStatistics().used_heap_size + process.memoryUsage().arrayBuffers
+    );
+  };
+  let last = read();
+  for (let i = 0; i < 20; i++) {
+    const next = read();
+    if (Math.abs(next - last) < 64 * 1024) {
+      return Math.min(next, last);
+    }
+    last = next;
+  }
+  return last;
 }
 
 describe("the trust boundary (CS-1188): its invariants over generated values", () => {

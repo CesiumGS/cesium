@@ -41,6 +41,7 @@ import { smlibDirectory } from "./scripts/smlibTools.mjs";
 import { occtDirectory } from "./scripts/occtTools.mjs";
 import { stepSamplesDirectory } from "./scripts/stepSamples.mjs";
 import { QUARANTINED_FILES, quarantineMode } from "./test/quarantine.ts";
+import { testProjects } from "./test/projects.ts";
 
 // CesiumJS 1.x, pinned: the workspace root's cesium-1x dev dependency
 // (bench/suite/pinned1x.mjs). Its unminified build is the parity harness's
@@ -415,182 +416,248 @@ const framesDataTests = !["", "0"].includes(process.env.FRAMES_DATA ?? "");
 
 // The quarantine (test/quarantine.ts, AGENTS.md): left out of `npm test`;
 // TEST_QUARANTINE=only runs it alone, and =with runs it in the whole suite.
-// Read only in a Vitest run, so the dev server and the build ignore it.
-const quarantine = process.env.VITEST
-  ? quarantineMode(process.env.TEST_QUARANTINE)
-  : "without";
+// Read only when Vitest loads the config, so the dev server and the build
+// ignore it.
+const quarantineOf = (testing: boolean) =>
+  testing ? quarantineMode(process.env.TEST_QUARANTINE) : "without";
 
-export default defineConfig({
-  server: {
-    host: "127.0.0.1",
-    port: 5190,
-    strictPort: true,
-    // The handbook has its own server. Without this, every handbook build
-    // reloads the pages open on this one, mid-example. Dyno's checkouts of
-    // other commits (its .bench/) aren't this tree's sources (CS-919).
-    watch: {
-      ignored: [
-        "**/handbook/**",
-        `${fileURLToPath(new URL("./.bench/", import.meta.url))}**`,
-      ],
-    },
-  },
-  // Every bare import, bundled at startup: a dependency discovered later
-  // (say Dyno's React) re-bundles them all under a new hash, and a content
-  // worker that already loaded keeps importing the old one (a 504 from the
-  // dev server, so 2.0 never loads a tile until the page reloads).
-  optimizeDeps: {
-    include: [
-      "meshoptimizer/decoder",
-      "draco3d/draco_decoder_nodejs.js",
-      "ktx-parse",
-      "react",
-      "react/jsx-runtime",
-      "react-dom/client",
-      "@tanstack/react-router",
-      "@mui/material",
-      "@stratakit/mui",
-      "@stratakit/structures",
-      // The Slang playground's editor (examples/slang-playground).
-      "codemirror",
-      "@codemirror/state",
-      "@codemirror/view",
-      "@codemirror/language",
-      "@codemirror/legacy-modes/mode/clike",
-      "@codemirror/lint",
-      "@codemirror/autocomplete",
-      "@codemirror/commands",
-      "@codemirror/theme-one-dark",
-      "@lezer/highlight",
-    ],
-  },
-  // Lower syntax Safari doesn't parse yet (`using` declarations), in dev
-  // as in the build, so Dyno and the examples run on an iPhone too.
-  oxc: { target: "es2023" },
-  plugins: [
-    ...(devHttps ? [basicSsl()] : []),
-    basisTranscoderEsm(),
-    slangShaders(),
-    // The ion token in .env.local is the dev server's only (ionToken.ts).
-    keepEnvSecretsOut(),
-    // Sky data never ships uncleared (docs/decisions/2026-11-08-owners-calls-for-later-plans.md); the dev server offers the store's pack.
-    skyPackGuard(),
-    skyPackDevRoute(),
-    // Stores built in an older format: a notice, Dyno's list, skipped data tests.
-    dataStatus({
-      notify:
-        !process.env.VITEST || framesDataTests || process.env.SKY_DATA === "1",
-    }),
-    // The inspector's recorder posts its rows here (dev server only).
-    recordEndpoint(),
-    // The ion token pasted in Dyno, saved on this machine for headless runs
-    // (bench/suite/ionTokenStore.mjs; dev server only, this machine only).
-    ionTokenStore(),
-    // The tracker's read API for Dyno's Work board (scripts/workBoard.mjs, over hitld's).
-    workApi(),
-    serveDirectory("/cesium1x", cesium1x),
-    serveDirectory("/specs-data", specsData),
-    // Studies (CS-404): read and validated writes, into this worktree's
-    // work/studies/ (bench/suite/studiesEndpoint.mjs).
-    studiesEndpoint({
-      prefix: "/bench-results/studies",
-      root: fileURLToPath(new URL("./", import.meta.url)),
-      results: benchResults,
-    }),
-    serveBenchResults("/bench-results", benchResults),
-    serveDirectory("/bench-results", benchResults),
-    serveReleases("/cesium-release", cesiumReleases),
-    ...(framesData
-      ? [
-          serveDirectory("/frames-data", framesData, {
-            exclude: framesDataExclusion(framesData),
-          }),
-        ]
-      : []),
-    ...(projGrids ? [projGridsPlugin("/proj-grids", projGrids)] : []),
-    ...(slangWasm ? [serveDirectory("/slang-wasm", slangWasm)] : []),
-    serveDirectory("/smlib", smlibDirectory),
-    ...(occt ? [serveDirectory("/occt", occt)] : []),
-    serveDirectory("/step-samples", stepSamplesDirectory),
-    // CS-577's OpenSubdiv build (spikes/subdivision/osd/build.sh), outside
-    // the repository; dev only, when OPENSUBDIV_WASM_DIR names it.
-    ...(process.env.OPENSUBDIV_WASM_DIR
-      ? [serveDirectory("/opensubdiv-wasm", process.env.OPENSUBDIV_WASM_DIR)]
-      : []),
-  ],
-  // Worker bundles take their own plugins (the Basis glue is decoded there).
-  worker: { plugins: () => [basisTranscoderEsm(), skyPackGuard()] },
-  build: {
-    // StrataKit icons are SVG sprites referenced by URL (#icon), never inlined.
-    assetsInlineLimit: (file: string) =>
-      file.endsWith(".svg") ? false : undefined,
-    outDir: "dist",
-    emptyOutDir: true,
-    target: "es2023",
-    rollupOptions: {
-      input: {
-        dyno: "index.html",
-        demo: "demo/index.html",
-        parity: "parity/index.html",
-        models: "parity/models.html",
-        tileset: "parity/tileset.html",
-        selection: "parity/selection.html",
-        globe: "parity/globe.html",
-        heights: "parity/heights.html",
-        imagery: "parity/imagery.html",
-        lod: "parity/lod.html",
-        precision: "spikes/precision.html",
-        atmosphere: "spikes/atmosphere.html",
-        ibl: "spikes/ibl.html",
-        sky: "spikes/sky.html",
-        worker: "spikes/worker.html",
-        indirect: "spikes/indirect.html",
-        alloc: "bench/alloc.html",
-        baseline: "bench/baseline.html",
-        hitch: "bench/hitch.html",
-        instances: "bench/instances.html",
-        suite: "bench/suite/suite.html",
-        flip: "bench/suite/flip.html",
+export default defineConfig(({ mode }) => {
+  // Vitest's CLI sets VITEST; a program that starts it (an IDE's runner,
+  // `createVitest`) doesn't, but loads the config in mode "test".
+  const testing = Boolean(process.env.VITEST) || mode === "test";
+  const quarantine = quarantineOf(testing);
+  // Which file is in which project (test/projects.ts): walks over the test
+  // files, done only when Vitest loads this config, not when a dev server
+  // does.
+  const projectFiles = testing
+    ? testProjects(fileURLToPath(new URL(".", import.meta.url)))
+    : { unit: [], isolated: [], integration: [] };
+  return {
+    server: {
+      host: "127.0.0.1",
+      port: 5190,
+      strictPort: true,
+      // The handbook has its own server. Without this, every handbook build
+      // reloads the pages open on this one, mid-example. Dyno's checkouts of
+      // other commits (its .bench/) aren't this tree's sources (CS-919).
+      watch: {
+        ignored: [
+          "**/handbook/**",
+          `${fileURLToPath(new URL("./.bench/", import.meta.url))}**`,
+        ],
       },
     },
-  },
-  // 2.0's packages resolve to their sources (the @cesium/source export
-  // condition, which a release strips), so nothing needs a build first.
-  resolve: {
-    conditions: ["@cesium/source", ...defaultClientConditions],
-    alias: {
-      "cesium-oracle": pinned.core.dir,
-      // 1.x scene code (tile bounding volumes), also only for parity tests.
-      "cesium-engine-oracle": pinned.engine.dir,
+    // Every bare import, bundled at startup: a dependency discovered later
+    // (say Dyno's React) re-bundles them all under a new hash, and a content
+    // worker that already loaded keeps importing the old one (a 504 from the
+    // dev server, so 2.0 never loads a tile until the page reloads).
+    optimizeDeps: {
+      include: [
+        "meshoptimizer/decoder",
+        "draco3d/draco_decoder_nodejs.js",
+        "ktx-parse",
+        "react",
+        "react/jsx-runtime",
+        "react-dom/client",
+        "@tanstack/react-router",
+        "@mui/material",
+        "@stratakit/mui",
+        "@stratakit/structures",
+        // The Slang playground's editor (examples/slang-playground).
+        "codemirror",
+        "@codemirror/state",
+        "@codemirror/view",
+        "@codemirror/language",
+        "@codemirror/legacy-modes/mode/clike",
+        "@codemirror/lint",
+        "@codemirror/autocomplete",
+        "@codemirror/commands",
+        "@codemirror/theme-one-dark",
+        "@lezer/highlight",
+      ],
     },
-  },
-  ssr: {
-    resolve: { conditions: ["@cesium/source", ...defaultServerConditions] },
-  },
-  test: {
-    include:
-      quarantine === "only" ? [...QUARANTINED_FILES] : ["test/**/*.test.ts"],
-    // SKY_DATA=1 alone runs only the sky pack's data test.
-    exclude: [
-      ...(framesDataTests
-        ? configDefaults.exclude
-        : [
-            ...configDefaults.exclude,
-            process.env.SKY_DATA === "1"
-              ? "test/data/!(skyPack).test.ts"
-              : "test/data/**",
-          ]),
-      ...(quarantine === "without" ? QUARANTINED_FILES : []),
+    // Lower syntax Safari doesn't parse yet (`using` declarations), in dev
+    // as in the build, so Dyno and the examples run on an iPhone too.
+    oxc: { target: "es2023" },
+    plugins: [
+      ...(devHttps ? [basicSsl()] : []),
+      basisTranscoderEsm(),
+      slangShaders(),
+      // The ion token in .env.local is the dev server's only (ionToken.ts).
+      keepEnvSecretsOut(),
+      // Sky data never ships uncleared (docs/decisions/2026-11-08-owners-calls-for-later-plans.md); the dev server offers the store's pack.
+      skyPackGuard(),
+      skyPackDevRoute(),
+      // Stores built in an older format: a notice, Dyno's list, skipped data tests.
+      dataStatus({
+        notify:
+          !process.env.VITEST ||
+          framesDataTests ||
+          process.env.SKY_DATA === "1",
+      }),
+      // The inspector's recorder posts its rows here (dev server only).
+      recordEndpoint(),
+      // The ion token pasted in Dyno, saved on this machine for headless runs
+      // (bench/suite/ionTokenStore.mjs; dev server only, this machine only).
+      ionTokenStore(),
+      // The tracker's read API for Dyno's Work board (scripts/workBoard.mjs, over hitld's).
+      workApi(),
+      serveDirectory("/cesium1x", cesium1x),
+      serveDirectory("/specs-data", specsData),
+      // Studies (CS-404): read and validated writes, into this worktree's
+      // work/studies/ (bench/suite/studiesEndpoint.mjs).
+      studiesEndpoint({
+        prefix: "/bench-results/studies",
+        root: fileURLToPath(new URL("./", import.meta.url)),
+        results: benchResults,
+      }),
+      serveBenchResults("/bench-results", benchResults),
+      serveDirectory("/bench-results", benchResults),
+      serveReleases("/cesium-release", cesiumReleases),
+      ...(framesData
+        ? [
+            serveDirectory("/frames-data", framesData, {
+              exclude: framesDataExclusion(framesData),
+            }),
+          ]
+        : []),
+      ...(projGrids ? [projGridsPlugin("/proj-grids", projGrids)] : []),
+      ...(slangWasm ? [serveDirectory("/slang-wasm", slangWasm)] : []),
+      serveDirectory("/smlib", smlibDirectory),
+      ...(occt ? [serveDirectory("/occt", occt)] : []),
+      serveDirectory("/step-samples", stepSamplesDirectory),
+      // CS-577's OpenSubdiv build (spikes/subdivision/osd/build.sh), outside
+      // the repository; dev only, when OPENSUBDIV_WASM_DIR names it.
+      ...(process.env.OPENSUBDIV_WASM_DIR
+        ? [serveDirectory("/opensubdiv-wasm", process.env.OPENSUBDIV_WASM_DIR)]
+        : []),
     ],
-    environment: "node",
-    // Tests and hooks that spawn git or build a TypeScript program run several
-    // seconds when the whole suite shares the machine, and longer on Windows,
-    // where process starts and file access are slower than on macOS/Linux.
-    testTimeout: 30_000,
-    hookTimeout: 60_000,
-    // StrataKit's icons import their .svg files: inlined, Vite turns those
-    // into URLs, so the frames explorer's panel parts render in Node
-    // (test/framesExplorerMemoReads.test.ts).
-    server: { deps: { inline: [/@stratakit\//] } },
-  },
+    // Worker bundles take their own plugins (the Basis glue is decoded there).
+    worker: { plugins: () => [basisTranscoderEsm(), skyPackGuard()] },
+    build: {
+      // StrataKit icons are SVG sprites referenced by URL (#icon), never inlined.
+      assetsInlineLimit: (file: string) =>
+        file.endsWith(".svg") ? false : undefined,
+      outDir: "dist",
+      emptyOutDir: true,
+      target: "es2023",
+      rollupOptions: {
+        input: {
+          dyno: "index.html",
+          demo: "demo/index.html",
+          parity: "parity/index.html",
+          models: "parity/models.html",
+          tileset: "parity/tileset.html",
+          selection: "parity/selection.html",
+          globe: "parity/globe.html",
+          heights: "parity/heights.html",
+          imagery: "parity/imagery.html",
+          lod: "parity/lod.html",
+          precision: "spikes/precision.html",
+          atmosphere: "spikes/atmosphere.html",
+          ibl: "spikes/ibl.html",
+          sky: "spikes/sky.html",
+          worker: "spikes/worker.html",
+          indirect: "spikes/indirect.html",
+          alloc: "bench/alloc.html",
+          baseline: "bench/baseline.html",
+          hitch: "bench/hitch.html",
+          instances: "bench/instances.html",
+          suite: "bench/suite/suite.html",
+          flip: "bench/suite/flip.html",
+        },
+      },
+    },
+    // 2.0's packages resolve to their sources (the @cesium/source export
+    // condition, which a release strips), so nothing needs a build first.
+    resolve: {
+      conditions: ["@cesium/source", ...defaultClientConditions],
+      alias: {
+        "cesium-oracle": pinned.core.dir,
+        // 1.x scene code (tile bounding volumes), also only for parity tests.
+        "cesium-engine-oracle": pinned.engine.dir,
+      },
+    },
+    ssr: {
+      resolve: { conditions: ["@cesium/source", ...defaultServerConditions] },
+    },
+    test: {
+      // The projects (test/projects.ts): `unit` without per-file isolation,
+      // `unit-isolated` and `integration` with it; `npm test` runs all three.
+      // The quarantine is a fourth, only when TEST_QUARANTINE asks for it.
+      // Projects inherit the rest of this block.
+      projects: [
+        ...(quarantine === "only"
+          ? []
+          : [
+              {
+                extends: true,
+                test: {
+                  name: "unit",
+                  // The files the other projects don't take, by list, so a test
+                  // file in a folder nobody thought of is listed too.
+                  include: projectFiles.unit,
+                  exclude: [...configDefaults.exclude, ...QUARANTINED_FILES],
+                  // One worker and module graph across files, which saves a
+                  // worker's start per file. test/unitSetup.ts puts the
+                  // globals back after each file; `unit-isolated` keeps
+                  // isolation for the files that need it.
+                  isolate: false,
+                  setupFiles: ["test/unitSetup.ts"],
+                },
+              },
+              {
+                extends: true,
+                test: {
+                  name: "unit-isolated",
+                  include: projectFiles.isolated,
+                  exclude: [...QUARANTINED_FILES],
+                },
+              },
+              {
+                extends: true,
+                test: {
+                  name: "integration",
+                  include: [
+                    "test/data/**/*.test.ts",
+                    ...projectFiles.integration,
+                  ],
+                  // test/data reads the store: FRAMES_DATA=1 (`npm run
+                  // test:data`) runs it; SKY_DATA=1 alone runs only the sky
+                  // pack's data test.
+                  exclude: [
+                    ...configDefaults.exclude,
+                    ...(framesDataTests
+                      ? []
+                      : [
+                          process.env.SKY_DATA === "1"
+                            ? "test/data/!(skyPack).test.ts"
+                            : "test/data/**",
+                        ]),
+                    ...QUARANTINED_FILES,
+                  ],
+                },
+              },
+            ]),
+        ...(quarantine === "without"
+          ? []
+          : [
+              {
+                extends: true,
+                test: { name: "quarantine", include: [...QUARANTINED_FILES] },
+              },
+            ]),
+      ],
+      environment: "node",
+      // Tests and hooks that spawn git or build a TypeScript program run several
+      // seconds when the whole suite shares the machine, and longer on Windows,
+      // where process starts and file access are slower than on macOS/Linux.
+      testTimeout: 30_000,
+      hookTimeout: 60_000,
+      // StrataKit's icons import their .svg files: inlined, Vite turns those
+      // into URLs, so the frames explorer's panel parts render in Node
+      // (test/framesExplorerMemoReads.test.ts).
+      server: { deps: { inline: [/@stratakit\//] } },
+    },
+  };
 });

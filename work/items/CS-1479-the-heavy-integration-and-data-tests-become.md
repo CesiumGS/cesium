@@ -2,9 +2,10 @@
 id: CS-1479
 title: The heavy integration and data tests become their own Vitest project, and unit tests run without per-file isolation
 kind: work
-state: planned
+state: done
 created: 2026-11-27
 project: CS-199
+claimed_by: orch-11-CS-1479
 ---
 
 > **Committed by the owner (2026-11-28), through CS-1477:** "Yes, file it".

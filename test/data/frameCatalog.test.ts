@@ -21,7 +21,16 @@ import {
   type FrameData,
 } from "../../packages/frames/src/ephemeris/loadFrameData.ts";
 import { icrfToFixed } from "../../packages/time/src/celestial.ts";
-import { celestialToTerrestrial } from "../../packages/frames/src/time/earthOrientation.ts";
+import { toParentMatrix } from "../../packages/frames/src/matrix.ts";
+import {
+  c2ixys,
+  c2tcio,
+  era00,
+  pom00,
+  sp00,
+} from "../../packages/frames/src/time/erfa/rotation.ts";
+import { s06 } from "../../packages/frames/src/time/erfa/s06.ts";
+import { xy06 } from "../../packages/frames/src/time/erfa/xy06.ts";
 import type { EopSample } from "../../packages/frames/src/time/eop.ts";
 import { Instant } from "../../packages/time/src/Instant.ts";
 
@@ -101,6 +110,51 @@ const NO_EOP: EopSample = {
 };
 const fixed = new Float64Array(9);
 const model = new Float64Array(9);
+const terrestrial = new Float64Array(9);
+
+/** Seconds past J2000 as a two-part JD: J2000 plus whole days, then the rest. */
+function splitJd(seconds: number): [number, number] {
+  const days = Math.floor(seconds / 86_400);
+  return [2_451_545.0 + days, (seconds - days * 86_400) / 86_400];
+}
+
+/** The CIP's X and Y and the CIO locator s at `instant`, from the series. */
+function seriesAt(instant: Instant): [number, number, number] {
+  const [tt1, tt2] = splitJd(instant.tt);
+  const [x, y] = xy06(tt1, tt2);
+  return [x, y, s06(tt1, tt2, x, y)];
+}
+
+/**
+ * GCRS to ITRS (row-major 3 × 3) by IAU 2006/2000A, as ERFA's
+ * `c2tcio(c2ixys(X + dX, Y + dY, s), era, pom00(xp, yp, s'))`, from X, Y
+ * and s given (`seriesAt`), so one evaluation of the series serves both of
+ * a day's references.
+ */
+function iau2006(
+  instant: Instant,
+  [x, y, s]: readonly [number, number, number],
+  eop: EopSample,
+  out: Float64Array,
+): Float64Array {
+  const [tt1, tt2] = splitJd(instant.tt);
+  const [ut11, ut12] = splitJd(instant.tai() + eop.ut1MinusTai);
+  return c2tcio(
+    c2ixys(x + eop.dX, y + eop.dY, s),
+    era00(ut11, ut12),
+    pom00(eop.xp, eop.yp, sp00(tt1, tt2)),
+    out,
+  );
+}
+
+/** The largest difference between two matrices' entries. */
+function maxEntryDiff(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  let most = 0;
+  for (let i = 0; i < a.length; i++) {
+    most = Math.max(most, Math.abs(a[i]! - b[i]!));
+  }
+  return most;
+}
 
 describe("the frame catalog over the store", () => {
   it("runs every reference frame at precise, the catalog's own frames", () => {
@@ -139,41 +193,72 @@ describe("the frame catalog over the store", () => {
     }
   });
 
+  it("composes the IAU 2006/2000A reference as the precise ITRF edge does, at 20 instants", () => {
+    // The daily test below composes its own reference from one evaluation
+    // of the series per day; here it agrees with the precise tree's edge,
+    // which interpolates the series on a 60 s grid (under 1 µas).
+    const first = Math.max(Date.UTC(2000, 0, 2), data.eop.first);
+    const last = Math.min(Date.UTC(2049, 11, 30), data.eop.lastObserved);
+    const edge = new Float64Array(16);
+    const ours = new Float64Array(16);
+    for (let k = 0; k < 20; k++) {
+      const ms = Math.round(first + ((last - first) * (k + 0.5)) / 20);
+      const instant = Instant.fromUtc(ms, data.leapSeconds);
+      frameTransform(catalog.get("ITRF"), catalog.get("GCRF"), instant, edge);
+      const eop = data.eop.atInstant(instant, data.leapSeconds);
+      toParentMatrix(
+        iau2006(instant, seriesAt(instant), eop, terrestrial),
+        undefined,
+        ours,
+      );
+      expect(maxEntryDiff(ours, edge), new Date(ms).toISOString()).toBeLessThan(
+        1e-11,
+      );
+    }
+  });
+
   it("states each analytic stand-in's accuracy truly over 2000 to 2050 (daily)", () => {
-    // The stand-ins, in a catalog of their own, against the precise tree.
+    // The stand-ins, in a catalog of their own, against the precise tree
+    // (DE440's positions, the Moon's libration) and IAU 2006/2000A with
+    // the store's EOP, composed from one evaluation of its series a day.
     const analytic = createFrameCatalog({ data: BASE });
-    const frame = (name: CatalogFrameName) => analytic.get(name);
     const worst: Record<string, number> = {};
     const note = (name: string, value: number) => {
       worst[name] = Math.max(worst[name] ?? 0, value);
     };
-    const origin = (m: ArrayLike<number>) => [m[12]!, m[13]!, m[14]!];
-    const apart = (a: number[], b: number[]) =>
+    const apart = (a: ArrayLike<number>, b: ArrayLike<number>) =>
       Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+    const minus = (a: ArrayLike<number>, b: ArrayLike<number>) => [
+      a[0]! - b[0]!,
+      a[1]! - b[1]!,
+      a[2]! - b[2]!,
+    ];
+    const ORIGINS = ["HCRS", "GCRF", "EARTH_ICRF", "MOON_ICRF"] as const;
+    type Origins = Record<(typeof ORIGINS)[number], number[]>;
+    const m = new Float64Array(16);
+    /** Each origin in ICRF, once per tree and day. */
+    const origins = (tree: FrameCatalog, instant: Instant): Origins => {
+      const out = {} as Origins;
+      for (const name of ORIGINS) {
+        frameTransform(tree.get(name), tree.get("ICRF"), instant, m);
+        out[name] = [m[12]!, m[13]!, m[14]!];
+      }
+      return out;
+    };
     const start = Date.UTC(2000, 0, 2);
     const end = Date.UTC(2049, 11, 30);
-    const loaded = catalog;
-    let instant = Instant.fromTt(0);
-    const toIcrf = (name: CatalogFrameName, tree: "a" | "p") =>
-      frameTransform(
-        tree === "a" ? frame(name) : loaded.get(name),
-        tree === "a" ? frame("ICRF") : loaded.get("ICRF"),
-        instant,
-      );
+    const reference = new Float64Array(16);
     for (let ms = start; ms <= end; ms += DAY_MS) {
-      instant = Instant.fromUtc(ms, data.leapSeconds);
-      for (const name of ["HCRS", "GCRF", "EARTH_ICRF"] as const) {
-        note(name, apart(origin(toIcrf(name, "a")), origin(toIcrf(name, "p"))));
+      const instant = Instant.fromUtc(ms, data.leapSeconds);
+      const a = origins(analytic, instant);
+      const p = origins(catalog, instant);
+      for (const name of ["HCRS", "GCRF", "EARTH_ICRF", "MOON_ICRF"] as const) {
+        note(name, apart(a[name], p[name]));
       }
       // The Moon from the Earth: Meeus's ELP-2000/82 series against DE440,
       // in meters and in direction.
-      const moonFromEarth = (tree: "a" | "p") => {
-        const m = origin(toIcrf("MOON_ICRF", tree));
-        const e = origin(toIcrf("EARTH_ICRF", tree));
-        return [m[0]! - e[0]!, m[1]! - e[1]!, m[2]! - e[2]!];
-      };
-      const ma = moonFromEarth("a");
-      const mp = moonFromEarth("p");
+      const ma = minus(a.MOON_ICRF, a.EARTH_ICRF);
+      const mp = minus(p.MOON_ICRF, p.EARTH_ICRF);
       note("moonFromEarth", apart(ma, mp));
       note(
         "moonDirection",
@@ -186,24 +271,19 @@ describe("the frame catalog over the store", () => {
           ),
         ),
       );
-      note(
-        "MOON_ICRF",
-        apart(
-          origin(toIcrf("MOON_ICRF", "a")),
-          origin(toIcrf("MOON_ICRF", "p")),
-        ),
-      );
       // The Sun from the Earth: Meeus against DE440.
-      const sunFromEarth = (tree: "a" | "p") => {
-        const s = origin(toIcrf("HCRS", tree));
-        const e = origin(toIcrf("EARTH_ICRF", tree));
-        return [s[0]! - e[0]!, s[1]! - e[1]!, s[2]! - e[2]!];
-      };
-      note("sunFromEarth", apart(sunFromEarth("a"), sunFromEarth("p")));
+      note(
+        "sunFromEarth",
+        apart(minus(a.HCRS, a.EARTH_ICRF), minus(p.HCRS, p.EARTH_ICRF)),
+      );
       note(
         "MOON_ME",
         angleBetween(
-          frameTransform(frame("MOON_ME"), frame("MOON_ICRF"), instant),
+          frameTransform(
+            analytic.get("MOON_ME"),
+            analytic.get("MOON_ICRF"),
+            instant,
+          ),
           frameTransform(
             catalog.get("MOON_ME"),
             catalog.get("MOON_ICRF"),
@@ -213,28 +293,28 @@ describe("the frame catalog over the store", () => {
       );
       // The analytic model alone against IAU 2006/2000A: UT1 = UTC, no
       // polar motion, no celestial pole offsets.
+      const xys = seriesAt(instant);
       const dat = data.leapSeconds.taiMinusUtc(ms);
       note(
         "itrfModel",
         rowAngle(
           icrfToFixed(ms, fixed),
-          celestialToTerrestrial(
-            instant,
-            { ...NO_EOP, ut1MinusTai: -dat },
-            model,
-          ),
+          iau2006(instant, xys, { ...NO_EOP, ut1MinusTai: -dat }, model),
         ),
       );
       if (ms >= data.eop.first && ms <= data.eop.lastObserved) {
-        note(
-          "ut1MinusUtc",
-          Math.abs(data.eop.atInstant(instant, data.leapSeconds).ut1MinusUtc),
+        const eop = data.eop.atInstant(instant, data.leapSeconds);
+        note("ut1MinusUtc", Math.abs(eop.ut1MinusUtc));
+        toParentMatrix(
+          iau2006(instant, xys, eop, terrestrial),
+          undefined,
+          reference,
         );
         note(
           "ITRF",
           angleBetween(
-            frameTransform(frame("ITRF"), frame("GCRF"), instant),
-            frameTransform(loaded.get("ITRF"), loaded.get("GCRF"), instant),
+            frameTransform(analytic.get("ITRF"), analytic.get("GCRF"), instant),
+            reference,
           ),
         );
       }

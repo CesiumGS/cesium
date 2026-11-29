@@ -78,6 +78,8 @@
     "typecheck": "tsc --build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:unit": "vitest run --project unit --project unit-isolated",
+    "test:integration": "vitest run --project integration",
     "test:data": "FRAMES_DATA=1 vitest run test/data",
     "test:oracle": "OPENUSD_ORACLE=1 vitest run test/usdOpenUsdOracle.test.ts",
     "bench": "node bench/run.mjs",
