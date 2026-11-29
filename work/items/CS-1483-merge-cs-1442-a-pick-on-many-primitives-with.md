@@ -32,3 +32,7 @@ If unanswered by 2026-11-30T12:00:00Z: B. Hold it.
 ## Answer
 
 Recorded in the front matter once answered.
+
+## Note (2026-11-29)
+
+Superseded: CS-1498 (the owner: hold all of CS-1442 until the picking restructure lands) replaces this merge answer.
