@@ -2,7 +2,8 @@
 id: CS-1234
 title: Lattice control points and flatten's polygon vertices as tables
 kind: work
-state: proposed
+state: dropped
+reason: "Done in CS-56's round (2026-11-29): lattice control points and flatten's polygon vertices now live in tables there."
 created: 2026-11-24
 project: CS-10
 needs: [CS-56]

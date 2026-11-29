@@ -2,7 +2,8 @@
 id: CS-1386
 title: Merge CS-1205, reserve StyleOutputs and the composition order of the style stage
 kind: decision
-state: planned
+state: dropped
+reason: "Superseded by CS-1616, the same merge restated against CS-1205's tip after its merge round (2026-11-29); the owner answered there."
 created: 2026-11-25
 project: CS-10
 decider: owner

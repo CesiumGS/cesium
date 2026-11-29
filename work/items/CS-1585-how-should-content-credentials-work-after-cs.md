@@ -63,3 +63,9 @@ This supersedes the earlier "Renewable root" note and round 5's three display an
 ## Note (2026-11-29, CS-1517's round 6)
 
 CS-1517's round 6 check found two Importants: where each content's current root and its `onAuthFailure` hook live, and the origin scope of the hook's headers. The owner, in orch-11's session: "Fix both in full", over merging with the record left to the request-path item.
+
+## Note (2026-11-29, CS-1517's round 7)
+
+CS-1517's round 7 check found another Important (the hook's answer is one value per content, but scoped per origin). The owner, in orch-11's session: "ok wtf, why are we still having problems with credentials? didn't we come up with a better design here? did we get things out of order? do we still need this PR? FIX IT RIGHT".
+
+The cause: after "Owner first, less policy", CS-1517 kept designing the request path's internals in its own text instead of leaving them to the request-path item, so each check found the next internal question. The fix: CS-1517's round 8 cuts its credentials sections to the owner's decided choices and a pointer, moving the rest, with every check's findings, into an appendix of inputs. The request path becomes a design item of its own, owned by one designer, and CS-1517 is checked on profiles and resolvers only.
