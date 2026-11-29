@@ -15,4 +15,5 @@ needs: [CS-1480]
 - `AGENTS.md` gains a few lines on what reaches executors: a branch may merge on green with no merge decision, and the criteria; main is merged into waiting branches so conflicts show early; nobody commits to main while a train runs.
 - The `work-items` skill's main-session section describes the rest: the replay onto main's tip and its patch check (tracker files left out, context moves tolerated); per-branch cheap gates; how a train stacks replays, leaves out a member that doesn't apply or is held, and runs the rest; the docs-only lane; the freeze, the fast-forward and the bookkeeping after it; approvals keyed by item, not by branch or batch; merge on green; and bisecting a red train.
 - It points at CS-1480's gate as the one place the test policy lives, and cites CS-1477, CS-1504, CS-1549 and CS-1567 for each rule.
+- It includes the merge-on-green criteria as they stand, the baseline and golden rule among them (CS-980's note).
 - Both files are owner paths, so it ends in a merge decision.

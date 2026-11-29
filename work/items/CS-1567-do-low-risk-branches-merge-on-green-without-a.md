@@ -35,3 +35,8 @@ Recommended by the chief of staff: A, with B for the owner to choose.
 ## Answer
 
 Recorded in the front matter. The owner chose B: "Also merge on green".
+
+## Note (2026-11-29, standing approval and baselines)
+
+- The owner, 2026-11-29, in orch-11's session through the question tool, when CS-146 was the first branch to merge on green: "Yes, and later ones (Recommended)". Branches merge on green without asking each time when green-check and the train pass.
+- A branch that changes an image baseline or golden doesn't merge on green; it gets a merge decision (CS-980's note).

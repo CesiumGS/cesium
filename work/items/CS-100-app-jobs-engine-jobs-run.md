@@ -15,3 +15,7 @@ App jobs (`engine.jobs.run`). Needs CS-89 (the app worker group) and the one-API
 
 - `engine.jobs.run(moduleUrl, …)` runs in the app group, below visible content by default, in both thread modes.
 - A failing app job doesn't delay content.
+
+## Note (2026-11-29, from CS-808's check)
+
+A Minor for this item: the app group's encode strips only `headers`, so a `dataProvider` key would be posted to the worker unstripped.

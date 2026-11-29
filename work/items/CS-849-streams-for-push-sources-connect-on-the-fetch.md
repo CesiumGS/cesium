@@ -18,3 +18,7 @@ From CS-552's design and plan (`docs/design/content-source-seam.md`; `docs/super
 - CS-809's provider gains `connect(url, init)` for WebSockets and server-sent events, under the same per-origin header rules, credentials and proxies as `fetch`.
 - A token or header value never appears in logs, errors, URLs or test output, as CS-809's test checks for `fetch`.
 - A push source in a test receives samples over a local socket fixture, with no polling.
+
+## Note (2026-11-29, streams and credentials)
+
+CS-1585 removed `Credential.query`, and browsers' WebSocket and EventSource can't send headers. So a stream's authority comes in its address as the resolver gives it, or server-sent events go through fetch streaming, which can. If neither fits a source, it comes back as a question.

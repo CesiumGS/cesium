@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-16
 project: CS-191
 outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files, MVT, Esri services and USD through one content-source interface, importing only the source modules it uses.
-constraints: [CS-552 c?, CS-554 c?, CS-555 c?, CS-556 c?, CS-557 c?, CS-1170 c?, CS-558 c?, CS-559 c?, CS-553 c?, CS-808 c?, CS-809 c?, CS-810 c?, CS-811 c?, CS-831 c?, CS-847 c?, CS-848 c?, CS-849 c?, CS-903 c?, CS-904 c?, CS-906 c?, CS-898 c?, CS-1334 c?, CS-902 c?, CS-914 c?, CS-1049 c?, CS-1399 c?]
+constraints: [CS-552 c?, CS-554 c?, CS-555 c?, CS-556 c?, CS-557 c?, CS-1170 c?, CS-558 c?, CS-559 c?, CS-553 c?, CS-808 c?, CS-809 c?, CS-810 c?, CS-811 c?, CS-831 c?, CS-847 c?, CS-848 c?, CS-849 c?, CS-903 c?, CS-904 c?, CS-906 c?, CS-898 c?, CS-1334 c?, CS-902 c?, CS-914 c?, CS-1049 c?, CS-1399 c?, CS-1459 c?]
 ---
 
 ## Notes
@@ -30,3 +30,7 @@ CS-1049 (one lifetime and boundary design) joined at the owner's word. CS-848, h
 ## Note (2026-11-25)
 
 CS-1399 (a removed view's bit is cleared before its ID is reused) joined: a live bug on main, found by CS-572's review.
+
+## Note (2026-11-29, the board's health)
+
+CS-1459 (the WGSL restructure design) joins: CS-1170, here, needs it, so alpha.1 needs it. It was named by CS-421 and CS-501, which alpha.1 doesn't need; that crossing tied CS-421, CS-501 and CS-1342 into a loop on the board.

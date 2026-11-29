@@ -34,4 +34,4 @@ Recommended: A. Expressions are cheap and interoperable, and they need nothing n
 
 ## Answer
 
-Open.
+A, recorded in the front matter. Since 2026-11-29 the front end lowers to cesium-runtime's private tree (CS-1458, CS-1539), and CS-1462 superseded CS-1140's experimental language of our own as the expressive styling language: Slang.

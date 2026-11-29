@@ -20,3 +20,7 @@ needs: [CS-146]
 ## Note (2026-11-29, from CS-146's review)
 
 The fix is likely one line: pass `() => this.network` to the app group's fetch server in `WorkerPool.ts`, around line 133.
+
+## Note (2026-11-29, from CS-808's check)
+
+A Minor for this item: the content pool serves `dataRead` with the worker's own scope, not the job's, unlike the Moon map group.

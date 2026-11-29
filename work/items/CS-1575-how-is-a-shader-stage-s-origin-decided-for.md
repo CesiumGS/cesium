@@ -27,3 +27,7 @@ Asked by orch-11 in its session with the question tool on 2026-11-29, and record
 ## Answer
 
 Recorded in the front matter. The owner chose "Fix the origin rule". It refines CS-1537 D.
+
+## Note (2026-11-29, superseded in part)
+
+The owner's answer in CS-1594 ("Merge, defer content trust") moves `trustedShaders` and this origin rule out of CS-1459's design into CS-1587, which carries them.

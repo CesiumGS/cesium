@@ -24,3 +24,7 @@ needs: [CS-1049, CS-972, CS-1405]
 ## Note (2026-11-29, from a host)
 
 `Tileset3D.anchor` throws ("the tileset has no world yet") until `world.add` has made an item, and a loaded tileset that no world draws is missing from `Engine.tilesets`. So a host holding a content's tileset before any view shows it can't read its placement. With tilesets contained by their world (this item), the tree should settle when a tileset belongs to its world: at creation, so its anchor and its place in the engine's lists are readable at once, or a stated state before it's added.
+
+## Note (2026-11-29, a second report)
+
+A host application reported again that `Tileset3D.anchor` and `.world` throw until an item exists, so it can't read where a loaded tileset hangs before adding it to a world.

@@ -39,3 +39,10 @@ The owner, on 2026-11-29, through the question tool (asked in both the chief of 
 ## What follows
 
 CS-1517's round 3 rewrites the credentials sections of `docs/design/content-profiles.md` and `docs/design/trust-boundary.md` to A. A small engine item under the fetch seam's project carries the display function, the no-referrer and omit defaults, and Bing's key in its root URL. CS-269 stays held until CS-1517 merges, and its steps shrink to match.
+
+## Note (2026-11-29, two amendments from CS-1517's round 3)
+
+The owner answered two more questions in orch-11's session through the question tool:
+
+- "Tiles inherit the root (Recommended)": a URL template's tiles (terrain and imagery) count as the root's children and take the root's query keys they lack, same-origin only. Imagery identity ignores the query, and a renewing query key (a WMTS key, say) renews by resolving the root again. `Credential.query` still goes. Passed over: keeping `Credential.query` for template sources.
+- "Same-origin default (Recommended)", amending A's "omit": engine fetches keep the browser's `credentials: "same-origin"`, so content behind a same-origin cookie keeps loading. `referrerPolicy: "no-referrer"` stays, and an origin rule can still say include or omit. Passed over: omit as chosen, with a referrer field on origin rules.

@@ -1,6 +1,6 @@
 ---
 id: CS-1170
-title: A MapLibre expressions front end lowers to Cesium IR
+title: A MapLibre expressions front end lowers to cesium-runtime's private expression tree
 kind: work
 state: planned
 created: 2026-11-23
@@ -21,3 +21,7 @@ The owner's CS-1169 A: MapLibre style expressions are an experimental front end 
 ## Note (2026-11-27)
 
 Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.
+
+## Note (2026-11-29, the name)
+
+Retitled: under CS-1458 and CS-1539 the front end lives in cesium-runtime and lowers to its private tree; "Cesium IR" is no longer a public name. CS-1459 still gives the item its disposition.

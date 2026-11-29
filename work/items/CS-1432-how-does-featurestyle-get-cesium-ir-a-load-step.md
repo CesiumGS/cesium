@@ -36,3 +36,7 @@ So E, refined:
 - After `Engine.create` resolves, FeatureStyle and every other IR user is synchronous, with no load step.
 - CS-794's lazy-IR rule (`test/lazyIr.test.ts`) retires. In its place, Dyno measures what IR and the runtime add to time-to-first-frame.
 - The runtime stays behind a package boundary: 2.0 imports it by package name, never by a path into its sources. When the workspace moves to its own repository (CS-1324), the change is a dependency, not a rewrite.
+
+## Note (2026-11-29, the name)
+
+Under CS-1458 and CS-1539, "Cesium IR" is retired as a public name: what is built in is cesium-runtime and its private expression tree. The answer stands with that wording.

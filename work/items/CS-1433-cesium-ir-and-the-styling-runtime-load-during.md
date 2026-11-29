@@ -1,6 +1,6 @@
 ---
 id: CS-1433
-title: Cesium IR and the styling runtime load during Engine.create, measured in time-to-first-frame
+title: cesium-runtime loads during Engine.create, measured in time-to-first-frame
 kind: work
 state: planned
 created: 2026-11-25
@@ -23,3 +23,7 @@ needs: [CS-1432, CS-1324, CS-1459]
 ## Note (2026-11-27)
 
 Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.
+
+## Note (2026-11-29, the name)
+
+Retitled: under CS-1458 and CS-1539, "Cesium IR" is no longer a public name; what loads is cesium-runtime with its private tree. CS-1459 still gives the item its disposition.

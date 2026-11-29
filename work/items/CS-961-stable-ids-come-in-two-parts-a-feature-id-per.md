@@ -16,3 +16,7 @@ needs: [CS-957]
 - Edits, metadata and labels name the feature ID. Picks, ray hits and the ID image report both IDs.
 - CS-815's identity design and its doc comments say so. The ID image carries the instance, in its own channel or a combined form, with its GPU memory cost stated.
 - Tests place one content twice and show the same feature ID with two instance IDs.
+
+## Note (2026-11-29, folded in)
+
+CS-1497 A (2026-11-29) folds this into the picking restructure (CS-1503 and its steps, per CS-1578).

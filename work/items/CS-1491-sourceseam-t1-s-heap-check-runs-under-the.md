@@ -20,3 +20,7 @@ needs: [CS-1478]
 ## Note (2026-11-29)
 
 `trustBoundary` I2 failed again (16974952, not below 16777216), and passes alone with fixed seeds. It may depend on order in the unit project's shared module graph.
+
+## Note (2026-11-29, sourceSeam T1 again)
+
+CS-146's report: `test/sourceSeam.test.ts`, "T1, return to baseline … heap-growth oracle", failed under load (about 150) in its rounds 1 and 4 and passed alone. It is this item's T1.

@@ -12,7 +12,7 @@ done_when:
   - "c3: Every function the engine runs on its own thread (warps, smooth edges, frame resolvers, standing queries, tick compute) is passed as a module by URL or as a Cesium IR program; a closure passed there is refused in both modes with a diagnostic naming the captured variable, while callbacks that run on the page still take closures."
   - "c4: The main entry exports nothing that can't cross a thread; GPU internals are reachable only through `@cesium/next/gpu`, and the night-sky and translucency examples still run."
   - "c5: Content is placed by its declared CRS's type, with no placement mode: the 3D Tiles draft's `EXT_geospatial_crs` and node `EXT_georeference` are read, and the design globe draws on the warp path."
-constraints: [CS-103 c1, CS-104 c2, CS-105 c3, CS-106 c3, CS-107 c4, CS-378 c5, CS-1459 c3, CS-56 c3, CS-58 c3, CS-57 c3, CS-61 c3, CS-1243 c?, CS-1245 c?, CS-1412 c3, CS-1450 c?]
+constraints: [CS-103 c1, CS-104 c2, CS-105 c3, CS-106 c3, CS-107 c4, CS-378 c5, CS-56 c3, CS-58 c3, CS-57 c3, CS-61 c3, CS-1243 c?, CS-1245 c?, CS-1412 c3, CS-1450 c?, CS-1435 c?]
 check: "integration-test test/threadProtocol.test.ts"
 ---
 
@@ -55,3 +55,7 @@ CS-1450 (front ends lift naga's IR into Cesium IR) joined from CS-1438, beside C
 ## Note (2026-11-28)
 
 The owner closed CS-55, CS-1407, CS-1413 and CS-1438 without merging, under CS-1458. CS-1459 (the restructure design) takes CS-55's place under c3, and CS-1438 leaves.
+
+## Note (2026-11-29, the board's health)
+
+CS-1459 moves to CS-560 (alpha.1), where CS-1170 needs it. CS-1435 (the workspace split) joins from CS-501: CS-1450, here, needs it, so alpha.2 needs it.

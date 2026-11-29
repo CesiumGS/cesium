@@ -33,3 +33,7 @@ If unanswered by 2026-11-18T17:00:00.000Z: Neither for now.
 ## Answer
 
 Recorded in the front matter once answered.
+
+## Note (2026-11-29, after CS-1458)
+
+Under CS-1458 A and CS-1460 A the engine validates WGSL and loads naga at run time on WebGL 2, so naga-wasm becomes a shipped dependency rather than only a test one. CS-1459's design says how; `packages/next` here means the repository root since the move.

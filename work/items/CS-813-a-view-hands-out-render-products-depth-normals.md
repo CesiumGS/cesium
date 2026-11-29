@@ -19,7 +19,7 @@ Source: the owner's review of 2.0's seams, 2026-11-21, after a survey of physica
 
 ## Done when
 
-- ID images carry 64-bit stable IDs as two u32 words per pixel, with no lookup table. (The owner, 2026-11-21, answering CS-832's design questions.)
+- The ID pass writes the draw slot and feature pair; a stable-ID image (64-bit, two u32 words per pixel) is its own render product, built only while something reads it (CS-1593, replacing the owner's 2026-11-21 rule of 64-bit stable IDs in every ID image).
 - A view or offscreen target asks for named outputs. Each readback is a typed array, paired with the frame's camera record (CS-814) and its scene time (CS-816).
   - `color`
   - `depth`: linear, in meters, along the optical axis
@@ -34,3 +34,7 @@ Source: the owner's review of 2.0's seams, 2026-11-21, after a survey of physica
 ## Note (2026-11-23)
 
 From the general-primitives review of a CAD or BIM host application's needs (2026-11-23): a host needs a region read (a rectangle of ID, depth, kind and planarity) and a held copy of the latest tick's products, readable synchronously.
+
+## Note (2026-11-29, reworded to CS-1593)
+
+The owner's CS-1593 answer, "Pair inside, stable outside", replaces the 2026-11-21 rule below: the GPU's ID pass writes the draw slot and feature pair (CS-1541); picks, queries, selection and styling use stable IDs at the API; a stable-ID image (64-bit, two u32 words per pixel) is a render product asked for when needed, built from per-draw tables only while something reads it.

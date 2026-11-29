@@ -32,3 +32,10 @@ In 2.0 an anchor is a precision root: a rigid placement with a per-view eye slot
 
 - A host confirmed the shared-anchor pattern on 2.0 at bf1eaf1192: picks on a tileset whose `modelMatrix` carries a 1.01 scale report `truePosition`, `anchorPosition` and `position` in the anchor's frame with the scale applied, within 0.216 mm over 8 hits.
 - The placement a host gives (its anchor or transform node) should be readable from the item before any view draws it. CS-1511's note covers when a tileset joins its world.
+
+## Note (2026-11-29, from a host application)
+
+Two more needs for the design, from a host placing reality data beside its own models under one site anchor:
+
+- An Earth-fixed tileset hangs under an anchor today only if the host passes the anchor's place inverted as a float64 `modelMatrix` (an Earth-radius translation) and rewrites it whenever the anchor moves. The design should let content say its coordinates are Earth-fixed and have the engine re-express them under the node it hangs from.
+- `Tile.ownVolume` is the only way a host reads a tileset's root bounds, and its sphere includes the load-time `modelMatrix`. A content's bounds should be readable in any node's coordinates, as the design's other answers are, so a host can found a site on a reality model safely.
