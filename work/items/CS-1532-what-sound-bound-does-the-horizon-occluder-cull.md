@@ -30,3 +30,7 @@ Recommended by orch-11: A.
 ## Answer
 
 Recorded in the front matter. The owner chose "Sound floor (Recommended)". This refines CS-1502 A, and CS-90's next round is a rework to it. CS-1474's merge answer stands for the reworked branch.
+
+## Note (2026-11-29)
+
+The owner kept Earth's floor at −11 km ("Keep −11 km"). The depth behind it gets a cited source in CS-1568.
