@@ -17,7 +17,9 @@ import {
   type ModelResource,
   uploadModel,
 } from "./gltfModel.ts";
+import type { ContentDecode } from "../streaming/DrawSink.ts";
 import { Tileset3D } from "../streaming/Tileset3D.ts";
+import { closeImages } from "../streaming/tilesetCasters.ts";
 import type { TilesetOptions } from "../streaming/tilesetTypes.ts";
 import type { EngineScene } from "./engineScene.ts";
 
@@ -37,17 +39,53 @@ export function loadGltfFile(
   const href = new URL(url, globalThis.location?.href).href;
   return engine.scene.workers.request<GltfAsset>(
     "gltf",
-    {
-      url: href,
-      // Its buffers and images on other servers get none of them, and a
-      // tile's content keeps its tileset's binding (fetchProvider.ts).
-      headers: bindToSource(options.headers, href),
-      // KTX2/Basis textures are transcoded to the engine's path: a block
-      // format this device samples, else RGBA8.
-      textureTarget: engine.ctx.paths.textureTranscode,
-    },
+    gltfPayload(engine, href, options.headers),
     options.signal,
   );
+}
+
+/**
+ * A tile's content decode as a job (CS-87, `TilesetHost.decodeContent`):
+ * at the priority its tile was requested at, canceled by its tile's load,
+ * and put in the upload queue in the engine's apply phase. It fetches, so
+ * it is an I/O job: posted at once, the request scheduler bounds how many
+ * are in flight, and none holds a CPU slot while it waits on the network.
+ * A result that is never applied (canceled after it arrived, or its apply
+ * step threw) has its images closed.
+ */
+export function decodeTileContent<A>(
+  engine: ContentEngine,
+  url: string,
+  options: ContentDecode<A>,
+): Promise<A> {
+  const href = new URL(url, globalThis.location?.href).href;
+  return engine.scene.workers.submit<GltfAsset, A>({
+    type: "gltf",
+    payload: gltfPayload(engine, href, options.headers),
+    io: true,
+    signal: options.signal,
+    priority: options.priority,
+    arrived: options.arrived,
+    apply: options.apply,
+    discard: closeImages,
+  }).promise;
+}
+
+/** A "gltf" job's payload. */
+function gltfPayload(
+  engine: ContentEngine,
+  href: string,
+  headers: Record<string, string> | undefined,
+): Record<string, unknown> {
+  return {
+    url: href,
+    // Its buffers and images on other servers get none of them, and a
+    // tile's content keeps its tileset's binding (fetchProvider.ts).
+    headers: bindToSource(headers, href),
+    // KTX2/Basis textures are transcoded to the engine's path: a block
+    // format this device samples, else RGBA8.
+    textureTarget: engine.ctx.paths.textureTranscode,
+  };
 }
 
 export async function compileShader(

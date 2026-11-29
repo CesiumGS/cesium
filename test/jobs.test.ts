@@ -271,6 +271,54 @@ describe("Jobs: cancellation", () => {
     expect(discarded).toEqual(["bitmap"]);
   });
 
+  it("discards a result whose apply step threw, and fails the job with that error", async () => {
+    const { jobs, reply } = setup();
+    jobs.phased = true;
+    const discarded: unknown[] = [];
+    const job = jobs.submit({
+      type: "t",
+      payload: { name: "a" },
+      apply: () => {
+        throw new Error("bad content");
+      },
+      discard: (r) => discarded.push(r),
+    });
+    reply("a", "image");
+    jobs.apply(Infinity);
+    expect(discarded).toEqual(["image"]);
+    expect(await settled(job.promise)).toEqual({ error: "bad content" });
+  });
+
+  it("tells a job its result arrived before the apply phase; a throw there fails it and discards the result", async () => {
+    const { jobs, reply } = setup(1, 2);
+    jobs.phased = true;
+    const seen: string[] = [];
+    const kept = jobs.submit({
+      type: "t",
+      payload: { name: "a" },
+      arrived: () => seen.push("arrived"),
+      apply: () => seen.push("applied"),
+    });
+    const discarded: unknown[] = [];
+    const broken = jobs.submit({
+      type: "t",
+      payload: { name: "b" },
+      arrived: () => {
+        throw new Error("bookkeeping");
+      },
+      apply: () => seen.push("b applied"),
+      discard: (r) => discarded.push(r),
+    });
+    reply("a");
+    expect(seen).toEqual(["arrived"]);
+    reply("b", "bitmap");
+    jobs.apply(Infinity);
+    expect(seen).toEqual(["arrived", "applied"]);
+    expect(discarded).toEqual(["bitmap"]);
+    expect(await settled(broken.promise)).toEqual({ error: "bookkeeping" });
+    expect(kept.state).toBe("applied");
+  });
+
   it("does nothing once applied", async () => {
     const { jobs, reply } = setup();
     const job = jobs.submit({ type: "t", payload: { name: "a" } });

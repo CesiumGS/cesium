@@ -51,6 +51,7 @@ import { HeightClamping } from "./HeightClamping.ts";
 import type { GlobeImageryOptions } from "../globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../globe/ImageryProvider.ts";
 import type { TerrainProvider } from "../globe/TerrainProvider.ts";
+import type { ContentDecode } from "../streaming/DrawSink.ts";
 import type { Tileset3D } from "../streaming/Tileset3D.ts";
 import type { TilesetOptions } from "../streaming/tilesetTypes.ts";
 import type { Globe } from "../globe/Globe.ts";
@@ -79,6 +80,7 @@ import type { SourceContent } from "../source/content.ts";
 import type { AssetRef } from "../source/types.ts";
 import {
   loadGltfFile,
+  decodeTileContent,
   compileShader,
   loadModel,
   uploadModelTo,
@@ -1305,6 +1307,15 @@ export class Engine {
   }
 
   /**
+   * @internal A tile's content decode as a job: at its tile's request
+   * priority, canceled with its tile's load, readied for upload in the
+   * apply phase (`TilesetHost.decodeContent`, CS-87).
+   */
+  decodeContent<A>(url: string, options: ContentDecode<A>): Promise<A> {
+    return decodeTileContent(this, url, options);
+  }
+
+  /**
    * Compiles a custom shader's pipelines ahead of use (content using it
    * otherwise draws with the default until they are ready). Rejects with
    * the compiler's messages.
@@ -1970,10 +1981,10 @@ export class Engine {
   }
 
   /**
-   * One frame of the loop, in a fixed order whatever woke it: the tick
-   * listeners (`onTick`), the engine's tick (it renders what changed), the
-   * after-tick listeners (`onAfterTick`), then whether to ask for the next
-   * frame. A listener's or the tick's error is reported (`errors`) and the
+   * One frame of the loop, in a fixed order whatever woke it: the jobs'
+   * apply phase, the tick listeners (`onTick`), the engine's tick (it
+   * renders what changed), the after-tick listeners (`onAfterTick`), then
+   * whether to ask for the next frame. A listener's or the tick's error is reported (`errors`) and the
    * frame goes on; after a failed tick the loop waits for the next wake
    * rather than failing every frame.
    */
@@ -1987,8 +1998,21 @@ export class Engine {
     this.reasons = 0;
     let busy = false;
     let failed = false;
+    // The apply phase (docs/design/job-system.md): finished jobs' main-thread
+    // steps, most urgent first, within the budget. First, so what they hand
+    // on (content for the upload queue, a terrain tile's availability) is
+    // there for this tick's selection and uploads: a result that arrived
+    // since the last tick is uploaded in this one (CS-87). Inside the
+    // tick: a wake its steps raise is this tick's own.
     this.ticking = true;
     this.listenerAdded = false;
+    try {
+      const jobs = this.scene.workers.jobs;
+      jobs.apply(this.jobBudgetMs);
+      Object.assign(this.stats.jobs, jobs.stats);
+    } catch (error) {
+      this.reportLoopError("the jobs' apply phase", error);
+    }
     try {
       // Copies: a listener may remove itself.
       for (const listener of this.tickListeners.slice()) {
@@ -2043,16 +2067,6 @@ export class Engine {
       } catch (error) {
         this.reportLoopError("an after-tick listener", error);
       }
-    }
-    // The apply phase (docs/design/job-system.md): finished jobs' main-thread steps,
-    // most urgent first, within the budget. Last, so what they hand on
-    // (content for the upload queue) is there for the next tick.
-    try {
-      const jobs = this.scene.workers.jobs;
-      jobs.apply(this.jobBudgetMs);
-      Object.assign(this.stats.jobs, jobs.stats);
-    } catch (error) {
-      this.reportLoopError("the jobs' apply phase", error);
     }
     if (!this.running || failed) {
       return;

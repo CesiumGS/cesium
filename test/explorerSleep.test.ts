@@ -14,6 +14,7 @@ import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { Adapter, RunSpec } from "../bench/suite/suite.ts";
 import type { ExplorerSession } from "../bench/suite/views/explorerSession.ts";
 import {
+  contentThroughLoadGltf,
   fakeDevice,
   installFakeNavigator,
   installGpuGlobals,
@@ -279,6 +280,7 @@ describe("the Explorer sleeps when nothing changes", () => {
       view: { world: Parameters<Engine["addTileset"]>[0] };
     };
     let arrive!: (asset: GltfAsset) => void;
+    contentThroughLoadGltf(engine);
     vi.spyOn(engine, "loadGltf").mockImplementation(
       () => new Promise<GltfAsset>((resolve) => (arrive = resolve)),
     );

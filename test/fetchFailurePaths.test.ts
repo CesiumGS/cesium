@@ -37,6 +37,7 @@ import type { World } from "../packages/core/src/scene/World.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
 import { FakeClock, FaultNetwork } from "./faultNetwork.ts";
 import {
+  contentThroughLoadGltf,
   fakeDevice,
   installFakeNavigator,
   installGpuGlobals,
@@ -323,7 +324,7 @@ describe("a tile's content that times out fails; a canceled one is unloaded", ()
     installGpuGlobals();
     installFakeNavigator(fakeDevice({}));
     const { Engine } = await import("../packages/core/src/scene/Engine.ts");
-    engine = await Engine.create({ limits: "adapter" });
+    engine = contentThroughLoadGltf(await Engine.create({ limits: "adapter" }));
     world = engine.createWorld();
   });
 

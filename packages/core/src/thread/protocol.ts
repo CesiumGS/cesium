@@ -729,8 +729,8 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         setMoonMap
       `,
       "cannot-cross": `
-        adoptTileset bodyCamera choice ctx device gpu notices raster renderers
-        reportFarAnchors scene
+        adoptTileset bodyCamera choice ctx decodeContent device gpu notices
+        raster renderers reportFarAnchors scene
       `,
     },
     FetchProvider: {
@@ -1128,8 +1128,8 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
     },
     Tile: {
       snapshot: `
-        appliedCasterMask appliedMask appliedPlaceholderMask baseUrl bytes
-        casterMask castsOnly childrenPartition childrenWithinParent clip
+        appliedCasterMask appliedMask appliedPlaceholderMask arrivedAt baseUrl
+        bytes casterMask castsOnly childrenPartition childrenWithinParent clip
         contentAvailable contentOrigin contentUrl contentVolume copyright
         debugColor debugWord depth drawnOnce empty external fetchStartAt
         fillFromParent geometricError geometry hasContent headerKey

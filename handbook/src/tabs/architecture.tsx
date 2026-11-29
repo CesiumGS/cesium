@@ -552,8 +552,13 @@ export function Architecture() {
             isolated. Terrain decode completion and the refit fallback run on
             it, and so do the engine's one-off loads: the glare kernel, a star
             map and a sky pack queue below visible content (a fetch never holds
-            a CPU slot) and are canceled when the engine is destroyed. Moving
-            the other work onto it (CS-87 to CS-98), app jobs and the
+            a CPU slot) and are canceled when the engine is destroyed. A tile's
+            content decode is a job too: canceled when the tile is deselected or
+            its tileset is destroyed, and put in the upload queue in the apply
+            phase, most urgent tile first. The apply phase runs first in each
+            tick, so content that arrives between ticks is uploaded in the next
+            one. Parsing a tileset's JSON in a job is planned (CS-1437). Moving
+            the other work onto it (CS-89 to CS-98), app jobs and the
             inspector's Jobs section are planned. On its before-and-after runs
             the tick spacing differed between runs of one build by more than
             between builds, so the slice is not shown to change smoothness; what

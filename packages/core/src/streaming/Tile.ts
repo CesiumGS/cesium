@@ -279,14 +279,20 @@ export class Tile {
    */
   purpose?: RequestPurpose;
   /**
-   * Its latest request priority while a tileset wants its content (lower
-   * comes sooner: `Budgeted`'s band plus distance): what its jobs are
-   * ordered by (`Jobs`).
+   * Its latest request priority (lower comes sooner: `Budgeted`'s band
+   * plus distance): what its jobs are ordered by (`Jobs`). Written each
+   * tick a view requests it, which a selection policy does while it is
+   * unloaded (and for a loading caster a view now wants), so a loading tile
+   * keeps the priority it was requested at.
    */
   requestPriority = Infinity;
-  /** Pipeline timestamps: first wanted, and its fetch started. */
+  /**
+   * Pipeline timestamps: first wanted, its fetch started, and its decoded
+   * content reached the page (0 until it has, for this load).
+   */
   wantedAt = 0;
   fetchStartAt = 0;
+  arrivedAt = 0;
   /** What the loaded content holds (diagnostics). */
   summary?: ContentSummary;
   readonly views: TileViewState[] = [];

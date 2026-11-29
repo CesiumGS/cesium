@@ -404,7 +404,29 @@ export async function fakeEngine(
   installGpuGlobals();
   installFakeNavigator(fakeDevice(limits));
   const { Engine } = await import("../packages/core/src/scene/Engine.ts");
-  return Engine.create({ limits: "adapter" });
+  return contentThroughLoadGltf(await Engine.create({ limits: "adapter" }));
+}
+
+/**
+ * The fake's content workers never answer, so a tile's content decode
+ * (`Engine.decodeContent`, a job) goes through `engine.loadGltf` instead,
+ * which tests answer with decoded assets (`vi.spyOn(engine, "loadGltf")`),
+ * and goes in the upload queue at once, as the job system does while no
+ * loop runs. The job itself (priority, cancellation, the apply phase and a
+ * running loop's wakes) is tested on a recording port in
+ * test/contentJobs.test.ts, which deletes this.
+ */
+export function contentThroughLoadGltf<
+  E extends import("../packages/core/src/scene/Engine.ts").Engine,
+>(engine: E): E {
+  engine.decodeContent = (url, { headers, signal, arrived, apply }) =>
+    engine
+      .loadGltf(url, { ...(headers ? { headers } : {}), signal })
+      .then((asset) => {
+        arrived();
+        return apply(asset);
+      });
+  return engine;
 }
 
 /** What `strictSubmits` reports of a fake device. */

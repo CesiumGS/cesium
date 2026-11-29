@@ -56,7 +56,15 @@ export interface JobSpec<R = unknown, A = R> {
    * returns. Without one, the promise resolves as the result arrives.
    */
   apply?: (result: R) => A;
-  /** Releases a result that won't be applied (an image to close). */
+  /**
+   * Called as the result arrives, before it waits for the apply phase:
+   * cheap bookkeeping only (when it arrived, that it did).
+   */
+  arrived?: () => void;
+  /**
+   * Releases a result that won't be applied (an image to close): canceled
+   * after it arrived, or its apply step threw.
+   */
   discard?: (result: R) => void;
   /**
    * The job mostly waits on the network (a fetch then a decode): it is not
@@ -374,6 +382,15 @@ export class Jobs {
       return;
     }
     this.release(entry);
+    if (reply.ok && entry.spec.arrived) {
+      try {
+        entry.spec.arrived();
+      } catch (error) {
+        this.failArrived(entry, reply.result, asError(error));
+        this.pump();
+        return;
+      }
+    }
     if (!reply.ok) {
       const failure = readFailure(reply.failure);
       this.fail(
@@ -600,7 +617,7 @@ export class Jobs {
     try {
       value = entry.spec.apply ? entry.spec.apply(entry.result) : entry.result;
     } catch (error) {
-      this.fail(entry, asError(error));
+      this.failArrived(entry, entry.result, asError(error));
       return;
     }
     entry.result = undefined;
@@ -693,6 +710,16 @@ export class Jobs {
     for (const dependent of entry.dependents.splice(0)) {
       this.cancel(dependent);
     }
+  }
+
+  /** Fails a job whose result arrived: the result is released (`discard`). */
+  private failArrived(entry: Entry, result: unknown, error: Error): void {
+    try {
+      entry.spec.discard?.(result);
+    } catch {
+      // `error` is the failure reported; a release that throws adds nothing.
+    }
+    this.fail(entry, error);
   }
 
   private fail(entry: Entry, error: Error): void {

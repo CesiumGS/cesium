@@ -1,5 +1,6 @@
 // Requests a tileset's tiles and decodes them, within the tick's budget.
 import { isCancel } from "../io/fetchFailure.ts";
+import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { TilesetHost } from "./DrawSink.ts";
 import type { RequestSample } from "./RequestScheduler.ts";
 import type { RequestPurpose } from "./Stepwise.ts";
@@ -123,6 +124,7 @@ export function request(
     }
     tile.state = "loading";
     tile.fetchStartAt = performance.now();
+    tile.arrivedAt = 0;
     tile.wantedAt = tileset.state.wanted.get(tile) ?? tile.fetchStartAt;
     tileset.state.wanted.delete(tile);
     tileset.state.inFlight++;
@@ -151,12 +153,16 @@ export function request(
 /**
  * A view's request found the origin's window, which tilesets share, full:
  * cancels one shadow caster in flight there, whose slot comes back for it.
+ * Only one still on the network: a caster whose content has arrived gives
+ * its slot back at the next apply phase, and canceling it would throw its
+ * bytes away.
  */
 function yieldToView(owner: TilesetLoad, origin: string): boolean {
   for (const tileset of owner.engine.tilesets) {
     for (const [tile, controller] of tileset.state.loading) {
       if (
         !controller.signal.aborted &&
+        tile.arrivedAt === 0 &&
         tile.contentOrigin === origin &&
         isCaster(tile)
       ) {
@@ -188,27 +194,27 @@ async function loadContent(
       }
       return undefined;
     }
-    const asset = tileset.state.source
-      ? await tileset.state.source.loadTile(tile, signal)
-      : await tileset.engine.loadGltf(tile.contentUrl!, {
-          ...(tileset.state.headers ? { headers: tileset.state.headers } : {}),
-          signal,
-        });
-    if (tileset.state.destroyed) {
-      closeImages(asset);
-      return undefined;
+    if (tileset.state.source) {
+      // A source's own jobs carry its tile's priority and cancellation
+      // (`TerrainSource.loadTile`); its content is readied as it resolves.
+      return arrived(
+        tileset,
+        tile,
+        await tileset.state.source.loadTile(tile, signal),
+      );
     }
-    tileset.stats.bytesReceived += asset.timing?.bytes ?? 0;
-    if (tile.purpose) {
-      tileset.stats.purposes[tile.purpose].bytes += asset.timing?.bytes ?? 0;
-    }
-    tileset.state.ready.push({ tile, asset, arrivedAt: performance.now() });
-    return asset.timing
-      ? {
-          bytes: asset.timing.bytes,
-          ...(asset.timing.protocol ? { protocol: asset.timing.protocol } : {}),
-        }
-      : undefined;
+    // A job at the priority the tile was requested at, canceled with its
+    // load; its content goes in the upload queue in the engine's apply
+    // phase (CS-87).
+    return await tileset.engine.decodeContent(tile.contentUrl!, {
+      ...(tileset.state.headers ? { headers: tileset.state.headers } : {}),
+      signal,
+      priority: () => tile.requestPriority,
+      arrived: () => {
+        tile.arrivedAt = performance.now();
+      },
+      apply: (asset) => arrived(tileset, tile, asset),
+    });
   } catch (error) {
     if (isCancel(error)) {
       // Canceled, not a timeout (a `TimeoutError` fails): request again
@@ -228,6 +234,37 @@ async function loadContent(
     tileset.undrawnTile(`content failed: ${message}`);
     return undefined;
   }
+}
+
+/**
+ * A tile's decoded content joins the upload queue (`TilesetState.ready`),
+ * which uploads within the tick's budget: the sample its request reports.
+ * This is all its apply step does: the upload's own CPU work (the content
+ * summary, the height-normal walk) runs in the upload, under its budget.
+ */
+function arrived(
+  tileset: TilesetLoad,
+  tile: Tile,
+  asset: GltfAsset,
+): RequestSample | undefined {
+  if (tileset.state.destroyed) {
+    closeImages(asset);
+    return undefined;
+  }
+  tileset.stats.bytesReceived += asset.timing?.bytes ?? 0;
+  if (tile.purpose) {
+    tileset.stats.purposes[tile.purpose].bytes += asset.timing?.bytes ?? 0;
+  }
+  // When it reached the page, not when it was applied: the wait for the
+  // apply phase is the upload's wait (`StageTimes.uploadWait`).
+  tile.arrivedAt ||= performance.now();
+  tileset.state.ready.push({ tile, asset, arrivedAt: tile.arrivedAt });
+  return asset.timing
+    ? {
+        bytes: asset.timing.bytes,
+        ...(asset.timing.protocol ? { protocol: asset.timing.protocol } : {}),
+      }
+    : undefined;
 }
 
 export function undrawnTile(tileset: TilesetLoad, reason: string): void {

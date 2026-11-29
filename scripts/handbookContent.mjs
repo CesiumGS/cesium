@@ -208,7 +208,7 @@ export const TAB_HEADERS = {
   },
   architecture: {
     status: "current",
-    checked: "2026-11-23",
+    checked: "2026-11-26",
     files: ["architecture.tsx", "../modules.tsx"],
   },
   core: {

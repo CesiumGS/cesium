@@ -114,6 +114,37 @@ export interface DrawSink {
   pressure(): { fraction: number; pool: string };
 }
 
+/**
+ * A tile's content decode on the content workers (CS-87): a job (`Jobs`)
+ * at the priority its tile was requested at, canceled with its tile's load.
+ */
+export interface ContentDecode<A> {
+  /** Go with every request to the content's origin (`Engine.loadGltf`). */
+  headers?: Record<string, string>;
+  /**
+   * The tile's load. It is aborted when the tile is deselected, a caster
+   * yields its slot or the tileset is destroyed, and that cancels the job
+   * wherever it is: queued, on a worker, or arrived and waiting for the
+   * apply phase.
+   */
+  signal: AbortSignal;
+  /**
+   * The tile's request priority (`Tile.requestPriority`: band plus
+   * distance, lower first). It is written while the tile is requested, so
+   * a loading tile keeps the priority it was requested at. The job is an
+   * I/O job, posted at once, so the priority orders the apply phase.
+   */
+  priority: () => number;
+  /** Called as the decoded content reaches the page (`JobSpec.arrived`). */
+  arrived: () => void;
+  /**
+   * Puts the decoded content in the tileset's upload queue. It runs in the
+   * engine's apply phase (`Jobs.apply`), most urgent first, and its value
+   * resolves the decode.
+   */
+  apply: (asset: GltfAsset) => A;
+}
+
 /** What streaming reads of the engine that runs it. */
 export interface TilesetHost {
   readonly requests: RequestScheduler;
@@ -127,6 +158,8 @@ export interface TilesetHost {
     url: string | URL,
     options?: { headers?: Record<string, string>; signal?: AbortSignal },
   ): Promise<GltfAsset>;
+  /** Decodes a tile's content (glTF, GLB or a 3D Tiles format) as a job. */
+  decodeContent<A>(url: string, options: ContentDecode<A>): Promise<A>;
   uploadModel(
     world: DrawSink,
     asset: GltfAsset,
