@@ -1,0 +1,19 @@
+---
+id: CS-1558
+title: The decode cache as a pool in the source runtime
+kind: work
+state: planned
+created: 2026-11-29
+project: CS-191
+needs: [CS-1511, CS-1512, CS-1554]
+---
+
+> **Planned** from CS-572's scene-model design (`docs/design/scene-model.md`) and CS-1049's Appendix D row 9, relayed by orch-11 on 2026-11-29.
+
+## Done when
+
+- An optional `cache: { key }` field on `SourceJobs.submit`, with single-flight counted use.
+- A measured byte charge, bounded by a stated limit (`MAX_CACHE_BYTES`, a working name), and the cache's annotation in CS-1512's format.
+- Invalidation drops every entry of a name from the runtime's one invalidation path, with an epoch per name.
+- The pool's own retention counts as one use (CS-1049 rule 4, as amended by CS-1556).
+- Its ten named tests, and a measurement of a second open's saving.

@@ -1,0 +1,17 @@
+---
+id: CS-1565
+title: "A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input"
+kind: work
+state: planned
+created: 2026-11-29
+project: CS-191
+needs: [CS-1564, CS-269]
+---
+
+> **Planned** from CS-1517's content profiles design and the owner's answers (CS-1544 to CS-1547), relayed by orch-11 on 2026-11-29.
+
+## Done when
+
+- `localFolder` provides content from a directory handle (the File System Access API), a dropped directory, or a directory input, with a random origin under `.invalid` and its own fetch provider, so a tileset's relative references resolve inside the folder.
+- The conformance kit (`checkResolver`) runs against it.
+- The browsers' support for the directory picker is checked and recorded, with dates, in `handbook/src/sources.ts`.

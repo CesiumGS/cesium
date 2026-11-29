@@ -24,3 +24,7 @@ Added 2026-11-25 from CS-556's scoped check and the boundary review.
 ## Note (2026-11-29, CS-1049 row 4)
 
 CS-1049's design (Appendix D, row 4) amends this item: the draw sink becomes a frozen capability, `acceleration` moves to `TilesetHost`, and engine writers go on the grant. The render feature context goes through CS-1188's boundary. `fetch`, `clock` and `resident` become outlets, and `jobs.submit` returns a frozen handle. CS-102 records the change to `@experimental` `SourceHost`. It follows CS-1512 (row 5); plan it then.
+
+## Note (2026-11-29, from CS-1517)
+
+This item also takes the resolver inlet: the result of `AssetResolver.resolve` passes through the trust boundary here. CS-1517 dropped a separate item for it.
