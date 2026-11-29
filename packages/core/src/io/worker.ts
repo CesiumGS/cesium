@@ -17,6 +17,16 @@ import {
   type TerrainHeights,
 } from "../globe/quantizedMesh.ts";
 import { deviationFromParent } from "../globe/terrainRefit.ts";
+import {
+  TERRAIN_LOCATE_JOB,
+  TERRAIN_SAMPLE_JOB,
+  locateTiles,
+  sampleTerrain,
+  terrainLocateTransfer,
+  terrainSampleTransfer,
+  type TerrainLocatePayload,
+  type TerrainSamplePayload,
+} from "../globe/terrainSample.ts";
 
 /** Quantized-mesh with the extensions we decode, as 1.x requests it. */
 const TERRAIN_ACCEPT =
@@ -261,6 +271,29 @@ self.onmessage = async (
         ok: true,
         result: deviationFromParent(d.child, d.parent, d.qx, d.qy),
       });
+      return;
+    }
+    if (type === TERRAIN_LOCATE_JOB) {
+      // Each point's finest loaded terrain tile (`TerrainSource.sampleJob`).
+      const location = locateTiles(
+        event.data as unknown as TerrainLocatePayload,
+      );
+      self.postMessage(
+        { id, ok: true, result: location },
+        terrainLocateTransfer(location),
+      );
+      return;
+    }
+    if (type === TERRAIN_SAMPLE_JOB) {
+      // Terrain heights and gradients at many points
+      // (`TerrainSource.sampleJob`): the styling runtime's terrain inputs.
+      const samples = sampleTerrain(
+        event.data as unknown as TerrainSamplePayload,
+      );
+      self.postMessage(
+        { id, ok: true, result: samples },
+        terrainSampleTransfer(samples),
+      );
       return;
     }
     if (type === "starMapFetch") {

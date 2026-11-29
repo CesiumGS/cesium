@@ -491,6 +491,8 @@ export const OUTSIDE_THE_CHAIN: Readonly<Record<string, string>> = {
   source: "data sources a world's content comes from",
   streaming:
     "the budgeted streaming of tiles and uploads: content pipeline under the scene core",
+  styling:
+    "the declaration of the inputs a style reads from the viewer (CS-1206): plain data and its version rules over the IR's types; it holds no camera, reference frame or render root, and imports only `ir`",
   thread: "the worker facade and its protocol: a transport, not a layer",
   tiles: "tileset content and its selection",
   transform:

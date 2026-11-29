@@ -61,6 +61,16 @@ import {
 import { GlobeStepwiseSelection } from "./GlobeStepwise.ts";
 import { GlobeBudgetedSelection } from "./GlobeBudgeted.ts";
 import { TerrainClips } from "./terrainClip.ts";
+import {
+  TERRAIN_LOCATE_JOB,
+  TERRAIN_SAMPLE_JOB,
+  type SampleClip,
+  type TerrainLocatePayload,
+  type TerrainLocation,
+  type TerrainSamplePayload,
+  type TerrainSamples,
+  type TerrainTileIndex,
+} from "./terrainSample.ts";
 import { raisedDraw } from "../streaming/thresholdRaise.ts";
 import type {
   TerrainRayPatch,
@@ -473,6 +483,174 @@ export class TerrainSource {
       );
     }
     return finest;
+  }
+
+  /**
+   * Terrain heights and gradients at many points, as jobs on the engine's
+   * workers (`jobs`): the styling runtime's `terrain.height` and
+   * `terrain.gradient` inputs on the CPU (styling/viewerInputs.ts, CS-1206).
+   * `positions` holds longitude and latitude pairs in radians. It is copied
+   * when this is called, so the caller's array stays usable, and the copy
+   * comes back in the result.
+   *
+   * Every per-point step runs on a worker (globe/terrainSample.ts): one job
+   * finds each point's finest loaded tile from an index of the tile tree
+   * (addresses only), and a second, after it, reads only those tiles'
+   * surfaces, each sent once, for the height, the slope and the clip
+   * regions (`clips`). The page walks the tree once to build the index and
+   * copies the used surfaces; it does nothing per point.
+   *
+   * Each point reads what `sampleHeight` would when the jobs were posted:
+   * height above the body's ellipsoid (WGS84 for the Earth), missing where
+   * nothing is loaded, inside a clip region, or at a pole. A point whose
+   * tile unloads between the two jobs is missing. A later tile load doesn't
+   * change an answer: `terrain.height`'s cadence is per load, so ask again
+   * on `heightListeners`. The jobs register nothing; abort `signal` to
+   * cancel both.
+   */
+  sampleJob(
+    positions: Float64Array,
+    options: { signal?: AbortSignal; priority?: number | (() => number) } = {},
+  ): Job<TerrainSamples> {
+    const jobs = this.jobs;
+    if (!jobs) {
+      throw new Error(
+        "TerrainSource.sampleJob: the source has no job system (`jobs`)",
+      );
+    }
+    if (positions.length % 2 !== 0) {
+      throw new RangeError(
+        "TerrainSource.sampleJob: positions are longitude and latitude pairs",
+      );
+    }
+    const [rx, ry, rz] = this.clips.ellipsoid.radii;
+    if (rx !== ry) {
+      throw new RangeError(
+        "TerrainSource.sampleJob: the body's ellipsoid isn't one of revolution",
+      );
+    }
+    const ellipsoid: [number, number] = [rx!, rz!];
+    const clips = this.sampleClips();
+    // A copy of its own: transferring it detaches nothing of the caller's.
+    const points = positions.slice();
+    const common = {
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.priority !== undefined ? { priority: options.priority } : {}),
+    };
+    const sampleTransfer = (payload: Record<string, unknown>) => [
+      (payload.positions as Float64Array).buffer,
+      (payload.slot as Int32Array).buffer,
+    ];
+    if (this.flat) {
+      const payload: TerrainSamplePayload = {
+        positions: points,
+        slot: new Int32Array(0),
+        tiles: [],
+        flat: true,
+        ellipsoid,
+        clips,
+      };
+      return jobs.submit<TerrainSamples>({
+        type: TERRAIN_SAMPLE_JOB,
+        payload: payload as unknown as Record<string, unknown>,
+        transfer: sampleTransfer,
+        ...common,
+      });
+    }
+    const { index, tiles } = this.tileIndex();
+    const locatePayload: TerrainLocatePayload = { positions: points, index };
+    const locate = jobs.submit<TerrainLocation>({
+      type: TERRAIN_LOCATE_JOB,
+      payload: locatePayload as unknown as Record<string, unknown>,
+      transfer: () => [points.buffer, index.buffer],
+      ...common,
+    });
+    // Its failure or cancellation reaches the caller through the sample job.
+    locate.promise.catch(() => {});
+    return jobs.submit<TerrainSamples>({
+      type: TERRAIN_SAMPLE_JOB,
+      after: [locate],
+      // Read as it is posted: the used tiles' surfaces, once each.
+      payload: (after) => {
+        const location = after[0] as TerrainLocation;
+        const payload: TerrainSamplePayload = {
+          positions: location.positions,
+          slot: location.slot,
+          tiles: Array.from(location.used, (entry) => {
+            const g = tiles[entry]!.globe!;
+            const h = g.heights;
+            return h
+              ? {
+                  rectangle: g.rectangle,
+                  heights: {
+                    u: h.u,
+                    v: h.v,
+                    h: h.h,
+                    triangles: h.triangles,
+                    minimumHeight: h.minimumHeight,
+                    maximumHeight: h.maximumHeight,
+                  },
+                }
+              : null;
+          }),
+          flat: false,
+          ellipsoid,
+          clips,
+        };
+        return payload as unknown as Record<string, unknown>;
+      },
+      transfer: sampleTransfer,
+      ...common,
+    });
+  }
+
+  /**
+   * The tile tree as the locate job reads it (`TerrainTileIndex`): every
+   * tile on a path from the roots that skips tiles filled from their
+   * parent, as `finestTile` walks it, and the tiles in the same order.
+   */
+  private tileIndex(): { index: TerrainTileIndex; tiles: Tile[] } {
+    const tiles: Tile[] = [];
+    const stack = [...this.root.children];
+    while (stack.length > 0) {
+      const tile = stack.pop()!;
+      tiles.push(tile);
+      for (const child of tile.children) {
+        if (!child.fillFromParent) {
+          stack.push(child);
+        }
+      }
+    }
+    const index = new Int32Array(tiles.length * 4);
+    tiles.forEach((tile, i) => {
+      const g = tile.globe!;
+      index[4 * i] = g.level;
+      index[4 * i + 1] = g.x;
+      index[4 * i + 2] = g.y;
+      index[4 * i + 3] = g.heights ? 1 : 0;
+    });
+    return { index, tiles };
+  }
+
+  /** The clip regions that aren't ground, as the sample job tests them. */
+  private sampleClips(): SampleClip[] {
+    return this.clips.entries
+      .filter((e) => !e.ground)
+      .map((e): SampleClip => {
+        const shape = e.shape;
+        return shape
+          ? {
+              anchor: shape.anchor,
+              east: shape.east,
+              north: shape.north,
+              up: shape.up,
+              radius: shape.radius,
+              xy: shape.xy,
+              box: shape.box,
+              bounds: shape.bounds,
+            }
+          : { everywhere: true };
+      });
   }
 
   /**

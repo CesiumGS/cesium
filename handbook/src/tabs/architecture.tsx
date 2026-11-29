@@ -1002,6 +1002,50 @@ export function Architecture() {
           on="2026-11-24"
         />
       </Section>
+
+      <Section title="What a style can read from the viewer">
+        <p>
+          A shared styling runtime is to plan styles for any viewer (the design
+          note docs/design/styling-runtime.md). The values a viewer hands a
+          style are one declared interface, and it exists in the engine now,
+          ahead of the runtime. Each input has a name, an IR type, a unit, a
+          rate (where it varies), a cadence (when it changes: on load, on a
+          camera move, every tick, or on a write) and a side (CPU, GPU or both),
+          so the runtime re-runs only what a change affects.
+        </p>
+        <ul>
+          <li>
+            The first entries are the camera (position in meters in the
+            world&apos;s body-fixed reference frame, direction, field of view,
+            viewport), view scale (meters per pixel and the map scale), time
+            (UTC seconds, the scene clock&apos;s), terrain heights (meters above
+            the body&apos;s ellipsoid, WGS84 for the Earth) and gradients
+            (meters per meter, east and north), and the per-feature state
+            columns, each typed by its column.
+          </li>
+          <li>
+            Terrain is sampled by jobs on the engine&apos;s workers, and every
+            step per point runs there: one job finds each point&apos;s finest
+            loaded tile from an index of tile addresses, and a second reads only
+            the tiles the points use, each sent once, for the height, the slope
+            and the clip regions. The main thread builds the index and copies
+            those tiles; it does nothing per point. The answers are those of a
+            height query.
+          </li>
+          <li>
+            The declaration is versioned as Cesium IR&apos;s format is: a minor
+            version only adds, another major version is refused, and a style
+            that reads an input the viewer doesn&apos;t declare or supply, or
+            reads one in another type or unit, is refused naming the input. It
+            is experimental (0.1) and not public API; the API review settles its
+            public form.
+          </li>
+        </ul>
+        <Written
+          from="the design note docs/design/styling-runtime.md, section 4.3, and packages/core/src/styling/VIEWER-INPUTS.md"
+          on="2026-11-25"
+        />
+      </Section>
     </Page>
   );
 }

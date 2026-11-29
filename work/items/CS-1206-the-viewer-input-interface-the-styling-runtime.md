@@ -2,9 +2,10 @@
 id: CS-1206
 title: The viewer-input interface the styling runtime reads
 kind: work
-state: planned
+state: done
 created: 2026-11-23
 project: CS-10
+claimed_by: orch-11-CS-1206
 touches: [packages/core/src/**, packages/core/DESIGN.md, test/**]
 ---
 

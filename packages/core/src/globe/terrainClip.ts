@@ -1022,8 +1022,15 @@ export function rectanglesOverlap(a: Rectangle, b: Rectangle): boolean {
   return false;
 }
 
-/** Whether a longitude and latitude (radians) lie in a rectangle's bounds. */
-function inBounds(r: Rectangle, longitude: number, latitude: number): boolean {
+/**
+ * @internal Whether a longitude and latitude (radians) lie in a region's
+ * bounds (west > east across the antimeridian).
+ */
+export function inBounds(
+  r: Rectangle,
+  longitude: number,
+  latitude: number,
+): boolean {
   if (latitude < r.south || latitude > r.north) {
     return false;
   }
