@@ -17,3 +17,4 @@ The request scheduler's startup doubles its window from a zero first period, wit
 - The startup is queue-aware: it grows the window from measured completions, using CS-146's per-origin latency, and never sends more than a stated bound before the first answers arrive.
 - A test on a fake clock with a slow origin shows the bound holding, and a fast origin still reaching full throughput.
 - The change stays in the content-source seam's scheduler (CS-847's area), and the handbook's streaming text follows if it describes the startup.
+- **The stall floor** (from CS-146's review, M3): the derived stall floor is 5 s, below the 10 s default and with no backoff, so a rare pause of 5 to 20 s is cut before the timer lifts. The startup and the stall timer agree on a floor with backoff, and a test covers a single long pause on a healthy origin.

@@ -16,3 +16,7 @@ needs: [CS-146]
 
 - The app worker group's requests go through the same origin-health policy and samples as the content workers', through one fetch server or a shared health store.
 - A test: a slow origin seen by app-group requests throttles content requests to the same origin, and the other way round.
+
+## Note (2026-11-29, from CS-146's review)
+
+The fix is likely one line: pass `() => this.network` to the app group's fetch server in `WorkerPool.ts`, around line 133.
