@@ -1,0 +1,17 @@
+---
+id: CS-1509
+title: measure R10's Moon visibility test passes under load
+kind: work
+state: planned
+created: 2026-11-28
+project: CS-199
+needs: [CS-1478]
+---
+
+> **Planned** from orch-11's list of tests that failed under load in the week of 2026-11-28, under CS-1504 (the owner: "we should fix the test rather than rerun the suite").
+
+`data/measure` R10, "has the Moon block each visible complex within 2 minutes of 22:44…", failed in the full suite and passed alone.
+
+## Done when
+
+- The cause is found (a time budget, shared state or test order), the test passes shuffled and under the stress lane, and its accuracy claim is unchanged.

@@ -16,3 +16,4 @@ CS-1478 added `scripts/stressLane.mjs`, but its done-when of three nights runnin
 
 - The stress lane runs nightly: the full suite shuffled under CPU load. It passes three nights running, and each night's record is kept.
 - A failure on any night files an item and quarantines the test, as CS-1478 set up.
+- **The nightly full suite** (CS-1504): the same nightly lane runs the full suite on main, unshuffled and at normal load, and bisects a failure to the train that caused it. The full suite also runs before a release.

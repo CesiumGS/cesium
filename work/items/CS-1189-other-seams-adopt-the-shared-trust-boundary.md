@@ -5,7 +5,7 @@ kind: work
 state: proposed
 created: 2026-11-23
 project: CS-191
-needs: [CS-1188]
+needs: [CS-1188, CS-1512]
 ---
 
 > **Proposal.** Source: the owner, 2026-11-24: "our other seams will no doubt need to take this same trust approach, so perhaps there's some code to be refactored out and shared". Why now: once CS-1188 lands, every seam that takes values from registered code (content kinds, asset resolvers, jobs, renderer extensions) should get the same three guarantees from the same code instead of its own checks. Size: medium; one change per seam. Decider: owner. Filed 2026-11-24.
@@ -20,3 +20,7 @@ needs: [CS-1188]
 - GltfSource's host becomes a real `#host` field. Today it is private to TypeScript only.
 
 Added 2026-11-25 from CS-556's scoped check and the boundary review.
+
+## Note (2026-11-29, CS-1049 row 4)
+
+CS-1049's design (Appendix D, row 4) amends this item: the draw sink becomes a frozen capability, `acceleration` moves to `TilesetHost`, and engine writers go on the grant. The render feature context goes through CS-1188's boundary. `fetch`, `clock` and `resident` become outlets, and `jobs.submit` returns a frozen handle. CS-102 records the change to `@experimental` `SourceHost`. It follows CS-1512 (row 5); plan it then.

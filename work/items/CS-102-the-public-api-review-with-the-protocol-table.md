@@ -45,3 +45,7 @@ CS-810's review (the imagery and terrain provider seam) raised these for this re
 ## Notes
 
 CS-1205 (StyleOutputs and the composition order) and CS-1206 (the viewer-input interface) joined its needs on 2026-11-24, when the owner planned them ("Plan all four"): the review settles both shapes.
+
+## Note (2026-11-29, CS-1049 row 10)
+
+The public view bit is a mask that can't carry a generation (CS-1049's design, Appendix D, row 10). The review decides how it's exposed.

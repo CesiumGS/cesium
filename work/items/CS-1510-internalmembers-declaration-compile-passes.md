@@ -1,0 +1,17 @@
+---
+id: CS-1510
+title: internalMembers' declaration compile passes under load
+kind: work
+state: planned
+created: 2026-11-28
+project: CS-199
+needs: [CS-1478]
+---
+
+> **Planned** from orch-11's list of tests that failed under load in the week of 2026-11-28, under CS-1504 (the owner: "we should fix the test rather than rerun the suite").
+
+`internalMembers` ("the published declarations compile with skipLibCheck off") timed out at 135 s at load 200 in CS-28's run, and passed alone.
+
+## Done when
+
+- The compile runs in less time or with a hang guard sized for load, or moves to the integration project (CS-1479), and passes under the stress lane.
