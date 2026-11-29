@@ -44,7 +44,15 @@ export const EARTH: Body = {
   ellipsoid: Ellipsoid.WGS84,
   naifId: 399,
   atmosphere: EARTH_ATMOSPHERE,
-  // The Mariana Trench's floor to Everest's summit, rounded out.
+  // The Challenger Deep (Mariana Trench) to Everest's summit, rounded out.
+  // The Deep is 10,935 m below mean sea level, and EGM2008's geoid height
+  // there is +35.55 m (11.373° N, 142.591° E; GeographicLib's GeoidEval,
+  // https://geographiclib.sourceforge.io/cgi-bin/GeoidEval, read 2026-11-29),
+  // so it lies about 10,899 m below the ellipsoid. The -11,000 m minimum
+  // leaves about 100 m of margin (about 1 km as drawn under a ×10
+  // exaggeration). The horizon occluder's floor stands on this number
+  // (`globe/bodyOccluder.ts`), and takes the chord dip of the drawn meshes
+  // off separately.
   terrainBand: { min: -11_000, max: 9_000 },
 };
 

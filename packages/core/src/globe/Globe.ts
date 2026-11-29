@@ -21,6 +21,7 @@ import type { CustomShader } from "../scene/CustomShader.ts";
 import type { World } from "../scene/World.ts";
 import type { DrawHandle } from "../scene/world/types.ts";
 import { Tileset3D } from "../streaming/Tileset3D.ts";
+import { Ellipsoid } from "../math/ellipsoid.ts";
 import { BodyOccluder } from "./bodyOccluder.ts";
 import type { TerrainSource } from "./TerrainSource.ts";
 import {
@@ -466,12 +467,28 @@ export class Globe extends Tileset3D {
     const source = this.state.source as unknown as TerrainSource;
     const world = this.world;
     const anchor = this.anchor;
+    // The floor's lowest surface: the body's stated terrain, on the WGS84
+    // shape the occluder works in (another body's ellipsoid gets none).
+    const radii = this.body?.ellipsoid.radii;
+    const wgs84 = Ellipsoid.WGS84.radii;
+    const onWgs84 =
+      radii !== undefined && [0, 1, 2].every((i) => radii[i] === wgs84[i]);
+    const band = source.flat ? { min: 0, max: 0 } : this.body?.terrainBand;
     const occluder: BodyOccluder = new BodyOccluder({
       root: source.root,
       flat: source.flat,
+      ...(onWgs84 && band ? { floor: band } : {}),
+      jobs: this.engine.scene.workers.jobs,
+      wake: () => this.engine.wake(),
+      report: (error) =>
+        this.engine.reportError(
+          "frame",
+          `the horizon occluder's walk threw: ${error instanceof Error ? error.message : String(error)}`,
+        ),
       unloads: () => source.unloads,
-      signature: () =>
-        this.stats.requestsTotal + this.stats.loaded + this.stats.tiles,
+      // Loads and new tiles, not requests (the occluder counts what lies
+      // under a settled walk's cap when this changes).
+      signature: () => this.stats.loaded + this.stats.tiles,
       enabled: () =>
         !this.isDestroyed() && this.show && this.clips.entries.length === 0,
       partners: () =>
@@ -479,7 +496,11 @@ export class Globe extends Tileset3D {
           .occluders(anchor)
           .filter((o): o is BodyOccluder => o instanceof BodyOccluder),
     });
-    this.removeOccluder = world.addOccluder(anchor, occluder);
+    const remove = world.addOccluder(anchor, occluder);
+    this.removeOccluder = () => {
+      remove();
+      occluder.dispose();
+    };
   }
 
   private removeOccluder: (() => void) | undefined;

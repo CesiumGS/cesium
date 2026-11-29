@@ -1,7 +1,8 @@
 // The body as an occluder under a curvilinear map (globe/bodyOccluder.ts): the drawn
 // terrain's own bounds make the occluder, so it holds for any map that can
 // carry points.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Jobs } from "../packages/core/src/io/Jobs.ts";
 import { BodyOccluder } from "../packages/core/src/globe/bodyOccluder.ts";
 import { flatTerrainHeights } from "../packages/core/src/globe/quantizedMesh.ts";
 import { Ellipsoid } from "../packages/core/src/math/ellipsoid.ts";
@@ -16,8 +17,15 @@ import {
 
 const wgs84 = Ellipsoid.WGS84;
 
-/** A ×10 vertical exaggeration as a map of points, with nothing declared of it. */
-function curvilinearMapOf(factor: number): TileCurvilinearMap {
+/**
+ * A vertical exaggeration as a map of points, with nothing declared of it;
+ * with `heights`, also as a height profile (`heightRange`, which the floor
+ * draws its lowest surface through).
+ */
+function curvilinearMapOf(
+  factor: number,
+  { heights = false } = {},
+): TileCurvilinearMap {
   const map = (p: ArrayLike<number>, scale: number): number[] => {
     const c = wgs84.cartesianToCartographic(
       Float64Array.of(p[0]!, p[1]!, p[2]!),
@@ -59,6 +67,14 @@ function curvilinearMapOf(factor: number): TileCurvilinearMap {
       };
     },
     fitError: () => 0,
+    ...(heights && {
+      heightRange: (min: number, max: number) => ({
+        min: min * factor,
+        max: max * factor,
+        sigmaMax: factor,
+        slopeMax: factor,
+      }),
+    }),
     images(points) {
       const at = new Float64Array(points.length);
       const delta = new Float64Array(points.length);
@@ -319,5 +335,727 @@ describe("the body as an occluder", () => {
     const shape = occluder.shape(view)!;
     expect(shape.radii[0]).toBeLessThanOrEqual(6378137);
     expect(shape.radii[0]).toBeGreaterThan(6378137 * 0.999);
+  });
+
+  describe("on the apply phase's slices", () => {
+    interface Sliced {
+      jobs?: Jobs;
+      budgetMs?: number;
+      wake?: () => void;
+      report?: (error: unknown) => void;
+      map?: TileCurvilinearMap;
+      /** What the tiles were made from (a change starts a new walk); absent: every completed walk starts another. */
+      signature?: () => number;
+      /** The tiles unloaded so far (a change drops the scale). */
+      unloads?: () => number;
+      /** The body's stated terrain, for the floor (with a map that draws heights). */
+      floor?: { min: number; max: number };
+    }
+    /** The scene of `setup`, a basin beside the camera, with the walk on `jobs`. */
+    function sliced(o: Sliced = {}) {
+      const near = tileOf(-0.02, 0.02, 0);
+      const basin = tileOf(0.02, 0.06, -5000);
+      const world = regionFromJson([-Math.PI, -1.5, Math.PI, 1.5, -1000, 9000]);
+      const root = {
+        volume: {
+          kind: "region",
+          region: world,
+          sphere: sphereFromObb(world.obb),
+        },
+        children: [near, basin],
+      } as unknown as Tile;
+      const occluder = new BodyOccluder({
+        root,
+        flat: false,
+        enabled: () => true,
+        // Outside the apply phase only: a call's own budget.
+        budgetMs: o.budgetMs ?? Infinity,
+        jobs: o.jobs,
+        wake: o.wake,
+        report: o.report,
+        signature: o.signature,
+        unloads: o.unloads,
+        ...(o.floor && { floor: o.floor }),
+      });
+      const at = (longitude: number, id = 1): SelectionView =>
+        ({
+          id,
+          position: wgs84.cartographicToCartesian(
+            { longitude, latitude: 0, height: 10 },
+            new Float64Array(3),
+          ),
+          curvilinearMap: o.map ?? curvilinearMapOf(10),
+        }) as unknown as SelectionView;
+      return { occluder, at, basin, near, root };
+    }
+    /** The scale the walk ends with when a call runs it whole. */
+    /** The basin's floor moved to `height` m: newly loaded heights for it. */
+    const raise = (basin: Tile, height: number) => {
+      const heights = flatTerrainHeights(33);
+      heights.minimumHeight = height;
+      heights.maximumHeight = height;
+      (basin.globe as { heights: unknown }).heights = heights;
+    };
+    /** The scale a fresh occluder's walk ends with, run whole by one call, with the basin's floor at `height` m (default -5000). */
+    const inline = (longitude: number, height?: number) => {
+      const { occluder, at, basin } = sliced();
+      if (height !== undefined) {
+        raise(basin, height);
+      }
+      occluder.prepare(at(longitude));
+      return occluder.scaleFor(at(longitude))!;
+    };
+    const phased = () => {
+      const jobs = new Jobs({ size: 1, post: () => {} });
+      jobs.phased = true;
+      return jobs;
+    };
+    /** Each read of the clock moves it 0.2 ms: how far a walk gets in a phase is the same on every run, and small. */
+    const fakeClock = () => {
+      let clock = 0;
+      vi.spyOn(performance, "now").mockImplementation(() => (clock += 0.2));
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    /** Apply phases until no slice waits (at most `most`); how many ran. */
+    const drain = (jobs: Jobs, budgetMs = 0, most = 1000) => {
+      let phases = 0;
+      while (jobs.waiting > 0 && phases < most) {
+        jobs.apply(budgetMs);
+        phases++;
+      }
+      return phases;
+    };
+
+    it("takes slices of the apply phase and ends with the scale it had inline", () => {
+      const expected = inline(0);
+      fakeClock();
+      const jobs = phased();
+      const { occluder, at } = sliced({ jobs });
+      occluder.prepare(at(0));
+      // Nothing is made until the apply phase runs.
+      expect(occluder.scaleFor(at(0))).toBeUndefined();
+      expect(jobs.stats.slicing).toBe(1);
+      // A spent budget: each phase runs only the walk's floor.
+      expect(drain(jobs)).toBeGreaterThan(1);
+      expect(jobs.stats.slicing).toBe(0);
+      occluder.prepare(at(0));
+      expect(occluder.scaleFor(at(0))).toBe(expected);
+    });
+
+    it("uses no scale from a walk before it completes", () => {
+      const expected = inline(0);
+      fakeClock();
+      const jobs = phased();
+      const { occluder, at } = sliced({ jobs });
+      occluder.prepare(at(0));
+      let phases = 0;
+      for (; phases < 1000 && jobs.waiting > 0; phases++) {
+        jobs.apply(0);
+        occluder.prepare(at(0));
+        if (jobs.waiting > 0) {
+          expect(occluder.scaleFor(at(0))).toBeUndefined();
+        }
+      }
+      expect(phases).toBeGreaterThan(1);
+      expect(occluder.scaleFor(at(0))).toBe(expected);
+    });
+
+    describe("on a fake clock", () => {
+      /** A leaf under the camera with only a nominal refit, and its four children, to appear later 200 km lower (drawn 2000 km lower), over a body whose stated terrain reaches 250 km down. */
+      function canyon() {
+        const leaf = tileOf(-0.02, 0.02, 0, 10);
+        (leaf.globe as { refit: unknown }).refit = { levelError: 170_000 };
+        const world = regionFromJson([
+          -Math.PI,
+          -1.5,
+          Math.PI,
+          1.5,
+          -1000,
+          9000,
+        ]);
+        const root = {
+          volume: {
+            kind: "region",
+            region: world,
+            sphere: sphereFromObb(world.obb),
+          },
+          children: [leaf],
+        } as unknown as Tile;
+        (leaf as { parent?: Tile }).parent = root;
+        const children = [0, 1, 2, 3].map((i) => {
+          const child = tileOf(
+            -0.02 + i * 0.01,
+            -0.01 + i * 0.01,
+            -200_000,
+            11,
+          );
+          (child.globe as { refit: unknown }).refit = { levelError: 85_000 };
+          (child as { parent?: Tile }).parent = leaf;
+          return child;
+        });
+        let tiles = 1;
+        const jobs = phased();
+        const occluder = new BodyOccluder({
+          root,
+          flat: false,
+          enabled: () => true,
+          jobs,
+          signature: () => tiles,
+          floor: { min: -250_000, max: 9000 },
+        });
+        const view = {
+          id: 1,
+          position: wgs84.cartographicToCartesian(
+            { longitude: 0, latitude: 0, height: 10 },
+            new Float64Array(3),
+          ),
+          curvilinearMap: curvilinearMapOf(10, { heights: true }),
+        } as unknown as SelectionView;
+        const refine = () => {
+          (leaf as { children: Tile[] }).children = children;
+          tiles = 2;
+        };
+        // The canyon floor, in scaled units (about 0.686); a tile at the
+        // surface 0.3 rad out is in plain sight over it, and a ball above
+        // about 0.99 would hide it.
+        const floor = (6378137 - 2_000_000) / 6378137;
+        const past = regionVolume(0.3, 0.3005, 0, 0);
+        const tick = () => {
+          occluder.prepare(view);
+          const s = occluder.scaleFor(view);
+          jobs.apply(0.05);
+          return s;
+        };
+        const best = () =>
+          (
+            occluder as unknown as {
+              states: Map<number, { job?: { best?: { s: number } } }>;
+            }
+          ).states.get(view.id)?.job?.best?.s;
+        return { occluder, view, jobs, refine, floor, past, tick, best };
+      }
+
+      it("stays sound when a canyon its mesh misses loads in under a running walk", () => {
+        fakeClock();
+        const { occluder, view, jobs, refine, floor, past, tick, best } =
+          canyon();
+        let refined = false;
+        for (let t = 0; t < 20000 && (t < 2 || jobs.waiting > 0); t++) {
+          const s = tick();
+          if (refined) {
+            expect(s!).toBeLessThanOrEqual(floor);
+          }
+          expect(occluder.hidden(past, view)).toBe(false);
+          // Once the walk's own (unused) best stands above the canyon floor.
+          if (!refined && (best() ?? 0) > floor + 0.01) {
+            refine();
+            refined = true;
+          }
+        }
+        expect(refined).toBe(true);
+        // That walk didn't settle (the tiles under its cap changed); the next,
+        // over the canyon, does, at or below its floor.
+        for (let t = 0; t < 20000 && (t === 0 || jobs.waiting > 0); t++) {
+          expect(tick()!).toBeLessThanOrEqual(floor);
+          expect(occluder.hidden(past, view)).toBe(false);
+        }
+        occluder.prepare(view);
+        expect(occluder.scaleFor(view)!).toBeGreaterThan(0.65);
+        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(floor);
+      });
+
+      it("stays sound when the canyon loads in after a walk settled: the load drops it back to the floor at once", () => {
+        fakeClock();
+        const { occluder, view, jobs, refine, floor, past, tick } = canyon();
+        for (let t = 0; t < 20000 && (t < 2 || jobs.waiting > 0); t++) {
+          tick();
+        }
+        occluder.prepare(view);
+        const settled = occluder.scaleFor(view)!;
+        expect(settled).toBeGreaterThan(0.99); // over the leaf's own mesh
+        expect(occluder.hidden(past, view)).toBe(true);
+        refine();
+        // The very next selection: the floor (about 0.608), not the settled scale.
+        occluder.prepare(view);
+        expect(occluder.scaleFor(view)!).toBeCloseTo(
+          1 - 2_500_000 / Math.min(...wgs84.radii),
+          3,
+        );
+        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(floor);
+        expect(occluder.hidden(past, view)).toBe(false);
+      });
+
+      it("cancels the walk when the camera leaves its cell; the old cell's scale is not used in the new one", async () => {
+        fakeClock();
+        const jobs = phased();
+        const reported: unknown[] = [];
+        const { occluder, at } = sliced({
+          jobs,
+          report: (e) => reported.push(e),
+        });
+        occluder.prepare(at(0));
+        drain(jobs, Infinity);
+        occluder.prepare(at(0));
+        expect(occluder.scaleFor(at(0))).toBe(inline(0));
+        // A walk for the new cell starts; the old cell's scale is dropped.
+        occluder.prepare(at(0.03));
+        expect(occluder.scaleFor(at(0.03))).toBeUndefined();
+        jobs.apply(0.05);
+        expect(jobs.waiting).toBe(1);
+        // And back again mid-walk: that walk ends.
+        occluder.prepare(at(0));
+        expect(jobs.stats.canceledTotal).toBe(1);
+        expect(occluder.scaleFor(at(0))).toBeUndefined();
+        drain(jobs, Infinity);
+        occluder.prepare(at(0));
+        expect(occluder.scaleFor(at(0))).toBe(inline(0));
+        await Promise.resolve();
+        expect(reported).toEqual([]); // a cancel is not a failure
+      });
+    });
+
+    describe("the floor", () => {
+      const R_MIN = Math.min(...wgs84.radii);
+      const R_EQ = wgs84.radii[0]!;
+      const empty = () =>
+        ({
+          volume: {
+            kind: "region",
+            region: regionFromJson([-Math.PI, -1.5, Math.PI, 1.5, -1000, 9000]),
+            sphere: sphereFromObb(
+              regionFromJson([-Math.PI, -1.5, Math.PI, 1.5, -1000, 9000]).obb,
+            ),
+          },
+          children: [],
+        }) as unknown as Tile;
+      const viewOn = (factor: number): SelectionView =>
+        ({
+          id: 1,
+          position: wgs84.cartographicToCartesian(
+            { longitude: 0, latitude: 0, height: 10 },
+            new Float64Array(3),
+          ),
+          curvilinearMap: curvilinearMapOf(factor, { heights: true }),
+        }) as unknown as SelectionView;
+      /** The angle out to which the camera sees over a ball of scaled radius `r`, to a point at scaled radius `p`. */
+      const horizon = (view: SelectionView, r: number, p: number) => {
+        const position = view.position;
+        const c = Math.hypot(
+          position[0]! / wgs84.radii[0]!,
+          position[1]! / wgs84.radii[1]!,
+          position[2]! / wgs84.radii[2]!,
+        );
+        return Math.acos(r / c) + Math.acos(r / p);
+      };
+
+      it("culls the far side from the first tick, with no tile loaded and no walk", () => {
+        const occluder = new BodyOccluder({
+          root: empty(),
+          flat: false,
+          enabled: () => true,
+          budgetMs: 0, // a call steps no walk
+          floor: { min: -11_000, max: 9000 },
+        });
+        const view = viewOn(1);
+        occluder.prepare(view);
+        expect(occluder.scaleFor(view)).toBeCloseTo(1 - 11_000 / R_MIN, 9);
+        // Halfway round the body, and just past the horizon over the floor.
+        expect(occluder.hidden(regionVolume(3, 3.0005, 0, 9000), view)).toBe(
+          true,
+        );
+        expect(occluder.hidden(regionVolume(0.2, 0.2005, 0, 0), view)).toBe(
+          true,
+        );
+      });
+
+      for (const factor of [1, 10]) {
+        it(`never culls a tile in plain sight over the lowest stated terrain, at ${factor}×`, () => {
+          const occluder = new BodyOccluder({
+            root: empty(),
+            flat: false,
+            enabled: () => true,
+            budgetMs: 0,
+            floor: { min: -11_000, max: 9000 },
+          });
+          const view = viewOn(factor);
+          occluder.prepare(view);
+          // Terrain all at the stated lowest, drawn `factor` times as deep,
+          // at the equator: a ball of this scaled radius.
+          const lowest = 1 - (11_000 * factor) / R_EQ;
+          expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(lowest);
+          // A tile at the surface just inside the horizon over that ball.
+          const theta = horizon(view, lowest, 1) - 0.002;
+          expect(
+            occluder.hidden(regionVolume(theta, theta + 0.0005, 0, 0), view),
+          ).toBe(false);
+        });
+      }
+
+      it("takes off the chord dip of the coarsest mesh drawn", () => {
+        // One tile 3 rad wide at the stated lowest: its triangles' edges are
+        // 3/32 rad, so their chords dip below its vertices by about 1.1 per mille.
+        const coarse = tileOf(-1.5, 1.5, -11_000, 0);
+        const root = empty();
+        (root as { children: Tile[] }).children = [coarse];
+        (coarse as { parent?: Tile }).parent = root;
+        const occluder = new BodyOccluder({
+          root,
+          flat: false,
+          enabled: () => true,
+          budgetMs: 0,
+          floor: { min: -11_000, max: 9000 },
+        });
+        const view = viewOn(1);
+        occluder.prepare(view);
+        const edge = Math.hypot(3 / 32, 0.02 / 32);
+        const chord = (1 - 11_000 / R_EQ) * Math.cos(edge / 2);
+        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(chord);
+      });
+
+      /** A tile of one triangle, equilateral in its rectangle's (longitude, latitude) metric with `edge` rad edges, at height `height` m. */
+      const equilateral = (edge: number, height: number, level = 0): Tile => {
+        const rect = {
+          west: -edge / 2,
+          south: -edge / 2,
+          east: edge / 2,
+          north: edge / 2,
+        };
+        const tile = tileOf(rect.west, rect.east, height, level);
+        const g = tile.globe as unknown as {
+          rectangle: unknown;
+          heights: unknown;
+        };
+        g.rectangle = rect;
+        g.heights = {
+          u: Uint16Array.of(0, 32767, 16384),
+          v: Uint16Array.of(0, 0, Math.round((Math.sqrt(3) / 2) * 32767)),
+          h: Uint16Array.of(0, 0, 0),
+          triangles: Uint32Array.of(0, 1, 2),
+          minimumHeight: height,
+          maximumHeight: height,
+        };
+        return tile;
+      };
+      const floorOver = (
+        tile: Tile,
+        o: { unloads?: () => number; signature?: () => number } = {},
+      ) => {
+        const root = empty();
+        (root as { children: Tile[] }).children = [tile];
+        (tile as { parent?: Tile }).parent = root;
+        const occluder = new BodyOccluder({
+          root,
+          flat: false,
+          enabled: () => true,
+          budgetMs: 0,
+          floor: { min: -11_000, max: 9000 },
+          ...o,
+        });
+        const view = viewOn(1);
+        occluder.prepare(view);
+        return { occluder, view, root };
+      };
+
+      it("takes off an equilateral triangle's dip, which is edge / sqrt(3) at the center, not edge / 2", () => {
+        // Every vertex at the stated lowest, 0.6 rad apart: the triangle's
+        // middle lies 0.6 / sqrt(3) rad from each, so it dips by cos of that.
+        const edge = 0.6;
+        const { occluder, view } = floorOver(equilateral(edge, -11_000));
+        const lowest = 1 - 11_000 / R_MIN;
+        const dip = Math.cos(edge / Math.sqrt(3));
+        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(lowest * dip);
+        // And no looser than the margin makes it.
+        expect(occluder.scaleFor(view)!).toBeGreaterThan(
+          lowest * Math.cos((edge * 1.1) / Math.sqrt(3)) - 1e-5,
+        );
+      });
+
+      it("recomputes the floor after an eviction that a load leaves unseen in the signature", () => {
+        // A fine tile is drawn; one tile is evicted and another loads in the
+        // same interval (the signature, loads plus tiles, is unchanged), and a
+        // coarser tile is drawn. The unloads tell.
+        let unloaded = 0;
+        const { occluder, view, root } = floorOver(equilateral(0.05, -11_000), {
+          unloads: () => unloaded,
+          signature: () => 7,
+        });
+        const fine = occluder.scaleFor(view)!;
+        const coarse = equilateral(0.6, -11_000);
+        (root as { children: Tile[] }).children = [coarse];
+        (coarse as { parent?: Tile }).parent = root;
+        occluder.prepare(view);
+        expect(occluder.scaleFor(view)).toBe(fine); // the cached floor, unloads unchanged
+        unloaded = 1;
+        occluder.prepare(view);
+        expect(occluder.scaleFor(view)!).toBeLessThan(fine - 0.01);
+      });
+
+      it("is tightened by a settled walk, dropped back at once by a load under its cap, and kept through a load elsewhere", () => {
+        let tiles = 1;
+        const jobs = phased();
+        const { occluder, at, near, root } = sliced({
+          jobs,
+          signature: () => tiles,
+          floor: { min: -11_000, max: 9000 },
+          map: curvilinearMapOf(10, { heights: true }),
+        });
+        const view = at(0);
+        const floor = 1 - 110_000 / R_MIN; // the stated lowest, drawn ×10
+        occluder.prepare(view);
+        // (Less the tiles' chord dip, under a ten-millionth.)
+        expect(occluder.scaleFor(view)!).toBeCloseTo(floor, 5);
+        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(floor);
+        drain(jobs, Infinity);
+        occluder.prepare(view);
+        // The basin's drawn floor (-50 km) is above the floor's (-110 km).
+        const settled = occluder.scaleFor(view)!;
+        expect(settled).toBeGreaterThan(floor + 0.005);
+        // A tile loads far away, outside the settled walk's cap: kept.
+        const far = tileOf(2.5, 2.54, 0);
+        (root as { children: Tile[] }).children.push(far);
+        tiles = 2;
+        occluder.prepare(view);
+        expect(occluder.scaleFor(view)).toBe(settled);
+        // Children appear under the camera, inside its cap: the floor at once.
+        const kids = [0, 1, 2, 3].map((i) => {
+          const kid = tileOf(-0.02 + i * 0.01, -0.01 + i * 0.01, 0, 13);
+          (kid as { parent?: Tile }).parent = near;
+          return kid;
+        });
+        (near as { children: Tile[] }).children = kids;
+        tiles = 3;
+        occluder.prepare(view);
+        // (Less the tiles' chord dip, under a ten-millionth.)
+        expect(occluder.scaleFor(view)!).toBeCloseTo(floor, 5);
+        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(floor);
+      });
+    });
+
+    it("takes a completed walk's result even when it is lower: the bound over the cap fell", () => {
+      const jobs = phased();
+      let unloaded = 0;
+      const { occluder, at, basin } = sliced({ jobs, unloads: () => unloaded });
+      occluder.prepare(at(0));
+      drain(jobs, Infinity);
+      occluder.prepare(at(0));
+      const before = occluder.scaleFor(at(0))!;
+      expect(before).toBe(inline(0));
+      // The basin is unloaded and loaded again with a lower floor (-8000 m,
+      // drawn -80 km), beyond anything its refit allows: the old scale would
+      // stand above it. An unload drops the scale (the engine changes a
+      // tile's heights only by loading or unloading it, and loads stay within
+      // a measured refit), and the new walk's result replaces it.
+      raise(basin, -8000);
+      unloaded = 1;
+      occluder.prepare(at(0));
+      expect(occluder.scaleFor(at(0))).toBeUndefined(); // dropped, not kept
+      drain(jobs, Infinity);
+      occluder.prepare(at(0));
+      const after = occluder.scaleFor(at(0))!;
+      expect(after).toBeLessThan(before);
+      expect(after).toBe(inline(0, -8000));
+      // And it is sound: no larger than the lowered floor's scaled radius.
+      expect(after).toBeLessThanOrEqual((6378137 - 80000) / 6378137 + 1e-9);
+    });
+
+    it("has no scale after a completed walk that finds none, though an earlier one found one", () => {
+      const jobs = phased();
+      let unloaded = 0;
+      const { occluder, at, basin } = sliced({ jobs, unloads: () => unloaded });
+      occluder.prepare(at(0));
+      drain(jobs, Infinity);
+      occluder.prepare(at(0));
+      expect(occluder.scaleFor(at(0))).toBe(inline(0));
+      // The basin is unloaded and loaded again with its drawn floor at the
+      // body's center: no ball is sound.
+      raise(basin, -637_800);
+      unloaded = 1;
+      occluder.prepare(at(0));
+      drain(jobs, Infinity);
+      occluder.prepare(at(0));
+      expect(occluder.scaleFor(at(0))).toBeUndefined();
+      expect(inline(0, -637_800)).toBeUndefined();
+      // It settled on finding none: no new walk starts while nothing changes.
+      occluder.prepare(at(0));
+      expect(jobs.waiting).toBe(0);
+    });
+
+    it("wakes the loop when a phase's result changes the scale, the last one too", () => {
+      const jobs = phased();
+      let wakes = 0;
+      const { occluder, at } = sliced({ jobs, wake: () => wakes++ });
+      occluder.prepare(at(0));
+      expect(wakes).toBe(0);
+      // The whole walk in one phase: nothing waits after it, so only the
+      // wake brings the tick that uses the scale.
+      jobs.apply(Infinity);
+      expect(jobs.waiting).toBe(0);
+      expect(wakes).toBeGreaterThan(0);
+      // A walk that finds nothing new (the same tiles) doesn't wake.
+      const before = wakes;
+      occluder.prepare(at(0));
+      jobs.apply(Infinity);
+      expect(wakes).toBe(before);
+    });
+
+    it("keeps a call's budget while no loop takes the phase, and goes on in the next call", () => {
+      const expected = inline(0);
+      const jobs = new Jobs({ size: 1, post: () => {} }); // not phased
+      const { occluder, at } = sliced({ jobs, budgetMs: 0 });
+      let calls = 0;
+      let scale: number | undefined;
+
+      for (; calls < 100000 && scale !== expected; calls++) {
+        occluder.prepare(at(0));
+        expect(jobs.waiting).toBe(0); // never a slice: the call steps it
+        scale = occluder.scaleFor(at(0));
+        if (scale !== undefined) {
+          expect(scale).toBe(expected); // no partial walk's scale
+        }
+      }
+      expect(calls).toBeGreaterThan(1);
+      expect(scale).toBe(expected);
+    });
+
+    it("takes only a call's budget when the loop stops mid-walk, and the calls finish it", () => {
+      const expected = inline(0);
+      const jobs = phased();
+      const { occluder, at } = sliced({ jobs, budgetMs: 0 });
+      occluder.prepare(at(0));
+      jobs.apply(0);
+      jobs.phased = false; // the loop stops: the phase runs what is left, unbounded
+      expect(jobs.waiting).toBe(0);
+      occluder.prepare(at(0));
+      expect(occluder.scaleFor(at(0))).toBeUndefined();
+      for (
+        let i = 0;
+        i < 100000 && occluder.scaleFor(at(0)) !== expected;
+        i++
+      ) {
+        occluder.prepare(at(0));
+        const scale = occluder.scaleFor(at(0));
+        if (scale !== undefined) {
+          expect(scale).toBe(expected); // no partial walk's scale
+        }
+      }
+      expect(occluder.scaleFor(at(0))).toBe(expected);
+    });
+
+    it("isn't starved while tiles stream: decodes that spend each phase's budget still leave the walk its floor", () => {
+      const expected = inline(0);
+      const posted: number[] = [];
+      const jobs = new Jobs({
+        size: 1,
+        post: (_worker, message) => posted.push(message.id),
+      });
+      jobs.phased = true;
+      const { occluder, at } = sliced({ jobs });
+      occluder.prepare(at(0));
+      // A decode arrives before every phase, and its main-thread step takes
+      // longer than the phase's whole budget.
+      const busy = (ms: number) => {
+        const end = performance.now() + ms;
+        while (performance.now() < end) {
+          // the decode's main-thread step
+        }
+      };
+      let phases = 0;
+      for (; phases < 200 && jobs.stats.slicing > 0; phases++) {
+        jobs.submit({ type: "decode", payload: {}, apply: () => busy(0.5) });
+        jobs.reply({ id: posted.at(-1)!, ok: true, result: 0 });
+        jobs.apply(0.25);
+      }
+      expect(jobs.stats.slicing).toBe(0);
+      occluder.prepare(at(0));
+      expect(occluder.scaleFor(at(0))).toBe(expected);
+    });
+
+    it("reports a walk that throws, and starts again on the next tick", () => {
+      let fail = true;
+      const good = curvilinearMapOf(10);
+      const map: TileCurvilinearMap = {
+        ...good,
+        images: (points) => {
+          if (fail) {
+            throw new TypeError("bad heights");
+          }
+          return good.images!(points);
+        },
+      };
+      const jobs = phased();
+      const reported: unknown[] = [];
+      const { occluder, at } = sliced({
+        jobs,
+        map,
+        report: (e) => reported.push(e),
+      });
+      occluder.prepare(at(0));
+      jobs.apply(Infinity);
+      expect(jobs.stats.slicing).toBe(0);
+      return Promise.resolve().then(() => {
+        expect(reported).toHaveLength(1);
+        expect((reported[0] as Error).message).toBe("bad heights");
+        fail = false;
+        occluder.prepare(at(0)); // same cell: a new walk all the same
+        expect(jobs.stats.slicing).toBe(1);
+        drain(jobs, Infinity);
+        occluder.prepare(at(0));
+        expect(occluder.scaleFor(at(0))).toBe(inline(0));
+      });
+    });
+
+    it("walks for two views at once, each to its own scale", () => {
+      const jobs = phased();
+      const { occluder, at } = sliced({ jobs });
+      occluder.prepare(at(0, 1));
+      occluder.prepare(at(0.03, 2));
+      expect(jobs.stats.slicing).toBe(2);
+      drain(jobs);
+      occluder.prepare(at(0, 1));
+      occluder.prepare(at(0.03, 2));
+      expect(occluder.scaleFor(at(0, 1))).toBe(inline(0));
+      expect(occluder.scaleFor(at(0.03, 2))).toBe(inline(0.03));
+    });
+
+    it("stops the walk when the premise fails, and when the occluder is disposed", () => {
+      const jobs = phased();
+      let enabled = true;
+      const near = tileOf(-0.02, 0.02, 0);
+      const world = regionFromJson([-Math.PI, -1.5, Math.PI, 1.5, -1000, 9000]);
+      const root = {
+        volume: {
+          kind: "region",
+          region: world,
+          sphere: sphereFromObb(world.obb),
+        },
+        children: [near],
+      } as unknown as Tile;
+      const occluder = new BodyOccluder({
+        root,
+        flat: false,
+        enabled: () => enabled,
+        jobs,
+      });
+      const view = {
+        id: 1,
+        position: wgs84.cartographicToCartesian(
+          { longitude: 0, latitude: 0, height: 10 },
+          new Float64Array(3),
+        ),
+        curvilinearMap: curvilinearMapOf(10),
+      } as unknown as SelectionView;
+      occluder.prepare(view);
+      expect(jobs.stats.slicing).toBe(1);
+      enabled = false; // a region is added, say
+      occluder.prepare(view);
+      expect(jobs.stats.slicing).toBe(0);
+      enabled = true;
+      occluder.prepare(view);
+      expect(jobs.stats.slicing).toBe(1);
+      occluder.dispose(); // the globe is destroyed
+      expect(jobs.stats.slicing).toBe(0);
+    });
   });
 });

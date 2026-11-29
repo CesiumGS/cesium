@@ -100,8 +100,8 @@ export interface Job<A = unknown> {
  * A progressive job on this thread: a resumable walk that hands back a
  * usable partial result as it goes (each a sound bound that only tightens,
  * say), run in slices of the apply phase's budget. The body occluder's
- * walk (`BoundJob`) has this shape; so would imagery compositing or a
- * progressive renderer's accumulation.
+ * walk (`BoundJob`) is one; so would imagery compositing or a progressive
+ * renderer's accumulation be.
  */
 export interface SliceSpec<P> {
   /** For the inspector and the costs it learns. */
@@ -115,6 +115,14 @@ export interface SliceSpec<P> {
   onPartial?: (partial: P, done: boolean) => void;
   /** Lower runs sooner (as `JobSpec.priority`). */
   priority?: number | (() => number);
+  /**
+   * Its floor in each apply phase, ms: it runs for at least this long even
+   * when the results and the slices before it spent the phase's budget, so
+   * a walk the engine depends on can't starve while tiles stream. The phase
+   * may then run over its budget by up to the floors (default 0: only what
+   * is left).
+   */
+  minMs?: number;
   /** Aborting it cancels the walk (its inputs changed: start a new one). */
   signal?: AbortSignal;
   /** Called once when it is canceled: release the walk (a generator's `return`). */
@@ -616,16 +624,19 @@ export class Jobs {
       );
       applied++;
     }
-    // Progressive jobs share what is left, most urgent first; the first
-    // gets a slice even when the results spent it all.
+    // Progressive jobs share what is left, most urgent first. With nothing
+    // left, a slice runs only for its floor (`SliceSpec.minMs`), or, as the
+    // first when no result applied, for a step.
     if (this.slices.length > 0) {
       const order = sortSlices(this.slices);
       for (let i = 0; i < order.length; i++) {
+        const slice = order[i]!;
         const left = budgetMs - (this.now() - start);
-        if (left <= 0 && (i > 0 || applied > 0)) {
-          break;
+        const give = Math.max(left, slice.spec.minMs ?? 0);
+        if (give <= 0 && (i > 0 || applied > 0)) {
+          continue;
         }
-        this.stepSlice(order[i]!, Math.max(left, 0));
+        this.stepSlice(slice, Math.max(give, 0));
       }
     }
     this.counts.applied = applied;

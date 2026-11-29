@@ -532,6 +532,37 @@ describe("Jobs: progressive jobs on this thread (slice)", () => {
     expect(order).toEqual(["soon"]);
   });
 
+  it("gives a slice its floor (minMs) even when the results and the slices before it spent the budget", () => {
+    const { jobs, reply, advance } = setup();
+    let clock = 0;
+    const tick = (ms: number) => {
+      clock += ms;
+      advance(ms);
+    };
+    jobs.phased = true;
+    jobs.submit({ type: "t", payload: { name: "a" }, apply: () => tick(5) });
+    reply("a");
+    const budgets: Array<[string, number]> = [];
+    const now = () => clock;
+    for (const [name, priority, minMs] of [
+      ["first", 1, 0],
+      ["floored", 2, 3],
+    ] as const) {
+      const w = walk(100, tick, now);
+      jobs.slice({
+        ...w.spec,
+        priority,
+        minMs,
+        step: (budgetMs) => {
+          budgets.push([name, budgetMs]);
+          return w.spec.step(budgetMs);
+        },
+      });
+    }
+    jobs.apply(4); // the result takes 5 ms: only the floor is left to give
+    expect(budgets).toEqual([["floored", 3]]);
+  });
+
   it("is canceled when its inputs change, and releases its walk", async () => {
     const { jobs } = setup();
     jobs.phased = true;

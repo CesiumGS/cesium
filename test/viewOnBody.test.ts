@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Ellipsoid } from "../packages/core/src/math/ellipsoid.ts";
 import * as v3 from "../packages/core/src/math/vec3.ts";
 import { ViewLayout } from "../packages/core/src/render/generated/layouts.ts";
-import { VIEW_TIME_WORD } from "../packages/core/src/render/layout.ts";
+import {
+  VIEW_TIME_WORD,
+  VIEW_TRANSITION_WORD,
+} from "../packages/core/src/render/layout.ts";
 import {
   EARTH,
   MOON,
@@ -269,8 +272,11 @@ describe("a view on another body", () => {
     for (let tick = 0; tick < 2; tick++) {
       engine.renderFrame();
       const after = Float32Array.from(blockOf(earthView));
-      // The seconds since the start move every tick.
+      // The seconds since the start move every tick, and the transitions'
+      // duration follows the gap between renders (a loaded machine's are
+      // longer): neither is the other view's doing.
       before[VIEW_TIME_WORD] = after[VIEW_TIME_WORD] = 0;
+      before[VIEW_TRANSITION_WORD] = after[VIEW_TRANSITION_WORD] = 0;
       expect(after).toEqual(before);
     }
     // The engine's inputs are the Earth anchor's still.
