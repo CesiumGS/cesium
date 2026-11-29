@@ -81,6 +81,9 @@ beforeEach(() => {
     ...process.env,
     DYNO_REPO: repo,
     BENCH_RESULTS: results,
+    // Its own device and state folders, never this machine's (CS-734).
+    BENCH_DEVICE_DIR: join(results, ".device"),
+    DYNO_STATE: join(results, ".state"),
     DYNO_FAKE: undefined,
   };
 });

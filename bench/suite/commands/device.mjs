@@ -12,6 +12,7 @@
 // store, outside the repository. No result file changes. Nothing prompts.
 import { join } from "node:path";
 import { resultsDirectory } from "../studyVerdict.mjs";
+import { runDirectories } from "../storage/paths.mjs";
 import {
   deviceClass,
   deviceDirectory,
@@ -186,7 +187,11 @@ export function list(ctx) {
   }
   const claim = readLegacyClaim(directory);
   const groups = new Map();
-  for (const row of readStore(resultsDirectory(env), claim, device)) {
+  // Every run: the legacy folder's and each device's in the store (CS-734).
+  const stored = runDirectories(resultsDirectory(env)).flatMap((d) =>
+    readStore(d, claim, device),
+  );
+  for (const row of stored) {
     const key = row.device?.id ?? `alias:${row.device?.alias ?? row.machine ?? ""}`;
     const g = groups.get(key) ?? {
       id: row.device?.id ?? null,

@@ -448,13 +448,16 @@ export function machineState({ holder, measurements, now, conditions }) {
   };
 }
 
-/** The size and file count of a folder, walking it. */
-function folderSize(directory) {
+/** The size and file count of a folder, walking it, without what `skip` names. */
+function folderSize(directory, skip = () => false) {
   let bytes = 0;
   let files = 0;
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
+      if (skip(path)) {
+        continue;
+      }
       if (entry.isDirectory()) {
         walk(path);
       } else if (entry.isFile()) {
@@ -480,12 +483,15 @@ export async function storageStatus({ env = process.env, fake = false } = {}) {
     : [
         { name: "results", path: env.BENCH_RESULTS ?? join(bench, "results") },
         {
+          // The datasets' own folder: the results store (CS-734) shares
+          // ~/.cesium-bench/store and is counted on its own lines.
           name: "datasets",
-          path: (await import("../store.mjs")).storeDirectory(),
+          path: join((await import("../store.mjs")).storeDirectory(), "datasets"),
         },
         { name: "servers", path: env.DYNO_SERVERS ?? join(bench, "servers") },
         { name: "measurements", path: env.DYNO_STATE ?? join(bench, "dyno") },
       ];
+  const { storeExclusion } = await import("../storage/paths.mjs");
   return {
     stores: stores.map((s, i) => {
       if (fake) {
@@ -494,7 +500,10 @@ export async function storageStatus({ env = process.env, fake = false } = {}) {
       if (!existsSync(s.path)) {
         return { ...s, exists: false, bytes: 0, files: 0 };
       }
-      return { ...s, exists: true, ...folderSize(s.path) };
+      // The results row leaves out the store inside it (CS-734): the store
+      // has its own lines, and counting it twice would mislead.
+      const skip = s.name === "results" ? storeExclusion(s.path) : undefined;
+      return { ...s, exists: true, ...folderSize(s.path, skip) };
     }),
   };
 }

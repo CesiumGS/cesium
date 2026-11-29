@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readPins } from "../bench/suite/commands/runs.mjs";
+import { findRunFile } from "../bench/suite/storage/runs.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -152,9 +153,13 @@ export function readPinnedRuns({ env = process.env } = {}) {
     if (id.includes("/") || id.includes("\\") || id.includes("..")) {
       continue;
     }
-    const file = join(directory, `${id}.summary.json`);
+    // The legacy folder or the store (CS-734).
+    const file = findRunFile(directory, `${id}.summary.json`);
     let summary;
     try {
+      if (!file) {
+        throw new Error("not in this store");
+      }
       summary = JSON.parse(readFileSync(file, "utf8"));
     } catch {
       runs.push({

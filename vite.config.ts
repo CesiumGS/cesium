@@ -2,7 +2,6 @@ import { execSync } from "node:child_process";
 import {
   createReadStream,
   existsSync,
-  mkdirSync,
   readFileSync,
   readdirSync,
   statSync,
@@ -31,6 +30,18 @@ import {
   skyPackGuard,
 } from "./scripts/build/vitePluginSkyPack.ts";
 import { isRunFile } from "./bench/suite/identity.mjs";
+import { findRunAsset, findRunFile } from "./bench/suite/storage/runs.mjs";
+import {
+  postTriage,
+  readTriage,
+  saveReview,
+} from "./bench/suite/storage/judgments.mjs";
+import {
+  imageRunIndex,
+  runIndex,
+  storeMiddleware,
+} from "./bench/suite/storage/serve.mjs";
+import { storeExclusion } from "./bench/suite/storage/paths.mjs";
 import { pinned1x } from "./bench/suite/pinned1x.mjs";
 import { studiesEndpoint } from "./bench/suite/studiesEndpoint.mjs";
 import { ionTokenStore } from "./bench/suite/ionTokenStore.mjs";
@@ -222,16 +233,17 @@ function serveReleases(prefix: string, root: string): Plugin {
 
 /**
  * Benchmark suite results (outside the repo: they carry machine details),
- * for the results page: `index.json` lists the runs, newest first.
+ * for the results page: `index.json` lists the runs, newest first. Runs
+ * are read from the legacy folder and the store beside it, and judgments
+ * written as the store's events on an enrolled device
+ * (bench/suite/storage/, CS-734).
  */
 function serveBenchResults(prefix: string, root: string): Plugin {
   return {
     name: "serve-bench-results",
     configureServer(server) {
       server.middlewares.use(`${prefix}/index.json`, (_req, res) => {
-        const names = existsSync(root) ? readdirSync(root) : [];
-        const runs = names.filter(isRunFile).sort().reverse();
-        const summaries = names.filter((n) => n.endsWith(".summary.json"));
+        const { runs, summaries, store } = runIndex(root);
         res.setHeader("Content-Type", "application/json");
         // The working tree's branch names its engines ("2.0@<branch>").
         let branch: string | undefined;
@@ -242,17 +254,15 @@ function serveBenchResults(prefix: string, root: string): Plugin {
         } catch {
           // Not a git checkout.
         }
-        res.end(JSON.stringify({ directory: root, runs, summaries, branch }));
+        res.end(
+          JSON.stringify({ directory: root, store, runs, summaries, branch }),
+        );
       });
       // Image checks (bench/suite/images.mjs): runs, and review decisions
       // from Dyno's Images tab (approve copies the image into baselines).
-      const imagesDir = join(root, "images");
       server.middlewares.use(`${prefix}/images/index.json`, (_req, res) => {
-        const names = existsSync(imagesDir)
-          ? readdirSync(imagesDir).filter(isRunFile)
-          : [];
         res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ runs: names.sort().reverse() }));
+        res.end(JSON.stringify(imageRunIndex(root)));
       });
       server.middlewares.use(`${prefix}/images/review`, (req, res, next) => {
         if (req.method !== "POST") {
@@ -273,7 +283,10 @@ function serveBenchResults(prefix: string, root: string): Plugin {
               if (!isRunFile(run ?? "")) {
                 throw new Error("bad run");
               }
-              const file = join(imagesDir, run!);
+              const file = findRunFile(root, run!, { images: true });
+              if (!file) {
+                throw new Error("no such run");
+              }
               const data = JSON.parse(readFileSync(file, "utf8"));
               const row = data.checks.find(
                 (r: { key: string }) => r.key === key,
@@ -293,20 +306,36 @@ function serveBenchResults(prefix: string, root: string): Plugin {
               const at = new Date().toISOString();
               if (decision === "approve") {
                 const { approve } = await import("./bench/suite/images.mjs");
+                const image = findRunAsset(
+                  root,
+                  run!.replace(/\.json$/, ""),
+                  row.image,
+                  { images: true },
+                );
+                if (!image) {
+                  throw new Error("no such image");
+                }
                 approve(
                   join(root, "baselines", data.rendererClass),
                   key!,
-                  join(imagesDir, run!.replace(/\.json$/, ""), row.image),
+                  image.path,
                   {
                     approvedBy: by,
                     commit: data.commit,
                     reason: note || "approved in Dyno",
                   },
                 );
-                row.approved = true;
               }
-              row.review = { decision, note: note ?? "", by, at };
-              writeFileSync(file, JSON.stringify(data, null, 1));
+              const review = { decision, note: note ?? "", by, at };
+              // An enrolled device records the review as an event; the
+              // run's file is never rewritten. Elsewhere, as before.
+              if (!saveReview(root, { run: run!, key: key!, review })) {
+                if (decision === "approve") {
+                  row.approved = true;
+                }
+                row.review = review;
+                writeFileSync(file, JSON.stringify(data, null, 1));
+              }
               res.statusCode = 204;
               res.end();
             } catch (e) {
@@ -316,16 +345,13 @@ function serveBenchResults(prefix: string, root: string): Plugin {
           })();
         });
       });
-      // Alert triage (status, owner, note per alert), saved from Dyno.
-      server.middlewares.use(`${prefix}/triage.json`, (req, res, next) => {
+      // Alert triage (status, owner, note per alert), saved from Dyno: the
+      // legacy file folded with every device's triage events.
+      server.middlewares.use(`${prefix}/triage.json`, (req, res) => {
         if (req.method !== "POST") {
           // Nothing triaged yet reads as no triage, not a missing file.
-          if (!existsSync(join(root, "triage.json"))) {
-            res.setHeader("Content-Type", "application/json");
-            res.end("{}");
-            return;
-          }
-          next();
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify(readTriage(root)));
           return;
         }
         let body = "";
@@ -345,19 +371,29 @@ function serveBenchResults(prefix: string, root: string): Plugin {
             ) {
               throw new Error("triage must be an object");
             }
-            mkdirSync(root, { recursive: true });
-            writeFileSync(
-              join(root, "triage.json"),
-              JSON.stringify(triage, null, 1),
-            );
-            res.statusCode = 204;
-            res.end();
+            // A patch of the alerts the view changed: one event per entry
+            // on an enrolled device, merged into the legacy file elsewhere.
+            // An alert the post leaves out is never cleared, and an entry
+            // older than the stored one is skipped and named in the reply,
+            // so the view says what wasn't saved (storage/judgments.mjs).
+            const reply = postTriage(root, triage);
+            res.statusCode = reply.status;
+            if (reply.body) {
+              res.setHeader("Content-Type", "application/json");
+              res.end(JSON.stringify(reply.body));
+            } else {
+              res.end();
+            }
           } catch (e) {
             res.statusCode = 400;
             res.end(String(e));
           }
         });
       });
+      // The store's runs, their assets from blobs, image runs with their
+      // reviews, and annotations; legacy files fall through to the static
+      // handler.
+      server.middlewares.use(storeMiddleware(prefix, root));
     },
   };
 }
@@ -512,7 +548,11 @@ export default defineConfig(({ mode }) => {
         results: benchResults,
       }),
       serveBenchResults("/bench-results", benchResults),
-      serveDirectory("/bench-results", benchResults),
+      // The store inside BENCH_RESULTS is served only by the store's own
+      // middleware, never raw (CS-734).
+      serveDirectory("/bench-results", benchResults, {
+        exclude: storeExclusion(benchResults),
+      }),
       serveReleases("/cesium-release", cesiumReleases),
       ...(framesData
         ? [

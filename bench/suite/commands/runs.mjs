@@ -7,16 +7,20 @@
 // values only with --values. A run's id is its summary's file name without
 // the suffix (identity.mjs).
 //
-// Pins live in `pins.json` in the results store, not in the summary: a
-// summary is derived (`dyno suite resummarize` rewrites it), a pin is the
-// person's choice. `pinnedRuns` returns the set the store's clean-up reads
-// (studies.mjs, planPrune), so retention keeps a pinned run.
+// Pins are not in the summary: a summary is derived (`dyno suite
+// resummarize` rewrites it), a pin is the person's choice. On an enrolled
+// device a pin or unpin is an event in the store (storage/judgments.mjs,
+// CS-734), folded over the legacy `pins.json`, which is read and no longer
+// written; a machine that isn't enrolled keeps `pins.json` as before.
+// `pinnedRuns` returns the set the store's clean-up reads (studies.mjs,
+// planPrune), so retention keeps a pinned run.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseRunId } from "../identity.mjs";
 import { kindOf, resultsDirectory } from "../studyVerdict.mjs";
 import { DynoError } from "./dispatch.mjs";
 import { identity, showResult, summariesIn } from "./result.mjs";
+import { foldPins, savePin } from "../storage/judgments.mjs";
 
 const PINS_FILE = "pins.json";
 
@@ -29,7 +33,7 @@ const PINS_FILE = "pins.json";
  * pins" would let the next `pin` overwrite every pin, and let the clean-up
  * prune pinned runs.
  */
-export function readPins(results) {
+function readLegacyPins(results) {
   const path = join(results, PINS_FILE);
   const out = new Map();
   if (!existsSync(path)) {
@@ -57,6 +61,9 @@ export function readPins(results) {
   }
   return out;
 }
+
+/** The pins as they stand: the legacy file's, then every device's pin events. */
+export const readPins = (results) => foldPins(results, readLegacyPins(results));
 
 /**
  * The pins for a listing. A corrupt file doesn't hide the run list: it warns
@@ -291,11 +298,14 @@ export function pin({ args, opts, env }) {
   } else if (!was) {
     pins.set(id, new Date().toISOString());
   }
-  if (opts.unpin ? was : !was) {
+  const changes = opts.unpin ? was : !was;
+  // On an enrolled device the change is an event in the store, and nothing
+  // is rewritten; elsewhere it goes into pins.json, as before.
+  if (changes && !savePin(results, id, pins.get(id), env)) {
     // Read again just before the write, so a pin made since the first read
     // isn't lost. Two `pin` calls at the same moment can still race (a lock
     // isn't worth it for a one-person tool).
-    const latest = readPins(results);
+    const latest = readLegacyPins(results);
     if (opts.unpin) {
       latest.delete(id);
     } else {

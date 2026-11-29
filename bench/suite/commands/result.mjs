@@ -2,12 +2,13 @@
 // show <run-id>`. A run's measured values (per-repetition numbers, medians
 // and intervals) appear only with --values: they carry machine details, and
 // what a pull request or an issue may quote is the verdict, never the values.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { DynoError } from "./dispatch.mjs";
 import { listMeasurements, storeDirectory } from "./measure.mjs";
+import { findRunFile, unionFiles } from "../storage/runs.mjs";
 
 const resultsDirectory = (env) =>
   env.BENCH_RESULTS ?? join(homedir(), ".cesium-bench", "results");
@@ -63,19 +64,18 @@ function verdictOf(card) {
  * that isn't valid JSON, { id, file, problem }.
  */
 export function summariesIn(directory) {
-  if (!existsSync(directory)) {
-    return [];
-  }
-  return readdirSync(directory)
-    .filter((f) => f.endsWith(".summary.json"))
-    .sort()
-    .map((file) => {
+  // The legacy folder's and the store's (storage/runs.mjs).
+  return [
+    ...unionFiles(directory, { filter: (f) => f.endsWith(".summary.json") }),
+  ]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([file, path]) => {
       const id = file.replace(/\.summary\.json$/, "");
       try {
         return {
           id,
           file,
-          summary: JSON.parse(readFileSync(join(directory, file), "utf8")),
+          summary: JSON.parse(readFileSync(path, "utf8")),
         };
       } catch {
         return { id, file, problem: "its summary is not valid JSON" };
@@ -100,9 +100,6 @@ export function listResults({ env = process.env, fake = false, limit = 20 }) {
     return { directory: "fake", runs };
   }
   const directory = resultsDirectory(env);
-  if (!existsSync(directory)) {
-    return { directory, runs: [] };
-  }
   const runs = summariesIn(directory)
     .reverse()
     .slice(0, limit)
@@ -154,9 +151,9 @@ export function showResult({
     };
   }
   const directory = resultsDirectory(env);
-  const file = join(directory, `${id}.summary.json`);
-  if (!existsSync(file)) {
-    throw new DynoError("problem", `no run ${id} in ${directory}`);
+  const file = findRunFile(directory, `${id}.summary.json`);
+  if (!file) {
+    throw new DynoError("problem", `no run ${id} in ${directory} or its store`);
   }
   const summary = JSON.parse(readFileSync(file, "utf8"));
   const verdict = verdictOf(summary.scorecard);
@@ -180,6 +177,6 @@ export function showResult({
         : { metrics: Object.keys(s.metrics ?? {}) }),
     })),
     values_included: values,
-    report: join(directory, `${id}.html`),
+    report: file.replace(/\.summary\.json$/, ".html"),
   };
 }

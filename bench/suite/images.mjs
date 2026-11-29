@@ -2,7 +2,9 @@
 // (a scene at points of its camera path, settled, with the benchmark's
 // render settings and fixed sun), compares each with its approved
 // baseline for this renderer class using FLIP, and writes a run (JSON,
-// JUnit XML, Markdown) beside the results for Dyno's Images tab and CI.
+// JUnit XML, Markdown) beside the results for Dyno's Images tab and CI: on
+// an enrolled device to `store/runs/<device id>/images/`, its images as
+// blobs (CS-734), else to `<results>/images/` as before.
 // Baselines live outside the repo (renders of most catalog content may
 // not be redistributed): <results>/baselines/<renderer class>/.
 import { execSync } from "node:child_process";
@@ -23,6 +25,8 @@ import { resolveEngine } from "./engineBuilds.mjs";
 import { busyMachineFields } from "./busyMachine.mjs";
 import { prepareDevice, runRecords } from "./devices.mjs";
 import { closingLines, runFields } from "./identity.mjs";
+import { ensureKeyring } from "./storage/keyring.mjs";
+import { noteWritten, runTarget, settleAssets } from "./storage/runs.mjs";
 import {
   headlessDevServer,
   needsTokenMessage,
@@ -224,7 +228,15 @@ export async function runImages({
   const started = new Date();
   const fields = runFields(identity, started);
   const stamp = fields.id;
-  const out = join(directory, "images", stamp);
+  // An enrolled device's run goes to its folder in the store and its images
+  // to blobs; otherwise to the legacy images folder (storage/runs.mjs).
+  const target = runTarget({
+    results: directory,
+    device: records.device,
+    id: stamp,
+    images: true,
+  });
+  const out = target.assets;
   mkdirSync(out, { recursive: true });
 
   const capture = async (config, check) => {
@@ -361,7 +373,14 @@ export async function runImages({
     baselines: `/bench-results/baselines/${rendererClass}/`,
     checks: rows,
   };
-  const file = join(directory, "images", `${stamp}.json`);
+  const blobs = settleAssets(target, () => ensureKeyring());
+  if (blobs) {
+    run.blobs = blobs;
+  }
+  mkdirSync(target.directory, { recursive: true });
+  const file = join(target.directory, `${stamp}.json`);
+  // The outbox first: a crash can't leave a written run that never syncs.
+  noteWritten(target, [file], blobs);
   writeFileSync(file, redact(JSON.stringify(run, null, 1)));
 
   // CI: JUnit (one test case per check) and a Markdown summary.

@@ -89,7 +89,6 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   writeFileSync,
 } from "node:fs";
@@ -132,10 +131,20 @@ import {
 } from "../settings.mjs";
 import { renderReport, summarizeRun } from "../report.mjs";
 import { busyMachineFields } from "../busyMachine.mjs";
+import { ensureKeyring } from "../storage/keyring.mjs";
+import {
+  noteWritten,
+  runTarget,
+  settleAssets,
+  unionFiles,
+} from "../storage/runs.mjs";
+import {
+  readTriage,
+  saveAnnotation,
+} from "../storage/judgments.mjs";
 import {
   closingLines,
   identityLine,
-  isRunFile,
   parseRunId,
   resolveIdentity,
   runFields,
@@ -504,23 +513,21 @@ const COMMANDS = {
   },
   alerts() {
     const directory = resultsDirectory();
-    const summaries = readdirSync(directory)
-      .filter(
-        (f) =>
+    // The union of legacy runs and the store's (storage/runs.mjs).
+    const summaries = [
+      ...unionFiles(directory, {
+        filter: (f) =>
           f.endsWith(".summary.json") &&
-          parseRunId(f.replace(/\.summary\.json$/, "")),
-      )
-      .map((f) => ({
-        ...JSON.parse(readFileSync(join(directory, f), "utf8")),
+          parseRunId(f.replace(/\.summary\.json$/, "")) !== undefined,
+      }),
+    ]
+      .map(([f, path]) => ({
+        ...JSON.parse(readFileSync(path, "utf8")),
         name: f.replace(".summary.json", ".json"),
       }))
       .sort((a, b) => a.date.localeCompare(b.date));
-    let triage = {};
-    try {
-      triage = JSON.parse(readFileSync(join(directory, "triage.json"), "utf8"));
-    } catch {
-      // Nothing triaged yet.
-    }
+    // The legacy triage file and every device's triage events, folded.
+    const triage = readTriage(directory);
     const alerts = detectAlerts(summaries, ALERT_METRICS);
     let untriaged = 0;
     const listed = [];
@@ -607,9 +614,6 @@ const COMMANDS = {
     }
     const directory = resultsDirectory();
     const file = join(directory, "annotations.json");
-    const stored = existsSync(file)
-      ? JSON.parse(readFileSync(file, "utf8"))
-      : { annotations: [] };
     const note = {
       date: new Date(opts.date ? String(opts.date) : Date.now()).toISOString(),
       kind,
@@ -617,6 +621,16 @@ const COMMANDS = {
       ...(opts.short ? { short: String(opts.short) } : {}),
       ...(opts.metrics ? { metrics: String(opts.metrics).split(",") } : {}),
     };
+    // An enrolled device writes an event (storage/judgments.mjs); a machine
+    // that isn't enrolled adds to the legacy file, as before.
+    const event = saveAnnotation(directory, note);
+    if (event) {
+      console.log(`${note.date} ${kind}: ${text} (an annotation event)`);
+      return { annotation: note, event: event.file };
+    }
+    const stored = existsSync(file)
+      ? JSON.parse(readFileSync(file, "utf8"))
+      : { annotations: [] };
     stored.annotations.push(note);
     mkdirSync(directory, { recursive: true });
     writeFileSync(file, `${JSON.stringify(stored, null, 2)}\n`);
@@ -625,15 +639,17 @@ const COMMANDS = {
   },
   resummarize() {
     const directory = resultsDirectory();
-    const files = readdirSync(directory).filter(isRunFile);
-    for (const f of files) {
-      const results = JSON.parse(readFileSync(join(directory, f), "utf8"));
+    // Summaries are derived, so every run's is rewritten: the legacy
+    // folder's and the store's (storage/runs.mjs).
+    const files = [...unionFiles(directory)];
+    for (const [, path] of files) {
+      const results = JSON.parse(readFileSync(path, "utf8"));
       writeFileSync(
-        join(directory, f.replace(/\.json$/, ".summary.json")),
+        path.replace(/\.json$/, ".summary.json"),
         JSON.stringify(summarizeRun(results)),
       );
     }
-    console.log(`${files.length} summaries rewritten in ${directory}`);
+    console.log(`${files.length} summaries rewritten in ${directory} and its store`);
     return { rewritten: files.length, directory };
   },
   compare() {
@@ -779,12 +795,20 @@ async function coldStart() {
     over: check.over,
     lines: check.lines,
   };
-  const directory = resultsDirectory();
-  mkdirSync(directory, { recursive: true });
-  const file = join(directory, `${results.id}.json`);
+  // An enrolled device's run goes to its folder in the store; otherwise to
+  // the legacy folder, as before (storage/runs.mjs).
+  const target = runTarget({
+    results: resultsDirectory(),
+    device: results.device,
+    id: results.id,
+  });
+  mkdirSync(target.directory, { recursive: true });
+  const file = join(target.directory, `${results.id}.json`);
   // Scrubbed once more as the file is written: what was set after the
   // records were made (the page, the adapter) is covered too.
   results.environment = scrubDeep(results.environment, ownNames());
+  // The outbox first: a crash can't leave a written run that never syncs.
+  noteWritten(target, recordFiles(file));
   writeRunFiles(file, results, coldIon.redact);
   console.log(file);
   lock.release();
@@ -1932,6 +1956,13 @@ async function run() {
 
   const directory = resultsDirectory();
   const stamp = results.id;
+  // An enrolled device's run goes to its folder in the store, its assets to
+  // blobs; otherwise to the legacy folder, as before (storage/runs.mjs).
+  const target = runTarget({
+    results: directory,
+    device: results.device,
+    id: stamp,
+  });
   if (filmstrip.length) {
     process.stdout.write(
       `filmstrips and image parity (${filmstrip.length} frames)… `,
@@ -1941,7 +1972,7 @@ async function run() {
       await browsers.of("vsync"),
       base,
       filmstrip,
-      join(directory, stamp),
+      target.assets,
       baseline,
     );
     console.log("done");
@@ -1957,7 +1988,7 @@ async function run() {
       sweepShots,
       results.sweep,
       Object.fromEntries(scenes.map((s) => [s.id, s])),
-      join(directory, stamp),
+      target.assets,
     );
     console.log(floorLog(results.reference));
   }
@@ -1970,7 +2001,7 @@ async function run() {
       await browsers.of("vsync"),
       base,
       motionFrames,
-      join(directory, stamp),
+      target.assets,
     );
     console.log("done");
   }
@@ -1980,11 +2011,17 @@ async function run() {
     await snap.close();
   }
 
-  mkdirSync(directory, { recursive: true });
-  const file = join(directory, `${stamp}.json`);
+  mkdirSync(target.directory, { recursive: true });
+  const blobs = settleAssets(target, () => ensureKeyring());
+  if (blobs) {
+    results.blobs = blobs;
+  }
+  const file = join(target.directory, `${stamp}.json`);
   // Scrubbed once more as the file is written: what was set after the
   // records were made (the page, the adapter) is covered too.
   results.environment = scrubDeep(results.environment, ownNames());
+  // The outbox first: a crash can't leave a written run that never syncs.
+  noteWritten(target, recordFiles(file), blobs);
   writeRunFiles(file, results);
   // The verdict and the benchstat table for the declared plan.
   const card = scorecard(results);
@@ -2277,6 +2314,11 @@ export async function runOne(
  * (the record's .json). Each passes the redactor first (headlessToken.mjs):
  * nothing the run writes holds the token or anything shaped like one.
  */
+/** A run's files that sync (its record and summary; the report is regenerated). */
+function recordFiles(file) {
+  return [file, file.replace(/\.json$/, ".summary.json")];
+}
+
 export function writeRunFiles(file, results, redact = ion.redact) {
   writeFileSync(file, redact(JSON.stringify(results)));
   writeFileSync(

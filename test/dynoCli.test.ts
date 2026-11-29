@@ -51,6 +51,8 @@ beforeEach(() => {
   env = {
     ...process.env,
     DYNO_STATE: state,
+    // Never this machine's enrolled device (CS-734).
+    BENCH_DEVICE_DIR: join(state, "device"),
     DYNO_SERVERS: servers,
     DYNO_FAKE: undefined,
     DYNO_FAKE_STALE: undefined,

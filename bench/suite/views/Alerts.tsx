@@ -68,6 +68,9 @@ interface Triage {
   updated?: string;
 }
 type TriageFile = Record<string, Triage>;
+/** How a triage save went: "stale" when newer triage was kept for some alerts. */
+type SaveResult =
+  { outcome: "saved" | "failed" } | { outcome: "stale"; skipped: number };
 type Kind = NonNullable<AlertsSearch["kind"]>;
 type BadgeColor = "success" | "warning" | "error" | "info" | "secondary";
 
@@ -322,11 +325,17 @@ export function Alerts() {
       );
   }, [alerts, kind, shown, listing.triage]);
 
-  /** Applies one triage entry to alerts and saves the whole file. */
+  /**
+   * Applies one triage entry to alerts and saves only those alerts: a view
+   * loaded before another tab, the CLI or another device triaged something
+   * else must not write its older copy back (CS-734).
+   */
   const save = useCallback(async (ids: string[], entry: Triage) => {
     const next = { ...latest.current };
+    const changes: TriageFile = {};
     for (const id of ids) {
       next[id] = entry;
+      changes[id] = entry;
     }
     latest.current = next;
     setTriage(next);
@@ -334,11 +343,33 @@ export function Alerts() {
       const res = await fetch(TRIAGE_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(next),
+        body: JSON.stringify({ changes }),
       });
-      return res.ok;
+      if (!res.ok) {
+        return { outcome: "failed" } as const;
+      }
+      // 200 names the alerts the server kept newer triage for: show the
+      // triage as it now stands, and say what wasn't saved.
+      const skipped =
+        res.status === 200
+          ? (((await res.json()) as { skipped?: string[] }).skipped ?? [])
+          : [];
+      if (!skipped.length) {
+        return { outcome: "saved" } as const;
+      }
+      try {
+        const fresh = await fetch(TRIAGE_URL);
+        if (fresh.ok) {
+          const loaded = (await fresh.json()) as TriageFile;
+          latest.current = loaded;
+          setTriage(loaded);
+        }
+      } catch {
+        // The next load shows it.
+      }
+      return { outcome: "stale", skipped: skipped.length } as const;
     } catch {
-      return false;
+      return { outcome: "failed" } as const;
     }
   }, []);
 
@@ -483,7 +514,7 @@ function AlertCard({
   status: string;
   triage: Triage | undefined;
   summaries: Summary[];
-  save: (ids: string[], entry: Triage) => Promise<boolean>;
+  save: (ids: string[], entry: Triage) => Promise<SaveResult>;
 }) {
   const a = g.lead;
   const many = g.alerts.length > 1;
@@ -520,7 +551,7 @@ function AlertCard({
     owner: triage?.owner ?? "",
     note: triage?.note ?? "",
   }));
-  const [saved, setSaved] = useState<"" | "saved" | "failed">("");
+  const [saved, setSaved] = useState<"" | "saved" | "failed" | "stale">("");
   const [saving, setSaving] = useState(false);
   const submit = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -531,17 +562,21 @@ function AlertCard({
       updated: new Date().toISOString(),
     };
     setSaving(true);
-    const ok = await save(
+    const result = await save(
       g.alerts.map((x) => x.id),
       entry,
     );
     setSaving(false);
-    setSaved(ok ? "saved" : "failed");
+    setSaved(result.outcome);
     toast(
-      ok
+      result.outcome === "saved"
         ? `Marked ${stateLabel(entry.status).toLowerCase()}${many ? ` on ${g.alerts.length} scenes` : ""}`
-        : "Could not save the triage. Is the dev server running?",
-      ok ? "good" : "bad",
+        : result.outcome === "stale"
+          ? result.skipped === 1
+            ? "Not saved for 1 scene: its triage changed since this page loaded, in another tab or on another device. The card now shows it."
+            : `Not saved for ${result.skipped} scenes: their triage changed since this page loaded, in another tab or on another device. The card now shows it.`
+          : "Could not save the triage. Is the dev server running?",
+      result.outcome === "saved" ? "good" : "bad",
     );
   };
 
@@ -692,14 +727,20 @@ function AlertCard({
               </Button>
               <Typography
                 variant="body-sm"
-                color={saved === "failed" ? "error" : "textSecondary"}
+                color={
+                  saved === "failed" || saved === "stale"
+                    ? "error"
+                    : "textSecondary"
+                }
                 aria-live="polite"
               >
                 {saved === "saved"
                   ? "Saved"
                   : saved === "failed"
                     ? "Not saved"
-                    : ""}
+                    : saved === "stale"
+                      ? "Not saved: changed since this page loaded"
+                      : ""}
               </Typography>
             </div>
           </form>

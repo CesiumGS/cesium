@@ -639,7 +639,12 @@ describe("the CLI checks a sweep before it runs", () => {
     results = mkdtempSync(join(tmpdir(), "dyno-settings-"));
   });
   afterAll(() => rmSync(results, { recursive: true, force: true }));
-  const env = () => ({ BENCH_RESULTS: results, DYNO_STATE: results });
+  const env = () => ({
+    BENCH_RESULTS: results,
+    DYNO_STATE: results,
+    // Never this machine's enrolled device (CS-734).
+    BENCH_DEVICE_DIR: join(results, ".device"),
+  });
 
   it("refuses --sweep lodExponent=0,1 with the list of settings", () => {
     const out = dyno(

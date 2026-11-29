@@ -136,6 +136,8 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
       VITE_GOOGLE_MAPS_KEY: googleMarker,
       VITE_ITWIN_SHARE_KEY: itwinMarker,
       DYNO_STATE: dirs.state,
+      // Never this machine's enrolled device (CS-734).
+      BENCH_DEVICE_DIR: join(scratch, "device"),
       DYNO_TOKEN_KEYCHAIN: "off",
       BENCH_LOCK: lock,
       BENCH_RESULTS: dirs.results,

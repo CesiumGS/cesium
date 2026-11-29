@@ -155,11 +155,14 @@ const PIECES: BoardStep[] = [
     title: "Results, outside the repository",
     body: (
       <>
-        One JSON file and a summary per run, in <C>~/.cesium-bench/results</C>,
-        with triage state and notes beside them. Each run records its device (a
-        random ID and an alias you choose, never the host name or user name),
-        its configuration and the machine's state, such as the power source.
-        They carry machine details, so they stay on your machine.
+        One record and a summary per run. On an enrolled device they go to{" "}
+        <C>~/.cesium-bench/store/runs/</C>, under the device's ID, with
+        screenshots stored once by a keyed hash. Triage, notes, pins and image
+        approvals are events per device. Older runs stay in{" "}
+        <C>~/.cesium-bench/results</C>, read as they are. Each run records its
+        device (a random ID and an alias you choose, never the host name or user
+        name), its configuration and the machine's state, such as the power
+        source. They carry machine details, so they stay on your machine.
       </>
     ),
   },
@@ -1364,10 +1367,39 @@ export function Dyno() {
         <CodeBlock language="shell" code={COMMANDS} />
         <ul>
           <li>
-            <C>dyno suite</C> and <C>dyno measure</C> write to{" "}
-            <C>~/.cesium-bench/results</C>, or <C>BENCH_RESULTS</C>, as a JSON
-            file and a summary per run. Dyno serves that folder, and triage
-            state, notes and pins sit beside the runs.
+            <C>dyno suite</C> and <C>dyno measure</C> write a record and a
+            summary per run. On a device enrolled with <C>dyno device enroll</C>
+            , they go to the results store, <C>~/.cesium-bench/store</C>, or{" "}
+            <C>store/</C> inside <C>BENCH_RESULTS</C> when that is set: each run
+            under <C>runs/&lt;device ID&gt;/</C>, its screenshots and heatmaps
+            in <C>blobs/</C>, named by an HMAC-SHA256 of their bytes under a
+            naming key, so a file is stored once and its name says nothing
+            without the key. A machine that isn't enrolled writes to{" "}
+            <C>~/.cesium-bench/results</C>, or <C>BENCH_RESULTS</C>, as before.
+            Dyno reads both, and never moves or rewrites an older file. A run
+            file or screenshot reached through a symlink is served only when the
+            link stays inside the results folder.
+          </li>
+          <li>
+            Triage, notes, pins and image approvals were files rewritten in
+            place. On an enrolled device each change is now an event, written
+            once under the device's ID. What Dyno shows is the newest event for
+            each alert or run, with the older ones kept as its history, so two
+            devices' judgments merge without a conflict. A view saves only the
+            alerts it changed, so a tab opened earlier can't undo triage made
+            since in another tab or on another device; when that happens, the
+            card says the triage wasn't saved and shows the newer one.
+          </li>
+          <li>
+            Everything works on one machine: no remote is configured yet, and
+            what a remote would receive waits in the store's outbox.{" "}
+            <C>dyno storage status</C> shows the store by device, the outbox and
+            the keyring's versions. The keyring, a content key and a naming key,
+            is kept in Dyno's state folder with owner-only permissions, and no
+            command prints it. Objects will be sealed before they leave the
+            device: gzip for records, then AES-256-GCM from Node's own crypto,
+            with the object's name and key version bound in, so a changed byte,
+            a swapped name or a wrong key version is refused.
           </li>
           <li>
             <C>dyno lab</C> writes one JSON file per run to <C>bench/results</C>
@@ -1403,7 +1435,7 @@ export function Dyno() {
           </li>
         </ul>
         <Written
-          from="bench/suite/headlessToken.mjs, frozen.mjs and shareKeys.ts, and the build guard in scripts/vitePluginEnvSecrets.ts"
+          from="bench/suite/storage/, docs/design/benchmark-devices-and-sharing.md (section 2), bench/suite/headlessToken.mjs, frozen.mjs and shareKeys.ts, and the build guard in scripts/vitePluginEnvSecrets.ts"
           on="2026-11-28"
         />
       </Section>

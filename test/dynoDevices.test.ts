@@ -130,6 +130,7 @@ beforeEach(() => {
     ...process.env,
     BENCH_DEVICE_DIR: device,
     BENCH_RESULTS: results,
+    DYNO_STATE: join(dir, "state"),
     DYNO_FAKE: undefined,
     BENCH_MACHINE: undefined,
   };

@@ -13,11 +13,12 @@
 // other than nominal) are excluded, and the verdict says which. A missing
 // instrument's runs make it inconclusive. Beside it, a Bayesian readout:
 // the probability of a win, the expected loss, and scenes that differ.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { isRunFile, parseRunId } from "./identity.mjs";
+import { findRunFile, unionFiles } from "./storage/runs.mjs";
 import { declares, instrument } from "./instruments.mjs";
 import {
   effectGain,
@@ -148,23 +149,23 @@ export function loadEvidence(
     }
     found.set(id, { record, file, images });
   };
-  if (existsSync(results)) {
-    for (const name of readdirSync(results)) {
-      if (name.endsWith(".summary.json")) {
-        const summary = readJson(join(results, name));
-        if (summary) {
-          consider(summary, name.replace(/\.summary\.json$/, ".json"), false);
-        }
-      }
+  // The legacy folder's runs and the store's (storage/runs.mjs).
+  const summaries = unionFiles(results, {
+    filter: (n) => n.endsWith(".summary.json"),
+  });
+  for (const [name, path] of summaries) {
+    const summary = readJson(path);
+    if (summary) {
+      consider(summary, name.replace(/\.summary\.json$/, ".json"), false);
     }
-    const imagesDir = join(results, "images");
-    if (existsSync(imagesDir)) {
-      for (const name of readdirSync(imagesDir).filter(isRunFile)) {
-        const record = readJson(join(imagesDir, name));
-        if (record) {
-          consider(record, name, true);
-        }
-      }
+  }
+  for (const [name, path] of unionFiles(results, {
+    images: true,
+    filter: isRunFile,
+  })) {
+    const record = readJson(path);
+    if (record) {
+      consider(record, name, true);
     }
   }
   const evidence = [];
@@ -172,7 +173,8 @@ export function loadEvidence(
     const kind = kindOf(record, images);
     // The machine's state is in the run's full record (the summary leaves
     // it out); an image run's record is its full record.
-    const full = images ? record : readJson(join(results, file));
+    const fullFile = images ? undefined : findRunFile(results, file);
+    const full = images ? record : fullFile && readJson(fullFile);
     const state = full?.environment?.machineState;
     evidence.push({
       id,

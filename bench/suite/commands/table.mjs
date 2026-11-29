@@ -725,15 +725,28 @@ export const TABLE = {
       status: {
         summary: "each store's folder, size and file count",
         usage: "dyno storage status",
+        details: [
+          "Then the results store (CS-734): each device's runs and events, the blobs, the",
+          "keyring's versions (never a key) and the outbox. No remote is configured yet.",
+          "--json adds { results_store: { path, device, devices, blobs, outbox, keyring, remote } }.",
+        ],
         async run({ fake, env }) {
           const { bytesLabel, storageStatus } = await import("./status.mjs");
           const out = await storageStatus({ fake, env });
+          const { fakeStoreStatus, storeLines, storeStatus } = await import(
+            "./storage.mjs"
+          );
+          const store = fake ? fakeStoreStatus() : storeStatus({ env });
           return {
             ...out,
-            lines: out.stores.map(
-              (s) =>
-                `  ${s.name.padEnd(13)}${s.exists ? `${bytesLabel(s.bytes)} in ${plural(s.files, "file")}` : "none yet"}  ${s.path}`,
-            ),
+            results_store: store,
+            lines: [
+              ...out.stores.map(
+                (s) =>
+                  `  ${s.name.padEnd(13)}${s.exists ? `${bytesLabel(s.bytes)} in ${plural(s.files, "file")}` : "none yet"}  ${s.path}`,
+              ),
+              ...storeLines(store, bytesLabel),
+            ],
           };
         },
       },

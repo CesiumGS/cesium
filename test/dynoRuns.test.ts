@@ -54,7 +54,15 @@ const put = (id: string, body: Json) =>
 
 beforeEach(() => {
   results = mkdtempSync(join(tmpdir(), "dyno-runs-"));
-  env = { ...process.env, BENCH_RESULTS: results, DYNO_FAKE: undefined };
+  // Its own device and state folders: no test writes under this machine's
+  // real device ID (CS-734's events) or its real state folder.
+  env = {
+    ...process.env,
+    BENCH_RESULTS: results,
+    BENCH_DEVICE_DIR: join(results, ".device"),
+    DYNO_STATE: join(results, ".state"),
+    DYNO_FAKE: undefined,
+  };
   put(
     A,
     summary(

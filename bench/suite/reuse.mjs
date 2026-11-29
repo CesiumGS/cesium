@@ -20,10 +20,11 @@
 // spread (drift: thermals, a background update, the network) the stored
 // repetitions join it, else every repetition runs fresh.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { powerSource } from "./devices.mjs";
 import { parseRunId } from "./identity.mjs";
+import { unionFiles } from "./storage/runs.mjs";
 
 const hash = (value) =>
   createHash("sha256")
@@ -108,14 +109,12 @@ export function sceneKey(spec) {
  * per scene, then reuse resumes.
  */
 export function storedRuns(directory, { reuseKey: key, power, method, days }) {
-  if (!existsSync(directory)) {
-    return [];
-  }
   const since = Date.now() - days * 86400e3;
   const out = [];
-  for (const name of readdirSync(directory)) {
+  // The legacy folder's runs and the store's (storage/runs.mjs).
+  for (const [name, path] of unionFiles(directory)) {
     // A run's file: <stamp>.json, or <stamp>-<machine>.json since CS-390.
-    const parsed = name.endsWith(".json") ? parseRunId(name) : undefined;
+    const parsed = parseRunId(name);
     if (!parsed) {
       continue;
     }
@@ -125,7 +124,7 @@ export function storedRuns(directory, { reuseKey: key, power, method, days }) {
     }
     let results;
     try {
-      results = JSON.parse(readFileSync(join(directory, name), "utf8"));
+      results = JSON.parse(readFileSync(path, "utf8"));
     } catch {
       continue;
     }

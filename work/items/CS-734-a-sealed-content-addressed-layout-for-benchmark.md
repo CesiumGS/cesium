@@ -2,10 +2,11 @@
 id: CS-734
 title: A sealed, content-addressed layout for benchmark results, local first
 kind: work
-state: planned
+state: done
 created: 2026-11-19
 project: CS-389
 needs: [CS-733, CS-721]
+claimed_by: orch-11-CS-734
 touches: [packages/next/bench/suite/storage/**, packages/next/bench/suite/commands/storage.mjs, packages/next/bench/suite/cli.mjs, packages/next/bench/suite/data.ts, packages/next/bench/suite/images.mjs, packages/next/bench/suite/report.mjs, packages/next/test/bench*.test.ts]
 ---
 

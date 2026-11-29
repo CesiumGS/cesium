@@ -68,3 +68,14 @@ export function fakeMachineConditions(options?: {
   env?: Env;
   measuring?: boolean;
 }): MachineConditions;
+export interface StoreRow {
+  name: string;
+  path: string;
+  exists: boolean;
+  bytes: number;
+  files: number;
+}
+export function storageStatus(options?: {
+  env?: Env;
+  fake?: boolean;
+}): Promise<{ stores: StoreRow[] }>;
