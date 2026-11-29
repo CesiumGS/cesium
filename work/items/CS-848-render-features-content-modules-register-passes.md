@@ -2,11 +2,10 @@
 id: CS-848
 title: "Render features: content modules register passes in named slots, declared for picks, rays and shadows"
 kind: work
-state: in-progress
+state: planned
 created: 2026-11-21
 project: CS-191
 needs: [CS-847, CS-841, CS-1049]
-claimed_by: orch-11-CS-848
 tier_override: 1
 touches: [packages/next/src/render/view/viewFrame.ts, packages/next/src/render/features/**, packages/next/test/seams.test.ts, packages/next/src/index.ts, packages/next/api/surface.txt]
 ---
