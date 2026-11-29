@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -73,6 +79,7 @@ import {
   showItem,
   stateHistory,
   unmergedOf,
+  unmergedScan,
 } from "../scripts/workBoard.mjs";
 import { trackerFixture } from "./trackerFixture.ts";
 
@@ -2134,6 +2141,86 @@ describe("the live run in Your move's In progress (CS-547)", () => {
 
     it("refuses a main branch that doesn't exist, rather than finding nothing", () => {
       expect(() => unmergedOf(repo, "no-such-branch")).toThrow();
+    });
+  });
+
+  describe("the merge queue leaves out items the tracker has dropped (CS-1505), on the fixed tracker", () => {
+    let repo: string;
+    const g = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: repo,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    const main = "cesium-2.0-webgpu-poc";
+    // The fixture's CS-5 is planned and its CS-11 is dropped; a branch
+    // closes each, as an executor's does.
+    const close = (id: string) => {
+      const path = `work/items/${id}-fixture.md`;
+      g("checkout", "-q", "-b", `hitld/${id}-fixture-close`, main);
+      writeFileSync(
+        join(repo, path),
+        readFileSync(join(repo, path), "utf8").replace(
+          /^state: .*$/m,
+          "state: done",
+        ),
+      );
+      g("commit", "-q", "-am", `${id} done`);
+      g("checkout", "-q", main);
+    };
+    const verified = (item: string, at: string) => ({
+      event: "verified",
+      item,
+      result: "pass",
+      at,
+    });
+    beforeAll(() => {
+      repo = trackerFixture(root);
+      close("CS-5");
+      close("CS-11");
+    }, 60_000);
+    afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+    it("keeps a planned item verified in the ledger and leaves out a dropped one, saying which", () => {
+      const queue = queueOf([verified("CS-5", "a"), verified("CS-11", "b")]);
+      // The ledger's fold holds both: it is hitld's record, and unchanged.
+      expect([...queue.keys()]).toEqual(["CS-5", "CS-11"]);
+      const { list, dropped } = unmergedScan(repo, main, queue);
+      expect(list.map((u) => [u.id, u.queue])).toEqual([["CS-5", "queued"]]);
+      expect(dropped).toEqual(["CS-11"]);
+      expect(unmergedOf(repo, main, queue).map((u) => u.id)).toEqual(["CS-5"]);
+    });
+
+    it("lets a merged item leave the queue as before", () => {
+      const queue = queueOf([
+        verified("CS-5", "a"),
+        { event: "merged", item: "CS-5", at: "b" },
+      ]);
+      expect(unmergedScan(repo, main, queue).list.map((u) => u.queue)).toEqual([
+        "none",
+      ]);
+    });
+
+    it("tells the owner in the box which it left out, within the scope", () => {
+      const unmerged = {
+        ok: true as const,
+        source: "git",
+        read_at: "2026-11-19T04:10:00Z",
+        ...unmergedScan(repo, main, queueOf([verified("CS-11", "b")])),
+      };
+      expect(unmerged.dropped).toEqual(["CS-11"]);
+      const box = liveBoxOf({
+        ...snapshot,
+        live: { ...live(), unmerged },
+      });
+      expect(box.notes.join("\n")).toMatch(
+        /Left out of the merge queue: CS-11, dropped by the owner/,
+      );
+      const scoped = liveBoxOf(
+        { ...snapshot, live: { ...live(), unmerged } },
+        new Set(["CS-14"]),
+      );
+      expect(scoped.notes.join("\n")).not.toMatch(/merge queue/);
     });
   });
 

@@ -2,9 +2,10 @@
 id: CS-1505
 title: The work board's merge-queue count leaves out items whose tracker state is dropped
 kind: work
-state: planned
+state: done
 created: 2026-11-28
 project: CS-199
+claimed_by: orch-11-CS-1505
 ---
 
 > **Planned** from the owner's merge-queue drain on 2026-11-29 ("Yes, queue work only"), relayed by orch-11.

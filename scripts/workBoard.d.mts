@@ -222,7 +222,11 @@ export interface WorkLive {
     /** On branches main has moved past: not work in progress. */
     stale: WorkClaim[];
   }>;
-  unmerged: WorkSource<{ list: WorkUnmerged[] }>;
+  unmerged: WorkSource<{
+    list: WorkUnmerged[];
+    /** Left out of the list: the owner dropped them after their branches closed them. */
+    dropped?: string[];
+  }>;
 }
 
 export interface WorkEvent {
@@ -312,6 +316,12 @@ export function unmergedOf(
   main: string,
   queue?: Map<string, { state: "queued" | "rejected"; at: string }>,
 ): WorkUnmerged[];
+/** unmergedOf, and the items it left out because their tracker state is dropped. */
+export function unmergedScan(
+  root: string,
+  main: string,
+  queue?: Map<string, { state: "queued" | "rejected"; at: string }>,
+): { list: WorkUnmerged[]; dropped: string[] };
 export const LIVE_UNREAD: Record<
   "run" | "ledger" | "empty" | "claims" | "git" | "reading",
   string

@@ -576,6 +576,14 @@ export function liveBoxOf(s: WorkSnapshot, ids?: ReadonlySet<string>): LiveBox {
       `Left out: ${idsText(stale)}, in progress only on ${branches === 1 ? "a branch" : `${branches} branches`} ${live.main_branch} has already moved past.`,
     );
   }
+  if (live.unmerged.ok && live.unmerged.dropped?.length) {
+    const dropped = live.unmerged.dropped.filter(inScope);
+    if (dropped.length) {
+      notes.push(
+        `Left out of the merge queue: ${idsText(dropped)}, dropped by the owner after ${dropped.length === 1 ? "its branch was" : "their branches were"} verified. hitld's ledger still shows ${dropped.length === 1 ? "it" : "them"} as queued.`,
+      );
+    }
+  }
   if (live.ledger.ok && live.ledger.problems) {
     notes.push(
       `hitld couldn't read ${live.ledger.problems} ${live.ledger.problems === 1 ? "line" : "lines"} of its ledger; a dispatch recorded there may be missing.`,

@@ -844,6 +844,17 @@ const isCheckBranch = (b) => /-merge-check$/.test(b);
  * reach main) drops out once main shows the item done.
  */
 export function unmergedOf(root, main, queue = new Map()) {
+  return unmergedScan(root, main, queue).list;
+}
+
+/**
+ * unmergedOf, and the items it left out because the main branch's tracker
+ * has them dropped (CS-1505): the owner dropped them after their branches
+ * were verified, so the ledger's fold still holds them as queued, though
+ * nothing will merge them. The ledger is not written: the fold stays what
+ * hitld recorded, and the board joins it with the tracker here.
+ */
+export function unmergedScan(root, main, queue = new Map()) {
   const mainRef = `refs/heads/${main}`;
   if (!git(root, ["rev-parse", "--verify", "-q", mainRef])) {
     throw new Error(`no branch ${main}`);
@@ -877,8 +888,13 @@ export function unmergedOf(root, main, queue = new Map()) {
     }
     byId.set(c.id, { id: c.id, closed_at: c.at, branches });
   }
-  return [...byId.values()]
-    .filter((u) => u.branches.length)
+  const found = [...byId.values()].filter((u) => u.branches.length);
+  const dropped = found
+    .filter((u) => onMain.get(u.id) === "dropped")
+    .sort(byNumber)
+    .map((u) => u.id);
+  const list = found
+    .filter((u) => onMain.get(u.id) !== "dropped")
     .map((u) => {
       const check = u.branches.find(isCheckBranch);
       const q = queue.get(u.id);
@@ -894,6 +910,7 @@ export function unmergedOf(root, main, queue = new Map()) {
       };
     })
     .sort(byNumber);
+  return { list, dropped };
 }
 
 /** What the page may be told when a live source can't be read. */
@@ -1049,14 +1066,15 @@ export async function liveLedger(root, store, prev) {
 export const liveClaims = (root) =>
   attempt("hitld work claims", LIVE_UNREAD.claims, () => readClaims(root));
 
-/** Items done on an hitld/* branch and not merged (git, unmergedOf). */
+/**
+ * Items done on an hitld/* branch and not merged (git, unmergedOf), and
+ * the dropped ones it left out (unmergedScan).
+ */
 export const liveUnmerged = (root, main, queue) =>
   attempt(
     `git: hitld/* branches against ${main}`,
     LIVE_UNREAD.git,
-    async () => ({
-      list: unmergedOf(root, main, queue),
-    }),
+    async () => unmergedScan(root, main, queue),
   );
 
 /**
