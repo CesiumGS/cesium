@@ -2,10 +2,14 @@
 id: CS-1569
 title: "Merge CS-848 as partial: render features in named slots, contained by their world, with no user Slang on the public registration"
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 decider: owner
+answer: "A. A. Merge it as partial: It joins the next merge train; the item stays in progress for rows 1 and 5."
+answered_at: 2026-11-29T17:07:49.908Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
