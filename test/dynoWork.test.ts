@@ -74,20 +74,95 @@ import {
   stateHistory,
   unmergedOf,
 } from "../scripts/workBoard.mjs";
+import { trackerFixture } from "./trackerFixture.ts";
 
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
   encoding: "utf8",
 }).trim();
 
-/** hitld's own answer, for the adapter to agree with. */
-const hitld = (...args: string[]) =>
+/** hitld's own answer in `cwd`, for the adapter to agree with. */
+const hitld = (cwd: string, ...args: string[]) =>
   JSON.parse(
     execFileSync(process.execPath, [hitldPath(), ...args], {
-      cwd: root,
+      cwd,
       encoding: "utf8",
       maxBuffer: 1 << 28,
     }),
   ) as { api_version: number; entities: Array<{ id: string; entity: string }> };
+
+describe("the board's adapter (scripts/workBoard.mjs) against hitld, on a fixed tracker", () => {
+  let repo: string;
+  let s: WorkSnapshot;
+  beforeAll(async () => {
+    repo = trackerFixture(root);
+    s = await queryWork(repo);
+  }, 60_000);
+  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+  it("agrees with hitld: every item, the ready list, the long outcomes", () => {
+    const byNumber = (a: string, b: string) =>
+      Number(a.slice(3)) - Number(b.slice(3));
+    const all = hitld(repo, "work", "query", "--json");
+    const ids = (kind: string) =>
+      all.entities
+        .filter((e) => e.entity === kind)
+        .map((e) => e.id)
+        .sort(byNumber);
+    const items = ["CS-4", "CS-5", "CS-6", "CS-7", "CS-8", "CS-9", "CS-10"];
+    items.push("CS-11", "CS-12", "CS-13", "CS-14", "CS-15");
+    expect(ids("item")).toEqual(items);
+    expect(s.items.map((i) => i.id)).toEqual(ids("item"));
+    // The ready list: the decision and the external item count; the item
+    // claimed on a branch, the stale claim, the item in progress on main,
+    // and the needs on a dropped item and on a milestone don't.
+    const ready = hitld(repo, "work", "query", "--ready", "--json").entities;
+    expect(ready.map((e) => e.id).sort(byNumber)).toEqual([
+      "CS-5",
+      "CS-9",
+      "CS-10",
+    ]);
+    expect(s.items.filter((i) => i.ready).map((i) => i.id)).toEqual(
+      ready.map((e) => e.id).sort(byNumber),
+    );
+    // Blocked: planned with a need open, a dropped one and a milestone's
+    // included, as hitld's --blocked has them.
+    const blocked = hitld(repo, "work", "query", "--blocked", "--json");
+    expect(blocked.entities.map((e) => e.id).sort(byNumber)).toEqual([
+      "CS-6",
+      "CS-12",
+      "CS-15",
+    ]);
+    expect(
+      s.items
+        .filter((i) => i.blocked && i.state === "planned")
+        .map((i) => i.id),
+    ).toEqual(blocked.entities.map((e) => e.id).sort(byNumber));
+    // A long outcome's progress is its projects' together.
+    expect(s.long_outcomes.map((lo) => lo.id)).toEqual(["CS-1"]);
+    for (const lo of s.long_outcomes) {
+      const ps = s.projects.filter((p) => p.long_outcome === lo.id);
+      expect(ps.map((p) => p.id)).toEqual(["CS-3"]);
+      expect(lo.progress.total).toBe(
+        ps.reduce((n, p) => n + p.progress.total, 0),
+      );
+      expect(lo.progress.done).toBe(
+        ps.reduce((n, p) => n + p.progress.done, 0),
+      );
+    }
+    expect(s.long_outcomes[0]!.progress).toEqual({
+      total: 12,
+      done: 1,
+      dropped: 1,
+      in_progress: 1,
+      ready: 3,
+      blocked: 3,
+      proposed: 1,
+    });
+    expect(s.milestones.map((m) => [m.id, m.project])).toEqual([
+      ["CS-2", "CS-3"],
+    ]);
+  });
+});
 
 describe("the board's adapter (scripts/workBoard.mjs) over hitld's read API", () => {
   let s: WorkSnapshot;
@@ -112,34 +187,6 @@ describe("the board's adapter (scripts/workBoard.mjs) over hitld's read API", ()
     expect(() => checkVersion({ api_version: 2 })).toThrow(HitldUnavailable);
     expect(() => checkVersion({ api_version: 2 })).toThrow(/version 2/);
     expect(checkVersion({ api_version: 3 })).toEqual({ api_version: 3 });
-  });
-
-  it("agrees with hitld: every item, the ready list, the long outcomes", () => {
-    const all = hitld("work", "query", "--json");
-    const ids = (kind: string) =>
-      all.entities
-        .filter((e) => e.entity === kind)
-        .map((e) => e.id)
-        .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
-    expect(s.items.map((i) => i.id)).toEqual(ids("item"));
-    const ready = hitld("work", "query", "--ready", "--json").entities;
-    expect(s.items.filter((i) => i.ready).map((i) => i.id)).toEqual(
-      ready
-        .map((e) => e.id)
-        .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3))),
-    );
-    // A long outcome's progress is its projects' together.
-    for (const lo of s.long_outcomes) {
-      const ps = s.projects.filter((p) => p.long_outcome === lo.id);
-      expect(lo.progress.total).toBe(
-        ps.reduce((n, p) => n + p.progress.total, 0),
-      );
-      expect(lo.progress.done).toBe(
-        ps.reduce((n, p) => n + p.progress.done, 0),
-      );
-    }
-    expect(s.long_outcomes.length).toBeGreaterThan(0);
-    expect(s.milestones.every((m) => m.project)).toBe(true);
   });
 
   it("shows one item's text, and only for an ID of the tracker's form", async () => {

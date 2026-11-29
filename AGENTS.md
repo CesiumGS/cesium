@@ -75,6 +75,15 @@ Rules for anyone working on Cesium 2.0, people and coding agents alike (until CS
 - Show a test failing to a mutation of the fix only where it pays: for engine logic and correctness fixes. Wording, docs, comments, coverage-table rows and test-only renames don't need one, and reviews don't ask for one there (owner, 2026-11-28, CS-1477).
 - If you change an entry point's exports, run `npm run surface` and commit `api/surface.txt` with your change.
 
+### Quarantine
+
+A load-sensitive test file, one that fails under load or in another order and passes alone, goes in the quarantine until it is fixed to the hermetic-tests rule in this section. `npm test` leaves the quarantine out, so it doesn't gate a merge; `TEST_QUARANTINE=only npx vitest run` runs it alone (a quarantined file named on the command line runs only that way). A test's own time limit is only a hang guard, well past its time on a loaded machine. `test/quarantine.ts` holds the same list, and `test/quarantine.test.ts` checks that the two agree.
+
+- `test/dynoWorkBudget.test.ts`: the board's read budgets, timed on the live repository (CS-704's). It goes when a Dyno measurement holds the budget (CS-1488).
+- `test/dynoWorkLive.test.ts`: the board against hitld over the live tracker, which moves while the suite runs. It stays on purpose, so the stress lane checks real data; `test/dynoWork.test.ts` checks the same on a fixed tracker.
+
+The nightly stress lane runs the whole suite, quarantine included, shuffled, under a CPU load generator: `node scripts/stressLane.mjs`, under the `cpu-heavy` lock. It waits first while `dyno status` says `busy` or `waiting-for-quiet`. Its records go to `~/.cesium-bench/stress`, outside the repository. It leaves out the data tests (`test/data`, which need `FRAMES_DATA`); the merge batch runs those, and CS-1395 owns their load failures. A new failure in the lane gets an item and goes in the quarantine. A quarantined file leaves when its fix passes the stress lane.
+
 ## GPU safety
 
 The GPU is shared with every other app on the machine. A hung shader resets it for all of them.

@@ -290,6 +290,11 @@ describe("WorkerPool's watchdog", () => {
   });
 
   it("ends a real thread stuck in a decoder, and the slot's next thread runs the next job", async () => {
+    // Real threads, on a clock the test moves (CS-1478): the watchdog runs
+    // only when the test ticks it, so a slow thread start on a loaded
+    // machine is never taken for a hang, and the stuck job is ended at the
+    // tick that passes hangMs, however slowly the machine runs.
+    const time = manualTime();
     const threads: NodeWorker[] = [];
     pool = new WorkerPool(
       1,
@@ -307,25 +312,31 @@ describe("WorkerPool's watchdog", () => {
         thread.on("message", (data) => adapter.onmessage?.({ data }));
         return adapter as unknown as Worker;
       },
-      { hangMs: 400, pingMs: 50 },
+      { hangMs: 400, pingMs: 50, now: time.now, every: time.every },
     );
     pool.loadDecoder("test:spin", SPIN.href);
     pool.loadDecoder("test:sum", SUM.href);
-    // A short spin answers once it ends: not hung.
+    // A short spin answers once it ends: the thread runs a decoder's job.
     const short = await pool.submit<{ spins: number }>({
       type: "test:spin",
-      payload: { ms: 100 },
+      payload: { ms: 10 },
     }).promise;
     expect(short.spins).toBeGreaterThan(0);
-    // A long one holds the thread past the limit.
+    // A long one holds the thread. The thread takes its messages in order,
+    // so the pings posted after the job wait behind the spin: no answer can
+    // come before the clock passes hangMs, which ends the thread.
     const exited = new Promise<number>((resolve) =>
       threads[0]!.once("exit", resolve),
     );
     const long = settled(
       pool.submit({ type: "test:spin", payload: { ms: 20_000 } }).promise,
     );
+    time.run(350, 50);
+    expect(threads).toHaveLength(1);
+    time.run(100, 50);
     expect(await long).toEqual({ error: new WorkerHangError(400).message });
     await exited;
+    // The slot's next thread runs the next job; the clock doesn't move.
     const sum = await pool.submit<{ sum: number }>({
       type: "test:sum",
       payload: { values: Float64Array.of(1, 2, 3) },

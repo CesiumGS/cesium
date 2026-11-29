@@ -341,8 +341,18 @@ const packageSources = new Map(
     .map((file) => [file, readFileSync(join(repo, file), "utf8")] as const),
 );
 
-it("the packages follow the rule their package.json files state", () =>
-  expect(packageViolations(packages, packageSources)).toEqual([]));
+/**
+ * The time limit of the tests that walk every package's sources: only a
+ * hang guard. They take 3 to 6 s at load average 100, and the 30 s default
+ * failed under full suites (CS-1478); nothing they assert reads a clock.
+ */
+const WALK_LIMIT = 240_000;
+
+it(
+  "the packages follow the rule their package.json files state",
+  () => expect(packageViolations(packages, packageSources)).toEqual([]),
+  WALK_LIMIT,
+);
 
 it("the capability packages are the six, the umbrella depends on each, and nothing depends on it", () => {
   const names = packages.map((p) => p.name);
@@ -527,12 +537,16 @@ function packageClosure(start: string, { bundled = false } = {}): string[] {
   return [...seen].sort();
 }
 
-it("the time controls reach time without frames", () =>
-  expect(
-    packageClosure("packages/ui/src/timeControls.ts").filter((f) =>
-      f.startsWith("packages/frames/"),
-    ),
-  ).toEqual([]));
+it(
+  "the time controls reach time without frames",
+  () =>
+    expect(
+      packageClosure("packages/ui/src/timeControls.ts").filter((f) =>
+        f.startsWith("packages/frames/"),
+      ),
+    ).toEqual([]),
+  WALK_LIMIT,
+);
 
 interface Published {
   readonly entry: string;
@@ -767,32 +781,37 @@ it("the core's shared utilities import only each other", () =>
 // exaggeration's height profile (`camera/heightProfile.ts`, a leaf) and the
 // spike's closed forms (`scene/curvilinearForms.ts`, which imports nothing): they
 // stay loadable on a worker and by the compiler, which imports them.
-it("the built-in transforms import only the transform core, math and the closed forms", () => {
-  const ownFiles = files.filter(
-    (f) => f.startsWith("src/transforms/") || f.startsWith("src/georeference/"),
-  );
-  expect(ownFiles.length).toBeGreaterThan(10);
-  const found = ownFiles.flatMap((file) =>
-    edgesOf(file)
-      .filter(
-        (edge) =>
-          !(
-            edge.to.startsWith("src/transform/") ||
-            edge.to.startsWith("src/transforms/") ||
-            edge.to.startsWith("src/georeference/") ||
-            edge.to.startsWith("src/math/") ||
-            edge.to === "src/camera/route.ts" ||
-            edge.to === "src/camera/heightProfile.ts" ||
-            edge.to === "src/scene/curvilinearForms.ts"
-          ),
-      )
-      .map((edge) => `${file} → ${edge.to}`),
-  );
-  expect(found).toEqual([]);
-  expect(edgesOf("src/scene/curvilinearForms.ts")).toEqual([]);
-  // The exaggeration's height profile is a leaf both sides share.
-  expect(edgesOf("src/camera/heightProfile.ts")).toEqual([]);
-});
+it(
+  "the built-in transforms import only the transform core, math and the closed forms",
+  () => {
+    const ownFiles = files.filter(
+      (f) =>
+        f.startsWith("src/transforms/") || f.startsWith("src/georeference/"),
+    );
+    expect(ownFiles.length).toBeGreaterThan(10);
+    const found = ownFiles.flatMap((file) =>
+      edgesOf(file)
+        .filter(
+          (edge) =>
+            !(
+              edge.to.startsWith("src/transform/") ||
+              edge.to.startsWith("src/transforms/") ||
+              edge.to.startsWith("src/georeference/") ||
+              edge.to.startsWith("src/math/") ||
+              edge.to === "src/camera/route.ts" ||
+              edge.to === "src/camera/heightProfile.ts" ||
+              edge.to === "src/scene/curvilinearForms.ts"
+            ),
+        )
+        .map((edge) => `${file} → ${edge.to}`),
+    );
+    expect(found).toEqual([]);
+    expect(edgesOf("src/scene/curvilinearForms.ts")).toEqual([]);
+    // The exaggeration's height profile is a leaf both sides share.
+    expect(edgesOf("src/camera/heightProfile.ts")).toEqual([]);
+  },
+  WALK_LIMIT,
+);
 it("the transform core imports none of the built-ins", () => {
   const found = files
     .filter((f) => f.startsWith("src/transform/"))

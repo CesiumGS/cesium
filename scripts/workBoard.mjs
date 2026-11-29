@@ -71,12 +71,65 @@ export function hitldPath() {
   return bin;
 }
 
+/** The hitld processes run, by repository and command (hitldRuns). */
+const runs = new Map();
+/** The hitld processes still running, by repository, and who waits for none. */
+const running = new Map();
+const idleWaiters = new Map();
+function countRun(root, args) {
+  const command = args
+    .filter((a) => !a.startsWith("-"))
+    .slice(0, 2)
+    .join(" ");
+  const byCommand = runs.get(root) ?? new Map();
+  runs.set(root, byCommand);
+  byCommand.set(command, (byCommand.get(command) ?? 0) + 1);
+  running.set(root, (running.get(root) ?? 0) + 1);
+  let done = false;
+  return () => {
+    if (done) {
+      return;
+    }
+    done = true;
+    const left = running.get(root) - 1;
+    running.set(root, left);
+    if (left === 0) {
+      for (const resolve of idleWaiters.get(root) ?? []) {
+        resolve();
+      }
+      idleWaiters.delete(root);
+    }
+  };
+}
+
+/**
+ * How many hitld processes this module has run in `root`, by command
+ * ("work query", "run status"), for the tests that a kept read runs none
+ * (CS-1478). One entry per command, so it stays small in a dev server.
+ */
+export function hitldRuns(root) {
+  return Object.fromEntries(runs.get(root) ?? []);
+}
+
+/** Resolves once no hitld process this module started in `root` runs. */
+export function hitldIdle(root) {
+  if (!running.get(root)) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const waiters = idleWaiters.get(root) ?? [];
+    idleWaiters.set(root, waiters);
+    waiters.push(resolve);
+  });
+}
+
 /**
  * Run one hitld command in `root`: its exit code, and what it wrote. hitld
  * exits 1 when a command finds a problem, with its JSON answer on stdout
  * all the same, so the code alone isn't a failure.
  */
 function runHitld(bin, root, args) {
+  const ended = countRun(root, args);
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [bin, ...args], {
       cwd: root,
@@ -86,16 +139,18 @@ function runHitld(bin, root, args) {
     const err = [];
     child.stdout.on("data", (d) => out.push(d));
     child.stderr.on("data", (d) => err.push(d));
-    child.on("error", () =>
-      reject(new HitldUnavailable("failed", "hitld couldn't be started")),
-    );
-    child.on("close", (code) =>
+    child.on("error", () => {
+      ended();
+      reject(new HitldUnavailable("failed", "hitld couldn't be started"));
+    });
+    child.on("close", (code) => {
+      ended();
       resolve({
         code,
         stdout: Buffer.concat(out).toString("utf8"),
         stderr: Buffer.concat(err).toString("utf8"),
-      }),
-    );
+      });
+    });
   });
 }
 

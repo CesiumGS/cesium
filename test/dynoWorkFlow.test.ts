@@ -34,10 +34,6 @@ import {
   type FlowView,
 } from "../bench/suite/workFlow.ts";
 
-const repoRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-  encoding: "utf8",
-}).trim();
-
 const H = 3_600_000;
 
 // ------------------------------------------------------------ endpoint
@@ -317,19 +313,6 @@ describe("the read budget (CS-704's: under 3 s first, under 1 s warm)", () => {
     expect(await reader.read()).not.toBe(first);
     expect(ledgerReads).toBe(2);
   });
-
-  it("answers within the budget on this repository", async () => {
-    const reader = flowReader(repoRoot);
-    const t0 = performance.now();
-    const a = await reader.read();
-    expect(performance.now() - t0).toBeLessThan(3000);
-    const t1 = performance.now();
-    expect(await reader.read()).toBe(a);
-    expect(performance.now() - t1).toBeLessThan(1000);
-    const t2 = performance.now();
-    flowViewOf(a);
-    expect(performance.now() - t2).toBeLessThan(500);
-  }, 30_000);
 });
 
 // --------------------------------------------------------------- model

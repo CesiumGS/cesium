@@ -258,7 +258,11 @@ describe("what a view draws", () => {
         }
       });
     }
-  }, 30_000);
+    // Seeded, and no clock in what it asserts: only vitest's real-time
+    // limit sees the machine's load. It takes about 3.5 s at load average
+    // 90; the limit is only a hang guard (30 s failed in a full suite,
+    // CS-1478).
+  }, 240_000);
 
   it("draws a small share of a uniform sky, wide and long", () => {
     const count = 100_000;

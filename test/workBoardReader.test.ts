@@ -17,6 +17,8 @@ import {
   LIVE_UNREAD,
   boardReader,
   countOf,
+  hitldIdle,
+  hitldRuns,
   foldQueue,
   keptRead,
   liveLedger,
@@ -29,12 +31,22 @@ import {
   type WorkSnapshot,
 } from "../scripts/workBoard.mjs";
 import { isOwnerDecision, liveBoxOf } from "../bench/suite/work.ts";
+import { trackerFixture } from "./trackerFixture.ts";
 
 const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
   encoding: "utf8",
 }).trim();
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Once the reads a query set going have started their hitld processes (a
+ * kept read refreshes in the background), and those processes have ended.
+ */
+async function drained(repo: string): Promise<void> {
+  await new Promise((r) => setImmediate(r));
+  await hitldIdle(repo);
+}
 
 /** A snapshot without the times it was read at. */
 function untimed(s: WorkSnapshot): unknown {
@@ -234,16 +246,19 @@ describe("the ledger, read incrementally", () => {
   });
 });
 
-describe("the dev server's reader against a whole read (this repository)", () => {
+describe("the dev server's reader against a whole read (a fixed tracker)", () => {
+  // A tracker of its own (CS-1478): this repository's moves while the suite
+  // runs, and a whole read of it takes long on a loaded machine.
+  let repo: string;
   let dir: string;
   let store: string;
   let whole: WorkSnapshot;
   /** A whole read, as the dev server read before CS-704. */
   const wholeRead = async () => {
-    const live = await readLive(root, { store });
-    return queryWork(root, {
+    const live = await readLive(repo, { store });
+    return queryWork(repo, {
       elsewhere: live.claims.ok ? elsewhereOf(live.claims) : [],
-      history: stateHistory(root),
+      history: stateHistory(repo),
       live,
     });
   };
@@ -257,6 +272,7 @@ describe("the dev server's reader against a whole read (this repository)", () =>
     return s;
   };
   beforeAll(async () => {
+    repo = trackerFixture(root);
     dir = mkdtempSync(join(tmpdir(), "dyno-reader-"));
     store = join(dir, "store");
     mkdirSync(store);
@@ -266,11 +282,14 @@ describe("the dev server's reader against a whole read (this repository)", () =>
     );
     whole = await wholeRead();
   }, 120_000);
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(repo, { recursive: true, force: true });
+  });
 
   it("answers the first request with what it has, says what is still reading, and tells when it is in", async () => {
     let told = 0;
-    const reader = boardReader(root, { store, onChange: () => told++ });
+    const reader = boardReader(repo, { store, onChange: () => told++ });
     const first = await reader.query({ waitMs: 0 });
     expect(first.pending?.length).toBeGreaterThan(0);
     expect(first.items.map((i) => i.id)).toEqual(whole.items.map((i) => i.id));
@@ -284,17 +303,10 @@ describe("the dev server's reader against a whole read (this repository)", () =>
       await sleep(100);
     }
     expect(told).toBeGreaterThan(0);
-    let full = await settled(reader);
+    const full = await settled(reader);
     expect(full.pending).toBeUndefined();
-    // The board and the In progress box are what a whole read shows. Other
-    // sessions commit to their branches meanwhile (claims, unmerged items),
-    // so the whole read is taken right after; if the repository moved
-    // between the two, both are read once more.
-    let ref = await wholeRead();
-    if (JSON.stringify(untimed(full)) !== JSON.stringify(untimed(ref))) {
-      full = await settled(boardReader(root, { store }));
-      ref = await wholeRead();
-    }
+    // The board and the In progress box are what a whole read shows.
+    const ref = await wholeRead();
     expect(untimed(full)).toEqual(untimed(ref));
     const box = (s: WorkSnapshot) =>
       JSON.parse(
@@ -304,20 +316,39 @@ describe("the dev server's reader against a whole read (this repository)", () =>
   }, 240_000);
 
   it("answers warm from what it kept, with no hitld process", async () => {
-    const reader = boardReader(root, { store });
-    const full = await settled(reader);
-    const t0 = performance.now();
-    const again = await reader.query();
-    // Keys only: a few git reads, far below one hitld process.
-    expect(performance.now() - t0).toBeLessThan(1000);
-    expect(untimed(again)).toEqual(untimed(full));
-    // An item file changing makes it read the tracker again.
-    reader.changed(join(root, "work/items/CS-1-x.md"));
-    expect(untimed(await reader.query())).toEqual(untimed(full));
+    // Counted, not timed (CS-1478): a tracker of the test's own, so no other
+    // reader runs hitld in it meanwhile.
+    const own = trackerFixture(root);
+    try {
+      const reader = boardReader(own, { store });
+      const full = await settled(reader);
+      await drained(own);
+      const cold = hitldRuns(own);
+      expect(cold["work query"]).toBeGreaterThan(0);
+      // Warm: every key holds, so no hitld process runs.
+      const again = await reader.query();
+      await drained(own);
+      expect(untimed(again)).toEqual(untimed(full));
+      expect(hitldRuns(own)).toEqual(cold);
+      // An item file changing reads the tracker again (its items and their
+      // text, and the check), and nothing else.
+      reader.changed(join(own, "work/items/CS-4-fixture.md"));
+      expect(untimed(await settled(reader))).toEqual(untimed(full));
+      await drained(own);
+      const after = hitldRuns(own);
+      const reread = Object.fromEntries(
+        Object.entries(after)
+          .map(([command, n]) => [command, n - (cold[command] ?? 0)])
+          .filter(([, n]) => n !== 0),
+      );
+      expect(reread).toEqual({ "work query": 2, "work check": 1 });
+    } finally {
+      rmSync(own, { recursive: true, force: true });
+    }
   }, 240_000);
 
   it("gives the rail the count the board shows, from one read", async () => {
-    const count = countOf(await readEntities(root));
+    const count = countOf(await readEntities(repo));
     expect(count.owner_decisions).toBe(
       whole.items.filter((it) => isOwnerDecision(it) && !it.open_needs.length)
         .length,
@@ -325,7 +356,7 @@ describe("the dev server's reader against a whole read (this repository)", () =>
     expect(count.items).toEqual(
       whole.items.map(({ id, title, kind }) => ({ id, title, kind })),
     );
-    const reader = boardReader(root, { store });
+    const reader = boardReader(repo, { store });
     expect(await reader.count()).toEqual(count);
   }, 60_000);
 

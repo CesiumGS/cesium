@@ -32,10 +32,6 @@ import {
   wordsText,
 } from "../bench/suite/workChanges.ts";
 
-const repoRoot = execFileSync("git", ["rev-parse", "--show-toplevel"], {
-  encoding: "utf8",
-}).trim();
-
 let dir: string;
 let clock = Date.parse("2026-11-10T12:00:00Z");
 const git = (...args: string[]) =>
@@ -721,24 +717,6 @@ describe("the read budget (CS-704's: under 3 s first, under 1 s warm)", () => {
     expect(again.entities.some((e) => e.id === "CS-27")).toBe(true);
     git("reset", "-q", "--hard", at.head!);
   });
-
-  it("answers within the budget on this repository, a week back", async () => {
-    const reader = changesReader(repoRoot);
-    const week = new Date(Date.now() - 7 * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-    const t0 = performance.now();
-    const a = await reader.read({ date: week });
-    const cold = performance.now() - t0;
-    expect(cold).toBeLessThan(3000);
-    const t1 = performance.now();
-    expect(await reader.read({ date: week })).toBe(a);
-    expect(performance.now() - t1).toBeLessThan(1000);
-    // The view's model reads it in well under the budget too.
-    const t2 = performance.now();
-    changesOf(a);
-    expect(performance.now() - t2).toBeLessThan(500);
-  }, 30_000);
 });
 
 describe("visits kept in the browser", () => {

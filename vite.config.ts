@@ -40,6 +40,7 @@ import { slangWasmDirectory, slangWasmStatus } from "./scripts/slangTools.mjs";
 import { smlibDirectory } from "./scripts/smlibTools.mjs";
 import { occtDirectory } from "./scripts/occtTools.mjs";
 import { stepSamplesDirectory } from "./scripts/stepSamples.mjs";
+import { QUARANTINED_FILES, quarantineMode } from "./test/quarantine.ts";
 
 // CesiumJS 1.x, pinned: the workspace root's cesium-1x dev dependency
 // (bench/suite/pinned1x.mjs). Its unminified build is the parity harness's
@@ -412,6 +413,13 @@ const devHttps = !["", "0"].includes(process.env.DEV_HTTPS ?? "");
 
 const framesDataTests = !["", "0"].includes(process.env.FRAMES_DATA ?? "");
 
+// The quarantine (test/quarantine.ts, AGENTS.md): left out of `npm test`;
+// TEST_QUARANTINE=only runs it alone, and =with runs it in the whole suite.
+// Read only in a Vitest run, so the dev server and the build ignore it.
+const quarantine = process.env.VITEST
+  ? quarantineMode(process.env.TEST_QUARANTINE)
+  : "without";
+
 export default defineConfig({
   server: {
     host: "127.0.0.1",
@@ -560,16 +568,20 @@ export default defineConfig({
     resolve: { conditions: ["@cesium/source", ...defaultServerConditions] },
   },
   test: {
-    include: ["test/**/*.test.ts"],
+    include:
+      quarantine === "only" ? [...QUARANTINED_FILES] : ["test/**/*.test.ts"],
     // SKY_DATA=1 alone runs only the sky pack's data test.
-    exclude: framesDataTests
-      ? configDefaults.exclude
-      : [
-          ...configDefaults.exclude,
-          process.env.SKY_DATA === "1"
-            ? "test/data/!(skyPack).test.ts"
-            : "test/data/**",
-        ],
+    exclude: [
+      ...(framesDataTests
+        ? configDefaults.exclude
+        : [
+            ...configDefaults.exclude,
+            process.env.SKY_DATA === "1"
+              ? "test/data/!(skyPack).test.ts"
+              : "test/data/**",
+          ]),
+      ...(quarantine === "without" ? QUARANTINED_FILES : []),
+    ],
     environment: "node",
     // Tests and hooks that spawn git or build a TypeScript program run several
     // seconds when the whole suite shares the machine, and longer on Windows,

@@ -184,7 +184,10 @@ describe("canonical sources", () => {
     );
   });
 
-  it("digests a 20 MB data URI in one pass: under 2 s and 32 MB of heap", () => {
+  it("digests a 20 MB data URI without a second copy of it: under 32 MB of heap", () => {
+    // A second copy of the decoded bytes would be 15 MB or more. The heap
+    // shows a copy, not the number of passes. A wall-clock limit (it was
+    // 2 s) failed on a loaded machine and was taken out (CS-1478).
     const base64 = `data:application/octet-stream;base64,${"QUJD".repeat(5_000_000)}`;
     const percent = `data:text/plain,${"%41".repeat(7_000_000)}`;
     const expected = [
@@ -194,13 +197,10 @@ describe("canonical sources", () => {
     [base64, percent].forEach((uri, i) => {
       expect(uri.length).toBeGreaterThanOrEqual(20_000_000);
       const heap = process.memoryUsage().heapUsed;
-      const start = performance.now();
       const digest = canonicalSource(uri);
-      const elapsed = performance.now() - start;
       const grown = process.memoryUsage().heapUsed - heap;
       // The same digest as hashing the decoded bytes whole.
       expect(digest).toMatch(new RegExp(`;murmur3-128=${expected[i]}$`));
-      expect(elapsed).toBeLessThan(2000);
       // A concatenated string is flattened once (one copy); nothing more.
       expect(grown).toBeLessThan(32 * 1024 * 1024);
     });

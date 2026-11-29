@@ -2,9 +2,10 @@
 id: CS-1478
 title: "The suite is deterministic under load: load-sensitive tests quarantined and fixed, and a nightly stress lane"
 kind: work
-state: planned
+state: done
 created: 2026-11-27
 project: CS-199
+claimed_by: orch-11-CS-1478
 ---
 
 > **Committed by the owner (2026-11-28), through CS-1477:** "Yes, file it". First of CS-1477's items, since a reliable batch is what makes the tiers safe.

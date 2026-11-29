@@ -1169,7 +1169,11 @@ describe("casters on the on-demand loop", () => {
         expect(on.selected).toEqual(off.selected);
         expect(on.threshold).toBe(off.threshold);
       },
-      30_000,
+      // Simulated time and loading: only vitest's real-time limit sees the
+      // machine's load. A case takes 0.5 to 3 s at load average 120; the
+      // limit is only a hang guard, well past that (30 s failed under full
+      // suites, CS-1478).
+      240_000,
     );
 
     it("a return after longer than the cold age cap can cost reloads: a recorded limit", async () => {

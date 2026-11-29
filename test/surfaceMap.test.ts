@@ -33,7 +33,10 @@ it("lists every package's entries after the umbrella's, by specifier", () => {
     "@cesium/ui",
   ]);
   expect(surfaceFile()).toContain("@cesium/ui\tViewer\tclass\t-");
-});
+  // It builds every entry point's surface: 5 s at load average 190, and
+  // the 30 s default failed under a full suite at load 210. Nothing here
+  // reads a clock, so the limit is only a hang guard (CS-1478).
+}, 240_000);
 it("lists each export with its entry, kind and tier", () => {
   const lines = surfaceLines();
   expect(lines[0]).toBe("entry\tname\tkind\ttier");

@@ -354,6 +354,10 @@ export interface BoardReader {
   count(): Promise<WorkCount>;
   changed(file: string): void;
 }
+/** The hitld processes run in `root`, by command ("work query"). */
+export function hitldRuns(root: string): Record<string, number>;
+/** Resolves once no hitld process the board started in `root` runs. */
+export function hitldIdle(root: string): Promise<void>;
 export function boardReader(
   root: string,
   options?: { store?: string; onChange?: () => void },
