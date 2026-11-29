@@ -19,3 +19,7 @@ needs: [CS-554, CS-102, CS-1511]
 - `removeTransform` stops the free at every item or group in the subtree, while `removeAnchor` still refuses.
 - `Tile.items` (`streaming/Tile.ts`) and `ContentItem`'s `placed` move to slots on the item, and selection runs over each item's place.
 - Tests for each, and CS-554's Dyno measurement includes a case with two items at two places.
+
+## Note (2026-11-29, from a host)
+
+A host asks "does this view draw this content?" by scanning all of `World.items` and checking each item's `viewMask` against the view's bit, since nothing lists a content's items. With one item class, the content keeps its items (for example `Tileset3D.items`, or a query by content), so the answer is a lookup, not a scan of the world.
