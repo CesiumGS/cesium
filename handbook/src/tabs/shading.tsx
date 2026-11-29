@@ -259,6 +259,17 @@ export function Shading() {
             beyond that the style is refused when it compiles.
           </li>
           <li>
+            <strong>Reserved for the style stage:</strong> the style stage's
+            outputs (<C>StyleOutputs</C>: color, opacity, show, size, offset, in
+            that order) are named now, though no style stage runs yet. A style
+            will write them and a custom shader read them after, then the
+            engine's own stages. They take room between the stages only when a
+            draw's style uses them, so today custom shaders keep all 16
+            components. A test fails if a name, a type or the order changes. The
+            full transport, with per-feature columns, comes with the per-draw
+            allocator (CS-1421).
+          </li>
+          <li>
             <strong>Translucency:</strong> a color's alpha scales the
             material's, but blended translucency comes from the material, not
             yet from the style.
@@ -283,10 +294,11 @@ export function Shading() {
           from={
             <>
               <C>packages/core/src/scene/styleExpression.ts</C>,{" "}
-              <C>FeatureStyle.ts</C>, <C>CustomShader.ts</C> and <C>slang.ts</C>
+              <C>FeatureStyle.ts</C>, <C>CustomShader.ts</C>,{" "}
+              <C>styleOutputs.ts</C> and <C>slang.ts</C>
             </>
           }
-          on="2026-11-08"
+          on="2026-11-29"
         />
       </Section>
 

@@ -1,4 +1,4 @@
-import { CustomShader, MAX_NAMED, packNamed } from "./CustomShader.ts";
+import { CustomShader, MAX_NAMED, placeNamed } from "./CustomShader.ts";
 import { CapacityError } from "./CapacityError.ts";
 import { stringIds } from "./stringIds.ts";
 import {
@@ -242,7 +242,8 @@ export class FeatureStyle {
       stringIds.watch(property);
     }
     const shared = [...inFragment].map((property) => types[property] ?? "f32");
-    if (!packNamed(shared)) {
+    const { failed } = placeNamed(shared);
+    if (failed !== undefined) {
       const floats = shared.reduce(
         (n, type) =>
           n +
@@ -256,7 +257,7 @@ export class FeatureStyle {
         0,
       );
       throw new Error(
-        `Style: its color reads ${inFragment.size} properties, ${floats} float components, and a draw passes ${MAX_NAMED * 4} between its stages. Properties only show reads cost nothing there.`,
+        `Style: its color reads ${inFragment.size} properties, ${floats} float components, and a draw passes ${MAX_NAMED * 4} between its stages. A value can't split across slots: ${[...inFragment][failed]} (${shared[failed]}) found no slot with room. Properties only show reads cost nothing there.`,
       );
     }
     const metadata = Object.fromEntries(

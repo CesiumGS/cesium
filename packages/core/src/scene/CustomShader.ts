@@ -4,6 +4,7 @@ import type {
   NamedDeclarations,
   NamedType,
 } from "./slangStages.ts";
+import { type StyleOutputName, styleReservedBySlot } from "./styleOutputs.ts";
 import {
   CONTRACT_WGSL,
   SLANG_BRIDGE,
@@ -125,7 +126,8 @@ export interface CustomShaderOptions {
    * their type. Interpolated for the fragment stage; zero where a mesh
    * hasn't the attribute. Together with `metadata` read by the fragment
    * stage, at most 16 float components (a draw passes four vec4f between its
-   * stages; a vec3f takes 3, and 16 scalars fit).
+   * stages; a vec3f takes 3, and 16 scalars fit). Style outputs a draw's
+   * style uses take theirs first (styleOutputs.ts); none are used today.
    */
   attributes?: Record<string, { semantic: string; type: NamedType }>;
   /**
@@ -220,9 +222,11 @@ const READ: Record<
 /**
  * The slots `VsOut` passes named values in (surfaceVertex.wgsl `named0`…),
  * each a vec4f. The slots are the last of a fragment stage's 16 inputs
- * (the engine's other varyings fill 13 locations, and `front_facing`,
- * `sample_mask` and `sample_index` count too), so there is no room for
- * more: a draw passes `MAX_NAMED * 4` float components between its stages.
+ * (the engine's own varyings fill 9 locations, the 4 slots make 13, and
+ * `front_facing`, `sample_mask` and `sample_index` count too), so there is
+ * no room for more: a draw passes `MAX_NAMED * 4` float components between its stages.
+ * The style outputs a draw's style uses take some of them first
+ * (`styleReservedBySlot`); with none used, named values have all 16.
  */
 export const MAX_NAMED = 4;
 
@@ -248,8 +252,27 @@ interface Place {
  * each into the first slot with room (two floats and a vec2f share one).
  * Undefined if they don't fit.
  */
-export function packNamed(types: readonly NamedType[]): Place[] | undefined {
-  const used = new Array<number>(MAX_NAMED).fill(0);
+export function packNamed(
+  types: readonly NamedType[],
+  styleUsed: readonly StyleOutputName[] = [],
+): Place[] | undefined {
+  const { places, failed } = placeNamed(types, styleUsed);
+  return failed === undefined ? places : undefined;
+}
+
+/**
+ * `packNamed`'s work, with the index of the first value (largest first)
+ * that found no slot with room, if one didn't.
+ */
+export function placeNamed(
+  types: readonly NamedType[],
+  styleUsed: readonly StyleOutputName[] = [],
+): {
+  places: Place[];
+  failed?: number;
+} {
+  // The slots of the style outputs a draw uses come first (styleOutputs.ts).
+  const used = styleReservedBySlot(MAX_NAMED, styleUsed);
   const places = new Array<Place>(types.length);
   const order = types
     .map((type, i) => ({ i, n: READ[type].components }))
@@ -257,12 +280,12 @@ export function packNamed(types: readonly NamedType[]): Place[] | undefined {
   for (const { i, n } of order) {
     const slot = used.findIndex((u) => u + n <= 4);
     if (slot < 0) {
-      return undefined;
+      return { places, failed: i };
     }
     places[i] = { slot, offset: used[slot]! };
     used[slot]! += n;
   }
-  return places;
+  return { places };
 }
 
 const SWIZZLE = "xyzw";
@@ -273,7 +296,10 @@ const SWIZZLE = "xyzw";
  * (opaque.wgsl `readNamed`), packed into the slots (`packNamed`) and read
  * back per fragment; with the contract and its stage functions.
  */
-export function namedCode(named: NamedDeclarations): string {
+export function namedCode(
+  named: NamedDeclarations,
+  styleUsed: readonly StyleOutputName[] = [],
+): string {
   const vertexOnly = new Set(named.vertexOnly ?? []);
   const fields = [
     ...Object.entries(named.attributes).map(([name, type]) => ({
@@ -293,11 +319,15 @@ export function namedCode(named: NamedDeclarations): string {
   ];
   // Only the fields the fragment stage may read are passed to it.
   const passed = fields.filter((f) => f.passed);
-  const passedPlaces = packNamed(passed.map((f) => f.type));
-  if (!passedPlaces) {
+  const { places: passedPlaces, failed } = placeNamed(
+    passed.map((f) => f.type),
+    styleUsed,
+  );
+  if (failed !== undefined) {
     const floats = passed.reduce((n, f) => n + READ[f.type].components, 0);
+    const misfit = passed[failed]!;
     throw new Error(
-      `Custom shader: its attributes and metadata properties need ${floats} float components between the vertex and fragment stages, and a draw passes ${MAX_NAMED * 4} (${MAX_NAMED} vec4f; a vec3f takes 3, a mat2x2f 4). Properties only vertexMain reads can be declared vertexOnly.`,
+      `Custom shader: its attributes and metadata properties take ${floats} float components between the vertex and fragment stages. A draw passes ${MAX_NAMED} vec4f slots (${MAX_NAMED * 4} floats), and a value can't split across slots (a vec3f takes 3, a mat2x2f 4). ${misfit.name} (${misfit.type}) found no slot with room. Properties only vertexMain reads can be declared vertexOnly.`,
     );
   }
   const places = fields.map((f) => passedPlaces[passed.indexOf(f)]);
@@ -359,6 +389,7 @@ export function namedCode(named: NamedDeclarations): string {
   }
   // Each slot's components, from the values placed in it.
   const pack: string[] = [];
+  const reserved = styleReservedBySlot(MAX_NAMED, styleUsed);
   for (let slot = 0; slot < MAX_NAMED; slot++) {
     const components = ["0.0", "0.0", "0.0", "0.0"];
     let any = false;
@@ -380,7 +411,15 @@ export function namedCode(named: NamedDeclarations): string {
       });
     });
     if (any) {
-      pack.push(`  (*out).named${slot} = vec4f(${components.join(", ")});`);
+      // Only the components the style stage's outputs leave free: it writes
+      // the reserved ones (styleOutputs.ts), and this must not zero them.
+      const r = reserved[slot]!;
+      const free = components.slice(r);
+      pack.push(
+        r === 0
+          ? `  (*out).named${slot} = vec4f(${components.join(", ")});`
+          : `  (*out).named${slot}.${SWIZZLE.slice(r)} = ${free.length === 1 ? free[0] : `vec${free.length}f(${free.join(", ")})`};`,
+      );
     }
   }
   lines.push(

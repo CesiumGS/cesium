@@ -2,9 +2,10 @@
 id: CS-1205
 title: Reserve StyleOutputs and the composition order of the style stage
 kind: work
-state: planned
+state: done
 created: 2026-11-23
 project: CS-10
+claimed_by: orch-11-CS-1205
 touches: [packages/core/src/scene/CustomShader.ts, packages/core/src/scene/**, packages/core/DESIGN.md, test/**]
 ---
 
