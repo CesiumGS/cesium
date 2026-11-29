@@ -1,6 +1,6 @@
 ---
 id: CS-1509
-title: "measure's `R10` Moon visibility test passes under load"
+title: "measure's Moon visibility test passes under load"
 kind: work
 state: planned
 created: 2026-11-28
