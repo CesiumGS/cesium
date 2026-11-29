@@ -31,6 +31,26 @@ export const QUARANTINE: readonly Quarantined[] = [
     why: "compares the board with hitld over the live tracker, which moves while the suite runs; kept on purpose, so the stress lane checks real data",
     item: "CS-1478",
   },
+  {
+    file: "test/packedSet.test.ts",
+    why: "a set's replacement fails under load and passes alone (trains EE and FF)",
+    item: "CS-1588",
+  },
+  {
+    file: "test/usdSubsetComposition.test.ts",
+    why: "the hostile inputs' time ceiling fails under load and passes alone (trains EE and FF)",
+    item: "CS-1589",
+  },
+  {
+    file: "test/release.test.ts",
+    why: "three different release-record tests failed under load and passed alone (trains DD and EE, and CS-413's run)",
+    item: "CS-1584",
+  },
+  {
+    file: "test/curvilinearRoutes.test.ts",
+    why: "settle() waits three fixed 5 ms ticks for route pipelines that compile on real promises, so under load the draws aren't routed yet (trains II and JJ)",
+    item: "CS-1203",
+  },
 ];
 
 /** The quarantined files, from the repository root. */
