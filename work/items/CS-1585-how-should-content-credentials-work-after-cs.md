@@ -59,3 +59,7 @@ CS-1517's round 5 check found new Importants again. The owner, in orch-11's sess
 - "Owner first, less policy (Recommended)", on orch-11's credentials-step-back-2 note: first, one request path that every engine fetch goes through. It alone applies the format's inheritance (a template's own hosts included), scoped header credentials, one bounded retry and the display rule, and loaders never keep a keyed URL. Service renewal and expiry go to one host hook, `onAuthFailure`, which may return new headers or a new root. CS-1517 goes back to profiles and resolvers; the renewable root and the expired child's climb to its parent leave the design. Passed over: the host owns all of it; keep going.
 
 This supersedes the earlier "Renewable root" note and round 5's three display and template items, which are not filed; CS-1517's round 6 names the request-path item.
+
+## Note (2026-11-29, CS-1517's round 6)
+
+CS-1517's round 6 check found two Importants: where each content's current root and its `onAuthFailure` hook live, and the origin scope of the hook's headers. The owner, in orch-11's session: "Fix both in full", over merging with the record left to the request-path item.

@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-191
+needs: [CS-1606, CS-1607]
 ---
 
 > **Planned (2026-11-26): the host reproduced it as a hang of the page's main thread.** The chief of staff planned it as a call, in alpha.1, since a pick that never returns freezes the host page. Proposal text follows. Source: a host application's report from using 2.0 through a packed set (built at 1e2faf0819), relayed on 2026-11-25. Why now: a pick may never resolve. Unconfirmed: the host saw one hang after picks with nothing under the pixel while the on-demand loop was idle. Related: CS-1064 (picks are served one a tick, from unbounded queues). Size: small. Decider: owner. Filed 2026-11-25.
@@ -25,3 +26,7 @@ project: CS-191
 
 - The loop is found and fixed, with a test that reproduces it on a synthetic tileset of a few thousand features with a 64-bit identity property.
 - Every loop on the pick path is bounded, and a pick that can't resolve reports through `Engine.errors` and resolves, never spinning the main thread.
+
+## Note (2026-11-29, closes with the picking restructure)
+
+The owner, through the question tool: "Yes, steps 1 and 2 (Recommended)". This item needs CS-1606 (one ID space, identity for the one hit, which removes the hang's cause and carries this item's 3000-primitive test) and CS-1607 (the pick query service), so alpha.1 waits on them. It closes with CS-1607's evidence; its own branch stays unmerged, as CS-1503's design says.
