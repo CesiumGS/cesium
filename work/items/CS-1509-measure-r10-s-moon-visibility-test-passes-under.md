@@ -15,3 +15,7 @@ needs: [CS-1478]
 ## Done when
 
 - The cause is found (a time budget, shared state or test order), the test passes shuffled and under the stress lane, and its accuracy claim is unchanged.
+
+## Note (2026-11-29, from the flake sweep)
+
+CS-1605's sweep quarantined `test/measure.test.ts` as a whole: besides the Moon test, a 100 ms ceiling (line 343 when found) can fail under load. Fix it here the same way: a work count, or a ceiling ten times the loaded time.

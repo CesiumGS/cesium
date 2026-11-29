@@ -15,3 +15,7 @@ Two tests timed out at 30 s at load 44 to 68: `casterLoop`'s "stops after a flig
 ## Done when
 
 - Each test drives its loop on a fake clock or counts ticks, or its detector does less work per case, and both pass shuffled and under the stress lane.
+
+## Note (2026-11-29, from the flake sweep)
+
+CS-1605's sweep quarantined `test/casterLoop.test.ts` as a whole (about 39 tests); this item's fix takes it out of the quarantine when it passes under the stress lane.

@@ -24,3 +24,7 @@ CS-1510 (`internalMembers`) is the same kind.
 - Each builds its program or walks the source once per file, shared between its tests, not once per test.
 - Its limits are generous hang guards sized for load, or the heavy ones move to the integration project (CS-1479).
 - All pass shuffled and under the stress lane.
+
+## Note (2026-11-29, from the flake sweep)
+
+CS-1605's sweep quarantined this item's files (source walks and TypeScript programs with limits near their loaded run time). Share one program or walk per file, and move the heavy ones to the integration project; CS-1615 (a faster full suite) takes the same direction across the suite.

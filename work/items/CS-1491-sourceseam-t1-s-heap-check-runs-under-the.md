@@ -28,3 +28,7 @@ CS-146's report: `test/sourceSeam.test.ts`, "T1, return to baseline … heap-gro
 ## Note (2026-11-29, T1 again)
 
 CS-413's report: T1, "return to baseline: rounds of puts, pushes, edits, labels", failed under load again and passed alone.
+
+## Note (2026-11-29, from the flake sweep)
+
+CS-1605's sweep adds `test/identity.test.ts` (lines 199 to 206 when found, a 32 MiB heap-growth bound): count copies (a spy on the string flattening or the chunked reads), or move the file to `unit-isolated`, as for sourceSeam and trustBoundary.

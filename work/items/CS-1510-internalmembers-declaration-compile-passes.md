@@ -20,3 +20,7 @@ needs: [CS-1478]
 ## Note (2026-11-29, again in CS-848's round)
 
 `test/internalMembers.test.ts`, "no published declaration carries an @internal member", took 142 s against its 120 s limit at load 100 in CS-848's round, and passed alone. (CS-1600 duplicated this item and is dropped.)
+
+## Note (2026-11-29, from the flake sweep)
+
+CS-1605's sweep quarantined this item's files (source walks and TypeScript programs with limits near their loaded run time). Share one program or walk per file, and move the heavy ones to the integration project; CS-1615 (a faster full suite) takes the same direction across the suite.
