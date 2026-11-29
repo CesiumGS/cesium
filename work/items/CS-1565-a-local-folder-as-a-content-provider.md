@@ -15,3 +15,4 @@ needs: [CS-1564, CS-269]
 - `localFolder` provides content from a directory handle (the File System Access API), a dropped directory, or a directory input, with a random origin under `.invalid` and its own fetch provider, so a tileset's relative references resolve inside the folder.
 - The conformance kit (`checkResolver`) runs against it.
 - The browsers' support for the directory picker is checked and recorded, with dates, in `handbook/src/sources.ts`.
+- **The parent rule** (from CS-1517's fix round): the folder provider serves its origin only to requests whose parent is on it, through `ProviderRequestInit.parent`, set by the tile, subtree and glTF loaders. A test plants a remote child that references the folder and sees it refused.
