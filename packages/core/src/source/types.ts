@@ -17,11 +17,30 @@ import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { TextureTranscodePath } from "../profile/paths.ts";
 import type { DrawSink } from "../streaming/DrawSink.ts";
 import type {
+  ContentKey,
+  Credit,
+  CreditList,
+  CustomRows,
+  PropertyColumn,
+  RowIdentity,
+} from "../scene/rows.ts";
+import type {
   ChangeSet,
   FeatureData,
   SourceWriter,
   WriteCapabilities,
 } from "./editing.ts";
+
+// Plain row data that a source writes and a render feature reads: in a
+// module both tiers share (scene/rows.ts, CS-848), and the source seam's own.
+export type {
+  ContentKey,
+  Credit,
+  CreditList,
+  CustomRows,
+  PropertyColumn,
+  RowIdentity,
+};
 
 // ---------------------------------------------------------------------------
 // Plain data
@@ -55,13 +74,6 @@ export interface ModuleRef {
 }
 
 /**
- * What a source names one piece of its content by: a tile's content URI, a
- * feature page, an image's tile address. Unique within the source.
- * @experimental
- */
-export type ContentKey = string;
-
-/**
  * A feature's ID (CS-957 A, CS-1087 A): the projection of the source's own
  * key for the feature (a row's `RowIdentity.names` entry, a draw's
  * `DrawOptions.id`) in its content's name's namespace (`SourceContent.source`,
@@ -89,19 +101,6 @@ export type FeatureId = StableId;
  * @experimental
  */
 export type InstanceId = StableId;
-
-/**
- * One credit a piece of content needs shown (ion's `Attribution` has this shape).
- * @experimental
- */
-export interface Credit {
-  readonly html: string;
-  /** False or absent: shown on screen; true: may be listed behind a toggle. */
-  readonly collapsible?: boolean;
-}
-
-/** @experimental */
-export type CreditList = readonly Credit[];
 
 /**
  * Where and when a source has content. Each part is optional; a source
@@ -541,32 +540,6 @@ export interface SourceGrant {
 // Sinks: where a source's output goes
 
 /**
- * A numeric or string column of rows.
- * @experimental
- */
-export type PropertyColumn =
-  | Float64Array
-  | Float32Array
-  | Int32Array
-  | Uint32Array
-  | Uint16Array
-  | Uint8Array
-  | readonly (string | null)[];
-
-/**
- * How rows name the features in them, for their feature IDs (`FeatureId`,
- * CS-815). Each row gets one: from its `names` entry (the source's own key:
- * a primary key, a GeoJSON `id`), the same at every level and wherever the
- * content is placed, or else from the batch's key and its index. A writable
- * source names every row (CS-831's S7): change sets name a feature by that
- * key (`ChangeOp.key`).
- * @experimental
- */
-export interface RowIdentity {
-  readonly names?: readonly (string | undefined)[];
-}
-
-/**
  * Columnar vector features: points, lines, polygons or labels.
  * @experimental
  */
@@ -632,18 +605,6 @@ export interface RasterImage {
       };
   /** The scene time it shows (`SourceClock.seconds`), for a time-dynamic layer. */
   readonly time?: number;
-  readonly credits?: CreditList;
-}
-
-/**
- * Rows for a registered render feature (Gaussian splats): plain data its
- * renderer half reads.
- * @experimental
- */
-export interface CustomRows extends RowIdentity {
-  readonly key: ContentKey;
-  readonly count: number;
-  readonly columns: Readonly<Record<string, PropertyColumn>>;
   readonly credits?: CreditList;
 }
 

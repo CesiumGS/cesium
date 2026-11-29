@@ -1477,6 +1477,11 @@ export class Engine {
     return this.sources_;
   }
   private sources_: SourceRuntime | undefined;
+
+  /** @internal The source runtime if anything made it, without making one. */
+  get openSources(): SourceRuntime | undefined {
+    return this.sources_;
+  }
   /** `destroy` ran: no runtime is made after it. */
   private sourcesClosed = false;
 

@@ -683,7 +683,7 @@ export class CustomShader {
       // The deprecated option's own reader, until CS-1403.
       options.jobs,
     );
-    return new CustomShader({
+    const shader = new CustomShader({
       wgsl,
       // The options' uniforms and those the shader declared (`controls`),
       // in the order the compiled buffer has them.
@@ -697,7 +697,30 @@ export class CustomShader {
         : {}),
       ...(options.label !== undefined ? { label: options.label } : {}),
     });
+    compiledInPage.add(shader);
+    return shader;
   }
+}
+
+/** Shaders `CustomShader.fromSlang` compiled from user Slang in the page. */
+const compiledInPage = new WeakSet<CustomShader>();
+
+/**
+ * @internal Whether the engine compiled `shader` from user Slang in the page
+ * (`CustomShader.fromSlang`): a public render feature may not draw with one
+ * (CS-1400, CS-1458), and an engine-internal one may.
+ *
+ * This is a provenance fence, not enforcement. It tags the shader object,
+ * not its WGSL: a page can rewrap the compiled text in a new `CustomShader`
+ * and an untagged one results, which a public feature then takes. That is no
+ * trust hole, since the shader seam (render/features/shaderSeam.ts) still
+ * validates whatever a feature draws with. Whether the engine should refuse
+ * the text itself, by recording what it compiled, or by taking WGSL only
+ * through a validated input, is CS-1459's design to settle (CS-1458's
+ * WGSL-as-input restructuring); nothing more is built here.
+ */
+export function compiledFromPageSlang(shader: CustomShader): boolean {
+  return compiledInPage.has(shader);
 }
 
 function isArrayLike(value: unknown): value is ArrayLike<number> {

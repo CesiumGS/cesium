@@ -22,6 +22,7 @@ import type { ClipFilter } from "../../geometry/query.ts";
 import type { CastRay, CastOptions } from "./types.ts";
 import type { WorldRaster } from "../../render/world/worldRaster.ts";
 import type { WorldScene } from "./worldScene.ts";
+import { excludedFromRays } from "./rayExclusions.ts";
 
 /** Scene side, reading the rasterizer's records to find what a ray can hit. */
 export interface RayWorld extends Pick<
@@ -33,6 +34,7 @@ export interface RayWorld extends Pick<
     WorldDraws,
     | "drawBatches"
     | "drawCount"
+    | "drawGeneration"
     | "instances"
     | "recordsF32"
     | "recordsU32"
@@ -78,6 +80,7 @@ export interface CastWorld extends Pick<
     | "drawBatches"
     | "drawConstants"
     | "drawCount"
+    | "drawGeneration"
     | "instances"
     | "recordsF32"
     | "recordsU32"
@@ -468,7 +471,9 @@ export function rayJobs(
       !batch ||
       batch.mesh.topology !== "triangle-list" ||
       (only && !only.has(i)) ||
-      options.exclude?.(i) === true
+      options.exclude?.(i) === true ||
+      // A render feature's draws, where it declares rays skip it.
+      excludedFromRays(owner, i, owner.draws.drawGeneration[i])
     ) {
       continue;
     }

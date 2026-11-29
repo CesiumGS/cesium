@@ -949,6 +949,35 @@ describe("the ray seam", () => {
 });
 
 /**
+ * The names the core's entry exports from the render features' modules
+ * (`src/render/features/`): a render feature is the renderer half of a
+ * module, so a source's content half reaches none of them (CS-848).
+ */
+function renderFeatureExports(): string[] {
+  const path = join(src, "index.ts");
+  const index = ts.createSourceFile(
+    path,
+    readFileSync(path, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const names: string[] = [];
+  for (const statement of index.statements) {
+    if (
+      ts.isExportDeclaration(statement) &&
+      statement.moduleSpecifier &&
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      statement.moduleSpecifier.text.startsWith("./render/features/") &&
+      statement.exportClause &&
+      ts.isNamedExports(statement.exportClause)
+    ) {
+      names.push(...statement.exportClause.elements.map((e) => e.name.text));
+    }
+  }
+  return names;
+}
+
+/**
  * The content-source seam (CS-847, docs/design/content-source-seam.md): a
  * source sees only its `SourceHost` and writes only through sinks, so no
  * file under a source module imports `World`, `Engine`, the renderer
@@ -962,7 +991,12 @@ describe("the ray seam", () => {
  * they come. The line of each bypass is
  * named; add to the seam, don't go around it.
  */
-const SOURCE_REFUSED_NAMES = new Set(["World", "Engine", "RenderContext"]);
+const SOURCE_REFUSED_NAMES = new Set([
+  "World",
+  "Engine",
+  "RenderContext",
+  ...renderFeatureExports(),
+]);
 const CORE_PACKAGES = /^(?:@cesium\/core|@cesium\/next|cesium)(?:\/|$)/;
 
 /** How a module is reached: by names, or whole (namespace, `export *`, `import()`). */
@@ -1451,6 +1485,90 @@ describe("the content-source seam reads outside-keyed records through own()", ()
   });
 });
 
+describe("render features sit in the renderer tier (CS-848)", () => {
+  const CONTRACT =
+    /^(?:RenderFeature|RenderFeatureContext|RenderFeatureInstance|RenderFeaturePassRegistrar)$/;
+
+  it("a render feature's file is in the renderer tier", () => {
+    // Core files whose code refers to the contract's types, not in a comment,
+    // a string or a property's key (the protocol table lists names as keys).
+    const names = (path: string): boolean => {
+      const source = ts.createSourceFile(
+        path,
+        readFileSync(path, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
+      let named = false;
+      const visit = (node: ts.Node): void => {
+        // A reference: in a type, an import or an export, not a property's key.
+        if (
+          ts.isIdentifier(node) &&
+          CONTRACT.test(node.text) &&
+          (ts.isTypeReferenceNode(node.parent) ||
+            ts.isImportSpecifier(node.parent) ||
+            ts.isExportSpecifier(node.parent) ||
+            ts.isExpressionWithTypeArguments(node.parent) ||
+            ts.isQualifiedName(node.parent))
+        ) {
+          named = true;
+        }
+        if (!named) {
+          ts.forEachChild(node, visit);
+        }
+      };
+      visit(source);
+      return named;
+    };
+    const found = files(src, /\.ts$/)
+      .filter(names)
+      .map((path) => relative(src, path).replaceAll("\\", "/"));
+    // A positive control: the contract's own module is found.
+    expect(found).toContain("render/features/feature.ts");
+    expect(
+      found.filter(
+        (path) => !path.startsWith("render/") && path !== "index.ts",
+      ),
+    ).toEqual([]);
+  });
+
+  it("no source's content half imports one: by path, or by name through the entry", () => {
+    const names = renderFeatureExports();
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "RenderFeature",
+        "RenderFeatureContext",
+        "registerRenderFeature",
+        "splatPick",
+      ]),
+    );
+    for (const name of names) {
+      expect(SOURCE_REFUSED_NAMES.has(name)).toBe(true);
+    }
+    const found = sourceModuleFiles().flatMap((path) =>
+      sourceSeamBypasses(path, readFileSync(path, "utf8")).map(
+        (hit) => `${relative(repo, path).replaceAll("\\", "/")}:${hit}`,
+      ),
+    );
+    expect(found).toEqual([]);
+    // A planted import of each kind is flagged; the source seam's own types aren't.
+    const file = join(src, "source", "sample.ts");
+    const plant = [
+      'import type { RenderFeature } from "@cesium/core";',
+      'import { registerRenderFeature } from "../index.ts";',
+      'import { splatPick } from "../render/features/splatPick.ts";',
+      'import type { SplatSample as S } from "@cesium/next";',
+      'import type { CustomRows } from "./types.ts";',
+    ].join("\n");
+    expect(sourceSeamBypasses(file, plant)).toEqual([
+      "1: RenderFeature from @cesium/core",
+      "2: registerRenderFeature from ../index.ts",
+      "3: ../render/features/splatPick.ts",
+      "4: SplatSample from @cesium/next",
+    ]);
+  });
+});
+
 /**
  * The trust boundary's seam (CS-1188, docs/design/trust-boundary.md): what
  * `SourceRuntime.host` hands a source. Every function written in it, or in
@@ -1660,6 +1778,10 @@ describe("render features from outside the engine", () => {
   it("finds every render feature module, by the context's type however it's imported", () => {
     // A positive control: the sample is found, so an empty scan isn't a pass by mistake.
     expect(features).toContain(sample);
+    // And the features that name only the contract's types (CS-848).
+    for (const name of ["rowsFeature.ts", "splatFeature.ts"]) {
+      expect(features).toContain(join(repo, "test", "renderFeatures", name));
+    }
   });
 
   it("reach the GPU only through their context", () => {

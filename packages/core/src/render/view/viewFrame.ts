@@ -36,6 +36,7 @@ import type { EngineRaster } from "./engineRaster.ts";
 import type { EngineScene } from "../../scene/engineScene.ts";
 import {
   ChainSlot,
+  type ChainEntry,
   ViewChain,
   chainEntries,
   chainOrder,
@@ -44,6 +45,11 @@ import {
   type ChainView,
 } from "../post/chain.ts";
 import { GLARE_RECORDS, glareFor } from "../post/glare.ts";
+import {
+  featurePassesFor,
+  featuresOf,
+  type ViewFeaturePasses,
+} from "../features/registry.ts";
 
 /** The same pass, later, in the eye's graph under glare. */
 const ADAPTATION_AFTER_GLARE = "adaptation";
@@ -60,6 +66,7 @@ export interface ViewFrameEngine extends Pick<
   | "moonPosition"
   | "occlusionCulling"
   | "occlusionFeedback"
+  | "reportError"
   | "requestRender"
   | "stats"
   | "sunDirection"
@@ -112,6 +119,123 @@ export interface ViewFrameEngine extends Pick<
   readonly scene: Pick<EngineScene, "viewIds">;
 }
 
+const NO_FEATURE_PASSES: ViewFeaturePasses = Object.freeze({
+  view: undefined,
+  scene: Object.freeze([]),
+  stages: Object.freeze([]),
+});
+
+/** A view's passes from render features, and what they were asked with. */
+interface FeaturePlan {
+  /** Its world's feature slot, and the slot's revision then. */
+  readonly slot: object;
+  readonly revision: number;
+  /** The view's own stages it was checked against (`View.stagesRevision`). */
+  readonly stagesRevision: number;
+  readonly width: number;
+  readonly height: number;
+  readonly viewBit: number;
+  readonly passes: ViewFeaturePasses;
+}
+
+/**
+ * Each view's plan, and the post stages its graph was built with, by the
+ * view's frame: a frame isn't a node (docs/design/lifetime-and-boundary.md,
+ * rule 5), and a rebuilt frame takes its plan over.
+ */
+const featurePlans = new WeakMap<ViewFrame, FeaturePlan>();
+const builtStages = new WeakMap<ViewFrame, readonly ChainEntry[]>();
+
+/**
+ * A view's passes from render features (render/features/registry.ts): its
+ * world's features' rows routed first, once a tick, then their passes asked
+ * for again when what they register changes, the view's own stages do, or
+ * its size does.
+ */
+function featurePlanFor(
+  engine: ViewFrameEngine,
+  view: View,
+  rect: Readonly<PixelRect>,
+  plan: FeaturePlan | undefined,
+): { passes: ViewFeaturePasses; plan: FeaturePlan | undefined } {
+  const world = view.world;
+  const slot = featuresOf(world);
+  if (!slot) {
+    return { passes: NO_FEATURE_PASSES, plan: undefined };
+  }
+  slot.routeRows(engine.raster.frameNumber);
+  const viewBit = engine.viewBit(view);
+  if (
+    plan?.slot === slot &&
+    plan.revision === slot.revision &&
+    plan.stagesRevision === view.stagesRevision &&
+    plan.width === rect.width &&
+    plan.height === rect.height &&
+    plan.viewBit === viewBit
+  ) {
+    return { passes: plan.passes, plan };
+  }
+  const asked = featurePassesFor(engine, world, {
+    width: rect.width,
+    height: rect.height,
+    viewBit,
+  });
+  // A view's list names each stage once (`checkStageList`). A feature's
+  // stage whose name the view's own or an earlier feature's has is left
+  // out, reported, and never thrown: the views keep drawing.
+  const own = new Set(view.observer.stages.map((stage) => stage.name));
+  const taken = new Set(own);
+  const stages = asked.stages.filter((stage) => {
+    if (!taken.has(stage.name)) {
+      taken.add(stage.name);
+      return true;
+    }
+    engine.reportError(
+      "resource",
+      own.has(stage.name)
+        ? `Post stage "${stage.name}": a render feature's stage has the name of one of the view's own, and is left out.`
+        : `Post stage "${stage.name}": a render feature's stage has the name of another feature's, and is left out.`,
+    );
+    return false;
+  });
+  const passes: ViewFeaturePasses =
+    stages.length === asked.stages.length
+      ? asked
+      : Object.freeze({ ...asked, stages: Object.freeze(stages) });
+  return {
+    passes,
+    plan: {
+      slot,
+      revision: slot.revision,
+      stagesRevision: view.stagesRevision,
+      width: rect.width,
+      height: rect.height,
+      viewBit,
+      passes,
+    },
+  };
+}
+
+/**
+ * The passes render features have in a view's scene slots, in the order its
+ * graph draws them, the stages in its post slots, and what they were told
+ * of the view, as of its last tick.
+ */
+export function viewFeaturePasses(
+  engine: Pick<ViewFrameEngine, "raster">,
+  view: View,
+): ViewFeaturePasses {
+  const frame = engine.raster.viewFrames.get(view);
+  return (frame && featurePlans.get(frame)?.passes) ?? NO_FEATURE_PASSES;
+}
+
+function sameEntries(
+  a: readonly ChainEntry[],
+  b: readonly ChainEntry[],
+): boolean {
+  return a.length === b.length && a.every((entry, i) => entry === b[i]);
+}
+
 /** The view's frame graph for its current size, built on first use and on resize. */
 export function viewFrameFor(
   engine: ViewFrameEngine,
@@ -119,20 +243,33 @@ export function viewFrameFor(
   rect: Readonly<PixelRect>,
 ): ViewFrame {
   let frame = engine.raster.viewFrames.get(view);
+  const { passes: features, plan } = featurePlanFor(
+    engine,
+    view,
+    rect,
+    frame && featurePlans.get(frame),
+  );
   if (
     !frame ||
     frame.width !== rect.width ||
     frame.height !== rect.height ||
     frame.x !== rect.x ||
     frame.y !== rect.y ||
-    frame.stagesRevision !== view.stagesRevision
+    frame.stagesRevision !== view.stagesRevision ||
+    !sameEntries(builtStages.get(frame) ?? [], features.stages)
   ) {
     if (frame) {
       destroyViewFrame(frame);
       releaseTargets(engine, view, frame);
     }
-    frame = buildViewFrame(engine, view, rect);
+    frame = buildViewFrame(engine, view, rect, features);
+    builtStages.set(frame, features.stages);
     engine.raster.viewFrames.set(view, frame);
+  }
+  if (plan) {
+    featurePlans.set(frame, plan);
+  } else {
+    featurePlans.delete(frame);
   }
   return frame;
 }
@@ -161,10 +298,19 @@ function releaseTargets(
   }
 }
 
+/**
+ * A view's graph: every pass, in the order it runs, from this one function.
+ * Render features' passes take their slots' places in it (`features`;
+ * render/features/feature.ts): `opaque` with the opaque pass, `translucent`
+ * with the translucent passes, and the post slots' stages after the
+ * view's own in the chain. The `ground` and `overlay` slots have no pass
+ * yet, and a feature's pass there is refused by name.
+ */
 function buildViewFrame(
   engine: ViewFrameEngine,
   view: View,
   rect: Readonly<PixelRect>,
+  features: ViewFeaturePasses,
 ): ViewFrame {
   const { device, pipelines, targets } = engine.ctx;
   const { x, y, width, height } = rect;
@@ -239,7 +385,11 @@ function buildViewFrame(
   });
   // The view's post stages, by slot; a slot with none has no passes.
   const glare = glareFor(engine, view, width, height);
-  const entries = chainEntries(view.observer, glare?.entries);
+  // The post slots' stages from render features follow the view's own.
+  const entries: readonly ChainEntry[] = [
+    ...chainEntries(view.observer, glare?.entries),
+    ...features.stages,
+  ];
   const stages = chainOrder(entries);
   const chain = new ViewChain({
     scene: new ChainSlot(resolved),
@@ -449,6 +599,8 @@ function buildViewFrame(
     sectionCapsPass(view, frame, { capLow, capHigh }, engine.raster.timer),
   );
 
+  // The opaque slot: render features' draws whose materials aren't blended
+  // only draw here, with the surfaces (`ViewFeaturePasses.scene`).
   graph.addPass(
     "opaque",
     {
@@ -480,7 +632,9 @@ function buildViewFrame(
   // Translucency (translucent.wgsl): blended surfaces into per-pixel
   // lists ("exact"), or their moments and then their weighted light
   // ("moments"); then composited over the opaque pass's resolved targets
-  // (composite.slang), before anything but the meter reads them.
+  // (composite.slang), before anything but the meter reads them. The
+  // translucent slot: render features' draws whose materials are blended
+  // only draw here alone, depth-tested against the opaque pass's depth.
   // Read by the color pass as storage (translucent.wgsl), by the
   // composite as textures.
   const moments =

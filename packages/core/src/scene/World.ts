@@ -2206,11 +2206,54 @@ export class World {
   }
   private destroyed_ = false;
 
+  /**
+   * @internal Takes `child` into this world (CS-1049, rule 1): the world
+   * ends it when it ends, newest first, after marking itself dead and
+   * before its own state goes. Throws on a destroyed world. The child's own
+   * end takes it out (the returned function). Row 1 (CS-1511) replaces this
+   * with the containment primitive every container shares.
+   */
+  contain(child: { dispose(): void }): () => void {
+    if (this.destroyed_) {
+      throw new Error("World.contain: the world is destroyed.");
+    }
+    this.contained.push(child);
+    return () => {
+      const at = this.contained.indexOf(child);
+      if (at >= 0) {
+        this.contained.splice(at, 1);
+      }
+    };
+  }
+  private readonly contained: { dispose(): void }[] = [];
+
+  /**
+   * @internal The render features over this world (render/features/
+   * registry.ts): their slot, which the world contains, made at the first
+   * registration. Row 1 (CS-1511) makes it one of the world's slots.
+   */
+  featureSlot: { dispose(): void } | undefined;
+
   destroy(): void {
     if (this.destroyed_) {
       return;
     }
     this.destroyed_ = true;
+    // What it contains ends first, newest first, while its state still works.
+    // One that throws is reported and the rest still end: the world's own
+    // state goes either way.
+    for (const child of [...this.contained].reverse()) {
+      try {
+        child.dispose();
+      } catch (error) {
+        this.ctx.errors.report(
+          "resource",
+          `World.destroy: something the world contains threw as it ended: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    this.contained.length = 0;
+    this.featureSlot = undefined;
     // Its draws stop counting as their custom shaders' users.
     dropDrawShaders(this);
     this.curvilinearMaps.clear();

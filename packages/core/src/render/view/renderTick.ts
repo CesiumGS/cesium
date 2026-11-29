@@ -23,7 +23,7 @@ import {
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import type { World } from "../../scene/World.ts";
-import type { RenderTarget } from "../../scene/renderTarget.ts";
+import type { PixelRect, RenderTarget } from "../../scene/renderTarget.ts";
 import { SHADOWS_STRIDE } from "../../scene/shadows.ts";
 import { updateTilesets } from "../../scene/tileSelection.ts";
 import type { EngineRaster } from "./engineRaster.ts";
@@ -56,6 +56,7 @@ export interface RenderTickEngine extends Pick<
   | "moonPosition"
   | "occlusionCulling"
   | "occlusionFeedback"
+  | "reportError"
   | "reportFarAnchors"
   | "requestRender"
   | "stats"
@@ -296,6 +297,23 @@ function recordAndSubmit(
     }
   }
 
+  // Each drawn view's graph first: building it asks render features for
+  // their passes (render/features/registry.ts), and what they change in
+  // their worlds then lands before any world prepares its tick.
+  const rects = new Map<View, Readonly<PixelRect>>();
+  for (let i = 0; i < views.length; i++) {
+    const view = views[i]!;
+    if (!drawn.has(view)) {
+      continue;
+    }
+    const image = shared.has(view.target)
+      ? engine.raster.persistent.get(view)
+      : undefined;
+    const rect = image ? image.rect : view.pixelRect();
+    rects.set(view, rect);
+    viewFrameFor(engine, view, rect);
+  }
+
   // Assign each drawn view a slot (the first view drawn into a target
   // clears it) and prepare each world once.
   let slots = 0;
@@ -310,7 +328,7 @@ function recordAndSubmit(
     const image = shared.has(view.target)
       ? engine.raster.persistent.get(view)
       : undefined;
-    const rect = image ? image.rect : view.pixelRect();
+    const rect = rects.get(view)!;
     const frame = viewFrameFor(engine, view, rect);
     frame.slot = slots;
     addGeometry(geometry, worldGeometry(view.world));

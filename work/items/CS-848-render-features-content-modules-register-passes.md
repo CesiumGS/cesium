@@ -2,10 +2,11 @@
 id: CS-848
 title: "Render features: content modules register passes in named slots, declared for picks, rays and shadows"
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-21
 project: CS-191
-needs: [CS-847, CS-841]
+needs: [CS-847, CS-841, CS-1049]
+claimed_by: orch-11-CS-848
 tier_override: 1
 touches: [packages/next/src/render/view/viewFrame.ts, packages/next/src/render/features/**, packages/next/test/seams.test.ts, packages/next/src/index.ts, packages/next/api/surface.txt]
 ---
@@ -22,3 +23,7 @@ From CS-552's design and plan (`docs/design/content-source-seam.md`; `docs/super
 - A sample feature on the fake device draws custom rows in the `translucent` slot, depth-tested against a mesh.
 - It's public from alpha.1 (the owner's answer to D1, CS-841): `RenderFeature` and its slots are exported and documented. Outside modules can register passes. Its names go through the API review (CS-102). Tests include a feature registered from a test module outside `src/`.
 - The seam test checks that a render feature's file is in the renderer tier, and that no source's content half imports it.
+
+## Amended by CS-1049 (2026-11-29)
+
+Row 2 of Appendix D in `docs/design/lifetime-and-boundary.md` amends this item: rows routed by the custom sink's ID (no `follow`, `RowsContent` or `releaseWorld`); features contained by their world, registered on a live world of this engine on a device that can run it; public registration takes produced or validated WGSL and the built-in kinds, never user Slang compiled in the page (CS-1400, CS-1458), while engine-internal features keep native Slang; `registries` and `viewInfos` in slots; `ids` and `rays` as `callback`; the registrar and the stage handle annotated in row 5's format; features end with `dispose()`.

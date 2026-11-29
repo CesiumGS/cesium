@@ -55,6 +55,7 @@ export function engineSources(
     models: contentModelPlacer({ clamping: engine.clamping }),
     textureTarget: () => engine.ctx.paths.textureTranscode,
     wake: () => engine.wake(),
+    requestRender: () => engine.requestRender(),
     fetch: () => FetchProvider.default,
     clock,
     report,

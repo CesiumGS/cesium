@@ -44,8 +44,8 @@
  * passes in named slots, a feature's own rows) joins the same tests: it is
  * an opaque handle or plain data, never a GPU object.
  *
- * Working names: the public API review (CS-102) names them. Internal until
- * CS-848 exports `RenderFeature`.
+ * Working names: the public API review (CS-102) names them. Public from
+ * alpha.1 with `RenderFeature` (render/features/feature.ts, CS-848).
  */
 import type {
   QueryAnswer,
@@ -55,7 +55,10 @@ import type {
   SpatialQueries,
   StandingQuery,
 } from "../../query/queries.ts";
-import { CustomShader } from "../../scene/CustomShader.ts";
+import {
+  CustomShader,
+  compiledFromPageSlang,
+} from "../../scene/CustomShader.ts";
 import type { MeshData } from "../../scene/meshes.ts";
 import type { World } from "../../scene/World.ts";
 import type {
@@ -65,6 +68,48 @@ import type {
   MeshHandle,
 } from "../../scene/world/types.ts";
 import { markFeatureShader, shaderSeamBypasses } from "./shaderSeam.ts";
+import {
+  MATERIAL_FLAGS_WORD,
+  MATERIAL_WORDS,
+  MaterialFlags,
+} from "../layout.ts";
+import { excludeFromRays } from "../../scene/world/rayExclusions.ts";
+
+/**
+ * What a feature's declarations allow its draws (CS-848), as the engine
+ * holds them: `opaque`, a material that isn't blended only (the opaque,
+ * pick and shadow passes draw it); `rays`, its draws met by rays (else
+ * every cast leaves them out). Both true for a context made without
+ * declarations.
+ */
+export interface RenderFeatureRules {
+  readonly opaque: boolean;
+  readonly rays: boolean;
+  /**
+   * Whether its draws may take a shader the engine compiled from user
+   * Slang in the page (`CustomShader.fromSlang`): an engine-internal
+   * feature's may, a public one's never (CS-1400, CS-1458), which draws with
+   * produced or validated WGSL and the engine's built-in kinds.
+   */
+  readonly pageSlang: boolean;
+}
+
+const ANY_DRAW: RenderFeatureRules = Object.freeze({
+  opaque: true,
+  rays: true,
+  pageSlang: true,
+});
+
+/** Whether material `material` of `world` is blended only, so only the translucent passes draw it. */
+export function isBlendedOnly(
+  world: { readonly draws: { readonly materialsU32: Uint32Array } },
+  material: number,
+): boolean {
+  const both = MaterialFlags.alphaBlend | MaterialFlags.blendedOnly;
+  const flags =
+    world.draws.materialsU32[material * MATERIAL_WORDS + MATERIAL_FLAGS_WORD];
+  return flags !== undefined && (flags & both) === both;
+}
 
 export { SEAM_TABLES, shaderSeamBypasses } from "./shaderSeam.ts";
 
@@ -72,6 +117,7 @@ export { SEAM_TABLES, shaderSeamBypasses } from "./shaderSeam.ts";
  * A feature's draw: what `DrawOptions` it may set. Not a transform, anchor
  * or another draw's handle (the engine's placement), not a texture set
  * (it binds GPU views), not an identity (the engine's IDs).
+ * @experimental
  */
 export type FeatureDrawOptions = Pick<
   DrawOptions,
@@ -93,12 +139,16 @@ export type FeatureDrawOptions = Pick<
   | "collision"
 >;
 
-/** A feature's material: the record's values, without texture references (they name a texture set's slots). */
+/**
+ * A feature's material: the record's values, without texture references (they name a texture set's slots).
+ * @experimental
+ */
 export type FeatureMaterialOptions = Omit<MaterialOptions, "textures">;
 
 /**
  * Geometry and draws, through the per-draw constants, draw-arguments and
  * geometry-submission seams.
+ * @experimental
  */
 export interface FeatureDraws {
   /** Uploads a mesh into the world's arena (`World.addMesh`). */
@@ -121,7 +171,10 @@ export interface FeatureDraws {
   setShader(draw: DrawHandle, shader: CustomShader | undefined): void;
 }
 
-/** Material records, read in Slang through `materialTexture` and the record (the bindless seam). */
+/**
+ * Material records, read in Slang through `materialTexture` and the record (the bindless seam).
+ * @experimental
+ */
 export interface FeatureMaterials {
   /** Adds a material record and returns its index (`World.addMaterial`). */
   add(options: FeatureMaterialOptions): number;
@@ -132,6 +185,7 @@ export interface FeatureMaterials {
 /**
  * What a feature's rays may meet: the terrain, the draws, a body's
  * ellipsoid or impostor. Not a tileset: that is the engine's object.
+ * @experimental
  */
 export type FeatureRayTarget = Exclude<RayTarget, { readonly kind: "tileset" }>;
 
@@ -139,6 +193,7 @@ export type FeatureRayTarget = Exclude<RayTarget, { readonly kind: "tileset" }>;
  * A feature's ray query: a `RayQuery` in its own world, which the context
  * names. It names no world, view or tileset, which are the engine's
  * objects; clips by view (`clips: "view"`) aren't for it.
+ * @experimental
  */
 export type FeatureRayQuery = Omit<
   RayQuery,
@@ -147,19 +202,28 @@ export type FeatureRayQuery = Omit<
   readonly targets: readonly FeatureRayTarget[];
 };
 
-/** A ray's answer to a feature: what it hit is one of the query's own targets. */
+/**
+ * A ray's answer to a feature: what it hit is one of the query's own targets.
+ * @experimental
+ */
 export type FeatureRayAnswer = Omit<RayAnswer, "hit"> & {
   readonly hit?: Omit<NonNullable<RayAnswer["hit"]>, "target"> & {
     readonly target?: FeatureRayTarget;
   };
 };
 
-/** A query's answer to a feature (`QueryAnswer`). */
+/**
+ * A query's answer to a feature (`QueryAnswer`).
+ * @experimental
+ */
 export type FeatureQueryAnswer = Omit<QueryAnswer, "rays"> & {
   readonly rays: readonly FeatureRayAnswer[];
 };
 
-/** Rays, through the query interface (`SpatialQueries`), in the feature's world. */
+/**
+ * Rays, through the query interface (`SpatialQueries`), in the feature's world.
+ * @experimental
+ */
 export interface FeatureRays {
   castRays(
     query: FeatureRayQuery,
@@ -172,7 +236,10 @@ export interface FeatureRays {
   ): StandingQuery;
 }
 
-/** What a render feature reaches the GPU through: the seams, and nothing else. */
+/**
+ * What a render feature reaches the GPU through: the seams, and nothing else.
+ * @experimental
+ */
 export interface RenderFeatureContext {
   readonly draws: FeatureDraws;
   readonly materials: FeatureMaterials;
@@ -190,6 +257,13 @@ export interface RenderFeatureGrant {
    * call throw. Idempotent.
    */
   revoke(): void;
+  /**
+   * The world's handle for one of its draws still in the world, for the
+   * engine's checks of its passes (render/features/registry.ts); undefined
+   * for any other handle, and once revoked. The engine's side only: the
+   * feature never sees the world's handle.
+   */
+  drawOf(draw: DrawHandle): DrawHandle | undefined;
 }
 
 /** A deep copy of a handle's plain data, frozen all the way down. */
@@ -227,13 +301,20 @@ interface OwnDraw {
 
 /**
  * A context for a render feature named `feature`, over one world and the
- * engine's query interface.
+ * engine's query interface, holding its draws to `rules` (what its
+ * declarations allow).
  */
 export function renderFeatureContext(
   feature: string,
   world: World,
   rays: SpatialQueries,
+  rules: RenderFeatureRules = ANY_DRAW,
 ): RenderFeatureGrant {
+  const {
+    opaque: mayDrawOpaque,
+    rays: metByRays,
+    pageSlang: mayTakePageSlang,
+  } = rules;
   // What it was handed (frozen copies) → the world's own handles. A copy
   // can't be changed to name another mesh or draw, and the world's handle
   // never reaches the feature.
@@ -267,6 +348,14 @@ export function renderFeatureContext(
     if (material !== undefined && material !== 0 && !materials.has(material)) {
       fail("that material isn't one it added.");
     }
+    // The default (0) is opaque. The opaque, pick and shadow passes draw
+    // what isn't blended only: only a feature that writes IDs as surfaces
+    // do and casts shadows may draw with it.
+    if (!mayDrawOpaque && !isBlendedOnly(world, material ?? 0)) {
+      fail(
+        "it declares it doesn't write IDs as surfaces do or cast shadows, so it draws only with a material that is blended only (`MaterialFlags.alphaBlend | MaterialFlags.blendedOnly`).",
+      );
+    }
   };
   const inUse = (uses: (own: OwnDraw) => boolean): boolean => {
     for (const own of draws.values()) {
@@ -285,6 +374,13 @@ export function renderFeatureContext(
     }
     if (!(shader instanceof CustomShader) || !fixedSource(shader)) {
       fail("a draw's shader must be a CustomShader as the engine makes it.");
+    }
+    // A provenance fence (see `compiledFromPageSlang`): it refuses the
+    // shader `CustomShader.fromSlang` returned, not WGSL copied out of one.
+    if (!mayTakePageSlang && compiledFromPageSlang(shader)) {
+      fail(
+        "a public render feature's shader is WGSL, produced or validated, never user Slang the engine compiled in the page (`CustomShader.fromSlang`).",
+      );
     }
     const bypasses = shaderSeamBypasses(shader);
     if (bypasses.length > 0) {
@@ -335,6 +431,13 @@ export function renderFeatureContext(
         collision,
       } = options;
       const worldMesh = ownMesh(mesh, "a draw's mesh must be one it added.");
+      // Lines can't blend: the opaque pass draws them whatever their
+      // material, and it writes the ID target and depth.
+      if (!mayDrawOpaque && worldMesh.topology === "line-list") {
+        fail(
+          "it declares it doesn't write IDs as surfaces do or cast shadows, and a line mesh draws in the opaque pass, which writes the ID target, whatever its material.",
+        );
+      }
       ownMaterial(material);
       const checked = seamShader(shader);
       const handle = world.addDraw({
@@ -355,6 +458,9 @@ export function renderFeatureContext(
         ground,
         collision,
       });
+      if (!metByRays) {
+        excludeFromRays(world, handle);
+      }
       const copy = frozenCopy(handle);
       draws.set(copy, { handle, mesh, material, shader: checked });
       return copy;
@@ -554,6 +660,12 @@ export function renderFeatureContext(
 
   return Object.freeze({
     context,
+    drawOf(draw: DrawHandle): DrawHandle | undefined {
+      const own = revoked ? undefined : draws.get(draw);
+      return own !== undefined && world.hasDraw(own.handle)
+        ? own.handle
+        : undefined;
+    },
     revoke(): void {
       if (revoked) {
         return;

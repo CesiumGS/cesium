@@ -32,9 +32,11 @@ import { World } from "../packages/core/src/scene/World.ts";
 import { fakeEngine, strictSubmits } from "./fakeGpu.ts";
 import {
   CONTEXT_MODULE,
+  FEATURE_MODULE,
   contextType,
   featureBypasses,
   featureProgram,
+  isFeatureModule,
   reachable,
 } from "./renderFeatureSeam.ts";
 import { sampleFeature } from "./renderFeatures/sampleFeature.ts";
@@ -342,6 +344,25 @@ export interface Planted {
     );
   });
 
+  it("a feature module that names only the contract's types, and reaches the GPU around them", () => {
+    const path = join(repo, "test", "renderFeatures", "plantedContract.ts");
+    const program = featureProgram([], {
+      [path]: `import type { RenderFeature } from "../../packages/core/src/index.ts";
+import type { Engine } from "../../packages/core/src/scene/Engine.ts";
+export function planted(engine: Engine): RenderFeature {
+  const device = engine.gpu.device;
+  void device;
+  return undefined as never;
+}`,
+    });
+    const file = program.getSourceFile(path)!;
+    expect(isFeatureModule(program, file)).toBe(true);
+    const lines = featureBypasses(program, file).map((f) =>
+      Number(f.split(":")[0]),
+    );
+    expect([...new Set(lines)]).toEqual([2, 3, 4, 5]);
+  });
+
   it("a feature module that reaches the GPU around its context", () => {
     const path = join(repo, "test", "renderFeatures", "planted.ts");
     const program = featureProgram([], {
@@ -534,7 +555,24 @@ describe("a render feature's context", () => {
         .getTypeChecker()
         .getPropertiesOfType(grant)
         .map((p) => p.getName()),
-    ).toEqual(["context", "revoke"]);
+    ).toEqual(["context", "revoke", "drawOf"]);
+  }, 120_000);
+
+  it("nor do the contract's types a feature implements and is handed (CS-848)", () => {
+    const program = featureProgram([FEATURE_MODULE]);
+    for (const name of [
+      "RenderFeature",
+      "RenderFeatureInstance",
+      "RenderFeaturePassRegistrar",
+      "RenderFeaturePass",
+      "RenderFeatureStageHandle",
+      "RenderFeatureViewInfo",
+      "RenderFeatureDeclarations",
+    ]) {
+      expect(
+        reachable(program, contextType(program, FEATURE_MODULE, name), name),
+      ).toEqual([]);
+    }
   }, 120_000);
 
   it("reaches no WebGPU object, the engine, a world or a view at run time, through what it hands out", async () => {

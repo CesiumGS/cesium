@@ -94,6 +94,13 @@ const SEAMS = [
       "The seam and its host are built, and glTF files load through it; 3D Tiles and the globe still load as before and move behind it next",
   },
   {
+    seam: "Render features",
+    fills:
+      "A module's own passes in named slots, and what it does for picks, rays and shadows",
+    default:
+      "Experimental: the opaque, translucent and post slots; ground and overlay reserved",
+  },
+  {
     seam: "Asset resolvers",
     fills:
       "Where an asset lives: a reference in; its URL, credentials, credits, version and kind out",
@@ -1039,9 +1046,60 @@ export function Architecture() {
           engine's and the renderer's classes, and a seam test fails on any file
           under a source module that imports them.
         </p>
+        <p>
+          Content the engine doesn't draw itself, Gaussian splats first, comes
+          with a renderer half: a render feature, in{" "}
+          <C>packages/core/src/render/features/</C>. It's experimental API until
+          the API review.
+        </p>
+        <ul>
+          <li>
+            A feature registers its passes in named slots, and the engine places
+            each slot in a view's passes, in one place. The <C>opaque</C> and{" "}
+            <C>translucent</C> slots and the post slots (<C>scene</C>,{" "}
+            <C>exposed</C>, <C>display</C>) work today. The <C>ground</C> slot
+            (onto terrain and other receivers) and the <C>overlay</C> slot (over
+            the scene, after tone mapping) are named and refused until the
+            engine has their passes. When the ground slot opens, it takes only
+            the engine's built-in kinds.
+          </li>
+          <li>
+            A feature registers over a live world of its engine, on a WebGPU
+            device, and the world contains it: it ends with the world, or with
+            its own <C>dispose()</C>. It is handed the rows that content placed
+            in its world writes to the custom sink named by its ID.
+          </li>
+          <li>
+            A feature must declare whether it writes the ID image, how rays meet
+            it, and whether it casts shadows. Nothing is defaulted, and the
+            engine holds it to what it says: a feature that isn't picked or
+            doesn't cast shadows draws only blended triangles, which the pick
+            and shadow passes never draw, and no lines, which the engine draws
+            with the opaque surfaces whatever their material. Rays pass through
+            a feature that says they skip it.
+          </li>
+          <li>
+            A feature reaches the GPU only through the same seams as everything
+            else. What it hands the engine is plain data, copied and checked
+            once; the engine builds its post stages itself. Its shaders are
+            WGSL, produced or validated, never Slang that the engine compiles in
+            the page; the engine's own features keep Slang.
+          </li>
+          <li>
+            A splat feature is picked where the opacity, added up front to back,
+            first reaches 0.5. Splats behind the nearest opaque surface don't
+            count. The pick reports its coverage, the share of the pixel that
+            the picked object makes up, and the objects with the most weight
+            there.
+          </li>
+          <li>
+            Still to come: the ground and overlay passes, and rays that ask a
+            feature's own ray adapter.
+          </li>
+        </ul>
         <Written
-          from="the design note docs/design/content-source-seam.md, the stable IDs in packages/core/src/scene/identity.ts, the seam in packages/core/src/source/, and the glTF kind in packages/core/src/gltf/"
-          on="2026-11-24"
+          from="the design note docs/design/content-source-seam.md, the stable IDs in packages/core/src/scene/identity.ts, the seam in packages/core/src/source/, the glTF kind in packages/core/src/gltf/, and render features in packages/core/src/render/features/"
+          on="2026-11-29"
         />
       </Section>
 

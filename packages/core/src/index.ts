@@ -198,6 +198,59 @@ export {
   type SlangPostShader,
 } from "./scene/postStage.ts";
 export { astrophotoCurveStage } from "./render/post/astroCurve.ts";
+// Render features (CS-848): a module's renderer half, its passes in named
+// slots, public from alpha.1 (the owner's answer B to CS-841).
+export {
+  RENDER_FEATURE_POST_SLOTS,
+  RENDER_FEATURE_SCENE_SLOTS,
+  type RenderFeature,
+  type RenderFeatureDeclarations,
+  type RenderFeatureIds,
+  type RenderFeatureInstance,
+  type RenderFeaturePass,
+  type RenderFeaturePassRegistrar,
+  type RenderFeaturePixel,
+  type RenderFeaturePostPass,
+  type RenderFeaturePostSlot,
+  type RenderFeatureRayAdapter,
+  type RenderFeatureRayHit,
+  type RenderFeatureScenePass,
+  type RenderFeatureSceneSlot,
+  type RenderFeatureSlot,
+  type RenderFeatureSplatIds,
+  type RenderFeatureStageHandle,
+  type RenderFeatureStageOptions,
+  type RenderFeatureStageUniform,
+  type RenderFeatureTarget,
+  type RenderFeatureViewInfo,
+} from "./render/features/feature.ts";
+export type {
+  FeatureDrawOptions as RenderFeatureDrawOptions,
+  FeatureDraws as RenderFeatureDraws,
+  FeatureMaterialOptions as RenderFeatureMaterialOptions,
+  FeatureMaterials as RenderFeatureMaterials,
+  FeatureQueryAnswer as RenderFeatureQueryAnswer,
+  FeatureRayAnswer as RenderFeatureRayAnswer,
+  FeatureRayQuery as RenderFeatureRayQuery,
+  FeatureRayTarget as RenderFeatureRayTarget,
+  FeatureRays as RenderFeatureRays,
+  RenderFeatureContext,
+} from "./render/features/context.ts";
+export {
+  splatPick,
+  type SplatPick,
+  type SplatPickOptions,
+  type SplatSample,
+  type SplatShare,
+} from "./render/features/splatPick.ts";
+export {
+  registerRenderFeature,
+  type RenderFeatureRegistration,
+} from "./render/features/registry.ts";
+export {
+  pickRenderFeatures,
+  type RenderFeaturePick,
+} from "./render/features/picks.ts";
 export type {
   ChainIo,
   GlareIo,

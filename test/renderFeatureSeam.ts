@@ -15,6 +15,15 @@ const src = join(repo, "packages", "core", "src");
 export const CONTEXT_MODULE = join(src, "render", "features", "context.ts");
 /** The context's type, by name. */
 export const CONTEXT_TYPE = "RenderFeatureContext";
+/** The render feature contract's module (CS-848): a feature names its types. */
+export const FEATURE_MODULE = join(src, "render", "features", "feature.ts");
+/** Types a render feature's module names: the context's, or the contract's. */
+const FEATURE_TYPES: ReadonlyMap<string, string> = new Map([
+  [CONTEXT_TYPE, CONTEXT_MODULE],
+  ["RenderFeature", FEATURE_MODULE],
+  ["RenderFeatureInstance", FEATURE_MODULE],
+  ["RenderFeaturePassRegistrar", FEATURE_MODULE],
+]);
 
 /**
  * The engine's classes that hold its GPU objects, by their module: named so
@@ -277,23 +286,25 @@ export function contextType(
   return checker.getDeclaredTypeOfSymbol(symbol);
 }
 
-/** Whether a symbol, through any alias, is the context's type. */
+/** Whether a symbol, through any alias, is the context's type or one of the contract's (`FEATURE_TYPES`). */
 function isContextSymbol(checker: ts.TypeChecker, symbol: ts.Symbol): boolean {
   const target =
     symbol.flags & ts.SymbolFlags.Alias
       ? checker.getAliasedSymbol(symbol)
       : symbol;
+  const module = FEATURE_TYPES.get(target.getName());
   return (
-    target.getName() === CONTEXT_TYPE &&
+    module !== undefined &&
     (target.declarations ?? []).some(
-      (d) => normal(d.getSourceFile().fileName) === CONTEXT_MODULE,
+      (d) => normal(d.getSourceFile().fileName) === module,
     )
   );
 }
 
 /**
- * Whether `file` is a render feature's module: it names the context's type,
- * by any import or alias. The seams' bypass tests scan every one.
+ * Whether `file` is a render feature's module: it names the context's type
+ * or the contract's (`RenderFeature`, its instance, its pass registrar), by
+ * any import or alias. The seams' bypass tests scan every one.
  */
 export function isFeatureModule(
   program: ts.Program,
