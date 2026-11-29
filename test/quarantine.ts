@@ -44,7 +44,7 @@ export const QUARANTINE: readonly Quarantined[] = [
   {
     file: "test/release.test.ts",
     why: "three different release-record tests failed under load and passed alone (trains DD and EE, and CS-413's run)",
-    item: "CS-1584",
+    item: "CS-1506",
   },
   {
     file: "test/curvilinearRoutes.test.ts",
