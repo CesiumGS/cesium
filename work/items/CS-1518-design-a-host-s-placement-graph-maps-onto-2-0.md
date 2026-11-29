@@ -27,3 +27,8 @@ In 2.0 an anchor is a precision root: a rigid placement with a per-view eye slot
 - **Tests,** where the note specifies behavior: several items under one transform follow it; a scaled `modelMatrix` changes selection as it should.
 - **Decisions for the owner** come back as decision items.
 - **The handbook tab** that describes frames and placement is updated in the same change.
+
+## Note (2026-11-29, from a host)
+
+- A host confirmed the shared-anchor pattern on 2.0 at bf1eaf1192: picks on a tileset whose `modelMatrix` carries a 1.01 scale report `truePosition`, `anchorPosition` and `position` in the anchor's frame with the scale applied, within 0.216 mm over 8 hits.
+- The placement a host gives (its anchor or transform node) should be readable from the item before any view draws it. CS-1511's note covers when a tileset joins its world.

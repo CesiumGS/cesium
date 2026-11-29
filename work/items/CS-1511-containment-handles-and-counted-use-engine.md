@@ -20,3 +20,7 @@ needs: [CS-1049, CS-972, CS-1405]
 - Tilesets are contained by their world (this also settles CS-1485's destroy).
 - CS-88's four notes, and CS-1318's test and Minors.
 - Tests: `test/ownershipTree.test.ts`, and the table check and the device test in `test/seams.test.ts`.
+
+## Note (2026-11-29, from a host)
+
+`Tileset3D.anchor` throws ("the tileset has no world yet") until `world.add` has made an item, and a loaded tileset that no world draws is missing from `Engine.tilesets`. So a host holding a content's tileset before any view shows it can't read its placement. With tilesets contained by their world (this item), the tree should settle when a tileset belongs to its world: at creation, so its anchor and its place in the engine's lists are readable at once, or a stated state before it's added.
