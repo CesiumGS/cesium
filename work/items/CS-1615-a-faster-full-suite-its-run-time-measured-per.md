@@ -16,3 +16,7 @@ needs: [CS-1494]
 - The heavy repeated work is cut or shared: one TypeScript program or source walk per run where several files build their own (CS-1533's and CS-1510's files among them), large fixtures generated once, real child processes and builds faked where the process isn't the thing under test.
 - Files whose cost is inherent move to the integration project, so the unit projects stay fast.
 - The same measurement after the change shows the suite's time at the same load, with both run IDs cited; no test is dropped to get there.
+
+## Note (2026-11-29, one shared program)
+
+From CS-1605's round: the repository scans (seams, importBoundary, publishedTypes and internalMembers) should share one TypeScript program, built once per run. That is this item's "one TypeScript program or source walk per run", and is done here rather than as an item of its own.
