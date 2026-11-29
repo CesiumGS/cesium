@@ -558,7 +558,7 @@ export function Architecture() {
             phase, most urgent tile first. The apply phase runs first in each
             tick, so content that arrives between ticks is uploaded in the next
             one. Parsing a tileset's JSON in a job is planned (CS-1437). Moving
-            the other work onto it (CS-89 to CS-98), app jobs and the
+            the other work onto it (CS-90 to CS-98), app jobs and the
             inspector's Jobs section are planned. On its before-and-after runs
             the tick spacing differed between runs of one build by more than
             between builds, so the slice is not shown to change smoothness; what
@@ -569,6 +569,24 @@ export function Architecture() {
             is used when the page is cross-origin isolated and never required. A
             job may return partial results that are sound, such as the horizon
             occluder's walk.
+          </li>
+          <li>
+            <strong>Worker groups. Built.</strong> A worker group is a set of
+            workers of its own that only the jobs naming it run on. It is
+            scheduled by the same priorities and apply phase as the rest, so a
+            stalled or failing job in one never takes a decode worker. A group
+            belongs to the engine's <C>Jobs</C> and ends with it. The Moon map,
+            Slang, the b-rep kernels and b-rep sections each run as a dedicated
+            group, and an app group waits for app jobs. The content workers'
+            watchdog also covers the app group. It does not cover the dedicated
+            groups, whose work can honestly hold a thread for longer.
+          </li>
+          <li>
+            <strong>What is not wired yet.</strong> The viewer runs the Moon
+            map's worker in its engine's job system. The b-rep clients and a
+            runtime Slang compile take the engine's as an option, which the
+            examples don't pass yet; without it, each client runs a job system
+            of its own. App jobs have no public way in yet (CS-100).
           </li>
           <li>
             <strong>Loading is refinement.</strong> A scene is interactive at

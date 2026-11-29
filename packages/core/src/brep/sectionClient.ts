@@ -5,6 +5,13 @@
 // One worker, made on the first call. A form is sent the first time it is
 // sectioned and kept there until `forget` or `dispose`; the worker runs
 // requests in order, so a caller keeps one in flight (as `BrepCaps` does).
+//
+// The worker is a dedicated group of the job system (CS-89,
+// docs/design/job-system.md): each section is a job in the group
+// "brep-section" of the engine's `Jobs` (`options.jobs`), or of a `Jobs` of
+// the client's own. The group ends with that `Jobs`, or with `dispose`.
+import { Jobs, type JobReply } from "../io/Jobs.ts";
+import { WorkerGroupPort } from "../io/workerGroupPort.ts";
 import type { BrepForm } from "./form.ts";
 import {
   type SectionMessage,
@@ -31,62 +38,74 @@ export interface SectionWorkerLike {
 export interface SectionClientOptions {
   /** Makes the worker (default: `sectionWorker.ts` as a module Web Worker). */
   createWorker?: () => SectionWorkerLike;
-}
-
-interface Pending {
-  resolve(outcome: SectionOutcome): void;
-  reject(error: Error): void;
+  /**
+   * The job system the sections run in, as a dedicated worker group of
+   * their own (the engine's: they show beside its other jobs, and end with
+   * it). Default: a `Jobs` of the client's own, ended by `dispose`.
+   */
+  jobs?: Jobs;
 }
 
 export class SectionClient implements SectionRunner {
-  private worker: SectionWorkerLike | undefined;
-  private nextId = 1;
+  private readonly jobs: Jobs;
+  private readonly ownsJobs: boolean;
+  private port: WorkerGroupPort<SectionWorkerLike> | undefined;
+  private group: string | undefined;
   private nextKey = 1;
   private keys = new WeakMap<BrepForm, number>();
-  private readonly pending = new Map<number, Pending>();
   private disposed = false;
 
-  constructor(private readonly options: SectionClientOptions = {}) {}
+  constructor(private readonly options: SectionClientOptions = {}) {
+    this.ownsJobs = options.jobs === undefined;
+    this.jobs = options.jobs ?? Jobs.withoutContent();
+  }
 
   run(request: SectionRequest): Promise<SectionOutcome> {
     if (this.disposed) {
       return Promise.reject(new Error("the section worker was ended"));
     }
-    return new Promise<SectionOutcome>((resolve, reject) => {
-      try {
-        const worker = this.connect();
-        let key = this.keys.get(request.form);
-        if (key === undefined) {
-          key = this.nextKey++;
-          this.keys.set(request.form, key);
-          worker.postMessage({ type: "form", key, form: request.form });
-        }
-        const id = this.nextId++;
-        this.pending.set(id, { resolve, reject });
-        worker.postMessage({
-          type: "section",
-          id,
-          key,
-          planes: request.planes.map((plane) => ({
-            point: Array.from(plane.point),
-            normal: Array.from(plane.normal),
-            ...(plane.limits
-              ? {
-                  limits: plane.limits.map((limit) => ({
-                    point: Array.from(limit.point),
-                    normal: Array.from(limit.normal),
-                  })),
-                }
-              : {}),
-            ...(plane.id !== undefined ? { id: plane.id } : {}),
-          })),
-          ...(request.options ? { options: request.options } : {}),
-          ...(request.prepare ? { prepare: request.prepare } : {}),
-        });
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error(String(error)));
+    try {
+      const { port, group } = this.connect();
+      let key = this.keys.get(request.form);
+      if (key === undefined) {
+        key = this.nextKey++;
+        this.keys.set(request.form, key);
+        port.send(0, { type: "form", key, form: request.form });
       }
-    });
+      return this.jobs
+        .submit<SectionOutcome>({
+          type: "section",
+          group,
+          payload: {
+            key,
+            planes: request.planes.map((plane) => ({
+              point: Array.from(plane.point),
+              normal: Array.from(plane.normal),
+              ...(plane.limits
+                ? {
+                    limits: plane.limits.map((limit) => ({
+                      point: Array.from(limit.point),
+                      normal: Array.from(limit.normal),
+                    })),
+                  }
+                : {}),
+              ...(plane.id !== undefined ? { id: plane.id } : {}),
+            })),
+            ...(request.options ? { options: request.options } : {}),
+            ...(request.prepare ? { prepare: request.prepare } : {}),
+          },
+        })
+        .promise.catch((error: unknown) => {
+          // Ended by `dispose` (the group's removal cancels it).
+          throw error instanceof Error && error.name === "AbortError"
+            ? new Error("the section worker was ended")
+            : error;
+        });
+    } catch (error) {
+      return Promise.reject(
+        error instanceof Error ? error : new Error(String(error)),
+      );
+    }
   }
 
   /** Drops the worker's copy of a form (it is sent again if sectioned again). */
@@ -94,64 +113,60 @@ export class SectionClient implements SectionRunner {
     const key = this.keys.get(form);
     if (key !== undefined) {
       this.keys.delete(form);
-      this.worker?.postMessage({ type: "forget", key });
+      if (this.port?.started(0)) {
+        this.port.send(0, { type: "forget", key });
+      }
     }
   }
 
   /** Ends the worker; requests still waiting reject. */
   dispose(): void {
     this.disposed = true;
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.failAll(new Error("the section worker was ended"));
+    if (this.group !== undefined) {
+      this.jobs.removeGroup(this.group);
+      this.group = undefined;
+      this.port = undefined;
+    }
+    if (this.ownsJobs) {
+      this.jobs.destroy();
+    }
   }
 
-  private connect(): SectionWorkerLike {
-    if (this.worker) {
-      return this.worker;
+  /** The client's group in the job system, added on the first call. */
+  private connect(): {
+    port: WorkerGroupPort<SectionWorkerLike>;
+    group: string;
+  } {
+    if (this.port && this.group !== undefined) {
+      return { port: this.port, group: this.group };
     }
-    const worker =
-      this.options.createWorker?.() ??
-      (new Worker(new URL("./sectionWorker.ts", import.meta.url), {
-        type: "module",
-      }) as unknown as SectionWorkerLike);
-    worker.addEventListener("message", (event) => this.receive(event.data));
-    worker.addEventListener("error", (event) => {
-      this.failAll(
-        new Error(
-          `the section worker failed: ${event.message ?? "no message"}`,
-        ),
-      );
-      this.worker?.terminate();
-      this.worker = undefined;
+    const port = new WorkerGroupPort<SectionWorkerLike>({
+      size: 1,
+      start: () =>
+        this.options.createWorker?.() ??
+        (new Worker(new URL("./sectionWorker.ts", import.meta.url), {
+          type: "module",
+        }) as unknown as SectionWorkerLike),
+      reply: (data) => reply(data as SectionReply),
+      // This worker can't stop a section; its reply comes and is dropped.
+      encode: (message) => (message.type === "cancel" ? undefined : message),
+      failure: (message) => new Error(`the section worker failed: ${message}`),
+      unreadable: "the section worker sent a message that failed",
       // A new worker doesn't have the forms.
-      this.keys = new WeakMap();
+      onEnd: () => {
+        this.keys = new WeakMap();
+      },
     });
-    worker.addEventListener("messageerror", () =>
-      this.failAll(new Error("the section worker sent a message that failed")),
-    );
-    this.worker = worker;
-    return worker;
+    this.port = port;
+    this.group = this.jobs.addGroup("brep-section", port, {
+      cpuPerWorker: 1,
+    });
+    return { port, group: this.group };
   }
+}
 
-  private receive(reply: SectionReply): void {
-    const call = this.pending.get(reply.id);
-    if (!call) {
-      return;
-    }
-    this.pending.delete(reply.id);
-    if (reply.type === "error") {
-      call.reject(new Error(reply.message));
-    } else {
-      call.resolve(reply.outcome);
-    }
-  }
-
-  private failAll(error: Error): void {
-    const calls = [...this.pending.values()];
-    this.pending.clear();
-    for (const call of calls) {
-      call.reject(error);
-    }
-  }
+function reply(reply: SectionReply): JobReply {
+  return reply.type === "error"
+    ? { id: reply.id, ok: false, error: reply.message }
+    : { id: reply.id, ok: true, result: reply.outcome };
 }

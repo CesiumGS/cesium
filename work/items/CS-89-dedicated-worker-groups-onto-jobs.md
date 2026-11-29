@@ -2,10 +2,11 @@
 id: CS-89
 title: Dedicated worker groups onto `Jobs`
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-12
 needs: [CS-86]
+claimed_by: orch-11-CS-89
 touches: [packages/next/src/io/moonMapLoad.ts, packages/next/src/scene/slang.ts, packages/next/src/brep/kernelClient.ts, packages/next/src/brep/sectionClient.ts, packages/next/src/io/Jobs.ts]
 ---
 

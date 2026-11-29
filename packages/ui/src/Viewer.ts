@@ -464,7 +464,12 @@ export class Viewer {
           image.close();
         })
         .catch(() => {});
-      void loadIonMoonMap({ ...tokenOptions(this), signal })
+      void loadIonMoonMap({
+        ...tokenOptions(this),
+        signal,
+        // Its worker is a group of the engine's job system, ended with it.
+        jobs: this.engine.jobs,
+      })
         .then(({ image, attributions, warnings, mean }) => {
           if (this.state.destroyed) {
             image.close();

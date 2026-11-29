@@ -43,10 +43,10 @@ export interface WatchdogPong {
 /** What a hung worker's jobs fail with. */
 export class WorkerHangError extends Error {
   override readonly name = "WorkerHangError";
-  constructor(hangMs = WORKER_HANG_MS) {
+  constructor(hangMs = WORKER_HANG_MS, what = "a content worker") {
     // The name goes in the message: it crosses to the content as its message.
     super(
-      `WorkerHangError: a content worker gave no answer for ${hangMs} ms (WORKER_HANG_MS) and was ended; its jobs failed`,
+      `WorkerHangError: ${what} gave no answer for ${hangMs} ms (WORKER_HANG_MS) and was ended; its jobs failed`,
     );
   }
 }

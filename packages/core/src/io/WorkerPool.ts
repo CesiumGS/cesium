@@ -3,8 +3,15 @@
 // build).
 import workerUrl from "./worker.ts?worker&url";
 
-import { Jobs, type Job, type JobReply, type JobSpec } from "./Jobs.ts";
+import {
+  APP_GROUP,
+  Jobs,
+  type Job,
+  type JobReply,
+  type JobSpec,
+} from "./Jobs.ts";
 import { StylingRuntime } from "./stylingRuntime.ts";
+import { WorkerGroupPort } from "./workerGroupPort.ts";
 import { isWorkerFetchMessage, WorkerFetchServer } from "./workerFetch.ts";
 import {
   DECODER_LOAD,
@@ -43,8 +50,13 @@ export class WorkerPool {
   private runtime: StylingRuntime | undefined;
   readonly jobs: Jobs;
   private readonly watchdog: WorkerWatchdog;
+  /** The app group's watchdog: its workers run the same script, which answers pings. */
+  private readonly appWatchdog: WorkerWatchdog;
   /** Where this pool's workers start, when the application named the script (`useScript`). */
   private script: string | undefined;
+
+  /** The app group's workers (`APP_GROUP`): theirs alone, started with their first job. */
+  static readonly APP_WORKERS = 2;
 
   constructor(
     readonly size = Math.max(
@@ -86,6 +98,86 @@ export class WorkerPool {
         this.watchdog.arm();
       },
     });
+    this.appWatchdog = this.addAppGroup(size, watchdog);
+  }
+
+  /**
+   * The app's own workers (`APP_GROUP`), apart from the decode workers: an
+   * app job that stalls or fails never takes one of theirs. No public way
+   * in yet (`engine.jobs.run`, CS-100, loads an app's module by URL); until
+   * then they run the content worker's script, with its requests served on
+   * the page as the content workers' are, and the same watchdog. Decoders
+   * (`loadDecoder`) load into the content workers only. The test hook
+   * `start` sees them as indices `size` and up.
+   */
+  private addAppGroup(
+    size: number,
+    timing: WorkerPoolWatchdog,
+  ): WorkerWatchdog {
+    const appSize = Math.min(WorkerPool.APP_WORKERS, size);
+    const servers: Array<WorkerFetchServer | undefined> = [];
+    const port: WorkerGroupPort<Worker> = new WorkerGroupPort<Worker>({
+      size: appSize,
+      start: (index) => this.start(size + index),
+      onStart: (worker, index) => {
+        servers[index] = new WorkerFetchServer(worker);
+      },
+      onEnd: (index) => {
+        servers[index]?.closeAll();
+        servers[index] = undefined;
+        watchdog.forget(index);
+      },
+      encode: (message, index) => {
+        const server = servers[index]!;
+        if (message.type === "cancel") {
+          server.close(message.id);
+        } else if ("headers" in message) {
+          // As the content workers': a source's headers stay on the page.
+          const { headers, ...rest } = message;
+          server.open(
+            message.id,
+            headers as Readonly<Record<string, string>> | undefined,
+          );
+          return rest;
+        }
+        return message;
+      },
+      onPost: () => watchdog.arm(),
+      reply: (data, index) => {
+        if (isWatchdogPong(data)) {
+          watchdog.answered(index, data.seq);
+          return undefined;
+        }
+        if (isWorkerFetchMessage(data)) {
+          servers[index]?.serve(data);
+          return undefined;
+        }
+        const reply = data as JobReply;
+        servers[index]?.close(reply.id);
+        return reply;
+      },
+      failure: (message) => new Error(`the app worker failed: ${message}`),
+    });
+    const watchdog = new WorkerWatchdog({
+      ...timing,
+      size: appSize,
+      busy: (index) => this.jobs.busy(index, APP_GROUP),
+      ping: (index, message) => {
+        if (port.started(index)) {
+          port.send(index, message);
+        }
+      },
+      hung: (index) => {
+        port.end(index);
+        this.jobs.workerLost(
+          index,
+          new WorkerHangError(watchdog.hangMs, "an app worker"),
+          APP_GROUP,
+        );
+      },
+    });
+    this.jobs.addGroup(APP_GROUP, port, { cpuPerWorker: 1 });
+    return watchdog;
   }
 
   /**
@@ -193,6 +285,7 @@ export class WorkerPool {
     // watchdog again.
     this.jobs.destroy();
     this.watchdog.dispose();
+    this.appWatchdog.dispose();
     for (const worker of this.workers) {
       worker?.terminate();
     }

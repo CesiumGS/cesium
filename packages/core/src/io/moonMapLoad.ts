@@ -6,6 +6,8 @@ import { CESIUM_MOON_TERRAIN } from "./moonMap.ts";
 import type { MoonMapReply, MoonMapRequest } from "./moonMapWorker.ts";
 import { workerStart } from "./WorkerPool.ts";
 import { isWorkerFetchMessage, WorkerFetchServer } from "./workerFetch.ts";
+import { Jobs, type Job, type JobReply } from "./Jobs.ts";
+import { WorkerGroupPort } from "./workerGroupPort.ts";
 
 export interface MoonMap {
   /**
@@ -53,6 +55,8 @@ export async function loadIonMoonMap(
     level?: number;
     signal?: AbortSignal;
     timeoutMs?: number;
+    /** The engine's job system, whose "moon-map" group runs the load (default: its own). */
+    jobs?: Jobs;
   } = {},
 ): Promise<MoonMap> {
   const asset = await resolveIonAsset(CESIUM_MOON_TERRAIN, options);
@@ -65,9 +69,106 @@ export async function loadIonMoonMap(
 
 let script: string | undefined;
 
+type Composed = { image: ImageBitmap; warnings: string[]; mean: number };
+
+const MOON_MAP_GROUP = "moon-map";
+
 /**
- * @internal The worker's part of `loadIonMoonMap`: starts it, sends the
- * request, and stops it on its reply, an error, `signal` or the timeout.
+ * What the page keeps for one Moon map worker: the job it serves (its
+ * messages don't name it), and what serves its requests to the page. A new
+ * kind of request (CS-808's data reads) adds its server here and a branch
+ * in `servePage`.
+ */
+interface MoonMapWorker {
+  job: number;
+  fetches: WorkerFetchServer;
+}
+
+/** A worker's request to the page: served, and true; false for its reply. */
+function servePage(worker: MoonMapWorker, data: unknown): boolean {
+  if (isWorkerFetchMessage(data)) {
+    worker.fetches.serve({ ...data, scope: worker.job });
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The Moon map's dedicated worker group (CS-89, docs/design/job-system.md):
+ * a worker per load, ended on its reply, a cancel or a failure, with its
+ * requests served on the page (`workerFetch.ts`) under the job's id. One
+ * worker: loads on one `Jobs` run one after another (the Viewer makes one).
+ */
+function moonMapGroup(jobs: Jobs): string {
+  if (jobs.hasGroup(MOON_MAP_GROUP)) {
+    return MOON_MAP_GROUP;
+  }
+  const workers: Array<MoonMapWorker | undefined> = [];
+  return jobs.addGroup(
+    MOON_MAP_GROUP,
+    new WorkerGroupPort<Worker>({
+      size: 1,
+      oneShot: true,
+      start: () => {
+        script ??= workerStart(new URL(moonMapWorkerUrl, import.meta.url));
+        return new Worker(script, { type: "module" });
+      },
+      onStart: (worker, index) => {
+        workers[index] = { job: 0, fetches: new WorkerFetchServer(worker) };
+      },
+      onEnd: (index) => {
+        const worker = workers[index];
+        worker?.fetches.close(worker.job);
+        workers[index] = undefined;
+      },
+      encode: (message, index) => {
+        // The request as it was made: the job's id and type, and the
+        // headers, stay on the page.
+        const { id, fetchHeaders, ...request } = message;
+        delete (request as Record<string, unknown>).type;
+        const worker = workers[index]!;
+        worker.job = id;
+        worker.fetches.open(
+          id,
+          bindToSource(
+            fetchHeaders as Readonly<Record<string, string>> | undefined,
+            request.url as string,
+          ),
+        );
+        return request;
+      },
+      listen: (worker, events) => {
+        worker.onmessage = (event) => events.message(event.data);
+        worker.onerror = (event) => {
+          event.preventDefault();
+          events.error(event.message || "it did not start");
+        };
+        worker.onmessageerror = () => events.messageerror();
+      },
+      reply: (data, index): JobReply | undefined => {
+        const worker = workers[index]!;
+        if (servePage(worker, data)) {
+          return undefined;
+        }
+        const reply = data as MoonMapReply;
+        return reply.ok
+          ? { id: worker.job, ok: true, result: reply }
+          : { id: worker.job, ok: false, error: reply.error };
+      },
+      failure: (message) =>
+        new Error(`Moon map: the worker failed (${message})`),
+      unreadable: "Moon map: the worker's reply could not be read",
+    }),
+    { cpuPerWorker: 1 },
+  );
+}
+
+/**
+ * @internal The worker's part of `loadIonMoonMap`: a job in the Moon map's
+ * dedicated group of `jobs` (the engine's; default one of its own, ended
+ * with the load) that starts the worker, sends the request, and stops it on
+ * its reply, an error, `signal` or the timeout. The timeout runs from when
+ * the worker takes the load, not while it waits behind another.
  */
 export function composeInWorker(
   request: MoonMapRequest,
@@ -75,68 +176,49 @@ export function composeInWorker(
     signal,
     timeoutMs = MOON_MAP_TIMEOUT_MS,
     headers,
+    jobs,
   }: {
     signal?: AbortSignal;
     timeoutMs?: number;
     /** The asset's headers: its requests carry them, made on the page. */
     headers?: Readonly<Record<string, string>>;
+    jobs?: Jobs;
   } = {},
-): Promise<{ image: ImageBitmap; warnings: string[]; mean: number }> {
+): Promise<Composed> {
   if (signal?.aborted) {
     return Promise.reject(aborted());
   }
-  script ??= workerStart(new URL(moonMapWorkerUrl, import.meta.url));
-  const worker = new Worker(script, { type: "module" });
-  const server = new WorkerFetchServer(worker);
-  server.open(0, bindToSource(headers, request.url));
+  const scope = jobs ?? Jobs.withoutContent();
+  let timedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let onAbort: (() => void) | undefined;
-  return new Promise<{ image: ImageBitmap; warnings: string[]; mean: number }>(
-    (resolve, reject) => {
-      worker.onmessage = (event: MessageEvent<MoonMapReply>) => {
-        if (isWorkerFetchMessage(event.data)) {
-          server.serve({ ...event.data, scope: 0 });
-          return;
-        }
-        const reply = event.data;
-        if (reply.ok) {
-          resolve({
-            image: reply.image,
-            warnings: reply.warnings,
-            mean: reply.mean,
-          });
-        } else {
-          reject(new Error(reply.error));
-        }
-      };
-      worker.onerror = (event) => {
-        event.preventDefault();
-        reject(
-          new Error(
-            `Moon map: the worker failed (${event.message || "it did not start"})`,
-          ),
-        );
-      };
-      worker.onmessageerror = () => {
-        reject(new Error("Moon map: the worker's reply could not be read"));
-      };
-      onAbort = () => reject(aborted());
-      signal?.addEventListener("abort", onAbort, { once: true });
-      timer = setTimeout(
-        () =>
-          reject(new Error(`Moon map: timed out after ${timeoutMs / 1000} s`)),
-        timeoutMs,
-      );
-      worker.postMessage(request);
+  const job: Job<MoonMapReply & { ok: true }> = scope.submit({
+    type: "moon-map",
+    group: moonMapGroup(scope),
+    // Read as the job is posted: the timer starts there.
+    payload: () => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        job.cancel();
+      }, timeoutMs);
+      return { ...request, fetchHeaders: headers };
     },
-  ).finally(() => {
-    clearTimeout(timer);
-    if (onAbort) {
-      signal?.removeEventListener("abort", onAbort);
-    }
-    server.close(0);
-    worker.terminate();
+    ...(signal ? { signal } : {}),
   });
+  return job.promise
+    .then(({ image, warnings, mean }) => ({ image, warnings, mean }))
+    .catch((error: unknown) => {
+      throw timedOut
+        ? new Error(`Moon map: timed out after ${timeoutMs / 1000} s`)
+        : error instanceof DOMException && error.name === "AbortError"
+          ? aborted()
+          : error;
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      if (!jobs) {
+        scope.destroy();
+      }
+    });
 }
 
 function aborted(): DOMException {

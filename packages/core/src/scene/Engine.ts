@@ -40,7 +40,7 @@ import {
 } from "./world/clips.ts";
 import { curvilinearClipSets } from "./world/clipPlacement.ts";
 import { CURVILINEAR_BUDGET_MS } from "./world/worldCurvilinearMaps.ts";
-import type { JobStats } from "../io/Jobs.ts";
+import type { Jobs, JobStats } from "../io/Jobs.ts";
 
 /** What the jobs' apply phase may cost a tick, ms, by default (docs/design/job-system.md). */
 export const JOB_BUDGET_MS = 4;
@@ -459,6 +459,18 @@ export class Engine {
   readonly scene: EngineScene = new EngineScene();
 
   /**
+   * @internal The engine's job system (docs/design/job-system.md): its
+   * content workers and its worker groups, which end with the engine. A
+   * client that runs a worker of its own (the Moon map, a b-rep kernel or
+   * section client, a Slang compile) takes it as its `jobs` option, so its
+   * jobs are scheduled and counted here. The shape app jobs grow from
+   * (`engine.jobs.run`, CS-100).
+   */
+  get jobs(): Jobs {
+    return this.scene.workers.jobs;
+  }
+
+  /**
    * @internal The WebGPU device (`Capabilities`, limits). Throws on a WebGL 2
    * engine: read `choice` and `device.facts`. Hosts read it with `gpuOf`
    * from the GPU entry, so the main API names no GPU type (CS-28).
@@ -643,6 +655,7 @@ export class Engine {
       applyMs: 0,
       appliedTotal: 0,
       canceledTotal: 0,
+      groups: {},
     },
     tickReasons: 0,
   };

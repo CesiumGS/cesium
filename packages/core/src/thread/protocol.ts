@@ -729,7 +729,7 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
         setMoonMap
       `,
       "cannot-cross": `
-        adoptTileset bodyCamera choice ctx decodeContent device gpu notices
+        adoptTileset bodyCamera choice ctx decodeContent device gpu jobs notices
         raster renderers reportFarAnchors scene
       `,
     },

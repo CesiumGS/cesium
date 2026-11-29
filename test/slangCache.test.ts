@@ -17,8 +17,12 @@ const SHADER = `import cesium;
 public void fragmentMain(FragmentInput fsInput, inout MaterialOutput material) {}`;
 
 let compiles = 0;
+let ended = 0;
 class FakeWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null;
+  terminate() {
+    ended++;
+  }
   postMessage(message: { id: number }) {
     compiles++;
     queueMicrotask(() =>
@@ -29,6 +33,7 @@ class FakeWorker {
 
 beforeEach(() => {
   compiles = 0;
+  ended = 0;
   (globalThis as { Worker?: unknown }).Worker = FakeWorker;
 });
 afterEach(() => {
@@ -70,6 +75,8 @@ describe("Slang compile cache", () => {
       cache,
     );
     expect(compiles).toBe(1);
+    // A compile with no engine's Jobs ends its worker with the compile.
+    expect(ended).toBe(1);
     expect(first.wgsl).toBe("// compiled");
     expect([...cache.entries.values()]).toEqual([
       { wgsl: "// compiled", controls: [], declared: {} },

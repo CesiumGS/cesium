@@ -8,6 +8,14 @@
 // and the worker is told to stop it at its next stage. Use a client per
 // kernel to run two at once (SMLib's context isn't thread-safe, and Open
 // CASCADE's is heavy: one worker each).
+//
+// The worker is a dedicated group of the job system (CS-89,
+// docs/design/job-system.md): each call is a job in the group "brep-kernel"
+// of the engine's `Jobs` (`options.jobs`), or of a `Jobs` of the client's
+// own, so it is scheduled, counted and canceled there. The group ends with
+// that `Jobs`, or with `dispose`.
+import { Jobs, type Job, type JobReply } from "../io/Jobs.ts";
+import { WorkerGroupPort } from "../io/workerGroupPort.ts";
 import type {
   BooleanOperation,
   KernelForm,
@@ -36,6 +44,12 @@ export interface KernelWorkerLike {
 export interface KernelClientOptions {
   /** Makes the worker (default: `kernelWorker.ts` as a module Web Worker). */
   createWorker?: () => KernelWorkerLike;
+  /**
+   * The job system the calls run in, as a dedicated worker group of its
+   * own (the engine's: they show beside its other jobs, and end with it).
+   * Default: a `Jobs` of the client's own, ended by `dispose`.
+   */
+  jobs?: Jobs;
 }
 
 /** A call that a newer one replaced, or that `dispose` ended. */
@@ -102,20 +116,31 @@ export interface EvaluateResult {
   };
 }
 
-interface Pending {
+interface CallKind {
   readonly supersedable: boolean;
   readonly onStage: KernelStageListener | undefined;
-  resolve(reply: KernelReply): void;
-  reject(error: Error): void;
 }
 
 export class KernelClient {
-  private worker: KernelWorkerLike | undefined;
-  private nextId = 1;
-  private readonly pending = new Map<number, Pending>();
+  private readonly jobs: Jobs;
+  private readonly ownsJobs: boolean;
+  private group: string | undefined;
+  /** The calls a newer supersedable one replaces. */
+  private readonly superseding = new Set<Job<KernelReply>>();
+  /** Each call's stage listener, by job. */
+  private readonly stages = new Map<number, KernelStageListener>();
   private disposed = false;
+  /** Keys of the STEP parts the worker holds (`registerStep`). */
+  private readonly registered = new Set<number>();
+  /** Keys of parts a failed worker took with it: refused until registered again. */
+  private readonly lost = new Set<number>();
+  /** The parts the latest worker took when it ended, for its failure's message. */
+  private justLost: number[] = [];
 
-  constructor(private readonly options: KernelClientOptions = {}) {}
+  constructor(private readonly options: KernelClientOptions = {}) {
+    this.ownsJobs = options.jobs === undefined;
+    this.jobs = options.jobs ?? Jobs.withoutContent();
+  }
 
   /** Loads a kernel in the worker (the first call that needs it does so too). */
   async load(
@@ -186,12 +211,17 @@ export class KernelClient {
     if (reply.type !== "stepRegistered") {
       throw new Error(`unexpected reply ${reply.type}`);
     }
+    this.registered.add(key);
+    this.lost.delete(key);
     const { part, loadMs, importMs, convertMs } = reply;
     return { part, loadMs, importMs, convertMs };
   }
 
   /** Frees the part `registerStep` kept under `key`. */
   async releaseStep(key: number): Promise<void> {
+    if (this.lost.delete(key)) {
+      return; // its worker failed and took it already
+    }
     const reply = await this.send((id) => ({ type: "releaseStep", id, key }), {
       supersedable: false,
       onStage: undefined,
@@ -199,6 +229,7 @@ export class KernelClient {
     if (reply.type !== "stepReleased") {
       throw new Error(`unexpected reply ${reply.type}`);
     }
+    this.registered.delete(key);
   }
 
   /** A boolean of two primitives (the first tagged 1, the second 2) in a kernel, converted to the render form. */
@@ -235,6 +266,12 @@ export class KernelClient {
     recipe: SolidRecipe,
     options: CallOptions = {},
   ): Promise<EvaluateResult> {
+    const gone = stepKeys(recipe).filter((key) => this.lost.has(key));
+    if (gone.length > 0) {
+      throw new Error(
+        `the STEP parts registered under ${gone.join(", ")} were in a kernel worker that failed: register them again (registerStep)`,
+      );
+    }
     const postedAt = performance.timeOrigin + performance.now();
     const reply = await this.send(
       (id) => ({
@@ -281,95 +318,135 @@ export class KernelClient {
   /** Ends the worker; pending calls reject with `KernelCanceled`. */
   dispose(): void {
     this.disposed = true;
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.failAll(new KernelCanceled("the kernel worker was ended"));
+    if (this.group !== undefined) {
+      this.jobs.removeGroup(this.group);
+      this.group = undefined;
+    }
+    if (this.ownsJobs) {
+      this.jobs.destroy();
+    }
+    this.stages.clear();
+    this.superseding.clear();
   }
 
-  private connect(): KernelWorkerLike {
-    if (this.worker) {
-      return this.worker;
+  /** The client's group in the job system, added on the first call. */
+  private connect(): string {
+    if (this.group !== undefined) {
+      return this.group;
     }
-    const worker =
-      this.options.createWorker?.() ??
-      (new Worker(new URL("./kernelWorker.ts", import.meta.url), {
-        type: "module",
-      }) as unknown as KernelWorkerLike);
-    worker.addEventListener("message", (event) => this.receive(event.data));
-    // A worker that fails (its script, an uncaught error) fails everything waiting on it.
-    worker.addEventListener("error", (event) => {
-      this.failAll(
-        new Error(`the kernel worker failed: ${event.message ?? "no message"}`),
-      );
-      this.worker?.terminate();
-      this.worker = undefined;
-    });
-    worker.addEventListener("messageerror", () =>
-      this.failAll(new Error("the kernel worker sent a message that failed")),
+    this.group = this.jobs.addGroup(
+      "brep-kernel",
+      new WorkerGroupPort<KernelWorkerLike>({
+        size: 1,
+        start: () =>
+          this.options.createWorker?.() ??
+          (new Worker(new URL("./kernelWorker.ts", import.meta.url), {
+            type: "module",
+          }) as unknown as KernelWorkerLike),
+        reply: (data) => this.reply(data as KernelReply),
+        // A new worker holds none of the parts the old one did.
+        onEnd: () => {
+          this.justLost = [...this.registered];
+          for (const key of this.registered) {
+            this.lost.add(key);
+          }
+          this.registered.clear();
+        },
+        // A worker that fails (its script, an uncaught error) fails everything waiting on it.
+        failure: (message) => {
+          const lost =
+            this.justLost.length > 0
+              ? `; the STEP parts registered under ${this.justLost.join(", ")} went with it: register them again`
+              : "";
+          return new Error(`the kernel worker failed: ${message}${lost}`);
+        },
+        unreadable: "the kernel worker sent a message that failed",
+      }),
+      // The worker runs one request at a time: the next waits in the
+      // queue, where a newer call can still replace it.
+      { cpuPerWorker: 1 },
     );
-    this.worker = worker;
-    return worker;
+    return this.group;
   }
 
   private send(
     make: (id: number) => KernelRequest,
-    options: Pick<Pending, "supersedable" | "onStage">,
+    options: CallKind,
     transfer: ArrayBuffer[] = [],
   ): Promise<KernelReply> {
     if (this.disposed) {
       return Promise.reject(new KernelCanceled("the kernel worker was ended"));
     }
-    const worker = this.connect();
-    const id = this.nextId++;
+    const group = this.connect();
+    // The job system gives the request its id.
+    const request: KernelRequest = make(0);
+    const { type, ...rest } = request;
+    const payload: Record<string, unknown> = { ...rest };
+    delete payload.id;
     if (options.supersedable) {
-      for (const [other, call] of this.pending) {
-        if (call.supersedable) {
-          this.pending.delete(other);
-          worker.postMessage({ type: "cancel", id: other });
-          call.reject(new KernelCanceled());
-        }
+      for (const call of this.superseding) {
+        this.superseding.delete(call);
+        call.cancel();
       }
     }
-    return new Promise<KernelReply>((resolve, reject) => {
-      this.pending.set(id, { ...options, resolve, reject });
-      try {
-        worker.postMessage(make(id), transfer);
-      } catch (error) {
-        this.pending.delete(id);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      }
+    const job = this.jobs.submit<KernelReply>({
+      type,
+      payload,
+      transfer: () => transfer,
+      group,
     });
+    if (options.onStage) {
+      this.stages.set(job.id, options.onStage);
+    }
+    if (options.supersedable) {
+      this.superseding.add(job);
+    }
+    const done = () => {
+      this.stages.delete(job.id);
+      this.superseding.delete(job);
+    };
+    return job.promise.then(
+      (reply) => {
+        done();
+        return reply;
+      },
+      (error: unknown) => {
+        done();
+        // Canceled here (superseded, or ended) or by the worker.
+        throw error instanceof Error &&
+          (error.name === "AbortError" || error.message === "canceled")
+          ? new KernelCanceled(
+              this.disposed ? "the kernel worker was ended" : undefined,
+            )
+          : error;
+      },
+    );
   }
 
-  private receive(reply: KernelReply): void {
-    const call = this.pending.get(reply.id);
-    if (!call) {
-      // Superseded: its reply (a result, a cancel) is dropped.
-      return;
-    }
+  /** A worker's message as a reply to a job, or `undefined` for a stage report. */
+  private reply(reply: KernelReply): JobReply | undefined {
     switch (reply.type) {
       case "stage":
-        call.onStage?.(reply.stage);
-        return;
+        this.stages.get(reply.id)?.(reply.stage);
+        return undefined;
       case "error":
-        this.pending.delete(reply.id);
-        call.reject(new Error(reply.message));
-        return;
+        return { id: reply.id, ok: false, error: reply.message };
       case "canceled":
-        this.pending.delete(reply.id);
-        call.reject(new KernelCanceled());
-        return;
+        return { id: reply.id, ok: false, error: "canceled" };
       default:
-        this.pending.delete(reply.id);
-        call.resolve(reply);
+        return { id: reply.id, ok: true, result: reply };
     }
   }
+}
 
-  private failAll(error: Error): void {
-    const calls = [...this.pending.values()];
-    this.pending.clear();
-    for (const call of calls) {
-      call.reject(error);
-    }
+/** The `step` keys a recipe's leaves name. */
+function stepKeys(recipe: SolidRecipe): number[] {
+  switch (recipe.type) {
+    case "step":
+      return [recipe.step];
+    case "boolean":
+      return recipe.operands.flatMap(stepKeys);
+    default:
+      return [];
   }
 }

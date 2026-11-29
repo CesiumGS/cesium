@@ -28,6 +28,7 @@ import {
 export type { InstanceType, NamedType } from "./slangStages.ts";
 export type { ShaderControl } from "./slangControls.ts";
 export type { CompiledSlangEntry, SlangCache } from "./slangCache.ts";
+import type { Jobs } from "../io/Jobs.ts";
 import type { SlangCache } from "./slangCache.ts";
 import type { ShaderControl } from "./slangControls.ts";
 export type {
@@ -186,6 +187,16 @@ export interface SlangShaderOptions extends Omit<
    * again); `false` for none, or any `SlangCache`.
    */
   cache?: SlangCache | false;
+  /**
+   * The engine's job system (`engine.jobs`): the compile runs in its
+   * "slang" worker group, which keeps the compiler loaded for the next
+   * compile and ends it with the engine. Without it, each compile starts
+   * the compiler in a worker of its own and ends it afterwards.
+   *
+   * @deprecated Kept only until `fromSlang` is removed (CS-1403); the
+   * runtime Slang-to-IR helper takes it from then on.
+   */
+  jobs?: Jobs;
 }
 
 export const DEFAULT_VERTEX_MAIN =
@@ -668,7 +679,9 @@ export class CustomShader {
       source,
       options.slangUrl,
       options,
-      ...(options.cache !== undefined ? [options.cache] : []),
+      options.cache,
+      // The deprecated option's own reader, until CS-1403.
+      options.jobs,
     );
     return new CustomShader({
       wgsl,

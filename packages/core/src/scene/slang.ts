@@ -2,6 +2,8 @@
 import slangWorkerUrl from "./slangWorker.ts?worker&url";
 import cesiumSlang from "../shaders/cesium.slang?raw";
 import { workerStart } from "../io/WorkerPool.ts";
+import { Jobs } from "../io/Jobs.ts";
+import { WorkerGroupPort } from "../io/workerGroupPort.ts";
 import {
   cesiumModule,
   slangStages,
@@ -25,52 +27,54 @@ import {
 
 /**
  * Runtime Slang compilation of custom shader stages (`CustomShader.fromSlang`):
- * one worker, started on first use, holds the Slang WebAssembly build.
+ * one worker, started on first use, holds the Slang WebAssembly build. The
+ * worker is a dedicated group of the job system (CS-89,
+ * docs/design/job-system.md): the group "slang" of the engine's `Jobs`,
+ * which keeps it for the next compile and ends it with the engine. With no
+ * `Jobs` given, the compile makes its own, and ends the worker with the
+ * compile.
  */
-let worker: Worker | undefined;
-let nextId = 0;
-const pending = new Map<
-  number,
-  {
-    resolve: (reply: { wgsl?: string; parameters?: unknown[] }) => void;
-    reject: (error: Error) => void;
-  }
->();
+const SLANG_GROUP = "slang";
 
-function slangWorker(): Worker {
-  if (!worker) {
-    worker = new Worker(workerStart(new URL(slangWorkerUrl, import.meta.url)), {
-      type: "module",
-    });
-    worker.onmessage = (
-      event: MessageEvent<{
-        id: number;
-        wgsl?: string;
-        parameters?: unknown[];
-        error?: string;
-      }>,
-    ) => {
-      const { id, error, ...reply } = event.data;
-      const request = pending.get(id);
-      pending.delete(id);
-      if (error === undefined) {
-        request?.resolve(reply);
-      } else {
-        request?.reject(new Error(error || "Slang compilation failed."));
-      }
-    };
-  }
-  return worker;
-}
+type SlangReply = { wgsl?: string; parameters?: unknown[] };
 
-function request(
-  message: Record<string, unknown>,
-): Promise<{ wgsl?: string; parameters?: unknown[] }> {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    slangWorker().postMessage({ id, ...message });
-  });
+/** The group's name in `jobs`, added if it isn't there. */
+function slangGroup(jobs: Jobs): string {
+  if (jobs.hasGroup(SLANG_GROUP)) {
+    return SLANG_GROUP;
+  }
+  return jobs.addGroup(
+    SLANG_GROUP,
+    new WorkerGroupPort<Worker>({
+      size: 1,
+      start: () =>
+        new Worker(workerStart(new URL(slangWorkerUrl, import.meta.url)), {
+          type: "module",
+        }),
+      listen: (worker, events) => {
+        worker.onmessage = (event) => events.message(event.data);
+        worker.onerror = (event) => {
+          event.preventDefault?.();
+          events.error(event.message || "it did not start");
+        };
+        worker.onmessageerror = () => events.messageerror();
+      },
+      reply: (data) => {
+        const { id, error, ...reply } = data as {
+          id: number;
+          wgsl?: string;
+          parameters?: unknown[];
+          error?: string;
+        };
+        return error === undefined
+          ? { id, ok: true, result: reply }
+          : { id, ok: false, error: error || "Slang compilation failed." };
+      },
+      failure: (message) => new Error(`Slang: the worker failed (${message})`),
+    }),
+    // One compile at a time: it holds the module's memory.
+    { cpuPerWorker: 1 },
+  );
 }
 
 /** What `compileSlang` makes: the WGSL, and the uniforms the shader declared. */
@@ -87,7 +91,8 @@ export interface CompiledSlang {
  * shader's named attributes and metadata (`CustomShaderOptions`). Cached
  * (`cache`, IndexedDB by default; `false` for none): a shader compiled
  * before, with the same declarations, Slang release and compiler, comes
- * from the cache and the compiler isn't loaded.
+ * from the cache and the compiler isn't loaded. `jobs` is the engine's job
+ * system, whose "slang" group runs the compile (default: one of its own).
  */
 export async function compileSlang(
   source: string,
@@ -99,6 +104,7 @@ export async function compileSlang(
     instance?: Record<string, InstanceType>;
   } = {},
   cache: SlangCache | false | undefined = defaultSlangCache(),
+  jobs?: Jobs,
 ): Promise<CompiledSlang> {
   const stages = slangStages(source);
   if (!stages.vertex && !stages.fragment) {
@@ -138,40 +144,59 @@ export async function compileSlang(
       uniforms: { ...given, ...hit.declared },
     };
   }
-  let user = source;
-  let controls: ShaderControl[] = [];
-  let declaredByShader: Record<string, UniformDeclaration> = {};
-  let uniforms: Record<string, UniformDeclaration> = given;
-  // Uniforms the shader declares itself: found by reflection (a pass over
-  // the module alone), then bound to the shader's buffer.
-  if (/\buniform\b/.test(withoutComments(source))) {
-    const { parameters = [] } = await request({
-      op: "reflect",
+  const scope = jobs ?? Jobs.withoutContent();
+  const request = (message: Record<string, unknown>): Promise<SlangReply> =>
+    scope.submit<SlangReply>({
+      type: "slang",
+      payload: message,
+      group: slangGroup(scope),
+    }).promise;
+  try {
+    return await compile(request);
+  } finally {
+    if (!jobs) {
+      scope.destroy();
+    }
+  }
+
+  async function compile(
+    request: (message: Record<string, unknown>) => Promise<SlangReply>,
+  ): Promise<CompiledSlang> {
+    let user = source;
+    let controls: ShaderControl[] = [];
+    let declaredByShader: Record<string, UniformDeclaration> = {};
+    let uniforms: Record<string, UniformDeclaration> = given;
+    // Uniforms the shader declares itself: found by reflection (a pass over
+    // the module alone), then bound to the shader's buffer.
+    if (/\buniform\b/.test(withoutComments(source))) {
+      const { parameters = [] } = await request({
+        op: "reflect",
+        url,
+        cesium: cesium(uniforms),
+        user: source,
+      });
+      const declared = declaredUniforms(
+        parameters as Parameters<typeof declaredUniforms>[0],
+        new Set(["uniforms", ...Object.keys(uniforms)]),
+      );
+      controls = declared.controls;
+      declaredByShader = declared.uniforms;
+      uniforms = { ...uniforms, ...declared.uniforms };
+      user = bindDeclaredUniforms(source, declared);
+    }
+    const { wgsl = "" } = await request({
       url,
       cesium: cesium(uniforms),
-      user: source,
+      user,
+      stub: bridge,
     });
-    const declared = declaredUniforms(
-      parameters as Parameters<typeof declaredUniforms>[0],
-      new Set(["uniforms", ...Object.keys(uniforms)]),
-    );
-    controls = declared.controls;
-    declaredByShader = declared.uniforms;
-    uniforms = { ...uniforms, ...declared.uniforms };
-    user = bindDeclaredUniforms(source, declared);
+    if (key && cache) {
+      // Not kept (quota, a private window) only costs a compile next time.
+      await cache
+        .put(key, { wgsl, controls, declared: declaredByShader })
+        .catch(() => undefined);
+    }
+    // Slang's output as it is: CustomShader finds the bridge in it.
+    return { wgsl, controls, uniforms };
   }
-  const { wgsl = "" } = await request({
-    url,
-    cesium: cesium(uniforms),
-    user,
-    stub: bridge,
-  });
-  if (key && cache) {
-    // Not kept (quota, a private window) only costs a compile next time.
-    await cache
-      .put(key, { wgsl, controls, declared: declaredByShader })
-      .catch(() => undefined);
-  }
-  // Slang's output as it is: CustomShader finds the bridge in it.
-  return { wgsl, controls, uniforms };
 }

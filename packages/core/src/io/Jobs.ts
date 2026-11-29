@@ -72,6 +72,13 @@ export interface JobSpec<R = unknown, A = R> {
    * are in flight (`RequestScheduler`).
    */
   io?: boolean;
+  /**
+   * The worker group it runs on (`Jobs.addGroup`): `CONTENT_GROUP`, the
+   * decode workers, by default; `APP_GROUP` for an app's jobs; or a
+   * dedicated group's name. A group has workers of its own, so a job that
+   * stalls or fails there never takes a content worker.
+   */
+  group?: string;
 }
 
 /** A submitted job. */
@@ -135,6 +142,47 @@ export interface JobPort {
   /** Most workers; worker `i` starts on its first message. */
   readonly size: number;
   post(worker: number, message: JobMessage, transfer: Transferable[]): void;
+  /**
+   * Called once when `Jobs.addGroup` takes the port: where its replies go
+   * (`JobSink`). A port made with its workers' replies already wired
+   * (`WorkerPool`'s) needn't have it.
+   */
+  attach?(sink: JobSink): void;
+  /** Ends its workers: the group was removed, or the engine ended. */
+  destroy?(): void;
+}
+
+/** What a group's port tells `Jobs`. */
+export interface JobSink {
+  /** A worker's reply to the job `reply.id`. */
+  reply(reply: JobReply): void;
+  /** A worker failed (its script, an uncaught error): everything waiting on the group fails. */
+  fail(error: Error): void;
+}
+
+/** The decode workers' group: where a job runs unless it names another. */
+export const CONTENT_GROUP = "content";
+/** The app's own worker group (docs/design/job-system.md, "App jobs"). */
+export const APP_GROUP = "app";
+
+/** What `Jobs.addGroup` takes besides the port. */
+export interface JobGroupOptions {
+  /** CPU jobs one of its workers holds at once (default `CPU_PER_WORKER`). */
+  cpuPerWorker?: number;
+}
+
+/** One group's counts (`JobStats.groups`). */
+export interface JobGroupStats {
+  /** What it is for: the name it was added under, before any suffix. */
+  kind: string;
+  /** Workers it may start. */
+  size: number;
+  /** Workers started. */
+  workers: number;
+  /** Ready or waiting on its workers. */
+  queued: number;
+  /** Posted to its workers. */
+  running: number;
 }
 
 /** The job system's counts, for the inspector (`FrameStats.jobs`). */
@@ -161,6 +209,8 @@ export interface JobStats {
   appliedTotal: number;
   /** Canceled since start. */
   canceledTotal: number;
+  /** Each worker group's counts, by group name (`CONTENT_GROUP` first). */
+  groups: Record<string, JobGroupStats>;
 }
 
 /** CPU jobs one worker holds at once: one runs, the next waits in its queue. */
@@ -173,6 +223,7 @@ interface Entry {
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
   worker: number;
+  readonly group: Group;
   result: unknown;
   value: unknown;
   error: Error | undefined;
@@ -181,6 +232,17 @@ interface Entry {
   readonly dependents: Entry[];
   readonly job: Job;
   unlisten: () => void;
+}
+
+/** A worker group: a port and the load of each of its workers. */
+interface Group {
+  readonly name: string;
+  readonly kind: string;
+  readonly port: JobPort;
+  readonly cpuPerWorker: number;
+  readonly cpuLoad: number[];
+  readonly ioLoad: number[];
+  started: number;
 }
 
 const abortError = () => new DOMException("Aborted", "AbortError");
@@ -220,9 +282,8 @@ export class Jobs {
   private readonly slices: SliceEntry[] = [];
   /** Canceled while running: kept until the worker replies (its load holds). */
   private readonly orphans = new Map<number, Entry>();
-  private readonly cpuLoad: number[] = [];
-  private readonly ioLoad: number[] = [];
-  private started = 0;
+  /** Worker groups by name; the content group is first. */
+  private readonly groups = new Map<string, Group>();
   private nextId = 1;
   /** The apply step's cost per job type, ms (smoothed): what the budget expects. */
   private readonly costs = new Map<string, number>();
@@ -238,15 +299,125 @@ export class Jobs {
     applyMs: 0,
     appliedTotal: 0,
     canceledTotal: 0,
+    groups: {},
   };
 
+  /** `port` is the content group's (`CONTENT_GROUP`). */
   constructor(
-    private readonly port: JobPort,
-    private readonly cpuPerWorker = CPU_PER_WORKER,
+    port: JobPort,
+    cpuPerWorker = CPU_PER_WORKER,
     private readonly now: () => number = () => performance.now(),
-  ) {}
+  ) {
+    this.addGroup(CONTENT_GROUP, port, { cpuPerWorker });
+  }
+
+  /**
+   * A `Jobs` with no content workers, for a client that runs its own
+   * worker group when no engine's `Jobs` was given (it ends the group's
+   * workers with `destroy`). A job that names no group is refused.
+   */
+  static withoutContent(): Jobs {
+    return new Jobs({ size: 0, post: () => {} });
+  }
+
+  /**
+   * Adds a worker group of its own: workers (its `port`'s) that only the
+   * jobs naming it (`JobSpec.group`) run on, scheduled by the same
+   * priorities and apply phase as the rest. The group belongs to this
+   * `Jobs` and ends with it (`destroy`), or sooner with `removeGroup`.
+   * Returns its name: `kind`, or `kind-2` and so on when that is taken.
+   */
+  addGroup(
+    kind: string,
+    port: JobPort,
+    { cpuPerWorker = CPU_PER_WORKER }: JobGroupOptions = {},
+  ): string {
+    let name = kind;
+    for (let n = 2; this.groups.has(name); n++) {
+      name = `${kind}-${n}`;
+    }
+    const group: Group = {
+      name,
+      kind,
+      port,
+      cpuPerWorker,
+      cpuLoad: [],
+      ioLoad: [],
+      started: 0,
+    };
+    this.groups.set(name, group);
+    port.attach?.({
+      reply: (reply) => this.reply(reply),
+      fail: (error) => this.failGroup(name, error),
+    });
+    return name;
+  }
+
+  /** Whether a group of this name is there. */
+  hasGroup(name: string): boolean {
+    return this.groups.has(name);
+  }
+
+  /**
+   * Ends a group: its jobs are canceled (AbortError) wherever they are,
+   * and its workers end. The content group stays.
+   */
+  removeGroup(name: string): void {
+    const group = this.groups.get(name);
+    if (!group || name === CONTENT_GROUP) {
+      return;
+    }
+    for (const entry of [...this.entries.values()]) {
+      if (entry.group === group) {
+        this.cancel(entry);
+      }
+    }
+    for (const [id, orphan] of [...this.orphans]) {
+      if (orphan.group === group) {
+        this.orphans.delete(id);
+      }
+    }
+    this.groups.delete(name);
+    group.port.destroy?.();
+  }
+
+  /**
+   * A group's worker failed: the jobs posted to it and those waiting for
+   * it fail with `error` (the group's other jobs would find a new worker
+   * without what they were counting on).
+   */
+  failGroup(name: string, error: Error): void {
+    const group = this.groups.get(name);
+    if (!group) {
+      return;
+    }
+    for (const [id, orphan] of [...this.orphans]) {
+      if (orphan.group === group) {
+        this.orphans.delete(id);
+        this.release(orphan);
+      }
+    }
+    for (const entry of [...this.entries.values()]) {
+      if (
+        entry.group === group &&
+        (entry.state === "running" ||
+          entry.state === "queued" ||
+          entry.state === "waiting")
+      ) {
+        this.fail(entry, error);
+      }
+    }
+  }
 
   submit<R, A = R>(spec: JobSpec<R, A>): Job<A> {
+    const group = this.groups.get(spec.group ?? CONTENT_GROUP);
+    if (!group) {
+      throw new Error(`Jobs: no worker group "${spec.group}".`);
+    }
+    if (group.port.size === 0) {
+      // It would wait forever (`withoutContent`'s content group).
+      throw new Error(`Jobs: the worker group "${group.name}" has no workers.`);
+    }
     const id = this.nextId++;
     let resolve!: (value: unknown) => void;
     let reject!: (error: Error) => void;
@@ -261,6 +432,7 @@ export class Jobs {
       resolve,
       reject,
       worker: -1,
+      group,
       result: undefined,
       value: undefined,
       error: undefined,
@@ -470,15 +642,31 @@ export class Jobs {
   get stats(): JobStats {
     let queued = 0;
     let running = 0;
+    const groups: Record<string, JobGroupStats> = {};
+    for (const group of this.groups.values()) {
+      groups[group.name] = {
+        kind: group.kind,
+        size: group.port.size,
+        workers: group.started,
+        queued: 0,
+        running: 0,
+      };
+    }
     for (const entry of this.entries.values()) {
       if (entry.state === "waiting" || entry.state === "queued") {
         queued++;
+        groups[entry.group.name]!.queued++;
       } else if (entry.state === "running") {
         running++;
+        groups[entry.group.name]!.running++;
       }
+    }
+    for (const orphan of this.orphans.values()) {
+      groups[orphan.group.name]!.running++;
     }
     return {
       ...this.counts,
+      groups,
       queued,
       running: running + this.orphans.size,
       waiting: this.done.length,
@@ -486,32 +674,54 @@ export class Jobs {
     };
   }
 
-  /** Whether worker `worker` holds a job now (running, or canceled and not yet answered). */
-  busy(worker: number): boolean {
-    return (this.cpuLoad[worker] ?? 0) + (this.ioLoad[worker] ?? 0) > 0;
+  /**
+   * Whether worker `worker` of a group (default the content group) holds a
+   * job now (running, or canceled and not yet answered). Every group
+   * numbers its workers from 0.
+   */
+  busy(worker: number, groupName: string = CONTENT_GROUP): boolean {
+    const group = this.groups.get(groupName);
+    return (
+      group !== undefined &&
+      (group.cpuLoad[worker] ?? 0) + (group.ioLoad[worker] ?? 0) > 0
+    );
   }
 
   /**
-   * Worker `worker` is gone (the watchdog ended it, `workerWatchdog.ts`):
-   * every job it held fails with `error`, and the jobs that run after
-   * them fail too. None is posted again. Its slot is free, and the next
-   * job posted to it goes to the worker that replaces it.
+   * Worker `worker` of a group (default the content group) is gone (the
+   * watchdog ended it, `workerWatchdog.ts`): every job it held fails with
+   * `error`, and the jobs that run after them fail too. None is posted
+   * again. Its slot is free, and the next job posted to it goes to the
+   * worker that replaces it. The same index in another group is another
+   * worker, and is untouched.
    */
-  workerLost(worker: number, error: Error): void {
+  workerLost(
+    worker: number,
+    error: Error,
+    groupName: string = CONTENT_GROUP,
+  ): void {
+    const group = this.groups.get(groupName);
+    if (!group) {
+      return;
+    }
     for (const [id, orphan] of this.orphans) {
-      if (orphan.worker === worker) {
+      if (orphan.group === group && orphan.worker === worker) {
         this.orphans.delete(id);
         this.release(orphan);
       }
     }
     for (const entry of [...this.entries.values()]) {
-      if (entry.state === "running" && entry.worker === worker) {
+      if (
+        entry.group === group &&
+        entry.state === "running" &&
+        entry.worker === worker
+      ) {
         this.fail(entry, error);
       }
     }
-    if (worker < this.started) {
-      this.cpuLoad[worker] = 0;
-      this.ioLoad[worker] = 0;
+    if (worker < group.started) {
+      group.cpuLoad[worker] = 0;
+      group.ioLoad[worker] = 0;
     }
     this.pump();
   }
@@ -525,25 +735,33 @@ export class Jobs {
       this.cancelSlice(slice);
     }
     this.orphans.clear();
+    // Every group ends with the engine; the content group's port is the
+    // pool's, which ends its own workers.
+    for (const group of this.groups.values()) {
+      group.port.destroy?.();
+    }
   }
 
-  /** Posts ready jobs, most urgent first, while workers have room. */
+  /**
+   * Posts ready jobs, most urgent first, while workers have room. A group
+   * whose workers are full holds only its own jobs back.
+   */
   private pump(): void {
     if (this.ready.length === 0) {
       return;
     }
     sortByPriority(this.ready);
-    let cpuFull = false;
+    const full = new Set<Group>();
     for (let i = 0; i < this.ready.length;) {
       const entry = this.ready[i]!;
       const io = entry.spec.io === true;
-      if (!io && cpuFull) {
+      if (!io && full.has(entry.group)) {
         i++;
         continue;
       }
-      const worker = this.pickWorker(io);
+      const worker = this.pickWorker(entry.group, io);
       if (worker < 0) {
-        cpuFull = true;
+        full.add(entry.group);
         i++;
         continue;
       }
@@ -555,14 +773,14 @@ export class Jobs {
   /**
    * The worker for a job: an idle started one, else a new one while there
    * is room, else the least loaded (a CPU job only where it has room under
-   * `cpuPerWorker`). -1: none can take a CPU job now.
+   * the group's `cpuPerWorker`). -1: none can take a CPU job now.
    */
-  private pickWorker(io: boolean): number {
+  private pickWorker(group: Group, io: boolean): number {
     let best = -1;
     let bestLoad = Infinity;
-    for (let w = 0; w < this.started; w++) {
-      const load = this.cpuLoad[w]! + this.ioLoad[w]!;
-      if (!io && this.cpuLoad[w]! >= this.cpuPerWorker) {
+    for (let w = 0; w < group.started; w++) {
+      const load = group.cpuLoad[w]! + group.ioLoad[w]!;
+      if (!io && group.cpuLoad[w]! >= group.cpuPerWorker) {
         continue;
       }
       if (load < bestLoad) {
@@ -570,10 +788,10 @@ export class Jobs {
         bestLoad = load;
       }
     }
-    if ((best < 0 || bestLoad > 0) && this.started < this.port.size) {
-      const w = this.started++;
-      this.cpuLoad[w] = 0;
-      this.ioLoad[w] = 0;
+    if ((best < 0 || bestLoad > 0) && group.started < group.port.size) {
+      const w = group.started++;
+      group.cpuLoad[w] = 0;
+      group.ioLoad[w] = 0;
       return w;
     }
     return best;
@@ -593,8 +811,8 @@ export class Jobs {
     }
     entry.state = "running";
     entry.worker = worker;
-    (spec.io ? this.ioLoad : this.cpuLoad)[worker]!++;
-    this.port.post(
+    (spec.io ? entry.group.ioLoad : entry.group.cpuLoad)[worker]!++;
+    entry.group.port.post(
       worker,
       { ...payload, id: entry.id, type: spec.type },
       spec.transfer?.(payload) ?? [],
@@ -607,7 +825,9 @@ export class Jobs {
 
   private release(entry: Entry): void {
     if (entry.worker >= 0) {
-      (entry.spec.io ? this.ioLoad : this.cpuLoad)[entry.worker]!--;
+      (entry.spec.io ? entry.group.ioLoad : entry.group.cpuLoad)[
+        entry.worker
+      ]!--;
       entry.worker = -1;
     }
   }
@@ -696,7 +916,7 @@ export class Jobs {
     if (state === "queued") {
       this.ready.splice(this.ready.indexOf(entry), 1);
     } else if (state === "running") {
-      this.port.post(entry.worker, { id: entry.id, type: "cancel" }, []);
+      entry.group.port.post(entry.worker, { id: entry.id, type: "cancel" }, []);
       this.orphans.set(entry.id, entry);
     } else if (state === "done") {
       this.done.splice(this.done.indexOf(entry), 1);
