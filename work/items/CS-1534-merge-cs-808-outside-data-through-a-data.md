@@ -2,10 +2,14 @@
 id: CS-1534
 title: "Merge CS-808, outside data through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders"
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train and merges with merge-item.sh once the train's tests pass; its Minors go to a follow-up."
+answered_at: 2026-11-29T16:30:29.397Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

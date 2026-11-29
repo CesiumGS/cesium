@@ -2,10 +2,14 @@
 id: CS-1548
 title: Merge CS-1496, registry tests that read each branch's rows from a fragment of its own
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-199
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train; from then on a branch adds its registry rows as a fragment."
+answered_at: 2026-11-29T16:39:05.047Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
