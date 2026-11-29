@@ -46,3 +46,7 @@ The owner answered two more questions in orch-11's session through the question 
 
 - "Tiles inherit the root (Recommended)": a URL template's tiles (terrain and imagery) count as the root's children and take the root's query keys they lack, same-origin only. Imagery identity ignores the query, and a renewing query key (a WMTS key, say) renews by resolving the root again. `Credential.query` still goes. Passed over: keeping `Credential.query` for template sources.
 - "Same-origin default (Recommended)", amending A's "omit": engine fetches keep the browser's `credentials: "same-origin"`, so content behind a same-origin cookie keeps loading. `referrerPolicy: "no-referrer"` stays, and an origin rule can still say include or omit. Passed over: omit as chosen, with a referrer field on origin rules.
+
+## Note (2026-11-29, a renewable root)
+
+CS-1517's round 4 check found that renewing a template's key "by resolving the root again" can't be built yet and misfires as written. The owner, in orch-11's session through the question tool: "Renewable root (Recommended)". The root is a URL plus an optional renew function, coalesced per generation like `Credential.renew`. Only a 401 on a request that carried the root's keys renews, and it renews the credential or the root, never both. A 403 or 400 goes to the expired-child item.

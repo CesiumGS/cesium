@@ -34,3 +34,7 @@ The owner, 2026-11-29, through the question tool, after asking what hosts use st
 ## What follows
 
 CS-813 is reworded to A, and its `instanceId: uint32` line is fixed. CS-1503's API round uses stable IDs in its public answers and adds the stable-ID product.
+
+## Note (2026-11-29, no pairs on the CPU)
+
+CS-1503's stable-ID round check found three Importants in the answer's field list (routes and frame keys hold functions; the frames interpreter and crs need the draw; the note let a host fetch pairs). The owner, in orch-11's session through the question tool: "Rule now, fields at step 5 (Recommended)". The design states one rule: an answer holds only plain values, and every engine object (the route, frame keys, the draw's placement and tile) crosses as a generation-tagged page-side handle. No pair reaches the CPU: the engine binds a stable-ID set's pairs on the GPU. The exact field lists go to step 5's (the host API) design check, with a structured-clone test through a curvilinear map.

@@ -24,3 +24,7 @@ needs: [CS-1478]
 ## Note (2026-11-29, sourceSeam T1 again)
 
 CS-146's report: `test/sourceSeam.test.ts`, "T1, return to baseline … heap-growth oracle", failed under load (about 150) in its rounds 1 and 4 and passed alone. It is this item's T1.
+
+## Note (2026-11-29, T1 again)
+
+CS-413's report: T1, "return to baseline: rounds of puts, pushes, edits, labels", failed under load again and passed alone.

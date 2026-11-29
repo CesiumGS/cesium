@@ -20,3 +20,7 @@ project: CS-199
 ## Note (2026-11-29, a second failure)
 
 Train EE failed a second test in the same file under load, "fails a record with one changeset put back (a partial consumption)", which passed alone. That is two trains, so the file goes into the quarantine in this item's first commit (`AGENTS.md`'s list and `test/quarantine.ts`), and leaves it when the fix passes the stress lane.
+
+## Note (2026-11-29, a third failure)
+
+CS-413's report: a third test in the file failed under load, "a push of several commits (a bundle from another machine) > skips a stale record a merged side branch carries", and passed alone.

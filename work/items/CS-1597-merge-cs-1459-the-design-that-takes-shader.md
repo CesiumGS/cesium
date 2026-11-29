@@ -2,10 +2,14 @@
 id: CS-1597
 title: Merge CS-1459, the design that takes shader input as produced or validated WGSL, with content trust deferred
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-10
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train; CS-56, CS-1205, CS-1461, CS-1457 and CS-1170's path can start from it."
+answered_at: 2026-11-29T18:56:47.298Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
