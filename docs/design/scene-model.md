@@ -1,4 +1,4 @@
-# The full scene model (design, 2026-11-25, amended 2026-11-29)
+# The full scene model (design, 2026-11-25, amended and answered 2026-11-29)
 
 **What this holds:** The full version of scene items, for CS-572. It extends [scene-items.md](scene-items.md), whose small version is built, and covers what that note left for a later brainstorm:
 
@@ -12,13 +12,23 @@
 
 The owner set this for before the public API review (CS-454, answered 2026-11-18), so that the review (CS-102) names the scene model once. No engine code changes here.
 
-**Amended 2026-11-29, for CS-1049's row 9.** The lifetime and boundary design merged, and it replaced the rules this note first cited: referrer lists and fixed or re-pointable references became containment, handles and counted use. Its Appendix D row 9 asks this item for three follow-ups. This amendment writes their design. Their code isn't written here: it is in follow-up items that need CS-1511 and CS-1512 (see "Follow-ups for the main session"), which this note names as "the follow-up for the parent handle", "the follow-up for content as content's child" and "the follow-up for the decode cache" until they have numbers.
+**Amended 2026-11-29, for CS-1049's row 9.** The lifetime and boundary design merged, and it replaced the rules this note first cited: referrer lists and fixed or re-pointable references became containment, handles and counted use. Its Appendix D row 9 asks this item for three follow-ups. This amendment writes their design. Their code isn't written here: it is in follow-up items that need CS-1511 and CS-1512 (see "Follow-ups for the main session"), which this note names "the follow-up for the parent handle" (CS-1557), "the follow-up for content as content's child" (CS-1560) and "the follow-up for the decode cache" (CS-1558).
 
 - an item's parent as a handle, with a cycle check and a re-parent operation (see "An item's parent");
 - content as content's child (see "Content as content's child");
 - the decode cache as a pool, with its charge and annotation (see "The decode cache").
 
 "How the model fits the lifetime and boundary design" is rewritten against the merged rules, and the questions and the list for CS-102 follow it. Row 1 (CS-1511, the tree) and row 5 (CS-1512, annotations and one byte unit) aren't built yet. Where this note needs a piece of theirs, it adopts it as those rows describe it, and names it.
+
+**Answered 2026-11-29.** The owner answered the four questions and the two rule changes this note asked, all A (CS-1552 to CS-1556). Each answer is written where its question was, and "Questions for the owner" lists them with their items:
+
+- groups join the model, applied to flat records at write time (CS-1552);
+- a source may open other content as its children, by the host's policy (CS-1553);
+- content stays in one world each, and worlds share a decode cache (CS-1554);
+- the engine doesn't save scenes yet (CS-1555);
+- CS-1049's rules 3 and 4 are amended (CS-1556), and [lifetime-and-boundary.md](lifetime-and-boundary.md) already has them.
+
+The filed follow-ups are in "Follow-ups for the main session". Names are still working names until the API review (CS-102).
 
 **What it builds on.**
 
@@ -71,7 +81,7 @@ Six concepts. The renderer sees only the last one.
 | Place | Where an item sits: an anchor that names a reference frame, then a chain of transforms | `Xformable` ops; USD has no reference frames | A node's matrix; a tile's `transform` | Anchors and `TransformHandle` |
 | Record | A row in the world's GPU tables: meshes, materials, transforms, draws | Hydra's render index, not scene description | none | `MeshHandle`, `DrawHandle` |
 
-**Flat records under an authoring tree.** The owner's rule from 2026-11-08 holds for the renderer: nothing walks a tree per tick, and GPU-driven drawing reads flat records. Groups, items and parts form a tree for the host to name and change. A change to the tree is applied when it is made, by writing the records it affects. Hiding a group sets its transform's hidden flag, and moving a group writes its transform: one write each, as `setTransformVisible` and `setTransform` are today (`scene/world/transforms.ts:248-280`). Changing a group's views, opacity or tint writes its items' draw records once. The tree has a cost only when it changes. Groups are question 1, because they add a hierarchy beside the reference frame tree, and the 2026-11-08 rule put all hierarchy there.
+**Flat records under an authoring tree.** The owner's rule from 2026-11-08 holds for the renderer: nothing walks a tree per tick, and GPU-driven drawing reads flat records. Groups, items and parts form a tree for the host to name and change. A change to the tree is applied when it is made, by writing the records it affects. Hiding a group sets its transform's hidden flag, and moving a group writes its transform: one write each, as `setTransformVisible` and `setTransform` are today (`scene/world/transforms.ts:248-280`). Changing a group's views, opacity or tint writes its items' draw records once. The tree has a cost only when it changes. Groups add a hierarchy beside the reference frame tree, where the 2026-11-08 rule put all hierarchy. The owner answered that this is allowed while the renderer stays flat (CS-1552 A, 2026-11-29): the tree is for authoring, and it is applied at write time.
 
 **Groups add no transform machinery.** A group's place is a transform in the world's transform table, and its children's places are that transform's children (`World.addTransform`'s `parent`). Anchors and the reference frame tree stay where hierarchy that means something lives: which body, which reference frame, which curvilinear map. Groups are for organizing.
 
@@ -96,7 +106,7 @@ The owner leans toward USD's concepts, expecting USD, 3D Tiles and glTF to conve
   3. each item's overrides on its parts: a transform, show, opacity, a tint. These are local to the item, like an `over` authored on one referencing prim. Edits change features for every item, and part overrides change one item's parts.
 - **Variants are content options.** USD authors a variant selection on the prim that holds the variant set, so a referencing prim can choose its own. Here the selection is the content's, not the item's: that is the adaptation. CS-833 reserved `AssetRef.options.variants`, a selection per prim path and variant set. Two items that need different selections are two contents. One content serves one selection, because composition happens inside the source, and the source writes one composed result. The transform graph's per-view switch nodes, "like a USD variant set" (transform-graph.md), stay a transform graph tool.
 - **Kinds become one flag.** USD's kinds (`assembly`, `group`, `component`, `subcomponent`) and its rule that "Only group model prims can have other model children" become one structural fact: a group holds items, and an item holds parts. Nothing else of kinds is taken.
-- **Cross-kind references go through the engine.** A reference inside one kind stays the source's: USD to USD, glTF 2.1 to another glTF, an external tileset. A reference to another kind (a USD prim that names a 3D Tiles tileset, or a glTF 2.1 node that names a USD file, if the draft allows it) needs the engine, since no source opens another kind. That is question 2.
+- **Cross-kind references go through the engine.** A reference inside one kind stays the source's: USD to USD, glTF 2.1 to another glTF, an external tileset. A reference to another kind (a USD prim that names a 3D Tiles tileset, or a glTF 2.1 node that names a USD file, if the draft allows it) needs the engine, since no source opens another kind. The owner answered that a source may ask for it, through `SourceHost.reference` and by the host's policy (CS-1553 A, 2026-11-29). See "Content as content's child".
 
 ### Left out
 
@@ -172,27 +182,27 @@ This agrees with CS-552 ("Sources and scene items") and CS-842 A.
 
 ### One tileset shared across worlds
 
-Today content belongs to the first world it is added to. Two shapes are possible:
+Today content belongs to the first world it is added to. Two shapes were possible, and the owner chose the first (CS-1554 A, 2026-11-29):
 
-- **Content under one world, as today.** A second world opens the same declared name again and gets the same feature IDs (CS-1087 A), with its own selection, cache and edit layer. The second open can reuse the first's decoded data through the decode cache (below). Uploads are per world in either shape, since a world owns its geometry arena.
-- **Content under the engine.** Content stays contained by the source runtime from open to end, and items in any world refer to it, with one selection, one cache and one edit layer. But three contracts of the seam name one world, and each would need a rule for two:
+- **Content under one world, as today (chosen).** A second world opens the same declared name again and gets the same feature IDs (CS-1087 A), with its own selection, cache and edit layer. The second open can reuse the first's decoded data through the decode cache (below). Uploads are per world in either shape, since a world owns its geometry arena.
+- **Content under the engine (not chosen).** Content stays contained by the source runtime from open to end, and items in any world refer to it, with one selection, one cache and one edit layer. But three contracts of the seam name one world, and each would need a rule for two:
   - a source sees "the scene time of the content's world" (CS-960 A, `SourceClock`), and two worlds have two scene clocks, which may differ;
   - draws and B-rep patches are written "into the content's world" (CS-1049's Appendix A, rule 8);
   - labels by feature are kept by the world (content-source-seam.md, "Keyed state, three owners").
 
   It would also change CS-1049's rule 1, which has a world contain its placed content.
 
-Content whose time matters (a live feed, CZML, a time-dynamic tileset) can't serve two clocks with one selection. So this note recommends the first shape. That is question 3.
+Content whose time matters (a live feed, CZML, a time-dynamic tileset) can't serve two clocks with one selection, so the first shape stands. It fits CS-1049's rule 1 as written. Edits don't cross worlds: a host that wants an edit in two worlds applies it to both. The second shape would need a rule for each of the three contracts above, and it would change rule 1 and Appendix D's row 1. It wasn't chosen, so this note doesn't design it.
 
 ### The decode cache
 
-CS-1049's Appendix B lists "a decode cache's entry" as a pool to build, and row 9 asks this item for it. This is the design. It is what makes the first shape above cheap.
+CS-1049's Appendix B lists "a decode cache's entry" as a pool to build, and row 9 asks this item for it. This is the design, and the follow-up for the decode cache (CS-1558) builds it. It is what makes the chosen shape above cheap, and it is the one thing worlds share (CS-1554 A).
 
 - **What is cached.** The plain-data result of one decode job: what a source's decoder returned for one content key, before any sink took it. Never an edit (the edit layer is the content's own), never anything uploaded (uploads are per world), never a draw.
 - **Where it sits.** A source asks for the cache on the job it already submits. `SourceJobs.submit` takes an optional `cache: { key }`, where `key` is the content key the source already names. The engine asks the pool first, and on a hit answers the job without running it. A source never sees the pool. So the cache adds no inlet. It is one more field on an existing inlet, which rules 8, 9 and 10 already cover, and the source module is the same code on both sides of a hit, since the key includes the kind. A hit returns a fresh copy, as CS-1049's capability walk requires of anything an outlet returns that can't be frozen.
 - **The key.** (declared name, kind, the open's options as plain data compared structurally, version, job type, content key). Two opens of one declared name that differ in kind, or in the options that reach decoding, never share an entry. The version is the asset's `ResolvedAsset.version`, fixed at open.
 - **Only declared names hit.** A session name is 32 random hexadecimal digits that no second open shares (content-source-seam.md, "Two IDs from a name"), so undeclared content never hits, and nothing about its locator enters the key.
-- **It is a pool** (CS-1049's rule 4, shared counted use). One pool holds the entries and the decodes in flight, and it is contained by the source runtime. The users are the submits waiting on an in-flight decode, and the pool's own retention of a stored result. A second submit of a key whose decode is in flight joins it, and the job runs once. It is canceled only when its last waiter releases. A waiter releases when its job settles, or is canceled by its content's `dispose()`, which is the one release path. A stored result ends with its last release, the pool's included.
+- **It is a pool** (CS-1049's rule 4, shared counted use, in which the pool's own retention counts as one use: CS-1556 A). One pool holds the entries and the decodes in flight, and it is contained by the source runtime. The users are the submits waiting on an in-flight decode, and the pool's own retention of a stored result. A second submit of a key whose decode is in flight joins it, and the job runs once. It is canceled only when its last waiter releases. A waiter releases when its job settles, or is canceled by its content's `dispose()`, which is the one release path. A stored result ends with its last release, the pool's included.
 - **No content holds an entry for its life.** A waiter holds a decode only until it settles, and a hit is a copy. So a tree source that streams for hours pins nothing beyond the pool's own retention, which the limit bounds.
 - **Its charge.** The pool's bytes are the engine's own meter (CS-1406): a result's bytes measured at copy-in, typed arrays at their length and strings at 2 bytes per UTF-16 code unit (rule 9's unit). They count against the engine's shared byte budget, with a limit for the pool's own retention, a working name `MAX_CACHE_BYTES`. Over the limit, it evicts results nobody is waiting on, least recently used first.
 - **Its annotation** (CS-1049's rule 9, on the `cache` field's schema node, in CS-1512's format):
@@ -206,17 +216,18 @@ CS-1049's Appendix B lists "a decode cache's entry" as a pool to build, and row 
 
 ### Content as content's child
 
-CS-1049's rule 1 gives this a place: "content a source opens for it is contained by that content". Content a source opens through `SourceHost.reference` (question 2) is a child of the content that opened it.
+CS-1049's rule 1 gives this a place: "content a source opens for it is contained by that content". Content a source opens through `SourceHost.reference` (CS-1553 A) is a child of the content that opened it.
 
 - **Containment.** The child content is contained by its parent content. Ending the parent ends the child, newest first, and a call in flight when the parent ends rejects with an `AbortError` (rule 1's signal tree: the child's signal is under the parent's).
 - **Its wants go through its container's `BudgetClient`.** The child asks for nothing the parent's grant doesn't cover, so a child can't take more than the content that opened it. A payload loaded by view is a want of the parent's.
-- **Its placements are dependents** (rule 3's first sentence: "a holder that means nothing without its target is ended when the target ends"). A child content's item sits under the part that referenced it, in each item of the parent, with the part's place as its parent handle. The engine made it for the reference, not the host, so it isn't the ordinary case of an item that resolves to the world's root. It ends when its parent item ends, and the parent content finds it by scanning its child contents' placements' parent handles, as rule 3 says, with no list kept on the target.
+- **Its placements are dependents** (rule 3's first sentence: "a holder that means nothing without its target is ended when the target ends"). A child content's item sits under the part that referenced it, in each item of the parent, with the part's place as its parent handle. The engine made it for the reference, not the host, so it isn't the ordinary case of an item that resolves to the world's root. Rule 3 as amended says the line is who set the parent handle (CS-1556 A). It ends when its parent item ends, and the parent content finds it by scanning its child contents' placements' parent handles, as rule 3 says, with no list kept on the target.
 - **A child item's key** is made from its parent item's key and the part's path, never from an ordinal, so an evicted payload that loads again has the same instance IDs (CS-957 A).
 - **One child per resolved declared name.** Two parts that reference the same declared name share one child content, and both parts' child items are placements of it. An undeclared reference gets a session name minted at open, and CS-1149 A forbids judging sameness from locators. So each undeclared reference opens its own child, and the cost is the one that note states: two opens of one undeclared asset share nothing.
 - **A file's bytes drive references, so they are bounded.** Two bounds, both cheap: a depth (a working name `MAX_REFERENCE_DEPTH`) and the parent's want budget on the number and size of its children. A child whose declared name is already among its ancestors' is refused outright, which stops a file that references itself. An undeclared chain is stopped by the depth alone. A refusal throws to the source (rule 9).
 - **It adds no node kind.** Content is already in rule 1's closed list, and a child is content.
 
-- **What the tests will be** (the code is in the follow-up for content as content's child, which waits on question 2, and each is its own):
+- **The host's reference policy** is plain data. It names the resolvers and origins a reference may reach, and the engine refuses any other. A child gets no header or credential of its parent's (CS-966), only what its own resolver gives for its own origin. With no policy, a reference reaches nothing. The policy's shape is for CS-102 and for the follow-up for content as content's child (CS-1560).
+- **What the tests will be** (the code is in the follow-up for content as content's child, CS-1560, and each is its own):
   - ending the parent content ends its child, newest first, and a call in flight in the child rejects with an `AbortError`;
   - a child's wants go through its parent's `BudgetClient`, so a child can't take more than the parent's grant;
   - a child's placement ends with its parent item, and an ordinary item whose parent ends resolves to the root instead;
@@ -233,7 +244,7 @@ CS-1049's rule 1 gives this a place: "content a source opens for it is contained
 - **Its parent is a handle too.** A group's parent can be an anchor, a transform or another group, and "An item's parent" has the checks, the cycle walk and the re-parent operation for it. Cycles are the case groups make possible: two groups that each name the other.
 - **When a group ends,** its children don't end with it. By rule 3 they resolve to the world's root and the host is told once, and "An item's parent" says what that rewrites. A host that wants a group's items gone ends them. This matches what CS-1405 decides for a view whose world ends: the referrer stays, and its handle stops resolving.
 - **An item's key doesn't include its group,** so moving an item to another group keeps its instance IDs. Its path does include its group, so a path changes when the item moves, as a USD prim's does when it is re-parented.
-- **Groups are question 1.**
+- **The owner answered A** (CS-1552, 2026-11-29): groups are an authoring tree applied to flat records at write time. The follow-up for groups is CS-1559. It needs the parent handle (CS-1557), since a group is one of the three things a parent can be.
 
 ### Editing
 
@@ -241,7 +252,7 @@ There are two kinds of edit, and they stay apart.
 
 - **Feature edits** go through the content's edit layer and its writer (CS-831). Every item shows them.
 - **Scene edits** add, remove, move, regroup and restyle items and parts. They are the host's state. The engine keeps no history of them, and offers no undo: a host keeps its own document, its own undo stack and its own collaboration, and applies what they say to the world. For the host, an item's place and its part overrides are plain data it can read back and save.
-- **Saving a scene** is question 4: whether the engine writes a scene document, and in which format.
+- **Saving a scene.** The engine doesn't save scenes yet (CS-1555 A, 2026-11-29). The host owns its scene document, and the model maps onto USD closely enough that a host, or a later writer, can save it as a USD layer. A scene document is a format others would write, so it is a one-way door. It waits until CS-559 has a USD source that can read one back, and then the question is asked again.
 
 ## How the model fits the lifetime and boundary design (CS-1049)
 
@@ -255,8 +266,8 @@ CS-1049's design has three relations and ten rules ([lifetime-and-boundary.md](l
   - Content a source opens through `SourceHost.reference` is contained by the content that opened it (see "Content as content's child").
   - A group is a slot in the world's group table, as a draw is in its table, and a part is data in its item's own state, as a tile is in its tileset's. Neither is a node.
 - **Rule 2, handles.** An item's parent is a handle `{ index, generation }`, resolved at use (see "An item's parent"). A group is named by one. The re-parent operation rewrites the subtree's anchor slots, and an orphan's reset to the root's. A view's bit in an item's view set is cleared inside the engine by CS-1511 (row 1) before the slot is reused, and the public form is CS-102's (row 10, item 5 below). The cycle check and the re-parent operation are this item's own.
-- **Rule 3, dependents.** An item whose transform or group parent ends resolves to its world's root and is reported once. An anchor parent can't end under an item, since `removeAnchor` refuses. A child content's placements are the other case, below.
-- **Rule 4, counted use.** The decode cache is a pool contained by the source runtime. Its users are the submits waiting on an in-flight decode, and the pool's own retention of a stored result (see "The decode cache").
+- **Rule 3, dependents.** As amended (CS-1556 A), the line is who set the parent handle. An item whose host-set transform or group parent ends resolves to its world's root and is reported once. An anchor parent can't end under an item, since `removeAnchor` refuses. An item the engine made for a reference ends with its parent item (see "Content as content's child").
+- **Rule 4, counted use.** The decode cache is a pool contained by the source runtime. Its users are the submits waiting on an in-flight decode, and the pool's own retention of a stored result, which rule 4 as amended counts as one use (CS-1556 A; see "The decode cache").
 - **Rule 5, no table keyed by a node.** The model holds its per-item state on the item or in a slot table its container owns: part overrides, an item's animation controllers, a group's look. It adds no `Map`, `WeakMap`, `Set` or `WeakSet` keyed by an item, a group or a part, and the cache is keyed by values that aren't nodes. Two tables keyed by an item exist today: `Tile.items` (`streaming/Tile.ts:203`) and `placed` (`source/content.ts:173`). They are tile state and content state, which Appendix B's check passes, but the item merge converts them to slots on the item.
 - **Rule 6, one way to end.** Items and groups end through the tree and the slot tables. A group's transform ends through the world's transform table, and the cache's entries through their pool. No device method ends any of it.
 - **Rule 8, capabilities.** `SourceHost.reference` is an inlet on the frozen host object. The handle it returns is frozen and holds functions only. Its `release` has an empty parameter list, so it is an outlet by rule 8's definition, annotated like any inlet. The cache adds no inlet: it is an optional field on `SourceJobs.submit`.
@@ -266,13 +277,13 @@ CS-1049's design has three relations and ten rules ([lifetime-and-boundary.md](l
   - The cache field's annotation is under "The decode cache".
 - **Rule 10, thread kinds and declarations.** The reference handle is a `handle` in the protocol table, not a `snapshot`, and its options are plain data, since in worker mode they cross threads. A declaration, `SourceCapabilities.references`, is copied at open and enforced at the inlet where its effect happens: content that declares none can't call it, as `pushes` is.
 
-**Doesn't fit, or changes it.**
+**Doesn't fit, or changes it.** The first and fourth of these were the two rule changes the owner answered (CS-1556 A), and `lifetime-and-boundary.md` now has both.
 
-- **A child content's placements are an exception to rule 3's sentence on items.** Rule 3 says "An item whose parent ends doesn't depend on it", with no exception. An item the engine made for a `reference` is a dependent by rule 3's first sentence, and ends with its parent item. The line between them is who set the parent handle: the host, or the engine for a reference. CS-1049's text should say so.
-- **A source names a locator, and the engine opens it.** That widens a trust boundary: a locator read from a file's bytes reaches the host's resolvers and its credentials. CS-966 keeps a source's credentials on their origins, and that must hold here: a child gets only what its own resolver gives for its own origin, never its parent's headers or credentials. Which resolvers and origins a reference may reach is the host's policy, as plain data. That is part of question 2.
+- **A child content's placements were an exception to rule 3's sentence on items, and the rule now says so.** It said "An item whose parent ends doesn't depend on it", with no exception. An item the engine made for a `reference` is a dependent by rule 3's first sentence, and ends with its parent item. The line between them is who set the parent handle: the host, or the engine for a reference (owner, 2026-11-29, CS-1556).
+- **A source names a locator, and the engine opens it.** That widens a trust boundary: a locator read from a file's bytes reaches the host's resolvers and its credentials. CS-966 keeps a source's credentials on their origins, and that must hold here: a child gets only what its own resolver gives for its own origin, never its parent's headers or credentials. Which resolvers and origins a reference may reach is the host's policy, as plain data. The owner answered that this is the host's policy, in plain data (CS-1553 A).
 - **`removeTransform` frees a subtree today.** The change above, to stop the free at every item or group, is the follow-up for the parent handle's.
-- **The cache and rule 4's wording.** Rule 4 says a counted resource "ends with its last user's release, never before". A pool that keeps a stored result after the last waiter is done holds one use of its own, released at eviction or invalidation, and this note counts it. If CS-1049's author means rule 4 to forbid a retaining pool, the cache is a different thing, and this is where to say so.
-- **Question 3's other answer** (content under the engine) would change rule 1, which has a world contain its placed content, and Appendix D's row 1, which writes it. It would also need a rule for the three seam contracts that name one world. This note doesn't recommend it.
+- **The cache and rule 4's wording, now amended.** Rule 4 said a counted resource "ends with its last user's release, never before", which read as forbidding a pool that keeps a stored result after the last waiter is done. Rule 4 now counts the pool's own retention as one use, released at eviction or invalidation (owner, 2026-11-29, CS-1556).
+- **Content under the engine** (the shape the owner didn't choose, CS-1554) would have changed rule 1, which has a world contain its placed content, and Appendix D's row 1, which writes it. Neither changes.
 
 ## For the public API review (CS-102)
 
@@ -284,51 +295,54 @@ Names here are working names. Each is a change the review should take up, with a
 4. **Models.** `ModelResource` becomes the `gltf` kind's content, `ModelPlacement` becomes a `SceneItem`, and `ModelResource.place` becomes `World.add`. Keep `Engine.loadModel` as shorthand (CS-556), and decide whether `Engine.uploadModel` stays.
 5. **Views, not bits.** Replace `viewMask: number` with `views`, a set of `View`s that the engine turns into bits. A removed view leaves every set, so its bit can't carry over to a new view. `Engine.viewBit` stays for the records tier only. This is CS-1049's row 10, which chooses between views named by handle and a mask built from views at each call that the engine checks. CS-1511 clears a removed view's bit inside the engine, but not a bit a host stored.
 6. **Parts.** `item.part(path)` gives a part handle with `matrix`, `show`, `opacity` and `tint`. Paths are `/`-separated node names, with the node's index in the file where a name repeats or is missing (`/body/node[12]`). The review settles the syntax and its escaping.
-7. **Groups** (if question 1 is A). `world.addGroup(options)` makes a group and returns its handle, and an item's or a group's parent may name it.
+7. **Groups** (CS-1552 A). `world.addGroup(options)` makes a group and returns its handle, and an item's or a group's parent may name it.
    - **Re-parenting.** `world.setParent(child, parent)`, a working name, for items and groups. It refuses a parent that doesn't resolve, one that is another world's object, and one whose chain of parents reaches the child (a cycle). It rewrites the subtree's anchor slots and writes no draw record.
 8. **Animation.** `item.animations`, with a controller per animation: play, pause, rate and time offset on the scene clock.
 9. **The globe.** CS-552's `world.add(globe, { anchor: earth })` becomes `{ parent: earth }` under item 3. Its layers are named as parts (`/imagery/<key>`) and take no overrides. The review names the globe's content type.
 10. **The records tier.** Which of `World.addMesh`, `addDraw`, `addTransform`, `addMaterial`, `addPointMesh`, `addPatchMesh` and `addBrep` stay public. _Recommended:_ application geometry goes through the in-memory kind (`HostContent`), B-reps through the B-rep sink, and the rest become engine-internal or `@experimental`, because a draw made outside content has no item, no stable ID beyond the host's, no edits and no owner but the world.
-11. **`SourceHost.reference`** (if question 2 is A): its name, its handle's, the `references` declaration and the host's reference policy. The child content is contained by the content that opened it, and its wants go through that content's `BudgetClient`. Bounds: a depth (`MAX_REFERENCE_DEPTH` is a working name), and refusal of a child whose declared name is its own ancestor's.
+11. **`SourceHost.reference`** (CS-1553 A): its name, its handle's, the `references` declaration and the host's reference policy. The child content is contained by the content that opened it, and its wants go through that content's `BudgetClient`. Bounds: a depth (`MAX_REFERENCE_DEPTH` is a working name), and refusal of a child whose declared name is its own ancestor's.
 12. **`SourceTick` carries item places.** A source's selection must see every place its content is drawn at, not only views (item 3). This changes an `@experimental` seam type.
-13. **The decode cache's surface.** An optional `cache: { key }` on `SourceJobs.submit`, and an engine option for the pool's retention (`MAX_CACHE_BYTES` is a working name). _Recommended:_ both `@experimental`, since the field changes an `@experimental` seam type and the option tunes memory, and no host relies on a default yet.
+13. **The decode cache's surface** (CS-1554 A, CS-1558). An optional `cache: { key }` on `SourceJobs.submit`, and an engine option for the pool's retention (`MAX_CACHE_BYTES` is a working name). _Recommended:_ both `@experimental`, since the field changes an `@experimental` seam type and the option tunes memory, and no host relies on a default yet.
 14. **USD's words.** Keep "content", "item", "part" and "group", since an item isn't a prim with opinions, and the engine has no stage. Use USD's word only where the meaning is the same: "reference", "payload", "variant", "instance". _Recommended._
 
-## Questions for the owner
+## Questions for the owner, answered
 
-Each is framed by the architecturally right answer: no host relies on today's behavior yet.
+Each was framed by the architecturally right answer: no host relies on today's behavior yet. The owner answered all four on 2026-11-29, and chose A each time, which was the recommendation. The rule changes below them are CS-1556.
 
-1. **Groups, and the rule from 2026-11-08 that put all hierarchy in the reference frame tree.**
-   - A. Groups as an authoring tree, applied to flat records at write time. A group is a slot in the world's group table, named by a handle, and its place is a transform. Its show prunes, and its views and look compose into its items' records when changed. A parent is a handle with a cycle check, and an item whose group ends resolves to the world's root. The renderer stays flat, and nothing walks the tree per tick. _Recommended:_ hosts need to name and hide sets of items; USD, glTF and 1.x all have this; and the cost falls on changes, not ticks.
+1. **Groups, and the rule from 2026-11-08 that put all hierarchy in the reference frame tree.** Answered A (CS-1552).
+   - **A. Groups as an authoring tree, applied to flat records at write time.** A group is a slot in the world's group table, named by a handle, and its place is a transform. Its show prunes, and its views and look compose into its items' records when changed. A parent is a handle with a cycle check, and an item whose group ends resolves to the world's root. The renderer stays flat, and nothing walks the tree per tick. Hosts need to name and hide sets of items, USD, glTF and 1.x all have this, and the cost falls on changes, not ticks.
    - B. No groups. Hosts keep their own hierarchy and set each item themselves, with transforms through the transform table.
    - C. A scene graph walked per tick.
-2. **Cross-kind references: may a source open other content as its children?** A USD stage that references a 3D Tiles tileset needs one source to place another kind's content. It widens a trust boundary, since a locator read from a file reaches the host's resolvers.
-   - A. Yes, through `SourceHost.reference(ref, { part, load, bounds })`, for content that declares `references`. The engine resolves the locator only through resolvers the host allows, by a policy in plain data (resolvers and origins). It gives the child no credential of its parent's (CS-966). It opens the child content contained by the parent content, with its wants going through the parent's `BudgetClient`, and places a child item under that part in every item of the parent. A child item ends with its parent item. With `load: "by-view"`, it loads as a payload, through the shared budget. Same-kind references stay inside the source. _Recommended:_ it is the point where USD, glTF 2.1 and 3D Tiles meet, it keeps every source's composition its own, and the host decides how far a file may reach.
+2. **Cross-kind references: may a source open other content as its children?** Answered A (CS-1553). It widens a trust boundary, since a locator read from a file reaches the host's resolvers.
+   - **A. Yes, by the host's policy.** It goes through `SourceHost.reference(ref, { part, load, bounds })`, for content that declares `references`. The engine resolves the locator only through resolvers the host allows, by a policy in plain data (resolvers and origins). It gives the child no credential of its parent's (CS-966). It opens the child content contained by the parent content, with its wants going through the parent's `BudgetClient`, and places a child item under that part in every item of the parent. A child item ends with its parent item. With `load: "by-view"`, it loads as a payload, through the shared budget. Same-kind references stay inside the source. This is the point where USD, glTF 2.1 and 3D Tiles meet, it keeps every source's composition its own, and the host decides how far a file may reach.
    - B. No. A host reads what a source reports it couldn't open, and places that content itself.
    - C. A, but only for first-party kinds until after the API review.
-3. **One content across worlds.**
-   - A. Content belongs to one world, as today. A second world opens the same declared name again, with the same feature IDs, and the decode cache (a pool in the source runtime, counted and charged) saves the second fetch and decode. Edits don't cross worlds: a host that wants them in both applies them to both. _Recommended:_ a source sees one world's scene clock, writes draws into one world, and has its labels kept by one world, and content whose time matters can't serve two clocks with one selection. It fits CS-1049's rule 1 as written.
+3. **One content across worlds.** Answered A (CS-1554).
+   - **A. One world each, with a shared decode cache.** Content belongs to one world, as today. A second world opens the same declared name again, with the same feature IDs, and the decode cache (a pool in the source runtime, counted and charged) saves the second fetch and decode. Edits don't cross worlds: a host that wants them in both applies them to both. A source sees one world's scene clock, writes draws into one world, and has its labels kept by one world, and content whose time matters can't serve two clocks with one selection. It fits CS-1049's rule 1 as written.
    - B. Content stays contained by the engine's source runtime from open to end, and items in any world refer to it, with one selection, one cache and one edit layer. It needs a rule for each of the three contracts that name one world, and changes CS-1049's rule 1 (a world contains its placed content) and Appendix D's row 1.
-4. **Saving a scene.** A scene document is a format others will write, so it is a one-way door.
-   - A. Not in the engine for now. The host owns its scene document, and the model maps onto USD closely enough that a host, or a later writer, can save it as a USD layer. Decide after CS-559 has a USD source to read it back. _Recommended._
+4. **Saving a scene.** Answered A (CS-1555). A scene document is a format others will write, so it is a one-way door.
+   - **A. Not in the engine for now.** The host owns its scene document, and the model maps onto USD closely enough that a host, or a later writer, can save it as a USD layer. The question is asked again after CS-559 has a USD source to read it back.
    - B. A JSON scene document with a 0.x version, as the change-set format has (CS-862 A).
    - C. USD as the engine's scene format, with a writer, from the start.
+5. **CS-1049's rules 3 and 4.** Answered A (CS-1556).
+   - **A. Amend both.** Rule 3's line is who set the parent handle: the host (the item resolves to the root when its parent ends) or the engine for a reference (the item ends with its parent item). Under rule 4, a pool's own retention counts as one use. The chief of staff made both edits in [lifetime-and-boundary.md](lifetime-and-boundary.md) on 2026-11-29.
+   - B. Leave the rules as written.
 
 ## Follow-ups for the main session
 
-The kinds, projects and needs are proposals.
+The main session filed these on 2026-11-29, from this note and the owner's answers. CS-1562 and CS-1563 are proposals (CS-686); the rest are planned.
 
-| Kind | Project | Title | Needs |
-| --- | --- | --- | --- |
-| decision ×4 | CS-437 | Questions 1 to 4 above | none |
-| work (new) | CS-191 | The follow-up for the parent handle, with one item class with a place of its own: `SceneItem` and `ContentItem` merged, a parent handle and `matrix` per item with the cycle check and the re-parent operation (subtree anchor slots included), `removeTransform` keeping items and groups alive, `Tile.items` and `placed` converted to slots on the item, selection over each item's place | CS-554, CS-102, CS-1511 |
-| work (amend) | CS-191 | CS-556: glTF nodes as named parts with overrides, and animation per item on the scene clock | CS-572 |
-| work (new) | CS-191 | Groups, applied to records at write time | question 1, the one-item-class row |
-| work (new) | CS-191 | The follow-up for content as content's child, with cross-kind references through `SourceHost.reference`: content contained by content, its annotations, the `references` declaration and the host's reference policy | question 2, CS-1511, CS-1512 |
-| work (new) | CS-191 | The follow-up for the decode cache, as a pool in the source runtime: an optional `cache` field on `SourceJobs.submit`, single-flight counted use, its byte charge and annotation, invalidation by name from the runtime's one invalidation path, and an epoch per name | question 3, CS-1511, CS-1512 |
-| work (new) | CS-191 | `HostContent`: an in-memory kind for application geometry | CS-554, CS-102 |
+| Item | State | Project | Title | Needs |
+| --- | --- | --- | --- | --- |
+| CS-1557 | planned | CS-191 | The parent handle: one item class with a place of its own. `SceneItem` and `ContentItem` merged, a parent handle and `matrix` per item with the cycle check and the re-parent operation (subtree anchor slots included), `removeTransform` keeping items and groups alive, `Tile.items` and `placed` converted to slots on the item, selection over each item's place | CS-554, CS-102, CS-1511 |
+| CS-1558 | planned | CS-191 | The decode cache as a pool in the source runtime: an optional `cache` field on `SourceJobs.submit`, single-flight counted use, its byte charge and annotation, invalidation by name from the runtime's one invalidation path, and an epoch per name | CS-1511, CS-1512, CS-1554 |
+| CS-1559 | planned | CS-191 | Groups, applied to records at write time | CS-1511, CS-1552, CS-1557 |
+| CS-1560 | planned | CS-191 | Content as content's child, with cross-kind references through `SourceHost.reference`: content contained by content, its annotations, the `references` declaration and the host's reference policy | CS-1511, CS-1512, CS-1553 |
+| CS-1561 | planned | CS-17 | A curvilinear map that folds where content sits is caught: its Jacobian determinant is checked over each draw's bounds. It comes from the transform graph, not from this note's design, and is listed because it was filed in the same round | none |
+| CS-1562 | proposed | CS-191 | `HostContent`: an in-memory content kind for application geometry | CS-554, CS-102 |
+| CS-1563 | proposed | CS-191 | glTF nodes as named parts with overrides, and animation per item on the scene clock. This is the amendment to CS-556 that this note proposed, filed as an item of its own because CS-556 merged | none |
 
-CS-1511 (row 1, the tree) already clears a removed view's bit from every item's and draw record's view mask, so it needs no amendment from this note.
+The four decisions (CS-1552 to CS-1555) and the rule change (CS-1556) are answered, and no item waits on the owner. CS-1511 (row 1, the tree) already clears a removed view's bit from every item's and draw record's view mask, so it needs no amendment from this note.
 
 ## Risks
 

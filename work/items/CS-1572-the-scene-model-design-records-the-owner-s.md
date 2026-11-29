@@ -2,10 +2,11 @@
 id: CS-1572
 title: The scene-model design records the owner's answers (CS-1552 to CS-1556)
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 needs: [CS-572]
+claimed_by: orch-11-CS-1572
 ---
 
 > **Planned** from CS-1551 (the owner: merge CS-572's design as partial) and the owner's answers CS-1552 to CS-1556, on 2026-11-29. CS-572's branch closed its item on merge, so this item carries its last text round. It changes only docs and the handbook, so it takes the docs-only fast lane (CS-1567).

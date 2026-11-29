@@ -553,8 +553,10 @@ export function Scene() {
         <p>
           The small version is what's built. The full version is designed in the
           note docs/design/scene-model.md, ahead of the public API review, so
-          the review names the scene model once. It isn't built, and its names
-          are working names until that review.
+          the review names the scene model once. The project's owner has
+          answered the design's open questions, and the last part of this
+          section lists the answers. It isn't built, and its names are working
+          names until that review.
         </p>
         <DataTable
           label="The six concepts of the full scene model, and what each is in USD"
@@ -582,13 +584,14 @@ export function Scene() {
             anchor, a transform or a group. Moving it to another parent is one
             operation that refuses a parent that would make a loop. If its
             parent ends, the item stays and falls back to the world's root.
-            Hanging from a group depends on the first open question below.
+            Groups are in the model (see the owner's answers below).
           </li>
           <li>
             <strong>A source's content can have content of its own.</strong> The
             content a source opens for it is contained by that content, asks for
-            bytes through its parent's budget, and ends with it. This depends on
-            the second open question below.
+            bytes through its parent's budget, and ends with it. The host's
+            policy says which resolvers and origins a file's references may
+            reach.
           </li>
           <li>
             <strong>The globe is content</strong> made of one terrain source and
@@ -615,25 +618,46 @@ export function Scene() {
           part of a session layer, and an item's overrides on its parts play the
           part of local overrides on a referencing prim.
         </p>
-        <h3>Still open</h3>
-        <p>Four questions wait on the project's owner:</p>
+        <h3>What the owner decided</h3>
+        <p>
+          The design asked four questions and proposed two changes to the
+          lifetime rules. The project's owner answered them on 2026-11-29, each
+          as the design recommended.
+        </p>
         <ul>
           <li>
-            whether groups join the model, as a tree applied to flat records
-            when it changes, so nothing walks it each tick;
+            <strong>Groups join the model.</strong> A group is a slot with a
+            place, and hiding it hides what it holds. It is applied to flat
+            records when it changes, so nothing walks the tree each tick, and
+            the renderer stays flat.
           </li>
           <li>
-            whether a source may open another kind of content as its child, as a
-            USD stage that references a 3D Tiles tileset would need, and how far
-            a file's references may reach;
+            <strong>
+              A source may open another kind of content as its child,
+            </strong>{" "}
+            as a USD stage that references a 3D Tiles tileset would need. The
+            host's policy decides which resolvers and origins a file's
+            references may reach, and the child gets none of its parent's
+            credentials.
           </li>
           <li>
-            whether one content can be placed in several worlds with one
-            selection, or each world opens its own and shares only decoded data
-            through a counted, size-limited cache;
+            <strong>Each content stays in one world.</strong> A second world
+            opens the same named content again and shares only decoded data,
+            through a counted, size-limited cache. Edits don't cross worlds.
           </li>
-          <li>whether the engine saves a scene as a document, and in what.</li>
+          <li>
+            <strong>The engine doesn't save scenes yet.</strong> The host owns
+            its scene document. The question comes back once a USD source can
+            read a saved scene.
+          </li>
+          <li>
+            <strong>Two lifetime rules change.</strong> An item the engine makes
+            for a reference ends with its parent item, while an item whose
+            host-set parent ends falls back to the world's root. A cache that
+            keeps a result after its last waiter counts that keeping as one use.
+          </li>
         </ul>
+        <p>Follow-up work is filed for each of these, and none is built yet.</p>
         <h3>Related work being looked at</h3>
         <p>
           These are read as related work, and nothing here says how they'll
