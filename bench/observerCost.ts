@@ -11,6 +11,7 @@ import {
   type View,
   type World,
 } from "../packages/core/src/index.ts";
+import { gpuOf } from "../packages/core/src/gpu.ts";
 import { spritesStage } from "../examples/night-sky/sprites.ts";
 import {
   MAGNITUDE_ZERO_ILLUMINANCE,
@@ -593,8 +594,8 @@ async function measure(params: URLSearchParams): Promise<CostResults> {
   const local = params.get("pack") === "local";
   const status = root.querySelector(".status")!;
   const engine = await Engine.create();
-  const device = engine.gpu.device;
-  const info = engine.gpu.adapter.info;
+  const device = gpuOf(engine).device;
+  const info = gpuOf(engine).adapter.info;
   const results: CostResults = {
     adapter: {
       vendor: info.vendor,
@@ -610,7 +611,7 @@ async function measure(params: URLSearchParams): Promise<CostResults> {
     runs,
     samplesPerRun: SAMPLES,
     timestampQuery: device.features.has("timestamp-query"),
-    indirectFirstInstance: engine.capabilities.indirectFirstInstance,
+    indirectFirstInstance: gpuOf(engine).caps.indirectFirstInstance,
     stars: { source: local ? "pack" : "synthetic", count },
     rows: [],
     deviceLost: null,

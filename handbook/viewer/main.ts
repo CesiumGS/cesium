@@ -21,6 +21,7 @@ import {
   type VectorStyleDocument,
   type View,
 } from "../../packages/core/src/index.ts";
+import { gpuOf } from "../../packages/core/src/gpu.ts";
 import {
   EarthOrientationParameters,
   Ephemeris,
@@ -218,7 +219,7 @@ export async function startReel(
   // A lost device is reported, not retried.
   const engine = await Engine.create({ recoverFromLoss: false });
   let disposed = false;
-  engine.gpu.events.on("lost", (info) => {
+  gpuOf(engine).events.on("lost", (info) => {
     if (!disposed) {
       engine.stop();
       options.onLost(info.message);
@@ -488,7 +489,7 @@ export async function startReel(
       void buildVehicles(targetStep);
     }
   };
-  engine.gpu.events.on("error", () => {
+  gpuOf(engine).events.on("error", () => {
     if (source && stepIndex > 0) {
       backOff("a GPU error");
     }

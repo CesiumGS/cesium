@@ -684,7 +684,8 @@ try {
   const effects = await buildPage(
     work,
     "sideEffectModules",
-    `import { GpuDevice, ModelResource, fromFunction } from ${JSON.stringify(published("@cesium/core"))};\n` +
+    `import { GpuDevice } from ${JSON.stringify(published("@cesium/core", "gpu.js"))};\n` +
+      `import { ModelResource, fromFunction } from ${JSON.stringify(published("@cesium/core"))};\n` +
       `console.log(GpuDevice, ModelResource, fromFunction);\n`,
   );
   found.push(...sideEffectsMissing(effects));

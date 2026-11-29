@@ -25,6 +25,11 @@
       "types": "./dist/types/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./gpu": {
+      "@cesium/source": "./src/gpu.ts",
+      "types": "./dist/types/gpu.d.ts",
+      "default": "./dist/gpu.js"
+    },
     "./internal": {
       "@cesium/source": "./src/internal.ts",
       "types": "./dist/types/internal.d.ts",

@@ -55,6 +55,13 @@ export const ENTRIES = [
     import: "@cesium/next/measure",
     blurb: "Measuring between points, with an accuracy statement.",
   },
+  {
+    id: "gpu",
+    title: "GPU",
+    import: "@cesium/next/gpu",
+    blurb:
+      "The GPU layer, for hosts that share a device, tools and tests: the device, what it reports and its limits. Main thread only.",
+  },
 ];
 
 /** The groups, in the order the reference lists them within each entry. */
@@ -63,7 +70,7 @@ export const GROUPS = [
     id: "core.engine",
     entry: ".",
     title: "Engine & views",
-    blurb: "The engine, its views and targets, and the GPU device it runs on.",
+    blurb: "The engine, its views and targets, and the device it runs on.",
   },
   {
     id: "core.world",
@@ -254,6 +261,14 @@ export const GROUPS = [
     title: "Constants",
     blurb: "Physical constants.",
   },
+
+  {
+    id: "gpu.device",
+    entry: "gpu",
+    title: "Device & limits",
+    blurb:
+      "The WebGPU device, its capabilities and its limits tier, and gpuOf, which reads an engine's device.",
+  },
 ];
 
 /** Where a symbol that matches no rule goes, so it can be seen. */
@@ -274,8 +289,6 @@ export const RULES = [
   { entry: ".", from: "core/src/scene/renderTarget.ts", group: "core.engine" },
   { entry: ".", from: "core/src/scene/deviceChoice.ts", group: "core.engine" },
   { entry: ".", from: "core/src/scene/Body.ts", group: "core.engine" },
-  { entry: ".", from: "core/src/gpu/GpuDevice.ts", group: "core.engine" },
-  { entry: ".", from: "core/src/gpu/limits.ts", group: "core.engine" },
   { entry: ".", from: "core/src/core/sceneClock.ts", group: "core.engine" },
 
   { entry: ".", from: "core/src/scene/World.ts", group: "core.world" },
@@ -469,6 +482,10 @@ export const RULES = [
     group: "measure.constants",
   },
   { entry: "measure", from: "measure/src/", group: "measure.measuring" },
+
+  // The GPU layer.
+  { entry: "gpu", from: "core/src/gpu/", group: "gpu.device" },
+  { entry: "gpu", from: "core/src/scene/gpuOf.ts", group: "gpu.device" },
 ];
 
 /** By name, ahead of the rules: `Name`, or `entry:Name` outside the core. */

@@ -12,6 +12,7 @@ import {
   vec3,
   type World,
 } from "../packages/core/src/index.ts";
+import { gpuOf } from "../packages/core/src/gpu.ts";
 import type { Harness } from "../lab/harness.ts";
 
 /**
@@ -237,7 +238,7 @@ async function batching(
     look(view.camera, 900);
     for (let i = 0; i < 150; i++) {
       engine.renderFrame();
-      await engine.gpu.device.queue.onSubmittedWorkDone();
+      await gpuOf(engine).device.queue.onSubmittedWorkDone();
     }
     const base = rows[0];
     const cpuMs = engine.stats.cpuMs;

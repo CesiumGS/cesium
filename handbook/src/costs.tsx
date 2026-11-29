@@ -272,7 +272,7 @@ const GIVEN_UP: readonly {
     cost: (
       <>
         Apps that draw into 1.x's context lose that route. WebGL libraries need
-        their own canvas. 2.0 exposes its device as <C>engine.gpu.device</C>,
+        their own canvas. 2.0 exposes its device as <C>gpuOf(engine).device</C>,
         and whether that stays public, for a host that shares it, is open for
         the API review.
       </>

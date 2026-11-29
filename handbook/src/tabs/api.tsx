@@ -20,6 +20,7 @@ const ENTRY_LABEL: Record<string, string> = {
   crs: "crs",
   measure: "measure",
   ui: "ui",
+  gpu: "gpu",
 };
 
 const ENTRY_PATH: Record<string, string> = {
@@ -29,6 +30,7 @@ const ENTRY_PATH: Record<string, string> = {
   crs: "@cesium/next/crs",
   measure: "@cesium/next/measure",
   ui: "@cesium/next/ui",
+  gpu: "@cesium/next/gpu",
 };
 
 const KINDS = ["class", "function", "const", "interface", "type"];
@@ -115,6 +117,33 @@ export function Api() {
           These compile against the real types as part of a test, and most
           options are left out.
         </p>
+      </Section>
+
+      <Section title="The GPU entry">
+        <p>
+          The GPU layer is in <C>@cesium/next/gpu</C>: <C>GpuDevice</C>, the{" "}
+          <C>Capabilities</C> it reports, its <C>LimitsTier</C>, and{" "}
+          <C>gpuOf(engine)</C>, which returns an engine's device. It is for
+          hosts that share a device, tools and tests, and it runs on the main
+          thread only, because a device can't cross threads. The main entry,{" "}
+          <C>@cesium/next</C>, exports none of these, and its declarations name
+          none of them, with one exception: <C>World</C>'s constructor takes the
+          engine's render context, which leaves the main entry with the rest of
+          the world's GPU internals (CS-107). The <C>limits</C> engine option
+          takes a <C>LimitsOption</C> from the main entry. An application that
+          only draws needs nothing from the GPU entry: the engine opens its own
+          device, and <C>view.support</C> says what that device can do.
+        </p>
+        <Written
+          from={
+            <>
+              <C>packages/core/src/gpu.ts</C>,{" "}
+              <C>packages/core/src/scene/Engine.ts</C> and{" "}
+              <C>packages/cesium/package.json</C>
+            </>
+          }
+          on="2026-11-25"
+        />
       </Section>
 
       <Section title="Terrain regions">

@@ -12,6 +12,7 @@ import {
   type MeshData,
   type TranslucencyMethod,
 } from "../packages/core/src/index.ts";
+import { gpuOf } from "../packages/core/src/gpu.ts";
 import type { Harness } from "../lab/harness.ts";
 
 /**
@@ -210,7 +211,7 @@ async function measure(
       // GPU time independent of the timer: frames back to back, each
       // waited for (the same CPU work in every state).
       engine.stop();
-      const device = engine.gpu.device;
+      const device = gpuOf(engine).device;
       const serial: number[] = [];
       for (let i = 0; i < 24; i++) {
         const t0 = performance.now();

@@ -105,6 +105,7 @@ import {
   warnFallback,
   type DeviceChoice,
   type Probes,
+  type LimitsOption,
   type RendererOption,
 } from "./deviceChoice.ts";
 import { headlessContext } from "./headlessContext.ts";
@@ -137,7 +138,27 @@ const NO_GPU_SAMPLE = Object.freeze({
 const loadWebgl2 = () => import("../webgl2/index.ts");
 type Webgl2Tier = Awaited<ReturnType<typeof loadWebgl2>>;
 
-export interface EngineOptions extends GpuDeviceOptions {
+// `LimitsOption` and the device's `LimitsTier` are the same tiers: a tier added
+// to one and not the other fails the build, in either direction. Types only,
+// so the module keeps no effect of its own (@cesium/core's `sideEffects`).
+type AssertTrue<T extends true> = T;
+type SameTiers<A, B> = [A] extends [B]
+  ? [B] extends [A]
+    ? true
+    : false
+  : false;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+type LimitsTiersAgree = AssertTrue<
+  SameTiers<LimitsOption, NonNullable<GpuDeviceOptions["limits"]>>
+>;
+
+export interface EngineOptions {
+  /** Which adapter the browser should prefer (WebGPU's `powerPreference`). */
+  powerPreference?: "low-power" | "high-performance";
+  /** Recreate the device automatically after an unexpected loss. Default true. */
+  recoverFromLoss?: boolean;
+  /** Which limits the WebGPU device gets (default `base`). */
+  limits?: LimitsOption;
   maxViews?: number;
   /** What the curvilinear map fits may cost a frame, ms (default 4): `WorldCurvilinearMaps.frame`'s budget. */
   curvilinearBudgetMs?: number;
@@ -435,7 +456,11 @@ export class Engine {
   /** @internal Scene data: view ids and motion, tick timing, selection scratch. */
   readonly scene: EngineScene = new EngineScene();
 
-  /** The WebGPU device (`Capabilities`, limits). Throws on a WebGL 2 engine: read `choice` and `device.facts`. */
+  /**
+   * @internal The WebGPU device (`Capabilities`, limits). Throws on a WebGL 2
+   * engine: read `choice` and `device.facts`. Hosts read it with `gpuOf`
+   * from the GPU entry, so the main API names no GPU type (CS-28).
+   */
   get gpu(): GpuDevice {
     return this.webgpu("gpu").gpu;
   }
@@ -1227,6 +1252,7 @@ export class Engine {
     return this.ctx.environment;
   }
 
+  /** @internal What the WebGPU device reports; `gpuOf(engine).caps` on the GPU entry. */
   get capabilities() {
     return this.gpu.caps;
   }

@@ -171,7 +171,7 @@ export interface EffectiveSettings {
 
 /** What this view can do, in scene terms. */
 export interface SupportReport {
-  renderer: Facts["renderer"];
+  renderer: "webgpu" | "webgl2";
   content: {
     /** Every renderer draws these. */
     required: readonly string[];

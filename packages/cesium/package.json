@@ -47,6 +47,11 @@
       "types": "./dist/types/ui.d.ts",
       "default": "./dist/ui.js"
     },
+    "./gpu": {
+      "@cesium/source": "./src/gpu.ts",
+      "types": "./dist/types/gpu.d.ts",
+      "default": "./dist/gpu.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

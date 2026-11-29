@@ -596,10 +596,12 @@ export function Architecture() {
             in the scene&apos;s terms (<C>view.support</C>): an unmet request
             warns once and falls back, or throws in a strict mode. The plan has
             every renderer draw the globe, terrain, imagery and meshes, with
-            named outputs (color, display color, IDs, depth), and moves{" "}
-            <C>GpuDevice</C>, <C>Capabilities</C> and <C>LimitsTier</C> to an
-            advanced entry point, so the main API doesn&apos;t name the GPU.
-            Those draws are planned.
+            named outputs (color, display color, IDs, depth). Those draws are
+            planned. <C>GpuDevice</C>, <C>Capabilities</C> and <C>LimitsTier</C>{" "}
+            are built into an advanced entry point, <C>@cesium/next/gpu</C>,
+            with <C>gpuOf(engine)</C>, so the main API doesn&apos;t name the GPU
+            layer (CS-28). <C>World</C>&apos;s constructor still takes the
+            engine&apos;s render context, until CS-107.
           </li>
           <li>
             <strong>Streaming robustness</strong> (CS-16, reviewed).{" "}
@@ -648,8 +650,9 @@ export function Architecture() {
             what that device lacks, so an app sees its look on weaker hardware;
             the inspector names it, and the engine never keeps it. It can't
             reproduce a slow GPU's timings. The view's options are its look for
-            now; resolution, multisampling and the advanced entry point are
-            next.
+            now; resolution and multisampling are next. The GPU types are in the
+            advanced entry point, <C>@cesium/next/gpu</C>, with{" "}
+            <C>gpuOf(engine)</C> (CS-28).
           </li>
         </ul>
         <p>

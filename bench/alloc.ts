@@ -10,6 +10,7 @@ import {
   vec3,
   type World,
 } from "../packages/core/src/index.ts";
+import { gpuOf } from "../packages/core/src/gpu.ts";
 import type { Harness } from "../lab/harness.ts";
 
 const TEMPLATE = `
@@ -123,10 +124,10 @@ async function allocSetup(
   for (let i = 0; i < 300; i++) {
     engine.renderFrame();
     if (i % 10 === 9) {
-      await engine.gpu.device.queue.onSubmittedWorkDone();
+      await gpuOf(engine).device.queue.onSubmittedWorkDone();
     }
   }
-  await engine.gpu.device.queue.onSubmittedWorkDone();
+  await gpuOf(engine).device.queue.onSubmittedWorkDone();
   return { records: world.recordCount, batches: world.batchCount };
 }
 
@@ -135,7 +136,7 @@ async function allocRun(frames: number): Promise<void> {
   for (let i = 0; i < frames; i++) {
     engine!.renderFrame();
     if (i % 10 === 9) {
-      await engine!.gpu.device.queue.onSubmittedWorkDone();
+      await gpuOf(engine!).device.queue.onSubmittedWorkDone();
     }
   }
 }

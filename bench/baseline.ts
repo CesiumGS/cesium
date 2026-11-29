@@ -8,6 +8,7 @@ import {
   vec3,
   type World,
 } from "../packages/core/src/index.ts";
+import { gpuOf } from "../packages/core/src/gpu.ts";
 import type { Harness } from "../lab/harness.ts";
 import "./baseline.css";
 
@@ -275,7 +276,7 @@ interface FrameSample {
  */
 async function settle(engine: Engine): Promise<void> {
   (globalThis as { gc?: () => void }).gc?.();
-  await engine.gpu.device.queue.onSubmittedWorkDone();
+  await gpuOf(engine).device.queue.onSubmittedWorkDone();
 }
 
 /** Finishes 1.x's GL work and releases its context before destroying it. */
@@ -326,7 +327,7 @@ async function measureNext(
   for (let i = 0; i < 10; i++) {
     engine.renderFrame();
   }
-  await engine.gpu.device.queue.onSubmittedWorkDone();
+  await gpuOf(engine).device.queue.onSubmittedWorkDone();
   const samples: FrameSample[] = [];
   for (let i = 0; i < FRAMES; i++) {
     const calls = counters.webgpu;
@@ -334,7 +335,7 @@ async function measureNext(
     engine.renderFrame();
     const cpu = performance.now() - t;
     const apiCalls = counters.webgpu - calls;
-    await engine.gpu.device.queue.onSubmittedWorkDone();
+    await gpuOf(engine).device.queue.onSubmittedWorkDone();
     samples.push({ cpuMs: cpu, frameMs: performance.now() - t, apiCalls });
   }
   return { ...summarize(samples), gpuMs: engine.stats.gpuMs };
@@ -398,7 +399,7 @@ async function drawScaling(engine: Engine, counts: number[]): Promise<void> {
     t = performance.now();
     engine.renderFrame();
     const nextFirstFrameCpu = performance.now() - t;
-    await engine.gpu.device.queue.onSubmittedWorkDone();
+    await gpuOf(engine).device.queue.onSubmittedWorkDone();
     const nextFirstFrame = performance.now() - t;
     const next = await measureNext(engine);
     nextRows.set(count, {

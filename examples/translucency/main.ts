@@ -11,6 +11,7 @@ import {
   type TranslucencyMethod,
   type View,
 } from "../../packages/core/src/index.ts";
+import { gpuOf } from "@cesium/next/gpu";
 import type { ExampleContext } from "../types.ts";
 
 /**
@@ -509,7 +510,7 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
    * tab, the first frames' warming up) only slows a round.
    */
   async function measureCost() {
-    const queue = engine.gpu.device.queue;
+    const queue = gpuOf(engine).device.queue;
     const was = settings.compare;
     // Back to back, waited on once: waited on each, a frame quicker than
     // the display's refresh heard it was done only at the next one (16.7

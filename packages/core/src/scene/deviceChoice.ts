@@ -20,6 +20,16 @@ import {
 /** Which device `Engine.create` picks: WebGPU, then WebGL 2 if WebGPU is missing (auto), or the one named. */
 export type RendererOption = "auto" | "webgpu" | "webgl2";
 
+/**
+ * Which limits a WebGPU device gets (`EngineOptions.limits`;
+ * docs/design/gpu-limits-and-capacities.md). `base` (the default): binding
+ * counts at the spec defaults, capacities at the adapter's. `minimum`:
+ * everything at the spec defaults, to see what the smallest device would.
+ * `adapter`: everything raised, for experiments. The GPU entry's
+ * `LimitsTier` names the same tiers.
+ */
+export type LimitsOption = "base" | "minimum" | "adapter";
+
 export type RendererName = "webgpu" | "webgl2";
 
 /** What the WebGPU probe found: usable, or why not. */

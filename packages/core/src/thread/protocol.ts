@@ -115,7 +115,7 @@ const TABLE: Record<string, EntryTable> = {
       GlobeOptions GltfAsset HdrImage HeightOffset HeightOffsetOptions
       HeightReference ITwinOptions Importance InspectControllerOptions
       InstanceOptions
-      IonAsset IonOptions LightHandle LightOptions LimitsTier LiveEdgeOptions
+      IonAsset IonOptions LightHandle LightOptions LimitsOption LiveEdgeOptions
       CredentialOptions CredentialValue FetchProviderOptions FetchTransport
       IncomingResponse OriginRule OutgoingRequest ProviderRequestInit
       RequestKind
@@ -226,9 +226,9 @@ const TABLE: Record<string, EntryTable> = {
       RasterSink RowSink SourceContent SourceHost SourceJobs SourceKind
       SourceKinds SourceQueries SourceRuntime SourceWriter
       AccelerationStructures BrepCaps BudgetedSelection Camera CameraLayer
-      CanvasTarget CapEngine CapScheduler Capabilities ChainIo Engine
+      CanvasTarget CapEngine CapScheduler ChainIo Engine
       FrameResolver GlareIo Globe GlobeController GlobeImagery
-      GlobeStepwiseSelection GlobeTerrain GpuDevice GraphStage
+      GlobeStepwiseSelection GlobeTerrain GraphStage
       GraphStageBuilder ImageryProvider InspectController LiveEdge MeshCaps
       ModelPlacement ModelPool ModelResource OffscreenTarget OrbitController
       PointSource PostStage QueryHost RayBackend RayTarget RenderTarget
@@ -364,6 +364,14 @@ const TABLE: Record<string, EntryTable> = {
       attachTimeControls engineSnapshot followZoom inspectEngine orbitState
     `,
   },
+  gpu: {
+    type: `
+      LimitsTier
+    `,
+    engine: `
+      Capabilities GpuDevice gpuOf
+    `,
+  },
 };
 
 /** The ten kinds of a member of an engine type. */
@@ -492,12 +500,6 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
     CapScheduler: {
       command: `
         add dispose remove tick
-      `,
-    },
-    Capabilities: {
-      snapshot: `
-        float32Blendable indirectFirstInstance shaderF16 subgroups
-        textureCompression timestampQuery
       `,
     },
     ChainIo: {
@@ -852,12 +854,6 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
       `,
       "cannot-cross": `
         entryOf remove setGround setOpacity setPickThrough
-      `,
-    },
-    GpuDevice: {
-      "cannot-cross": `
-        adapter adapterInfo caps destroy device events facts limitsTier
-        preferredCanvasFormat static.create
       `,
     },
     GraphStage: {
@@ -1359,6 +1355,20 @@ const MEMBERS: Record<string, Record<string, MemberTable>> = {
       `,
       "cannot-cross": `
         applyClockSun state
+      `,
+    },
+  },
+  gpu: {
+    Capabilities: {
+      snapshot: `
+        float32Blendable indirectFirstInstance shaderF16 subgroups
+        textureCompression timestampQuery
+      `,
+    },
+    GpuDevice: {
+      "cannot-cross": `
+        adapter adapterInfo caps destroy device events facts limitsTier
+        preferredCanvasFormat static.create
       `,
     },
   },

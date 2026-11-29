@@ -803,8 +803,8 @@ through the `@cesium/source` export condition, which a release strips.
 **The browser build** (part of `npm run build`, `scripts/build/browser.mjs`)
 writes `packages/cesium/dist/browser/`: `cesium-next.mjs` (the core's ES
 module, the shaders inlined), `cesium-next-time.mjs`,
-`cesium-next-frames.mjs`, `cesium-next-crs.mjs`, `cesium-next-measure.mjs`
-and `cesium-next-ui.mjs` (the other entry points, `@cesium/next/time` and so
+`cesium-next-frames.mjs`, `cesium-next-crs.mjs`, `cesium-next-measure.mjs`,
+`cesium-next-ui.mjs` and `cesium-next-gpu.mjs` (the other entry points, `@cesium/next/time` and so
 on, sharing chunks under `assets/`) and `assets/` (the content worker and the
 Draco and Basis wasm, each found relative to the module that loads it). A page
 needs no bundler or TypeScript: a module script imports it, from its own

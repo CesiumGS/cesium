@@ -4,6 +4,7 @@
  * pools.
  */
 import { parseAlpha } from "./urlAlpha.ts";
+import { gpuOf } from "@cesium/core/gpu";
 import { problemLists, profileSnapshot } from "./inspectProfile.ts";
 import { SlicePool } from "@cesium/core/internal";
 import {
@@ -616,13 +617,14 @@ export function engineSnapshot(
     };
     return out;
   }
-  const info = engine.gpu.adapter.info;
-  const limits = engine.gpu.device.limits;
+  const gpu = gpuOf(engine);
+  const info = gpu.adapter.info;
+  const limits = gpu.device.limits;
   out.gpu = {
     device,
     adapter: `${info.vendor} ${info.architecture}`.trim(),
     limits: {
-      tier: engine.gpu.limitsTier,
+      tier: gpu.limitsTier,
       storageBuffersPerStage: limits.maxStorageBuffersPerShaderStage,
       sampledTexturesPerStage: limits.maxSampledTexturesPerShaderStage,
       bindGroups: limits.maxBindGroups,

@@ -3,7 +3,7 @@
 // origin. Every package is bundled in, from source.
 //
 //   packages/cesium/dist/browser/cesium-next.mjs   the core's ES module (shaders inlined)
-//   packages/cesium/dist/browser/cesium-next-{time,frames,crs,measure,ui}.mjs
+//   packages/cesium/dist/browser/cesium-next-{time,frames,crs,measure,ui,gpu}.mjs
 //                                                  the other entry points (`@cesium/next/time`, ...)
 //   packages/cesium/dist/browser/assets/           the content worker (worker-<version>.mjs), its chunks, and the
 //                                                  Draco and Basis wasm, each found relative to
@@ -62,7 +62,7 @@ const ASSETS = {
 };
 
 /**
- * The six entry points, by output name; what they share goes into chunks
+ * The seven entry points, by output name; what they share goes into chunks
  * under assets/, so a page loads only what its imports reach.
  */
 export const BROWSER_ENTRIES = {
@@ -73,6 +73,7 @@ export const BROWSER_ENTRIES = {
   "cesium-next-crs": join(umbrella, "src/crs.ts"),
   "cesium-next-measure": join(umbrella, "src/measure.ts"),
   "cesium-next-ui": join(umbrella, "src/ui.ts"),
+  "cesium-next-gpu": join(umbrella, "src/gpu.ts"),
 };
 
 /**

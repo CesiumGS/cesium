@@ -60,7 +60,6 @@ entry	name	kind	tier
 .	CapStyle	type	-
 .	CapStyleInput	interface	-
 .	CapTick	interface	-
-.	Capabilities	interface	-
 .	CapacityError	class	-
 .	Cartographic	interface	-
 .	CastOptions	interface	-
@@ -201,7 +200,6 @@ entry	name	kind	tier
 .	GlobeStepwiseSelection	class	-
 .	GlobeTerrain	class	-
 .	GltfAsset	interface	-
-.	GpuDevice	class	-
 .	GraphStage	interface	-
 .	GraphStageBuilder	type	-
 .	HdrImage	interface	-
@@ -228,7 +226,7 @@ entry	name	kind	tier
 .	Labels	type	-
 .	LightHandle	interface	-
 .	LightOptions	interface	-
-.	LimitsTier	type	-
+.	LimitsOption	type	-
 .	LiveEdge	class	-
 .	LiveEdgeOptions	interface	-
 .	LoadProgress	type	-
@@ -890,6 +888,10 @@ frames	toParentMatrix	function	-
 frames	truePick	function	-
 frames	twoVectorFrame	function	-
 frames	worldTransformFrame	function	-
+gpu	Capabilities	interface	-
+gpu	GpuDevice	class	-
+gpu	LimitsTier	type	-
+gpu	gpuOf	function	-
 measure	AccuracyStatement	interface	-
 measure	AccuracyTerm	interface	-
 measure	AlignmentMeasurement	interface	-
@@ -1058,7 +1060,6 @@ ui	zoneOf	function	-
 @cesium/core	CapStyle	type	-
 @cesium/core	CapStyleInput	interface	-
 @cesium/core	CapTick	interface	-
-@cesium/core	Capabilities	interface	-
 @cesium/core	CapacityError	class	-
 @cesium/core	Cartographic	interface	-
 @cesium/core	CastOptions	interface	-
@@ -1199,7 +1200,6 @@ ui	zoneOf	function	-
 @cesium/core	GlobeStepwiseSelection	class	-
 @cesium/core	GlobeTerrain	class	-
 @cesium/core	GltfAsset	interface	-
-@cesium/core	GpuDevice	class	-
 @cesium/core	GraphStage	interface	-
 @cesium/core	GraphStageBuilder	type	-
 @cesium/core	HdrImage	interface	-
@@ -1226,7 +1226,7 @@ ui	zoneOf	function	-
 @cesium/core	Labels	type	-
 @cesium/core	LightHandle	interface	-
 @cesium/core	LightOptions	interface	-
-@cesium/core	LimitsTier	type	-
+@cesium/core	LimitsOption	type	-
 @cesium/core	LiveEdge	class	-
 @cesium/core	LiveEdgeOptions	interface	-
 @cesium/core	LoadProgress	type	-
@@ -1648,6 +1648,10 @@ ui	zoneOf	function	-
 @cesium/core	webMercatorToGeographic	function	-
 @cesium/core	wgslUnit	function	-
 @cesium/core	writeBrepExtension	function	-
+@cesium/core/gpu	Capabilities	interface	-
+@cesium/core/gpu	GpuDevice	class	-
+@cesium/core/gpu	LimitsTier	type	-
+@cesium/core/gpu	gpuOf	function	-
 @cesium/core/internal	C	const	-
 @cesium/core/internal	CameraLens	interface	internal
 @cesium/core/internal	CurvilinearFrameSpec	type	-

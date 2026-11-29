@@ -68,7 +68,7 @@ describe("the protocol table", () => {
     expect(memberKindOf(".", "View", "toPixel")).toBe("sync-read");
     expect(memberKindOf(".", "View", "target")).toBe("dom");
     expect(memberKindOf("ui", "Viewer", "canvas")).toBe("dom");
-    expect(memberKindOf(".", "GpuDevice", "device")).toBe("cannot-cross");
+    expect(memberKindOf("gpu", "GpuDevice", "device")).toBe("cannot-cross");
     expect(memberKindOf(".", "Engine", "notAMember")).toBeUndefined();
   });
 

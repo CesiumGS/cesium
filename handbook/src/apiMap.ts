@@ -108,12 +108,14 @@ export const API_ROWS: readonly ApiRow[] = [
     supporting: [
       "EngineOptions",
       "RendererOption",
-      "Capabilities",
+      "gpu:Capabilities",
       "FrameStats",
       "WorldMemory",
       "Usage",
-      "GpuDevice",
-      "LimitsTier",
+      "gpu:GpuDevice",
+      "gpu:LimitsTier",
+      "gpu:gpuOf",
+      "LimitsOption",
       "CapacityError",
       "isCapacityError",
       "SubmissionMode",
@@ -2316,7 +2318,7 @@ export const API_ROWS: readonly ApiRow[] = [
     ],
     status: "absent",
     gap: "unknown",
-    note: "These helpers aren't part of 2.0's public surface, and no plan covers them. `engine.capabilities` reports what a device can do.",
+    note: "These helpers aren't part of 2.0's public surface, and no plan covers them. `gpuOf(engine).caps`, from the GPU entry, reports what a device can do.",
   },
 
   // ------------------------------------------------------- Requests and ion

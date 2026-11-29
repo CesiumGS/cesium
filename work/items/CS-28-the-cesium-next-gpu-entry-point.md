@@ -2,10 +2,11 @@
 id: CS-28
 title: The `@cesium/next/gpu` entry point
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-8
 needs: [CS-23]
+claimed_by: orch-11-CS-28
 touches: [packages/next/src/gpu/**, packages/next/api/surface.txt, packages/next/test/importBoundary.test.ts]
 ---
 

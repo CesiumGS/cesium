@@ -12,6 +12,7 @@ import {
   vec3,
   type World,
 } from "../packages/core/src/index.ts";
+import { gpuOf } from "@cesium/next/gpu";
 
 const ellipsoid = Ellipsoid.WGS84;
 const deg = Math.PI / 180;
@@ -209,8 +210,8 @@ async function main(): Promise<void> {
       : "nothing";
   });
 
-  const caps = engine.capabilities;
-  const adapter = engine.gpu.adapter.info;
+  const caps = gpuOf(engine).caps;
+  const adapter = gpuOf(engine).adapter.info;
   const statsEl = document.querySelector("#stats")!;
   setInterval(() => {
     const s = engine.stats;

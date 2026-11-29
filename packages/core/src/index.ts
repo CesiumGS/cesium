@@ -12,7 +12,7 @@ export {
   TICK_REASONS,
 } from "./scene/Engine.ts";
 export { type ShaderOverrides } from "./scene/RenderContext.ts";
-export type { RendererOption } from "./scene/deviceChoice.ts";
+export type { LimitsOption, RendererOption } from "./scene/deviceChoice.ts";
 export {
   CustomShader,
   type CustomShaderOptions,
@@ -450,8 +450,6 @@ export {
   type MeshData,
   type SurfacePatch,
 } from "./scene/meshes.ts";
-export { GpuDevice, type Capabilities } from "./gpu/GpuDevice.ts";
-export type { LimitsTier } from "./gpu/limits.ts";
 export type { SliceUser } from "./globe/SlicePool.ts";
 export { CapacityError, isCapacityError } from "./scene/CapacityError.ts";
 export {

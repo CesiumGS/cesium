@@ -5,7 +5,7 @@
 // published declarations carry them; under `verbatimModuleSyntax` only a
 // declaration-level `import type` / `export type` is type-only.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
@@ -655,7 +655,245 @@ it("resolves each published name to the file that declares it", () => {
 it("the umbrella exports the entry points", () =>
   expect(
     Object.keys(packages.find((p) => p.name === UMBRELLA)!.entries),
-  ).toEqual([".", "./time", "./frames", "./crs", "./measure", "./ui"]));
+  ).toEqual([
+    ".",
+    "./time",
+    "./frames",
+    "./crs",
+    "./measure",
+    "./ui",
+    "./gpu",
+  ]));
+
+/**
+ * The GPU layer's public names: the device, what it reports and its limits.
+ * They publish from the advanced `gpu` entries only (CS-28), with `gpuOf`,
+ * which reads an engine's device, so the main API names no GPU type.
+ */
+const GPU_FILES = [
+  "packages/core/src/gpu/GpuDevice.ts",
+  "packages/core/src/gpu/limits.ts",
+];
+const GPU_NAMES = ["Capabilities", "GpuDevice", "LimitsTier"];
+const GPU_ENTRY_NAMES = [...GPU_NAMES, "gpuOf"].sort();
+
+it("the main entries publish no GPU type; the gpu entries publish them", () => {
+  const main = ["packages/core/src/index.ts", "packages/cesium/src/index.ts"];
+  const gpu = ["packages/core/src/gpu.ts", "packages/cesium/src/gpu.ts"];
+  const all = publishedNames();
+  for (const entry of main) {
+    expect(
+      all
+        .filter(
+          (p) =>
+            p.entry === entry &&
+            (GPU_FILES.includes(p.file) || GPU_NAMES.includes(p.name)),
+        )
+        .map((p) => p.name),
+      entry,
+    ).toEqual([]);
+  }
+  for (const entry of gpu) {
+    const names = all.filter((p) => p.entry === entry);
+    expect([...new Set(names.map((p) => p.name))].sort(), entry).toEqual(
+      GPU_ENTRY_NAMES,
+    );
+    expect(
+      names
+        .filter((p) => GPU_NAMES.includes(p.name))
+        .filter((p) => !GPU_FILES.includes(p.file)),
+      entry,
+    ).toEqual([]);
+  }
+}, 30_000);
+
+/** A published declaration file of the GPU layer (`dist/types/gpu/GpuDevice.d.ts`, `limits.d.ts`). */
+const isGpuDeclaration = (file: string) =>
+  /\/core\/dist\/types\/gpu\/(GpuDevice|limits)\.d\.ts$/.test(
+    file.replaceAll("\\", "/"),
+  );
+
+/**
+ * Every GPU type the given entries' published declarations reach, as
+ * "<exported name> → <GPU type>": an exported name declared in the GPU
+ * layer, or a type any exported declaration names, through every type it
+ * names in turn (a base interface, a member's type, an alias, an
+ * `import("…").T`). Members tagged `@internal` are gone from the
+ * declarations, so they don't count; comments don't either.
+ */
+function gpuTypesReached(
+  entries: readonly string[],
+  host?: ts.CompilerHost,
+): string[] {
+  const options: ts.CompilerOptions = {
+    noEmit: true,
+    skipLibCheck: true,
+    types: [],
+    allowImportingTsExtensions: true,
+    target: ts.ScriptTarget.ESNext,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+  };
+  const program = ts.createProgram(entries, options, host);
+  const checker = program.getTypeChecker();
+  const found = new Set<string>();
+  const seen = new Set<ts.Node>();
+  const queue: { node: ts.Node; via: string }[] = [];
+  const resolve = (symbol: ts.Symbol | undefined) =>
+    symbol && symbol.flags & ts.SymbolFlags.Alias
+      ? checker.getAliasedSymbol(symbol)
+      : symbol;
+  const inGpu = (symbol: ts.Symbol) =>
+    (symbol.declarations ?? []).some((d) =>
+      isGpuDeclaration(d.getSourceFile().fileName),
+    );
+  const visit = (symbol: ts.Symbol | undefined, via: string) => {
+    const target = resolve(symbol);
+    if (!target) {
+      return;
+    }
+    if (inGpu(target)) {
+      found.add(`${via} → ${target.name}`);
+      return;
+    }
+    for (const declaration of target.declarations ?? []) {
+      const file = declaration.getSourceFile();
+      if (!file.isDeclarationFile || file.hasNoDefaultLib) {
+        continue;
+      }
+      if (/[\\/]node_modules[\\/]/.test(file.fileName)) {
+        continue;
+      }
+      if (!seen.has(declaration)) {
+        seen.add(declaration);
+        queue.push({ node: declaration, via });
+      }
+    }
+  };
+  for (const entry of entries) {
+    const file = program.getSourceFile(entry);
+    const moduleSymbol = file && checker.getSymbolAtLocation(file);
+    if (!moduleSymbol) {
+      throw new Error(`${entry}: not in the program (run \`npm run build\`)`);
+    }
+    for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
+      visit(symbol, symbol.name);
+    }
+  }
+  const walk = (node: ts.Node, via: string) => {
+    if (ts.isTypeReferenceNode(node)) {
+      visit(checker.getSymbolAtLocation(node.typeName), via);
+    } else if (ts.isExpressionWithTypeArguments(node)) {
+      visit(checker.getSymbolAtLocation(node.expression), via);
+    } else if (ts.isImportTypeNode(node) && node.qualifier) {
+      const last = ts.isQualifiedName(node.qualifier)
+        ? node.qualifier.right
+        : node.qualifier;
+      visit(checker.getSymbolAtLocation(last), via);
+    } else if (ts.isTypeQueryNode(node)) {
+      visit(checker.getSymbolAtLocation(node.exprName), via);
+    }
+    ts.forEachChild(node, (child) => walk(child, via));
+  };
+  for (let item = queue.shift(); item; item = queue.shift()) {
+    walk(item.node, item.via);
+  }
+  return [...found].sort();
+}
+
+/** The umbrella's published entries but `./gpu`: what an application imports. */
+function mainDeclarations(): string[] {
+  const umbrella = packages.find((p) => p.name === UMBRELLA)!;
+  const { exports = {} } = JSON.parse(
+    readFileSync(join(repo, umbrella.dir, "package.json"), "utf8"),
+  ) as { exports?: Record<string, string | { types?: string }> };
+  const out: string[] = [];
+  for (const [key, target] of Object.entries(exports)) {
+    if (key === "./gpu" || typeof target === "string" || !target.types) {
+      continue;
+    }
+    const file = join(repo, umbrella.dir, target.types);
+    if (!existsSync(file)) {
+      throw new Error(`${file}: missing; run \`npm run build\` first`);
+    }
+    out.push(file);
+  }
+  return out;
+}
+
+/**
+ * GPU types the main API still reaches, each with why. A stale entry fails
+ * too.
+ */
+const GPU_REACHED: Readonly<Record<string, string>> = {
+  "World → DeviceCapacities":
+    "World's constructor takes the engine's RenderContext, which holds the device's capacities; World's GPU internals leave the main entry with CS-107",
+};
+
+it("the main API's published declarations name no GPU type, but for the named exceptions (needs `npm run build`)", () => {
+  const found = gpuTypesReached(mainDeclarations());
+  expect(found.filter((edge) => !(edge in GPU_REACHED))).toEqual([]);
+  expect(
+    Object.keys(GPU_REACHED).filter((edge) => !found.includes(edge)),
+  ).toEqual([]);
+}, 60_000);
+
+it("finds a GPU type a main declaration names, directly, through another type or re-exported from elsewhere", () => {
+  const files: Record<string, string> = {
+    "/v/packages/core/dist/types/index.d.ts": [
+      'export { Engine } from "./scene/Engine.ts";',
+      'export type { Options } from "./scene/options.ts";',
+      'export type { Device } from "./scene/alias.ts";',
+      'export type { Clean } from "./scene/clean.ts";',
+    ].join("\n"),
+    "/v/packages/core/dist/types/scene/Engine.d.ts": [
+      'import type { GpuDevice } from "../gpu/GpuDevice.ts";',
+      "export declare class Engine {",
+      "    get gpu(): GpuDevice;",
+      '    get capabilities(): import("../gpu/GpuDevice.ts").Capabilities;',
+      "}",
+    ].join("\n"),
+    "/v/packages/core/dist/types/scene/options.d.ts": [
+      'import type { Inner } from "./inner.ts";',
+      "export interface Options { readonly inner: Inner; }",
+    ].join("\n"),
+    "/v/packages/core/dist/types/scene/inner.d.ts": [
+      'import type { LimitsTier } from "../gpu/limits.ts";',
+      "export interface Inner { limits?: LimitsTier; }",
+    ].join("\n"),
+    "/v/packages/core/dist/types/scene/alias.d.ts":
+      'export { GpuDevice as Device } from "../gpu/GpuDevice.ts";',
+    "/v/packages/core/dist/types/scene/clean.d.ts": [
+      "/** Not a `GpuDevice`. */",
+      'export type Clean = "base" | "minimum";',
+    ].join("\n"),
+    "/v/packages/core/dist/types/gpu/GpuDevice.d.ts": [
+      "export interface Capabilities { subgroups: boolean; }",
+      "export declare class GpuDevice { readonly caps: Capabilities; }",
+    ].join("\n"),
+    "/v/packages/core/dist/types/gpu/limits.d.ts":
+      'export type LimitsTier = "base" | "minimum" | "adapter";',
+  };
+  const host = ts.createCompilerHost({});
+  const base = { ...host };
+  host.fileExists = (f) => f in files || base.fileExists(f);
+  host.directoryExists = (d) =>
+    d === "/v" || d.startsWith("/v/") || (base.directoryExists?.(d) ?? false);
+  host.realpath = (f) => f;
+  host.readFile = (f) => files[f] ?? base.readFile(f);
+  host.getSourceFile = (f, language) =>
+    f in files
+      ? ts.createSourceFile(f, files[f]!, language)
+      : base.getSourceFile(f, language);
+  expect(
+    gpuTypesReached(["/v/packages/core/dist/types/index.d.ts"], host),
+  ).toEqual([
+    "Device → GpuDevice",
+    "Engine → Capabilities",
+    "Engine → GpuDevice",
+    "Options → LimitsTier",
+  ]);
+});
 
 // Inside the core: its files by path from packages/core (`src/scene/World.ts`).
 const root = join(repo, "packages", "core");
@@ -1233,7 +1471,7 @@ const SEAM_EDGES: Readonly<Record<string, string>> = {
   "src/scene/Engine.ts → src/render/view/geometryStats.ts":
     "draw counts for FrameStats, renderer-neutral (they read World.draws)",
   "src/scene/Engine.ts → src/gpu/GpuDevice.ts":
-    "type: Engine.gpu, public, and the device options",
+    "type: Engine.gpu, internal, which gpuOf reads for the GPU entry",
   "src/scene/Engine.ts → src/gpu/EngineErrors.ts":
     "the engine's errors: a plain class, which a WebGL 2 engine makes itself",
   "src/scene/Engine.ts → src/gpu/GpuWork.ts": "type: FrameStats.work",
