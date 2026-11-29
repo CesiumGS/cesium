@@ -2,10 +2,14 @@
 id: CS-1523
 title: Merge CS-28, the GPU entry point
 kind: decision
-state: planned
+state: done
 created: 2026-11-28
 project: CS-8
 decider: owner
+answer: "A. A. Merge it: It joins the next batch; GPU types come from the gpu entry from then on."
+answered_at: 2026-11-29T16:04:19.712Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
