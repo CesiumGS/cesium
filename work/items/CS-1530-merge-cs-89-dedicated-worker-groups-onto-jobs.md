@@ -2,10 +2,14 @@
 id: CS-1530
 title: Merge CS-89, dedicated worker groups onto Jobs
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-12
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train and merges with merge-item.sh once the train's tests pass; its Minors go to a follow-up."
+answered_at: 2026-11-29T16:11:48.337Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question

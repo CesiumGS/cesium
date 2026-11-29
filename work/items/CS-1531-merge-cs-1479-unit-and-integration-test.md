@@ -2,10 +2,14 @@
 id: CS-1531
 title: Merge CS-1479, unit and integration test projects, with unit tests run without per-file isolation
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-199
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train, which runs the full suite because the test setup changes, and merges with merge-item.sh once it passes; CS-1480 follows on top."
+answered_at: 2026-11-29T16:11:51.252Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
