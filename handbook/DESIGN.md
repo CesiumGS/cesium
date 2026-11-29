@@ -127,8 +127,10 @@ value.
 
 ## The 1.x to 2.0 comparison
 
-`src/apiMap.ts` is written by hand, row by row, and each claim is checked against
-the code. `scripts/handbookData.mjs` reads 1.x's public names from its source, and
+`src/apiMap/` is written by hand, row by row, and each claim is checked against
+the code. Its rows are fragments, one file per group to begin with: add yours as a
+file of your own (`apiMap/CS-<n>.ts`, a list of rows) and `src/apiMap.ts` joins
+them by group, so two branches never edit one file. `scripts/handbookData.mjs` reads 1.x's public names from its source, and
 `test/handbookData.test.ts` fails when a 2.0 name in a row no longer exists, an
 exported 2.0 name has no row, or a 1.x name or member doesn't exist. When the API
 changes, add or fix the row; a row marked `inFlight` needs checking when that work

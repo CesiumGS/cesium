@@ -1,0 +1,78 @@
+import type { ApiRow } from "../apiMap.ts";
+
+export default [
+  // -------------------------------------------------------------------- Time
+  {
+    group: "time",
+    old: ["JulianDate", "Iso8601", "TimeStandard"],
+    next: ["time:Instant"],
+    status: "renamed",
+    note: "`Instant` states its time scale and leap seconds when it's created, and comes from an optional module.",
+    snippet: "time",
+  },
+  {
+    group: "time",
+    old: ["Clock", "ClockRange", "ClockStep", "ClockViewModel"],
+    next: ["time:Clock", "time:ClockMode", "ClockChange", "SceneClock"],
+    status: "changed",
+    note: "The name stays, but time is a number of UTC milliseconds, and `mode` is `paused`, `playing` or `live`. There's no `shouldAnimate` or clock range.",
+    snippet: "time",
+  },
+  {
+    group: "time",
+    old: ["LeapSecond"],
+    next: ["time:LeapSeconds"],
+    status: "renamed",
+    note: "A table you pass explicitly, with a built-in one from `LeapSeconds.builtIn()`.",
+  },
+  {
+    group: "time",
+    old: ["Simon1994PlanetaryPositions", "IauOrientationParameters"],
+    next: [
+      "time:moonPosition",
+      "time:TimeParts",
+      "time:TimeZone",
+      "time:ZoneLookup",
+      "time:ianaAbbreviation",
+      "time:ianaOffsetMinutes",
+      "time:placeZone",
+      "time:timeParts",
+      "time:sunPosition",
+      "time:sunDirection",
+      "time:moonAxes",
+    ],
+    supporting: [
+      "time:MOON_RADIUS",
+      "time:SunTimes",
+      "time:greenwichSiderealTime",
+      "time:icrfToFixed",
+      "time:julianDate",
+      "time:sunElevation",
+      "time:sunTimes",
+      "time:tdbMinusTt",
+    ],
+    status: "changed",
+    note: "Functions of time replace these. The Moon is Meeus's chapter 47, not Simon, so its position differs from 1.x's.",
+  },
+  {
+    group: "time",
+    old: ["TimeInterval", "TimeIntervalCollection"],
+    next: [
+      "time:Interval",
+      "time:IntervalSet",
+      "time:IntervalOptions",
+      "time:IntervalSetOptions",
+      "time:IntervalMergeOptions",
+      "time:IntervalIntersectionOptions",
+    ],
+    status: "renamed",
+    note: "`Interval` carries data and has open or closed ends. `IntervalSet` keeps sorted, disjoint intervals, finds the one at an instant, and has `union` and `intersection`. Every comparison is exact on the stored TT value.",
+  },
+  {
+    group: "time",
+    old: ["VideoSynchronizer", "GregorianDate", "isLeapYear", "getTimestamp"],
+    status: "absent",
+    gap: "unknown",
+    note: "No calendar types on 2.0's surface, and no plan says whether they'll be added.",
+  },
+] satisfies readonly ApiRow[];

@@ -461,42 +461,12 @@ export const LAYERS: readonly Layer[] = [
   },
 ];
 
-/**
+/*
  * The folders of `packages/core/src` that are not a layer of section 7.2's
- * table, each with why it is outside the camera chain. Every folder is in a
- * layer above or here; a new folder fails until it is placed. Being outside
- * means the table has no row for it, not that it may name anything: the
- * import-boundary test's tiers still bound it.
+ * table are listed in fragments, one per folder, in
+ * test/registry/layerKnowledge/outside/ (CS-1496): each says why the folder is
+ * outside the camera chain. Every folder is in a layer above or there; a new
+ * folder fails until it is placed. Being outside means the table has no row
+ * for it, not that it may name anything: the import-boundary test's tiers
+ * still bound it. A new folder adds its own fragment.
  */
-export const OUTSIDE_THE_CHAIN: Readonly<Record<string, string>> = {
-  atmosphere:
-    "the sky and its light, an effect a view draws; the table has no row for it (spec section 12)",
-  boundary:
-    "the trust boundary: copies values a registered source hands a seam in, with fixed refusal text; no camera layer, and it imports nothing of the engine",
-  brep: "boundary-representation geometry and its kernel workers: content, not a camera layer",
-  core: "small shared utilities (emitter, bulk work, disposal); its scene clock interface is checked as the animation core's",
-  geometry: "geometry values and builders content is made of",
-  georeference:
-    "placing content on a body by its coordinates: content, below the scene core",
-  gltf: "the engine's own content-source kind for one glTF or GLB file and its decoder: content, with the other kinds under the scene core, and bounded as a source module by the seams test (CS-556)",
-  globe: "the globe's surface and its terrain content",
-  io: "loading and decoding files",
-  ir: "the shader and transform intermediate representation",
-  lighting: "lights and shadows as content of a world",
-  math: "vectors, matrices and ellipsoids: no layer of its own",
-  profile: "device and limits facts",
-  query: "the query interface (picks, rays); the seams test bounds it",
-  shaders:
-    "Slang sources the renderer compiles: they hold no reference frame names, and the build checks them",
-  source: "data sources a world's content comes from",
-  streaming:
-    "the budgeted streaming of tiles and uploads: content pipeline under the scene core",
-  styling:
-    "the declaration of the inputs a style reads from the viewer (CS-1206): plain data and its version rules over the IR's types; it holds no camera, reference frame or render root, and imports only `ir`",
-  thread: "the worker facade and its protocol: a transport, not a layer",
-  tiles: "tileset content and its selection",
-  transform:
-    "the transform graph's math (routes, curves, programs): the tier the scene core and the camera layer share",
-  transforms: "the transform graph's edge kinds (bend, blend, bump, …)",
-  vector: "vector content (points, lines, polygons)",
-};

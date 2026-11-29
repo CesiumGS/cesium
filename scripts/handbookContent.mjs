@@ -241,7 +241,7 @@ export const TAB_HEADERS = {
   compare: {
     status: "current",
     checked: "2026-11-23",
-    files: ["compare.tsx", "../apiMap.ts"],
+    files: ["compare.tsx", "../apiMap.ts", "../apiMap", "../apiSources.ts"],
   },
   "transform-graph": {
     status: "current",

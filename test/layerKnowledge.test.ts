@@ -7,7 +7,7 @@
 //
 // Like test/importBoundary.test.ts, this reads sources, and each detector is
 // first shown to flag a planted breach. A breach that exists today is listed
-// in `KNOWN` with the move that mends it (for the API review, CS-102), so the
+// in `KNOWN` (a fragment of its own) with the move that mends it (for the API review, CS-102), so the
 // list can't grow unseen; a listed breach that is gone fails too, so the list
 // shrinks as the moves land.
 //
@@ -25,7 +25,6 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import {
   LAYERS,
-  OUTSIDE_THE_CHAIN,
   describeLeak,
   layerFiles,
   leakKey,
@@ -34,100 +33,22 @@ import {
   type Leak,
 } from "./layerKnowledge.ts";
 import { listTs, repo } from "./packageGraph.ts";
+import { loadLayerKnowledge } from "./registry/layerKnowledge/index.ts";
 
 const CORE = "packages/core/src";
-
-/** One move for the review: where the layer names what it may not, and what mends it. */
-interface Breach {
-  readonly layer: string;
-  /** Each file, and the names it takes from the layer's blind side. */
-  readonly leaks: Readonly<Record<string, readonly string[]>>;
-  /** The proposed move. */
-  readonly move: string;
-  /** What the move breaks. */
-  readonly breaks: string;
-}
 
 /**
  * The breaches of today, each with a proposed move for the API review
  * (CS-102). The scene core's are one family: the core reaches the frame
  * resolver's interface because the world holds the resolver the camera layer
- * asks. The moves keep the names the owner decides; none is made here.
+ * asks. The moves keep the names the owner decides; none is made here. They
+ * are fragments, one file per breach, in test/registry/layerKnowledge/breaches/
+ * (CS-1496): a new breach adds its own.
  */
-const KNOWN: readonly Breach[] = [
-  {
-    layer: "Scene core",
-    leaks: {
-      [`${CORE}/scene/World.ts`]: ["FrameKey"],
-      [`${CORE}/scene/pick.ts`]: ["FrameKey"],
-      [`${CORE}/scene/viewAnchors.ts`]: ["FrameKey"],
-      [`${CORE}/scene/world/clips.ts`]: ["FrameKey", "FrameResolver"],
-      [`${CORE}/scene/world/curvilinearClips.ts`]: [
-        "FrameKey",
-        "FrameResolver",
-      ],
-      [`${CORE}/scene/world/nodeResolver.ts`]: ["FrameKey", "FrameResolver"],
-      [`${CORE}/scene/world/types.ts`]: ["FrameKey"],
-    },
-    move: "The world holds a resolver of places, not of reference frames: move `FrameKey` and `FrameResolver` out of `camera/` into the scene core as `PlaceKey` and `PlaceResolver` (the same `{ name }` and the same methods), and let the camera layer alias them to the names its callers know.",
-    breaks:
-      "`FrameKey` and `FrameResolver` are exported (api/surface.txt); `FrameKey` is named by 5 files of frames, 1 of measure, 1 example and 9 tests, `FrameResolver` by 3 files of frames and 4 tests. An alias keeps them all.",
-  },
-  {
-    layer: "Scene core",
-    leaks: {
-      [`${CORE}/scene/World.ts`]: ["TransformFrameKey"],
-      [`${CORE}/scene/world/transforms.ts`]: ["TransformFrameKey"],
-      [`${CORE}/scene/world/types.ts`]: ["TransformFrameKey"],
-      [`${CORE}/scene/world/worldScene.ts`]: ["TransformFrameKey"],
-    },
-    move: "`World.frameOf` hands out a transform node as a reference frame: rename `TransformFrameKey` to `TransformPlace` (a `PlaceKey` for a node) and keep `frameOf` as an alias until the examples move.",
-    breaks:
-      "`TransformFrameKey` is exported; `World.frameOf` is called by 8 examples, 4 files of frames and 6 tests.",
-  },
-  {
-    layer: "Scene core",
-    leaks: { [`${CORE}/scene/Camera.ts`]: ["FrameKey", "referenceFrame"] },
-    move: "`Camera.record` and `CameraRecord.referenceFrame` label a pose with the reference frame it is in: take and return a `PlaceKey` (`root`), or move `record` to the camera layer, which is the one that knows the root.",
-    breaks:
-      "`CameraRecord.referenceFrame` is read by 3 tests; `Camera.record` is called by `View`, the engine's sources, the pick readback and `test/cameraRecord.test.ts`.",
-  },
-  {
-    layer: "Scene core",
-    leaks: { [`${CORE}/scene/View.ts`]: ["FrameKey", "renderRoot"] },
-    move: "`View.renderRoot` (internal) is how the frames module reads the render root through a view. Drop the field: `placementOf` takes the root as an argument, from `engine.cameras.root(view)`.",
-    breaks:
-      "One reader, `packages/frames/src/placementQuery.ts`, and 1 test; nothing public.",
-  },
-  {
-    layer: "Scene core",
-    leaks: { [`${CORE}/scene/Engine.ts`]: ["FrameKey", "CameraLayer"] },
-    move: "The engine is the composition root that builds the camera layer and the world's resolver: it isn't a row of section 7.2's table. Name it as the host in the table, or move the wiring into a `createEngine` in the umbrella. Its `frame?: FrameKey` options become `PlaceKey` with the rest.",
-    breaks:
-      "`Engine.cameras` (a `CameraLayer`) is public: 13 examples and 2 files of ui call `cameras.setRig`.",
-  },
-  {
-    layer: "Frames module",
-    leaks: { "packages/frames/src/placementQuery.ts": ["View"] },
-    move: "`placementOf(world, draw, view, …)` takes a `View` to read the camera's render root and its anchor route: take the root and the route (see the `View.renderRoot` move) instead of the view.",
-    breaks:
-      "`placementOf` is exported by `@cesium/frames`; its callers are tests (`drawPlacement`, `tilesetFrame`) and the worker protocol's table; no example.",
-  },
-  {
-    layer: "Frames module",
-    leaks: { "packages/frames/src/attachSky.ts": ["Engine"] },
-    move: "`attachSky(engine, …)` hands the sky to an engine: take the narrow interface it uses (the sky registry and the clock), not `Engine`, so the module stays free of the engine class.",
-    breaks:
-      "`attachSky` is exported by `@cesium/frames`; its callers are 3 files of ui and 3 tests, and they pass an engine, which still fits.",
-  },
-  {
-    layer: "Frames module",
-    leaks: { "packages/frames/src/presets.ts": ["Rig"] },
-    move: "The rig presets (section 9.2) are rig data built from two-vector reference frames, so they know `Rig`. Either the table lets the frames module know the rig's shape (a data type), or the presets move to the camera layer's side (`@cesium/ui`, or an entry of `@cesium/core` that takes reference frames as arguments).",
-    breaks:
-      "`rigPreset` and its types are exported by `@cesium/frames`; its callers are 3 tests, no example and no file of ui.",
-  },
-];
+const { known: KNOWN, outside } = await loadLayerKnowledge();
+const OUTSIDE_THE_CHAIN: Readonly<Record<string, string>> = Object.fromEntries(
+  outside.map(({ folder, why }) => [folder, why]),
+);
 
 /** The keys the list covers: layer, file and name. */
 const knownKeys = new Map(
@@ -173,6 +94,11 @@ describe("what each layer of the camera chain may know", () => {
       ).toEqual([]);
     });
   }
+
+  it("lists each folder outside the chain once", () => {
+    const folders = outside.map((o) => o.folder);
+    expect(folders.filter((f, i) => folders.indexOf(f) !== i)).toEqual([]);
+  });
 
   it("places every folder of the core in a layer or outside the chain, with why", () => {
     const placed = new Set(

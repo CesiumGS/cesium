@@ -2,9 +2,10 @@
 id: CS-1496
 title: Registry tests take each branch's rows from a file of its own, so sibling merges stop breaking threadProtocol, handbookData, layerKnowledge and apiMoves
 kind: work
-state: planned
+state: done
 created: 2026-11-28
 project: CS-199
+claimed_by: orch-11-CS-1496
 ---
 
 > **Committed by the owner (2026-11-29):** "Yes, queue work only", to the chief of staff's merge-queue drain plan, which names this item as its structural fix.

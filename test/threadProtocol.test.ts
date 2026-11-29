@@ -9,13 +9,18 @@ import { memberRows as codeMembers } from "../scripts/surfaceMap.mjs";
 import {
   checkProtocol,
   engineOwners,
-  memberKindOf,
-  memberRows,
-  protocolRows,
-  threadKindOf,
+  memberKindLookup,
+  threadKindLookup,
   type MemberSurfaceRow,
   type SurfaceRow,
 } from "../packages/core/src/thread/protocol.ts";
+import { loadThreadProtocol } from "./registry/threadProtocol/index.ts";
+
+// The table's rows come from the fragments in test/registry/threadProtocol/
+// (CS-1496): a branch that adds an export or a member adds a fragment.
+const { protocol, members: memberTable } = await loadThreadProtocol();
+const threadKindOf = threadKindLookup(protocol);
+const memberKindOf = memberKindLookup(memberTable);
 
 // The umbrella's entries (`.`, `time`, ...); each package's rows, which
 // name it (`@cesium/core`), repeat them.
@@ -29,13 +34,15 @@ const surface: SurfaceRow[] = readFileSync("api/surface.txt", "utf8")
   });
 
 /** The public members of the engine types, as the TypeScript checker lists them. */
-const members: MemberSurfaceRow[] = codeMembers(engineOwners(surface));
+const members: MemberSurfaceRow[] = codeMembers(
+  engineOwners(surface, protocol),
+);
 
 const owner = (entry: string, name: string) => ({ entry, owner: name });
 
 describe("the protocol table", () => {
   it("gives every export of api/surface.txt a kind, and lists nothing else", () => {
-    expect(checkProtocol(surface)).toEqual({
+    expect(checkProtocol(surface, protocol)).toEqual({
       unclassified: [],
       stale: [],
       duplicated: [],
@@ -45,9 +52,17 @@ describe("the protocol table", () => {
 
   it("gives every public member of an engine type a kind, and lists nothing else", () => {
     expect(members.length).toBeGreaterThan(0);
-    expect(checkProtocol(surface, protocolRows(), { actual: members })).toEqual(
-      { unclassified: [], stale: [], duplicated: [], misclassified: [] },
-    );
+    expect(
+      checkProtocol(surface, protocol, {
+        actual: members,
+        rows: memberTable,
+      }),
+    ).toEqual({
+      unclassified: [],
+      stale: [],
+      duplicated: [],
+      misclassified: [],
+    });
   });
 
   it("answers by entry and name", () => {
@@ -73,7 +88,7 @@ describe("the protocol table", () => {
   });
 
   it("lists the engine types the surface map declares as a class or an interface", () => {
-    const owners = engineOwners(surface).map(
+    const owners = engineOwners(surface, protocol).map(
       ({ entry, name }) => `${entry}:${name}`,
     );
     expect(owners).toContain(".:Engine");
@@ -91,7 +106,7 @@ describe("the per-name checks fail by name", () => {
       { entry: ".", name: "BrandNewThing", kind: "function" },
       { entry: "frames", name: "BrandNewOptions", kind: "interface" },
     ];
-    expect(checkProtocol(added).unclassified).toEqual([
+    expect(checkProtocol(added, protocol).unclassified).toEqual([
       "BrandNewThing has no thread kind",
       "frames:BrandNewOptions has no thread kind",
     ]);
@@ -101,14 +116,14 @@ describe("the per-name checks fail by name", () => {
     const removed = surface.filter(
       (row) => !(row.entry === "." && row.name === "Engine"),
     );
-    expect(checkProtocol(removed).stale).toEqual([
+    expect(checkProtocol(removed, protocol).stale).toEqual([
       ". Engine is not in the surface map",
     ]);
   });
 
   it("on a name listed under two kinds", () => {
     const rows = [
-      ...protocolRows(),
+      ...protocol,
       { entry: ".", name: "Engine", kind: "local" as const },
     ];
     expect(checkProtocol(surface, rows).duplicated).toEqual([
@@ -117,7 +132,7 @@ describe("the per-name checks fail by name", () => {
   });
 
   it("never calls a class, function or constant a type", () => {
-    const rows = protocolRows().map((row) =>
+    const rows = protocol.map((row) =>
       row.entry === "." && row.name === "Engine"
         ? { ...row, kind: "type" as const }
         : row,
@@ -133,7 +148,10 @@ describe("the per-name checks fail by name", () => {
       { ...owner(".", "Camera"), name: "brandNewMember", callable: true },
       { ...owner("ui", "Viewer"), name: "static.other", callable: false },
     ];
-    const found = checkProtocol(surface, protocolRows(), { actual: added });
+    const found = checkProtocol(surface, protocol, {
+      actual: added,
+      rows: memberTable,
+    });
     expect(found.unclassified).toEqual([
       "Camera.brandNewMember has no thread kind",
       "ui:Viewer.static.other has no thread kind",
@@ -145,14 +163,20 @@ describe("the per-name checks fail by name", () => {
     const removed = members.filter(
       (m) => !(m.entry === "." && m.owner === "Camera" && m.name === "fov"),
     );
-    const found = checkProtocol(surface, protocolRows(), { actual: removed });
+    const found = checkProtocol(surface, protocol, {
+      actual: removed,
+      rows: memberTable,
+    });
     expect(found.stale).toEqual([". Camera.fov is not a public member"]);
     expect(found.unclassified).toEqual([]);
   });
 
   it("on a member of an owner that is no longer an engine type", () => {
     const removed = members.filter((m) => m.owner !== "ViewLink");
-    const found = checkProtocol(surface, protocolRows(), { actual: removed });
+    const found = checkProtocol(surface, protocol, {
+      actual: removed,
+      rows: memberTable,
+    });
     expect(found.stale.length).toBeGreaterThan(0);
     expect(found.stale.every((line) => line.startsWith(". ViewLink."))).toBe(
       true,
@@ -161,10 +185,10 @@ describe("the per-name checks fail by name", () => {
 
   it("on a member listed under two kinds", () => {
     const rows = [
-      ...memberRows(),
+      ...memberTable,
       { ...owner(".", "Camera"), name: "fov", kind: "command" as const },
     ];
-    const found = checkProtocol(surface, protocolRows(), {
+    const found = checkProtocol(surface, protocol, {
       actual: members,
       rows,
     });
@@ -174,12 +198,12 @@ describe("the per-name checks fail by name", () => {
   });
 
   it("on a command, handle or sync read that can't be called", () => {
-    const rows = memberRows().map((row) =>
+    const rows = memberTable.map((row) =>
       row.entry === "." && row.owner === "Camera" && row.name === "position"
         ? { ...row, kind: "command" as const }
         : row,
     );
-    const found = checkProtocol(surface, protocolRows(), {
+    const found = checkProtocol(surface, protocol, {
       actual: members,
       rows,
     });

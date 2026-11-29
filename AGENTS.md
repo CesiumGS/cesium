@@ -75,6 +75,7 @@ Rules for anyone working on Cesium 2.0, people and coding agents alike (until CS
 - Also run `npx tsc --noEmit -p .` and `npm run typecheck` (`tsc --build`), eslint and prettier on what you changed.
 - Show a test failing to a mutation of the fix only where it pays: for engine logic and correctness fixes. Wording, docs, comments, coverage-table rows and test-only renames don't need one, and reviews don't ask for one there (owner, 2026-11-28, CS-1477).
 - If you change an entry point's exports, run `npm run surface` and commit `api/surface.txt` with your change.
+- A test that checks a shared table against the source (the thread protocol, the API review's moves and reaches, the camera chain's layers, the handbook's `apiMap`) reads its rows from fragments. Add yours as a file of your own in `test/registry/<registry>/<folder>/` (`handbook/src/apiMap/` for the handbook), named for your item, and never edit another branch's fragment or a table (CS-1496). `test/registry/README.md` says which folder takes which row.
 
 ### Quarantine
 
