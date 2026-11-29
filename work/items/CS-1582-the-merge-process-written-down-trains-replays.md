@@ -17,3 +17,15 @@ needs: [CS-1480]
 - It points at CS-1480's gate as the one place the test policy lives, and cites CS-1477, CS-1504, CS-1549 and CS-1567 for each rule.
 - It includes the merge-on-green criteria as they stand, the baseline and golden rule among them (CS-980's note).
 - Both files are owner paths, so it ends in a merge decision.
+
+## Note (2026-11-29, the baseline paths)
+
+orch-11's green-check refuses merge on green for a replay that changes any of these, and files a decision listing them (CS-980's note):
+
+- `test/fixtures/transformGolden/**`;
+- any `__snapshots__/` folder or `*.snap` file;
+- `handbook/baselines/**`;
+- any `baselines.json`;
+- any other path containing "golden" or a `baselines/` folder, except test files themselves.
+
+Dyno's image and Lab baselines live in its results store outside the repository, so no replay changes them. A change to how parity is judged (thresholds in `parity/*.ts`) is code, and goes through review.
