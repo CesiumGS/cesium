@@ -42,6 +42,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import publicCatalog from "../catalog/public.json";
@@ -63,7 +64,14 @@ import {
   type TokenSource,
 } from "../ionToken.ts";
 import { TokenPrompt } from "../IonTokenSettings.tsx";
+import { ShareKeyField } from "./ShareKeyField.tsx";
 import { useIonToken } from "../useIonToken.ts";
+import {
+  ITWIN_SHARE_KEY_STORAGE,
+  itwinShareKeySource,
+  onShareKeyChange,
+  saveShareKey,
+} from "../shareKeys.ts";
 import {
   IMODELS,
   ION_ASSETS,
@@ -1204,7 +1212,12 @@ function OpenContent({
   const [imodelId, setIModelId] = useState("");
   const asset = Number(ionId.trim());
   const validAsset = Number.isInteger(asset) && asset > 0;
-  const shareKey = import.meta.env.VITE_ITWIN_SHARE_KEY as string | undefined;
+  // Whether a share key is in use, never the key: it stays in the session's
+  // storage and goes only to the iTwin request (shareKeys.ts).
+  const shareKeySource = useSyncExternalStore(
+    onShareKeyChange,
+    itwinShareKeySource,
+  );
   const current = (s: Source) => JSON.stringify(s) === JSON.stringify(source);
   const item = (
     s: Source,
@@ -1296,7 +1309,7 @@ function OpenContent({
           </>
         )}
         {tab === "itwin" &&
-          (shareKey ? (
+          (shareKeySource !== "none" ? (
             <>
               <div className="viewer-open-row">
                 <TextField
@@ -1321,12 +1334,36 @@ function OpenContent({
                   item({ kind: "imodel", id }, name),
                 )}
               </List>
+              <div className="viewer-token">
+                <Typography variant="body-sm" color="textSecondary">
+                  iTwin share key in use:{" "}
+                  {shareKeySource === "pasted"
+                    ? "the one you pasted, kept for this session"
+                    : "VITE_ITWIN_SHARE_KEY from .env.local (dev server only)"}
+                  .
+                </Typography>
+                {shareKeySource === "pasted" && (
+                  <Button
+                    variant="text"
+                    size="small"
+                    onClick={() => saveShareKey(ITWIN_SHARE_KEY_STORAGE, "")}
+                  >
+                    Clear key
+                  </Button>
+                )}
+              </div>
             </>
           ) : (
-            <Alert severity="info">
-              iModels load with an iTwin share key: set VITE_ITWIN_SHARE_KEY in
-              .env.local and restart the dev server.
-            </Alert>
+            <>
+              <Alert severity="info">
+                iModels load with an iTwin share key. Paste one here; it is kept
+                for this session only, and no build ever holds it.
+              </Alert>
+              <ShareKeyField
+                label="iTwin share key"
+                onUse={(key) => saveShareKey(ITWIN_SHARE_KEY_STORAGE, key)}
+              />
+            </>
           ))}
       </DialogContent>
       <DialogActions>

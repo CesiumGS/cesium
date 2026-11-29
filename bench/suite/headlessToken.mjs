@@ -36,6 +36,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import {
+  BUILD_SECRET_NAMES,
+  ION_TOKEN_NAME,
+  SHARE_KEY_NAMES,
+} from "../../scripts/buildSecretNames.ts";
 import { readSavedToken } from "./ionTokenStore.mjs";
 
 /**
@@ -53,6 +58,15 @@ export const TOKEN_KEY = "viewer.ionToken";
  * line). A service name, not a secret.
  */
 export const KEYCHAIN_SERVICE = "cesium-dyno-ion-token";
+
+/**
+ * Where a pasted share key is kept in the page, by env name: shareKeys.ts's
+ * storage keys (a test holds the two together). Storage keys, not secrets.
+ */
+export const SHARE_KEY_STORAGE = {
+  VITE_GOOGLE_MAPS_KEY: "viewer.googleMapsKey",
+  VITE_ITWIN_SHARE_KEY: "viewer.itwinShareKey",
+};
 
 /** What a hidden token reads as. */
 export const HIDDEN = "<token hidden>";
@@ -95,38 +109,165 @@ export function parseEnv(text) {
 }
 
 /**
- * VITE_ION_TOKEN as the dev server would see it, and where it came from:
- * the environment first (set there, even empty, it decides, as in Vite),
- * else the highest-priority env file at `root` that sets it (ENV_FILES).
- * Parsed here, never printed.
+ * The variable `name` as the dev server would see it, and where it came
+ * from: the environment first (set there, even empty, it decides, as in
+ * Vite), else the highest-priority env file at `root` that sets it
+ * (ENV_FILES). Parsed here, never printed.
  */
-export function envFileToken(root, env = process.env) {
-  if (Object.hasOwn(env, "VITE_ION_TOKEN")) {
-    const token = nonEmpty(env.VITE_ION_TOKEN);
+export function envFileValue(root, name, env = process.env) {
+  if (Object.hasOwn(env, name)) {
+    const value = nonEmpty(env[name]);
     return {
-      token,
-      from: token ? "the environment" : undefined,
+      value,
+      from: value ? "the environment" : undefined,
     };
   }
   let value;
   let from;
-  for (const name of ENV_FILES) {
-    const file = join(root, name);
-    if (!existsSync(file)) {
+  for (const file of ENV_FILES) {
+    const path = join(root, file);
+    if (!existsSync(path)) {
       continue;
     }
-    const vars = parseEnv(readFileSync(file, "utf8"));
-    if (Object.hasOwn(vars, "VITE_ION_TOKEN")) {
-      value = vars.VITE_ION_TOKEN;
-      from = name;
+    const vars = parseEnv(readFileSync(path, "utf8"));
+    if (Object.hasOwn(vars, name)) {
+      value = vars[name];
+      from = file;
     }
   }
-  const token = nonEmpty(value);
-  return token ? { token, from } : { token: undefined, from: undefined };
+  const found = nonEmpty(value);
+  return found ? { value: found, from } : { value: undefined, from: undefined };
+}
+
+/** VITE_ION_TOKEN as the dev server would see it (`envFileValue`). */
+export function envFileToken(root, env = process.env) {
+  const { value, from } = envFileValue(root, ION_TOKEN_NAME, env);
+  return { token: value, from };
 }
 
 /**
- * Copies the env file `from` to `to` without VITE_ION_TOKEN (mode 600), or
+ * The share keys a headless run passes to its pages (CS-359), by env name:
+ * VITE_GOOGLE_MAPS_KEY and VITE_ITWIN_SHARE_KEY as the dev server sees
+ * them (`envFileValue`); only those that are set. Held in memory and seeded
+ * into each page (`seedToken`'s `keys`), since no build holds one.
+ */
+export function headlessKeys(root, env = process.env) {
+  const keys = {};
+  for (const name of SHARE_KEY_NAMES) {
+    const { value } = envFileValue(root, name, env);
+    if (value) {
+      keys[name] = value;
+    }
+  }
+  return keys;
+}
+
+/**
+ * Every secret name read as `undefined` (scripts/buildSecretNames.ts): the
+ * `define` buildBench gives a build, and `headlessDevServer` a dev server.
+ */
+export const SECRETS_UNDEFINED = Object.fromEntries(
+  BUILD_SECRET_NAMES.map((name) => [`import.meta.env.${name}`, "undefined"]),
+);
+
+/**
+ * A Vite dev server for a headless run (CS-359): `createServer(config)`,
+ * except that no page it serves can read the ion token or a share key from
+ * the env files or the environment. Its pages then get a key only when the
+ * run seeds one, as production-built pages do, so withholding a key is one
+ * switch and the run's record says what the pages had.
+ *
+ * - The three names read as `undefined` (SECRETS_UNDEFINED), over the
+ *   tree's own config, whatever commit it is.
+ * - Its env files are copies without them (`copyEnvWithoutToken`) in a
+ *   temporary `envDir`, so `import.meta.env` as a whole holds none either;
+ *   the tree's other settings stay.
+ * - They are out of `env` (this process's environment) while Vite reads
+ *   its config, since Vite's `loadEnv` takes VITE_ names from there too.
+ *
+ * Interactive dev servers (`npm run dev`, `dyno serve`, the owner's own
+ * browser) don't come through here: they keep the env-file fallback. Only
+ * a headless command's servers do: `suite run --dev` and its snapshots,
+ * `suite images`, `lab` and `trace`.
+ */
+export async function headlessDevServer(
+  createServer,
+  config,
+  { env = process.env } = {},
+) {
+  const from = config.envDir ?? config.root ?? process.cwd();
+  const envDir = mkdtempSync(join(tmpdir(), "dyno-headless-env-"));
+  for (const file of ENV_FILES) {
+    copyEnvWithoutToken(join(from, file), join(envDir, file));
+  }
+  process.once("exit", () => rmSync(envDir, { recursive: true, force: true }));
+  const held = BUILD_SECRET_NAMES.filter((name) => Object.hasOwn(env, name)).map(
+    (name) => [name, env[name]],
+  );
+  for (const [name] of held) {
+    delete env[name];
+  }
+  try {
+    return await createServer({
+      ...config,
+      envDir,
+      define: { ...config.define, ...SECRETS_UNDEFINED },
+    });
+  } finally {
+    for (const [name, value] of held) {
+      env[name] = value;
+    }
+  }
+}
+
+/** Where a tree that reads the share keys at run time keeps them. */
+export const SHARE_KEYS_MODULE = join("bench", "suite", "shareKeys.ts");
+
+/**
+ * The share keys a run may seed, given the trees it serves (`trees`: each
+ * served harness root with a label, such as its commit). A tree from before
+ * CS-359 has no SHARE_KEYS_MODULE: its build reads VITE_GOOGLE_MAPS_KEY as
+ * `undefined` and loads Google's tiles through ion's shared key, while a
+ * newer tree with a seeded key calls Google directly. So when any served
+ * tree lacks the module, the Google key is withheld from every page, and
+ * every configuration takes ion's path. `withheld` says which and why, for
+ * the run's log and its record; it never holds a value.
+ */
+export function keysForTrees(keys, trees, { exists = existsSync } = {}) {
+  const older = trees.filter(
+    ({ root }) => !exists(join(root, SHARE_KEYS_MODULE)),
+  );
+  if (!keys.VITE_GOOGLE_MAPS_KEY || !older.length) {
+    return { keys, withheld: undefined };
+  }
+  const rest = { ...keys };
+  delete rest.VITE_GOOGLE_MAPS_KEY;
+  const labels = [...new Set(older.map(({ label }) => label))];
+  return {
+    keys: rest,
+    withheld: {
+      names: ["VITE_GOOGLE_MAPS_KEY"],
+      trees: labels,
+      note: `the Google Maps key is withheld from every page: ${labels.join(", ")} predate${labels.length === 1 ? "s" : ""} CS-359 (no ${SHARE_KEYS_MODULE}) and load Google's tiles through ion's shared key, so every configuration does`,
+    },
+  };
+}
+
+/** How the run's secrets read in a message: by kind, never by value. */
+export function secretKinds(token, keys = {}) {
+  const kinds = [
+    ...(token ? ["the ion token"] : []),
+    ...(keys.VITE_GOOGLE_MAPS_KEY ? ["the Google Maps key"] : []),
+    ...(keys.VITE_ITWIN_SHARE_KEY ? ["the iTwin share key"] : []),
+  ];
+  return kinds.length > 1
+    ? `${kinds.slice(0, -1).join(", ")} and ${kinds.at(-1)}`
+    : (kinds[0] ?? "the ion token");
+}
+
+/**
+ * Copies the env file `from` to `to` without VITE_ION_TOKEN, and without
+ * the share keys (CS-359) (mode 600), or
  * removes `to` when `from` doesn't exist. Frozen trees and snapshots
  * (frozen.mjs, snapshot.mjs) keep their other settings this way, while no
  * build of any commit can hold the token: commits from before 2026-11-07
@@ -139,14 +280,14 @@ export function copyEnvWithoutToken(from, to) {
     return;
   }
   // dotenv's own grammar (line endings normalized first, as it does): each
-  // VITE_ION_TOKEN entry goes whole, a quoted value over several lines too.
+  // entry of a secret's name goes whole, a quoted value over several lines too.
   const text = readFileSync(from, "utf8").replace(/\r\n?/g, "\n");
   const kept = text.replace(ENV_LINE, (entry, key) =>
-    key === "VITE_ION_TOKEN" ? "" : entry,
+    BUILD_SECRET_NAMES.includes(key) ? "" : entry,
   );
-  if (Object.hasOwn(parseEnv(kept), "VITE_ION_TOKEN")) {
+  if (BUILD_SECRET_NAMES.some((name) => Object.hasOwn(parseEnv(kept), name))) {
     throw new Error(
-      "couldn't copy the env file without VITE_ION_TOKEN; nothing was copied",
+      "couldn't copy the env file without its secrets; nothing was copied",
     );
   }
   rmSync(to, { force: true });
@@ -253,10 +394,18 @@ export function needsTokenMessage(ids, rest) {
   return `${ids.join(", ")} need${ids.length === 1 ? "s" : ""} a Cesium ion token, and this run has none: set VITE_ION_TOKEN in .env.local at the repository root, paste one in Dyno and turn on Remember (it is then saved on this machine), or add a login Keychain item with the service name ${KEYCHAIN_SERVICE} (the dyno skill says how)${rest ? `; or run the rest alone (${rest})` : ""}`;
 }
 
-/** `headlessToken`'s answer, with the redactor for its token. */
+/**
+ * `headlessToken`'s answer, with the run's share keys (`headlessKeys`) and
+ * the redactor for the token and the keys.
+ */
 export function runIon(root, options = {}) {
   const found = headlessToken(root, options);
-  return { ...found, redact: redactor(found.token) };
+  const keys = headlessKeys(root, options.env);
+  return {
+    ...found,
+    keys,
+    redact: redactor(found.token, Object.values(keys)),
+  };
 }
 
 /**
@@ -296,51 +445,64 @@ export function isLoopbackOrigin(origin) {
 }
 
 /** Refuses origins off this machine unless `allowRemote` (named by `flag`). */
-export function checkSeedOrigins(origins, { allowRemote = false, flag } = {}) {
+export function checkSeedOrigins(
+  origins,
+  { allowRemote = false, flag, what = "the ion token" } = {},
+) {
   if (allowRemote) {
     return;
   }
   const away = origins.filter((o) => o && !isLoopbackOrigin(o));
   if (away.length) {
     throw new Error(
-      `the ion token goes only to pages served from this machine (localhost, 127.0.0.1 or [::1]), not ${away.map((o) => new URL(o).origin).join(", ")}${flag ? `; ${flag} allows it` : ""}`,
+      `${what} go${/ and /.test(what) ? "" : "es"} only to pages served from this machine (localhost, 127.0.0.1 or [::1]), not ${away.map((o) => new URL(o).origin).join(", ")}${flag ? `; ${flag} allows it` : ""}`,
     );
   }
 }
 
 /**
- * Seeds `token` into every page of `context` (a Playwright BrowserContext
- * or Page) before its scripts run: sessionStorage under TOKEN_KEY, on the
- * run's own origins only (`origins`), so no other site's frame gets it.
- * Origins off this machine are refused unless `allowRemote`. The token
- * goes as the init script's argument, never in a URL or a file. Playwright
- * sends that script to the browser in a protocol message, so
- * `DEBUG=pw:protocol` would print it: never set it on a run with a token.
+ * Seeds `token` (and the share keys in `keys`, by env name: SHARE_KEY_STORAGE)
+ * into every page of `context` (a Playwright BrowserContext or Page) before
+ * its scripts run: sessionStorage under TOKEN_KEY (and each key's storage
+ * name), on the run's own origins only (`origins`), so no other site's frame
+ * gets them. Origins off this machine are refused unless `allowRemote`. The
+ * values go as the init script's argument, never in a URL or a file.
+ * Playwright sends that script to the browser in a protocol message, so
+ * `DEBUG=pw:protocol` would print them: never set it on a run with a token
+ * or a key.
  */
 export async function seedToken(
   context,
   token,
   origins,
-  { allowRemote = false } = {},
+  { allowRemote = false, keys = {} } = {},
 ) {
-  if (!token) {
+  const entries = [
+    ...(token ? [[TOKEN_KEY, token]] : []),
+    ...Object.entries(keys)
+      .filter(([name, value]) => value && SHARE_KEY_STORAGE[name])
+      .map(([name, value]) => [SHARE_KEY_STORAGE[name], value]),
+  ];
+  if (!entries.length) {
     return;
   }
-  checkSeedOrigins(origins, { allowRemote });
+  checkSeedOrigins(origins, { allowRemote, what: secretKinds(token, keys) });
   const allowed = [...new Set(origins.filter(Boolean))].map(
     (o) => new URL(o).origin,
   );
   await context.addInitScript(
-    ([key, value, own]) => {
+    ([pairs, own]) => {
       try {
         if (own.includes(globalThis.location.origin)) {
-          globalThis.sessionStorage.setItem(key, value);
+          for (const [key, value] of pairs) {
+            globalThis.sessionStorage.setItem(key, value);
+          }
         }
       } catch {
-        // Storage blocked (an opaque origin): the page has no token.
+        // Storage blocked (an opaque origin): the page has none.
       }
     },
-    [TOKEN_KEY, token, allowed],
+    [entries, allowed],
   );
 }
 
@@ -368,12 +530,13 @@ export function tokenForms(token) {
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * A function that hides `token` (as is, URL-encoded, and in base64 and
- * base64url) and anything shaped like a token (a JWT, an `access_token=`
- * query value) in a string. With no token it still hides the shapes.
+ * A function that hides `token` and each of `more` (the share keys; as is,
+ * URL-encoded, and in base64 and base64url) and anything shaped like a
+ * token (a JWT, an `access_token=` query value) in a string. With none it
+ * still hides the shapes.
  */
-export function redactor(token) {
-  const forms = tokenForms(token);
+export function redactor(token, more = []) {
+  const forms = [token, ...more].flatMap(tokenForms);
   const exact = forms.length
     ? new RegExp(
         [...new Set(forms)]

@@ -24,6 +24,7 @@ import { busyMachineFields } from "./busyMachine.mjs";
 import { prepareDevice, runRecords } from "./devices.mjs";
 import { closingLines, runFields } from "./identity.mjs";
 import {
+  headlessDevServer,
   needsTokenMessage,
   runIon,
   scenesNeedingToken,
@@ -155,7 +156,8 @@ export async function runImages({
   );
 
   const { createServer } = await import("vite");
-  const server = await createServer({
+  // A headless dev server: its pages read no key but a seeded one.
+  const server = await headlessDevServer(createServer, {
     root,
     configFile: join(root, "vite.config.ts"),
     cacheDir: join(root, ".vite-bench"),
@@ -230,7 +232,7 @@ export async function runImages({
       viewport: { width: 1400, height: 900 },
       deviceScaleFactor: 1,
     });
-    await seedToken(context, ion.token, [base]);
+    await seedToken(context, ion.token, [base], { keys: ion.keys });
     const page = await context.newPage();
     let png;
     await page.exposeFunction("captureMoment", async () => {

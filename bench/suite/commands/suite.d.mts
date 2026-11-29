@@ -8,9 +8,11 @@ export function main(
   options?: { as?: string[] },
 ): Promise<Record<string, unknown>>;
 
-/** The run's ion token and its redactor (headlessToken.mjs). */
+/** The run's ion token, its share keys and its redactor (headlessToken.mjs). */
 export interface RunIon {
   token: string | undefined;
+  /** The share keys seeded into each page, by env name (CS-359). */
+  keys?: Record<string, string>;
   redact: (text: string) => string;
 }
 

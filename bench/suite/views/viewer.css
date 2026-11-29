@@ -156,6 +156,21 @@
   gap: var(--stratakit-space-200);
   margin-block-end: var(--stratakit-space-200);
 }
+.viewer-open-key {
+  margin-block-start: var(--stratakit-space-300);
+}
+.viewer-open-key > .MuiTextField-root {
+  flex: 1;
+}
+/* The share key field (ShareKeyField.tsx): a text input, masked here, so
+   the browser never treats it as a password field. */
+.viewer-open-key input[data-masked="text-security"] {
+  -webkit-text-security: disc;
+}
+.viewer-open-key input[data-masked="transparent"] {
+  color: transparent;
+  caret-color: var(--stratakit-color-text-neutral-primary, currentcolor);
+}
 .viewer-token {
   display: flex;
   align-items: center;

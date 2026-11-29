@@ -170,14 +170,18 @@ import {
 import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
 import {
   checkSeedOrigins,
+  headlessDevServer,
+  headlessKeys,
   headlessToken,
   isolateTokenStore,
+  keysForTrees,
   markHeadlessServers,
   needsTokenMessage,
   redactDeep,
   redactor,
   runIon,
   scenesNeedingToken,
+  secretKinds,
   seedToken,
 } from "../headlessToken.mjs";
 import {
@@ -288,7 +292,7 @@ let invokedAs;
  * The run's ion token (headlessToken.mjs), in memory only, and what hides
  * it in anything the run prints or writes: set by `run` before any page.
  */
-let ion = { token: undefined, redact: redactor(undefined) };
+let ion = { token: undefined, keys: {}, redact: redactor(undefined) };
 
 /** A command called without what it needs: the dispatcher's `usage`. */
 export class SuiteUsage extends Error {}
@@ -695,11 +699,12 @@ async function coldStart() {
   // Resolved: the dev servers it starts (--roots: other trees too) find no
   // saved token (headlessToken.mjs).
   isolateTokenStore();
-  if (coldIon.token && opts.url) {
+  if ((coldIon.token || Object.keys(coldIon.keys).length) && opts.url) {
     try {
       checkSeedOrigins([String(opts.url)], {
         allowRemote,
         flag: "--allow-remote-token",
+        what: secretKinds(coldIon.token, coldIon.keys),
       });
     } catch (error) {
       fail(error.message);
@@ -1132,7 +1137,14 @@ async function run() {
       ),
     );
   }
-  ion = { token: found.token, redact: redactor(found.token) };
+  // The share keys (CS-359) go the same way: from the env files at run
+  // time, into each page, never into a build.
+  const keys = headlessKeys(root);
+  ion = {
+    token: found.token,
+    keys,
+    redact: redactor(found.token, Object.values(keys)),
+  };
   // Resolved: from here this process's servers, another tree's among them
   // (snapshots at refs), find no saved token (headlessToken.mjs).
   isolateTokenStore();
@@ -1180,6 +1192,8 @@ async function run() {
             port: 5194,
             log,
             secrets: [ion.token],
+            // Every key the run has, a withheld one too: each is searched for.
+            keys,
           }),
         );
       } catch (error) {
@@ -1190,7 +1204,9 @@ async function run() {
     }
     if (!snapshotServers.has(snapRoot)) {
       const { createServer } = await import("vite");
-      const snap = await createServer({
+      // A headless dev server: its pages read no key but a seeded one
+      // (headlessToken.mjs, headlessDevServer), whatever commit it serves.
+      const snap = await headlessDevServer(createServer, {
         root: snapRoot,
         configFile: join(snapRoot, "vite.config.ts"),
         cacheDir: join(snapRoot, ".vite-bench"),
@@ -1222,6 +1238,28 @@ async function run() {
     });
     configs.push(config);
     byspec.set(spec, config.id);
+  }
+  // Every tree this run serves is known now. One from before CS-359 can't
+  // take a seeded Google Maps key: it loads Google's tiles through ion's
+  // shared key, so a newer tree with the key would compare another tile
+  // source. The key is then withheld from every page, said here and
+  // recorded in the run (headlessToken.mjs, keysForTrees).
+  const shareKeyTrees = keysForTrees(ion.keys, [
+    {
+      root: benchRoot,
+      label: frozen ? frozen.sha.slice(0, 12) : "the working tree",
+    },
+    ...[...snapshotServers.keys()].map((snapRoot) => ({
+      root: snapRoot,
+      label: execSync("git rev-parse HEAD", { cwd: snapRoot })
+        .toString()
+        .trim()
+        .slice(0, 12),
+    })),
+  ]);
+  if (shareKeyTrees.withheld) {
+    console.log(`warning: ${shareKeyTrees.withheld.note}`);
+    ion = { ...ion, keys: shareKeyTrees.keys };
   }
   if (sweep) {
     // The record (settings.mjs, readSweep): the axes, the reference, the
@@ -1303,10 +1341,14 @@ async function run() {
       port: 5193,
       log,
       secrets: [ion.token],
+      // Every key the run has, a withheld one too: ion.keys is for seeding.
+      keys,
     });
   } else {
     const { createServer } = await import("vite");
-    server = await createServer({
+    // --dev: the live tree on a headless dev server, whose pages read no
+    // key but a seeded one (headlessToken.mjs, headlessDevServer).
+    server = await headlessDevServer(createServer, {
       root,
       configFile: join(root, "vite.config.ts"),
       cacheDir: join(root, ".vite-bench"),
@@ -1438,6 +1480,18 @@ async function run() {
       idle,
       cooldownMarginC: 3,
       wakeLock: awake.held ? "held (system and display)" : "not available",
+      // Which share keys the pages had (CS-359), never their values.
+      shareKeys: {
+        googleMaps: shareKeyTrees.withheld
+          ? "withheld"
+          : ion.keys.VITE_GOOGLE_MAPS_KEY
+            ? "seeded"
+            : "none",
+        ...(shareKeyTrees.withheld
+          ? { googleMapsWithheldBy: shareKeyTrees.withheld.trees }
+          : {}),
+        itwin: ion.keys.VITE_ITWIN_SHARE_KEY ? "seeded" : "none",
+      },
       quietRule: `CPU utility under ${quietLimit.toFixed(0)}% (idle + 10, at least 15) for 3 s before each run (30 s at most)`,
     },
     runs: [],
@@ -1998,7 +2052,7 @@ export async function runOne(
   base,
   spec,
   results,
-  { token, redact } = ion,
+  { token, keys, redact } = ion,
 ) {
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
@@ -2006,7 +2060,7 @@ export async function runOne(
   });
   // The ion token, into sessionStorage before the page's scripts run, on
   // the run's own servers only (headlessToken.mjs).
-  await seedToken(context, token, [base, spec.config.page?.server]);
+  await seedToken(context, token, [base, spec.config.page?.server], { keys });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(redact(String(e))));
@@ -2304,12 +2358,17 @@ async function retainedMemory(context, page) {
  * in a fresh context (cold cache) and returns frames copied in flight with
  * the same poses settled (`runMotionQuality`). Nothing here is measured.
  */
-export async function runMotion(browser, base, spec, { token, redact } = ion) {
+export async function runMotion(
+  browser,
+  base,
+  spec,
+  { token, keys, redact } = ion,
+) {
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
     deviceScaleFactor: Number(opts?.dpr ?? 1),
   });
-  await seedToken(context, token, [base, spec.config.page?.server]);
+  await seedToken(context, token, [base, spec.config.page?.server], { keys });
   try {
     const page = await context.newPage();
     const { cesium, server } = spec.config.page ?? {};

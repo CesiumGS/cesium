@@ -32,11 +32,13 @@ import { prepareDevice, runAlias, runRecords } from "../devices.mjs";
 import { conditions, keepAwake } from "../telemetry.mjs";
 import {
   checkSeedOrigins,
+  headlessDevServer,
   isolateTokenStore,
   markHeadlessServers,
   needsTokenMessage,
   redactDeep,
   runIon,
+  secretKinds,
   seedToken,
 } from "../headlessToken.mjs";
 import { gateOutcome } from "../labGate.mjs";
@@ -315,11 +317,12 @@ export async function main(names = [], { env = process.env } = {}) {
     );
   }
   const allowRemote = env.BENCH_ALLOW_REMOTE_TOKEN === "1";
-  if (ion.token && env.BENCH_URL) {
+  if ((ion.token || Object.keys(ion.keys).length) && env.BENCH_URL) {
     try {
       checkSeedOrigins([env.BENCH_URL], {
         allowRemote,
         flag: "--allow-remote-token",
+        what: secretKinds(ion.token, ion.keys),
       });
     } catch (error) {
       throw new LabRefusal(error.message);
@@ -353,7 +356,9 @@ export async function main(names = [], { env = process.env } = {}) {
       console.log(`commit ${commit.slice(0, 12)} (${root})`);
     }
     const { createServer } = await import("vite");
-    server = await createServer({
+    // A headless dev server: its pages read no key but a seeded one
+    // (headlessToken.mjs, headlessDevServer).
+    server = await headlessDevServer(createServer, {
       root,
       configFile: join(root, "vite.config.ts"),
       // Its own dependency cache inside the served tree.
@@ -411,7 +416,10 @@ export async function main(names = [], { env = process.env } = {}) {
   // scripts run.
   const redact = ion.redact;
   console.log(ion.note);
-  await seedToken(page, ion.token, [BASE], { allowRemote });
+  await seedToken(page, ion.token, [BASE], {
+    allowRemote,
+    keys: ion.keys,
+  });
   // What the page logs, hidden of the token and anything shaped like one.
   const errors = [];
   page.on("console", (message) => {

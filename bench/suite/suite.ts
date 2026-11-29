@@ -26,6 +26,7 @@ import {
   WebGlFrameTimer,
 } from "./frameTiming.ts";
 import { MOTION_START, NEXT_GPU_TIMER } from "./gpuTimer.mjs";
+import { googleMapsKey } from "./shareKeys.ts";
 import { UPLOAD_PACING_VERSION } from "../../packages/core/src/scene/uploadPacing.ts";
 import { OCCLUSION_FEEDBACK_VERSION } from "../../packages/core/src/streaming/occlusion.ts";
 import {
@@ -188,7 +189,7 @@ function tokenFor(dataset: Dataset): string {
 
 /** A Google dataset's root with the environment's own Map Tiles API key. */
 function googleUrl(dataset: Dataset): string | undefined {
-  const key = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined;
+  const key = googleMapsKey();
   return dataset.source.kind === "ion" && dataset.source.google && key
     ? `https://tile.googleapis.com/v1/3dtiles/root.json?key=${key}`
     : undefined;

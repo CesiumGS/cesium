@@ -545,6 +545,61 @@ addressed in 2.0 (each with a Dyno scene to show the fix):
     token. The ion token settings say which one headless runs will use
     when the two differ, and whether a token is saved on this machine.
 
+  - **The Google Maps key and the iTwin share key** (`shareKeys.ts`,
+    `headlessToken.mjs`, CS-359) go the same way, with fewer sources.
+    `VITE_GOOGLE_MAPS_KEY` and `VITE_ITWIN_SHARE_KEY` are read only in the
+    dev server or pasted: a page takes the key pasted in this session
+    (`sessionStorage`, under `viewer.googleMapsKey` and
+    `viewer.itwinShareKey`; never `localStorage`), else the `.env.local`
+    value under `import.meta.env.DEV`. The Viewer's iTwin tab has the paste
+    field (`views/ShareKeyField.tsx`): a text input masked with CSS
+    (`-webkit-text-security: disc`, else transparent text and a character
+    count), never a password field, and no `<form>`, so the browser's
+    password manager never offers to save the key. The Google key
+    (optional, since ion serves Google's tiles with a shared key) has no
+    field yet.
+    - Where each goes: the iTwin key in an `Authorization` header; the
+      Google key in the tile request's URL (`…/root.json?key=…`), as
+      Google's Map Tiles API requires, so the browser's network panel or a
+      HAR shows it. The redactor hides it in what a headless run writes.
+      Cesium 1.x keeps the iTwin key globally once set; the Viewer drops it
+      there when the key is cleared.
+    - A headless run reads each name as `headlessToken` reads the token's
+      first source (the environment, then the env files in Vite's order;
+      there is no saved store and no Keychain), keeps it in memory, and
+      seeds it into each page's `sessionStorage` with the token, on this
+      machine's pages only unless `--allow-remote-token`, which sends the
+      keys too. The redactor hides them in everything a run prints or
+      writes.
+    - One key source: a headless page gets a key only by seeding, whether
+      a build or a dev server serves it. Builds read the three names as
+      `undefined` (above). So do the dev servers a headless command starts
+      (`headlessDevServer`: `suite run --dev` and its snapshots,
+      `suite images`, `lab` and `trace`): they define the names as
+      `undefined` over the tree's own config, read env files copied without
+      them, and start with the names out of the process's environment.
+      Interactive dev servers (`npm run dev`, `dyno serve`) are not started
+      through it, so the owner's own browser keeps the `.env.local`
+      fallback. `suite coldstart --roots` starts its trees with Vite's
+      command line, as their own developers would, and only keeps the names
+      out of the child's environment: its pages, Dyno's own views, load no
+      keyed content.
+    - A/B runs across CS-359: a tree from before it (no `shareKeys.ts`)
+      loads Google's tiles through ion's shared key whatever the run seeds.
+      When any tree a `suite run` serves lacks it, the run withholds the
+      Google key from every page, says so, and records it in the run
+      (`environment.shareKeys.googleMaps: "withheld"`, with the trees in
+      `googleMapsWithheldBy`), so every configuration takes the same tile
+      path, in a build or on a dev server. The frozen builds are still
+      searched for the withheld key.
+    - Builds: all three names are one list (`scripts/buildSecretNames.ts`).
+      `keepEnvSecretsOut` reads them as `undefined` in every build and fails
+      a build whose output holds a raw value. Frozen trees get an
+      `.env.local` without them, they are out of the process's environment
+      while Vite builds, and every frozen build served, new or cached, is
+      searched for each value in each of its forms and removed if it holds
+      one.
+
   - **A startup scenario** (`cold-start`: load, settle, memory; no
     motion): about 10 s a run instead of 26. Its default plan has time to
     settle as the primary and first content as a guardrail.

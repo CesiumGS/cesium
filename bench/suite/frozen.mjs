@@ -25,6 +25,7 @@ import {
 import { tmpdir } from "node:os";
 import { extname, join, normalize, relative } from "node:path";
 import process from "node:process";
+import { BUILD_SECRET_NAMES } from "../../scripts/buildSecretNames.ts";
 import { findSecrets } from "../../scripts/vitePluginEnvSecrets.ts";
 import { harnessRoot, linkSnapshotPackages } from "../snapshot.mjs";
 import { copyEnvWithoutToken, tokenForms } from "./headlessToken.mjs";
@@ -103,10 +104,14 @@ const PAGES = {
 };
 
 /**
- * The env variables no build may hold (headlessToken.mjs): a run seeds
- * the token into its pages instead.
+ * The env variables no build may hold (headlessToken.mjs): the ion token
+ * and the two share keys (scripts/buildSecretNames.ts). A run seeds them
+ * into its pages instead.
  */
-export const BUILD_SECRETS = ["VITE_ION_TOKEN"];
+export const BUILD_SECRETS = BUILD_SECRET_NAMES;
+
+/** How a message names a secret that was in a build. */
+const SECRET_LABELS = { VITE_ION_TOKEN: "the ion token" };
 
 /** Every file under `dir`, as latin1 text, for `findSecrets`. */
 function filesUnder(dir) {
@@ -126,12 +131,18 @@ function filesUnder(dir) {
 }
 
 /**
- * Fails, removing the build, when any of `tokens` (in any of their forms:
- * tokenForms) is in a file under `outDir`. Names files, never a value.
+ * Fails, removing the build, when any of `tokens` (the ion token, in any of
+ * its forms: tokenForms) or any value of `keys` (the share keys, by env
+ * name) is in a file under `outDir`. Names files and the secret's kind,
+ * never a value.
  */
-export function checkBuildForTokens(outDir, tokens) {
-  const secrets = tokens.flatMap((token) =>
-    tokenForms(token).map((form) => ["VITE_ION_TOKEN", form]),
+export function checkBuildForTokens(outDir, tokens, keys = {}) {
+  const named = [
+    ...tokens.map((token) => ["VITE_ION_TOKEN", token]),
+    ...Object.entries(keys),
+  ];
+  const secrets = named.flatMap(([name, value]) =>
+    tokenForms(value).map((form) => [name, form]),
   );
   if (!secrets.length || !existsSync(outDir)) {
     return;
@@ -139,8 +150,11 @@ export function checkBuildForTokens(outDir, tokens) {
   const found = findSecrets(filesUnder(outDir), secrets);
   if (found.length) {
     rmSync(outDir, { recursive: true, force: true });
+    const names = [...new Set(found.map((f) => f.name))];
+    const what = names.map((name) => SECRET_LABELS[name] ?? name).join(" and ");
+    const files = [...new Set(found.map((f) => relative(outDir, f.file)))];
     throw new Error(
-      `the ion token was in the build (${[...new Set(found.map((f) => relative(outDir, f.file)))].join(", ")}); the build was removed`,
+      `${what} ${names.length === 1 ? "was" : "were"} in the build (${files.join(", ")}); the build was removed`,
     );
   }
 }
@@ -152,10 +166,17 @@ export function checkBuildForTokens(outDir, tokens) {
  * read as `undefined`, they are out of this process's environment while
  * Vite builds (its loadEnv lets a VITE_ variable there override the env
  * files), and every build served, new or cached, is searched for the
- * run's token (`secrets`, and any in the environment) in each of its
- * forms, and removed with an error if it holds one.
+ * run's token (`secrets`, and any in the environment) and share keys
+ * (`keys`, by env name) in each of their forms, and removed with an error
+ * if it holds one.
  */
-export async function buildBench(vite, root, sha, log, { secrets = [] } = {}) {
+export async function buildBench(
+  vite,
+  root,
+  sha,
+  log,
+  { secrets = [], keys = {} } = {},
+) {
   const loaded = await vite.loadConfigFromFile(
     { command: "build", mode: "production" },
     join(root, "vite.config.ts"),
@@ -192,9 +213,18 @@ export async function buildBench(vite, root, sha, log, { secrets = [] } = {}) {
   const held = BUILD_SECRETS.filter((name) =>
     Object.hasOwn(process.env, name),
   ).map((name) => [name, process.env[name]]);
-  const tokens = [...secrets, ...held.map(([, value]) => value)].filter(
-    Boolean,
-  );
+  // The environment's values are checked by name: the ion token as a
+  // token, each share key as itself.
+  const tokens = [
+    ...secrets,
+    ...held.filter(([name]) => name === "VITE_ION_TOKEN").map(([, v]) => v),
+  ].filter(Boolean);
+  const heldKeys = {
+    ...Object.fromEntries(
+      held.filter(([name, value]) => name !== "VITE_ION_TOKEN" && value),
+    ),
+    ...Object.fromEntries(Object.entries(keys).filter(([, v]) => v)),
+  };
   if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== sha) {
     log?.(`building ${sha.slice(0, 12)} for production…`);
     const started = Date.now();
@@ -211,7 +241,7 @@ export async function buildBench(vite, root, sha, log, { secrets = [] } = {}) {
     writeFileSync(stamp, sha);
     log?.(`built in ${((Date.now() - started) / 1000).toFixed(0)} s`);
   }
-  checkBuildForTokens(outDir, tokens);
+  checkBuildForTokens(outDir, tokens, heldKeys);
   return config;
 }
 
@@ -282,10 +312,10 @@ export function emptyCesium() {
 export async function serveBuild(
   root,
   sha,
-  { directories, port, log, secrets = [] },
+  { directories, port, log, secrets = [], keys = {} },
 ) {
   const vite = await import("vite");
-  const config = await buildBench(vite, root, sha, log, { secrets });
+  const config = await buildBench(vite, root, sha, log, { secrets, keys });
   return vite.preview({
     ...config,
     plugins: [...(config.plugins ?? []), staticDirectories(directories)],

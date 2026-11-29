@@ -11,6 +11,7 @@ import {
 import type { Harness } from "../lab/harness.ts";
 import { createGpuFlip, type GpuFlip } from "./flipGpu.ts";
 import { DEFAULT_ION_TOKEN, requireToken } from "../bench/suite/ionToken.ts";
+import { itwinShareKey } from "../bench/suite/shareKeys.ts";
 
 /**
  * FLIP on the GPU: the JS version took about 0.3 s per comparison on the
@@ -211,7 +212,7 @@ function source(): Promise<Source> {
     } else if (imodel) {
       url = (
         await resolveITwinIModel(imodel, {
-          shareKey: import.meta.env.VITE_ITWIN_SHARE_KEY as string,
+          shareKey: itwinShareKey(),
         })
       ).url;
       label = "iModel";

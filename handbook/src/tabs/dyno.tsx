@@ -1385,7 +1385,27 @@ export function Dyno() {
             repository, checked by hash. Most catalog content is streamed and
             never mirrored.
           </li>
+          <li>
+            <strong>Keys reach a run when it starts, never in a build.</strong>{" "}
+            A built page holds no ion token, no Google Maps key and no iTwin
+            share key: the gallery build fails if one is in it, and Dyno's own
+            benchmark build is searched for each and removed if it holds one. A
+            headless command reads the two keys from the environment or{" "}
+            <C>.env.local</C> in its own process, and the ion token from those,
+            a token saved on this machine or the login Keychain. It keeps them
+            in memory and writes them into the session storage of each page it
+            opens, before the page's scripts run, on this machine's pages unless{" "}
+            <C>--allow-remote-token</C>. Those pages read no key from anywhere
+            else, whether a build or a development server serves them. In your
+            own browser, a page reads a pasted key first, and the{" "}
+            <C>.env.local</C> value only on the development server. What a run
+            prints or writes has the keys hidden.
+          </li>
         </ul>
+        <Written
+          from="bench/suite/headlessToken.mjs, frozen.mjs and shareKeys.ts, and the build guard in scripts/vitePluginEnvSecrets.ts"
+          on="2026-11-28"
+        />
       </Section>
       <Section title="Where it could go">
         <p>

@@ -31,10 +31,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HIDDEN, parseEnv, TOKEN_KEY } from "../bench/suite/headlessToken.mjs";
+import {
+  HIDDEN,
+  parseEnv,
+  SHARE_KEY_STORAGE,
+  TOKEN_KEY,
+} from "../bench/suite/headlessToken.mjs";
+import { BUILD_SECRET_NAMES } from "../scripts/buildSecretNames.ts";
 
 const repo = join(import.meta.dirname, "..");
 const marker = `dyno-marker+${randomBytes(12).toString("hex")}/end=`;
+// The two share keys of CS-359, planted the same way: made-up markers.
+const googleMarker = `dyno-google+${randomBytes(12).toString("hex")}/end=`;
+const itwinMarker = `dyno-itwin+${randomBytes(12).toString("hex")}/end=`;
 
 const forms = (token: string): string[] => [
   token,
@@ -44,7 +53,9 @@ const forms = (token: string): string[] => [
   Buffer.from(token).toString("base64url"),
 ];
 const leaks = (text: string): string[] =>
-  forms(marker).filter((f) => text.includes(f));
+  [marker, googleMarker, itwinMarker]
+    .flatMap(forms)
+    .filter((f) => text.includes(f));
 
 /** Every file under `dir`, as latin1 text. */
 function filesUnder(dir: string): Map<string, string> {
@@ -85,11 +96,14 @@ function found(outputs: Record<string, string>): Record<string, string[]> {
  */
 const HOSTILE = `<!doctype html><html><body><canvas id="view"></canvas><script>
 const token = sessionStorage.getItem(${JSON.stringify(TOKEN_KEY)});
+const shareKeys = ${JSON.stringify(Object.values(SHARE_KEY_STORAGE))}.map((k) => sessionStorage.getItem(k));
 Object.defineProperty(navigator, "gpu", { value: { requestAdapter: async () => ({
   info: { vendor: "fake", architecture: "fake", description: "fake" },
   features: new Set(),
 }) } });
 console.error("token " + token);
+console.error("keys " + shareKeys.join(" "));
+fetch("/tile?key=" + encodeURIComponent(shareKeys[0] ?? "")).catch(() => {});
 console.log("token " + btoa(token ?? ""));
 fetch("/tile?access_token=" + encodeURIComponent(token ?? "")).catch(() => {});
 setTimeout(() => { throw new Error("page error quoting " + token); });
@@ -119,6 +133,8 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     return {
       ...env,
       VITE_ION_TOKEN: marker,
+      VITE_GOOGLE_MAPS_KEY: googleMarker,
+      VITE_ITWIN_SHARE_KEY: itwinMarker,
       DYNO_STATE: dirs.state,
       DYNO_TOKEN_KEYCHAIN: "off",
       BENCH_LOCK: lock,
@@ -131,11 +147,15 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
    * Runs `node bench/dyno.mjs …args`; its output, and the exit status.
    * Asynchronous: the hostile page's server runs in this process.
    */
-  const dyno = (args: string[], timeout = 600_000) =>
+  const dyno = (
+    args: string[],
+    timeout = 600_000,
+    more: Record<string, string> = {},
+  ) =>
     new Promise<{ status: number | null; printed: string }>((resolve) => {
       const child = spawn(process.execPath, ["bench/dyno.mjs", ...args], {
         cwd: repo,
-        env: childEnv(),
+        env: { ...childEnv(), ...more },
         stdio: ["ignore", "pipe", "pipe"],
       });
       let printed = "";
@@ -196,6 +216,8 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     expect(files.length).toBe(1);
     // The page had the token: its result and its console say so, hidden.
     expect(files[0]).toContain(HIDDEN);
+    // …and both share keys (CS-359): the page's console line, hidden.
+    expect(files[0]).toContain(`keys ${HIDDEN} ${HIDDEN}`);
     expect(navigations().flatMap(leaks)).toEqual([]);
     expect(found(outputs(r.printed))).toEqual({});
   }, 300_000);
@@ -224,6 +246,8 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     expect(record).toBeDefined();
     // The page's console error quoted the token: kept, hidden.
     expect(record![1]).toContain(`token ${HIDDEN}`);
+    // …and both share keys reached the page (CS-359), hidden too.
+    expect(record![1]).toContain(`keys ${HIDDEN} ${HIDDEN}`);
     expect(navigations().flatMap(leaks)).toEqual([]);
     expect(found(outputs(r.printed))).toEqual({});
   }, 300_000);
@@ -238,6 +262,27 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
       "1",
     ]);
     expect(r.status).toBe(4);
+    expect(r.printed).toContain("--allow-remote-token allows it");
+    expect(found({ printed: r.printed })).toEqual({});
+  }, 120_000);
+
+  it("dyno suite coldstart: refuses another machine's server with only the keys, naming them", async () => {
+    const r = await dyno(
+      [
+        "suite",
+        "coldstart",
+        "--url",
+        "https://bench.example.com",
+        "--reps",
+        "1",
+      ],
+      120_000,
+      { VITE_ION_TOKEN: "" },
+    );
+    expect(r.status).toBe(4);
+    expect(r.printed).toMatch(
+      /the Google Maps key and the iTwin share key go only to pages served from this machine/,
+    );
     expect(r.printed).toContain("--allow-remote-token allows it");
     expect(found({ printed: r.printed })).toEqual({});
   }, 120_000);
@@ -273,16 +318,30 @@ describe.runIf(e2e)("the ion token through each headless command", () => {
     const tree = join(repo, ".bench", "tree");
     const build = join(tree, "dist-bench");
     expect(existsSync(build)).toBe(true);
-    // The frozen tree's env file keeps no VITE_ION_TOKEN at all.
+    // The frozen tree's env file keeps none of the three names at all.
     const envCopy = join(tree, ".env.local");
     if (existsSync(envCopy)) {
-      expect(
-        Object.hasOwn(
-          parseEnv(readFileSync(envCopy, "utf8")),
-          "VITE_ION_TOKEN",
-        ),
-      ).toBe(false);
+      const kept = parseEnv(readFileSync(envCopy, "utf8"));
+      for (const name of BUILD_SECRET_NAMES) {
+        expect(Object.hasOwn(kept, name)).toBe(false);
+      }
     }
     expect(found(outputs(r.printed, [build]))).toEqual({});
+    // One tree, and it reads the keys at run time: the record says the
+    // Google key was seeded, not withheld (CS-359).
+    // The run's record: the coldstart test's records share the folder.
+    const run = [...filesUnder(dirs.results)]
+      .filter(
+        ([f]) =>
+          /\d{4}-\d\d-\d\dT[^/]*\.json$/.test(f) &&
+          !f.endsWith(".summary.json"),
+      )
+      .map(([, text]) => JSON.parse(text))
+      .find((r) => r.served === "build");
+    expect(run).toBeDefined();
+    expect(run.environment.shareKeys).toEqual({
+      googleMaps: "seeded",
+      itwin: "seeded",
+    });
   }, 900_000);
 });

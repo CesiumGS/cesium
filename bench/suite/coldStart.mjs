@@ -65,6 +65,7 @@ import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { busyMachineText, isBusyMachine } from "./busyMachine.mjs";
 import { redactor, runIon, seedToken } from "./headlessToken.mjs";
+import { BUILD_SECRET_NAMES } from "../../scripts/buildSecretNames.ts";
 
 /**
  * The goal, ms from navigation to the first drawn frame: the owner's "used
@@ -437,6 +438,7 @@ async function coldLoad(
     // run (headlessToken.mjs).
     await seedToken(context, ion?.token, [new URL(url).origin], {
       allowRemote,
+      keys: ion?.keys,
     });
     const page = context.pages()[0] ?? (await context.newPage());
     const cdp = await context.newCDPSession(page);
@@ -608,6 +610,12 @@ function viteEnv(file) {
 /** Terminal colors in a server's output. */
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 
+/** `env` without the ion token and the share keys (BUILD_SECRET_NAMES). */
+const withoutSecrets = (env) =>
+  Object.fromEntries(
+    Object.entries(env).filter(([name]) => !BUILD_SECRET_NAMES.includes(name)),
+  );
+
 /** A Vite dev server for `root` on `port`, until `close()`. */
 async function serveRoot(root, port, env, log) {
   const child = spawn(
@@ -615,7 +623,11 @@ async function serveRoot(root, port, env, log) {
     ["vite", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
     {
       cwd: root,
-      env: { ...process.env, ...env },
+      // Without the secret names (CS-359): the run seeds what its pages
+      // get. The tree's own env files still reach this server, as the
+      // measurement serves the tree as its Vite command line does; the
+      // pages coldstart loads take no key (Dyno's own views).
+      env: withoutSecrets({ ...process.env, ...env }),
       stdio: ["ignore", "pipe", "pipe"],
     },
   );

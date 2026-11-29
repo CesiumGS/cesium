@@ -148,7 +148,7 @@ const SUITE_OPTIONS = {
     https: o("serve over HTTPS"),
     url: o("an existing server", "url"),
     "allow-remote-token": o(
-      "seed the ion token into --url even when it isn't this machine's",
+      "seed the ion token and the share keys (Google Maps, iTwin) into --url even when it isn't this machine's",
     ),
     roots: o("trees to compare", "a,b"),
     interleave: o("alternate the trees within each repetition"),
@@ -280,7 +280,7 @@ const LAB_OPTIONS = {
     { optional: true },
   ),
   "allow-remote-token": o(
-    "seed the ion token into --url even when it isn't this machine's (BENCH_ALLOW_REMOTE_TOKEN)",
+    "seed the ion token and the share keys (Google Maps, iTwin) into --url even when it isn't this machine's (BENCH_ALLOW_REMOTE_TOKEN)",
   ),
 };
 

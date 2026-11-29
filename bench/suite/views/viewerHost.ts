@@ -28,6 +28,7 @@ import {
 } from "../../../packages/core/src/index.ts";
 import { DEFAULT_ION_TOKEN } from "../ionToken.ts";
 import { limitsTier } from "../limitsTier.ts";
+import { itwinShareKey, onShareKeyChange } from "../shareKeys.ts";
 import { personaOption } from "../persona.ts";
 import {
   engineSnapshot,
@@ -40,6 +41,13 @@ import {
   type ZoomTarget,
 } from "../../../packages/ui/src/index.ts";
 import { legacyPick, legacySnapshot, type LegacyLoad } from "../suite.ts";
+
+/**
+ * 1.x keeps the iTwin share key globally (ITwinPlatform.defaultShareKey):
+ * once set, a watch drops it there when the key is cleared in Dyno, so 1.x
+ * doesn't hold it until the page reloads.
+ */
+let shareKeyWatch: (() => void) | undefined;
 
 // ---------------------------------------------------------------- sources
 
@@ -464,8 +472,7 @@ export class NextViewerHost implements ViewerHost {
               ? // iTwin mesh export (signed link, about an hour).
                 (
                   await resolveITwinIModel(source.id, {
-                    shareKey: import.meta.env.VITE_ITWIN_SHARE_KEY as
-                      string | undefined,
+                    shareKey: itwinShareKey(),
                   })
                 ).url
               : new URL(
@@ -850,13 +857,18 @@ export class LegacyViewerHost implements ViewerHost {
         scene: viewer.scene,
       });
     } else if (source.kind === "imodel") {
-      const key = import.meta.env.VITE_ITWIN_SHARE_KEY as string | undefined;
+      const key = itwinShareKey();
       if (!key) {
         throw new Error(
-          "Set VITE_ITWIN_SHARE_KEY in .env.local to load iModels.",
+          "Paste an iTwin share key (the Open content dialog's iTwin tab), or set VITE_ITWIN_SHARE_KEY in .env.local for the dev server, to load iModels.",
         );
       }
       Cesium.ITwinPlatform.defaultShareKey = key;
+      shareKeyWatch ??= onShareKeyChange(() => {
+        if (!itwinShareKey()) {
+          Cesium.ITwinPlatform.defaultShareKey = undefined;
+        }
+      });
       next = await Cesium.ITwinData.createTilesetFromIModelId({
         iModelId: source.id,
       });

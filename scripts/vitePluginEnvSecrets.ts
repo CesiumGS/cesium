@@ -1,15 +1,18 @@
 import { loadEnv, type Plugin } from "vite";
+import { BUILD_SECRET_NAMES } from "./buildSecretNames.ts";
 
 /**
  * Builds: keeps .env.local secrets out of what a build writes. Vite loads
  * .env.local for `vite build` too and inlines every `import.meta.env.VITE_*`
- * it reads, so a deployed gallery would ship the token. Here the names read
- * as `undefined` in builds (Dyno's code reads them only under
- * `import.meta.env.DEV` anyway, bench/suite/ionToken.ts), and a build whose
- * output still holds a value fails, naming the file but never the value.
+ * it reads, so a deployed gallery would ship the token. Here the names (the
+ * ion token and the Google Maps and iTwin share keys, buildSecretNames.ts)
+ * read as `undefined` in builds (Dyno's code reads them only under
+ * `import.meta.env.DEV` anyway, bench/suite/ionToken.ts and shareKeys.ts),
+ * and a build whose output still holds a value fails, naming the file but
+ * never the value.
  */
 export function keepEnvSecretsOut(
-  names: readonly string[] = ["VITE_ION_TOKEN"],
+  names: readonly string[] = BUILD_SECRET_NAMES,
 ): Plugin {
   let secrets: Array<[name: string, value: string]> = [];
   return {

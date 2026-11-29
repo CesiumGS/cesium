@@ -241,14 +241,14 @@ describe("where a headless run gets its ion token", () => {
     const to = join(dir, "to.env");
     writeFileSync(
       from,
-      `VITE_GOOGLE_MAPS_KEY=keep\nVITE_ION_TOKEN=${marker}\n export VITE_ION_TOKEN = "${marker}"\nOTHER=1\n`,
+      `VITE_OTHER_SETTING=keep\nVITE_ION_TOKEN=${marker}\n export VITE_ION_TOKEN = "${marker}"\nOTHER=1\n`,
     );
     writeFileSync(to, `VITE_ION_TOKEN=${marker}\n`);
     copyEnvWithoutToken(from, to);
     const copied = readFileSync(to, "utf8");
     expect(leaks(copied, marker)).toEqual([]);
     expect(parseEnv(copied)).toEqual({
-      VITE_GOOGLE_MAPS_KEY: "keep",
+      VITE_OTHER_SETTING: "keep",
       OTHER: "1",
     });
     if (process.platform !== "win32") {

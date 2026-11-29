@@ -15,7 +15,10 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { markHeadlessServers } from "./suite/headlessToken.mjs";
+import {
+  headlessDevServer,
+  markHeadlessServers,
+} from "./suite/headlessToken.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -26,7 +29,8 @@ const to = (process.argv[2] ?? "-73.9442,40.6782").split(",").map(Number);
 // A headless run's server: its token store never saves or clears a token.
 markHeadlessServers();
 const { createServer } = await import("vite");
-const server = await createServer({
+// Its pages read no key but a seeded one (headlessDevServer).
+const server = await headlessDevServer(createServer, {
   root,
   configFile: join(root, "vite.config.ts"),
   cacheDir: join(root, ".vite-bench"),

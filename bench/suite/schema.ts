@@ -10,8 +10,9 @@ export type DatasetSource =
   /**
    * Cesium ion; `token`: 1.x's public default token (Sandcastle assets) or
    * the environment's. `google`: Google's tiles, which ion serves with a
-   * key every account shares; with VITE_GOOGLE_MAPS_KEY set, the run uses
-   * that key instead (its own quota).
+   * key every account shares; with a Google Maps key (shareKeys.ts: pasted,
+   * or VITE_GOOGLE_MAPS_KEY in development, which a headless run passes at
+   * run time), the run uses that key instead (its own quota).
    */
   | {
       kind: "ion";

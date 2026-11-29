@@ -2,10 +2,11 @@
 id: CS-359
 title: Keep the Google Maps and iTwin share keys out of builds
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-199
 needs: [CS-1127]
+claimed_by: orch-11-CS-359
 ---
 
 ## Done when
