@@ -17,7 +17,6 @@
     "owner_paths": [
       "api/surface.txt",
       "packages/core/src/index.ts",
-      "packages/core/src/ir/FORMAT.md",
       "packages/cesium/package.json",
       "packages/*/src/index.ts",
       "packages/*/package.json",

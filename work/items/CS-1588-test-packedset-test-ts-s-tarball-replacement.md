@@ -16,3 +16,7 @@ project: CS-199
 - It goes into the quarantine in this item's first commit (`AGENTS.md`'s quarantine list and `test/quarantine.ts`), since it has failed in two trains.
 - The cause under load is found, and the test is made hermetic to `AGENTS.md`'s rule (no wall-clock waits or time budgets, fixtures instead of live state).
 - It passes shuffled and under the stress lane, and leaves the quarantine in the same change.
+
+## Note (2026-11-29, quarantine on main)
+
+Under the owner's train answer A (CS-1549's note), this test is quarantined on main now, by the orchestrator, rather than in this item's first commit. This item still fixes it and takes it out.

@@ -16,6 +16,7 @@ needs: [CS-1480]
 - The `work-items` skill's main-session section describes the rest: the replay onto main's tip and its patch check (tracker files left out, context moves tolerated); per-branch cheap gates; how a train stacks replays, leaves out a member that doesn't apply or is held, and runs the rest; the docs-only lane; the freeze, the fast-forward and the bookkeeping after it; approvals keyed by item, not by branch or batch; merge on green; and bisecting a red train.
 - It points at CS-1480's gate as the one place the test policy lives, and cites CS-1477, CS-1504, CS-1549 and CS-1567 for each rule.
 - It includes the merge-on-green criteria as they stand, the baseline and golden rule among them (CS-980's note).
+- It includes CS-1549's 2026-11-29 note: quarantine on main at a second train failure, source scans on the stacked tip before the full suite, and every ready member stacked.
 - Both files are owner paths, so it ends in a merge decision.
 
 ## Note (2026-11-29, the baseline paths)

@@ -2,7 +2,8 @@
 id: CS-1584
 title: test/release.test.ts's release-record test failed once under load
 kind: work
-state: planned
+state: dropped
+reason: "Folded into CS-1506, which covers the same file (release.test.ts) under load; its three failing tests are a note there (2026-11-29)."
 created: 2026-11-29
 project: CS-199
 ---

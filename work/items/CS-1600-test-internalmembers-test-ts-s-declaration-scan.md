@@ -2,7 +2,8 @@
 id: CS-1600
 title: test/internalMembers.test.ts's declaration scan finishes within its time limit under load
 kind: work
-state: planned
+state: dropped
+reason: "A duplicate of CS-1510 (internalMembers under load), filed by mistake on 2026-11-29; its finding is a note on CS-1510."
 created: 2026-11-29
 project: CS-199
 ---

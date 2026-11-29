@@ -16,3 +16,7 @@ needs: [CS-1478]
 
 - The compile runs in less time or with a hang guard sized for load, or moves to the integration project (CS-1479), and passes under the stress lane.
 - CS-1479's report adds: the TypeScript program over the published declarations ran past its 120 s limit at load 100 to 150.
+
+## Note (2026-11-29, again in CS-848's round)
+
+`test/internalMembers.test.ts`, "no published declaration carries an @internal member", took 142 s against its 120 s limit at load 100 in CS-848's round, and passed alone. (CS-1600 duplicated this item and is dropped.)

@@ -29,3 +29,13 @@ Recommended: A.
 ## Answer
 
 Recorded in the front matter. The owner chose "Select for commits only (Recommended)". It amends CS-1504: trains run the full suite, without data tests unless frames, time or crs change. `AGENTS.md`'s train bullet changes to match.
+
+## Note (2026-11-29, faster trains)
+
+The owner, 2026-11-29, through the question tool, after asking what makes trains slow (every suite from DD to II came back red on load flakes; two members failed whole-repository scans only once stacked; the suite ran 250 s to 616 s with load):
+
+- "A: quarantine on main (Recommended)": a test that fails its second train and passes alone goes into the quarantine at once, in a small commit on main; its item still fixes it and takes it out.
+- "B: scans first, then suite": each train runs the source-scanning tests on the stacked tip first and the full suite only if they pass; a member that fails them is left out.
+- "C: stack everything ready": each train takes every replay-ready member.
+
+Upstream: the owner-approved hitld feedback of the same day.

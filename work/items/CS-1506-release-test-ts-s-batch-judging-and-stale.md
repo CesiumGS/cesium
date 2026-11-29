@@ -15,3 +15,7 @@ needs: [CS-1478]
 ## Done when
 
 - Both pass shuffled and under the stress lane, with no wall-clock limit beyond a generous hang guard. The slow one does less work: smaller fixtures, or a fake git.
+
+## Note (2026-11-29, three more tests in the file)
+
+Trains DD and EE and CS-413's round each failed a different test in `test/release.test.ts` under load, all passing alone: "a release record as release:version writes it > passes the record check, the changeset rule and the release workflow's push check"; "fails a record with one changeset put back (a partial consumption)"; "a push of several commits (a bundle from another machine) > skips a stale record a merged side branch carries". The whole file is in scope, and it goes into the quarantine on main under the owner's train answer A (CS-1549's note). CS-1584 is folded in here.
