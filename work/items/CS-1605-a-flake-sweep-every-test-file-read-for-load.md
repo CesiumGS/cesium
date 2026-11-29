@@ -18,3 +18,7 @@ Every merge train on 2026-11-29 came back red on tests that failed under load an
 - Every file the audit or the stress lane flags goes into the quarantine (`AGENTS.md`'s list and `test/quarantine.ts`, kept in agreement by `test/quarantine.test.ts`), in this item's change.
 - Each flagged file has an item that fixes it: an existing load item where one covers it, otherwise new items grouped by hazard class, listed in the report for the main session to file. Each leaves the quarantine when its fix passes the stress lane.
 - `npm test` stays green on main with the quarantine, and the report states how many files and tests leave merge gating and which hazard classes they fall in.
+
+## Note (2026-11-29, Sonnet and tonight's stress runs)
+
+The owner, in orch-11's session: "can sonnet do this? want to be token efficient with all of this", then through the question tool, "Sonnet, stress tonight (Recommended)". A Sonnet executor greps the test files for the known hazards, reads only the matches, and quarantines what it flags; its report lists items by hazard class. The two stress-lane runs wait for a quiet time tonight, in a later round, and never run during a train.
