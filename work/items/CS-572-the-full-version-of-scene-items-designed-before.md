@@ -2,10 +2,11 @@
 id: CS-572
 title: The full version of scene items, designed before the first public API review
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-437
-needs: [CS-454]
+needs: [CS-454, CS-1049]
+claimed_by: orch-11-CS-572
 tier_override: 3
 ---
 
@@ -19,3 +20,7 @@ The scope, from `docs/design/scene-items.md` ("For a later brainstorm: the full 
 - It agrees with the content-source seam's design (CS-552) on the globe, and on how items and sources relate.
 - It lists the API names and changes the public API review (CS-102) should take up, and raises the questions it can't settle as decisions for the owner.
 - The owner has reviewed it.
+
+## Notes
+
+- **Round 2, 2026-11-29.** CS-1049's design (`docs/design/lifetime-and-boundary.md`, Appendix D row 9) amends this item with three follow-ups: an item's parent as a handle with a cycle check and a re-parent operation, content as content's child, and the decode cache as a pool with its charge and annotation. `docs/design/scene-model.md` makes them, and rewrites its fit with that design. Row 1 (CS-1511) and row 5 (CS-1512) aren't built: the note adopts their pieces as those rows describe them.

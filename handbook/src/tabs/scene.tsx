@@ -122,6 +122,39 @@ const RULES: { rule: string; detail: string }[] = [
   },
 ];
 
+const MODEL = [
+  {
+    concept: "Content",
+    is: "What a source opened: one selection, one cache, one set of feature IDs, one edit layer.",
+    usd: "The asset a reference points to, composed",
+  },
+  {
+    concept: "Item",
+    is: "Content placed once in a world, with its own place, look and views.",
+    usd: "A prim with a reference or payload to that asset",
+  },
+  {
+    concept: "Part",
+    is: "A node inside content, such as a glTF node, named by a path from its item.",
+    usd: "A prim under the referenced prim, with the item's overrides",
+  },
+  {
+    concept: "Group",
+    is: "An item that holds items. Its place is theirs to hang from, and hiding it hides them.",
+    usd: "A grouping prim (kind group or assembly)",
+  },
+  {
+    concept: "Place",
+    is: "An anchor that names a reference frame, then a chain of transforms.",
+    usd: "Transform operations; USD has no reference frames",
+  },
+  {
+    concept: "Record",
+    is: "A row in the world's GPU tables: what the renderer actually reads.",
+    usd: "None: a renderer's own tables, not scene description",
+  },
+];
+
 /** What owns what, and what's shared, with one tileset drawn twice. */
 function SceneMap() {
   const titleId = useId();
@@ -488,29 +521,123 @@ export function Scene() {
             and the tileset warns.
           </li>
           <li>
-            <strong>Only tilesets are items.</strong> Models aren't items yet,
-            and a globe's surface isn't one: <C>world.add</C> refuses a globe's
-            tileset.
+            <strong>Two kinds of item.</strong> A tileset's item takes a look
+            (tint, opacity, a shader). An item of content from the
+            content-source seam takes only show and its views.
+          </li>
+          <li>
+            <strong>No place of its own.</strong> A tileset's anchor is set when
+            it loads, so its items all sit in one place. Content's items do too.
+          </li>
+          <li>
+            <strong>Models and the globe aren't items.</strong> A placed model
+            is a root transform with its draws, and its glTF nodes can't be
+            named or moved after it is placed. <C>world.add</C> refuses a
+            globe's tileset.
           </li>
         </ul>
+        <Written
+          from={
+            <>
+              <C>packages/core/src/scene/SceneItem.ts</C>,{" "}
+              <C>packages/core/src/source/content.ts</C>,{" "}
+              <C>packages/core/src/scene/gltfModel.ts</C> and{" "}
+              <C>packages/core/src/streaming/Tileset3D.ts</C>
+            </>
+          }
+          on="2026-11-29"
+        />
       </Section>
 
-      <Section title="What's planned">
+      <Section title="The full model, designed">
         <p>
-          The small version is what's built. The architectural review of
-          geometry through placement (the design note
-          docs/design/geometry-through-placement-review.md) became the transform
-          graph, which is built: see the{" "}
-          <a href="#/transform-graph">Transform graph</a> tab. What's still
-          planned, with no dates, is a brainstorm (the design note
-          docs/design/scene-items.md) on models and per-node transforms as
-          items, the globe as an item, one tileset across worlds, groups and
-          editing, before or with the API review.
+          The small version is what's built. The full version is designed in the
+          note docs/design/scene-model.md, ahead of the public API review, so
+          the review names the scene model once. It isn't built, and its names
+          are working names until that review.
         </p>
+        <DataTable
+          label="The six concepts of the full scene model, and what each is in USD"
+          columns={[
+            { head: "Concept", cell: (r) => r.concept },
+            { head: "What it is", cell: (r) => r.is },
+            { head: "Closest in USD", cell: (r) => r.usd },
+          ]}
+          rows={MODEL}
+        />
+        <h3>What changes</h3>
+        <ul>
+          <li>
+            <strong>One kind of item,</strong> for every kind of content, each
+            with a place of its own. One tileset can then be drawn at two
+            places, still loaded once.
+          </li>
+          <li>
+            <strong>Models are content,</strong> and placing one makes an item.
+            Its glTF nodes become parts, named by path, that an item can move,
+            hide or tint, and its animations play per item on the scene's clock.
+          </li>
+          <li>
+            <strong>An item's parent is a handle.</strong> An item hangs from an
+            anchor, a transform or a group. Moving it to another parent is one
+            operation that refuses a parent that would make a loop. If its
+            parent ends, the item stays and falls back to the world's root.
+            Hanging from a group depends on the first open question below.
+          </li>
+          <li>
+            <strong>A source's content can have content of its own.</strong> The
+            content a source opens for it is contained by that content, asks for
+            bytes through its parent's budget, and ends with it. This depends on
+            the second open question below.
+          </li>
+          <li>
+            <strong>The globe is content</strong> made of one terrain source and
+            an ordered list of imagery layers, placed per body as an item. The
+            layers' order, opacity and blending are the globe's, so every item
+            of a globe shows the same layers.
+          </li>
+          <li>
+            <strong>Geometry an application makes</strong> goes in as content of
+            its own, so it gets items, stable IDs and edits like any other.
+            Meshes and draws are records, not items.
+          </li>
+        </ul>
+        <h3>How close to USD</h3>
+        <p>
+          It takes USD's concepts where the engine has the same thing:
+          references (an item), payloads (content loaded by view), paths, and
+          visibility that prunes a subtree, which USD's glossary calls "the
+          simplest form of “pruning” invisibility" (
+          <Cite id="usdGlossary" />
+          ). It leaves composition to each source. A USD source composes its
+          stage itself and hands the engine the result, so the engine has no
+          layers and no opinions to resolve. The content's edit layer plays the
+          part of a session layer, and an item's overrides on its parts play the
+          part of local overrides on a referencing prim.
+        </p>
+        <h3>Still open</h3>
+        <p>Four questions wait on the project's owner:</p>
+        <ul>
+          <li>
+            whether groups join the model, as a tree applied to flat records
+            when it changes, so nothing walks it each tick;
+          </li>
+          <li>
+            whether a source may open another kind of content as its child, as a
+            USD stage that references a 3D Tiles tileset would need, and how far
+            a file's references may reach;
+          </li>
+          <li>
+            whether one content can be placed in several worlds with one
+            selection, or each world opens its own and shares only decoded data
+            through a counted, size-limited cache;
+          </li>
+          <li>whether the engine saves a scene as a document, and in what.</li>
+        </ul>
         <h3>Related work being looked at</h3>
         <p>
-          These are being read as related work, and nothing here says how
-          they'll relate to this engine or to each other.
+          These are read as related work, and nothing here says how they'll
+          relate to this engine or to each other.
         </p>
         <ul>
           <li>
@@ -523,16 +650,16 @@ export function Scene() {
           </li>
           <li>
             <strong>OpenUSD.</strong> Its glossary calls a prim "the primary
-            container object in USD", and a payload a composition arc that gives
-            a "deferred reference" behavior (<Cite id="usdGlossary" />
+            container object in USD", and a payload "a composition arc that is a
+            special kind of a Reference" (<Cite id="usdGlossary" />
             ). The Alliance for OpenUSD promotes interoperability through it (
             <Cite id="aousd" />
             ).
           </li>
         </ul>
         <Written
-          from="the overall plan, sections 13.25, 13.26 and 13.37, and packages/core/src/scene/Engine.ts"
-          on="2026-11-12"
+          from="the design note docs/design/scene-model.md"
+          on="2026-11-29"
         />
       </Section>
 

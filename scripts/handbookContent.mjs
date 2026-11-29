@@ -262,7 +262,7 @@ export const TAB_HEADERS = {
   },
   scene: {
     status: "current",
-    checked: "2026-11-22",
+    checked: "2026-11-29",
     pathsMoved: "2026-11-23",
     files: ["scene.tsx"],
   },

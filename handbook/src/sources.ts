@@ -570,7 +570,7 @@ export const SOURCES = {
     title: "OpenUSD: USD Terms and Concepts",
     url: "https://openusd.org/release/glossary.html",
     pageDate: "version 26.11",
-    checked: "2026-11-08",
+    checked: "2026-11-25",
   },
   aousd: {
     short: "Alliance for OpenUSD",
