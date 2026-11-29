@@ -20,3 +20,7 @@ Committed by the owner's release plan on 2026-11-17 (`docs/decisions/2026-11-17-
 The owner, 2026-11-17: probably all of 1.x's terrain and imagery providers, each a module through one common interface into core.
 
 Added 2026-11-24 from a host application's need, which the owner moved to tier 1 with CS-810, CS-661, CS-557, CS-558 and CS-656: Google's and Azure's 2D map tiles are among the providers, each with renewable credentials through CS-810's seam.
+
+## Note (2026-11-29, the request path)
+
+Needs the request path's implementation item, which CS-1617's design files; that need is added then.

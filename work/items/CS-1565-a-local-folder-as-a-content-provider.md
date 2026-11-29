@@ -16,3 +16,7 @@ needs: [CS-1564, CS-269]
 - The conformance kit (`checkResolver`) runs against it.
 - The browsers' support for the directory picker is checked and recorded, with dates, in `handbook/src/sources.ts`.
 - **The parent rule** (from CS-1517's fix round): the folder provider serves its origin only to requests whose parent is on it, through `ProviderRequestInit.parent`, set by the tile, subtree and glTF loaders. A test plants a remote child that references the folder and sees it refused.
+
+## Note (2026-11-29, the request path)
+
+Needs the request path's implementation item, which CS-1617's design files; that need is added then.
