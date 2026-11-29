@@ -23,6 +23,7 @@ import {
   isCancel,
 } from "../packages/core/src/io/fetchFailure.ts";
 import { loadSkyPack } from "../packages/core/src/atmosphere/skyPack.ts";
+import { HttpDataProvider } from "../packages/core/src/io/dataResources.ts";
 import { FetchProvider } from "../packages/core/src/io/fetchProvider.ts";
 import {
   settleWorkerFetch,
@@ -239,14 +240,20 @@ describe("a job's failure", () => {
 });
 
 describe("a sky pack's request failure", () => {
+  /** A sky pack's provider whose request is `request` (CS-808). */
+  const provider = (request: () => Promise<Response>) =>
+    new HttpDataProvider("https://sky.test/pack/", { request });
+
   it("keeps a timeout's phase through the loader's own error", async () => {
     const timeout = new FetchError(
       { kind: "timeout", phase: "stall" },
       "the body stopped for 10 s (stall)",
     );
-    const error = await loadSkyPack("https://sky.test/pack/", (async () => {
-      throw timeout;
-    }) as typeof fetch).catch((e: unknown) => e);
+    const error = await loadSkyPack(
+      provider(async () => {
+        throw timeout;
+      }),
+    ).catch((e: unknown) => e);
     expect((error as Error).name).toBe("SkyPackError");
     expect(failedReply(1, error).failure).toEqual({
       kind: "timeout",
@@ -256,8 +263,7 @@ describe("a sky pack's request failure", () => {
 
   it("keeps a status as http", async () => {
     const error = await loadSkyPack(
-      "https://sky.test/pack/",
-      (async () => new Response(null, { status: 503 })) as typeof fetch,
+      provider(async () => new Response(null, { status: 503 })),
     ).catch((e: unknown) => e);
     expect(failedReply(1, error).failure).toEqual({
       kind: "http",
@@ -265,14 +271,14 @@ describe("a sky pack's request failure", () => {
     });
   });
 
-  it("keeps no other fetcher's error, whose message may name the URL", async () => {
+  it("keeps no other error, whose message may name the URL", async () => {
     const error = await loadSkyPack(
-      "https://sky.test/pack/?key=SECRET-KEY",
-      (async (url: string) => {
-        throw new TypeError(`failed to fetch ${url}`);
-      }) as unknown as typeof fetch,
+      provider(async () => {
+        throw new TypeError("failed to fetch https://sky.test/?key=SECRET-KEY");
+      }),
     ).catch((e: unknown) => e);
     expect((error as Error).cause).toBeUndefined();
+    expect((error as Error).message).not.toContain("SECRET");
     expect(failedReply(1, error).failure).toEqual({ kind: "decode" });
   });
 });

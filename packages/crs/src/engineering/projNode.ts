@@ -2,22 +2,24 @@
 // `proj.db`, run from a staging directory of the process's own.
 //
 // The first load makes a fresh `mkdtemp(<tmpdir>/cesium-proj-)` and points
-// PROJ_DATA at it. Every file PROJ reads is copied there under a name PROJ
-// never asks for (`<name>.partial`), the copy is checked, and only then is it
-// renamed to its own name: what PROJ loads is the copy that was hashed, which
-// a change at the source can't reach (the directory is the process's own, and
-// a copy is a file of its own, unlike a hard link). `proj.db` is checked
-// against its pin and the binding against setup's manifest entry for it (its
-// extracted hash differs per platform, so it has no pin). The binding is
-// required from its staged copy. Grids are staged the same way, by
-// `stageNodeGrid`, each checked against its catalog entry.
+// PROJ_DATA at it. Every file PROJ reads is read from its data-resource
+// provider (CS-808; a `FileDataProvider` over `base` by default), checked,
+// and only then written there under a name PROJ never asks for
+// (`<name>.partial`) and renamed to its own name: what PROJ loads is a copy
+// of the bytes that were hashed, which a change at the source can't reach
+// (the directory is the process's own, and the copy a file of its own).
+// `proj.db` is checked against its pin and the binding against setup's
+// manifest entry for it (its extracted hash differs per platform, so it has
+// no pin). The binding is required from its staged copy. Grids are staged the
+// same way, by `stageNodeGrid`, each checked against its catalog entry.
 //
-// One base per process: PROJ_DATA names one directory, so a second, different
-// base throws, naming the first. A refused load claims nothing.
+// One source per process: PROJ_DATA names one directory, so a second,
+// different base (or provider) throws, naming the first. A refused load
+// claims nothing.
 //
-// The copy is a clone where Node's copyFile makes one (a reflink on Linux's
-// Btrfs or XFS; on macOS, Node 24 makes a full copy: about 18 MB, plus the
-// grids). The directory is removed when the process exits normally. A killed
+// Each file is held in memory once while it is checked (`proj.db` is about
+// 9 MB, the binding about 9 MB, plus the grids). The directory is removed
+// when the process exits normally. A killed
 // process (Vitest ends its forks that way) leaves it, so each directory holds
 // its process's pid (`owner`), and the next first load removes those whose
 // process has ended. The sweep reads only a real directory and a small
@@ -28,6 +30,8 @@
 // Its own module, typed by the little of Node it uses, so the library's
 // declaration build (scripts/build/declarations.mjs, browser types only) checks it without
 // Node's types.
+import { FileDataProvider, type DataResourceProvider } from "@cesium/core";
+import { dataSourceKey } from "@cesium/core/internal";
 import { framesDataFormatProblem } from "@cesium/frames/internal";
 import type { ProjApi } from "./projApi.ts";
 import { verify } from "./projCheck.ts";
@@ -66,10 +70,13 @@ interface NodeUrl {
 interface NodeFs {
   readFile(path: string): Promise<Uint8Array>;
   readFile(path: string, encoding: "utf8"): Promise<string>;
-  writeFile(path: string, data: string): Promise<void>;
+  writeFile(
+    path: string,
+    data: string | Uint8Array,
+    options?: { flag: string },
+  ): Promise<void>;
   readdir(path: string): Promise<string[]>;
   mkdtemp(prefix: string): Promise<string>;
-  copyFile(source: string, destination: string, mode: number): Promise<void>;
   rename(from: string, to: string): Promise<void>;
   rm(
     path: string,
@@ -78,8 +85,6 @@ interface NodeFs {
   lstat(path: string): Promise<NodeStats>;
   open(path: string, flags: number): Promise<NodeFileHandle>;
   readonly constants: {
-    readonly COPYFILE_EXCL: number;
-    readonly COPYFILE_FICLONE: number;
     readonly O_RDONLY: number;
     /** POSIX only. */
     readonly O_NOFOLLOW?: number;
@@ -188,35 +193,23 @@ async function manifestSha256(file: string): Promise<string> {
 }
 
 /**
- * Copies `source` into `staging` as `<name>.partial`, passes the copy's bytes
- * to `check`, and renames it to `name` only if `check` resolves. On any
- * failure the copy is removed and nothing named `name` is left.
+ * Reads `name`'s bytes (`read`), passes them to `check`, and only if it
+ * resolves writes them into `staging` as `<name>.partial` (a new file) and
+ * renames that to `name`. On any failure nothing named `name` is left.
  */
 async function stage(
   staging: string,
-  source: string,
   name: string,
+  read: () => Promise<Uint8Array>,
   check: (bytes: Uint8Array) => Promise<void>,
 ): Promise<void> {
   const fs = await nodeImport<NodeFs>("node:fs/promises");
   const { join } = await nodeImport<NodePath>("node:path");
+  const bytes = await read();
+  await check(bytes);
   const partial = join(staging, `${name}.partial`);
   try {
-    await fs.copyFile(
-      source,
-      partial,
-      fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE,
-    );
-  } catch (error) {
-    if ((error as { code?: string }).code === "ENOENT") {
-      throw new Error(`PROJ: there is no ${source}; ${SETUP}`, {
-        cause: error,
-      });
-    }
-    throw error;
-  }
-  try {
-    await check(await fs.readFile(partial));
+    await fs.writeFile(partial, bytes, { flag: "wx" });
     await fs.rename(partial, join(staging, name));
   } catch (error) {
     await fs.rm(partial, { force: true });
@@ -342,22 +335,40 @@ export interface NodeProj {
   readonly staging: string;
 }
 
-/** The base this process loaded PROJ from, once a load has succeeded. */
+/** The source this process loaded PROJ from, once a load has succeeded. */
 let claimed:
   { readonly directory: string; readonly proj: NodeProj } | undefined;
 
 /**
- * PROJ's C API from the native binding in `base` (a path or file: URL), run
- * from a fresh staging directory holding checked copies of it and `proj.db`:
- * `proj.db` against `pins`, the binding against the store manifest's
- * `proj/proj_capi.node` entry. The same base again gives the same API; a
- * different one throws, naming the first.
+ * The source's name for the one-source rule: a base's directory, or a
+ * `FileDataProvider`'s (so two spellings of it meet); another provider by
+ * identity.
+ */
+async function sourceName(
+  source: string | DataResourceProvider,
+): Promise<string> {
+  if (typeof source === "string") {
+    return directoryOf(source);
+  }
+  return source instanceof FileDataProvider
+    ? directoryOf(source.root)
+    : `a data provider (${dataSourceKey(source)})`;
+}
+
+/**
+ * PROJ's C API from the native binding `source` (a base, or the caller's
+ * provider) serves, run from a fresh
+ * staging directory holding checked copies of it and `proj.db` (each read
+ * with `read`): `proj.db` against `pins`, the binding against the store
+ * manifest's `proj/proj_capi.node` entry. The same source again gives the
+ * same API; a different one throws, naming the first.
  */
 export async function loadNodeProj(
-  base: string,
+  source: string | DataResourceProvider,
+  read: (name: string) => Promise<Uint8Array>,
   pins: ProjPins,
 ): Promise<NodeProj> {
-  const directory = await directoryOf(base);
+  const directory = await sourceName(source);
   if (claimed?.directory === directory) {
     return claimed.proj;
   }
@@ -379,13 +390,16 @@ export async function loadNodeProj(
   // Both settle before a refusal removes the directory they write into.
   const refused = (
     await Promise.allSettled([
-      stage(staging, join(directory, "proj.db"), "proj.db", (bytes) =>
-        verify("proj.db", bytes, pins["proj.db"]),
+      stage(
+        staging,
+        "proj.db",
+        () => read("proj.db"),
+        (bytes) => verify("proj.db", bytes, pins["proj.db"]),
       ),
       stage(
         staging,
-        join(directory, "proj_capi.node"),
         "proj_capi.node",
+        () => read("proj_capi.node"),
         (bytes) => verify("proj_capi.node", bytes, bindingSha256),
       ),
     ])
@@ -437,33 +451,18 @@ export async function loadNodeProj(
   return claimed.proj;
 }
 
-/** Reads `name` from `base` (a path or file: URL). */
-export async function readNodeFile(
-  base: string,
-  name: string,
-): Promise<Uint8Array> {
-  const { readFile } = await nodeImport<NodeFs>("node:fs/promises");
-  const { join } = await nodeImport<NodePath>("node:path");
-  const path = join(await directoryOf(base), name);
-  try {
-    return await readFile(path);
-  } catch (error) {
-    throw new Error(`PROJ: there is no ${path}; ${SETUP}`, { cause: error });
-  }
-}
-
 /**
- * Stages grid `name` from `base` into `staging` (see the header): copied,
- * checked by `check`, then given its name. Returns the path PROJ should find
- * it at.
+ * Stages grid `name` into `staging` (see the header): read (`read`), checked
+ * by `check`, then written and given its name. Returns the path PROJ should
+ * find it at.
  */
 export async function stageNodeGrid(
   staging: string,
-  base: string,
   name: string,
+  read: () => Promise<Uint8Array>,
   check: (bytes: Uint8Array) => Promise<void>,
 ): Promise<string> {
   const { join } = await nodeImport<NodePath>("node:path");
-  await stage(staging, join(await directoryOf(base), name), name, check);
+  await stage(staging, name, read, check);
   return join(staging, name);
 }

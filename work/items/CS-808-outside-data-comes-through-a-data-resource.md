@@ -2,10 +2,11 @@
 id: CS-808
 title: "Outside data comes through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders, from any host"
 kind: work
-state: planned
+state: done
 created: 2026-11-21
 project: CS-191
 needs: [CS-809]
+claimed_by: orch-11-CS-808
 touches: [packages/next/src/engineering/proj.ts, packages/next/src/engineering/projNode.ts, packages/next/src/ephemeris/**, packages/next/src/atmosphere/skyPack.ts, packages/next/src/io/moonMap.ts, packages/next/src/io/decoders.ts, packages/next/src/index.ts, packages/next/test, packages/next/api/surface.txt]
 ---
 

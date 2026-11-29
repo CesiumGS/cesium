@@ -110,6 +110,11 @@ export type RequestKind =
   | "asset"
   /** The engine's own files (decoder wasm). The provider's proxy skips them. */
   | "engine"
+  /**
+   * Reference data an `HttpDataProvider` reads (CS-808): the frames data
+   * store, PROJ and its grids, a sky pack.
+   */
+  | "data"
   | "other";
 
 /** A credential's values: headers, query parameters, or both. */

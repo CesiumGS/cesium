@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("../packages/core/src/io/decoders.ts", () => ({}));
 
 import type { WorkerFetchReply } from "../packages/core/src/io/workerFetch.ts";
+import type { WorkerDataReply } from "../packages/core/src/io/workerData.ts";
 
 type Handler = (event: { data: unknown }) => unknown;
 
@@ -71,6 +72,29 @@ const http503 = (fetch: number): WorkerFetchReply => ({
   contentType: null,
   retryAfter: "4",
 });
+
+/**
+ * Starts sky pack fetch job `id`, answers its data read with `reply` (as
+ * the page's data bridge would), and returns the job's reply.
+ */
+async function readThroughBridge(
+  id: number,
+  reply: (dataRead: number) => WorkerDataReply,
+) {
+  posted.length = 0;
+  void onmessage({
+    data: { id, type: "skyPackFetch", manifest: "manifest.json" },
+  });
+  await settle();
+  const request = posted.find((m) => "dataRead" in m) as
+    { dataRead: number; name: string; scope: number } | undefined;
+  expect(request).toMatchObject({ name: "manifest.json", scope: id });
+  await onmessage({ data: reply(request!.dataRead) });
+  await settle();
+  await settle();
+  return posted.find((m) => m.id === id && "ok" in m) as
+    { id: number; ok: boolean; error?: string; failure?: unknown } | undefined;
+}
 
 describe("the content worker's failed replies", () => {
   it("a terrain tile's 503 is http 503, with its Retry-After", async () => {
@@ -135,14 +159,30 @@ describe("the content worker's failed replies", () => {
   });
 
   it("a sky pack's 503 is http 503, naming the file", async () => {
-    const reply = await run(
-      7,
-      { type: "skyPackFetch", url: "https://p.test/pack/" },
-      http503,
-    );
+    // A sky pack reads through the page's data provider (CS-808): the test
+    // plays the page's data bridge, answering the provider's 503.
+    const reply = await readThroughBridge(7, (dataRead) => ({
+      dataReply: dataRead,
+      name: "manifest.json",
+      error: "manifest.json could not be read (status 503)",
+      status: 503,
+    }));
     expect(reply).toMatchObject({
       error: expect.stringContaining("manifest.json, fetch: status 503"),
       failure: { kind: "http", status: 503 },
+    });
+  });
+
+  it("a sky pack's timeout on the page keeps its phase through the data bridge", async () => {
+    const reply = await readThroughBridge(8, (dataRead) => ({
+      dataReply: dataRead,
+      name: "manifest.json",
+      error: "manifest.json: the read failed (TimeoutError)",
+      failure: { kind: "timeout", phase: "stall" },
+    }));
+    expect(reply).toMatchObject({
+      error: expect.stringContaining("manifest.json, fetch"),
+      failure: { kind: "timeout", phase: "stall" },
     });
   });
 

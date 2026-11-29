@@ -23,6 +23,10 @@ import { Instant } from "../packages/time/src/Instant.ts";
 import { LeapSeconds } from "../packages/time/src/leapSeconds.ts";
 import { sunDirection, sunPosition } from "../packages/time/src/sun.ts";
 import { syntheticFrameData } from "./syntheticFrames.ts";
+import {
+  MemoryDataProvider,
+  type DataResourceProvider,
+} from "../packages/core/src/io/dataResources.ts";
 import { pack } from "./syntheticPacks.ts";
 import { repo, resolveSpecifier } from "./packageGraph.ts";
 
@@ -415,7 +419,7 @@ describe("the frame catalog", () => {
     expect(warned[0]!.kind).toBe("loadFailed");
     expect(warned[0]!.frames).toEqual(["MOON_ICRF"]);
     expect(warned[0]!.message).toContain("MOON_ICRF");
-    expect(warned[0]!.message).toContain("planets.pack");
+    expect(warned[0]!.message).toContain(`"planets" file`);
     expect(catalog.warnings).toEqual(warned);
     expect(changes.length).toBeGreaterThan(0);
     // Asking again neither retries nor warns again.
@@ -446,8 +450,9 @@ describe("the frame catalog", () => {
     const items = new Set<string>();
     catalog.events.on("progress", (p) => items.add(p.item));
     await catalog.tree();
-    // Streamed: no whole-body read, one report stream per file.
-    expect(whole).not.toHaveBeenCalled();
+    // Streamed: no whole-body read but the manifest's (read through the
+    // data provider, CS-808, with no progress), one report stream per file.
+    expect(whole).toHaveBeenCalledTimes(1);
     expect(items.size).toBe(4);
     const viaOption: string[] = [];
     await createFrameCatalog({
@@ -637,5 +642,67 @@ describe("the catalog's imports", () => {
         f.startsWith("packages/frames/src/ephemeris/"),
     );
     expect(heavy).toEqual([]);
+  });
+});
+
+describe("a catalog over a data-resource provider (CS-808)", () => {
+  /** The store as an in-memory provider, recording each read. */
+  async function memoryStore() {
+    const manifest = {
+      files: await Promise.all(
+        Object.entries(FILES).map(async ([file, bytes]) => ({
+          file,
+          role: ROLES[file]!,
+          sha256: await sha256(bytes),
+        })),
+      ),
+    };
+    const memory = new MemoryDataProvider({
+      ...Object.fromEntries(
+        Object.entries(FILES).map(([file, bytes]) => [
+          file,
+          new Uint8Array(bytes),
+        ]),
+      ),
+      "manifest.json": JSON.stringify(manifest),
+    });
+    const reads: string[] = [];
+    const provider: DataResourceProvider = {
+      read: (name, options) => {
+        reads.push(name);
+        return memory.read(name, options);
+      },
+    };
+    return { reads, provider };
+  }
+
+  it("loads the precise reference frames from it, with no request", async () => {
+    const { reads, provider } = await memoryStore();
+    const catalog = createFrameCatalog({ data: provider });
+    await catalog.ready("ITRF", "precise");
+    expect(catalog.precisionOf("ITRF")).toBe("precise");
+    expect(reads).toEqual(["manifest.json", "EOP-All.csv", "Leap_Second.dat"]);
+    expect(requested).toEqual([]);
+  });
+
+  it("shares a provider's loads between catalogs with signals, never another provider's", async () => {
+    const a = await memoryStore();
+    const b = await memoryStore();
+    const signal = new AbortController().signal;
+    await Promise.all(
+      [a, a, b].map(({ provider }) =>
+        createFrameCatalog({ data: provider, signal }).ready("ITRF", "precise"),
+      ),
+    );
+    expect(a.reads).toEqual([
+      "manifest.json",
+      "EOP-All.csv",
+      "Leap_Second.dat",
+    ]);
+    expect(b.reads).toEqual([
+      "manifest.json",
+      "EOP-All.csv",
+      "Leap_Second.dat",
+    ]);
   });
 });

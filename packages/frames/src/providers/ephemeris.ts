@@ -7,6 +7,7 @@ import {
   loadFrameRoles,
   loadFrameRolesWith,
   type FrameDataLoadOptions,
+  type FrameDataSource,
   type FrameManifest,
 } from "../ephemeris/frameRoles.ts";
 import type { Instant } from "@cesium/time";
@@ -59,14 +60,14 @@ export function ephemerisFrom(ephemeris: Ephemeris): EphemerisFrames {
   };
 }
 
-/** Load the planets and Moon packs from the store at `baseUrl` (roles `planets` and `moon`). */
+/** Load the planets and Moon packs from the store `source` (roles `planets` and `moon`). */
 export async function loadEphemeris(
-  baseUrl: string,
+  source: FrameDataSource,
   options: FrameDataLoadOptions,
   manifest?: Promise<FrameManifest>,
 ): Promise<EphemerisFrames> {
   const { planets, moon } = await (manifest
     ? loadFrameRolesWith(manifest, ["planets", "moon"], options)
-    : loadFrameRoles(baseUrl, ["planets", "moon"], options));
+    : loadFrameRoles(source, ["planets", "moon"], options));
   return ephemerisFrom(Ephemeris.fromPacks(planets!, moon!));
 }

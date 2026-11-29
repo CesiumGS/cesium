@@ -111,12 +111,17 @@ entry	name	kind	tier
 .	CustomSink	type	experimental
 .	DAYLIGHT_EXPOSURE	const	-
 .	DAYLIGHT_SUN_ILLUMINANCE	const	-
+.	DECODER_WASM_SHA256	const	-
 .	DEFAULT_CAP_COLOR	const	-
 .	DEFAULT_CLIP_CAP_COLOR	const	-
 .	DEFAULT_IMAGERY_SLICES	const	-
 .	DEFAULT_SECTION_LINE_COLOR	const	-
 .	DEFAULT_SKY	const	-
 .	DEFAULT_TAXONOMY	const	-
+.	DataBytes	type	-
+.	DataReadOptions	interface	-
+.	DataResourceError	class	-
+.	DataResourceProvider	interface	-
 .	DebugLegend	interface	-
 .	DebugLegendEntry	interface	-
 .	DebugView	type	-
@@ -124,6 +129,7 @@ entry	name	kind	tier
 .	DecoderContext	interface	experimental
 .	DecoderRef	interface	experimental
 .	DecoderResult	interface	experimental
+.	DecoderWasmName	type	-
 .	DefaultProxy	class	-
 .	Degree	type	-
 .	DisplayMesh	interface	-
@@ -170,6 +176,7 @@ entry	name	kind	tier
 .	FetchProvider	class	-
 .	FetchProviderOptions	interface	-
 .	FetchTransport	type	-
+.	FileDataProvider	class	-
 .	FittedOperation	interface	-
 .	ForwardingProxy	class	-
 .	FrameKey	interface	-
@@ -206,6 +213,8 @@ entry	name	kind	tier
 .	HeightOffset	interface	-
 .	HeightOffsetOptions	interface	-
 .	HeightReference	type	-
+.	HttpDataProvider	class	-
+.	HttpDataProviderOptions	interface	-
 .	ITwinOptions	interface	-
 .	Identified	interface	-
 .	Identity	interface	-
@@ -248,6 +257,7 @@ entry	name	kind	tier
 .	MaterialOptions	type	-
 .	MeasureIn	interface	-
 .	MeasureInOptions	interface	-
+.	MemoryDataProvider	class	-
 .	MeshCapHit	interface	-
 .	MeshCapRegion	interface	-
 .	MeshCapReport	interface	-
@@ -531,6 +541,7 @@ entry	name	kind	tier
 .	createPostStage	function	-
 .	createSpatialQueries	function	-
 .	createSurfacePatch	function	-
+.	dataResourceNameProblem	function	-
 .	defaultRig	function	-
 .	eastNorthUpToFixedFrame	function	-
 .	edgeCount	function	-
@@ -554,6 +565,7 @@ entry	name	kind	tier
 .	holdBrowserGestures	function	-
 .	ionDefaults	const	-
 .	isCapacityError	function	-
+.	isDataResourceProvider	function	-
 .	isReadOnly	function	experimental
 .	lambertConformalConic	function	-
 .	lambertConformalConicToGeographic	function	-
@@ -561,6 +573,7 @@ entry	name	kind	tier
 .	lightReach	function	-
 .	liveEdge	function	-
 .	loadIonMoonMap	function	-
+.	loadMoonMap	function	-
 .	mat4	namespace	-
 .	mat4.Mat4	type	-
 .	mat4.copy	function	-
@@ -710,6 +723,7 @@ crs	ProfileParabola	interface	-
 crs	ProfileSegment	type	-
 crs	ProjApi	interface	-
 crs	ProjCoordinateRequest	interface	-
+crs	ProjDataOptions	interface	-
 crs	ProjRequestOptions	interface	-
 crs	ProjResolvedCoordinates	interface	-
 crs	RecordedOperation	interface	-
@@ -791,6 +805,7 @@ frames	FrameCatalogOptions	interface	-
 frames	FrameData	interface	-
 frames	FrameDataLoadOptions	interface	-
 frames	FrameDataRole	type	-
+frames	FrameDataSource	type	-
 frames	FrameDataWarning	interface	-
 frames	FrameGraph	interface	-
 frames	FrameInUse	interface	-
@@ -1111,12 +1126,17 @@ ui	zoneOf	function	-
 @cesium/core	CustomSink	type	experimental
 @cesium/core	DAYLIGHT_EXPOSURE	const	-
 @cesium/core	DAYLIGHT_SUN_ILLUMINANCE	const	-
+@cesium/core	DECODER_WASM_SHA256	const	-
 @cesium/core	DEFAULT_CAP_COLOR	const	-
 @cesium/core	DEFAULT_CLIP_CAP_COLOR	const	-
 @cesium/core	DEFAULT_IMAGERY_SLICES	const	-
 @cesium/core	DEFAULT_SECTION_LINE_COLOR	const	-
 @cesium/core	DEFAULT_SKY	const	-
 @cesium/core	DEFAULT_TAXONOMY	const	-
+@cesium/core	DataBytes	type	-
+@cesium/core	DataReadOptions	interface	-
+@cesium/core	DataResourceError	class	-
+@cesium/core	DataResourceProvider	interface	-
 @cesium/core	DebugLegend	interface	-
 @cesium/core	DebugLegendEntry	interface	-
 @cesium/core	DebugView	type	-
@@ -1124,6 +1144,7 @@ ui	zoneOf	function	-
 @cesium/core	DecoderContext	interface	experimental
 @cesium/core	DecoderRef	interface	experimental
 @cesium/core	DecoderResult	interface	experimental
+@cesium/core	DecoderWasmName	type	-
 @cesium/core	DefaultProxy	class	-
 @cesium/core	Degree	type	-
 @cesium/core	DisplayMesh	interface	-
@@ -1170,6 +1191,7 @@ ui	zoneOf	function	-
 @cesium/core	FetchProvider	class	-
 @cesium/core	FetchProviderOptions	interface	-
 @cesium/core	FetchTransport	type	-
+@cesium/core	FileDataProvider	class	-
 @cesium/core	FittedOperation	interface	-
 @cesium/core	ForwardingProxy	class	-
 @cesium/core	FrameKey	interface	-
@@ -1206,6 +1228,8 @@ ui	zoneOf	function	-
 @cesium/core	HeightOffset	interface	-
 @cesium/core	HeightOffsetOptions	interface	-
 @cesium/core	HeightReference	type	-
+@cesium/core	HttpDataProvider	class	-
+@cesium/core	HttpDataProviderOptions	interface	-
 @cesium/core	ITwinOptions	interface	-
 @cesium/core	Identified	interface	-
 @cesium/core	Identity	interface	-
@@ -1248,6 +1272,7 @@ ui	zoneOf	function	-
 @cesium/core	MaterialOptions	type	-
 @cesium/core	MeasureIn	interface	-
 @cesium/core	MeasureInOptions	interface	-
+@cesium/core	MemoryDataProvider	class	-
 @cesium/core	MeshCapHit	interface	-
 @cesium/core	MeshCapRegion	interface	-
 @cesium/core	MeshCapReport	interface	-
@@ -1531,6 +1556,7 @@ ui	zoneOf	function	-
 @cesium/core	createPostStage	function	-
 @cesium/core	createSpatialQueries	function	-
 @cesium/core	createSurfacePatch	function	-
+@cesium/core	dataResourceNameProblem	function	-
 @cesium/core	defaultRig	function	-
 @cesium/core	eastNorthUpToFixedFrame	function	-
 @cesium/core	edgeCount	function	-
@@ -1554,6 +1580,7 @@ ui	zoneOf	function	-
 @cesium/core	holdBrowserGestures	function	-
 @cesium/core	ionDefaults	const	-
 @cesium/core	isCapacityError	function	-
+@cesium/core	isDataResourceProvider	function	-
 @cesium/core	isReadOnly	function	experimental
 @cesium/core	lambertConformalConic	function	-
 @cesium/core	lambertConformalConicToGeographic	function	-
@@ -1561,6 +1588,7 @@ ui	zoneOf	function	-
 @cesium/core	lightReach	function	-
 @cesium/core	liveEdge	function	-
 @cesium/core	loadIonMoonMap	function	-
+@cesium/core	loadMoonMap	function	-
 @cesium/core	mat4	namespace	-
 @cesium/core	mat4.Mat4	type	-
 @cesium/core	mat4.copy	function	-
@@ -1681,6 +1709,7 @@ ui	zoneOf	function	-
 @cesium/core/internal	Vec3	type	-
 @cesium/core/internal	ViewId	type	-
 @cesium/core/internal	affine	function	-
+@cesium/core/internal	checkedDataProvider	function	internal
 @cesium/core/internal	congruence	function	-
 @cesium/core/internal	copy	function	-
 @cesium/core/internal	curvilinear	function	-
@@ -1688,7 +1717,12 @@ ui	zoneOf	function	-
 @cesium/core/internal	curvilinearInverse	function	-
 @cesium/core/internal	curvilinearScaleOf	function	-
 @cesium/core/internal	curvilinearValuesOf	function	-
+@cesium/core/internal	dataErrorReason	function	internal
+@cesium/core/internal	dataProviderOf	function	internal
+@cesium/core/internal	dataSourceKey	function	internal
 @cesium/core/internal	eastNorthUpToFixedFrame	function	-
+@cesium/core/internal	errorNameOf	function	internal
+@cesium/core/internal	errorStatusOf	function	internal
 @cesium/core/internal	identity	function	-
 @cesium/core/internal	invertAffine	function	-
 @cesium/core/internal	isOnPolarAxis	function	-
@@ -1699,6 +1733,7 @@ ui	zoneOf	function	-
 @cesium/core/internal	mat4	function	-
 @cesium/core/internal	multiply	function	-
 @cesium/core/internal	obbDistanceSquaredTo	function	-
+@cesium/core/internal	ownedBytes	function	internal
 @cesium/core/internal	pixelSizeAt	function	internal
 @cesium/core/internal	projectThroughMatrix	function	internal
 @cesium/core/internal	projectToPixel	function	-
@@ -1776,6 +1811,7 @@ ui	zoneOf	function	-
 @cesium/crs	ProfileSegment	type	-
 @cesium/crs	ProjApi	interface	-
 @cesium/crs	ProjCoordinateRequest	interface	-
+@cesium/crs	ProjDataOptions	interface	-
 @cesium/crs	ProjRequestOptions	interface	-
 @cesium/crs	ProjResolvedCoordinates	interface	-
 @cesium/crs	RecordedOperation	interface	-
@@ -1858,6 +1894,7 @@ ui	zoneOf	function	-
 @cesium/frames	FrameData	interface	-
 @cesium/frames	FrameDataLoadOptions	interface	-
 @cesium/frames	FrameDataRole	type	-
+@cesium/frames	FrameDataSource	type	-
 @cesium/frames	FrameDataWarning	interface	-
 @cesium/frames	FrameGraph	interface	-
 @cesium/frames	FrameInUse	interface	-

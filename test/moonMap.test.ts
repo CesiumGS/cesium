@@ -7,7 +7,13 @@ import {
   type MoonMapSource,
   type Raster,
   readMoonMap,
+  resolveMoonName,
 } from "../packages/core/src/io/moonMap.ts";
+import {
+  MemoryDataProvider,
+  checkedDataProvider,
+  dataResourceNameProblem,
+} from "../packages/core/src/io/dataResources.ts";
 
 const DEG = Math.PI / 180;
 
@@ -442,15 +448,12 @@ function orientationCap(pole: "north" | "south", transform: number[]): MoonCap {
 /** The stub asset as a `MoonMapSource`: a missing file is a 404. */
 function stubSource(files: Map<string, Uint8Array>): MoonMapSource {
   return {
-    fetch: async (url) => {
+    read: async (url) => {
       const body = files.get(url);
       if (!body) {
         throw new Error(`Moon map: ${url} (404)`);
       }
-      return {
-        json: async () => JSON.parse(new TextDecoder().decode(body)),
-        arrayBuffer: async () => body.slice().buffer,
-      };
+      return body.slice();
     },
     decode: async (bytes) => images.get(new TextDecoder().decode(bytes))!,
   };
@@ -726,3 +729,104 @@ function tile(
 function pad4(n: number): number {
   return (n + 3) & ~3;
 }
+
+describe("the Moon map from a data-resource provider (CS-808)", () => {
+  it("reads the same map from a provider of the asset's files, by relative name", async () => {
+    const files = stubAsset();
+    const memory = new MemoryDataProvider(
+      [...files].map(([url, bytes]): [string, Uint8Array] => [
+        url.slice("https://moon.test/".length),
+        bytes,
+      ]),
+    );
+    const source: MoonMapSource = {
+      read: (name, options) => memory.read(name, options),
+      decode: stubSource(files).decode,
+    };
+    const fromUrls = await readMoonMap(
+      "https://moon.test/tileset.json",
+      stubSource(files),
+      0,
+    );
+    const fromProvider = await readMoonMap("tileset.json", source, 0);
+    expect(fromProvider.map.data).toEqual(fromUrls.map.data);
+    // The same cap is missing; each source words its own refusal.
+    const kind = (w: string) => w.slice(0, w.indexOf(" ("));
+    expect(fromProvider.warnings.map(kind)).toEqual(
+      fromUrls.warnings.map(kind),
+    );
+    expect(fromProvider.warnings[0]).toContain("south/tileset.json");
+  });
+
+  it("resolves names within the provider, and refuses one that names a server", () => {
+    expect(resolveMoonName("band/0/0/0.b3dm", "sub/tileset.json")).toBe(
+      "sub/band/0/0/0.b3dm",
+    );
+    expect(resolveMoonName("../x.b3dm", "sub/tileset.json")).toBe("x.b3dm");
+    expect(() =>
+      resolveMoonName("https://elsewhere.test/x.b3dm", "tileset.json"),
+    ).toThrow(/outside its provider/);
+    expect(
+      resolveMoonName("a/b.json", "https://moon.test/t/tileset.json?v=1"),
+    ).toBe("https://moon.test/t/a/b.json?v=1");
+  });
+});
+
+describe("a Moon map provider's names (CS-808)", () => {
+  it("refuses an encoded name that would climb out of the provider", () => {
+    for (const uri of [
+      "a%2F..%2F..%2Fx.b3dm",
+      "..%5C..%5Cx",
+      "a%2F.%2Fx",
+      "%2e%2e%2fx",
+      "con.b3dm",
+      "%252e%252e/x",
+      "%2525252e%2525252e/x",
+      "a%3Fx.b3dm",
+      "%2e%2e;/x",
+      "..;/x",
+      "a%23x.b3dm",
+    ]) {
+      expect(() => resolveMoonName(uri, "tiles/tileset.json"), uri).toThrow(
+        /isn't a data resource's/,
+      );
+    }
+  });
+
+  it("gives a host provider only names inside its root", async () => {
+    const files = stubAsset();
+    const memory = new MemoryDataProvider(
+      [...files].map(([url, bytes]): [string, Uint8Array] => [
+        url.slice("https://moon.test/".length),
+        bytes,
+      ]),
+    );
+    const seen: string[] = [];
+    // A tileset whose band names an encoded climb: refused before the read.
+    const root = JSON.parse(
+      new TextDecoder().decode(await memory.read("tileset.json")),
+    );
+    const band = root.root.children.find((c: { content?: { uri?: string } }) =>
+      c.content?.uri?.includes("band"),
+    );
+    band.content.uri = "..%5C..%5Csecret/tileset.json";
+    memory.set("tileset.json", JSON.stringify(root));
+    const host = checkedDataProvider({
+      read: async (name, options) => {
+        seen.push(name);
+        return memory.read(name, options);
+      },
+    });
+    await expect(
+      readMoonMap(
+        "tileset.json",
+        { read: host.read, decode: stubSource(files).decode },
+        0,
+      ),
+    ).rejects.toThrow(/isn't a data resource's/);
+    expect(seen).toEqual(["tileset.json"]);
+    expect(
+      seen.every((name) => dataResourceNameProblem(name) === undefined),
+    ).toBe(true);
+  });
+});

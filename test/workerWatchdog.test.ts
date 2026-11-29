@@ -3,7 +3,7 @@
 // slot takes a fresh worker; one that answers is left alone, however long
 // its job runs.
 import { Worker as NodeWorker } from "node:worker_threads";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Jobs, type JobMessage } from "../packages/core/src/io/Jobs.ts";
 import { WorkerPool } from "../packages/core/src/io/WorkerPool.ts";
 import {
@@ -252,6 +252,31 @@ describe("WorkerPool's watchdog", () => {
       { index: 0, type: "decoder:load" },
       { index: 0, type: "y" },
     ]);
+  });
+
+  it("watches a job that carries a data provider, as it watches every post (CS-808)", async () => {
+    const time = manualTime();
+    const workers = fakeWorkers(() => false);
+    pool = new WorkerPool(1, workers.start, {
+      hangMs: 5000,
+      pingMs: 1000,
+      now: time.now,
+      every: time.every,
+    });
+    const stuck = settled(
+      pool.submit({
+        type: "skyPackFetch",
+        payload: { manifest: "manifest.json", dataProvider: { read: vi.fn() } },
+      }).promise,
+    );
+    // Posted without its provider (it stays on the page), and watched.
+    expect(workers.sent.map((m) => m.type)).toEqual(["skyPackFetch"]);
+    expect(time.running).toBe(true);
+    time.advance(1000);
+    time.run(4000, 1000);
+    time.advance(1000);
+    expect(workers.terminated).toEqual([0]);
+    expect(await stuck).toEqual({ error: new WorkerHangError(5000).message });
   });
 
   it("doesn't start its timer again while the pool is destroyed", () => {

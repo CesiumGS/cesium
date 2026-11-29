@@ -21,9 +21,11 @@
 // last of them. A failed manifest is not kept either.
 import type {
   FrameDataLoadOptions,
+  FrameDataSource,
   FrameManifest,
 } from "./ephemeris/frameRoles.ts";
 import type { LoadProgress } from "@cesium/core";
+import { dataSourceKey } from "@cesium/core/internal";
 
 interface SharedLoad {
   readonly promise: Promise<unknown>;
@@ -51,7 +53,7 @@ const manifests = new Map<string, StoreManifest>();
 /** The store's manifest for a new provider load, and its release. */
 function useManifest(
   store: string,
-  base: string,
+  base: FrameDataSource,
 ): { promise: Promise<FrameManifest>; release(): void } {
   let manifest = manifests.get(store);
   if (!manifest) {
@@ -92,8 +94,14 @@ function useManifest(
   };
 }
 
-/** The store's URL made absolute where a page gives a base, so "./x/" and "/x/" meet. */
-function storeUrl(base: string): string {
+/**
+ * The store's key: its URL made absolute where a page gives a base, so
+ * "./x/" and "/x/" meet; a provider by its identity.
+ */
+function storeUrl(base: FrameDataSource): string {
+  if (typeof base !== "string") {
+    return dataSourceKey(base);
+  }
   let url = base;
   try {
     const page = (globalThis as { location?: { href?: string } }).location
@@ -105,7 +113,7 @@ function storeUrl(base: string): string {
   return url.endsWith("/") ? url : `${url}/`;
 }
 
-function storeKey(provider: string, base: string): string {
+function storeKey(provider: string, base: FrameDataSource): string {
   return `${provider} ${storeUrl(base)}`;
 }
 
@@ -119,7 +127,7 @@ function storeKey(provider: string, base: string): string {
  */
 export function sharedProviderLoad<T>(
   provider: string,
-  base: string,
+  base: FrameDataSource,
   signal: AbortSignal,
   onProgress: LoadProgress | undefined,
   load: (

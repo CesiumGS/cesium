@@ -10,6 +10,7 @@ import {
   loadFrameRolesWith,
   stalenessWarnings,
   type FrameDataLoadOptions,
+  type FrameDataSource,
   type FrameManifest,
   type FrameDataWarning,
 } from "../ephemeris/frameRoles.ts";
@@ -47,17 +48,17 @@ export function earthOrientationFrom(
 }
 
 /**
- * Load the EOP table and the leap-second table from the store at `baseUrl`
+ * Load the EOP table and the leap-second table from the store `source`
  * (roles `eop` and `leapSeconds`, nothing else), and build ITRF's edge.
  */
 export async function loadEarthOrientation(
-  baseUrl: string,
+  source: FrameDataSource,
   options: FrameDataLoadOptions,
   manifest?: Promise<FrameManifest>,
 ): Promise<EarthOrientation> {
   const { eop, leapSeconds } = await (manifest
     ? loadFrameRolesWith(manifest, ["eop", "leapSeconds"], options)
-    : loadFrameRoles(baseUrl, ["eop", "leapSeconds"], options));
+    : loadFrameRoles(source, ["eop", "leapSeconds"], options));
   const data = {
     leapSeconds: leapSecondsFrom(leapSeconds),
     eop: EarthOrientationParameters.fromCelestrakCsv(

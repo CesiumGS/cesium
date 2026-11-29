@@ -8,6 +8,7 @@ import {
   loadFrameRoles,
   stalenessWarnings,
   type FrameDataLoadOptions,
+  type FrameDataSource,
   type FrameDataWarning,
 } from "./frameRoles.ts";
 
@@ -18,6 +19,7 @@ export {
   stalenessWarnings,
   type FrameDataLoadOptions,
   type FrameDataRole,
+  type FrameDataSource,
   type FrameDataWarning,
 } from "./frameRoles.ts";
 
@@ -40,7 +42,9 @@ export interface FrameData {
 
 /**
  * Load the Earth orientation parameters, ephemeris and leap-second table that
- * `npm run setup` wrote: every role, through `loadFrameRoles`. Rejects with a
+ * `npm run setup` wrote: every role, through `loadFrameRoles`, from `source`
+ * (the store's URL, default `"/frames-data/"`, or a `DataResourceProvider`
+ * that serves its files, such as a `FileDataProvider` in Node). Rejects with a
  * message saying to run setup when the store is missing or incomplete. The
  * leap-second table is the store's only when it expires after the built-in one.
  *
@@ -50,10 +54,10 @@ export interface FrameData {
  *
  * `options` is a `FrameDataLoadOptions`; a bare `LoadProgress` function still
  * works. `onProgress` is called as each role file arrives, by its file name,
- * with the bytes received and the response's `Content-Length` (R9).
+ * with the bytes received and the size, when known (R9).
  */
 export async function loadFrameData(
-  baseUrl = "/frames-data/",
+  source: FrameDataSource = "/frames-data/",
   options: FrameDataLoadOptions | LoadProgress = {},
 ): Promise<FrameData> {
   const {
@@ -62,7 +66,7 @@ export async function loadFrameData(
     eop,
     leapSeconds: leap,
   } = await loadFrameRoles(
-    baseUrl,
+    source,
     FRAME_DATA_ROLES,
     typeof options === "function" ? { onProgress: options } : options,
   );

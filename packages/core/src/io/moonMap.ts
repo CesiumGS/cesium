@@ -18,13 +18,21 @@
  * The band's tiles are laid side by side, a level of the tree at once; the
  * caps' are resampled into the map's polar rows through their frame. This
  * module is the reading and composing alone, with its I/O behind
- * `MoonMapSource`: it runs in the Moon map's worker (moonMapWorker.ts,
- * started by `loadIonMoonMap` in moonMapLoad.ts) and in Node's tests.
+ * `MoonMapSource`, a data-resource provider (CS-808): it runs in the Moon
+ * map's worker (moonMapWorker.ts, started by `loadIonMoonMap` or
+ * `loadMoonMap` in moonMapLoad.ts) and in Node's tests.
  */
 
+import {
+  dataResourceNameProblem,
+  type DataResourceProvider,
+} from "./dataResources.ts";
 import { unwrapB3dm } from "./features.ts";
 import { splitGlb } from "./glb.ts";
 import { resolveUri } from "./resolveUri.ts";
+
+/** The Moon map worker's data-bridge scope, for its one request. */
+export const MOON_MAP_SCOPE = 0;
 
 /** Cesium Moon Terrain's ion asset. */
 export const CESIUM_MOON_TERRAIN = 2684829;
@@ -57,17 +65,52 @@ export interface MoonCap {
 }
 
 /**
- * Where the map's tiles come from (`loadIonMoonMap`'s worker: ion, with its
- * token).
+ * Where the map's tiles come from: a provider of the asset's files, by the
+ * names its tilesets give them (resolved against the tileset that names
+ * them: URLs for ion's, with its token, in `loadIonMoonMap`'s worker;
+ * relative names for a host's provider, `loadMoonMap`), and a decoder for
+ * the tiles' images.
  */
-export interface MoonMapSource {
-  /** A resource of the asset; rejects on an error response. */
-  fetch(url: string): Promise<{
-    json(): Promise<unknown>;
-    arrayBuffer(): Promise<ArrayBuffer>;
-  }>;
+export interface MoonMapSource extends DataResourceProvider {
   /** A tile's image, decoded. */
   decode(bytes: Uint8Array, mimeType: string): Promise<Raster>;
+}
+
+/** A resource's bytes, read as JSON. */
+async function readJson(source: MoonMapSource, name: string): Promise<Json> {
+  return JSON.parse(new TextDecoder().decode(await source.read(name)));
+}
+
+const PROVIDER_ROOT = "https://provider.invalid/";
+
+/**
+ * `uri` resolved against `base`, the name of the tileset that names it: as
+ * a URL when `base` is one, else as a relative path within the provider. A
+ * URI that names a server is refused, and so is one whose decoded name
+ * isn't a data resource's (an encoded "/" or "\\" that would climb out:
+ * `a%2F..%2Fx`): the name is checked after it is decoded.
+ */
+export function resolveMoonName(uri: string, base: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(base)) {
+    return resolveUri(uri, base);
+  }
+  const resolved = new URL(uri, `${PROVIDER_ROOT}${base}`);
+  if (`${resolved.origin}/` !== PROVIDER_ROOT) {
+    throw new Error(`Moon map: ${base} names a resource outside its provider`);
+  }
+  let name: string;
+  try {
+    name = decodeURIComponent(resolved.pathname.slice(1));
+  } catch {
+    throw new Error(`Moon map: ${base} names a resource that can't be decoded`);
+  }
+  const problem = dataResourceNameProblem(name);
+  if (problem !== undefined) {
+    throw new Error(
+      `Moon map: ${base} names a resource that isn't a data resource's (${problem})`,
+    );
+  }
+  return name;
 }
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -105,7 +148,7 @@ export async function readMoonMap(
   source: MoonMapSource,
   level: number,
 ): Promise<{ map: Raster; warnings: string[] }> {
-  const root = (await (await source.fetch(url)).json()) as Json;
+  const root = await readJson(source, url);
   const children = root.root.children as Json[];
   // The band's tileset is the child centered on the Moon's; the caps' sit
   // over the poles.
@@ -130,7 +173,7 @@ export async function readMoonMap(
         throw new Error(`no tileset over the ${pole} pole`);
       }
       const { tileset, patches } = await readTileset(
-        resolveUri(cap.content.uri, url),
+        resolveMoonName(cap.content.uri, url),
         capLevel,
         source,
       );
@@ -148,7 +191,7 @@ export async function readMoonMap(
   };
   // The caps load alongside the band's tiles.
   const [{ patches }, ...caps] = await Promise.all([
-    readTileset(resolveUri(band.content.uri, url), level, source),
+    readTileset(resolveMoonName(band.content.uri, url), level, source),
     readCap("north"),
     readCap("south"),
   ]);
@@ -183,12 +226,12 @@ async function readTileset(
   level: number,
   source: MoonMapSource,
 ): Promise<{ tileset: Json; patches: MoonPatch[] }> {
-  const tileset = (await (await source.fetch(url)).json()) as Json;
+  const tileset = await readJson(source, url);
   const uris: string[] = [];
   const walk = (tile: Json, depth: number) => {
     if (depth === level) {
       if (tile.content?.uri) {
-        uris.push(resolveUri(tile.content.uri, url));
+        uris.push(resolveMoonName(tile.content.uri, url));
       }
       return;
     }
@@ -204,9 +247,7 @@ async function readTileset(
   }
   const patches = await Promise.all(
     uris.map(async (uri) => {
-      const tile = readTile(
-        new Uint8Array(await (await source.fetch(uri)).arrayBuffer()),
-      );
+      const tile = readTile(await source.read(uri));
       return {
         ...tile,
         image: await source.decode(tile.image, tile.mimeType),

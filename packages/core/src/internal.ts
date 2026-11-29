@@ -24,6 +24,15 @@ export type {
 } from "./camera/route.ts";
 export { sha256Hex } from "./io/sha256.ts";
 export {
+  checkedDataProvider,
+  dataErrorReason,
+  dataProviderOf,
+  errorNameOf,
+  errorStatusOf,
+  dataSourceKey,
+  ownedBytes,
+} from "./io/dataResources.ts";
+export {
   C,
   EARTH_ROTATION_RATE,
   GM_EARTH,

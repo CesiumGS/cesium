@@ -92,6 +92,7 @@ export {
   type GridSourceOptions,
   type LoadGridsOptions,
   type LoadProjOptions,
+  type ProjDataOptions,
   type ProjApi,
 } from "./engineering/proj.ts";
 // The types ProjApi's methods name (proj.js's C API, handles and records).

@@ -79,6 +79,10 @@ const INTERNAL_NAMES: Readonly<Record<string, readonly string[]>> = {
     ...["TransformGraph", "TransformNode", "Vec3", "ViewId", "affine"],
     ...["congruence", "copy", "curvilinear", "curvilinearForward"],
     ...["curvilinearInverse", "curvilinearScaleOf", "curvilinearValuesOf"],
+    // The data-resource seam's helpers for frames and crs (CS-808).
+    ...["checkedDataProvider", "dataErrorReason", "dataProviderOf"],
+    ...["dataSourceKey", "errorNameOf", "errorStatusOf"],
+    ...["ownedBytes"],
     ...["eastNorthUpToFixedFrame", "identity", "invertAffine"],
     ...["isOnPolarAxis", "mat4", "multiply", "obbDistanceSquaredTo"],
     ...["projectToPixel", "rigidMatrixError"],

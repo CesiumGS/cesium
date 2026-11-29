@@ -27,6 +27,12 @@ import { ViewLink, type ViewLinkOptions } from "./ViewLink.ts";
 import type { AerosolType } from "../atmosphere/model.ts";
 import { EARTH, MOON, type Body } from "./Body.ts";
 import type { LoadedSkyPack, SkyPackManifest } from "../atmosphere/skyPack.ts";
+import {
+  HttpDataProvider,
+  checkedDataProvider,
+  isDataResourceProvider,
+  type DataResourceProvider,
+} from "../io/dataResources.ts";
 import type { StarField } from "../atmosphere/stars.ts";
 import { Camera } from "./Camera.ts";
 import { World } from "./World.ts";
@@ -168,6 +174,14 @@ export interface EngineOptions {
   jobBudgetMs?: number;
   /** Replace built-in shaders with complete WGSL modules (e.g. from Slang). */
   shaders?: ShaderOverrides;
+  /**
+   * Where this engine's workers read the decoders' WebAssembly
+   * (`draco_decoder.wasm`, `basis_transcoder.wasm`) by name, in place of the
+   * engine's own files (CS-808): for a host that serves them itself. Each is
+   * checked against its pin (`DECODER_WASM_SHA256`) whatever serves it.
+   * The engine's worker pool holds it; the engine never disposes it.
+   */
+  decoders?: DataResourceProvider;
   /**
    * The Earth air's visibility, km (default 60, a clear day; null: the
    * reference atmosphere's own, about 220 km).
@@ -900,7 +914,7 @@ export class Engine {
     opened: OpenedWebGpu | undefined,
     webgl2: Webgl2Tier | undefined,
     maxViews: number,
-    options: Pick<EngineOptions, "strict" | "warnings"> = {},
+    options: Pick<EngineOptions, "strict" | "warnings" | "decoders"> = {},
   ) {
     this.choice = choice;
     // The workers' requests take the origins' derived timers, and report
@@ -914,6 +928,9 @@ export class Engine {
       }
       this.wake();
     };
+    if (options.decoders) {
+      this.scene.workers.useDecoders(options.decoders);
+    }
     // A WebGL 2 engine has no render context to own its errors: it makes its own.
     this.errors_ = opened ? opened.ctx.errors : new EngineErrors();
     this.notices = new SupportNotices(
@@ -1124,16 +1141,19 @@ export class Engine {
 
   /**
    * The stars and background from a sky data pack (atmosphere/skyPack.ts),
-   * given its manifest's URL or its folder's (ending in a slash): read and
-   * checked in a worker, then uploaded a slice a tick while the stars
-   * drawn now stay. Resolves with the manifest, or with undefined if the
+   * given its manifest's URL or its folder's (ending in a slash), or a
+   * `DataResourceProvider` that serves the pack's `manifest.json` and its
+   * files (CS-808): read on the page (a URL through the engine's
+   * `FetchProvider`; its query isn't carried: a pack behind signed URLs
+   * comes through a provider), checked in a worker, then uploaded a slice
+   * a tick while the stars drawn now stay. Resolves with the manifest, or with undefined if the
    * pack was refused or replaced: it warns once, naming the file and the
    * field, and what is drawn stays. A pack that isn't marked distributable
    * loads here with one warning; builds refuse it. Null goes back to what
    * `setStarMap` last set.
    */
   async setSkyPack(
-    url: string | URL | null,
+    url: string | URL | DataResourceProvider | null,
   ): Promise<SkyPackManifest | undefined> {
     if (!this.webgpu_) {
       this.noSky("setSkyPack");
@@ -1147,12 +1167,35 @@ export class Engine {
       return undefined;
     }
     const token = ++this.packToken;
-    const href = new URL(url, location.href).href;
     const load = (this.packLoad = new AbortController());
     try {
+      let provider: DataResourceProvider;
+      let manifest = "manifest.json";
+      if (isDataResourceProvider(url)) {
+        // Behind the seam's name check, whoever wrote it.
+        provider = checkedDataProvider(url);
+      } else {
+        // The manifest's folder, read as kind "asset", as before CS-808.
+        const href = new URL(url, location.href);
+        if (href.search !== "" || href.hash !== "") {
+          this.warnSkyPack(
+            "its URL's query or fragment isn't carried to its files (a pack behind signed URLs comes through a provider)",
+          );
+        }
+        href.search = "";
+        href.hash = "";
+        const path = href.href;
+        const folder = path.slice(0, path.lastIndexOf("/") + 1);
+        if (!path.endsWith("/")) {
+          manifest = decodeURIComponent(path.slice(folder.length));
+        }
+        provider = checkedDataProvider(
+          new HttpDataProvider(folder, { kind: "asset" }),
+        );
+      }
       const loaded = await this.scene.backgroundLoad<LoadedSkyPack>(
         "skyPack",
-        { url: href },
+        { manifest, dataProvider: provider },
         load.signal,
       );
       if (token !== this.packToken) {

@@ -15,7 +15,17 @@
  * the star map's (+x, −x, +y, −y, +z, −z, rows down the image), linear
  * sRGB, cd/m².
  */
-import { FetchError, httpError } from "../io/fetchFailure.ts";
+import { FetchError } from "../io/fetchFailure.ts";
+// Types only: Node's scripts import this module with type stripping
+// (scripts/dataFormats.mjs), which the provider module's classes don't pass.
+import type {
+  DataResourceError,
+  DataResourceProvider,
+} from "../io/dataResources.ts";
+
+/** Whether `error` is a provider's `DataResourceError` (by name: see above). */
+const isDataResourceError = (error: unknown): error is DataResourceError =>
+  error instanceof Error && error.name === "DataResourceError";
 import { STAR_FLOATS, type StarField } from "./stars.ts";
 
 /**
@@ -127,6 +137,13 @@ export interface SkyPackManifest {
 }
 
 const MANIFEST = "manifest.json";
+
+/**
+ * How errors name a pack's two files: by their part, never by the names
+ * the manifest gives, which are the pack's text.
+ */
+const POINTS_FILE = "points file";
+const BACKGROUND_FILE = "background file";
 
 function record(value: unknown, file: string, field: string) {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -278,10 +295,11 @@ export function parseManifest(
     calibration = {};
     for (const [k, v] of Object.entries(c)) {
       if (typeof v !== "number" || !Number.isFinite(v)) {
+        // The key is the manifest's text: not repeated.
         throw new SkyPackError(
           MANIFEST,
-          `calibration.${k}`,
-          "expected a number",
+          "calibration",
+          "expected every value to be a number",
         );
       }
       calibration[k] = v;
@@ -333,7 +351,7 @@ export function readPoints(
   bytes: ArrayBuffer,
   manifest: SkyPackManifest,
 ): Float32Array {
-  const file = manifest.points.file;
+  const file = POINTS_FILE;
   if (bytes.byteLength < HEADER_BYTES) {
     throw new SkyPackError(
       file,
@@ -415,7 +433,7 @@ export function readBackground(
   bytes: ArrayBuffer,
   manifest: SkyPackManifest,
 ): Float32Array[][] {
-  const file = manifest.background.file;
+  const file = BACKGROUND_FILE;
   const { size, levels } = manifest.background;
   if (bytes.byteLength < HEADER_BYTES) {
     throw new SkyPackError(
@@ -486,55 +504,95 @@ export const MAX_PACK_PEAK_BYTES = 2 * 2 ** 30;
 export const MAX_MANIFEST_BYTES = 1 << 20;
 
 /**
- * Reads a body as a stream into a buffer of the expected length (`exact`:
- * the body must fill it) or up to a limit. A mismatched Content-Length is
- * refused before any byte is read, and a body that passes the length is
- * canceled at once, so a response never grows past what the manifest says.
+ * Reads `file` from `provider` into a buffer of the expected length
+ * (`exact`: the file must fill it) or up to a limit. A stated size that
+ * doesn't match is refused before any byte is read, and a read that passes
+ * the length is stopped at once, so a file never grows past what the
+ * manifest says. A provider's failure is a `SkyPackError` naming the file
+ * by `label`.
  */
 async function readLimited(
-  response: Response,
-  expected: number,
+  provider: DataResourceProvider,
   file: string,
+  expected: number,
   exact: boolean,
+  signal: AbortSignal | undefined,
+  /** How errors name the file (default `file`). */
+  label: string = file,
 ): Promise<ArrayBuffer> {
-  const declared = response.headers.get("content-length");
-  if (declared !== null) {
-    const n = Number(declared);
-    if (exact ? n !== expected : n > expected) {
-      throw new SkyPackError(
-        file,
-        "length",
-        `Content-Length ${declared}, expected ${exact ? "" : "at most "}${expected}`,
-      );
+  let bytes: Uint8Array;
+  try {
+    bytes = await provider.read(file, {
+      signal,
+      maxBytes: expected,
+      onProgress: (received, total) => {
+        if (
+          received === 0 &&
+          total !== undefined &&
+          (exact ? total !== expected : total > expected)
+        ) {
+          throw new SkyPackError(
+            label,
+            "length",
+            `a stated size of ${total}, expected ${exact ? "" : "at most "}${expected}`,
+          );
+        }
+        if (received > expected) {
+          throw new SkyPackError(
+            label,
+            "length",
+            `the body is longer than the expected ${expected} bytes`,
+          );
+        }
+      },
+    });
+  } catch (error) {
+    if (error instanceof SkyPackError || signal?.aborted) {
+      throw error;
     }
-  }
-  const out = new Uint8Array(expected);
-  let total = 0;
-  const reader = response.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+    // A request's failure keeps its kind (CS-145): a FetchError (a timeout,
+    // a network failure) as it is, a status as an "http" failure. The text
+    // is the engine's: a provider's own message may name a URL or a key.
+    if (error instanceof FetchError) {
+      throw new SkyPackError(label, "fetch", "the request failed", {
+        cause: error,
+      });
     }
-    if (total + value.length > expected) {
-      await reader.cancel();
-      throw new SkyPackError(
-        file,
-        "length",
-        `the body is longer than the expected ${expected} bytes`,
-      );
+    // A whole status only: a provider may set any value there.
+    if (
+      isDataResourceError(error) &&
+      Number.isInteger(error.status) &&
+      error.status! >= 100 &&
+      error.status! <= 599
+    ) {
+      const detail = `status ${error.status}`;
+      throw new SkyPackError(label, "fetch", detail, {
+        cause: new FetchError({ kind: "http", status: error.status }, detail),
+      });
     }
-    out.set(value, total);
-    total += value.length;
-  }
-  if (exact && total !== expected) {
     throw new SkyPackError(
-      file,
-      "length",
-      `${total} bytes, expected ${expected}`,
+      label,
+      "fetch",
+      isDataResourceError(error) ? "refused" : "the request failed",
     );
   }
-  return total === expected ? out.buffer : out.buffer.slice(0, total);
+  if (bytes.byteLength > expected) {
+    throw new SkyPackError(
+      label,
+      "length",
+      `the body is longer than the expected ${expected} bytes`,
+    );
+  }
+  if (exact && bytes.byteLength !== expected) {
+    throw new SkyPackError(
+      label,
+      "length",
+      `${bytes.byteLength} bytes, expected ${expected}`,
+    );
+  }
+  return bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? (bytes.buffer as ArrayBuffer)
+    : (bytes.slice().buffer as ArrayBuffer);
 }
 
 /** What `loadSkyPack` gives: the manifest, its notes and the field. */
@@ -559,67 +617,35 @@ export interface FetchedSkyPack {
 }
 
 /**
- * Reads a pack from its manifest's URL (or its folder's, ending in a slash).
- * A failed fetch or a bad file throws a `SkyPackError` naming the file.
+ * Reads a pack from `provider` (CS-808): its manifest, `manifest` (default
+ * `manifest.json`), and the files it lists beside it (`fetchSkyPack`), then
+ * reads them into a star field (`decodeSkyPack`).
  */
 export async function loadSkyPack(
-  url: string,
-  fetcher: typeof fetch = fetch,
+  provider: DataResourceProvider,
   signal?: AbortSignal,
+  manifest: string = MANIFEST,
 ): Promise<LoadedSkyPack> {
-  return decodeSkyPack(await fetchSkyPack(url, fetcher, signal));
+  return decodeSkyPack(await fetchSkyPack(provider, signal, manifest));
 }
 
 /**
- * Fetches a pack's manifest, checks it, and fetches its two files at their
- * expected sizes. A failed fetch, a bad manifest or a file of the wrong
- * length throws a `SkyPackError` naming the file.
+ * Reads a pack's manifest from `provider`, checks it, and reads its two
+ * files beside it at their expected sizes, whatever serves them. A failed
+ * read, a bad manifest or a file of the wrong length throws a
+ * `SkyPackError` naming the file (the manifest's own, or "points file" and
+ * "background file": never a name the manifest gives).
  */
 export async function fetchSkyPack(
-  url: string,
-  fetcher: typeof fetch = fetch,
+  provider: DataResourceProvider,
   signal?: AbortSignal,
+  manifest_: string = MANIFEST,
 ): Promise<FetchedSkyPack> {
-  const manifestUrl = url.endsWith("/") ? `${url}${MANIFEST}` : url;
-  const get = async (
-    target: string,
-    file: string,
-    abort: AbortSignal | undefined = signal,
-  ): Promise<Response> => {
-    let response: Response;
-    try {
-      response = await fetcher(target, abort ? { signal: abort } : undefined);
-    } catch (error) {
-      if (abort?.aborted) {
-        throw error;
-      }
-      // The fetch layer's failure (no URL in it) keeps its kind; another
-      // fetcher's error isn't kept, since its message may name the URL.
-      // For CS-147: so a foreign fetcher's network error reaches the job's
-      // reply as "decode" (permanent), not "network".
-      throw new SkyPackError(
-        file,
-        "fetch",
-        "the request failed",
-        error instanceof FetchError ? { cause: error } : undefined,
-      );
-    }
-    if (!response.ok) {
-      throw new SkyPackError(file, "fetch", `status ${response.status}`, {
-        cause: httpError(response, `status ${response.status}`),
-      });
-    }
-    return response;
-  };
+  const folder = manifest_.slice(0, manifest_.lastIndexOf("/") + 1);
   let json: unknown;
   try {
     const text = new TextDecoder().decode(
-      await readLimited(
-        await get(manifestUrl, MANIFEST),
-        MAX_MANIFEST_BYTES,
-        MANIFEST,
-        false,
-      ),
+      await readLimited(provider, manifest_, MAX_MANIFEST_BYTES, false, signal),
     );
     json = JSON.parse(text);
   } catch (error) {
@@ -635,7 +661,7 @@ export async function fetchSkyPack(
   }
   const notes: string[] = [];
   const manifest = parseManifest(json, notes);
-  const beside = (file: string) => new URL(file, manifestUrl).href;
+  const beside = (file: string) => `${folder}${file}`;
   const pointsExpected = HEADER_BYTES + manifest.points.count * STAR_FLOATS * 4;
   const backgroundExpected = backgroundBytes(
     manifest.background.size,
@@ -652,16 +678,22 @@ export async function fetchSkyPack(
   // One failed read cancels the other.
   const both = new AbortController();
   signal?.addEventListener("abort", () => both.abort(), { once: true });
-  const read = (file: string, expected: number) =>
-    get(beside(file), file, both.signal)
-      .then((r) => readLimited(r, expected, file, true))
-      .catch((error) => {
-        both.abort();
-        throw error;
-      });
+  // Each read is named by its part, never by the name the manifest gives.
+  const read = (file: string, label: string, expected: number) =>
+    readLimited(
+      provider,
+      beside(file),
+      expected,
+      true,
+      both.signal,
+      label,
+    ).catch((error) => {
+      both.abort();
+      throw error;
+    });
   const [points, background] = await Promise.all([
-    read(manifest.points.file, pointsExpected),
-    read(manifest.background.file, backgroundExpected),
+    read(manifest.points.file, POINTS_FILE, pointsExpected),
+    read(manifest.background.file, BACKGROUND_FILE, backgroundExpected),
   ]);
   return { manifest, notes, points, background };
 }

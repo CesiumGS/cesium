@@ -489,6 +489,20 @@ export {
   type RequestKind,
   type RequestProxy,
 } from "./io/fetchProvider.ts";
+// The data-resource seam (CS-808): where reference data comes from.
+export {
+  DataResourceError,
+  FileDataProvider,
+  HttpDataProvider,
+  MemoryDataProvider,
+  dataResourceNameProblem,
+  isDataResourceProvider,
+  type DataBytes,
+  type DataReadOptions,
+  type DataResourceProvider,
+  type HttpDataProviderOptions,
+} from "./io/dataResources.ts";
+export { DECODER_WASM_SHA256, type DecoderWasmName } from "./io/decoderWasm.ts";
 export { resolveITwinIModel, type ITwinOptions } from "./io/itwin.ts";
 // The content-source seam (CS-847): experimental, named by the API review (CS-102).
 export {
@@ -619,7 +633,7 @@ export {
 } from "./gpu/Environment.ts";
 export { MOON_ALBEDO } from "./atmosphere/moonLight.ts";
 export { CESIUM_MOON_TERRAIN } from "./io/moonMap.ts";
-export { loadIonMoonMap, type MoonMap } from "./io/moonMapLoad.ts";
+export { loadIonMoonMap, loadMoonMap, type MoonMap } from "./io/moonMapLoad.ts";
 
 // The atmosphere's haze: kinds of aerosols (Engine.visibility, .aerosol).
 export { AEROSOLS, type AerosolType } from "./atmosphere/model.ts";

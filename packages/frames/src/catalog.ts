@@ -14,6 +14,7 @@ import {
   type LoadProgress,
   EARTH,
   MOON,
+  isDataResourceProvider,
   type Body,
 } from "@cesium/core";
 import type {
@@ -21,7 +22,7 @@ import type {
   FrameDataLoadOptions,
   FrameDataWarning,
 } from "./ephemeris/loadFrameData.ts";
-import type { FrameManifest } from "./ephemeris/frameRoles.ts";
+import type { FrameDataSource, FrameManifest } from "./ephemeris/frameRoles.ts";
 import { LeapSeconds, type Instant } from "@cesium/time";
 import {
   ANALYTIC_ACCURACY,
@@ -64,9 +65,10 @@ export type FrameUser = "application" | "sky" | "rig" | "measurement";
 export interface FrameCatalogOptions {
   /**
    * A frames store's URL (`npm run setup` fills it; the default
-   * `"/frames-data/"`), or frame data already loaded.
+   * `"/frames-data/"`), a `DataResourceProvider` that serves its files
+   * (CS-808), or frame data already loaded.
    */
-  data?: string | FrameData;
+  data?: FrameDataSource | FrameData;
   /**
    * Aborting cancels every load; the reference frames keep their stand-ins.
    * With a signal, a store's loads are shared with the other catalogs over
@@ -271,6 +273,15 @@ function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
+/** The frame data `source` is, when it is data already loaded, not a store. */
+function loadedData(
+  source: FrameDataSource | FrameData,
+): FrameData | undefined {
+  return typeof source === "string" || isDataResourceProvider(source)
+    ? undefined
+    : source;
+}
+
 class Catalog implements FrameCatalog {
   readonly names = NAMES;
   readonly events = new Emitter<{
@@ -280,7 +291,7 @@ class Catalog implements FrameCatalog {
   }>();
   private leap: LeapSeconds;
   private readonly warningList: FrameDataWarning[];
-  private readonly source: string | FrameData;
+  private readonly source: FrameDataSource | FrameData;
   private readonly signal: AbortSignal | undefined;
   private readonly onProgress: LoadProgress | undefined;
   private readonly standIns: Readonly<Record<StandInName, FrameEdge>>;
@@ -298,7 +309,7 @@ class Catalog implements FrameCatalog {
     this.source = options.data ?? "/frames-data/";
     this.signal = options.signal;
     this.onProgress = options.onProgress;
-    const given = typeof this.source === "object" ? this.source : undefined;
+    const given = loadedData(this.source);
     this.leap = given?.leapSeconds ?? LeapSeconds.builtIn();
     // A given FrameData's notices were already logged by its loader.
     this.warningList = given ? [...given.warnings] : [];
@@ -468,7 +479,7 @@ class Catalog implements FrameCatalog {
   }
 
   private buildFrames(): Frames {
-    const given = typeof this.source === "object" ? this.source : undefined;
+    const given = loadedData(this.source);
     const eo = this.earthOrientation!;
     const data: FrameData = given ?? {
       leapSeconds: eo.leapSeconds,
@@ -635,7 +646,9 @@ class Catalog implements FrameCatalog {
         }
       };
     }
-    const source = this.source;
+    const given = loadedData(this.source);
+    // A store (only read when nothing was given).
+    const store = this.source as FrameDataSource;
     // A store's loads are shared with the other catalogs over it that carry
     // a signal (sharedLoads.ts): a viewer made again at once refetches
     // nothing.
@@ -644,11 +657,11 @@ class Catalog implements FrameCatalog {
     // the shared loads, or once for this catalog without a signal (CS-706).
     const fromStore = <T>(
       load: (
-        base: string,
+        base: FrameDataSource,
         o: FrameDataLoadOptions,
         manifest: Promise<FrameManifest>,
       ) => Promise<T>,
-    ): ((base: string) => Promise<T>) =>
+    ): ((base: FrameDataSource) => Promise<T>) =>
       signal
         ? (base) =>
             sharedProviderLoad(
@@ -669,9 +682,9 @@ class Catalog implements FrameCatalog {
     if (provider === "earthOrientation") {
       const module = await import("./providers/earthOrientation.ts");
       const eo =
-        typeof source === "string"
-          ? await fromStore(module.loadEarthOrientation)(source)
-          : module.earthOrientationFrom(source);
+        given === undefined
+          ? await fromStore(module.loadEarthOrientation)(store)
+          : module.earthOrientationFrom(given);
       this.earthOrientation = eo;
       if (eo.leapSeconds !== this.leap) {
         // UTC at an instant may move, and the stand-ins read UTC.
@@ -689,9 +702,9 @@ class Catalog implements FrameCatalog {
     }
     const module = await import("./providers/ephemeris.ts");
     const ephemeris =
-      typeof source === "string"
-        ? await fromStore(module.loadEphemeris)(source)
-        : module.ephemerisFrom(source.ephemeris);
+      given === undefined
+        ? await fromStore(module.loadEphemeris)(store)
+        : module.ephemerisFrom(given.ephemeris);
     this.ephemeris = ephemeris;
     return ephemeris.edges;
   }

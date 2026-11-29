@@ -24,6 +24,11 @@ import {
   STAR_FLOATS,
   type StarField,
 } from "../packages/core/src/atmosphere/stars.ts";
+import {
+  HttpDataProvider,
+  MemoryDataProvider,
+} from "../packages/core/src/io/dataResources.ts";
+import { FetchProvider } from "../packages/core/src/io/fetchProvider.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
 import { fakeEngine } from "./fakeGpu.ts";
@@ -201,15 +206,15 @@ describe("readPoints and readBackground", () => {
 
   it("refuse a truncated point file, naming it", () => {
     const bytes = pointsFile(10).slice(0, 32 + 9 * 32 + 5);
-    expect(() => readPoints(bytes, manifest())).toThrow("points.bin, length");
+    expect(() => readPoints(bytes, manifest())).toThrow("points file, length");
   });
 
   it("refuse a count one off", () => {
     expect(() => readPoints(pointsFile(10, 11), manifest())).toThrow(
-      "points.bin, count",
+      "points file, count",
     );
     expect(() => readPoints(pointsFile(11), manifest())).toThrow(
-      "points.bin, count",
+      "points file, count",
     );
   });
 
@@ -222,11 +227,11 @@ describe("readPoints and readBackground", () => {
   it("refuse a bad magic", () => {
     expect(() =>
       readPoints(pointsFile(10, 10, "NOTAPACK"), manifest()),
-    ).toThrow("points.bin, magic");
+    ).toThrow("points file, magic");
     const bg = backgroundFile(4, 3);
     new Uint8Array(bg)[0] = 0;
     expect(() => readBackground(bg, manifest())).toThrow(
-      "background.bin, magic",
+      "background file, magic",
     );
   });
 
@@ -234,7 +239,7 @@ describe("readPoints and readBackground", () => {
     const bg = backgroundFile(4, 3);
     expect(() =>
       readBackground(bg.slice(0, bg.byteLength - 2), manifest()),
-    ).toThrow("background.bin, length");
+    ).toThrow("background file, length");
     new DataView(bg).setUint16(40, 0x7c00, true);
     expect(() => readBackground(bg, manifest())).toThrow("not finite");
   });
@@ -249,17 +254,20 @@ describe("readPoints and readBackground", () => {
 
 describe("loadSkyPack", () => {
   const bytes = (b: ArrayBuffer) => new Response(b);
+  /** An HTTP provider over `files`, by name, with no network (CS-808). */
   const fetcher = (
     files: Record<string, Response | (() => Response) | number>,
   ) =>
-    (async (input: RequestInfo | URL) => {
-      const name = String(input).split("/").pop()!;
-      const hit = files[name];
-      if (typeof hit === "number" || hit === undefined) {
-        return new Response("", { status: hit ?? 404 });
-      }
-      return typeof hit === "function" ? hit() : hit.clone();
-    }) as typeof fetch;
+    new HttpDataProvider("https://p.test/pack/", {
+      request: async (input) => {
+        const name = String(input).split("/").pop()!;
+        const hit = files[name];
+        if (typeof hit === "number" || hit === undefined) {
+          return new Response("", { status: hit ?? 404 });
+        }
+        return typeof hit === "function" ? hit() : hit.clone();
+      },
+    });
 
   it("reads a pack beside its manifest", async () => {
     const files = {
@@ -267,7 +275,7 @@ describe("loadSkyPack", () => {
       "points.bin": bytes(pointsFile(10)),
       "background.bin": bytes(backgroundFile(4, 3)),
     };
-    const loaded = await loadSkyPack("https://p.test/pack/", fetcher(files));
+    const loaded = await loadSkyPack(fetcher(files));
     expect(loaded.field.count).toBe(10);
     expect(loaded.field.backgroundLevels[0]).toHaveLength(3);
     expect(loaded.field.holdsFaintStars).toBe(false);
@@ -280,7 +288,7 @@ describe("loadSkyPack", () => {
       "points.bin": bytes(pointsFile(10)),
       "background.bin": bytes(backgroundFile(4, 3)),
     };
-    const fetched = await fetchSkyPack("https://p.test/pack/", fetcher(files));
+    const fetched = await fetchSkyPack(fetcher(files));
     expect(fetched.points.byteLength).toBe(pointsFile(10).byteLength);
     expect(fetched.background.byteLength).toBe(backgroundFile(4, 3).byteLength);
     const loaded = decodeSkyPack(fetched);
@@ -289,19 +297,13 @@ describe("loadSkyPack", () => {
     expect(loaded.manifest).toBe(fetched.manifest);
     // A short file is refused in the fetch half, naming it.
     await expect(
-      fetchSkyPack(
-        "https://p.test/pack/",
-        fetcher({ ...files, "points.bin": bytes(pointsFile(9)) }),
-      ),
-    ).rejects.toThrow(/points\.bin/);
+      fetchSkyPack(fetcher({ ...files, "points.bin": bytes(pointsFile(9)) })),
+    ).rejects.toThrow(/points file/);
   });
 
   it("says a manifest that isn't JSON, or is format 1, is out of date", async () => {
     const asked = (body: string) =>
-      loadSkyPack(
-        "https://p.test/pack/",
-        fetcher({ "manifest.json": new Response(body) }),
-      );
+      loadSkyPack(fetcher({ "manifest.json": new Response(body) }));
     await expect(asked("not json {")).rejects.toThrow(
       /^sky pack: out of date, run `npm run sky -- build` \(manifest\.json is not valid JSON\)/,
     );
@@ -321,14 +323,13 @@ describe("loadSkyPack", () => {
     });
     await expect(
       loadSkyPack(
-        "https://p.test/pack/",
         fetcher({
           "manifest.json": manifestResponse(),
           "points.bin": declared,
           "background.bin": bytes(ok),
         }),
       ),
-    ).rejects.toThrow("points.bin, length: Content-Length");
+    ).rejects.toThrow("points file, length: a stated size of 999999999");
     // No declared length: the stream is canceled past the expected size.
     let canceled = false;
     const chunk = new Uint8Array(1000);
@@ -340,7 +341,6 @@ describe("loadSkyPack", () => {
     });
     await expect(
       loadSkyPack(
-        "https://p.test/pack/",
         fetcher({
           "manifest.json": manifestResponse(),
           "points.bin": () => new Response(stream),
@@ -363,27 +363,71 @@ describe("loadSkyPack", () => {
         holdsFaintStars: false,
       },
     });
-    const f = (async (input: RequestInfo | URL) => {
-      requested.push(String(input).split("/").pop()!);
-      return new Response(JSON.stringify(big));
-    }) as typeof fetch;
-    await expect(loadSkyPack("https://p.test/pack/", f)).rejects.toThrow(
-      "over the",
-    );
+    const f = new HttpDataProvider("https://p.test/pack/", {
+      request: async (input) => {
+        requested.push(String(input).split("/").pop()!);
+        return new Response(JSON.stringify(big));
+      },
+    });
+    await expect(loadSkyPack(f)).rejects.toThrow("over the");
     expect(requested).toEqual(["manifest.json"]);
+  });
+
+  it("reads a pack from an in-memory provider, beside a manifest in a folder (CS-808)", async () => {
+    const provider = new MemoryDataProvider({
+      "packs/a/manifest.json": JSON.stringify(manifestJson()),
+      "packs/a/points.bin": pointsFile(10),
+      "packs/a/background.bin": backgroundFile(4, 3),
+    });
+    const loaded = await loadSkyPack(
+      provider,
+      undefined,
+      "packs/a/manifest.json",
+    );
+    expect(loaded.field.count).toBe(10);
+    // A provider's file one byte short is refused by the pack's own sizes.
+    provider.set("packs/a/points.bin", pointsFile(10).slice(0, -1));
+    await expect(
+      loadSkyPack(provider, undefined, "packs/a/manifest.json"),
+    ).rejects.toThrow("points file, length");
+  });
+
+  it("never puts a name the manifest gives into a message (CS-808)", async () => {
+    const odd = manifestJson({
+      points: { file: "points-SECRET.bin", count: 10, floatsPerStar: 8 },
+    });
+    const files = {
+      "manifest.json": new Response(JSON.stringify(odd)),
+      "background.bin": bytes(backgroundFile(4, 3)),
+    };
+    const error = (await loadSkyPack(fetcher(files)).catch(
+      (e: unknown) => e,
+    )) as SkyPackError;
+    expect(error.message).toMatch(/^sky pack points file, fetch: status 404/);
+    expect(error.message).not.toContain("SECRET");
+    expect(error.file).toBe("points file");
+    // A short file read from memory: named by its part too.
+    const memory = new MemoryDataProvider({
+      "manifest.json": JSON.stringify(odd),
+      "points-SECRET.bin": pointsFile(10).slice(0, -4),
+      "background.bin": backgroundFile(4, 3),
+    });
+    const short = (await loadSkyPack(memory).catch((e: unknown) => e)) as Error;
+    expect(short.message).toMatch(/^sky pack points file, length/);
+    expect(short.message).not.toContain("SECRET");
   });
 
   it("names the file of a 404", async () => {
     await expect(
-      loadSkyPack("https://p.test/pack/manifest.json", fetcher({})),
+      loadSkyPack(fetcher({}), undefined, "manifest.json"),
     ).rejects.toThrow("manifest.json, fetch: status 404");
     const files = {
       "manifest.json": new Response(JSON.stringify(manifestJson())),
       "background.bin": bytes(backgroundFile(4, 3)),
     };
-    await expect(
-      loadSkyPack("https://p.test/pack/", fetcher(files)),
-    ).rejects.toThrow("points.bin, fetch");
+    await expect(loadSkyPack(fetcher(files))).rejects.toThrow(
+      "points file, fetch",
+    );
   });
 });
 
@@ -572,6 +616,75 @@ describe("Engine.setSkyPack", () => {
       "e.png",
       "f.png",
     ]);
+  });
+
+  it("hands the worker a provider: the manifest's folder for a URL, a host's as is (CS-808)", async () => {
+    request.mockReturnValue(new Promise(() => {}));
+    void engine.setSkyPack("https://p.test/pack/sky%20v2.json?sig=1");
+    const [type, payload] = request.mock.calls[0]!;
+    expect(type).toBe("skyPack");
+    expect(payload.manifest).toBe("sky v2.json");
+    // It reads the manifest's folder, as kind "asset", through the
+    // FetchProvider.
+    const asked: string[] = [];
+    const previous = FetchProvider.default;
+    FetchProvider.default = new FetchProvider({
+      onRequest: (r) => {
+        asked.push(`${r.kind} ${r.url}`);
+      },
+      transport: async () => new Response("ok"),
+    });
+    try {
+      await payload.dataProvider.read("points.bin");
+    } finally {
+      FetchProvider.default = previous;
+    }
+    expect(asked).toEqual(["asset https://p.test/pack/points.bin"]);
+    const host = new MemoryDataProvider({ "manifest.json": "host" });
+    void engine.setSkyPack(host);
+    const [, hosted] = request.mock.calls[1]!;
+    expect(hosted.manifest).toBe("manifest.json");
+    expect(
+      new TextDecoder().decode(await hosted.dataProvider.read("manifest.json")),
+    ).toBe("host");
+  });
+
+  it("warns once that a URL's query isn't carried, and none without one", async () => {
+    request.mockReturnValue(new Promise(() => {}));
+    void engine.setSkyPack("https://p.test/pack/");
+    void engine.setSkyPack("https://p.test/pack/a%20b.json");
+    expect(warn).not.toHaveBeenCalled();
+    expect(request.mock.calls[1]![1].manifest).toBe("a b.json");
+    void engine.setSkyPack("https://p.test/pack/?sig=1");
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]![0])).toMatch(/query or fragment/);
+    expect(String(warn.mock.calls[0]![0])).not.toContain("sig=1");
+  });
+
+  it("puts a host's provider behind the name check, and warns for a bad encoded name", async () => {
+    request.mockReturnValue(new Promise(() => {}));
+    const seen: string[] = [];
+    const host = {
+      read: async (name: string) => {
+        seen.push(name);
+        return new Uint8Array();
+      },
+    };
+    void engine.setSkyPack(host);
+    const provider = request.mock.calls[0]![1].dataProvider;
+    expect(provider).not.toBe(host);
+    await expect(provider.read("../x")).rejects.toThrow(
+      /isn't a data resource's name|not a data resource's name/,
+    );
+    await provider.read("pack/manifest.json");
+    expect(seen).toEqual(["pack/manifest.json"]);
+    // A manifest name that can't be decoded is a warning, not a throw.
+    request.mockClear();
+    await expect(
+      engine.setSkyPack("https://p.test/pack/%E0%A4%A.json"),
+    ).resolves.toBeUndefined();
+    expect(request).not.toHaveBeenCalled();
+    expect(String(warn.mock.calls.at(-1)![0])).toMatch(/URI/);
   });
 
   it("a pack replaced while it loads is dropped", async () => {

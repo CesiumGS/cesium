@@ -4,6 +4,14 @@ import {
   loadFrameRoles,
 } from "../packages/frames/src/ephemeris/loadFrameData.ts";
 import { LeapSeconds } from "../packages/time/src/leapSeconds.ts";
+import {
+  DataResourceError,
+  FileDataProvider,
+  MemoryDataProvider,
+} from "../packages/core/src/io/dataResources.ts";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { COUNT, INIT, LEN, pack } from "./syntheticPacks.ts";
 
 const MJD_UNIX_EPOCH = 40587;
@@ -243,7 +251,7 @@ describe("loadFrameData", () => {
     );
     delete s.files["moon.pack"];
     serve(s);
-    await expect(loadFrameData()).rejects.toThrow(/moon\.pack.*npm run setup/);
+    await expect(loadFrameData()).rejects.toThrow(/"moon" file.*npm run setup/);
   });
 
   it("names a role the manifest lacks", async () => {
@@ -256,6 +264,121 @@ describe("loadFrameData", () => {
     await expect(loadFrameData()).rejects.toThrow(/"eop".*npm run setup/);
   });
 
+  it("loads from an in-memory provider with no request (CS-808)", async () => {
+    const s = await store(
+      leapText("28 June 2027"),
+      eopText(Math.floor(nowMjd), 400),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("no request expected");
+      }),
+    );
+    const provider = new MemoryDataProvider({
+      ...s.files,
+      "manifest.json": JSON.stringify(s.manifest),
+    });
+    const data = await loadFrameData(provider);
+    expect(data.eop.last).toBeGreaterThan(NOW);
+    // A file the manifest lists but the provider lacks: run setup.
+    provider.delete("moon.pack");
+    await expect(loadFrameData(provider)).rejects.toThrow(
+      /the "moon" file manifest\.json lists could not be read \(no such file\).*npm run setup/,
+    );
+  });
+
+  it("never hands a host's provider a name from the manifest that climbs out (CS-808)", async () => {
+    const seen: string[] = [];
+    const host = {
+      read: async (name: string) => {
+        seen.push(name);
+        return new TextEncoder().encode(
+          JSON.stringify({
+            files: [{ file: "../../secret", role: "eop", sha256: "0" }],
+          }),
+        );
+      },
+    };
+    await expect(loadFrameRoles(host, ["eop"])).rejects.toThrow(
+      /the "eop" file manifest\.json lists could not be read \(not a data resource's name\)/,
+    );
+    expect(seen).toEqual(["manifest.json"]);
+  });
+
+  it('says why the engine couldn\'t read a file from a directory: EACCES, not "refused" (CS-808)', async () => {
+    const s = await store(
+      leapText("28 June 2027"),
+      eopText(Math.floor(nowMjd), 400),
+    );
+    const dir = mkdtempSync(join(tmpdir(), "cesium-frames-eacces-"));
+    try {
+      writeFileSync(join(dir, "manifest.json"), JSON.stringify(s.manifest));
+      for (const [file, bytes] of Object.entries(s.files)) {
+        writeFileSync(join(dir, file), new Uint8Array(bytes));
+      }
+      chmodSync(join(dir, "EOP-All.csv"), 0o000);
+      await expect(
+        loadFrameRoles(new FileDataProvider(dir), ["eop"]),
+      ).rejects.toThrow(
+        /the "eop" file manifest\.json lists could not be read \(EACCES\)/,
+      );
+    } finally {
+      chmodSync(join(dir, "EOP-All.csv"), 0o600);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("names a provider's error by a safe name and a whole status only (CS-808)", async () => {
+    const s = await store(
+      leapText("28 June 2027"),
+      eopText(Math.floor(nowMjd), 400),
+    );
+    const manifest = JSON.stringify(s.manifest);
+    const planted = [
+      Object.assign(new Error("x"), { name: "https://h.test/?key=K" }),
+      new DataResourceError("EOP-All.csv", "m", "/Users/me/store" as never),
+    ];
+    for (const error of planted) {
+      const host = {
+        read: async (name: string) => {
+          if (name === "manifest.json") {
+            return new TextEncoder().encode(manifest);
+          }
+          throw error;
+        },
+      };
+      const message = String(
+        (
+          (await loadFrameRoles(host, ["eop"]).catch(
+            (e: unknown) => e,
+          )) as Error
+        ).message,
+      );
+      expect(message).toMatch(/"eop" file/);
+      expect(message).not.toContain("h.test");
+      expect(message).not.toContain("/Users/me");
+    }
+  });
+
+  it("says a file missing on disk is missing, not a status (CS-808)", async () => {
+    const s = await store(
+      leapText("28 June 2027"),
+      eopText(Math.floor(nowMjd), 400),
+    );
+    const dir = mkdtempSync(join(tmpdir(), "cesium-frames-missing-"));
+    try {
+      writeFileSync(join(dir, "manifest.json"), JSON.stringify(s.manifest));
+      await expect(
+        loadFrameRoles(new FileDataProvider(dir), ["eop"]),
+      ).rejects.toThrow(
+        /the "eop" file manifest\.json lists could not be read \(no such file\)/,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("rejects a file whose SHA-256 differs from the manifest", async () => {
     const s = await store(
       leapText("28 June 2027"),
@@ -264,7 +387,7 @@ describe("loadFrameData", () => {
     s.files["Leap_Second.dat"] = bytesOf(leapText("28 June 2028"));
     serve(s);
     await expect(loadFrameData()).rejects.toThrow(
-      /Leap_Second\.dat.*SHA-256.*npm run setup/,
+      /"leapSeconds" file.*SHA-256.*npm run setup/,
     );
   });
 });
@@ -386,9 +509,15 @@ describe("loadFrameData's onProgress (R9)", () => {
     );
     serveStreamed(s, { failAfter: 2000 });
     const calls: Call[] = [];
-    await expect(
-      loadFrameData("/frames-data/", (...c) => calls.push(c)),
-    ).rejects.toThrow(/network error/);
+    // The engine's words name the file; the transport's own text, which may
+    // name a URL, stays in the cause (CS-808).
+    const error = (await loadFrameData("/frames-data/", (...c) =>
+      calls.push(c),
+    ).catch((e: unknown) => e)) as Error;
+    expect(error.message).toMatch(
+      /^frames data: reading the "\w+" file failed \(\w+\)$/,
+    );
+    expect(String((error.cause as Error).message)).toMatch(/network error/);
     expect(calls.length).toBeGreaterThan(0);
   });
 });

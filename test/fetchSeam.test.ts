@@ -32,13 +32,8 @@ const PROVIDER = "packages/core/src/io/fetchProvider.ts";
  * to move onto the provider; a new file can't join without a reason here.
  */
 const PENDING: Record<string, string> = {
-  // CS-808 (outside data through a data-resource provider) owns these: the
-  // frames data store, PROJ grids and sky packs move onto it, on top of
-  // this provider.
-  "packages/frames/src/ephemeris/frameRoles.ts": "CS-808",
-  "packages/crs/src/engineering/proj.ts": "CS-808",
-  "packages/core/src/atmosphere/skyPack.ts":
-    "CS-808 (its default fetcher; the engine passes the provider's)",
+  // None: CS-808 moved the frames data store, PROJ and its grids and sky
+  // packs onto the data-resource provider, which reads through this one.
 };
 
 function files(directory: string): string[] {

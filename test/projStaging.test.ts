@@ -25,6 +25,10 @@ import {
   sweepStaging,
 } from "../packages/crs/src/engineering/projNode.ts";
 import { sha256Hex } from "../packages/core/src/io/sha256.ts";
+import {
+  FileDataProvider,
+  MemoryDataProvider,
+} from "../packages/core/src/io/dataResources.ts";
 
 const windows = process.platform === "win32";
 
@@ -161,9 +165,13 @@ describe("stageNodeGrid (Review Focus 2, Node)", () => {
     };
   });
 
+  // Read from a file provider over the source directory (CS-808).
   const stageIt = () =>
-    stageNodeGrid(staging, `${source}/`, "g.tif", (bytes) =>
-      checkGrid(entry, bytes),
+    stageNodeGrid(
+      staging,
+      "g.tif",
+      () => new FileDataProvider(`${source}/`).read("g.tif"),
+      (bytes) => checkGrid(entry, bytes),
     );
 
   it.each([
@@ -196,10 +204,33 @@ describe("stageNodeGrid (Review Focus 2, Node)", () => {
     },
   );
 
-  it("says setup is needed when the source has no such grid", async () => {
-    await expect(stageIt()).rejects.toThrow(
-      /^PROJ: there is no .*g\.tif; run `npm run setup`$/,
-    );
+  it("stages a grid from a provider that isn't a directory (CS-808)", async () => {
+    const memory = new MemoryDataProvider({ "g.tif": GRID });
+    expect(
+      await stageNodeGrid(
+        staging,
+        "g.tif",
+        () => memory.read("g.tif"),
+        (bytes) => checkGrid(entry, bytes),
+      ),
+    ).toBe(join(staging, "g.tif"));
+    expect(new Uint8Array(readFileSync(join(staging, "g.tif")))).toEqual(GRID);
+    // Its bytes changed: refused, and nothing staged.
+    rmSync(join(staging, "g.tif"));
+    memory.set("g.tif", GRID.slice(0, 150));
+    await expect(
+      stageNodeGrid(
+        staging,
+        "g.tif",
+        () => memory.read("g.tif"),
+        (bytes) => checkGrid(entry, bytes),
+      ),
+    ).rejects.toThrow(/g\.tif is 150 bytes/);
+    expect(readdirSync(staging)).toEqual([]);
+  });
+
+  it("stages nothing when the source has no such grid", async () => {
+    await expect(stageIt()).rejects.toThrow(/^there is no .*g\.tif$/);
     expect(readdirSync(staging)).toEqual([]);
   });
 });

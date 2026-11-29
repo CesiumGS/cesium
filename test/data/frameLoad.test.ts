@@ -19,6 +19,7 @@ import {
 } from "../../packages/crs/src/engineering/crs.ts";
 import { EngineeringFrame } from "../../packages/crs/src/engineering/EngineeringFrame.ts";
 import { GridCatalog } from "../../packages/crs/src/engineering/gridCatalog.ts";
+import { FileDataProvider } from "../../packages/core/src/io/dataResources.ts";
 import {
   gridSource,
   loadedGrids,
@@ -88,6 +89,7 @@ function storeWithout(left: string): GridSource {
   geojson.features = geojson.features.filter((f) => f.properties.name !== left);
   return {
     base: grids,
+    provider: new FileDataProvider(grids),
     catalog: GridCatalog.parse(
       JSON.stringify(geojson),
       readFileSync(join(grids, "copyright_and_licenses.csv"), "utf8"),

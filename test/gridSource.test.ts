@@ -22,6 +22,10 @@ import {
 } from "../packages/crs/src/engineering/proj.ts";
 import { PROJ_DATA_CATALOG } from "../packages/crs/src/engineering/projPins.ts";
 import { sha256Hex } from "../packages/core/src/io/sha256.ts";
+import {
+  DataResourceError,
+  MemoryDataProvider,
+} from "../packages/core/src/io/dataResources.ts";
 import { HOSTILE_GRID_NAMES, RESERVED_GRID_NAMES } from "./hostileGridNames.ts";
 
 const encode = (text: string) => new TextEncoder().encode(text);
@@ -244,6 +248,95 @@ describe("gridSource and loadGrids (browser path)", () => {
       () => undefined,
       (e: unknown) => e as Error,
     );
+
+  describe("from a data-resource provider (CS-808)", () => {
+    it("loads PROJ and a grid from an in-memory provider, with no request", async () => {
+      const provider = new MemoryDataProvider(STUB);
+      const api = await loadProj({
+        provider,
+        grids: ["g.tif"],
+        pins,
+        importGlue,
+        catalogPins,
+      });
+      expect(loadedGrids(api)).toEqual(new Set(["g.tif"]));
+      expect(writes.map(([path]) => path)).toContain("/g.tif");
+      expect(urls).toEqual([]);
+      const source = await gridSource({ provider, ...catalogPins });
+      expect(
+        new TextDecoder().decode(await source.provider.read("g.tif")),
+      ).toBe(new TextDecoder().decode(GRIDS["g.tif"]!));
+      expect(source.base).toBeUndefined();
+    });
+
+    it("refuses a grid the provider serves changed, naming both hashes", async () => {
+      const provider = new MemoryDataProvider({
+        ...STUB,
+        "g.tif": corrupt(GRIDS["g.tif"]!),
+      });
+      const api = await loadProj({ provider, pins, importGlue });
+      const source = await gridSource({ provider, ...catalogPins });
+      await expect(loadGrids(api, source, ["g.tif"])).rejects.toThrow(
+        /g\.tif SHA-256 mismatch/,
+      );
+      expect(loadedGrids(api).size).toBe(0);
+    });
+
+    it.each(["proj_capi.mjs", "proj_capi.wasm", "proj.db"] as const)(
+      "refuses PROJ's own %s from a provider when it isn't its pin, naming both hashes",
+      async (name) => {
+        const bad = corrupt(STUB[name]!);
+        const provider = new MemoryDataProvider({ ...STUB, [name]: bad });
+        await expect(loadProj({ provider, pins, importGlue })).rejects.toThrow(
+          `PROJ: ${name} SHA-256 mismatch (expected ${pins[name]}, got ${await sha256Hex(bad)})`,
+        );
+        expect(writes).toEqual([]);
+      },
+    );
+
+    it("keeps a host provider's own error text out of its message", async () => {
+      const provider = {
+        read: async () => {
+          throw new TypeError("https://x.test/proj.db?key=secret failed");
+        },
+      };
+      const error = (await loadProj({ provider, pins, importGlue }).catch(
+        (e: unknown) => e,
+      )) as Error;
+      expect(error.message).toMatch(
+        /^PROJ: reading proj\S* failed \(TypeError\)$/,
+      );
+      expect(error.message).not.toContain("secret");
+    });
+
+    it("names a provider's error by a safe name and a whole status only", async () => {
+      const planted = [
+        Object.assign(new Error("x"), { name: "https://h.test/?key=K" }),
+        new DataResourceError("proj.db", "m", "/Users/me/store" as never),
+      ];
+      for (const thrown of planted) {
+        const provider = {
+          read: async () => {
+            throw thrown;
+          },
+        };
+        const error = (await loadProj({ provider, pins, importGlue }).catch(
+          (e: unknown) => e,
+        )) as Error;
+        expect(error.message).toMatch(/^PROJ: /);
+        expect(error.message).not.toContain("h.test");
+        expect(error.message).not.toContain("/Users/me");
+      }
+    });
+
+    it("takes a base or a provider, not both or neither", async () => {
+      const provider = new MemoryDataProvider(STUB);
+      await expect(loadProj({ base, provider, pins })).rejects.toThrow(
+        /a base or a provider/,
+      );
+      await expect(gridSource({})).rejects.toThrow(/a base or a provider/);
+    });
+  });
 
   describe("gridSource", () => {
     it("parses the catalog it was given the hashes of, once per base", async () => {

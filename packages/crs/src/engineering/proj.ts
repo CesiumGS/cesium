@@ -3,8 +3,14 @@
 // the grids PROJ reads. Nothing loads until a caller asks: Earth-only scenes
 // never pay for it.
 //
+// Every file is read by name from a `DataResourceProvider` (CS-808): the
+// host's, or, for a `base` string, an `HttpDataProvider` over it in the
+// browser (through the engine's `FetchProvider`) and a `FileDataProvider`
+// over it in Node. Whatever reads them, each file is checked here against
+// its pin before it is used.
+//
 //  - Browser: the WebAssembly C-API build (`proj_capi.mjs` beside
-//    `proj_capi.wasm`, served from `base`), initialized the way proj.js's own
+//    `proj_capi.wasm`), initialized the way proj.js's own
 //    wasm/emnapi.mjs does, with `proj.db` and the grids written into the
 //    module's file system. The glue, the WebAssembly and `proj.db` are
 //    fetched and checked against their pins (projPins.ts) before any is used,
@@ -15,21 +21,33 @@
 //    `proj.db` and the grids (projNode.ts).
 //
 // Grids, on both platforms, are one explicit set: `loadGrids` loads each
-// named grid from a `GridSource` (a directory holding the PROJ-data catalog,
+// named grid from a `GridSource` (a provider holding the PROJ-data catalog,
 // checked against its pins, and the grids), checked against its catalog
 // entry, and nothing else is where PROJ looks.
 //
 // Licenses: PROJ and proj.js are MIT; proj.db carries the EPSG Dataset (IOGP,
 // https://epsg.org/terms-of-use.html); each grid carries its own, from the
 // catalog's copyright_and_licenses.csv (GridCatalog.credit).
-import { readWithProgress, type LoadProgress } from "@cesium/core";
+import {
+  DataResourceError,
+  FileDataProvider,
+  HttpDataProvider,
+  type DataResourceProvider,
+  type LoadProgress,
+} from "@cesium/core";
+import {
+  checkedDataProvider,
+  dataSourceKey,
+  errorNameOf,
+  errorStatusOf,
+  ownedBytes,
+} from "@cesium/core/internal";
 import { GridCatalog, gridNameProblem, type GridEntry } from "./gridCatalog.ts";
 import { exists, type ProjApi } from "./projApi.ts";
 import { checkGrid, verify } from "./projCheck.ts";
 import {
   isNode,
   loadNodeProj,
-  readNodeFile,
   stageNodeGrid,
   type ProjPins,
 } from "./projNode.ts";
@@ -37,25 +55,41 @@ import { PROJ_DATA_CATALOG, PROJ_FILE_SHA256 } from "./projPins.ts";
 
 export type { ProjApi } from "./projApi.ts";
 
-export interface LoadProjOptions {
+/**
+ * Where PROJ's files are read: `base`, shorthand for the default provider
+ * over it, or a `provider`. Exactly one.
+ */
+export interface ProjDataOptions {
   /**
    * Where the store's `proj/` directory is served (a URL ending in "/", such
-   * as `/frames-data/proj/`), or, in Node, its path (or file: URL).
+   * as `/frames-data/proj/`), or, in Node, its path (or file: URL): an
+   * `HttpDataProvider` over it in the browser, a `FileDataProvider` in Node.
    */
-  readonly base: string;
+  readonly base?: string;
   /**
-   * Grids to load: `loadGrids(api, await gridSource({ base }), grids)`, so
-   * `base` must then hold the PROJ-data catalog (setup links it into
-   * `proj/`). Omitted or empty, none is loaded, in the browser and in Node
-   * alike: PROJ sees exactly the grids loaded explicitly (plan 4b's call 5).
+   * What serves the files by name (CS-808), in place of `base`: a host's
+   * own (signed URLs, its own API, IndexedDB, a bundle) or a
+   * `MemoryDataProvider`. Each file is checked against its pin whatever
+   * serves it.
+   */
+  readonly provider?: DataResourceProvider;
+}
+
+export interface LoadProjOptions extends ProjDataOptions {
+  /**
+   * Grids to load: `loadGrids(api, await gridSource(…), grids)` over the
+   * same `base` or `provider`, which must then hold the PROJ-data catalog
+   * (setup links it into `proj/`). Omitted or empty, none is loaded, in the
+   * browser and in Node alike: PROJ sees exactly the grids loaded
+   * explicitly (plan 4b's call 5).
    */
   readonly grids?: readonly string[];
   /**
-   * Called as the browser fetches each file this call loads, by its name
+   * Called as each file this call loads is read, by its name
    * (`proj_capi.wasm`, `proj.db`, a grid), with the bytes received and the
-   * response's `Content-Length` (R9). A call that shares an earlier call's
-   * load reports only the grids it adds; the catalog isn't reported. Node
-   * reads files and never calls it.
+   * size when known (R9). A call that shares an earlier call's load reports
+   * only the grids it adds; the catalog and the glue aren't reported. In
+   * Node, PROJ's own files aren't reported.
    */
   readonly onProgress?: LoadProgress;
   /**
@@ -80,18 +114,21 @@ export interface LoadProjOptions {
 }
 
 /**
- * A directory of grids and the PROJ-data catalog that vouches for them
- * (`gridSource`).
+ * Grids and the PROJ-data catalog that vouches for them (`gridSource`).
  */
 export interface GridSource {
-  /** Where the catalog and grids are (a URL or, in Node, a path), ending in "/". */
-  readonly base: string;
+  /** The `base` it was made from, ending in "/"; undefined for a provider. */
+  readonly base: string | undefined;
+  /** What reads the grids. */
+  readonly provider: DataResourceProvider;
   readonly catalog: GridCatalog;
 }
 
-export interface GridSourceOptions {
-  /** A URL ending in "/" (such as `/proj-grids/`), or, in Node, a path or file: URL. */
-  readonly base: string;
+/**
+ * `base` (a URL ending in "/", such as `/proj-grids/`, or, in Node, a path
+ * or file: URL) or `provider`: where the catalog and the grids are read.
+ */
+export interface GridSourceOptions extends ProjDataOptions {
   /** The catalog's SHA-256 (default `PROJ_DATA_CATALOG.catalogSha256`). */
   readonly catalogSha256?: string;
   /** The licenses' SHA-256 (default `PROJ_DATA_CATALOG.licensesSha256`). */
@@ -101,12 +138,12 @@ export interface GridSourceOptions {
    * (default `PROJ_DATA_CATALOG.version`). Only with `catalogSha256`.
    */
   readonly version?: string;
-  /** Called as the browser fetches the catalog and the licenses (R9). */
+  /** Called as the catalog and the licenses are read (R9). */
   readonly onProgress?: LoadProgress;
 }
 
 export interface LoadGridsOptions {
-  /** Called as the browser fetches each grid this call loads (R9). */
+  /** Called as each grid this call loads is read (R9). */
   readonly onProgress?: LoadProgress;
 }
 
@@ -138,8 +175,8 @@ interface ModuleArg {
   /**
    * Where the glue would find its files. Imported from a Blob URL, it can't
    * resolve them against its own URL (`new URL("proj_capi.wasm", "blob:…")`
-   * throws), so this names them in `base`. Nothing is fetched there: the
-   * glue uses `wasmBinary`.
+   * throws), so this names them in `base` (bare for a provider). Nothing is
+   * fetched there: the glue uses `wasmBinary`.
    */
   locateFile?: (path: string) => string;
 }
@@ -149,32 +186,95 @@ const loaded = new Map<string, Promise<ProjApi>>();
 /** Every "/"-separated base ends in one, for URLs and cache keys. */
 const withSlash = (base: string) => (/[\\/]$/.test(base) ? base : `${base}/`);
 
-async function fetchBuffer(
-  base: string,
-  name: string,
-  onProgress: LoadProgress | undefined,
-): Promise<ArrayBuffer> {
-  const url = `${base}${name}`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `PROJ: ${url} returned ${response.status}; run \`npm run setup\` and restart the dev server`,
-    );
-  }
-  return readWithProgress(
-    response,
-    onProgress && ((received, total) => onProgress(name, received, total)),
-  );
+/** Where `options` says PROJ's files are, with a key for caches. */
+interface ProjData {
+  readonly provider: DataResourceProvider;
+  /** `dataSourceKey`'s for a provider; the base itself for a base. */
+  readonly key: string;
+  readonly base: string | undefined;
+  /** What the caller gave: the base, or its own provider (for identity). */
+  readonly origin: string | DataResourceProvider;
 }
 
-/** Fetches one of PROJ's pinned files and checks it against its pin. */
-async function fetchPinned(
-  base: string,
+function projData(options: ProjDataOptions, caller: string): ProjData {
+  const { base, provider } = options;
+  if ((base === undefined) === (provider === undefined)) {
+    throw new TypeError(`${caller}: give a base or a provider (one of them)`);
+  }
+  if (provider !== undefined) {
+    // Behind the seam's name check, whoever wrote it.
+    return {
+      provider: checkedDataProvider(provider),
+      key: dataSourceKey(provider),
+      base: undefined,
+      origin: provider,
+    };
+  }
+  const slashed = withSlash(base!);
+  return {
+    provider: checkedDataProvider(
+      isNode() ? new FileDataProvider(slashed) : new HttpDataProvider(slashed),
+    ),
+    key: slashed,
+    base: slashed,
+    origin: slashed,
+  };
+}
+
+/** A read PROJ's loader stopped itself (a grid over its catalog size). */
+class ProjReadRefused extends Error {}
+
+/**
+ * Reads `name` from `provider`, reporting it as `name`, as bytes only the
+ * engine holds (`ownedBytes`: what is hashed is what is used). A resource
+ * the provider lacks rejects saying to run setup. Messages are the
+ * engine's, from the name and a status: a provider's own text stays in
+ * `cause`.
+ */
+async function readProjFile(
+  provider: DataResourceProvider,
+  name: string,
+  onProgress: LoadProgress | undefined,
+): Promise<Uint8Array<ArrayBuffer>> {
+  try {
+    return ownedBytes(
+      await provider.read(
+        name,
+        onProgress
+          ? {
+              onProgress: (received, total) =>
+                onProgress(name, received, total),
+            }
+          : {},
+      ),
+    );
+  } catch (cause) {
+    if (
+      cause instanceof ProjReadRefused ||
+      (cause instanceof Error && cause.name === "AbortError")
+    ) {
+      throw cause;
+    }
+    if (cause instanceof DataResourceError) {
+      throw new Error(
+        `PROJ: ${name} could not be read (${errorStatusOf(cause) !== undefined ? `status ${errorStatusOf(cause)}` : "the provider has no such file"}); run \`npm run setup\` and restart the dev server`,
+        { cause },
+      );
+    }
+    throw new Error(`PROJ: reading ${name} failed (${errorNameOf(cause)})`, {
+      cause,
+    });
+  }
+}
+
+/** Reads one of PROJ's pinned files and checks it against its pin. */
+async function readPinned(
+  provider: DataResourceProvider,
   name: keyof ProjPins,
   pins: ProjPins,
   onProgress: LoadProgress | undefined,
 ): Promise<ArrayBuffer> {
-  const bytes = await fetchBuffer(base, name, onProgress);
+  const bytes = (await readProjFile(provider, name, onProgress)).buffer;
   await verify(name, bytes, pins[name]);
   return bytes;
 }
@@ -194,14 +294,26 @@ async function importFromBlob(bytes: Uint8Array): Promise<unknown> {
   }
 }
 
-async function loadNode(base: string, pins: ProjPins): Promise<ProjApi> {
-  const { api, staging } = await loadNodeProj(base, pins);
+async function loadNode(data: ProjData, pins: ProjPins): Promise<ProjApi> {
+  const { api, staging } = await loadNodeProj(
+    data.origin,
+    (name) => readProjFile(data.provider, name, undefined),
+    pins,
+  );
   if (!gridStates.has(api)) {
     gridStates.set(
       api,
-      newGridState(async (source, entry) =>
-        stageNodeGrid(staging, source.base, entry.name, (bytes) =>
-          checkGrid(entry, bytes),
+      newGridState(async (source, entry, progress) =>
+        stageNodeGrid(
+          staging,
+          entry.name,
+          () =>
+            readProjFile(
+              source.provider,
+              entry.name,
+              cappedAt(entry, progress),
+            ),
+          (bytes) => checkGrid(entry, bytes),
         ),
       ),
     );
@@ -224,23 +336,24 @@ const absoluteIn =
   };
 
 async function loadBrowser(
-  base: string,
+  provider: DataResourceProvider,
+  base: string | undefined,
   onProgress: LoadProgress | undefined,
   pins: ProjPins,
   importGlue: (bytes: Uint8Array) => Promise<unknown>,
 ): Promise<ProjApi> {
-  // The glue (small, so its bytes aren't reported), its WebAssembly (fetched
+  // The glue (small, so its bytes aren't reported), its WebAssembly (read
   // here, so its bytes can be reported) and proj.db, all at once. Each is
   // checked as it arrives; nothing runs until all are.
   const [glueBytes, wasmBinary, db] = await Promise.all([
-    fetchPinned(base, "proj_capi.mjs", pins, undefined),
-    fetchPinned(base, "proj_capi.wasm", pins, onProgress),
-    fetchPinned(base, "proj.db", pins, onProgress),
+    readPinned(provider, "proj_capi.mjs", pins, undefined),
+    readPinned(provider, "proj_capi.wasm", pins, onProgress),
+    readPinned(provider, "proj.db", pins, onProgress),
   ]);
   const glue = (await importGlue(new Uint8Array(glueBytes))) as Glue;
   const module = await glue.default({
     wasmBinary,
-    locateFile: (path) => `${base}${path}`,
+    locateFile: (path) => `${base ?? ""}${path}`,
   });
   // Only the browser path needs it, so importing the package index does not
   // pull the runtime into every bundle.
@@ -250,8 +363,10 @@ async function loadBrowser(
   gridStates.set(
     api,
     newGridState(async (source, entry, progress) => {
-      const bytes = new Uint8Array(
-        await fetchBuffer(source.base, entry.name, cappedAt(entry, progress)),
+      const bytes = await readProjFile(
+        source.provider,
+        entry.name,
+        cappedAt(entry, progress),
       );
       await checkGrid(entry, bytes);
       module.FS.writeFile(`/${entry.name}`, bytes, { encoding: "binary" });
@@ -262,12 +377,12 @@ async function loadBrowser(
 }
 
 /**
- * PROJ's C API, loaded once per `base` (later calls share the first one's
- * result), with `grids` loaded through `loadGrids`. Rejects, naming the file
- * and both hashes, when `proj_capi.mjs`, `proj_capi.wasm` or `proj.db` (or,
- * in Node, `proj_capi.node`) isn't the pinned file; a refused load isn't
- * remembered. In Node, a second, different `base` in one process throws,
- * naming the first.
+ * PROJ's C API, loaded once per `base` or `provider` (later calls share the
+ * first one's result), with `grids` loaded through `loadGrids`. Rejects,
+ * naming the file and both hashes, when `proj_capi.mjs`, `proj_capi.wasm` or
+ * `proj.db` (or, in Node, `proj_capi.node`) isn't the pinned file, whatever
+ * served it; a refused load isn't remembered. In Node, a second, different
+ * `base` or provider in one process throws, naming the first.
  */
 export async function loadProj(options: LoadProjOptions): Promise<ProjApi> {
   const {
@@ -277,24 +392,30 @@ export async function loadProj(options: LoadProjOptions): Promise<ProjApi> {
     importGlue = importFromBlob,
     catalogPins,
   } = options;
-  const base = withSlash(options.base);
-  let entry = loaded.get(base);
+  const data = projData(options, "loadProj");
+  const key = data.key;
+  let entry = loaded.get(key);
   if (!entry) {
     entry = isNode()
-      ? loadNode(base, pins)
-      : loadBrowser(base, onProgress, pins, importGlue);
-    loaded.set(base, entry);
+      ? loadNode(data, pins)
+      : loadBrowser(data.provider, data.base, onProgress, pins, importGlue);
+    loaded.set(key, entry);
     // A failed load is not remembered, so a retry after setup can work.
     entry.catch(() => {
-      if (loaded.get(base) === entry) {
-        loaded.delete(base);
+      if (loaded.get(key) === entry) {
+        loaded.delete(key);
       }
     });
   }
   // The catalog is read alongside PROJ's own files when grids are named.
   const source =
     grids && grids.length > 0
-      ? gridSource({ base, ...catalogPins })
+      ? gridSource({
+          ...(data.base !== undefined
+            ? { base: data.base }
+            : { provider: data.provider }),
+          ...catalogPins,
+        })
       : undefined;
   source?.catch(() => {});
   const api = await entry;
@@ -306,29 +427,34 @@ export async function loadProj(options: LoadProjOptions): Promise<ProjApi> {
 
 const sources = new Map<string, Promise<GridSource>>();
 
-/** Reads `name` from `base` (fetched in the browser, read in Node) and checks it. */
+/** Reads `name` from `provider` and checks it against its pin. */
 async function readVerified(
-  base: string,
+  provider: DataResourceProvider,
   name: string,
   sha256: string,
   onProgress: LoadProgress | undefined,
 ): Promise<Uint8Array> {
-  const bytes = isNode()
-    ? await readNodeFile(base, name)
-    : new Uint8Array(await fetchBuffer(base, name, onProgress));
+  const bytes = await readProjFile(provider, name, onProgress);
   await verify(name, bytes, sha256);
   return bytes;
 }
 
 /**
- * The grids in `base` and the catalog that vouches for them: `files.geojson`
- * and `copyright_and_licenses.csv`, read from `base` and checked against
- * `PROJ_DATA_CATALOG` (or the given hashes) before they are parsed. Rejects,
- * naming the file and both hashes, on a mismatch. Memoized per base (and
- * hashes); a refused read isn't remembered. Every refusal is a rejection.
+ * The grids in `base` (or `provider`) and the catalog that vouches for them:
+ * `files.geojson` and `copyright_and_licenses.csv`, read from it and checked
+ * against `PROJ_DATA_CATALOG` (or the given hashes) before they are parsed,
+ * whatever served them. Rejects, naming the file and both hashes, on a
+ * mismatch. Memoized per base or provider (and hashes); a refused read isn't
+ * remembered. Every refusal is a rejection.
  */
 export function gridSource(options: GridSourceOptions): Promise<GridSource> {
-  const base = withSlash(options.base);
+  let data: ProjData;
+  try {
+    data = projData(options, "gridSource");
+  } catch (error) {
+    return Promise.reject(error as Error);
+  }
+  const { provider, base } = data;
   if (
     options.version !== undefined &&
     options.version !== PROJ_DATA_CATALOG.version &&
@@ -345,14 +471,24 @@ export function gridSource(options: GridSourceOptions): Promise<GridSource> {
   const licensesSha256 =
     options.licensesSha256 ?? PROJ_DATA_CATALOG.licensesSha256;
   const version = options.version ?? PROJ_DATA_CATALOG.version;
-  const key = JSON.stringify([base, catalogSha256, licensesSha256, version]);
+  const key = JSON.stringify([
+    data.key,
+    catalogSha256,
+    licensesSha256,
+    version,
+  ]);
   let source = sources.get(key);
   if (!source) {
     source = (async () => {
       const [catalog, licenses] = await Promise.all([
-        readVerified(base, "files.geojson", catalogSha256, options.onProgress),
         readVerified(
-          base,
+          provider,
+          "files.geojson",
+          catalogSha256,
+          options.onProgress,
+        ),
+        readVerified(
+          provider,
           "copyright_and_licenses.csv",
           licensesSha256,
           options.onProgress,
@@ -361,6 +497,7 @@ export function gridSource(options: GridSourceOptions): Promise<GridSource> {
       const text = new TextDecoder();
       return Object.freeze({
         base,
+        provider,
         catalog: GridCatalog.parse(
           text.decode(catalog),
           text.decode(licenses),
@@ -424,7 +561,7 @@ const cappedAt =
   (entry: GridEntry, onProgress: LoadProgress | undefined) =>
   (item: string, received: number, total: number | undefined) => {
     if (received > entry.bytes) {
-      throw new Error(
+      throw new ProjReadRefused(
         `PROJ: ${entry.name} is over the catalog's ${entry.bytes} bytes (SHA-256 expected ${entry.sha256}); the rest isn't read`,
       );
     }

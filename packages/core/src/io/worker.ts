@@ -1,6 +1,13 @@
 /// <reference lib="webworker" />
 import { parseGltf } from "./gltfParse.ts";
 import { settleWorkerFetch, workerFetch } from "./workerFetch.ts";
+import {
+  DECODER_SCOPE,
+  settleWorkerData,
+  workerDataProvider,
+} from "./workerData.ts";
+import { DECODER_DATA } from "./decoderWasm.ts";
+import { useDecoderSource } from "./decoders.ts";
 import { failedReply, requireOk } from "./fetchFailure.ts";
 import { BUILT_IN_JOB_TYPES, WorkerDecoders } from "./workerDecoders.ts";
 import decodeGltf from "../gltf/gltfDecoder.ts";
@@ -115,17 +122,26 @@ self.onmessage = async (
     /** "glareKernel": the pupil, and its grid. */
     aperture?: GlarePupil;
     size?: number;
+    /** "skyPack": the manifest's name in the job's data provider. */
+    manifest?: string;
   }>,
 ) => {
   // The watchdog's ping first: answered at once, whatever else is queued.
   if (
     answerWatchdog(event.data, (pong) => self.postMessage(pong)) ||
     settleWorkerFetch(event.data) ||
+    settleWorkerData(event.data) ||
     decoders.handleLoad(event.data)
   ) {
     return;
   }
   const { id, type } = event.data;
+  if (type === DECODER_DATA) {
+    // Its engine has a provider for the decoders' WebAssembly: read it on
+    // the page, in the pool's decoder scope.
+    useDecoderSource(workerDataProvider(DECODER_SCOPE));
+    return;
+  }
   if (type === "cancel") {
     controllers.get(id)?.abort();
     return;
@@ -347,16 +363,12 @@ self.onmessage = async (
     }
     if (type === "skyPackFetch") {
       // A sky data pack (atmosphere/skyPack.ts): its manifest checked and
-      // its two files fetched here ("skyPackDecode" reads them).
+      // its two files read here through the job's data provider on the page
+      // (workerData.ts); "skyPackDecode" reads them.
       const fetched = await fetchSkyPack(
-        event.data.url,
-        ((input: RequestInfo | URL, init?: RequestInit) =>
-          workerFetch(String(input), {
-            kind: "asset",
-            scope: id,
-            ...(init?.signal ? { signal: init.signal } : {}),
-          })) as typeof fetch,
+        workerDataProvider(id),
         controller.signal,
+        event.data.manifest,
       );
       self.postMessage({ id, ok: true, result: fetched }, [
         fetched.points,

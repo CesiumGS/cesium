@@ -11,6 +11,7 @@ export {
   type FrameData,
   type FrameDataLoadOptions,
   type FrameDataRole,
+  type FrameDataSource,
   type FrameDataWarning,
 } from "./ephemeris/loadFrameData.ts";
 export { readSpk, type StateSegment } from "./ephemeris/spk.ts";

@@ -17,6 +17,16 @@ import {
   WorkerFetchServer,
   type WorkerFetchHealth,
 } from "./workerFetch.ts";
+import { DECODER_DATA } from "./decoderWasm.ts";
+import {
+  checkedDataProvider,
+  type DataResourceProvider,
+} from "./dataResources.ts";
+import {
+  DECODER_SCOPE,
+  isWorkerDataMessage,
+  WorkerDataServer,
+} from "./workerData.ts";
 import {
   DECODER_LOAD,
   decoderTypeRefusal,
@@ -49,8 +59,16 @@ export class WorkerPool {
   private readonly workers: Array<Worker | undefined> = [];
   /** Each worker's requests, made on the page (`workerFetch.ts`). */
   private readonly servers: WorkerFetchServer[] = [];
+  /** Each worker's data reads, made on the page (`workerData.ts`). */
+  private readonly dataServers: WorkerDataServer[] = [];
   /** Decoders loaded into every worker, in the order registered (`loadDecoder`). */
   private readonly decoders: DecoderLoadMessage[] = [];
+  /**
+   * Where this pool's workers read the decoders' WebAssembly
+   * (`EngineOptions.decoders`; undefined: the engine's own files). The
+   * pool's, so two engines never share it; borrowed, never disposed.
+   */
+  private decoderProvider: DataResourceProvider | undefined;
   private runtime: StylingRuntime | undefined;
   readonly jobs: Jobs;
   /**
@@ -92,6 +110,19 @@ export class WorkerPool {
         const server = this.servers[worker]!;
         if (message.type === "cancel") {
           server.close(message.id);
+          this.dataServers[worker]!.close(message.id);
+        } else if ("dataProvider" in message) {
+          // A job's data provider stays on the page: the worker's reads
+          // name the job, and the page serves them (`workerData.ts`).
+          const { dataProvider, ...rest } = message;
+          this.dataServers[worker]!.open(
+            message.id,
+            dataProvider as DataResourceProvider,
+          );
+          target.postMessage(rest, transfer);
+          // A job posted is a job the watchdog watches (as every post).
+          this.watchdog.arm();
+          return;
         } else if ("headers" in message) {
           // A source's headers stay on the page: the worker's requests
           // name the job, and the page adds them (`workerFetch.ts`).
@@ -243,6 +274,20 @@ export class WorkerPool {
     }
   }
 
+  /**
+   * Where this pool's workers read the decoders' WebAssembly
+   * (`EngineOptions.decoders`). Set once, before the first worker starts:
+   * a worker reads its decoders once.
+   */
+  useDecoders(provider: DataResourceProvider): void {
+    if (this.workers.some(Boolean)) {
+      throw new Error(
+        "WorkerPool.useDecoders: set the decoders' provider before any worker starts",
+      );
+    }
+    this.decoderProvider = checkedDataProvider(provider);
+  }
+
   /** Whether a decoder for `jobType` was loaded (`loadDecoder`). */
   hasDecoder(jobType: string): boolean {
     return this.decoders.some((d) => d.jobType === jobType);
@@ -301,6 +346,7 @@ export class WorkerPool {
     }
     this.workers.length = 0;
     this.servers.length = 0;
+    this.dataServers.length = 0;
   }
 
   /**
@@ -310,6 +356,7 @@ export class WorkerPool {
   private replace(index: number): void {
     this.workers[index]?.terminate();
     this.servers[index]?.closeAll();
+    this.dataServers[index]?.closeAll();
     this.workers[index] = undefined;
     this.watchdog.forget(index);
     this.jobs.workerLost(index, new WorkerHangError(this.watchdog.hangMs));
@@ -325,6 +372,7 @@ export class WorkerPool {
         undefined,
         () => this.network,
       );
+      const data = new WorkerDataServer(worker);
       worker.onmessage = (event: MessageEvent<JobReply>) => {
         if (isWatchdogPong(event.data)) {
           this.watchdog.answered(index, event.data.seq);
@@ -334,11 +382,23 @@ export class WorkerPool {
           server.serve(event.data);
           return;
         }
+        if (isWorkerDataMessage(event.data)) {
+          data.serve(event.data);
+          return;
+        }
         server.close(event.data.id);
+        data.close(event.data.id);
         this.jobs.reply(event.data);
       };
       this.workers[index] = worker;
       this.servers[index] = server;
+      this.dataServers[index] = data;
+      // The decoders' WebAssembly through this pool's provider, if it has
+      // one: the scope lives as long as the worker.
+      if (this.decoderProvider) {
+        data.open(DECODER_SCOPE, this.decoderProvider);
+        worker.postMessage({ type: DECODER_DATA });
+      }
       // Its decoders first: they load before any job reaches it.
       for (const message of this.decoders) {
         worker.postMessage(message);

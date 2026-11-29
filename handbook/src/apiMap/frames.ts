@@ -290,6 +290,7 @@ export default [
       "crs:ListOperationsOptions",
       "crs:LoadGridsOptions",
       "crs:LoadProjOptions",
+      "crs:ProjDataOptions",
       "crs:MOON_GEOGRAPHIC_CRS",
       "crs:OperationCandidate",
       "crs:PJ",

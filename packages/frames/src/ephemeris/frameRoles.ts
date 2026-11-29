@@ -2,7 +2,19 @@
 // checked against its SHA-256, and the leap-second and staleness rules. A
 // module of its own, light enough that each frame catalog provider pulls it
 // without the other provider's parsers.
-import { readWithProgress, type LoadProgress } from "@cesium/core";
+import {
+  DataResourceError,
+  type DataResourceProvider,
+  type LoadProgress,
+} from "@cesium/core";
+import {
+  dataErrorReason,
+  dataProviderOf,
+  errorNameOf,
+  errorStatusOf,
+  dataSourceKey,
+  ownedBytes,
+} from "@cesium/core/internal";
 import type { EarthOrientationParameters } from "../time/eop.ts";
 import { LeapSeconds } from "@cesium/time";
 import { framesDataFormatProblem } from "./framesDataFormat.ts";
@@ -32,6 +44,14 @@ export interface ManifestEntry {
 const SETUP_HINT =
   "run `npm run setup` (it fills the store the dev server serves at /frames-data/; FRAMES_DATA_DIR moves the store)";
 
+/**
+ * Where frame data is read from (CS-808): a store's URL (read through the
+ * engine's `FetchProvider`), or a `DataResourceProvider` that serves the
+ * store's files by name (`manifest.json` and the files it lists). Every
+ * file is checked against its SHA-256 in the manifest, whatever serves it.
+ */
+export type FrameDataSource = string | DataResourceProvider;
+
 /** A kind of frame data file in the store, by its role in `manifest.json`. */
 export type FrameDataRole = "planets" | "moon" | "eop" | "leapSeconds";
 
@@ -41,7 +61,7 @@ type Role = FrameDataRole;
 
 /** Options for loading frame data: cancel it, and watch each file arrive. */
 export interface FrameDataLoadOptions {
-  /** Aborting rejects with the signal's reason and starts no further fetch. */
+  /** Aborting rejects with the signal's reason and starts no further read. */
   signal?: AbortSignal;
   onProgress?: LoadProgress;
 }
@@ -57,47 +77,50 @@ const hex = (bytes: ArrayBuffer): string =>
     b.toString(16).padStart(2, "0"),
   ).join("");
 
-async function fetchOk(
-  url: string,
-  what: string,
+/**
+ * Why a read failed, in the engine's words: a status, or an error's name. A
+ * provider's own message may name a URL or a key, so it stays in `cause`.
+ */
+const why = (cause: unknown): string => {
+  if (!(cause instanceof DataResourceError)) {
+    return errorNameOf(cause);
+  }
+  // The engine's own reason first ("no such file" for a file missing on
+  // disk, EACCES, a refused name), then a whole status, else the
+  // provider's refusal, whose text isn't repeated.
+  const reason = dataErrorReason(cause);
+  if (reason !== undefined) {
+    return reason;
+  }
+  const status = errorStatusOf(cause);
+  return status !== undefined ? `status ${status}` : "the provider refused it";
+};
+
+async function loadManifest(
+  provider: DataResourceProvider,
   signal: AbortSignal | undefined,
-): Promise<Response> {
+): Promise<Map<Role, ManifestEntry>> {
   signal?.throwIfAborted();
-  let response: Response;
+  let bytes: Uint8Array;
   try {
-    response = await fetch(url, signal ? { signal } : undefined);
+    bytes = await provider.read("manifest.json", signal ? { signal } : {});
   } catch (cause) {
     if (signal?.aborted) {
       throw signal.reason;
     }
     throw new Error(
-      `frames data: could not fetch ${what} (${url}); ${SETUP_HINT}`,
+      `frames data: manifest.json could not be read (${why(cause)}); ${SETUP_HINT}`,
       { cause },
-    );
-  }
-  return response;
-}
-
-async function loadManifest(
-  base: string,
-  signal: AbortSignal | undefined,
-): Promise<Map<Role, ManifestEntry>> {
-  const url = `${base}manifest.json`;
-  const response = await fetchOk(url, "manifest.json", signal);
-  if (!response.ok) {
-    throw new Error(
-      `frames data: ${url} returned ${response.status}; ${SETUP_HINT}`,
     );
   }
   let parsed: { files?: ManifestEntry[] };
   try {
-    parsed = (await response.json()) as { files?: ManifestEntry[] };
+    parsed = JSON.parse(new TextDecoder().decode(bytes)) as {
+      files?: ManifestEntry[];
+    };
   } catch (cause) {
-    if (signal?.aborted) {
-      throw signal.reason;
-    }
     throw new Error(
-      `frames data: ${url} is not valid JSON (the store may be stale or the server may serve another page); ${SETUP_HINT}`,
+      `frames data: manifest.json is not valid JSON (the store may be stale or the server may serve another page); ${SETUP_HINT}`,
       { cause },
     );
   }
@@ -115,38 +138,41 @@ async function loadManifest(
 }
 
 async function loadFile(
-  base: string,
+  provider: DataResourceProvider,
   entry: ManifestEntry,
   onProgress: LoadProgress | undefined,
   signal: AbortSignal | undefined,
 ): Promise<ArrayBuffer> {
-  const url = `${base}${encodeURIComponent(entry.file)}`;
-  const response = await fetchOk(url, entry.file, signal);
-  if (!response.ok) {
-    throw new Error(
-      `frames data: ${entry.file} is listed in manifest.json but ${url} returned ${response.status}; re-run \`npm run setup\``,
-    );
-  }
+  signal?.throwIfAborted();
   let bytes: ArrayBuffer;
   try {
-    bytes = await readWithProgress(
-      response,
-      onProgress &&
-        ((received, total) => onProgress(entry.file, received, total)),
-    );
+    // Bytes only the engine holds, so what is hashed is what is used.
+    bytes = ownedBytes(
+      await provider.read(entry.file, {
+        signal,
+        onProgress:
+          onProgress &&
+          ((received, total) => onProgress(entry.file, received, total)),
+      }),
+    ).buffer;
   } catch (cause) {
     if (signal?.aborted) {
       throw signal.reason;
     }
     throw new Error(
-      `frames data: reading ${entry.file} (${url}) failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+      cause instanceof DataResourceError
+        ? `frames data: the "${entry.role}" file manifest.json lists could not be read (${why(cause)}); re-run \`npm run setup\``
+        : `frames data: reading the "${entry.role}" file failed (${why(cause)})`,
       { cause },
     );
   }
+  // The manifest's hash, checked here whatever served the file. The same
+  // provider serves the manifest, so this finds a corrupt or changed file,
+  // not a provider that changes both: the store's pins are the store's.
   const digest = hex(await crypto.subtle.digest("SHA-256", bytes));
   if (digest !== entry.sha256) {
     throw new Error(
-      `frames data: ${entry.file} does not match its SHA-256 in manifest.json (the file is corrupt or changed); re-run \`npm run setup\``,
+      `frames data: the "${entry.role}" file does not match its SHA-256 in manifest.json (the file is corrupt or changed); re-run \`npm run setup\``,
     );
   }
   return bytes;
@@ -157,20 +183,24 @@ async function loadFile(
  * different roles from one store can share it (`loadFrameRolesWith`).
  */
 export interface FrameManifest {
-  /** The store's URL, with a trailing slash. */
-  readonly base: string;
+  /** What reads the store's files. */
+  readonly provider: DataResourceProvider;
+  /** The store, for caches (`dataSourceKey`). */
+  readonly key: string;
   readonly entries: ReadonlyMap<FrameDataRole, Readonly<ManifestEntry>>;
 }
 
-const storeBase = (url: string) => (url.endsWith("/") ? url : `${url}/`);
-
-/** The store's manifest; `signal` cancels the fetch. */
+/** The store's manifest; `signal` cancels the read. */
 export async function loadFrameManifest(
-  baseUrl: string,
+  source: FrameDataSource,
   signal?: AbortSignal,
 ): Promise<FrameManifest> {
-  const base = storeBase(baseUrl);
-  return { base, entries: await loadManifest(base, signal) };
+  const provider = dataProviderOf(source);
+  return {
+    provider,
+    key: dataSourceKey(source),
+    entries: await loadManifest(provider, signal),
+  };
 }
 
 /** `promise`, or `signal`'s reason as soon as it aborts. */
@@ -197,22 +227,24 @@ function unlessAborted<T>(
 }
 
 /**
- * Load only the asked roles' files that `npm run setup` wrote: fetch
- * `manifest.json` once, then those files in parallel, each checked against its
- * SHA-256. Rejects with a message saying to run setup when the store is
- * missing or incomplete, or lacks an asked role. A role the manifest lacks and
- * that is `leapSeconds` is left out of the result (there is a built-in table).
+ * Load only the asked roles' files that `npm run setup` wrote, from
+ * `source` (a store's URL, or a `DataResourceProvider`): read
+ * `manifest.json` once, then those files in parallel, each checked against
+ * its SHA-256 whatever serves it. Rejects with a message saying to run setup
+ * when the store is missing or incomplete, or lacks an asked role. A role
+ * the manifest lacks and that is `leapSeconds` is left out of the result
+ * (there is a built-in table).
  *
  * `options.signal` cancels the load: it rejects with the signal's reason and no
- * further fetch starts. `options.onProgress` is called as each file arrives.
+ * further read starts. `options.onProgress` is called as each file arrives.
  */
 export async function loadFrameRoles(
-  baseUrl: string,
+  source: FrameDataSource,
   roles: readonly FrameDataRole[],
   options: FrameDataLoadOptions = {},
 ): Promise<Partial<Record<FrameDataRole, ArrayBuffer>>> {
   return loadFrameRolesWith(
-    loadFrameManifest(baseUrl, options.signal),
+    loadFrameManifest(source, options.signal),
     roles,
     options,
   );
@@ -230,7 +262,10 @@ export async function loadFrameRolesWith(
   options: FrameDataLoadOptions = {},
 ): Promise<Partial<Record<FrameDataRole, ArrayBuffer>>> {
   const { signal, onProgress } = options;
-  const { base, entries: manifest } = await unlessAborted(manifestLoad, signal);
+  const { provider, entries: manifest } = await unlessAborted(
+    manifestLoad,
+    signal,
+  );
   const wanted = [...new Set(roles)];
   const entries = wanted.flatMap((role) => {
     const entry = manifest.get(role);
@@ -249,7 +284,7 @@ export async function loadFrameRolesWith(
   let loaded: ArrayBuffer[];
   try {
     loaded = await Promise.all(
-      entries.map(([, entry]) => loadFile(base, entry, onProgress, linked)),
+      entries.map(([, entry]) => loadFile(provider, entry, onProgress, linked)),
     );
   } catch (error) {
     failed.abort(error);

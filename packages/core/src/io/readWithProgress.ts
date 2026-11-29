@@ -33,7 +33,8 @@ function contentLength(response: Response): number | undefined {
 /**
  * The response's body, read as a stream when `onProgress` is given: it is
  * called with 0 bytes once the headers are in, then after every chunk. A body
- * that fails part way rejects. Without `onProgress`, or for a response with no
+ * that fails part way rejects, and so does a callback that throws, which
+ * cancels the rest of the body. Without `onProgress`, or for a response with no
  * stream, it is `response.arrayBuffer()` (reported once, whole).
  *
  * With a `Content-Length` of up to `READ_PREALLOCATE_LIMIT` (64 MB), the chunks
@@ -62,31 +63,41 @@ export async function readWithProgress(
   }
   // One buffer of the stated size, filled in place; undefined once the body
   // outgrows it (or with no stated size), and the chunks are kept instead.
-  let filled: Uint8Array | undefined =
-    stated === undefined
-      ? undefined
-      : new Uint8Array(Math.min(stated, READ_PREALLOCATE_LIMIT));
+  let filled: Uint8Array | undefined;
   const chunks: Uint8Array[] = [];
   let received = 0;
   const total = () =>
     stated !== undefined && received <= stated ? stated : undefined;
-  onProgress(0, total());
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+  try {
+    // Before the buffer is made, so a callback that refuses the stated
+    // size allocates nothing.
+    onProgress(0, total());
+    filled =
+      stated === undefined
+        ? undefined
+        : new Uint8Array(Math.min(stated, READ_PREALLOCATE_LIMIT));
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (filled !== undefined && received + value.byteLength > filled.length) {
+        chunks.push(filled.subarray(0, received));
+        filled = undefined;
+      }
+      if (filled !== undefined) {
+        filled.set(value, received);
+      } else {
+        chunks.push(value);
+      }
+      received += value.byteLength;
+      onProgress(received, total());
     }
-    if (filled !== undefined && received + value.byteLength > filled.length) {
-      chunks.push(filled.subarray(0, received));
-      filled = undefined;
-    }
-    if (filled !== undefined) {
-      filled.set(value, received);
-    } else {
-      chunks.push(value);
-    }
-    received += value.byteLength;
-    onProgress(received, total());
+  } catch (error) {
+    // A callback that throws (a reader's size cap) ends the read: the rest
+    // of the body isn't downloaded.
+    void reader.cancel(error).catch(() => {});
+    throw error;
   }
   if (filled !== undefined) {
     return received === filled.length

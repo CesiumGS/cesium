@@ -694,9 +694,56 @@ export function Georeferencing() {
           Downloads are checked against pinned hashes, written on your machine
           by <C>npm run setup</C> and never redistributed by this repository.
         </p>
+
+        <h3>How a host application supplies the data</h3>
+        <p>
+          The engine reads this data by name from a data-resource provider: an
+          object with one method, <C>read(name, {"{ signal, onProgress }"})</C>,
+          that returns the bytes. A host application can serve them from its own
+          place: signed URLs, its own API, IndexedDB, a bundle on disk, or
+          memory.
+        </p>
+        <ul>
+          <li>
+            Frames data: <C>loadFrameData(provider)</C>, or a frame
+            catalog&apos;s <C>data: provider</C>. The provider serves{" "}
+            <C>manifest.json</C> and the files it lists.
+          </li>
+          <li>
+            PROJ and its grids, the geoid and VDatum among them:{" "}
+            <C>loadProj({"{ provider }"})</C> and{" "}
+            <C>gridSource({"{ provider }"})</C>. The provider serves PROJ&apos;s
+            own files, the PROJ-data catalog and the grids.
+          </li>
+          <li>
+            A base string still works as shorthand, with one rule: it is a URL,
+            read through the engine&apos;s fetch provider, so the host&apos;s
+            origin rules, proxy and credentials apply. A <C>file:</C> URL reads
+            from a directory in Node. <C>loadProj</C> in Node also takes a plain
+            path, since its native binding loads from files.
+          </li>
+        </ul>
+        <p>
+          A provider only finds bytes. The engine checks every name before a
+          provider sees it, and every file against its hash after the read,
+          whatever served it. The hashes come from two places:
+        </p>
+        <ul>
+          <li>
+            Compiled into the engine: PROJ&apos;s own files and the PROJ-data
+            catalog. Each grid&apos;s hash comes from that catalog. A provider
+            can&apos;t change these: a file that doesn&apos;t match is refused.
+          </li>
+          <li>
+            Served with the data: the frames store&apos;s <C>manifest.json</C>{" "}
+            lists each file&apos;s hash, and the same provider serves it. Its
+            check finds a corrupt or changed file, not a provider that changes
+            both. Trust the frames data as far as you trust what serves it.
+          </li>
+        </ul>
         <Written
-          from="the package README, the plan 5 spec, section 7.7, and the catalog"
-          on="2026-11-08"
+          from="the package README, the plan 5 spec, section 7.7, the catalog, and the data-resource provider (CS-808)"
+          on="2026-11-25"
         />
 
         <h3>Still to write</h3>

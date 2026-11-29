@@ -3,7 +3,8 @@
  * - Draco (KHR_draco_mesh_compression), the official `draco3d` build.
  * - Basis Universal (KHR_texture_basisu), Binomial's transcoder.
  */
-import { engineFetch } from "./fetchProvider.ts";
+import { readDecoderWasm } from "./decoderWasm.ts";
+import type { DataResourceProvider } from "./dataResources.ts";
 import createDracoModule from "draco3d/draco_decoder_nodejs.js";
 import dracoWasmUrl from "draco3d/draco_decoder.wasm?url";
 import { read as readKtx2 } from "ktx-parse";
@@ -27,30 +28,60 @@ import {
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Emscripten modules are untyped */
 
-let draco: Promise<any> | undefined;
-let basis: Promise<any> | undefined;
+/**
+ * Where this thread reads the decoders' WebAssembly: undefined for the
+ * engine's own files. A content worker belongs to one engine's pool, which
+ * sets it once, before the worker's first job (`useDecoderSource`).
+ */
+let source: DataResourceProvider | undefined;
 
-async function wasm(url: string): Promise<ArrayBuffer> {
-  const response = await engineFetch(url, { kind: "engine" });
-  return response.arrayBuffer();
+/** The modules loaded, by the source they were read from. */
+const draco = new Map<DataResourceProvider | undefined, Promise<any>>();
+const basis = new Map<DataResourceProvider | undefined, Promise<any>>();
+
+/**
+ * @internal Sets where this content worker reads the decoders'
+ * WebAssembly: its pool's provider, through the page's bridge (worker.ts).
+ */
+export function useDecoderSource(
+  provider: DataResourceProvider | undefined,
+): void {
+  source = provider;
 }
 
 function dracoModule(): Promise<any> {
-  draco ??= wasm(dracoWasmUrl).then((wasmBinary) =>
-    (createDracoModule as (options: object) => Promise<any>)({ wasmBinary }),
-  );
-  return draco;
+  const from = source;
+  let module = draco.get(from);
+  if (!module) {
+    module = readDecoderWasm("draco_decoder.wasm", dracoWasmUrl, from).then(
+      (wasmBinary) =>
+        (createDracoModule as (options: object) => Promise<any>)({
+          wasmBinary,
+        }),
+    );
+    draco.set(from, module);
+  }
+  return module;
 }
 
 function basisModule(): Promise<any> {
-  basis ??= (async () => {
-    const module = await createBasisModule({
-      wasmBinary: await wasm(basisWasmUrl),
-    });
-    module.initializeBasis();
-    return module;
-  })();
-  return basis;
+  const from = source;
+  let module = basis.get(from);
+  if (!module) {
+    module = (async () => {
+      const loaded = await createBasisModule({
+        wasmBinary: await readDecoderWasm(
+          "basis_transcoder.wasm",
+          basisWasmUrl,
+          from,
+        ),
+      });
+      loaded.initializeBasis();
+      return loaded;
+    })();
+    basis.set(from, module);
+  }
+  return module;
 }
 
 export interface DracoAttributeRequest {

@@ -6,6 +6,11 @@ import { CESIUM_MOON_TERRAIN } from "./moonMap.ts";
 import type { MoonMapReply, MoonMapRequest } from "./moonMapWorker.ts";
 import { workerStart } from "./WorkerPool.ts";
 import { isWorkerFetchMessage, WorkerFetchServer } from "./workerFetch.ts";
+import {
+  checkedDataProvider,
+  type DataResourceProvider,
+} from "./dataResources.ts";
+import { isWorkerDataMessage, WorkerDataServer } from "./workerData.ts";
 import { Jobs, type Job, type JobReply } from "./Jobs.ts";
 import { WorkerGroupPort } from "./workerGroupPort.ts";
 
@@ -67,6 +72,41 @@ export async function loadIonMoonMap(
   return { image, attributions: asset.attributions, warnings, mean };
 }
 
+/**
+ * `loadIonMoonMap`'s map from a host's copy of the asset (CS-808):
+ * `provider` serves its files by the names its tilesets give them, from
+ * `root` (default `tileset.json`), the asset's root tileset; every name is
+ * checked before `provider` sees it. `attributions` are what the map must
+ * credit (none by default: the host's copy carries its own). Otherwise as
+ * `loadIonMoonMap`: the map is read in the Moon map's worker group, whose
+ * reads the page serves from `provider`.
+ */
+export async function loadMoonMap(options: {
+  provider: DataResourceProvider;
+  root?: string;
+  level?: number;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  attributions?: readonly Attribution[];
+  /** The engine's job system, whose "moon-map" group runs the load (default: its own). */
+  jobs?: Jobs;
+}): Promise<MoonMap> {
+  const { image, warnings, mean } = await composeInWorker(
+    {
+      url: options.root ?? "tileset.json",
+      level: options.level ?? 2,
+      provided: true,
+    },
+    { ...options, provider: checkedDataProvider(options.provider) },
+  );
+  return {
+    image,
+    attributions: [...(options.attributions ?? [])],
+    warnings,
+    mean,
+  };
+}
+
 let script: string | undefined;
 
 type Composed = { image: ImageBitmap; warnings: string[]; mean: number };
@@ -75,19 +115,30 @@ const MOON_MAP_GROUP = "moon-map";
 
 /**
  * What the page keeps for one Moon map worker: the job it serves (its
- * messages don't name it), and what serves its requests to the page. A new
- * kind of request (CS-808's data reads) adds its server here and a branch
- * in `servePage`.
+ * messages don't name it), and what serves its requests to the page: its
+ * fetches (an ion asset) and its data reads (a host's provider, CS-808).
+ * A new kind of request adds its server here and a branch in `servePage`.
  */
 interface MoonMapWorker {
   job: number;
   fetches: WorkerFetchServer;
+  data: WorkerDataServer;
 }
 
-/** A worker's request to the page: served, and true; false for its reply. */
+/**
+ * A worker's request to the page: served, and true; false for its reply.
+ * Each is scoped to the worker's job, whatever scope the worker names, so
+ * a request is served from the job's own headers or provider only.
+ */
 function servePage(worker: MoonMapWorker, data: unknown): boolean {
   if (isWorkerFetchMessage(data)) {
     worker.fetches.serve({ ...data, scope: worker.job });
+    return true;
+  }
+  if (isWorkerDataMessage(data)) {
+    worker.data.serve(
+      "dataRead" in data ? { ...data, scope: worker.job } : data,
+    );
     return true;
   }
   return false;
@@ -114,27 +165,39 @@ function moonMapGroup(jobs: Jobs): string {
         return new Worker(script, { type: "module" });
       },
       onStart: (worker, index) => {
-        workers[index] = { job: 0, fetches: new WorkerFetchServer(worker) };
+        workers[index] = {
+          job: 0,
+          fetches: new WorkerFetchServer(worker),
+          data: new WorkerDataServer(worker),
+        };
       },
       onEnd: (index) => {
         const worker = workers[index];
         worker?.fetches.close(worker.job);
+        // Its reads stop and its provider is forgotten with the job.
+        worker?.data.close(worker.job);
         workers[index] = undefined;
       },
       encode: (message, index) => {
-        // The request as it was made: the job's id and type, and the
-        // headers, stay on the page.
-        const { id, fetchHeaders, ...request } = message;
+        // The request as it was made: the job's id and type, the headers
+        // and the data provider stay on the page.
+        const { id, fetchHeaders, dataProvider, ...request } = message;
         delete (request as Record<string, unknown>).type;
         const worker = workers[index]!;
         worker.job = id;
-        worker.fetches.open(
-          id,
-          bindToSource(
-            fetchHeaders as Readonly<Record<string, string>> | undefined,
-            request.url as string,
-          ),
-        );
+        if (dataProvider !== undefined) {
+          // A host's provider: its files are names, not URLs, so there is
+          // nothing to bind headers to.
+          worker.data.open(id, dataProvider as DataResourceProvider);
+        } else {
+          worker.fetches.open(
+            id,
+            bindToSource(
+              fetchHeaders as Readonly<Record<string, string>> | undefined,
+              request.url as string,
+            ),
+          );
+        }
         return request;
       },
       listen: (worker, events) => {
@@ -176,17 +239,23 @@ export function composeInWorker(
     signal,
     timeoutMs = MOON_MAP_TIMEOUT_MS,
     headers,
+    provider,
     jobs,
   }: {
     signal?: AbortSignal;
     timeoutMs?: number;
     /** The asset's headers: its requests carry them, made on the page. */
     headers?: Readonly<Record<string, string>>;
+    /** With `request.provided`: what serves the worker's reads. */
+    provider?: DataResourceProvider;
     jobs?: Jobs;
   } = {},
 ): Promise<Composed> {
   if (signal?.aborted) {
     return Promise.reject(aborted());
+  }
+  if (request.provided && !provider) {
+    return Promise.reject(new TypeError("Moon map: no provider given"));
   }
   const scope = jobs ?? Jobs.withoutContent();
   let timedOut = false;
@@ -200,7 +269,11 @@ export function composeInWorker(
         timedOut = true;
         job.cancel();
       }, timeoutMs);
-      return { ...request, fetchHeaders: headers };
+      return {
+        ...request,
+        fetchHeaders: headers,
+        ...(request.provided ? { dataProvider: provider } : {}),
+      };
     },
     ...(signal ? { signal } : {}),
   });
