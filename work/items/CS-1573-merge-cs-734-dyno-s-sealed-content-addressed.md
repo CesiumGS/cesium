@@ -2,10 +2,14 @@
 id: CS-1573
 title: Merge CS-734, Dyno's sealed, content-addressed results store, local first
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train, and the Minors follow as their own item."
+answered_at: 2026-11-29T17:24:45.683Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
