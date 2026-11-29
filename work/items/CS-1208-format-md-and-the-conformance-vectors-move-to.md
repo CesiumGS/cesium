@@ -13,6 +13,15 @@ touches: [packages/core/src/ir/FORMAT.md, packages/core/test/**, test/**]
 
 ## Done when
 
+> **Rescoped on 2026-11-29** at CS-1459's merge: CS-1458 A and CS-1539 A remove the public IR format, so this item retires it rather than pinning it. The earlier lines are kept under "Earlier done-when".
+
+- `FORMAT.md`, its schema, `extensions.json` and `ir/json.ts`, with their tests, leave `@cesium/core`.
+- cesium-runtime's README says its expression tree is private.
+- 2.0 pins cesium-runtime's package version; a version change is a deliberate commit.
+- The conformance vectors become readback tests through the runtime's public job types.
+
+### Earlier done-when
+
 - `FORMAT.md` and the conformance vectors live in the IR crate, and this repository keeps a pointer, not a copy.
 - 2.0 pins one version of the vectors and runs them in its tests; a version change is a deliberate commit.
 

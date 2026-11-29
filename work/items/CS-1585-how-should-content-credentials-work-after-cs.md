@@ -50,3 +50,12 @@ The owner answered two more questions in orch-11's session through the question 
 ## Note (2026-11-29, a renewable root)
 
 CS-1517's round 4 check found that renewing a template's key "by resolving the root again" can't be built yet and misfires as written. The owner, in orch-11's session through the question tool: "Renewable root (Recommended)". The root is a URL plus an optional renew function, coalesced per generation like `Credential.renew`. Only a 401 on a request that carried the root's keys renews, and it renews the credential or the root, never both. A 403 or 400 goes to the expired-child item.
+
+## Note (2026-11-29, the second step back)
+
+CS-1517's round 5 check found new Importants again. The owner, in orch-11's session: "ok this credentials thing is a mess. let's take a huge step backwards and think through this from first principles again. why does this keep ending in patch chains?" Then, through the question tool:
+
+- "Template's own hosts (Recommended)": a template's tiles inherit the root's keys on every host the template names through its `{s}` subdomains, and nowhere else.
+- "Owner first, less policy (Recommended)", on orch-11's credentials-step-back-2 note: first, one request path that every engine fetch goes through. It alone applies the format's inheritance (a template's own hosts included), scoped header credentials, one bounded retry and the display rule, and loaders never keep a keyed URL. Service renewal and expiry go to one host hook, `onAuthFailure`, which may return new headers or a new root. CS-1517 goes back to profiles and resolvers; the renewable root and the expired child's climb to its parent leave the design. Passed over: the host owns all of it; keep going.
+
+This supersedes the earlier "Renewable root" note and round 5's three display and template items, which are not filed; CS-1517's round 6 names the request-path item.
