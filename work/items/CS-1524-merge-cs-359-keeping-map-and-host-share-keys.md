@@ -2,10 +2,14 @@
 id: CS-1524
 title: Merge CS-359, keeping map and host share keys out of builds, results, logs and URLs
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-199
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train and merges with merge-item.sh once the train's tests pass; its Minors go to a follow-up."
+answered_at: 2026-11-29T16:06:38.040Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
