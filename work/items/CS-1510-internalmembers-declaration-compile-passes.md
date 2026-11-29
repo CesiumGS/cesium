@@ -15,3 +15,4 @@ needs: [CS-1478]
 ## Done when
 
 - The compile runs in less time or with a hang guard sized for load, or moves to the integration project (CS-1479), and passes under the stress lane.
+- CS-1479's report adds: the TypeScript program over the published declarations ran past its 120 s limit at load 100 to 150.

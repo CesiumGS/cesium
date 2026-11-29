@@ -2,10 +2,14 @@
 id: CS-1514
 title: "Merge CS-1478, the suite runs the same under load: a quarantine, hermetic fixes and a stress lane"
 kind: decision
-state: planned
+state: done
 created: 2026-11-28
 project: CS-199
 decider: owner
+answer: "A. A. Merge it: It heads the next merge train and merges with merge-item.sh once the train's full suite passes; CS-1479 and CS-1480 follow on top."
+answered_at: 2026-11-29T04:35:23.171Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
