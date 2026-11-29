@@ -2,10 +2,14 @@
 id: CS-1493
 title: Merge CS-433, promotions and demotions proposed for the API review
 kind: decision
-state: planned
+state: done
 created: 2026-11-28
 project: CS-437
 decider: owner
+answer: "A. A. Merge it: It joins the next batch and merges with merge-item.sh once the batch's full suite passes; new path reaches in examples then fail the test."
+answered_at: 2026-11-29T03:42:54.030Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
