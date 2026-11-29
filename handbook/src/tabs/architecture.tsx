@@ -1040,6 +1040,65 @@ export function Architecture() {
         />
       </Section>
 
+      <Section title="Designed: content as keyed components">
+        <p>
+          The content-source seam has a model now, designed and not yet built.
+          It comes from what a host application asks of the seam: keys it can
+          make itself, attributes that arrive after the geometry, exact
+          geometry, one way to place content, and answers that improve. Two
+          ideas cover all of them.
+        </p>
+        <ul>
+          <li>
+            Content is keyed components. A feature is a key: its content&apos;s
+            name and the source&apos;s own text for it. Everything else attaches
+            to the key, from any source, at any time, each piece with one
+            declared owner: its geometry in one or more representations (a mesh,
+            an exact B-rep), its attribute columns, its placement, and state the
+            host keeps for it. A source&apos;s schema says which property keys a
+            feature, that a 64-bit integer ID becomes its decimal text, with one
+            spelling, so a host makes the same key, and which columns give
+            labels.
+          </li>
+          <li>
+            The schema grows without reloading. Columns declared late are there
+            from the start, empty until a push fills them by key. Category
+            values grow by appending, and a host sets each category&apos;s
+            visibility and overrides as style inputs, designed to need no
+            recompiling. Any other schema change reloads the content.
+          </li>
+          <li>
+            A source can add components to another source&apos;s features, by
+            the other content&apos;s declared name, without wrapping it: the
+            engine joins them by key as tiles load. Each component&apos;s owner
+            answers queries for it and takes edits to it.
+          </li>
+          <li>
+            Every answer has a declared accuracy and may be refined. Which
+            representation a view draws, what a query by key returns (a local
+            answer first, then the source&apos;s or the host server&apos;s), and
+            how accurately a reference frame places content all follow one rule:
+            the engine holds its best answer with its stated accuracy, takes a
+            better one when it comes, and falls back under the shared budget. An
+            accuracy nobody declared is unstated, never inferred.
+          </li>
+        </ul>
+        <p>
+          Every new way in for a source&apos;s data is checked once at the
+          engine&apos;s boundary, with what it costs in bytes and what a refusal
+          does stated on its schema. The model is logical. A tile&apos;s rows
+          stay together for the GPU, as a projection of the joined components,
+          and the engine is not a general database. Two measurements through
+          Dyno decide whether it holds: what the join costs as tiles load, and
+          what each resident feature&apos;s key costs in memory. The design
+          lists the work in order and the questions it puts to the owner.
+        </p>
+        <Written
+          from="the design note docs/design/content-source-seam.md, its section on the model (CS-1338)"
+          on="2026-11-28"
+        />
+      </Section>
+
       <Section title="What a style can read from the viewer">
         <p>
           A shared styling runtime is to plan styles for any viewer (the design

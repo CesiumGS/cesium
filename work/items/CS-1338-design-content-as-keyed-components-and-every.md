@@ -2,9 +2,11 @@
 id: CS-1338
 title: "Design: content as keyed components, and every answer at a declared accuracy that can be refined"
 kind: work
-state: planned
+state: done
 created: 2026-11-24
 project: CS-191
+needs: [CS-1049]
+claimed_by: orch-11-CS-1338
 ---
 
 > **Proposal.** Source: the owner's review of a host application's needs of the content-source seam, 2026-11-24. The owner asked: "take a step back and look at the requests architecturally. what job are they asking to be done? how might our system elegantly handle the general case for these asks?" Five jobs reduced to two ideas, and the owner answered: "i like this new framing". Why now: the host's needs change the seam's contract, which the API review (CS-102) reads, and today's `FeatureBatch` carries identity, geometry and attributes together, so each need would otherwise be a patch. Size: medium (design). Decider: owner. Filed 2026-11-24.
@@ -32,3 +34,7 @@ project: CS-191
 - Nothing in the repository names a particular host application.
 
 Planned by the owner on 2026-11-24 ("Plan it now"). Design-heavy, so it runs on the most capable model.
+
+## Note (2026-11-28, CS-1049 row 3)
+
+Amended by `docs/design/lifetime-and-boundary.md` (CS-1049), Appendix D, row 3: annotations on the `columns` and `schema` push cases and on the B-rep sink, strings charged in one byte unit, and B-rep patches written through the engine's grant. The design's "Annotations on the new inlets (CS-1049, rule 9)" holds them. Question 1 is answered by CS-1363 (decimal).
