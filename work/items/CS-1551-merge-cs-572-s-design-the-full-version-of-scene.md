@@ -2,10 +2,14 @@
 id: CS-1551
 title: Merge CS-572's design, the full version of scene items, as partial
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-437
 decider: owner
+answer: "A. A. Merge it as partial: The design and its handbook text land; the code waits for the two follow-ups, which need CS-1511 and CS-1512."
+answered_at: 2026-11-29T16:50:35.691Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
