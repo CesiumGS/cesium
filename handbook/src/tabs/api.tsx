@@ -258,6 +258,45 @@ export function Api() {
         </Tabs.Provider>
       </Section>
 
+      <Section title="What the examples needed from the API">
+        <p>
+          Examples are meant to use only the public API, and where one has to
+          reach past it, the reach is recorded. Two lists come out of that. Each
+          entry says what is there today, the proposed move and what the move
+          would break among the examples and the bench.
+        </p>
+        <ul>
+          <li>
+            <strong>Promote</strong>, what the examples built that every app
+            will need: composing accuracy across reference frames, the
+            reference-frame tree, placing labels over the view, camera
+            hand-overs, stale answers to async work, the B-rep kernel client,
+            and three small helpers.
+          </li>
+          <li>
+            <strong>Demote</strong>, what is exported only because an example
+            reaches into it, or exposes internals. Most of the candidates are
+            already out of the entry points, or are better kept: the terrain ray
+            cast and the level-zero error are gone, and test-only members are
+            stripped from the published types.
+          </li>
+        </ul>
+        <p>
+          Nothing has moved yet. The public API review decides each entry, along
+          with the names it leaves open: the transform graph's route names,
+          where <C>GpuDevice</C> and <C>World</C> sit, and what to call the main
+          entry point.
+        </p>
+        <Written
+          from={
+            <>
+              <C>api/surface.txt</C> and what the examples and the bench import
+            </>
+          }
+          on="2026-11-25"
+        />
+      </Section>
+
       <Section title="Still to write">
         <ul>
           <li>

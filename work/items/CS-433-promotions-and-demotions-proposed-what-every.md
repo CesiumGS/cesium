@@ -2,10 +2,11 @@
 id: CS-433
 title: "Promotions and demotions proposed: what every app needs, and what is exported only for examples"
 kind: work
-state: planned
+state: done
 created: 2026-11-14
 project: CS-437
 needs: [CS-101]
+claimed_by: orch-11-CS-433
 ---
 
 ## Done when
