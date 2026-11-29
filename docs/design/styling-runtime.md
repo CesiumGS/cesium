@@ -2,6 +2,8 @@
 
 **What this holds:** The architecture the owner decided on 2026-11-23 for a styling runtime shared across viewers, what Cesium 2.0 must reserve for it before beta.1 (CS-531), and what stays open. The runtime is Rust compiled to WebAssembly. Any styling language lowers to Cesium IR, the runtime plans the work, and each viewer runs it. **Almost nothing here is built.** The Rust workspace exists at `cesium-runtime/` (CS-1324), with its crates, a WebAssembly package and one trivial job that 2.0 runs on its workers; the runtime's real work isn't started.
 
+> **Superseded in part (the owner, 2026-11-27, CS-1458 A; [wgsl-input.md](wgsl-input.md)):** front ends lower to a small, private Rust tree inside the runtime, not to Cesium IR's JSON, and the runtime hands the engine WGSL with CustomShader-shaped declarations and data (sections 3 and 6 of that note). Where this note says "Cesium IR", "the IR" or "IR kernels", read that tree for what the runtime evaluates and WGSL for what it hands a viewer. Section 4.1's `StyleProgram` and section 8's shared conformance vectors are superseded: the tree has no serialized form, and readback tests between its CPU evaluator and each writer take the vectors' place. The plan format, viewer inputs, outputs, rates, labels and overflow rules stand. Slang is the expressive styling language (CS-1462), in place of section 10.1's experimental language of our own.
+
 **Read first:** "The decisions at a glance" (section 1), then "What 2.0 must reserve before beta.1" (section 11) and "Open" (section 12). The rest is the detail behind them.
 
 **What it read.** Main at `a82d9c4afd`, 2026-11-23. Paths are in the repository, with packages under `packages/<name>/src/`. A claim about existing code or documents is marked _checked_ (read on that commit, with the file) or _unverified_. Everything about the runtime itself is design, not code.
@@ -106,6 +108,8 @@ The runtime has no GPU context. It never reads a GPU buffer back to the CPU.
 Four things cross the boundary between the runtime and a viewer: the IR in, the plan out, the viewer's inputs, and the output primitives.
 
 ### 4.1 The IR in
+
+> **Superseded (2026-11-28):** see the banner at the top. What crosses is [wgsl-input.md](wgsl-input.md)'s section 3.2.
 
 The interchange and the spec artifact is Cesium IR's JSON form. A front end's only output is this.
 

@@ -2,6 +2,8 @@
 
 **Status:** proposed. The owner's choices from a design conversation on 2026-11-25 are marked "(owner)". The rest are the chief of staff's proposals, marked "(proposal)", for the builder to confirm or change with a reason.
 
+> **Superseded in part, deferred to CS-1426 (2026-11-29, [wgsl-input.md](../../design/wgsl-input.md), section 9):** "every per-hit decision is a user program in Cesium IR" and "user code reaches the engine only as Cesium IR" no longer hold. Programs are WGSL functions linked by name against declared boundaries; CS-1426 amends this design when it plans.
+
 ## Intent
 
 A path tracer is a second renderer beside the rasterizer, on the same seam: `RenderDevice`, in `packages/core/src/scene/renderSeam.ts`. It serves the engine's users with physically based images (owner).

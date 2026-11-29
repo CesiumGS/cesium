@@ -2,6 +2,16 @@
 
 **What this holds:** Research and spikes behind Cesium IR, the owner's decisions and naming (2026-11-13). The plan is `docs/superpowers/plans/2026-11-13-cesium-ir.md`. Moved from the overall plan (`CESIUM2_WEBGPU_PLAN.md`) on 2026-11-13, with its content and dates unchanged.
 
+> **Superseded in part (the owner, 2026-11-27, CS-1458 A; [wgsl-input.md](wgsl-input.md)):** there is no public, versioned Cesium IR. WGSL is the engine's input for styling and shading, Slang the authoring format, and cesium-runtime lowers the styling languages to a small private Rust tree. In the decisions below:
+>
+> - **Decision 2** (the normative JSON, with a `KHR_interactivity` writer and reader) is superseded: nothing outside the engine reads or writes the form, and its files retire (CS-1208, rescoped). A `KHR_interactivity` reader comes later, as a cesium-runtime front end; the writer is dropped (CS-1538 B).
+> - **Decision 4** is amended for CS-1133 and CS-1458: Rust, WebAssembly and naga reach production builds. naga loads lazily, in a WebAssembly module of its own, to validate page WGSL and to write GLSL ES 3.00 on WebGL 2 (this does CS-1209's amendment).
+> - **Decision 5** is superseded: WGSL is the input, validated (CS-1460), not a front end into Cesium IR; the direct Slang and WGSL inputs stay; user Slang reaches the engine as WGSL.
+> - **Decisions 1, 3, 6 and 7** hold for the route compiler's private IR in `packages/core/src/ir/`, which stays. Decision 3's stated precision holds for cesium-runtime's tree as well. The gap list (decision 6) lapses for user code, since WGSL has textures, matrices, derivatives, loops and structs.
+> - **Decision 8's name is retired** (CS-1539 A): the IR in `packages/core/src/ir/` is the route compiler's IR, and project CS-10 is retitled.
+>
+> The research, spikes and findings below stand as the record.
+
 The question left open in [investigations-2026-11-13.md](investigations-2026-11-13.md) (owner's answer 4): should the engine's middle end be an IR of our own, a standard graph format, or naga's IR? This section answers it with research and three spikes. Working name: **CesiumIR** (naming at the end). Nothing is decided until the owner answers the questions below.
 
 The framing from [investigations-2026-11-13.md](investigations-2026-11-13.md) holds. The **core IR** is the middle end: pure, typed functions with rates, where the passes run (float64 CPU evaluation, forward-mode autodiff, interval and Taylor bounds, rate analysis, literals to uniforms, linking into engine shaders). The **shader IR** is naga's, for whole modules: validation, and translation to WGSL and GLSL ES. Front ends: 1.x styles, restricted JS transforms, MaterialX, and WGSL functions through naga. Back ends: WGSL, GLSL ES 3.00 and a JS evaluator.

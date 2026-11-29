@@ -51,7 +51,9 @@ export function Shading() {
           worker of {size(slangWorker?.kb)}, {size(compilerGlue?.kb)} of glue
           and the compiler's WebAssembly: {size(compiler?.kb)}, or{" "}
           {size(compiler?.gzipKb)} gzipped. A shader compiled before comes from
-          IndexedDB, and then the compiler doesn't load at all.
+          IndexedDB, and then the compiler doesn't load at all. Planned: the
+          page loads the compiler itself, through an entry point of its own, and
+          the engine validates what it produces.
         </>
       ),
     },
@@ -384,92 +386,76 @@ export function Shading() {
         />
       </Section>
 
-      <Section title="One core IR for what users write: first slices built">
+      <Section title="WGSL in, a private lowering inside: planned">
         <p>
-          A WGSL string can't reach a CPU evaluator or a second renderer, so the
-          plan is not to make WGSL the contract. Users write styles, transforms,
-          materials and functions in a front-end language, and each lowers into
-          one small intermediate form, the core IR, working name{" "}
-          <C>cesium-ir</C>. This is decided, and its implementation plan is
-          reviewed (owner, 2026-11-13). <ProjectState id="CS-10" />.{" "}
-          <strong>Built</strong> (<C>packages/core/src/ir/</C>): the core, the
-          JSON form, the passes, and the WGSL and GLSL ES emitters, and the
-          transform graph&apos;s code (<C>packages/core/src/transform/</C>)
-          compiles through it, loaded on demand so a default view starts without
-          it (CS-53, CS-54, CS-794). <strong>Planned:</strong> the engine&apos;s
-          style compiler on it, the front ends, and gaps for noise, textures and
-          samplers, matrices, screen-space derivatives, general bounded loops
-          and structs, in that order. The plan&apos;s WGSL front end goes
-          through our own build of naga (Rust, in development and CI only), and
-          vendor extensions of the graph JSON take the <C>BENTLEY_</C> prefix.
+          WGSL is the engine&apos;s input for styling and shading, and Slang is
+          the language to author it in (owner, 2026-11-27). There is no public
+          intermediate format: an earlier plan for one, the core IR, is
+          superseded. <ProjectState id="CS-10" />. A host application hands the
+          engine WGSL with the declarations it reads (attributes, metadata,
+          instances, uniforms and textures, and per-feature tables), and the
+          engine links it by name and writes each renderer&apos;s code. The
+          design is in <C>docs/design/wgsl-input.md</C>; almost none of it is
+          built.
         </p>
         <ul>
           <li>
-            <strong>Two layers.</strong> The core IR is typed pure functions
-            with rates (per uniform, feature, vertex or fragment). The passes
-            run on it: float64 evaluation on the CPU, forward-mode
-            differentiation, interval bounds, rate analysis, turning literals
-            into uniforms, and linking. A shader IR, for whole modules, sits
-            below it for validation and for translation to WGSL and GLSL ES
-            3.00.
+            <strong>Where WGSL comes from.</strong> Slang compiled when the
+            application is built (the recommended route), Slang compiled in the
+            page by Slang&apos;s WebAssembly compiler, which the page loads
+            itself, or WGSL written by hand. The engine will no longer carry the
+            Slang compiler: today <C>CustomShader.fromSlang</C> loads it. Styles
+            come from cesium-runtime, the engine&apos;s Rust styling runtime
+            compiled to WebAssembly.
           </li>
           <li>
-            <strong>Front ends:</strong> 1.x and 3D Tiles styles, restricted JS
-            or TS transforms, MaterialX, Slang compiled offline, and WGSL
-            functions lowered through naga. MaterialX stays at the edge, as an
-            input language and an editing format. Raw shader text is not an
-            escape hatch.
+            <strong>Validated before it links.</strong> WGSL a page hands the
+            engine goes through <Cite id="naga" />, loaded on first use in a
+            worker: it is parsed and validated, every loop must be bounded by a
+            constant, and every buffer index clamped. A host application may
+            lift the loop check only for its own code, and the lift waits until
+            the engine can rebuild after a lost device. Shaders that arrive with
+            content never skip it. A refusal names the line in the author&apos;s
+            own source and says what to write instead. A page that hands the
+            engine no WGSL never downloads naga on WebGPU.
           </li>
           <li>
-            <strong>Vocabulary.</strong> Op names, types and meanings come from{" "}
-            <Cite id="khrInteractivity" />, a ratified Khronos spec. Its{" "}
-            <C>mix</C>, <C>clamp</C> and <C>smoothStep</C> differ from GLSL's
-            and WGSL's at the edges, and borrowing them means the CPU evaluator
-            matches 1.x styles exactly: all eight features tried, relative error
-            0. GPU code is a float32 approximation of the float64 spec.
+            <strong>Each renderer&apos;s code.</strong> WebGPU takes the linked
+            WGSL. On WebGL 2, naga writes GLSL ES 3.00 for each hook function,
+            spliced into the engine&apos;s own entry points; a spike confirms
+            the route first. Native targets take naga&apos;s other writers.
           </li>
           <li>
-            <strong>Decided (owner, 2026-11-13).</strong> The vocabulary's names
-            and meanings are normative, and <C>cesium/</C> extensions are added
-            only where it lacks an op, tables and a bounded search first. Our
-            versioned JSON, <C>cesium-ir/&lt;major&gt;.&lt;minor&gt;</C>, is
-            normative, with a lossless writer and reader for the spec&apos;s own
-            graph JSON. WGSL is a front end through naga, loaded lazily, and
-            what the IR can&apos;t express is refused with a diagnostic. The
-            JSON form is experimental at <C>cesium-ir/0.x</C> (CS-837): any 0.x
-            release may change it, and nothing outside the engine should write
-            it yet.
+            <strong>Styling languages.</strong> 3D Tiles styles, MapLibre
+            expressions, shapefile layers and MVT styles lower, inside
+            cesium-runtime, to a small private tree. It is evaluated on the CPU
+            a column at a time over a content&apos;s feature table, never once
+            per feature, and written as WGSL for the engine and as GLSL for
+            CesiumJS 1.x. Slang is the expressive styling language: a style is a
+            type that implements an interface (show, color, size and so on), and
+            its yes-or-no answers reach the CPU through a small interpreter,
+            which a spike measures first.
           </li>
           <li>
-            <strong>Compared and set aside.</strong> ONNX's graph format (
-            <Cite id="onnxReleases" />) has good versioning but is tensor-based:
-            no rates, 2.4 times the nodes for a material, and a runtime of 14.8
-            MB that refused its latest IR version. naga's IR (
-            <Cite id="naga" />) changes every major release, can't be reached
-            from JS without our own build, and suits whole modules and CI
-            validation, not styling.
+            <strong>What stays.</strong> Literals in a style are uniforms, so
+            editing a number is instant and builds no pipeline. The CPU
+            evaluation is the meaning, and the GPU&apos;s float32 code
+            approximates it, checked by readback tests against each writer. The
+            transform graph&apos;s compiler keeps its own private IR, built and
+            in use (<C>packages/core/src/ir/</C>), with no public form.
           </li>
           <li>
-            <strong>Cost, from the spike.</strong> Its passes are 22.8 KB
-            minified, 7.0 KB brotli. A style edit that changes a value is a
-            uniform write, which is instant; one that changes shape rebuilds a
-            pipeline, which takes a noticeable moment cold in Chrome. The spike
-            ran on an Apple M2 with other work running, and its timings are in
-            docs/design/core-ir.md without a run ID.
-          </li>
-          <li>
-            <strong>Still missing:</strong> texture reads, matrices, general
-            loops, noise, derivatives and structs. Real curvilinear maps also
-            need typed constant tables, a search primitive and piecewise
-            selection. A corridor of a 39-line road compiles per element today,
-            to 607 nodes and 34 KB of WGSL. A table op is the fix.
+            <strong>Modules people write</strong> use WESL&apos;s import and{" "}
+            <C>@if</C> syntax, linked when the application is built or inside
+            cesium-runtime. The engine takes plain WGSL until WESL&apos;s
+            JavaScript linker is measured.
           </li>
         </ul>
         <Written
-          from="the overall plan, sections 13.41 and 13.42, the spikes in spikes/core-ir, and the code under packages/core/src/ir and packages/core/src/transform (checked 2026-11-23)"
-          on="2026-11-23"
+          from="the design note docs/design/wgsl-input.md, the owner's answers to CS-1458, CS-1460, CS-1462 and CS-1535 to CS-1539, and the code under packages/core/src/ir, packages/core/src/transform and packages/core/src/scene"
+          on="2026-11-29"
         />
-        <Sources ids={["khrInteractivity", "onnxReleases", "naga"]} />
+        <Sources ids={["naga"]} />
       </Section>
 
       <Section title="Live MaterialX graph editing: planned">
@@ -480,17 +466,18 @@ export function Shading() {
           literals are uniforms. Rewiring recompiles in the background as a
           cancelable job while the last good material stays on screen. MaterialX
           stays at the edge, in a folder of its own, which the engine never
-          imports. At review there is no emitter of its own before the IR: the
-          lowering is Cesium IR's CS-63, noise comes first among the IR's gaps,
-          and the example reads MaterialX XML with its own reader and a
-          generated definitions table. The engine gains OpenPBR tier 1 (emission
-          in nits first) and tier 2 (fuzz, anisotropy, tangents), a fragment
-          hook on the globe surface (height, slope, aspect, water, latitude,
-          camera distance) and a water mask from quantized-mesh data.
+          imports. Since 2026-11-27 the plan is for its graph to lower to WGSL
+          at the edge, with literals as uniforms (CS-63), and for noise to come
+          from a WGSL module, and the example reads MaterialX XML with its own
+          reader and a generated definitions table. The engine gains OpenPBR
+          tier 1 (emission in nits first) and tier 2 (fuzz, anisotropy,
+          tangents), a fragment hook on the globe surface (height, slope,
+          aspect, water, latitude, camera distance) and a water mask from
+          quantized-mesh data.
         </p>
         <Written
           from="the MaterialX live graph editing plan, project CS-11"
-          on="2026-11-13"
+          on="2026-11-28"
         />
       </Section>
 

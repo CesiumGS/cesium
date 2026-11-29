@@ -2,6 +2,8 @@
 
 **What this holds:** Notes on the layers between the engine, a renderer and the GPU backend (2026-11-08). Moved from the overall plan (`CESIUM2_WEBGPU_PLAN.md`) on 2026-11-13, with its content and dates unchanged.
 
+> **Superseded in part (2026-11-29, [wgsl-input.md](wgsl-input.md)):** the style compiler doesn't lower to Cesium IR. Styles come from cesium-runtime as WGSL, and naga writes their GLSL ES 3.00 on WebGL 2.
+
 The owner's question: Cesium is a rendering engine that contains a renderer, so is "core" descriptive enough, and how would a WebGL 2 backend go in? These are notes, not a design. The rule from [bodies-frames-and-engineering-coordinates.md](bodies-frames-and-engineering-coordinates.md) still holds: no compromises in the WebGPU approach while the prototype is built.
 
 **The usual terms.** These names are from general knowledge of those engines, so check them before quoting them to outside readers.

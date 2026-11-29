@@ -245,7 +245,7 @@ export const TAB_HEADERS = {
   },
   "transform-graph": {
     status: "current",
-    checked: "2026-11-24",
+    checked: "2026-11-29",
     files: ["transformGraph.tsx"],
   },
   georeferencing: {
@@ -294,7 +294,7 @@ export const TAB_HEADERS = {
   },
   shading: {
     status: "sketch",
-    checked: "2026-11-24",
+    checked: "2026-11-29",
     files: ["shading.tsx"],
   },
   shadows: {

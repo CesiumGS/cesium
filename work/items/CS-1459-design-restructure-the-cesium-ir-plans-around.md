@@ -2,11 +2,12 @@
 id: CS-1459
 title: "Design: restructure the Cesium IR plans around WGSL as the engine's input, Slang for authoring, and a private lowering inside cesium-runtime"
 kind: work
-state: planned
-touches: [docs/design, docs/superpowers/plans, handbook/src/tabs]
+state: done
 created: 2026-11-27
 project: CS-10
 needs: [CS-1458]
+claimed_by: orch-11-CS-1459
+touches: [docs/design, docs/superpowers/plans, handbook/src/tabs]
 ---
 
 > **Committed by the owner (2026-11-27), through CS-1458:** "let's update our plans". Source: the main session's discussion of CS-1454, CS-1455 and CS-1458.

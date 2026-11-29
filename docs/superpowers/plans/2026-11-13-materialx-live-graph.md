@@ -2,6 +2,8 @@
 
 **Status (2026-11-13):** reviewed and merged. At review the owner dropped the pre-IR emitter (the example goes through Cesium IR's CS-63, with noise first in the gap order) and chose our own XML reader with a generated definitions table (see "Decided at review"). Its tasks are in project CS-11. Nothing is built yet.
 
+> **Superseded in part (2026-11-29, [wgsl-input.md](../../design/wgsl-input.md)):** there is no Cesium IR to be the back end. The graph lowers to WGSL at the edge, in the example's own folder, with literals as uniforms (CS-63, rescoped), and noise comes from a WGSL module (CS-64, rescoped); "Cesium IR is the back end" and the gap order are superseded.
+
 **Goal:** a gallery example where the user edits a MaterialX material graph and sees it update live on a model, on a city and on terrain. Parameter edits are instant. Rewiring recompiles in the background while the last good material stays on screen.
 
 **Spec:** [investigations-2026-11-13.md](../../design/investigations-2026-11-13.md): the shader toolchain research, the owner's answers of 2026-11-13 (answer 7), and the architecture decisions of the same day ("The core IR", "MaterialX stays at the edge").

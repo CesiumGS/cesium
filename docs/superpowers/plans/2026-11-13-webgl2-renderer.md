@@ -23,6 +23,7 @@
 - Hardware- and browser-specific paths appear only in the support report and the inspector, and they're detected automatically.
 - One main-thread API runs the engine on the main thread or in a worker. The probe that detects WebGPU in a worker serves `"webgl2"` too.
 - Styling stays compiler-free (no Slang).
+- **Superseded (the owner, 2026-11-27, CS-1458 A; [wgsl-input.md](../../design/wgsl-input.md)):** WGSL is the engine's input. Styles come from cesium-runtime as WGSL, and naga, loaded at run time in a WebAssembly module of its own, writes their GLSL ES 3.00 and that of user hooks, by a stub entry point (section 5.2 of that note). Routes keep the route compiler's own GLSL. The two bullets below that say otherwise are kept as the record.
 - **The core IR is Cesium IR ([core-ir.md](../../design/core-ir.md)):** `KHR_interactivity`'s math and type vocabulary, a versioned JSON form (`cesium-ir/<major>.<minor>`), GLSL ES 3.00 and WGSL emitters, and tables with a bounded search. WGSL is a front end, lowered through naga into Cesium IR. It isn't an escape hatch: raw WGSL that bypasses the IR is not offered.
 - **From planning and review (section 9):**
   - A device per engine, with a renderer per view inside it.
@@ -221,6 +222,12 @@ interface ViewRenderer {
 - WebGL 2 has no `mapAsync`. A readback is `readPixels` into a pixel-pack buffer, a `fenceSync`, a non-blocking `clientWaitSync` check each tick, then `getBufferSubData`. Picks, the depth range and the exposure meter use this. A plain `readPixels` into memory would stall the pipeline, and a test refuses it in `src/webgl2/`.
 
 ## 4. Shaders
+
+> **Superseded in part (2026-11-28, [wgsl-input.md](../../design/wgsl-input.md), section 5.2):** the first row stands (the engine's entry points, at build time, CS-32). The second and third change:
+>
+> - **Styles** reach GLSL ES through naga at run time: cesium-runtime hands over WGSL, and naga writes the style stage's functions by a stub entry point, spliced at the entry point's hook site. **Warps** keep the route compiler's own GLSL ES twins (`transform/compile.ts`), so a warped view loads no naga.
+> - **User code** (`CustomShader` hooks and user post stages, as WGSL from any source) is validated through naga and translated by it the same way. Nothing is lowered into Cesium IR, and there is no gap list for user code: WGSL has textures, matrices, derivatives, loops and structs. A construct naga's GLSL ES writer can't write (integer-vector `select` before a naga with its fix, `pack4x8snorm`) is refused by name.
+> - If the stub spike shows a function can't be extracted reliably, naga writes the whole program from the entry point's WGSL and the hook, per pipeline. Review answer 2's "no whole-module translation at run time" is then superseded too.
 
 Three kinds of code have to reach GLSL ES 3.00, each by its own route.
 

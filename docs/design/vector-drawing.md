@@ -2,6 +2,8 @@
 
 **What this holds:** The design CS-258 asks for: one drawing path for points, strokes, fills and glyphs, shared by vector layers, CAD display styles, B-rep edges and the engine's own overlays. It says what each producer hands the path, how each kind is culled, styled and drawn, where it sits among the view's passes, how it meets draping (CS-654), and what the first increment (CS-261) must draw so that GeoJSON (CS-661), MVT (CS-557) and Esri feature services (CS-558) can follow it. The plan that turns it into work is [2026-11-24-vector-drawing.md](../superpowers/plans/2026-11-24-vector-drawing.md).
 
+> **Superseded in part (2026-11-29, [wgsl-input.md](wgsl-input.md)):** `VectorStyle` moves to cesium-runtime's 1.x front end, not onto Cesium IR (CS-1232 merges into its follow-up F4), and Slang is the expressive styling language (CS-1462).
+
 **Read first:** "Decisions at a glance" (section 1), "The first increment" (section 12) and "The owner's answers" (section 13).
 
 **What it read.** Main at `945cdd9764`, 2026-11-24. A claim about existing code or documents is marked _checked_ (read on that commit, in the file named) or _unverified_. Everything about the new path is design, not code. Type sketches fix ideas; they aren't an API.

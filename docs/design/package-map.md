@@ -2,6 +2,8 @@
 
 **What this holds:** The map of every package 2.0 publishes, for CS-834: what kind each is, what it holds, which seams it owns or implements, the directory layout, the rule that replaces `layerOf` in the import-boundary test, the full name list for CS-616, and the plan for CS-835, the move itself. Nothing here is built. The owner reviews it together with the public API review (CS-102), so that package names, seams and API names are settled as one.
 
+> **Superseded in part (2026-11-29, [wgsl-input.md](wgsl-input.md)):** `ir` is the route compiler's private IR, with no JSON format or version line of its own (CS-1208, rescoped); styling and shaders don't compile through it.
+
 **The owner's choices it builds on (2026-11-21).** Adapter packages take seam prefixes (`source-`, `loader-`, `imagery-`, `data-`, `geocoder-`). Today's `/proj` entry point becomes `@cesium/crs`, with PROJ as `@cesium/crs-proj`, one provider of coordinate operations. The StrataKit widgets package is `@cesium/ui`. Experimental is a 0.x version line outside the umbrella (CS-681, answer B), not a kind of package.
 
 **What it read.** Main at `026520244f`. CS-552's design, [content-source-seam.md](content-source-seam.md), on `hitld/CS-552-content-source-seam` at `8e88dcdb76`. CS-809 (fetch and credentials) on `hitld/CS-809-fetch-provider` at `58561a693d`, then `2e0dd50861`. CS-814 (camera records) on `hitld/CS-814-camera-records` at `0301e5f903`. The items CS-102, CS-552 to CS-559, CS-616, CS-617, CS-681, CS-806, CS-808 to CS-818, CS-831, CS-835 and CS-837. 1.x's `packages/core` and `packages/gltf`, read only. The import counts below come from a read of every relative import under `packages/next/src` and `widgets/` on main.

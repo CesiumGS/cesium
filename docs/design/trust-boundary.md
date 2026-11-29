@@ -16,6 +16,8 @@ What the seam guarantees, against careless code rather than hostile code:
 
 Server data reaches a source through `JSON.parse` or structured clone, which can't make getters, proxies or forged typed arrays. So the accepted set is what those two can make: plain data and real typed arrays. Anything else is refused, not interpreted: a `Date`, a `Map`, a `Set`, a `WeakMap`, a `WeakSet`, a `DataView`, a shared buffer, a `RegExp`, an `Error` or a boxed primitive where a record goes is refused by an intrinsic brand check, never copied as `{}`. An object whose prototype isn't `Object.prototype` or null and that no brand claims (a class instance, a `Promise`, which no check can tell without running its code) is read as a record of its own fields.
 
+**Trusted code isn't trusted shaders** ([wgsl-input.md](wgsl-input.md), sections 4.5 and 4.6). That a registered source is trusted code says nothing about the shaders and styles its data carries. In that design, shaders that arrive with content never skip the loop-bound check; only the host's own code can, under `EngineOptions.allowUnboundedLoops`. Whether a host may trust a source's shaders is a later design. One input it starts from is this module's own behavior: an inlet copies what a source pushes into plain data, so no value a source passes on can prove it came from the fetch provider rather than from the source.
+
 ## The module
 
 `packages/core/src/boundary/schema.ts` holds the schema language; `packages/core/src/boundary/copyIn.ts` holds the copy and the inlet wrapper. Nothing outside the module reads a caller's value at an inlet.

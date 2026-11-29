@@ -76,7 +76,7 @@ The public API is open to breaking changes. 1.x serves two roles only: it is the
 
 - [Why 1.x is slow](docs/design/why-1x-is-slow.md): The performance hypotheses about CesiumJS 1.x that 2.0 set out to verify and then beat (H1 to H10).
 - [Architecture](docs/design/architecture.md): The engine's architecture as planned and built: the GPU layer, engine, world and view, the render world and draws, the frame graph, compute, streaming, the globe, tile content, the public API, and the techniques considered and deferred.
-- [Shaders](docs/design/shaders.md): Slang as the one source, WGSL where it must be, and the user contract (since 2026-11-13, Cesium IR programs: see `core-ir.md`).
+- [Shaders](docs/design/shaders.md): Slang as the one source, WGSL where it must be, and the user contract (WGSL, validated: see [wgsl-input.md](docs/design/wgsl-input.md); Cesium IR programs from 2026-11-13 to 2026-11-27).
 - [Parity strategy](docs/design/parity.md): How 2.0 is tested against 1.x as the oracle: the parity levels, the harness and extension coverage.
 - [Lighting and shading](docs/design/lighting-and-shading.md): What matches 1.x and what is judged against physics: units and exposure, the atmosphere, shadows, ambient occlusion, translucency, tone mapping and their measurements.
 - [Performance methodology](docs/design/performance-methodology.md): How performance is measured: targets, the main-thread and GPU timings, allocations and the rules for comparing runs.

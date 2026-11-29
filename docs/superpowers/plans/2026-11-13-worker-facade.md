@@ -2,6 +2,8 @@
 
 **Status (2026-11-13):** reviewed and merged (answers in section 8). Its milestones are in project CS-13, sequenced with the public API review (CS-102). Nothing is built. Its milestones are named CS-101, CS-103, CS-104, CS-105, CS-106, CS-107, CS-108, CS-109, CS-110, CS-111, CS-112, CS-113, CS-114, CS-115, CS-116, CS-117, CS-119 and CS-120 (with CS-103 to CS-107) so [work/README.md](../../../packages/next/work/README.md) can list them.
 
+> **Superseded in part (2026-11-29, [wgsl-input.md](../../design/wgsl-input.md)):** there is no Cesium IR program form. A function the engine runs crosses as a module by URL or a self-contained function by its source text (CS-106, rescoped), and GPU code is WGSL; the rows and milestones below that make a `cesium-ir/<major>.<minor>` program the input are superseded.
+
 **Goal:** one app-facing API, called on the main thread, whose layer underneath runs the engine either on the main thread, synchronously, or in a dedicated worker on a transferred `OffscreenCanvas`. A probe picks the thread (`thread: "auto" | "main" | "worker"`). The same app code runs in both modes, and the API tests run in both modes to keep it so.
 
 **Sources:**

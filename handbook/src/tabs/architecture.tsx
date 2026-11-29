@@ -32,7 +32,7 @@ const TRIGGERS: Record<string, string> = {
   "packages/core/src/webgl2/index.ts":
     'The engine\'s device choice needs the WebGL 2 tier: the renderer option is "webgl2", or "auto" and WebGPU is missing. WebGPU users never load it',
   "packages/core/src/transform/irPasses.ts":
-    "A route needs Cesium IR (a curvilinear map or a function map). A default view starts without it",
+    "A route needs the route compiler's IR (a curvilinear map or a function map). A default view starts without it",
   "packages/frames/src/ephemeris/frameRoles.ts":
     "A frame catalog loads its data by role: the manifest, each file's checksum, and the leap-second and staleness rules",
   "packages/ui/src/recorder.ts":
@@ -535,14 +535,14 @@ export function Architecture() {
             probe chooses the mode, not browser sniffing, and the host can force
             it with <C>thread: "auto" | "main" | "worker"</C>. Review decisions:
             a closure the engine would run on its own thread is refused in both
-            modes, but only once Cesium IR's self-contained function path
-            exists, so examples migrate once. HTML overlays are the app's: the
-            engine publishes tracked points (pixel, height, visibility) each
-            tick. After a lost worker or device the host can call{" "}
-            <C>restart()</C>, and may opt in to rebuilding the scene from the
-            façade's mirror. The façade waits for the public API review, which
-            also designs observed value types so that a write such as{" "}
-            <C>camera.position.x = 5</C> becomes a command.
+            modes, but only once the self-contained function path exists, so
+            examples migrate once. HTML overlays are the app's: the engine
+            publishes tracked points (pixel, height, visibility) each tick.
+            After a lost worker or device the host can call <C>restart()</C>,
+            and may opt in to rebuilding the scene from the façade's mirror. The
+            façade waits for the public API review, which also designs observed
+            value types so that a write such as <C>camera.position.x = 5</C>{" "}
+            becomes a command.
           </li>
           <li>
             <strong>Jobs. The first slice is built</strong> (
@@ -655,11 +655,11 @@ export function Architecture() {
             drawn. Failed tiles get another chance after cool-downs.
           </li>
           <li>
-            <strong>Cesium IR, MaterialX and a WebGL 2 renderer</strong> are
-            described on the Shading tab and under Browser compatibility. Cesium
-            IR&apos;s first slices are built, and the WebGL 2 renderer&apos;s
-            seam is (above). MaterialX&apos;s front end and the renderer&apos;s
-            draws are planned.
+            <strong>Shading input, MaterialX and a WebGL 2 renderer</strong> are
+            described on the Shading tab and under Browser compatibility. WGSL
+            as the engine&apos;s input is designed, and the WebGL 2
+            renderer&apos;s seam is built (above). MaterialX&apos;s front end
+            and the renderer&apos;s draws are planned.
           </li>
           <li>
             <strong>Engine profiles</strong> (CS-8, first slices built). The
@@ -783,9 +783,10 @@ export function Architecture() {
           WebAssembly, which turns any styling language into work a viewer runs
           on its own job system and GPU (the design note{" "}
           docs/design/styling-runtime.md). Its workspace exists, at{" "}
-          <C>cesium-runtime/</C> in this repository for now, with crates for
-          Cesium IR, the styling runtime and a new 3D Tiles decoder, and moves
-          to a repository of its own later.
+          <C>cesium-runtime/</C> in this repository for now, with crates for the
+          styling runtime&apos;s private expression tree, the styling runtime
+          and a new 3D Tiles decoder, and moves to a repository of its own
+          later.
         </p>
         <ul>
           <li>
@@ -845,8 +846,8 @@ export function Architecture() {
             },
             {
               id: "CS-10",
-              m: "CS-10 Cesium IR",
-              what: "The core, format, passes and emitters; transforms and styles moved onto it; the front ends and API surface; then gaps for noise, textures, matrices, derivatives, loops and structs (CS-48 to CS-69).",
+              m: "CS-10 Shading and styling input",
+              what: "WGSL as the engine's input, validated; the engine's writer for each renderer; cesium-runtime's private lowering of the styling languages. Its first slices (CS-48 to CS-54) are the route compiler's private IR.",
             },
             {
               id: "CS-9",
@@ -866,7 +867,7 @@ export function Architecture() {
             {
               id: "CS-11",
               m: "CS-11 Live MaterialX graph editing",
-              what: "A gallery example (CS-70 to CS-85); after Cesium IR's MaterialX front end (CS-63) and noise (CS-64).",
+              what: "A gallery example (CS-70 to CS-85); after its graph's lowering to WGSL (CS-63) and noise as a WGSL module (CS-64).",
             },
             {
               id: "CS-15",
@@ -1133,12 +1134,11 @@ export function Architecture() {
             height query.
           </li>
           <li>
-            The declaration is versioned as Cesium IR&apos;s format is: a minor
-            version only adds, another major version is refused, and a style
-            that reads an input the viewer doesn&apos;t declare or supply, or
-            reads one in another type or unit, is refused naming the input. It
-            is experimental (0.1) and not public API; the API review settles its
-            public form.
+            The declaration is versioned: a minor version only adds, another
+            major version is refused, and a style that reads an input the viewer
+            doesn&apos;t declare or supply, or reads one in another type or
+            unit, is refused naming the input. It is experimental (0.1) and not
+            public API; the API review settles its public form.
           </li>
         </ul>
         <Written
