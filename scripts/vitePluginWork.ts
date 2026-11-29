@@ -12,6 +12,7 @@ import {
   flowReader,
   showItem,
 } from "./workBoard.mjs";
+import { AGENTS_UNAVAILABLE, agentsReader } from "./workAgents.mjs";
 
 /** Pages hear of reads that came in behind an answer at most this often. */
 const CHANGED_MS = 250;
@@ -44,6 +45,15 @@ const CHANGED_MS = 250;
  *                             the items' fields and the tracker's history
  *                             with both dates. Takes no parameters; kept
  *                             while HEAD and the ledger file hold.
+ *   /work-api/agents.json     the Agents view's read (CS-517;
+ *                             scripts/workAgents.mjs): the merge queue, the
+ *                             quotas, the controllers' steps and the tokens
+ *                             per item, from hitld's metrics data contract
+ *                             (version 1) and ledger (entries version 2).
+ *                             Kept while the ledger file holds, 30 s at
+ *                             most; `?fresh=1` (Read again) reads anew.
+ *                             Another version answers 503 with fixed
+ *                             words.
  *   /work-api/find.json?q=    full-text search over every item.
  *   /work-api/item/CS-<n>.json  one item's text.
  *
@@ -51,7 +61,11 @@ const CHANGED_MS = 250;
  * behind an answer brings something new (a slow source's first read, a
  * claim on another branch, a ledger event), and read again.
  */
-export function workApi(prefix = "/work-api"): Plugin {
+export function workApi(
+  prefix = "/work-api",
+  /** Tests give the Agents read its own hitld runner and store. */
+  agentsOptions: Parameters<typeof agentsReader>[1] = {},
+): Plugin {
   return {
     name: "work-api",
     apply: "serve",
@@ -70,6 +84,7 @@ export function workApi(prefix = "/work-api"): Plugin {
       const board = boardReader(root, { onChange: tell });
       const changes = changesReader(root);
       const flow = flowReader(root);
+      const agents = agentsReader(root, agentsOptions);
       const workDir = join(root, "work");
       server.watcher.add(workDir);
       const changed = (file: string) => {
@@ -129,6 +144,27 @@ export function workApi(prefix = "/work-api"): Plugin {
             }
             if (path === "/flow.json") {
               send(res, 200, await flow.read());
+              return;
+            }
+            if (path === "/agents.json") {
+              try {
+                const fresh =
+                  new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get(
+                    "fresh",
+                  ) === "1";
+                send(res, 200, await agents.read({ fresh }));
+              } catch (e) {
+                if (!(e instanceof HitldUnavailable)) {
+                  throw e;
+                }
+                // The page gets fixed words for the reason, the log the detail.
+                server.config.logger.error(`work-api: ${e.message}`);
+                send(res, 503, {
+                  error: AGENTS_UNAVAILABLE[e.reason],
+                  reason: e.reason,
+                  hitld: false,
+                });
+              }
               return;
             }
             if (path === "/find.json") {

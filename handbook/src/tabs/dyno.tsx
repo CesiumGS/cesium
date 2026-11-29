@@ -306,6 +306,12 @@ const GROUPS: readonly { title: string; views: readonly ViewNote[] }[] = [
         how: "Work in the rail.",
       },
       {
+        name: "Agents",
+        what: "The coding agents' records, as the work tracker keeps them: the merge queue with each entry's state, the quotas with what is left of each, the latest steps of the dispatch gate and the watchdog, and the tokens spent per milestone and per item. Each card names its source and when it was read; the page checks the records' versions and says so when they differ. It reads only.",
+        when: "To see whether the agents can keep working, what waits to land, and what the work has cost.",
+        how: "The Agents tab on the Work page.",
+      },
+      {
         name: "Lab",
         what: "Focused pages, one engine behavior each: parity checks, costs, and spikes. These are the pages the scripted suites open, and in the app they're for looking.",
         when: "To look closely at one behavior.",

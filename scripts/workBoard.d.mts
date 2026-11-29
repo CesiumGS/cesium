@@ -275,6 +275,15 @@ export class HitldUnavailable extends Error {
 }
 export const UNAVAILABLE_TEXT: Record<UnavailableReason, string>;
 export function hitldPath(): string;
+/** Run one hitld command in `root` with fixed arguments and parse its JSON answer. */
+export function hitld(
+  root: string,
+  args: readonly string[],
+): Promise<Record<string, unknown>>;
+/** The project's private store, as hitld finds it, or undefined. */
+export function storeOf(root: string): Promise<string | undefined>;
+/** A file's size and modification time, as a key: "" when it's missing. */
+export function fileKey(path: string): string;
 export function checkVersion<T extends { api_version?: unknown }>(answer: T): T;
 export function findItems(
   root: string,

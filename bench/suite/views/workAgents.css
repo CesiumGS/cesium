@@ -1,0 +1,318 @@
+/*
+ * The Agents view (views/workAgents.tsx; DESIGN.md, "The Agents view").
+ * One surface level, as the board's other cards: rows are set apart by
+ * rules, numbers are tabular, and nothing changes width or weight on
+ * hover or focus. Its only motion is the dimming while a read comes in,
+ * and reduced motion drops that fade.
+ */
+
+.work-agents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-500);
+}
+.work-agents.reading .work-agents-card {
+  opacity: 0.7;
+  transition: opacity 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-agents.reading .work-agents-card {
+    transition: none;
+  }
+}
+
+.work-agents-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--stratakit-space-300) var(--stratakit-space-500);
+}
+.work-agents-asof {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+.work-agents-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--stratakit-space-300);
+}
+/* The spinner turns; under reduced motion its words say it. */
+@media (prefers-reduced-motion: reduce) {
+  .work-agents-loading .MuiCircularProgress-root {
+    display: none;
+  }
+}
+.work-agents-read {
+  display: flex;
+  align-items: center;
+  gap: var(--stratakit-space-300);
+}
+.work-agents-status {
+  font-size: var(--stratakit-font-size-body-sm);
+  color: var(--stratakit-color-text-neutral-secondary);
+}
+.work-agents-caveat {
+  margin: 0 0 var(--stratakit-space-100);
+}
+.work-agents-unavailable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-200);
+  padding: var(--stratakit-space-500);
+  border-radius: var(--stratakit-radius-lg, 8px);
+  border-inline-start: 3px solid var(--stratakit-color-border-attention-base);
+  background: var(--stratakit-color-bg-elevation-level-1);
+}
+.work-agents-unavailable h2,
+.work-agents-unavailable p {
+  margin: 0;
+  max-width: 72ch;
+}
+
+/* A card's answer, its sub-heads, its notes and its source line. */
+.work-agents-answer {
+  margin: 0 0 var(--stratakit-space-300);
+  max-width: 80ch;
+}
+.work-agents-sub {
+  margin: var(--stratakit-space-400) 0 var(--stratakit-space-200);
+  color: var(--stratakit-color-text-neutral-secondary);
+}
+.work-agents-note {
+  margin: var(--stratakit-space-300) 0 0;
+  max-width: 80ch;
+}
+.work-agents-source {
+  margin: var(--stratakit-space-400) 0 0;
+  padding-top: var(--stratakit-space-300);
+  border-top: 1px solid var(--stratakit-color-border-neutral-muted);
+  overflow-wrap: anywhere;
+}
+.work-agents-source code,
+.work-agents-branch {
+  font-size: 0.95em;
+}
+
+/* The gate's mode: a word in its tone, never a color alone. */
+.work-agents-mode {
+  font-weight: 600;
+}
+.work-agents-mode.mode-economize,
+.work-agents-mode.mode-critical_path_only {
+  color: var(--stratakit-color-text-attention-base);
+}
+.work-agents-mode.mode-stop {
+  color: var(--stratakit-color-text-critical-base);
+}
+
+/* Quotas: a row each, its name, its bar and its figures. */
+.work-agents-quotas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.work-agents-quota {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-200);
+  padding-block: var(--stratakit-space-300);
+}
+.work-agents-quota + .work-agents-quota {
+  border-top: 1px solid var(--stratakit-color-border-neutral-muted);
+}
+.work-agents-quota-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--stratakit-space-300);
+}
+.work-agents-quota-id {
+  font-weight: 600;
+}
+.work-agents-quota-kind {
+  font-size: var(--stratakit-font-size-body-sm);
+  color: var(--stratakit-color-text-neutral-secondary);
+}
+.work-agents-quota-figures {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--stratakit-space-500);
+  row-gap: var(--stratakit-space-100, 4px);
+  font-size: var(--stratakit-font-size-body-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--stratakit-color-text-neutral-secondary);
+}
+.work-agents-quota-figures > :first-child {
+  color: var(--stratakit-color-text-neutral-primary);
+}
+.work-agents-quota-figures > .work-agents-low {
+  color: var(--stratakit-color-text-critical-base);
+  font-weight: 600;
+}
+.work-agents-meter {
+  position: relative;
+  max-width: 40rem;
+  block-size: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--stratakit-color-border-neutral-muted);
+}
+.work-agents-meter-used {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--stratakit-color-bg-accent-base);
+}
+.work-agents-meter-reserve {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--stratakit-color-text-neutral-secondary) 0 2px,
+    transparent 2px 5px
+  );
+  opacity: 0.55;
+}
+
+/* Rows: the queue, the merges and the token tables. */
+.work-agents-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.work-agents-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "ref state when"
+    "branch branch branch";
+  align-items: baseline;
+  column-gap: var(--stratakit-space-400);
+  padding-block: var(--stratakit-space-200);
+}
+.work-agents-row + .work-agents-row {
+  border-top: 1px solid var(--stratakit-color-border-neutral-muted);
+}
+.work-agents-row.tokens {
+  grid-template-columns: minmax(0, 1fr) 6ch minmax(9rem, auto);
+  grid-template-areas: "ref num known";
+}
+.work-agents-ref {
+  grid-area: ref;
+  min-width: 0;
+}
+.work-agents-state {
+  grid-area: state;
+  font-size: var(--stratakit-font-size-body-sm);
+  white-space: nowrap;
+}
+.work-agents-state.state-rejected,
+.work-agents-state.state-reverted {
+  color: var(--stratakit-color-text-critical-base);
+}
+.work-agents-state.state-approved {
+  color: var(--stratakit-color-text-positive-base);
+}
+.work-agents-when {
+  grid-area: when;
+  font-size: var(--stratakit-font-size-body-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--stratakit-color-text-neutral-secondary);
+  white-space: nowrap;
+}
+.work-agents-branch {
+  grid-area: branch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--stratakit-color-text-neutral-secondary);
+}
+.work-agents-num {
+  grid-area: num;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.work-agents-known {
+  grid-area: known;
+  font-size: var(--stratakit-font-size-body-sm);
+  color: var(--stratakit-color-text-neutral-secondary);
+}
+
+/* Tokens: by milestone and by item, side by side, then stacked. */
+.work-agents-tokens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--stratakit-space-500);
+}
+.work-agents-tokens-col {
+  min-width: 0;
+}
+.work-agents-tokens-col > .work-agents-sub {
+  margin-top: 0;
+}
+
+/* Controllers: one term each, its steps under it. */
+.work-agents-controllers {
+  margin: 0;
+}
+.work-agents-controller {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  column-gap: var(--stratakit-space-400);
+  padding-block: var(--stratakit-space-300);
+}
+.work-agents-controller + .work-agents-controller {
+  border-top: 1px solid var(--stratakit-color-border-neutral-muted);
+}
+.work-agents-controller dt {
+  font-weight: 600;
+}
+.work-agents-controller dd {
+  margin: 0;
+  min-width: 0;
+}
+.work-agents-controller-now {
+  margin: 0;
+  max-width: 80ch;
+}
+.work-agents-steps {
+  list-style: none;
+  margin: var(--stratakit-space-200) 0 0;
+  padding: 0;
+}
+.work-agents-steps li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  column-gap: var(--stratakit-space-300);
+  padding-block: var(--stratakit-space-100, 4px);
+}
+
+@media (max-width: 760px) {
+  .work-agents-tokens {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .work-agents-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "ref ref"
+      "state when"
+      "branch branch";
+  }
+  .work-agents-row.tokens {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "ref ref"
+      "num known";
+  }
+  .work-agents-num {
+    text-align: start;
+  }
+  .work-agents-controller,
+  .work-agents-steps li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

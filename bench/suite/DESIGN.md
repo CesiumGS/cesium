@@ -369,9 +369,11 @@ milestones named by their outcome, each with an `outcome` sentence,
     (below, "The Flow chart's card"). Then the measures,
     each with its pair: the measure that must not get worse when this
     one is pushed.
-- **Later, from HITLd's records:** tokens per item, verification, the
-  merge queue, quotas and the controllers' steps. The page says so in
-  one line rather than showing empty sections.
+- **From HITLd's records:** the merge queue, the quotas, the
+  controllers' steps and the tokens per item and milestone are the
+  Agents view's (below, "The Agents view", CS-517). Verification is
+  still later; the page says so in one line rather than showing empty
+  sections.
 - **Staying current:** the dev server tells open pages when an item file
   changes; pages also read when the window comes to the front and every
   minute (claims elsewhere are scanned at most every 30 s, the history
@@ -416,7 +418,7 @@ is cheap and clashes with nothing, and that the tabs never move.
   Built-in orders: page Your move 10, Roadmap 20; roadmap Release 10;
   Mounted: page Health 30, What
   changed 40, Proposals 60 (CS-750 keeps the ID `"proposals"`), Flow 70
-  (CS-752 keeps the ID `"flow"`); roadmap Path 20,
+  (CS-752 keeps the ID `"flow"`), Agents 80 (CS-517); roadmap Path 20,
   Projects 30, Order 40. The route
   takes any slug for `view=` and `roadmap=`, and the shell shows the
   first view when the slug names none it has.
@@ -1228,6 +1230,135 @@ tail` (cut to the fields the measures read, `flowEventOf`), and git
   tested in `test/dynoWorkFlow.test.ts`: the endpoint on a throwaway
   repository, every measure group on a hand-made answer, the summary,
   and CS-704's read budget on this repository.
+
+### The Agents view (CS-517)
+
+The page's Agents tab (`view=agents`): the agent system's records as
+human-in-the-lead keeps them, the pages Flow promised "when HITLd records
+them".
+
+- **Story.** The owner, or the chief of staff on the owner's behalf,
+  asks "can the agents keep working, what is waiting to land, has
+  anything stepped in, and what has it cost?". Four cards answer in that
+  order: Quotas (what is left of each limit, and whether the dispatch
+  gate lets work start), Merge queue (each checked branch and where it
+  stands), Controllers (the latest steps of the loops that act on the
+  measurements, and why) and Tokens (per milestone and per
+  item). Flow answers "how well is it going"; this answers "what is it
+  doing now", so it shows records, not measures.
+- **Audience.** The owner and the chief of staff, and engineers who
+  want to check the agents without reading hitld's JSON. Every figure
+  is in words a stakeholder can read: "50% of the limit left above the
+  5% reserve", "Approved since 14:03", "1.6M tokens recorded on 6
+  items".
+- **Sources, on every card.** Each card ends with its source, the
+  command it came from, and the time it was read, and Quotas also with
+  when hitld measured the use. The head says which hitld and which
+  record versions were read, and when, and that the page reads only.
+- **Versions.** The adapter checks `hitld version`'s ledger entries
+  (version 2) and the metrics data contract
+  (`metrics_schema_version`, version 1) before anything reaches the
+  page. With hitld missing or either version different, the page says
+  so in a callout with fixed words and the versions it reads, never
+  hitld's output; the dev server answers 503 and logs the detail. One
+  source that fails (the quotas or the ledger) leaves the other cards
+  standing, and its card says so in fixed words.
+- **Quotas.** The gate's mode leads ("Normal dispatch", "Economize",
+  "Critical path only", "Stopped at the reserve"), in its tone and in
+  words, with hitld's reason. Then a row per quota: its name; its
+  window, source, confidence and whether it is hard; a bar of use
+  against the limit with the reserve hatched at its end (drawn only:
+  its words carry it, and it has an accessible label); and its figures:
+  what is left above the reserve (in the critical tone at or under the
+  reserve), use of the limit, when measured, when it resets, and where
+  the forecast says it reaches the reserve.
+- **Merge queue.** hitld's fold of the ledger, in the board's words
+  (`foldQueue`): "Queued" after a passing check, "Approved" once a
+  `merge-approved` names its branch, "Turned down" after a failing one
+  (the board's "rejected"), gone once merged or reverted. hitld's own run
+  state has no approved state and drops a failed branch at once, so this
+  is a fuller fold, and a corrected entry is read as hitld's other folds
+  read it (`effectiveEvents`). A merge done by hand records no `merged`
+  event, so the page drops any entry whose item is done or dropped since,
+  whatever its state, and keeps a turned-down one while its item is open,
+  so the owner sees what went back to its executor. A row is the item
+  (`ItemRef`), its state, since when, and its branch. Under the rows,
+  what each state means, in the page's words (never in a tooltip alone).
+  Then "Recently merged", the last eight merges and reverts.
+- **Controllers.** hitld 0.1.0-rc.1 records two controllers' steps, in
+  these shapes (its ledger validation, which the tests read the fixtures
+  through): the dispatch gate, the quota controller (`paused` names the
+  `limit` that stopped dispatch, by the policy's name, and when it
+  `resets_at`; `resumed` gives a `reason` of `reset` or `budget`), and the
+  watchdog (`stalled`, which it records for every step it takes, with the
+  item, the ladder's `step` and a coded `reason`: `no_progress`,
+  `deadline`, `limit` or `exited`). Codes become words ("Paused dispatch
+  at the claude-weekly limit; the limit resets Thu 14:00", "Stalled (it
+  made no progress), so it poked it"), and a value outside hitld's codes
+  is dropped, never shown as written. Free text on those events (`notes`)
+  isn't read. The `poked`, `interrupted` and `abandoned` that follow
+  aren't shown as the watchdog's steps: an orchestrator records the last
+  two by hand too. The gate shows its mode now (from the Quotas read) and
+  its last steps; the watchdog its last eight. With none, each says so in
+  a sentence. A note says the others, and replay with other settings,
+  come with hitld's Controllers milestone (`hitld control evaluate` isn't
+  built), and the page never runs it.
+- **Tokens.** Two columns, by milestone and by item, largest first.
+  A milestone sums the tokens on its items (its constraints that are
+  items), with how many are recorded; an item shows its tokens and how
+  many of its dispatches reported a count. The first ten items show,
+  with "Show all". Under them, the caveats, each when it applies: the
+  figures are always lower bounds (an executor started by hand never
+  reaches the ledger), naming the dispatches that reported no count when
+  some did; and when an item sits under more than one milestone with
+  tokens, it counts in each, so the milestone figures add up to more than
+  the items' total. Flow's Cost card shows the same sums for the release
+  picked, beside each milestone's appetite; a link opens it. With none
+  recorded the card says why.
+- **Privacy.** Only display fields reach the page, each by name: a
+  quota's ID (the policy's name for it), unit, window, source, limit,
+  reserve, use, times, confidence, headroom and forecast; the gate's
+  mode, allow flags and reason; a ledger event's kind, time, item,
+  branch, and the codes above. Never a host, session, harness reference,
+  dispatch ID, note, logged text, the project's ID, the digest's text or
+  an account detail. Strings are capped in length, with an ellipsis. The
+  gate's reason is the one free text from hitld (it copies a quota's
+  last note into it), so it is read capped, and rc.1's notes are fixed
+  words.
+- **Scope.** The shell's scope narrows the merge queue and the tokens
+  (items, and milestones by `msInScope`); Quotas and Controllers are
+  run-wide and say so while a scope is set. No Proposed switch.
+- **Read again and errors.** Read again is never disabled while a read
+  runs (a disabled button drops the keyboard's focus): it carries
+  `aria-busy` and ignores a press until the read ends, and a polite
+  status says "Reading again" and when it was read, for a press only (the
+  minute's read is silent). A failed read keeps the last answer on the
+  page under one alert, which stays mounted across reads, so a screen
+  reader hears it once; only hitld missing or in another version drops
+  the answer. The spinner is hidden under reduced motion; its words say
+  it.
+- **Layout.** The head (as-of line, Read again); then the four cards.
+  Rows are grids: item, state, when, with the branch under. Tokens'
+  two columns stack under 760 px; under 560 px a row stacks its item
+  over its figures, and a controller's name goes over its steps.
+  Numbers are tabular; nothing bolds on hover or focus. While a new read
+  comes in, the cards stay, dimmed; reduced motion drops the fade.
+- **Staying current.** It reads on opening, whenever the board's
+  snapshot is read again, every minute while the page is visible, and on
+  Read again. The server keeps a read while the ledger file holds, 30 s
+  at most, since quota snapshots are written outside the ledger.
+- **Data.** `GET /work-api/agents.json` (`agentsReader` and
+  `readAgents` in `scripts/workAgents.mjs`), one parameter: `?fresh=1`
+  (Read again) reads anew, any other value is the kept read. Three hitld
+  commands with fixed arguments: `hitld version`, `hitld dashboard
+--json --no-write` (writes no file and moves no digest cursor) and
+  `hitld ledger tail`. Nothing writes to hitld.
+- **Model.** `quotaViewOf`, `milestoneTokensOf` and the words in
+  `bench/suite/workAgents.ts`; tested with the adapter, the endpoint and
+  the page in `test/dynoWorkAgents.test.ts`: the exact arguments hitld is
+  run with, ledger fixtures read through the installed hitld's own
+  validation, fields that must not leak, the endpoint's 403, 503 and
+  `?fresh=1`, and the page's focus, caveats and error states.
 
 ### The Since you last looked view (CS-747)
 

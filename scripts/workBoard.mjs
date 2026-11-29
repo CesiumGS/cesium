@@ -155,7 +155,7 @@ function runHitld(bin, root, args) {
 }
 
 /** Run one hitld command in `root` and parse its JSON answer. */
-async function hitld(root, args) {
+export async function hitld(root, args) {
   const { stdout, stderr } = await runHitld(hitldPath(), root, args);
   if (!stdout.trim()) {
     // The line that says why goes to the dev server's log; the rest is a stack.
@@ -729,7 +729,7 @@ function policyOf(root) {
  * The project's private store, where hitld keeps its ledger and run
  * state, as hitld finds it (its library's privateStorePath), or undefined.
  */
-async function storeOf(root) {
+export async function storeOf(root) {
   const id = policyOf(root)?.project?.id;
   if (typeof id !== "string") {
     return undefined;
@@ -1174,7 +1174,7 @@ export function keptRead({
 }
 
 /** A file's size and modification time, as a key: "" when it's missing. */
-function fileKey(path) {
+export function fileKey(path) {
   try {
     const s = statSync(path);
     return `${s.size}:${s.mtimeMs}`;
