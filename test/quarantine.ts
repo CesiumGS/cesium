@@ -51,6 +51,61 @@ export const QUARANTINE: readonly Quarantined[] = [
     why: "settle() waits three fixed 5 ms ticks for route pipelines that compile on real promises, so under load the draws aren't routed yet (trains II and JJ)",
     item: "CS-1203",
   },
+  {
+    file: "test/bulk.test.ts",
+    why: "its abort-after-10-steps test busy-waits on the wall clock and fails under load",
+    item: "CS-1570",
+  },
+  {
+    file: "test/sourceSeam.test.ts",
+    why: "heap and array-buffer bounds (T1) and a 1 s wall-clock ceiling, in a 5,000-line file",
+    item: "CS-1491",
+  },
+  {
+    file: "test/trustBoundary.test.ts",
+    why: "a heap and array-buffer bound (I2) that other work in the worker moves",
+    item: "CS-1491",
+  },
+  {
+    file: "test/measure.test.ts",
+    why: "the Moon visibility test and a 100 ms wall-clock ceiling fail under load",
+    item: "CS-1509",
+  },
+  {
+    file: "test/casterLoop.test.ts",
+    why: "the continuous-mode and full-cache flight tests wait on real wall-clock limits (the file's own limits are 30 s to 300 s)",
+    item: "CS-1515",
+  },
+  {
+    file: "test/geometryBrep.test.ts",
+    why: "checks b-rep queries against dense tessellations (a long computation, in HEAVY) and times out under load",
+    item: "CS-1614",
+  },
+  {
+    file: "test/viewOnBody.test.ts",
+    why: "failed under load on 2026-11-29 and passed alone",
+    item: "CS-1614",
+  },
+  {
+    file: "test/identity.test.ts",
+    why: "bounds heap growth with process.memoryUsage, which other work in the worker moves (30 s limit)",
+    item: "CS-1491",
+  },
+  {
+    file: "test/terrainRefit.test.ts",
+    why: "asserts a hostile input finishes within 200 ms of wall-clock time",
+    item: "CS-1614",
+  },
+  {
+    file: "test/dynoWorkAgents.test.ts",
+    why: "a real 200 ms cache age: two reads must land inside it, and a loaded machine outlasts it",
+    item: "CS-1614",
+  },
+  {
+    file: "test/dynoRunLock.test.ts",
+    why: "waits a fixed 150 ms for a polling lock's wait notice, and times real processes by the wall clock",
+    item: "CS-1614",
+  },
 ];
 
 /** The quarantined files, from the repository root. */

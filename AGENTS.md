@@ -87,6 +87,17 @@ A load-sensitive test file, one that fails under load or in another order and pa
 - `test/usdSubsetComposition.test.ts`: the hostile inputs' time ceiling fails under load and passes alone, in trains EE and FF (CS-1589).
 - `test/release.test.ts`: three release-record tests failed under load and passed alone, in trains DD and EE and one executor's run (CS-1506).
 - `test/curvilinearRoutes.test.ts`: `settle()` waits three fixed 5 ms ticks for route pipelines that compile on real promises, so under load the draws aren't routed yet, in trains II and JJ (CS-1203).
+- `test/bulk.test.ts`: its abort-after-10-steps test busy-waits on the wall clock and fails under load (CS-1570).
+- `test/sourceSeam.test.ts`: heap and array-buffer bounds (T1) and a 1 s wall-clock ceiling, in a 5,000-line file (CS-1491).
+- `test/trustBoundary.test.ts`: a heap and array-buffer bound (I2) that other work in the worker moves (CS-1491).
+- `test/measure.test.ts`: the Moon visibility test and a 100 ms wall-clock ceiling fail under load (CS-1509).
+- `test/casterLoop.test.ts`: the continuous-mode and full-cache flight tests wait on real wall-clock limits (the file's own limits are 30 s to 300 s) (CS-1515 and CS-1528).
+- `test/geometryBrep.test.ts`: checks b-rep queries against dense tessellations (a long computation, in HEAVY) and times out under load (CS-1614).
+- `test/viewOnBody.test.ts`: failed under load on 2026-11-29 and passed alone (CS-1614).
+- `test/identity.test.ts`: bounds heap growth with process.memoryUsage, which other work in the worker moves (30 s limit) (CS-1491).
+- `test/terrainRefit.test.ts`: asserts a hostile input finishes within 200 ms of wall-clock time (CS-1614).
+- `test/dynoWorkAgents.test.ts`: a real 200 ms cache age: two reads must land inside it, and a loaded machine outlasts it (CS-1614).
+- `test/dynoRunLock.test.ts`: waits a fixed 150 ms for a polling lock's wait notice, and times real processes by the wall clock (CS-1614).
 
 The nightly stress lane runs the whole suite, quarantine included, shuffled, under a CPU load generator: `node scripts/stressLane.mjs`, under the `cpu-heavy` lock. It waits first while `dyno status` says `busy` or `waiting-for-quiet`. Its records go to `~/.cesium-bench/stress`, outside the repository. It leaves out the data tests (`test/data`, which need `FRAMES_DATA`); the merge batch runs those, and CS-1395 owns their load failures. A new failure in the lane gets an item and goes in the quarantine. A quarantined file leaves when its fix passes the stress lane.
 

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { fakeEngine } from "./fakeGpu.ts";
@@ -12,6 +12,13 @@ import {
   featureProgram,
   isFeatureModule,
 } from "./renderFeatureSeam.ts";
+
+// A hang guard, not a budget (CS-1605). Its hooks that build TypeScript
+// programs hit 60 s at a load average near 100 on 2026-11-29. The limit is
+// a few times the slowest loaded run, for every test and hook in the file;
+// nothing it asserts reads a clock.
+const HANG_GUARD_MS = 300_000;
+vi.setConfig({ testTimeout: HANG_GUARD_MS, hookTimeout: HANG_GUARD_MS });
 
 /**
  * Seams for later WebGPU features (docs/design/risks.md, "Bindless textures: not in the PoC, designed for in 2.0"'s bindless
@@ -936,7 +943,7 @@ describe("the ray seam", () => {
     expect([...allowed].sort()).toEqual(
       Object.keys(RETAINED_NOT_FOR_RAYS).sort(),
     );
-  }, 120_000);
+  }, 300_000);
 
   it("the query interface's backends are where rays are reached", () => {
     const scan = (path: string) =>
@@ -1773,7 +1780,7 @@ describe("render features from outside the engine", () => {
     features = scanned.filter((path) =>
       isFeatureModule(program, program.getSourceFile(path)!),
     );
-  }, 120_000);
+  }, 300_000);
 
   it("finds every render feature module, by the context's type however it's imported", () => {
     // A positive control: the sample is found, so an empty scan isn't a pass by mistake.

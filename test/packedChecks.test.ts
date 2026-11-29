@@ -8,12 +8,19 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   bundledProblems,
   missingFiles,
   missingFilesVerdict,
 } from "../scripts/build/pack.mjs";
+
+// A hang guard, not a budget (CS-1605). Its sideEffects walk hit its 30 s
+// limit at a load average near 100 on 2026-11-29. The limit is a few times
+// the slowest loaded run, for every test and hook in the file; nothing it
+// asserts reads a clock.
+const HANG_GUARD_MS = 300_000;
+vi.setConfig({ testTimeout: HANG_GUARD_MS, hookTimeout: HANG_GUARD_MS });
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packages = join(repo, "packages");

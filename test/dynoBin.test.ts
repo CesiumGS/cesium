@@ -17,7 +17,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// A hang guard, not a budget (CS-1605). Its child processes hit the 60 s
+// limit under concurrent builds on 2026-11-29. The limit is a few times the
+// slowest loaded run, for every test and hook in the file; nothing it
+// asserts reads a clock.
+const HANG_GUARD_MS = 240_000;
+vi.setConfig({ testTimeout: HANG_GUARD_MS, hookTimeout: HANG_GUARD_MS });
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const next = resolve(root, "packages/cesium");
@@ -114,7 +121,7 @@ describe("npx @cesium/dyno is the only form", () => {
     const out = spawnSync(
       process.execPath,
       [resolve(root, "bench/dyno.mjs"), "--help"],
-      { encoding: "utf8", timeout: 60000 },
+      { encoding: "utf8", timeout: HANG_GUARD_MS },
     );
     expect(out.status).toBe(0);
     expect(unscoped("--help", out.stdout)).toEqual([]);
@@ -150,7 +157,7 @@ describe("npx @cesium/dyno resolves the workspace link and never downloads", () 
     return spawnSync("npx", args, {
       cwd,
       encoding: "utf8",
-      timeout: 60000,
+      timeout: HANG_GUARD_MS,
       env: {
         ...process.env,
         npm_config_registry: unreachableRegistry,

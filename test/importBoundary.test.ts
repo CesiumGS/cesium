@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import ts from "typescript";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   listTs as listRepoTs,
   namedPackage,
@@ -19,6 +19,13 @@ import {
   resolveSpecifier,
   type PackageInfo,
 } from "./packageGraph.ts";
+
+// A hang guard, not a budget (CS-1605). Its walks and declaration checks
+// hit 240 s and 30 s at a load average near 100 on 2026-11-29. The limit is
+// a few times the slowest loaded run, for every test and hook in the file;
+// nothing it asserts reads a clock.
+const HANG_GUARD_MS = 600_000;
+vi.setConfig({ testTimeout: HANG_GUARD_MS, hookTimeout: HANG_GUARD_MS });
 
 /** The capability packages, in their order (a seventh is a deliberate change). */
 const CAPABILITIES = [
@@ -350,7 +357,7 @@ const packageSources = new Map(
  * hang guard. They take 3 to 6 s at load average 100, and the 30 s default
  * failed under full suites (CS-1478); nothing they assert reads a clock.
  */
-const WALK_LIMIT = 240_000;
+const WALK_LIMIT = HANG_GUARD_MS;
 
 it(
   "the packages follow the rule their package.json files state",
@@ -633,7 +640,7 @@ it("each package publishes only names it declares, but for the named exceptions;
     }
   }
   expect([...leaks]).toEqual([]);
-}, 30_000);
+}, 600_000);
 
 it("resolves each published name to the file that declares it", () => {
   const where = (entry: string, name: string) =>
@@ -654,7 +661,7 @@ it("resolves each published name to the file that declares it", () => {
   expect(where("packages/cesium/src/index.ts", "Engine")).toEqual([
     "packages/core/src/scene/Engine.ts",
   ]);
-}, 30_000);
+}, 600_000);
 
 it("the umbrella exports the entry points", () =>
   expect(
@@ -709,7 +716,7 @@ it("the main entries publish no GPU type; the gpu entries publish them", () => {
       entry,
     ).toEqual([]);
   }
-}, 30_000);
+}, 600_000);
 
 /** A published declaration file of the GPU layer (`dist/types/gpu/GpuDevice.d.ts`, `limits.d.ts`). */
 const isGpuDeclaration = (file: string) =>
@@ -840,7 +847,7 @@ it("the main API's published declarations name no GPU type, but for the named ex
   expect(
     Object.keys(GPU_REACHED).filter((edge) => !found.includes(edge)),
   ).toEqual([]);
-}, 60_000);
+}, 600_000);
 
 it("finds a GPU type a main declaration names, directly, through another type or re-exported from elsewhere", () => {
   const files: Record<string, string> = {
@@ -1080,7 +1087,7 @@ it("a globe-only Viewer bundles no X, Y or s series, Earth orientation, EOP pars
     { cwd: root, encoding: "utf8" },
   );
   expect(report).toContain("no X, Y or s series and no DAF reader");
-}, 120_000);
+}, 600_000);
 
 // Layers inside the core (docs/design/layers-engine-renderer-backend.md): content, scene, renderer and
 // GPU, and a second renderer's tier, `webgl2` (docs/superpowers/plans/2026-11-13-webgl2-renderer.md,

@@ -5,11 +5,18 @@
 // as `npm run build` does, in memory, and reads them.
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   declarationConfig,
   emitDeclarations as emitPackages,
 } from "../scripts/build/declarations.mjs";
+
+// A hang guard, not a budget (CS-1605). Its declaration emit took 142 s at
+// a load average near 100 on 2026-11-29. The limit is a few times the
+// slowest loaded run, for every test and hook in the file; nothing it
+// asserts reads a clock.
+const HANG_GUARD_MS = 600_000;
+vi.setConfig({ testTimeout: HANG_GUARD_MS, hookTimeout: HANG_GUARD_MS });
 
 // Every package's declarations, by package folder and path under its
 // dist/types (`core/scene/Engine.d.ts`).
@@ -138,7 +145,7 @@ it("no published declaration carries an @internal member", () => {
     visit(source);
   }
   expect(tagged).toEqual([]);
-}, 120_000);
+}, 600_000);
 
 it("the published declarations compile with skipLibCheck off", () => {
   const { options, entries, emitted } = emitDeclarations();
@@ -206,4 +213,4 @@ it("the published declarations compile with skipLibCheck off", () => {
         )}`,
     );
   expect(errors).toEqual([]);
-}, 240_000);
+}, 600_000);

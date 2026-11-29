@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   findSecrets,
   findUnembeddedImages,
@@ -40,6 +40,13 @@ import { UrlTemplateImagery } from "../packages/core/src/globe/ImageryProvider.t
 import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
 import { API_ROWS } from "../handbook/src/apiMap.ts";
 import { highlight } from "../handbook/src/highlight.ts";
+
+// A hang guard, not a budget (CS-1605). Its snippet compile and tab walk
+// hit their 120 s and 30 s limits at a load average near 100 on 2026-11-29.
+// The limit is a few times the slowest loaded run, for every test and hook
+// in the file; nothing it asserts reads a clock.
+const HANG_GUARD_MS = 600_000;
+vi.setConfig({ testTimeout: HANG_GUARD_MS, hookTimeout: HANG_GUARD_MS });
 
 it("reads the API map per entry point", () => {
   const surface = readSurface();
@@ -304,7 +311,7 @@ it("compiles the 2.0 snippets against the real types", () => {
     ),
   );
   expect(errors).toEqual([]);
-}, 120_000);
+}, 600_000);
 
 it("checks the 1.x snippets' names against 1.x's source", () => {
   const { names, files } = readOneX();
