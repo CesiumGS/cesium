@@ -157,6 +157,23 @@ const SUITE_OPTIONS = {
     candidate: o("the candidate configuration", "id"),
     hypothesis: o("what the run expects", "text"),
   },
+  tests: {
+    ...RUN_IDENTITY,
+    targets: o(
+      "what to time: unit, unit-isolated, integration, full (unit,full by default)",
+      "a,b",
+    ),
+    commits: o(
+      "the configurations: tree (this working tree) or revisions, each in its own snapshot worktree (tree by default)",
+      "tree,rev",
+    ),
+    reps: o("repetitions (3)", "n"),
+    workers: o("Vitest's --maxWorkers (4, as a train runs the suite)", "n"),
+    nice: o("run under nice -n <n> (5, as AGENTS.md asks; 0 for none)", "n"),
+    baseline: o("the baseline configuration", "id"),
+    candidate: o("the candidate configuration", "id"),
+    hypothesis: o("what the run expects", "text"),
+  },
   report: {},
   alerts: {
     all: o("include invalid and fixed change points"),
@@ -195,6 +212,10 @@ const SUITE_SUMMARIES = {
     "a page's cold start against its budget",
     "dyno suite coldstart [options]",
   ],
+  tests: [
+    "a test suite's wall time (a Vitest project or the full suite) at a commit",
+    "dyno suite tests [options]",
+  ],
   report: ["a run's HTML report", "dyno suite report <results.json>"],
   alerts: [
     "change points across runs, with their triage",
@@ -229,6 +250,13 @@ const SUITE_DETAILS = {
     "their example's own param. settings, declared in examples/index.ts",
     "(2.0+param.x=10, --sweep param.x=1,4,10). A run that hits its scene's",
     "settle cap is reported as not settled, with its metrics, not as failed.",
+  ],
+  tests: [
+    "Times Vitest, start to exit, in this working tree or in snapshot worktrees of",
+    "the commits named (--commits tree,<rev>), --reps times, alternating them. It",
+    "doesn't build: a commit's tests that read build output fail and are counted",
+    "(testsFailed) and flagged in the repetition's validity. Run it through",
+    "`dyno measure start tests`, so it waits for a quiet machine.",
   ],
   coldstart: [
     "Its dev server listens on --port, 4101 by default. dyno doesn't pick a free",
@@ -289,6 +317,7 @@ const MEASURE_KIND_OPTIONS = {
   suite: SUITE_OPTIONS.run,
   images: SUITE_OPTIONS.images,
   coldstart: SUITE_OPTIONS.coldstart,
+  tests: SUITE_OPTIONS.tests,
   lab: {},
 };
 
@@ -754,7 +783,7 @@ export const TABLE = {
   },
   suite: {
     summary:
-      "the benchmark suite: its catalog, runs, image checks, cold starts and reports",
+      "the benchmark suite: its catalog, runs, image checks, cold starts, test-suite times and reports",
     children: Object.fromEntries(
       Object.keys(SUITE_OPTIONS).map((n) => [n, suiteCommand(n)]),
     ),
@@ -963,7 +992,7 @@ export const TABLE = {
         summary:
           "queue a measurement until the machine is quiet; returns its handle at once",
         usage:
-          "dyno measure start <suite|images|coldstart|lab> [its options] [--caller name] [--no-queue]",
+          "dyno measure start <suite|images|coldstart|tests|lab> [its options] [--caller name] [--no-queue]",
         args: [
           {
             name: "kind",
@@ -975,7 +1004,7 @@ export const TABLE = {
         // Its kind's options follow it: checked in `run`.
         passthrough: "raw",
         details: [
-          "suite is `dyno suite run`, images `suite images`, coldstart `suite coldstart`, lab `dyno lab`;",
+          "suite is `dyno suite run`, images `suite images`, coldstart `suite coldstart`, tests `suite tests`, lab `dyno lab`;",
           "their options follow the kind. Refused (exit 4) while any dataset is out of date.",
           "Nothing runs when it ends: poll `measure status`, or read the completion record",
           "(a line in <DYNO_STATE>/events.jsonl). --fake simulates it: each start, status",
@@ -986,7 +1015,7 @@ export const TABLE = {
           if (!kind || kind.startsWith("--")) {
             throw new DynoError(
               "usage",
-              "missing <kind>: suite, images, coldstart or lab",
+              "missing <kind>: suite, images, coldstart, tests or lab",
             );
           }
           if (!Object.hasOwn(MEASURE_KIND_OPTIONS, kind)) {
@@ -1213,7 +1242,7 @@ export const TABLE = {
     usage:
       "dyno runs [--kind k] [--commit sha] [--scene s] [--tag t] [--pinned] [--since date] [--until date] [--purpose p] [--item CS-n] [--branch b] [--limit n]",
     options: {
-      kind: o("bench, images, coldstart, recording or lab", "kind"),
+      kind: o("bench, images, coldstart, tests, recording or lab", "kind"),
       commit: o("the run's commit starts with this", "sha"),
       scene: o("runs that include this scene", "scene"),
       tag: o("runs with this tag", "tag"),

@@ -41,6 +41,17 @@ export const INSTRUMENTS = [
     noiseFloor: UNMEASURED,
   },
   {
+    id: "tests",
+    title: "a test suite's wall time (dyno suite tests)",
+    runKind: "tests",
+    metrics: fromRows(
+      METRICS.filter(([key]) =>
+        ["suiteMs", "testFiles", "testCount", "testsFailed"].includes(key),
+      ),
+    ),
+    noiseFloor: UNMEASURED,
+  },
+  {
     id: "images",
     title: "image checks against approved images (dyno suite images)",
     runKind: "images",

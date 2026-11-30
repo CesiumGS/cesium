@@ -64,3 +64,6 @@ export function work(options: {
   pollMs?: number;
   log?: (text: string) => void;
 }): Promise<Measurement>;
+
+/** A dyno command's JSON answer from what it printed, after any output ahead of it. */
+export function parseAnswer(text: string): Record<string, unknown> | undefined;

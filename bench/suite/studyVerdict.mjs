@@ -59,14 +59,21 @@ export function kindOf(record, images) {
   if ((record.tags ?? []).includes("cold-start") || record.coldStart) {
     return "coldstart";
   }
+  if ((record.tags ?? []).includes("test-suite") || record.testSuite) {
+    return "tests";
+  }
   return "bench";
 }
 
 /** The instrument that makes runs of `kind`. */
 const instrumentOfKind = (kind) =>
-  ({ bench: "suite", coldstart: "coldstart", images: "images", lab: "lab" })[
-    kind
-  ] ?? null;
+  ({
+    bench: "suite",
+    coldstart: "coldstart",
+    tests: "tests",
+    images: "images",
+    lab: "lab",
+  })[kind] ?? null;
 
 /** A run's validity: the worst of its repetitions'. */
 function validityOf(summary) {

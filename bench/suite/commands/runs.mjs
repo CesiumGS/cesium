@@ -153,7 +153,7 @@ export function listRuns(results, opts = {}, warn) {
       checkDate(name, opts[name]);
     }
   }
-  const kinds = ["bench", "images", "coldstart", "recording", "lab"];
+  const kinds = ["bench", "images", "coldstart", "tests", "recording", "lab"];
   if (opts.kind !== undefined && !kinds.includes(opts.kind)) {
     throw new DynoError(
       "usage",

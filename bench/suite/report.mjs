@@ -106,6 +106,11 @@ const METRICS = [
   ["stretchedErrorP99", "stretched error p99", "px", 1],
   ["stretchedErrorOver", "tiles over the error threshold", "", 1],
   ["pageErrors", "page errors", "", 1],
+  // A test suite's run (testSuite.mjs): Vitest's wall time, start to exit.
+  ["suiteMs", "test suite wall time", "s", 1000],
+  ["testFiles", "test files run", "", 1],
+  ["testCount", "tests run", "", 1],
+  ["testsFailed", "tests failed", "", 1],
 ];
 
 /**

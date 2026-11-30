@@ -34,7 +34,7 @@
 //        engine, the working tree the candidate)
 //        [--no-wait]  (exit instead of waiting for another run's lock)
 //
-// Every run (run, images, coldstart) records an id (<stamp>-<machine>), its
+// Every run (run, images, coldstart, tests) records an id (<stamp>-<machine>), its
 // purpose, item, study, worktree, base commit, machine and where its pages
 // were served from (identity.mjs), prints that first and the run's id and
 // Dyno paths last, and takes the machine-wide run lock (runLock.mjs): two
@@ -46,6 +46,10 @@
 // results), or one built at a git ref ("2.0@main", "1.x@v1.140"), with
 // settings after "+" ("2.0+stepwise", "2.0+sse=32"). Releases are fetched
 // once into the store; refs are checked out once into snapshot worktrees.
+//   dyno suite tests [--targets unit,full] [--commits tree,<rev>]
+//        [--reps 3] [--workers 4] [--nice 5]
+//        (a test suite's wall time, a Vitest project or the full suite, in
+//        this working tree or in snapshot worktrees of commits: testSuite.mjs)
 //   dyno suite report <results.json>
 //   dyno suite alerts [--all] [--fail-on-new]
 //        (change points across runs, with their triage state from Dyno;
@@ -176,6 +180,7 @@ import {
   budgetCheck,
   measureColdStart,
 } from "../coldStart.mjs";
+import { measureTestSuite, parseTargets } from "../testSuite.mjs";
 import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
 import {
   checkSeedOrigins,
@@ -500,6 +505,7 @@ const COMMANDS = {
   },
   run: () => run(),
   coldstart: () => coldStart(),
+  tests: () => testSuiteRun(),
   report() {
     const file = opts._?.[0];
     if (!file) {
@@ -826,6 +832,167 @@ async function coldStart() {
     quiet_bars: results.quietBars,
     busy_machine: results.busyMachine ?? null,
     exitCode: check.exitCode,
+  };
+}
+
+/**
+ * A test suite's wall time (testSuite.mjs, CS-1494): `--targets` (a Vitest
+ * project or `full`) in the working tree or in `--commits`, `--reps` times,
+ * stored as a run whose metric is `suiteMs`. No browser, no token: it runs
+ * Vitest, under the run lock like every other run.
+ */
+async function testSuiteRun() {
+  let targets;
+  try {
+    targets = parseTargets(opts.targets);
+  } catch (error) {
+    throw new SuiteUsage(error.message);
+  }
+  const wholeNumber = (name, fallback, min) => {
+    const n = Number(opts[name] ?? fallback);
+    if (!Number.isInteger(n) || n < min) {
+      throw new SuiteUsage(`--${name}: a whole number of at least ${min}`);
+    }
+    return n;
+  };
+  const reps = wholeNumber("reps", 3, 1);
+  const workers = wholeNumber("workers", 4, 1);
+  const nice = wholeNumber("nice", 5, 0);
+  const commits = opts.commits
+    ? String(opts.commits)
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+    : ["tree"];
+  if (!commits.length || opts.commits === true) {
+    throw new SuiteUsage("--commits: tree or revisions, comma separated");
+  }
+  const identity = beginRun("tests");
+  const lock = await takeLock(identity);
+  const prepared = prepareDevice();
+  const before = conditions();
+  const started = new Date();
+  // Each commit in a snapshot worktree of its own (snapshot.mjs); `tree` is
+  // this working tree.
+  const { snapshot } = await import("../../snapshot.mjs");
+  const configs = [];
+  for (const rev of commits) {
+    if (rev === "tree") {
+      configs.push({
+        id: "tree",
+        root,
+        commit: git("rev-parse HEAD"),
+        subject: git("log -1 --format=%s"),
+      });
+      continue;
+    }
+    let snap;
+    try {
+      snap = snapshot(rev, root);
+    } catch (error) {
+      lock.release();
+      fail(`--commits ${rev}: ${String(error.message).split("\n")[0]}`);
+    }
+    console.log(`commit ${snap.sha.slice(0, 12)} (${snap.root})`);
+    configs.push({
+      id: snap.sha.slice(0, 10),
+      root: snap.root,
+      commit: snap.sha,
+      subject: execSync("git log -1 --format=%s", {
+        cwd: snap.root,
+        encoding: "utf8",
+      }).trim(),
+    });
+  }
+  let runs;
+  try {
+    runs = await measureTestSuite({
+      configs,
+      targets,
+      reps,
+      workers,
+      nice,
+      log: (line) => console.log(line),
+    });
+  } catch (error) {
+    lock.release();
+    throw error;
+  }
+  const results = {
+    date: started.toISOString(),
+    ...runFields(identity, started),
+    ...busyMachineFields(),
+    commit: git("rev-parse HEAD"),
+    subject: git("log -1 --format=%s"),
+    branch: treeRef(root),
+    note: opts.note ?? "",
+    baseline: opts.baseline ?? configs[0].id,
+    candidate: opts.candidate ?? configs.at(-1).id,
+    tags: ["test-suite", ...(opts.tag ? String(opts.tag).split(",") : [])],
+    plan: {
+      primary: "suiteMs",
+      guardrails: ["testsFailed"],
+      ...(opts.hypothesis ? { hypothesis: opts.hypothesis } : {}),
+      ...(runStudy ? { study: runStudy.expectations } : {}),
+    },
+    ...(runStudy && Object.keys(runStudy.overrides).length
+      ? { studyOverrides: runStudy.overrides }
+      : {}),
+    dirty: git("status --porcelain").length > 0,
+    served: "none",
+    command: [...invokedAs, command, ...rest],
+    catalog: catalog.sources > 1 ? "public+private" : "public",
+    testSuite: {
+      targets,
+      reps,
+      workers,
+      nice,
+      configs: configs.map(({ id, commit, subject }) => ({
+        id,
+        commit,
+        subject,
+      })),
+      method:
+        "Vitest's wall time from its start to its exit (startup and config load included), at nice and a worker cap, no build; configurations alternate within each repetition, their order swapping every other one",
+    },
+    environment: {
+      os: `${osVersion()} (${platform()} ${release()}, ${arch()})`,
+      cpu: cpus()[0]?.model,
+      cores: cpus().length,
+      memoryGiB: Math.round(totalmem() / 2 ** 30),
+      tools: { node: process.version },
+      ...before,
+    },
+    runs,
+  };
+  Object.assign(
+    results,
+    identityRecords({ environment: results.environment, identity, prepared }),
+  );
+  const target = runTarget({
+    results: resultsDirectory(),
+    device: results.device,
+    id: results.id,
+  });
+  mkdirSync(target.directory, { recursive: true });
+  const file = join(target.directory, `${results.id}.json`);
+  results.environment = scrubDeep(results.environment, ownNames());
+  noteWritten(target, recordFiles(file));
+  writeRunFiles(file, results, ion.redact);
+  console.log(file);
+  lock.release();
+  for (const line of closingLines(identity, results.id)) {
+    console.log(line);
+  }
+  // A suite that wrote no report is a failed run: nothing was timed.
+  const unusable = runs.filter((r) => r.validity.verdict === "invalid");
+  return {
+    run_id: results.id,
+    results: file,
+    failed_tests: Math.max(0, ...runs.map((r) => r.metrics.testsFailed ?? 0)),
+    quiet_bars: results.quietBars,
+    busy_machine: results.busyMachine ?? null,
+    exitCode: unusable.length ? 1 : 0,
   };
 }
 

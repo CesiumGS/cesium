@@ -17,8 +17,8 @@
 //
 // The local target runs each measurement in a detached worker (`measure
 // _work`, below) that waits until the machine is quiet (status.mjs), then
-// runs the dyno command (`suite run`, `suite images`, `suite coldstart` or
-// `lab`) under the run lock. The fake target simulates one: nothing runs,
+// runs the dyno command (`suite run`, `suite images`, `suite coldstart`,
+// `suite tests` or `lab`) under the run lock. The fake target simulates one: nothing runs,
 // and each `measure start`, `status` or `cancel` moves a simulated clock
 // one minute and every fake measurement one step, so a sequence of calls
 // always gives the same answers.
@@ -62,6 +62,7 @@ export const KINDS = {
   suite: ["suite", "run"],
   images: ["suite", "images"],
   coldstart: ["suite", "coldstart"],
+  tests: ["suite", "tests"],
   lab: ["lab"],
 };
 
@@ -505,6 +506,28 @@ function spawnLocalWorker(dir, record, env) {
   }
 }
 
+/**
+ * A dyno command's JSON answer from what it printed. A command that
+ * installs or checks out something first (`suite tests --commits`: pnpm's
+ * progress) prints that ahead of the answer, which is the object that
+ * starts at the last line holding only "{". Undefined when there is none.
+ */
+export function parseAnswer(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const at = text.lastIndexOf("\n{\n");
+    if (at < 0) {
+      return undefined;
+    }
+    try {
+      return JSON.parse(text.slice(at + 1));
+    } catch {
+      return undefined;
+    }
+  }
+}
+
 /** Runs the measurement's dyno command, reading its JSON answer. */
 function runDynoCommand(record, env, log) {
   return new Promise((resolve) => {
@@ -529,13 +552,11 @@ function runDynoCommand(record, env, log) {
     });
     child.stderr.on("data", (chunk) => log(String(chunk)));
     child.on("exit", (code) => {
-      let answer = {};
-      try {
-        answer = JSON.parse(out);
-      } catch {
+      const answer = parseAnswer(out);
+      if (answer === undefined) {
         log(out);
       }
-      resolve({ code: code ?? 1, answer });
+      resolve({ code: code ?? 1, answer: answer ?? {} });
     });
   });
 }
