@@ -5,7 +5,7 @@ kind: work
 state: proposed
 created: 2026-11-13
 project: CS-190
-needs: [CS-1140, CS-1459, CS-1463]
+needs: [CS-1140, CS-1459, CS-1672]
 ---
 
 **Proposal** (CS-686). Source: later, a copy of the follow-up list in `docs/design/styling-language.md`, made by the 2026-11-13 plan migration. Why now: Nothing committed needs it; no release on the ladder names it. It also waits on CS-1140 and CS-55 (CS-265 was closed as superseded). Rough size: large, a project of its own. Decider: the owner. Filed: 2026-11-13.
@@ -23,3 +23,5 @@ CS-55 closed without merging (the owner, 2026-11-28). This item now waits on CS-
 ## Note (2026-11-29, the WGSL restructure)
 
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): the same spikes, in cesium-runtime with Slang styles. It needs CS-1463 too.
+
+Needs CS-1672 in place of CS-1463 (dropped). The owner, 2026-11-30, answered A on CS-1671: content and third-party styling is declarative only; Slang and WGSL are for trusted code (engine authoring, a host application's own custom shaders).

@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-1648
-needs: [CS-1649, CS-554]
+needs: [CS-1649]
 ---
 
 ## Done when
@@ -19,3 +19,5 @@ needs: [CS-1649, CS-554]
 The owner, 2026-11-30, chose "Split it" for CS-554: cesium-runtime is Rust, so a TypeScript tile-tree kit built now would be rewritten when tile selection moves into the runtime (CS-1651). This item takes the tile-tree kit from CS-554, which keeps the seam half.
 
 Not decided here: what moves into the runtime and the seam to it (CS-1649), or the relationship with Cesium Native (CS-1457).
+
+No longer needs CS-554 (2026-11-30): the owner said CS-554's rest waits for this item, so CS-554 needs it instead.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-190
 outcome: "The owner has decided the styling language's form, where its spec lives, its semantics, and what editing the engine supports."
-constraints: [CS-1140 c?, CS-1108 c?, CS-453 c?, CS-1345 c?, CS-1434 c?, CS-1439 c?]
+constraints: [CS-1140 c?, CS-1108 c?, CS-453 c?, CS-1345 c?, CS-1434 c?, CS-1439 c?, CS-1672 c?, CS-1671 c?]
 ---
 
 ## Done when

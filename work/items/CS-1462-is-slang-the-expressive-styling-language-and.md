@@ -33,3 +33,7 @@ Recommended by the chief of staff: A, with B as the fallback for anything outsid
 Recorded in the front matter. The owner, on 2026-11-28: "and probably want to use .slang as the styling language, too", then "A, spike first", in answer to "Slang as the styling language, with which CPU path?"
 
 This supersedes CS-1140's "an experimental language of our own in 2.0" for the expressive language. CS-1140's front end for the 1.x styling language stands. CS-1463 is the spike.
+
+## Superseded (2026-11-30)
+
+The owner, 2026-11-30, answered A on CS-1671: content and third-party styling is declarative only; Slang and WGSL are for trusted code (engine authoring, a host application's own custom shaders). Decided in CS-1671; the declarative language is designed in CS-1672.

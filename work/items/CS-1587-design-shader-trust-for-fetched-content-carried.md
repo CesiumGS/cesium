@@ -17,3 +17,5 @@ In CS-1459's design, fetched content never lifts the shader loop check: only the
 - A design note says how trust for fetched shader and style content would be carried from the fetch provider to the sink, so that no source can state its own origin: the provider's provenance, the byte layer, worker replies, and what survives the trust boundary's copy into plain data.
 - It starts from `docs/design/wgsl-input.md` section 4.6, which keeps the four rounds' findings (among them the engine-held handle table) as inputs, and from CS-1585's fetch seam.
 - It ends in options for the owner, including not trusting fetched content at all.
+
+Scope note (2026-11-30): The owner, 2026-11-30, answered A on CS-1671: content and third-party styling is declarative only; Slang and WGSL are for trusted code (engine authoring, a host application's own custom shaders). So fetched content carries no shader code for styling; this design's question narrows to refusing shader code that content tries to carry, and to anything content may still reference.

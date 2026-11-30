@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-191
-needs: [CS-1608]
+needs: [CS-1608, CS-1667]
 ---
 
 > **Planned** from CS-1503's design (merged 2026-11-29, CS-1603 A), its plan's step 4a, filed one item per step as the owner chose (CS-1578). The design is `docs/design/pick-query-service.md`, "The plan". File and line references are from main at the design's merge.

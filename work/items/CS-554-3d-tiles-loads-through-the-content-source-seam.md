@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-16
 project: CS-191
-needs: [CS-552, CS-847, CS-553]
+needs: [CS-552, CS-847, CS-553, CS-1662]
 touches: [packages/core/src/streaming/**, packages/cesium/package.json]
 ---
 
@@ -28,3 +28,8 @@ Proposed under the owner's call to load every kind of source through one module 
 Committed by the owner's release plan on 2026-11-17 (`docs/decisions/2026-11-17-release-plan-and-parity.md`).
 
 The owner, 2026-11-30, chose "Split it" for CS-554: cesium-runtime is Rust, so a TypeScript tile-tree kit built now would be rewritten when tile selection moves into the runtime (CS-1651). The tile-tree kit and `Globe` leaving `Tileset3D` moved to CS-1662, after CS-1649's design. `Tileset3D`'s selection stays as it is until then.
+
+## The owner's answers (2026-11-30, to orch-11 in-session)
+
+- Where the `3d-tiles` kind lives: "new package now, should be moved to rust/cesium-runtime afterwards". It goes in a new package, `@cesium/source-3d-tiles`, and moves into cesium-runtime later.
+- Timing: "Wait for CS-1662". The rest of this item waits for CS-1662's tile-tree kit, so it needs CS-1662. Its branch so far moves only `addTerrain` off `Engine`, held unmerged.

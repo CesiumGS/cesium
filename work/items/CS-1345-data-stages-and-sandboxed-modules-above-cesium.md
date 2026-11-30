@@ -57,3 +57,5 @@ Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as
 ## Note (2026-11-29, the WGSL restructure)
 
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): the same three layers, with layer 1 the runtime's tree plus validated WGSL. GPU modules are validated WGSL or Slang compute; CPU modules are WebAssembly. The checking-reader and conformance-vector clauses are dropped.
+
+Note (2026-11-30): The owner, 2026-11-30, answered A on CS-1671: content and third-party styling is declarative only; Slang and WGSL are for trusted code (engine authoring, a host application's own custom shaders). Its sandboxed modules must not become a way for content to carry shader code; check against CS-1671 before it starts.

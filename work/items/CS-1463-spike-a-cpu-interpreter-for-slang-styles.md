@@ -2,7 +2,8 @@
 id: CS-1463
 title: "Spike: a CPU interpreter for Slang styles' discrete functions, by columns, against GPU readback"
 kind: work
-state: planned
+state: dropped
+reason: "Superseded by CS-1671 (the owner, 2026-11-30): styling is declarative, so no Slang style needs a CPU interpreter."
 touches: [cesium-runtime, spikes, bench]
 created: 2026-11-27
 project: CS-10
