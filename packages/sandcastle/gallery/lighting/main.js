@@ -20,16 +20,10 @@ function getMoonDirection(result) {
   const date = viewer.clock.currentTime;
   if (
     !Cesium.defined(
-      Cesium.CelestialFrameTransforms.computeIcrfToFixedMatrix(
-        date,
-        icrfToFixed,
-      ),
+      Cesium.Transforms.computeIcrfToFixedMatrix(date, icrfToFixed),
     )
   ) {
-    Cesium.CelestialFrameTransforms.computeTemeToPseudoFixedMatrix(
-      date,
-      icrfToFixed,
-    );
+    Cesium.Transforms.computeTemeToPseudoFixedMatrix(date, icrfToFixed);
   }
   const moonPosition =
     Cesium.Simon1994PlanetaryPositions.computeMoonPositionInEarthInertialFrame(

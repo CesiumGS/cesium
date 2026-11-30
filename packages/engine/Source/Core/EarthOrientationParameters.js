@@ -18,7 +18,7 @@ import Resource from "./Resource.js";
  * the International Celestial Reference Frame (ICRF) to the International Terrestrial
  * Reference Frame (ITRF).
  * <p>
- * To use EOP data, assign an instance to {@link CelestialFrameTransforms.earthOrientationParameters}.
+ * To use EOP data, assign an instance to {@link Transforms.earthOrientationParameters}.
  * This object is normally not instantiated directly, use {@link EarthOrientationParameters.fromUrl}.
  * </p>
  *
@@ -36,7 +36,7 @@ import Resource from "./Resource.js";
  *                  new leap seconds should be handled correctly in the context
  *                  of the EOP data but otherwise ignored.
  *
- * @see CelestialFrameTransforms.earthOrientationParameters
+ * @see Transforms.earthOrientationParameters
  */
 function EarthOrientationParameters(options) {
   options = options ?? Frozen.EMPTY_OBJECT;
@@ -115,7 +115,7 @@ function EarthOrientationParameters(options) {
  * @example
  * // Loading the EOP data
  * const eop = await Cesium.EarthOrientationParameters.fromUrl('Data/EOP.json');
- * Cesium.CelestialFrameTransforms.earthOrientationParameters = eop;
+ * Cesium.Transforms.earthOrientationParameters = eop;
  */
 EarthOrientationParameters.fromUrl = async function (url, options) {
   //>>includeStart('debug', pragmas.debug);

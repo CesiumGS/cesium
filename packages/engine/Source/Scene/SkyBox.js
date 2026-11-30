@@ -31,7 +31,7 @@ import SceneMode from "./SceneMode.js";
  * });
  *
  * @see Scene#skyBox
- * @see CelestialFrameTransforms.computeTemeToPseudoFixedMatrix
+ * @see Transforms.computeTemeToPseudoFixedMatrix
  */
 function SkyBox(options) {
   this._sources = options.sources;

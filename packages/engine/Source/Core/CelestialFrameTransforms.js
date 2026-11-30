@@ -16,6 +16,8 @@ import Iau2006XysSample from "./Iau2006XysSample.js";
  * Contains functions for transforming positions to various reference frames.
  *
  * @namespace CelestialFrameTransforms
+ *
+ * @private
  */
 const CelestialFrameTransforms = {};
 
@@ -42,11 +44,11 @@ let dateInUtc = new JulianDate();
  *
  * @example
  * // Set the default ICRF to fixed transformation to that of the Moon.
- * Cesium.CelestialFrameTransforms.computeIcrfToCentralBodyFixedMatrix = Cesium.CelestialFrameTransforms.computeIcrfToMoonFixedMatrix;
+ * Cesium.Transforms.computeIcrfToCentralBodyFixedMatrix = Cesium.Transforms.computeIcrfToMoonFixedMatrix;
  *
- * @see CelestialFrameTransforms.computeIcrfToFixedMatrix
- * @see CelestialFrameTransforms.computeTemeToPseudoFixedMatrix
- * @see CelestialFrameTransforms.computeIcrfToMoonFixedMatrix
+ * @see Transforms.computeIcrfToFixedMatrix
+ * @see Transforms.computeTemeToPseudoFixedMatrix
+ * @see Transforms.computeIcrfToMoonFixedMatrix
  */
 CelestialFrameTransforms.computeIcrfToCentralBodyFixedMatrix = function (
   date,
@@ -79,7 +81,7 @@ CelestialFrameTransforms.computeIcrfToCentralBodyFixedMatrix = function (
  * scene.postUpdate.addEventListener(function(scene, time) {
  *    const now = Cesium.JulianDate.now();
  *    const offset = Cesium.Matrix4.multiplyByPoint(camera.transform, camera.position, new Cesium.Cartesian3());
- *    const transform = Cesium.Matrix4.fromRotationTranslation(Cesium.CelestialFrameTransforms.computeTemeToPseudoFixedMatrix(now));
+ *    const transform = Cesium.Matrix4.fromRotationTranslation(Cesium.Transforms.computeTemeToPseudoFixedMatrix(now));
  *    const inverseTransform = Cesium.Matrix4.inverseTransformation(transform, new Cesium.Matrix4());
  *    Cesium.Matrix4.multiplyByPoint(inverseTransform, offset, offset);
  *    camera.lookAtTransform(transform, offset);
@@ -157,8 +159,8 @@ CelestialFrameTransforms.computeTemeToPseudoFixedMatrix = function (
  * Fixed and ICRF axes.
  * @type {Iau2006XysData}
  *
- * @see CelestialFrameTransforms.computeIcrfToFixedMatrix
- * @see CelestialFrameTransforms.computeFixedToIcrfMatrix
+ * @see Transforms.computeIcrfToFixedMatrix
+ * @see Transforms.computeFixedToIcrfMatrix
  *
  * @private
  */
@@ -169,15 +171,11 @@ CelestialFrameTransforms.iau2006XysData = new Iau2006XysData();
  * between the Fixed and ICRF axes.  By default, zero values are used for all EOP values,
  * yielding a reasonable but not completely accurate representation of the ICRF axes.
  * @type {EarthOrientationParameters}
- * @default EarthOrientationParameters.NONE
  *
- * @example
- * const eop = await Cesium.EarthOrientationParameters.fromUrl("Data/EOP.json");
- * Cesium.CelestialFrameTransforms.earthOrientationParameters = eop;
+ * @see Transforms.computeIcrfToFixedMatrix
+ * @see Transforms.computeFixedToIcrfMatrix
  *
- * @see EarthOrientationParameters
- * @see CelestialFrameTransforms.computeIcrfToFixedMatrix
- * @see CelestialFrameTransforms.computeFixedToIcrfMatrix
+ * @private
  */
 CelestialFrameTransforms.earthOrientationParameters =
   EarthOrientationParameters.NONE;
@@ -198,11 +196,11 @@ const j2000ttDays = 2451545.0;
  *
  * @example
  * const interval = new Cesium.TimeInterval(...);
- * await Cesium.CelestialFrameTransforms.preloadIcrfFixed(interval);
+ * await Cesium.Transforms.preloadIcrfFixed(interval);
  * // the data is now loaded
  *
- * @see CelestialFrameTransforms.computeIcrfToFixedMatrix
- * @see CelestialFrameTransforms.computeFixedToIcrfMatrix
+ * @see Transforms.computeIcrfToFixedMatrix
+ * @see Transforms.computeFixedToIcrfMatrix
  */
 CelestialFrameTransforms.preloadIcrfFixed = function (timeInterval) {
   const startDayTT = timeInterval.start.dayNumber;
@@ -234,7 +232,7 @@ CelestialFrameTransforms.preloadIcrfFixed = function (timeInterval) {
  * @example
  * scene.postUpdate.addEventListener(function(scene, time) {
  *   // View in ICRF.
- *   const icrfToFixed = Cesium.CelestialFrameTransforms.computeIcrfToFixedMatrix(time);
+ *   const icrfToFixed = Cesium.Transforms.computeIcrfToFixedMatrix(time);
  *   if (Cesium.defined(icrfToFixed)) {
  *     const offset = Cesium.Cartesian3.clone(camera.position);
  *     const transform = Cesium.Matrix4.fromRotationTranslation(icrfToFixed);
@@ -242,7 +240,7 @@ CelestialFrameTransforms.preloadIcrfFixed = function (timeInterval) {
  *   }
  * });
  *
- * @see CelestialFrameTransforms.preloadIcrfFixed
+ * @see Transforms.preloadIcrfFixed
  */
 CelestialFrameTransforms.computeIcrfToFixedMatrix = function (date, result) {
   //>>includeStart('debug', pragmas.debug);
@@ -285,7 +283,7 @@ const dateScratch = new JulianDate();
  * // Transform a point from the Fixed axes to the ICRF axes.
  * const now = Cesium.JulianDate.now();
  * const pointInFixed = Cesium.Cartesian3.fromDegrees(0.0, 0.0);
- * const fixedToIcrf = Cesium.CelestialFrameTransforms.computeMoonFixedToIcrfMatrix(now);
+ * const fixedToIcrf = Cesium.Transforms.computeMoonFixedToIcrfMatrix(now);
  * let pointInInertial = new Cesium.Cartesian3();
  * if (Cesium.defined(fixedToIcrf)) {
  *     pointInInertial = Cesium.Matrix3.multiplyByVector(fixedToIcrf, pointInFixed, pointInInertial);
@@ -358,7 +356,7 @@ CelestialFrameTransforms.computeMoonFixedToIcrfMatrix = function (
  *
  * @example
  * // Set the default ICRF to fixed transformation to that of the Moon.
- * Cesium.CelestialFrameTransforms.computeIcrfToCentralBodyFixedMatrix = Cesium.CelestialFrameTransforms.computeIcrfToMoonFixedMatrix;
+ * Cesium.Transforms.computeIcrfToCentralBodyFixedMatrix = Cesium.Transforms.computeIcrfToMoonFixedMatrix;
  */
 CelestialFrameTransforms.computeIcrfToMoonFixedMatrix = function (
   date,
@@ -412,13 +410,13 @@ const rotation2Scratch = new Matrix3();
  * // Transform a point from the Fixed axes to the ICRF axes.
  * const now = Cesium.JulianDate.now();
  * const pointInFixed = Cesium.Cartesian3.fromDegrees(0.0, 0.0);
- * const fixedToIcrf = Cesium.CelestialFrameTransforms.computeFixedToIcrfMatrix(now);
+ * const fixedToIcrf = Cesium.Transforms.computeFixedToIcrfMatrix(now);
  * let pointInInertial = new Cesium.Cartesian3();
  * if (Cesium.defined(fixedToIcrf)) {
  *     pointInInertial = Cesium.Matrix3.multiplyByVector(fixedToIcrf, pointInFixed, pointInInertial);
  * }
  *
- * @see CelestialFrameTransforms.preloadIcrfFixed
+ * @see Transforms.preloadIcrfFixed
  */
 CelestialFrameTransforms.computeFixedToIcrfMatrix = function (date, result) {
   //>>includeStart('debug', pragmas.debug);

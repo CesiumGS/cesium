@@ -29,7 +29,7 @@
 - Added experimental feature layers for showing and hiding named sets of features: `Cesium3DTileset.featureLayers` for tilesets (using 3D Tiles 1.1 groups), and `GeoJsonFeatureLayerProvider` (a `FeatureLayerProvider`) for standalone GeoJSON layers. [#13921](https://github.com/CesiumGS/cesium/pull/13921)
 - Added experimental `MVTDataProvider.featureLayers`, with one feature layer per MVT source layer. [#14055](https://github.com/CesiumGS/cesium/pull/14055)
 - Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
-- Promoted `CelestialFrameTransforms` and `EarthOrientationParameters` to the public API. Set `CelestialFrameTransforms.earthOrientationParameters` to use Earth Orientation Parameters (EOP) data in all ICRF to Earth-fixed transformations, including those done internally. [#14119](https://github.com/CesiumGS/cesium/pull/14119)
+- Promoted `Transforms.earthOrientationParameters` and `EarthOrientationParameters` to the public API. Set `Transforms.earthOrientationParameters` to use Earth Orientation Parameters (EOP) data in all ICRF to Earth-fixed transformations, including those done internally. [#14119](https://github.com/CesiumGS/cesium/pull/14119)
 
 #### Fixes :wrench:
 
@@ -55,10 +55,6 @@
 - Fixed ETC2 compressed texture support never being detected because `Context` checked for a misspelled `WEBGL_compressed_texture_etc` extension name. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
 - Fixed path portions with time-dynamic materials jittering in `PathMode.PORTIONS` once the trailing edge of the path starts moving. [#14109](https://github.com/CesiumGS/cesium/pull/14109)
 - Fixed assigning `Transforms.earthOrientationParameters` or `Transforms.computeIcrfToCentralBodyFixedMatrix` having no effect since CesiumJS 1.146. [#14119](https://github.com/CesiumGS/cesium/pull/14119)
-
-#### Deprecated :hourglass_flowing_sand:
-
-- `Transforms.computeIcrfToCentralBodyFixedMatrix`, `Transforms.computeTemeToPseudoFixedMatrix`, `Transforms.preloadIcrfFixed`, `Transforms.computeIcrfToFixedMatrix`, `Transforms.computeFixedToIcrfMatrix`, `Transforms.computeIcrfToMoonFixedMatrix`, and `Transforms.computeMoonFixedToIcrfMatrix` have been deprecated and will be removed in 1.153. Use the members of the same name on `CelestialFrameTransforms` instead. [#14119](https://github.com/CesiumGS/cesium/pull/14119)
 
 ## 1.147 - 2026-11-02
 

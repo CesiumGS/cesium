@@ -1,9 +1,4 @@
-import {
-  FixedFrameTransforms,
-  JulianDate,
-  Matrix3,
-  TimeInterval,
-} from "@cesium/core";
+import { JulianDate, Matrix3, TimeInterval } from "@cesium/core";
 import {
   CelestialFrameTransforms,
   EarthOrientationParameters,
@@ -12,7 +7,7 @@ import {
 } from "../../index.js";
 
 describe("Core/Transforms", function () {
-  const deprecatedCelestialMembers = [
+  const celestialMembers = [
     "computeIcrfToCentralBodyFixedMatrix",
     "computeTemeToPseudoFixedMatrix",
     "preloadIcrfFixed",
@@ -27,46 +22,24 @@ describe("Core/Transforms", function () {
   const originalValues = {};
 
   beforeEach(function () {
-    for (const name of deprecatedCelestialMembers) {
+    for (const name of celestialMembers) {
       originalValues[name] = CelestialFrameTransforms[name];
     }
-    spyOn(console, "warn");
   });
 
   afterEach(function () {
-    for (const name of deprecatedCelestialMembers) {
+    for (const name of celestialMembers) {
       CelestialFrameTransforms[name] = originalValues[name];
     }
   });
 
-  it("re-exports FixedFrameTransforms functions", function () {
-    expect(Transforms.eastNorthUpToFixedFrame).toBe(
-      FixedFrameTransforms.eastNorthUpToFixedFrame,
-    );
-    expect(Transforms.headingPitchRollToFixedFrame).toBe(
-      FixedFrameTransforms.headingPitchRollToFixedFrame,
-    );
-  });
-
-  it("gets deprecated celestial members from CelestialFrameTransforms", function () {
-    for (const name of deprecatedCelestialMembers) {
-      expect(Transforms[name]).toBe(CelestialFrameTransforms[name]);
-    }
-  });
-
-  it("sets deprecated celestial members on CelestialFrameTransforms", function () {
-    for (const name of deprecatedCelestialMembers) {
+  it("sets celestial members on CelestialFrameTransforms", function () {
+    for (const name of celestialMembers) {
       const value = {};
       Transforms[name] = value;
       expect(CelestialFrameTransforms[name]).toBe(value);
       expect(Transforms[name]).toBe(value);
     }
-  });
-
-  it("gets values assigned to CelestialFrameTransforms after loading", function () {
-    const eop = new EarthOrientationParameters();
-    CelestialFrameTransforms.earthOrientationParameters = eop;
-    expect(Transforms.earthOrientationParameters).toBe(eop);
   });
 
   it("uses earthOrientationParameters set on Transforms in computeIcrfToFixedMatrix", async function () {
