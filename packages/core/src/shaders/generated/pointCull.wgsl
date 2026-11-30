@@ -500,7 +500,16 @@ fn splatPoints(@builtin(global_invocation_id) gid_1 : vec3<u32>)
     var half_2 : f32 = _S50 * 0.5f;
     var _S51 : u32 = (bitcast<u32>((s_1.z)));
     var _S52 : vec4<f32> = (styleColor((i_5), (distance_4)));
-    var _S53 : u32 = records_0[pointCull_0.record_0].featureId_0 + i_5;
+    var first_0 : u32 = records_0[pointCull_0.record_0].featureId_0;
+    var _S53 : u32;
+    if((records_0[pointCull_0.record_0].featureId_0) == u32(0))
+    {
+        _S53 = u32(0);
+    }
+    else
+    {
+        _S53 = first_0 + i_5;
+    }
     var _S54 : i32 = i32(view_0.viewport_0.x);
     var _S55 : i32 = i32(view_0.viewport_0.y);
     var _S56 : i32 = i32(floor(s_1.x - half_2 - 0.5f));

@@ -409,6 +409,14 @@ fn rayFeature(@builtin(workgroup_id) wg_1 : vec3<u32>, @builtin(local_invocation
             var localFeature_0 : u32 = (bitcast<u32>((vertices_0[min(_S26 + indexAt_0(first_1), max(_S27.x, u32(1)) - u32(1))])));
             if(localFeature_0 == u32(4294967295))
             {
+                _S20 = true;
+            }
+            else
+            {
+                _S20 = _S25 == u32(0);
+            }
+            if(_S20)
+            {
                 instanceFeature_0 = u32(0);
             }
             else

@@ -10,6 +10,8 @@ import type {
 import type { PlacementParameter } from "../placement.ts";
 import type { FeatureTable } from "../../io/gltfTypes.ts";
 import type { PatchPickSource } from "./domains.ts";
+import { FirstIds } from "./firstIds.ts";
+import { SlotHold } from "./slotHold.ts";
 
 /** One per world, made once with it, and filled by its constructor. */
 export class WorldScene {
@@ -73,6 +75,13 @@ export class WorldScene {
       table?: FeatureTable;
       /** Its named attributes' components (a dual position's check). */
       named?: Map<string, number>;
+      /**
+       * The local feature IDs its vertices use, ascending, when fewer than
+       * its `featureCount` (`featureLocals`): a primitive that draws a few
+       * rows of a larger table. Its draws' stable IDs are indexed for these
+       * alone (CS-1442).
+       */
+      featureLocals?: Uint32Array;
     }
   >();
   /**
@@ -97,13 +106,16 @@ export class WorldScene {
   readonly names: Array<string | undefined> = [];
   readonly featureTables: Array<FeatureTable | undefined> = [];
   /**
-   * Global feature-ID ranges in allocation order (so sorted by first ID):
-   * first ID and draw index, for resolving picks by binary search.
+   * The first-ID ranges: what the 32-bit word the GPU writes names, as
+   * (draw slot, local feature), reused after the slot hold (`firstIds.ts`).
    */
-  readonly featureRangeFirst: number[] = [];
-  readonly featureRangeDraw: number[] = [];
+  readonly firstIds = new FirstIds();
+  /** Reads in flight that carry draw IDs, and the removals they hold (`slotHold.ts`). */
+  readonly slotHold = new SlotHold();
+  /** Each slot's first ID (0: no pick IDs; -1: no draw). */
   readonly drawFeatureFirst: number[] = [];
-  nextFeatureId = 1;
+  /** Whether a full first-ID space was reported: once a world. */
+  firstIdsFullReported = false;
   maxClipBlocks!: number;
   /**
    * Block 0 is the terrain clip regions' directory (`addTerrainClipRegion`),

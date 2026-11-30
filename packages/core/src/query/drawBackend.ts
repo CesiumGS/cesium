@@ -28,10 +28,13 @@ import type {
 /** Where a query's rays are cast: the world, and the cast's anchor and views. */
 export interface DrawRoute {
   /**
-   * The world cast in: with `identities`, hits carry the stable ID of what
-   * they hit (a pick's there), from the slots its cast fills (`hitSlots`).
+   * The world cast in: with `identityAt`, hits carry the stable ID of what
+   * they hit (a pick's there), from the words its cast fills (`hitSlots`),
+   * under a read it holds from the cast until they are turned into
+   * identity (`holdIds`), so a draw removed meanwhile still names itself.
    */
-  readonly world: Pick<World, "castRays"> & Partial<Pick<World, "identities">>;
+  readonly world: Pick<World, "castRays"> &
+    Partial<Pick<World, "identityAt" | "slotOfWord" | "holdIds">>;
   readonly options: CastOptions;
   /** Groups queries into one cast: equal keys, one dispatch. */
   readonly key: string;
@@ -120,20 +123,34 @@ export function drawBackend(
         [...groups.values()].map(async ({ route, rays, slots }) => {
           const { world } = route;
           const hitSlots: number[] = [];
-          const distances = await world.castRays(rays, {
-            ...route.options,
-            ...(world.identities && { hitSlots }),
-          });
-          // A world that left the slots empty (a stand-in's) gives no IDs.
-          const hits = distances.map((distance, i) => {
-            if (distance === undefined) {
-              return undefined;
-            }
-            const slot = hitSlots[i] ?? 0;
-            return slot > 0 && world.identities
-              ? { distance, id: world.identities.idOfSlot(slot) }
-              : { distance };
-          });
+          const named =
+            world.identityAt && world.slotOfWord && world.holdIds
+              ? {
+                  identityAt: world.identityAt.bind(world),
+                  slotOfWord: world.slotOfWord.bind(world),
+                }
+              : undefined;
+          // The slots it names are held from the cast until turned into
+          // identity, or its map fails (docs/design/pick-query-service.md, section 2).
+          const read = named && world.holdIds!();
+          let hits: Array<{ distance: number; id?: StableId } | undefined>;
+          try {
+            const distances = await world.castRays(rays, {
+              ...route.options,
+              ...(named && { hitSlots }),
+            });
+            // A world that left the slots empty (a stand-in's) gives no IDs.
+            hits = distances.map((distance, i) => {
+              if (distance === undefined) {
+                return undefined;
+              }
+              const at = named?.slotOfWord(hitSlots[i] ?? 0);
+              const id = at && named!.identityAt(at.slot, at.feature)?.id;
+              return id !== undefined ? { distance, id } : { distance };
+            });
+          } finally {
+            read?.end();
+          }
           hits.forEach((hit, i) => {
             const [q, r, length, untested, crossed] = slots[i]!;
             const ray = queries[q]!.rays[r]!;

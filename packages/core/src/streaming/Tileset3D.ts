@@ -686,7 +686,7 @@ export class Tileset3D implements TileTree {
   }
 
   /**
-   * The tile whose loaded content `draw` is (from `World.feature`'s draw),
+   * The tile whose loaded content `draw` is (from `World.identityAt`'s draw),
    * or undefined: another tileset's draw, or one whose tile has unloaded
    * (its slot's generation then no longer matches).
    */

@@ -499,7 +499,7 @@ describe("views and picks", () => {
     });
     featureId = 0;
     for (let id = 1; id < 10_000 && featureId === 0; id++) {
-      if (world.feature(id)?.draw.index === draw.index) {
+      if (world.slotOfWord(id)?.slot === draw.index) {
         featureId = id;
       }
     }

@@ -6789,7 +6789,15 @@ fn vertexOut_0( vertexIndex_4 : u32,  item_0 : u32,  withAir_0 : bool) -> Surfac
     out_7.ids[i32(1)] = records_0[_S662].featureId_0;
     if(points_0)
     {
-        out_7.ids[i32(1)] = _S695 + instance_2;
+        if(_S695 == u32(0))
+        {
+            instance_2 = u32(0);
+        }
+        else
+        {
+            instance_2 = _S695 + instance_2;
+        }
+        out_7.ids[i32(1)] = instance_2;
     }
     else
     {
@@ -6816,6 +6824,14 @@ fn vertexOut_0( vertexIndex_4 : u32,  item_0 : u32,  withAir_0 : bool) -> Surfac
                 if(_S682)
                 {
                     if(localFeature_0 == u32(4294967295))
+                    {
+                        placedDraw_0 = true;
+                    }
+                    else
+                    {
+                        placedDraw_0 = _S695 == u32(0);
+                    }
+                    if(placedDraw_0)
                     {
                         instance_2 = u32(0);
                     }

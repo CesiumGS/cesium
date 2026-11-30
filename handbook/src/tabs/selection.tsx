@@ -1376,18 +1376,31 @@ export function Selection() {
           Items drawn below full opacity are not picked.
         </p>
         <p>
-          A pick&apos;s life is spread over the view, the engine&apos;s loop,
-          the renderer and two separate ID lookups, and no module owns the ID
-          space. Known gaps follow from that: a pick on a disabled view waits
-          until the view is enabled again, one pick is served a tick with no way
-          to cancel, and the 32-bit ID space can wrap in a long session. By
-          reading the code, not yet by a test, a pick on WebGL 2 through the
-          engine&apos;s loop is not served.
+          Since the plan&apos;s first step (CS-1606), the world owns one ID
+          space. The ID the GPU writes is turned into the draw&apos;s slot and
+          the feature within the draw in one place, and a pick or a ray hit
+          computes the identity of the one feature hit, never of a whole table:
+          a tile of thousands of primitives that each declare a large property
+          table picks with one identity computed. Each draw&apos;s range of the
+          32-bit IDs is reused after the draw leaves, so the IDs no longer wrap
+          in a long session. A draw removed while a pick or a ray cast is in
+          flight keeps its slot and its identity until that read ends, so the
+          read names the draw it saw, never whatever took its place. If the
+          ranges ever fill 32 bits, the draws past them are drawn without pick
+          IDs, and that is reported once.
+        </p>
+        <p>
+          A pick&apos;s life is still spread over the view, the engine&apos;s
+          loop and the renderer. Known gaps follow from that: a pick on a
+          disabled view waits until the view is enabled again, and one pick is
+          served a tick with no way to cancel. By reading the code, not yet by a
+          test, a pick on WebGL 2 through the engine&apos;s loop is not served.
         </p>
         <h3>Planned: one owner for every pick</h3>
         <p>
-          Committed by the owner, with its four open questions answered, and not
-          built. The plan, in steps, is in the design note{" "}
+          Committed by the owner, with its four open questions answered. Its
+          first step, one ID space on the CPU, is built; the rest is not. The
+          plan, in steps, is in the design note{" "}
           <C>docs/design/pick-query-service.md</C>.
         </p>
         <ul>
@@ -1464,7 +1477,7 @@ export function Selection() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813"
+          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813; its step 1 (CS-1606) against the code"
           on="2026-11-29"
         />
       </Section>

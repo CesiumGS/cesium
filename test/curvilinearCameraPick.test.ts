@@ -186,7 +186,7 @@ describe("a pick carries the route it was drawn by", () => {
     lookDown(s.view.camera, 20_000);
     engine.renderFrame();
     const feature = [...Array(10_000).keys()].find(
-      (id) => s.world.feature(id + 1)?.draw.index === s.box.index,
+      (id) => s.world.slotOfWord(id + 1)?.slot === s.box.index,
     )!;
     const depth = Math.fround(s.view.camera.near / 15_000);
     answers = [{ featureId: feature + 1, depth }];
@@ -245,7 +245,7 @@ describe("a pick carries the route it was drawn by", () => {
     lookDown(view.camera, 1000);
     engine.renderFrame();
     const id = [...Array(10_000).keys()].find(
-      (i) => world.feature(i + 1)?.draw.index === box.index,
+      (i) => world.slotOfWord(i + 1)?.slot === box.index,
     )!;
     answers = [
       { featureId: id + 1, depth: Math.fround(view.camera.near / 500) },

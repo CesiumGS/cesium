@@ -11,7 +11,12 @@ import {
   type SceneItem,
   type SceneItemOptions,
 } from "./SceneItem.ts";
-import { IdentityTable, type Identity, type ItemIdentity } from "./identity.ts";
+import {
+  MAX_DRAW_SLOTS,
+  IdentityTable,
+  type Identity,
+  type ItemIdentity,
+} from "./identity.ts";
 import {
   SourceContent,
   type ContentItem,
@@ -47,7 +52,6 @@ import type { FrameKey } from "../camera/frameResolver.ts";
 import type { MeshData } from "./meshes.ts";
 import type { BrepForm } from "../brep/form.ts";
 import type { GpuPatchData } from "../brep/gpuPatches.ts";
-import { featureName, featureProperties } from "../io/features.ts";
 import type { RenderContext, SurfaceKey } from "./RenderContext.ts";
 import type { CustomShader } from "./CustomShader.ts";
 import type { PointCuller } from "./PointCuller.ts";
@@ -76,8 +80,10 @@ import type {
   ClipHandle,
   CastRay,
   CastOptions,
-  FeatureInfo,
+  HitIdentity,
 } from "./world/types.ts";
+import type { SlotFeature } from "./world/firstIds.ts";
+import type { IdRead } from "./world/slotHold.ts";
 import {
   resolveTransforms,
   addTransform,
@@ -209,18 +215,7 @@ export class World {
     scene: this.scene,
     itemIdentity: (draw) =>
       this.itemIdentity({ ...draw, name: this.scene.names[draw.index] }),
-    featureProperties: (index, local) => {
-      const table = this.scene.featureTables[index];
-      const name = this.scene.names[index];
-      if (!table || local >= table.count) {
-        return name !== undefined ? { name } : {};
-      }
-      const own = featureName(table, local) ?? name;
-      return {
-        ...(own !== undefined && { name: own }),
-        properties: featureProperties(table, local),
-      };
-    },
+    wordAt: (word) => this.scene.firstIds.lookup(word),
     report: (message) => this.ctx.errors.report("resource", message),
   });
 
@@ -365,6 +360,9 @@ export class World {
       options.maxDraws ?? 1 << 18,
       fits(RECORD_WORDS * 4),
       Math.floor(itemLimit / 2),
+      // The identity index names a row by slot × 2³² + local feature,
+      // exact in a double for slots below 2²¹ (scene/identity.ts).
+      MAX_DRAW_SLOTS,
     );
     this.maxTransforms = Math.min(
       options.maxTransforms ?? this.maxDraws,
@@ -1876,53 +1874,61 @@ export class World {
   }
 
   /**
-   * Resolves a picked global feature ID to its draw, local ID and properties.
-   * @internal A global feature ID is a running counter that changes between
-   * runs; hosts read a pick's feature through `PickResult` and its stable
-   * IDs (CS-815, CS-922).
+   * @internal What a 32-bit word the pick pass or a ray cast wrote names:
+   * (draw slot, local feature), from the first-ID ranges, the word's only
+   * reader (`scene/world/firstIds.ts`). Undefined for 0 or a word no range
+   * holds.
    */
-  feature(featureId: number): FeatureInfo | undefined {
-    const first = this.scene.featureRangeFirst;
-    if (featureId <= 0 || first.length === 0 || featureId < first[0]!) {
+  slotOfWord(word: number): SlotFeature | undefined {
+    return this.scene.firstIds.lookup(word);
+  }
+
+  /**
+   * @internal The identity of one hit, draw slot `slot`'s local feature
+   * `feature` (and `instance`), computed for that row alone and cached by
+   * draw and row: its stable ID, key, labels, name, properties and item. A
+   * draw removed while a read held its slot (`holdIds`) answers as it was,
+   * with `live` false. Undefined for an empty slot.
+   */
+  identityAt(
+    slot: number,
+    feature: number,
+    instance = 0,
+  ): HitIdentity | undefined {
+    const row = this.identities.row(slot, feature);
+    if (!row) {
       return undefined;
     }
-    let lo = 0;
-    let hi = first.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (first[mid]! <= featureId) {
-        lo = mid;
-      } else {
-        hi = mid - 1;
-      }
-    }
-    const index = this.scene.featureRangeDraw[lo]!;
-    if (this.scene.drawFeatureFirst[index] !== first[lo]) {
-      return undefined; // removed draw
-    }
-    const localId = featureId - first[lo]!;
-    const table = this.scene.featureTables[index];
-    const draw = {
-      index,
-      generation: this.draws.drawGeneration[index]!,
-      name: this.scene.names[index],
+    const { name, properties } = this.identities.propertiesAt(slot, feature);
+    const draw: DrawHandle = {
+      index: slot,
+      generation: row.draw.generation,
+      name: row.live
+        ? this.scene.names[slot]
+        : (this.identities.heldName(slot) ?? undefined),
     };
-    const item = this.itemOfDraw(draw);
-    if (!table || localId >= table.count) {
-      return {
-        draw,
-        localId,
-        name: this.scene.names[index],
-        ...(item && { item }),
-      };
-    }
+    const item = row.live
+      ? this.itemOfDraw(draw)
+      : (this.identities.heldOwner(slot) as SceneItem | undefined);
     return {
+      ...row,
       draw,
-      localId,
-      name: featureName(table, localId) ?? this.scene.names[index],
-      properties: featureProperties(table, localId),
+      instance,
+      labels: this.identities.labelsAt(slot, feature),
+      name,
+      ...(properties && { properties }),
       ...(item && { item }),
     };
+  }
+
+  /**
+   * @internal Begins a GPU read that carries draw IDs (a pick, a ray cast
+   * that fills hit slots), as it is encoded: a draw removed before it ends
+   * keeps its slot, first-ID range and identity for it. End it once its
+   * slots are turned into identity, or it fails, in a `finally`.
+   */
+  holdIds(): IdRead {
+    return this.scene.slotHold.begin();
   }
 
   /**

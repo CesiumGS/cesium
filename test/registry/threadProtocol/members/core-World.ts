@@ -34,7 +34,7 @@ export default {
       `,
       "sync-read": `
         anchorMatrix anchorOf bodyAnchor clipOf drawAnchor
-        drawCurvilinearAt drawMatrix drawPlacement feature frameOf hasDraw
+        drawCurvilinearAt drawMatrix drawPlacement frameOf hasDraw
         instanceFirst lightAlive localMatrix textureRefs transformAlive
         translucentRange worldMatrix
       `,

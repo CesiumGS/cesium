@@ -2,9 +2,10 @@
 id: CS-1606
 title: "Picking: one ID space on the CPU, and identity for the one hit"
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
+claimed_by: orch-11-CS-1606
 ---
 
 > **Planned** from CS-1503's design (merged 2026-11-29, CS-1603 A), its plan's step 1, filed one item per step as the owner chose (CS-1578). The design is `docs/design/pick-query-service.md`, "The plan". File and line references are from main at the design's merge.

@@ -123,7 +123,7 @@ export interface BrepHandle {
 }
 
 const DEFAULT_CPU_TOLERANCE = 1e-3;
-/** The name of a b-rep's draws when `BrepOptions.name` gives none: `world.feature(id).draw.name` says it. */
+/** The name of a b-rep's draws when `BrepOptions.name` gives none: `World.identityAt`'s `draw.name` says it. */
 export const DEFAULT_BREP_NAME = "brep";
 
 export function addBrep(

@@ -10,7 +10,7 @@ import type { CustomShader } from "../CustomShader.ts";
 import type { PointCuller } from "../PointCuller.ts";
 import type { RouteVariant } from "../routeVariant.ts";
 import type { SceneItem } from "../SceneItem.ts";
-import type { DrawIdentity } from "../identity.ts";
+import type { DrawIdentity, Labels, StableId, StableKey } from "../identity.ts";
 import type { World } from "../World.ts";
 import type { Placement } from "../placement.ts";
 import type { TermBounds } from "../curvilinearBounds.ts";
@@ -297,15 +297,28 @@ export interface DrawOptions {
   curvilinearOrigin?: TransformHandle;
 }
 
-/** What a picked feature ID resolves to. */
-export interface FeatureInfo {
-  draw: DrawHandle;
-  /** Feature ID local to the draw's mesh. */
-  localId: number;
-  name: string | undefined;
-  properties?: Record<string, FeatureValue>;
+/**
+ * @internal What one hit names (`World.identityAt`): the draw slot's local
+ * feature, with its identity computed for that row alone.
+ */
+export interface HitIdentity {
+  /** The draw that held the slot when the read was encoded. */
+  readonly draw: DrawHandle;
+  /** The feature local to the draw. */
+  readonly local: number;
+  readonly instance: number;
+  /** False for a draw removed since the read was encoded: its identity as it was. */
+  readonly live: boolean;
+  readonly id: StableId;
+  readonly key: StableKey;
+  readonly scope: "global" | "tile";
+  /** Its feature ID, for a content source's feature. */
+  readonly feature?: StableId;
+  readonly labels: Labels;
+  readonly name: string | undefined;
+  readonly properties?: Record<string, FeatureValue>;
   /** The item that drew it, if an item did (`World.add`). */
-  item?: SceneItem;
+  readonly item?: SceneItem;
 }
 
 export type SubmissionMode = "indirect" | "direct";
@@ -386,9 +399,11 @@ export interface CastOptions {
    */
   draws?: readonly DrawHandle[];
   /**
-   * @internal Filled with each ray's hit feature slot (0: no hit, or nothing
-   * pickable), as the pick pass writes it there: `World.identities.idOfSlot`
-   * gives the hit's stable ID. One more dispatch over the cast's jobs.
+   * @internal Filled with each ray's hit word (0: no hit, or nothing
+   * pickable), as the pick pass writes it there: `World.slotOfWord` turns
+   * it into (draw slot, local feature), and `World.identityAt` into its
+   * identity, under a read the caller holds (`World.holdIds`). One more
+   * dispatch over the cast's jobs.
    */
   hitSlots?: number[];
   /**

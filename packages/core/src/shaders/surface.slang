@@ -1060,14 +1060,18 @@ SurfaceVertex vertexOut(uint vertexIndex, uint item, bool withAir) {
   // vertex: feature IDs are constant across a triangle.
   // An instance with its own feature ID is one feature.
   out.ids.y = r.featureId;
+  // A first ID of 0 is a draw without pick IDs (the 32-bit space full,
+  // scene/world/firstIds.ts): it writes none, as cull.slang's instances.
   if (points) {
-    out.ids.y = r.featureId + instance;
+    out.ids.y = r.featureId == 0u ? 0u : r.featureId + instance;
   } else if (patched) {
     out.ids.y = r.featureId == 0u ? 0u : r.featureId + patchData.face;
   } else if (p.feature != 0u) {
     out.ids.y = p.feature;
   } else if (r.featureIdOffset != NO_STREAM) {
-    out.ids.y = localFeature == 0xffffffffu ? 0u : r.featureId + localFeature;
+    out.ids.y = localFeature == 0xffffffffu || r.featureId == 0u
+        ? 0u
+        : r.featureId + localFeature;
   }
   return out;
 }

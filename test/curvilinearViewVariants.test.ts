@@ -229,7 +229,7 @@ describe("a switch frame with structurally different choices", () => {
     const featureOf = (d: DrawHandle) =>
       s.world.draws.recordsU32[d.index * RECORD_WORDS + FEATURE_ID_WORD]!;
     expect(featureOf(twin)).toBe(featureOf(s.draw));
-    expect(s.world.feature(featureOf(twin))?.draw.index).toBe(s.draw.index);
+    expect(s.world.slotOfWord(featureOf(twin))?.slot).toBe(s.draw.index);
   });
 
   it("gives each view its own route to picks, and its own map to selection", async () => {

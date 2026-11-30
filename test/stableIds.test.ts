@@ -280,7 +280,8 @@ describe("stable IDs through the engine", () => {
     s.world.add(tileset, { id: "site" });
     await frames();
     const [again] = idsByContent(s.world, tileset).get("a.gltf")!;
-    expect(again!.slot).not.toBe(car!.slot);
+    // Its first-ID range was given back and reused (CS-1606): the word
+    // may be the same, the draw is a new one, and the ID is the same.
     expect(again!.id).toBe(car!.id);
     expect(s.world.identity.identify(car!.id)!.labels).toEqual({
       class: ["parked"],

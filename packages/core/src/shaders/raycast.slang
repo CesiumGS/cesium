@@ -229,7 +229,8 @@ void rayFeature(uint3 wg : SV_GroupID, uint lane : SV_GroupIndex) {
     vertices.GetDimensions(vertexCount, vertexStride);
     uint at = min(r.featureIdOffset + indexAt(first), max(vertexCount, 1u) - 1u);
     uint localFeature = asuint(vertices[at]);
-    slot = localFeature == NONE ? 0u : r.featureId + localFeature;
+    // A first ID of 0: a draw without pick IDs (scene/world/firstIds.ts).
+    slot = localFeature == NONE || r.featureId == 0u ? 0u : r.featureId + localFeature;
   }
   if (slot == 0u) {
     return;

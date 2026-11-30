@@ -525,7 +525,7 @@ describe("a pick on another body (plan 5c, Task 2)", () => {
     });
     const feature = (draw: DrawHandle): number => {
       for (let id = 1; id < 10_000; id++) {
-        if (world.feature(id)?.draw.index === draw.index) {
+        if (world.slotOfWord(id)?.slot === draw.index) {
           return id;
         }
       }

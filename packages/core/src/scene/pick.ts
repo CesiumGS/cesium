@@ -27,7 +27,7 @@ import {
 } from "./pickDomain.ts";
 import type { SceneItem } from "./SceneItem.ts";
 import type { World } from "./World.ts";
-import type { AnchorHandle, DrawHandle, FeatureInfo } from "./world/types.ts";
+import type { AnchorHandle, DrawHandle, HitIdentity } from "./world/types.ts";
 
 /**
  * The camera a pick's position and feature were read with, for projecting
@@ -192,42 +192,53 @@ export interface PickTick {
 }
 
 /**
- * @internal A feature's pick result (`View.pick`): what the slot the pick pass read
- * names (its stable ID, key and labels) and its properties, with the camera
- * record and the scene time the pick's image was made with.
+ * @internal A feature's pick result (`View.pick`): what the hit names (its
+ * stable ID, key and labels, `World.identityAt`) and its properties, with
+ * the camera record and the scene time the pick's image was made with.
  */
 export function pickResult(
-  world: Pick<World, "identities" | "draws" | "hasDraw">,
-  slot: number,
-  info: FeatureInfo | undefined,
+  world: Pick<World, "draws" | "hasDraw">,
+  hit: HitIdentity | undefined,
   camera: CameraRecord,
 ): PickResult | undefined {
-  const identified = info && world.identities.slot(slot);
-  if (!info || !identified) {
+  if (!hit) {
     return undefined;
   }
-  const points = world.hasDraw(info.draw)
-    ? world.draws.drawBatches[info.draw.index]?.points === true
+  const points = world.hasDraw(hit.draw)
+    ? world.draws.drawBatches[hit.draw.index]?.points === true
     : false;
   return {
-    id: identified.id,
-    key: identified.key,
-    scope: identified.scope,
-    labels: world.identities.labelsOfSlot(slot),
-    name: info.name,
-    ...(info.properties ? { properties: info.properties } : {}),
-    ...(info.item ? { item: info.item } : {}),
-    draw: info.draw,
+    id: hit.id,
+    key: hit.key,
+    scope: hit.scope,
+    labels: hit.labels,
+    name: hit.name,
+    ...(hit.properties ? { properties: hit.properties } : {}),
+    ...(hit.item ? { item: hit.item } : {}),
+    draw: hit.draw,
     basis: points ? "point" : "surface",
     // A point without a feature of its own: the content names it, and the
     // point is a sample of it.
     ...(points &&
-      identified.key.kind === "draw" && {
-        sample: { index: identified.local },
+      hit.key.kind === "draw" && {
+        sample: { index: hit.local },
       }),
     camera,
     time: { seconds: camera.pose.seconds },
   };
+}
+
+/**
+ * @internal What a word the pick pass wrote names, as one hit
+ * (`World.slotOfWord`, then `World.identityAt`): undefined for 0 or a word
+ * no draw's range holds.
+ */
+export function hitOfWord(
+  world: Pick<World, "slotOfWord" | "identityAt">,
+  word: number,
+): HitIdentity | undefined {
+  const at = world.slotOfWord(word);
+  return at && world.identityAt(at.slot, at.feature);
 }
 
 /**
@@ -295,9 +306,11 @@ export function corePick(
   }
   const { lens } = tick;
   const position = alongRay(tick.camera, lens, tick.ndcX, tick.ndcY, z);
-  const info = tick.world.feature(featureId);
+  const info = hitOfWord(tick.world, featureId);
   const draw = info?.draw;
-  let anchor = draw ? tick.world.drawAnchor(draw) : tick.bodyAnchor;
+  // A draw removed since the pass (held for it) is placed nowhere now.
+  let anchor =
+    info?.live === true ? tick.world.drawAnchor(info.draw) : tick.bodyAnchor;
   if (!tick.placements.has(anchor)) {
     // Not an anchor at that tick (made since): nothing was drawn under it.
     anchor = tick.bodyAnchor;
@@ -324,7 +337,7 @@ export function corePick(
           sample,
           tick.world,
           info.draw,
-          info.localId,
+          info.local,
           // A pixel's size at the hit, m (a CSS pixel's; the device's is no larger).
           (2 * lensHalfHeight(lens, z)) / tick.height,
         )
@@ -339,7 +352,7 @@ export function corePick(
     anchorPosition: alongRay(pose, lens, tick.ndcX, tick.ndcY, z),
     ...(route && { route }),
     draw,
-    feature: pickResult(tick.world, featureId, info, tick.cameraRecord),
+    feature: pickResult(tick.world, info, tick.cameraRecord),
     ...(info?.item && { item: info.item }),
     seconds: tick.seconds,
     pose,

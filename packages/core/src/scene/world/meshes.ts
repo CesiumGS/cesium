@@ -82,6 +82,54 @@ function align4(bytes: number): number {
   return Math.ceil(bytes / 4) * 4;
 }
 
+/**
+ * The local feature IDs `featureIds` uses below `featureCount`, ascending,
+ * when they are fewer than `featureCount`; undefined when it uses them all.
+ * A primitive may declare a whole property table and draw a few rows of it
+ * (CS-1442): its stable IDs are then computed for those rows, not for every
+ * row, however many vertices it has. One pass over the vertices, and a mark
+ * per local or a sort of the vertices' IDs, whichever is smaller.
+ */
+export function featureLocals(
+  featureIds: Uint32Array,
+  featureCount: number,
+): Uint32Array | undefined {
+  const count = Math.max(0, Math.floor(featureCount));
+  if (count <= 1) {
+    return undefined;
+  }
+  let used: Uint32Array;
+  if (featureIds.length * 8 < count) {
+    // Few vertices: sort their IDs, then keep each in range once.
+    const sorted = Uint32Array.from(featureIds).sort();
+    let n = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      const local = sorted[i]!;
+      if (local < count && (n === 0 || sorted[n - 1] !== local)) {
+        sorted[n++] = local;
+      }
+    }
+    used = sorted.slice(0, n);
+  } else {
+    const marks = new Uint8Array(count);
+    let n = 0;
+    for (let i = 0; i < featureIds.length; i++) {
+      const local = featureIds[i]!;
+      if (local < count && marks[local] === 0) {
+        marks[local] = 1;
+        n++;
+      }
+    }
+    used = new Uint32Array(n);
+    for (let local = 0, k = 0; local < count; local++) {
+      if (marks[local] === 1) {
+        used[k++] = local;
+      }
+    }
+  }
+  return used.length < count ? used : undefined;
+}
+
 export function addMesh(world: MeshWorld, mesh: MeshData): MeshHandle {
   const vertexCount = mesh.positions.length / 3;
   const vertexRanges: Array<[number, number]> = [];
@@ -218,11 +266,15 @@ export function addMesh(world: MeshWorld, mesh: MeshData): MeshHandle {
   world.mirror.queueUpload(slab.id, "index", indexOffset, mesh.indices);
   const { center, radius } = boundingSphere(mesh.positions);
   const id = world.scene.nextMeshId++;
+  const locals = mesh.featureIds
+    ? featureLocals(mesh.featureIds, mesh.featureCount ?? 1)
+    : undefined;
   world.scene.meshRanges.set(id, {
     slab: slab.id,
     vertex: vertexRanges,
     index: [indexOffset, mesh.indices.byteLength],
     ...(table ? { table: mesh.featureTable } : {}),
+    ...(locals ? { featureLocals: locals } : {}),
     ...(mesh.attributes
       ? {
           named: new Map(

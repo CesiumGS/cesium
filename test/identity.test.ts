@@ -15,6 +15,7 @@ import {
   stableIdOf,
   type DrawIdentity,
   type ItemIdentity,
+  type Labels,
   type StableId,
 } from "../packages/core/src/scene/identity.ts";
 import type { FeatureTable } from "../packages/core/src/io/gltfTypes.ts";
@@ -293,13 +294,58 @@ function table(options: {
   for (const [i, t] of Object.entries(options.tables ?? {})) {
     tables[Number(i)] = t;
   }
+  // The world's first-ID ranges, as a test gives them: word = first + local.
+  const ranges = new Map<number, [first: number, count: number]>();
   const world: IdentityWorld = {
     scene: { featureTables: tables, names: [] },
     itemIdentity: (draw) => options.items?.[draw.index],
-    featureProperties: () => ({}),
+    wordAt: (word) => {
+      for (const [slot, [first, count]] of ranges) {
+        if (word >= first && word < first + count) {
+          return { slot, feature: word - first };
+        }
+      }
+      return undefined;
+    },
     report: (message) => reports.push(message),
   };
-  return { ids: new IdentityTable(world, options.hash), reports };
+  return {
+    ids: new WordTable(world, ranges, options.hash),
+    reports,
+  };
+}
+
+/** The table, with draws registered at the first IDs a test names. */
+class WordTable extends IdentityTable {
+  constructor(
+    world: IdentityWorld,
+    private readonly ranges: Map<number, [number, number]>,
+    hash?: (text: string) => StableId,
+  ) {
+    super(world, hash);
+  }
+
+  registerAt(
+    draw: { index: number; generation: number },
+    first: number,
+    count: number,
+    featured: boolean,
+    identity: DrawIdentity | undefined,
+    hostKey: string | undefined,
+  ): void {
+    this.ranges.set(draw.index, [first, count]);
+    this.register(draw, count, featured, identity, hostKey);
+  }
+
+  /** A word's labels (`labelsAt` by its slot and feature). */
+  labelsOfWord(word: number): Labels {
+    for (const [slot, [first, count]] of this.ranges) {
+      if (word >= first && word < first + count) {
+        return this.labelsAt(slot, word - first);
+      }
+    }
+    return {};
+  }
 }
 
 const content = (name: string, set = 0): DrawIdentity => ({
@@ -313,7 +359,7 @@ describe("the identity table", () => {
   it("gives the same IDs whatever order draws are added in", () => {
     const item = { key: "site" };
     const a = table({ items: { 0: item, 1: item } });
-    a.ids.register(
+    a.ids.registerAt(
       { index: 0, generation: 1 },
       1,
       3,
@@ -321,7 +367,7 @@ describe("the identity table", () => {
       content("a.glb"),
       undefined,
     );
-    a.ids.register(
+    a.ids.registerAt(
       { index: 1, generation: 1 },
       4,
       2,
@@ -330,7 +376,7 @@ describe("the identity table", () => {
       undefined,
     );
     const b = table({ items: { 0: item, 1: item } });
-    b.ids.register(
+    b.ids.registerAt(
       { index: 0, generation: 1 },
       1,
       2,
@@ -338,7 +384,7 @@ describe("the identity table", () => {
       content("b.glb"),
       undefined,
     );
-    b.ids.register(
+    b.ids.registerAt(
       { index: 1, generation: 1 },
       3,
       3,
@@ -360,7 +406,7 @@ describe("the identity table", () => {
       semantics: { elementId: "ID" },
     };
     const { ids } = table({ tables: { 0: features, 1: features } });
-    ids.register(
+    ids.registerAt(
       { index: 0, generation: 1 },
       1,
       2,
@@ -368,7 +414,7 @@ describe("the identity table", () => {
       content("coarse.glb"),
       undefined,
     );
-    ids.register(
+    ids.registerAt(
       { index: 1, generation: 1 },
       3,
       2,
@@ -386,7 +432,7 @@ describe("the identity table", () => {
 
   it("reports a collision naming both keys, and merges neither", () => {
     const { ids, reports } = table({ hash: () => asId(42n) });
-    ids.register(
+    ids.registerAt(
       { index: 0, generation: 1 },
       1,
       1,
@@ -394,7 +440,7 @@ describe("the identity table", () => {
       content("a.glb"),
       undefined,
     );
-    ids.register(
+    ids.registerAt(
       { index: 1, generation: 1 },
       2,
       1,
@@ -404,6 +450,9 @@ describe("the identity table", () => {
     );
     expect(ids.idOfSlot(1)).toBe(42n);
     expect(ids.idOfSlot(2)).toBe(42n);
+    // A hit computes its own row; the index finds the collision.
+    expect(reports).toHaveLength(0);
+    ids.flush();
     expect(reports).toHaveLength(1);
     expect(reports[0]).toMatch(/a\.glb.*b\.glb/);
     expect(ids.collisions.get(asId(42n))).toHaveLength(2);
@@ -416,7 +465,7 @@ describe("the identity table", () => {
   it("reports one collision once, and clears it when a colliding draw leaves", () => {
     const { ids, reports } = table({ hash: () => asId(42n) });
     const add = (index: number, first: number, name: string) => {
-      ids.register(
+      ids.registerAt(
         { index, generation: 1 },
         first,
         1,
@@ -424,7 +473,7 @@ describe("the identity table", () => {
         content(name),
         undefined,
       );
-      ids.idOfSlot(first);
+      ids.flush();
     };
     add(0, 1, "a.glb");
     add(1, 2, "b.glb");
@@ -479,7 +528,7 @@ describe("the identity table", () => {
     ];
     const { ids, reports } = table({ hash: () => asId(42n) });
     sources.forEach((source, index) => {
-      ids.register(
+      ids.registerAt(
         { index, generation: 1 },
         index + 1,
         1,
@@ -487,7 +536,7 @@ describe("the identity table", () => {
         { ...content("a.glb"), source: canonicalSource(source) },
         undefined,
       );
-      ids.idOfSlot(index + 1);
+      ids.flush();
     });
     const keys = sources.map((_, i) => canonicalKey(ids.slot(i + 1)!.key));
     expect(reports.length).toBeGreaterThan(0);
@@ -510,7 +559,7 @@ describe("the identity table", () => {
       tables: { 0: features, 1: features },
       items: { 0: item, 1: item },
     });
-    ids.register(
+    ids.registerAt(
       { index: 0, generation: 1 },
       1,
       2,
@@ -519,7 +568,7 @@ describe("the identity table", () => {
       undefined,
     );
     const truck = ids.idOfSlot(2);
-    expect(ids.labelsOfSlot(1)).toEqual({
+    expect(ids.labelsOfWord(1)).toEqual({
       class: ["car"],
       wikidata: ["Q42889"],
     });
@@ -528,7 +577,7 @@ describe("the identity table", () => {
     // The tile unloads, and loads again into other slots.
     ids.unregister(0);
     expect(ids.identify(truck)).toBeUndefined();
-    ids.register(
+    ids.registerAt(
       { index: 1, generation: 1 },
       7,
       2,
@@ -567,7 +616,7 @@ describe("the identity table", () => {
     };
     const { ids } = table({ tables: { 0: features }, items: { 0: item } });
     ids.pinPalette("class", { truck: 5 });
-    ids.register(
+    ids.registerAt(
       { index: 0, generation: 1 },
       1,
       2,

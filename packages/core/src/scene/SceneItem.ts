@@ -706,8 +706,9 @@ export class SceneItem {
     const world = this.host.world;
     if (!this.holdsBase) {
       for (const draw of entry.draws) {
-        this.host.forgetDraw(draw, tile);
+        // Removed first: a read in flight keeps its item (`World.holdIds`).
         world.removeDraw(draw);
+        this.host.forgetDraw(draw, tile);
       }
     }
     for (const twin of entry.twins) {

@@ -64,6 +64,7 @@ export interface DrawWorld extends Pick<
   | "ctx"
   | "flushUploads"
   | "hasDraw"
+  | "itemOfDraw"
   | "markDirty"
   | "removeTransform"
   | "slabs"
@@ -111,6 +112,8 @@ export interface DrawWorld extends Pick<
     WorldScene,
     | "contentRevision_"
     | "drawFeatureFirst"
+    | "firstIds"
+    | "slotHold"
     | "drawPlacements"
     | "featureTables"
     | "materialReferences"
@@ -140,6 +143,7 @@ export interface AddDrawWorld extends Pick<
   | "instanceBuffer"
   | "instanceGeneration"
   | "itemBuffer"
+  | "itemOfDraw"
   | "markDirty"
   | "materialBuffer"
   | "maxDraws"
@@ -222,14 +226,14 @@ export interface AddDrawWorld extends Pick<
     | "contentRevision_"
     | "drawFeatureFirst"
     | "drawPlacements"
-    | "featureRangeDraw"
-    | "featureRangeFirst"
+    | "firstIds"
+    | "firstIdsFullReported"
+    | "slotHold"
     | "featureTables"
     | "materialReferences"
     | "maxClipBlocks"
     | "meshRanges"
     | "names"
-    | "nextFeatureId"
     | "nextTableId"
     | "parameters"
     | "pickSources"
@@ -625,11 +629,18 @@ export function addDraw(world: AddDrawWorld, options: DrawOptions): DrawHandle {
   const scale = world.transformsF32Scale(transform);
   world.scene.names[index] = options.name;
   world.scene.featureTables[index] = options.features;
-  const firstFeature = world.scene.nextFeatureId;
+  // Its first-ID range: the word the GPU writes is its first ID plus the
+  // local feature (`firstIds.ts`). With the 32-bit space full, it is drawn
+  // without pick IDs (first ID 0), reported once, never a collision.
   const slotCount = Math.max(1, mesh.featureCount, instanceFeatures);
-  world.scene.nextFeatureId += slotCount;
-  world.scene.featureRangeFirst.push(firstFeature);
-  world.scene.featureRangeDraw.push(index);
+  const firstFeature = world.scene.firstIds.allocate(index, slotCount);
+  if (firstFeature === 0 && !world.scene.firstIdsFullReported) {
+    world.scene.firstIdsFullReported = true;
+    world.ctx.errors.report(
+      "resource",
+      `the 32-bit pick IDs are full (${slotCount} more asked for): draws added now are drawn without pick IDs, so picks and ray hits on them name nothing.`,
+    );
+  }
   world.scene.drawFeatureFirst[index] = firstFeature;
   world.draws.drawConstants.write(index, {
     transform,
@@ -715,10 +726,15 @@ export function addDraw(world: AddDrawWorld, options: DrawOptions): DrawHandle {
     generation: world.draws.drawGeneration[index]!,
     name: options.name,
   };
-  // Its stable IDs, computed when first asked for (scene/identity.ts).
+  // Its stable IDs, computed for one hit when asked (scene/identity.ts), and
+  // for its index for the local features its vertices use, when it draws
+  // only some of them and nothing else writes its words (CS-1442).
+  const locals =
+    instanceFeatures === 0 && patchSet === undefined && pointSet === undefined
+      ? world.scene.meshRanges.get(mesh.id)?.featureLocals
+      : undefined;
   world.identities.register(
     handle,
-    firstFeature,
     slotCount,
     mesh.streams.featureId !== NO_STREAM ||
       instanceFeatures > 0 ||
@@ -726,6 +742,7 @@ export function addDraw(world: AddDrawWorld, options: DrawOptions): DrawHandle {
       options.features !== undefined,
     options.identity,
     options.id,
+    locals !== undefined && locals.length < slotCount ? locals : undefined,
   );
   world.scene.contentRevision_++;
   if (options.curvilinearAt !== undefined) {
@@ -1029,14 +1046,30 @@ export function removeDraw(world: DrawWorld, handle: DrawHandle): void {
     world.raster.instanceStreamRanges[handle.index] = undefined;
   }
   releaseOwnedTransform(world, handle.index);
-  world.identities.unregister(handle.index);
-  world.scene.names[handle.index] = undefined;
-  world.scene.featureTables[handle.index] = undefined;
-  world.scene.pickSources.delete(handle.index);
-  // The slot may be reused; its old feature range must not resolve to it.
-  world.scene.drawFeatureFirst[handle.index] = -1;
-  world.draws.freeSlots.push(handle.index);
-  world.markDirty(handle.index);
+  const index = handle.index;
+  const first = world.scene.drawFeatureFirst[index]!;
+  // Its identity's record leaves the index; while reads that carry IDs are
+  // in flight, it is kept for them, with its slot and first-ID range, and
+  // the slot hold gives all three back once those reads end (`slotHold.ts`).
+  const held = world.scene.slotHold.inFlight > 0;
+  world.identities.unregister(
+    index,
+    held ? { owner: world.itemOfDraw(handle) } : undefined,
+  );
+  world.scene.names[index] = undefined;
+  world.scene.featureTables[index] = undefined;
+  world.scene.pickSources.delete(index);
+  world.scene.drawFeatureFirst[index] = -1;
+  world.scene.slotHold.hold(() => {
+    if (first > 0) {
+      world.scene.firstIds.free(first);
+    }
+    if (held) {
+      world.identities.release(index);
+    }
+    world.draws.freeSlots.push(index);
+  });
+  world.markDirty(index);
 }
 
 function releaseInstances(

@@ -233,7 +233,9 @@ void splatPoints(uint3 gid : SV_DispatchThreadID) {
   float half = size * 0.5;
   uint bits = asuint(s.z);
   float4 color = styleColor(i, distance);
-  uint feature = drawRecord(pointCull.record).featureId + i;
+  // A first ID of 0: a draw without pick IDs (scene/world/firstIds.ts).
+  uint first = drawRecord(pointCull.record).featureId;
+  uint feature = first == 0u ? 0u : first + i;
   int w = int(view.viewport.x);
   int h = int(view.viewport.y);
   int x0 = int(floor(s.x - half - 0.5));

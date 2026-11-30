@@ -27,7 +27,7 @@
 //    own, where its route is evaluated, terrain's `h·n̂`.
 //
 // Picks need nothing of their own: a twin's record has its source's first
-// feature ID, so a pick in any view resolves to the source (`World.feature`),
+// feature ID, so a pick in any view resolves to the source (`World.slotOfWord`),
 // and the route a pick is carried through is the view's own
 // (`View.pickPlacements`). Only meshes are twinned; billboards, point sets,
 // patch draws and instanced draws stay as the primary group draws them.

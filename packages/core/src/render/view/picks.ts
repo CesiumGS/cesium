@@ -9,8 +9,10 @@ import {
   corePick,
   alongRay,
   depthDistance,
+  hitOfWord,
   pickResult,
 } from "../../scene/pick.ts";
+import type { IdRead } from "../../scene/world/slotHold.ts";
 import { CanvasTarget } from "../../scene/renderTarget.ts";
 import type { CameraRecord } from "../../scene/Camera.ts";
 import {
@@ -50,14 +52,23 @@ export interface PickEngine extends Pick<
 
 /**
  * Maps a readback buffer for reading, then calls `then`. The mapping is
- * abandoned without error when the engine is destroyed first.
+ * abandoned without error when the engine is destroyed first. `ended` runs
+ * once either way, after `then` or after the map failed (an aborted map
+ * included), as a `finally`: what a read holds is given back there.
  */
-export function whenMapped(buffer: GPUBuffer, then: () => void): void {
-  void buffer.mapAsync(GPUMapMode.READ).then(then, (error: unknown) => {
-    if (!(error instanceof DOMException && error.name === "AbortError")) {
-      throw error;
-    }
-  });
+export function whenMapped(
+  buffer: GPUBuffer,
+  then: () => void,
+  ended?: () => void,
+): void {
+  void buffer
+    .mapAsync(GPUMapMode.READ)
+    .then(then, (error: unknown) => {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        throw error;
+      }
+    })
+    .finally(ended);
 }
 
 /** @internal A pick the pass encoded, awaiting its readback. */
@@ -67,6 +78,8 @@ export interface PendingPick {
   cameraRecord: CameraRecord;
   readback: GPUBuffer;
   request: View["pendingPicks"][number];
+  /** The read its words are, holding the slots they name until resolved (`World.holdIds`). */
+  ids: IdRead;
   /** What a `View.pickPoint` keeps of its tick. */
   tick: PickTick | undefined;
   /** The body anchor's camera, for a `View.pickPosition`. */
@@ -224,6 +237,7 @@ export function encodePick(
     cameraRecord,
     readback,
     request,
+    ids: view.world.holdIds(),
     tick:
       request.resolvePoint &&
       pickTick(engine, view, frame, cameraRecord, lens, ndcX, ndcY),
@@ -432,20 +446,31 @@ export function resolvePicks(engine: PickEngine, picks: PendingPick[]): void {
       request.resolve!(
         pickResult(
           view.world,
-          featureId,
-          view.world.feature(featureId),
+          hitOfWord(view.world, featureId),
           pick.cameraRecord,
         ),
       );
     };
+    // Once its words are identity, or a map failed: the slots go back.
+    const ended = () => pick.ids.end();
     if (pick.domain) {
       // Both mapped before either is read, as the pass wrote them together.
       const domain = pick.domain.readback;
-      whenMapped(domain, () => {
-        whenMapped(readback, read);
-      });
+      let mapped = false;
+      whenMapped(
+        domain,
+        () => {
+          mapped = true;
+          whenMapped(readback, read, ended);
+        },
+        () => {
+          if (!mapped) {
+            ended();
+          }
+        },
+      );
     } else {
-      whenMapped(readback, read);
+      whenMapped(readback, read, ended);
     }
   }
 }

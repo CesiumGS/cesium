@@ -155,7 +155,7 @@ describe("writeGlb", () => {
     expect(out.featureCount).toBe(2);
     const table = asset.featureTables[out.featureTable!]!;
     expect(table.count).toBe(2);
-    // The name `World.feature` reports, and the properties it returns.
+    // The name `World.identityAt` reports, and the properties it returns.
     expect(featureName(table, 0)).toBe("Mainline deck");
     expect(featureName(table, 1)).toBe("Pier 1");
     expect(table.columns.kind).toEqual(["bridge", "pier"]);

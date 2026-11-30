@@ -47,6 +47,7 @@
  *   (CS-559) resolves its own labels before they reach the engine.
  */
 import type { FeatureTable, FeatureValue } from "../io/gltfTypes.ts";
+import { featureName, featureProperties } from "../io/features.ts";
 
 declare const stableIdBrand: unique symbol;
 
@@ -1340,35 +1341,57 @@ export interface IdentityWorld {
     index: number;
     generation: number;
   }): ItemIdentity | undefined;
-  /** The draw's properties for a local feature (`World.feature`'s). */
-  featureProperties(
-    index: number,
-    local: number,
-  ): { name?: string; properties?: Record<string, FeatureValue> };
+  /**
+   * What a 32-bit word the GPU wrote names: (draw slot, local feature),
+   * from the world's first-ID ranges, their only reader (step 4b of
+   * docs/design/pick-query-service.md removes the word).
+   */
+  wordAt(word: number): { slot: number; feature: number } | undefined;
   report(message: string): void;
 }
 
-/** A draw's IDs, once computed. */
+/** What the world forgets of a removed draw, kept while reads hold it. */
+interface HeldRecord {
+  readonly table: FeatureTable | undefined;
+  readonly name: string | undefined;
+  /** The world's own record of what drew it (its scene item). */
+  readonly owner: unknown;
+}
+
+/** A draw's identity source, and its rows as far as computed. */
 interface DrawIds {
   readonly index: number;
   readonly generation: number;
-  /** Its first slot (the dense per-world feature index the GPU writes). */
-  readonly first: number;
+  /** The slots registered before it, from 1, in the order added: an unnamed draw's key. */
+  readonly ordinal: number;
   readonly count: number;
   /** Whether its features are features (false: one slot, a `draw` key). */
   readonly featured: boolean;
   readonly identity: DrawIdentity | undefined;
   readonly hostKey: string | undefined;
-  /** Filled when flushed. */
-  ids?: BigUint64Array;
+  /**
+   * The local features its vertices use, when fewer than `count`
+   * (CS-1442): its index holds these alone, never the declared table.
+   */
+  readonly locals: Uint32Array | undefined;
+  /** Removed, and kept for the reads in flight then (`slotHold.ts`). */
+  held?: HeldRecord;
+  /** Whether its rows are in the index (`flush`). */
+  indexed: boolean;
+  /** Its item, once resolved (`itemOf`). */
   item?: ItemIdentity;
-  /** Per local feature, the named key's name, when the feature is named. */
-  names?: Array<string | undefined>;
-  /** Per local feature, its feature ID (0: none), for a content source's draw. */
-  features?: BigUint64Array;
+  itemKnown: boolean;
+  /** The property that names its features, once its item is known. */
+  nameProperty?: string;
+  /** Every row's ID, when indexed over its whole table. */
+  ids?: BigUint64Array;
+  /** Rows computed one at a time: a hit's, and a sparse draw's index. */
+  rows?: Map<number, StableId>;
+  /** Feature IDs computed, by row, for a content source's draw (0: none). */
+  features?: Map<number, StableId>;
 }
 
-/** What a slot resolves to: its ID, key and how it was drawn. */
+/** What a draw slot and local feature resolve to: its ID, key and how it was drawn. */
 export interface SlotIdentity {
   readonly id: StableId;
   readonly key: StableKey;
@@ -1377,27 +1400,80 @@ export interface SlotIdentity {
   readonly draw: { readonly index: number; readonly generation: number };
   /** Its feature ID, for a content source's feature (`Identified.feature`). */
   readonly feature?: StableId;
+  /** False for a draw removed while a read held its slot: its identity as it was. */
+  readonly live: boolean;
+}
+
+/** A row's reference in the index: its draw slot and local feature. */
+const REF_SLOT = 2 ** 32;
+
+/** @internal The most draw slots a world has: slot × 2³² + local stays an exact double. */
+export const MAX_DRAW_SLOTS = 2 ** 21;
+
+function refOf(slot: number, local: number): number {
+  return slot * REF_SLOT + local;
+}
+
+/** IDs to the rows drawing them: one reference, or a set (constant-time removal). */
+type Refs = Map<StableId, number | Set<number>>;
+
+function addRef(refs: Refs, id: StableId, ref: number): number | undefined {
+  const at = refs.get(id);
+  if (at === undefined) {
+    refs.set(id, ref);
+    return undefined;
+  }
+  if (typeof at === "number") {
+    refs.set(id, new Set([at, ref]));
+    return at;
+  }
+  at.add(ref);
+  return at.values().next().value;
+}
+
+function deleteRef(refs: Refs, id: StableId, ref: number): void {
+  const at = refs.get(id);
+  if (at === ref) {
+    refs.delete(id);
+  } else if (typeof at === "object") {
+    at.delete(ref);
+    if (at.size === 0) {
+      refs.delete(id);
+    }
+  }
+}
+
+function* refsOf(refs: Refs, id: StableId): Generator<number> {
+  const at = refs.get(id);
+  if (typeof at === "number") {
+    yield at;
+  } else if (at) {
+    yield* at;
+  }
 }
 
 /**
- * @internal A world's `Identity`: the IDs of every draw's features, kept
- * beside the dense slots the GPU writes. IDs are computed when first asked
- * for (a pick, a hit, an image, `identify`), for every draw added since, so
- * loading costs nothing until something asks.
+ * @internal A world's `Identity`: the identity of every draw's features, by
+ * draw slot and local feature (docs/design/pick-query-service.md, section
+ * 3). A hit computes its one row (`row`), cached by draw and row, never a
+ * table. The index from IDs back to rows (`identify`, collisions) is built
+ * when first asked for, for every draw added since, over the features each
+ * draw's vertices use, so loading costs nothing until something asks.
  */
 export class IdentityTable implements Identity {
   readonly labels = new LabelSets();
   private readonly world: IdentityWorld;
   private readonly hash: (text: string) => StableId;
-  /** By draw index. */
+  /** By draw slot: live draws. */
   private readonly draws = new Map<number, DrawIds>();
+  /** By draw slot: removed draws a read in flight holds (`slotHold.ts`). */
+  private readonly held = new Map<number, DrawIds>();
   private readonly pending = new Set<DrawIds>();
-  /** Slots by the low 32 bits of their ID; full IDs compared after. */
-  private readonly index = new Map<number, number[]>();
-  /** Slots by their feature ID, for content sources' features (CS-957 A). */
-  private readonly featureSlots = new Map<StableId, number[]>();
-  /** Slot to draw, sorted by first slot. */
-  private readonly ranges: DrawIds[] = [];
+  /** Rows by their ID. */
+  private readonly index: Refs = new Map();
+  /** Rows by their feature ID, for content sources' features (CS-957 A). */
+  private readonly featureRows: Refs = new Map();
+  private nextOrdinal = 1;
   /** Host labels, by ID and taxonomy: kept across reloads. */
   private readonly hostLabels = new Map<
     StableId,
@@ -1489,66 +1565,92 @@ export class IdentityTable implements Identity {
     this.itemKeys.delete(key);
   }
 
-  /** A draw was added with `count` slots from `first`. */
+  /**
+   * A draw was added in slot `draw.index`, with `count` local features
+   * (the slots its first-ID range holds). `locals`: the ones its vertices
+   * use, when fewer (CS-1442).
+   */
   register(
     draw: { index: number; generation: number },
-    first: number,
     count: number,
     featured: boolean,
     identity: DrawIdentity | undefined,
     hostKey: string | undefined,
+    locals?: Uint32Array,
   ): void {
     this.unregister(draw.index);
     const entry: DrawIds = {
       index: draw.index,
       generation: draw.generation,
-      first,
+      ordinal: this.nextOrdinal,
       count,
       featured,
       identity,
       hostKey,
+      locals,
+      indexed: false,
+      itemKnown: false,
     };
+    this.nextOrdinal += count;
     this.draws.set(draw.index, entry);
     this.pending.add(entry);
-    // Slots only grow, so ranges stay sorted by appending.
-    this.ranges.push(entry);
   }
 
-  /** The draw at `index` left. */
-  unregister(index: number): void {
+  /**
+   * The draw in slot `index` left. Its rows leave the index. With `held`
+   * (reads that carry IDs are in flight), its record is kept, with what the
+   * world forgets of it, until `release`: a hit on its slot still names it,
+   * marked as no longer live.
+   */
+  unregister(index: number, held?: { readonly owner?: unknown }): void {
     const entry = this.draws.get(index);
     if (!entry) {
       return;
     }
     this.draws.delete(index);
     this.pending.delete(entry);
-    const at = this.ranges.indexOf(entry);
-    if (at >= 0) {
-      this.ranges.splice(at, 1);
+    if (entry.indexed) {
+      this.unindex(entry);
     }
-    const ids = entry.ids;
-    if (!ids) {
-      return;
+    if (held) {
+      // What it was, as the world knew it: its item before the world forgets it.
+      this.itemOf(entry);
+      entry.held = {
+        table: this.world.scene.featureTables[index],
+        name: this.world.scene.names[index],
+        owner: held.owner,
+      };
+      this.held.set(index, entry);
     }
-    this.unindexFeatures(entry);
-    // A draw without features indexed its first slot only.
-    const indexed = entry.featured ? entry.count : 1;
-    for (let local = 0; local < indexed; local++) {
-      const low = Number(ids[local]! & 0xffffffffn);
-      const slots = this.index.get(low);
-      if (!slots) {
-        continue;
-      }
-      const k = slots.indexOf(entry.first + local);
-      if (k >= 0) {
-        slots.splice(k, 1);
-      }
-      if (slots.length === 0) {
-        this.index.delete(low);
-      }
-      const id = brandId(ids[local]!);
+  }
+
+  /** The removed draw in slot `index` no read holds now: its record goes. */
+  release(index: number): void {
+    this.held.delete(index);
+  }
+
+  /** The world's record of what drew a removed draw that a read holds (`unregister`). */
+  heldOwner(index: number): unknown {
+    return this.held.get(index)?.held?.owner;
+  }
+
+  /** A removed draw's name, while a read holds it. */
+  heldName(index: number): string | undefined {
+    return this.held.get(index)?.held?.name;
+  }
+
+  private unindex(entry: DrawIds): void {
+    entry.indexed = false;
+    for (const local of this.indexedLocals(entry)) {
+      const ref = refOf(entry.index, local);
+      const id = this.idAt(entry, local);
+      deleteRef(this.index, id, ref);
       if (this.collided.has(id)) {
         this.recheckCollision(id);
+      }
+      const feature = this.featureAt(entry, local);
+      if (feature !== undefined) {
+        deleteRef(this.featureRows, feature, ref);
       }
     }
   }
@@ -1560,10 +1662,10 @@ export class IdentityTable implements Identity {
    */
   private recheckCollision(id: StableId): void {
     const texts = new Set<string>();
-    for (const slot of this.index.get(Number(id & 0xffffffffn)) ?? []) {
-      const entry = this.at(slot);
-      if (entry?.ids && entry.ids[slot - entry.first] === id) {
-        texts.add(canonicalKey(this.keyOf(entry, slot - entry.first)));
+    for (const ref of refsOf(this.index, id)) {
+      const entry = this.draws.get(Math.floor(ref / REF_SLOT));
+      if (entry) {
+        texts.add(canonicalKey(this.keyOf(entry, ref % REF_SLOT)));
       }
     }
     const [a, b] = [...texts];
@@ -1577,22 +1679,25 @@ export class IdentityTable implements Identity {
   /**
    * Every draw's IDs computed again when next asked for: an item came or
    * went, so a draw's item may have changed (the item drawing a tile's own
-   * draws). Host labels stay, by ID.
+   * draws). Host labels stay, by ID. A held draw keeps what it was.
    */
   recompute(): void {
     this.index.clear();
-    this.featureSlots.clear();
+    this.featureRows.clear();
     this.collided.clear();
     for (const entry of this.draws.values()) {
-      entry.ids = undefined;
+      entry.indexed = false;
       entry.item = undefined;
-      entry.names = undefined;
+      entry.itemKnown = false;
+      entry.nameProperty = undefined;
+      entry.ids = undefined;
+      entry.rows = undefined;
       entry.features = undefined;
       this.pending.add(entry);
     }
   }
 
-  /** Computes the IDs of the draws added since the last call. */
+  /** Indexes the rows of the draws added since the last call. */
   flush(): void {
     if (this.pending.size === 0) {
       return;
@@ -1600,57 +1705,102 @@ export class IdentityTable implements Identity {
     const entries = [...this.pending];
     this.pending.clear();
     for (const entry of entries) {
-      this.compute(entry);
+      this.indexRows(entry);
     }
   }
 
-  private compute(entry: DrawIds): void {
-    const identity = entry.identity;
-    const item =
-      identity?.item ??
-      this.world.itemIdentity({
-        index: entry.index,
-        generation: entry.generation,
-      });
-    entry.item = item;
-    const ids = new BigUint64Array(entry.count);
+  /** The local features a draw's index holds: those it draws. */
+  private *indexedLocals(entry: DrawIds): Generator<number> {
     if (!entry.featured) {
-      // One ID for every slot (a point set's points): one key, hashed once.
-      const text = canonicalKey(this.keyOf(entry, 0));
-      const id = this.idOf(entry, text);
-      ids.fill(id);
-      this.insert(entry, 0, id, text);
-      entry.ids = ids;
-      this.indexFeatures(entry);
+      yield 0; // one feature: its first slot stands for it
       return;
     }
-    const table = this.world.scene.featureTables[entry.index];
-    const nameProperty = namingProperty(item, table);
-    // A property's name is outside text: its column only when the table's own.
-    const nameColumn =
-      nameProperty !== undefined &&
-      table &&
-      Object.hasOwn(table.columns, nameProperty)
-        ? table.columns[nameProperty]
-        : undefined;
-    if (nameProperty !== undefined && table) {
-      entry.names = [];
+    if (entry.locals) {
+      yield* entry.locals;
+      return;
     }
     for (let local = 0; local < entry.count; local++) {
-      if (entry.names && table && nameProperty !== undefined) {
-        const value = nameColumn?.[local];
-        entry.names[local] =
-          value === undefined || value === null || Array.isArray(value)
-            ? undefined
-            : String(value);
-      }
-      const text = canonicalKey(this.keyOf(entry, local));
-      const id = this.idOf(entry, text);
-      ids[local] = id;
-      this.insert(entry, local, id, text);
+      yield local;
     }
-    entry.ids = ids;
-    this.indexFeatures(entry);
+  }
+
+  private indexRows(entry: DrawIds): void {
+    if (entry.featured && !entry.locals && !entry.ids) {
+      // Every row: kept dense, beside the rows a hit already computed.
+      const ids = new BigUint64Array(entry.count);
+      for (let local = 0; local < entry.count; local++) {
+        ids[local] = this.idAt(entry, local);
+      }
+      entry.ids = ids;
+      entry.rows = undefined;
+    }
+    for (const local of this.indexedLocals(entry)) {
+      this.insert(entry, local, this.idAt(entry, local));
+      const feature = this.featureAt(entry, local);
+      if (feature !== undefined) {
+        addRef(this.featureRows, feature, refOf(entry.index, local));
+      }
+    }
+    entry.indexed = true;
+  }
+
+  /** A draw's item, resolved once: its identity's, else its world's. */
+  private itemOf(entry: DrawIds): ItemIdentity | undefined {
+    if (!entry.itemKnown) {
+      entry.item =
+        entry.identity?.item ??
+        this.world.itemIdentity({
+          index: entry.index,
+          generation: entry.generation,
+        });
+      entry.itemKnown = true;
+      entry.nameProperty = namingProperty(entry.item, this.tableOf(entry));
+    }
+    return entry.item;
+  }
+
+  /** A draw's feature table: the world's, or what it was when held. */
+  private tableOf(entry: DrawIds): FeatureTable | undefined {
+    return entry.held
+      ? entry.held.table
+      : this.world.scene.featureTables[entry.index];
+  }
+
+  /** Local feature `local`'s name, when its draw names features and it is named. */
+  private nameAt(entry: DrawIds, local: number): string | undefined {
+    if (!entry.featured) {
+      return undefined;
+    }
+    this.itemOf(entry);
+    const property = entry.nameProperty;
+    const table = this.tableOf(entry);
+    // A property's name is outside text: its column only when the table's own.
+    if (
+      property === undefined ||
+      !table ||
+      !Object.hasOwn(table.columns, property)
+    ) {
+      return undefined;
+    }
+    const value = table.columns[property]?.[local];
+    return value === undefined || value === null || Array.isArray(value)
+      ? undefined
+      : String(value);
+  }
+
+  /** Row `local`'s ID: computed once, for this row alone. */
+  private idAt(entry: DrawIds, local: number): StableId {
+    const row = entry.featured ? local : 0;
+    const dense = entry.ids;
+    if (dense && row < dense.length) {
+      return brandId(dense[row]!);
+    }
+    let id = entry.rows?.get(row);
+    if (id === undefined) {
+      id = this.idOf(entry, canonicalKey(this.keyOf(entry, row)));
+      (entry.rows ??= new Map()).set(row, id);
+    }
+    return id;
   }
 
   /**
@@ -1666,10 +1816,26 @@ export class IdentityTable implements Identity {
     if (!identity?.namespace) {
       return undefined;
     }
-    const key = entry.featured ? entry.names?.[local] : identity.content;
+    const key = entry.featured ? this.nameAt(entry, local) : identity.content;
     return key === undefined
       ? undefined
       : { kind: "feature", source: identity.source, key };
+  }
+
+  /** Local feature `local`'s feature ID, when it has one: computed once. */
+  private featureAt(entry: DrawIds, local: number): StableId | undefined {
+    const namespace = entry.identity?.namespace;
+    if (!namespace) {
+      return undefined;
+    }
+    const row = entry.featured ? local : 0;
+    let id = entry.features?.get(row);
+    if (id === undefined) {
+      const key = this.featureKeyOf(entry, row);
+      id = key === undefined ? brandId(0n) : namespace.featureId(key.key);
+      (entry.features ??= new Map()).set(row, id);
+    }
+    return id === 0n ? undefined : id;
   }
 
   /**
@@ -1682,102 +1848,36 @@ export class IdentityTable implements Identity {
     return namespace ? namespace.id(text) : this.hash(text);
   }
 
-  /** Indexes a content source's draw's slots by their feature IDs. */
-  private indexFeatures(entry: DrawIds): void {
-    const namespace = entry.identity?.namespace;
-    if (!namespace) {
+  /** Indexes a row by its ID, and reports a collision with another key, once. */
+  private insert(entry: DrawIds, local: number, id: StableId): void {
+    const other = addRef(this.index, id, refOf(entry.index, local));
+    if (other === undefined || this.collided.has(id)) {
       return;
     }
-    // A draw without features has one feature: its first slot stands for it.
-    const indexed = entry.featured ? entry.count : 1;
-    const features = new BigUint64Array(entry.count);
-    for (let local = 0; local < indexed; local++) {
-      const key = this.featureKeyOf(entry, local);
-      if (key === undefined) {
-        continue;
-      }
-      const id = namespace.featureId(key.key);
-      features[local] = id;
-      let slots = this.featureSlots.get(id);
-      if (!slots) {
-        slots = [];
-        this.featureSlots.set(id, slots);
-      }
-      slots.push(entry.first + local);
-    }
-    if (!entry.featured) {
-      features.fill(features[0]!);
-    }
-    entry.features = features;
-  }
-
-  private unindexFeatures(entry: DrawIds): void {
-    const features = entry.features;
-    if (!features) {
+    // Every row an ID indexes has one key unless it collided: one compare.
+    const otherEntry = this.draws.get(Math.floor(other / REF_SLOT));
+    if (!otherEntry) {
       return;
     }
-    const indexed = entry.featured ? entry.count : 1;
-    for (let local = 0; local < indexed; local++) {
-      const id = brandId(features[local]!);
-      const slots = id === 0n ? undefined : this.featureSlots.get(id);
-      if (!slots) {
-        continue;
-      }
-      const k = slots.indexOf(entry.first + local);
-      if (k >= 0) {
-        slots.splice(k, 1);
-      }
-      if (slots.length === 0) {
-        this.featureSlots.delete(id);
-      }
+    const text = canonicalKey(this.keyOf(entry, local));
+    const otherText = canonicalKey(this.keyOf(otherEntry, other % REF_SLOT));
+    if (otherText === text) {
+      return; // one feature drawn twice (a named one in two tiles)
     }
-  }
-
-  /** Local feature `local`'s feature ID, when it has one. */
-  private featureOf(entry: DrawIds, local: number): StableId | undefined {
-    const id = entry.features?.[local];
-    return id === undefined || id === 0n ? undefined : brandId(id);
-  }
-
-  private insert(
-    entry: DrawIds,
-    local: number,
-    id: StableId,
-    text: string,
-  ): void {
-    const low = Number(id & 0xffffffffn);
-    let slots = this.index.get(low);
-    if (!slots) {
-      slots = [];
-      this.index.set(low, slots);
+    this.collided.set(id, [otherText, text]);
+    // One collision, whichever key was seen first: reported once.
+    const pair = [otherText, text].sort().join("\u0000");
+    if (!this.reported.has(pair)) {
+      this.reported.add(pair);
+      this.world.report(
+        `two keys hash to the stable ID ${id}: ${otherText} and ${text}. Neither is merged into the other: identify() refuses that ID, and picks name their own keys.`,
+      );
     }
-    for (const slot of slots) {
-      const other = this.at(slot);
-      if (!other?.ids || other.ids[slot - other.first] !== id) {
-        continue;
-      }
-      const otherText = canonicalKey(this.keyOf(other, slot - other.first));
-      if (otherText === text) {
-        continue; // one feature drawn twice (a named one in two tiles)
-      }
-      if (!this.collided.has(id)) {
-        this.collided.set(id, [otherText, text]);
-      }
-      // One collision, whichever key was seen first: reported once.
-      const pair = [otherText, text].sort().join("\u0000");
-      if (!this.reported.has(pair)) {
-        this.reported.add(pair);
-        this.world.report(
-          `two keys hash to the stable ID ${id}: ${otherText} and ${text}. Neither is merged into the other: identify() refuses that ID, and picks name their own keys.`,
-        );
-      }
-    }
-    slots.push(entry.first + local);
   }
 
   private keyOf(entry: DrawIds, local: number): StableKey {
     const identity = entry.identity;
-    const item = entry.item?.key ?? "";
+    const item = this.itemOf(entry)?.key ?? "";
     if (!identity) {
       if (entry.hostKey !== undefined) {
         return entry.featured
@@ -1791,20 +1891,25 @@ export class IdentityTable implements Identity {
             }
           : { kind: "host", item, key: entry.hostKey };
       }
-      // A draw nothing named: an ordinal in the order added (its first
-      // slot), as stable as that order.
+      // A draw nothing named: an ordinal in the order added, as stable as
+      // that order (never its first ID, which is reused).
       return entry.featured
         ? {
             kind: "content",
             item,
             source: "",
-            content: `unnamed:${entry.first}`,
+            content: `unnamed:${entry.ordinal}`,
             set: 0,
             feature: local,
           }
-        : { kind: "draw", item, source: "", content: `unnamed:${entry.first}` };
+        : {
+            kind: "draw",
+            item,
+            source: "",
+            content: `unnamed:${entry.ordinal}`,
+          };
     }
-    const name = entry.names?.[local];
+    const name = this.nameAt(entry, local);
     if (name !== undefined) {
       return { kind: "named", item, source: identity.source, name };
     }
@@ -1826,66 +1931,76 @@ export class IdentityTable implements Identity {
     };
   }
 
-  /** The draw whose slots hold `slot`. */
-  private at(slot: number): DrawIds | undefined {
-    const ranges = this.ranges;
-    let lo = 0;
-    let hi = ranges.length - 1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      const r = ranges[mid]!;
-      if (slot < r.first) {
-        hi = mid - 1;
-      } else if (slot >= r.first + r.count) {
-        lo = mid + 1;
-      } else {
-        return r;
-      }
-    }
-    return undefined;
+  /** The record in slot `slot`: the live draw's, else a held one's. */
+  private entryAt(slot: number): DrawIds | undefined {
+    return this.draws.get(slot) ?? this.held.get(slot);
   }
 
-  /** What a slot the GPU wrote names, or undefined (0, or a draw since removed). */
-  slot(slot: number): SlotIdentity | undefined {
-    if (!(slot > 0)) {
+  /**
+   * What draw slot `slot` and local feature `local` name, for this one hit:
+   * its row alone is computed (and cached), never its table or the index.
+   * Undefined for an empty slot or a feature past its draw's range.
+   */
+  row(slot: number, local: number): SlotIdentity | undefined {
+    const entry = this.entryAt(slot);
+    if (!entry || !(local >= 0 && local < entry.count)) {
       return undefined;
     }
-    this.flush();
-    const entry = this.at(slot);
-    if (!entry?.ids) {
-      return undefined;
-    }
-    const local = slot - entry.first;
-    const feature = this.featureOf(entry, local);
+    const feature = this.featureAt(entry, local);
     return {
-      id: brandId(entry.ids[local]!),
+      id: this.idAt(entry, local),
       key: this.keyOf(entry, local),
       scope: this.scopeOf(entry, local),
       local,
       draw: { index: entry.index, generation: entry.generation },
       ...(feature !== undefined && { feature }),
+      live: entry.held === undefined,
     };
   }
 
-  /** A slot's `StableId` (0 for none). */
-  idOfSlot(slot: number): StableId {
-    return this.slot(slot)?.id ?? brandId(0n);
+  /** What a 32-bit word the GPU wrote names (`IdentityWorld.wordAt`), or undefined. */
+  slot(word: number): SlotIdentity | undefined {
+    const at = this.world.wordAt(word);
+    return at && this.row(at.slot, at.feature);
+  }
+
+  /** A word's `StableId` (0 for none). */
+  idOfSlot(word: number): StableId {
+    return this.slot(word)?.id ?? brandId(0n);
   }
 
   private scopeOf(entry: DrawIds, local: number): "global" | "tile" {
-    if (entry.names?.[local] !== undefined) {
+    if (this.nameAt(entry, local) !== undefined) {
       return "global";
     }
-    return entry.item?.identity?.scope ?? entry.identity?.scope ?? "global";
+    return (
+      this.itemOf(entry)?.identity?.scope ?? entry.identity?.scope ?? "global"
+    );
   }
 
-  /** A slot's labels, every taxonomy (or `only`), by precedence. */
-  labelsOfSlot(slot: number, only?: readonly string[]): Labels {
-    const s = this.slot(slot);
-    if (!s) {
+  /** Row `local` of slot `slot`'s labels, every taxonomy (or `only`), by precedence. */
+  labelsAt(slot: number, local: number, only?: readonly string[]): Labels {
+    const entry = this.entryAt(slot);
+    if (!entry || !(local >= 0 && local < entry.count)) {
       return {};
     }
-    return this.labelsOf(this.at(slot)!, s.local, s.id, only);
+    return this.labelsOf(entry, local, this.idAt(entry, local), only);
+  }
+
+  /** Row `local` of slot `slot`'s name and properties, from its draw's table. */
+  propertiesAt(
+    slot: number,
+    local: number,
+  ): { name?: string; properties?: Record<string, FeatureValue> } {
+    const entry = this.entryAt(slot);
+    if (!entry) {
+      return {};
+    }
+    return rowProperties(
+      this.tableOf(entry),
+      entry.held ? entry.held.name : this.world.scene.names[entry.index],
+      local,
+    );
   }
 
   /**
@@ -1900,14 +2015,15 @@ export class IdentityTable implements Identity {
     only?: readonly string[],
   ): Labels {
     const host = id === undefined ? undefined : this.hostLabels.get(id);
-    const featureId = this.featureOf(entry, local);
+    const featureId = this.featureAt(entry, local);
     const featureHost =
       featureId === undefined ? undefined : this.hostLabels.get(featureId);
+    const item = this.itemOf(entry);
     // By taxonomy and by a property's name, both outside text: a map, and
     // the column read only when it is the table's own.
     const own = new Map<string, readonly string[]>();
-    const table = this.world.scene.featureTables[entry.index];
-    for (const t of entry.item?.taxonomies ?? []) {
+    const table = this.tableOf(entry);
+    for (const t of item?.taxonomies ?? []) {
       if (t.from === "property" && t.property && table) {
         const column = Object.hasOwn(table.columns, t.property)
           ? table.columns[t.property]
@@ -1924,15 +2040,16 @@ export class IdentityTable implements Identity {
         featureHost ? Object.fromEntries(featureHost) : undefined,
         Object.fromEntries(own),
         entry.identity?.contentLabels,
-        entry.item?.labels,
+        item?.labels,
       ],
       only,
     );
   }
 
-  /** The label-set index of a slot in `taxonomy`, for a semantic image (0: none). */
-  semanticOfSlot(slot: number, taxonomy: string = DEFAULT_TAXONOMY): number {
-    const labels = this.labelsOfSlot(slot, [taxonomy]);
+  /** The label-set index of a word in `taxonomy`, for a semantic image (0: none). */
+  semanticOfSlot(word: number, taxonomy: string = DEFAULT_TAXONOMY): number {
+    const at = this.world.wordAt(word);
+    const labels = at ? this.labelsAt(at.slot, at.feature, [taxonomy]) : {};
     return this.labels.index(
       taxonomy,
       Object.hasOwn(labels, taxonomy) ? labels[taxonomy] : undefined,
@@ -1940,7 +2057,7 @@ export class IdentityTable implements Identity {
   }
 
   /**
-   * The ID-image path (CS-813): slots per pixel, as the pick pass's ID
+   * The ID-image path (CS-813): words per pixel, as the pick pass's ID
    * target holds them, to `instanceId` (each pixel's `StableId` as two
    * 32-bit words, low first) and `semanticId` (its label set's index in
    * `taxonomy`), with the index-to-labels map and the palette used. 0 where
@@ -1992,18 +2109,14 @@ export class IdentityTable implements Identity {
     if (this.collided.has(id)) {
       return undefined;
     }
-    const slots = this.index.get(Number(id & 0xffffffffn)) ?? [];
-    for (const slot of slots) {
-      const entry = this.at(slot);
-      if (!entry?.ids || entry.ids[slot - entry.first] !== id) {
+    for (const ref of refsOf(this.index, id)) {
+      const entry = this.draws.get(Math.floor(ref / REF_SLOT));
+      const local = ref % REF_SLOT;
+      if (!entry || this.idAt(entry, local) !== id) {
         continue;
       }
-      const local = slot - entry.first;
-      const { name, properties } = this.world.featureProperties(
-        entry.index,
-        local,
-      );
-      const feature = this.featureOf(entry, local);
+      const { name, properties } = this.propertiesAt(entry.index, local);
+      const feature = this.featureAt(entry, local);
       return {
         id,
         key: this.keyOf(entry, local),
@@ -2026,17 +2139,14 @@ export class IdentityTable implements Identity {
     id: StableId,
     taxonomies: readonly string[] | undefined,
   ): Identified | undefined {
-    for (const slot of this.featureSlots.get(id) ?? []) {
-      const entry = this.at(slot);
-      const local = slot - (entry?.first ?? 0);
+    for (const ref of refsOf(this.featureRows, id)) {
+      const entry = this.draws.get(Math.floor(ref / REF_SLOT));
+      const local = ref % REF_SLOT;
       const key = entry && this.featureKeyOf(entry, local);
-      if (!entry || !key || this.featureOf(entry, local) !== id) {
+      if (!entry || !key || this.featureAt(entry, local) !== id) {
         continue;
       }
-      const { name, properties } = this.world.featureProperties(
-        entry.index,
-        local,
-      );
+      const { name, properties } = this.propertiesAt(entry.index, local);
       return {
         id,
         key,
@@ -2098,6 +2208,22 @@ export class IdentityTable implements Identity {
   setsOfDraw(index: number): readonly FeatureIdSetInfo[] | undefined {
     return this.draws.get(index)?.identity?.sets;
   }
+}
+
+/** A row's name and properties, from its draw's table (or the draw's name past it). */
+function rowProperties(
+  table: FeatureTable | undefined,
+  drawName: string | undefined,
+  local: number,
+): { name?: string; properties?: Record<string, FeatureValue> } {
+  if (!table || local >= table.count) {
+    return drawName !== undefined ? { name: drawName } : {};
+  }
+  const own = featureName(table, local) ?? drawName;
+  return {
+    ...(own !== undefined && { name: own }),
+    properties: featureProperties(table, local),
+  };
 }
 
 /** The property that names features: the item's, else the table's `ID`-semantic one. */

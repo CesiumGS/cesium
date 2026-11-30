@@ -88,7 +88,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 /** The global feature ID of `draw`'s first feature. */
 function firstFeature(w: World, d: DrawHandle): number {
   for (let id = 1; id < 10_000; id++) {
-    if (w.feature(id)?.draw.index === d.index) {
+    if (w.slotOfWord(id)?.slot === d.index) {
       return id;
     }
   }

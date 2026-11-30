@@ -167,12 +167,15 @@ export function unload(tileset: TilesetEviction, tile: Tile): void {
     for (const item of tileset.state.itemList) {
       item.unplace(tile);
     }
-    for (const draw of tile.placement.draws) {
+    // Removed before they are forgotten: a read in flight keeps each
+    // draw's item (`World.holdIds`).
+    const draws = tile.placement.draws;
+    tile.placement.remove();
+    for (const draw of draws) {
       if (tileset.state.drawTiles.get(draw.index)?.tile === tile) {
         tileset.state.drawTiles.delete(draw.index);
       }
     }
-    tile.placement.remove();
     tile.placement = undefined;
   }
   tile.geometry = undefined;
