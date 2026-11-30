@@ -2,7 +2,6 @@
 
 import { Check, defined } from "@cesium/core";
 
-/** @import BlendOption from "./BlendOption.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
 /** @import CircleSymbolizer from "./CircleSymbolizer.js"; */
@@ -104,29 +103,20 @@ class VectorStyle {
       rules.findIndex((rule) => rule._matches(feature));
 
     // Batches are ordered by symbolizer position, so each rule keeps its own symbolizer order.
-    /** @type {Array<{type: typeof CircleSymbolizer, position: number, blendOption: BlendOption, symbolizersByRule: Map<number, CircleSymbolizer>}>} */
+    /** @type {Array<{symbolizer: CircleSymbolizer, position: number, symbolizersByRule: Map<number, CircleSymbolizer>}>} */
     const batches = [];
     for (let i = 0; i < rules.length; i++) {
       const symbolizers = rules[i].symbolizers;
       for (let j = 0; j < symbolizers.length; j++) {
         const symbolizer = symbolizers[j];
-        const type = /** @type {typeof CircleSymbolizer} */ (
-          symbolizer.constructor
-        );
-        const blendOption = symbolizer.blendOption;
         let batch = batches.find(
           (b) =>
-            b.type === type &&
+            b.symbolizer.constructor === symbolizer.constructor &&
             b.position === j &&
-            b.blendOption === blendOption,
+            b.symbolizer.blendOption === symbolizer.blendOption,
         );
         if (!defined(batch)) {
-          batch = {
-            type,
-            position: j,
-            blendOption,
-            symbolizersByRule: new Map(),
-          };
+          batch = { symbolizer, position: j, symbolizersByRule: new Map() };
           batches.push(batch);
         }
         batch.symbolizersByRule.set(i, symbolizer);
@@ -135,9 +125,9 @@ class VectorStyle {
 
     const primitives = [];
     const sortedBatches = batches.sort((a, b) => a.position - b.position);
-    for (const { type, symbolizersByRule } of sortedBatches) {
+    for (const { symbolizer, symbolizersByRule } of sortedBatches) {
       const drawsAll = symbolizersByRule.has(0) && rules[0].condition === true;
-      const primitive = type._createPrimitive(
+      const primitive = symbolizer._createPrimitive(
         collection,
         symbolizersByRule,
         matchRule,

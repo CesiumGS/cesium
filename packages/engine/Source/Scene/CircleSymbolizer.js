@@ -133,9 +133,10 @@ class CircleSymbolizer {
   }
 
   /**
-   * Creates one vector primitive that draws the collection for several rules,
-   * or returns undefined if the collection does not hold points. Each point is
-   * drawn with the symbolizer of the rule its feature matches.
+   * Creates one vector primitive that draws the collection for several rules
+   * whose symbolizers are of this type, or returns undefined if the collection
+   * does not hold points. Each point is drawn with the symbolizer of the rule
+   * its feature matches.
    *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
    * @param {Map<number, CircleSymbolizer>} symbolizersByRule The symbolizer of each rule index.
@@ -144,7 +145,7 @@ class CircleSymbolizer {
    * @returns {CircleVectorPrimitive|undefined}
    * @ignore
    */
-  static _createPrimitive(collection, symbolizersByRule, matchRule, drawsAll) {
+  _createPrimitive(collection, symbolizersByRule, matchRule, drawsAll) {
     if (!(collection instanceof BufferPointCollection)) {
       return undefined;
     }
