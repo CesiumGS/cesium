@@ -2,10 +2,14 @@
 id: CS-1246
 title: Should the bare engine's default look turn shadows and ambient occlusion on?
 kind: decision
-state: planned
+state: done
 created: 2026-11-24
 project: CS-8
 decider: owner
+answer: B
+answered_at: 2026-11-30T18:00:49.754Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 > **Decision for the owner.** Source: CS-29's report (the Viewer's defaults migrated), relayed by orch-11 (2026-11-24). Blast radius: it changes what every page with no look draws. Filed 2026-11-24.
@@ -20,3 +24,5 @@ The profile catalog says the default look turns shadows and ambient occlusion on
 - B. No: keep both off by default, and change the profile catalog to say so.
 
 **Recommendation (the executor's):** A.
+
+The owner, 2026-11-30, in the question box: "Off by default". The bare engine keeps shadows and ambient occlusion off; the profile catalog says so; hosts and the Viewer turn them on. CS-1248 (turning them on, with parity) is no longer needed as filed, and CS-29 keeps the Viewer's two overrides.

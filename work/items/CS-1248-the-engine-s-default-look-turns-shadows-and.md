@@ -2,7 +2,8 @@
 id: CS-1248
 title: The engine's default look turns shadows and ambient occlusion on, with parity, bench and tests pinning their looks
 kind: work
-state: proposed
+state: dropped
+reason: "The owner answered B on CS-1246 (2026-11-30, \"Off by default\"): the bare engine keeps shadows and ambient occlusion off, so they are not turned on."
 created: 2026-11-24
 project: CS-8
 needs: [CS-1246, CS-23, CS-121, CS-202]
