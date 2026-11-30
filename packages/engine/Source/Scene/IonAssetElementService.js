@@ -94,44 +94,7 @@ function treeNodeFromResponse(response) {
 }
 
 /**
- * An indexed property key and the primitive type of its values, as returned
- * by {@link IonAssetElementService#listProperties}.
- *
- * @typedef {object} IonAssetElementService.PropertyInfo
- * @property {string} propertyKey The property key.
- * @property {string} type The property's primitive type.
- */
-
-/**
- * A page of results from {@link IonAssetElementService#listProperties}.
- *
- * @typedef {object} IonAssetElementService.PropertyPage
- * @property {IonAssetElementService.PropertyInfo[]} items The properties on this page.
- * @property {number} total The total number of properties across all pages.
- * @property {string} [continuationToken] A token to pass as <code>options.continuationToken</code> to retrieve the next page, or <code>undefined</code> when there are no more results.
- */
-
-/**
- * A distinct value of an element property, as returned by
- * {@link IonAssetElementService#listPropertyValues}.
- *
- * @typedef {object} IonAssetElementService.PropertyValue
- * @property {string|number|boolean} value The raw value.
- * @property {string} displayValue The human-readable, pre-formatted value.
- * @property {string} [units] The unit of <code>value</code>, or <code>undefined</code> when the property is unitless.
- * @property {string} type The primitive type of <code>value</code>.
- */
-
-/**
- * A page of results from {@link IonAssetElementService#listPropertyValues}.
- *
- * @typedef {object} IonAssetElementService.PropertyValuePage
- * @property {IonAssetElementService.PropertyValue[]} items The distinct values on this page.
- * @property {string} [continuationToken] A token to pass as <code>options.continuationToken</code> to retrieve the next page, or <code>undefined</code> when there are no more results.
- */
-
-/**
- * A single property of an {@link IonAssetElementService.Element}.
+ * A distinct value of a property of an {@link IonAssetElementService.Element}.
  *
  * @typedef {object} IonAssetElementService.ElementProperty
  * @property {*} value The raw value of this property.
@@ -202,6 +165,32 @@ function treeNodeFromResponse(response) {
  * @typedef {object} IonAssetElementService.ElementTreePathEntry
  * @property {"subject"|"model"|"category"|"element"} kind The kind of path entry.
  * @property {string} id The integer instance id for this subject, model, category, or element, as a decimal string.
+ */
+
+/**
+ * An indexed property key and the type of its values, as returned
+ * by {@link IonAssetElementService#listProperties}.
+ *
+ * @typedef {object} IonAssetElementService.PropertyInfo
+ * @property {string} propertyKey The property key.
+ * @property {string} type The property's type.
+ */
+
+/**
+ * A page of results from {@link IonAssetElementService#listProperties}.
+ *
+ * @typedef {object} IonAssetElementService.PropertyPage
+ * @property {IonAssetElementService.PropertyInfo[]} items The properties on this page.
+ * @property {number} total The total number of properties across all pages.
+ * @property {string} [continuationToken] A token to pass as <code>options.continuationToken</code> to retrieve the next page, or <code>undefined</code> when there are no more results.
+ */
+
+/**
+ * A page of distinct property values from {@link IonAssetElementService#listPropertyValues}.
+ *
+ * @typedef {object} IonAssetElementService.PropertyValuePage
+ * @property {IonAssetElementService.ElementProperty[]} items The distinct values on this page.
+ * @property {string} [continuationToken] A token to pass as <code>options.continuationToken</code> to retrieve the next page, or <code>undefined</code> when there are no more results.
  */
 
 /**
@@ -668,8 +657,7 @@ class IonAssetElementService extends ElementService {
 
   /**
    * Retrieves a page of the distinct values for a single element property
-   * across the elements of this asset. Only top-level primitive values
-   * (strings, numbers, booleans) are included.
+   * across the elements of this asset.
    *
    * Results are paginated with an opaque cursor. Request subsequent pages by
    * passing the returned <code>continuationToken</code> as
@@ -678,7 +666,7 @@ class IonAssetElementService extends ElementService {
    *
    * @param {object} options Object with the following properties:
    * @param {string} options.propertyKey A property key returned by {@link IonAssetElementService#listProperties}.
-   * @param {string} options.type The primitive type of the values to retrieve: <code>"boolean"</code>, <code>"number"</code>, or <code>"string"</code>.
+   * @param {string} options.type The type of the values to retrieve: <code>"boolean"</code>, <code>"number"</code>, or <code>"string"</code>.
    * @param {number} [options.top=100] The maximum number of values to return per page.
    * @param {string} [options.continuationToken] A token returned from a previous call to retrieve the next page of results.
    * @returns {Promise<IonAssetElementService.PropertyValuePage>} A promise that resolves to a page of distinct values. The promise rejects with a {@link RequestErrorEvent} if the request fails.
@@ -726,7 +714,6 @@ class IonAssetElementService extends ElementService {
           value: item.value,
           displayValue: item.displayValue,
           units: item.units ?? undefined,
-          type: item.type,
         };
       }),
       continuationToken: response.continuationToken ?? undefined,

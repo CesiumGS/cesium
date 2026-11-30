@@ -553,7 +553,6 @@ describe("Scene/IonAssetElementService", function () {
           value: 2.5,
           displayValue: "2.5 m",
           units: "Units:M",
-          type: "number",
         },
       ],
       continuationToken: "next",
