@@ -2,10 +2,9 @@
 id: CS-1605
 title: "A flake sweep: every test file read for load hazards, the stress lane run twice, and everything flagged quarantined until its item fixes it"
 kind: work
-state: in-progress
+state: planned
 created: 2026-11-29
 project: CS-199
-claimed_by: orch-11-CS-1605
 ---
 
 > **Planned** by the owner on 2026-11-29: "also really seems like it'd be worth taking a pass over our whole test suite and identify tests that could flake under load and adding them to the quarantine to be fixed". On what goes into the quarantine, the owner chose "Everything the audit flags".
