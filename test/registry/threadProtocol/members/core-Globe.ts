@@ -8,7 +8,7 @@ export default {
         credits extensions firstContentAt geometricError idle
         imageryPending isDestroyed isGlobe items lastSelected needsFrames
         pipeline resident retainGeometry root settledAt stats terrain
-        transitioning undrawnReasons url warnings world
+        transitioning sourceIdentity undrawnReasons url warnings world
       `,
       mutation: `
         debugColorizeTiles debugShowBoundingVolume

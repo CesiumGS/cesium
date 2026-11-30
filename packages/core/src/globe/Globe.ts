@@ -441,7 +441,7 @@ export class Globe extends Tileset3D {
     super(
       engine,
       world,
-      source.url,
+      source.identityUrl ?? source.url,
       options,
       source.root,
       source.geometricError,

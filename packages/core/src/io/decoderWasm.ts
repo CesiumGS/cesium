@@ -9,9 +9,14 @@
  * pool tells each worker it starts that its engine has one, and the worker
  * reads through the page's bridge in the pool's decoder scope
  * (workerData.ts). Two engines with two providers each read their own.
+ *
+ * Without a provider, the engine's own file is fetched through the page, as
+ * every worker request is (CS-1626): a content worker reads it through the
+ * page's relay (kind `"engine"`, with no content scope: `useBundledFetch`),
+ * so the page's rules and hooks see it.
  */
 
-import { engineFetch } from "./fetchProvider.ts";
+import { engineFetch } from "./requestPath.ts";
 import { ownedBytes, type DataResourceProvider } from "./dataResources.ts";
 import { sha256Hex } from "./sha256.ts";
 
@@ -33,10 +38,23 @@ export type DecoderWasmName = keyof typeof DECODER_WASM_SHA256;
 /** The message that tells a content worker its engine has a provider. */
 export const DECODER_DATA = "decoderData";
 
+/** How this thread fetches the engine's own files: on the page, directly. */
+let bundledFetch: (url: string) => Promise<Response> = (url) =>
+  engineFetch(url, { kind: "engine" });
+
+/**
+ * @internal Sets how this thread fetches the engine's build of a decoder:
+ * in a content worker, the page's relay (worker.ts), so the request is the
+ * page's.
+ */
+export function useBundledFetch(get: (url: string) => Promise<Response>): void {
+  bundledFetch = get;
+}
+
 /**
  * @internal A decoder's WebAssembly: from `provider` when there is one,
- * else from `bundled` (the engine's build of it), checked against its pin
- * on bytes only the engine holds.
+ * else from `bundled` (the engine's build of it, fetched through the page),
+ * checked against its pin on bytes only the engine holds.
  */
 export async function readDecoderWasm(
   name: DecoderWasmName,
@@ -47,7 +65,7 @@ export async function readDecoderWasm(
   if (provider) {
     bytes = ownedBytes(await provider.read(name));
   } else {
-    const response = await engineFetch(bundled, { kind: "engine" });
+    const response = await bundledFetch(bundled);
     if (!response.ok) {
       throw new Error(`decoder: ${name} returned ${response.status}`);
     }

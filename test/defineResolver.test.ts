@@ -10,12 +10,24 @@ import {
   FetchProvider,
   isCredential,
 } from "../packages/core/src/io/fetchProvider.ts";
-import { resolveUri } from "../packages/core/src/io/resolveUri.ts";
+import {
+  childResource,
+  composeUrl,
+  RequestScope,
+  rootResource,
+} from "../packages/core/src/io/requestPath.ts";
 import {
   defineResolver,
   defineReservedResolver,
 } from "../packages/core/src/source/resolvers.ts";
 import type { ResolvedAsset } from "../packages/core/src/source/types.ts";
+
+/** `uri` named by the root `base`, as the request path sends it (CS-1626). */
+function resolveUri(uri: string, base: string): string {
+  return composeUrl(
+    childResource(rootResource(new RequestScope({ root: base })), uri),
+  );
+}
 
 const CANARY = "canary-token-7f3a";
 const REF = { resolver: "assets", id: "city" } as const;

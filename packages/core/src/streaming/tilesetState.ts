@@ -1,5 +1,6 @@
 // What a tileset's streaming functions share: its options as resolved, its tiles'
 // state, its caches and queues. Content data, with no GPU types.
+import type { RequestScope } from "../io/requestPath.ts";
 import { TouchOrder } from "./TouchOrder.ts";
 import { COLD_AGE_MS } from "./tilesetCasters.ts";
 import type { TileSelection } from "./Stepwise.ts";
@@ -91,7 +92,8 @@ export class TilesetState {
   origin!: string;
   readonly loading = new Map<Tile, AbortController>();
   uploadsPerFrame!: number;
-  headers?: Record<string, string>;
+  /** The request scope it made at load, released with it (CS-1626). */
+  scope?: RequestScope;
   readonly loaded = new Set<Tile>();
   /** The loaded tiles, least recently touched first (what eviction walks). */
   readonly order = new TouchOrder<Tile>();

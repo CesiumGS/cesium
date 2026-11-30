@@ -11,6 +11,7 @@ import type { World } from "./World.ts";
 import type { AnchorHandle } from "./world/types.ts";
 import { EARTH, type Body } from "./Body.ts";
 import { contentAnchor } from "./earthAnchor.ts";
+import { displayUrl } from "../io/displayUrl.ts";
 import type { Tileset3D } from "../streaming/Tileset3D.ts";
 import type { EngineRaster } from "../render/view/engineRaster.ts";
 
@@ -67,7 +68,7 @@ export async function sampleHeightMostDetailed(
   for (const t of options.tilesets ?? []) {
     if (t.anchor !== anchor) {
       throw new Error(
-        `sampleHeightMostDetailed: the tileset ${t.url} is under ${t.anchor.name}, not the ${body.name}'s anchor; heights are the ${body.name}'s.`,
+        `sampleHeightMostDetailed: the tileset ${displayUrl(t.url)} is under ${t.anchor.name}, not the ${body.name}'s anchor; heights are the ${body.name}'s.`,
       );
     }
   }

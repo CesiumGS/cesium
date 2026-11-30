@@ -18,6 +18,7 @@ import {
   type WorkerFetchHealth,
 } from "./workerFetch.ts";
 import { DECODER_DATA } from "./decoderWasm.ts";
+import type { ResourceRef } from "./requestPath.ts";
 import {
   checkedDataProvider,
   type DataResourceProvider,
@@ -123,14 +124,12 @@ export class WorkerPool {
           // A job posted is a job the watchdog watches (as every post).
           this.watchdog.arm();
           return;
-        } else if ("headers" in message) {
-          // A source's headers stay on the page: the worker's requests
-          // name the job, and the page adds them (`workerFetch.ts`).
-          const { headers, ...rest } = message;
-          server.open(
-            message.id,
-            headers as Readonly<Record<string, string>> | undefined,
-          );
+        } else if ("resource" in message) {
+          // A job's resource stays on the page (its scope holds the
+          // content's keys and headers): the worker's requests name the
+          // job, and the page sends them under it (`workerFetch.ts`).
+          const { resource, ...rest } = message;
+          server.open(message.id, resource as ResourceRef | undefined);
           target.postMessage(rest, transfer);
           this.watchdog.arm();
           return;
@@ -172,13 +171,10 @@ export class WorkerPool {
         const server = servers[index]!;
         if (message.type === "cancel") {
           server.close(message.id);
-        } else if ("headers" in message) {
-          // As the content workers': a source's headers stay on the page.
-          const { headers, ...rest } = message;
-          server.open(
-            message.id,
-            headers as Readonly<Record<string, string>> | undefined,
-          );
+        } else if ("resource" in message) {
+          // As the content workers': a job's resource stays on the page.
+          const { resource, ...rest } = message;
+          server.open(message.id, resource as ResourceRef | undefined);
           return rest;
         }
         return message;

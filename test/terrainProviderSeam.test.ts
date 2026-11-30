@@ -220,8 +220,8 @@ describe("any provider's terrain", () => {
     const request = requests[0]!;
     expect([...new Uint8Array(request.body!)]).toEqual([1, 2, 3, 4]);
     expect(request.url).toBe(provider.tileUrl(1, 0, 0));
-    // The provider fetched it: the job holds no headers to send.
-    expect(request.headers).toBeUndefined();
+    // The provider fetched it: the job holds no resource to send.
+    expect(request.resource).toBeUndefined();
     // Refused with the planted token, renewed once, sent again.
     expect(sent).toEqual([
       `${provider.tileUrl(1, 0, 0)} Bearer ${PLANTED}`,
@@ -324,8 +324,8 @@ describe("what the terrain source takes from fetchTile", () => {
     }));
     const request = requests.at(-1)!;
     expect([...new Uint8Array(request.body!)]).toEqual([8, 7, 6]);
-    // The worker fetches nothing for it, so it holds no headers.
-    expect(request.headers).toBeUndefined();
+    // The worker fetches nothing for it, so it holds no resource.
+    expect(request.resource).toBeUndefined();
     // East tile, level 0, row 0 from the north.
     expect(asset.copyright).toBe("Survey 0/1/0");
     await expect(

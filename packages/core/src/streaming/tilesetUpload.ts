@@ -26,6 +26,7 @@ export interface TilesetUpload extends Pick<
   | "markCastsOnly"
   | "resident"
   | "retainGeometry"
+  | "sourceIdentity"
   | "stats"
   | "undrawnTile"
   | "url"
@@ -458,18 +459,20 @@ export function applyTerrainClip(tileset: TilesetUpload, tile: Tile): void {
 
 /**
  * A tile's content for its stable IDs: its tileset's declared name
- * (`TilesetOptions.name`) or else its canonical URL, and the content's URI
- * relative to the tileset (query tokens dropped), or a terrain tile's
- * quadtree address.
+ * (`TilesetOptions.name`) or else its source identity (its canonical URL,
+ * computed once at open from the root as given, so a hook's new root
+ * changes nothing), and the content's own address relative
+ * to the tileset (query tokens dropped), or a terrain tile's quadtree
+ * address. The own address never holds an inherited key (CS-1626).
  */
 export function tileContentIdentity(
   tileset: {
-    readonly url: string;
+    readonly sourceIdentity: string;
     readonly state?: { readonly options?: { readonly name?: string } };
   },
   tile: Pick<Tile, "contentUrl" | "globe">,
 ): { source: string; content: string } {
-  const canonical = canonicalSource(tileset.url);
+  const canonical = tileset.sourceIdentity;
   const source = tileset.state?.options?.name ?? canonical;
   if (tile.globe) {
     const { level, x, y } = tile.globe;

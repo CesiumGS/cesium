@@ -419,13 +419,22 @@ export async function fakeEngine(
 export function contentThroughLoadGltf<
   E extends import("../packages/core/src/scene/Engine.ts").Engine,
 >(engine: E): E {
-  engine.decodeContent = (url, { headers, signal, arrived, apply }) =>
-    engine
-      .loadGltf(url, { ...(headers ? { headers } : {}), signal })
+  engine.decodeContent = (content, { signal, arrived, apply }) => {
+    // The content's URL as the request path would send it, with its
+    // scope's headers (still bound to its root).
+    const headers = content.scope.headers as Record<string, string> | undefined;
+    return import("../packages/core/src/io/requestPath.ts")
+      .then(({ composeUrl }) =>
+        engine.loadGltf(composeUrl(content), {
+          ...(headers ? { headers } : {}),
+          signal,
+        }),
+      )
       .then((asset) => {
         arrived();
         return apply(asset);
       });
+  };
   return engine;
 }
 

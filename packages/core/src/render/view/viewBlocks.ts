@@ -101,18 +101,25 @@ function cityLightAt(engine: ViewBlockEngine, view: View): number {
   if (!view.cityLights) {
     return 0;
   }
-  const provider = engine.tilesets.find(
+  const lights = engine.tilesets.find(
     (t) => t.world === view.world && t.lights,
-  )?.lights?.provider;
-  if (!provider) {
+  )?.lights;
+  const provider = lights?.provider;
+  if (!lights || !provider) {
     return 0;
   }
   let city = engine.raster.cityLights.get(provider);
-  if (!city) {
-    city = new CityLight(provider, () => {
-      engine.raster.cityLightRead++;
-      engine.requestRender();
-    });
+  // One made for a layer that has since gone holds its released requests.
+  if (!city || city.requests !== lights.tileRequests) {
+    city = new CityLight(
+      provider,
+      () => {
+        engine.raster.cityLightRead++;
+        engine.requestRender();
+      },
+      // The lights layer's requests: its scope goes with it.
+      lights.tileRequests,
+    );
     engine.raster.cityLights.set(provider, city);
   }
   const c = view.body.ellipsoid.cartesianToCartographic(

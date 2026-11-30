@@ -2,10 +2,11 @@
 id: CS-1626
 title: "One request path: every engine fetch goes through one function that applies the owner's credential choices"
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 needs: [CS-1617]
+claimed_by: orch-11-CS-1626
 ---
 
 > **Planned** from CS-1617's design (`docs/design/request-path.md`, "The implementation item"), relayed by orch-11 on 2026-11-29 after its fix round checked clean. It replaces every earlier request-path item text. CS-279, CS-1565 and CS-1618 need it.

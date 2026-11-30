@@ -10,11 +10,15 @@ import {
   DefaultProxy,
   FetchProvider,
   ForwardingProxy,
-  engineFetch,
   type FetchProviderOptions,
   type FetchTransport,
   type OriginRule,
 } from "../packages/core/src/io/fetchProvider.ts";
+import {
+  engineFetch,
+  RequestScope,
+  rootResource,
+} from "../packages/core/src/io/requestPath.ts";
 import { ionDefaults, resolveIonAsset } from "../packages/ion/src/ion.ts";
 import {
   settleWorkerFetch,
@@ -22,7 +26,13 @@ import {
   WorkerFetchServer,
   type WorkerFetchReply,
 } from "../packages/core/src/io/workerFetch.ts";
-import { fetchTilesetJson } from "../packages/core/src/streaming/Tile.ts";
+import { fetchTilesetJson as fetchJson } from "../packages/core/src/streaming/Tile.ts";
+
+/** A tileset JSON at `url` with `headers`, in a request scope of its own. */
+const fetchTilesetJson = (
+  url: string,
+  headers: Record<string, string> | undefined,
+) => fetchJson(rootResource(new RequestScope({ root: url, headers })));
 
 const FAKE = "fake-token-3f9c";
 const ROTATED = "fake-token-rotated-77";
@@ -167,14 +177,16 @@ describe("renewable credentials", () => {
     expect(Credential.of(sourceHeaders)).toBe(credential);
   });
 
-  it("a credential's query parameters go on the URL, and only to its origins", async () => {
+  it("a key in the URL is sent as given, and a credential's headers only to its origins", async () => {
+    // `Credential.query` is gone (CS-1626): a key a service wants in the
+    // query is part of the address as given.
     const credential = new Credential(
-      { headers: { Authorization: `Bearer ${FAKE}` }, query: { sig: FAKE } },
+      { headers: { Authorization: `Bearer ${FAKE}` } },
       { origins: ["https://a.test"] },
     );
     const { sent, transport } = recorder(() => new Response("{}"));
     const provider = new FetchProvider({ transport });
-    await provider.fetch("https://a.test/x.glb?v=1", {
+    await provider.fetch(`https://a.test/x.glb?v=1&sig=${FAKE}`, {
       headers: credential.headers,
     });
     await provider.fetch("https://elsewhere.test/x.glb", {
@@ -263,10 +275,7 @@ describe("proxies", () => {
       }),
       origins: [{ origin: "https://gateway.test", allowCredentials: true }],
     });
-    const credential = new Credential({ query: { key: FAKE } });
-    await provider.fetch("https://a.test/t.json", {
-      headers: credential.headers,
-    });
+    await provider.fetch(`https://a.test/t.json?key=${FAKE}`);
     expect(sent[0]!.url).toBe("https://gateway.test/forward");
     expect(header(sent[0]!, "X-Target")).toBe(
       `https://a.test/t.json?key=${FAKE}`,
@@ -324,11 +333,14 @@ describe("enterprise environments", () => {
       "include",
       "omit",
     ]);
-    // The default provider adds no credentials mode either.
+    // The default provider adds no credentials mode either; only the
+    // referrer policy every request sends (CS-1626).
     const fetchSpy = vi.fn(async () => new Response("{}"));
     vi.stubGlobal("fetch", fetchSpy);
     await engineFetch("https://public.test/b");
-    expect(fetchSpy).toHaveBeenCalledWith("https://public.test/b", {});
+    expect(fetchSpy).toHaveBeenCalledWith("https://public.test/b", {
+      referrerPolicy: "no-referrer",
+    });
   });
 
   it("the request hook can sign a request; it sees the rule's headers but never a credential's", async () => {
@@ -406,7 +418,15 @@ describe("the worker bridge", () => {
       toPage.push(structuredClone(message));
       server.serve(message as never);
     });
-    server.open(7, credential.headers);
+    server.open(
+      7,
+      rootResource(
+        new RequestScope({
+          root: "https://a.test/tile.terrain",
+          headers: credential.headers,
+        }),
+      ),
+    );
     const response = await workerFetch("https://a.test/tile.terrain", {
       kind: "terrain",
       accept: "application/vnd.quantized-mesh",
@@ -478,7 +498,6 @@ describe("credentials through a proxy (owner, CS-838)", () => {
     const credential = new Credential(
       {
         headers: { Authorization: `Bearer ${FAKE}`, "X-Api-Key": FAKE },
-        query: { sig: FAKE },
       },
       { refresh },
     );
@@ -579,7 +598,7 @@ describe("credentials through a proxy (owner, CS-838)", () => {
       sent[0]!.url.split("?").slice(1).join("?"),
     );
     expect(target).toBe(
-      `https://a.test/t.json?v=2&access_token=${URL_TOKEN}&key=${URL_TOKEN}&sig=${FAKE}`,
+      `https://a.test/t.json?v=2&access_token=${URL_TOKEN}&key=${URL_TOKEN}`,
     );
     expect(sent[0]!.init?.headers).toMatchObject({
       Authorization: `Bearer ${FAKE}`,
@@ -700,11 +719,10 @@ describe("no token or header value in any output", () => {
     }
     const hookViews: string[] = [];
     const credential = new Credential(
-      { headers: { Authorization: `Bearer ${FAKE}` }, query: { key: FAKE } },
+      { headers: { Authorization: `Bearer ${FAKE}` } },
       {
         refresh: async () => ({
           headers: { Authorization: `Bearer ${ROTATED}` },
-          query: { key: ROTATED },
         }),
       },
     );

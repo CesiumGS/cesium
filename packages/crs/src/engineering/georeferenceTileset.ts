@@ -2,7 +2,7 @@
 // 11): the part that needs the engineering modules (EngineeringFrame, PROJ),
 // kept apart from the parser (georeference.ts) so a page that streams
 // tilesets without georeferencing them doesn't load it.
-import type { Mat4 } from "@cesium/core/internal";
+import { displayUrl, type Mat4 } from "@cesium/core/internal";
 import { EARTH, MOON, type Tileset3D } from "@cesium/core";
 import { crsObject, strictWkt2, type CrsRef } from "./crs.ts";
 import {
@@ -331,13 +331,13 @@ export async function georeferenceTileset(
   };
   const moved = () =>
     new Error(
-      `georeferenceTileset: ${tileset.url} has a modelMatrix other than the identity, so its declared placement wouldn't be what is drawn; place it without one`,
+      `georeferenceTileset: ${displayUrl(tileset.url)} has a modelMatrix other than the identity, so its declared placement wouldn't be what is drawn; place it without one`,
     );
   const declared = tilesetGeoreference(tileset);
   if (declared === undefined) {
     return refuse(
       new Error(
-        `georeferenceTileset: ${tileset.url} has no readable ${ENGINEERING_FRAME_EXTENSION} declaration; no placement is guessed`,
+        `georeferenceTileset: ${displayUrl(tileset.url)} has no readable ${ENGINEERING_FRAME_EXTENSION} declaration; no placement is guessed`,
       ),
     );
   }
@@ -348,9 +348,11 @@ export async function georeferenceTileset(
   // catalog: before PROJ sees anything.
   let definition: EngineeringFrameDefinition;
   try {
+    // A URL-made name is `displayUrl`'s text (CS-1626): every message that
+    // names the reference frame repeats it.
     definition = declaredDefinition(
       declared,
-      tileset.url,
+      displayUrl(tileset.url),
       options.grids?.catalog,
     );
   } catch (error) {
@@ -387,7 +389,7 @@ export async function georeferenceTileset(
   } catch (error) {
     return refuse(
       new Error(
-        `georeferenceTileset: ${tileset.url}'s engineering frame doesn't load: ${shownFailure(error, definition.name)}`,
+        `georeferenceTileset: ${displayUrl(tileset.url)}'s engineering frame doesn't load: ${shownFailure(error, definition.name)}`,
         { cause: error },
       ),
     );
@@ -397,7 +399,7 @@ export async function georeferenceTileset(
   // gone), or moved it.
   if (tileset.isDestroyed()) {
     throw new Error(
-      `georeferenceTileset: ${tileset.url} was destroyed while its frame loaded`,
+      `georeferenceTileset: ${displayUrl(tileset.url)} was destroyed while its frame loaded`,
     );
   }
   if (!isIdentity(tileset.modelMatrix)) {

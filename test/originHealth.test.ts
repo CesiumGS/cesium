@@ -6,10 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The decoders' wasm modules don't load in Node, and no test here decodes.
 vi.mock("../packages/core/src/io/decoders.ts", () => ({}));
-import {
-  DEFAULT_NET_POLICY,
-  fetchTimed,
-} from "../packages/core/src/io/fetchBytes.ts";
+import { DEFAULT_NET_POLICY } from "../packages/core/src/io/fetchBytes.ts";
+import { fetchTimed } from "../packages/core/src/io/requestPath.ts";
 import { FetchError } from "../packages/core/src/io/fetchFailure.ts";
 import { FetchProvider } from "../packages/core/src/io/fetchProvider.ts";
 import {

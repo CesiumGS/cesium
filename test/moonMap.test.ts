@@ -768,7 +768,8 @@ describe("the Moon map from a data-resource provider (CS-808)", () => {
     ).toThrow(/outside its provider/);
     expect(
       resolveMoonName("a/b.json", "https://moon.test/t/tileset.json?v=1"),
-    ).toBe("https://moon.test/t/a/b.json?v=1");
+      // By the URL standard: the page adds what it inherits (CS-1626).
+    ).toBe("https://moon.test/t/a/b.json");
   });
 });
 

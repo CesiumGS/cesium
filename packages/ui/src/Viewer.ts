@@ -65,6 +65,7 @@ import type {
   SkyInputs,
 } from "@cesium/frames";
 import { Clock, type ZoneLookup } from "@cesium/time";
+import { engineFetch } from "@cesium/core/internal";
 import { attachCredits, type CreditsHandle } from "./credits.ts";
 import { inspectEngine } from "./engine.ts";
 import { orbitState, planOrbit, type OrbitOptions } from "./orbitFocus.ts";
@@ -499,7 +500,8 @@ export class Viewer {
           );
     if (this.state.moon) {
       const signal = this.moonMapLoad.signal;
-      void fetch(MOON_MAP, { signal })
+      // The bundled small map: the engine's own file, scope-less (CS-1626).
+      void engineFetch(MOON_MAP, { kind: "engine", signal })
         .then(async (response) =>
           createImageBitmap(await response.blob(), {
             colorSpaceConversion: "none",
@@ -773,7 +775,10 @@ export class Viewer {
 
   // ------------------------------------------------------------- content
 
-  /** Streams a tileset (a URL or an ion asset) into the world. */
+  /**
+   * Streams a tileset (a URL or an ion asset) into the world. An ion asset
+   * brings its own credentials: `options.headers` with one is refused.
+   */
   async addTileset(
     source: TilesetSource,
     options: TilesetOptions = {},
@@ -1386,7 +1391,9 @@ function takeParked(key: string | undefined): Engine | undefined {
 async function devSkyPack(): Promise<string | undefined> {
   const url = "/sky-pack/";
   try {
-    const r = await fetch(`${url}manifest.json`, { cache: "no-store" });
+    // Scope-less reference data (CS-1626); the dev server answers it with
+    // `Cache-Control: no-store` (vitePluginSkyPack.ts).
+    const r = await engineFetch(`${url}manifest.json`, { kind: "data" });
     return r.ok ? url : undefined;
   } catch {
     return undefined;

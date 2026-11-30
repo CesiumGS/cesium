@@ -35,6 +35,7 @@ export interface TilesetUpdate extends Pick<
   | "events"
   | "evict"
   | "firstContentAt"
+  | "sourceIdentity"
   | "url"
   | "geometricError"
   | "idle"
@@ -87,7 +88,6 @@ export interface TilesetUpdate extends Pick<
     | "externals"
     | "frame"
     | "frozen"
-    | "headers"
     | "inFlight"
     | "itemList"
     | "lastChange"
@@ -625,7 +625,7 @@ function buildExternals(tileset: TilesetUpdate): void {
     tile.purpose = undefined; // structure, never drawn itself
     const start = performance.now();
     try {
-      const { root } = treeFromJson(json, tile.contentUrl!, tile, tileset);
+      const { root } = treeFromJson(json, tile.contentResource!, tile, tileset);
       // Built in the load-time frame: move it to the current one.
       if (!isIdentity(tileset.state.delta)) {
         tileset.moveVolumes(root, tileset.state.delta);

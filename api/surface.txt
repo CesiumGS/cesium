@@ -9,6 +9,8 @@ entry	name	kind	tier
 .	AssetRef	type	experimental
 .	AssetResolver	interface	experimental
 .	Attribution	interface	-
+.	AuthAnswer	type	experimental
+.	AuthFailure	interface	experimental
 .	BREP_CAP_NAME	const	-
 .	BezierCurves	interface	-
 .	BlendedCurvilinearMap	interface	-
@@ -424,6 +426,7 @@ entry	name	kind	tier
 .	SceneClock	interface	-
 .	SceneItem	class	-
 .	SceneItemOptions	interface	-
+.	ScopedFetch	type	experimental
 .	SdfGeometryOptions	interface	-
 .	SectionClient	class	-
 .	SectionClientOptions	interface	-
@@ -1082,6 +1085,8 @@ ui	zoneOf	function	-
 @cesium/core	AssetRef	type	experimental
 @cesium/core	AssetResolver	interface	experimental
 @cesium/core	Attribution	interface	-
+@cesium/core	AuthAnswer	type	experimental
+@cesium/core	AuthFailure	interface	experimental
 @cesium/core	BREP_CAP_NAME	const	-
 @cesium/core	BezierCurves	interface	-
 @cesium/core	BlendedCurvilinearMap	interface	-
@@ -1497,6 +1502,7 @@ ui	zoneOf	function	-
 @cesium/core	SceneClock	interface	-
 @cesium/core	SceneItem	class	-
 @cesium/core	SceneItemOptions	interface	-
+@cesium/core	ScopedFetch	type	experimental
 @cesium/core	SdfGeometryOptions	interface	-
 @cesium/core	SectionClient	class	-
 @cesium/core	SectionClientOptions	interface	-
@@ -1801,6 +1807,8 @@ ui	zoneOf	function	-
 @cesium/core/internal	Mat4	type	-
 @cesium/core/internal	NonAffineRouteError	class	-
 @cesium/core/internal	PlainEdge	type	-
+@cesium/core/internal	RequestScope	class	-
+@cesium/core/internal	ResourceRef	interface	-
 @cesium/core/internal	Route	interface	-
 @cesium/core/internal	RouteStep	type	-
 @cesium/core/internal	SlicePool	class	-
@@ -1813,6 +1821,7 @@ ui	zoneOf	function	-
 @cesium/core/internal	ViewId	type	-
 @cesium/core/internal	affine	function	-
 @cesium/core/internal	checkedDataProvider	function	internal
+@cesium/core/internal	childResource	function	-
 @cesium/core/internal	congruence	function	-
 @cesium/core/internal	copy	function	-
 @cesium/core/internal	curvilinear	function	-
@@ -1824,9 +1833,12 @@ ui	zoneOf	function	-
 @cesium/core/internal	dataProviderOf	function	internal
 @cesium/core/internal	dataSourceKey	function	internal
 @cesium/core/internal	defineReservedResolver	function	internal
+@cesium/core/internal	displayUrl	function	-
 @cesium/core/internal	eastNorthUpToFixedFrame	function	-
+@cesium/core/internal	engineFetch	function	-
 @cesium/core/internal	errorNameOf	function	internal
 @cesium/core/internal	errorStatusOf	function	internal
+@cesium/core/internal	fetchResource	function	-
 @cesium/core/internal	identity	function	-
 @cesium/core/internal	invertAffine	function	-
 @cesium/core/internal	isOnPolarAxis	function	-
@@ -1843,6 +1855,7 @@ ui	zoneOf	function	-
 @cesium/core/internal	projectThroughMatrix	function	internal
 @cesium/core/internal	projectToPixel	function	-
 @cesium/core/internal	rigidMatrixError	function	-
+@cesium/core/internal	rootResource	function	-
 @cesium/core/internal	routeForward	function	-
 @cesium/core/internal	routeInverse	function	-
 @cesium/core/internal	routeIsAffine	function	-

@@ -24,8 +24,7 @@ import {
   splitComposite,
 } from "./composite.ts";
 import { splitGlb } from "./glb.ts";
-import { resolveUri } from "./resolveUri.ts";
-import { fetchResponse } from "./fetchBytes.ts";
+import { fetchResponse } from "./requestPath.ts";
 import { FetchError, httpError, isCancel } from "./fetchFailure.ts";
 import type {
   GltfAsset,
@@ -119,10 +118,17 @@ function dataUriResponse(uri: string): Response {
   });
 }
 
-/** Fetches one of a glTF's resources (the content, an external buffer, an image). */
+/**
+ * Fetches one of a glTF's resources (the content, an external buffer, an
+ * image) by its own address. `parent` is the own address of the resource
+ * that named it, when that isn't the content's (an i3dm's external glTF
+ * naming its buffers): the page composes its inherited query from there
+ * (`workerFetch.ts`).
+ */
 export type GltfFetch = (
   url: string,
   signal: AbortSignal | undefined,
+  parent?: string,
 ) => Promise<Response>;
 
 /**
@@ -138,6 +144,8 @@ interface Fetching {
 export async function parseGltf(
   url: string,
   textureTarget: TextureTranscodePath,
+  // With no job (a tool's or a test's parse on the page): a request with no
+  // content scope.
   get: GltfFetch = (target, signal) =>
     fetchResponse(target, { kind: "content", signal }),
   signal?: AbortSignal,
@@ -308,7 +316,13 @@ async function parseTile(
     if (uri.startsWith("data:")) {
       return dataUriResponse(uri);
     }
-    const response = await init.get(resolveUri(uri, base), init.signal);
+    // By the URL standard, against the glTF's own address: the page adds
+    // what it inherits when it sends (`requestPath.ts`).
+    const response = await init.get(
+      new URL(uri, base).href,
+      init.signal,
+      base === url ? undefined : base,
+    );
     if (!response.ok) {
       throw httpError(
         response,
@@ -337,7 +351,7 @@ async function parseTile(
     if (i3dm.glb) {
       bytes = i3dm.glb;
     } else {
-      base = resolveUri(i3dm.uri!, url);
+      base = new URL(i3dm.uri!, url).href;
       const gltf = await init.get(base, init.signal);
       if (!gltf.ok) {
         throw httpError(gltf, `i3dm glTF request failed (${gltf.status})`);

@@ -1,9 +1,23 @@
-// resolveUri (CS-966): the base's query (ion's `?v=`, a signed link, a key)
-// reaches only URLs on the base's own origin. An origin is the URL
-// standard's tuple of scheme, host and port, after the URL parser has
+// The same-origin rule (CS-966), as the request path composes it at send
+// (CS-1626: `resolveUri` split in two, reading by the URL standard and
+// sending with the inherited query): the base's query (ion's `?v=`, a signed
+// link, a key) reaches only URLs on the base's own origin. An origin is the
+// URL standard's tuple of scheme, host and port, after the URL parser has
 // normalized them (case, default ports, punycode). Every key here is a fake.
 import { describe, expect, it } from "vitest";
-import { resolveUri } from "../packages/core/src/io/resolveUri.ts";
+import {
+  childResource,
+  composeUrl,
+  RequestScope,
+  rootResource,
+} from "../packages/core/src/io/requestPath.ts";
+
+/** `uri` named by the root `base`, as the request path sends it. */
+function resolveUri(uri: string, base: string): string {
+  return composeUrl(
+    childResource(rootResource(new RequestScope({ root: base })), uri),
+  );
+}
 
 const BASE = "https://tiles.test/t/tileset.json?key=K&session=S&sig=X";
 

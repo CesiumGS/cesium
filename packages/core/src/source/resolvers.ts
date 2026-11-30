@@ -11,7 +11,12 @@ import { BoundaryRefusal, copyIn } from "../boundary/copyIn.ts";
 import { CREDENTIAL, URL_OBJECT, s, type Schema } from "../boundary/schema.ts";
 import { FetchProvider } from "../io/fetchProvider.ts";
 import { MAX_CREDITS } from "./inlets.ts";
-import type { AssetRef, AssetResolver, ResolvedAsset } from "./types.ts";
+import type {
+  AssetRef,
+  AssetResolver,
+  AuthFailure,
+  ResolvedAsset,
+} from "./types.ts";
 
 /** The inlet `defineResolver`'s results come in by, as refusals name it. */
 export const RESOLVE_INLET = "AssetResolver.resolve";
@@ -65,6 +70,12 @@ export interface ResolverDefinition {
     ref: AssetRef,
     init: { readonly signal: AbortSignal; readonly fetch: FetchProvider },
   ): Promise<ResolvedAsset>;
+  /**
+   * Service policy for its content's refused requests (CS-1626): the
+   * resolver's `AssetResolver.onAuthFailure`. Its answer is checked by the
+   * request path: a `Credential` the engine made, a new root, or nothing.
+   */
+  onAuthFailure?: AssetResolver["onAuthFailure"];
 }
 
 /**
@@ -93,7 +104,7 @@ function makeResolver(
   definition: ResolverDefinition,
   reserved: boolean,
 ): AssetResolver {
-  const { id, accepts, resolve } = definition;
+  const { id, accepts, resolve, onAuthFailure } = definition;
   if (typeof id !== "string" || !RESOLVER_ID.test(id)) {
     throw new TypeError(
       "defineResolver: an ID is 1 to 64 ASCII letters, digits and -.",
@@ -106,6 +117,9 @@ function makeResolver(
   }
   if (typeof resolve !== "function") {
     throw new TypeError("defineResolver: resolve is a function.");
+  }
+  if (onAuthFailure !== undefined && typeof onAuthFailure !== "function") {
+    throw new TypeError("defineResolver: onAuthFailure is a function.");
   }
   const claims =
     typeof accepts === "string"
@@ -147,6 +161,15 @@ function makeResolver(
       signal.throwIfAborted();
       return resolvedIn(result);
     },
+    // Read once, as `resolve` is: the request path checks what it answers.
+    ...(onAuthFailure
+      ? {
+          onAuthFailure: (
+            failure: AuthFailure,
+            init: { readonly signal: AbortSignal },
+          ) => onAuthFailure(failure, init),
+        }
+      : {}),
   };
   return Object.freeze(resolver);
 }

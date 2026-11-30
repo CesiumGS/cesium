@@ -11,11 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../packages/core/src/io/decoders.ts", () => ({}));
 import {
   DEFAULT_NET_POLICY,
+  type NetPolicy,
+} from "../packages/core/src/io/fetchBytes.ts";
+import {
   fetchBytes,
   fetchResponse,
   fetchTimed,
-  type NetPolicy,
-} from "../packages/core/src/io/fetchBytes.ts";
+} from "../packages/core/src/io/requestPath.ts";
 import { FetchError, isCancel } from "../packages/core/src/io/fetchFailure.ts";
 import { FetchProvider } from "../packages/core/src/io/fetchProvider.ts";
 import { FakeClock, FaultNetwork } from "./faultNetwork.ts";

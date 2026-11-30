@@ -14,12 +14,12 @@ vi.mock("../packages/core/src/io/decoders.ts", () => ({}));
 import {
   bindToSource,
   Credential,
-  engineFetch,
   FetchProvider,
   type FetchProviderOptions,
   type FetchTransport,
   ForwardingProxy,
 } from "../packages/core/src/io/fetchProvider.ts";
+import { engineFetch } from "../packages/core/src/io/requestPath.ts";
 import { ionDefaults, resolveIonAsset } from "../packages/ion/src/ion.ts";
 import { resolveITwinIModel } from "../packages/core/src/io/itwin.ts";
 import {
@@ -354,10 +354,9 @@ describe("Node: the provider follows redirects by hand when a source header is a
     expect(response.status).toBe(302);
   });
 
-  it("errors name the URL without its query and say why, never a header's value", async () => {
+  it("errors name the URL with its query's values elided and say why, never a header's value", async () => {
     const credential = new Credential({
       headers: { "X-Api-Key": KEY },
-      query: { key: TOKEN },
     });
     serve({
       [`https://tiles.test/t/a.glb?key=${TOKEN}`]: redirect(
@@ -365,7 +364,7 @@ describe("Node: the provider follows redirects by hand when a source header is a
         "http://tiles.test/t/a.glb",
       ),
     });
-    const error = await engineFetch("https://tiles.test/t/a.glb", {
+    const error = await engineFetch(`https://tiles.test/t/a.glb?key=${TOKEN}`, {
       headers: bindToSource(credential.headers, SOURCE),
     }).catch((e: unknown) => e as Error);
     expect(error).toBeInstanceOf(Error);
@@ -385,17 +384,18 @@ describe("a forwarding proxy whose header carries a credential's key", () => {
     });
 
   it.each([
-    ["a query key alone", { query: { key: TOKEN } }],
+    ["a query key alone", {}],
     [
       "a query key with Authorization",
-      { headers: { Authorization: `Bearer ${KEY}` }, query: { key: TOKEN } },
+      { headers: { Authorization: `Bearer ${KEY}` } },
     ],
   ])(
     "%s: the gateway's redirect to a CDN gets no X-Target-URL",
     async (_, value) => {
+      // The key is in the content's own address (CS-1626).
       const credential = new Credential(value);
       const sent = proxied({ [GATEWAY]: redirect(302, "https://cdn.test/x") });
-      await engineFetch("https://tiles.test/t/a.glb", {
+      await engineFetch(`https://tiles.test/t/a.glb?key=${TOKEN}`, {
         headers: bindToSource(credential.headers, SOURCE),
       });
       expect(sent.map((s) => s.url)).toEqual([GATEWAY, "https://cdn.test/x"]);
@@ -499,12 +499,11 @@ describe("browsers: a redirect is refused", () => {
   it("an opaque-redirect response is refused with an error that says why", async () => {
     const credential = new Credential({
       headers: { "X-Api-Key": KEY },
-      query: { key: TOKEN },
     });
     serve({
       [`https://tiles.test/t/a.glb?key=${TOKEN}`]: opaqueRedirect,
     });
-    const error = await engineFetch("https://tiles.test/t/a.glb", {
+    const error = await engineFetch(`https://tiles.test/t/a.glb?key=${TOKEN}`, {
       headers: bindToSource(credential.headers, SOURCE),
     }).catch((e: unknown) => e as Error);
     expect(error).toBeInstanceOf(Error);

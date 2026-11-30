@@ -275,7 +275,7 @@ export class HeightClamping {
     const surfaces = tilesets
       .map(
         (t) =>
-          `${t.world.id}:${t.url}:${t.show ? 1 : 0}${t.enableCollision ? 1 : 0}`,
+          `${t.world.id}:${tilesetKey(t)}:${t.show ? 1 : 0}${t.enableCollision ? 1 : 0}`,
       )
       .join("|");
     if (surfaces !== this.surfaces) {
@@ -355,7 +355,7 @@ export class HeightClamping {
         e.dirty = true;
         continue;
       }
-      const key = `${e.world.id}|${e.anchor.slot}|${sampled.map((t) => t.url).join("|")}`;
+      const key = `${e.world.id}|${e.anchor.slot}|${sampled.map(tilesetKey).join("|")}`;
       const group = groups.get(key) ?? {
         world: e.world,
         body: e.body,
@@ -580,4 +580,21 @@ function under(t: Tileset3D, e: Entry): boolean {
 
 function usesTiles(reference: HeightReference): boolean {
   return /Ground|3DTiles/.test(reference);
+}
+
+/**
+ * A tileset's key in the caches here: the tileset object, never its URL
+ * (CS-1626), so two tilesets whose roots differ only in their query don't
+ * share one.
+ */
+const tilesetKeys = new WeakMap<object, number>();
+let nextTilesetKey = 0;
+
+function tilesetKey(tileset: object): number {
+  let key = tilesetKeys.get(tileset);
+  if (key === undefined) {
+    key = nextTilesetKey++;
+    tilesetKeys.set(tileset, key);
+  }
+  return key;
 }

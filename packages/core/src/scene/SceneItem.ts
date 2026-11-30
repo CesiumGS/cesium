@@ -25,7 +25,6 @@ import type { Georeference } from "../georeference/georeference.ts";
 import type { ItemDraws, Tile } from "../streaming/Tile.ts";
 import type { Tileset3D } from "../streaming/Tileset3D.ts";
 import {
-  canonicalSource,
   checkLabels,
   checkSchemaIdentity,
   type IdentityDeclaration,
@@ -318,7 +317,7 @@ export class SceneItem {
     this.identity = itemIdentity(
       host.world,
       options,
-      host.tileset.state.options.name ?? canonicalSource(host.tileset.url),
+      host.tileset.state.options.name ?? host.tileset.sourceIdentity,
     );
     // Draws already loaded may now take another item's key: their IDs again.
     host.world.identities.recompute();

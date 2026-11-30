@@ -20,6 +20,10 @@ import {
 } from "../packages/core/src/io/fetchProvider.ts";
 import { fetchTilesetJson } from "../packages/core/src/streaming/Tile.ts";
 import { DEFAULT_NET_POLICY } from "../packages/core/src/io/fetchBytes.ts";
+import {
+  RequestScope,
+  rootResource,
+} from "../packages/core/src/io/requestPath.ts";
 import { FetchError, isCancel } from "../packages/core/src/io/fetchFailure.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import {
@@ -391,19 +395,15 @@ describe("Retry-After", () => {
 });
 
 describe("attempt counts", () => {
-  it("count a tile's requests without the query, so a renewal's token is the next attempt", async () => {
+  it("count a tile's requests by its URL, so a renewal's retry is the next attempt", async () => {
     setup().rule("tiles.test", (attempt) =>
       attempt === 1 ? { status: 401 } : {},
     );
     const credential = new Credential(
-      {
-        headers: { Authorization: "Bearer fake-old" },
-        query: { token: "old" },
-      },
+      { headers: { Authorization: "Bearer fake-old" } },
       {
         refresh: async () => ({
           headers: { Authorization: "Bearer fake-new" },
-          query: { token: "new" },
         }),
       },
     );
@@ -417,8 +417,8 @@ describe("attempt counts", () => {
     expect(
       net.log.map((e) => [e.attempt, e.status, new URL(e.url).search]),
     ).toEqual([
-      [1, 401, "?token=old"],
-      [2, 200, "?token=new"],
+      [1, 401, ""],
+      [2, 200, ""],
     ]);
   });
 
@@ -1156,7 +1156,11 @@ describe("the adapter on the real request path", () => {
     net.install();
     expect(globalThis.fetch).toBe(net.fetch);
     const state = track(
-      fetchTilesetJson("https://tiles.test/tileset.json", undefined),
+      fetchTilesetJson(
+        rootResource(
+          new RequestScope({ root: "https://tiles.test/tileset.json" }),
+        ),
+      ),
     );
     await clock.advance(24);
     expect(state.done).toBe(false);

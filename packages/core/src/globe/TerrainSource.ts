@@ -30,6 +30,12 @@ import {
   type TerrainTile,
 } from "./TerrainProvider.ts";
 import { arrayBufferOf, untilAborted } from "./providerFetch.ts";
+import {
+  RequestScope,
+  scopedFetch,
+  type ResourceRef,
+  type ScopedFetch,
+} from "../io/requestPath.ts";
 import { Tile, type TileJson, type TileTree } from "../streaming/Tile.ts";
 import type { Job, JobSpec } from "../io/Jobs.ts";
 import { volumeFromJson } from "../streaming/volumes.ts";
@@ -99,7 +105,11 @@ function heightNormalRequest(wants: boolean | "profile" | undefined): {
 export type TerrainLoader = (
   request: {
     url: string;
-    headers?: Record<string, string>;
+    /**
+     * The resource the worker fetches (the tile's, or the upsampled tile's
+     * source's): the pool keeps it on the page (CS-1626).
+     */
+    resource?: ResourceRef;
     /**
      * The tile's bytes, when its provider fetched them itself
      * (`TerrainProvider.fetchTile`): decoded instead of fetching `url`.
@@ -269,14 +279,32 @@ export class TerrainSource {
    */
   wantsMorph?: () => boolean;
 
+  /** Where its tiles are: `layer.json`'s own address, a level-0 tile's, or `ellipsoid:`. */
+  readonly url: string;
+  /** @internal What its globe's identity is computed from. */
+  readonly identityUrl: string;
+  /** @internal Its tiles' request scope (CS-1626); none for the ellipsoid. */
+  readonly scope: RequestScope | undefined;
+  /** @internal The scope it made, released with its globe. */
+  ownedScope?: RequestScope;
+  /** What its tiles' resources are under: `layer.json`'s, or the provider's first tile. */
+  private readonly base: ResourceRef | undefined;
+  private scoped?: ScopedFetch;
+
   private constructor(
-    /** Where its tiles are: the `layer.json`'s URL, a level-0 tile's, or `ellipsoid:`. */
-    readonly url: string,
+    /** Where its tiles are (see `url`), or the resource they are under. */
+    where: string | ResourceRef,
     /** Its tiles' provider; none for the ellipsoid. */
     readonly provider: TerrainProvider | undefined,
     private readonly load: TerrainLoader,
     public tree: TileTree,
   ) {
+    const url = typeof where === "string" ? where : where.address;
+    this.url = url;
+    this.base = typeof where === "string" ? undefined : where;
+    this.scope = this.base?.scope;
+    this.identityUrl =
+      provider instanceof QuantizedMeshTerrain ? provider.identityUrl : url;
     this.flat = provider === undefined;
     this.listings =
       provider instanceof QuantizedMeshTerrain ? provider : undefined;
@@ -295,7 +323,7 @@ export class TerrainSource {
         geometricError: this.geometricError,
         refine: "REPLACE",
       },
-      url,
+      this.base ?? url,
       m4.mat4(),
       "REPLACE",
       tree,
@@ -316,17 +344,26 @@ export class TerrainSource {
       : new GlobeBudgetedSelection(this, options);
   }
 
-  /** Reads `layer.json` (quantized mesh: `QuantizedMeshTerrain`). */
+  /**
+   * Reads `layer.json` (quantized mesh: `QuantizedMeshTerrain`), in
+   * `scope` when its opener made one (its root `layer.json`'s base).
+   */
   static async create(
     layerUrl: string,
     headers: Record<string, string> | undefined,
     load: TerrainLoader,
     tree: TileTree,
+    scope?: RequestScope,
   ): Promise<TerrainSource> {
     const provider = await QuantizedMeshTerrain.fromUrl(layerUrl, {
       ...(headers ? { headers } : {}),
+      ...(scope ? { requestScope: scope } : {}),
     });
-    return new TerrainSource(layerUrl, provider, load, tree);
+    const source = new TerrainSource(provider.layer, provider, load, tree);
+    if (!scope) {
+      source.ownedScope = provider.scope;
+    }
+    return source;
   }
 
   /**
@@ -350,7 +387,32 @@ export class TerrainSource {
         `terrain provider ${provider.name}: ${provider.format} tiles are not drawn yet`,
       );
     }
-    return new TerrainSource(provider.tileUrl(0, 0, 0), provider, load, tree);
+    if (provider instanceof QuantizedMeshTerrain) {
+      return new TerrainSource(provider.layer, provider, load, tree);
+    }
+    // A host's provider: a scope with no root and no hook, its headers its
+    // own, sent to each tile URL's origin as before (CS-1626).
+    const scope = new RequestScope({
+      ...(provider.headers ? { headers: provider.headers } : {}),
+    });
+    const source = new TerrainSource(
+      { scope, address: provider.tileUrl(0, 0, 0), parent: undefined },
+      provider,
+      load,
+      tree,
+    );
+    source.ownedScope = scope;
+    return source;
+  }
+
+  /** A tile's resource at `url`: under `layer.json`, or the host provider's scope. */
+  private tileResource(url: string): ResourceRef | undefined {
+    if (this.provider instanceof QuantizedMeshTerrain) {
+      return this.provider.tileResource(url);
+    }
+    return this.scope
+      ? { scope: this.scope, address: url, parent: undefined }
+      : undefined;
   }
 
   /**
@@ -841,9 +903,14 @@ export class TerrainSource {
       : skirt(a.level);
     // A provider that fetches its own tiles does so here, on the page;
     // the worker decodes the bytes and fetches nothing, so the job carries
-    // no headers.
+    // no resource. Otherwise the job's resource is what the worker fetches:
+    // the tile's, or for an upsampled tile its source's.
     const fetched = this.provider?.fetchTile;
-    const headers = fetched ? undefined : this.provider?.headers;
+    const fetchedUrl = data ? data.contentUrl : tile.contentUrl;
+    const resource =
+      fetched || fetchedUrl === undefined || this.flat
+        ? undefined
+        : this.tileResource(fetchedUrl);
     const body = fetched && !data ? await this.fetchOwn(a, signal) : undefined;
     const dataBody =
       fetched && data && !data.globe!.heights
@@ -851,7 +918,7 @@ export class TerrainSource {
         : undefined;
     const request: Parameters<TerrainLoader>[0] = {
       url: tile.contentUrl!,
-      ...(headers ? { headers } : {}),
+      ...(resource ? { resource } : {}),
       ...(body ? { body } : {}),
       rect: rectangle(a),
       skirtHeight,
@@ -924,7 +991,18 @@ export class TerrainSource {
   ): Promise<ArrayBuffer> {
     const provider = this.provider!;
     const tile: unknown = await untilAborted<TerrainTile>(
-      () => provider.fetchTile!(a.x, northRow(a), a.level, signal),
+      () =>
+        provider.fetchTile!(
+          a.x,
+          northRow(a),
+          a.level,
+          signal,
+          (this.scoped ??= scopedFetch(
+            this.scope ?? new RequestScope(),
+            "terrain",
+            this.base,
+          )),
+        ),
       signal,
       "terrain tile",
     );
@@ -1462,7 +1540,7 @@ export class TerrainSource {
     const tile = new Tile(
       parent,
       json,
-      this.url,
+      this.base ?? this.url,
       m4.mat4(),
       "REPLACE",
       this.tree,

@@ -4,9 +4,9 @@ export default {
   ".": {
     Tile: {
       snapshot: `
-        appliedCasterMask appliedMask appliedPlaceholderMask arrivedAt baseUrl
+        appliedCasterMask appliedMask appliedPlaceholderMask arrivedAt base
         bytes casterMask castsOnly childrenPartition childrenWithinParent clip
-        contentAvailable contentOrigin contentUrl contentVolume copyright
+        contentAvailable contentOrigin contentResource contentUrl contentVolume copyright
         debugColor debugWord depth drawnOnce empty external fetchStartAt
         fillFromParent geometricError geometry hasContent headerKey
         lastBytes noFitAt ownContentVolume ownVolume

@@ -26,6 +26,7 @@ import { ionResolver } from "../packages/ion/src/IonResolver.ts";
 import { ionProfile, retriedForTests } from "../packages/ion/src/profile.ts";
 import type { ContentLoader } from "../packages/core/src/source/profiles.ts";
 import { checkResolver } from "../packages/core/src/source/conformance.ts";
+import { canonicalSource } from "../packages/core/src/scene/identity.ts";
 import { tileContentIdentity } from "../packages/core/src/streaming/tilesetUpload.ts";
 
 const TILES = new URL("./fixtures/sources/tilesKind.ts", import.meta.url);
@@ -293,11 +294,16 @@ describe("a tileset's declared name", () => {
     const tile = { contentUrl: "https://assets.ion.test/96188/a/b.b3dm?v=3" };
     expect(
       tileContentIdentity(
-        { url, state: { options: { name: "ion:96188:v3" } } },
+        {
+          sourceIdentity: canonicalSource(url),
+          state: { options: { name: "ion:96188:v3" } },
+        },
         tile,
       ),
     ).toEqual({ source: "ion:96188:v3", content: "a/b.b3dm" });
-    expect(tileContentIdentity({ url }, tile)).toEqual({
+    expect(
+      tileContentIdentity({ sourceIdentity: canonicalSource(url) }, tile),
+    ).toEqual({
       source: "https://assets.ion.test/96188/tileset.json",
       content: "a/b.b3dm",
     });

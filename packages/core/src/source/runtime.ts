@@ -49,6 +49,7 @@
  *   and `jobs.submit` throw from then on; its pushes are dropped.
  */
 import type { FetchProvider } from "../io/fetchProvider.ts";
+import { RequestScope, scopedFetch } from "../io/requestPath.ts";
 import type { TextureTranscodePath } from "../profile/paths.ts";
 import { ContentName } from "../scene/identity.ts";
 import type { Job, Jobs, JobSpec } from "../io/Jobs.ts";
@@ -83,6 +84,7 @@ import {
 import type {
   AssetRef,
   AssetResolver,
+  AuthFailure,
   ResolvedAsset,
   BudgetClient,
   ContentKey,
@@ -199,6 +201,11 @@ export interface OpenOptions {
 interface Opened {
   readonly content: SourceContent;
   readonly client: BudgetClient;
+  /**
+   * Its request scope (CS-1626): its asset's root and credential, and its
+   * resolver's hook. Released when it closes.
+   */
+  readonly scope: RequestScope;
   /** Its source's jobs not yet settled: canceled when it closes. */
   readonly jobs: Set<Job<unknown>>;
   /**
@@ -337,20 +344,36 @@ export class SourceRuntime {
     ref: AssetRef,
     options: Pick<OpenOptions, "resolvers" | "signal"> = {},
   ): Promise<ResolvedAsset> {
-    const init = {
-      fetch: this.options.fetch(),
-      ...(options.signal ? { signal: options.signal } : {}),
-    };
-    const resolver =
-      options.resolvers?.find((r) => r.accepts(ref)) ??
-      this.resolvers.find((r) => r.accepts(ref)) ??
-      (this.url.accepts(ref) ? this.url : undefined);
+    const resolver = this.resolverFor(ref, options);
     if (!resolver) {
       return Promise.reject(
         new Error("open: no resolver accepts the reference."),
       );
     }
-    return resolver.resolve(ref, init);
+    return resolver.resolve(ref, this.resolveInit(options));
+  }
+
+  /** The resolver `resolve` and `open` use for `ref`, if any accepts it. */
+  private resolverFor(
+    ref: AssetRef,
+    options: Pick<OpenOptions, "resolvers">,
+  ): AssetResolver | undefined {
+    return (
+      options.resolvers?.find((r) => r.accepts(ref)) ??
+      this.resolvers.find((r) => r.accepts(ref)) ??
+      (this.url.accepts(ref) ? this.url : undefined)
+    );
+  }
+
+  /** What a resolver is given: the engine's provider, and the caller's signal. */
+  private resolveInit(options: Pick<OpenOptions, "signal">): {
+    readonly fetch: FetchProvider;
+    readonly signal?: AbortSignal;
+  } {
+    return {
+      fetch: this.options.fetch(),
+      ...(options.signal ? { signal: options.signal } : {}),
+    };
   }
 
   /**
@@ -359,7 +382,13 @@ export class SourceRuntime {
    * @experimental
    */
   async open(ref: AssetRef, options: OpenOptions = {}): Promise<SourceContent> {
-    const asset = await this.resolve(ref, options);
+    // The resolver `resolve` would use: its hook goes in the content's
+    // request scope (CS-1626).
+    const resolver = this.resolverFor(ref, options);
+    if (!resolver) {
+      throw new Error("open: no resolver accepts the reference.");
+    }
+    const asset = await resolver.resolve(ref, this.resolveInit(options));
     options.signal?.throwIfAborted();
     const kind = await this.kinds.pick(asset);
     options.signal?.throwIfAborted();
@@ -397,6 +426,20 @@ export class SourceRuntime {
     const opened: Opened = {
       content,
       client,
+      scope: new RequestScope({
+        root: asset.url,
+        headers: asset.credentials?.headers,
+        provider: this.options.fetch,
+        // The URL resolver has no hook: a plain URL's refusal stands.
+        ...("onAuthFailure" in resolver && resolver.onAuthFailure
+          ? {
+              onAuthFailure: (
+                failure: AuthFailure,
+                init: { readonly signal: AbortSignal },
+              ) => resolver.onAuthFailure!(failure, init),
+            }
+          : {}),
+      }),
       jobs: new Set(),
       models: undefined,
       engineKind: this.kinds.isEngineKind(kind.id),
@@ -517,7 +560,7 @@ export class SourceRuntime {
    * and takes nothing.
    */
   private host(opened: Opened, types: ReadonlySet<string>): SourceHost {
-    const { pool, fetch, clock, textureTarget } = this.options;
+    const { pool, clock, textureTarget } = this.options;
     const label = opened.content.label;
     const jobs: SourceJobs = {
       submit: inlet(
@@ -545,7 +588,12 @@ export class SourceRuntime {
                 },
               }
             : (spec as JobSpec<R, A>);
-          const job = pool.submit<R, A>(marked);
+          // The content's resource goes with its job and stays on the page
+          // (WorkerPool): the worker's requests are sent under its scope.
+          const job = pool.submit<R, A>({
+            ...marked,
+            payload: { ...marked.payload, resource: opened.scope.resource },
+          });
           opened.jobs.add(job);
           job.promise.finally(() => opened.jobs.delete(job)).catch(() => {}); // the source's own promise reports its failure
           return job;
@@ -592,10 +640,9 @@ export class SourceRuntime {
           rowSinkInlets(INLETS.customPut, rows.custom(feature)),
       ),
     };
+    const scoped = scopedFetch(opened.scope, "content");
     return {
-      get fetch() {
-        return fetch();
-      },
+      fetch: scoped,
       jobs,
       budget,
       sinks,
@@ -910,6 +957,8 @@ export class SourceRuntime {
     if (at >= 0) {
       this.opened.splice(at, 1);
     }
+    // Its pending hook calls and requests stop.
+    opened.scope.release();
     // Its jobs stop: none applies into a destroyed content.
     for (const job of [...opened.jobs]) {
       job.cancel();

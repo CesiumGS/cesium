@@ -549,6 +549,7 @@ export {
   type HttpDataProviderOptions,
 } from "./io/dataResources.ts";
 export { DECODER_WASM_SHA256, type DecoderWasmName } from "./io/decoderWasm.ts";
+export type { ScopedFetch } from "./io/requestPath.ts";
 export {
   ITwinResolver,
   resolveITwinIModel,
@@ -558,6 +559,8 @@ export {
 export {
   type AssetRef,
   type AssetResolver,
+  type AuthAnswer,
+  type AuthFailure,
   type BudgetClient,
   type ContentKey,
   type ContentSinks,

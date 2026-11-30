@@ -6,7 +6,7 @@
  * a per-frame budget, and is evicted least-recently-used when the cache
  * exceeds its byte budget; a tile touched by any view stays.
  */
-import { ContentName } from "../scene/identity.ts";
+import { canonicalSource, ContentName } from "../scene/identity.ts";
 import type { Engine } from "../scene/Engine.ts";
 import { contentAnchor } from "../scene/earthAnchor.ts";
 import type { World } from "../scene/World.ts";
@@ -49,7 +49,7 @@ import {
   type SceneItemHost,
   type SceneItemOptions,
 } from "../scene/SceneItem.ts";
-import { bindToSource } from "../io/fetchProvider.ts";
+import { ownAddress, RequestScope, rootResource } from "../io/requestPath.ts";
 import type { Attribution } from "../io/attribution.ts";
 import type { GlobeImagery } from "../globe/GlobeImagery.ts";
 import {
@@ -538,10 +538,23 @@ export class Tileset3D implements TileTree {
   firstContentAt?: number;
   settledAt?: number;
 
+  /**
+   * The root's own address: the root without its query (CS-1626), which
+   * its request scope holds. Show it through `displayUrl`.
+   */
+  readonly url: string;
+  /**
+   * @internal The source's canonical URL, computed once at open from the
+   * root as given (`canonicalSource`: its query dropped). A declared name
+   * (`TilesetOptions.name`) takes its place in stable IDs.
+   */
+  readonly sourceIdentity: string;
+
   protected constructor(
     /** @internal */ readonly engine: Engine,
     world: World | undefined,
-    readonly url: string,
+    /** The root as given, keys included. */
+    given: string,
     options: TilesetOptions,
     public root: Tile,
     readonly geometricError: number,
@@ -554,6 +567,9 @@ export class Tileset3D implements TileTree {
     if (options.name !== undefined) {
       ContentName.declared(options.name); // refused outside the grammar
     }
+    const url = ownAddress(given);
+    this.url = url;
+    this.sourceIdentity = canonicalSource(given);
     this.state.options = options;
     // Resolved by `load` before any tile was built; the others are the Earth's.
     this.body =
@@ -575,9 +591,6 @@ export class Tileset3D implements TileTree {
     this.state.origin = this.originOf(url);
     this.useOrigin(this.state.origin);
     this.state.uploadsPerFrame = options.uploadsPerFrame ?? 8;
-    // Bound to the root's origin: content that names another server gets
-    // none of them (fetchProvider.ts, CS-966).
-    this.state.headers = bindToSource(options.headers, url);
     this.stats.budget = this.state.cacheBytes;
     this.stats.overflow = this.state.overflowBytes;
     this.stats.adaptive = this.fixedWindow === undefined;
@@ -839,42 +852,65 @@ export class Tileset3D implements TileTree {
     options: TilesetOptions = {},
   ): Promise<Tileset3D> {
     const warnings = new Set<string>();
-    const json = await fetchTilesetJson(url, options.headers);
-    // The body comes before any tile is built: volumes are on its ellipsoid.
-    const body = resolveTilesetBody({
-      option: options.body,
-      declared: tilesetBody(json.extensions),
-      anchor: options.anchor?.body,
-    });
-    const { root, geometricError } = treeFromJson(
-      json,
-      url,
-      undefined,
-      {
-        warnings,
-        ...(body === null ? { bodyless: true } : { ellipsoid: body.ellipsoid }),
-      },
-      options.modelMatrix,
-      options.rootTransform === "none",
-    );
-    const tileset = new Tileset3D(
-      engine,
-      world,
-      url,
-      { ...options, body },
-      root,
-      geometricError,
-      undefined,
-      json,
-    );
-    warnings.forEach((w) => tileset.warnings.add(w));
-    tileset.stats.tiles = countTiles(root);
-    // Tiles keep a reference to the tree they were built for; point them here.
-    retarget(root, tileset);
-    if (world !== undefined) {
-      world.add(tileset);
+    // The content's request scope (CS-1626): its root, keys included, and
+    // its headers, bound to the root's origin (CS-966). The Viewer's bridge
+    // gives its own, with its resolver's hook, and its headers are the
+    // scope's: `headers` beside it would be dropped without a word.
+    const given = options.requestScope;
+    if (given && options.headers) {
+      throw new Error(
+        "Tileset3D: headers can't be combined with a requestScope; the scope holds the content's credentials",
+      );
     }
-    return tileset;
+    const scope =
+      given ?? new RequestScope({ root: url, headers: options.headers });
+    const resource = rootResource(scope);
+    try {
+      const json = await fetchTilesetJson(resource);
+      // The body comes before any tile is built: volumes are on its ellipsoid.
+      const body = resolveTilesetBody({
+        option: options.body,
+        declared: tilesetBody(json.extensions),
+        anchor: options.anchor?.body,
+      });
+      const { root, geometricError } = treeFromJson(
+        json,
+        resource,
+        undefined,
+        {
+          warnings,
+          ...(body === null
+            ? { bodyless: true }
+            : { ellipsoid: body.ellipsoid }),
+        },
+        options.modelMatrix,
+        options.rootTransform === "none",
+      );
+      const tileset = new Tileset3D(
+        engine,
+        world,
+        scope.root?.href ?? url,
+        { ...options, body },
+        root,
+        geometricError,
+        undefined,
+        json,
+      );
+      // Released with the tileset, whoever made it.
+      tileset.state.scope = scope;
+      warnings.forEach((w) => tileset.warnings.add(w));
+      tileset.stats.tiles = countTiles(root);
+      // Tiles keep a reference to the tree they were built for; point them here.
+      retarget(root, tileset);
+      if (world !== undefined) {
+        world.add(tileset);
+      }
+      return tileset;
+    } catch (error) {
+      // Nothing took the scope: its pending requests stop.
+      scope.release();
+      throw error;
+    }
   }
 
   /**
@@ -883,6 +919,7 @@ export class Tileset3D implements TileTree {
    */
   protected attachSource(source: TileSource): void {
     this.state.source = source;
+    this.state.scope ??= source.ownedScope;
     source.tree = this;
     this.stats.tiles = countTiles(source.root);
     retarget(source.root, this);
@@ -1162,6 +1199,8 @@ export class Tileset3D implements TileTree {
     for (const controller of this.state.loading.values()) {
       controller.abort();
     }
+    // Its own request scope goes with it: pending hook calls and requests stop.
+    this.state.scope?.release();
     this.imagery?.destroy();
     this.imagery = undefined;
     this.lights?.destroy();

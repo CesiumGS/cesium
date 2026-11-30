@@ -11,7 +11,12 @@
  */
 import type { CameraRecord } from "../scene/Camera.ts";
 import type { StableId } from "../scene/identity.ts";
-import type { Credential, FetchProvider } from "../io/fetchProvider.ts";
+import type {
+  Credential,
+  FetchProvider,
+  RequestKind,
+} from "../io/fetchProvider.ts";
+import type { ScopedFetch } from "../io/requestPath.ts";
 import type { Job } from "../io/Jobs.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { TextureTranscodePath } from "../profile/paths.ts";
@@ -189,7 +194,45 @@ export interface AssetResolver {
       readonly fetch?: FetchProvider;
     },
   ): Promise<ResolvedAsset>;
+  /**
+   * Service policy for a refused request of content this resolver resolved
+   * (CS-1626, `docs/design/request-path.md`, "The hook"): after a 401 that
+   * no renewal fixed, or a 403. Called at most once for each state of what
+   * a request on that origin would send, and shared by every request
+   * refused in that state; `init.signal` aborts only when the content is
+   * released. A request is sent at most once more after it answers.
+   * @experimental
+   */
+  onAuthFailure?(
+    failure: AuthFailure,
+    init: { readonly signal: AbortSignal },
+  ): Promise<AuthAnswer>;
 }
+
+/**
+ * A refused request, as an `AssetResolver`'s hook sees it. Never a header
+ * value the engine added.
+ * @experimental
+ */
+export interface AuthFailure {
+  /** The request's composed URL, before the host's `onRequest` hook and any proxy. */
+  readonly url: string;
+  /** `url`'s origin: the one the per-origin state and an answer's default binding use. */
+  readonly origin: string;
+  readonly status: 401 | 403;
+  readonly kind: RequestKind;
+  /** The refusal's headers (`WWW-Authenticate` among them). */
+  readonly headers: Headers;
+}
+
+/**
+ * A hook's answer: a `Credential` for the origins it lists (else the refused
+ * request's), which there replaces the content's headers whole; a new root,
+ * whose query alone is used (it must keep the root's origin and path); or
+ * nothing, and the refusal stands. A rejection is final for its state.
+ * @experimental
+ */
+export type AuthAnswer = Credential | { readonly root: URL } | undefined;
 
 /**
  * A resolved asset.
@@ -371,8 +414,13 @@ export interface SourceQueries {
  * @experimental
  */
 export interface SourceHost {
-  /** CS-809: every request, credentials, proxies. */
-  readonly fetch: FetchProvider;
+  /**
+   * The opened content's requests (CS-809, CS-1626): bound to its request
+   * scope, so they carry its resolver's credential and hook, inherit its
+   * root's query, and go through the host's origin rules, proxies and
+   * hooks. A URL is resolved against the content's root.
+   */
+  readonly fetch: ScopedFetch;
   /** Decode on the worker pool, by priority, cancelable. */
   readonly jobs: SourceJobs;
   /** Wants in, grants out, shared by every source. */

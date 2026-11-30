@@ -1,8 +1,11 @@
 // The request seam (CS-809): every request the engine makes goes through
 // `FetchProvider` (src/io/fetchProvider.ts), so a host's origin rules,
 // proxy, credentials mode, hooks and the 401 renewal apply to all of them.
-// Like test/seams.test.ts, this scans the sources, and the detector is first
-// shown to flag a bypass, naming its line.
+// And the request path (CS-1626, src/io/requestPath.ts): a loader never
+// fetches its own URL, so every content request gets its scope's
+// inheritance, credentials, hook and retry. Like test/seams.test.ts, this
+// scans the sources, and each detector is first shown to flag a bypass,
+// naming its line.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,9 +13,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-/** Every package's src/ but the widgets' (2.0's src/ before CS-835). */
+/** Every package's src/, the widgets' (`packages/ui`) included (CS-1626). */
 const srcs = readdirSync(join(root, "packages"))
-  .filter((name) => name !== "ui")
   .map((name) => join(root, "packages", name, "src"))
   .filter((dir) => existsSync(dir));
 
@@ -45,6 +47,132 @@ const TRAPS: Record<string, string> = {
   "packages/core/src/source/conformance.ts":
     "the resolver conformance kit (CS-269) replaces the global fetch with a trap for its run, so a resolver that reaches the network fails, and restores it",
 };
+
+/**
+ * Files outside the request path on purpose, each with why
+ * (`docs/design/request-path.md`, "Outside the request path, on purpose").
+ */
+const OUTSIDE: Record<string, string> = {
+  "packages/ui/src/recorder.ts":
+    "development only: posts the inspector's recordings to the local dev server, never in a build, and carries no content",
+};
+
+/** The request path itself: the one caller of the provider's transport. */
+const REQUEST_PATH = "packages/core/src/io/requestPath.ts";
+
+/**
+ * The request functions a loader must not call with its own URL: a call,
+ * or a reference passed as a value, anywhere but the request path.
+ */
+const REQUEST_FUNCTIONS = new Set([
+  "engineFetch",
+  "fetchTimed",
+  "fetchBytes",
+  "fetchResponse",
+]);
+
+/**
+ * The scope-less sites (CS-1626): requests with no content, which call
+ * `engineFetch` (or the scope-less `fetchResponse`) by design, each with
+ * why. A new one can't join without a reason here.
+ */
+const SCOPELESS: Record<string, string> = {
+  "packages/ion/src/ion.ts":
+    "ion's endpoint requests: a resolver's own, with no content (each asset's scope holds its root), through the engine's provider when the resolver is given one",
+  "packages/core/src/io/itwin.ts":
+    "iTwin's endpoint request: a resolver's own, with no content",
+  "packages/ion/src/ionImagery.ts":
+    "Bing's metadata request: a scope-less endpoint request, its key in its URL as its endpoint gave it",
+  "packages/core/src/io/dataResources.ts":
+    "reference data (HttpDataProvider: the frames data store, PROJ and its grids, a sky pack), by name",
+  "packages/core/src/io/decoderWasm.ts":
+    "the engine's own decoder files on the page; a content worker's go through the page's relay",
+  "packages/core/src/scene/ShaderBindings.ts":
+    "a texture a shader names (kind asset); CS-1587 decides its trust",
+  "packages/core/src/io/gltfParse.ts":
+    "a parse with no job (a tool's or a test's), with no content scope",
+  "packages/ui/src/Viewer.ts":
+    "the bundled small Moon map (kind engine) and the dev sky pack's manifest (kind data)",
+};
+
+/**
+ * Files whose scope-less site is one call: the call's line must read as
+ * this, so another call in the file isn't excused by the file's entry in
+ * `SCOPELESS`.
+ */
+const ONLY_LINES: Record<string, readonly RegExp[]> = {
+  "packages/ion/src/ion.ts": [/^\s*const response = await engineFetch\($/],
+  "packages/ion/src/ionImagery.ts": [
+    /engineFetch\(metadata, \{ kind: "endpoint" \}\)/,
+  ],
+  "packages/core/src/io/gltfParse.ts": [
+    /^\s*fetchResponse\(target, \{ kind: "content", signal \}\),$/,
+  ],
+  "packages/ui/src/Viewer.ts": [
+    /engineFetch\(MOON_MAP, \{ kind: "engine", signal \}\)/,
+    /engineFetch\(`\$\{url\}manifest\.json`, \{ kind: "data" \}\)/,
+  ],
+};
+
+/**
+ * Lines of `source` that request a URL past the request path: a call to,
+ * or a reference to, one of `REQUEST_FUNCTIONS` (not its import or its
+ * declaration), or a `.fetch(...)` call on a `FetchProvider`:
+ * `FetchProvider.default.fetch`, a receiver named `provider` or `fetch`
+ * (`init.fetch.fetch`, a resolver's provider), either side of a `??` or
+ * `||` (`(options.fetch ?? FetchProvider.default).fetch`), in parentheses
+ * or not.
+ */
+/** A receiver that holds a `FetchProvider`, by its text. */
+const PROVIDER_RECEIVER =
+  /(?:FetchProvider\.default|[pP]rovider(?:\(\))?|\bfetch(?:\(\))?)$/;
+
+/** `node` without parentheses, or each side of a `??` or `||` in it. */
+function receivers(node: ts.Expression): ts.Expression[] {
+  if (ts.isParenthesizedExpression(node)) {
+    return receivers(node.expression);
+  }
+  if (
+    ts.isBinaryExpression(node) &&
+    (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+      node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+  ) {
+    return [...receivers(node.left), ...receivers(node.right)];
+  }
+  return [node];
+}
+
+function loaderFetches(source: string, name = "source.ts"): number[] {
+  const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
+  const lines: number[] = [];
+  const flag = (node: ts.Node) =>
+    lines.push(file.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+  const visit = (node: ts.Node): void => {
+    if (ts.isTypeNode(node) || ts.isImportDeclaration(node)) {
+      return;
+    }
+    if (
+      ts.isIdentifier(node) &&
+      REQUEST_FUNCTIONS.has(node.text) &&
+      isValue(node)
+    ) {
+      flag(node);
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "fetch" &&
+      receivers(node.expression.expression).some((receiver) =>
+        PROVIDER_RECEIVER.test(receiver.getText(file)),
+      )
+    ) {
+      flag(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return lines;
+}
 
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -213,7 +341,7 @@ describe("the request seam", () => {
     const found: string[] = [];
     for (const path of srcs.flatMap(files)) {
       const file = relative(root, path).split("\\").join("/");
-      if (file === PROVIDER || file in PENDING) {
+      if (file === PROVIDER || file in PENDING || file in OUTSIDE) {
         continue;
       }
       const text = readFileSync(path, "utf8");
@@ -248,6 +376,84 @@ describe("the request seam", () => {
       expect(
         directFetches(readFileSync(join(root, file), "utf8"), file).length,
         `${file} no longer fetches directly: remove it from PENDING`,
+      ).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("the request path (CS-1626)", () => {
+  it("the detector flags a loader fetching its own URL, naming its line", () => {
+    const planted = [
+      'import { engineFetch } from "../io/requestPath.ts";', // 1: an import: fine
+      "const a = await engineFetch(tile.url);", // 2: the planted bypass
+      "const b = await fetchResource(resource);", // 3: the path: fine
+      "const c = await FetchProvider.default.fetch(url);", // 4
+      "const d = await this.provider.fetch(url, init);", // 5
+      "const e = await provider.fetchTile(x, y, level);", // 6: a seam: fine
+      "load(url, { get: fetchTimed });", // 7: a reference
+      "const f = await host.fetch(url);", // 8: a scope's fetch: fine
+      "function fetchBytes() {}", // 9: a declaration: fine
+      "const g = await fetchResponse(url, init);", // 10
+      "const h = await (options.fetch ?? FetchProvider.default).fetch(u);", // 11
+      "const i = await init.fetch.fetch(u, { kind: 'endpoint' });", // 12
+      "const j = await (provider || other).fetch(u);", // 13
+      "const k = await this.options.fetch().fetch(u);", // 14
+      "const l = await scoped(u);", // 15: a scope's fetch: fine
+    ].join("\n");
+    expect(loaderFetches(planted)).toEqual([2, 4, 5, 7, 10, 11, 12, 13, 14]);
+  });
+
+  it("no source requests a URL outside the request path but the scope-less sites", () => {
+    const found: string[] = [];
+    for (const path of srcs.flatMap(files)) {
+      const file = relative(root, path).split("\\").join("/");
+      if (
+        file === REQUEST_PATH ||
+        file === PROVIDER ||
+        (file in SCOPELESS && !(file in ONLY_LINES)) ||
+        file in OUTSIDE
+      ) {
+        continue;
+      }
+      const text = readFileSync(path, "utf8");
+      const lines = text.split("\n");
+      for (const line of loaderFetches(text, file)) {
+        // A scope-less file excuses only its listed calls.
+        if (
+          ONLY_LINES[file]?.some((pattern) => pattern.test(lines[line - 1]!))
+        ) {
+          continue;
+        }
+        found.push(`${file}:${line}`);
+      }
+    }
+    // Each entry is a request that skips its content's scope: make it a
+    // `ResourceRef` and send it with `fetchResource`, or list a scope-less
+    // site in SCOPELESS with its reason.
+    expect(found).toEqual([]);
+  });
+
+  it("a scope-less file that lists its calls excuses nothing else", () => {
+    const planted = [
+      'import { engineFetch } from "../io/requestPath.ts";',
+      'const a = await engineFetch(metadata, { kind: "endpoint" });', // 2: listed
+      "const b = await engineFetch(tile.url);", // 3: not
+    ].join("\n");
+    const lines = planted.split("\n");
+    const flagged = loaderFetches(planted).filter(
+      (line) =>
+        !ONLY_LINES["packages/ion/src/ionImagery.ts"]!.some((p) =>
+          p.test(lines[line - 1]!),
+        ),
+    );
+    expect(flagged).toEqual([3]);
+  });
+
+  it("each scope-less site still requests directly (or leaves the list)", () => {
+    for (const file of Object.keys(SCOPELESS)) {
+      expect(
+        loaderFetches(readFileSync(join(root, file), "utf8"), file).length,
+        `${file} no longer requests directly: remove it from SCOPELESS`,
       ).toBeGreaterThan(0);
     }
   });

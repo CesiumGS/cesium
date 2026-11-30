@@ -19,8 +19,8 @@
  *    request, never once per redirect hop.
  * 3. **The source's headers**: a tileset's, terrain's or imagery's
  *    `headers`. When they are a `Credential`'s `headers`, its values are
- *    read now (so a rotated token takes effect on the next request), with
- *    its query parameters. They go only to the source's own origin
+ *    read now (so a rotated token takes effect on the next request). They go
+ *    only to the source's own origin
  *    (CS-966): a source binds its headers to its URL (`bindToSource`: a
  *    tileset's root JSON, a terrain's `layer.json`, a model's URL), and a
  *    request to any other origin, which only content can name, carries
@@ -45,11 +45,17 @@
  *    no credential, no token in the URL it forwards, and no
  *    `credentials: "include"`. That is stricter than 1.x, whose proxies get
  *    everything; a host that wants 1.x's behavior adds the rule.
- * 5. **The credentials mode**, from the rule of the origin the request is
- *    actually sent to (the proxy's, when there is one, and `"include"` only
- *    with `allowCredentials`). Without a rule the
- *    mode is the browser's default (`"same-origin"`), as before CS-809: only
- *    a host chooses another, per origin.
+ * 5. **The credentials mode and the referrer policy**, from the rule of the
+ *    origin the request is actually sent to (the proxy's, when there is
+ *    one, and `"include"` only with `allowCredentials`), and on each hop the
+ *    provider follows, from that hop's rule. Without a rule the mode is the
+ *    browser's default (`"same-origin"`), as before CS-809: only a host
+ *    chooses another, per origin. The referrer policy is `"no-referrer"`
+ *    unless a rule names another (`OriginRule.referrerPolicy`, for a server
+ *    that checks the Referer). On a redirect the browser follows itself,
+ *    the redirect response's own `Referrer-Policy` header replaces it for
+ *    the next hop (Fetch's HTTP-redirect fetch), so the page's URL is the
+ *    most such a server's next hop can see.
  * 6. **The transport** (`fetch`, or a host's), then the response hook
  *    (`onResponse`) with the status and headers.
  * 7. **Redirects** (CS-1033 A). fetch strips only `Authorization` and
@@ -64,19 +70,21 @@
  *    refused with an error that names the URL and says why. Any other
  *    request keeps fetch's own `follow`, ion's and iTwin's among them.
  *
- * **Renewal.** A 401 on a request whose headers belong to a renewable
- * `Credential` refreshes it (one refresh for every request that failed with
- * the same generation) and retries that request once. That retry stays in
- * the request's slot of its origin's window (`RequestScheduler`), so it
- * never adds requests in flight. Every other retry (a 503, a timeout, a
+ * **Renewal, and the one retry** (`sendBounded`, CS-1626). A 401 on a
+ * request whose headers belong to a renewable `Credential` refreshes it (one
+ * refresh for every request that failed with the same generation) and
+ * retries that request once. A content's request scope (`requestPath.ts`)
+ * adds its resolver's hook after a 401 that no renewal fixed and after a
+ * 403; either way a request is sent at most twice. That retry stays in the
+ * request's slot of its origin's window (`RequestScheduler`), so it never
+ * adds requests in flight. Every other retry (a 503, a timeout, a
  * dropped body) belongs to the tile's episode (CS-147) and its origin's
  * retry budget (CS-146, milestone CS-458); the provider makes none of them,
  * so the two can't multiply.
  *
  * **Never printed.** Nothing here logs, and nothing it throws or passes to
- * a hook carries a header value or a credential's query parameters. Error
- * messages at the call sites name the kind of request and the status, never
- * the URL (it may carry a key).
+ * a hook carries a header value. Error messages at the call sites name the
+ * kind of request and the status, and a URL only through `displayUrl`.
  *
  * **What a browser can't do, and how a proxy covers it.** A page can't
  * choose a client certificate (mutual TLS): the browser asks the user, or
@@ -117,11 +125,12 @@ export type RequestKind =
   | "data"
   | "other";
 
-/** A credential's values: headers, query parameters, or both. */
+/**
+ * A credential's values: its headers. A key a service wants in the query is
+ * part of the content's address as given (CS-1585 A), not a credential's.
+ */
 export interface CredentialValue {
   headers?: Readonly<Record<string, string>>;
-  /** Added to the URL of each request it applies to (a signed URL's key). */
-  query?: Readonly<Record<string, string>>;
 }
 
 export interface CredentialOptions {
@@ -155,6 +164,18 @@ export interface CredentialOptions {
 const registry = new WeakMap<object, Credential>();
 /** Credentials that list their `origins`. */
 const listsOrigins = new WeakSet<Credential>();
+/** Each listing credential's origins, normalized. */
+const originLists = new WeakMap<Credential, ReadonlySet<string>>();
+
+/**
+ * @internal The origins `credential` lists (`CredentialOptions.origins`),
+ * normalized; undefined when it lists none.
+ */
+export function credentialOrigins(
+  credential: Credential,
+): ReadonlySet<string> | undefined {
+  return originLists.get(credential);
+}
 
 /** Every credential the engine's own class made (`new.target === Credential`). */
 const BRANDED = new WeakSet<object>();
@@ -195,8 +216,6 @@ export function isCredential(value: unknown): value is Credential {
 export class Credential {
   /** The current headers; updated in place by `rotate` and refreshes. */
   readonly headers: Record<string, string> = {};
-  /** The current query parameters; updated in place. */
-  readonly query: Record<string, string> = {};
   private readonly origins: ReadonlySet<string> | undefined;
 
   constructor(
@@ -208,14 +227,15 @@ export class Credential {
       : undefined;
     if (this.origins) {
       listsOrigins.add(this);
+      originLists.set(this, this.origins);
     }
     renewals.set(this, { generation: 0, pending: undefined });
     this.assign(value);
     registry.set(this.headers, this);
     // The engine's own class only (CS-269 round 2): a subclass's instance
     // is never branded, and a branded one is frozen, so no own property can
-    // replace a method after the brand is given. Its values (`headers`,
-    // `query`) are records it updates in place, and its generation and
+    // replace a method after the brand is given. Its values (the `headers`
+    // record) are updated in place, and its generation and
     // pending renewal live in `renewals`.
     if (new.target === Credential) {
       BRANDED.add(this);
@@ -286,7 +306,6 @@ export class Credential {
 
   private assign(value: CredentialValue): void {
     replace(this.headers, value.headers);
-    replace(this.query, value.query);
   }
 }
 
@@ -389,12 +408,19 @@ export interface OriginRule {
   proxy?: RequestProxy | null;
   /**
    * For a proxy's origin: the proxy may receive the credentials of the
-   * requests it forwards (their headers, rule headers, credential query
-   * parameters, tokens in the target URL, `credentials: "include"`).
+   * requests it forwards (their headers, rule headers, tokens in the target
+   * URL, `credentials: "include"`).
    * Without it a proxy gets none of them. 1.x's proxies get everything; a
    * host that wants that adds this rule for its proxy.
    */
   allowCredentials?: boolean;
+  /**
+   * The referrer policy for requests sent to this origin, and for each
+   * redirect hop the provider follows to it. Default `"no-referrer"`: a
+   * host names another only for a server that checks the Referer.
+   * @experimental
+   */
+  referrerPolicy?: ReferrerPolicy;
 }
 
 /**
@@ -472,13 +498,122 @@ export interface ProviderRequestInit {
 
 let current: FetchProvider | undefined;
 
+/** What one send reports: the response, and what it carried. */
+interface Sent {
+  readonly response: Response;
+  /** Whether the credential's headers went with it (on its last hop). */
+  readonly sentCredential: boolean;
+  /**
+   * Sent bare through a proxy no origin rule allows credentials
+   * (`OriginRule.allowCredentials`): no answer could reach it.
+   */
+  readonly bare: boolean;
+}
+
+type Send = (
+  input: string,
+  init: ProviderRequestInit,
+  credential: Credential | undefined,
+  source: BoundSource | undefined,
+) => Promise<Sent>;
+
+/** Each provider's own send: `sendBounded` alone calls it. */
+const sends = new WeakMap<FetchProvider, Send>();
+
+/**
+ * @internal One send's plan: the URL as composed (before the host's
+ * `onRequest` hook and any proxy) and the one content-side set of headers
+ * for its origin (CS-1626: a hook's answer on the origins it covers, the
+ * content's own elsewhere).
+ */
+export interface RequestPlan {
+  readonly url: string;
+  readonly headers?: Readonly<Record<string, string>> | undefined;
+}
+
+/** @internal A refusal no renewal fixed: a 401, or a 403. */
+export interface Refusal<P extends RequestPlan> {
+  /** The plan that was sent and refused. */
+  readonly plan: P;
+  readonly status: 401 | 403;
+  /** The refusal's headers (`WWW-Authenticate` among them). */
+  readonly headers: Headers;
+}
+
+/**
+ * @internal The one retry (CS-1626, `docs/design/request-path.md`, "The
+ * retry's bound"): sends `plan()`, and after a refusal sends a new plan at
+ * most once more. A 401 on a renewable `Credential` whose headers were sent
+ * renews it first, as built (CS-966); when that renews, the request is sent
+ * again and `refused` isn't asked. Otherwise, after a 401 or a 403, it asks
+ * `refused` (a request scope's hook), which resolves whether to send again.
+ * A request sent bare through a proxy is never renewed and never asked
+ * about: no answer could reach it. A second refusal stands. The plan is
+ * read again before the second send, so it carries whatever the renewal or
+ * the answer changed.
+ */
+export async function sendBounded<P extends RequestPlan>(
+  provider: FetchProvider,
+  init: ProviderRequestInit,
+  plan: () => P,
+  refused?: (refusal: Refusal<P>) => Promise<boolean>,
+): Promise<Response> {
+  const send = sends.get(provider)!;
+  let current = plan();
+  for (let sentBefore = false; ; sentBefore = true) {
+    const source = current.headers ? sources.get(current.headers) : undefined;
+    const credential = Credential.of(source?.headers ?? current.headers);
+    const generation = credential?.generation ?? 0;
+    const { response, sentCredential, bare } = await send(
+      current.url,
+      { ...init, headers: current.headers },
+      credential,
+      source,
+    );
+    const status = response.status;
+    if (sentBefore || (status !== 401 && status !== 403)) {
+      return response;
+    }
+    let again = false;
+    try {
+      // Only a credential that was sent can be what the server refused.
+      if (status === 401 && sentCredential && credential?.renewable) {
+        again = await credential.renew(generation);
+      }
+      if (!again && !bare && refused) {
+        again = await refused({
+          plan: current,
+          status,
+          headers: response.headers,
+        });
+      }
+      if (again) {
+        init.signal?.throwIfAborted();
+      }
+    } catch (error) {
+      void response.body?.cancel().catch(() => {});
+      throw error;
+    }
+    if (!again) {
+      return response;
+    }
+    // The refused response's body isn't wanted.
+    void response.body?.cancel().catch(() => {});
+    current = plan();
+  }
+}
+
 /**
  * Makes the engine's requests (see the module's header). One provider
  * serves every engine on the page: set `FetchProvider.default` before
  * loading content.
  */
 export class FetchProvider {
-  constructor(private readonly options: FetchProviderOptions = {}) {}
+  constructor(private readonly options: FetchProviderOptions = {}) {
+    sends.set(this, (input, init, credential, source) =>
+      this.send(input, init, credential, source),
+    );
+  }
 
   /** The provider every engine request goes through. */
   static get default(): FetchProvider {
@@ -489,40 +624,21 @@ export class FetchProvider {
     current = provider;
   }
 
-  /** Makes a request, renewing its credential once after a 401. */
-  async fetch(
+  /**
+   * Makes a request with no content scope (a host's or a resolver's own,
+   * CS-1626): its headers bound to it, its credential renewed once after a
+   * 401, and no hook. Content's requests go through the request path
+   * (`requestPath.ts`) instead.
+   */
+  fetch(
     input: string | URL,
     init: ProviderRequestInit = {},
   ): Promise<Response> {
-    const source = init.headers ? sources.get(init.headers) : undefined;
-    const credential = Credential.of(source?.headers ?? init.headers);
-    let retried = false;
-    for (;;) {
-      const generation = credential?.generation ?? 0;
-      const { response, sentCredential } = await this.send(
-        String(input),
-        init,
-        credential,
-        source,
-      );
-      // Only a credential that was sent can be what the server refused: a
-      // proxy that wasn't allowed it gets no renewal and no fallback.
-      if (
-        response.status !== 401 ||
-        retried ||
-        !sentCredential ||
-        !credential?.renewable
-      ) {
-        return response;
-      }
-      retried = true;
-      if (!(await credential.renew(generation))) {
-        return response;
-      }
-      init.signal?.throwIfAborted();
-      // The refused response's body isn't wanted.
-      void response.body?.cancel().catch(() => {});
-    }
+    const plan: RequestPlan = {
+      url: String(input),
+      headers: init.headers,
+    };
+    return sendBounded(this, init, () => plan);
   }
 
   private async send(
@@ -530,7 +646,7 @@ export class FetchProvider {
     init: ProviderRequestInit,
     credential: Credential | undefined,
     source: BoundSource | undefined,
-  ): Promise<{ response: Response; sentCredential: boolean }> {
+  ): Promise<Sent> {
     const kind = init.kind ?? "other";
     const rule = this.ruleFor(originOf(input));
     const outgoing: OutgoingRequest = {
@@ -565,6 +681,7 @@ export class FetchProvider {
     let sentCredential = false;
     let sentSource = false;
     let proxyRule: OriginRule | undefined;
+    let bare = false;
     // The proxy's own headers, when they carry a token (a `ForwardingProxy`
     // header with a key in its target): they mustn't follow a redirect off
     // the proxy's origin either.
@@ -576,14 +693,14 @@ export class FetchProvider {
       }
       if (credential) {
         sentCredential = true;
-        if (Object.keys(credential.query).length > 0) {
-          url = withQuery(url, credential.query);
-        }
       }
     }
     let mode: RequestCredentials | undefined;
+    // The rule of the origin the request is actually sent to.
+    let sentRule: OriginRule | undefined;
     if (!proxy) {
-      mode = this.ruleFor(originOf(url))?.credentials;
+      sentRule = this.ruleFor(originOf(url));
+      mode = sentRule?.credentials;
     } else {
       // Through a proxy, credentials go only where an origin rule for the
       // proxy's own origin allows them (`OriginRule.allowCredentials`);
@@ -591,12 +708,13 @@ export class FetchProvider {
       // proxy gets a bare request: no source or rule headers, no hook's
       // headers, no credential, no token in the target URL it forwards,
       // and no `credentials: "include"`.
-      const bare = withoutTokens(target, credential);
-      const bareUrl = proxy.getURL(bare);
+      const stripped = withoutTokens(target);
+      const bareUrl = proxy.getURL(stripped);
       proxyRule = this.ruleFor(originOf(bareUrl));
+      sentRule = proxyRule;
       if (proxyRule?.allowCredentials === true) {
         const forwarded = proxy.headers?.(url);
-        if (forwarded && withoutTokens(url, credential) !== url) {
+        if (forwarded && withoutTokens(url) !== url) {
           proxyOwn = forwarded;
         }
         for (const [name, value] of Object.entries({
@@ -615,13 +733,14 @@ export class FetchProvider {
         for (const [name, value] of Object.entries({
           ...(accept ? { [accept[0]]: accept[1] } : {}),
           ...proxyRule?.headers,
-          ...proxy.headers?.(bare),
+          ...proxy.headers?.(stripped),
         })) {
           setHeader(headers, name, value);
         }
         url = bareUrl;
         sentCredential = false;
         sentSource = false;
+        bare = true;
         mode =
           proxyRule?.credentials === "include"
             ? undefined
@@ -632,6 +751,7 @@ export class FetchProvider {
       ...(Object.keys(headers).length > 0 ? { headers } : {}),
       ...(init.signal ? { signal: init.signal } : {}),
       ...(mode ? { credentials: mode } : {}),
+      referrerPolicy: sentRule?.referrerPolicy ?? "no-referrer",
     };
     const transport =
       this.options.transport ??
@@ -657,7 +777,7 @@ export class FetchProvider {
       ok: response.ok,
       headers: response.headers,
     });
-    return { response, sentCredential };
+    return { response, sentCredential, bare };
   }
 
   /**
@@ -703,7 +823,11 @@ export class FetchProvider {
       const headers = { ...accept, ...bound, ...listed };
       const rule = this.ruleFor(origin);
       addMissing(headers, rule?.headers);
-      return { headers, credentials: rule?.credentials };
+      return {
+        headers,
+        credentials: rule?.credentials,
+        referrerPolicy: rule?.referrerPolicy ?? "no-referrer",
+      };
     };
     const credentialSent = () =>
       sentCredential && (scoped ? listed !== undefined : bound !== undefined);
@@ -731,6 +855,8 @@ interface BoundSource {
    * or fragment), which alone matches it; undefined otherwise.
    */
   readonly resource: string | undefined;
+  /** Further origins the source names as its own (a template's hosts). */
+  readonly also?: ReadonlySet<string>;
 }
 
 const sources = new WeakMap<object, BoundSource>();
@@ -769,6 +895,43 @@ export function bindToSource<
 }
 
 /**
+ * @internal A source's headers, bound to several hosts at once: a
+ * template's own hosts, its `{s}` expansions (CS-1626). As `bindToSource`,
+ * with each of `urls`' origins the source's own.
+ */
+export function bindToHosts<T extends Readonly<Record<string, string>>>(
+  headers: T,
+  urls: readonly string[],
+): T {
+  if (sources.has(headers)) {
+    return headers;
+  }
+  if (urls.length === 0) {
+    // Bound to no host at all: a source with an opaque origin and a
+    // resource that no URL has, so the headers go nowhere.
+    const none = new Proxy(headers, {});
+    sources.set(none, { headers, origin: undefined, resource: "" });
+    return none;
+  }
+  const origins = new Set<string>();
+  for (const url of urls) {
+    const origin = originOf(url);
+    if (origin !== undefined) {
+      origins.add(origin);
+    }
+  }
+  const view = new Proxy(headers, {});
+  const first = originOf(urls[0]!);
+  sources.set(view, {
+    headers,
+    origin: first,
+    resource: first === undefined ? resourceOf(urls[0]!) : undefined,
+    also: origins,
+  });
+  return view;
+}
+
+/**
  * Whether a request carries the source's headers. A credential that lists
  * its origins goes where `target`, the URL the host's hook left, is on one
  * of them. Any others go when the engine's request (`input`, before the
@@ -798,7 +961,7 @@ function onSource(url: string, source: BoundSource): boolean {
   if (source.origin === undefined || origin === undefined) {
     return source.resource !== undefined && resourceOf(url) === source.resource;
   }
-  return origin === source.origin;
+  return origin === source.origin || (source.also?.has(origin) ?? false);
 }
 
 /** `url` without its query and fragment, if it parses. */
@@ -855,14 +1018,6 @@ function carriesSecret(name: string, own: ReadonlySet<string>): boolean {
   return own.has(lower) && !FOLLOW_SAFE.has(lower);
 }
 
-/** Makes an engine request through `FetchProvider.default`. */
-export function engineFetch(
-  input: string | URL,
-  init?: ProviderRequestInit,
-): Promise<Response> {
-  return FetchProvider.default.fetch(input, init);
-}
-
 /** The origin of `url` (relative URLs against the page), if it has one. */
 function originOf(url: string): string | undefined {
   try {
@@ -907,8 +1062,9 @@ function setHeader(
  * `X-Goog-` parameter, `CREDENTIAL_PREFIX`); Azure's shared access
  * signatures; CloudFront's signed URLs (`Signature`, `Expires`,
  * `Key-Pair-Id`, `Policy`); and other common secrets. The fetch provider's
- * alone (CS-1100 A): stripped, with a credential's own, from a URL a proxy
- * wasn't allowed credentials for. It never enters identity, so it may grow
+ * alone (CS-1100 A): stripped from the composed URL a proxy wasn't allowed
+ * credentials for, for that hop alone. Its limit is the list's: a key under
+ * another name reaches the proxy. It never enters identity, so it may grow
  * for security without merging two contents' names.
  * @internal
  */
@@ -945,28 +1101,17 @@ export const CREDENTIAL_PREFIX = /^(?:x-amz-|x-goog-)/i;
 
 /**
  * @internal Whether query parameter `name` is a credential: on
- * `CREDENTIAL_PARAMETERS`, with `CREDENTIAL_PREFIX`, or one of `credential`'s
- * own (`Credential.query`), without case.
+ * `CREDENTIAL_PARAMETERS`, or with `CREDENTIAL_PREFIX`, without case.
  */
-export function isCredentialParameter(
-  name: string,
-  credential?: Credential,
-): boolean {
-  const lower = name.toLowerCase();
+export function isCredentialParameter(name: string): boolean {
   return (
-    CREDENTIAL_PARAMETERS.has(lower) ||
-    CREDENTIAL_PREFIX.test(name) ||
-    Object.keys(credential?.query ?? {}).some(
-      (own) => own.toLowerCase() === lower,
-    )
+    CREDENTIAL_PARAMETERS.has(name.toLowerCase()) ||
+    CREDENTIAL_PREFIX.test(name)
   );
 }
 
-/** `url` without a credential's query parameters or token parameters. */
-function withoutTokens(
-  url: string,
-  credential: Credential | undefined,
-): string {
+/** `url` without its token parameters (`isCredentialParameter`). */
+function withoutTokens(url: string): string {
   let parsed: URL;
   try {
     parsed = new URL(url, globalThis.location?.href);
@@ -975,25 +1120,10 @@ function withoutTokens(
   }
   let changed = false;
   for (const name of [...parsed.searchParams.keys()]) {
-    if (isCredentialParameter(name, credential)) {
+    if (isCredentialParameter(name)) {
       parsed.searchParams.delete(name);
       changed = true;
     }
   }
   return changed ? parsed.href : url;
-}
-
-function withQuery(
-  url: string,
-  query: Readonly<Record<string, string>>,
-): string {
-  try {
-    const parsed = new URL(url, globalThis.location?.href);
-    for (const [name, value] of Object.entries(query)) {
-      parsed.searchParams.set(name, value);
-    }
-    return parsed.href;
-  } catch {
-    return url;
-  }
 }

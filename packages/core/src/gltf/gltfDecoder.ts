@@ -34,6 +34,8 @@ const decodeGltf: Decoder = async (payload, context) => {
   const { asset, transfer } = await parseGltf(
     url,
     textureTarget as TextureTranscodePath,
+    // The job context's fetch takes no parent: a source kind's glTF names
+    // its parts against its own address, under the job's resource.
     (target) => fetch(target),
     context.signal,
   );

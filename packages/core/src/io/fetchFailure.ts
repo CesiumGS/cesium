@@ -101,6 +101,20 @@ export function parseRetryAfter(
   return Number.isNaN(at) ? undefined : Math.max(0, at - now);
 }
 
+/**
+ * Whether `failure` is a refusal of authority that stands (a 401 or a 403):
+ * the request path already renewed or asked its hook, and sent it at most
+ * once more (CS-1626). So it is final for the tile's episode (CS-147): not
+ * one of the transient failures an episode retries, and the two retries
+ * can't multiply.
+ */
+export function isFinalRefusal(failure: FetchFailure): boolean {
+  return (
+    failure.kind === "http" &&
+    (failure.status === 401 || failure.status === 403)
+  );
+}
+
 /** What a response with a status outside 2xx says, as a failure. */
 export function httpFailure(
   response: { readonly status: number; readonly headers: Headers },

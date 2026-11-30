@@ -7,7 +7,7 @@ export default {
         id
       `,
       callback: `
-        accepts resolve
+        accepts onAuthFailure resolve
       `,
     },
   },

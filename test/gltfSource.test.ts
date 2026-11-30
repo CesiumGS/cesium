@@ -9,7 +9,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Draco and KTX2's WebAssembly decoders don't load in Node; the fixture needs neither.
 vi.mock("../packages/core/src/io/decoders.ts", () => ({}));
-import { FetchProvider } from "../packages/core/src/io/fetchProvider.ts";
+import {
+  Credential,
+  FetchProvider,
+  type FetchTransport,
+} from "../packages/core/src/io/fetchProvider.ts";
+import type { ResourceRef } from "../packages/core/src/io/requestPath.ts";
+import {
+  settleWorkerFetch,
+  WorkerFetchServer,
+  workerFetch,
+  type WorkerFetchReply,
+} from "../packages/core/src/io/workerFetch.ts";
 import { DECODER_LOAD } from "../packages/core/src/io/workerDecoders.ts";
 import { isInlet } from "../packages/core/src/boundary/copyIn.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
@@ -44,6 +55,7 @@ import type {
 } from "../packages/core/src/source/content.ts";
 import { SourceRuntime } from "../packages/core/src/source/runtime.ts";
 import type {
+  AssetRef,
   ResolvedAsset,
   SourceHost,
 } from "../packages/core/src/source/types.ts";
@@ -115,7 +127,12 @@ function serve(variant: Variant) {
  * `gltf:file` decoder, as the content worker runs it), and the engine's
  * model placer.
  */
-function runtimeOver(engine: Engine, variant: Variant = "plain") {
+function runtimeOver(
+  engine: Engine,
+  variant: Variant = "plain",
+  /** Serve each job's requests as the pool does: on the page, under the job's resource (CS-1626). */
+  relay = false,
+) {
   const { fetch, requested } = serve(variant);
   const posted: { type: string; payload: Record<string, unknown> }[] = [];
   const reports: string[] = [];
@@ -127,9 +144,23 @@ function runtimeOver(engine: Engine, variant: Variant = "plain") {
         type: string;
       } & Record<string, unknown>;
       posted.push({ type, payload });
+      // The pool keeps a job's resource on the page: the worker gets the rest.
+      const { resource, ...job } = payload;
+      let decodeFetch: typeof fetch = fetch;
+      if (relay) {
+        const server = new WorkerFetchServer({
+          postMessage: (reply: WorkerFetchReply) => settleWorkerFetch(reply),
+        });
+        server.open(id, resource as ResourceRef | undefined);
+        vi.stubGlobal("postMessage", (m: unknown) => server.serve(m as never));
+        decodeFetch = (url) => workerFetch(url, { kind: "content", scope: id });
+      }
       void Promise.resolve(
         type === GLTF_JOB
-          ? decodeGltf(payload, { signal: new AbortController().signal, fetch })
+          ? decodeGltf(job, {
+              signal: new AbortController().signal,
+              fetch: decodeFetch,
+            })
           : Promise.reject(new Error(`no decoder for ${type}`)),
       ).then(
         (r) => jobs.reply({ id, ok: true, result: r.result }),
@@ -263,6 +294,112 @@ describe("a glTF file through the seam", () => {
   });
   afterEach(() => engine.destroy());
 
+  /** A resolver for `url` with a key in its query and a header credential: canaries (CS-1626). */
+  const keyed = (url: string) => ({
+    id: "keyed",
+    accepts: (ref: AssetRef) => "url" in ref && String(ref.url) === url,
+    resolve: async (ref: AssetRef): Promise<ResolvedAsset> => ({
+      url: new URL(
+        `${String("url" in ref ? ref.url : "")}?key=canary-key-3d7a`,
+      ),
+      credentials: new Credential({
+        headers: { "X-Canary": "canary-header-9b21" },
+      }),
+      credits: [],
+    }),
+  });
+
+  /** Serves the fixture through a recording transport. */
+  function recordingTransport() {
+    const sent: { url: string; headers: Record<string, string> }[] = [];
+    const transport: FetchTransport = async (url, init) => {
+      sent.push({
+        url,
+        headers: { ...(init?.headers as Record<string, string> | undefined) },
+      });
+      const path = url.split("?")[0]!;
+      if (path === MODEL) {
+        return new Response(gltfJson("plain"));
+      }
+      if (path === new URL("buffer.bin", MODEL).href) {
+        return new Response(readFileSync(new URL("buffer.bin", DIR)));
+      }
+      return new Response(null, { status: 404 });
+    };
+    FetchProvider.default = new FetchProvider({ transport });
+    return sent;
+  }
+
+  it("opened through a resolver with a key and a credential: the page sends both to its origin, and the worker holds neither (CS-1626)", async () => {
+    const { rt, posted } = runtimeOver(engine, "plain", true);
+    const sent = recordingTransport();
+    rt.addResolver(keyed(MODEL));
+    try {
+      const content = await rt.open({ url: MODEL }, { name: "city:keyed" });
+      content.addItem(
+        world as unknown as ContentWorld,
+        { key: "keyed" },
+        {},
+        () => {},
+      );
+      await load(rt, content);
+      await content.ready;
+      expect(content.drawCount).toBe(1);
+      // The model and its buffer: the key is inherited on the model's
+      // origin, and the credential's header goes there.
+      expect(sent.map((s) => s.url.split("?")[0])).toEqual([
+        MODEL,
+        new URL("buffer.bin", MODEL).href,
+      ]);
+      for (const s of sent) {
+        expect(new URL(s.url).searchParams.get("key")).toBe("canary-key-3d7a");
+        expect(s.headers["X-Canary"]).toBe("canary-header-9b21");
+      }
+      // The job's message holds the own address, and the resource that stays
+      // on the page.
+      const { resource, ...message } = posted[0]!.payload;
+      expect(message.url).toBe(MODEL);
+      expect(JSON.stringify(message)).not.toContain("canary");
+      expect(resource).toMatchObject({ address: MODEL });
+      content.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("SourceHost.fetch is bound to the content's scope: its key and credential go to the root's origin, never another", async () => {
+    const { rt } = runtimeOver(engine);
+    const sent = recordingTransport();
+    rt.addResolver(keyed("https://data.test/a.outside"));
+    const content = await rt.open({ url: "https://data.test/a.outside" });
+    content.addItem(
+      world as unknown as ContentWorld,
+      { key: "outside" },
+      {},
+      () => {},
+    );
+    const host = (content.contentSource as unknown as OutsideSource).host;
+    await host.fetch("https://data.test/a.outside");
+    await host.fetch("version", { kind: "endpoint" });
+    await host.fetch("https://other.test/x");
+    const [root, version, other] = sent;
+    for (const s of [root!, version!]) {
+      expect(s.headers["X-Canary"]).toBe("canary-header-9b21");
+    }
+    expect(new URL(root!.url).searchParams.get("key")).toBe("canary-key-3d7a");
+    expect(version!.url.startsWith("https://data.test/version")).toBe(true);
+    expect(new URL(version!.url).searchParams.get("key")).toBe(
+      "canary-key-3d7a",
+    );
+    expect(other!.headers["X-Canary"]).toBeUndefined();
+    expect(other!.url).toBe("https://other.test/x");
+    content.destroy();
+    // Released with its content: a later request stops.
+    await expect(host.fetch("version")).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+
   it("is the engine's own kind: Engine.open picks it, and no other module takes its ID", async () => {
     expect(engine.sources.kinds.ids).toContain(GLTF_KIND);
     const content = await engine.open({ url: "https://data.test/a/m.glb" });
@@ -292,9 +429,17 @@ describe("a glTF file through the seam", () => {
     );
     await load(rt, content);
     await content.ready;
-    // One job, of its decoder's type, with the engine's transcode path.
+    // One job, of its decoder's type, with the engine's transcode path, and
+    // the content's resource, which the pool keeps on the page (CS-1626).
     expect(posted).toEqual([
-      { type: GLTF_JOB, payload: { url: MODEL, textureTarget: "bc7" } },
+      {
+        type: GLTF_JOB,
+        payload: {
+          url: MODEL,
+          textureTarget: "bc7",
+          resource: expect.objectContaining({ address: MODEL }),
+        },
+      },
     ]);
     expect(content.drawCount).toBe(1);
     expect(content.placedDraws(FIRST_DRAW).get(item)).toBeDefined();

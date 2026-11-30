@@ -18,10 +18,12 @@
  *   told by the response (`type === "opaqueredirect"`), not by sniffing the
  *   environment.
  *
- * An error names the URL without its query or fragment (a query may carry
- * a key) and says why, never a header's value. The caller's abort signal
+ * An error names the URL through `displayUrl` (its query's values elided)
+ * and says why, never a header's value. The caller's abort signal
  * goes with every hop, so it, and a timeout made with it, covers the chain.
  */
+
+import { displayUrl } from "./displayUrl.ts";
 
 /** Redirects fetch follows before it fails (the fetch standard's 20). */
 export const MAX_REDIRECTS = 20;
@@ -36,10 +38,14 @@ const BODY_HEADERS = new Set([
   "content-type",
 ]);
 
-/** What a hop sends: its headers (a fresh record) and credentials mode. */
+/**
+ * What a hop sends: its headers (a fresh record), credentials mode and
+ * referrer policy, from that hop's origin rule.
+ */
 export interface Hop {
   headers: Record<string, string>;
   credentials?: RequestCredentials | undefined;
+  referrerPolicy?: ReferrerPolicy | undefined;
 }
 
 /**
@@ -94,7 +100,7 @@ export async function followRedirects(
     }
     const key = withoutHash(to);
     if (visited.has(key)) {
-      throw refused(hopUrl, `redirected in a loop, back to ${display(to)}`);
+      throw refused(hopUrl, `redirected in a loop, back to ${displayUrl(to)}`);
     }
     visited.add(key);
     init.signal?.throwIfAborted();
@@ -117,6 +123,7 @@ export async function followRedirects(
     request = { ...request };
     delete request.headers;
     delete request.credentials;
+    delete request.referrerPolicy;
     if (toGet) {
       delete request.method;
       delete request.body;
@@ -126,6 +133,9 @@ export async function followRedirects(
     }
     if (hop.credentials) {
       request.credentials = hop.credentials;
+    }
+    if (hop.referrerPolicy) {
+      request.referrerPolicy = hop.referrerPolicy;
     }
     hopUrl = key;
   }
@@ -145,18 +155,6 @@ function withoutHash(url: string): string {
   return hash < 0 ? url : url.slice(0, hash);
 }
 
-/** `url` without its query or fragment, which may carry a key. */
-function display(url: string): string {
-  try {
-    const parsed = new URL(url, globalThis.location?.href);
-    parsed.search = "";
-    parsed.hash = "";
-    return parsed.href;
-  } catch {
-    return "(a URL that doesn't parse)";
-  }
-}
-
 function refused(url: string, why: string): Error {
-  return new Error(`Request to ${display(url)} refused: ${why}`);
+  return new Error(`Request to ${displayUrl(url)} refused: ${why}`);
 }

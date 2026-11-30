@@ -29,7 +29,7 @@ import {
 } from "./dataResources.ts";
 import { unwrapB3dm } from "./features.ts";
 import { splitGlb } from "./glb.ts";
-import { resolveUri } from "./resolveUri.ts";
+import { displayUrl } from "./displayUrl.ts";
 
 /** The Moon map worker's data-bridge scope, for its one request. */
 export const MOON_MAP_SCOPE = 0;
@@ -89,7 +89,8 @@ const PROVIDER_ROOT = "https://provider.invalid/";
  */
 export function resolveMoonName(uri: string, base: string): string {
   if (/^[a-z][a-z0-9+.-]*:/i.test(base)) {
-    return resolveUri(uri, base);
+    // By the URL standard: the page adds what it inherits (CS-1626).
+    return new URL(uri, base).href;
   }
   const resolved = new URL(uri, `${PROVIDER_ROOT}${base}`);
   if (`${resolved.origin}/` !== PROVIDER_ROOT) {
@@ -240,7 +241,9 @@ async function readTileset(
     walk(child, 0);
   }
   if (uris.length === 0) {
-    throw new Error(`Moon map: no tiles at level ${level} in ${url}`);
+    throw new Error(
+      `Moon map: no tiles at level ${level} in ${displayUrl(url)}`,
+    );
   }
   const patches = await Promise.all(
     uris.map(async (uri) => {

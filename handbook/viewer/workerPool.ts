@@ -1,5 +1,5 @@
 import { parseGltf } from "../../packages/core/src/io/gltfParse.ts";
-import { engineFetch } from "../../packages/core/src/io/fetchProvider.ts";
+import { engineFetch } from "../../packages/core/src/io/requestPath.ts";
 import type { TextureTranscodePath } from "../../packages/core/src/profile/paths.ts";
 import {
   decodeQuantizedMesh,

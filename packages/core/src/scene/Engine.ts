@@ -58,6 +58,7 @@ import type { GlobeImageryOptions } from "../globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../globe/ImageryProvider.ts";
 import type { TerrainProvider } from "../globe/TerrainProvider.ts";
 import type { ContentDecode } from "../streaming/DrawSink.ts";
+import type { ResourceRef } from "../io/requestPath.ts";
 import type { Tileset3D } from "../streaming/Tileset3D.ts";
 import type { TilesetOptions } from "../streaming/tilesetTypes.ts";
 import type { Globe } from "../globe/Globe.ts";
@@ -1392,8 +1393,11 @@ export class Engine {
    * priority, canceled with its tile's load, readied for upload in the
    * apply phase (`TilesetHost.decodeContent`, CS-87).
    */
-  decodeContent<A>(url: string, options: ContentDecode<A>): Promise<A> {
-    return decodeTileContent(this, url, options);
+  decodeContent<A>(
+    content: ResourceRef,
+    options: ContentDecode<A>,
+  ): Promise<A> {
+    return decodeTileContent(this, content, options);
   }
 
   /**

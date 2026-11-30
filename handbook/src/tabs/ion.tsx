@@ -162,7 +162,7 @@ export function Ion() {
           rows={ASKS}
         />
         <Written
-          from="packages/ion, packages/core/src/source/types.ts, packages/ui/src/viewerContent.ts, docs/design/content-profiles.md and the follow-up items for other teams (project CS-19)"
+          from="packages/ion, packages/core/src/io/requestPath.ts, packages/core/src/source/types.ts, packages/ui/src/viewerContent.ts, docs/design/content-profiles.md and the follow-up items for other teams (project CS-19)"
           on="2026-11-29"
         />
       </Section>

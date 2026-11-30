@@ -1,6 +1,6 @@
 // The Moon map worker's built URL (`?worker&url`, as WorkerPool's).
 import moonMapWorkerUrl from "./moonMapWorker.ts?worker&url";
-import { bindToSource } from "./fetchProvider.ts";
+import { RequestScope, rootResource, type ResourceRef } from "./requestPath.ts";
 import type { Attribution } from "./attribution.ts";
 import type { MoonMapReply, MoonMapRequest } from "./moonMapWorker.ts";
 import { workerStart } from "./WorkerPool.ts";
@@ -53,11 +53,11 @@ export const MOON_MAP_TIMEOUT_MS = 120_000;
  * The tiles are fetched, decoded and composed in a worker of their own
  * (moonMapWorker.ts), which hands back the finished map and its mean, and
  * stops: the page only uploads it. Its requests carry `headers`, made on
- * the page. Aborting `signal` stops the worker and rejects with an
+ * the page under the asset's request scope (CS-1626). Aborting `signal` stops the worker and rejects with an
  * AbortError; so does `timeoutMs` (`MOON_MAP_TIMEOUT_MS`) passing, with an
  * Error. The map's attributions are its resolver's, so they are not here.
  */
-export function loadMoonMapFromUrl(
+export async function loadMoonMapFromUrl(
   url: string,
   options: {
     headers?: Readonly<Record<string, string>>;
@@ -68,7 +68,21 @@ export function loadMoonMapFromUrl(
     jobs?: Jobs;
   } = {},
 ): Promise<Omit<MoonMap, "attributions">> {
-  return composeInWorker({ url, level: options.level ?? 2 }, options);
+  // The asset's scope (CS-1626): its root, keys as given, and its headers
+  // (ion's credential, from its module). The worker gets the root's own
+  // address and nothing more; its reads are sent under the root's
+  // resource, on the page.
+  const { headers, ...rest } = options;
+  const scope = new RequestScope({ root: url, headers });
+  const resource = rootResource(scope);
+  try {
+    return await composeInWorker(
+      { url: resource.address, level: options.level ?? 2 },
+      { ...rest, resource },
+    );
+  } finally {
+    scope.release();
+  }
 }
 
 /**
@@ -178,9 +192,9 @@ function moonMapGroup(jobs: Jobs): string {
         workers[index] = undefined;
       },
       encode: (message, index) => {
-        // The request as it was made: the job's id and type, the headers
+        // The request as it was made: the job's id and type, its resource
         // and the data provider stay on the page.
-        const { id, fetchHeaders, dataProvider, ...request } = message;
+        const { id, jobResource, dataProvider, ...request } = message;
         delete (request as Record<string, unknown>).type;
         const worker = workers[index]!;
         worker.job = id;
@@ -189,13 +203,7 @@ function moonMapGroup(jobs: Jobs): string {
           // nothing to bind headers to.
           worker.data.open(id, dataProvider as DataResourceProvider);
         } else {
-          worker.fetches.open(
-            id,
-            bindToSource(
-              fetchHeaders as Readonly<Record<string, string>> | undefined,
-              request.url as string,
-            ),
-          );
+          worker.fetches.open(id, jobResource as ResourceRef | undefined);
         }
         return request;
       },
@@ -237,14 +245,17 @@ export function composeInWorker(
   {
     signal,
     timeoutMs = MOON_MAP_TIMEOUT_MS,
-    headers,
+    resource,
     provider,
     jobs,
   }: {
     signal?: AbortSignal;
     timeoutMs?: number;
-    /** The asset's headers: its requests carry them, made on the page. */
-    headers?: Readonly<Record<string, string>>;
+    /**
+     * The asset's root resource (`request.url` is its own address): the
+     * worker's reads are sent under it, on the page (CS-1626).
+     */
+    resource?: ResourceRef;
     /** With `request.provided`: what serves the worker's reads. */
     provider?: DataResourceProvider;
     jobs?: Jobs;
@@ -270,7 +281,7 @@ export function composeInWorker(
       }, timeoutMs);
       return {
         ...request,
-        fetchHeaders: headers,
+        jobResource: resource,
         ...(request.provided ? { dataProvider: provider } : {}),
       };
     },

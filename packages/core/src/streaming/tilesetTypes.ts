@@ -2,6 +2,7 @@
 import type { Rectangle } from "../globe/quantizedMesh.ts";
 import type { TerrainClips } from "../globe/terrainClip.ts";
 import type { TerrainRayTarget, TerrainRayTile } from "../globe/terrainRay.ts";
+import type { RequestScope } from "../io/requestPath.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { Attribution } from "../io/attribution.ts";
 import type { Mat4 } from "../math/mat4.ts";
@@ -21,7 +22,15 @@ import type { Georeference } from "../georeference/georeference.ts";
  * cache, view masks and rendering stay shared.
  */
 export interface TileSource {
+  /** Its root's own address (no query): show it through `displayUrl`. */
   readonly url: string;
+  /** @internal What its identity is computed from, if not `url`. */
+  readonly identityUrl?: string;
+  /**
+   * @internal The request scope it made, released with its tileset
+   * (CS-1626); absent when its opener owns one.
+   */
+  readonly ownedScope?: RequestScope;
   readonly root: Tile;
   readonly geometricError: number;
   /** The tree new tiles belong to (implicit trees grow as tiles load). */
@@ -83,9 +92,15 @@ export interface TilesetOptions extends BudgetedOptions {
    * its `origins`. Content on another server gets none of them. The
    * boundary is the origin, not the path: on a host that serves many
    * tenants under one origin (path-style buckets), content at any path
-   * there gets them, with the root URL's query.
+   * there gets them, and the root URL's query.
    */
   headers?: Record<string, string>;
+  /**
+   * @internal A request scope its opener made (the Viewer's bridge, with
+   * its resolver's hook, CS-1626): used instead of one from the URL and
+   * `headers`, and released with the tileset, as its own would be.
+   */
+  requestScope?: RequestScope;
   /** Content cache budget in bytes (1.x cacheBytes default: 512 MiB). */
   cacheBytes?: number;
   /**

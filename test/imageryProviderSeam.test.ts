@@ -2,8 +2,10 @@
 // scheme (a WMTS tile matrix set read from a fixture) that fetches its own
 // tiles with a renewable credential, composited by `GlobeImagery`; and a
 // planted token that reaches the server but never a tile's URL, a cache
-// key, a worker's payload, a hook, a log or an error. Every token here is
-// a fake.
+// key, a worker's payload, a hook, a log or an error. Since CS-1626 a
+// renewable credential is a header (`Credential.query` is gone), and a key
+// a service wants in the query is part of its address as given. Every token
+// here is a fake.
 import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GlobeImagery } from "../packages/core/src/globe/GlobeImagery.ts";
@@ -14,6 +16,7 @@ import {
 } from "../packages/core/src/globe/ImageryProvider.ts";
 import { BingImagery } from "../packages/ion/src/ionImagery.ts";
 import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
+import type { ScopedFetch } from "../packages/core/src/io/requestPath.ts";
 import {
   Credential,
   FetchProvider,
@@ -55,9 +58,12 @@ class SampleWmtsImagery implements ImageryProvider {
   readonly asked: string[] = [];
 
   constructor(
-    refresh: () => Promise<{ query: Record<string, string> } | undefined>,
+    refresh: () => Promise<{ headers: Record<string, string> } | undefined>,
   ) {
-    this.credential = new Credential({ query: { key: PLANTED } }, { refresh });
+    this.credential = new Credential(
+      { headers: { "X-Api-Key": PLANTED } },
+      { refresh },
+    );
   }
 
   get headers(): Record<string, string> {
@@ -81,12 +87,18 @@ class SampleWmtsImagery implements ImageryProvider {
     y: number,
     level: number,
     signal: AbortSignal,
+    fetch?: ScopedFetch,
   ): Promise<ImageryTile | undefined> {
     this.asked.push(`${level}/${x}/${y}`);
-    const response = await FetchProvider.default.fetch(
-      this.tileUrl(x, y, level),
-      { kind: "imagery", headers: this.headers, signal },
-    );
+    // Through the scope-bound fetch the engine gives (CS-1626), whose scope
+    // holds this provider's headers; called directly, the provider's own.
+    const response = fetch
+      ? await fetch(this.tileUrl(x, y, level), { kind: "imagery", signal })
+      : await FetchProvider.default.fetch(this.tileUrl(x, y, level), {
+          kind: "imagery",
+          headers: this.headers,
+          signal,
+        });
     if (response.status === 404) {
       return undefined;
     }
@@ -112,7 +124,8 @@ function serve(): Net {
   const net: Net = { sent: [], hooked: [] };
   const transport: FetchTransport = async (url, init) => {
     net.sent.push(`${url} ${JSON.stringify(init?.headers ?? {})}`);
-    const key = new URL(url).searchParams.get("key");
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    const key = headers["X-Api-Key"] ?? new URL(url).searchParams.get("key");
     if (key !== ROTATED) {
       return new Response(null, { status: 401 });
     }
@@ -243,7 +256,7 @@ describe("a provider on a WMTS tile matrix set", () => {
     let refreshes = 0;
     const provider = new SampleWmtsImagery(async () => {
       refreshes++;
-      return { query: { key: ROTATED } };
+      return { headers: { "X-Api-Key": ROTATED } };
     });
     const imagery = new GlobeImagery(
       imageryOn(fakeDevice({}), fakeWorld()),
@@ -272,10 +285,10 @@ describe("a provider on a WMTS tile matrix set", () => {
     // One refresh for the requests the planted key failed, then only the
     // rotated key.
     expect(refreshes).toBe(1);
-    const planted = net.sent.filter((s) => s.includes(`key=${PLANTED}`));
+    const planted = net.sent.filter((s) => s.includes(PLANTED));
     expect(planted.length).toBeGreaterThan(0);
     expect(net.sent.slice(planted.length).join("\n")).not.toContain(PLANTED);
-    expect(net.sent.at(-1)).toContain(`key=${ROTATED}`);
+    expect(net.sent.at(-1)).toContain(ROTATED);
   });
 });
 
@@ -290,13 +303,16 @@ describe("a planted token", () => {
     }
     const payloads: Record<string, unknown>[] = [];
     const sample = new SampleWmtsImagery(async () => ({
-      query: { key: ROTATED },
+      headers: { "X-Api-Key": ROTATED },
     }));
-    // A template provider with the key as a credential: the engine fetches.
+    // A template provider with the key as a credential's header: the
+    // engine fetches.
     const template = new UrlTemplateImagery(
       "template",
       "https://tiles.test/{z}/{x}/{y}.png",
-      { headers: new Credential({ query: { key: PLANTED } }).headers },
+      {
+        headers: new Credential({ headers: { "X-Api-Key": PLANTED } }).headers,
+      },
     );
     const layers = [sample, template].map(
       (provider) =>
@@ -341,8 +357,8 @@ describe("a planted token", () => {
       cacheKeys: layers.map((layer) => [
         ...(layer as unknown as Internals).sources.keys(),
       ]),
-      // Their headers too: the query credential's record holds none.
-      payloads,
+      // Their resources are the page's: the worker sees only addresses.
+      payloads: payloads.map(({ url }) => url),
       hooked: net.hooked,
       logged,
       error: String(error),
@@ -354,7 +370,7 @@ describe("a planted token", () => {
     }
   });
 
-  it("Bing's key goes to its metadata request as a credential, never in a URL the engine keeps", async () => {
+  it("Bing's key goes in its metadata URL as its endpoint gave it, and never in a tile URL the engine keeps", async () => {
     const BING_KEY = "planted-bing-key-77c0";
     const ION_TOKEN = "planted-ion-token-1b2c";
     const sent: string[] = [];
@@ -398,8 +414,11 @@ describe("a planted token", () => {
     expect(bing.tilingScheme).toBe(TilingScheme.webMercator);
     const metadata = sent.find((url) => url.includes("Imagery/Metadata"))!;
     expect(new URL(metadata).searchParams.get("key")).toBe(BING_KEY);
+    // The host's hook now sees it in the metadata URL (CS-1626): the key is
+    // part of that request's address, not a credential added after it.
+    expect(hooked.join("\n")).toContain(BING_KEY);
     const kept = text({
-      hooked,
+      hooked: hooked.filter((url) => !url.includes("Imagery/Metadata")),
       tile: bing.tileUrl(5, 9, 4),
       name: bing.name,
       attributions: bing.attributions,

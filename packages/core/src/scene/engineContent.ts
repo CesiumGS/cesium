@@ -5,7 +5,11 @@ import { GlobeImagery } from "../globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../globe/ImageryProvider.ts";
 import type { TerrainProvider } from "../globe/TerrainProvider.ts";
 import { TerrainSource } from "../globe/TerrainSource.ts";
-import { bindToSource } from "../io/fetchProvider.ts";
+import {
+  RequestScope,
+  rootResource,
+  type ResourceRef,
+} from "../io/requestPath.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import { Ellipsoid } from "../math/ellipsoid.ts";
 import type { CustomShader } from "./CustomShader.ts";
@@ -37,11 +41,16 @@ export function loadGltfFile(
   options: { headers?: Record<string, string>; signal?: AbortSignal } = {},
 ): Promise<GltfAsset> {
   const href = new URL(url, globalThis.location?.href).href;
-  return engine.scene.workers.request<GltfAsset>(
-    "gltf",
-    gltfPayload(engine, href, options.headers),
-    options.signal,
-  );
+  // A scope from the model's URL and its headers, with no hook (CS-1626),
+  // released when the load settles.
+  const scope = new RequestScope({ root: href, headers: options.headers });
+  return engine.scene.workers
+    .request<GltfAsset>(
+      "gltf",
+      gltfPayload(engine, rootResource(scope)),
+      options.signal,
+    )
+    .finally(() => scope.release());
 }
 
 /**
@@ -55,13 +64,12 @@ export function loadGltfFile(
  */
 export function decodeTileContent<A>(
   engine: ContentEngine,
-  url: string,
+  content: ResourceRef,
   options: ContentDecode<A>,
 ): Promise<A> {
-  const href = new URL(url, globalThis.location?.href).href;
   return engine.scene.workers.submit<GltfAsset, A>({
     type: "gltf",
-    payload: gltfPayload(engine, href, options.headers),
+    payload: gltfPayload(engine, content),
     io: true,
     signal: options.signal,
     priority: options.priority,
@@ -71,17 +79,18 @@ export function decodeTileContent<A>(
   }).promise;
 }
 
-/** A "gltf" job's payload. */
+/**
+ * A "gltf" job's payload: the content's own address for the worker, and
+ * its resource, which the pool keeps on the page (`WorkerPool`): the
+ * worker never holds an inherited key or a header (CS-1626).
+ */
 function gltfPayload(
   engine: ContentEngine,
-  href: string,
-  headers: Record<string, string> | undefined,
+  content: ResourceRef,
 ): Record<string, unknown> {
   return {
-    url: href,
-    // Its buffers and images on other servers get none of them, and a
-    // tile's content keeps its tileset's binding (fetchProvider.ts).
-    headers: bindToSource(headers, href),
+    url: content.address,
+    resource: content,
     // KTX2/Basis textures are transcoded to the engine's path: a block
     // format this device samples, else RGBA8.
     textureTarget: engine.ctx.paths.textureTranscode,
@@ -175,16 +184,42 @@ export async function addTerrain(
   requireEarthAnchor(options.anchor, "addTerrain", "a terrain globe");
   let source: TerrainSource;
   if (typeof url === "string" || url instanceof URL) {
-    const base = new URL(url, globalThis.location?.href);
-    const layer = base.pathname.endsWith(".json")
-      ? base
-      : new URL("layer.json", base.href.endsWith("/") ? base : `${base.href}/`);
-    source = await TerrainSource.create(
-      layer.href,
-      options.headers,
-      engine.scene.terrainLoader,
-      { warnings: new Set() },
-    );
+    // The base is the root, keys included (CS-1626): `layer.json` is its
+    // child, and inherits its query on its origin.
+    const given = new URL(url, globalThis.location?.href);
+    const opened = options.requestScope;
+    if (opened && options.headers) {
+      throw new Error(
+        "addTerrain: headers can't be combined with a requestScope; the scope holds the content's credentials",
+      );
+    }
+    const scope =
+      opened ??
+      new RequestScope({
+        root: given,
+        ...(options.headers ? { headers: options.headers } : {}),
+      });
+    const base = rootResource(scope);
+    const layer = new URL(base.address).pathname.endsWith(".json")
+      ? base.address
+      : new URL(
+          "layer.json",
+          base.address.endsWith("/") ? base.address : `${base.address}/`,
+        ).href;
+    try {
+      source = await TerrainSource.create(
+        layer,
+        undefined,
+        engine.scene.terrainLoader,
+        { warnings: new Set() },
+        scope,
+      );
+    } catch (error) {
+      scope.release();
+      throw error;
+    }
+    // Released with the globe, whoever made it.
+    source.ownedScope = scope;
   } else {
     // A provider on the terrain seam (CS-810) brings its own headers.
     source = TerrainSource.fromProvider(url, engine.scene.terrainLoader, {

@@ -27,11 +27,8 @@
  * percent-encoded in a URL.
  */
 
-import {
-  engineFetch,
-  type ProviderRequestInit,
-  type RequestKind,
-} from "./fetchProvider.ts";
+import type { ProviderRequestInit, RequestKind } from "./fetchProvider.ts";
+import { engineFetch } from "./requestPath.ts";
 import { readWithProgress } from "./readWithProgress.ts";
 
 /** What a read may carry. */

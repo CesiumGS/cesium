@@ -1,7 +1,9 @@
 /**
- * The fetch layer (CS-145; docs/superpowers/plans/2026-11-13-streaming-robustness.md,
- * section 3): one request through the page's `FetchProvider`, bounded by
- * three timers, its body read whole, its failure a `FetchError`.
+ * The fetch layer's timers (CS-145; docs/superpowers/plans/2026-11-13-streaming-robustness.md,
+ * section 3): one request, bounded by three timers, its body read whole,
+ * its failure a `FetchError`. The request path (`requestPath.ts`,
+ * `fetchResource`, CS-1626) applies them to every content request; this
+ * module is its private part, and makes no request itself.
  *
  * **Where it runs.** On the page, which makes every request (CS-809): a
  * worker's requests come here through `WorkerFetchServer`, so the timers run
@@ -35,17 +37,13 @@
  * transport that ignores the signal.
  *
  * **One attempt.** Nothing here retries: retries belong to the tile's
- * episode (CS-147) and its origin's budget (CS-146), and the provider's one
- * renewal after a 401 stays inside the time to first byte.
+ * episode (CS-147) and its origin's budget (CS-146), and the request path's
+ * one retry after a refusal (a renewal, or its hook's answer) stays inside
+ * the time to first byte.
  */
 
-import { FetchProvider, type ProviderRequestInit } from "./fetchProvider.ts";
-import {
-  FetchError,
-  httpError,
-  isCancel,
-  type TimeoutPhase,
-} from "./fetchFailure.ts";
+import type { FetchProvider } from "./fetchProvider.ts";
+import { FetchError, isCancel, type TimeoutPhase } from "./fetchFailure.ts";
 import { READ_PREALLOCATE_LIMIT } from "./readWithProgress.ts";
 
 /** What a request may take, ms. */
@@ -86,7 +84,10 @@ export const DEFAULT_NET_POLICY: NetPolicy = Object.freeze({
 export interface FetchOptions {
   /** Default `DEFAULT_NET_POLICY`. */
   policy?: NetPolicy;
-  /** Default `FetchProvider.default`. */
+  /**
+   * For a request with no content scope: default `FetchProvider.default`.
+   * A scope's requests use the scope's.
+   */
   provider?: FetchProvider;
   /**
    * When the request's origin last delivered a response, on
@@ -132,20 +133,18 @@ export interface FetchResult {
 export const NO_BODY: ReadonlySet<number> = new Set([204, 205, 304]);
 
 /**
- * One request, bounded by its three timers. Resolves with any status: a
- * 2xx with its whole body, any other with its status and headers (its body
- * not read). Rejects with a `FetchError` for a timeout or a network failure
- * (a truncated body among them), and with the caller's reason when its
- * signal aborts.
+ * One request (`send`, given the signal the timers abort), bounded by its
+ * three timers. Resolves with any status: a 2xx with its whole body, any
+ * other with its status and headers (its body not read). Rejects with a
+ * `FetchError` for a timeout or a network failure (a truncated body among
+ * them), and with the caller's reason when its signal aborts.
  */
-export async function fetchTimed(
-  url: string,
-  init: ProviderRequestInit = {},
-  options: FetchOptions = {},
+export async function timed(
+  send: (signal: AbortSignal) => Promise<Response>,
+  caller: AbortSignal | undefined,
+  options: Pick<FetchOptions, "policy" | "originActiveAt"> = {},
 ): Promise<TimedResponse> {
   const policy = options.policy ?? DEFAULT_NET_POLICY;
-  const provider = options.provider ?? FetchProvider.default;
-  const caller = init.signal ?? undefined;
   caller?.throwIfAborted();
   const controller = new AbortController();
   const signal = controller.signal;
@@ -182,10 +181,7 @@ export async function fetchTimed(
       }, delay);
     };
     armTtfb(policy.ttfbMs);
-    const response = await Promise.race([
-      provider.fetch(url, { ...init, signal }),
-      abandoned,
-    ]);
+    const response = await Promise.race([send(signal), abandoned]);
     clearTimeout(gap);
     gap = undefined;
     const headersAt = performance.now();
@@ -244,43 +240,6 @@ export async function fetchTimed(
     clearTimeout(hardCap);
     caller?.removeEventListener("abort", onCancel);
   }
-}
-
-/**
- * One request's body, bounded by the three timers. Rejects with a
- * `FetchError` for a status outside 2xx too (kind `"http"`, with any
- * `Retry-After`).
- */
-export async function fetchBytes(
-  url: string,
-  init: ProviderRequestInit = {},
-  options: FetchOptions = {},
-): Promise<FetchResult> {
-  const response = await fetchTimed(url, init, options);
-  if (!response.ok || response.bytes === undefined) {
-    throw httpError(response, `request failed (${response.status})`);
-  }
-  return {
-    status: response.status,
-    headers: response.headers,
-    bytes: response.bytes,
-  };
-}
-
-/**
- * `fetchTimed` as a `Response`, for code that reads one: its body already
- * read (none outside 2xx), its status and headers kept.
- */
-export async function fetchResponse(
-  url: string,
-  init: ProviderRequestInit = {},
-  options: FetchOptions = {},
-): Promise<Response> {
-  const response = await fetchTimed(url, init, options);
-  return new Response(
-    NO_BODY.has(response.status) ? null : (response.bytes ?? null),
-    { status: response.status, headers: response.headers },
-  );
 }
 
 function timeoutError(

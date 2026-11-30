@@ -226,14 +226,21 @@ describe("a tile's content decode is a job", () => {
     expect(sent()).toEqual(["busy", "busy", "gltf"]);
   });
 
-  it("carries its tileset's headers and the engine's texture path on the job", async () => {
+  it("carries its tileset's resource, with its headers in its scope, and the engine's texture path on the job", async () => {
     const headers = { Authorization: "Bearer fake-1" };
     const id = requestTile(
       await load("near", oneTile("near", 0), headers),
       "near.glb",
     );
     const message = posted.find((p) => p.message.id === id)!.message;
-    expect({ ...(message.headers as object) }).toEqual(headers);
+    // The resource stays on the page (WorkerPool); the worker gets its
+    // own address (CS-1626).
+    const resource = message.resource as {
+      address: string;
+      scope: { headers?: object };
+    };
+    expect({ ...resource.scope.headers }).toEqual(headers);
+    expect(message.url).toBe(resource.address);
     expect(message.textureTarget).toBe(engine.ctx.paths.textureTranscode);
   });
 

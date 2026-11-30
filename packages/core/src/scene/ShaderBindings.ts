@@ -1,4 +1,4 @@
-import { engineFetch } from "../io/fetchProvider.ts";
+import { engineFetch } from "../io/requestPath.ts";
 import type { DeferredDestroys } from "../gpu/deferredDestroys.ts";
 import type { MipGenerator } from "../gpu/MipGenerator.ts";
 import type { CustomShader } from "./CustomShader.ts";

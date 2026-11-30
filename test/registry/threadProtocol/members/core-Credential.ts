@@ -4,7 +4,7 @@ export default {
   ".": {
     Credential: {
       snapshot: `
-        generation headers query renewable
+        generation headers renewable
       `,
       command: `
         rotate

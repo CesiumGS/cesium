@@ -5,6 +5,7 @@ import type { TilesetHost } from "./DrawSink.ts";
 import type { RequestSample } from "./RequestScheduler.ts";
 import type { RequestPurpose } from "./Stepwise.ts";
 import { type Tile, fetchTilesetJson } from "./Tile.ts";
+import { displayUrl } from "../io/displayUrl.ts";
 import type { Tileset3D } from "./Tileset3D.ts";
 import { isCaster, closeImages } from "./tilesetCasters.ts";
 import type { TilesetState } from "./tilesetState.ts";
@@ -25,7 +26,6 @@ export interface TilesetLoad extends Pick<
     TilesetState,
     | "destroyed"
     | "externals"
-    | "headers"
     | "inFlight"
     | "loading"
     | "policy"
@@ -139,7 +139,11 @@ export function request(
       visibleWaiting ||= tileset.state.policy.prefetchAfterVisible === true;
     }
     tileset.stats.purposes[purpose].requests++;
-    tileset.events.emit("request", { url: tile.contentUrl!, purpose });
+    // Shown, never fetched (CS-1626): the own address, its values elided.
+    tileset.events.emit("request", {
+      url: displayUrl(tile.contentUrl!),
+      purpose,
+    });
     const controller = new AbortController();
     tileset.state.loading.set(tile, controller);
     void loadContent(tileset, tile, controller.signal)
@@ -217,11 +221,7 @@ async function loadContent(
       // Fetched and parsed here; its tile tree is built in update(),
       // within the frame's budget (several large files finishing at once
       // stalled frames).
-      const json = await fetchTilesetJson(
-        tile.contentUrl!,
-        tileset.state.headers,
-        signal,
-      );
+      const json = await fetchTilesetJson(tile.contentResource!, signal);
       if (!tileset.state.destroyed) {
         tileset.state.externals.push({ tile, json });
       }
@@ -239,8 +239,7 @@ async function loadContent(
     // A job at the priority the tile was requested at, canceled with its
     // load; its content goes in the upload queue in the engine's apply
     // phase (CS-87).
-    return await tileset.engine.decodeContent(tile.contentUrl!, {
-      ...(tileset.state.headers ? { headers: tileset.state.headers } : {}),
+    return await tileset.engine.decodeContent(tile.contentResource!, {
       signal,
       priority: () => tile.requestPriority,
       arrived: () => {

@@ -8,8 +8,8 @@
  * around the place, each fetched once.
  */
 
-import { engineFetch } from "../io/fetchProvider.ts";
-import type { ImageryProvider } from "./ImageryProvider.ts";
+import { fetchResource } from "../io/requestPath.ts";
+import { ImageryRequests, type ImageryProvider } from "./ImageryProvider.ts";
 import { bytesOf, isImageBitmap } from "./providerFetch.ts";
 
 /**
@@ -34,6 +34,12 @@ export class CityLight {
     private readonly provider: ImageryProvider,
     /** Called when a tile it waited for arrives. */
     private readonly loaded: () => void,
+    /**
+     * Its tiles' resources, on the request path (CS-1626): the lights
+     * layer's own (`GlobeImagery.tileRequests`), so its scope goes when the
+     * layer does. Default: its own, for a caller with no layer.
+     */
+    readonly requests: ImageryRequests = new ImageryRequests(provider),
   ) {
     // About a kilometer a pixel: Black Marble's half-kilometer texels
     // averaged by two.
@@ -170,6 +176,7 @@ export class CityLight {
         y,
         this.level,
         new AbortController().signal,
+        this.requests.fetch,
       );
       const body = bytesOf(tile);
       if (body) {
@@ -177,13 +184,14 @@ export class CityLight {
       }
       return isImageBitmap(tile) ? tile : undefined;
     }
-    const response = await engineFetch(
-      this.provider.tileUrl(x, y, this.level),
-      { kind: "imagery", headers: this.provider.headers },
-    );
-    if (!response.ok) {
+    // On the provider's request path, with its timers: still no window and
+    // no cancel, a few coarse tiles each fetched once.
+    const response = await fetchResource(this.requests.tile(x, y, this.level), {
+      kind: "imagery",
+    });
+    if (!response.ok || !response.bytes) {
       return undefined;
     }
-    return createImageBitmap(await response.blob(), options);
+    return createImageBitmap(new Blob([response.bytes]), options);
   }
 }

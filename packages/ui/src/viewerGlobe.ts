@@ -8,6 +8,7 @@ import type {
   TilesetOptions,
   Tileset3D,
 } from "@cesium/core";
+import { RequestScope } from "@cesium/core/internal";
 import type { ViewerState } from "./viewerState.ts";
 import {
   contentFailedMessage,
@@ -150,8 +151,10 @@ export async function setGlobe(
   }
   if (terrain) {
     try {
+      // The bridge's scope (CS-1626): the resolved root and its
+      // credential, no hook before CS-1618; released with the globe.
       next = await viewer.engine.addTerrain(viewer.world, terrain.url, {
-        ...(terrain.headers ? { headers: terrain.headers } : {}),
+        requestScope: bridgeScope(terrain),
         ...(terrain.name !== undefined ? { name: terrain.name } : {}),
         ...options,
       });
@@ -194,12 +197,23 @@ export async function addTileset(
   options: TilesetOptions = {},
 ): Promise<Tileset3D> {
   let url: string | URL;
-  let headers: Record<string, string> | undefined;
+  let requestScope: RequestScope | undefined;
   let attributions: Attribution[] = [];
   let name: string | undefined;
   if (typeof source === "string" || source instanceof URL) {
     url = source;
   } else {
+    const { headers: given, ...rest } = options;
+    if (given && !("url" in source)) {
+      // A resolver's asset brings its own credential (CS-1626).
+      const label =
+        "ion" in source
+          ? `ion asset ${source.ion}`
+          : `${source.resolver} asset ${source.id}`;
+      throw new Error(
+        `Viewer.addTileset: ${label} brings its own credentials; headers can't be given with it`,
+      );
+    }
     const asset = await resolveReference(
       viewer.state.content,
       source,
@@ -210,18 +224,61 @@ export async function addTileset(
         `Viewer: the reference is ${asset.kind} content, not 3D Tiles`,
       );
     }
+    // A URL reference's headers are the caller's for that URL's origin
+    // only: a resolver that answered with a credential, or with another
+    // origin, gets none of them (CS-1626).
+    if (
+      given &&
+      "url" in source &&
+      (asset.headers !== undefined ||
+        originOf(asset.url) === undefined ||
+        originOf(asset.url) !== originOf(source.url))
+    ) {
+      throw new Error(
+        "Viewer.addTileset: the reference resolved to another origin or brings its own credentials; headers can't be given with it",
+      );
+    }
+    // The bridge's scope (CS-1626): the resolved root and its credential
+    // (a URL reference's headers, if given), no hook before CS-1618;
+    // released with the tileset.
     url = asset.url;
-    headers = asset.headers;
+    requestScope = bridgeScope({
+      url: asset.url,
+      headers: asset.headers ?? given,
+    });
     attributions = asset.attributions;
     name = asset.name;
+    options = rest;
   }
   const tileset = await viewer.engine.addTileset(viewer.world, url, {
     policy: viewer.policy,
-    ...(headers ? { headers } : {}),
+    ...(requestScope ? { requestScope } : {}),
     ...(name !== undefined ? { name } : {}),
     ...(attributions.length > 0 ? { attributions } : {}),
     ...options,
   });
   viewer.state.tilesets.add(tileset);
   return tileset;
+}
+
+/** `url`'s origin, if it parses as an absolute URL with one. */
+function originOf(url: string | URL): string | undefined {
+  try {
+    const origin = new URL(url).origin;
+    return origin === "null" ? undefined : origin;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The Viewer's bridge's request scope for a resolved asset (CS-1626): its
+ * root, keys as given, and its credential, with no hook until CS-1618 gives
+ * the resolver's one to the bridge. Released with the content it opens.
+ */
+function bridgeScope(asset: {
+  readonly url: string;
+  readonly headers?: Record<string, string> | undefined;
+}): RequestScope {
+  return new RequestScope({ root: asset.url, headers: asset.headers });
 }

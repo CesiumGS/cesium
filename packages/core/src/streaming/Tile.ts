@@ -3,7 +3,13 @@
  * bounding volumes in Earth-fixed coordinates (see volumes.ts). Content
  * state lives here too; selection policies only read the tree.
  */
-import { fetchTimed } from "../io/fetchBytes.ts";
+import {
+  addressIn,
+  asResource,
+  childResource,
+  fetchResource,
+  type ResourceRef,
+} from "../io/requestPath.ts";
 import { httpError } from "../io/fetchFailure.ts";
 import type {
   ClipHandle,
@@ -21,7 +27,6 @@ import { TilesetBodyError, tilesetBody } from "./tilesetBody.ts";
 import * as m4 from "../math/mat4.ts";
 import * as v3 from "../math/vec3.ts";
 import type { Mat4 } from "../math/mat4.ts";
-import { resolveUri } from "../io/resolveUri.ts";
 import type { ModelPlacement } from "../scene/gltfModel.ts";
 import {
   compactVolume,
@@ -120,8 +125,8 @@ function tilePath(parent: Tile | undefined): string {
 
 /** A scheme or a protocol-relative URI: not relative to its base's origin. */
 const ABSOLUTE_URI = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
-/** Each content base URL's origin (a tileset and its external tilesets). */
-const baseOrigins = new Map<string, string>();
+/** Each content base's origin (a tileset and its external tilesets). */
+const baseOrigins = new WeakMap<ResourceRef, string>();
 
 function originOf(url: string): string {
   try {
@@ -297,14 +302,23 @@ export class Tile {
   summary?: ContentSummary;
   readonly views: TileViewState[] = [];
 
+  /**
+   * The tileset JSON that named it (CS-1626): its own address and its
+   * parent, shared by the JSON's tiles. A tile's content is a child of it,
+   * so no tile holds an inherited key.
+   */
+  readonly base: ResourceRef;
+
   constructor(
     readonly parent: Tile | undefined,
     json: TileJson,
-    readonly baseUrl: string,
+    /** The tileset JSON's resource, or (a test's tree, a source's tiles) its address. */
+    base: ResourceRef | string,
     parentTransform: Mat4,
     inheritedRefine: Refine,
     public tileset: TileTree,
   ) {
+    this.base = asResource(base);
     this.depth = parent ? parent.depth + 1 : 0;
     this.transform = json.transform
       ? m4.multiply(
@@ -380,7 +394,7 @@ export class Tile {
     this.state = uri ? "unloaded" : "ready";
     for (const child of json.children ?? []) {
       this.children.push(
-        new Tile(this, child, baseUrl, this.transform, this.refine, tileset),
+        new Tile(this, child, this.base, this.transform, this.refine, tileset),
       );
     }
     // Children added later (an external tileset's root, terrain's
@@ -517,11 +531,22 @@ export class Tile {
     this.partition = value;
   }
 
-  /** Absolute content URL (resolved on use); undefined for empty tiles. */
+  /**
+   * The content's own address (resolved on use, by the URL standard,
+   * against its tileset JSON's own address): never an inherited key, so it
+   * is the tile's identity and a cache's key. Undefined for empty tiles.
+   */
   get contentUrl(): string | undefined {
     return this.contentUri === undefined
       ? undefined
-      : resolveUri(this.contentUri, this.baseUrl);
+      : addressIn(this.base, this.contentUri);
+  }
+
+  /** The content as a resource, made on use: what the request path sends. */
+  get contentResource(): ResourceRef | undefined {
+    return this.contentUri === undefined
+      ? undefined
+      : childResource(this.base, this.contentUri);
   }
 
   /**
@@ -552,14 +577,14 @@ export class Tile {
       return "";
     }
     if (!ABSOLUTE_URI.test(uri)) {
-      let origin = baseOrigins.get(this.baseUrl);
+      let origin = baseOrigins.get(this.base);
       if (origin === undefined) {
-        origin = originOf(this.baseUrl);
-        baseOrigins.set(this.baseUrl, origin);
+        origin = originOf(this.base.address);
+        baseOrigins.set(this.base, origin);
       }
       return origin;
     }
-    return originOf(resolveUri(uri, this.baseUrl));
+    return originOf(addressIn(this.base, uri));
   }
 
   /** Whether the tile has content (a URI). */
@@ -733,18 +758,17 @@ function checkChildrenWithinParent(tile: Tile): boolean {
 
 /** Loads a tileset JSON into a tile tree rooted under `parent` (or as a root). */
 export async function loadTilesetJson(
-  url: string,
-  headers: Record<string, string> | undefined,
+  resource: ResourceRef,
   parent: Tile | undefined,
   tree: TileTree,
   rootTransform?: Mat4,
   ignoreRootTransform = false,
 ): Promise<{ root: Tile; geometricError: number; json: TileJson }> {
-  const json = await fetchTilesetJson(url, headers);
+  const json = await fetchTilesetJson(resource);
   return {
     ...treeFromJson(
       json,
-      url,
+      resource,
       parent,
       tree,
       rootTransform,
@@ -754,14 +778,13 @@ export async function loadTilesetJson(
   };
 }
 
-/** A tileset JSON, fetched and parsed. */
+/** A tileset JSON (the root, or an external one), fetched and parsed. */
 export async function fetchTilesetJson(
-  url: string,
-  headers: Record<string, string> | undefined,
+  resource: ResourceRef,
   signal?: AbortSignal,
 ): Promise<TileJson> {
-  // Bounded by the fetch layer's timers (CS-145), like content.
-  const response = await fetchTimed(url, { kind: "tileset", headers, signal });
+  // On the request path, bounded by its timers (CS-145), like content.
+  const response = await fetchResource(resource, { kind: "tileset", signal });
   if (!response.ok || !response.bytes) {
     throw httpError(
       response,
@@ -790,7 +813,8 @@ const READ_TILESET_EXTENSIONS = new Set([
  */
 export function treeFromJson(
   json: TileJson,
-  url: string,
+  /** The JSON's resource (or, for a test's tree, its address). */
+  url: ResourceRef | string,
   parent: Tile | undefined,
   tree: TileTree,
   rootTransform?: Mat4,

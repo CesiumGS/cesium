@@ -276,12 +276,12 @@ export class SampleSource implements ContentSource {
     this.loaded.add(key);
   }
 
-  /** Reads the server's version (CS-809's provider) and pushes what changed. */
+  /** Reads the server's version (its content's scope-bound fetch, CS-1626) and pushes what changed. */
   private poll(seconds: number): void {
     this.polling = true;
     this.lastPoll = seconds;
-    void this.host.fetch
-      .fetch(new URL("version", this.asset.url), { kind: "endpoint" })
+    void this.host
+      .fetch(new URL("version", this.asset.url).href, { kind: "endpoint" })
       .then((response) => response.text())
       .then((version) => {
         if (this.version !== undefined && version !== this.version) {

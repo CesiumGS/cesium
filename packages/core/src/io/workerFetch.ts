@@ -1,28 +1,30 @@
 /**
- * Workers' requests through the page's `FetchProvider` (CS-809). A worker
- * never fetches: it asks the page, which makes the request (origin rules,
- * hooks, credentials, proxy, the 401 renewal) and hands the body back,
+ * Workers' requests through the page's request path (CS-809, CS-1626). A
+ * worker never fetches: it asks the page, which makes the request (origin
+ * rules, hooks, credentials, proxy, the one retry) and hands the body back,
  * transferred. So a host's hooks and function proxies run where the host
- * set them, and a source's headers (an asset token) never reach a worker:
- * the page keeps them, keyed by the job or request they came with.
+ * set them, and neither a source's headers (an asset token) nor an
+ * inherited key ever reaches a worker: the page keeps the job's resource
+ * (`ResourceRef`), and a worker holds only addresses as the content gave
+ * them.
  *
- * Worker to page: `{ fetch: n, url, kind, accept?, scope? }` (`scope`: the
- * job it serves, whose headers it carries). Page to worker:
+ * Worker to page: `{ fetch: n, url, kind, accept?, scope?, parent? }`
+ * (`scope`: the job it serves; `parent`: the own address of the resource
+ * that named `url`, when that isn't the job's resource, such as an i3dm's
+ * external glTF naming its buffers). The page accepts a `parent` only if it
+ * served that address in that job, and otherwise takes the job's resource
+ * as the parent, so a worker can't claim a parent it wasn't given. Then it
+ * composes the request from the job's scope. Page to worker:
  * `{ fetchReply: n, status, contentType, retryAfter?, body? }` (a body only
  * for a 2xx), or `{ fetchReply: n, error, abort?, failure? }`. Worker to
  * page `{ fetchCancel: n }` stops one.
  *
- * The page makes each request with `fetchTimed` (CS-145): its three timers
- * run here, and a timeout or a network failure reaches the worker as a
+ * The page makes each request with `fetchResource` (CS-145): its three
+ * timers run here, and a timeout or a network failure reaches the worker as a
  * `FetchError` with its `FetchFailure`, never as a cancel.
  */
 
-import {
-  DEFAULT_NET_POLICY,
-  fetchTimed,
-  NO_BODY,
-  type NetPolicy,
-} from "./fetchBytes.ts";
+import { DEFAULT_NET_POLICY, NO_BODY, type NetPolicy } from "./fetchBytes.ts";
 import {
   FetchError,
   httpFailure,
@@ -30,11 +32,13 @@ import {
   readFailure,
   type FetchFailure,
 } from "./fetchFailure.ts";
+import type { FetchProvider, RequestKind } from "./fetchProvider.ts";
 import {
-  FetchProvider,
-  type ProviderRequestInit,
-  type RequestKind,
-} from "./fetchProvider.ts";
+  fetchResource,
+  scopeless,
+  type ResourceInit,
+  type ResourceRef,
+} from "./requestPath.ts";
 
 /** A worker's request, as posted to the page. */
 export interface WorkerFetchRequest {
@@ -42,8 +46,10 @@ export interface WorkerFetchRequest {
   url: string;
   kind: RequestKind;
   accept?: string;
-  /** The job (or request) it serves: its headers go with it. */
+  /** The job (or request) it serves: its resource's scope sends it. */
   scope?: number;
+  /** The own address of the resource that named `url`, when it isn't the job's. */
+  parent?: string;
 }
 
 export interface WorkerFetchCancel {
@@ -87,6 +93,8 @@ export interface WorkerFetchInit {
   accept?: string;
   /** The job it serves (`WorkerFetchRequest.scope`). */
   scope?: number;
+  /** The own address of the resource that named the URL (`WorkerFetchRequest.parent`). */
+  parent?: string;
   signal?: AbortSignal;
 }
 
@@ -133,6 +141,7 @@ export function workerFetch(
       kind: init.kind,
       ...(init.accept ? { accept: init.accept } : {}),
       ...(init.scope !== undefined ? { scope: init.scope } : {}),
+      ...(init.parent !== undefined ? { parent: init.parent } : {}),
     } satisfies WorkerFetchRequest);
   });
 }
@@ -221,22 +230,27 @@ export interface WorkerFetchPort {
 }
 
 /**
- * The page's side of one worker: serves its requests with the provider,
- * each with the headers of the job (or request) it belongs to.
+ * The page's side of one worker: serves its requests on the request path,
+ * each under the resource of the job (or request) it belongs to.
  */
 export class WorkerFetchServer {
   private readonly inFlight = new Map<number, AbortController>();
   /** Requests by the job they serve, to stop them with it. */
   private readonly byScope = new Map<number, Set<number>>();
-  private readonly headers = new Map<
+  /** Each job's resource, and the resources it served, by own address. */
+  private readonly jobs = new Map<
     number,
-    Readonly<Record<string, string>>
+    {
+      readonly resource: ResourceRef;
+      readonly served: Map<string, ResourceRef>;
+    }
   >();
 
   constructor(
     private readonly port: WorkerFetchPort,
-    private readonly provider: () => FetchProvider = () =>
-      FetchProvider.default,
+    /** The provider of a request with no job resource; default `FetchProvider.default`. */
+    private readonly provider: () => FetchProvider | undefined = () =>
+      undefined,
     /** A request's timers when no origin health is given. */
     private readonly policy: (url: string) => NetPolicy = () =>
       DEFAULT_NET_POLICY,
@@ -250,31 +264,61 @@ export class WorkerFetchServer {
   ) {}
 
   /**
-   * Keeps `headers` for scope `scope` (a job id): requests the worker makes
-   * while it runs carry them.
+   * Keeps `resource` for scope `scope` (a job id): requests the worker
+   * makes while it runs are sent under it.
    */
-  open(scope: number, headers: Readonly<Record<string, string>> | undefined) {
-    if (headers) {
-      this.headers.set(scope, headers);
+  open(scope: number, resource: ResourceRef | undefined) {
+    if (resource) {
+      this.jobs.set(scope, {
+        resource,
+        served: new Map([[resource.address, resource]]),
+      });
     }
   }
 
-  /** Stops a scope's requests and forgets its headers. */
+  /** Stops a scope's requests and forgets its resource. */
   close(scope: number): void {
     for (const id of this.byScope.get(scope) ?? []) {
       this.inFlight.get(id)?.abort();
     }
     this.byScope.delete(scope);
-    this.headers.delete(scope);
+    this.jobs.delete(scope);
   }
 
-  /** Stops every request (its worker was ended) and forgets every scope's headers. */
+  /** Stops every request (its worker was ended) and forgets every scope's resource. */
   closeAll(): void {
     for (const controller of this.inFlight.values()) {
       controller.abort();
     }
     this.byScope.clear();
-    this.headers.clear();
+    this.jobs.clear();
+  }
+
+  /**
+   * The resource a worker's request names: the job's own, or one under the
+   * parent it names if the page served that address in this job, else
+   * under the job's resource. A request with no job resource is scope-less.
+   */
+  private resourceOf(request: WorkerFetchRequest): {
+    resource: ResourceRef;
+    served?: Map<string, ResourceRef>;
+  } {
+    const job =
+      request.scope !== undefined ? this.jobs.get(request.scope) : undefined;
+    if (!job) {
+      return { resource: scopeless(request.url, undefined, this.provider()) };
+    }
+    if (request.url === job.resource.address && request.parent === undefined) {
+      return { resource: job.resource, served: job.served };
+    }
+    const parent =
+      (request.parent !== undefined
+        ? job.served.get(request.parent)
+        : undefined) ?? job.resource;
+    return {
+      resource: { scope: parent.scope, address: request.url, parent },
+      served: job.served,
+    };
   }
 
   /** Serves a bridge message from the worker. */
@@ -302,13 +346,11 @@ export class WorkerFetchServer {
     const startedAt = performance.now();
     let stallMs: number | undefined;
     try {
-      const init: ProviderRequestInit = {
+      const { resource, served } = this.resourceOf(request);
+      const init: ResourceInit = {
         kind: request.kind,
         signal: controller.signal,
         ...(request.accept ? { accept: request.accept } : {}),
-        ...(scope !== undefined && this.headers.has(scope)
-          ? { headers: this.headers.get(scope) }
-          : {}),
       };
       const health = origin === undefined ? undefined : this.health();
       const policy =
@@ -316,14 +358,17 @@ export class WorkerFetchServer {
           ? health.policy(origin)
           : this.policy(request.url);
       stallMs = policy.stallMs;
-      const response = await fetchTimed(request.url, init, {
-        provider: this.provider(),
+      const response = await fetchResource(resource, init, {
         policy,
         ...(health && origin !== undefined
           ? { originActiveAt: () => health.activeAt(origin) }
           : {}),
       });
       const body = response.bytes;
+      if (response.ok) {
+        // Served in this job: a later request may name it as its parent.
+        served?.set(resource.address, resource);
+      }
       if (health && origin !== undefined) {
         if (response.ok && body) {
           // The rate is of bytes as sent: the stated length, never the
@@ -371,8 +416,8 @@ export class WorkerFetchServer {
       this.port.postMessage(
         {
           fetchReply: request.fetch,
-          // `fetchTimed`'s message, which names no URL; anything else is
-          // named by its kind only.
+          // The request path's message, which shows a URL only through
+          // `displayUrl`; anything else is named by its kind only.
           error: abort
             ? "aborted"
             : error instanceof FetchError

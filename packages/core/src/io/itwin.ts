@@ -6,7 +6,7 @@
  * the export's own origin (and to no other server: CS-966).
  */
 
-import { engineFetch } from "./fetchProvider.ts";
+import { engineFetch } from "./requestPath.ts";
 import type {
   AssetRef,
   AssetResolver,

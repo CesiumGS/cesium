@@ -8,6 +8,7 @@
  * none of it.
  */
 import { Credential, FetchProvider, type Attribution } from "@cesium/core";
+import { engineFetch } from "@cesium/core/internal";
 
 export interface IonAsset {
   /** Root resource of the asset, e.g. a tileset.json URL. */
@@ -191,12 +192,15 @@ export async function ionEndpoint(
     );
   }
   const server = options.server ?? ionDefaults.server;
-  const response = await (options.fetch ?? FetchProvider.default).fetch(
+  // A scope-less endpoint request (CS-1626) through the engine's provider
+  // when a resolver was given one (CS-269).
+  const response = await engineFetch(
     new URL(`v1/assets/${assetId}/endpoint`, server),
     {
       kind: "endpoint",
       headers: { Authorization: `Bearer ${accessToken}` },
     },
+    options.fetch,
   );
   if (!response.ok) {
     throw new Error(

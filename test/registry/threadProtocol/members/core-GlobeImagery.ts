@@ -16,7 +16,7 @@ export default {
         fadeStart
       `,
       "cannot-cross": `
-        texture
+        texture tileRequests
       `,
     },
   },

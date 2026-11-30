@@ -19,7 +19,13 @@ import {
   isCredential,
   type FetchTransport,
 } from "../io/fetchProvider.ts";
-import { resolveUri } from "../io/resolveUri.ts";
+import {
+  childResource,
+  composeUrl,
+  fetchResource,
+  RequestScope,
+  rootResource,
+} from "../io/requestPath.ts";
 import { resolvedIn } from "./resolvers.ts";
 import type {
   AssetRef,
@@ -192,10 +198,7 @@ export async function checkResolver(
     return [...secrets].find((secret) => secret && text.includes(secret));
   };
   const remember = (asset: ResolvedAsset) => {
-    for (const value of [
-      ...Object.values(asset.credentials?.headers ?? {}),
-      ...Object.values(asset.credentials?.query ?? {}),
-    ]) {
+    for (const value of Object.values(asset.credentials?.headers ?? {})) {
       secrets.add(value.replace(/^Bearer /, ""));
     }
   };
@@ -279,9 +282,9 @@ export async function checkResolver(
     // elsewhere, none.
     for (const asset of resolved) {
       const base = asset.url.href;
-      const child = new URL(resolveUri("child/tile.glb", base));
-      const sibling = new URL(resolveUri("../sibling/tileset.json", base));
-      const away = new URL(resolveUri("https://other.invalid/x.glb", base));
+      const child = new URL(sentAs("child/tile.glb", base));
+      const sibling = new URL(sentAs("../sibling/tileset.json", base));
+      const away = new URL(sentAs("https://other.invalid/x.glb", base));
       if (
         child.origin !== asset.url.origin ||
         sibling.origin !== asset.url.origin
@@ -319,17 +322,19 @@ export async function checkResolver(
       });
       contentMode = "unauthorized";
       contentRequests.length = 0;
+      // Sent as the engine sends content (CS-1626): under a request scope
+      // with the asset's root and credential, through the kit's provider.
+      const scope = new RequestScope({
+        root: renewable.url.href,
+        headers: credential.headers,
+        provider,
+      });
       const answers = await Promise.all(
         [0, 1, 2].map(() =>
-          provider
-            .fetch(renewable.url.href, {
-              kind: "tileset",
-              headers: credential.headers,
-            })
-            .then(
-              (r) => r.status,
-              () => 0,
-            ),
+          fetchResource(rootResource(scope), { kind: "tileset" }).then(
+            (r) => r.status,
+            () => 0,
+          ),
         ),
       );
       if (credential.generation - start !== 1) {
@@ -344,15 +349,13 @@ export async function checkResolver(
       // A second 401 stands: no loop.
       contentMode = "always-unauthorized";
       contentRequests.length = 0;
-      const second = await provider
-        .fetch(renewable.url.href, {
-          kind: "tileset",
-          headers: credential.headers,
-        })
-        .then(
-          (r) => r.status,
-          () => 0,
-        );
+      const second = await fetchResource(rootResource(scope), {
+        kind: "tileset",
+      }).then(
+        (r) => r.status,
+        () => 0,
+      );
+      scope.release();
       if (second !== 401 || contentRequests.length > 2) {
         fail("renewal", "a second 401 didn't stand");
       }
@@ -480,4 +483,14 @@ function isAbort(error: unknown): boolean {
     error !== null &&
     (error as { name?: unknown }).name === "AbortError"
   );
+}
+
+/** `uri` named by the root `base`, as the request path sends it (CS-1626). */
+function sentAs(uri: string, base: string): string {
+  const scope = new RequestScope({ root: base });
+  try {
+    return composeUrl(childResource(rootResource(scope), uri));
+  } finally {
+    scope.release();
+  }
 }

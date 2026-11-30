@@ -5,12 +5,18 @@
  * nothing of ion.
  */
 import {
-  Credential,
-  FetchProvider,
   TilingScheme,
   type Attribution,
   type ImageryProvider,
 } from "@cesium/core";
+import {
+  childResource,
+  engineFetch,
+  fetchResource,
+  RequestScope,
+  rootResource,
+  type ResourceRef,
+} from "@cesium/core/internal";
 import {
   ionAttributions,
   ionCredential,
@@ -30,15 +36,63 @@ export class IonTmsImagery implements ImageryProvider {
   readonly tilingScheme = TilingScheme.webMercator;
   readonly minimumLevel = 0;
 
+  /** The asset's credential's headers, bound to its root (`fromIon`). */
+  readonly headers: Record<string, string>;
+
+  /** The tile map's root, in ion's request scope (CS-1626). */
+  private root: ResourceRef;
+  /** The layers using it now: its scope is released with the last. */
+  private users = 0;
+
   private constructor(
     readonly name: string,
-    private readonly base: string,
+    root: ResourceRef,
     private readonly extension: string,
     readonly maximumLevel: number,
     readonly tileSize: number,
-    readonly headers: Record<string, string>,
     readonly attributions: Attribution[],
-  ) {}
+  ) {
+    this.root = root;
+    this.headers = root.scope.headers as Record<string, string>;
+  }
+
+  /**
+   * @internal Its tiles' request scope: ion's, with no hook before CS-1618.
+   * A scope released with its last layer is made again for the next one, so
+   * a provider may be given to another globe.
+   */
+  get requestScope(): RequestScope {
+    return this.live().scope;
+  }
+
+  /** @internal A tile's resource: under the tile map's root, inheriting its keys on its origin. */
+  tileResource(x: number, y: number, level: number): ResourceRef {
+    return childResource(this.live(), this.tilePath(x, y, level));
+  }
+
+  /** @internal A layer starts using it. */
+  retain(): void {
+    this.users++;
+  }
+
+  /** @internal A layer stops using it: the last one's release stops its pending requests. */
+  release(): void {
+    if (this.users > 0 && --this.users === 0) {
+      this.root.scope.release();
+    }
+  }
+
+  /** The root in a scope that isn't released: made again from the root as given. */
+  private live(): ResourceRef {
+    if (this.root.scope.signal.aborted) {
+      const scope = new RequestScope({
+        root: this.root.scope.root!,
+        headers: this.headers,
+      });
+      this.root = rootResource(scope);
+    }
+    return this.root;
+  }
 
   /**
    * The imagery behind an ion asset, resolved with the ion access token
@@ -54,17 +108,26 @@ export class IonTmsImagery implements ImageryProvider {
         `ion asset ${assetId}: ${endpoint.externalType ?? endpoint.type} imagery is not ion's own tiles`,
       );
     }
-    // Renewed on a 401 (fetchProvider.ts), so tiles keep loading past the
-    // asset token's hour.
-    const headers = ionCredential(assetId, options, endpoint).headers;
-    const map = await FetchProvider.default.fetch(
-      new URL("tilemapresource.xml", endpoint.url),
-      { kind: "imagery", headers },
+    // ion's scope (CS-1626): the asset's root, keys as given, and its
+    // credential, renewed on a 401 (fetchProvider.ts), so tiles keep
+    // loading past the asset token's hour. Its tiles are the root's
+    // children, so they inherit its keys on its origin.
+    const scope = new RequestScope({
+      root: endpoint.url,
+      headers: ionCredential(assetId, options, endpoint).headers,
+    });
+    const root = rootResource(scope);
+    const map = await fetchResource(
+      childResource(root, "tilemapresource.xml"),
+      { kind: "imagery" },
     );
-    if (!map.ok) {
+    if (!map.ok || !map.bytes) {
       throw new Error(`ion asset ${assetId}: no tile map (${map.status})`);
     }
-    const xml = new DOMParser().parseFromString(await map.text(), "text/xml");
+    const xml = new DOMParser().parseFromString(
+      new TextDecoder().decode(map.bytes),
+      "text/xml",
+    );
     const srs = xml.querySelector("SRS")?.textContent ?? "";
     if (!/3857|900913/.test(srs)) {
       throw new Error(`ion asset ${assetId}: ${srs} tiles are not supported`);
@@ -75,19 +138,23 @@ export class IonTmsImagery implements ImageryProvider {
     );
     return new IonTmsImagery(
       `ion ${assetId}`,
-      endpoint.url,
+      root,
       format?.getAttribute("extension") ?? "png",
       Math.max(...levels, 0),
       Number(format?.getAttribute("width") ?? 256),
-      headers,
       ionAttributions(endpoint),
     );
   }
 
+  /** A tile's own address: the root's child, without the root's keys. */
   tileUrl(x: number, y: number, level: number): string {
+    return new URL(this.tilePath(x, y, level), this.root.address).href;
+  }
+
+  private tilePath(x: number, y: number, level: number): string {
     // Rows counted from the south.
     const row = 2 ** level - 1 - y;
-    return new URL(`${level}/${x}/${row}.${this.extension}`, this.base).href;
+    return `${level}/${x}/${row}.${this.extension}`;
   }
 }
 
@@ -131,12 +198,12 @@ export class BingImagery implements ImageryProvider {
     const metadata = new URL(`REST/v1/Imagery/Metadata/${mapStyle}`, url);
     metadata.searchParams.set("incl", "ImageryProviders");
     metadata.searchParams.set("uriScheme", "https");
-    // The key goes as a credential's query parameter, added as the request
-    // is sent: never in a URL the engine keeps or shows.
-    const response = await FetchProvider.default.fetch(metadata, {
-      kind: "endpoint",
-      headers: new Credential({ query: { key } }).headers,
-    });
+    // The key is in the metadata URL as its endpoint gave it (CS-1626): a
+    // scope-less endpoint request, shown only elided (`displayUrl`) and
+    // stripped at a bare proxy. Its tile template has no parent, so its
+    // tiles inherit nothing and carry no key.
+    metadata.searchParams.set("key", key);
+    const response = await engineFetch(metadata, { kind: "endpoint" });
     if (!response.ok) {
       throw new Error(`Bing metadata: request failed (${response.status})`);
     }

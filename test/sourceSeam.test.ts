@@ -4209,8 +4209,12 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
       };
       const credential = () =>
         new Credential({
-          query: { token: c("credentialQuery") },
-          headers: { Authorization: `Bearer ${c("credentialHeader")}` },
+          // `Credential.query` is gone (CS-1626): a second header carries
+          // the query's canary.
+          headers: {
+            Authorization: `Bearer ${c("credentialHeader")}`,
+            "X-Token": c("credentialQuery"),
+          },
         });
       const declared = `datasets:${c("declaredName")}`;
       /**
@@ -4506,8 +4510,10 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
               credits: [],
               options: locator.options,
               credentials: new Credential({
-                query: { token: locator.query },
-                headers: { Authorization: `Bearer ${locator.header}` },
+                headers: {
+                  Authorization: `Bearer ${locator.header}`,
+                  "X-Token": locator.query,
+                },
               }),
               ...("id" in ref && ref.id === "declared"
                 ? { name: "datasets:roads" }
@@ -4639,7 +4645,7 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
     // Part 1: undeclared opens. Review 7's probe1 pairs, each a pair a kind
     // can tell apart that the old derived name merged, then repeats of one
     // asset: every open gets its own name.
-    const KEY = { query: { key: "s1" } };
+    const KEY = { headers: { "X-Key": "s1" } };
     const PROBE_PAIRS: [
       string,
       Record<string, unknown>,

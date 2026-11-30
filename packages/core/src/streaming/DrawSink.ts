@@ -2,6 +2,7 @@
 // adding, updating and removing draws, with no GPU types. `World` and `Engine`
 // satisfy these as they are; content names these instead of them.
 import type { GltfAsset } from "../io/gltfTypes.ts";
+import type { ResourceRef } from "../io/requestPath.ts";
 import type { MeshData } from "../scene/meshes.ts";
 import type { EngineScene } from "../scene/engineScene.ts";
 import type {
@@ -119,8 +120,6 @@ export interface DrawSink {
  * at the priority its tile was requested at, canceled with its tile's load.
  */
 export interface ContentDecode<A> {
-  /** Go with every request to the content's origin (`Engine.loadGltf`). */
-  headers?: Record<string, string>;
   /**
    * The tile's load. It is aborted when the tile is deselected, a caster
    * yields its slot or the tileset is destroyed, and that cancels the job
@@ -159,7 +158,7 @@ export interface TilesetHost {
     options?: { headers?: Record<string, string>; signal?: AbortSignal },
   ): Promise<GltfAsset>;
   /** Decodes a tile's content (glTF, GLB or a 3D Tiles format) as a job. */
-  decodeContent<A>(url: string, options: ContentDecode<A>): Promise<A>;
+  decodeContent<A>(content: ResourceRef, options: ContentDecode<A>): Promise<A>;
   uploadModel(
     world: DrawSink,
     asset: GltfAsset,

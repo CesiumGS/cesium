@@ -93,6 +93,10 @@ const INTERNAL_NAMES: Readonly<Record<string, readonly string[]>> = {
     ...["checkedDataProvider", "dataErrorReason", "dataProviderOf"],
     ...["dataSourceKey", "errorNameOf", "errorStatusOf"],
     ...["ownedBytes"],
+    // The request path's names for the Viewer's bridge and crs (CS-1626),
+    // and for ion's module (CS-269): its imagery's scope and tile map.
+    ...["RequestScope", "displayUrl", "engineFetch"],
+    ...["ResourceRef", "childResource", "fetchResource", "rootResource"],
     ...["eastNorthUpToFixedFrame", "identity", "invertAffine"],
     ...["defineReservedResolver"],
     ...["isOnPolarAxis", "loadMoonMapFromUrl", "mat4", "multiply"],

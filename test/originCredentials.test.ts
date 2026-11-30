@@ -15,6 +15,12 @@ import {
   type FetchTransport,
 } from "../packages/core/src/io/fetchProvider.ts";
 import { parseGltf } from "../packages/core/src/io/gltfParse.ts";
+import {
+  fetchResource,
+  RequestScope,
+  rootResource,
+  type ResourceRef,
+} from "../packages/core/src/io/requestPath.ts";
 import type { GltfAsset } from "../packages/core/src/io/gltfTypes.ts";
 import {
   settleWorkerFetch,
@@ -93,11 +99,10 @@ describe("the provider: a source's headers go only to its origin", () => {
     expect(secretsIn(sent[1]!)).toEqual([]);
   });
 
-  it("a credential with no origins goes to its source's origin only, with its query", async () => {
+  it("a credential with no origins goes to its source's origin only", async () => {
     const sent = serve();
     const credential = new Credential({
       headers: { Authorization: `Bearer ${TOKEN}` },
-      query: { key: KEY },
     });
     const headers = bindToSource(credential.headers, source);
     await FetchProvider.default.fetch("https://tiles.test/t/a.glb", {
@@ -105,7 +110,6 @@ describe("the provider: a source's headers go only to its origin", () => {
     });
     await FetchProvider.default.fetch("https://other.test/a.glb", { headers });
     expect(sent[0]!.headers.Authorization).toBe(`Bearer ${TOKEN}`);
-    expect(new URL(sent[0]!.url).searchParams.get("key")).toBe(KEY);
     expect(secretsIn(sent[1]!)).toEqual([]);
   });
 
@@ -269,7 +273,6 @@ describe("the provider: a source's headers go only to its origin", () => {
         void new Credential(
           {
             headers: { Authorization: `Bearer ${TOKEN}` },
-            query: { key: KEY },
           },
           { origins: [origin] },
         );
@@ -339,7 +342,6 @@ describe("the provider: a source's headers go only to its origin", () => {
     const sent = mirror("https://tiles.test", "https://mirror.test");
     const credential = new Credential({
       headers: { Authorization: `Bearer ${TOKEN}` },
-      query: { key: KEY },
     });
     await FetchProvider.default.fetch("https://tiles.test/t/a.glb", {
       headers: bindToSource({ "X-Api-Key": KEY }, source),
@@ -349,7 +351,7 @@ describe("the provider: a source's headers go only to its origin", () => {
     });
     expect(sent[0]!.url).toBe("https://mirror.test/t/a.glb");
     expect(sent[0]!.headers).toEqual({ "X-Api-Key": KEY });
-    expect(sent[1]!.url).toBe(`https://mirror.test/t/b.glb?key=${KEY}`);
+    expect(sent[1]!.url).toBe("https://mirror.test/t/b.glb");
     expect(sent[1]!.headers).toEqual({ Authorization: `Bearer ${TOKEN}` });
   });
 
@@ -398,7 +400,7 @@ describe("the provider: a source's headers go only to its origin", () => {
 
   it("a credential with declared origins is checked again after a hook's move", async () => {
     const credential = new Credential(
-      { headers: { Authorization: `Bearer ${TOKEN}` }, query: { key: KEY } },
+      { headers: { Authorization: `Bearer ${TOKEN}` } },
       { origins: ["https://tiles.test", "https://cdn2.test"] },
     );
     const headers = bindToSource(credential.headers, source);
@@ -413,7 +415,7 @@ describe("the provider: a source's headers go only to its origin", () => {
     await FetchProvider.default.fetch("https://tiles.test/t/a.glb", {
       headers,
     });
-    expect(sent[0]!.url).toBe(`https://cdn2.test/t/a.glb?key=${KEY}`);
+    expect(sent[0]!.url).toBe("https://cdn2.test/t/a.glb");
     expect(sent[0]!.headers).toEqual({ Authorization: `Bearer ${TOKEN}` });
   });
 
@@ -528,9 +530,10 @@ describe("a tileset's content that names another origin (CS-966)", () => {
     const request = vi
       .spyOn(engine.scene.workers, "request")
       .mockImplementation(async (_type, payload) => {
-        await FetchProvider.default.fetch(payload.url as string, {
+        // As the page serves a worker's request for the job's own address:
+        // under the job's resource (CS-1626).
+        await fetchResource(payload.resource as ResourceRef, {
           kind: "content",
-          headers: payload.headers as Record<string, string> | undefined,
         });
         return triangle() as never;
       });
@@ -562,12 +565,11 @@ describe("a tileset's content that names another origin (CS-966)", () => {
   const unscoped = (): TilesetOptions => ({
     headers: new Credential({
       headers: { Authorization: `Bearer ${TOKEN}` },
-      query: { key: KEY },
     }).headers,
   });
   const scoped = (origins: string[]) => (): TilesetOptions => ({
     headers: new Credential(
-      { headers: { Authorization: `Bearer ${TOKEN}` }, query: { key: KEY } },
+      { headers: { Authorization: `Bearer ${TOKEN}` } },
       { origins },
     ).headers,
   });
@@ -624,7 +626,6 @@ describe("a tileset's content that names another origin (CS-966)", () => {
       unscoped(),
     );
     expect(new URL(content.url).searchParams.get("sig")).toBe(SIGNATURE);
-    expect(new URL(content.url).searchParams.get("key")).toBe(KEY);
     expect(content.headers.Authorization).toBe(`Bearer ${TOKEN}`);
   });
 
@@ -636,7 +637,6 @@ describe("a tileset's content that names another origin (CS-966)", () => {
     const url = new URL(content.url);
     expect(url.origin).toBe("https://cdn.test");
     expect(content.headers.Authorization).toBe(`Bearer ${TOKEN}`);
-    expect(url.searchParams.get("key")).toBe(KEY);
     expect(url.searchParams.has("sig")).toBe(false);
   });
 });
@@ -696,8 +696,14 @@ describe("a glTF buffer that names another origin, fetched for a worker (CS-966)
     vi.stubGlobal("postMessage", (message: unknown) =>
       server.serve(message as never),
     );
-    // What loadGltf does: the tileset's headers, bound to the tileset.
-    server.open(11, bindToSource(headers, TILESET));
+    // What a tile's job does (CS-1626): the content's resource, under its
+    // tileset's, in the tileset's scope with its headers.
+    const scope = new RequestScope({ root: TILESET, headers });
+    server.open(11, {
+      scope,
+      address: `${ROOT}a.gltf?sig=${SIGNATURE}`,
+      parent: rootResource(scope),
+    });
     await parseGltf(`${ROOT}a.gltf?sig=${SIGNATURE}`, "rgba8", (url, signal) =>
       workerFetch(url, {
         kind: "content",
@@ -716,7 +722,6 @@ describe("a glTF buffer that names another origin, fetched for a worker (CS-966)
       () =>
         new Credential({
           headers: { Authorization: `Bearer ${TOKEN}` },
-          query: { key: KEY },
         }).headers,
     ],
     [
@@ -725,7 +730,6 @@ describe("a glTF buffer that names another origin, fetched for a worker (CS-966)
         new Credential(
           {
             headers: { Authorization: `Bearer ${TOKEN}` },
-            query: { key: KEY },
           },
           { origins: ["https://tiles.test"] },
         ).headers,

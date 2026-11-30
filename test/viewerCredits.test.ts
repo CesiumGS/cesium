@@ -172,3 +172,73 @@ describe("a Viewer credits the content in its world", () => {
     expect(known()).toBeUndefined();
   });
 });
+
+describe("viewer.addTileset's headers (CS-1626)", () => {
+  it("an ion asset with headers is refused by the Viewer, before ion is asked, naming no internal option", async () => {
+    const fetch = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", fetch);
+    const error = (await viewer
+      .addTileset({ ion: 96188 }, { headers: { "X-Test": "1" } })
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      )) as Error;
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toMatch(
+      /^Viewer\.addTileset: ion asset 96188 brings its own credentials/,
+    );
+    expect(error.message).not.toMatch(/requestScope/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("a URL's tileset still takes headers", async () => {
+    const tileset = await viewer.addTileset(URL_, {
+      headers: { "X-Test": "1" },
+    });
+    viewer.remove(tileset);
+  });
+
+  it("a URL reference's headers go only to its own origin: a resolver that answers with another origin is refused", async () => {
+    const own = await viewer.addTileset(
+      { url: URL_ },
+      { headers: { "X-Test": "1" } },
+    );
+    viewer.remove(own);
+    const { defineResolver } =
+      await import("../packages/core/src/source/resolvers.ts");
+    const { Viewer } = await import("../packages/ui/src/Viewer.ts");
+    const moving = defineResolver({
+      id: "moving",
+      accepts: (ref) => "url" in ref,
+      resolve: async () => ({
+        url: new URL("https://elsewhere.test/tileset.json"),
+        credits: [],
+      }),
+    });
+    const other = await Viewer.create(element() as HTMLElement, {
+      engine,
+      globe: false,
+      imagery: false,
+      credits: false,
+      timeControls: false,
+      warningNotice: false,
+      stars: false,
+      moon: false,
+      cityLights: false,
+      content: { id: "moving", resolvers: [moving] },
+    });
+    try {
+      await expect(
+        other.addTileset({ url: URL_ }, { headers: { "X-Test": "1" } }),
+      ).rejects.toThrow(
+        /^Viewer\.addTileset: the reference resolved to another origin or brings its own credentials; headers can't be given with it$/,
+      );
+      // Without headers it loads where the resolver says.
+      const moved = await other.addTileset({ url: URL_ });
+      expect(moved.url).toBe("https://elsewhere.test/tileset.json");
+      other.remove(moved);
+    } finally {
+      other.destroy();
+    }
+  });
+});

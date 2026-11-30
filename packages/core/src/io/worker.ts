@@ -6,7 +6,7 @@ import {
   settleWorkerData,
   workerDataProvider,
 } from "./workerData.ts";
-import { DECODER_DATA } from "./decoderWasm.ts";
+import { DECODER_DATA, useBundledFetch } from "./decoderWasm.ts";
 import { useDecoderSource } from "./decoders.ts";
 import { failedReply, requireOk } from "./fetchFailure.ts";
 import { BUILT_IN_JOB_TYPES, WorkerDecoders } from "./workerDecoders.ts";
@@ -59,6 +59,10 @@ import {
  * `{ id, type: "cancel" }` aborts request `id` (its fetches stop).
  */
 const controllers = new Map<number, AbortController>();
+
+// The engine's own decoder files through the page (CS-1626): the worker
+// never fetches, so the page's rules and hooks see this request too.
+useBundledFetch((url) => workerFetch(url, { kind: "engine" }));
 
 /**
  * Decoders source kinds registered (`WorkerPool.loadDecoder`): their jobs'
@@ -432,11 +436,12 @@ self.onmessage = async (
     const { asset, transfer } = await parseGltf(
       event.data.url,
       event.data.textureTarget,
-      (url, signal) =>
+      (url, signal, parent) =>
         workerFetch(url, {
           kind: "content",
           scope: id,
           signal: signal ?? controller.signal,
+          ...(parent !== undefined ? { parent } : {}),
         }),
       controller.signal,
     );

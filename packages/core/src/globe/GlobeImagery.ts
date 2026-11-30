@@ -34,7 +34,11 @@ import {
   type SourceMapping,
 } from "../scene/contentResources.ts";
 import type { DrawHandle } from "../scene/world/types.ts";
-import type { ImageryProvider, ImageryTile } from "./ImageryProvider.ts";
+import {
+  ImageryRequests,
+  type ImageryProvider,
+  type ImageryTile,
+} from "./ImageryProvider.ts";
 import { SlicePool, type SliceUser } from "./SlicePool.ts";
 import { bytesOf, isImageBitmap, untilAborted } from "./providerFetch.ts";
 import { TRANSITION_SECONDS } from "../streaming/transitions.ts";
@@ -248,6 +252,9 @@ export class GlobeImagery implements SliceUser {
       ),
     ).origin;
     requests.register(this.origin);
+    // Last, so a layer that fails to construct keeps no use of its
+    // provider's scope (CS-1626).
+    this.tileRequests = new ImageryRequests(provider);
   }
 
   /** The world's slice array (replaced when the pool grows). */
@@ -413,8 +420,12 @@ export class GlobeImagery implements SliceUser {
     }
   }
 
-  /** Releases the GPU resources and the origin. */
+  /** @internal Its tiles' resources, on the request path (CS-1626). */
+  readonly tileRequests: ImageryRequests;
+
+  /** Releases the GPU resources, the origin and its request scope's use. */
   destroy(): void {
+    this.tileRequests.release();
     this.requests.unregister(this.origin);
     for (const source of this.sources.values()) {
       source.texture?.destroy();
@@ -581,17 +592,18 @@ export class GlobeImagery implements SliceUser {
     this.sources.set(key, source);
     this.loading++;
     this.stats.requests++;
-    const headers = this.provider.headers;
-    const loaded = this.provider.fetchTile
-      ? this.fetchOwn(x, y, level, controller.signal)
-      : this.workers.request<DecodedTile>(
+    // The job's resource stays on the page (WorkerPool): the worker gets
+    // the tile's own address and nothing more.
+    const resource = this.provider.fetchTile
+      ? undefined
+      : this.tileRequests.tile(x, y, level);
+    const loaded = resource
+      ? this.workers.request<DecodedTile>(
           "image",
-          {
-            url: this.provider.tileUrl(x, y, level),
-            ...(headers ? { headers } : {}),
-          },
+          { url: resource.address, resource },
           controller.signal,
-        );
+        )
+      : this.fetchOwn(x, y, level, controller.signal);
     void loaded
       .then(({ bitmap, bytes, empty }) => {
         this.requests.release(this.origin, { bytes });
@@ -640,7 +652,7 @@ export class GlobeImagery implements SliceUser {
   ): Promise<DecodedTile> {
     const provider = this.provider;
     const tile: unknown = await untilAborted<ImageryTile | undefined>(
-      () => provider.fetchTile!(x, y, level, signal),
+      () => provider.fetchTile!(x, y, level, signal, this.tileRequests.fetch),
       signal,
       "imagery tile",
       (late) => {

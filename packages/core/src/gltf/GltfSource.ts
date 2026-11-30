@@ -25,6 +25,7 @@ import { eastNorthUpToFixedFrame } from "../math/transforms.ts";
 import * as m4 from "../math/mat4.ts";
 import * as v3 from "../math/vec3.ts";
 import type { Job } from "../io/Jobs.ts";
+import { ownAddress } from "../io/requestPath.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import { READ_ONLY } from "../source/editing.ts";
 import type {
@@ -119,7 +120,10 @@ export class GltfSource implements ContentSource {
     this.job = this.host.jobs.submit<GltfAsset, void>({
       type: GLTF_JOB,
       payload: {
-        url: this.asset.url.href,
+        // The asset's own address (CS-1626): the root's keys stay in the
+        // content's scope on the page, and the job's requests are sent
+        // under it.
+        url: ownAddress(this.asset.url.href),
         textureTarget: this.host.textureTarget,
       },
       apply: (asset) => this.place(asset),

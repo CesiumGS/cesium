@@ -23,6 +23,19 @@ export type {
   RouteStep,
 } from "./camera/route.ts";
 export { sha256Hex } from "./io/sha256.ts";
+export { displayUrl } from "./io/displayUrl.ts";
+// The request path (CS-1626): the Viewer's bridge makes its content's
+// scope, and its two scope-less requests; crs shows a URL. ion's module
+// (CS-269) makes its imagery's scope, sends its tile map under it, and
+// sends its endpoint requests scope-less.
+export {
+  RequestScope,
+  childResource,
+  engineFetch,
+  fetchResource,
+  rootResource,
+} from "./io/requestPath.ts";
+export type { ResourceRef } from "./io/requestPath.ts";
 /** The Moon map's loader by URL, for ion's module (`loadIonMoonMap`, CS-269). */
 export { loadMoonMapFromUrl } from "./io/moonMapLoad.ts";
 /** `defineResolver` for the reserved IDs, for ion's module (`ionResolver`, CS-269). */

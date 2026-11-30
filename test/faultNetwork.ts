@@ -20,7 +20,7 @@
  * comes from the seed, so a seed repeats a run exactly.
  */
 import { vi } from "vitest";
-import { fetchResponse } from "../packages/core/src/io/fetchBytes.ts";
+import { fetchResponse } from "../packages/core/src/io/requestPath.ts";
 import {
   FetchProvider,
   type FetchTransport,
