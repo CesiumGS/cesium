@@ -3,8 +3,10 @@
 import { Check, defined } from "@cesium/core";
 import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
 
+/** @import BlendOption from "./BlendOption.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
+/** @import CircleSymbolizer from "./CircleSymbolizer.js"; */
 /** @import FeatureLayer from "./FeatureLayer.js"; */
 /** @import SymbologyLayer from "./SymbologyLayer.js"; */
 /** @import VectorPrimitive from "./VectorPrimitive.js"; */
@@ -107,10 +109,12 @@ class VectorStyle {
 
   /**
    * Creates the vector primitives that draw a collection with this style. The
-   * returned group holds one nested group per {@link SymbologyLayer}, in
-   * drawing order, each named after its layer. A nested group holds one vector
-   * primitive per symbolizer that applies to the collection, in symbolizer
-   * order. The group is not added to the scene.
+   * returned group holds one nested group per drawing level, in drawing order.
+   * The {@link SymbologyLayer} instances of different rules that share a name,
+   * zIndex, and blending mode form one level, named after them. A level holds
+   * one vector primitive per symbolizer type and position, shared by its
+   * rules, so the number of primitives does not grow with the number of
+   * rules. The group is not added to the scene.
    *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection The primitives to draw.
    * @returns {VectorPrimitiveGroup} The created vector primitives.
@@ -132,19 +136,40 @@ class VectorStyle {
     // Array.prototype.sort is stable, so equal zIndex keeps declaration order.
     entries.sort((a, b) => a.symbologyLayer.zIndex - b.symbologyLayer.zIndex);
 
-    const filters = rules.map((rule, i) => createRuleFilter(rules, i));
-    const layerGroups = entries.map(
-      ({ symbologyLayer, ruleIndex }) =>
+    // A level holds at most one layer per rule, so a rule's layers keep their order.
+    /** @type {Array<{template: SymbologyLayer, layersByRule: Map<number, SymbologyLayer>}>} */
+    const levels = [];
+    for (const { symbologyLayer, ruleIndex } of entries) {
+      let level = levels.find(
+        ({ template, layersByRule }) =>
+          !layersByRule.has(ruleIndex) &&
+          template.zIndex === symbologyLayer.zIndex &&
+          template.name === symbologyLayer.name &&
+          template.blendOption === symbologyLayer.blendOption,
+      );
+      if (!defined(level)) {
+        level = { template: symbologyLayer, layersByRule: new Map() };
+        levels.push(level);
+      }
+      level.layersByRule.set(ruleIndex, symbologyLayer);
+    }
+
+    const matchRule = (/** @type {*} */ feature) =>
+      rules.findIndex((rule) => rule._matches(feature));
+    const levelGroups = levels.map(
+      ({ template, layersByRule }) =>
         new VectorPrimitiveGroup({
-          name: symbologyLayer.name,
-          primitives: createLayerPrimitives(
-            symbologyLayer,
+          name: template.name,
+          primitives: createLevelPrimitives(
             collection,
-            filters[ruleIndex],
+            layersByRule,
+            template.blendOption,
+            matchRule,
+            rules[0]?.condition === true,
           ),
         }),
     );
-    return new VectorPrimitiveGroup({ primitives: layerGroups });
+    return new VectorPrimitiveGroup({ primitives: levelGroups });
   }
 
   /**
@@ -189,50 +214,57 @@ class VectorStyle {
 }
 
 /**
- * @param {SymbologyLayer} symbologyLayer
+ * Creates one vector primitive per symbolizer type and position in a level's layers.
+ *
  * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
- * @param {undefined|function(BufferPrimitive): boolean} filter
+ * @param {Map<number, SymbologyLayer>} layersByRule
+ * @param {BlendOption} blendOption
+ * @param {function(*): number} matchRule
+ * @param {boolean} firstRuleMatchesAll
  * @returns {VectorPrimitive[]}
  * @ignore
  */
-function createLayerPrimitives(symbologyLayer, collection, filter) {
+function createLevelPrimitives(
+  collection,
+  layersByRule,
+  blendOption,
+  matchRule,
+  firstRuleMatchesAll,
+) {
+  /** @type {Array<{symbolizer: CircleSymbolizer, position: number, symbolizersByRule: Map<number, CircleSymbolizer>}>} */
+  const batches = [];
+  for (const [ruleIndex, symbologyLayer] of layersByRule) {
+    const symbolizers = symbologyLayer.symbolizers;
+    for (let k = 0; k < symbolizers.length; k++) {
+      const symbolizer = symbolizers[k];
+      let batch = batches.find(
+        (b) =>
+          b.symbolizer.constructor === symbolizer.constructor &&
+          b.position === k,
+      );
+      if (!defined(batch)) {
+        batch = { symbolizer, position: k, symbolizersByRule: new Map() };
+        batches.push(batch);
+      }
+      batch.symbolizersByRule.set(ruleIndex, symbolizer);
+    }
+  }
+  batches.sort((a, b) => a.position - b.position);
+
   const primitives = [];
-  for (const symbolizer of symbologyLayer.symbolizers) {
+  for (const { symbolizer, symbolizersByRule } of batches) {
     const primitive = symbolizer._createPrimitive(
       collection,
-      filter,
-      symbologyLayer.blendOption,
+      symbolizersByRule,
+      matchRule,
+      firstRuleMatchesAll && symbolizersByRule.has(0),
+      blendOption,
     );
     if (defined(primitive)) {
       primitives.push(primitive);
     }
   }
   return primitives;
-}
-
-/**
- * Returns a filter that selects the primitives whose feature matches the rule
- * at the given index and no earlier rule.
- *
- * @param {VectorStyleRule[]} rules
- * @param {number} ruleIndex
- * @returns {undefined|function(BufferPrimitive): boolean}
- * @ignore
- */
-function createRuleFilter(rules, ruleIndex) {
-  if (ruleIndex === 0 && rules[0].condition === true) {
-    return undefined;
-  }
-
-  return (primitive) => {
-    const feature = primitive.pickObject;
-    for (let i = 0; i < ruleIndex; i++) {
-      if (rules[i]._matches(feature)) {
-        return false;
-      }
-    }
-    return rules[ruleIndex]._matches(feature);
-  };
 }
 
 export default VectorStyle;
