@@ -648,6 +648,13 @@ function moveByteStrideToBufferView(gltf) {
     }
   });
 
+  const bufferViewHasImage = {};
+  ForEach.image(gltf, function (image) {
+    if (defined(image.bufferView)) {
+      bufferViewHasImage[image.bufferView] = true;
+    }
+  });
+
   // Map buffer views to a list of accessors
   const bufferViewMap = {};
   ForEach.accessor(gltf, function (accessor) {
@@ -692,9 +699,9 @@ function moveByteStrideToBufferView(gltf) {
         continue;
       }
 
-      // The first group of accessors keeps the original buffer view
+      // The first group of accessors keeps the original buffer view, unless an image needs its full byte range
       let groupBufferView = bufferView;
-      if (currentIndex > 0) {
+      if (currentIndex > 0 || bufferViewHasImage[bufferViewId]) {
         groupBufferView = clone(bufferView, true);
         const groupBufferViewId = addToArray(bufferViews, groupBufferView);
         for (let j = currentIndex; j <= i; ++j) {
