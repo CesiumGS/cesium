@@ -2,10 +2,9 @@
 id: CS-1640
 title: "Spike: watertight terrain seams with no skirts, bit-identical edge vertices and stitched level changes, measured against gap-sized skirts"
 kind: work
-state: in-progress
+state: planned
 created: 2026-11-29
 project: CS-17
-claimed_by: orch-11-CS-1640
 ---
 
 ## Done when
