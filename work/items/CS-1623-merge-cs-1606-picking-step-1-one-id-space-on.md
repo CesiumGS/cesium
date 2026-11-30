@@ -2,10 +2,14 @@
 id: CS-1623
 title: "Merge CS-1606, picking step 1: one ID space on the CPU and identity for the one hit, with four shader guards"
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 decider: owner
+answer: "A. A. Merge it, guards included: It joins the next merge train; CS-1607 (step 2) starts from it."
+answered_at: 2026-11-30T03:51:17.079Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
