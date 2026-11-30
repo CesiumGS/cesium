@@ -15,11 +15,13 @@ The machine is shared. A measurement taken while tests or builds run measures th
 
 - Run `dyno status --json` before a full test suite, a build or a measurement. `state` is `busy` (a measurement runs), `waiting-for-quiet` (one is queued behind other work) or `quiet`. While it is `busy` or `waiting-for-quiet`, start no heavy work and let what runs finish.
 - `dyno status --exit-code` exits 4 while a measurement runs or waits and 0 when none does, so a gate can read the exit code alone.
+- The affected-tests gate (`node scripts/affectedTests.mjs`, `AGENTS.md`'s "Testing cadence") asks for you: a run of more than 50 related and input tests, the full suite, or a `test:data` run waits while Dyno says `busy` or `waiting-for-quiet`.
 - What lets a queued measurement start is `machine.quiet_enough` (CS-1179). On macOS it reads two CPU figures from thread priorities (`ps -M -A`, no extra privilege): foreground CPU (threads above priority 4) and background CPU (priority 4 and below: indexing, media analysis, other background quality-of-service work). It also reads the GPU's busy share (IOAccelerator's "Device Utilization %", no sudo). Foreground CPU per core must be below `DYNO_QUIET_FOREGROUND` (0.2), background CPU per core below `DYNO_QUIET_BACKGROUND` (0.2) and the GPU below `DYNO_QUIET_GPU` (15 percent). Background CPU has a separate bar that counts only threads at priority 4 and below. The bar is provisional: one noise test, each arm run once and under different foreground and GPU conditions, suggests that about 0.29 to 0.42 per core of background CPU made time to settle longer and noisier on both engines, while about 0.12 per core in one run left results alone. A repeated, interleaved test at several levels would settle it (`bench/suite/DESIGN.md`, "The quiet rule"). Where the CPU can't be split by priority, the load average per core decides (`DYNO_QUIET_LOAD`, 0.3), and `machine.cpu.note` says so. A measurement's record keeps the figures it started beside (`machine_at_start`). It also keeps the bars it waited for, with where each came from (`quiet_bars`, and `quietBars` in the run's result). With any bar above its default, a run's verdict says "measured on a busy machine" with the loosened bars; read such a result as noisier than a quiet one. Under loosened bars, the cold start's own first-frame budget is a recorded warning instead of a stop (exit 0); under the default bars it still stops the run (exit 1).
 - `dyno data status` says which of setup's datasets are out of date and the command that fixes each (`npm run setup`, `npm run sky -- build`). Measuring is refused while any is out of date.
 
 ## Which suite a change needs
 
+- **Tests**: the affected-tests gate (`node scripts/affectedTests.mjs`) before each commit; a merge train runs the full suite, `test:data` for frames, time or crs or a `test/data` change, and the Lab suites its rendering changes call for; the full suite with the data tests runs nightly. The gate prints the Lab suites and image checks below that the change's rendering files call for, and runs none of them: they need the `gpu` lock.
 - **Rendering** (shaders, passes, materials, lighting, tiles): the Lab's parity suites, `dyno lab parity` and the ones for what you touched (`models`, `globe`, `imagery`, `translucency`, `customShader`, `tracks`, `heights`, `tileset`, `lod`, `selection`), and the image checks, `dyno suite images`. Compare against the previous commit as well as a base commit. Explain any pixel difference before accepting it: Metal's compiler can reorder a float sum when a kernel changes.
 - **Performance**: `dyno measure start suite --changed --tier quick` while developing (the scenes of the areas your files fall in), `--tier standard` before a commit that changes performance. Say what the run is meant to move: `--primary cpuP50 --guardrails settleMs,bytes --hypothesis "…"`.
 - **Startup**: `dyno suite coldstart --port <your leased port>` (a page's first frame against its budget). Its dev server listens on 4101 unless `--port` says otherwise, and dyno doesn't pick a free port for it the way `serve` does: 4101 can be another executor's leased port, so a scripted run always passes `--port`.
@@ -58,19 +60,18 @@ Measured values (milliseconds, bytes, frame times), machine configurations and t
 
 ## Machine-wide locks
 
-Heavy work takes a hitld lock that every project on this machine shares, so two projects' suites and GPU runs don't pile up and fail each other's timing tests. The names are the same in every project's `policy.json`: `gpu`, `cpu-heavy`, `benchmark` and `merge-queue` (the last is per repository).
+Two hitld locks remain, shared by every project on this machine, so two projects' GPU runs and measurements don't pile up and fail each other's timing. The names are the same in every project's `policy.json`: `gpu` and `benchmark`, and `merge-queue`, which is per repository and the main session's.
 
-- `cpu-heavy`: a full suite, `test:data`, a build, an install, `checkBundle`, a check across the whole repository.
 - `gpu`: `dyno lab`, and any browser run that creates a WebGPU or WebGL device.
-- Both: `cpu-heavy` first, then `gpu`; release in reverse.
-- No lock: a new executor worktree's offline install from the local store (`pnpm install --frozen-lockfile --ignore-scripts --prefer-offline`; owner, 2026-11-24), focused tests, one package's type check, lint on changed files, and Dyno measurements, which queue for quiet on their own. Lock takers wait while `dyno status` says `busy` or `waiting-for-quiet`.
-- Lock each step, not a chain. Pass `--pid` so a dead job's lock goes stale, and a TTL longer than the step. Never break a lock; `npx hitld env status` shows its holder.
+- `benchmark`: a measurement. Dyno takes it, and queues each one until the machine is quiet.
+- No lock: tests of any size (focused runs, the affected-tests gate, the full suite, `test:data`), type checks, lint, builds, installs (`checkBundle` among them) and a new executor worktree's offline install from the local store (`pnpm install --frozen-lockfile --ignore-scripts --prefer-offline`) (owner, 2026-11-24 and 2026-11-29, CS-1504). Run them at `nice -n 5` with Vitest's workers capped, and start none while `dyno status` says `busy` or `waiting-for-quiet`. Where an orchestrator gives you a gate script, `gate && step` in one command does the waiting.
+- Lock each GPU step, not a chain. Pass `--pid` so a dead job's lock goes stale, and a TTL longer than the step. Never break a lock; `npx hitld env status` shows its holder.
 
 Run the lock, the step and the unlock in one command, for example:
 
 ```sh
-npx hitld env lock --resource cpu-heavy --dispatch "$ID" --wait --pid $$ --ttl-seconds 5400 >/dev/null &&
-  { trap 'npx hitld env unlock --resource cpu-heavy --dispatch "$ID" >/dev/null' EXIT; npm test; }
+npx hitld env lock --resource gpu --dispatch "$ID" --wait --pid $$ --ttl-seconds 5400 >/dev/null &&
+  { trap 'npx hitld env unlock --resource gpu --dispatch "$ID" >/dev/null' EXIT; npx @cesium/dyno lab parity; }
 ```
 
-Where an orchestrator gives you a gate script, `gate && step` in one command does the same.
+Where an orchestrator gives you a lock script, `script gpu … <command>` in one command does the same.

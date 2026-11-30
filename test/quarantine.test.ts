@@ -212,6 +212,38 @@ describe("the stress lane's exit", () => {
     ).toBe(1);
   });
 
+  it("fails a file that didn't load, beside a quarantined file's failure", () => {
+    // Vitest's JSON report lists a file that fails to collect as failed,
+    // with its message and no tests, so it is a new failure (CS-1478's
+    // review, Minor 2).
+    const at = (file: string) => join("/repo", ...file.split("/"));
+    const loaded = recordOf(
+      {
+        numFailedTests: 1,
+        testResults: [
+          {
+            name: at("test/q.test.ts"),
+            status: "failed",
+            assertionResults: [{ fullName: "q is slow", status: "failed" }],
+          },
+          {
+            name: at("test/c.test.ts"),
+            status: "failed",
+            message: "Error: Cannot find module './gone.ts'",
+            assertionResults: [],
+          },
+        ],
+      },
+      {
+        root: "/repo",
+        quarantined: ["test/q.test.ts"],
+        run: { reason: "failed", unhandled: [] },
+      },
+    );
+    expect(loaded.new_failures).toEqual(["test/c.test.ts"]);
+    expect(exitOf(loaded, 1)).toBe(1);
+  });
+
   it("fails a run that didn't finish, gave no reporter answer, or exited for no failure", () => {
     expect(
       exitOf(record({ run: { reason: "interrupted", unhandled: [] } }), 1),

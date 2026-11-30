@@ -5,9 +5,9 @@
 // them in. AGENTS.md's "Quarantine" section lists the same files, and
 // test/quarantine.test.ts checks that the two agree.
 //
-// A file leaves when it is fixed (fake clocks and timers, fake transports,
-// fixtures instead of the live repository, no wall-clock limits) and passes
-// the stress lane; one that reads live data on purpose stays. Plain data:
+// A file leaves when it is fixed to AGENTS.md's hermetic-tests rule
+// ("Testing cadence") and passes the stress lane; one that reads live data
+// on purpose stays. Plain data:
 // the Vitest config and the stress lane read it.
 
 /** One quarantined test file. */
