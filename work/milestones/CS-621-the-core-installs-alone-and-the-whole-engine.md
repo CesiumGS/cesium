@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-17
 project: CS-615
 outcome: A host installs only the core, or the whole engine through `cesium@2`, with every package at one version.
-constraints: [CS-616 c?, CS-617 c?, CS-618 c?, CS-363 c?, CS-310 c?, CS-834 c?, CS-882 c?, CS-943 c?, CS-977 c?, CS-978 c?, CS-1001 c?, CS-1445 c?, CS-1446 c?]
+constraints: [CS-616 c?, CS-617 c?, CS-618 c?, CS-363 c?, CS-310 c?, CS-834 c?, CS-882 c?, CS-943 c?, CS-977 c?, CS-978 c?, CS-1001 c?, CS-1445 c?, CS-1446 c?, CS-1511 c?]
 ---
 
 ## Done when
@@ -32,3 +32,5 @@ CS-1445 (worker assets survive Vite's pre-bundling, or a tested recipe) joined a
 ## Note (2026-11-26)
 
 CS-1446 (packed sets install like a published release, through a local registry) joined at the owner's word.
+
+CS-1511 joined on 2026-11-29: each was planned in no milestone, and the owner asked that every one go into the milestone it serves.

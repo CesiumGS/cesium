@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-14
 project: CS-437
 outcome: "Every public member is mapped and reviewed against the façade's constraints and other engines' idioms, and the owner has approved which changes to make."
-constraints: [CS-101 c?, CS-102 c?, CS-430 c?, CS-431 c?, CS-432 c?, CS-433 c?, CS-438 c?, CS-454 c?, CS-572 c?, CS-567 c?, CS-985 c?, CS-1205 c?, CS-1206 c?, CS-1338 c?, CS-1246 c?]
+constraints: [CS-101 c?, CS-102 c?, CS-430 c?, CS-431 c?, CS-432 c?, CS-433 c?, CS-438 c?, CS-454 c?, CS-572 c?, CS-567 c?, CS-985 c?, CS-1205 c?, CS-1206 c?, CS-1338 c?, CS-1246 c?, CS-1557 c?, CS-1559 c?]
 ---
 
 ## Done when
@@ -34,3 +34,7 @@ On 2026-11-24, CS-1338, CS-1244 and CS-1246 joined. They were planned outside ev
 ## Note (2026-11-29, the WGSL restructure)
 
 CS-1244 (export FeatureStyle's value types) leaves: the WGSL restructure dropped it, since its types came from CS-55 and were never merged (CS-1458, docs/design/wgsl-input.md §12.3).
+
+CS-1557 (the parent handle) joined on 2026-11-29: it needs CS-102's API review.
+
+CS-1559 joined on 2026-11-29: it needs CS-1557.

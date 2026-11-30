@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-15
 project: CS-18
-needs: [CS-526, CS-414, CS-560, CS-458, CS-459, CS-466, CS-468, CS-485, CS-486, CS-497, CS-621, CS-635, CS-606, CS-722, CS-506, CS-519, CS-561, CS-751, CS-819, CS-657, CS-857, CS-858, CS-859, CS-614, CS-1158, CS-1159, CS-1160, CS-1342, CS-1639]
+needs: [CS-526, CS-414, CS-560, CS-458, CS-459, CS-466, CS-468, CS-485, CS-486, CS-497, CS-621, CS-635, CS-606, CS-722, CS-506, CS-519, CS-561, CS-751, CS-819, CS-657, CS-857, CS-858, CS-859, CS-614, CS-1158, CS-1159, CS-1160, CS-1342, CS-1639, CS-1646]
 release: 2.0.0-alpha.1
 ---
 
@@ -43,3 +43,5 @@ The WGSL restructure (CS-1458, docs/design/wgsl-input.md §12.6) keeps three of 
 4. CS-1433: cesium-runtime's module loads during `Engine.create`, measured with the tree and the MapLibre front end in it.
 
 Not on alpha.1's path: the shader module (CS-57, CS-58), the stub spike (F1), the 1.x front end (F4) and Slang styles (CS-1463). MapLibre expressions reach WebGPU in alpha.1; on WebGL 2 they wait for the shader module and naga's GLSL.
+
+CS-1646 (tests are fast, hermetic and trusted under load) joined on 2026-11-29, on the owner's word.

@@ -28,3 +28,7 @@ CS-992 (Dyno loads an outside module and benchmarks it as it does the built-in s
 CS-1388 (point clouds and splats take surface projections) joined: the owner answered CS-654's Q3 "before beta.1", and it needs CS-276 and CS-277, which are here.
 
 CS-276, CS-277, CS-339, CS-658, CS-659, CS-661 moved to CS-1639 (alpha.1) on 2026-11-29, from the owner's answer to CS-1258, so each item has one milestone and no release crossing.
+
+CS-1626 joined on 2026-11-29: each was planned in no milestone, and the owner asked that every one go into the milestone it serves.
+
+CS-1626 (one request path) moved to CS-560 on 2026-11-29: alpha.1 needs it through CS-1565 and CS-1618.

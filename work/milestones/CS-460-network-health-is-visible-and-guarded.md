@@ -11,7 +11,7 @@ done_when:
   - "c2: While tiles wait out a backoff, the streaming refinement entry is pending with the reason; a tile that has failed counts as failed until its cool-down ends, `converged({ timeoutMs })` against a flaky origin ends with the failure counted, and a request that never answers is never reported as a stall."
   - "c3: A headless fault check passes on its own port with the real worker and no ion token (transient faults retry and load, a stall times out and recovers, a 404 child leaves its parent drawn, a rejected token refreshes once, and the tileset converges), and every 2.0 parity and benchmark page fails if a healthy run at the full or the 20 Mbit/s, 80 ms profile shows any timeout, retry or failure."
   - "c4: An app developer finds in the handbook what the engine does when the network misbehaves (deadlines, retries, cool-downs, missing content, tokens, offline, `engine.network`, `retryFailed()` and the failed event), on a page with a checked date whose numbers match the shipped defaults."
-constraints: [CS-152 c1, CS-153 c2, CS-154 c3, CS-155 c4, CS-963 c?]
+constraints: [CS-152 c1, CS-153 c2, CS-154 c3, CS-155 c4, CS-963 c?, CS-1576 c?]
 contributions: [CS-177 value=2 confidence=0.5, CS-178 value=2 confidence=0.5, CS-179 value=2 confidence=0.5]
 check: "demo the inspector's Network section on the fault server's synthetic tileset"
 ---
@@ -33,3 +33,5 @@ A reviewer who didn't build CS-152 opens the inspector on scripts/faultServer.mj
 ## Notes
 
 Proposed on 2026-11-15 for items no milestone held, and applied on the owner's answer. Its 7 items are constraints marked `c?` until shaping links each to a clause.
+
+CS-1576 joined on 2026-11-29: each was planned in no milestone, and the owner asked that every one go into the milestone it serves.

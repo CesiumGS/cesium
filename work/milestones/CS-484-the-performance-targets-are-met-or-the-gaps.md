@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-195
 outcome: "Throttled network scenarios run against a link-shaping server, Dyno's guardrails are revisited per scene, and every performance target, multi-view included, is met or its gap explained."
-constraints: [CS-328 c?, CS-329 c?, CS-451 c?, CS-1010 c?, CS-1028 c?, CS-1152 c?, CS-1182 c?, CS-1177 c?, CS-1008 c?, CS-1179 c?]
+constraints: [CS-328 c?, CS-329 c?, CS-451 c?, CS-1010 c?, CS-1028 c?, CS-1152 c?, CS-1182 c?, CS-1177 c?, CS-1008 c?, CS-1179 c?, CS-1601 c?, CS-1580 c?]
 ---
 
 ## Done when
@@ -22,3 +22,7 @@ On 2026-11-24, CS-1152, CS-1182, CS-1177, CS-1008 and CS-1179 joined. They were 
 CS-718 joined too, then moved to CS-722 the same day at the owner's word.
 
 CS-992 joined too, then moved to CS-668 beside CS-991 the same day at the owner's word.
+
+CS-1601 joined on 2026-11-29: each was planned in no milestone, and the owner asked that every one go into the milestone it serves.
+
+CS-1580 (WebGL 2 benchmarked against CesiumJS 1.147) joined on 2026-11-29.
