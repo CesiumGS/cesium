@@ -112,6 +112,81 @@ describe(
       group.destroy();
     });
 
+    it("shares one primitive between rules at the same level", function () {
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${important}",
+            symbolizers: [
+              new CircleSymbolizer({ radius: 1, color: Color.RED }),
+            ],
+          }),
+          new VectorStyleRule({
+            symbolizers: [
+              new CircleSymbolizer({ radius: 2, color: Color.RED }),
+            ],
+          }),
+        ],
+      });
+
+      const group = style.createPrimitives(collection);
+
+      expect(group.length).toBe(1);
+      const primitives = group.flatten();
+      expect(primitives.length).toBe(1);
+      expect(primitives[0].radius).toEqual(jasmine.any(Function));
+      expect(primitives[0].color).toEqual(Color.RED);
+
+      group.destroy();
+    });
+
+    it("merges symbology layers of different rules that share a name", function () {
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'poi'",
+            symbologyLayers: [
+              new SymbologyLayer({
+                name: "poi-icons",
+                symbolizers: [new CircleSymbolizer({ radius: 10 })],
+              }),
+              new SymbologyLayer({
+                name: "labels",
+                zIndex: 1,
+                symbolizers: [new CircleSymbolizer({ radius: 3 })],
+              }),
+            ],
+          }),
+          new VectorStyleRule({
+            condition: "${type} === 'transit'",
+            symbologyLayers: [
+              new SymbologyLayer({
+                name: "labels",
+                zIndex: 1,
+                symbolizers: [new CircleSymbolizer({ radius: 4 })],
+              }),
+              new SymbologyLayer({
+                name: "transit-icons",
+                zIndex: 2,
+                symbolizers: [new CircleSymbolizer({ radius: 12 })],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      const group = style.createPrimitives(collection);
+
+      expect([0, 1, 2].map((i) => group.get(i).name)).toEqual([
+        "poi-icons",
+        "labels",
+        "transit-icons",
+      ]);
+      expect(group.get(1).length).toBe(1);
+
+      group.destroy();
+    });
+
     it("creates no circle primitives for a polyline collection", function () {
       const polylines = new BufferPolylineCollection();
       const style = new VectorStyle({
