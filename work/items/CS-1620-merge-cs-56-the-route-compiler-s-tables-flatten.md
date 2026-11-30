@@ -2,10 +2,14 @@
 id: CS-1620
 title: Merge CS-56, the route compiler's tables (flatten's polygon as tables), which changes the flatten golden
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-17
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train with the new golden."
+answered_at: 2026-11-30T03:35:02.908Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
