@@ -75,7 +75,7 @@ async function loadGltf(url) {
 }
 
 describe("updateVersion", function () {
-  it("defaults to 1.0 if gltf has no version", function () {
+  it("treats a glTF with no version as 1.0 and updates it to 2.0", function () {
     const gltf = {};
     updateVersion(gltf);
     expect(gltf.asset.version).toEqual("2.0");
