@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-20
 project: CS-389
-touches: [packages/next/src/index.ts, packages/next/src/**, packages/next/bench/suite/**, packages/next/test, packages/next/api/surface.txt, packages/next/scripts/checkBundle.mjs]
+touches: [packages/core/src/index.ts, packages/core/src/**, bench/suite/**, test, api/surface.txt, scripts/checkBundle.mjs]
 ---
 
 The `@cesium/next` barrel (`src/index.ts`) pulls in every optional subsystem at load: b-rep, the transform graph, georeference, measure and engineering. CS-706 measured the dev server's module load growing from 123 ms to 475 ms, 35% of the cold start's growth. Loading those subsystems only when a page uses them should recover most of it.

@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-21
 project: CS-17
 needs: [CS-53]
-touches: [packages/next/bench/**, packages/next/src/transform/**, packages/next/src/ir/**]
+touches: [bench/**, packages/core/src/transform/**, packages/core/src/ir/**]
 ---
 
 CS-53 replaced the per-draw center constants' Float64Array loop with the route compiler's generic evaluator (then called Cesium IR's). The numbers are pinned bit for bit, but the cost per draw wasn't measured.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-9
 needs: [CS-32, CS-34, CS-35, CS-1258, CS-983]
-touches: [packages/next/src/render/webgl2/**]
+touches: [packages/core/src/webgl2/**]
 ---
 
 First draws, unlit (glTF and 3D Tiles meshes). Needs CS-32, CS-34 and CS-35.

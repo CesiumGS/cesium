@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-11
 needs: [CS-39]
-touches: [packages/next/src/render/webgl2/**]
+touches: [packages/core/src/webgl2/**]
 ---
 
 The WebGL 2 renderer's path. Needs CS-39.

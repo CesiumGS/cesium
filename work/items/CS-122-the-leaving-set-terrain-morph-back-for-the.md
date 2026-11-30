@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-14
 needs: [CS-121]
-touches: [packages/next/src/streaming/**, packages/next/src/scene/tileSelection.ts]
+touches: [packages/core/src/streaming/**, packages/core/src/scene/tileSelection.ts]
 ---
 
 The leaving set, terrain morph-back for the common case, skip rules, chaining, the memory rule, `stats.transitions`. Needs CS-121.

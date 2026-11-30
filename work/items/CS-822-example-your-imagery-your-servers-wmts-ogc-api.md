@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-628
 needs: [CS-810, CS-809, CS-279]
-touches: [packages/next/examples/**, packages/next/bench/suite/catalog/**, packages/next/test]
+touches: [examples/**, bench/suite/catalog/**, test]
 ---
 
 WMTS, OGC API Tiles and a STAC scene (from Planetary Computer, say) are layered on one globe and can be switched. A mock server answers 401, and the credential provider renews the token without reloading. An optional proxy hop shows 1.x-style proxying.
@@ -18,7 +18,7 @@ Source: the owner, 2026-11-21: "plan some examples that will exercise the new ca
 - Each source's credits show, per tile where the source gives them.
 - The 401 renewal and the proxy are visible in a small request log that never shows a token or header value.
 - It uses the public API only. Anything it has to reach past is recorded for the API review.
-- It meets the UI quality bar in packages/next/AGENTS.md:
+- It meets the UI quality bar in AGENTS.md:
   - a `DESIGN.md` covering its story, audience and layout;
   - a UX review on the real page;
   - both themes, 380 px wide, keyboard only, reduced motion and a clean console.

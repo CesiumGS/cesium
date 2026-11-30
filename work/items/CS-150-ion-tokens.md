@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-147, CS-847, CS-1626]
-touches: [packages/next/src/io/ion.ts, packages/next/src/globe/ImageryProvider.ts, packages/next/src/streaming/tilesetLoad.ts, packages/next/src/scene/Engine.ts]
+touches: [packages/core/src/io/ion.ts, packages/core/src/globe/ImageryProvider.ts, packages/core/src/streaming/tilesetLoad.ts, packages/core/src/scene/Engine.ts]
 ---
 
 ion tokens.

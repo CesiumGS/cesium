@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-11
 needs: [CS-70, CS-71, CS-63, CS-64]
-touches: [packages/next/examples/materialx-graph/**]
+touches: [examples/materialx-graph/**]
 ---
 
 Presets with live parameters on the stage. Needs CS-70, CS-71, CS-63 and CS-64.

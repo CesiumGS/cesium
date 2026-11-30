@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-11
-touches: [packages/next/src/globe/**, packages/next/src/shaders/**]
+touches: [packages/core/src/globe/**, packages/core/src/shaders/**]
 ---
 
 The globe surface's fragment hook (height, slope, aspect, water, latitude, camera distance). Needs nothing.

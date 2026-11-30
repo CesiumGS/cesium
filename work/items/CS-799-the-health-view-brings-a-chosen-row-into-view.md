@@ -5,7 +5,7 @@ kind: work
 state: proposed
 created: 2026-11-21
 project: CS-389
-touches: [packages/next/bench/suite/views/workHealth.tsx, packages/next/bench/suite/views/workHealth.css, packages/next/test/dynoWorkHealth.test.ts]
+touches: [bench/suite/views/workHealth.tsx, bench/suite/views/workHealth.css, test/dynoWorkHealth.test.ts]
 ---
 
 CS-753's calmer Your move links each health exception to the Health view. The link opens the view, but it doesn't bring the chosen row into view, so the owner has to find it in a long list.

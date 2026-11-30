@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-11
 needs: [CS-80, CS-1459]
-touches: [packages/next/examples/materialx-graph/**]
+touches: [examples/materialx-graph/**]
 ---
 
 Thumbnails, as a cancelable job that draws each node's WGSL preview on the GPU, and picks. Needs CS-80.

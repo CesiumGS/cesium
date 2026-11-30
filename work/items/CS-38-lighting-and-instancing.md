@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-9
 needs: [CS-36]
-touches: [packages/next/src/render/webgl2/**]
+touches: [packages/core/src/webgl2/**]
 ---
 
 Lighting and instancing. Needs CS-36.

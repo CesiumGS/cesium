@@ -9,4 +9,4 @@ owner: owner
 
 ## Summary
 
-Security findings and gaps in the development tooling and the built gallery, CI for `packages/next`, and packaging for pages without a build step. Added by the planning audit of 2026-11-13.
+Security findings and gaps in the development tooling and the built gallery, CI for the repository, and packaging for pages without a build step. Added by the planning audit of 2026-11-13.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-103, CS-104, CS-107]
-touches: [packages/next/src/thread/**, packages/next/src/thread/facade/**, packages/next/src/thread/host.ts, packages/next/src/thread/transport.ts, packages/next/src/thread/snapshotStore.ts, packages/next/src/thread/queries.ts, packages/next/src/index.ts, packages/next/api/surface.txt]
+touches: [packages/core/src/thread/**, packages/core/src/thread/facade/**, packages/core/src/thread/host.ts, packages/core/src/thread/transport.ts, packages/core/src/thread/snapshotStore.ts, packages/core/src/thread/queries.ts, packages/core/src/index.ts, api/surface.txt]
 ---
 
 The façade and the direct transport.

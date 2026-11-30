@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-9
 needs: [CS-36]
-touches: [packages/next/src/render/webgl2/**]
+touches: [packages/core/src/webgl2/**]
 ---
 
 The first half of the old milestone "picks, outputs and user code": picks and outputs on the WebGL 2 renderer. Needs CS-36. Its second half, user code, is CS-41, split out because only that half waits for the WGSL validation (CS-58) and the API surface (CS-61).

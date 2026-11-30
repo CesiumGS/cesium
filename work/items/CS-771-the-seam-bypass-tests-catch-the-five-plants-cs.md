@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-20
 project: CS-437
 needs: [CS-430]
-touches: [packages/next/test/seams.test.ts, packages/next/test/importBoundary.test.ts, packages/next/test/*Seam*.test.ts, packages/next/test]
+touches: [test/seams.test.ts, test/importBoundary.test.ts, test/*Seam*.test.ts, test]
 ---
 
 CS-430's audit (`docs/design/webgpu-seams-audit.md`) planted a bypass against each seam's test. Five plants passed when they should have failed:

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-9
 needs: [CS-38]
-touches: [packages/next/src/render/webgl2/**]
+touches: [packages/core/src/webgl2/**]
 ---
 
 The atmosphere. Needs CS-38.

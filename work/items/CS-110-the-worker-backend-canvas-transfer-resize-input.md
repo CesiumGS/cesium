@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-109]
-touches: [packages/next/src/thread/engineWorker.ts, packages/next/src/thread/input.ts, packages/next/src/thread/resize.ts, packages/next/src/scene/renderTarget.ts, packages/next/vite.lib.config.ts, packages/next/scripts/checkBundle.mjs]
+touches: [packages/core/src/thread/engineWorker.ts, packages/core/src/thread/input.ts, packages/core/src/thread/resize.ts, packages/core/src/scene/renderTarget.ts, vite.lib.config.ts, scripts/checkBundle.mjs]
 ---
 
 The worker backend (canvas transfer, resize, input, built-in controllers).

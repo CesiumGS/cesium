@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-19
 project: CS-389
 needs: [CS-733, CS-734]
-touches: [packages/next/bench/suite/data.ts, packages/next/bench/suite/views/trendsModel.ts, packages/next/bench/suite/views/Trends.tsx, packages/next/bench/suite/views/Compare.tsx, packages/next/bench/suite/views/Scenes.tsx, packages/next/bench/suite/views/Runs.tsx, packages/next/bench/suite/views/Alerts.tsx, packages/next/bench/suite/views/Overview.tsx, packages/next/bench/suite/views/Machines.tsx, packages/next/bench/suite/changepoints.mjs, packages/next/bench/suite/annotations.json, packages/next/bench/suite/DESIGN.md, packages/next/handbook/vite.config.ts, packages/next/test/bench*.test.ts]
+touches: [bench/suite/data.ts, bench/suite/views/trendsModel.ts, bench/suite/views/Trends.tsx, bench/suite/views/Compare.tsx, bench/suite/views/Scenes.tsx, bench/suite/views/Runs.tsx, bench/suite/views/Alerts.tsx, bench/suite/views/Overview.tsx, bench/suite/views/Machines.tsx, bench/suite/changepoints.mjs, bench/suite/annotations.json, bench/suite/DESIGN.md, handbook/vite.config.ts, test/bench*.test.ts]
 ---
 
 From CS-717's design, filed by the main session on 2026-11-19 for milestone CS-722 (the owner: take the design's output and make an alpha milestone). The design is `docs/design/benchmark-devices-and-sharing.md` (CS-717), section 8. Rough size: large.

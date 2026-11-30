@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-628
 needs: [CS-813, CS-814, CS-816]
-touches: [packages/next/examples/**, packages/next/bench/suite/catalog/**, packages/next/test]
+touches: [examples/**, bench/suite/catalog/**, test]
 ---
 
 The engine steps a city scene in fixed ticks. Each step shows color, depth and instance IDs side by side with the frame's camera record, and a button exports a small COCO-style dataset. This is the headline physical-AI demo.
@@ -18,7 +18,7 @@ Source: the owner, 2026-11-21: "plan some examples that will exercise the new ca
 - Stepping the same scene twice exports the same dataset on one machine.
 - The export names its formats and units: depth in meters along the optical axis, and IDs as uint32.
 - It uses the public API only. Anything it has to reach past is recorded for the API review.
-- It meets the UI quality bar in packages/next/AGENTS.md:
+- It meets the UI quality bar in AGENTS.md:
   - a `DESIGN.md` covering its story, audience and layout;
   - a UX review on the real page;
   - both themes, 380 px wide, keyboard only, reduced motion and a clean console.

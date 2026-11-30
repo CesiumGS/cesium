@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-9
 needs: [CS-42, CS-43]
-touches: [packages/next/src/render/webgl2/**]
+touches: [packages/core/src/webgl2/**]
 ---
 
 Further steps (shadows, moments translucency, FXAA, clips, ambient occlusion, the depth-range readback). Needs CS-42 and CS-43.

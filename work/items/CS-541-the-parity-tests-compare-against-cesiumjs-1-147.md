@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-15
 project: CS-195
-touches: [packages/next/package.json, packages/next/vite.config.ts, packages/next/test/**, .human-in-the-lead/policy.json]
+touches: [packages/cesium/package.json, vite.config.ts, test/**, .human-in-the-lead/policy.json]
 ---
 
 The unit-level parity tests compare against this repository's own 1.x, through the vite aliases `cesium-oracle` (`packages/core/Source`) and `cesium-engine-oracle` (`packages/engine/Source`). Merges from `main` change that 1.x: since the 1.146.0 base, 50 files changed, including a version bump and selection fixes. So a parity result can change without anyone touching 2.0, and nothing records which 1.x it was. The owner pinned the oracle to CesiumJS 1.147.0 on 2026-11-15.

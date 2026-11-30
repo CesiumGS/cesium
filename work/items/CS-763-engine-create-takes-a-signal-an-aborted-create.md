@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-20
 project: CS-437
-touches: [packages/next/src/scene/Engine.ts, packages/next/src/gpu/GpuDevice.ts, packages/next/test, packages/next/api/surface.txt]
+touches: [packages/core/src/scene/Engine.ts, packages/core/src/gpu/GpuDevice.ts, test, api/surface.txt]
 ---
 
 Engine.create gains a public `signal?: AbortSignal` option in EngineOptions. Today a create that is cancelled midway still finishes its device request and pipeline builds before it is disposed (CS-708 made that safe, not cheap). ViewerOptions doesn't get one: the Viewer already waits for a create in flight and adopts its engine.

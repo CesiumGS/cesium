@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-628
 needs: [CS-814]
-touches: [packages/next/examples/**, packages/next/bench/suite/catalog/**, packages/next/test]
+touches: [examples/**, bench/suite/catalog/**, test]
 ---
 
 A camera built from an OpenCV calibration, with off-center intrinsics, overlaid on a reference photo of the same view, so the reprojection error can be seen. Fisheye joins once its distortion model is built.
@@ -18,7 +18,7 @@ Source: the owner, 2026-11-21: "plan some examples that will exercise the new ca
 - The page shows the calibration's numbers and the measured error in pixels.
 - A model that isn't built yet is refused by name, not approximated silently.
 - It uses the public API only. Anything it has to reach past is recorded for the API review.
-- It meets the UI quality bar in packages/next/AGENTS.md:
+- It meets the UI quality bar in AGENTS.md:
   - a `DESIGN.md` covering its story, audience and layout;
   - a UX review on the real page;
   - both themes, 380 px wide, keyboard only, reduced motion and a clean console.

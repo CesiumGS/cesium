@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-15
 needs: [CS-135, CS-138]
-touches: [packages/next/widgets/inspector.ts, packages/next/widgets/engine.ts, packages/next/widgets/inspectable.ts]
+touches: [packages/ui/src/inspector.ts, packages/ui/src/engine.ts, packages/ui/src/inspectable.ts]
 ---
 
 The inspector's refinement table, flags and converge times. Needs CS-135 and CS-138.

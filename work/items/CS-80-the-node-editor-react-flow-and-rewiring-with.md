@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-11
 needs: [CS-79]
-touches: [packages/next/examples/materialx-graph/**]
+touches: [examples/materialx-graph/**]
 ---
 
 The node editor (React Flow) and rewiring, with compiles as cancellable jobs. Needs CS-79.

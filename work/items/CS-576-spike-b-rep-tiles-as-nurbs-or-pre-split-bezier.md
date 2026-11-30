@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-17
 project: CS-193
 needs: [CS-299]
-touches: [packages/next/spikes/**]
+touches: [spikes/**]
 tier_override: 3
 ---
 

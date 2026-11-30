@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-152, CS-153]
-touches: [packages/next/handbook/src/tabs/**, CESIUM2_WEBGPU_PLAN.md]
+touches: [handbook/src/tabs/**, CESIUM2_WEBGPU_PLAN.md]
 ---
 
 Handbook and plan updates.

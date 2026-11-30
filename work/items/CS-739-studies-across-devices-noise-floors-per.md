@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-19
 project: CS-389
 needs: [CS-404, CS-733, CS-738, CS-732]
-touches: [packages/next/bench/suite/studies.mjs, packages/next/bench/suite/commands/studies.mjs, packages/next/bench/suite/schema.ts, packages/next/work/studies/README.md, packages/next/test/bench*.test.ts]
+touches: [bench/suite/studies.mjs, bench/suite/commands/studies.mjs, bench/suite/schema.ts, work/studies/README.md, test/bench*.test.ts]
 ---
 
 From CS-717's design, filed by the main session on 2026-11-19. It joins alpha.1 with CS-404 (the owner's answer to CS-732). The design is `docs/design/benchmark-devices-and-sharing.md` (CS-717), section 8. Rough size: large.

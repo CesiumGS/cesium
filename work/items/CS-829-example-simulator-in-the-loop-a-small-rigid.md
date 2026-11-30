@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-628
 needs: [CS-816]
-touches: [packages/next/examples/**, packages/next/bench/suite/catalog/**, packages/next/test]
+touches: [examples/**, bench/suite/catalog/**, test]
 ---
 
 A small rigid-body simulation, written in plain TypeScript in the example so there's no new dependency, drops boxes onto terrain. It writes timed poses into the engine each step, then replays the same steps and gets matching frames.
@@ -18,7 +18,7 @@ Source: the owner, 2026-11-21: "plan some examples that will exercise the new ca
 - The replay's frames match the first run's on one machine, and the page says how that's checked.
 - When CS-676's physics shapes exist, a follow-up swaps in the engine's own collision shapes. Until then the sim uses boxes and a height sample.
 - It uses the public API only. Anything it has to reach past is recorded for the API review.
-- It meets the UI quality bar in packages/next/AGENTS.md:
+- It meets the UI quality bar in AGENTS.md:
   - a `DESIGN.md` covering its story, audience and layout;
   - a UX review on the real page;
   - both themes, 380 px wide, keyboard only, reduced motion and a clean console.

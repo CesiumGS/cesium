@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-21
 project: CS-199
-touches: [packages/next/handbook/viewer/workerPool.ts, packages/next/src/io/decoders.ts]
+touches: [handbook/viewer/workerPool.ts, packages/core/src/io/decoders.ts]
 ---
 
 `npm run handbook` fails its type check on main and on the base commit (TS2305). `handbook/viewer/workerPool.ts` imports `TextureFormatSupport`, but `src/io/decoders.ts` doesn't export it. The vite build alone succeeds.

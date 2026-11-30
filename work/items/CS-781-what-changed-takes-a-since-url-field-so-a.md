@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-20
 project: CS-389
 needs: [CS-747]
-touches: [packages/next/bench/suite/routes.tsx, packages/next/bench/suite/views/workChanges.tsx, packages/next/test/dynoWorkChanges.test.ts]
+touches: [bench/suite/routes.tsx, bench/suite/views/workChanges.tsx, test/dynoWorkChanges.test.ts]
 ---
 
 CS-747's What changed view lets the viewer pick a starting point: their last visit, a date, or a commit. That choice lives only in the page. A `since=` field in the URL would let the owner share "what changed since Monday" as a link. The field belongs in the shell's `routes.tsx`, which CS-747 didn't touch.

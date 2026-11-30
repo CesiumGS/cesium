@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-11
 needs: [CS-75]
-touches: [packages/next/src/shaders/surface.slang]
+touches: [packages/core/src/shaders/surface.slang]
 ---
 
 OpenPBR tier 2 (fuzz, anisotropy, tangents). Needs CS-75.

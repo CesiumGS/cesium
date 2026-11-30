@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-21
 project: CS-191
 needs: [CS-552]
-touches: [packages/next/docs/design, packages/next/spikes]
+touches: [docs/design, spikes]
 ---
 
 The owner, 2026-11-21: 2.0 will likely pull in a Cesium Native WebAssembly wrapper, perhaps under a new name such as "tiling engine", from a separate repository and package. The owner chose to make it an optional host behind the streaming-source seam (CS-552), with today's TypeScript streaming as the default.

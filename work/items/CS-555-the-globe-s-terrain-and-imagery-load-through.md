@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-16
 project: CS-191
 needs: [CS-552, CS-554, CS-810, CS-848, CS-842]
-touches: [packages/next/src/globe/**]
+touches: [packages/core/src/globe/**]
 ---
 
 

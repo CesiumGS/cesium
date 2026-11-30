@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-438]
-touches: [packages/next/src/scene/View.ts, packages/next/src/scene/Engine.ts, packages/next/src/scene/snapshot.ts, packages/next/src/scene/tracked.ts]
+touches: [packages/core/src/scene/View.ts, packages/core/src/scene/Engine.ts, packages/core/src/scene/snapshot.ts, packages/core/src/scene/tracked.ts]
 ---
 
 Reads reshaped, on the main thread.

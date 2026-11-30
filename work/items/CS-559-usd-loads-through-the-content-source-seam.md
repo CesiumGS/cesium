@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-16
 project: CS-191
 needs: [CS-552, CS-556, CS-843]
-touches: [packages/next/src/**]
+touches: [packages/core/src/**]
 ---
 
 

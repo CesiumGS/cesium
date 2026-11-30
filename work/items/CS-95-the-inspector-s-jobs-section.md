@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-12
 needs: [CS-87, CS-88, CS-89]
-touches: [packages/next/widgets/inspector.ts]
+touches: [packages/ui/src/inspector.ts]
 ---
 
 The inspector's Jobs section. Needs CS-87, CS-88 and CS-89 for its kinds and groups.

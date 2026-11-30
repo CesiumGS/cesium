@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-15
 needs: [CS-136]
-touches: [packages/next/handbook/**]
+touches: [handbook/**]
 ---
 
 The handbook page "Loading is refinement". Needs CS-136.

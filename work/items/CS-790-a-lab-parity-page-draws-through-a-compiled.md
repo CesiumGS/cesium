@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-21
 project: CS-17
 needs: [CS-53]
-touches: [packages/next/bench/**, packages/next/bench/suite/commands/lab.mjs, packages/next/test]
+touches: [bench/**, bench/suite/commands/lab.mjs, test]
 ---
 
 CS-53 moved every transform pass onto the route compiler's IR (then called Cesium IR), with golden fixtures that pin every number bit for bit. One of its done-when bullets, browser parity, couldn't be shown: no parity suite draws through a compiled transform route. Routes compile only under a curvilinear map, and no suite places one. CS-54 and every later route-compiler item will have the same gap.

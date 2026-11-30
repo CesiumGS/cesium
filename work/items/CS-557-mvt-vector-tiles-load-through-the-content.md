@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-16
 project: CS-191
 needs: [CS-552, CS-554, CS-261, CS-1334, CS-1643]
-touches: [packages/next/src/**]
+touches: [packages/core/src/**]
 tier_override: 1
 ---
 

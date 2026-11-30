@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-628
 needs: [CS-560, CS-663]
-touches: [packages/next/examples/**, packages/next/bench/suite/catalog/**, packages/next/test]
+touches: [examples/**, bench/suite/catalog/**, test]
 ---
 
 Vector features stream from a PostGIS database by view: as the camera moves, the source asks for what's in view at the right detail, then styles and draws it, and picking returns the feature's attributes. The data is a small fixture database run locally for the example, with no outside service.
@@ -18,7 +18,7 @@ Source: the owner, 2026-11-21: "plan some examples that will exercise the new ca
 - Requests follow the view and the shared budget, and the page shows features in view and requests in flight.
 - Picking shows the feature's attributes and stable ID (CS-815).
 - It uses the public API only. Anything it has to reach past is recorded for the API review.
-- It meets the UI quality bar in packages/next/AGENTS.md:
+- It meets the UI quality bar in AGENTS.md:
   - a `DESIGN.md` covering its story, audience and layout;
   - a UX review on the real page;
   - both themes, 380 px wide, keyboard only, reduced motion and a clean console.

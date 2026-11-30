@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-112]
-touches: [packages/next/src/thread/facade/**, packages/next/src/thread/host.ts, packages/next/src/thread/errors.ts]
+touches: [packages/core/src/thread/facade/**, packages/core/src/thread/host.ts, packages/core/src/thread/errors.ts]
 ---
 
 The opt-in scene rebuild on loss.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-147, CS-148, CS-847, CS-555, CS-810]
-touches: [packages/next/src/globe/TerrainSource.ts, packages/next/src/globe/GlobeImagery.ts, packages/next/src/io/worker.ts, packages/next/src/streaming/tileRetry.ts]
+touches: [packages/core/src/globe/TerrainSource.ts, packages/core/src/globe/GlobeImagery.ts, packages/core/src/io/worker.ts, packages/core/src/streaming/tileRetry.ts]
 ---
 
 The globe (terrain upsampled on 404, imagery recovery).

@@ -5,10 +5,10 @@ kind: work
 state: planned
 created: 2026-11-20
 project: CS-195
-touches: [packages/next/bench/instances.ts, packages/next/src/scene/gltfModel.ts, packages/next/src/scene/World.ts, packages/next/src/scene/Slabs.ts, packages/next/test]
+touches: [bench/instances.ts, packages/core/src/scene/gltfModel.ts, packages/core/src/scene/World.ts, packages/core/src/scene/Slabs.ts, test]
 ---
 
-The `instances` browser parity suite fails on the main branch before it measures anything. It throws "World: no slab 0" (`src/scene/Slabs.ts`) from `World.removeMesh`, called by `ModelResource.release` (`src/scene/gltfModel.ts`). CS-33's executor found it on 2026-11-20. The suite fails the same way on base d6c7a16f9d and on CS-33's tip, so CS-33 didn't cause it. `packages/next/AGENTS.md` asks for the parity suites whenever rendering changes, so every rendering item meets this until it's fixed, the same as CS-568 (the `lod` page).
+The `instances` browser parity suite fails on the main branch before it measures anything. It throws "World: no slab 0" (`src/scene/Slabs.ts`) from `World.removeMesh`, called by `ModelResource.release` (`src/scene/gltfModel.ts`). CS-33's executor found it on 2026-11-20. The suite fails the same way on base d6c7a16f9d and on CS-33's tip, so CS-33 didn't cause it. `AGENTS.md` asks for the parity suites whenever rendering changes, so every rendering item meets this until it's fixed, the same as CS-568 (the `lod` page).
 
 Source: CS-33's report, relayed by orch-11. Why now: it blocks a parity comparison for every rendering change. Rough size: small to medium, depending on whether the page or the engine holds the bug. Decider: the executor, within the touches above; a change to the slab lifetime rule comes back as a question. Filed: 2026-11-20.
 

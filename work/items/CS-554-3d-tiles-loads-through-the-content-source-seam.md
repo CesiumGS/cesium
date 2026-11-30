@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-16
 project: CS-191
 needs: [CS-552, CS-847, CS-553]
-touches: [packages/next/src/streaming/**, packages/next/package.json]
+touches: [packages/core/src/streaming/**, packages/cesium/package.json]
 ---
 
 Proposed under the owner's call to load every kind of source through one module seam (CS-551, `docs/decisions/2026-11-16-content-sources-as-modules.md`). It stays proposed until the seam's design and plan (CS-552) set its scope; that plan turns it into a planned item with its "Done when".

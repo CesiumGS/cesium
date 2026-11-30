@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-11
-touches: [packages/next/src/globe/**]
+touches: [packages/core/src/globe/**]
 ---
 
 The quantized-mesh water mask. Needs nothing.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-14
 needs: [CS-121]
-touches: [packages/next/src/shaders/**, packages/next/src/scene/pick.ts]
+touches: [packages/core/src/shaders/**, packages/core/src/scene/pick.ts]
 ---
 
 The dither in every pass; picks and height queries see the destination. Needs CS-121.

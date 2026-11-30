@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-191
 needs: [CS-847, CS-809, CS-844]
-touches: [packages/next/src/io/**, packages/next/test]
+touches: [packages/core/src/io/**, test]
 ---
 
 Push sources get streams (WebSocket, server-sent events) through `connect` on CS-809's fetch and credential provider, under the same proxies and credentials (CS-844, A).

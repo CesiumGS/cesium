@@ -5,7 +5,7 @@ kind: work
 state: proposed
 created: 2026-11-19
 project: CS-389
-touches: [packages/next/bench/suite/shell.tsx]
+touches: [bench/suite/shell.tsx]
 ---
 
 **Proposal** (CS-686). Source: CS-706's report, run 2026-11-19-1, 2026-11-19. Why now: every Dyno page load fetches `triage.json` and `images/index.json` three times each, which adds to the cold start CS-706 is cutting. Rough size: small. Decider: the owner. Filed: 2026-11-19.

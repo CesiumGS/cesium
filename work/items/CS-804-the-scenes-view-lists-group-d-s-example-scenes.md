@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-21
 project: CS-389
 needs: [CS-394]
-touches: [packages/next/bench/suite/views/Scenes.tsx, packages/next/bench/suite/catalog/**, packages/next/test/bench*.test.ts]
+touches: [bench/suite/views/Scenes.tsx, bench/suite/catalog/**, test/bench*.test.ts]
 ---
 
 CS-394 added group D, the example scenes such as `vex-x10-zermatt`, and kept it out of Overview, scorecards and budgets. The Scenes view doesn't list group D yet, so there's no page that shows an example scene's runs beside the catalog's.

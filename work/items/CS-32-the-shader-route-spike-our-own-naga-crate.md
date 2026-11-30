@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-9
-touches: [packages/next/spikes/shader-route/**]
+touches: [spikes/shader-route/**]
 ---
 
 The build-time shader route for the engine's WebGL 2 entry points: Slang → WGSL → naga → GLSL ES 3.00, with the pinned naga of CS-57 built natively. Needs nothing.

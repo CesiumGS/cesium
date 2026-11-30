@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-21
 project: CS-9
 needs: [CS-35]
-touches: [packages/next/bench/webgl2Probe.html, packages/next/src/profile/**, packages/next/docs/**]
+touches: [bench/webgl2Probe.html, packages/core/src/profile/**, docs/**]
 ---
 
 CS-35's probe page (`bench/webgl2Probe.html`) writes a report that the WebGL 2 personas are built from. The plan wants reports from an iPhone on iOS 18, an Android phone with a Mali or Xclipse GPU, and Firefox on Linux or an Intel Mac. The owner, 2026-11-21: "we probably need to use something like browserstack at some point, but local testing for now with whatever devices i can scrounge up." For now the reports come from Firefox and from Safari on this Mac (CS-46).

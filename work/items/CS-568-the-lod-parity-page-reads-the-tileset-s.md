@@ -5,10 +5,10 @@ kind: work
 state: planned
 created: 2026-11-17
 project: CS-195
-touches: [packages/next/parity/lod.ts]
+touches: [parity/lod.ts]
 ---
 
-The `lod` browser parity suite fails on the main branch, before it measures anything: "Cannot read properties of undefined (reading 'selectCasters')". `parity/lod.ts` (about line 381) reads the tileset's selection policy as `tileset.policy`, but the policy now lives at `tileset.state.policy` (`src/streaming/Tileset3D.ts`). Found by CS-200's executor on 2026-11-17, which patched that line in its working trees just to take its measurement, then reverted it. `packages/next/AGENTS.md` asks for the parity suites whenever rendering changes, so every rendering item meets this until it's fixed.
+The `lod` browser parity suite fails on the main branch, before it measures anything: "Cannot read properties of undefined (reading 'selectCasters')". `parity/lod.ts` (about line 381) reads the tileset's selection policy as `tileset.policy`, but the policy now lives at `tileset.state.policy` (`src/streaming/Tileset3D.ts`). Found by CS-200's executor on 2026-11-17, which patched that line in its working trees just to take its measurement, then reverted it. `AGENTS.md` asks for the parity suites whenever rendering changes, so every rendering item meets this until it's fixed.
 
 ## Done when
 

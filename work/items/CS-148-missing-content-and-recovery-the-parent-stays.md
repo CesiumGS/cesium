@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-147]
-touches: [packages/next/src/streaming/Tile.ts, packages/next/src/streaming/Stepwise.ts, packages/next/src/streaming/tilesetUpdate.ts, packages/next/src/streaming/tilesetLoad.ts, packages/next/test/composite.test.ts, packages/next/test/tilesetFrame.test.ts]
+touches: [packages/core/src/streaming/Tile.ts, packages/core/src/streaming/Stepwise.ts, packages/core/src/streaming/tilesetUpdate.ts, packages/core/src/streaming/tilesetLoad.ts, test/composite.test.ts, test/tilesetFrame.test.ts]
 ---
 
 Missing content and recovery (the parent stays, cool-downs, `retryFailed()`).

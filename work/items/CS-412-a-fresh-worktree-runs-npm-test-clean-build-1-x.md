@@ -11,7 +11,7 @@ project: CS-199
 
 Options:
 
-- **Build what the test needs.** A setup step (or a vitest global setup) that runs only the shader-module generation when the modules are missing. Cost: a 1.x build step in `packages/next`'s tests.
+- **Build what the test needs.** A setup step (or a vitest global setup) that runs only the shader-module generation when the modules are missing. Cost: a 1.x build step in the repository's tests.
 - **Skip with the precondition.** The test checks for the generated modules and skips, saying which command makes them. Cost: the test doesn't run where nobody has built 1.x, which is most worktrees.
 - **Fold it into worktree setup.** A worktree setup command (links `node_modules`, finds the ion token as CS-413 decides, generates the shader modules) so every worktree starts complete.
 

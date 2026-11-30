@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-15
 needs: [CS-136]
-touches: [packages/next/src/streaming/Tileset3D.ts, packages/next/src/scene/converged.ts]
+touches: [packages/core/src/streaming/Tileset3D.ts, packages/core/src/scene/converged.ts]
 ---
 
 `freeze` (a per-view selection hold; suspends the governor). Needs CS-136.

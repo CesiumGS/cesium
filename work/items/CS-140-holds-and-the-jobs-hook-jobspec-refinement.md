@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-15
 needs: [CS-134, CS-86]
-touches: [packages/next/src/scene/refinement.ts, packages/next/src/scene/Engine.ts, packages/next/src/io/Jobs.ts, packages/next/test/jobs.test.ts]
+touches: [packages/core/src/scene/refinement.ts, packages/core/src/scene/Engine.ts, packages/core/src/io/Jobs.ts, test/jobs.test.ts]
 ---
 
 Holds and the jobs hook (`JobSpec.refinement`, `SliceSpec.refinement`). Needs CS-134 and the first job-system slice (merged); each JP item declares its own when it lands.

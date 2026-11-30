@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-438]
-touches: [packages/next/src/scene/Camera.ts, packages/next/src/scene/View.ts, packages/next/src/scene/World.ts, packages/next/src/scene/Engine.ts, packages/next/src/streaming/Tileset3D.ts]
+touches: [packages/core/src/scene/Camera.ts, packages/core/src/scene/View.ts, packages/core/src/scene/World.ts, packages/core/src/scene/Engine.ts, packages/core/src/streaming/Tileset3D.ts]
 ---
 
 Writes reshaped, on the main thread. The owner accepted observed value types in place of setters (`docs/superpowers/plans/2026-11-13-worker-facade.md`, section 8), so writes are commands.

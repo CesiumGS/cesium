@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-17
 project: CS-17
 needs: [CS-546, CS-1459]
-touches: [packages/next/src/ir/builder.ts, packages/next/test/ir.test.ts]
+touches: [packages/core/src/ir/builder.ts, test/ir.test.ts]
 tier_override: 1
 ---
 

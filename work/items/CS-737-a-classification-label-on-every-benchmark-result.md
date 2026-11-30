@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-19
 project: CS-389
 needs: [CS-734, CS-728, CS-721]
-touches: [packages/next/bench/suite/storage/**, packages/next/bench/suite/commands/result.mjs, packages/next/bench/suite/cli.mjs, packages/next/bench/suite/schema.ts, packages/next/test/bench*.test.ts]
+touches: [bench/suite/storage/**, bench/suite/commands/result.mjs, bench/suite/cli.mjs, bench/suite/schema.ts, test/bench*.test.ts]
 ---
 
 From CS-717's design, filed by the main session on 2026-11-19 for milestone CS-722 (the owner: take the design's output and make an alpha milestone). The design is `docs/design/benchmark-devices-and-sharing.md` (CS-717), section 8. Rough size: small.

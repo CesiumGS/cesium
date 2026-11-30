@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-20
 project: CS-389
 needs: [CS-721]
-touches: [packages/next/bench/dyno.mjs, packages/next/bench/suite/commands/**, packages/next/bench/suite/changepoints.mjs, packages/next/test/dyno*.test.ts]
+touches: [bench/dyno.mjs, bench/suite/commands/**, bench/suite/changepoints.mjs, test/dyno*.test.ts]
 ---
 
 CS-721's `dyno` command exits 3, "not built yet", for analysis compare, trend and bisect, and these have no item. An agent or a script that wants a verdict ("is this branch slower than its base?") has to open Dyno's Compare and Trends pages, which a program can't read.

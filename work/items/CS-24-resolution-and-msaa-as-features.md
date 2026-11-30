@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-8
 needs: [CS-23]
-touches: [packages/next/src/render/**, packages/next/src/scene/View.ts]
+touches: [packages/core/src/render/**, packages/core/src/scene/View.ts]
 ---
 
 `resolution` and `msaa` as features. Needs CS-23.

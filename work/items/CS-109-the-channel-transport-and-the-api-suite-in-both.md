@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-108]
-touches: [packages/next/src/thread/transport.ts, packages/next/vitest.config.ts, packages/next/test/api/**]
+touches: [packages/core/src/thread/transport.ts, vitest.config.ts, test/api/**]
 ---
 
 The channel transport, and the API suite in both modes.

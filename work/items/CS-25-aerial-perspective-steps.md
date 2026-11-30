@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-8
 needs: [CS-23]
-touches: [packages/next/src/atmosphere/**, packages/next/src/profile/**]
+touches: [packages/core/src/atmosphere/**, packages/core/src/profile/**]
 ---
 
 Aerial perspective steps. Needs CS-23.

@@ -6,7 +6,7 @@ state: proposed
 created: 2026-11-21
 project: CS-389
 needs: [CS-394]
-touches: [packages/next/bench/suite/catalog/**, packages/next/bench/suite/commands/suite.mjs, packages/next/test/bench*.test.ts]
+touches: [bench/suite/catalog/**, bench/suite/commands/suite.mjs, test/bench*.test.ts]
 ---
 
 CS-394 records the development metrics (its section 4) for example scenes. Catalog scenes don't record them yet, so the two groups can't be compared on the same measures.

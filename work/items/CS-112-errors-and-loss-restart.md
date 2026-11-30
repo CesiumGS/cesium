@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-110]
-touches: [packages/next/src/thread/errors.ts, packages/next/src/thread/host.ts, packages/next/src/thread/transport.ts, packages/next/src/gpu/GpuDevice.ts]
+touches: [packages/core/src/thread/errors.ts, packages/core/src/thread/host.ts, packages/core/src/thread/transport.ts, packages/core/src/gpu/GpuDevice.ts]
 ---
 
 Errors and loss, `restart()`.

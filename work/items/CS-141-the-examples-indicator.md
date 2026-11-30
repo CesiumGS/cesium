@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-15
 needs: [CS-135]
-touches: [packages/next/widgets/**, packages/next/examples/transform-graph/**, packages/next/examples/vertical-exaggeration/**]
+touches: [packages/ui/src/**, examples/transform-graph/**, examples/vertical-exaggeration/**]
 ---
 
 The examples' indicator. Needs CS-135.

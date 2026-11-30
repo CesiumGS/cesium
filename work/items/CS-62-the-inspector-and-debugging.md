@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-10
 needs: [CS-51, CS-1459]
-touches: [packages/next/widgets/inspector.ts]
+touches: [packages/ui/src/inspector.ts]
 ---
 
 The inspector and debugging, for the WGSL input. Needs CS-51.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-149, CS-134]
-touches: [packages/next/src/streaming/Tileset3D.ts, packages/next/src/globe/GlobeImagery.ts]
+touches: [packages/core/src/streaming/Tileset3D.ts, packages/core/src/globe/GlobeImagery.ts]
 ---
 
 The refinement entries.

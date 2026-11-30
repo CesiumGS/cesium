@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-438, CS-28]
-touches: [packages/next/src/index.ts, packages/next/src/gpu/index.ts, packages/next/src/scene/World.ts, packages/next/src/scene/Engine.ts, packages/next/test/importBoundary.test.ts, packages/next/api/surface.txt]
+touches: [packages/core/src/index.ts, packages/core/src/gpu/index.ts, packages/core/src/scene/World.ts, packages/core/src/scene/Engine.ts, test/importBoundary.test.ts, api/surface.txt]
 ---
 
 Internals out of the main entry.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-628
 needs: [CS-560]
-touches: [packages/next/examples/**, packages/next/bench/suite/catalog/**, packages/next/test]
+touches: [examples/**, bench/suite/catalog/**, test]
 ---
 
 A custom format loader, about 100 lines in the example itself, turns a simple file (a CSV of points, say) into meshes. The page registers the loader and loads a file with it. It shows that the format-loader registry is open, and that 3D Tiles and glTF are only two loaders among many.
@@ -18,7 +18,7 @@ Source: the owner, 2026-11-21: "plan some examples that will exercise the new ca
 - The loader is written in the example, not in the engine, and it loads in a worker the way the built-in loaders do.
 - Swapping the loader, or loading a file no loader claims, shows a clear message.
 - It uses the public API only. Anything it has to reach past is recorded for the API review.
-- It meets the UI quality bar in packages/next/AGENTS.md:
+- It meets the UI quality bar in AGENTS.md:
   - a `DESIGN.md` covering its story, audience and layout;
   - a UX review on the real page;
   - both themes, 380 px wide, keyboard only, reduced motion and a clean console.

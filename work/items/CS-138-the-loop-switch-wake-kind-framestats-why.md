@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-15
 needs: [CS-134]
-touches: [packages/next/src/scene/Engine.ts, packages/next/src/scene/engineContent.ts, packages/next/src/scene/ShaderBindings.ts, packages/next/src/scene/world/caps.ts, packages/next/src/scene/HeightClamping.ts, packages/next/src/scene/world/routes.ts, packages/next/src/render/world/bundles.ts, packages/next/src/streaming/DrawSink.ts, packages/next/widgets/recorder.ts, packages/next/widgets/recorderRows.ts, packages/next/bench/suite/**]
+touches: [packages/core/src/scene/Engine.ts, packages/core/src/scene/engineContent.ts, packages/core/src/scene/ShaderBindings.ts, packages/core/src/scene/world/caps.ts, packages/core/src/scene/HeightClamping.ts, packages/core/src/scene/world/routes.ts, packages/core/src/render/world/bundles.ts, packages/core/src/streaming/DrawSink.ts, packages/ui/src/recorder.ts, packages/ui/src/recorderRows.ts, bench/suite/**]
 ---
 
 The loop switch (`wake(kind)`, `FrameStats.why`). Needs CS-134.

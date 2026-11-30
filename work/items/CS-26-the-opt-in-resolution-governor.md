@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-8
 needs: [CS-24]
-touches: [packages/next/src/profile/governor.ts, packages/next/widgets/inspector.ts]
+touches: [packages/core/src/profile/governor.ts, packages/ui/src/inspector.ts]
 ---
 
 The opt-in resolution governor. Needs CS-24.

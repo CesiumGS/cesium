@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-9
 needs: [CS-38, CS-54, CS-1459, CS-57, CS-1641]
-touches: [packages/next/src/render/webgl2/**, packages/next/src/scene/styleExpression.ts]
+touches: [packages/core/src/webgl2/**, packages/core/src/scene/styleExpression.ts]
 ---
 
 Styles and warps on WebGL 2. Needs CS-38, CS-54 and CS-57, and F1 (the stub spike) once filed.

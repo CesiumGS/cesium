@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-110]
-touches: [packages/next/widgets/**, packages/next/widgets/recorder.ts, packages/next/widgets/recorderRows.ts, packages/next/bench/**, packages/next/scripts/**]
+touches: [packages/ui/src/**, packages/ui/src/recorder.ts, packages/ui/src/recorderRows.ts, bench/**, scripts/**]
 ---
 
 Widgets, the inspector, the recorder, `__cesium`.

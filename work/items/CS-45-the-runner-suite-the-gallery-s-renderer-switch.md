@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-9
 needs: [CS-36]
-touches: [packages/next/bench/**, packages/next/handbook/**]
+touches: [bench/**, handbook/**]
 ---
 
 The runner suite, the gallery's renderer switch, the handbook. Grows from CS-36: it starts once first draws land and grows with each later step.

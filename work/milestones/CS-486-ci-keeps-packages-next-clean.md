@@ -1,6 +1,6 @@
 ---
 id: CS-486
-title: CI keeps packages/next clean
+title: CI keeps the repository clean
 kind: milestone
 state: planned
 created: 2026-11-15
@@ -26,3 +26,5 @@ On 2026-11-24, CS-983, CS-984, CS-982 and CS-1259 joined. They were planned outs
 CS-1395 (frameCatalog's daily stand-in and framesExplorerScenarios' dish-tracks finish under full-suite load) joined at the owner's word. The two load-sensitive tests forced reruns across many of the day's merges.
 
 CS-1583 joined on 2026-11-29: each was planned in no milestone, and the owner asked that every one go into the milestone it serves.
+
+Retitled on 2026-11-30: `packages/next` moved to the repository root on 2026-11-22.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-195
 needs: [CS-541]
-touches: [packages/next/parity/**, packages/next/bench/**, packages/next/vite.config.ts, docs/design/parity.md, docs/design/benchmark-suite.md]
+touches: [parity/**, bench/**, vite.config.ts, docs/design/parity.md, docs/design/benchmark-suite.md]
 ---
 
 A survey of the parity system on 2026-11-15 found that only the Dyno suite pins its 1.x and records it: its catalog's baseline is 1.147.0, and each run keeps the release's version and npm integrity (`results.configs[].source`) and the browser's `Cesium.VERSION` (`engineVersion`). The rest can't say which 1.x produced a result:

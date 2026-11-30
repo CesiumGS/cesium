@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-147]
-touches: [packages/next/src/streaming/NetState.ts, packages/next/src/streaming/RequestScheduler.ts, packages/next/src/scene/Engine.ts, packages/next/src/streaming/tileRetry.ts]
+touches: [packages/core/src/streaming/NetState.ts, packages/core/src/streaming/RequestScheduler.ts, packages/core/src/scene/Engine.ts, packages/core/src/streaming/tileRetry.ts]
 ---
 
 Online, hidden and offline.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-149, CS-150, CS-151]
-touches: [packages/next/scripts/faultServer.mjs, packages/next/scripts/faultCheck.mjs, packages/next/parity/*.ts, packages/next/bench/suite]
+touches: [scripts/faultServer.mjs, scripts/faultCheck.mjs, parity/*.ts, bench/suite]
 ---
 
 The headless fault check and the zero-fault parity guard.

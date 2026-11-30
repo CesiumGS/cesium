@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-389
 needs: [CS-721]
-touches: [packages/next/bench/**, packages/next/test/dyno*.test.ts, packages/next/test/bench*.test.ts]
+touches: [bench/**, test/dyno*.test.ts, test/bench*.test.ts]
 ---
 
 The owner, 2026-11-21: "i think we get rid of it and rely on dyno to catch regressions, which means we need to do full benchmarking runs on occasion or at least the part that was recently affected by changed code." This replaces the per-merge cold-start gate (CS-715's note) with measurement that Dyno schedules itself.

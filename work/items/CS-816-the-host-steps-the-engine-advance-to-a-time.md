@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-437
 needs: [CS-148]
-touches: [packages/next/src/time/**, packages/next/src/scene/Engine.ts, packages/next/src/scene/View.ts, packages/next/src/streaming/**, packages/next/src/index.ts, packages/next/test, packages/next/api/surface.txt]
+touches: [packages/time/src/**, packages/core/src/scene/Engine.ts, packages/core/src/scene/View.ts, packages/core/src/streaming/**, packages/core/src/index.ts, test, api/surface.txt]
 ---
 
 Today `Clock.tick(now)` follows the wall clock. `Engine.renderFrame()` and `whenReady()` exist, but `renderFrame` doesn't update tilesets. Simulators and data pipelines step the world themselves: CARLA's synchronous mode "waits for a client tick", MuJoCo is deterministic, and Isaac Lab and Habitat run headless. CS-512 (a virtual clock for Dyno) is the same idea for benchmarks.

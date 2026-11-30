@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-437
 needs: [CS-1610]
-touches: [packages/next/src/scene/renderTarget.ts, packages/next/src/scene/renderSeam.ts, packages/next/src/render/**, packages/next/src/index.ts, packages/next/test, packages/next/api/surface.txt]
+touches: [packages/core/src/scene/renderTarget.ts, packages/core/src/scene/renderSeam.ts, packages/core/src/render/**, packages/core/src/index.ts, test, api/surface.txt]
 ---
 
 Synthetic-data tools and world models read more from a renderer than color:

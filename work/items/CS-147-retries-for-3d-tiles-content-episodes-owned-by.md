@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-146, CS-554]
-touches: [packages/next/src/streaming/tileRetry.ts, packages/next/src/io/backoff.ts, packages/next/src/streaming/tilesetLoad.ts, packages/next/src/streaming/tilesetState.ts, packages/next/src/streaming/Tile.ts, packages/next/src/streaming/tilesetTypes.ts, packages/next/src/streaming/Tileset3D.ts]
+touches: [packages/core/src/streaming/tileRetry.ts, packages/core/src/io/backoff.ts, packages/core/src/streaming/tilesetLoad.ts, packages/core/src/streaming/tilesetState.ts, packages/core/src/streaming/Tile.ts, packages/core/src/streaming/tilesetTypes.ts, packages/core/src/streaming/Tileset3D.ts]
 ---
 
 Retries for 3D Tiles content (episodes owned by the tile).

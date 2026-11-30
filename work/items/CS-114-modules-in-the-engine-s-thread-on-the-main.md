@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-108]
-touches: [packages/next/src/thread/modules.ts, packages/next/src/scene/Engine.ts]
+touches: [packages/core/src/thread/modules.ts, packages/core/src/scene/Engine.ts]
 ---
 
 Modules in the engine's thread, with the engine on the main thread. Needs CS-108. The worker case is CS-115.

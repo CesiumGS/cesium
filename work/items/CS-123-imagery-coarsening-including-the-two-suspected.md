@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-14
 needs: [CS-122]
-touches: [packages/next/src/globe/**]
+touches: [packages/core/src/globe/**]
 ---
 
 Imagery coarsening, including the two suspected slice bugs (shown by tests first). Needs CS-122.

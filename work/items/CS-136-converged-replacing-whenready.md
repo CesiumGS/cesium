@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-15
 needs: [CS-135]
-touches: [packages/next/src/scene/converged.ts, packages/next/src/scene/engineReady.ts, packages/next/test/engineReady.test.ts, packages/next/src/converged.test.ts]
+touches: [packages/core/src/scene/converged.ts, packages/core/src/scene/engineReady.ts, test/engineReady.test.ts, test/converged.test.ts]
 ---
 
 `converged()`, replacing `whenReady`. Needs CS-135.

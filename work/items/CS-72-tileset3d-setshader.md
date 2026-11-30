@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-11
-touches: [packages/next/src/tiles/**]
+touches: [packages/core/src/tiles/**]
 ---
 
 `Tileset3D.setShader`. Needs nothing.

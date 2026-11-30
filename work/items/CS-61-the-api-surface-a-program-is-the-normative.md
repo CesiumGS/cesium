@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-10
 needs: [CS-58, CS-1459]
-touches: [packages/next/src/scene/CustomShader.ts, packages/next/src/index.ts, packages/next/api/surface.txt]
+touches: [packages/core/src/scene/CustomShader.ts, packages/core/src/index.ts, api/surface.txt]
 ---
 
 The API surface for the WGSL input (`docs/design/wgsl-input.md`, section 3.1). Needs CS-58.

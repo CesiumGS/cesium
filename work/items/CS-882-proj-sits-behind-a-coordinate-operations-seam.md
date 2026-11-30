@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-615
 needs: [CS-835, CS-808]
-touches: [packages/next/src/engineering/**, packages/next/src/proj/**, packages/next/test, packages/next/api/surface.txt]
+touches: [packages/crs/src/engineering/**, packages/crs/src/proj/**, test, api/surface.txt]
 ---
 
 The owner's call (2026-11-21): today's `/proj` entry point becomes `@cesium/crs`, and PROJ becomes `@cesium/crs-proj`, one provider of coordinate operations. CS-834's package map suggests this item.

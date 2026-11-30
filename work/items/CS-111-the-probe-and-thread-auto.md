@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-110]
-touches: [packages/next/src/thread/probe.ts, packages/next/widgets/inspector.ts]
+touches: [packages/core/src/thread/probe.ts, packages/ui/src/inspector.ts]
 ---
 
 The probe and `thread: "auto"`.

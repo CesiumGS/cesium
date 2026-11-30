@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-13
 project: CS-16
 needs: [CS-149, CS-150, CS-151]
-touches: [packages/next/widgets/inspector.ts, packages/next/widgets/inspectable.ts, packages/next/widgets/engine.ts, packages/next/widgets/recorder.ts, packages/next/widgets/recorderRows.ts, packages/next/bench/suite]
+touches: [packages/ui/src/inspector.ts, packages/ui/src/inspectable.ts, packages/ui/src/engine.ts, packages/ui/src/recorder.ts, packages/ui/src/recorderRows.ts, bench/suite]
 ---
 
 The inspector's Network section and the recorder.
