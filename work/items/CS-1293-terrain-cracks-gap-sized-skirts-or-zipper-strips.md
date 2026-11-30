@@ -5,7 +5,7 @@ kind: decision
 state: planned
 created: 2026-11-24
 project: CS-17
-needs: [CS-1292]
+needs: [CS-1292, CS-1640]
 decider: owner
 ---
 
@@ -30,6 +30,10 @@ Every mode, today's skirts included, ran on a build whose draw record had grown 
   - Closing matched seams needs a skirt anyway, or bit-exact shared vertices, which tiles decoded on their own don't have. Picking, the translucent globe and morphs on strips are also still to build.
 
 **Recommendation: A.** Follow-ups if chosen: fit the depths in the record's spare word (or measure the growth first); find the ×10 streaks' cause, sizing unknown and morphing edges instead of keeping today's depth and rounding matched edges more finely.
+
+## Notes
+
+The owner, 2026-11-29: "is there not something more state of the art here that creates light tight seams without skirts? skirts cause other visualization problems when things are transluscent." On the owner's word it waits for CS-1640, a spike of watertight seams with no skirts, which adds an option C.
 
 ## Answer
 
