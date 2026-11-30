@@ -421,8 +421,19 @@ export class ModelResource implements Disposable {
   private asset: GltfAsset | undefined;
   private readonly state: ModelUsage;
 
-  /** @internal Use `engine.loadModel` or `engine.uploadModel`. */
-  constructor(
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(
+    host: ModelHost,
+    world: World,
+    asset: GltfAsset,
+    upload: UploadedAsset,
+    options: ModelResourceOptions,
+  ): ModelResource {
+    return new ModelResource(host, world, asset, upload, options);
+  }
+
+  /** Use `engine.loadModel` or `engine.uploadModel`. */
+  private constructor(
     host: ModelHost,
     world: World,
     asset: GltfAsset,
@@ -627,7 +638,7 @@ export function uploadModel(
     }
     throw error;
   }
-  const model = new ModelResource(host, world, asset, upload, options);
+  const model = ModelResource.make(host, world, asset, upload, options);
   if (options.releaseSourceData !== false) {
     model.releaseSourceData();
   }
@@ -1165,7 +1176,7 @@ function placeGltf(
     return user ? instanceBounds(sphere, frameWorld, user.matrices) : sphere;
   });
   const bounds = composite ? unionSphere(partBounds) : partBounds[0]!;
-  const placement = new ModelPlacement(
+  const placement = ModelPlacement.make(
     model,
     draws,
     lights,
@@ -1296,8 +1307,33 @@ export class ModelPlacement implements Disposable {
   /** A `setShader` swap waiting for its pipelines. */
   private readonly swap: ShaderSwap;
 
-  /** @internal Use `ModelResource.place`. */
-  constructor(
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(
+    model: ModelResource,
+    draws: DrawHandle[],
+    lights: LightHandle[],
+    itemKey: string | undefined,
+    transform: TransformHandle,
+    localCenter: Vec3,
+    radius: number,
+    instanceCount: number,
+    instanceFrames: InstanceFrame[] | undefined,
+  ): ModelPlacement {
+    return new ModelPlacement(
+      model,
+      draws,
+      lights,
+      itemKey,
+      transform,
+      localCenter,
+      radius,
+      instanceCount,
+      instanceFrames,
+    );
+  }
+
+  /** Use `ModelResource.place`. */
+  private constructor(
     model: ModelResource,
     draws: DrawHandle[],
     lights: LightHandle[],

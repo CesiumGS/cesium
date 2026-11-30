@@ -80,6 +80,13 @@ export const ENTRIES = [
     blurb:
       "The GPU layer, for hosts that share a device, tools and tests: the device, what it reports and its limits. Main thread only.",
   },
+  {
+    id: "ion",
+    title: "Cesium ion",
+    import: "@cesium/next/ion",
+    blurb:
+      "Cesium ion as a module: its asset resolver, its imagery and the Moon's map. The engine imports none of it.",
+  },
 ];
 
 /** The groups, in the order the reference lists them within each entry. */
@@ -172,8 +179,9 @@ export const GROUPS = [
   {
     id: "core.io",
     entry: ".",
-    title: "Loading & Cesium ion",
-    blurb: "Loading assets, glTF tables, and resolving Cesium ion assets.",
+    title: "Loading & asset resolution",
+    blurb:
+      "Loading assets, glTF tables, fetching and credentials, and the resolvers that say where an asset lives.",
   },
   {
     id: "core.math",
@@ -286,6 +294,19 @@ export const GROUPS = [
     title: "Device & limits",
     blurb:
       "The WebGPU device, its capabilities and its limits tier, and gpuOf, which reads an engine's device.",
+  },
+  {
+    id: "ion.resolver",
+    entry: "ion",
+    title: "Assets",
+    blurb:
+      "Resolving ion assets: the asset resolver for the content-source seam, the lookup and its defaults.",
+  },
+  {
+    id: "ion.imagery",
+    entry: "ion",
+    title: "Imagery & the Moon",
+    blurb: "ion's own imagery, Bing Maps through ion, and the Moon's map.",
   },
 ];
 

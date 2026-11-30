@@ -3,13 +3,19 @@
  * core (which stays headless, as 1.x's widgets sit outside its engine). One
  * call sets up what an app needs to look at content on the globe: a canvas,
  * the engine, a world and a view, a globe camera controller, the globe (the
- * ellipsoid or Cesium World Terrain, with the ion default imagery) and the
- * credits on screen; the inspector on request. Content added through it
- * can be framed. Credits belong to the content: whatever is drawn in its
+ * ellipsoid or terrain, with imagery) and the credits on screen; the
+ * inspector on request. Its default content (imagery, terrain, the night
+ * lights, the Moon's map, and the resolvers for tilesets by reference) is a
+ * content profile, `ViewerOptions.content` (viewerContent.ts). This package
+ * knows no provider: with none, the Viewer shows the offline profile, and
+ * ion is one line away, `content: ionProfile({ token })` from
+ * `@cesium/next/ion`. Content added through it can be framed. Credits belong to the content: whatever is drawn in its
  * world (`world.add` too) is credited by its attributions. Everything else is
  * the engine's own API (`viewer.engine`, `viewer.world`, `viewer.view`).
  *
- *   const viewer = await Viewer.create(container);
+ *   const viewer = await Viewer.create(container, {
+ *     content: ionProfile({ token }),
+ *   });
  *   const tileset = await viewer.addTileset({ ion: 96188 });
  *   viewer.zoomTo({ longitude: -75.16, latitude: 39.95, range: 1500 });
  *
@@ -23,9 +29,7 @@
  * asked, so a Viewer without `frameData` downloads and fetches none of them.
  */
 import {
-  BingImagery,
   CanvasTarget,
-  IonTmsImagery,
   eyeObserver,
   DEFAULT_SKY,
   Emitter,
@@ -33,12 +37,13 @@ import {
   GlobeController,
   InspectController,
   fromDegrees,
-  loadIonMoonMap,
-  resolveIonAsset,
   vec3,
   type EngineOptions,
   type ObserverSettings,
+  type AssetRef,
+  type ContentProfile,
   type ImageryProvider,
+  type MoonMap,
   type Attribution,
   type ModelPlacement,
   type ModelResource,
@@ -86,11 +91,18 @@ import {
 import { applySky, applyClockSun, setSun } from "./viewerSky.ts";
 import { warn } from "./viewerWarnings.ts";
 import {
-  tokenOptions,
-  buildGlobe,
-  setGlobe,
   addTileset,
+  buildGlobe,
+  contentFailed,
+  imageryOf,
+  setGlobe,
 } from "./viewerGlobe.ts";
+import {
+  loadPiece,
+  offlineProfile,
+  resolveReference,
+  type LoaderAsset,
+} from "./viewerContent.ts";
 import {
   suspendPresentation,
   suspendPresentationUntil,
@@ -116,13 +128,15 @@ export interface ViewerOptions {
    */
   engine?: EngineOptions | Engine;
   /**
-   * The globe: the WGS84 ellipsoid (default), Cesium World Terrain (ion
-   * asset 1), or none.
+   * The globe: the WGS84 ellipsoid (default), the content profile's
+   * terrain (ion's is Cesium World Terrain, `{ ion: 1 }`; a profile with
+   * none shows the ellipsoid), or none.
    */
   globe?: GlobeKind;
   /**
-   * Imagery on the globe: the ion default, Bing Maps Aerial (true, the
-   * default), a provider, or none.
+   * Imagery on the globe: the content profile's (true, the default: ion's
+   * is Bing Maps Aerial; a profile with none shows none), a provider, or
+   * none.
    */
   imagery?: ImageryProvider | boolean;
   /** Tile selection for the globe and added tilesets (default "budgeted"). */
@@ -133,8 +147,16 @@ export interface ViewerOptions {
   credits?: boolean;
   /** Attach the inspector over the view (default false). */
   inspector?: boolean | InspectorOptions;
-  /** ion access token for terrain, imagery and ion tilesets. */
-  accessToken?: string;
+  /**
+   * The default content (`ContentProfile`): references by role (terrain,
+   * imagery, night lights, the Moon's map) and the resolvers they and
+   * `addTileset`'s references need, asked first and never added to the
+   * engine. Absent: the offline profile, which makes no request for content
+   * and warns of nothing. A piece that fails to resolve or load warns
+   * `"contentFailed"`, naming its role, and the Viewer goes on without it.
+   * @experimental
+   */
+  content?: ContentProfile;
   /**
    * The scene's clock (default: a new one, paused; the first framing sets
    * it to 10:30 local solar time today at what is framed).
@@ -168,8 +190,9 @@ export interface ViewerOptions {
   skyPack?: string | URL | null;
   /**
    * The Moon in the sky and its light at night (default true: placed and
-   * turned by the clock, with Cesium Moon Terrain's map when the ion token
-   * reaches it, 1.x's until then or else); false: none.
+   * turned by the clock, with the content profile's Moon map when it has
+   * one (ion's Cesium Moon Terrain), the map this package ships until then
+   * or else); false: none.
    */
   moon?: boolean;
   /**
@@ -196,9 +219,10 @@ export interface ViewerOptions {
    */
   observer?: Partial<ObserverSettings>;
   /**
-   * The Earth's lights at night (default true: NASA's Black Marble, ion
-   * asset 3812, when the token can reach it), or another night image;
-   * false: none. `cityLights` turns them on and off.
+   * The Earth's lights at night (default true: the content profile's night
+   * lights, ion's NASA's Black Marble, asset 3812; a profile with none shows
+   * none), or another night image; false: none. `cityLights` turns them on
+   * and off.
    */
   cityLights?: boolean | ImageryProvider | Promise<ImageryProvider | undefined>;
   /** The sun's shadows in the views (default true; `View.shadows`). */
@@ -222,15 +246,22 @@ export interface ViewerOptions {
  * - the frames data's own notices (`FrameDataWarning`): `"eopEnded"`, the
  *   Earth orientation table ends before now; `"leapSecondsExpired"`, the
  *   leap-second table is past its expiry; `"loadFailed"`, a load the
- *   application asked of `viewer.frames` failed.
+ *   application asked of `viewer.frames` failed;
+ * - `"contentFailed"`: a piece of the content profile (its terrain,
+ *   imagery, night lights or Moon map) didn't resolve or load, so the
+ *   Viewer goes on without it. Its message names the role, never the
+ *   reference, the URL or the error.
  */
 export interface ViewerWarning {
-  readonly kind: FrameDataWarning["kind"] | "frameDataFailed";
+  readonly kind: FrameDataWarning["kind"] | "frameDataFailed" | "contentFailed";
   readonly message: string;
 }
 
 /** The Moon map's attributions' owner (`addAttributions`). */
 const MOON_CREDIT = {};
+
+/** The content profile's own notices' owner (`ContentProfile.credits`). */
+const PROFILE_CREDIT = {};
 
 /** 1.x's moon map (equirectangular, the near side in the middle). */
 const MOON_MAP = new URL("./assets/moonSmall.jpg", import.meta.url);
@@ -245,9 +276,12 @@ const STAR_MAP = [
   new URL("./assets/skybox/tycho2t3_80_mz.jpg", import.meta.url),
 ];
 
-/** A tileset by URL, or an ion asset. */
-export type TilesetSource =
-  string | URL | { ion: number; accessToken?: string };
+/**
+ * A tileset by URL, or by reference (`{ ion: 96188 }`,
+ * `{ resolver: "assets", id }`), resolved with the content profile's
+ * resolvers first, then the engine's.
+ */
+export type TilesetSource = string | URL | AssetRef;
 
 /** What `zoomTo` frames. */
 export type ZoomTarget =
@@ -258,8 +292,8 @@ export type ZoomTarget =
 
 /** Endpoints `Viewer.create` starts resolving before the engine exists. */
 export interface EarlyEndpoints {
-  imagery?: Promise<BingImagery>;
-  terrain?: ReturnType<typeof resolveIonAsset>;
+  imagery?: Promise<ImageryProvider>;
+  terrain?: Promise<LoaderAsset>;
   /** The catalog over `frameData`, its loads started. */
   frames?: { catalog: FrameCatalog; abort: AbortController };
 }
@@ -327,6 +361,7 @@ export class Viewer {
   /** Stops redrawing on the clock's changes (an application's clock outlives the viewer). */
   private readonly offClock: () => void;
 
+  /** Use `Viewer.create`: the only way to build one. */
   private constructor(
     readonly container: HTMLElement,
     engine: Engine,
@@ -352,7 +387,17 @@ export class Viewer {
     }
     this.policy = options.policy ?? "budgeted";
     this.state.globeKind = options.globe ?? "ellipsoid";
-    this.state.accessToken = options.accessToken;
+    this.state.content = options.content ?? offlineProfile();
+    const notices = this.state.content.credits;
+    if (notices && notices.length > 0) {
+      this.addAttributions(
+        PROFILE_CREDIT,
+        notices.map((c) => ({
+          html: c.html,
+          collapsible: c.collapsible === true,
+        })),
+      );
+    }
     if (getComputedStyle(container).position === "static") {
       container.style.position = "relative";
     }
@@ -405,12 +450,20 @@ export class Viewer {
     this.state.moon = options.moon !== false;
     const lights = options.cityLights ?? true;
     if (lights !== false) {
-      // A public asset: without it in the token's account, no lights.
-      this.state.lightsProvider = (
-        lights === true
-          ? IonTmsImagery.fromIon(3812, tokenOptions(this))
-          : Promise.resolve(lights)
-      ).catch(() => undefined);
+      // The profile's (none when it has none); one that fails warns.
+      const entry = this.state.content.nightLights;
+      this.state.lightsProvider =
+        lights !== true
+          ? Promise.resolve(lights).catch(() => undefined)
+          : entry === undefined
+            ? undefined
+            : loadPiece(entry, new AbortController().signal).then(
+                (provider) => provider as ImageryProvider,
+                () => {
+                  contentFailed(this, "nightLights");
+                  return undefined;
+                },
+              );
     }
     this.offClock = this.clock.events.on("change", () =>
       this.engine.requestRender(),
@@ -460,41 +513,36 @@ export class Viewer {
           image.close();
         })
         .catch(() => {});
-      void loadIonMoonMap({
-        ...tokenOptions(this),
-        signal,
-        // Its worker is a group of the engine's job system, ended with it.
-        jobs: this.engine.jobs,
-      })
-        .then(({ image, attributions, warnings, mean }) => {
-          if (this.state.destroyed) {
+      const entry = this.state.content.moonMap;
+      if (entry !== undefined) {
+        void loadPiece(entry, signal)
+          .then((value) => {
+            const { image, attributions, warnings, mean } = value as MoonMap;
+            if (this.state.destroyed) {
+              image.close();
+              return;
+            }
+            // A polar cap that did not load (its rows stretched instead).
+            for (const warning of warnings) {
+              console.warn(`Viewer: ${warning}`);
+            }
+            this.moonMapSharp = true;
+            this.engine.setMoonMap(image, mean);
             image.close();
-            return;
-          }
-          // A polar cap that did not load (its rows stretched instead).
-          for (const warning of warnings) {
-            console.warn(`Viewer: ${warning}`);
-          }
-          this.moonMapSharp = true;
-          this.engine.setMoonMap(image, mean);
-          image.close();
-          this.addAttributions(MOON_CREDIT, attributions);
-        })
-        .catch((error: unknown) => {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          // Destroyed, or no token (expected): 1.x's map, quietly.
-          if (
-            this.state.destroyed ||
-            (error instanceof DOMException && error.name === "AbortError") ||
-            /no access token/.test(message)
-          ) {
-            return;
-          }
-          console.warn(
-            `Viewer: the Moon map did not load, 1.x's map stays (${message})`,
-          );
-        });
+            this.addAttributions(MOON_CREDIT, attributions);
+          })
+          .catch((error: unknown) => {
+            // Destroyed or aborted: nothing to say. Otherwise the shipped
+            // map stays, and the role warns.
+            if (
+              this.state.destroyed ||
+              (error instanceof DOMException && error.name === "AbortError")
+            ) {
+              return;
+            }
+            contentFailed(this, "moonMap");
+          });
+      }
     }
     this.starsOn = options.stars !== false;
     if (this.starsOn) {
@@ -577,6 +625,8 @@ export class Viewer {
     options: ViewerOptions = {},
   ): Promise<Viewer> {
     const before = starting.get(container);
+    // Never through `this`: a detached `create` (`const { create } =
+    // Viewer`) builds a Viewer as `Viewer.create` does.
     const made = Viewer.start(container, options, before);
     starting.set(container, made);
     const settled = () => {
@@ -593,19 +643,28 @@ export class Viewer {
     options: ViewerOptions,
     before: Promise<unknown> | undefined,
   ): Promise<Viewer> {
-    // The default globe's endpoints resolve while the device is created
-    // (2.0's first request came 150 to 550 ms after 1.x's, r37).
-    const token = options.accessToken
-      ? { accessToken: options.accessToken }
-      : {};
-    const early: EarlyEndpoints = {
-      ...((options.imagery ?? true) === true
-        ? { imagery: BingImagery.fromIon(2, token) }
-        : {}),
-      ...((options.globe ?? "ellipsoid") === "terrain"
-        ? { terrain: resolveIonAsset(1, token) }
-        : {}),
-    };
+    // The profile's globe pieces resolve while the device is created
+    // (2.0's first request came 150 to 550 ms after 1.x's, r37), through a
+    // shared engine's resolvers when there is one; a new engine has none.
+    const content = options.content ?? offlineProfile();
+    const shared =
+      options.engine instanceof Engine ? options.engine : undefined;
+    const early: EarlyEndpoints = {};
+    if ((options.imagery ?? true) === true) {
+      const imagery = imageryOf({ state: { content } });
+      if (imagery) {
+        early.imagery = imagery;
+      }
+    }
+    const terrainEntry = content.globe?.terrain;
+    if ((options.globe ?? "ellipsoid") === "terrain" && terrainEntry) {
+      early.terrain =
+        typeof terrainEntry === "function"
+          ? loadPiece(terrainEntry, new AbortController().signal).then(
+              (value) => value as LoaderAsset,
+            )
+          : resolveReference(content, terrainEntry, shared);
+    }
     // Settled here so a failure surfaces where it is used, not unhandled.
     early.imagery?.catch(() => {});
     early.terrain?.catch(() => {});
@@ -618,11 +677,10 @@ export class Viewer {
       typeof options.frameData === "object"
         ? early.frames!.catalog.tree().catch(() => {})
         : undefined;
-    const shared =
-      options.engine instanceof Engine ? options.engine : undefined;
     const key = shared
       ? undefined
       : engineKey(options.engine as EngineOptions | undefined);
+    let madeEngine: Engine | undefined;
     try {
       if (before) {
         // Another viewer is being made on this container: an effect run
@@ -631,10 +689,10 @@ export class Viewer {
         await before.then(nextTask, nextTask);
       }
       const adopted = takeParked(key);
-      const engine =
-        shared ??
-        adopted ??
-        (await Engine.create(options.engine as EngineOptions));
+      if (!shared && !adopted) {
+        madeEngine = await Engine.create(options.engine as EngineOptions);
+      }
+      const engine = shared ?? adopted ?? madeEngine!;
       await given;
       return new Viewer(
         container,
@@ -646,8 +704,10 @@ export class Viewer {
         adopted !== undefined,
       );
     } catch (error) {
-      // No viewer: the frames data it started loading isn't wanted.
+      // No viewer: the frames data it started loading isn't wanted, and
+      // an engine it made for itself goes with it.
       early.frames?.abort.abort();
+      madeEngine?.destroy();
       throw error;
     }
   }

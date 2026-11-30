@@ -24,7 +24,7 @@
  *   `tileCredits` while each tile is drawn.
  */
 import { bindToSource, engineFetch } from "../io/fetchProvider.ts";
-import type { Attribution } from "../io/ion.ts";
+import type { Attribution } from "../io/attribution.ts";
 import type { TileRange } from "./quantizedMesh.ts";
 import { TilingScheme } from "./TilingScheme.ts";
 

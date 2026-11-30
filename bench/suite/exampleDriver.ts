@@ -7,7 +7,8 @@ import {
   type Tileset3D,
   vec3,
 } from "../../packages/core/src/index.ts";
-import { Viewer } from "../../packages/ui/src/index.ts";
+import { Viewer } from "../../packages/cesium/src/ui.ts";
+import { ionProfile } from "../../packages/ion/src/index.ts";
 import { startSseProbe } from "../../packages/ui/src/sseProbe.ts";
 import { EXAMPLES, type ExampleInfo } from "../../examples/index.ts";
 import { ionToken, needsToken, NEEDS_TOKEN } from "./ionToken.ts";
@@ -160,7 +161,8 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
       globe: info.globe,
       ...(info.noWarningNotice ? { warningNotice: false } : {}),
       maxInstances: 1 << 20,
-      ...(token ? { accessToken: token } : {}),
+      // The default content from ion, with the run's token (CS-269).
+      content: ionProfile(token ? { token } : {}),
     });
     const v = viewer;
     v.ready.catch((e: unknown) => {

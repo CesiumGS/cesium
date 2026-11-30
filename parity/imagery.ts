@@ -1,16 +1,15 @@
 import {
-  BingImagery,
   Ellipsoid,
   Engine,
   fromDegrees,
   GlobeStepwiseSelection,
   OffscreenTarget,
-  resolveIonAsset,
   type Tileset3D,
   UNITLESS_EXPOSURE,
   UNITLESS_SKY,
   UNITLESS_SUN_ILLUMINANCE,
 } from "../packages/core/src/index.ts";
+import { BingImagery, resolveIonAsset } from "../packages/ion/src/index.ts";
 import { imageryLevel } from "../packages/core/src/globe/GlobeImagery.ts";
 import { flip } from "./flip.ts";
 import type { Harness } from "../lab/harness.ts";

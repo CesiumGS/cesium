@@ -23,6 +23,10 @@ export type {
   RouteStep,
 } from "./camera/route.ts";
 export { sha256Hex } from "./io/sha256.ts";
+/** The Moon map's loader by URL, for ion's module (`loadIonMoonMap`, CS-269). */
+export { loadMoonMapFromUrl } from "./io/moonMapLoad.ts";
+/** `defineResolver` for the reserved IDs, for ion's module (`ionResolver`, CS-269). */
+export { defineReservedResolver } from "./source/resolvers.ts";
 export {
   checkedDataProvider,
   dataErrorReason,

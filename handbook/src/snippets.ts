@@ -36,7 +36,7 @@ export const TASKS: readonly Task[] = [
     id: "viewer",
     title: "Create a viewer with terrain and imagery",
     group: "viewer",
-    note: "Creating a viewer is asynchronous, so every app's start-up changes. Terrain is named by an option, with no terrain or imagery objects to make.",
+    note: "Creating a viewer is asynchronous, so every app's start-up changes. Its default content is a profile: ion's is one line, `content: ionProfile({ token })`, and with none the Viewer shows the ellipsoid and makes no request for content. Terrain is named by an option, with no terrain or imagery objects to make.",
   },
   {
     id: "tileset",

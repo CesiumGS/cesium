@@ -12,6 +12,7 @@ export {
   type ViewerWarning,
   type ZoomTarget,
 } from "./Viewer.ts";
+export { offlineProfile } from "./viewerContent.ts";
 export {
   followZoom,
   orbitState,

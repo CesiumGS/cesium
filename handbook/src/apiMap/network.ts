@@ -5,9 +5,16 @@ export default [
   {
     group: "network",
     old: ["Ion", "IonResource"],
-    next: ["resolveIonAsset", "ionDefaults", "IonAsset", "IonOptions"],
+    next: [
+      "ion:resolveIonAsset",
+      "ion:ionDefaults",
+      "ion:IonAsset",
+      "ion:IonOptions",
+      "ion:ionResolver",
+      "ion:IonResolverOptions",
+    ],
     status: "changed",
-    note: "Set `ionDefaults` or pass a token per call, as `accessToken`; `Ion.defaultAccessToken` doesn't exist.",
+    note: "ion is a module, `@cesium/next/ion`, which the engine doesn't import. Set `ionDefaults` or pass a token per call, as `accessToken`; `Ion.defaultAccessToken` doesn't exist. `ionResolver` opens ion assets through the content-source seam.",
     snippet: "viewer",
   },
   {

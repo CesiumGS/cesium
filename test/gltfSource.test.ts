@@ -139,7 +139,7 @@ function runtimeOver(engine: Engine, variant: Variant = "plain") {
   });
   jobs.phased = false;
   const loaded: string[] = [];
-  const rt = new SourceRuntime({
+  const rt = SourceRuntime.make({
     pool: {
       jobs,
       submit: (spec) => jobs.submit(spec),

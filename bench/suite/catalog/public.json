@@ -759,7 +759,7 @@
       "paths": [
         "packages/core/src/streaming/**",
         "packages/core/src/tiles/**",
-        "packages/core/src/io/ion.ts",
+        "packages/ion/**",
         "packages/core/src/io/WorkerPool.ts"
       ]
     },

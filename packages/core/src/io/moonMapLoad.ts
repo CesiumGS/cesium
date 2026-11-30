@@ -1,8 +1,7 @@
 // The Moon map worker's built URL (`?worker&url`, as WorkerPool's).
 import moonMapWorkerUrl from "./moonMapWorker.ts?worker&url";
 import { bindToSource } from "./fetchProvider.ts";
-import { type Attribution, type IonOptions, resolveIonAsset } from "./ion.ts";
-import { CESIUM_MOON_TERRAIN } from "./moonMap.ts";
+import type { Attribution } from "./attribution.ts";
 import type { MoonMapReply, MoonMapRequest } from "./moonMapWorker.ts";
 import { workerStart } from "./WorkerPool.ts";
 import { isWorkerFetchMessage, WorkerFetchServer } from "./workerFetch.ts";
@@ -43,42 +42,42 @@ export interface MoonMap {
 export const MOON_MAP_TIMEOUT_MS = 120_000;
 
 /**
- * Reads the map from the band's `level` (2: 8 × 4 tiles of 256², a map of
- * 2048 × 1024; each level doubles it), and the polar caps at the matching
- * resolution (moonMap.ts). Rejects without access to the asset; a cap that
- * does not load leaves the band's last row stretched over it, and a
- * warning.
+ * @internal Reads the map of Cesium Moon Terrain at `url`, its root
+ * tileset wherever it is served (ion's module resolves ion's,
+ * `loadIonMoonMap`), from the band's `level` (2: 8 × 4 tiles of 256², a
+ * map of 2048 × 1024; each level doubles it), and the polar caps at the
+ * matching resolution (moonMap.ts). Rejects without access to the asset; a
+ * cap that does not load leaves the band's last row stretched over it, and
+ * a warning.
  *
- * The endpoint resolves here; the tiles are fetched, decoded and composed
- * in a worker of their own (moonMapWorker.ts), which hands back the
- * finished map and its mean, and stops: the page only uploads it.
- * Aborting `signal` stops the worker and rejects with an AbortError; so
- * does `timeoutMs` (`MOON_MAP_TIMEOUT_MS`) passing, with an Error.
+ * The tiles are fetched, decoded and composed in a worker of their own
+ * (moonMapWorker.ts), which hands back the finished map and its mean, and
+ * stops: the page only uploads it. Its requests carry `headers`, made on
+ * the page. Aborting `signal` stops the worker and rejects with an
+ * AbortError; so does `timeoutMs` (`MOON_MAP_TIMEOUT_MS`) passing, with an
+ * Error. The map's attributions are its resolver's, so they are not here.
  */
-export async function loadIonMoonMap(
-  options: IonOptions & {
+export function loadMoonMapFromUrl(
+  url: string,
+  options: {
+    headers?: Readonly<Record<string, string>>;
     level?: number;
     signal?: AbortSignal;
     timeoutMs?: number;
     /** The engine's job system, whose "moon-map" group runs the load (default: its own). */
     jobs?: Jobs;
   } = {},
-): Promise<MoonMap> {
-  const asset = await resolveIonAsset(CESIUM_MOON_TERRAIN, options);
-  const { image, warnings, mean } = await composeInWorker(
-    { url: asset.url, level: options.level ?? 2 },
-    { ...options, headers: asset.headers },
-  );
-  return { image, attributions: asset.attributions, warnings, mean };
+): Promise<Omit<MoonMap, "attributions">> {
+  return composeInWorker({ url, level: options.level ?? 2 }, options);
 }
 
 /**
- * `loadIonMoonMap`'s map from a host's copy of the asset (CS-808):
+ * The Moon's map from a host's copy of the asset (CS-808):
  * `provider` serves its files by the names its tilesets give them, from
  * `root` (default `tileset.json`), the asset's root tileset; every name is
  * checked before `provider` sees it. `attributions` are what the map must
  * credit (none by default: the host's copy carries its own). Otherwise as
- * `loadIonMoonMap`: the map is read in the Moon map's worker group, whose
+ * `loadMoonMapFromUrl`: the map is read in the Moon map's worker group, whose
  * reads the page serves from `provider`.
  */
 export async function loadMoonMap(options: {
@@ -227,7 +226,7 @@ function moonMapGroup(jobs: Jobs): string {
 }
 
 /**
- * @internal The worker's part of `loadIonMoonMap`: a job in the Moon map's
+ * @internal The worker's part of `loadMoonMapFromUrl` and `loadMoonMap`: a job in the Moon map's
  * dedicated group of `jobs` (the engine's; default one of its own, ended
  * with the load) that starts the worker, sends the request, and stops it on
  * its reply, an error, `signal` or the timeout. The timeout runs from when

@@ -286,6 +286,9 @@ importers:
       '@cesium/frames':
         specifier: 2.0.0-poc.0
         version: link:../frames
+      '@cesium/ion':
+        specifier: 2.0.0-poc.0
+        version: link:../ion
       '@cesium/measure':
         specifier: 2.0.0-poc.0
         version: link:../measure
@@ -332,6 +335,12 @@ importers:
       '@cesium/time':
         specifier: 2.0.0-poc.0
         version: link:../time
+
+  packages/ion:
+    dependencies:
+      '@cesium/core':
+        specifier: 2.0.0-poc.0
+        version: link:../core
 
   packages/measure:
     dependencies:

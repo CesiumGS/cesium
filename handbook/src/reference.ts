@@ -436,7 +436,12 @@ export function searchSymbols(
       out.push({ match: { symbol }, score: 2 });
     } else {
       const names = [
-        ...(symbol.members ?? []).filter((m) => !m.from).map((m) => m.n),
+        // Its own members, and inherited ones whose parent has no page of
+        // its own (the umbrella's Viewer extends @cesium/ui's, which it
+        // shadows), so each member is found on one page.
+        ...(symbol.members ?? [])
+          .filter((m) => !m.from || !m.fromId)
+          .map((m) => m.n),
         ...(symbol.enum ?? []).map((m) => m.n),
       ];
       const via = names.find((n) => n.toLowerCase().includes(needle));

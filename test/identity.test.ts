@@ -133,16 +133,16 @@ describe("canonical sources", () => {
     ).toBeLessThan(64);
   });
 
-  it("keeps a Cesium ion asset's version, and nothing else of its query", () => {
+  it("keeps nothing of any host's query, a version included: a version goes in a declared name (CS-269)", () => {
     expect(
       canonicalSource(
         "https://assets.ion.cesium.com/us-east-1/96188/tileset.json?v=3&session=xyz",
       ),
-    ).toBe("https://assets.ion.cesium.com/us-east-1/96188/tileset.json?v=3");
+    ).toBe("https://assets.ion.cesium.com/us-east-1/96188/tileset.json");
     // Protocol-relative, the same.
     expect(
       canonicalSource("//assets.ion.cesium.com/96188/tileset.json?v=3&t=x"),
-    ).toBe("//assets.ion.cesium.com/96188/tileset.json?v=3");
+    ).toBe("//assets.ion.cesium.com/96188/tileset.json");
   });
 
   it("reads a reference as the URL parser does: leading spaces and controls, tabs and newlines go first", () => {

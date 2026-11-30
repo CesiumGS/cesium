@@ -69,6 +69,7 @@ it("reads the packages' rule and imports", () => {
     "core",
     "crs",
     "frames",
+    "ion",
     "measure",
     "time",
     "ui",

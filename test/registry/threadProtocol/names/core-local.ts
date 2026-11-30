@@ -4,11 +4,11 @@ export default {
   ".": {
     local: `
       AEROSOLS BREP_CAP_NAME
-      BingImagery BrepBuilder CESIUM_MOON_TERRAIN CapacityError CustomShader
+      BrepBuilder CapacityError CustomShader
       DAYLIGHT_EXPOSURE DAYLIGHT_SUN_ILLUMINANCE DEFAULT_CAP_COLOR
       DEFAULT_CLIP_CAP_COLOR DEFAULT_IMAGERY_SLICES DEFAULT_SECTION_LINE_COLOR
       DEFAULT_SKY EARTH EYE Ellipsoid Emitter EngineErrors FeatureStyle
-      FrameUnavailableError IonTmsImagery MARS MAX_ANCHORS
+      FrameUnavailableError MARS MAX_ANCHORS
       MAX_CLIP_FRAGMENT_EDGES MAX_CLIP_POLYGON_VERTICES MAX_CLIP_SETS
       MAX_CLIP_SHAPES MAX_TERRAIN_CLIPS MAX_TERRAIN_CLIP_VERTICES
       MAX_WORLD_CLIPS MESH_CAP_LINE_NAME MESH_CAP_NAME MOON MOON_ALBEDO
@@ -26,9 +26,9 @@ export default {
       eastNorthUpToFixedFrame edgeCount enuBasis ev100ToScale evaluateCurve2
       evaluateCurve3 evaluateSurface eyeGlare eyeObserver faceCount faceNormal
       faceTrim flatten fromDegrees fromFunction geocentricToGeographic
-      geographicToGeocentric holdBrowserGestures ionDefaults isCapacityError
+      geographicToGeocentric holdBrowserGestures isCapacityError
       lambertConformalConic lambertConformalConicToGeographic lattice
-      lightReach loadIonMoonMap mat4 mat4.copy mat4.fromBasis mat4.fromScale
+      lightReach mat4 mat4.copy mat4.fromBasis mat4.fromScale
       mat4.identity mat4.invertAffine mat4.mat4 mat4.multiply
       mat4.perspectiveReverseZInfinite mat4.setTranslation
       mat4.transformDirection mat4.transformPoint mat4.transformVec4
@@ -36,7 +36,7 @@ export default {
       meshGeometry nurbsCurveToSegments nurbsSurfaceToPatches
       observerPointSpread orbitBasis orbitPose placePosition pointIn
       radialDistortion readBrepExtension readWithProgress
-      resamplable resolveITwinIModel resolveIonAsset runBulk
+      resamplable resolveITwinIModel runBulk
       scaleAboutEdge scaleAlongAxes scaleToEv100 sdfGeometry
       secondDerivativeBound sectionBrep slangPostShader
       summarizeContent surfaceCount taper tessellateBrep

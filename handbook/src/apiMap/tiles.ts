@@ -228,7 +228,7 @@ export default [
   {
     group: "tiles",
     old: ["ITwinData", "ITwinPlatform"],
-    next: ["ITwinOptions", "resolveITwinIModel"],
+    next: ["ITwinOptions", "resolveITwinIModel", "ITwinResolver"],
     status: "changed",
     note: "A function resolves an export to a tileset URL. The other `ITwinData` loaders have no equivalent.",
   },

@@ -13,7 +13,8 @@
       "@cesium/frames",
       "@cesium/crs",
       "@cesium/measure",
-      "@cesium/ui"
+      "@cesium/ui",
+      "@cesium/ion"
     ]
   ],
   "linked": [],

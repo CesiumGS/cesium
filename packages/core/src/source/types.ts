@@ -179,7 +179,15 @@ export interface AssetResolver {
   accepts(ref: AssetRef): boolean;
   resolve(
     ref: AssetRef,
-    init: { readonly signal?: AbortSignal },
+    init: {
+      readonly signal?: AbortSignal;
+      /**
+       * The provider the content will use (the engine's): a resolver's own
+       * endpoint requests go through it, so the host's proxies, origin
+       * rules and hooks apply to them. Absent where no engine opens it.
+       */
+      readonly fetch?: FetchProvider;
+    },
   ): Promise<ResolvedAsset>;
 }
 

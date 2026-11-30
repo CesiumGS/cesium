@@ -160,7 +160,13 @@ export class UrlResolver implements AssetResolver {
     return "url" in ref;
   }
 
-  resolve(ref: AssetRef): Promise<ResolvedAsset> {
+  resolve(
+    ref: AssetRef,
+    init: { readonly signal?: AbortSignal } = {},
+  ): Promise<ResolvedAsset> {
+    if (init.signal?.aborted) {
+      return Promise.reject(init.signal.reason);
+    }
     if (!("url" in ref)) {
       return Promise.reject(
         new TypeError("UrlResolver: the reference has no url."),

@@ -7,7 +7,6 @@ import {
   Ellipsoid,
   mat4,
   collectFullDetailContents,
-  resolveIonAsset,
   vec3,
   type TileContent,
   type GltfAsset,
@@ -15,6 +14,7 @@ import {
   UNITLESS_SKY,
   UNITLESS_SUN_ILLUMINANCE,
 } from "../packages/core/src/index.ts";
+import { resolveIonAsset } from "../packages/ion/src/index.ts";
 import type { Harness } from "../lab/harness.ts";
 import { flip } from "./flip.ts";
 import { requireToken } from "../bench/suite/ionToken.ts";

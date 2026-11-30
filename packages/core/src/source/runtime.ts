@@ -83,6 +83,7 @@ import {
 import type {
   AssetRef,
   AssetResolver,
+  ResolvedAsset,
   BudgetClient,
   ContentKey,
   ContentSinks,
@@ -185,6 +186,14 @@ export interface OpenOptions {
    */
   readonly id?: string;
   readonly signal?: AbortSignal;
+  /**
+   * Resolvers asked first for this open, before the engine's and plain
+   * URLs: a content profile's (`ContentProfile.resolvers`). They are not
+   * added to the engine, so another open never sees them, and a shared
+   * engine serves Viewers with different profiles.
+   * @experimental
+   */
+  readonly resolvers?: readonly AssetResolver[];
 }
 
 interface Opened {
@@ -261,8 +270,13 @@ export class SourceRuntime {
   /** Fills a session name's 16 bytes (`SourceRuntimeOptions.random`). */
   private readonly random: (bytes: Uint8Array<ArrayBuffer>) => void;
 
-  /** @internal Use `Engine.sources`. */
-  constructor(private readonly options: SourceRuntimeOptions) {
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(options: SourceRuntimeOptions): SourceRuntime {
+    return new SourceRuntime(options);
+  }
+
+  /** Use `Engine.sources`. */
+  private constructor(private readonly options: SourceRuntimeOptions) {
     this.random =
       options.random ??
       ((bytes) => void globalThis.crypto.getRandomValues(bytes));
@@ -312,19 +326,40 @@ export class SourceRuntime {
   }
 
   /**
+   * Where `ref` lives, without opening it: the first resolver that accepts
+   * it, from `options.resolvers`, then the engine's (`addResolver`, the
+   * last added first), then plain URLs. `open` resolves the same way; the
+   * Viewer resolves a tileset's or terrain's reference with it until those
+   * load through the seam (CS-554, CS-555).
+   * @experimental
+   */
+  resolve(
+    ref: AssetRef,
+    options: Pick<OpenOptions, "resolvers" | "signal"> = {},
+  ): Promise<ResolvedAsset> {
+    const init = {
+      fetch: this.options.fetch(),
+      ...(options.signal ? { signal: options.signal } : {}),
+    };
+    const resolver =
+      options.resolvers?.find((r) => r.accepts(ref)) ??
+      this.resolvers.find((r) => r.accepts(ref)) ??
+      (this.url.accepts(ref) ? this.url : undefined);
+    if (!resolver) {
+      return Promise.reject(
+        new Error("open: no resolver accepts the reference."),
+      );
+    }
+    return resolver.resolve(ref, init);
+  }
+
+  /**
    * Resolves `ref`, picks its kind, opens the source and returns its
    * content, for `World.add` to place.
    * @experimental
    */
   async open(ref: AssetRef, options: OpenOptions = {}): Promise<SourceContent> {
-    const init = options.signal ? { signal: options.signal } : {};
-    const resolver =
-      this.resolvers.find((r) => r.accepts(ref)) ??
-      (this.url.accepts(ref) ? this.url : undefined);
-    if (!resolver) {
-      throw new Error("open: no resolver accepts the reference.");
-    }
-    const asset = await resolver.resolve(ref, init);
+    const asset = await this.resolve(ref, options);
     options.signal?.throwIfAborted();
     const kind = await this.kinds.pick(asset);
     options.signal?.throwIfAborted();
@@ -342,7 +377,7 @@ export class SourceRuntime {
     const ordinal = (this.ordinals.get(kind.id) ?? 0) + 1;
     this.ordinals.set(kind.id, ordinal);
     const label = labelOf(kind.id, ordinal);
-    const content = new SourceContent(
+    const content = SourceContent.make(
       this.contentId(options.id, name.text, label),
       asset,
       kind.id,

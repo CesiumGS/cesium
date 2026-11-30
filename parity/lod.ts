@@ -3,11 +3,11 @@ import {
   Engine,
   OffscreenTarget,
   fromDegrees,
-  resolveIonAsset,
   resolveITwinIModel,
   type TilesetOptions,
   type View,
 } from "../packages/core/src/index.ts";
+import { resolveIonAsset } from "../packages/ion/src/index.ts";
 import type { Harness } from "../lab/harness.ts";
 import { createGpuFlip, type GpuFlip } from "./flipGpu.ts";
 import { DEFAULT_ION_TOKEN, requireToken } from "../bench/suite/ionToken.ts";

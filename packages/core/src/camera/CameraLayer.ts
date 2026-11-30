@@ -127,8 +127,13 @@ export class CameraLayer {
   /** The route `resolveAnchor` last left, when it crossed a curvilinear map. */
   private routed: Route | undefined;
 
-  /** @internal Made by the engine. */
-  constructor(private readonly host: CameraLayerHost) {}
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(host: CameraLayerHost): CameraLayer {
+    return new CameraLayer(host);
+  }
+
+  /** Made by the engine. */
+  private constructor(private readonly host: CameraLayerHost) {}
 
   /** The frame resolver of `world`'s views: by default, `tableResolver(world)`. */
   resolver(world: World): FrameResolver {

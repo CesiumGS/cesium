@@ -36,6 +36,16 @@ const PENDING: Record<string, string> = {
   // packs onto the data-resource provider, which reads through this one.
 };
 
+/**
+ * Files that touch the global `fetch` without making a request, each with
+ * why: their `globalThis.fetch` lines are skipped, and any other reach of
+ * the global fetch in them still fails the check.
+ */
+const TRAPS: Record<string, string> = {
+  "packages/core/src/source/conformance.ts":
+    "the resolver conformance kit (CS-269) replaces the global fetch with a trap for its run, so a resolver that reaches the network fails, and restores it",
+};
+
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
@@ -206,7 +216,14 @@ describe("the request seam", () => {
       if (file === PROVIDER || file in PENDING) {
         continue;
       }
-      for (const line of directFetches(readFileSync(path, "utf8"), file)) {
+      const text = readFileSync(path, "utf8");
+      const lines = text.split("\n");
+      for (const line of directFetches(text, file)) {
+        // A trap's own reads and writes of `globalThis.fetch`; any other
+        // reach of the global fetch in its file still counts.
+        if (file in TRAPS && /\bglobalThis\.fetch\b/.test(lines[line - 1]!)) {
+          continue;
+        }
         found.push(`${file}:${line}`);
       }
     }

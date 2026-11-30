@@ -4,6 +4,7 @@
  * tested and listed. Nothing here names a seam; each seam brings its own
  * table, and `copyIn` reads a value by it.
  */
+import { isCredential } from "../io/fetchProvider.ts";
 
 /** The element types a typed array may have. */
 export type TypedArrayType =
@@ -202,3 +203,37 @@ export const ABORT_SIGNAL: Schema = s.brand("AbortSignal", (value) => {
     return false;
   }
 });
+
+const URL_HREF = Object.getOwnPropertyDescriptor(
+  globalThis.URL?.prototype ?? {},
+  "href",
+)?.get;
+
+/**
+ * A `URL`, by its intrinsic `href` getter: a look-alike fails it. Kept by
+ * reference by `copyIn`; an inlet that takes one copies it
+ * (`new URL(value.href)`) before it reads anything else of it.
+ */
+export const URL_OBJECT: Schema = s.brand("URL", (value) => {
+  if (URL_HREF === undefined) {
+    return false;
+  }
+  try {
+    return typeof Reflect.apply(URL_HREF, value, []) === "string";
+  } catch {
+    return false;
+  }
+});
+
+/**
+ * A `Credential` the engine's own class made (CS-269 round 2,
+ * docs/design/content-profiles.md): membership in the module-private set
+ * its constructor fills, never `instanceof`, so a forged prototype, a
+ * record with a `headers` field or a subclass's instance fails it. The
+ * third stated exception to reading once, with `ABORT_SIGNAL` and a
+ * function: a credential stays live (a 401's renewal and `rotate` change
+ * it in place), so it is kept by reference.
+ */
+export const CREDENTIAL: Schema = s.brand("Credential", (value) =>
+  isCredential(value),
+);

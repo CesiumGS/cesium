@@ -25,11 +25,11 @@
  *   provider whose data credits vary by place (Bing's imagery providers)
  *   also gives `tileCredits` for each tile drawn.
  *
- * The providers ion resolves (its own tiles, Bing through ion) live with
- * ion (`ionImagery.ts`); further providers (WMS, WMTS, ArcGIS, Google's
+ * The providers ion resolves (its own tiles, Bing through ion) live in
+ * ion's module (`@cesium/ion`, CS-269); further providers (WMS, WMTS, ArcGIS, Google's
  * and Azure's map tiles) are CS-279's, each its own module on this seam.
  */
-import type { Attribution } from "../io/ion.ts";
+import type { Attribution } from "../io/attribution.ts";
 import { TilingScheme } from "./TilingScheme.ts";
 
 /**
@@ -84,7 +84,7 @@ export interface ImageryProvider {
    * `Credential`'s `origins`.
    */
   readonly headers?: Record<string, string>;
-  /** Required on-screen credits (provider logos, ion). */
+  /** Required on-screen credits (provider logos, a resolver's). */
   readonly attributions: Attribution[];
   /**
    * Data credits for one tile (1.x `getTileCredits`): the imagery

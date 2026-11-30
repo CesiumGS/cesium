@@ -1,13 +1,15 @@
 import {
-  BingImagery,
   CanvasTarget,
   Ellipsoid,
   Engine,
   fromDegrees,
-  ionDefaults,
-  resolveIonAsset,
   type Tileset3D,
 } from "../packages/core/src/index.ts";
+import {
+  BingImagery,
+  ionDefaults,
+  resolveIonAsset,
+} from "../packages/ion/src/index.ts";
 import type { Harness } from "../lab/harness.ts";
 import "./hitch.css";
 import { NEEDS_TOKEN, userToken } from "./suite/ionToken.ts";

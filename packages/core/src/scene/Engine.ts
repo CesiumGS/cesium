@@ -388,7 +388,7 @@ export interface GlobeOptions extends TilesetOptions {
   imageryOptions?: GlobeImageryOptions;
   /**
    * The Earth at night, as light the surface emits (cities, roads, ships):
-   * an image of it (e.g. NASA's Black Marble, `IonTmsImagery.fromIon(3812)`),
+   * an image of it (e.g. NASA's Black Marble, ion asset 3812),
    * its brightest white `CITY_LIGHTS_LUMINANCE`. Seen at night (by day the
    * sunlit ground is ten thousand times brighter).
    */
@@ -963,7 +963,7 @@ export class Engine {
       };
       this.device = new webgl2!.Webgl2Device(choice.webgl2!, host);
     }
-    this.cameras = new CameraLayer({
+    this.cameras = CameraLayer.make({
       views: this.views,
       wake: () => this.wake(),
       errors: this.errors_,

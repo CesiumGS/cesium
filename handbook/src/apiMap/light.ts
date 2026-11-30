@@ -19,7 +19,7 @@ export default [
       "AerosolType",
       "MoonMap",
       "MOON_ALBEDO",
-      "loadIonMoonMap",
+      "ion:loadIonMoonMap",
       "frames:AttachSkyOptions",
       "frames:SkyInputs",
       "frames:SkyState",

@@ -3,7 +3,7 @@
 // `viewer.addTileset`. They go away with the last item. A real Viewer over
 // a fake DOM and the fake device of test/fakeGpu.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Attribution } from "../packages/core/src/io/ion.ts";
+import type { Attribution } from "../packages/core/src/io/attribution.ts";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { Viewer } from "../packages/ui/src/Viewer.ts";
 import { fakeDevice, fakeEngine } from "./fakeGpu.ts";

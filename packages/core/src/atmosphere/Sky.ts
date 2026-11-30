@@ -707,7 +707,7 @@ export class Sky {
    * side's center) in the middle, north up, sRGB; its mean sets the scale
    * (the disk's total follows the Moon's albedo, `MOON_ALBEDO`). Null: a
    * uniform disk. `mean`, the map's mean albedo if known (`meanAlbedo` in
-   * albedo.ts, as `loadIonMoonMap`'s worker gives it), spares reading the
+   * albedo.ts, as `loadMoonMap`'s worker gives it), spares reading the
    * map back here (about 100 ms on the page for a 2048 × 1024 map).
    */
   setMoonMap(image: ImageBitmap | null, mean?: number): void {

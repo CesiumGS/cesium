@@ -192,7 +192,7 @@ function runtime(
   const reports: string[] = [];
   /** The notice `open` gives content with no declared name (CS-1149 A), kept apart. */
   const notices: string[] = [];
-  const rt = new SourceRuntime(
+  const rt = SourceRuntime.make(
     seededOptions(
       {
         pool: {
@@ -237,7 +237,7 @@ describe("kinds by module reference, and decoders on the pool's workers", () => 
       thread.on("message", (data) => adapter.onmessage?.({ data }));
       return adapter as unknown as Worker;
     });
-    const rt = new SourceRuntime({
+    const rt = SourceRuntime.make({
       pool,
       fetch: () => FetchProvider.default,
       clock: () => sourceClock(0),
@@ -1505,7 +1505,7 @@ describe("what the sinks, the edit layer and the change sets refuse", () => {
   it("the edit layer refuses negative IDs, IDs wider than 64 bits, and an ID nothing loaded can give a key", () => {
     const namespace = namespaceNamed("s");
     const max = asId((1n << 64n) - 1n);
-    const layer = new EditLayer({
+    const layer = EditLayer.make({
       idOf: ({ key, row }) => namespace.featureId(key, row),
       loaded: (id) => (id === max ? { key: "max" } : undefined),
     });
@@ -2889,7 +2889,7 @@ describe("named content: a declared name, else a session name (CS-1087 A, CS-110
     const unseeded = () => {
       const jobs = new Jobs({ size: 1, post: () => {} });
       jobs.phased = false;
-      const rt = new SourceRuntime({
+      const rt = SourceRuntime.make({
         pool: {
           jobs,
           submit: (spec) => jobs.submit(spec),
@@ -4481,7 +4481,7 @@ describe("the seam's invariants, against oracles (CS-1100 to CS-1103)", () => {
         const world = engine.createWorld();
         const reports: string[] = [];
         engine.errors.on((e) => reports.push(e.message));
-        const rt = new SourceRuntime(
+        const rt = SourceRuntime.make(
           seededOptions(
             {
               pool: engine.scene.workers,

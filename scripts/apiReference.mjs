@@ -548,9 +548,18 @@ export function buildReference({ root = defaultRoot, entries } = {}) {
         const constructors = classes.flatMap((node) =>
           node.members.filter(ts.isConstructorDeclaration),
         );
+        // A class with no constructor of its own has its base's.
+        const declared = (
+          constructors.length > 0
+            ? constructors
+            : staticType
+                .getConstructSignatures()
+                .map((signature) => signature.getDeclaration())
+                .filter((node) => node && ts.isConstructorDeclaration(node))
+        );
         if (
-          constructors.length > 0 &&
-          constructors.every(
+          declared.length > 0 &&
+          declared.every(
             (ctor) => ts.getCombinedModifierFlags(ctor) & NOT_PUBLIC,
           )
         ) {

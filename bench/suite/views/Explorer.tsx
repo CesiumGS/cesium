@@ -43,7 +43,7 @@ import type {
 import {
   attachCredits,
   attachInspector,
-} from "../../../packages/ui/src/index.ts";
+} from "../../../packages/cesium/src/ui.ts";
 import { ensureCesium } from "../cesium1x.ts";
 import {
   compareEngines,

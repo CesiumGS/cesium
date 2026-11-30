@@ -20,7 +20,7 @@ import {
   type FetchTransport,
   ForwardingProxy,
 } from "../packages/core/src/io/fetchProvider.ts";
-import { ionDefaults, resolveIonAsset } from "../packages/core/src/io/ion.ts";
+import { ionDefaults, resolveIonAsset } from "../packages/ion/src/ion.ts";
 import { resolveITwinIModel } from "../packages/core/src/io/itwin.ts";
 import {
   followRedirects,

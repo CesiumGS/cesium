@@ -104,7 +104,8 @@ const SEAMS = [
     seam: "Asset resolvers",
     fills:
       "Where an asset lives: a reference in; its URL, credentials, credits, version and kind out",
-    default: "The URL resolver; a host adds its own",
+    default:
+      "The URL resolver; ion's from its module (ionResolver); a host's own, written with defineResolver",
   },
   {
     seam: "Fetch and credential provider",
@@ -947,47 +948,53 @@ export function Architecture() {
             credentials, credits and a kind. ion is one resolver among others.
           </li>
           <li>
-            Designed and decided, not built yet
-            (docs/design/content-profiles.md): the Viewer's default content is a
-            profile, a list of references by role (the globe's terrain and
-            imagery, the night lights, the Moon's map) plus the resolvers they
-            need. ion is one profile, passed as{" "}
+            Built (CS-269, docs/design/content-profiles.md): the Viewer's
+            default content is a profile, a list of references by role (the
+            globe's terrain and imagery, the night lights, the Moon's map) plus
+            the resolvers they need. ion is one profile, passed as{" "}
             <C>
               content: ionProfile({"{"} token {"}"})
             </C>{" "}
             from its own entry; a host application's own content service is
-            another; a folder on disk is a third. So there is one <C>Viewer</C>{" "}
-            class, built one way, that knows no provider, and a Viewer given no
-            profile shows the ellipsoid and the star and Moon maps it ships and
-            makes no content request. A provider writes its resolver with one
-            helper and proves it with a conformance kit: credentials renewing
-            after a 401, credits, cancellation, errors that carry no secret, and
-            relative references. A folder the user picks or drops, or one that a
-            desktop or server host reads from disk itself, is served by a fetch
-            provider that its resolved asset carries for that content alone.
-            Every relative reference inside a tileset resolves inside that
-            folder, and the folder's files are served only to requests named
-            from inside it, so content from elsewhere, even a remote tileset the
-            folder's own tileset names, can't read them. Tokens belong to
-            resolvers, never to references. Every request the engine makes, for
-            any kind of content, goes through one path; how that path works is
-            still being designed. A content URL goes out as its service gave it,
-            except that a proxy the host hasn't trusted with credentials gets it
-            without known key parameters. Its only other change: a child on the
-            same server, or a terrain or imagery tile built from a template,
-            when it is on the root's server or one of the template's own
-            subdomains, takes the root's query keys it lacks. The engine adds
-            authority only in request headers, sent only to the servers it is
-            meant for and renewed once after a 401. How a service renews or
-            expires its keys isn't the engine's: when a request is refused, an
-            adapter for the service the content came from, or the host's own,
-            answers one hook, and the engine retries once. Unless the host says
-            otherwise for a server, engine requests send cookies only to the
-            page's own server, which the host already trusts, and send no
-            Referer. Every URL the engine shows, in an error, a warning or the
-            inspector, has its query values hidden, and no header value is ever
-            shown; the page's own resource timing still sees full URLs, which no
-            engine can prevent. The names are experimental until the API review.
+            another. So there is one <C>Viewer</C> class, built one way, that
+            knows no provider, and a Viewer given no profile shows the ellipsoid
+            and the star and Moon maps it ships and makes no content request. A
+            profile's resolvers are asked first for its Viewer's opens and are
+            never added to the engine, so two Viewers with two profiles share
+            one. A provider writes its resolver with <C>defineResolver</C>,
+            whose results come in through the trust boundary, a credential kept
+            by a brand only the engine's own class gives, and proves it with the
+            conformance kit, <C>checkResolver</C>: references, the result,
+            addresses as given, relative references, credentials renewing after
+            a 401, credits, cancellation, errors that carry no secret, names and
+            no reach to the network. Still designed, not built: a folder on disk
+            as a third kind of profile. A folder the user picks or drops, or one
+            that a desktop or server host reads from disk itself, is served by a
+            fetch provider that its resolved asset carries for that content
+            alone. Every relative reference inside a tileset resolves inside
+            that folder, and the folder's files are served only to requests
+            named from inside it, so content from elsewhere, even a remote
+            tileset the folder's own tileset names, can't read them. Tokens
+            belong to resolvers, never to references. Every request the engine
+            makes, for any kind of content, goes through one path; how that path
+            works is still being designed. A content URL goes out as its service
+            gave it, except that a proxy the host hasn't trusted with
+            credentials gets it without known key parameters. Its only other
+            change: a child on the same server, or a terrain or imagery tile
+            built from a template, when it is on the root's server or one of the
+            template's own subdomains, takes the root's query keys it lacks. The
+            engine adds authority only in request headers, sent only to the
+            servers it is meant for and renewed once after a 401. How a service
+            renews or expires its keys isn't the engine's: when a request is
+            refused, an adapter for the service the content came from, or the
+            host's own, answers one hook, and the engine retries once. Unless
+            the host says otherwise for a server, engine requests send cookies
+            only to the page's own server, which the host already trusts, and
+            send no Referer. Every URL the engine shows, in an error, a warning
+            or the inspector, has its query values hidden, and no header value
+            is ever shown; the page's own resource timing still sees full URLs,
+            which no engine can prevent. The names are experimental until the
+            API review.
           </li>
           <li>
             Content has a name its host or resolver declares (a dataset's ID,

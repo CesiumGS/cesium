@@ -12,14 +12,14 @@ import {
   type ImageryProvider,
   type ImageryTile,
 } from "../packages/core/src/globe/ImageryProvider.ts";
-import { BingImagery } from "../packages/core/src/globe/ionImagery.ts";
+import { BingImagery } from "../packages/ion/src/ionImagery.ts";
 import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
 import {
   Credential,
   FetchProvider,
   type FetchTransport,
 } from "../packages/core/src/io/fetchProvider.ts";
-import type { Attribution } from "../packages/core/src/io/ion.ts";
+import type { Attribution } from "../packages/core/src/io/attribution.ts";
 import { WorkerPool } from "../packages/core/src/io/WorkerPool.ts";
 import type { RequestScheduler } from "../packages/core/src/streaming/RequestScheduler.ts";
 import type { Tile } from "../packages/core/src/streaming/Tile.ts";

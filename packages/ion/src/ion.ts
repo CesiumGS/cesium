@@ -3,20 +3,11 @@
  * endpoint (its root URL and a short-lived asset token). Requests for the
  * asset and everything it references carry the returned headers, a
  * renewable `Credential`'s: a 401 fetches the endpoint again and the
- * request is made once more with the new asset token (fetchProvider.ts).
+ * request is made once more with the new asset token (core's
+ * `FetchProvider`). Moved from core's io/ion.ts (CS-269): core imports
+ * none of it.
  */
-import { Credential, engineFetch } from "./fetchProvider.ts";
-
-/**
- * A required attribution, as HTML: from the ion API, or from any content
- * source. It belongs to the content (`Tileset3D.attributions`,
- * `ImageryProvider.attributions`), so whatever shows the content credits it.
- */
-export interface Attribution {
-  html: string;
-  /** False: must be shown on screen; true: may be listed behind a toggle. */
-  collapsible: boolean;
-}
+import { Credential, FetchProvider, type Attribution } from "@cesium/core";
 
 export interface IonAsset {
   /** Root resource of the asset, e.g. a tileset.json URL. */
@@ -32,6 +23,13 @@ export interface IonAsset {
    * (e.g. the Cesium ion and Google logos).
    */
   attributions: Attribution[];
+  /**
+   * The asset's declared name with its version, `ion:<id>:v<version>`, from
+   * the `v` its URL carries, for stable IDs that change with a new version
+   * (CS-1084 A): `TilesetOptions.name`, `ResolvedAsset.name`. Absent when
+   * the URL carries no version.
+   */
+  name?: string;
 }
 
 export interface IonOptions {
@@ -61,14 +59,48 @@ const endpointCache = new Map<
 >();
 const ENDPOINT_TTL_MS = 45 * 60 * 1000;
 
+/**
+ * @internal `IonOptions` with the provider ion's requests go through: the
+ * engine's, given to a resolver (`init.fetch`), else the default.
+ */
+export interface IonRequestOptions extends IonOptions {
+  readonly fetch?: FetchProvider;
+}
+
+/** A number per provider, for the endpoint cache's key: one provider's asset is never another's. */
+const providerKeys = new WeakMap<FetchProvider, number>();
+let nextProviderKey = 1;
+function providerKey(provider: FetchProvider): number {
+  let key = providerKeys.get(provider);
+  if (key === undefined) {
+    key = nextProviderKey++;
+    providerKeys.set(provider, key);
+  }
+  return key;
+}
+
 export function resolveIonAsset(
   assetId: number,
   options: IonOptions = {},
 ): Promise<IonAsset> {
+  return resolveIonAssetWith(assetId, options);
+}
+
+/** @internal `resolveIonAsset` through `options.fetch`, cached per provider. */
+export function resolveIonAssetWith(
+  assetId: number,
+  options: IonRequestOptions,
+): Promise<IonAsset> {
+  if (!Number.isSafeInteger(assetId) || assetId <= 0) {
+    return Promise.reject(
+      new TypeError("ion: an asset ID is a positive integer."),
+    );
+  }
   const key = JSON.stringify([
     assetId,
     options.accessToken ?? ionDefaults.accessToken ?? "",
     options.server ?? ionDefaults.server,
+    providerKey(options.fetch ?? FetchProvider.default),
   ]);
   const cached = endpointCache.get(key);
   if (cached && cached.expires > Date.now()) {
@@ -82,7 +114,7 @@ export function resolveIonAsset(
 
 async function fetchIonAsset(
   assetId: number,
-  options: IonOptions,
+  options: IonRequestOptions,
 ): Promise<IonAsset> {
   const endpoint = await ionEndpoint(assetId, options);
   // Non-collapsible attributions must stay on screen (1.x shows them in
@@ -103,13 +135,34 @@ async function fetchIonAsset(
       attributions,
     };
   }
-  const url = endpoint.url!;
+  if (typeof endpoint.url !== "string") {
+    throw new Error(`ion asset ${assetId}: the endpoint gave no url`);
+  }
+  const url = endpoint.url;
+  const name = ionAssetName(assetId, url);
   return {
     url,
     headers: ionCredential(assetId, options, endpoint).headers,
     type: endpoint.type,
     attributions,
+    ...(name !== undefined ? { name } : {}),
   };
+}
+
+/**
+ * @internal An ion asset's declared name, `ion:<id>:v<version>`, when its
+ * URL's `v` (ion's version of the asset) is a run of digits.
+ */
+export function ionAssetName(assetId: number, url: string): string | undefined {
+  let version: string | null;
+  try {
+    version = new URL(url).searchParams.get("v");
+  } catch {
+    return undefined;
+  }
+  return version !== null && /^\d{1,32}$/.test(version)
+    ? `ion:${assetId}:v${version}`
+    : undefined;
 }
 
 /** @internal What ion's endpoint request answers. */
@@ -129,7 +182,7 @@ export interface IonEndpoint {
  */
 export async function ionEndpoint(
   assetId: number,
-  options: IonOptions,
+  options: IonRequestOptions,
 ): Promise<IonEndpoint> {
   const accessToken = options.accessToken ?? ionDefaults.accessToken;
   if (!accessToken) {
@@ -138,7 +191,7 @@ export async function ionEndpoint(
     );
   }
   const server = options.server ?? ionDefaults.server;
-  const response = await engineFetch(
+  const response = await (options.fetch ?? FetchProvider.default).fetch(
     new URL(`v1/assets/${assetId}/endpoint`, server),
     {
       kind: "endpoint",
@@ -168,7 +221,7 @@ export function ionAttributions(endpoint: IonEndpoint): Attribution[] {
  */
 export function ionCredential(
   assetId: number,
-  options: IonOptions,
+  options: IonRequestOptions,
   endpoint: IonEndpoint,
 ): Credential {
   return new Credential(

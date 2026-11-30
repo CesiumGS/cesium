@@ -38,7 +38,8 @@ import {
 import { createPortal } from "react-dom";
 import { EXAMPLES, type ExampleInfo } from "../../../examples/index.ts";
 import { Engine } from "../../../packages/core/src/index.ts";
-import { Viewer } from "../../../packages/ui/src/index.ts";
+import { Viewer } from "../../../packages/cesium/src/ui.ts";
+import { ionProfile } from "../../../packages/ion/src/index.ts";
 import { needsToken, tokenSource } from "../ionToken.ts";
 import { TokenPrompt } from "../IonTokenSettings.tsx";
 import { useIonToken } from "../useIonToken.ts";
@@ -575,7 +576,8 @@ function ExampleRunner({
             storageKey: "dyno.examples.inspector",
             placement: info.inspector ?? "top-left",
           },
-          ...(token ? { accessToken: token } : {}),
+          // The default content from ion, with the run's token (CS-269).
+          content: ionProfile(token ? { token } : {}),
         });
         if (signal.aborted) {
           v.destroy();

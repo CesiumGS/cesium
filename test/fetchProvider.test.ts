@@ -15,7 +15,7 @@ import {
   type FetchTransport,
   type OriginRule,
 } from "../packages/core/src/io/fetchProvider.ts";
-import { ionDefaults, resolveIonAsset } from "../packages/core/src/io/ion.ts";
+import { ionDefaults, resolveIonAsset } from "../packages/ion/src/ion.ts";
 import {
   settleWorkerFetch,
   workerFetch,

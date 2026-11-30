@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
 /**
- * The Moon map's worker (`loadIonMoonMap` and `loadMoonMap`, moonMapLoad.ts): reads and
+ * The Moon map's worker (`loadMoonMapFromUrl` and `loadMoonMap`, moonMapLoad.ts): reads and
  * composes the map off the page (moonMap.ts; at the band's level 2 a few
  * hundred milliseconds of decoding, resampling and matching, at level 3
  * over a second). One request, `{ url, level, provided? }`, the asset's

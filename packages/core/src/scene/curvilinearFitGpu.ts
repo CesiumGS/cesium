@@ -51,8 +51,20 @@ export interface GpuFitTile {
 /** Tiles prepared for fitting: their jobs and cells on the GPU. Rebuild it when the set or its cells change. */
 export class GpuFitBatch {
   readonly #groups = new WeakMap<GPUBuffer, GPUBindGroup>();
-  /** @internal */
-  constructor(
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(
+    tiles: readonly GpuFitTile[],
+    cellCount: number,
+    jobs: GPUBuffer,
+    cellList: GPUBuffer,
+    params: GPUBuffer,
+    errors: GPUBuffer,
+  ): GpuFitBatch {
+    return new GpuFitBatch(tiles, cellCount, jobs, cellList, params, errors);
+  }
+
+  /** Made by the engine's own modules: `make`. */
+  private constructor(
     readonly tiles: readonly GpuFitTile[],
     readonly cellCount: number,
     readonly jobs: GPUBuffer,
@@ -250,7 +262,7 @@ export class GpuCurvilinearFitter {
         GPUBufferUsage.COPY_SRC |
         GPUBufferUsage.COPY_DST,
     });
-    return new GpuFitBatch(
+    return GpuFitBatch.make(
       tiles,
       cellList.length / 2,
       jobBuffer,

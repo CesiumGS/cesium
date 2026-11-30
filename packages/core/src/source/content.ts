@@ -203,7 +203,7 @@ export class SourceContent {
    * pick's), as its feature's.
    * @experimental
    */
-  readonly edits = new EditLayer(this.addressing);
+  readonly edits = EditLayer.make(this.addressing);
   /**
    * Its name's text (CS-1087 A, CS-1101 A): `OpenOptions.name`, else its
    * resolver's (`ResolvedAsset.name`), each in the grammar no URL satisfies;
@@ -243,8 +243,19 @@ export class SourceContent {
   /** Called when it's destroyed. @internal */
   onDestroy: (() => void) | undefined;
 
-  /** @internal Use `Engine.open`. */
-  constructor(
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(
+    id: string,
+    asset: ResolvedAsset,
+    kind: string,
+    name: ContentName,
+    label: string,
+  ): SourceContent {
+    return new SourceContent(id, asset, kind, name, label);
+  }
+
+  /** Use `Engine.open`. */
+  private constructor(
     /** The content's ID, its first item's key: `OpenOptions.id`, else its name. */
     readonly id: string,
     readonly asset: ResolvedAsset,
@@ -587,7 +598,7 @@ export class SourceContent {
       throw new Error("World.add: the content draws in another world.");
     }
     this.world_ = world;
-    const item: ContentItem = new ContentItem(
+    const item: ContentItem = ContentItem.make(
       this,
       world,
       identity,
@@ -928,8 +939,19 @@ export class ContentItem {
   private viewMask_: number;
   private removed_ = false;
 
-  /** @internal Use `World.add`. */
-  constructor(
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(
+    content: SourceContent,
+    world: ContentWorld,
+    identity: ItemIdentity,
+    options: ContentItemOptions,
+    onRemove: () => void,
+  ): ContentItem {
+    return new ContentItem(content, world, identity, options, onRemove);
+  }
+
+  /** Use `World.add`. */
+  private constructor(
     readonly content: SourceContent,
     readonly world: ContentWorld,
     /** @internal Its key and labels, for the instance IDs of what it draws. */

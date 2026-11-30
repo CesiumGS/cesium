@@ -1,21 +1,23 @@
 /**
- * The imagery providers ion resolves (CS-810): ion's own tiles
- * (`IonTmsImagery`) and Bing Maps through ion (`BingImagery`), on the
- * imagery provider seam (`ImageryProvider.ts`). They read `ionDefaults`;
- * the seam itself knows nothing of ion. They move with the rest of ion
- * into its own module (CS-269).
+ * The imagery providers ion resolves: ion's own tiles (`IonTmsImagery`)
+ * and Bing Maps through ion (`BingImagery`), on core's imagery provider
+ * seam (`ImageryProvider`, CS-810). Moved out of core (CS-269); core knows
+ * nothing of ion.
  */
-import { Credential, engineFetch } from "../io/fetchProvider.ts";
+import {
+  Credential,
+  FetchProvider,
+  TilingScheme,
+  type Attribution,
+  type ImageryProvider,
+} from "@cesium/core";
 import {
   ionAttributions,
   ionCredential,
   ionDefaults,
   ionEndpoint,
-  type Attribution,
   type IonEndpoint,
-} from "../io/ion.ts";
-import type { ImageryProvider } from "./ImageryProvider.ts";
-import { TilingScheme } from "./TilingScheme.ts";
+} from "./ion.ts";
 import bingLogoUrl from "./assets/bing_maps_credit.png";
 
 /**
@@ -55,7 +57,7 @@ export class IonTmsImagery implements ImageryProvider {
     // Renewed on a 401 (fetchProvider.ts), so tiles keep loading past the
     // asset token's hour.
     const headers = ionCredential(assetId, options, endpoint).headers;
-    const map = await engineFetch(
+    const map = await FetchProvider.default.fetch(
       new URL("tilemapresource.xml", endpoint.url),
       { kind: "imagery", headers },
     );
@@ -131,7 +133,7 @@ export class BingImagery implements ImageryProvider {
     metadata.searchParams.set("uriScheme", "https");
     // The key goes as a credential's query parameter, added as the request
     // is sent: never in a URL the engine keeps or shows.
-    const response = await engineFetch(metadata, {
+    const response = await FetchProvider.default.fetch(metadata, {
       kind: "endpoint",
       headers: new Credential({ query: { key } }).headers,
     });

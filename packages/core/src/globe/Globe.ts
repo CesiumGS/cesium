@@ -104,8 +104,13 @@ export interface TerrainRegion {
 
 /** The globe's terrain: the regions that change how it draws. */
 export class GlobeTerrain {
-  /** @internal Use `Globe.terrain`. */
-  constructor(private readonly globe: Globe) {}
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(globe: Globe): GlobeTerrain {
+    return new GlobeTerrain(globe);
+  }
+
+  /** Use `Globe.terrain`. */
+  private constructor(private readonly globe: Globe) {}
 
   /**
    * Adds a region: a rectangle or a simple polygon (geodetic degrees on the
@@ -442,7 +447,7 @@ export class Globe extends Tileset3D {
       source.geometricError,
       source,
     );
-    this.terrain = new GlobeTerrain(this);
+    this.terrain = GlobeTerrain.make(this);
   }
 
   /** @internal Streams a terrain source as a globe (`Engine`). */

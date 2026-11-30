@@ -50,10 +50,10 @@ import { ensureCesium } from "../cesium1x.ts";
 import { compareEngines, engineLabel, isRelease } from "../engines.mjs";
 import {
   AEROSOLS,
-  ionDefaults,
   type AerosolType,
 } from "../../../packages/core/src/index.ts";
-import { attachInspector } from "../../../packages/ui/src/index.ts";
+import { ionDefaults } from "../../../packages/ion/src/index.ts";
+import { attachInspector } from "../../../packages/cesium/src/ui.ts";
 import { ev100Text } from "../../../packages/ui/src/observerPanel.ts";
 import { Choice, Page, toast, useRuns, useStored } from "./common.tsx";
 import { useAvailableReleases } from "../releases.ts";

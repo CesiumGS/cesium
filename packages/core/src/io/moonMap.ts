@@ -1,6 +1,6 @@
 /**
- * The Moon's albedo map from Cesium Moon Terrain (ion; public, added to an
- * account from the Asset Depot): NASA's LRO WAC mosaic as its tiles show
+ * The Moon's albedo map from Cesium Moon Terrain (served by ion, a public
+ * asset in its Asset Depot, or from a host's own copy): NASA's LRO WAC mosaic as its tiles show
  * it, laid out equirectangular for the sky's Moon (`moonUv` in sky.slang).
  * No geometry is drawn.
  *
@@ -19,8 +19,8 @@
  * caps' are resampled into the map's polar rows through their frame. This
  * module is the reading and composing alone, with its I/O behind
  * `MoonMapSource`, a data-resource provider (CS-808): it runs in the Moon
- * map's worker (moonMapWorker.ts, started by `loadIonMoonMap` or
- * `loadMoonMap` in moonMapLoad.ts) and in Node's tests.
+ * map's worker (moonMapWorker.ts, started by `loadMoonMapFromUrl`
+ * or `loadMoonMap` in moonMapLoad.ts) and in Node's tests.
  */
 
 import {
@@ -33,9 +33,6 @@ import { resolveUri } from "./resolveUri.ts";
 
 /** The Moon map worker's data-bridge scope, for its one request. */
 export const MOON_MAP_SCOPE = 0;
-
-/** Cesium Moon Terrain's ion asset. */
-export const CESIUM_MOON_TERRAIN = 2684829;
 
 /** RGBA8 pixels, rows top down, not premultiplied. */
 export interface Raster {
@@ -67,7 +64,7 @@ export interface MoonCap {
 /**
  * Where the map's tiles come from: a provider of the asset's files, by the
  * names its tilesets give them (resolved against the tileset that names
- * them: URLs for ion's, with its token, in `loadIonMoonMap`'s worker;
+ * them: URLs with the asset's headers, in `loadMoonMapFromUrl`'s worker (ion's module resolves them);
  * relative names for a host's provider, `loadMoonMap`), and a decoder for
  * the tiles' images.
  */

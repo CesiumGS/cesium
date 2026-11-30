@@ -156,20 +156,47 @@ const registry = new WeakMap<object, Credential>();
 /** Credentials that list their `origins`. */
 const listsOrigins = new WeakSet<Credential>();
 
+/** Every credential the engine's own class made (`new.target === Credential`). */
+const BRANDED = new WeakSet<object>();
+
+/** A credential's renewal state: kept apart, since a branded one is frozen. */
+interface Renewal {
+  generation: number;
+  pending: Promise<boolean> | undefined;
+}
+const renewals = new WeakMap<Credential, Renewal>();
+
+function renewalOf(credential: Credential): Renewal {
+  const state = renewals.get(credential);
+  if (!state) {
+    throw new TypeError("Credential: not a credential the engine made.");
+  }
+  return state;
+}
+
+/**
+ * @internal Whether `value` is a `Credential` the engine's own class made:
+ * membership in a module-private set its constructor fills, so a forged
+ * prototype (`Object.create(Credential.prototype)`), a record with a
+ * `headers` field or a subclass's instance fails it. The trust boundary's
+ * brand for a credential (`CREDENTIAL` in boundary/schema.ts).
+ */
+export function isCredential(value: unknown): value is Credential {
+  return typeof value === "object" && value !== null && BRANDED.has(value);
+}
+
 /**
  * Renewable request credentials: an access token, a signed key. A source
  * takes its `headers` record as its headers (`TilesetOptions.headers`,
  * `ImageryProvider.headers`), and every request reads the current values
  * when it is made, so `rotate` (or a refresh after a 401) changes the token
- * without reloading the source. `resolveIonAsset` returns one's headers.
+ * without reloading the source. ion's resolver returns one's headers.
  */
 export class Credential {
   /** The current headers; updated in place by `rotate` and refreshes. */
   readonly headers: Record<string, string> = {};
   /** The current query parameters; updated in place. */
   readonly query: Record<string, string> = {};
-  private generation_ = 0;
-  private pending: Promise<boolean> | undefined;
   private readonly origins: ReadonlySet<string> | undefined;
 
   constructor(
@@ -182,8 +209,18 @@ export class Credential {
     if (this.origins) {
       listsOrigins.add(this);
     }
+    renewals.set(this, { generation: 0, pending: undefined });
     this.assign(value);
     registry.set(this.headers, this);
+    // The engine's own class only (CS-269 round 2): a subclass's instance
+    // is never branded, and a branded one is frozen, so no own property can
+    // replace a method after the brand is given. Its values (`headers`,
+    // `query`) are records it updates in place, and its generation and
+    // pending renewal live in `renewals`.
+    if (new.target === Credential) {
+      BRANDED.add(this);
+      Object.freeze(this);
+    }
   }
 
   /** The credential whose `headers` record this is, if any. */
@@ -193,7 +230,7 @@ export class Credential {
 
   /** Increases each time the values change. */
   get generation(): number {
-    return this.generation_;
+    return renewalOf(this).generation;
   }
 
   /** Whether a 401 can renew it. */
@@ -212,7 +249,7 @@ export class Credential {
   /** Replaces its values: the next request sends the new ones. */
   rotate(value: CredentialValue): void {
     this.assign(value);
-    this.generation_++;
+    renewalOf(this).generation++;
   }
 
   /**
@@ -222,14 +259,15 @@ export class Credential {
    * whether there are new values to retry with.
    */
   renew(failedGeneration: number): Promise<boolean> {
-    if (failedGeneration !== this.generation_) {
+    const state = renewalOf(this);
+    if (failedGeneration !== state.generation) {
       return Promise.resolve(true);
     }
     const refresh = this.options.refresh;
     if (!refresh) {
       return Promise.resolve(false);
     }
-    this.pending ??= refresh()
+    state.pending ??= refresh()
       .then(
         (value) => {
           if (!value) {
@@ -241,9 +279,9 @@ export class Credential {
         () => false,
       )
       .finally(() => {
-        this.pending = undefined;
+        state.pending = undefined;
       });
-    return this.pending;
+    return state.pending;
   }
 
   private assign(value: CredentialValue): void {

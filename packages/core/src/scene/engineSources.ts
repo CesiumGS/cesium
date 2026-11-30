@@ -47,7 +47,7 @@ export function engineSources(
       stepped: false,
     };
   };
-  const runtime = new SourceRuntime({
+  const runtime = SourceRuntime.make({
     pool: engine.scene.workers,
     load: loadKind,
     // A glTF asset a source hands over is uploaded and placed as

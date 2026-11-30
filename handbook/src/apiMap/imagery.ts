@@ -11,7 +11,7 @@ export default [
       "IonImageryProvider",
       "IonWorldImageryStyle",
     ],
-    next: ["GlobeImagery", "IonTmsImagery"],
+    next: ["GlobeImagery", "ion:IonTmsImagery"],
     supporting: ["GlobeImageryOptions", "SliceUser", "DEFAULT_IMAGERY_SLICES"],
     status: "changed",
     note: "A globe takes one `imagery` provider, and a second for `lights`, composited into a fixed texture array, so there's no layer stack to reorder or blend.",
@@ -20,7 +20,7 @@ export default [
   {
     group: "imagery",
     old: ["BingMapsImageryProvider", "BingMapsStyle"],
-    next: ["BingImagery"],
+    next: ["ion:BingImagery"],
     status: "renamed",
     note: "`BingImagery` replaces the provider. `BingImagery.fromIon` resolves through an ion asset.",
   },

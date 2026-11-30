@@ -12,9 +12,11 @@ import {
   type View,
   type GlobeController,
   type Rig,
+  type ContentProfile,
 } from "@cesium/core";
 import type { FrameCatalog, FramesResolver } from "@cesium/frames";
 import type { WarningsHandle } from "./warnings.ts";
+import type { ContentRole } from "./viewerContent.ts";
 import type { TimeControlsHandle } from "./timeControls.ts";
 
 /** One per viewer, made once with it, and filled by its constructor. */
@@ -56,7 +58,10 @@ export class ViewerState {
   /** Each `zoomTo`, so a late correction knows whether it still applies. */
   zoomToken = 0;
   destroyed = false;
-  accessToken: string | undefined;
+  /** The default content (`ViewerOptions.content`, else the offline profile). */
+  content!: ContentProfile;
+  /** The roles that warned `"contentFailed"`: each warns once. */
+  readonly contentFailed = new Set<ContentRole>();
 
   /** Default globe endpoints, resolved while the device was created. */
   early!: EarlyEndpoints;

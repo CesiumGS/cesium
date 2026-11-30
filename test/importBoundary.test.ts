@@ -40,6 +40,9 @@ const CAPABILITIES = [
 /** The umbrella: it depends on the standard set and re-exports it. */
 const UMBRELLA = "@cesium/next";
 
+/** The adapters in the umbrella's standard set (the package map's list, as each lands). */
+const STANDARD_ADAPTERS = ["@cesium/ion"] as const;
+
 /**
  * Where a package other than the umbrella re-exports another package's
  * names, each with why (the package map's rule 5). A stale entry fails.
@@ -91,7 +94,9 @@ const INTERNAL_NAMES: Readonly<Record<string, readonly string[]>> = {
     ...["dataSourceKey", "errorNameOf", "errorStatusOf"],
     ...["ownedBytes"],
     ...["eastNorthUpToFixedFrame", "identity", "invertAffine"],
-    ...["isOnPolarAxis", "mat4", "multiply", "obbDistanceSquaredTo"],
+    ...["defineReservedResolver"],
+    ...["isOnPolarAxis", "loadMoonMapFromUrl", "mat4", "multiply"],
+    ...["obbDistanceSquaredTo"],
     ...["projectToPixel", "rigidMatrixError"],
     ...["routeForward", "routeInverse", "routeIsAffine", "routeMap"],
     ...["sha256Hex", "sphereDistance", "switchEdge", "tilesetBody"],
@@ -365,15 +370,195 @@ it(
   WALK_LIMIT,
 );
 
-it("the capability packages are the six, the umbrella depends on each, and nothing depends on it", () => {
+it("the capability packages are the six, the umbrella depends on each and on the standard adapters, and nothing depends on it", () => {
   const names = packages.map((p) => p.name);
-  for (const name of [...CAPABILITIES, UMBRELLA]) {
+  for (const name of [...CAPABILITIES, ...STANDARD_ADAPTERS, UMBRELLA]) {
     expect(names).toContain(name);
   }
   const umbrella = packages.find((p) => p.name === UMBRELLA)!;
   expect([...siblingsOf(umbrella, packages)].sort()).toEqual(
-    [...CAPABILITIES].sort(),
+    [...CAPABILITIES, ...STANDARD_ADAPTERS].sort(),
   );
+});
+
+/**
+ * What ties code to Cesium ion (CS-269): its names (`resolveIonAsset`,
+ * `ionDefaults`, `IonTmsImagery`, `BingImagery.fromIon`, `ION_SERVER`,
+ * `CESIUM_ION_SERVER`, a bare `Ion`), its servers in any case, in a string,
+ * a template or a regular expression (`ion\.cesium\.com`), and its package.
+ * A bare `ion`, as an identifier or the string `"ion"`, is the `{ ion: id }`
+ * asset reference's key, data any resolver may accept: it is allowed in
+ * `AssetRef` in source/types.ts (`ION_KEY_HOME`), and as the protocol
+ * table's key for the ion entry point (`ION_ENTRY_ROW`), and in the files
+ * `ION_KEY_FILES` names with their reasons, and nowhere else.
+ */
+const ION_IDENTIFIER =
+  /^(?:ion[A-Z0-9_]\w*|Ion(?:[A-Z0-9_]\w*)?|\w*[a-z0-9]Ion(?:[A-Z0-9_]\w*)?|(?:\w*_)?ION(?:_\w*)?)$/;
+const ION_TEXT = new RegExp(
+  [
+    // ion's hosts, a dot written plain or escaped (a regular expression's).
+    String.raw`(?<![a-z0-9-])(?:api|assets|ion)(?:\\?\.[a-z0-9-]+)*\\?\.cesium\\?\.com(?![a-z0-9-])`,
+    String.raw`@cesium\/ion\b`,
+    String.raw`(?:^|\/)ion\.ts$`,
+    String.raw`\/ion$`,
+    String.raw`^ion$`,
+  ].join("|"),
+  "i",
+);
+/** Where a bare `ion` may stand: the asset reference's type. */
+const ION_KEY_HOME = {
+  file: "packages/core/src/source/types.ts",
+  type: "AssetRef",
+};
+/**
+ * And the protocol table's row for `@cesium/next/ion`: the table classifies
+ * every entry point's exported names as text (thread/protocol.ts,
+ * test/threadProtocol.test.ts), so it names the entry by its key, and
+ * imports and calls nothing of ion.
+ */
+const ION_ENTRY_ROW = { file: "packages/core/src/thread/protocol.ts" };
+/**
+ * Files where a bare `ion` stands for the reference's key or ion's
+ * reserved resolver ID, with why: neither imports or calls anything of ion.
+ */
+const ION_KEY_FILES: Readonly<Record<string, string>> = {
+  "packages/core/src/source/resolvers.ts":
+    "the resolver IDs `defineResolver` reserves: `url` for the engine's, `ion` for ion's module",
+  "packages/core/src/source/conformance.ts":
+    "the conformance kit offers an `{ ion }` reference to every resolver but ion's, to check it doesn't claim one",
+};
+
+/**
+ * Every ion-specific identifier, string, template, regular expression or
+ * import in core's `sources` (path → text), as "file:line text". Comments
+ * don't count: they may say what ion does with a seam.
+ */
+function ionInCore(sources: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  for (const [file, text] of sources) {
+    if (!file.startsWith("packages/core/")) {
+      continue;
+    }
+    const source = ts.createSourceFile(
+      file,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const visit = (node: ts.Node, inKeyHome: boolean): void => {
+      const home =
+        inKeyHome ||
+        (file === ION_KEY_HOME.file &&
+          ts.isTypeAliasDeclaration(node) &&
+          node.name.text === ION_KEY_HOME.type);
+      const bare = (t: string) => t === "ion";
+      const entryRow =
+        file === ION_ENTRY_ROW.file &&
+        ts.isIdentifier(node) &&
+        ts.isPropertyAssignment(node.parent) &&
+        node.parent.name === node;
+      let token: string | false = false;
+      if (ts.isIdentifier(node)) {
+        token =
+          (ION_IDENTIFIER.test(node.text) || node.text === "ion") && node.text;
+      } else if (
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node) ||
+        ts.isRegularExpressionLiteral(node)
+      ) {
+        token = ION_TEXT.test(node.text) && node.text;
+      }
+      if (
+        token &&
+        !((home || entryRow || file in ION_KEY_FILES) && bare(token))
+      ) {
+        const { line } = source.getLineAndCharacterOfPosition(
+          node.getStart(source),
+        );
+        out.push(`${file}:${line + 1} ${token}`);
+      }
+      ts.forEachChild(node, (child) => visit(child, home));
+    };
+    visit(source, false);
+  }
+  return out;
+}
+
+it("core holds nothing ion-specific: ion is a module behind its interfaces", () =>
+  expect(ionInCore(packageSources)).toEqual([]));
+
+it("refuses ion planted in core: its names, its servers in any form, its package", () => {
+  const planted = new Map([
+    [
+      "packages/core/src/a.ts",
+      'import { resolveIonAsset } from "@cesium/ion";',
+    ],
+    ["packages/core/src/b.ts", "export const ionDefaults = {};"],
+    ["packages/core/src/c.ts", 'fetch("https://api.cesium.com/v1/assets");'],
+    ["packages/core/src/d.ts", "BingImagery.fromIon(2);"],
+    ["packages/core/src/e.ts", 'import { x } from "./io/ion.ts";'],
+    [
+      "packages/core/src/f.ts",
+      String.raw`const HOSTS = /(^|\.)ion\.cesium\.com$|^assets\.cesium\.com$/i;`,
+    ],
+    ["packages/core/src/g.ts", 'const ION_SERVER = "x";'],
+    ["packages/core/src/h.ts", "const ION_TOKEN = 1;"],
+    ["packages/core/src/i.ts", "const CESIUM_ION_SERVER = 1;"],
+    ["packages/core/src/j.ts", "const DEFAULT_ION_ASSET = 1;"],
+    ["packages/core/src/k.ts", "export class Ion {}"],
+    ["packages/core/src/l.ts", 'const u = "https://ion.cesium.com/";'],
+    ["packages/core/src/m.ts", 'const u = "HTTPS://API.CESIUM.COM/v1";'],
+    [
+      "packages/core/src/n.ts",
+      "const u = `https://Assets.Ion.Cesium.com/${x}`;",
+    ],
+    ["packages/core/src/o.ts", 'const ion = 1; const k = "ion" in ref;'],
+    [
+      "packages/core/src/source/types.ts",
+      "export type AssetRef = { ion: number };\nexport type Other = { ion: number };",
+    ],
+    [
+      "packages/core/src/thread/protocol.ts",
+      'const TABLE = { ion: { local: "x" } };\nconst ion = 1;\nconst U = { other: ion };',
+    ],
+    [
+      "packages/core/src/source/resolvers.ts",
+      'const RESERVED = new Set(["url", "ion"]);\nconst ionDefaults = 1;',
+    ],
+    // Not ion-specific: a comment, words that hold "ion", another package.
+    ["packages/core/src/p.ts", "// ion's resolver\nconst region = 1;"],
+    [
+      "packages/core/src/q.ts",
+      "const PRECISION = 1; const version = 2; const Ionosphere = 3;",
+    ],
+    ["packages/ion/src/r.ts", "export const ionDefaults = {};"],
+  ]);
+  expect(ionInCore(planted)).toEqual([
+    "packages/core/src/a.ts:1 resolveIonAsset",
+    "packages/core/src/a.ts:1 @cesium/ion",
+    "packages/core/src/b.ts:1 ionDefaults",
+    "packages/core/src/c.ts:1 https://api.cesium.com/v1/assets",
+    "packages/core/src/d.ts:1 fromIon",
+    "packages/core/src/e.ts:1 ./io/ion.ts",
+    String.raw`packages/core/src/f.ts:1 /(^|\.)ion\.cesium\.com$|^assets\.cesium\.com$/i`,
+    "packages/core/src/g.ts:1 ION_SERVER",
+    "packages/core/src/h.ts:1 ION_TOKEN",
+    "packages/core/src/i.ts:1 CESIUM_ION_SERVER",
+    "packages/core/src/j.ts:1 DEFAULT_ION_ASSET",
+    "packages/core/src/k.ts:1 Ion",
+    "packages/core/src/l.ts:1 https://ion.cesium.com/",
+    "packages/core/src/m.ts:1 HTTPS://API.CESIUM.COM/v1",
+    "packages/core/src/n.ts:1 https://Assets.Ion.Cesium.com/",
+    "packages/core/src/o.ts:1 ion",
+    "packages/core/src/o.ts:1 ion",
+    "packages/core/src/source/types.ts:2 ion",
+    "packages/core/src/thread/protocol.ts:2 ion",
+    "packages/core/src/thread/protocol.ts:3 ion",
+    "packages/core/src/source/resolvers.ts:2 ionDefaults",
+  ]);
 });
 
 it("each internal entry exports exactly the names its siblings may take", () => {
@@ -674,6 +859,7 @@ it("the umbrella exports the entry points", () =>
     "./measure",
     "./ui",
     "./gpu",
+    "./ion",
   ]));
 
 /**
@@ -1574,7 +1760,7 @@ it("the observer's settings, a stage's definition and the sky pack's format hold
 it("finds imports of every kind and classifies them", () => {
   // The checker is only as good as its parser: a sample of known edges.
   expect(layerOf("src/io/readWithProgress.ts")).toBe("utilities");
-  expect(layerOf("src/io/ion.ts")).toBe("core");
+  expect(layerOf("src/io/itwin.ts")).toBe("core");
   expect(edgesOf("src/scene/Engine.ts")).toContainEqual({
     to: "src/gpu/GpuDevice.ts",
     typeOnly: true,

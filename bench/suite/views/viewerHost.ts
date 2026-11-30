@@ -7,11 +7,9 @@
  */
 import {
   Ellipsoid,
-  IonTmsImagery,
   createBox,
   eastNorthUpToFixedFrame,
   fromDegrees,
-  ionDefaults,
   mat4,
   resolveITwinIModel,
   summarizeContent,
@@ -26,7 +24,16 @@ import {
   type ToneMapping,
   type TranslucencyMethod,
 } from "../../../packages/core/src/index.ts";
+import {
+  IonTmsImagery,
+  ionDefaults,
+  ionProfile,
+  ionResolver,
+} from "../../../packages/ion/src/index.ts";
 import { DEFAULT_ION_TOKEN } from "../ionToken.ts";
+
+/** The ion resolver whose token is CesiumJS's evaluation token, for public assets. */
+const EVALUATION = "ion-evaluation";
 import { limitsTier } from "../limitsTier.ts";
 import { itwinShareKey, onShareKeyChange } from "../shareKeys.ts";
 import { personaOption } from "../persona.ts";
@@ -39,7 +46,7 @@ import {
   type PickInfo,
   type ViewerWarning,
   type ZoomTarget,
-} from "../../../packages/ui/src/index.ts";
+} from "../../../packages/cesium/src/ui.ts";
 import { legacyPick, legacySnapshot, type LegacyLoad } from "../suite.ts";
 
 /**
@@ -315,7 +322,21 @@ export class NextViewerHost implements ViewerHost {
     element: HTMLElement,
     settings: ViewSettings,
   ): Promise<NextViewerHost> {
+    // ion's content with the account's token (`ionDefaults`), and a second
+    // ion resolver with CesiumJS's evaluation token for public assets the
+    // account doesn't reach (`{ resolver: EVALUATION, id }`).
+    const ion = ionProfile();
+    const content = DEFAULT_ION_TOKEN
+      ? {
+          ...ion,
+          resolvers: [
+            ...ion.resolvers,
+            ionResolver({ id: EVALUATION, token: DEFAULT_ION_TOKEN }),
+          ],
+        }
+      : ion;
     const viewer = await Viewer.create(element, {
+      content,
       engine: { limits: limitsTier(), ...personaOption() },
       globe: settings.terrain ? "terrain" : "ellipsoid",
       policy: settings.policy,
@@ -459,7 +480,7 @@ export class NextViewerHost implements ViewerHost {
                 throw error;
               }
               return viewer.addTileset(
-                { ion: source.asset, accessToken: DEFAULT_ION_TOKEN! },
+                { resolver: EVALUATION, id: String(source.asset) },
                 options,
               );
             });

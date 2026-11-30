@@ -22,6 +22,10 @@ import {
 } from "../packages/core/src/boundary/schema.ts";
 import { INLETS } from "../packages/core/src/source/inlets.ts";
 import {
+  RESOLVE_INLET,
+  RESOLVED_ASSET,
+} from "../packages/core/src/source/resolvers.ts";
+import {
   ALIAS_BYTES,
   FORMS as FIRST_FORMS,
   MORE_FORMS,
@@ -43,9 +47,18 @@ import {
 /** Every form, CS-1188's first and those its fix round 1 added. */
 const FORMS = [...FIRST_FORMS, ...MORE_FORMS];
 
-/** Every parameter of every inlet in the content-source seam's table. */
-const TABLE = Object.values(INLETS).flatMap(({ name, parameters }) =>
-  parameters.map((parameter: Parameter) => ({ name, parameters, parameter })),
+/**
+ * Every parameter of every inlet in the content-source seam's table, and
+ * the resolver's (`defineResolver`'s result, CS-269), whose brands are a
+ * credential and a URL.
+ */
+const RESOLVER_INLET = {
+  name: RESOLVE_INLET,
+  parameters: [{ name: "asset", schema: RESOLVED_ASSET }] as Parameter[],
+};
+const TABLE = [...Object.values(INLETS), RESOLVER_INLET].flatMap(
+  ({ name, parameters }) =>
+    parameters.map((parameter: Parameter) => ({ name, parameters, parameter })),
 );
 
 /** `run`'s refusal, or undefined when it returned. */

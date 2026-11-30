@@ -6,6 +6,7 @@
  * a per-frame budget, and is evicted least-recently-used when the cache
  * exceeds its byte budget; a tile touched by any view stays.
  */
+import { ContentName } from "../scene/identity.ts";
 import type { Engine } from "../scene/Engine.ts";
 import { contentAnchor } from "../scene/earthAnchor.ts";
 import type { World } from "../scene/World.ts";
@@ -49,7 +50,7 @@ import {
   type SceneItemOptions,
 } from "../scene/SceneItem.ts";
 import { bindToSource } from "../io/fetchProvider.ts";
-import type { Attribution } from "../io/ion.ts";
+import type { Attribution } from "../io/attribution.ts";
 import type { GlobeImagery } from "../globe/GlobeImagery.ts";
 import {
   emptyTotals,
@@ -550,6 +551,9 @@ export class Tileset3D implements TileTree {
     if (options.customShader && options.style) {
       throw new Error("Tileset3D: give a customShader or a style, not both.");
     }
+    if (options.name !== undefined) {
+      ContentName.declared(options.name); // refused outside the grammar
+    }
     this.state.options = options;
     // Resolved by `load` before any tile was built; the others are the Earth's.
     this.body =
@@ -668,7 +672,7 @@ export class Tileset3D implements TileTree {
     };
     // A globe's surface isn't an item: its tiles draw as they load, always.
     if (source) {
-      this.state.baseItem = new SceneItem(this.itemHost, {}, true);
+      this.state.baseItem = SceneItem.make(this.itemHost, {}, true);
       this.state.itemList.push(this.state.baseItem);
     }
   }
@@ -744,7 +748,7 @@ export class Tileset3D implements TileTree {
       this.bindWorld(world);
       this.engine.adoptTileset(this);
     }
-    const item = new SceneItem(
+    const item = SceneItem.make(
       this.itemHost,
       options,
       this.state.baseItem === undefined,

@@ -1,5 +1,4 @@
 import {
-  BingImagery,
   Camera,
   CanvasTarget,
   Ellipsoid,
@@ -7,7 +6,6 @@ import {
   GlobeController,
   eastNorthUpToFixedFrame,
   fromDegrees,
-  resolveIonAsset,
   type Tile,
   type Tileset3D,
   tileHeaderKey,
@@ -15,6 +13,7 @@ import {
   UNITLESS_SKY,
   UNITLESS_SUN_ILLUMINANCE,
 } from "../../packages/core/src/index.ts";
+import { BingImagery, resolveIonAsset } from "../../packages/ion/src/index.ts";
 import { volumeFromJson } from "../../packages/core/src/streaming/volumes.ts";
 import {
   DeviceLostError,
@@ -34,7 +33,7 @@ import {
   engineSnapshot,
   type InspectorSnapshot,
   type PickInfo,
-} from "../../packages/ui/src/index.ts";
+} from "../../packages/cesium/src/ui.ts";
 import publicCatalog from "./catalog/public.json";
 import type {
   CameraScript,

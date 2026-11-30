@@ -1,11 +1,9 @@
 import {
-  BingImagery,
   CustomShader,
   Ellipsoid,
   eastNorthUpToFixedFrame,
   fromDegrees,
   mat4,
-  resolveIonAsset,
   vec3,
   type ClipSet,
   type DrawHandle,
@@ -13,6 +11,7 @@ import {
   type MeshData,
   type WorldClip,
 } from "@cesium/next";
+import { BingImagery, resolveIonAsset } from "@cesium/next/ion";
 import { eastNorthUpFrame, type Frame } from "@cesium/next/frames";
 import type { Dispose, ExampleContext } from "../types.ts";
 

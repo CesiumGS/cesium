@@ -14,6 +14,7 @@ const WARNING_SUMMARY: Readonly<Record<ViewerWarning["kind"], string>> = {
   loadFailed: "Frames data didn't load",
   eopEnded: "The Earth orientation data is out of date",
   leapSecondsExpired: "The leap-second table has expired",
+  contentFailed: "Some of the default content didn't load",
 };
 
 /** Emits `name`; a listener that throws is reported, not passed on. */

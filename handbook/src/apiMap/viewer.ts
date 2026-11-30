@@ -11,6 +11,7 @@ export default [
       "ui:ViewerWarning",
       "ui:GlobeKind",
       "ui:TilesetSource",
+      "ui:offlineProfile",
       "ui:ZoomTarget",
       "ui:ModelLoad",
       // `Viewer.events` is one.

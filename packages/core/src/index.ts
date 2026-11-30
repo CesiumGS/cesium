@@ -438,7 +438,6 @@ export {
   type ImageryProvider,
   type ImageryTile,
 } from "./globe/ImageryProvider.ts";
-export { BingImagery, IonTmsImagery } from "./globe/ionImagery.ts";
 export {
   QuantizedMeshTerrain,
   type TerrainFormat,
@@ -519,13 +518,7 @@ export {
   type FeatureValue,
   type GltfAsset,
 } from "./io/gltfTypes.ts";
-export {
-  ionDefaults,
-  resolveIonAsset,
-  type IonAsset,
-  type Attribution,
-  type IonOptions,
-} from "./io/ion.ts";
+export type { Attribution } from "./io/attribution.ts";
 export {
   Credential,
   DefaultProxy,
@@ -556,7 +549,11 @@ export {
   type HttpDataProviderOptions,
 } from "./io/dataResources.ts";
 export { DECODER_WASM_SHA256, type DecoderWasmName } from "./io/decoderWasm.ts";
-export { resolveITwinIModel, type ITwinOptions } from "./io/itwin.ts";
+export {
+  ITwinResolver,
+  resolveITwinIModel,
+  type ITwinOptions,
+} from "./io/itwin.ts";
 // The content-source seam (CS-847): experimental, named by the API review (CS-102).
 export {
   type AssetRef,
@@ -608,6 +605,20 @@ export {
   type Want,
   type WantClass,
 } from "./source/types.ts";
+export type {
+  ContentEntry,
+  ContentLoader,
+  ContentProfile,
+} from "./source/profiles.ts";
+export { defineResolver, type ResolverDefinition } from "./source/resolvers.ts";
+export {
+  RESOLVER_CHECKS,
+  checkResolver,
+  type FixtureReference,
+  type ResolverCheck,
+  type ResolverFixture,
+  type ResolverReport,
+} from "./source/conformance.ts";
 export {
   CHANGE_SET_FORMAT,
   CHANGE_SET_VERSION,
@@ -685,8 +696,7 @@ export {
   type SkyOptions,
 } from "./gpu/Environment.ts";
 export { MOON_ALBEDO } from "./atmosphere/moonLight.ts";
-export { CESIUM_MOON_TERRAIN } from "./io/moonMap.ts";
-export { loadIonMoonMap, loadMoonMap, type MoonMap } from "./io/moonMapLoad.ts";
+export { loadMoonMap, type MoonMap } from "./io/moonMapLoad.ts";
 
 // The atmosphere's haze: kinds of aerosols (Engine.visibility, .aerosol).
 export { AEROSOLS, type AerosolType } from "./atmosphere/model.ts";

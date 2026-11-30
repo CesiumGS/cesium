@@ -72,8 +72,13 @@ export class EditLayer {
   private readonly listeners = new Set<(ids: readonly FeatureId[]) => void>();
   private revision_ = 0;
 
-  /** @internal Use `SourceContent.edits`. */
-  constructor(private readonly addressing: EditAddressing) {}
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(addressing: EditAddressing): EditLayer {
+    return new EditLayer(addressing);
+  }
+
+  /** Use `SourceContent.edits`. */
+  private constructor(private readonly addressing: EditAddressing) {}
 
   /** Stops drawing the feature wherever it is: every tile, level and draw that holds it. */
   hide(target: string | FeatureRef | FeatureId): void {

@@ -15,7 +15,6 @@
 // hatch and fade); `runClipBench4k()` and `runClipBenchCustom4k()` the same at
 // 3840 × 2160.
 import {
-  BingImagery,
   CanvasTarget,
   CustomShader,
   Ellipsoid,
@@ -23,14 +22,17 @@ import {
   UNITLESS_EXPOSURE,
   eastNorthUpToFixedFrame,
   fromDegrees,
-  ionDefaults,
-  resolveIonAsset,
   type ClipSet,
   type ClipShape,
   type Globe,
   type Tileset3D,
   type WorldClip,
 } from "../packages/core/src/index.ts";
+import {
+  BingImagery,
+  ionDefaults,
+  resolveIonAsset,
+} from "../packages/ion/src/index.ts";
 import {
   createFrameCatalog,
   createFramesResolver,

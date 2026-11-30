@@ -38,7 +38,8 @@ import {
 } from "../packages/core/src/atmosphere/stars.ts";
 import { moonPosition } from "../packages/time/src/moon.ts";
 import { sunDirection, sunPosition } from "../packages/time/src/sun.ts";
-import { Viewer } from "../packages/ui/src/Viewer.ts";
+import { Viewer } from "../packages/cesium/src/ui.ts";
+import { ionProfile } from "../packages/ion/src/index.ts";
 import { eyePointLimit } from "../packages/core/src/scene/eye.ts";
 import {
   ev100ToScale,
@@ -2552,7 +2553,7 @@ async function glareStillsGroup(
     const viewer = await Viewer.create(host, {
       engine,
       globe: "terrain",
-      ...(token ? { accessToken: token } : {}),
+      content: ionProfile(token ? { token } : {}),
       observer: {
         ...cameraObserver({ ev100: 14 }),
         stages: [spritesStage()],

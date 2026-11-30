@@ -8,7 +8,7 @@ export default [
     next: ["Tileset3D"],
     supporting: [
       "GlobeOptions",
-      "CESIUM_MOON_TERRAIN",
+      "ion:CESIUM_MOON_TERRAIN",
       "Body",
       "EARTH",
       "MOON",
@@ -30,7 +30,7 @@ export default [
   {
     group: "globe",
     old: ["createWorldBathymetryAsync"],
-    next: ["resolveIonAsset"],
+    next: ["ion:resolveIonAsset"],
     status: "covered",
     note: "World Bathymetry is a quantized-mesh ion asset, so `resolveIonAsset(2426648)` gives the URL and headers for `engine.addTerrain`.",
   },

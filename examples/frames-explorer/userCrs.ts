@@ -57,10 +57,8 @@ export function createUserCrs(deps: {
         viewer.remove(assetTileset);
         assetTileset = undefined;
       }
-      const tileset = await viewer.addTileset({
-        ion: Number(id),
-        accessToken: token,
-      });
+      // Through the Viewer's content profile, which carries the token.
+      const tileset = await viewer.addTileset({ ion: Number(id) });
       if (disposed()) {
         return;
       }

@@ -40,11 +40,12 @@ const ENTRIES: Readonly<Record<string, string>> = {
   "@cesium/next/measure": "cesium/measure",
   "@cesium/next/ui": "cesium/ui",
   "@cesium/next/gpu": "cesium/gpu",
+  "@cesium/next/ion": "cesium/ion",
 };
 /** The packages' entry points the umbrella's declarations import by name. */
 const PACKAGE_ENTRIES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
-    ["core", "time", "frames", "crs", "measure", "ui"].map((name) => [
+    ["core", "time", "frames", "crs", "measure", "ui", "ion"].map((name) => [
       `@cesium/${name}`,
       `${name}/index`,
     ]),

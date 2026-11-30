@@ -3,7 +3,7 @@ import type { Rectangle } from "../globe/quantizedMesh.ts";
 import type { TerrainClips } from "../globe/terrainClip.ts";
 import type { TerrainRayTarget, TerrainRayTile } from "../globe/terrainRay.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
-import type { Attribution } from "../io/ion.ts";
+import type { Attribution } from "../io/attribution.ts";
 import type { Mat4 } from "../math/mat4.ts";
 import type { Body } from "../scene/Body.ts";
 import type { CustomShader } from "../scene/CustomShader.ts";
@@ -67,6 +67,16 @@ export interface TilesetOptions extends BudgetedOptions {
    * reproduces CesiumJS 1.x for parity tests.
    */
   policy?: "stepwise" | "budgeted";
+  /**
+   * The tileset's declared name (CS-1087 A's grammar: 1 to 128 characters
+   * from ASCII letters, digits and `. _ ~ : + -`, no `/` and no `@`), for
+   * its stable IDs (`StableKey.source`) and its items' default key, in place
+   * of its canonical URL (`canonicalSource`). A resolver gives one, with the
+   * version in it when a new version should give new IDs (CS-1084 A): ion's
+   * is `ion:96188:v3`. Refused (`TypeError`) outside the grammar.
+   * @experimental
+   */
+  name?: string;
   /**
    * Headers for the tileset's requests (e.g. ion authorization): only to
    * the root tileset's origin, unless they are a `Credential`'s that lists

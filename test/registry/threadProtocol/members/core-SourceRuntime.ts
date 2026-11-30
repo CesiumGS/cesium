@@ -10,7 +10,7 @@ export default {
         addResolver destroy registerKind
       `,
       query: `
-        open
+        open resolve
       `,
       "cannot-cross": `
         reservesItemKey tick

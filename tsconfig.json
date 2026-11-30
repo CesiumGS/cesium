@@ -34,6 +34,9 @@
       "path": "packages/ui"
     },
     {
+      "path": "packages/ion"
+    },
+    {
       "path": "packages/cesium"
     }
   ]

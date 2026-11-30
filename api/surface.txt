@@ -11,7 +11,6 @@ entry	name	kind	tier
 .	Attribution	interface	-
 .	BREP_CAP_NAME	const	-
 .	BezierCurves	interface	-
-.	BingImagery	class	-
 .	BlendedCurvilinearMap	interface	-
 .	Body	interface	-
 .	BrepBuilder	class	-
@@ -31,7 +30,6 @@ entry	name	kind	tier
 .	BudgetedSelection	class	-
 .	BulkOptions	interface	-
 .	BulkProgress	interface	-
-.	CESIUM_MOON_TERRAIN	const	-
 .	CHANGE_SET_FORMAT	const	experimental
 .	CHANGE_SET_VERSION	const	experimental
 .	Camera	class	-
@@ -84,9 +82,12 @@ entry	name	kind	tier
 .	CompiledSlangEntry	interface	-
 .	CompiledStyle	interface	-
 .	Conflict	interface	experimental
+.	ContentEntry	type	experimental
 .	ContentItem	class	experimental
 .	ContentItemOptions	interface	experimental
 .	ContentKey	type	experimental
+.	ContentLoader	type	experimental
+.	ContentProfile	interface	experimental
 .	ContentSinks	interface	experimental
 .	ContentSource	interface	experimental
 .	ContentSummary	interface	-
@@ -178,6 +179,7 @@ entry	name	kind	tier
 .	FetchTransport	type	-
 .	FileDataProvider	class	-
 .	FittedOperation	interface	-
+.	FixtureReference	interface	experimental
 .	ForwardingProxy	class	-
 .	FrameKey	interface	-
 .	FrameMotion	interface	-
@@ -216,6 +218,7 @@ entry	name	kind	tier
 .	HttpDataProvider	class	-
 .	HttpDataProviderOptions	interface	-
 .	ITwinOptions	interface	-
+.	ITwinResolver	class	experimental
 .	Identified	interface	-
 .	Identity	interface	-
 .	IdentityDeclaration	interface	-
@@ -228,9 +231,6 @@ entry	name	kind	tier
 .	InstanceId	type	experimental
 .	InstanceOptions	interface	-
 .	InvalidateChange	interface	experimental
-.	IonAsset	interface	-
-.	IonOptions	interface	-
-.	IonTmsImagery	class	-
 .	KindRef	interface	experimental
 .	Labels	type	-
 .	LightHandle	interface	-
@@ -353,6 +353,7 @@ entry	name	kind	tier
 .	RENDER_FEATURE_POST_SLOTS	const	experimental
 .	RENDER_FEATURE_SCENE_SLOTS	const	experimental
 .	REQUEST_PURPOSES	const	-
+.	RESOLVER_CHECKS	const	experimental
 .	RasterImage	interface	experimental
 .	RasterSink	type	experimental
 .	RayAnswer	interface	-
@@ -404,6 +405,10 @@ entry	name	kind	tier
 .	RequestPurpose	type	-
 .	ResolveView	type	-
 .	ResolvedAsset	interface	experimental
+.	ResolverCheck	type	experimental
+.	ResolverDefinition	interface	experimental
+.	ResolverFixture	interface	experimental
+.	ResolverReport	interface	experimental
 .	Rig	interface	-
 .	RigOrientation	type	-
 .	RigPosition	interface	-
@@ -567,6 +572,7 @@ entry	name	kind	tier
 .	changeSetFromJson	function	experimental
 .	changeSetToJson	function	experimental
 .	checkChangeSet	function	experimental
+.	checkResolver	function	experimental
 .	clipFilter	function	-
 .	clipSetDistance	function	-
 .	clipSetKeeps	function	-
@@ -581,6 +587,7 @@ entry	name	kind	tier
 .	createSurfacePatch	function	-
 .	dataResourceNameProblem	function	-
 .	defaultRig	function	-
+.	defineResolver	function	experimental
 .	eastNorthUpToFixedFrame	function	-
 .	edgeCount	function	-
 .	enuBasis	function	-
@@ -601,7 +608,6 @@ entry	name	kind	tier
 .	geographicToGeocentric	function	-
 .	heightOffset	function	-
 .	holdBrowserGestures	function	-
-.	ionDefaults	const	-
 .	isCapacityError	function	-
 .	isDataResourceProvider	function	-
 .	isReadOnly	function	experimental
@@ -610,7 +616,6 @@ entry	name	kind	tier
 .	lattice	function	-
 .	lightReach	function	-
 .	liveEdge	function	-
-.	loadIonMoonMap	function	-
 .	loadMoonMap	function	-
 .	mat4	namespace	-
 .	mat4.Mat4	type	-
@@ -652,7 +657,6 @@ entry	name	kind	tier
 .	registerRenderFeature	function	experimental
 .	resamplable	function	-
 .	resolveITwinIModel	function	-
-.	resolveIonAsset	function	-
 .	runBulk	function	-
 .	scaleAbout	function	-
 .	scaleAboutEdge	function	-
@@ -948,6 +952,18 @@ gpu	Capabilities	interface	-
 gpu	GpuDevice	class	-
 gpu	LimitsTier	type	-
 gpu	gpuOf	function	-
+ion	BingImagery	class	-
+ion	CESIUM_MOON_TERRAIN	const	-
+ion	IonAsset	interface	-
+ion	IonOptions	interface	-
+ion	IonProfileOptions	interface	experimental
+ion	IonResolverOptions	interface	experimental
+ion	IonTmsImagery	class	-
+ion	ionDefaults	const	-
+ion	ionProfile	function	experimental
+ion	ionResolver	function	experimental
+ion	loadIonMoonMap	function	-
+ion	resolveIonAsset	function	-
 measure	AccuracyStatement	interface	-
 measure	AccuracyTerm	interface	-
 measure	AlignmentMeasurement	interface	-
@@ -1052,6 +1068,7 @@ ui	attachTimeControls	function	-
 ui	engineSnapshot	function	-
 ui	followZoom	function	-
 ui	inspectEngine	function	-
+ui	offlineProfile	function	experimental
 ui	orbitState	function	-
 ui	planOrbit	function	-
 ui	zoneOf	function	-
@@ -1067,7 +1084,6 @@ ui	zoneOf	function	-
 @cesium/core	Attribution	interface	-
 @cesium/core	BREP_CAP_NAME	const	-
 @cesium/core	BezierCurves	interface	-
-@cesium/core	BingImagery	class	-
 @cesium/core	BlendedCurvilinearMap	interface	-
 @cesium/core	Body	interface	-
 @cesium/core	BrepBuilder	class	-
@@ -1087,7 +1103,6 @@ ui	zoneOf	function	-
 @cesium/core	BudgetedSelection	class	-
 @cesium/core	BulkOptions	interface	-
 @cesium/core	BulkProgress	interface	-
-@cesium/core	CESIUM_MOON_TERRAIN	const	-
 @cesium/core	CHANGE_SET_FORMAT	const	experimental
 @cesium/core	CHANGE_SET_VERSION	const	experimental
 @cesium/core	Camera	class	-
@@ -1140,9 +1155,12 @@ ui	zoneOf	function	-
 @cesium/core	CompiledSlangEntry	interface	-
 @cesium/core	CompiledStyle	interface	-
 @cesium/core	Conflict	interface	experimental
+@cesium/core	ContentEntry	type	experimental
 @cesium/core	ContentItem	class	experimental
 @cesium/core	ContentItemOptions	interface	experimental
 @cesium/core	ContentKey	type	experimental
+@cesium/core	ContentLoader	type	experimental
+@cesium/core	ContentProfile	interface	experimental
 @cesium/core	ContentSinks	interface	experimental
 @cesium/core	ContentSource	interface	experimental
 @cesium/core	ContentSummary	interface	-
@@ -1234,6 +1252,7 @@ ui	zoneOf	function	-
 @cesium/core	FetchTransport	type	-
 @cesium/core	FileDataProvider	class	-
 @cesium/core	FittedOperation	interface	-
+@cesium/core	FixtureReference	interface	experimental
 @cesium/core	ForwardingProxy	class	-
 @cesium/core	FrameKey	interface	-
 @cesium/core	FrameMotion	interface	-
@@ -1272,6 +1291,7 @@ ui	zoneOf	function	-
 @cesium/core	HttpDataProvider	class	-
 @cesium/core	HttpDataProviderOptions	interface	-
 @cesium/core	ITwinOptions	interface	-
+@cesium/core	ITwinResolver	class	experimental
 @cesium/core	Identified	interface	-
 @cesium/core	Identity	interface	-
 @cesium/core	IdentityDeclaration	interface	-
@@ -1284,9 +1304,6 @@ ui	zoneOf	function	-
 @cesium/core	InstanceId	type	experimental
 @cesium/core	InstanceOptions	interface	-
 @cesium/core	InvalidateChange	interface	experimental
-@cesium/core	IonAsset	interface	-
-@cesium/core	IonOptions	interface	-
-@cesium/core	IonTmsImagery	class	-
 @cesium/core	KindRef	interface	experimental
 @cesium/core	Labels	type	-
 @cesium/core	LightHandle	interface	-
@@ -1409,6 +1426,7 @@ ui	zoneOf	function	-
 @cesium/core	RENDER_FEATURE_POST_SLOTS	const	experimental
 @cesium/core	RENDER_FEATURE_SCENE_SLOTS	const	experimental
 @cesium/core	REQUEST_PURPOSES	const	-
+@cesium/core	RESOLVER_CHECKS	const	experimental
 @cesium/core	RasterImage	interface	experimental
 @cesium/core	RasterSink	type	experimental
 @cesium/core	RayAnswer	interface	-
@@ -1460,6 +1478,10 @@ ui	zoneOf	function	-
 @cesium/core	RequestPurpose	type	-
 @cesium/core	ResolveView	type	-
 @cesium/core	ResolvedAsset	interface	experimental
+@cesium/core	ResolverCheck	type	experimental
+@cesium/core	ResolverDefinition	interface	experimental
+@cesium/core	ResolverFixture	interface	experimental
+@cesium/core	ResolverReport	interface	experimental
 @cesium/core	Rig	interface	-
 @cesium/core	RigOrientation	type	-
 @cesium/core	RigPosition	interface	-
@@ -1623,6 +1645,7 @@ ui	zoneOf	function	-
 @cesium/core	changeSetFromJson	function	experimental
 @cesium/core	changeSetToJson	function	experimental
 @cesium/core	checkChangeSet	function	experimental
+@cesium/core	checkResolver	function	experimental
 @cesium/core	clipFilter	function	-
 @cesium/core	clipSetDistance	function	-
 @cesium/core	clipSetKeeps	function	-
@@ -1637,6 +1660,7 @@ ui	zoneOf	function	-
 @cesium/core	createSurfacePatch	function	-
 @cesium/core	dataResourceNameProblem	function	-
 @cesium/core	defaultRig	function	-
+@cesium/core	defineResolver	function	experimental
 @cesium/core	eastNorthUpToFixedFrame	function	-
 @cesium/core	edgeCount	function	-
 @cesium/core	enuBasis	function	-
@@ -1657,7 +1681,6 @@ ui	zoneOf	function	-
 @cesium/core	geographicToGeocentric	function	-
 @cesium/core	heightOffset	function	-
 @cesium/core	holdBrowserGestures	function	-
-@cesium/core	ionDefaults	const	-
 @cesium/core	isCapacityError	function	-
 @cesium/core	isDataResourceProvider	function	-
 @cesium/core	isReadOnly	function	experimental
@@ -1666,7 +1689,6 @@ ui	zoneOf	function	-
 @cesium/core	lattice	function	-
 @cesium/core	lightReach	function	-
 @cesium/core	liveEdge	function	-
-@cesium/core	loadIonMoonMap	function	-
 @cesium/core	loadMoonMap	function	-
 @cesium/core	mat4	namespace	-
 @cesium/core	mat4.Mat4	type	-
@@ -1708,7 +1730,6 @@ ui	zoneOf	function	-
 @cesium/core	registerRenderFeature	function	experimental
 @cesium/core	resamplable	function	-
 @cesium/core	resolveITwinIModel	function	-
-@cesium/core	resolveIonAsset	function	-
 @cesium/core	runBulk	function	-
 @cesium/core	scaleAbout	function	-
 @cesium/core	scaleAboutEdge	function	-
@@ -1802,6 +1823,7 @@ ui	zoneOf	function	-
 @cesium/core/internal	dataErrorReason	function	internal
 @cesium/core/internal	dataProviderOf	function	internal
 @cesium/core/internal	dataSourceKey	function	internal
+@cesium/core/internal	defineReservedResolver	function	internal
 @cesium/core/internal	eastNorthUpToFixedFrame	function	-
 @cesium/core/internal	errorNameOf	function	internal
 @cesium/core/internal	errorStatusOf	function	internal
@@ -1812,6 +1834,7 @@ ui	zoneOf	function	-
 @cesium/core/internal	lensOf	function	internal
 @cesium/core/internal	lensProject	function	internal
 @cesium/core/internal	lensStart	function	internal
+@cesium/core/internal	loadMoonMapFromUrl	function	internal
 @cesium/core/internal	mat4	function	-
 @cesium/core/internal	multiply	function	-
 @cesium/core/internal	obbDistanceSquaredTo	function	-
@@ -2081,6 +2104,18 @@ ui	zoneOf	function	-
 @cesium/frames/internal	framesDataFormatProblem	function	-
 @cesium/frames/internal	positionIn	function	-
 @cesium/frames/internal	velocityIn	function	-
+@cesium/ion	BingImagery	class	-
+@cesium/ion	CESIUM_MOON_TERRAIN	const	-
+@cesium/ion	IonAsset	interface	-
+@cesium/ion	IonOptions	interface	-
+@cesium/ion	IonProfileOptions	interface	experimental
+@cesium/ion	IonResolverOptions	interface	experimental
+@cesium/ion	IonTmsImagery	class	-
+@cesium/ion	ionDefaults	const	-
+@cesium/ion	ionProfile	function	experimental
+@cesium/ion	ionResolver	function	experimental
+@cesium/ion	loadIonMoonMap	function	-
+@cesium/ion	resolveIonAsset	function	-
 @cesium/measure	AccuracyStatement	interface	-
 @cesium/measure	AccuracyTerm	interface	-
 @cesium/measure	AlignmentMeasurement	interface	-
@@ -2185,6 +2220,7 @@ ui	zoneOf	function	-
 @cesium/ui	engineSnapshot	function	-
 @cesium/ui	followZoom	function	-
 @cesium/ui	inspectEngine	function	-
+@cesium/ui	offlineProfile	function	experimental
 @cesium/ui	orbitState	function	-
 @cesium/ui	planOrbit	function	-
 @cesium/ui	zoneOf	function	-

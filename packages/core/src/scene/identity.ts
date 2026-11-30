@@ -836,9 +836,6 @@ export function parseStableId(text: string): StableId {
   return brandId(BigInt(`0x${text}`));
 }
 
-/** Hosts whose `v` query parameter is the asset's version, not a token. */
-const VERSIONED_HOSTS = /(^|\.)ion\.cesium\.com$|^assets\.cesium\.com$/i;
-
 /** A reference's scheme (RFC 3986's `scheme ":"`). */
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 /**
@@ -1068,10 +1065,10 @@ function authorityStart(text: string, scheme: string): number {
  *
  * - A reference with an authority (`scheme://`, `//`, or a special scheme
  *   such as `https:` with any slashes) keeps its scheme, if any, and the
- *   host, port and path the URL parser finds. Cesium ion's
- *   assets keep their `v` (the asset's version), so a new version of the
- *   data gets new IDs; its value is written back percent-encoded, so a `v`
- *   whose decoded value holds `&` or `=` can't add a parameter.
+ *   host, port and path the URL parser finds, and nothing of its query, for
+ *   any host. A version that should give new IDs goes in a declared name
+ *   instead (`TilesetOptions.name`, `ResolvedAsset.name`; CS-1084 A), which
+ *   its resolver gives (ion's: `ion:96188:v3`, CS-269).
  * - When the parser can't read it, or finds no host, nothing before the
  *   reference's last `@` survives: a password with a raw `?`, `#` or `/`
  *   goes whole, with its user name. Then the query and fragment go.
@@ -1111,11 +1108,7 @@ export function canonicalSource(reference: string): string {
     const rest = text.slice(Math.max(at + 1, start));
     return `${text.slice(0, start)}${rest}`.replace(QUERY_AND_FRAGMENT, "");
   }
-  const version = VERSIONED_HOSTS.test(url.hostname)
-    ? url.searchParams.get("v")
-    : null;
-  const base = `${scheme ? url.protocol : ""}//${url.host}${url.pathname}`;
-  return version !== null ? `${base}?v=${encodeURIComponent(version)}` : base;
+  return `${scheme ? url.protocol : ""}//${url.host}${url.pathname}`;
 }
 
 // ---------------------------------------------------------------------------

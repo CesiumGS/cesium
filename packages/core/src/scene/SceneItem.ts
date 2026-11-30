@@ -108,7 +108,8 @@ export interface SceneItemOptions {
   /**
    * The item's key, part of every stable ID it draws (`StableKey.item`), so
    * the same content drawn twice has two sets of IDs. Unique in its world.
-   * Default the tileset's canonical URL (`canonicalSource`); a second item of
+   * Default the tileset's declared name (`TilesetOptions.name`), or else its
+   * canonical URL (`canonicalSource`); a second item of
    * a tileset without one takes an ordinal (`#2`), which then depends on the
    * order items were added, and `Engine.errors` says so.
    */
@@ -291,8 +292,17 @@ export class SceneItem {
   /** @internal Its key and labels, for the stable IDs of what it draws. */
   readonly identity: ItemIdentity;
 
-  /** @internal Use `World.add`. */
-  constructor(
+  /** @internal The engine's own modules make one here: the constructor is private. */
+  static make(
+    host: SceneItemHost,
+    options: SceneItemOptions,
+    holdsBase: boolean,
+  ): SceneItem {
+    return new SceneItem(host, options, holdsBase);
+  }
+
+  /** Use `World.add`. */
+  private constructor(
     private readonly host: SceneItemHost,
     options: SceneItemOptions,
     /** @internal It draws its tiles' own draws: it was added when none did. */
@@ -308,7 +318,7 @@ export class SceneItem {
     this.identity = itemIdentity(
       host.world,
       options,
-      canonicalSource(host.tileset.url),
+      host.tileset.state.options.name ?? canonicalSource(host.tileset.url),
     );
     // Draws already loaded may now take another item's key: their IDs again.
     host.world.identities.recompute();

@@ -31,7 +31,7 @@ export default {
       GlobeOptions GltfAsset HdrImage HeightOffset HeightOffsetOptions
       HeightReference ITwinOptions Importance InspectControllerOptions
       InstanceOptions
-      IonAsset IonOptions LightHandle LightOptions LimitsOption LiveEdgeOptions
+      LightHandle LightOptions LimitsOption LiveEdgeOptions
       CredentialOptions CredentialValue FetchProviderOptions FetchTransport
       IncomingResponse OriginRule OutgoingRequest ProviderRequestInit
       RequestKind
