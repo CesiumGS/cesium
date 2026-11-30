@@ -1,11 +1,14 @@
 import { defined } from "@cesium/core";
 import ForEach from "./ForEach.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { PipelineBuffer } from "./PipelineBuffer.js"; */
+
 /**
  * Iterate through the buffers within the glTF and delete their pipeline extras object.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
- * @returns {object} glTF with no pipeline extras.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @returns {Gltf2} glTF with no pipeline extras.
  *
  * @internal
  */
@@ -17,6 +20,9 @@ function removePipelineExtras(gltf) {
   return gltf;
 }
 
+/**
+ * @param {PipelineBuffer} object
+ */
 function removeExtras(object) {
   if (!defined(object.extras)) {
     return;

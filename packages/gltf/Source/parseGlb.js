@@ -7,6 +7,8 @@ import {
 import addPipelineExtras from "./addPipelineExtras.js";
 import removeExtensionsUsed from "./removeExtensionsUsed.js";
 
+/** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
+
 const sizeOfUint32 = 4;
 
 /**
@@ -15,7 +17,7 @@ const sizeOfUint32 = 4;
  * The returned glTF has pipeline extras included. The embedded binary data is stored in gltf.buffers[0].extras._pipeline.source.
  *
  * @param {Uint8Array} glb The glb data to parse.
- * @returns {object} A javascript object containing a glTF asset with pipeline extras included.
+ * @returns {Gltf1 | Gltf2} A javascript object containing a glTF asset with pipeline extras included.
  *
  * @internal
  */
@@ -39,6 +41,12 @@ function parseGlb(glb) {
   return parseGlbVersion2(glb, header);
 }
 
+/**
+ * @param {Uint8Array} glb
+ * @param {number} byteOffset
+ * @param {number} count
+ * @returns {number[]}
+ */
 function readHeader(glb, byteOffset, count) {
   const dataView = new DataView(glb.buffer);
   const header = new Array(count);
@@ -51,6 +59,11 @@ function readHeader(glb, byteOffset, count) {
   return header;
 }
 
+/**
+ * @param {Uint8Array} glb
+ * @param {number[]} header
+ * @returns {Gltf1}
+ */
 function parseGlbVersion1(glb, header) {
   const length = header[2];
   const contentLength = header[3];
@@ -84,6 +97,11 @@ function parseGlbVersion1(glb, header) {
   return gltf;
 }
 
+/**
+ * @param {Uint8Array} glb
+ * @param {number[]} header
+ * @returns {Gltf2}
+ */
 function parseGlbVersion2(glb, header) {
   const length = header[2];
   let byteOffset = 12;

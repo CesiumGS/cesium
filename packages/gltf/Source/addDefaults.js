@@ -3,11 +3,13 @@ import addToArray from "./addToArray.js";
 import ForEach from "./ForEach.js";
 import getAccessorByteStride from "./getAccessorByteStride.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+
 /**
  * Adds default glTF values if they don't exist.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
- * @returns {object} The modified glTF.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @returns {Gltf2} The modified glTF.
  *
  * @internal
  */
@@ -136,7 +138,12 @@ function addDefaults(gltf) {
   return gltf;
 }
 
+/**
+ * @param {Gltf2} gltf
+ * @returns {Object<string, boolean>}
+ */
 function getAnimatedNodes(gltf) {
+  /** @type {Object<string, boolean>} */
   const nodes = {};
   ForEach.animation(gltf, function (animation) {
     ForEach.animationChannel(animation, function (channel) {
@@ -152,6 +159,9 @@ function getAnimatedNodes(gltf) {
   return nodes;
 }
 
+/**
+ * @param {Gltf2.Material.TextureInfo|undefined} texture
+ */
 function addTextureDefaults(texture) {
   if (defined(texture)) {
     texture.texCoord = texture.texCoord ?? 0;

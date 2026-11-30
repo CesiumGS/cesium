@@ -3,12 +3,15 @@ import getAccessorByteStride from "./getAccessorByteStride.js";
 import getComponentReader from "./getComponentReader.js";
 import numberOfComponentsForType from "./numberOfComponentsForType.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { PipelineBuffer } from "./PipelineBuffer.js"; */
+
 /**
  * Returns the accessor data in a contiguous array.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
- * @param {object} accessor The accessor.
- * @returns {Array} The accessor values in a contiguous array.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2.Accessor} accessor The accessor.
+ * @returns {number[]} The accessor values in a contiguous array.
  *
  * @private
  */
@@ -23,7 +26,10 @@ function readAccessorPacked(gltf, accessor) {
   }
 
   const bufferView = gltf.bufferViews[accessor.bufferView];
-  const source = gltf.buffers[bufferView.buffer].extras._pipeline.source;
+  const buffer = /** @type {PipelineBuffer} */ (
+    gltf.buffers[bufferView.buffer]
+  );
+  const source = buffer.extras._pipeline.source;
   let byteOffset =
     accessor.byteOffset + bufferView.byteOffset + source.byteOffset;
 

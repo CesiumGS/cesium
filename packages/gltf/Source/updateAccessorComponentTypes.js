@@ -3,11 +3,13 @@ import addBuffer from "./addBuffer.js";
 import ForEach from "./ForEach.js";
 import readAccessorPacked from "./readAccessorPacked.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+
 /**
  * Update accessors referenced by JOINTS_0 and WEIGHTS_0 attributes to use correct component types.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
- * @returns {object} The glTF asset with compressed meshes.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @returns {Gltf2} The glTF asset with compressed meshes.
  *
  * @private
  */
@@ -38,7 +40,13 @@ function updateAccessorComponentTypes(gltf) {
   return gltf;
 }
 
+/**
+ * @param {Gltf2} gltf
+ * @param {Gltf2.Accessor} accessor
+ * @param {number} updatedComponentType
+ */
 function convertType(gltf, accessor, updatedComponentType) {
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const typedArray = ComponentDatatype.createTypedArray(
     updatedComponentType,
     readAccessorPacked(gltf, accessor),

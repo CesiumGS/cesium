@@ -1,10 +1,12 @@
 import { defined } from "@cesium/core";
 import removeExtensionsUsed from "./removeExtensionsUsed.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+
 /**
  * Removes an extension from gltf.extensions, gltf.extensionsUsed, gltf.extensionsRequired, and any other objects in the glTF if it is present.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {string} extension The extension to remove.
  *
  * @returns {*} The extension data removed from gltf.extensions.
@@ -17,6 +19,11 @@ function removeExtension(gltf, extension) {
   return removeExtensionAndTraverse(gltf, extension);
 }
 
+/**
+ * @param {*} object
+ * @param {string} extension
+ * @returns {*}
+ */
 function removeExtensionAndTraverse(object, extension) {
   if (Array.isArray(object)) {
     const length = object.length;
