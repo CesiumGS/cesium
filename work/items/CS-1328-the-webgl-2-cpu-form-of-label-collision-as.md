@@ -2,7 +2,7 @@
 id: CS-1328
 title: The WebGL 2 CPU form of label collision, as runtime jobs
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-190
 needs: [CS-1327]
@@ -13,3 +13,5 @@ needs: [CS-1327]
 ## Done when
 
 - The CPU form of the collision kernel runs as runtime jobs, one tick behind, and agrees with the GPU kernel to a stated bound on a shared fixture.
+
+Planned on 2026-11-29 for CS-1634 (vectors on WebGL 2), from the owner's answer to CS-1258: WebGL 2 draws every content kind in alpha.1.

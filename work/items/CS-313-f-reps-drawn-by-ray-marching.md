@@ -14,3 +14,5 @@ project: CS-193
 Implicit surfaces draw by ray marching with a constant step count, sharing the pass with volumes and the black hole sketch; the query side (`sdfGeometry`) is built.
 
 Detail: `docs/design/breps-and-geometry-queries.md`, "Order", steps 3 and 10.
+
+The owner, on CS-1258 (2026-11-29): "f-reps can go in a later alpha", so they stay out of alpha.1.
