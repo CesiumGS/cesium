@@ -23,6 +23,10 @@ import {
   type ShaderOverrides,
 } from "../scene/RenderContext.ts";
 import type {
+  PickReadback,
+  PickWindowRequest,
+} from "../scene/query/picks/pickService.ts";
+import type {
   RenderDevice,
   RenderTick,
   ViewRenderer,
@@ -36,8 +40,8 @@ import { GlareKernels } from "./post/glare.ts";
 import { EngineRaster } from "./view/engineRaster.ts";
 import { scratchFrame } from "./view/environment.ts";
 import { updateExposure } from "./view/exposure.ts";
-import { serveIdlePick } from "./view/picks.ts";
-import { dropPersistent, render } from "./view/renderTick.ts";
+import { queuePicks } from "./view/picks.ts";
+import { dropPersistent, render, renderPicks } from "./view/renderTick.ts";
 import {
   scratchPlanes,
   scratchView,
@@ -243,12 +247,20 @@ export class WebGpuDevice implements RenderDevice {
     return new WebGpuViewRenderer(this.engine, view, this);
   }
 
-  render(tick: RenderTick): void {
-    render(this.engine, tick.tilesetsUpdated, tick.targets, tick.views);
+  /** The one seam call for picks: queued here, encoded by the tick's `render`. */
+  encodePicks(
+    view: View,
+    requests: readonly PickWindowRequest[],
+  ): readonly PickReadback[] {
+    return queuePicks(this.engine, view, requests);
   }
 
-  servePicks(rendering: ReadonlySet<View>): void {
-    serveIdlePick(this.engine, rendering);
+  render(tick: RenderTick): void {
+    if (tick.targets?.size === 0) {
+      renderPicks(this.engine);
+      return;
+    }
+    render(this.engine, tick.tilesetsUpdated, tick.targets, tick.views);
   }
 
   /** Destroys the engine-wide GPU state, then the device. */
@@ -277,7 +289,7 @@ export class WebGpuViewRenderer implements ViewRenderer {
     return this.device.support;
   }
 
-  /** Its last frame's image exists (`serveIdlePick` reads it). */
+  /** Its last frame's image exists (an idle pick reads it). */
   get rendered(): boolean {
     return this.engine.raster.viewFrames.get(this.view)?.rendered ?? false;
   }

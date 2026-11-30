@@ -25,6 +25,7 @@ type Behavior =
   | { kind: "hit" }
   | { kind: "reject"; error: unknown }
   | { kind: "throw-on-read" }
+  | { kind: "throw-on-map" }
   | { kind: "wait" };
 
 let engine: Engine;
@@ -65,7 +66,12 @@ function answerPicks(): void {
       };
       const now = behavior;
       entry.buffer = {
-        mapAsync: () => mapped,
+        mapAsync: () => {
+          if (now.kind === "throw-on-map") {
+            throw new Error("mapAsync threw on the call");
+          }
+          return mapped;
+        },
         getMappedRange: () => {
           if (now.kind === "throw-on-read") {
             throw new Error("the mapped range is gone");
@@ -375,5 +381,151 @@ describe("a pick through the pick query service", () => {
       "box",
       "box",
     ]);
+  });
+
+  it("runs an idle view's pick tick inside the deferred destroys, around its encode and submit", async () => {
+    const internals = engine as unknown as { tick(): void };
+    for (let i = 0; i < 4; i++) {
+      internals.tick();
+    }
+    const order: string[] = [];
+    const { destroys } = engine.ctx;
+    const begin = destroys.begin.bind(destroys);
+    const end = destroys.end.bind(destroys);
+    vi.spyOn(destroys, "begin").mockImplementation(() => {
+      order.push("begin");
+      begin();
+    });
+    vi.spyOn(destroys, "end").mockImplementation(() => {
+      order.push("end");
+      end();
+    });
+    const encodeCull = world.encodeCull.bind(world);
+    vi.spyOn(world, "encodeCull").mockImplementation((...args) => {
+      order.push("encode");
+      return encodeCull(...args);
+    });
+    const rendered = engine.stats.framesRendered;
+    const pick = view.pickSlot!.request("point", 32, 24);
+    internals.tick();
+    await flush();
+    expect((await pick).reason).toBeUndefined();
+    expect(engine.stats.framesRendered).toBe(rendered);
+    expect(order).toEqual(["begin", "encode", "end"]);
+  });
+
+  // CS-1607's review Minors (CS-1608 folds them in).
+
+  it("leaves nothing of a throwing tick's picks in the renderer, and fails them", async () => {
+    behavior = { kind: "wait" };
+    const pick = view.pickSlot!.request("pick", 32, 24);
+    const timer = engine.raster.timer as { endFrame: (e: unknown) => void };
+    const endFrame = timer.endFrame;
+    timer.endFrame = () => {
+      throw new Error("the tick threw");
+    };
+    expect(() => engine.renderFrame()).toThrow("the tick threw");
+    timer.endFrame = endFrame;
+    // Its encoded picks aren't left for the next tick to resolve.
+    expect(engine.raster.picks).toHaveLength(0);
+    expect(engine.raster.queuedPicks).toHaveLength(0);
+    expect(await settled(pick)).toBe(true);
+    expect((await pick).reason).toBe("failed");
+    expect(readbacks[0]!.destroyed).toBe(1);
+    engine.renderFrame();
+    expect(readbacks).toHaveLength(1);
+    expect(world.scene.slotHold.inFlight).toBe(0);
+  });
+
+  it("fails the pick of a drawn view when the tick throws before the view's pick pass", async () => {
+    behavior = { kind: "wait" };
+    const pick = view.pickSlot!.request("pick", 32, 24);
+    const frame = engine.raster.viewFrames.get(view)!;
+    const graph = frame.graph as { execute: (e: unknown) => void };
+    const execute = graph.execute;
+    graph.execute = () => {
+      // The view's picks are taken for its frame by now.
+      expect(frame.picks).toHaveLength(1);
+      throw new Error("a pass before the pick pass threw");
+    };
+    expect(() => engine.renderFrame()).toThrow(
+      "a pass before the pick pass threw",
+    );
+    graph.execute = execute;
+    expect(frame.picks).toHaveLength(0);
+    expect(engine.raster.queuedPicks).toHaveLength(0);
+    expect(engine.raster.picks).toHaveLength(0);
+    expect(await settled(pick)).toBe(true);
+    expect((await pick).reason).toBe("failed");
+    expect(world.scene.slotHold.inFlight).toBe(0);
+  });
+
+  it('settles with "failed" when mapping its readback throws on the call, not waiting forever', async () => {
+    behavior = { kind: "throw-on-map" };
+    const pick = view.pickSlot!.request("pick", 32, 24);
+    expect(() => engine.renderFrame()).not.toThrow();
+    expect(await settled(pick)).toBe(true);
+    expect((await pick).reason).toBe("failed");
+    expect(pickErrors().map((e) => e.message)).toEqual([
+      "A pick failed: mapAsync threw on the call",
+    ]);
+    expect(readbacks[0]!.destroyed).toBe(1);
+    expect(world.scene.slotHold.inFlight).toBe(0);
+  });
+
+  it("fails the picks of a tick whose submission the GPU rejected, reading nothing a stale readback holds", async () => {
+    const device = engine.ctx.device as unknown as {
+      popErrorScope: () => Promise<GPUError | null>;
+    };
+    const popErrorScope = device.popErrorScope;
+    device.popErrorScope = () =>
+      Promise.resolve({ message: "invalid command buffer" } as GPUError);
+    const pick = view.pickSlot!.request("pick", 32, 24);
+    engine.renderFrame();
+    device.popErrorScope = popErrorScope;
+    expect(await settled(pick)).toBe(true);
+    expect((await pick).reason).toBe("failed");
+    expect(pickErrors()[0]!.message).toContain("submission was rejected");
+    // Its readback holds nothing this tick wrote: it ends, and isn't pooled.
+    expect(readbacks[0]!.destroyed).toBe(1);
+    expect(engine.raster.pickReadback).not.toContain(readbacks[0]!.buffer);
+    expect(world.scene.slotHold.inFlight).toBe(0);
+  });
+
+  it("ends the readback and the window pass's buffers of an encode that throws", async () => {
+    const made: { label: string; size: number; destroyed: number }[] = [];
+    const gpu = engine.ctx.device as unknown as {
+      createBuffer: (d: GPUBufferDescriptor) => GPUBuffer;
+    };
+    const create = gpu.createBuffer;
+    gpu.createBuffer = (d) => {
+      const buffer = create(d);
+      const entry = { label: d.label ?? "", size: d.size, destroyed: 0 };
+      (buffer as { destroy: () => void }).destroy = () =>
+        void entry.destroyed++;
+      made.push(entry);
+      return buffer;
+    };
+    // The window pass has made its block's buffer when its cull throws.
+    const encodeCull = world.encodeCull.bind(world);
+    vi.spyOn(world, "encodeCull").mockImplementation((...args) => {
+      if (made.some((b) => b.label === "pick.domain.block")) {
+        throw new Error("the cull threw");
+      }
+      return encodeCull(...args);
+    });
+    const pick = view.pickSlot!.request("point", 32, 24);
+    engine.renderFrame();
+    gpu.createBuffer = create;
+    expect(await settled(pick)).toBe(true);
+    expect((await pick).reason).toBe("failed");
+    expect(pickErrors()[0]!.message).toBe("A pick failed: the cull threw");
+    const block = made.filter((b) => b.label === "pick.domain.block");
+    const readback = made.filter((b) => b.size === 16 && b.label === "");
+    expect(block).toHaveLength(1);
+    expect(readback).toHaveLength(1);
+    expect(block[0]!.destroyed).toBe(1);
+    expect(readback[0]!.destroyed).toBe(1);
+    expect(world.scene.slotHold.inFlight).toBe(0);
   });
 });

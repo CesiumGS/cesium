@@ -6,7 +6,7 @@ import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import type { ResolveView, TextureHandle } from "../FrameGraph.ts";
 import { ChainSlot } from "../post/chain.ts";
-import { encodeTaken } from "./picks.ts";
+import { encodeQueued } from "./picks.ts";
 import { translucentInputs } from "./translucency.ts";
 import {
   type ViewFrame,
@@ -59,6 +59,7 @@ export interface OutputPassEngine extends Pick<
     | "pickResult"
     | "viewStaging"
     | "picks"
+    | "queuedPicks"
     | "presentData"
     | "timer"
     | "translucentData"
@@ -348,8 +349,8 @@ export function pickPass(
   return (enc) => {
     const picks = frame.picks;
     frame.picks = [];
-    for (const take of picks) {
-      encodeTaken(engine, enc, view, frame, take);
+    for (const queued of picks) {
+      encodeQueued(engine, enc, frame, queued);
     }
   };
 }

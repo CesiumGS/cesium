@@ -2,8 +2,14 @@
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { updateEnvironment } from "./environment.ts";
 import { updateExposure, adaptExposure } from "./exposure.ts";
-import { resolvePicks, whenMapped, halfToFloat } from "./picks.ts";
-import { PICKS_PER_TICK } from "../../scene/query/picks/pickService.ts";
+import {
+  encodeIdlePicks,
+  failUnsubmitted,
+  resolvePicks,
+  takeQueued,
+  whenMapped,
+  halfToFloat,
+} from "./picks.ts";
 import { readOcclusion } from "./occlusionPass.ts";
 import { readListCounts, writeTranslucency } from "./translucency.ts";
 import { writeClips } from "./clipTable.ts";
@@ -55,7 +61,6 @@ export interface RenderTickEngine extends Pick<
   | "minimumUploadBytesPerFrame"
   | "moonAxes"
   | "moonPosition"
-  | "pickService"
   | "occlusionCulling"
   | "occlusionFeedback"
   | "reportError"
@@ -114,6 +119,7 @@ export interface RenderTickEngine extends Pick<
     | "pickReadback"
     | "pickResult"
     | "picks"
+    | "queuedPicks"
     | "pool"
     | "presentData"
     | "probes"
@@ -190,6 +196,9 @@ export function render(
     failed = true;
     failure = error;
   }
+  // What the tick queued and never submitted fails with it, and nothing of
+  // its picks is left for the next tick to read.
+  failUnsubmitted(engine, failed ? failure : undefined);
   // The tick's own error comes first: a destroy that fails after it
   // never replaces it.
   try {
@@ -201,6 +210,74 @@ export function render(
   }
   if (failed) {
     throw failure;
+  }
+}
+
+/**
+ * A tick of picks only: the views that don't draw are picked from their
+ * last images, in one submission, inside the deferred destroys as any tick
+ * is (what host code frees while it records ends after its submit).
+ */
+export function renderPicks(engine: RenderTickEngine): void {
+  engine.ctx.destroys.begin();
+  let failed = false;
+  let failure: unknown;
+  try {
+    const encoder = engine.ctx.device.createCommandEncoder(PICK_ENCODER);
+    engine.raster.pickParams.used = 0;
+    if (encodeIdlePicks(engine, encoder, NO_VIEWS)) {
+      submitPicks(engine, encoder);
+    }
+  } catch (error) {
+    failed = true;
+    failure = error;
+  }
+  failUnsubmitted(engine, failed ? failure : undefined);
+  try {
+    engine.ctx.destroys.end();
+  } catch (error) {
+    if (!failed) {
+      throw error;
+    }
+  }
+  if (failed) {
+    throw failure;
+  }
+}
+
+const PICK_ENCODER: GPUCommandEncoderDescriptor = { label: "pick" };
+/** The views a pick-only tick draws: none. */
+const NO_VIEWS: ReadonlySet<View> = new Set();
+
+/**
+ * Submits `encoder` (the tick's one command buffer) and answers the picks
+ * it holds once their readbacks map. A rejected submission is reported once
+ * and fails them: none of its commands ran.
+ */
+function submitPicks(
+  engine: RenderTickEngine,
+  encoder: GPUCommandEncoder,
+  timed = false,
+): void {
+  const { device } = engine.ctx;
+  engine.raster.commandBuffers[0] = encoder.finish();
+  // A rejected submit draws nothing: report it and bind the worlds again
+  // from their state, rather than repeat a black frame unexplained.
+  device.pushErrorScope("validation");
+  device.queue.submit(engine.raster.commandBuffers);
+  const rejected = device.popErrorScope().then((error) => {
+    if (error) {
+      frameRejected(engine, error);
+    }
+    return error;
+  });
+  if (timed) {
+    engine.raster.timer.afterSubmit();
+    engine.raster.pool.endFrame();
+  }
+  const picks = engine.raster.picks.splice(0);
+  if (picks.length > 0) {
+    resolvePicks(engine, picks, rejected);
   }
 }
 
@@ -384,13 +461,15 @@ function recordAndSubmit(
   engine.raster.timer.tag = engine.stats.tick;
   engine.raster.timer.beginFrame();
   engine.raster.timer.startMarker(encoder);
+  // The picks of views that don't draw, from their last images.
+  encodeIdlePicks(engine, encoder, drawn);
   for (let i = 0; i < views.length; i++) {
     const view = views[i]!;
     if (drawn.has(view)) {
       const frame = engine.raster.viewFrames.get(view)!;
-      // The view's picks for this tick, oldest first (the pick query
-      // service binds them to it).
-      frame.picks = engine.pickService.take(view, PICKS_PER_TICK);
+      // The view's picks for this tick, oldest first (`encodePicks` queued
+      // them), encoded by its graph's pick pass.
+      frame.picks = takeQueued(engine, view);
       // The scene time of this image, for its picks (also idle ones).
       frame.seconds = engine.cameras.clock(view.world)?.seconds ?? 0;
       frame.graph.execute(encoder);
@@ -425,22 +504,7 @@ function recordAndSubmit(
     }
   }
   engine.raster.timer.endFrame(encoder);
-  engine.raster.commandBuffers[0] = encoder.finish();
-  // A rejected submit draws nothing: report it and bind the worlds again
-  // from their state, rather than repeat a black frame unexplained.
-  device.pushErrorScope("validation");
-  device.queue.submit(engine.raster.commandBuffers);
-  void device.popErrorScope().then((error) => {
-    if (error) {
-      frameRejected(engine, error);
-    }
-  });
-  engine.raster.timer.afterSubmit();
-  engine.raster.pool.endFrame();
-  if (engine.raster.picks.length > 0) {
-    resolvePicks(engine, engine.raster.picks);
-    engine.raster.picks.length = 0;
-  }
+  submitPicks(engine, encoder, true);
   for (const meter of engine.raster.meters.splice(0)) {
     whenMapped(meter.readback, () => {
       const [sum, count, rodSum, rodCount] = new Float32Array(

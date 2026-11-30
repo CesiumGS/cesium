@@ -10,7 +10,10 @@ import {
   PICKS_PER_TICK,
   PickService,
   type PickView,
-  type RawPick,
+  type PickEncoder,
+  type PickReadback,
+  type PickWindowRequest,
+  type RawPickWords,
   requestPick,
 } from "../packages/core/src/scene/query/picks/pickService.ts";
 import { PendingOperations } from "../packages/core/src/scene/pendingOperations.ts";
@@ -93,12 +96,44 @@ function setup(options: { canPick?: boolean } = {}) {
 }
 
 const camera = { pose: { seconds: 5 } } as unknown as CameraRecord;
-const hit = (word = 7): RawPick => ({
+const hit = (word = 7): RawPickWords => ({
   word,
   depth: 0.5,
   sample: undefined,
   context: { cameraRecord: camera },
 });
+
+/** What a fake device handed over for one request, and the controls of its readback. */
+interface Flight {
+  request: PickWindowRequest;
+  resolve(raw: RawPickWords): void;
+  reject(error: unknown): void;
+}
+
+/** A device that queues what `encodePicks` is given, and answers when told. */
+function fakeDevice() {
+  const flights: Flight[] = [];
+  const calls: PickWindowRequest[][] = [];
+  const device: PickEncoder<PickView> = {
+    encodePicks(_view, requests) {
+      calls.push([...requests]);
+      return requests.map((request): PickReadback => {
+        let resolve!: Flight["resolve"];
+        let reject!: Flight["reject"];
+        const mapped = new Promise<RawPickWords>((ok, no) => {
+          resolve = ok;
+          reject = no;
+        });
+        flights.push({ request, resolve, reject });
+        return { mapped };
+      });
+    },
+  };
+  return { device, flights, calls };
+}
+
+/** Lets promise callbacks run. */
+const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Whether `promise` has settled, after the microtasks queued so far. */
 async function settled(promise: Promise<unknown>): Promise<boolean> {
@@ -126,20 +161,21 @@ describe("the registry of pending operations", () => {
 });
 
 describe("the pick query service", () => {
-  it("queues a request, binds it to the tick that takes it and settles it from the raw words", async () => {
+  it("queues a request, binds it to the tick that serves it and settles it from the raw words", async () => {
     const { service, view, slot, reads, wakes } = setup();
+    const { device, flights, calls } = fakeDevice();
     const outcome = slot.request("pick", 4, 5);
     expect(wakes()).toBe(1);
     expect(service.wants(view)).toBe(true);
-    const [take] = service.take(view);
-    expect(take).toMatchObject({ kind: "pick", x: 4, y: 5 });
+    expect(service.serve(view, device)).toBe(1);
+    expect(calls[0]).toEqual([
+      { id: flights[0]!.request.id, kind: "pick", x: 4, y: 5 },
+    ]);
     // The read of draw IDs is held from binding to the readback's end.
     expect(reads).toEqual({ begun: 1, ended: 0 });
     expect(service.wants(view)).toBe(false);
-    take!.sink.mapping(take!.id);
-    service.afterRender(); // mapping: not failed by the tick's end
     expect(await settled(outcome)).toBe(false);
-    take!.sink.complete(take!.id, hit());
+    flights[0]!.resolve(hit());
     const answer = await outcome;
     expect(answer.reason).toBeUndefined();
     expect(answer.bound).toEqual({ tick: 10 });
@@ -151,13 +187,13 @@ describe("the pick query service", () => {
 
   it("answers nothing for a word that names no draw, and settles once", async () => {
     const { service, view, slot } = setup();
+    const { device, flights } = fakeDevice();
     const outcome = slot.request("pick", 0, 0);
-    const [take] = service.take(view);
-    take!.sink.mapping(take!.id);
-    take!.sink.complete(take!.id, hit(0));
-    // A second report for the same request changes nothing.
-    take!.sink.complete(take!.id, hit(7));
-    take!.sink.fail(take!.id, new Error("late"));
+    service.serve(view, device);
+    flights[0]!.resolve(hit(0));
+    // A second report for the same readback changes nothing.
+    flights[0]!.resolve(hit(7));
+    flights[0]!.reject(new Error("late"));
     expect(await outcome).toEqual({
       value: undefined,
       reason: "nothing",
@@ -165,18 +201,20 @@ describe("the pick query service", () => {
     });
   });
 
-  it("hands the renderer at most PICKS_PER_TICK a view a tick, oldest first", () => {
+  it("hands the device at most PICKS_PER_TICK a view a tick, oldest first", () => {
     const { service, view, slot, nextTick } = setup();
+    const { device, calls } = fakeDevice();
     const all = Array.from({ length: PICKS_PER_TICK + 2 }, (_, i) =>
       slot.request("pick", i, 0),
     );
     expect(all).toHaveLength(6);
-    const first = service.take(view, 100);
-    expect(first.map((t) => t.x)).toEqual([0, 1, 2, 3]);
+    expect(service.serve(view, device)).toBe(PICKS_PER_TICK);
+    expect(calls[0]!.map((t) => t.x)).toEqual([0, 1, 2, 3]);
     nextTick();
-    const second = service.take(view, 100);
-    expect(second.map((t) => t.x)).toEqual([4, 5]);
-    expect(service.take(view)).toEqual([]);
+    expect(service.serve(view, device)).toBe(2);
+    expect(calls[1]!.map((t) => t.x)).toEqual([4, 5]);
+    expect(service.serve(view, device)).toBe(0);
+    expect(calls).toHaveLength(2);
   });
 
   it(`settles a pick past ${MAX_PENDING_PICKS} queued with "busy", at once`, async () => {
@@ -194,6 +232,7 @@ describe("the pick query service", () => {
 
   it('settles at once with "unsupported" where the device can\'t pick, asking for no tick', async () => {
     const { service, view, slot, wakes } = setup({ canPick: false });
+    const { device, calls } = fakeDevice();
     const outcome = slot.request("point", 1, 1);
     expect(await settled(outcome)).toBe(true);
     expect(await outcome).toEqual({
@@ -203,6 +242,8 @@ describe("the pick query service", () => {
     });
     expect(wakes()).toBe(0);
     expect(service.wants(view)).toBe(false);
+    expect(service.serve(view, device)).toBe(0);
+    expect(calls).toEqual([]);
     // A view that no engine holds has no device to answer it either.
     expect((await requestPick(undefined, "pick", 0, 0)).reason).toBe(
       "unsupported",
@@ -211,9 +252,9 @@ describe("the pick query service", () => {
 
   it('settles a disabled view\'s picks with "view-disabled", queued, in flight and new', async () => {
     const { service, view, slot, reads, reports } = setup();
+    const { device, flights } = fakeDevice();
     const flying = slot.request("pick", 0, 0);
-    const [take] = service.take(view);
-    take!.sink.mapping(take!.id);
+    service.serve(view, device);
     const queued = slot.request("pick", 1, 0);
     (view as { enabled: boolean }).enabled = false;
     slot.disabled();
@@ -225,7 +266,8 @@ describe("the pick query service", () => {
     expect((await slot.request("pick", 2, 0)).reason).toBe("view-disabled");
     // The late readback is dropped, and its read ends then.
     expect(reads.ended).toBe(0);
-    take!.sink.fail(take!.id, new Error("late"));
+    flights[0]!.reject(new Error("late"));
+    await flush();
     expect(reads.ended).toBe(1);
     expect(reports).toEqual([]);
     expect(service.inFlight).toBe(0);
@@ -233,9 +275,9 @@ describe("the pick query service", () => {
 
   it('settles a removed view\'s picks with "view-removed", and every pick after', async () => {
     const { service, view, slot, reads, children } = setup();
+    const { device, flights } = fakeDevice();
     const flying = slot.request("pick", 0, 0);
-    const [take] = service.take(view);
-    take!.sink.mapping(take!.id);
+    service.serve(view, device);
     const queued = slot.request("pick", 1, 0);
     service.detach(view);
     expect((await flying).reason).toBe("view-removed");
@@ -243,33 +285,35 @@ describe("the pick query service", () => {
     expect((await slot.request("pick", 2, 0)).reason).toBe("view-removed");
     // It no longer hears its world.
     expect(children).toHaveLength(0);
-    take!.sink.complete(take!.id, hit());
+    flights[0]!.resolve(hit());
+    await flush();
     expect(reads.ended).toBe(1);
   });
 
   it('settles everything with "engine-ended" when the engine ends, and every pick after', async () => {
     const { service, view, slot, reports } = setup();
+    const { device, flights } = fakeDevice();
     const flying = slot.request("pick", 0, 0);
-    const [take] = service.take(view);
-    take!.sink.mapping(take!.id);
+    service.serve(view, device);
     const queued = slot.request("pick", 1, 0);
     service.end();
     expect((await flying).reason).toBe("engine-ended");
     expect((await queued).reason).toBe("engine-ended");
     expect((await slot.request("pick", 2, 0)).reason).toBe("engine-ended");
     // The device's end aborts the map: nothing more is reported.
-    take!.sink.fail(
-      take!.id,
+    flights[0]!.reject(
       new DOMException("The device was destroyed.", "AbortError"),
     );
+    await flush();
     expect(reports).toEqual([]);
     expect(service.pending).toBe(0);
   });
 
   it('settles with "no-world" at the call, and when the world ends while a pick waits', async () => {
     const { service, view, slot, world } = setup();
+    const { device } = fakeDevice();
     const flying = slot.request("pick", 0, 0);
-    expect(service.take(view, 1)).toHaveLength(1);
+    expect(service.serve(view, device)).toBe(1);
     const queued = slot.request("pick", 1, 0);
     world.end();
     expect((await queued).reason).toBe("no-world");
@@ -277,8 +321,21 @@ describe("the pick query service", () => {
     expect((await slot.request("pick", 2, 0)).reason).toBe("no-world");
   });
 
+  it("hears the world a request is bound in, when the view's world was swapped after the request was made", async () => {
+    const { service, view, slot } = setup();
+    const { device } = fakeDevice();
+    const queued = slot.request("pick", 0, 0);
+    // The view takes another world before its tick: the slot heard the first.
+    const second = fakeWorld();
+    (view as { world: World }).world = second.world as unknown as World;
+    expect(service.serve(view, device)).toBe(1);
+    second.world.end();
+    expect((await queued).reason).toBe("no-world");
+  });
+
   it('latest wins: a picker\'s new request settles the one before with "superseded", whatever its state', async () => {
     const { service, view, slot, reads } = setup();
+    const { device, flights } = fakeDevice();
     const picker = slot.picker("pick");
     const queued = picker.at(0, 0);
     const second = picker.at(1, 0);
@@ -287,14 +344,14 @@ describe("the pick query service", () => {
       reason: "superseded",
       bound: undefined,
     });
-    const [take] = service.take(view);
-    expect(take!.x).toBe(1);
-    take!.sink.mapping(take!.id);
+    service.serve(view, device);
+    expect(flights[0]!.request.x).toBe(1);
     const third = picker.at(2, 0);
     expect((await second).reason).toBe("superseded");
     expect((await second).bound).toEqual({ tick: 10 });
     // The superseded readback maps later: dropped, and its read ends.
-    take!.sink.complete(take!.id, hit());
+    flights[0]!.resolve(hit());
+    await flush();
     expect(reads).toEqual({ begun: 1, ended: 1 });
     picker.dispose();
     expect((await third).reason).toBe("disposed");
@@ -306,11 +363,11 @@ describe("the pick query service", () => {
 
   it('settles a failure once with "failed" and reports it once', async () => {
     const { service, view, slot, reports, reads } = setup();
+    const { device, flights } = fakeDevice();
     const outcome = slot.request("pick", 0, 0);
-    const [take] = service.take(view);
-    take!.sink.mapping(take!.id);
-    take!.sink.fail(take!.id, new Error("the map was rejected"));
-    take!.sink.fail(take!.id, new Error("again"));
+    service.serve(view, device);
+    flights[0]!.reject(new Error("the map was rejected"));
+    flights[0]!.reject(new Error("again"));
     expect(await outcome).toEqual({
       value: undefined,
       reason: "failed",
@@ -322,40 +379,57 @@ describe("the pick query service", () => {
 
   it("fails a resolve that throws, and still ends its read", async () => {
     const { service, view, slot, reports, reads, world } = setup();
+    const { device, flights } = fakeDevice();
     world.identityAt = () => {
       throw new Error("no identity");
     };
     const outcome = slot.request("pick", 0, 0);
-    const [take] = service.take(view);
-    take!.sink.mapping(take!.id);
-    take!.sink.complete(take!.id, hit());
+    service.serve(view, device);
+    flights[0]!.resolve(hit());
     expect((await outcome).reason).toBe("failed");
     expect(reports).toEqual(["A pick failed: no identity"]);
     expect(reads.ended).toBe(1);
   });
 
-  it("fails a request a render took whose readback never began", async () => {
+  it("fails every request of a tick whose encode throws, reporting each, and never throws itself", async () => {
     const { service, view, slot, reports, reads } = setup();
-    const outcome = slot.request("pick", 0, 0);
-    service.take(view);
-    service.afterRender();
-    expect((await outcome).reason).toBe("failed");
+    const first = slot.request("pick", 0, 0);
+    const second = slot.request("pick", 1, 0);
+    const served = service.serve(view, {
+      encodePicks() {
+        throw new Error("the device is gone");
+      },
+    });
+    expect(served).toBe(2);
+    expect((await first).reason).toBe("failed");
+    expect((await second).reason).toBe("failed");
     expect(reports).toEqual([
-      "A pick failed: its tick ended before its readback began",
+      "A pick failed: the device is gone",
+      "A pick failed: the device is gone",
     ]);
-    expect(reads.ended).toBe(1);
+    expect(reads).toEqual({ begun: 2, ended: 2 });
+  });
+
+  it("fails a request the device returned no readback for", async () => {
+    const { service, view, slot, reports } = setup();
+    const outcome = slot.request("pick", 0, 0);
+    service.serve(view, { encodePicks: () => [] });
+    expect((await outcome).reason).toBe("failed");
+    expect(reports).toEqual(["A pick failed: the device encoded no readback"]);
   });
 
   it("binds nothing while the view is disabled, and skips a world that ended", async () => {
     const { service, view, slot, world } = setup();
+    const { device, calls } = fakeDevice();
     const outcome = slot.request("pick", 0, 0);
     (view as { enabled: boolean }).enabled = false;
     expect(service.wants(view)).toBe(false);
-    expect(service.take(view)).toEqual([]);
+    expect(service.serve(view, device)).toBe(0);
     (view as { enabled: boolean }).enabled = true;
-    // Destroyed without a word to the slot (no containment): take settles it.
+    // Destroyed without a word to the slot (no containment): serving settles it.
     world.destroyed = true;
-    expect(service.take(view)).toEqual([]);
+    expect(service.serve(view, device)).toBe(0);
+    expect(calls).toEqual([]);
     expect((await outcome).reason).toBe("no-world");
   });
 });

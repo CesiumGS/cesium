@@ -128,7 +128,7 @@ export class Webgl2ViewRenderer implements ViewRenderer {
 
 export class Webgl2Device implements RenderDevice {
   readonly kind = "webgl2" as const;
-  /** Not yet: see `servePicks`. */
+  /** Not yet: see `encodePicks`. */
   readonly canPick = false;
   private support_: SupportReport | undefined;
   /** The canvases whose context loss is listened for. */
@@ -197,9 +197,12 @@ export class Webgl2Device implements RenderDevice {
    * Picks wait for WebGL 2's own picking design, after it draws content
    * (docs/design/pick-query-service.md, section 8): `canPick` is false, so the
    * pick query service settles each at once with `"unsupported"`, and none
-   * reaches this device.
+   * reaches this device. One that does is a bug in the caller: it throws, and
+   * the service fails the request.
    */
-  servePicks(): void {}
+  encodePicks(): never {
+    throw new Error("The WebGL 2 device can't pick yet.");
+  }
 
   destroy(): void {
     for (const remove of this.unlisten) {

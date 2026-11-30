@@ -9,6 +9,10 @@
 // implement them.
 import type { ContentTextures, ImageryDevice } from "./contentResources.ts";
 import type { Facts, SupportReport } from "../profile/types.ts";
+import type {
+  PickReadback,
+  PickWindowRequest,
+} from "./query/picks/pickService.ts";
 import type { RenderTarget } from "./renderTarget.ts";
 import type { View } from "./View.ts";
 import type { World } from "./World.ts";
@@ -48,18 +52,29 @@ export interface RenderDevice {
   /** What draws one view, made when the view is added. */
   createRenderer(view: View): ViewRenderer;
   /**
+   * The one seam call for picks. Takes `requests` of `view`, which the pick
+   * query service bound to this tick, and returns one readback each, in
+   * order. The device encodes them in its next `render`, inside that
+   * tick's one submission: after the view's own passes where the view
+   * draws, and from its last image (which `ViewRenderer.rendered` says is
+   * current) where it doesn't. Each readback's `mapped` yields the raw
+   * words, or rejects when encoding, the map or the read failed, or when
+   * the tick's submission was rejected or never ran; the buffers a failed
+   * readback held end through `destroyGpu`. It never settles a pick and
+   * never ends a scene node. Only where `canPick` is true.
+   */
+  encodePicks(
+    view: View,
+    requests: readonly PickWindowRequest[],
+  ): readonly PickReadback[];
+  /**
    * Draws one tick: the enabled views whose targets are in `targets` (every
-   * enabled view's when not given), in one submission. `views` are the views
-   * drawn because something of theirs changed.
+   * enabled view's when not given), in one submission, and encodes the
+   * picks `encodePicks` was handed. `views` are the views drawn because
+   * something of theirs changed. An empty `targets` draws no view: a tick
+   * of picks only, on views whose last images are current.
    */
   render(tick: RenderTick): void;
-  /**
-   * Encodes picks waiting on views that don't draw this tick (`rendering`
-   * are the ones that do), whose last image is current: it takes them from
-   * the pick query service and reports back through its sink, never
-   * settling one.
-   */
-  servePicks(rendering: ReadonlySet<View>): void;
   destroy(): void;
 }
 
@@ -108,7 +123,7 @@ export interface ViewRenderer {
   readonly support: SupportReport | undefined;
   /**
    * A frame of this view was drawn: its last image is current, so a pick
-   * can be answered from it without drawing again.
+   * can be encoded from it without drawing again (`RenderDevice.encodePicks`).
    */
   readonly rendered: boolean;
   /** The view's exposure scale for this tick (its observer's exposure). */

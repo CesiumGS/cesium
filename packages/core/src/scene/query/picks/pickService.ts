@@ -4,11 +4,10 @@
 // failed or canceled. The service holds every request in its registry of
 // pending operations (`PendingOperations`), and each settles exactly once.
 //
-// Until the renderer's encode-only seam exists, the renderer's own path
-// (render/view/picks.ts) still encodes, maps and merges, but each request it
-// takes carries the service's narrow sink (`PickSink`) in place of
-// resolvers: it hands the raw word, depth and window sample back, and the
-// service builds the answer and settles.
+// The renderer has one seam call for picks, `RenderDevice.encodePicks`: the
+// service hands it a view's requests and gets one readback per request, whose
+// `mapped` promise yields the raw words or rejects. The service awaits each
+// and settles; the renderer never settles a pick.
 import type { CameraRecord } from "../../Camera.ts";
 import type { CameraLens } from "../../projection.ts";
 import type { PickPositionResult, PickResult, View } from "../../View.ts";
@@ -96,7 +95,7 @@ export interface PickContext {
 }
 
 /** @internal What the renderer read back for a request: nothing in it is identity. */
-export interface RawPick {
+export interface RawPickWords {
   /** The 32-bit word under the pixel, after the renderer merged its stand-ins. */
   readonly word: number;
   /** The depth there (reversed: 0 is the sky). */
@@ -106,26 +105,37 @@ export interface RawPick {
   readonly context: PickContext;
 }
 
-/**
- * @internal The renderer's side of a request: it reports, never settles.
- * `mapping` when its readback's map begins; then `complete` with what it
- * read, or `fail` when encoding, mapping or reading threw. A call for a
- * request that has settled meanwhile only ends its read.
- */
-export interface PickSink {
-  mapping(id: number): void;
-  complete(id: number, raw: RawPick): void;
-  fail(id: number, error: unknown): void;
-}
-
-/** @internal A request handed to the renderer for this tick. */
-export interface PickTake {
+/** @internal A request as the renderer is handed it: what to encode, naming no identity. */
+export interface PickWindowRequest {
   readonly id: number;
   readonly kind: PickKind;
   /** Device pixels relative to the view's top-left. */
   readonly x: number;
   readonly y: number;
-  readonly sink: PickSink;
+}
+
+/**
+ * @internal What `RenderDevice.encodePicks` returns for one request: its raw
+ * words once its readback is mapped, or a rejection if encoding, the map or
+ * the read failed (or its tick's submission was rejected). The renderer ends
+ * the buffers a failed readback held; the service settles.
+ */
+export interface PickReadback {
+  readonly mapped: Promise<RawPickWords>;
+}
+
+/** @internal What a device offers the service: the one seam call for picks. */
+export interface PickEncoder<V extends PickView = PickView> {
+  /**
+   * Encodes `requests` of `view` into this tick's submission, one readback
+   * each, in order. It never settles a pick and never ends a scene node. A
+   * request it was handed is either encoded and submitted by the device's
+   * next `render`, or its readback rejects.
+   */
+  encodePicks(
+    view: V,
+    requests: readonly PickWindowRequest[],
+  ): readonly PickReadback[];
 }
 
 /** @internal What the service asks of its engine. */
@@ -175,9 +185,8 @@ export class ViewPicks {
   readonly queue: PickRequest[] = [];
   /** The view was removed: every pick on it settles with `"view-removed"`. */
   removed = false;
-  /** The world whose end the slot hears, and how to stop hearing it. */
-  watched: World | undefined;
-  unwatch: (() => void) | undefined;
+  /** The worlds whose end the slot hears, each with how to stop hearing it. */
+  readonly watched = new Map<World, () => void>();
 
   constructor(
     readonly service: PickService,
@@ -273,15 +282,7 @@ export class PickService {
   /** Every request not yet both settled and out of the renderer's hands. */
   private readonly requests = new Map<number, PickRequest>();
   private readonly slots = new Set<ViewPicks>();
-  /** Requests bound in the render call under way whose readback hasn't begun. */
-  private readonly taken: PickRequest[] = [];
   private ended = false;
-  /** What the renderer reports through. */
-  readonly sink: PickSink = {
-    mapping: (id) => this.mapping(id),
-    complete: (id, raw) => this.complete(id, raw),
-    fail: (id, error) => this.fail(id, error),
-  };
 
   constructor(private readonly host: PickServiceHost) {}
 
@@ -347,18 +348,55 @@ export class PickService {
   }
 
   /**
-   * Binds up to `max` of the view's queued requests, oldest first, to the
-   * tick being encoded, and hands them to the renderer. Each holds the draw
-   * IDs it will read (`World.holdIds`) until its readback ends.
+   * Binds up to `PICKS_PER_TICK` of the view's queued requests, oldest
+   * first, to the tick being encoded, and hands them to `device`'s
+   * `encodePicks`; each request then waits on its readback and settles
+   * from it. Each holds the draw IDs it will read (`World.holdIds`) until
+   * its readback ends. Never throws: a call that does fails its requests.
+   * Returns how many were handed over.
    */
-  take(view: PickView, max = PICKS_PER_TICK): PickTake[] {
-    const out: PickTake[] = [];
+  serve<V extends PickView>(view: V, device: PickEncoder<V>): number {
+    const taken: PickRequest[] = [];
+    try {
+      this.take(view, taken);
+      if (taken.length === 0) {
+        return 0;
+      }
+      const readbacks = device.encodePicks(
+        view,
+        taken.map((r) => ({ id: r.id, kind: r.kind, x: r.x, y: r.y })),
+      );
+      taken.forEach((request, i) => {
+        const readback = readbacks[i];
+        if (!readback) {
+          this.fail(request.id, new Error("the device encoded no readback"));
+          return;
+        }
+        request.state = "mapping";
+        // Both handlers exist before anything can report: a request is
+        // `"mapping"` only once its readback's promise is being awaited.
+        void readback.mapped.then(
+          (raw) => this.complete(request.id, raw),
+          (error: unknown) => this.fail(request.id, error),
+        );
+      });
+    } catch (error) {
+      for (const request of taken) {
+        if (request.state === "bound") {
+          this.fail(request.id, error);
+        }
+      }
+    }
+    return taken.length;
+  }
+
+  /** Binds up to `PICKS_PER_TICK` queued requests of `view` to this tick. */
+  private take(view: PickView, out: PickRequest[]): void {
     if (!this.wants(view)) {
-      return out;
+      return;
     }
     const queue = view.pickSlot!.queue;
-    const count = Math.min(Math.max(0, Math.floor(max)), PICKS_PER_TICK);
-    while (out.length < count && queue.length > 0) {
+    while (out.length < PICKS_PER_TICK && queue.length > 0) {
       const request = queue[0]!;
       const world = view.world;
       if (world.destroyed) {
@@ -371,31 +409,10 @@ export class PickService {
       request.world = world;
       request.ids = world.holdIds();
       request.inFlight = true;
-      this.taken.push(request);
-      out.push({
-        id: request.id,
-        kind: request.kind,
-        x: request.x,
-        y: request.y,
-        sink: this.sink,
-      });
-    }
-    return out;
-  }
-
-  /**
-   * A render call ended, returned or thrown: a request it bound whose
-   * readback never began (its encode was skipped or threw past the
-   * renderer) fails, rather than waiting forever.
-   */
-  afterRender(): void {
-    for (const request of this.taken.splice(0)) {
-      if (request.inFlight && request.state === "bound") {
-        this.fail(
-          request.id,
-          new Error("its tick ended before its readback began"),
-        );
-      }
+      // The slot hears the world a request is bound in, whatever the view's
+      // world was when the request was made.
+      this.watch(view.pickSlot!, world);
+      out.push(request);
     }
   }
 
@@ -471,14 +488,7 @@ export class PickService {
     return undefined;
   }
 
-  private mapping(id: number): void {
-    const request = this.requests.get(id);
-    if (request?.inFlight && request.state === "bound") {
-      request.state = "mapping";
-    }
-  }
-
-  private complete(id: number, raw: RawPick): void {
+  private complete(id: number, raw: RawPickWords): void {
     const request = this.requests.get(id);
     if (!request?.inFlight) {
       return;
@@ -568,7 +578,7 @@ export class PickService {
   }
 
   /** The answer a request's raw readback gives: undefined for nothing there. */
-  private answer(request: PickRequest, raw: RawPick): unknown {
+  private answer(request: PickRequest, raw: RawPickWords): unknown {
     const { context } = raw;
     switch (request.kind) {
       case "point":
@@ -598,33 +608,38 @@ export class PickService {
     }
   }
 
-  /** The slot hears its view's world end while it has requests: they settle with `"no-world"`. */
-  private watch(slot: ViewPicks): void {
-    const world = slot.view.world;
-    if (slot.watched === world) {
+  /**
+   * The slot hears `world` end while it has requests (the view's world
+   * when one is made, the world one is bound in): they settle with
+   * `"no-world"`. A world swapped out stays heard while a request is
+   * bound in it.
+   */
+  private watch(slot: ViewPicks, world: World = slot.view.world): void {
+    if (slot.watched.has(world)) {
       return;
     }
-    this.unwatch(slot);
-    slot.watched = world;
-    slot.unwatch = world.contain({
-      dispose: () => {
-        slot.watched = undefined;
-        slot.unwatch = undefined;
-        for (const request of [...this.requests.values()]) {
-          if (
-            request.slot === slot &&
-            (request.world ?? slot.view.world) === world
-          ) {
-            this.settle(request, undefined, "no-world");
+    slot.watched.set(
+      world,
+      world.contain({
+        dispose: () => {
+          slot.watched.delete(world);
+          for (const request of [...this.requests.values()]) {
+            if (
+              request.slot === slot &&
+              (request.world ?? slot.view.world) === world
+            ) {
+              this.settle(request, undefined, "no-world");
+            }
           }
-        }
-      },
-    });
+        },
+      }),
+    );
   }
 
   private unwatch(slot: ViewPicks): void {
-    slot.unwatch?.();
-    slot.unwatch = undefined;
-    slot.watched = undefined;
+    for (const stop of slot.watched.values()) {
+      stop();
+    }
+    slot.watched.clear();
   }
 }

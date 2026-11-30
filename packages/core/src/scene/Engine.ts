@@ -451,8 +451,8 @@ export class Engine {
   readonly device: RenderDevice;
   /**
    * @internal The pick query service: the only place a pick settles
-   * (scene/query/picks/pickService.ts). The renderer takes each tick's
-   * requests from it and reports back through its sink.
+   * (scene/query/picks/pickService.ts). It hands each tick's requests to
+   * the device's `encodePicks` and settles from its readbacks.
    */
   readonly pickService: PickService;
   /** @internal Which device was chosen and why (the inspector shows it). */
@@ -2418,7 +2418,7 @@ export class Engine {
         this.pickService.wants(view) && !this.renderers.get(view)?.rendered;
       why.tickReasons |= picks ? REASON_PICK : 0;
       // A pick renders a frame only when the view has no last frame to
-      // read it from (`RenderDevice.servePicks`).
+      // read it from (`RenderDevice.encodePicks`, then `render`).
       if (all || changed || picks) {
         dirty.add(view.target);
         dirtyViews.add(view);
@@ -2446,24 +2446,22 @@ export class Engine {
         dirtyViews.add(view);
       }
     }
-    try {
-      this.device.servePicks(dirtyViews);
-      if (dirty.size === 0) {
-        for (let i = 0; i < this.worlds.length; i++) {
-          this.worlds[i]!.changedViews = 0; // seen by no view
-        }
-        this.stats.idle = true;
-        return;
+    // Each view's picks go to the device's one seam call; a pick on a view
+    // that draws is encoded in its frame, one on any other from its last
+    // image, both by the `render` below, in its one submission.
+    const served = this.servePicks();
+    if (dirty.size === 0 && served === 0) {
+      for (let i = 0; i < this.worlds.length; i++) {
+        this.worlds[i]!.changedViews = 0; // seen by no view
       }
-      this.device.render({
-        tilesetsUpdated: true,
-        targets: dirty,
-        views: dirtyViews,
-      });
-    } finally {
-      // A pick the device took but never read back fails, not waits.
-      this.pickService.afterRender();
+      this.stats.idle = true;
+      return;
     }
+    this.device.render({
+      tilesetsUpdated: true,
+      targets: dirty,
+      views: dirtyViews,
+    });
   }
 
   /**
@@ -2634,11 +2632,22 @@ export class Engine {
         sky.advanceUpload();
       }
     }
-    try {
-      this.device.render({ tilesetsUpdated: false });
-    } finally {
-      this.pickService.afterRender();
+    // Every enabled view draws: its picks are encoded in its frame.
+    this.servePicks();
+    this.device.render({ tilesetsUpdated: false });
+  }
+
+  /** Hands each enabled view's picks to the device (`RenderDevice.encodePicks`); how many. */
+  private servePicks(): number {
+    let served = 0;
+    const views = this.views;
+    for (let i = 0; i < views.length; i++) {
+      const view = views[i]!;
+      if (view.enabled) {
+        served += this.pickService.serve(view, this.device);
+      }
     }
+    return served;
   }
 
   destroy(): void {

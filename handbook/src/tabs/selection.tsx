@@ -1409,9 +1409,13 @@ export function Selection() {
           that encodes it, mapping, then resolved, failed or canceled. Every
           request settles exactly once, and a test fails on any code outside the
           service that settles a pick, or outside the renderer that touches a
-          pick&apos;s readback. The renderer still encodes the pick pass and
-          reads it back, then hands the raw words to the service, which builds
-          the answer.
+          pick&apos;s readback. Since the third step (CS-1608), the renderer is
+          reached through one seam call, <C>RenderDevice.encodePicks</C>: the
+          service hands it a view&apos;s requests and gets back one readback for
+          each, whose promise yields the raw words or rejects. The service
+          awaits it, builds the answer and settles; the renderer never settles a
+          pick, and a test fails on any code that encodes a pick outside the
+          seam.
         </p>
         <ul>
           <li>
@@ -1431,6 +1435,19 @@ export function Selection() {
             never reused.
           </li>
           <li>
+            A view that draws this tick is picked in its own frame, and one that
+            doesn&apos;t, from its last image in a tick of picks only, with no
+            render. Both run inside the tick&apos;s deferred destroys, so what
+            host code frees while they encode ends after their submit.
+          </li>
+          <li>
+            A tick that throws, or whose submission the GPU rejects, fails the
+            picks it held and leaves none of them in the renderer; a
+            readback&apos;s map that throws on the call fails its pick the same
+            way. What an encode that throws had taken, its readback and the
+            window pass&apos;s buffers, ends.
+          </li>
+          <li>
             On WebGL 2, which draws no content yet, a pick settles at once,
             without a tick.
           </li>
@@ -1444,9 +1461,11 @@ export function Selection() {
         <h3>Planned: one owner for every pick</h3>
         <p>
           Committed by the owner, with its four open questions answered. Its
-          first two steps, one ID space on the CPU and the pick query service,
-          are built; the rest is not. The plan, in steps, is in the design note{" "}
-          <C>docs/design/pick-query-service.md</C>.
+          first three steps, one ID space on the CPU, the pick query service and
+          the encode-only renderer seam, are built; the rest is not. The window
+          pass still has no view block of its own: it copies its block over the
+          view&apos;s and puts it back. The plan, in steps, is in the design
+          note <C>docs/design/pick-query-service.md</C>.
         </p>
         <ul>
           <li>
@@ -1522,8 +1541,8 @@ export function Selection() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813; its steps 1 (CS-1606) and 2 (CS-1607) against the code"
-          on="2026-11-29"
+          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813; its steps 1 (CS-1606), 2 (CS-1607) and 3 (CS-1608) against the code"
+          on="2026-11-30"
         />
       </Section>
 

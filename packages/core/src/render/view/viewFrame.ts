@@ -103,6 +103,7 @@ export interface ViewFrameEngine extends Pick<
     | "pickReadback"
     | "pickResult"
     | "picks"
+    | "queuedPicks"
     | "pool"
     | "presentData"
     | "probes"

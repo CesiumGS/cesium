@@ -2,7 +2,7 @@ import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { pickReadbacks, pickResolvers } from "./pickSeam.ts";
+import { pickEncodes, pickReadbacks, pickResolvers } from "./pickSeam.ts";
 import { featureProgram } from "./renderFeatureSeam.ts";
 
 /**
@@ -11,6 +11,9 @@ import { featureProgram } from "./renderFeatureSeam.ts";
  * renderer tier (`render/`) touches a pick's readback. It is scoped to pick
  * readbacks: rays (`scene/world/rays.ts`), patches (`scene/world/patches.ts`)
  * and render targets (`scene/renderTarget.ts`) read back in the scene tier.
+ * A pick is encoded only behind `RenderDevice.encodePicks` (CS-1608): the
+ * pick query service is the one caller of it, and the renderer's pick encoders
+ * and pipelines are used only by the files that make up the device's tick.
  * Each finding names its line, as the other seam tests do.
  */
 
@@ -26,6 +29,14 @@ const src = join(repo, "packages", "core", "src");
 const SERVICE = "packages/core/src/scene/query/picks/";
 /** The renderer tier, where pick readbacks live. */
 const RENDERER = "packages/core/src/render/";
+/** The renderer's files that make up the device's tick: where its pick encoders are called. */
+const TICK_FILES = new Set([
+  "packages/core/src/render/webgpuDevice.ts",
+  "packages/core/src/render/view/renderTick.ts",
+  "packages/core/src/render/view/outputPasses.ts",
+  "packages/core/src/render/view/picks.ts",
+  "packages/core/src/render/view/pickDomain.ts",
+]);
 
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -100,6 +111,42 @@ export function planted(engine: Engine): void {
   });
 });
 
+describe("the pick seam's detector flags encodes outside encodePicks", () => {
+  it("a call of the seam, of a renderer pick encoder, or a pick pipeline, under any name", () => {
+    const path = join(src, "scene", "plantedEncode.ts");
+    const program = featureProgram([], {
+      [path]: `import type { RenderDevice } from "./renderSeam.ts";
+import type { RenderContext } from "./RenderContext.ts";
+import { encodePick as encode } from "../render/view/picks.ts";
+import { resolvePicks } from "../render/view/picks.ts";
+import type { View } from "./View.ts";
+export function planted(
+  device: RenderDevice,
+  view: View,
+  ctx: RenderContext,
+): void {
+  device.encodePicks(view, []);
+  encode(undefined as never, undefined as never, undefined as never, undefined as never);
+  resolvePicks(undefined as never, []);
+  void ctx.pipelines.pick;
+  void ctx.pipelines.pickGather;
+  void ctx.pipelines.opaque;
+}`,
+    });
+    expect(
+      pickEncodes(program, program.getSourceFile(path)!).map(
+        (f) => `${f.line} ${f.what}`,
+      ),
+    ).toEqual([
+      "11 calls the encode seam (device.encodePicks)",
+      "12 encodes a pick outside encodePicks (encode)",
+      "13 encodes a pick outside encodePicks (resolvePicks)",
+      "14 uses a pick pipeline (ctx.pipelines.pick)",
+      "15 uses a pick pipeline (ctx.pipelines.pickGather)",
+    ]);
+  });
+});
+
 describe("the pick seam", () => {
   let scanned: string[];
   let program: ReturnType<typeof featureProgram>;
@@ -144,5 +191,33 @@ describe("the pick seam", () => {
     }
     expect(violations).toEqual([]);
     expect(inRenderer).toBeGreaterThan(0);
+  });
+
+  it("encodes picks only behind encodePicks", () => {
+    const violations: string[] = [];
+    let called = 0;
+    let used = 0;
+    for (const path of scanned) {
+      const where = relative(repo, path).replaceAll("\\", "/");
+      for (const f of pickEncodes(program, program.getSourceFile(path)!)) {
+        // The service calls the seam; the tick's own files call their encoders.
+        const allowed = f.what.startsWith("calls the encode seam")
+          ? where.startsWith(SERVICE)
+          : TICK_FILES.has(where);
+        if (allowed) {
+          if (f.what.startsWith("calls")) {
+            called++;
+          } else {
+            used++;
+          }
+        } else {
+          violations.push(`${where}:${f.line} ${f.what}`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+    // The scan sees the seam call and the tick's encoders: it isn't empty by mistake.
+    expect(called).toBeGreaterThan(0);
+    expect(used).toBeGreaterThan(0);
   });
 });

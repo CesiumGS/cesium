@@ -19,7 +19,7 @@ import type {
 import type { RenderTarget } from "../../scene/renderTarget.ts";
 import type { World } from "../../scene/World.ts";
 import type { EnvironmentProbe } from "../../gpu/Environment.ts";
-import type { PendingPick } from "./picks.ts";
+import type { PendingPick, QueuedPick } from "./picks.ts";
 import type { OcclusionQueries } from "../../scene/occlusionFeedback.ts";
 import type { PickDomainResources } from "./pickDomain.ts";
 import type { ViewBlock } from "../layout.ts";
@@ -92,6 +92,9 @@ export class EngineRaster {
   readonly pickParamsData = new Uint32Array(4);
   /** The pick variant's targets and result (pickDomainResources), made when first picked. */
   pickDomain: PickDomainResources | undefined;
+  /** Picks `encodePicks` was handed, for the tick's render to encode. */
+  readonly queuedPicks: QueuedPick[] = [];
+  /** Picks encoded in the tick under way, awaiting its submit and their readbacks. */
   readonly picks: PendingPick[] = [];
   /** Exposure meter readings this tick, mapped after submit. */
   readonly meters: Array<{

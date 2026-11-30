@@ -113,6 +113,8 @@ interface PickReadback {
 - `servePicks`, `ViewRenderer.rendered` as a pick signal, `serveIdlePick`, `frame.pick`, `View.pendingPicks` and `pickPass`'s graph node go. The window pass gets its own view block (a separate buffer), so it never copies over the view's block and nothing needs restoring (CS-1442's Minor 2).
 - `SEAM_EDGES` (`test/importBoundary.test.ts`) gains no Engine edge into the renderer, and `gpuDestroySeam`'s allowlist stays empty.
 
+**As built in step 3 (CS-1608).** The seam is `encodePicks(view, requests): readonly PickReadback[]`: it names the view, the tick is the one the next `render` encodes, and each request has its own readback (`mapped: Promise<RawPickWords>`), so one failed encode or map fails one pick and not its tick's others. The device queues the requests; `render` encodes them in its one submission (a view that draws, in its frame; one that doesn't, from its last image), and a `render` with an empty `targets` is a tick of picks only, inside `destroys.begin()` and `end()`. A tick that throws, or whose submission is rejected, rejects what it queued or encoded. `RawPickWords` is today's word, depth and window sample, with the context the renderer kept of the tick. The candidate records, the hidden word and their buffer sizes arrive with the window (step 4a), which adds them to `RawPickWords` and the readback pool. The window pass keeps copying its block over the view's and putting it back; its own view block (a second view bind group through the cull and both pick bundles) is not built yet, and `ViewRenderer.rendered` stays, since the Engine asks it whether a view has a last image to pick from.
+
 ### 6. The host API (CS-1499)
 
 ```ts

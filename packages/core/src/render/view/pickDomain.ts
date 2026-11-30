@@ -197,141 +197,154 @@ export function encodeDomainPick(
     disposables.push(buffer);
     return buffer;
   };
-  const staging = own(
-    device.createBuffer({
-      label: "pick.domain.block",
-      size: block.byteLength,
-      usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
-    }),
-  );
-  device.queue.writeBuffer(staging, 0, block);
-  enc.copyBufferToBuffer(
-    staging,
-    0,
-    engine.ctx.currentViewBuffer,
-    0,
-    block.byteLength,
-  );
-  world.encodeCull(enc, undefined, false);
-  if (clipped) {
-    enc.copyBufferToBuffer(
-      frame.clipBuffer!,
-      0,
-      engine.ctx.currentClipBuffer,
-      0,
-      frame.clipBytes,
-    );
-  }
-  const pass = enc.beginRenderPass({
-    label: "pick.domain",
-    timestampWrites: engine.raster.timer.passWrites("pick"),
-    colorAttachments: [
-      {
-        view: resources.ids,
-        clearValue: { r: NONE, g: NONE, b: NONE, a: NONE },
-        loadOp: "clear",
-        storeOp: "store",
-      },
-      {
-        view: resources.values,
-        clearValue: { r: 0, g: 0, b: 0, a: 0 },
-        loadOp: "clear",
-        storeOp: "store",
-      },
-    ],
-    depthStencilAttachment: {
-      view: resources.depth,
-      depthClearValue: 0,
-      depthLoadOp: "clear",
-      depthStoreOp: "store",
-    },
-  });
-  pass.executeBundles([bundle]);
-  pass.end();
-
-  // The kernels: the middle pixel, then the hit triangle's corners from the
-  // slab that holds its mesh (each slab with meshes is tried).
-  const slabs = new Set<number>();
-  const batches = world.draws.batchList;
-  const owners = new Uint32Array(Math.max(1, batches.length));
-  for (const batch of batches) {
-    owners[batch.index] = batch.mesh.slab;
-    if (!batch.patches && !batch.points) {
-      slabs.add(batch.mesh.slab);
-    }
-  }
-  const owned = own(
-    device.createBuffer({
-      label: "pick.domain.batchSlabs",
-      size: owners.byteLength,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-    }),
-  );
-  device.queue.writeBuffer(owned, 0, owners);
-  const compute = enc.beginComputePass({
-    label: "pick.domain.read",
-    timestampWrites: engine.raster.timer.passWrites("pick"),
-  });
-  compute.setPipeline(pipelines.pickGather);
-  compute.setBindGroup(0, resources.gather);
-  compute.dispatchWorkgroups(1);
-  compute.setPipeline(pipelines.pickTriangle);
-  for (const id of slabs) {
-    const slab = world.slabs.get(id);
-    const params = own(
+  // A throw ends what the pass made and hasn't handed on (its readback
+  // included), rather than dropping it.
+  let readback: GPUBuffer | undefined;
+  try {
+    const staging = own(
       device.createBuffer({
-        label: "pick.domain.slab",
-        size: 32,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        label: "pick.domain.block",
+        size: block.byteLength,
+        usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
       }),
     );
-    device.queue.writeBuffer(
-      params,
-      0,
-      Uint32Array.of(id, 0, 0, 0, 0, 0, 0, 0),
-    );
-    compute.setBindGroup(
-      0,
-      device.createBindGroup({
-        label: "pick.domain.triangle",
-        layout: pipelines.pickTriangle.getBindGroupLayout(0),
-        entries: [
-          { binding: 2, resource: { buffer: world.recordBuffer } },
-          { binding: 5, resource: { buffer: slab.vertexBuffer } },
-          { binding: 6, resource: { buffer: slab.indexBuffer } },
-          { binding: 8, resource: { buffer: resources.result } },
-          { binding: 9, resource: { buffer: owned } },
-          { binding: 10, resource: { buffer: params } },
-        ],
-      }),
-    );
-    compute.dispatchWorkgroups(1);
-  }
-  compute.end();
-  const readback =
-    resources.readback.pop() ??
-    device.createBuffer({
-      label: "pick.domain.readback",
-      size: RESULT_BYTES,
-      usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
-    });
-  enc.copyBufferToBuffer(resources.result, 0, readback, 0, RESULT_BYTES);
-  if (inTick) {
-    // The passes after this one read the view's own block.
+    device.queue.writeBuffer(staging, 0, block);
     enc.copyBufferToBuffer(
-      engine.raster.viewStaging,
-      frame.slot * VIEW_STRIDE,
+      staging,
+      0,
       engine.ctx.currentViewBuffer,
       0,
-      frame.viewBytes,
+      block.byteLength,
     );
+    world.encodeCull(enc, undefined, false);
+    if (clipped) {
+      enc.copyBufferToBuffer(
+        frame.clipBuffer!,
+        0,
+        engine.ctx.currentClipBuffer,
+        0,
+        frame.clipBytes,
+      );
+    }
+    const pass = enc.beginRenderPass({
+      label: "pick.domain",
+      timestampWrites: engine.raster.timer.passWrites("pick"),
+      colorAttachments: [
+        {
+          view: resources.ids,
+          clearValue: { r: NONE, g: NONE, b: NONE, a: NONE },
+          loadOp: "clear",
+          storeOp: "store",
+        },
+        {
+          view: resources.values,
+          clearValue: { r: 0, g: 0, b: 0, a: 0 },
+          loadOp: "clear",
+          storeOp: "store",
+        },
+      ],
+      depthStencilAttachment: {
+        view: resources.depth,
+        depthClearValue: 0,
+        depthLoadOp: "clear",
+        depthStoreOp: "store",
+      },
+    });
+    pass.executeBundles([bundle]);
+    pass.end();
+
+    // The kernels: the middle pixel, then the hit triangle's corners from the
+    // slab that holds its mesh (each slab with meshes is tried).
+    const slabs = new Set<number>();
+    const batches = world.draws.batchList;
+    const owners = new Uint32Array(Math.max(1, batches.length));
+    for (const batch of batches) {
+      owners[batch.index] = batch.mesh.slab;
+      if (!batch.patches && !batch.points) {
+        slabs.add(batch.mesh.slab);
+      }
+    }
+    const owned = own(
+      device.createBuffer({
+        label: "pick.domain.batchSlabs",
+        size: owners.byteLength,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      }),
+    );
+    device.queue.writeBuffer(owned, 0, owners);
+    const compute = enc.beginComputePass({
+      label: "pick.domain.read",
+      timestampWrites: engine.raster.timer.passWrites("pick"),
+    });
+    compute.setPipeline(pipelines.pickGather);
+    compute.setBindGroup(0, resources.gather);
+    compute.dispatchWorkgroups(1);
+    compute.setPipeline(pipelines.pickTriangle);
+    for (const id of slabs) {
+      const slab = world.slabs.get(id);
+      const params = own(
+        device.createBuffer({
+          label: "pick.domain.slab",
+          size: 32,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
+      );
+      device.queue.writeBuffer(
+        params,
+        0,
+        Uint32Array.of(id, 0, 0, 0, 0, 0, 0, 0),
+      );
+      compute.setBindGroup(
+        0,
+        device.createBindGroup({
+          label: "pick.domain.triangle",
+          layout: pipelines.pickTriangle.getBindGroupLayout(0),
+          entries: [
+            { binding: 2, resource: { buffer: world.recordBuffer } },
+            { binding: 5, resource: { buffer: slab.vertexBuffer } },
+            { binding: 6, resource: { buffer: slab.indexBuffer } },
+            { binding: 8, resource: { buffer: resources.result } },
+            { binding: 9, resource: { buffer: owned } },
+            { binding: 10, resource: { buffer: params } },
+          ],
+        }),
+      );
+      compute.dispatchWorkgroups(1);
+    }
+    compute.end();
+    readback =
+      resources.readback.pop() ??
+      device.createBuffer({
+        label: "pick.domain.readback",
+        size: RESULT_BYTES,
+        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+      });
+    enc.copyBufferToBuffer(resources.result, 0, readback, 0, RESULT_BYTES);
+    if (inTick) {
+      // The passes after this one read the view's own block.
+      enc.copyBufferToBuffer(
+        engine.raster.viewStaging,
+        frame.slot * VIEW_STRIDE,
+        engine.ctx.currentViewBuffer,
+        0,
+        frame.viewBytes,
+      );
+    }
+    return {
+      readback,
+      disposables,
+      stopsTerrain: stops !== 0 || through !== 0,
+      world,
+    };
+  } catch (error) {
+    for (const buffer of disposables) {
+      destroyGpu(buffer);
+    }
+    if (readback) {
+      destroyGpu(readback);
+    }
+    throw error;
   }
-  return {
-    readback,
-    disposables,
-    stopsTerrain: stops !== 0 || through !== 0,
-    world,
-  };
 }
 
 /**

@@ -2,10 +2,11 @@
 id: CS-1608
 title: "Picking: the encode-only renderer seam, RenderDevice.encodePicks"
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 needs: [CS-1607]
+claimed_by: orch-11-CS-1608
 ---
 
 > **Planned** from CS-1503's design (merged 2026-11-29, CS-1603 A), its plan's step 3, filed one item per step as the owner chose (CS-1578). The design is `docs/design/pick-query-service.md`, "The plan". File and line references are from main at the design's merge.
