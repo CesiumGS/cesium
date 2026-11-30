@@ -2,7 +2,7 @@
 id: CS-1325
 title: cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-190
 needs: [CS-1324, CS-1435, CS-1643]
@@ -19,3 +19,5 @@ needs: [CS-1324, CS-1435, CS-1643]
 ## Note (2026-11-29, the WGSL restructure)
 
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): the tree grows these, not a public IR crate; it needs CS-1435 instead of CS-1208, and F3 once filed.
+
+Planned on 2026-11-29 for CS-1650 (cesium-runtime prepares vector content, alpha.1), on the owner's word.

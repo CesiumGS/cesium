@@ -2,7 +2,7 @@
 id: CS-1327
 title: Label collision and fading as the runtime's GPU kernel
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-190
 needs: [CS-1325, CS-1326, CS-1206]
@@ -16,3 +16,5 @@ needs: [CS-1325, CS-1326, CS-1206]
 - Overflow is counted and reported on `Engine.errors` (CS-1138).
 - A label that straddles a tile edge is placed once, keyed by its feature's key, tested on a fixture.
 - Every loop is bounded by a constant and every index clamped, and the Metal output is read before the first browser run.
+
+Planned on 2026-11-29 for CS-1650 (cesium-runtime prepares vector content, alpha.1), on the owner's word.

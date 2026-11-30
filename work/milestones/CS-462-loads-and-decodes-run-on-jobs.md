@@ -11,7 +11,7 @@ done_when:
   - "c2: The glare kernel, the star field and the sky pack load below visible content, and are cancelled when the engine is disposed."
   - "c3: The Moon map, the Slang compiler and the B-rep kernels and sections keep their own workers but are scheduled through `Jobs` as dedicated groups, sharing its priorities and budget accounting."
   - "c4: The inspector's Jobs section shows, per job kind, running, queued, submit-to-applied latency, worker time and cancelled counts, and each worker's busy time by group (engine, dedicated, app); every value has a recorder column."
-constraints: [CS-87 c1, CS-89 c3, CS-95 c4, CS-1436 c?, CS-1437 c?, CS-1440 c?]
+constraints: [CS-87 c1, CS-89 c3, CS-95 c4, CS-1436 c?, CS-1440 c?]
 check: "integration-test test/engineJobs.test.ts, with test/jobs.test.ts"
 ---
 
@@ -40,3 +40,5 @@ CS-1436 (the owner's answer: a tileset's JSON is parsed and flattened in the run
 ## Note (2026-11-25, CS-1440)
 
 CS-1440 (a content worker that fails to load fails its requests and reports in Engine.errors) joined at the owner's word, from a host application's report.
+
+CS-1437 moved to CS-1651 (tile selection and decoding run in cesium-runtime, alpha.1) on 2026-11-29.

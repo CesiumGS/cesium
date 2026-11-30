@@ -2,7 +2,7 @@
 id: CS-1326
 title: Text shaping and label candidates as runtime jobs
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-190
 needs: [CS-1324]
@@ -16,3 +16,5 @@ needs: [CS-1324]
 - Before either is added, each is checked for license, maintenance and security, and the report names both for the owner's review.
 - The font's glyph outlines go into the glyph table the drawing side reads (the design's section 3.2).
 - Tested on fixtures in the runtime's crate and through the WebAssembly package in 2.0.
+
+Planned on 2026-11-29 for CS-1650 (cesium-runtime prepares vector content, alpha.1), on the owner's word.

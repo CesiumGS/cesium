@@ -2,7 +2,7 @@
 id: CS-1333
 title: "Spike: glyphs by the coverage kernel or a distance-field atlas"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-190
 needs: [CS-258]
@@ -16,3 +16,5 @@ needs: [CS-258]
 - It states quality at 10, 12, 16 and 64 pixels, halos of 1 and 2 pixels, GPU time at 2,000 and 20,000 glyphs, and memory per font, measured through Dyno on the Mac's Apple M-series GPU and on the NVIDIA RTX laptop GPU, with run IDs.
 - It ends with the decision asked and a recommendation. "Can't tell" is an honest answer for a GPU it couldn't run on.
 - It takes the gpu lock for every browser run, and lives under `spikes/` only.
+
+Planned on 2026-11-29 for CS-1650 (cesium-runtime prepares vector content, alpha.1), on the owner's word.

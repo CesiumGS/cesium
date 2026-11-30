@@ -5,7 +5,7 @@ kind: work
 state: planned
 touches: [docs/design]
 created: 2026-11-25
-project: CS-1456
+project: CS-1648
 ---
 
 > **Committed by the owner (2026-11-26):** "for the native viewer project, we need to see how cesium-runtime (built with cesium-ir) interacts with cesium-native. Does cesium-runtime replace cesium-native? is cesium-native a thin shell around cesium-runtime? do cesium for unreal/unit/omniverse consume cesium-runtime natively? all to sort out. file that"
@@ -34,3 +34,5 @@ project: CS-1456
 ## Note (2026-11-29, the WGSL restructure)
 
 Kept by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12), reworded: cesium-runtime's WGSL through naga, with no cesium-ir crate.
+
+Re-homed from CS-1456 to CS-1648 (cesium-runtime) on 2026-11-29, on the owner's word.
