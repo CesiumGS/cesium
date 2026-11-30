@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-29
 project: CS-1648
 outcome: cesium-runtime selects tiles and decodes 3D Tiles and glTF content for the engine, behind the engine's content-source seam, on both renderers.
-constraints: [CS-1649 c?, CS-1437 c?]
+constraints: [CS-1649 c?, CS-1437 c?, CS-1662 c?]
 ---
 
 ## Notes
