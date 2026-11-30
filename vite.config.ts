@@ -689,6 +689,9 @@ export default defineConfig(({ mode }) => {
             ]),
       ],
       environment: "node",
+      // A folder for what the run computes once and its files share
+      // (test/runCache.ts), removed when the run ends.
+      globalSetup: ["test/runCache.ts"],
       // Tests and hooks that spawn git or build a TypeScript program run several
       // seconds when the whole suite shares the machine, and longer on Windows,
       // where process starts and file access are slower than on macOS/Linux.

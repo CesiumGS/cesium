@@ -41,6 +41,26 @@ const readFromDisk: Read = (file) => readFileSync(join(root, file), "utf8");
  * dynamic `import("…")`.
  */
 function importsOf(file: string, text: string): Import[] {
+  const known = importsKept.get(file);
+  if (known?.text === text) {
+    return known.imports;
+  }
+  const imports = readImports(file, text);
+  importsKept.set(file, { text, imports });
+  return imports;
+}
+
+/**
+ * The imports of each file as last read, with the text they came from: the
+ * walks from the entry points reach the same files again and again, and a
+ * file whose text differs (a test's own) is read anew (CS-1615).
+ */
+const importsKept = new Map<
+  string,
+  { readonly text: string; readonly imports: Import[] }
+>();
+
+function readImports(file: string, text: string): Import[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   const out: Import[] = [];
   const add = (node: ts.Node, specifier: string, dynamic: boolean) => {

@@ -9,7 +9,21 @@
 // a study states its own noise floor (`noise:` and `aa_run:` in its file).
 // Recorded values are relative (the standard deviation of one paired log
 // ratio), never milliseconds or bytes: those stay in the results store.
-import { CONDITION_METRICS, DEV_FAMILIES, METRICS } from "./report.mjs";
+import {
+  CONDITION_METRICS,
+  DEV_FAMILIES,
+  METRICS,
+} from "./report.mjs";
+import { TEST_SUITE_METRICS } from "./testSuite.mjs";
+
+/**
+ * The catalog's metrics a browser run can make: those only a test suite's
+ * run makes (testSuite.mjs; their rows stay in the report's METRICS, which
+ * shows a row only when a run has values for it) left out.
+ */
+const BROWSER_METRICS = METRICS.filter(
+  ([key]) => !TEST_SUITE_METRICS.includes(key),
+);
 
 /** Metrics where a higher value is better; every other one is lower-better. */
 export const HIGHER_IS_BETTER = new Set(["settled", "usdCoverage"]);
@@ -30,14 +44,18 @@ export const INSTRUMENTS = [
     id: "suite",
     title: "benchmark suite runs (dyno suite run, measure start suite)",
     runKind: "bench",
-    metrics: fromRows([...METRICS, ...DEV_FAMILIES, ...CONDITION_METRICS]),
+    metrics: fromRows([
+      ...BROWSER_METRICS,
+      ...DEV_FAMILIES,
+      ...CONDITION_METRICS,
+    ]),
     noiseFloor: UNMEASURED,
   },
   {
     id: "coldstart",
     title: "a page's cold start (dyno suite coldstart)",
     runKind: "coldstart",
-    metrics: fromRows(METRICS),
+    metrics: fromRows(BROWSER_METRICS),
     noiseFloor: UNMEASURED,
   },
   {
@@ -45,9 +63,7 @@ export const INSTRUMENTS = [
     title: "a test suite's wall time (dyno suite tests)",
     runKind: "tests",
     metrics: fromRows(
-      METRICS.filter(([key]) =>
-        ["suiteMs", "testFiles", "testCount", "testsFailed"].includes(key),
-      ),
+      METRICS.filter(([key]) => TEST_SUITE_METRICS.includes(key)),
     ),
     noiseFloor: UNMEASURED,
   },

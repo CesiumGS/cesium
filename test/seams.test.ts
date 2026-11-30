@@ -7,6 +7,7 @@ import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { fakeEngine } from "./fakeGpu.ts";
 import { RAY_MODULES, rayBypasses, rayProgram } from "./raySeam.ts";
+import { withSourceFileCache } from "./sourceFileCache.ts";
 import {
   featureBypasses,
   featureProgram,
@@ -1226,7 +1227,7 @@ function sourceProgram(
     skipLibCheck: true,
     lib: ["lib.es2023.d.ts", "lib.dom.d.ts"],
   };
-  const host = ts.createCompilerHost(options);
+  const host = withSourceFileCache(ts.createCompilerHost(options));
   if (virtual) {
     const getSourceFile = host.getSourceFile.bind(host);
     const fileExists = host.fileExists.bind(host);

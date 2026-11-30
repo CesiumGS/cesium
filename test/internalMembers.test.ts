@@ -6,10 +6,8 @@
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { expect, it, vi } from "vitest";
-import {
-  declarationConfig,
-  emitDeclarations as emitPackages,
-} from "../scripts/build/declarations.mjs";
+import { declarationConfig } from "../scripts/build/declarations.mjs";
+import { emittedDeclarations } from "./emittedDeclarations.ts";
 
 // A hang guard, not a budget (CS-1605). Its declaration emit took 142 s at
 // a load average near 100 on 2026-11-29. The limit is a few times the
@@ -63,13 +61,11 @@ const PACKAGE_ENTRIES: Readonly<Record<string, string>> = {
 function emitDeclarations(): {
   options: ts.CompilerOptions;
   entries: string[];
-  emitted: Map<string, string>;
+  emitted: ReadonlyMap<string, string>;
 } {
   const { options } = declarationConfig();
-  const emitted = new Map<string, string>();
-  emitPackages({
-    write: (folder, path, text) => emitted.set(`${folder}/${path}`, text),
-  });
+  // Emitted once per set of sources (test/emittedDeclarations.ts).
+  const emitted = emittedDeclarations().files;
   const entries = Object.values(ENTRIES).map((entry) =>
     join(root, OUT, `${entry}.d.ts`),
   );

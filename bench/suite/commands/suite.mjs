@@ -88,7 +88,7 @@
 // in Edge with WebGPU; configurations alternate within each repetition so
 // drift (thermals, background work) spreads across all of them. Exits 1
 // when a run fails or the catalog is invalid.
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -180,7 +180,17 @@ import {
   budgetCheck,
   measureColdStart,
 } from "../coldStart.mjs";
-import { measureTestSuite, parseTargets } from "../testSuite.mjs";
+import {
+  addConfig,
+  BUILD_TIMEOUT_MS,
+  buildCommand,
+  measureTestSuite,
+  outputTail,
+  parseCommits,
+  parseTargets,
+  refuseTaken,
+  whileLocked,
+} from "../testSuite.mjs";
 import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
 import {
   checkSeedOrigins,
@@ -858,17 +868,30 @@ async function testSuiteRun() {
   const reps = wholeNumber("reps", 3, 1);
   const workers = wholeNumber("workers", 4, 1);
   const nice = wholeNumber("nice", 5, 0);
-  const commits = opts.commits
-    ? String(opts.commits)
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean)
-    : ["tree"];
-  if (!commits.length || opts.commits === true) {
-    throw new SuiteUsage("--commits: tree or revisions, comma separated");
+  let commits;
+  try {
+    commits = parseCommits(opts.commits);
+  } catch (error) {
+    throw new SuiteUsage(error.message);
   }
   const identity = beginRun("tests");
   const lock = await takeLock(identity);
+  // Whatever happens after the lock is taken, it is released: a throw
+  // would otherwise leave every measurement queued behind it waiting.
+  return whileLocked(lock, () =>
+    testSuiteRunLocked({ targets, reps, workers, nice, commits, identity }),
+  );
+}
+
+/** testSuiteRun's work, with the run lock held (its caller releases it). */
+async function testSuiteRunLocked({
+  targets,
+  reps,
+  workers,
+  nice,
+  commits,
+  identity,
+}) {
   const prepared = prepareDevice();
   const before = conditions();
   const started = new Date();
@@ -878,46 +901,77 @@ async function testSuiteRun() {
   const configs = [];
   for (const rev of commits) {
     if (rev === "tree") {
-      configs.push({
+      addConfig(configs, {
         id: "tree",
+        rev,
         root,
         commit: git("rev-parse HEAD"),
         subject: git("log -1 --format=%s"),
       });
       continue;
     }
+    // A second name for a commit already listed is refused before its
+    // snapshot is made or built.
+    let sha;
+    try {
+      sha = execFileSync("git", ["rev-parse", "--verify", `${rev}^{commit}`], {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+      refuseTaken(configs, { id: sha.slice(0, 10), rev });
+    } catch (error) {
+      fail(sha ? error.message : `--commits ${rev}: not a commit`);
+    }
     let snap;
     try {
       snap = snapshot(rev, root);
     } catch (error) {
-      lock.release();
       fail(`--commits ${rev}: ${String(error.message).split("\n")[0]}`);
     }
     console.log(`commit ${snap.sha.slice(0, 12)} (${snap.root})`);
-    configs.push({
-      id: snap.sha.slice(0, 10),
-      root: snap.root,
-      commit: snap.sha,
-      subject: execSync("git log -1 --format=%s", {
-        cwd: snap.root,
-        encoding: "utf8",
-      }).trim(),
-    });
+    if (opts.build) {
+      // Not timed: the tests read what the build writes.
+      const build = buildCommand({ nice });
+      console.log(`building ${snap.sha.slice(0, 12)}`);
+      try {
+        // The timeout kills npm, not what npm started.
+        execFileSync(build.file, build.args, {
+          cwd: snap.root,
+          stdio: ["ignore", "pipe", "pipe"],
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: BUILD_TIMEOUT_MS,
+        });
+      } catch (error) {
+        const tail = outputTail(`${error.stdout ?? ""}${error.stderr ?? ""}`);
+        fail(
+          `--build: the build of ${rev} failed (npm run build in ${snap.root})${error.signal ? `, killed by ${error.signal}` : ""}${tail ? `:\n${tail}` : ""}`,
+        );
+      }
+    }
+    try {
+      addConfig(configs, {
+        id: snap.sha.slice(0, 10),
+        rev,
+        root: snap.root,
+        commit: snap.sha,
+        subject: execSync("git log -1 --format=%s", {
+          cwd: snap.root,
+          encoding: "utf8",
+        }).trim(),
+      });
+    } catch (error) {
+      fail(error.message);
+    }
   }
-  let runs;
-  try {
-    runs = await measureTestSuite({
-      configs,
-      targets,
-      reps,
-      workers,
-      nice,
-      log: (line) => console.log(line),
-    });
-  } catch (error) {
-    lock.release();
-    throw error;
-  }
+  const runs = await measureTestSuite({
+    configs,
+    targets,
+    reps,
+    workers,
+    nice,
+    log: (line) => console.log(line),
+  });
   const results = {
     date: started.toISOString(),
     ...runFields(identity, started),
@@ -980,7 +1034,6 @@ async function testSuiteRun() {
   noteWritten(target, recordFiles(file));
   writeRunFiles(file, results, ion.redact);
   console.log(file);
-  lock.release();
   for (const line of closingLines(identity, results.id)) {
     console.log(line);
   }

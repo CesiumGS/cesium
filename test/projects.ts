@@ -71,6 +71,22 @@ export const HEAVY: readonly Listed[] = [
     file: "test/brepGpuTrims.test.ts",
     why: "classifies dense grids of points against each fixture's trim loops",
   },
+  {
+    file: "test/brepGpuPatches.test.ts",
+    why: "samples each fixture's patches densely to check the error constants of its dicing (about 10 s of one core)",
+  },
+  {
+    file: "test/designTilesCoarsen.test.ts",
+    why: "coarsens a yard of small boxes and checks the result against much denser brute-force samplings (about 10 s of one core)",
+  },
+  {
+    file: "test/routeTableCost.test.ts",
+    why: "compiles routes whose tables run to 1,024 rows, to count the shader modules and pipelines they cost (about 17 s of one core)",
+  },
+  {
+    file: "test/starCells.test.ts",
+    why: "culls 200 random views over 100,000 stars and checks that no visible star is dropped (about 10 s of one core)",
+  },
 ];
 
 /** Other `unit` files that keep a fresh module graph, with the reason. */

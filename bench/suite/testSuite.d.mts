@@ -32,17 +32,39 @@ export interface VitestRun {
   code: number;
   wallMs: number;
   report: string | undefined;
+  /** Killed past its time limit: no report was read. */
+  timedOut?: boolean;
 }
+export const REPETITION_TIMEOUT_MS: number;
+export function whileLocked<T>(
+  lock: { release(): void },
+  body: () => Promise<T> | T,
+): Promise<T>;
+export function parseCommits(text: unknown): string[];
+export function buildCommand(options: { nice: number }): VitestCommand;
+export function refuseTaken(
+  configs: readonly { id: string; rev: string }[],
+  config: { id: string; rev: string },
+): void;
+export const BUILD_TIMEOUT_MS: number;
+export function outputTail(text: unknown, lines?: number): string;
+export function addConfig<T extends { id: string; rev: string }>(
+  configs: T[],
+  config: T,
+): T[];
 export function runVitest(options: {
   command: VitestCommand;
   cwd: string;
   outputFile: string;
   env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
 }): Promise<VitestRun>;
 export function repetitionValidity(options: {
   code: number;
   analysis: VitestAnalysis | undefined;
   failedBefore?: number;
+  timedOut?: boolean;
+  timeoutMs?: number;
 }): { verdict: "valid" | "warning" | "invalid"; reasons: string[] };
 export interface TestSuiteRun {
   scene: string;
@@ -75,7 +97,14 @@ export function measureTestSuite(options: {
   workers: number;
   nice: number;
   log?: (line: string) => void;
-  run?: typeof runVitest;
+  run?: (options: {
+    command: VitestCommand;
+    cwd: string;
+    outputFile: string;
+    env?: NodeJS.ProcessEnv;
+    timeoutMs?: number;
+  }) => Promise<VitestRun>;
   workDir?: string;
   env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
 }): Promise<TestSuiteRun[]>;

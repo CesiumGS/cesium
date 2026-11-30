@@ -17,4 +17,9 @@ export function declarationConfig(dirs?: string[]): {
 export function emitDeclarations(options: {
   write: (packageFolder: string, path: string, text: string) => void;
   dirs?: string[];
-}): { files: number; kept: string[] };
+}): {
+  files: number;
+  kept: string[];
+  /** The SHA-1 of each source file the program read, by name. */
+  inputs: Record<string, string>;
+};

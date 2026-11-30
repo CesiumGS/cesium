@@ -67,6 +67,55 @@ export function parseTargets(text) {
 }
 
 /**
+ * The configurations named by `--commits a,b` (default: the working tree,
+ * `tree`), each once. Throws a message when none is named or one is named
+ * twice. Two names that resolve to one commit are caught where they are
+ * resolved (`addConfig`).
+ */
+export function parseCommits(text) {
+  if (text === undefined) {
+    return ["tree"];
+  }
+  const names =
+    text === true
+      ? []
+      : String(text)
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean);
+  if (!names.length) {
+    throw new Error("--commits: tree or revisions, comma separated");
+  }
+  const twice = names.find((n, i) => names.indexOf(n) !== i);
+  if (twice !== undefined) {
+    throw new Error(`--commits: ${twice} is named twice`);
+  }
+  return names;
+}
+
+/**
+ * Throws when `id` is taken in `configs`: the id is the first 10 characters
+ * of the commit, so two revisions of one commit, or of two that share those
+ * characters, would write their repetitions under one name. Called with the
+ * resolved commit before its snapshot is made or built.
+ */
+export function refuseTaken(configs, { id, rev }) {
+  const same = configs.find((c) => c.id === id);
+  if (same) {
+    throw new Error(
+      `--commits: ${rev} and ${same.rev} are the same commit, or share its first 10 characters (${id}); name each configuration once`,
+    );
+  }
+}
+
+/** Adds `config` ({ id, rev, root, … }) to `configs`, its id not taken. */
+export function addConfig(configs, config) {
+  refuseTaken(configs, config);
+  configs.push(config);
+  return configs;
+}
+
+/**
  * The command that runs one target: `nice -n <nice>` Vitest with its
  * workers capped and its JSON report written to `outputFile`. AGENTS.md's
  * "Testing cadence" asks for nice 5 and a worker cap, so the measurement
@@ -125,36 +174,130 @@ export function analyzeVitestReport(text, { slowest = 5 } = {}) {
 }
 
 /**
- * Runs Vitest as `command` says in `cwd`, returns { code, wallMs, report }.
- * The wall time is the whole process's, startup included: what a person
- * waits for. Replaced in tests.
+ * The longest one repetition may take before it is killed (an hour: the
+ * full suite takes 4 to 10 minutes, depending on load). A hung Vitest would
+ * hold the run lock, and every measurement queued behind it, forever.
  */
-export function runVitest({ command, cwd, outputFile, env = process.env }) {
+export const REPETITION_TIMEOUT_MS = 60 * 60_000;
+
+/**
+ * Runs Vitest as `command` says in `cwd`, returns { code, wallMs, report,
+ * timedOut }. The wall time is the whole process's, startup included: what
+ * a person waits for. Vitest runs in a process group of its own; past
+ * `timeoutMs` the whole group is killed (Vitest's workers with it), the
+ * report is left unread and `timedOut` is true. Replaced in tests.
+ */
+export function runVitest({
+  command,
+  cwd,
+  outputFile,
+  env = process.env,
+  timeoutMs = REPETITION_TIMEOUT_MS,
+}) {
   return new Promise((resolve) => {
     const started = performance.now();
     const child = spawn(command.file, command.args, {
       cwd,
       env,
       stdio: ["ignore", "ignore", "ignore"],
+      // Its own group, so a kill reaches the workers too. A SIGKILL of
+      // Dyno itself skips the exit hook and leaves this group running; on
+      // Windows there is no group, and only Vitest's own process is killed.
+      detached: process.platform !== "win32",
     });
+    let timedOut = false;
+    const killGroup = () => {
+      try {
+        if (process.platform === "win32") {
+          child.kill("SIGKILL");
+        } else {
+          process.kill(-child.pid, "SIGKILL");
+        }
+      } catch {
+        // Already gone.
+      }
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killGroup();
+    }, timeoutMs);
+    // A run that is interrupted leaves no Vitest behind.
+    process.once("exit", killGroup);
+    let ended = false;
     const end = (code) => {
+      if (ended) {
+        return;
+      }
+      ended = true;
+      clearTimeout(timer);
+      process.removeListener("exit", killGroup);
       const wallMs = performance.now() - started;
       let report;
-      try {
-        report = readFileSync(outputFile, "utf8");
-      } catch {
-        report = undefined;
+      if (!timedOut) {
+        try {
+          report = readFileSync(outputFile, "utf8");
+        } catch {
+          report = undefined;
+        }
       }
-      resolve({ code: code ?? 1, wallMs, report });
+      resolve({ code: code ?? 1, wallMs, report, timedOut });
     };
     child.on("error", () => end(1));
     child.on("exit", (code) => end(code));
   });
 }
 
+/**
+ * The command that builds a snapshot before it is timed (`--build`): the
+ * packages' `dist/`, which tests read, at the run's nice. Not timed.
+ */
+/** The longest a snapshot's build may take before it is killed. */
+export const BUILD_TIMEOUT_MS = 30 * 60_000;
+
+/** The last `lines` lines of a failed command's output, for its message. */
+export function outputTail(text, lines = 20) {
+  return String(text ?? "")
+    .trimEnd()
+    .split("\n")
+    .slice(-lines)
+    .join("\n");
+}
+
+export function buildCommand({ nice }) {
+  const build = ["npm", "run", "build"];
+  return nice > 0
+    ? { file: "nice", args: ["-n", String(nice), ...build] }
+    : { file: build[0], args: build.slice(1) };
+}
+
+/**
+ * Runs `body` with `lock` held and releases it however `body` ends, a throw
+ * included: a lock left held keeps every measurement queued behind it
+ * waiting.
+ */
+export async function whileLocked(lock, body) {
+  try {
+    return await body();
+  } finally {
+    lock.release();
+  }
+}
+
 /** Whether a repetition's numbers can be trusted, and why not. */
-export function repetitionValidity({ code, analysis, failedBefore }) {
+export function repetitionValidity({
+  code,
+  analysis,
+  failedBefore,
+  timedOut = false,
+  timeoutMs = REPETITION_TIMEOUT_MS,
+}) {
   const reasons = [];
+  if (timedOut) {
+    reasons.push(
+      `Vitest ran past ${Math.round(timeoutMs / 60_000)} minutes and was killed`,
+    );
+    return { verdict: "invalid", reasons };
+  }
   if (!analysis) {
     reasons.push(`Vitest wrote no report (exit ${code})`);
     return { verdict: "invalid", reasons };
@@ -190,6 +333,7 @@ export async function measureTestSuite({
   run = runVitest,
   workDir = mkdtempSync(join(tmpdir(), "dyno-tests-")),
   env = process.env,
+  timeoutMs = REPETITION_TIMEOUT_MS,
 }) {
   const runs = [];
   const firstFailed = new Map();
@@ -216,6 +360,7 @@ export async function measureTestSuite({
             cwd: config.root,
             outputFile,
             env,
+            timeoutMs,
           });
           const analysis = result.report
             ? analyzeVitestReport(result.report)
@@ -225,11 +370,18 @@ export async function measureTestSuite({
             code: result.code,
             analysis,
             failedBefore: firstFailed.get(key),
+            timedOut: result.timedOut === true,
+            timeoutMs,
           });
           if (analysis && !firstFailed.has(key)) {
             firstFailed.set(key, analysis.failed);
           }
           const ok = Boolean(analysis);
+          // A repetition with a failed test, or an exit that says one
+          // failed, is counted (`testsFailed`) but never timed: a suite
+          // that stops early is faster than one that runs to its end, and
+          // its wall time must not win a verdict.
+          const timed = validity.verdict === "valid";
           runs.push({
             ...targetScene(target),
             scenario: "vitest-run",
@@ -240,7 +392,7 @@ export async function measureTestSuite({
               status: ok ? "ok" : "failed",
               ...(ok
                 ? {
-                    suiteMs: Math.round(result.wallMs),
+                    ...(timed ? { suiteMs: Math.round(result.wallMs) } : {}),
                     testFiles: analysis.files,
                     testCount: analysis.tests,
                     testsFailed: analysis.failed,

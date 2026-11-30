@@ -2,15 +2,20 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { surfaceFile, surfaceLines } from "../scripts/surfaceMap.mjs";
 
+// Every package's surface, built once for the file: it is one TypeScript
+// program over every entry point (CS-1615).
+let built: string[] | undefined;
+const surface = () => (built ??= surfaceFile());
+
 it("the checked-in surface map matches the entry points (run `npm run surface`)", () => {
-  expect(`${surfaceFile().join("\n")}\n`).toBe(
+  expect(`${surface().join("\n")}\n`).toBe(
     readFileSync("api/surface.txt", "utf8"),
   );
 });
 it("lists every package's entries after the umbrella's, by specifier", () => {
   const entries = [
     ...new Set(
-      surfaceFile()
+      surface()
         .slice(1)
         .map((l) => l.split("\t")[0]),
     ),
@@ -36,13 +41,14 @@ it("lists every package's entries after the umbrella's, by specifier", () => {
     "@cesium/time",
     "@cesium/ui",
   ]);
-  expect(surfaceFile()).toContain("@cesium/ui\tViewer\tclass\t-");
+  expect(surface()).toContain("@cesium/ui\tViewer\tclass\t-");
   // It builds every entry point's surface: 5 s at load average 190, and
   // the 30 s default failed under a full suite at load 210. Nothing here
   // reads a clock, so the limit is only a hang guard (CS-1478).
 }, 240_000);
 it("lists each export with its entry, kind and tier", () => {
-  const lines = surfaceLines();
+  // The umbrella's rows are the map's first (`surfaceLines()`'s own).
+  const lines = surface();
   expect(lines[0]).toBe("entry\tname\tkind\ttier");
   expect(lines).toContain(".\tEngine\tclass\t-");
   expect(lines).toContain(".\tvec3.add\tfunction\t-");

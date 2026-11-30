@@ -19,6 +19,7 @@
 // declaration even when it is tagged `@internal` (the subpath is outside the
 // stable API by its name), or the entry's declarations would re-export
 // nothing. Only that declaration's tag is ignored, nothing else in its file.
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -152,7 +153,7 @@ function blank(text, ranges) {
  * the program has errors. Each file is passed to `write` with its package's
  * folder name and its path under that package's dist/types.
  * @param {{ write: (packageFolder: string, path: string, text: string) => void, dirs?: string[] }} options
- * @returns {{ files: number, kept: string[] }} how many files were emitted, and the `@internal` names kept for `./internal` entries
+ * @returns {{ files: number, kept: string[], inputs: Record<string, string> }} how many files were emitted, the `@internal` names kept for `./internal` entries, and the SHA-1 of every source file the program read (the default libraries aside: the compiler's version stands for them), by name, for a cache of the result to check itself against
  */
 export function emitDeclarations({ write, dirs }) {
   const { options, fileNames } = declarationConfig(dirs);
@@ -207,5 +208,14 @@ export function emitDeclarations({ write, dirs }) {
       `declarations: ${ts.formatDiagnostics(result.diagnostics, host)}`,
     );
   }
-  return { files, kept };
+  const inputs = Object.fromEntries(
+    first
+      .getSourceFiles()
+      .filter((file) => !first.isSourceFileDefaultLibrary(file))
+      .map((file) => [
+        slash(file.fileName),
+        createHash("sha1").update(file.text).digest("hex"),
+      ]),
+  );
+  return { files, kept, inputs };
 }

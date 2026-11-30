@@ -170,6 +170,9 @@ const SUITE_OPTIONS = {
     reps: o("repetitions (3)", "n"),
     workers: o("Vitest's --maxWorkers (4, as a train runs the suite)", "n"),
     nice: o("run under nice -n <n> (5, as AGENTS.md asks; 0 for none)", "n"),
+    build: o(
+      "build each snapshot (`npm run build`, not timed) before timing it; the working tree is never built",
+    ),
     baseline: o("the baseline configuration", "id"),
     candidate: o("the candidate configuration", "id"),
     hypothesis: o("what the run expects", "text"),
@@ -254,8 +257,9 @@ const SUITE_DETAILS = {
   tests: [
     "Times Vitest, start to exit, in this working tree or in snapshot worktrees of",
     "the commits named (--commits tree,<rev>), --reps times, alternating them. It",
-    "doesn't build: a commit's tests that read build output fail and are counted",
-    "(testsFailed) and flagged in the repetition's validity. Run it through",
+    "doesn't build unless --build says so: a commit's tests that read build output",
+    "fail and are counted (testsFailed), and a repetition with a failed test is",
+    "flagged in its validity and gets no wall time. Run it through",
     "`dyno measure start tests`, so it waits for a quiet machine.",
   ],
   coldstart: [

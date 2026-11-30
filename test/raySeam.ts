@@ -7,6 +7,7 @@
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { withSourceFileCache } from "./sourceFileCache.ts";
 
 const root = fileURLToPath(new URL("../packages/core/", import.meta.url));
 const src = join(root, "src");
@@ -50,7 +51,7 @@ export function rayProgram(
   roots: readonly string[],
   virtual: Readonly<Record<string, string>> = {},
 ): ts.Program {
-  const host = ts.createCompilerHost(OPTIONS, true);
+  const host = withSourceFileCache(ts.createCompilerHost(OPTIONS, true));
   const getSourceFile = host.getSourceFile.bind(host);
   const fileExists = host.fileExists.bind(host);
   const readFile = host.readFile.bind(host);

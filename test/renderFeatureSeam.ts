@@ -7,6 +7,7 @@
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { withSourceFileCache } from "./sourceFileCache.ts";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const src = join(repo, "packages", "core", "src");
@@ -67,7 +68,7 @@ export function featureProgram(
   roots: readonly string[],
   virtual: Readonly<Record<string, string>> = {},
 ): ts.Program {
-  const host = ts.createCompilerHost(OPTIONS, true);
+  const host = withSourceFileCache(ts.createCompilerHost(OPTIONS, true));
   const getSourceFile = host.getSourceFile.bind(host);
   const fileExists = host.fileExists.bind(host);
   const readFile = host.readFile.bind(host);

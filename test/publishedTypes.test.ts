@@ -7,10 +7,8 @@
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import {
-  declarationConfig,
-  emitDeclarations as emitPackages,
-} from "../scripts/build/declarations.mjs";
+import { declarationConfig } from "../scripts/build/declarations.mjs";
+import { emittedDeclarations } from "./emittedDeclarations.ts";
 
 const root = join(import.meta.dirname, "..", "packages");
 /** TypeScript names files with forward slashes, whatever the platform. */
@@ -43,10 +41,10 @@ function compileProbes(
 ): Record<string, string[]> {
   const { options } = declarationConfig();
   const virtual = new Map<string, string>();
-  emitPackages({
-    write: (folder: string, path: string, text: string) =>
-      virtual.set(slash(join(root, OUT, `${folder}/${path}`)), text),
-  });
+  // Emitted once per set of sources (test/emittedDeclarations.ts).
+  for (const [file, text] of emittedDeclarations().files) {
+    virtual.set(slash(join(root, OUT, file)), text);
+  }
   const files = Object.keys(probes).map((name) =>
     slash(join(root, OUT, `${name}.ts`)),
   );

@@ -639,6 +639,14 @@ export function computeVerdict(fm, evidence) {
         "a recording: evidence for what happens when, never for faster",
       );
     }
+    // A test run's wall time counts only when its suite ran as it should
+    // (testSuite.mjs): a repetition with a failed test stops early, and is
+    // faster for it.
+    if (e.kind === "tests" && e.validity !== "valid") {
+      reasons.push(
+        "a test run with failed tests or a Vitest that didn't finish: its wall times aren't a result",
+      );
+    }
     if (reasons.length) {
       excluded.push({ id: e.id, machine: e.machine, reasons });
     } else {

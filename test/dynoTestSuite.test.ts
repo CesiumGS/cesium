@@ -2,22 +2,34 @@
 // how it reads Vitest's report, and how repetitions alternate and are judged.
 // Hermetic: a fake runner stands in for Vitest, and one real child process
 // (node) checks the spawn and the wall clock's use.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KINDS, parseAnswer } from "../bench/suite/commands/measure.mjs";
-import { kindOf } from "../bench/suite/studyVerdict.mjs";
+import { computeVerdict, kindOf } from "../bench/suite/studyVerdict.mjs";
 import { summarizeRun } from "../bench/suite/report.mjs";
 import { instrument } from "../bench/suite/instruments.mjs";
 import {
+  TEST_SUITE_METRICS,
   TEST_TARGETS,
+  addConfig,
+  outputTail,
+  refuseTaken,
   analyzeVitestReport,
   measureTestSuite,
+  parseCommits,
   parseTargets,
   repetitionValidity,
   runVitest,
   vitestCommand,
+  whileLocked,
 } from "../bench/suite/testSuite.mjs";
 
 type SummaryCell = {
@@ -116,6 +128,82 @@ describe("what can be measured", () => {
       instrument("tests")?.metrics.map((m: { key: string }) => m.key),
     ).toEqual(["suiteMs", "testFiles", "testCount", "testsFailed"]);
   });
+
+  it("keeps the test metrics off the browser instruments", () => {
+    for (const id of ["suite", "coldstart"]) {
+      const keys = instrument(id)?.metrics.map((m: { key: string }) => m.key);
+      expect(keys, id).not.toEqual([]);
+      for (const key of TEST_SUITE_METRICS) {
+        expect(keys, `${id} ${key}`).not.toContain(key);
+      }
+    }
+  });
+
+  it("names each configuration once", () => {
+    expect(parseCommits(undefined)).toEqual(["tree"]);
+    expect(parseCommits(" tree , abc123 ")).toEqual(["tree", "abc123"]);
+    expect(() => parseCommits("abc,def,abc")).toThrow(/abc is named twice/);
+    expect(() => parseCommits(true)).toThrow(/tree or revisions/);
+    expect(() => parseCommits(" , ")).toThrow(/tree or revisions/);
+  });
+
+  it("refuses two revisions whose ids collide, as one commit or two sharing 10 characters", () => {
+    const configs: Array<{ id: string; rev: string }> = [];
+    // Two names for one commit, and two commits with one 10-character start.
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    const other = "0123456789ffffffffffffffffffffffffffffff";
+    addConfig(configs, { id: sha.slice(0, 10), rev: "main" });
+    expect(() =>
+      addConfig(configs, { id: sha.slice(0, 10), rev: "HEAD" }),
+    ).toThrow(/HEAD and main are the same commit/);
+    expect(() =>
+      addConfig(configs, { id: other.slice(0, 10), rev: other }),
+    ).toThrow(/share its first 10 characters \(0123456789\)/);
+    expect(configs.map((c) => c.rev)).toEqual(["main"]);
+    addConfig(configs, { id: "tree", rev: "tree" });
+    expect(configs.map((c) => c.id)).toEqual(["0123456789", "tree"]);
+  });
+
+  it("refuses a taken id before a snapshot is made, adding nothing", () => {
+    const configs = [{ id: "0123456789", rev: "main" }];
+    expect(() =>
+      refuseTaken(configs, { id: "0123456789", rev: "HEAD" }),
+    ).toThrow(/HEAD and main are the same commit/);
+    expect(() =>
+      refuseTaken(configs, { id: "abcdef0123", rev: "other" }),
+    ).not.toThrow();
+    expect(configs).toHaveLength(1);
+  });
+
+  it("keeps a failed build's last lines for its message", () => {
+    const text = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join(
+      "\n",
+    );
+    expect(outputTail(`${text}\n\n`, 3)).toBe("line 28\nline 29\nline 30");
+    expect(outputTail(undefined)).toBe("");
+  });
+});
+
+describe("the run lock", () => {
+  it("is released when the run ends and when it throws", async () => {
+    const released: string[] = [];
+    const lock = { release: () => released.push("released") };
+    await expect(whileLocked(lock, async () => 7)).resolves.toBe(7);
+    expect(released).toEqual(["released"]);
+    await expect(
+      whileLocked(lock, async () => {
+        throw new Error("a throw after the lock was taken");
+      }),
+    ).rejects.toThrow(/a throw after/);
+    expect(released).toEqual(["released", "released"]);
+    // A body that throws before it returns anything is no different.
+    await expect(
+      whileLocked(lock, () => {
+        throw new Error("sync");
+      }),
+    ).rejects.toThrow(/sync/);
+    expect(released).toHaveLength(3);
+  });
 });
 
 describe("Vitest's report", () => {
@@ -169,6 +257,19 @@ describe("a repetition's validity", () => {
     expect(
       repetitionValidity({ code: 0, analysis: ok, failedBefore: 3 }).reasons[0],
     ).toMatch(/failed count changed/);
+  });
+
+  it("is invalid for a Vitest killed at its time limit, whatever it wrote", () => {
+    const killed = repetitionValidity({
+      code: 1,
+      analysis: ok,
+      timedOut: true,
+      timeoutMs: 90 * 60_000,
+    });
+    expect(killed.verdict).toBe("invalid");
+    expect(killed.reasons).toEqual([
+      "Vitest ran past 90 minutes and was killed",
+    ]);
   });
 
   it("is invalid with no report: nothing was timed", () => {
@@ -232,6 +333,82 @@ describe("measureTestSuite", () => {
     expect(runs[0]?.validity.verdict).toBe("invalid");
   });
 
+  it("counts a repetition with failed tests and never times it", async () => {
+    let n = 0;
+    const runs = await measureTestSuite({
+      configs: [{ id: "aaa", root: "/a" }],
+      targets: ["unit"],
+      reps: 3,
+      workers: 2,
+      nice: 0,
+      workDir: dir,
+      run: async () => ({
+        code: n++ === 1 ? 1 : 0,
+        // The failing repetition stopped early: it is the fastest.
+        wallMs: n === 2 ? 100 : 1000,
+        report: report([
+          ["test/a.test.ts", 0, 10, n === 2 ? "failed" : "passed"],
+        ]),
+      }),
+    });
+    expect(runs.map((r) => r.validity.verdict)).toEqual([
+      "valid",
+      "warning",
+      "valid",
+    ]);
+    expect(runs.map((r) => r.metrics.suiteMs)).toEqual([1000, undefined, 1000]);
+    expect(runs[1]?.metrics).toMatchObject({
+      status: "ok",
+      testsFailed: 1,
+      testFiles: 1,
+    });
+    // So the summary a verdict reads has one wall time, not the short one.
+    const summary = summarizeRun({
+      date: "2026-11-29T10:00:00.000Z",
+      id: "2026-11-29T10-00-00-000Z-test",
+      commit: "abc",
+      subject: "s",
+      baseline: "aaa",
+      candidate: "aaa",
+      tags: ["test-suite"],
+      plan: { primary: "suiteMs", guardrails: ["testsFailed"] },
+      environment: {},
+      runs,
+    } as never) as {
+      scenes: Array<{
+        metrics: {
+          suiteMs: { values: number[] };
+          testsFailed: { values: number[] };
+        };
+      }>;
+    };
+    expect(summary.scenes[0]?.metrics.suiteMs.values).toEqual([1000, 1000]);
+    expect(summary.scenes[0]?.metrics.testsFailed.values).toEqual([0, 1, 0]);
+  });
+
+  it("records a repetition past its time limit as invalid and untimed", async () => {
+    const seen: number[] = [];
+    const runs = await measureTestSuite({
+      configs: [{ id: "aaa", root: "/a" }],
+      targets: ["unit"],
+      reps: 1,
+      workers: 2,
+      nice: 0,
+      workDir: dir,
+      timeoutMs: 120_000,
+      run: async ({ timeoutMs }: { timeoutMs?: number }) => {
+        seen.push(timeoutMs as number);
+        return { code: 1, wallMs: 120_000, report: undefined, timedOut: true };
+      },
+    });
+    expect(seen).toEqual([120_000]);
+    expect(runs[0]?.metrics).toEqual({ status: "failed" });
+    expect(runs[0]?.validity).toEqual({
+      verdict: "invalid",
+      reasons: ["Vitest ran past 2 minutes and was killed"],
+    });
+  });
+
   it("makes a record the run summary and scorecard can read", async () => {
     const runs = await measureTestSuite({
       configs,
@@ -290,6 +467,68 @@ describe("runVitest", () => {
     expect(analyzeVitestReport(result.report as string)?.files).toBe(1);
   });
 
+  it("kills a Vitest that outlasts its limit, workers and all, and reads no report", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const outputFile = join(dir, "hung.json");
+      const workerPid = join(dir, "worker.pid");
+      const script = join(dir, "hung-vitest.mjs");
+      // Writes a report, then hangs with a worker of its own that hangs too.
+      writeFileSync(
+        script,
+        `import { spawn } from "node:child_process";
+         import { writeFileSync } from "node:fs";
+         writeFileSync(process.argv[2], ${JSON.stringify(report([["test/a.test.ts", 0, 5, "passed"]]))});
+         const worker = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+         writeFileSync(process.argv[3], String(worker.pid));
+         setInterval(() => {}, 1000);`,
+      );
+      const finished = runVitest({
+        command: {
+          file: process.execPath,
+          args: [script, outputFile, workerPid],
+        },
+        cwd: dir,
+        outputFile,
+        timeoutMs: 5000,
+      });
+      // The worker's pid is written once the hung process is running.
+      await vi.waitFor(() => {
+        expect(existsSync(workerPid)).toBe(true);
+        expect(readFileSync(workerPid, "utf8")).not.toBe("");
+      });
+      vi.advanceTimersByTime(5000);
+      const result = await finished;
+      expect(result.timedOut).toBe(true);
+      expect(result.report).toBeUndefined();
+      const worker = Number(readFileSync(workerPid, "utf8"));
+      await vi.waitFor(() => {
+        expect(() => process.kill(worker, 0)).toThrow(/ESRCH/);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("is not timed out when it ends in time", async () => {
+    const outputFile = join(dir, "quick.json");
+    const script = join(dir, "quick-vitest.mjs");
+    writeFileSync(
+      script,
+      `import { writeFileSync } from "node:fs";
+       writeFileSync(process.argv[2], ${JSON.stringify(report([["test/a.test.ts", 0, 5, "passed"]]))});`,
+    );
+    const result = await runVitest({
+      command: { file: process.execPath, args: [script, outputFile] },
+      cwd: dir,
+      outputFile,
+      timeoutMs: 60_000,
+    });
+    expect(result.timedOut).toBe(false);
+    expect(result.code).toBe(0);
+    expect(result.report).toBeDefined();
+  });
+
   it("reports a command that can't start as a failure with no report", async () => {
     const result = await runVitest({
       command: { file: join(dir, "no-such-command"), args: [] },
@@ -298,6 +537,32 @@ describe("runVitest", () => {
     });
     expect(result.code).toBe(1);
     expect(result.report).toBeUndefined();
+  });
+});
+
+describe("a test run in a study's verdict", () => {
+  it("is left out when its repetitions had failed tests, so its wall times can't win", () => {
+    const fm = { kind: "comparison", baseline: "aaa", candidate: "bbb" };
+    const evidence = (validity: string) => [
+      {
+        id: "r1",
+        inStore: true,
+        machine: "mac",
+        kind: "tests",
+        instrument: "tests",
+        validity,
+        health: { ok: true, reasons: [], unknown: [] },
+        record: { baseline: "aaa", candidate: "bbb" },
+      },
+    ];
+    const warned = computeVerdict(fm as never, evidence("warning") as never);
+    expect(warned.excluded).toHaveLength(1);
+    expect(warned.excluded[0]?.reasons.join(" ")).toMatch(/failed tests/);
+    expect(warned.outcome).toBe("inconclusive");
+    // A clean run is not left out.
+    expect(
+      computeVerdict(fm as never, evidence("valid") as never).excluded,
+    ).toEqual([]);
   });
 });
 
