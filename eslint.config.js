@@ -136,7 +136,7 @@ export default [
   },
   {
     // The core rule reports parameter names in function types as unused.
-    files: ["packages/gltf/**/*.ts"],
+    files: ["packages/*/Source/**/*.ts", "packages/gltf/gltf.entry.d.ts"],
     rules: {
       "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": [
