@@ -1,8 +1,8 @@
 ---
 id: CS-1602
-title: scripts' apiGroups table takes fragments, as CS-1496 made for the registries, so sibling branches don't edit one shared table
+title: scripts' apiGroups table and the affected-tests lists take fragments, as CS-1496 made for the registries, so sibling branches don't edit one shared table
 kind: work
-state: proposed
+state: planned
 created: 2026-11-29
 project: CS-199
 ---
@@ -16,5 +16,10 @@ The affected-tests lists (`SCANS`, `INPUTS`, `OWN_FILES`) were considered too an
 ## Done when
 
 - Each area's apiGroups rules live in a fragment of its own, assembled where the table is read, the way CS-1496's registry fragments are.
-- A test merges two branches that each add a rule, with no conflict.
+- The affected-tests lists in `test/affected.ts` (SCANS, INPUTS, OWN_FILES) take fragments too, so a branch that adds a disk-reading test adds its own entry in its own file.
+- A test merges two branches that each add a rule, and two that each add a list entry, with no conflict.
 - `test/apiReference.test.ts` reads the assembled table and its failures name the fragment to edit.
+
+## Note (2026-11-30, widened and planned)
+
+The owner chose it among the iteration-speed work that goes first on the unpause ("Fragments for shared lists"). Since CS-1480 merged, its lists broke three sibling merges in a row (each new disk-reading test needed an entry on CS-1480's branch), so the lists half is in scope now.
