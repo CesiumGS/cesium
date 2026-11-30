@@ -1,6 +1,6 @@
 [package]
 name = "cesium-ir"
-description = "Cesium IR: its format and, later, its spec and conformance vectors (CS-1130)."
+description = "The runtime's private expression tree."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

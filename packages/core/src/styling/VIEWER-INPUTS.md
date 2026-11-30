@@ -48,8 +48,6 @@ A family is a set of inputs whose members the content declares. Its prefix fixes
 
 ## Versioning
 
-The rules are the IR's (`ir/FORMAT.md`, "Versioning").
-
 - **A version** is `cesium-viewer-inputs/<major>.<minor>`.
 - **In 0.x**, a viewer reads its own version only, and refuses every other, naming both.
 - **From 1.0, a minor version only adds** entries, families or optional fields. A released entry never changes its name, type, unit, reference, rate, cadence or side; a change is a new entry under a new name. `test/viewerInputs.test.ts` holds 0.1's entries as released.

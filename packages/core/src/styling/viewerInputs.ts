@@ -5,8 +5,7 @@
 // input affects, and refuses a style that reads an input this viewer doesn't
 // supply, by name.
 //
-// It is versioned as the IR's JSON form is (`ir/FORMAT.md`, "Versioning"):
-// `cesium-viewer-inputs/<major>.<minor>`. A minor only adds entries or
+// It is versioned `cesium-viewer-inputs/<major>.<minor>`. A minor only adds entries or
 // optional fields and never changes what a released entry means; a reader
 // refuses another major, and in 0.x (experimental) any other version, naming
 // both. An entry's `since` is the version that added it.
@@ -48,7 +47,7 @@ export type InputSide = "cpu" | "gpu" | "both";
  * - `metersPerMeter`: a slope, meters of height per meter of ground.
  *
  * This list stands in for the IR's unit types until CS-1139 builds them
- * (today's IR has none, `ir/FORMAT.md`). When it does, the two lists
+ * (today's IR has none). When it does, the two lists
  * become one: these names are to be read as that list's, not as a second
  * vocabulary.
  */

@@ -2,10 +2,11 @@
 id: CS-1208
 title: The old public format's files leave @cesium/core, and 2.0 pins cesium-runtime's package
 kind: work
-state: planned
+state: done
 created: 2026-11-23
 project: CS-10
 needs: [CS-1324, CS-1459]
+claimed_by: orch-11-CS-1208
 touches: [packages/core/src/ir/FORMAT.md, packages/core/test/**, test/**]
 ---
 

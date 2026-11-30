@@ -104,10 +104,6 @@ export default [
   },
   { file: "test/ir.test.ts", why: "lists packages/core/src/ir" },
   {
-    file: "test/irJson.test.ts",
-    why: "walks packages/core/src/ir and test/fixtures/irJson",
-  },
-  {
     file: "test/layerKnowledge.test.ts",
     why: "walks packages/core/src's folders for what each layer knows",
   },

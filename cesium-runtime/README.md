@@ -6,7 +6,7 @@
 - It stays free of imports from the rest of this repository, and nothing in `packages/` imports its source. 2.0 uses only the built package, by name.
 - Two checks enforce this: `test/runtimeWorkspace.test.ts` fails on an import in either direction, and `test/importBoundary.test.ts` allows exactly one exception, `BUNDLED_ASSETS`, for `@cesium/core`'s `?url` imports of the package's two built files.
 
-The Cesium runtime's Rust workspace: the shared styling runtime, Cesium IR and the new 3D Tiles decoder, as separate crates, with a WebAssembly package for browsers (CS-1129 A). The design is `docs/design/styling-runtime.md` in Cesium 2.0's repository.
+The Cesium runtime's Rust workspace: the shared styling runtime, its private expression tree and the new 3D Tiles decoder, as separate crates, with a WebAssembly package for browsers (CS-1129 A). The design is `docs/design/styling-runtime.md` in Cesium 2.0's repository.
 
 It lives in Cesium 2.0's repository for now and moves out to its own repository, `cesium-runtime`, later (the owner's answer of 2026-11-24, recorded in CS-258's design). So it stays self-contained: nothing here reads a file outside this folder. 2.0 uses only the built package, `@cesium/runtime-wasm`, at the version it pins.
 
@@ -14,7 +14,7 @@ It lives in Cesium 2.0's repository for now and moves out to its own repository,
 
 | Folder           | What it is                                                                                                                        |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `crates/ir`      | `cesium-ir`: Cesium IR. Today the format version it reads; the spec and conformance vectors move here with CS-1208.               |
+| `crates/ir`      | `cesium-ir`: the expression tree, which is private (see below). Today it holds only the format version constant it names.         |
 | `crates/styling` | `cesium-styling`: the styling runtime. Today one trivial job, `scale_column`, which proves the path into a viewer's job system.   |
 | `crates/tiles`   | `cesium-3d-tiles`: the new 3D Tiles decoder. Empty.                                                                               |
 | `crates/wasm`    | `cesium-runtime-wasm`: the WebAssembly module, a plain C interface over the crates, with no bindings generator.                   |
@@ -22,6 +22,12 @@ It lives in Cesium 2.0's repository for now and moves out to its own repository,
 | `scripts/`       | `build.mjs`: builds the module and writes it into `wasm/`; `--check` fails unless the committed module is what the sources build. |
 
 The workspace has no third-party crates.
+
+## The expression tree is private
+
+The runtime's expression tree, the form its front ends lower styles to, is private to the runtime (CS-1458 A, `docs/design/wgsl-input.md`). It has no public file form, no published schema and no conformance vectors: none of it is a contract with a viewer or an application. What the runtime promises is its job types and the plain data they take and return. The tree may change in any release, and a viewer must never read, write or depend on it.
+
+2.0 used to carry a JSON form of the tree, with a spec (`FORMAT.md`), a schema and an extension registry. CS-1208 retired them, so nothing in 2.0 reads or writes one.
 
 ## Building
 

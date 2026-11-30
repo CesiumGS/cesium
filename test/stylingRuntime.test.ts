@@ -89,6 +89,36 @@ describe("the styling runtime's job types on the pool's workers", () => {
     );
   }, 30_000);
 
+  // The old JSON form's conformance fixture held the values a JSON number
+  // can't (a negative zero, NaN, both infinities; CS-1208 retired it). The
+  // runtime's public job types can carry them, so this reads them back
+  // through `cesium-runtime:scale`, bit for bit. The format's other vectors
+  // (programs, extension tables, malformed files) have no public job type.
+  it("reads back negative zero, NaN and the infinities through the job, bit for bit", async () => {
+    pool = threadPool(1);
+    const runtime = new StylingRuntime(pool, MODULES);
+    const specials = [-0, 0, Number.NaN, Infinity, -Infinity, 1e-45, 3.4e38];
+    const bits = (column: Float32Array) => [
+      ...new Uint32Array(column.slice().buffer),
+    ];
+    const input = Float32Array.from(specials);
+    const expectedIdentity = bits(input);
+
+    const same = await runtime.scale(input.slice(), 1).promise;
+    expect(bits(same.values)).toEqual(expectedIdentity);
+
+    // A factor of -1 flips every sign, a zero's and an infinity's included.
+    // NaN's payload is the platform's to choose, so only that it stays NaN.
+    const flipped = await runtime.scale(input.slice(), -1).promise;
+    expect(Object.is(flipped.values[0], 0)).toBe(true);
+    expect(Object.is(flipped.values[1], -0)).toBe(true);
+    expect(flipped.values[2]).toBeNaN();
+    expect(flipped.values[3]).toBe(-Infinity);
+    expect(flipped.values[4]).toBe(Infinity);
+    expect(flipped.values[5]).toBe(-Math.fround(1e-45));
+    expect(flipped.values[6]).toBe(-Math.fround(3.4e38));
+  }, 30_000);
+
   it("runs jobs on both workers at once: a large column, a small one and an empty one", async () => {
     pool = threadPool(2);
     const runtime = new StylingRuntime(pool, MODULES);

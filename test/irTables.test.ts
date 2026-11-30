@@ -3,7 +3,7 @@
 // pass interprets them: the float64 evaluator, autodiff (a piecewise constant
 // read has a zero tangent), intervals (a key range to a row range, then the
 // hull), rates, kinks, scalarize and the shape key. The two ops are internal
-// to the builder: no format carries them, and the generic emitters refuse a
+// to the builder: no file form exists, and the generic emitters refuse a
 // column until they bind one.
 import { describe, expect, it } from "vitest";
 import {
@@ -19,7 +19,6 @@ import {
   rates,
   scalarize,
   shapeKey,
-  writeProgram,
   type Program,
 } from "../packages/core/src/ir/index.ts";
 import { searchRows } from "../packages/core/src/ir/tableOps.ts";
@@ -203,11 +202,8 @@ describe("cesium/search and cesium/tableGet", () => {
     expect(pieces.hi).toBeCloseTo(30, 12);
   });
 
-  it("no format carries the table ops, and the generic emitters refuse a column, naming it", () => {
+  it("the generic emitters refuse a column, naming it", () => {
     const p = profile();
-    expect(() => writeProgram(p)).toThrow(
-      /op 'cesium\/search' is neither in KHR_interactivity nor a known extension/,
-    );
     expect(() => emitWgsl(p)).toThrow(
       "the WGSL emitter doesn't bind table columns yet ('profile.s')",
     );

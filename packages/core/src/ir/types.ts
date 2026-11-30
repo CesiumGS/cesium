@@ -2,8 +2,8 @@
 // rate, typed single-assignment equations in dependency order, and named
 // outputs. Types are glTF KHR_interactivity's (matrices come later).
 
-// The program structure's version, and the JSON form's (`json.ts`): `cesium-ir/<major>.<minor>`.
-// Experimental at 0.x: any 0.x release may change the format (`FORMAT.md`).
+// The program structure's version, `cesium-ir/<major>.<minor>`. No file form
+// carries it any more (CS-1208), so it names the structure in memory only.
 export const IR_VERSION = "cesium-ir/0.1";
 export const VOCABULARY = "KHR_interactivity";
 

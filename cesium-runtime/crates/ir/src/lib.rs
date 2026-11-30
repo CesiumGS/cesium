@@ -1,9 +1,9 @@
-//! Cesium IR, the interchange every styling language lowers to.
+//! The runtime's expression tree, which is private to the runtime.
 //!
-//! The IR's spec and conformance vectors move here from Cesium 2.0
-//! (`packages/core/src/ir/FORMAT.md`) with CS-1208, and 2.0 then pins a
-//! version of them (CS-1130). Until then this crate names the format
-//! version the runtime reads.
+//! It has no public file form: 2.0's JSON form, spec and schema were retired
+//! with CS-1208, and nothing outside the runtime reads or writes the tree.
+//! Today this crate only names a format version. CS-1435 renames it
+//! `cesium-style-tree` and removes that constant.
 
 /// The IR format this runtime reads: `cesium-ir/<major>.<minor>`.
 pub const FORMAT: &str = "cesium-ir/0.1";
