@@ -2,10 +2,15 @@
 id: CS-1622
 title: Merge CS-413, where Dyno's headless runner gets the ion token (the dev server's fallback dropped)
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train."
+rationale: and file empty = none
+answered_at: 2026-11-30T03:48:41.824Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
