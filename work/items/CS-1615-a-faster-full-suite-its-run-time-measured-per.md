@@ -2,11 +2,10 @@
 id: CS-1615
 title: "A faster full suite: its run time measured per project in Dyno, and the heavy walks, programs and fixtures cut or shared"
 kind: work
-state: in-progress
+state: planned
 created: 2026-11-29
 project: CS-199
 needs: [CS-1494]
-claimed_by: orch-11-CS-1615
 ---
 
 > **Planned** by the owner on 2026-11-29 ("i think both the flake fixes and a faster full suite, two items"). Today's trains ran the same suite in 250 s at moderate load and 616 s at high load, and each train runs it in full (CS-1549).
