@@ -42,6 +42,8 @@ import {
   type CenterPassReadbackCase,
 } from "../transform/centerPassReadback.ts";
 import { clearCompileCache, compileRoute } from "../transform/compile.ts";
+import { tableWindow } from "../transform/tableWindow.ts";
+import { corridorUnrollTableDescriptor } from "./corridorUnroll.ts";
 import { affine, TransformGraph, type Params } from "../transform/graph.ts";
 import { routeBetween, type Route } from "../transform/route.ts";
 import {
@@ -92,6 +94,8 @@ interface Builtin {
   readonly center?: Bound;
   readonly jacobian?: Bound;
   readonly drawn?: Bound;
+  /** The row window of a built-in that reads a table (CS-56): what its draws' `half` needs. */
+  readonly window?: number;
 }
 
 function latticeParams(degree: Vec3): Params {
@@ -325,6 +329,44 @@ const BUILTINS: readonly Builtin[] = [
     position: { abs: CORRIDOR_CHANGE_M, rel: 0 },
     drawn: { abs: CORRIDOR_DRAWN_M, rel: 0 },
   },
+  // The corridor's table form (CS-56): one program over a plan table, with
+  // the row window its draws need along the station (`tableWindow`).
+  {
+    name: "corridorUnroll, the table form, lines and arcs",
+    units: "m",
+    descriptor: corridorUnrollTableDescriptor(ALIGNMENT),
+    centers: [
+      [1010, 3, 1],
+      [1400, -8, 2],
+      [1780, 300, -3],
+      [2400, -600, 0],
+      [3600, 15, 0],
+    ],
+    half: [60, 60, 1],
+    window: tableWindow(
+      corridorUnrollTableDescriptor(ALIGNMENT).tables!.plan!.s!,
+      60,
+    ),
+    position: { abs: CORRIDOR_CHANGE_M, rel: 0 },
+    drawn: { abs: CORRIDOR_DRAWN_M, rel: 0 },
+  },
+  {
+    name: "corridorUnroll, the table form, a polyline",
+    units: "m",
+    descriptor: corridorUnrollTableDescriptor({ polyline: POLYLINE }),
+    centers: [
+      [50, 1, 2],
+      [150, -2, 1],
+      [215, 1.5, -2],
+    ],
+    half: [2, 1, 1],
+    window: tableWindow(
+      corridorUnrollTableDescriptor({ polyline: POLYLINE }).tables!.plan!.s!,
+      2,
+    ),
+    position: { abs: CORRIDOR_CHANGE_M, rel: 0 },
+    drawn: { abs: CORRIDOR_DRAWN_M, rel: 0 },
+  },
   {
     name: "verticalExaggeration",
     units: "m",
@@ -502,10 +544,16 @@ export function routeCases(): RouteCase[] {
   for (const b of BUILTINS) {
     const route = builtinRoute(b);
     b.centers.forEach((center, k) => {
+      const unit = unitOf(route, center, "", b.window);
+      // A row window has to cover the draw (CS-56).
+      const short = unit.compiled.rowWindowShort(center, Math.max(...b.half));
+      if (short !== undefined) {
+        throw new Error(`${b.name} @${k}: ${short}`);
+      }
       out.push({
         name: `route: ${b.name} @${k}`,
         units: b.units,
-        routes: [unitOf(route, center)],
+        routes: [unit],
         rows: offsetsOf(b.half),
         position: b.position ?? POSITION,
         center: b.center ?? CENTER,

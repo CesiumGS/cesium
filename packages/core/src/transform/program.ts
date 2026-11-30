@@ -14,11 +14,11 @@ export type { Program } from "../ir/types.ts";
 /** The position's input. */
 export const POSITION = "p";
 
-/** The parameters the program reads, in the order it first reads them. */
+/** The parameters the program reads, in the order it first reads them (table columns aren't parameters). */
 export function paramsOf(p: Program): string[] {
   const names: string[] = [];
   for (const e of p.eqns) {
-    if (e.op === "input") {
+    if (e.op === "input" && e.type !== "column") {
       const input = p.inputs[e.index!]!;
       if (input.name !== POSITION && !names.includes(input.name)) {
         names.push(input.name);
@@ -26,6 +26,13 @@ export function paramsOf(p: Program): string[] {
     }
   }
   return names;
+}
+
+/** The table columns (`<table>.<column>`) the program reads, in the order it first reads them. */
+export function columnsOf(p: Program): string[] {
+  return p.eqns
+    .filter((e) => e.op === "input" && e.type === "column")
+    .map((e) => p.inputs[e.index!]!.name);
 }
 
 /** What an emitter writes inline: a constant, a lane of the position, or a parameter. */

@@ -3,6 +3,9 @@
 // one of those per view. Content, cameras and lights sit at nodes; a route
 // between two nodes (route.ts) is what composes those maps. No geo knowledge here.
 
+import type { TableValues } from "./evaluate.ts";
+import type { RowContinuity } from "./tableWindow.ts";
+
 /** A view's key, for a switch's choices and per-view parameter values: a name, a number, or the engine's own view object. */
 export type ViewId = string | number | object;
 
@@ -81,6 +84,21 @@ export interface CurvilinearSpec {
   source?: string;
   /** The parameters the output is affine in (displacement ∝ parameter): uniforms in a GPU residual, with no per-frame work. */
   separable?: readonly string[];
+  /**
+   * @internal Constant tables the source reads as `params.<table>.<column>`
+   * (CS-56): each table's columns by name, one row count per table, the
+   * column a search reads sorted ascending. The data isn't part of the
+   * compiled program: two specs whose sources match and whose tables differ
+   * share one shader and pipeline. A route unrolls at most 1,024 rows of a
+   * table it reads by constant rows or with no window.
+   */
+  tables?: TableValues;
+  /**
+   * @internal A check that the function is continuous where the tables' rows
+   * join (CS-56): with it, and a join gap within its tolerance, a search
+   * counts as a kink in the bounds; without it, as a step (`ir/kinks.ts`).
+   */
+  continuousRows?: RowContinuity;
   /**
    * The values of separable parameters at which the function is the
    * identity (an exaggeration's factor 1, an offset's 0). A curvilinear map's strength

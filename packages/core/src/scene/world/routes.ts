@@ -62,7 +62,12 @@ import { affinePart } from "../curvilinearFit.ts";
 import type { World } from "../World.ts";
 import { setDrawRoute } from "./draws.ts";
 import { setPlacement } from "./placements.ts";
-import { bridgeRoute, normalize, type BridgedRoute } from "./routeBridge.ts";
+import {
+  bridgeRoute,
+  normalize,
+  tablesKey,
+  type BridgedRoute,
+} from "./routeBridge.ts";
 import type { DrawHandle } from "./types.ts";
 
 /** The pipelines a routed draw needs before it is shown: the opaque pass's and the depth prepass's, one- and double-sided. */
@@ -1208,13 +1213,13 @@ function handleOf(d: RoutedDraw): DrawHandle {
   return { index: d.index, generation: d.generation, name: undefined };
 }
 
-/** What a camera route's compiled form depends on in its shape: its steps' kinds (affine steps at each end and between curvilinear maps, as `normalize` has them) and its curvilinear maps' functions. */
+/** What a camera route's compiled form depends on in its shape: its steps' kinds (affine steps at each end and between curvilinear maps, as `normalize` has them), its curvilinear maps' functions and their table data (by identity: a table can be refused, and a polygon of the same bucket has the same source). */
 function shapeOf(camera: CameraRoute): string {
   return normalize(camera.steps)
     .map((s) =>
       s.kind === "affine"
         ? "r"
-        : `${s.inverse ? "i" : "f"}${s.curvilinearMap.curvilinear?.source ?? "?"}`,
+        : `${s.inverse ? "i" : "f"}${tablesKey(s.curvilinearMap.curvilinear?.tables)}${s.curvilinearMap.curvilinear?.source ?? "?"}`,
     )
     .join(",");
 }

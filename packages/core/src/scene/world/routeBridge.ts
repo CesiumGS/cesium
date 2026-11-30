@@ -27,6 +27,28 @@ import {
 } from "../../transform/graph.ts";
 import { routeBetween, type Route } from "../../transform/route.ts";
 
+const tableIds = new WeakMap<object, number>();
+let tablesMade = 0;
+
+/**
+ * A number for a spec's table data (CS-56): the same one for the same object,
+ * another for another, 0 for none. Polygons of one bucket have one source, so
+ * what tells a held route from another's is its tables, by identity. Content
+ * can't be the key: a table is data the route reads, and a copy of it
+ * is a different table as far as a route is concerned.
+ */
+export function tablesKey(tables: object | undefined): number {
+  if (tables === undefined) {
+    return 0;
+  }
+  let id = tableIds.get(tables);
+  if (id === undefined) {
+    id = ++tablesMade;
+    tableIds.set(tables, id);
+  }
+  return id;
+}
+
 export interface BridgedRoute {
   readonly graph: TransformGraph;
   /** The route from the content's node to the base's. */
@@ -39,7 +61,7 @@ export interface BridgedRoute {
    * changed: a matrix, or a parameter value.
    */
   refresh(camera: CameraRoute): { matrices: boolean; params: boolean };
-  /** Whether `camera` is the route this was made from, in its steps and curvilinear maps' functions. */
+  /** Whether `camera` is the route this was made from, in its steps, curvilinear maps' functions and their table data (by identity). */
   matches(camera: CameraRoute): boolean;
   /** The affine matrices before the last curvilinear map, in order, as the graph has them now. */
   prefixMatrices(): readonly Float64Array[];
@@ -139,6 +161,7 @@ export function bridgeRoute(input: CameraRoute): BridgedRoute | BridgeRefusal {
   const matrices: Array<Float64Array | undefined> = [];
   const held: Array<Params | undefined> = [];
   const sources: Array<string | undefined> = [];
+  const tables: Array<object | undefined> = [];
   let parent = root;
   for (let i = camera.steps.length - 1; i >= 0; i--) {
     const step = camera.steps[i]!;
@@ -164,6 +187,7 @@ export function bridgeRoute(input: CameraRoute): BridgedRoute | BridgeRefusal {
       );
       held[i] = values;
       sources[i] = spec.source;
+      tables[i] = spec.tables;
     }
     parent = nodes[i]!;
   }
@@ -196,7 +220,10 @@ export function bridgeRoute(input: CameraRoute): BridgedRoute | BridgeRefusal {
             ? matrices[i] !== undefined
             : held[i] !== undefined &&
               !s.inverse &&
-              s.curvilinearMap.curvilinear?.source === sources[i],
+              s.curvilinearMap.curvilinear?.source === sources[i] &&
+              // Another polygon of a bucket has the same source: its tables
+              // are what differ, and `refresh` doesn't carry them.
+              s.curvilinearMap.curvilinear?.tables === tables[i],
         )
       );
     },

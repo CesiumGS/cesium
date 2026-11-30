@@ -9,6 +9,10 @@
 // The Jacobian is the closed form of ellipsoid.ts with g the gradient of the
 // weight through the foot's longitude and latitude. There is no closed-form
 // inverse (the weight depends on where the point is): a route solves by Newton.
+//
+// The polygon is data, not shape (CS-56): its edges and its local frame are
+// tables the source reads by constant rows (`flattenRows`), so polygons of
+// one bucket share a compiled route, its shader and its pipelines.
 import type { CurvilinearEdge } from "../transform/graph.ts";
 import {
   edgeOf,
@@ -25,7 +29,6 @@ import {
 } from "./ellipsoid.ts";
 
 const RAD = Math.PI / 180;
-const lit = (v: number): string => `(${v})`;
 
 /** The wrapped difference of two longitudes, radians. */
 function wrap(a: number): number {
@@ -74,39 +77,90 @@ function localFrame(
   };
 }
 
-function sourceOf(radii: Radii, local: Local): string {
+/**
+ * The polygon's edges as a table (CS-56), `edges`, with its row count
+ * bucketed to a power of two (at least 4): one row per edge from vertex i
+ * to the next, then padding rows of no length at the last vertex, which add
+ * no crossing and no new nearest point. The local frame is a one-row table,
+ * `frame`. The source reads both by constant rows, so every polygon whose
+ * edge count rounds up to the same power of two has the same source, and
+ * the route compiler gives them one shader and one pipeline.
+ */
+export function flattenRows(polygonSize: number): number {
+  let rows = 4;
+  while (rows < polygonSize) {
+    rows *= 2;
+  }
+  return rows;
+}
+
+/** The smallest edge length² the source divides by: an edge of no length (padding) reads as a point. */
+const TINY_L2 = 1e-30;
+
+function tablesOf(local: Local): Record<string, Record<string, Float64Array>> {
   const { xy } = local;
+  const rows = flattenRows(xy.length);
+  const column = () => new Float64Array(rows);
+  const edges = {
+    ax: column(),
+    ay: column(),
+    ex: column(),
+    ey: column(),
+    l2: column(),
+    ymin: column(),
+    ymax: column(),
+    slope: column(),
+  };
+  const [lx, ly] = xy[xy.length - 1]!;
+  for (let i = 0; i < rows; i++) {
+    const [ax, ay] = i < xy.length ? xy[i]! : [lx, ly];
+    const [bx, by] = i < xy.length ? xy[(i + 1) % xy.length]! : [lx, ly];
+    edges.ax[i] = ax;
+    edges.ay[i] = ay;
+    edges.ex[i] = bx - ax;
+    edges.ey[i] = by - ay;
+    edges.l2[i] = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+    edges.ymin[i] = Math.min(ay, by);
+    edges.ymax[i] = Math.max(ay, by);
+    // A horizontal edge (and a padding row) has ymin = ymax, so the crossing
+    // test below is false for it whatever the slope: no flag column.
+    edges.slope[i] = ay !== by ? (bx - ax) / (by - ay) : 0;
+  }
+  return {
+    edges,
+    frame: {
+      c0: Float64Array.of(Math.cos(local.lon0)),
+      s0: Float64Array.of(Math.sin(local.lon0)),
+      kx: Float64Array.of(local.kx),
+      ky: Float64Array.of(local.ky),
+      lat0: Float64Array.of(local.lat0),
+    },
+  };
+}
+
+function sourceOf(radii: Radii, rows: number): string {
+  const e = (column: string, i: number) => `params.edges.${column}[${i}]`;
+  const f = (column: string) => `params.frame.${column}[0]`;
   const lines = [
     "(p, params) => {",
     ...footSource(radii),
-    `  const lr = Math.atan2(ny * ${lit(Math.cos(local.lon0))} - nx * ${lit(Math.sin(local.lon0))}, nx * ${lit(Math.cos(local.lon0))} + ny * ${lit(Math.sin(local.lon0))});`,
-    `  const X = lr * ${lit(local.kx)};`,
-    `  const Y = (Math.atan2(nz, Math.hypot(nx, ny)) - ${lit(local.lat0)}) * ${lit(local.ky)};`,
+    `  const lr = Math.atan2(ny * ${f("c0")} - nx * ${f("s0")}, nx * ${f("c0")} + ny * ${f("s0")});`,
+    `  const X = lr * ${f("kx")};`,
+    `  const Y = (Math.atan2(nz, Math.hypot(nx, ny)) - ${f("lat0")}) * ${f("ky")};`,
   ];
   const d2: string[] = [];
   const crossings: string[] = [];
-  xy.forEach(([ax, ay], i) => {
-    const [bx, by] = xy[(i + 1) % xy.length]!;
-    const ex = bx - ax;
-    const ey = by - ay;
-    const l2 = ex * ex + ey * ey;
-    if (l2 > 0) {
-      lines.push(
-        `  const t${i} = Math.min(Math.max(((X - ${lit(ax)}) * ${lit(ex)} + (Y - ${lit(ay)}) * ${lit(ey)}) / ${lit(l2)}, 0), 1);`,
-        `  const qx${i} = X - (${lit(ax)} + t${i} * ${lit(ex)});`,
-        `  const qy${i} = Y - (${lit(ay)} + t${i} * ${lit(ey)});`,
-        `  const d2${i} = qx${i} * qx${i} + qy${i} * qy${i};`,
-      );
-      d2.push(`d2${i}`);
-    }
-    if (ay !== by) {
-      const slope = (bx - ax) / (by - ay);
-      lines.push(
-        `  const c${i} = (Y >= ${lit(Math.min(ay, by))} && Y < ${lit(Math.max(ay, by))} && X < ${lit(ax)} + (Y - ${lit(ay)}) * ${lit(slope)}) ? 1 : 0;`,
-      );
-      crossings.push(`c${i}`);
-    }
-  });
+  for (let i = 0; i < rows; i++) {
+    lines.push(
+      `  const t${i} = Math.min(Math.max(((X - ${e("ax", i)}) * ${e("ex", i)} + (Y - ${e("ay", i)}) * ${e("ey", i)}) / Math.max(${e("l2", i)}, ${TINY_L2}), 0), 1);`,
+      `  const qx${i} = X - (${e("ax", i)} + t${i} * ${e("ex", i)});`,
+      `  const qy${i} = Y - (${e("ay", i)} + t${i} * ${e("ey", i)});`,
+      `  const d2${i} = qx${i} * qx${i} + qy${i} * qy${i};`,
+      `  const c${i} = (Y >= ${e("ymin", i)} && Y < ${e("ymax", i)} && X < ${e("ax", i)} + (Y - ${e("ay", i)}) * ${e("slope", i)}) ? 1 : 0;`,
+    );
+    d2.push(`d2${i}`);
+    crossings.push(`c${i}`);
+  }
   let nearest = d2[d2.length - 1]!;
   for (let i = d2.length - 2; i >= 0; i--) {
     nearest = `Math.min(${d2[i]}, ${nearest})`;
@@ -175,7 +229,9 @@ export function flattenDescriptor(
   };
 
   return {
-    id: `flatten${polygon.length}`,
+    // The bucket, not the vertex count: polygons of a bucket share a route
+    // (its key holds the id), so a pentagon is "flatten:8rows".
+    id: `flatten:${flattenRows(polygon.length)}rows`,
     accuracy: 0, // exact by definition: declared, not inferred (CS-1323)
     params: {
       height: { default: 0, description: "the height inside the polygon, m" },
@@ -230,7 +286,8 @@ export function flattenDescriptor(
       }
     },
     separable: ["height"],
-    source: sourceOf(radii, local),
+    source: sourceOf(radii, flattenRows(polygon.length)),
+    tables: tablesOf(local),
   };
 }
 

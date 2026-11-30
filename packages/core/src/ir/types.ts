@@ -7,7 +7,14 @@
 export const IR_VERSION = "cesium-ir/0.1";
 export const VOCABULARY = "KHR_interactivity";
 
-export type Type = "bool" | "int" | "float" | "float2" | "float3" | "float4";
+/**
+ * `column` is one named float column of a constant table (CS-56): an input
+ * only, at the uniform rate, read by `cesium/search` and `cesium/tableGet`.
+ * Its value is the column's rows, as a list of numbers. Its name is
+ * `<table>.<column>`, and the columns of one table have one row count.
+ */
+export type Type =
+  "bool" | "int" | "float" | "float2" | "float3" | "float4" | "column";
 export type Rate = "uniform" | "feature" | "vertex" | "fragment";
 export const RATES: readonly Rate[] = [
   "uniform",
@@ -25,7 +32,7 @@ export interface Input {
   readonly rate: Rate;
 }
 
-/** A value: a number, a vector, or a boolean. */
+/** A value: a number, a vector, a boolean, or a column's rows. */
 export type Value = number | readonly number[] | boolean;
 
 export interface Eqn {
@@ -35,7 +42,10 @@ export interface Eqn {
   /** `const`: its value. `literal`: its value, and `slot` names its place. */
   readonly value?: Value;
   readonly slot?: string;
-  /** `input`: the input's index. `math/extract*`: the component. */
+  /**
+   * `input`: the input's index. `math/extract*`: the component.
+   * `cesium/tableGet`: the row offset from its row operand (absent is 0).
+   */
   readonly index?: number;
 }
 

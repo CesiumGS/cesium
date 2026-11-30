@@ -9,6 +9,7 @@ import { hessianProgram, jacobianProgram, parameterProgram } from "./ad.ts";
 import { evaluate } from "./evaluate.ts";
 import type { Params, CurvilinearSpec } from "./graph.ts";
 import { parseTransform } from "./parse.ts";
+import { rowsContinuous } from "./tableWindow.ts";
 
 export interface StepIr {
   /** 3 outputs. */
@@ -21,8 +22,10 @@ export interface StepIr {
   parameters(names: readonly string[]): Program;
   /** The function has an op whose derivative may jump: H doesn't bound how J changes. */
   readonly kinked: boolean;
-  /** The function has an op whose value may jump (floor, fract): no derivative bound holds. */
+  /** The function has an op whose value may jump (floor, fract, a table search): no derivative bound holds. */
   readonly discontinuous: boolean;
+  /** Its table searches count as kinks: the spec's rows are checked continuous at their joins. */
+  readonly continuousSearch: boolean;
 }
 
 const cache = new WeakMap<CurvilinearSpec, StepIr | null>();
@@ -39,7 +42,14 @@ export function stepIr(spec: CurvilinearSpec): StepIr | undefined {
       const value = parseTransform(spec.source);
       if (value.outputs.length === 3) {
         // Cesium IR's kinks pass: the ops whose derivative or value jumps.
-        const outputs = Object.values(kinks(value));
+        // A table search is a step unless the spec's rows are checked
+        // continuous at their joins (CS-56).
+        const continuousSearch = rowsContinuous(
+          value,
+          spec.tables,
+          spec.continuousRows,
+        );
+        const outputs = Object.values(kinks(value, { continuousSearch }));
         let hessian: Program | undefined;
         const parameters = new Map<string, Program>();
         made = {
@@ -57,6 +67,7 @@ export function stepIr(spec: CurvilinearSpec): StepIr | undefined {
           },
           kinked: outputs.some((o) => o.kinks.length > 0),
           discontinuous: outputs.some((o) => o.steps.length > 0),
+          continuousSearch,
         };
       }
     } catch {
@@ -78,7 +89,7 @@ export function adJacobian(
   if (!ir) {
     return undefined;
   }
-  const rows = evaluate(ir.jacobian, p, params);
+  const rows = evaluate(ir.jacobian, p, params, spec.tables);
   for (let i = 0; i < 3; i++) {
     for (let j = 0; j < 3; j++) {
       out[3 * j + i] = rows[3 * i + j]!;

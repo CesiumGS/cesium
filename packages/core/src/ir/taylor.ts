@@ -29,8 +29,13 @@ import {
 } from "./ad.ts";
 import { Builder } from "./builder.ts";
 import { evaluate } from "./evaluate.ts";
-import { evaluateInterval, type Interval, type Range } from "./interval.ts";
-import { kinks } from "./kinks.ts";
+import {
+  evaluateInterval,
+  type ColumnRange,
+  type Interval,
+  type Range,
+} from "./interval.ts";
+import { kinks, type KinkOptions } from "./kinks.ts";
 import { width, type Id, type Program, type Value } from "./types.ts";
 
 /** A map's derivative programs, each with scalar outputs in a fixed order. */
@@ -83,7 +88,11 @@ function scalarOutputs(
 }
 
 /** A map's passes: J, H and parameter derivatives, and its kinks. */
-export function mapIr(value: Program, input = "p"): MapIr {
+export function mapIr(
+  value: Program,
+  input = "p",
+  options: KinkOptions = {},
+): MapIr {
   const decl = value.inputs.find((i) => i.name === input);
   if (!decl || decl.type !== "float3") {
     throw new Error(`a map needs a float3 input '${input}'`);
@@ -104,7 +113,7 @@ export function mapIr(value: Program, input = "p"): MapIr {
   );
   let hessian: Program | undefined;
   const parameters = new Map<string, Program>();
-  const k = kinks(value);
+  const k = kinks(value, options);
   return {
     value,
     input,
@@ -165,8 +174,9 @@ export interface TaylorBox {
   readonly halfExtent?: ArrayLike<number>;
 }
 
-/** A parameter's range: a value, `[lo, hi]` or an interval. */
-export type ParamRange = number | readonly [number, number] | Interval;
+/** A parameter's range: a value, `[lo, hi]` or an interval; a table column's, its rows. */
+export type ParamRange =
+  number | readonly [number, number] | Interval | ColumnRange;
 
 /** One link of the chain, in the order a point goes through them. */
 export type TaylorLink =
@@ -186,6 +196,8 @@ export type TaylorLink =
       readonly params: Readonly<Record<string, number>>;
       /** Ranges some parameters may take, so the bound holds over them. */
       readonly ranges?: Readonly<Record<string, ParamRange>>;
+      /** The rows of each table column the map reads, by `<table>.<column>` (CS-56). */
+      readonly columns?: Readonly<Record<string, ArrayLike<number>>>;
     }
   | { readonly kind: "refuse"; readonly reason: string };
 
@@ -229,7 +241,7 @@ const toRange = (r: ParamRange): Range =>
     ? r
     : Array.isArray(r)
       ? { lo: r[0]!, hi: r[1]! }
-      : (r as Interval);
+      : (r as Interval | ColumnRange);
 
 /**
  * The reach (largest |value|) and deviation (largest |value − center|) of
@@ -349,6 +361,11 @@ export function taylorChain(
     }
     const held = link.params;
     const ranges: Record<string, ParamRange> = { ...held };
+    const columns: Record<string, readonly number[]> = {};
+    for (const [column, rows] of Object.entries(link.columns ?? {})) {
+      ranges[column] = { rows };
+      columns[column] = rows as readonly number[];
+    }
     const widths: Array<[string, number]> = [];
     for (const [p, range] of Object.entries(link.ranges ?? {})) {
       if (!(p in held)) {
@@ -382,6 +399,7 @@ export function taylorChain(
     // J(c), row-major as the program has it, and column-major.
     const centerJ = evaluateScalars(map.jacobian, {
       ...held,
+      ...columns,
       [map.input]: [input[0]!, input[1]!, input[2]!],
     });
     const j = Float64Array.from(

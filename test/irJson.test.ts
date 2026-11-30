@@ -57,7 +57,13 @@ const refusalOf = (doc: unknown, options?: Parameters<typeof readProgram>[1]) =>
 // reads as 1.0 yet, so those tests read as it through an option.
 const AS_1_0 = { readsVersion: "cesium-ir/1.0" };
 
-const programs = corpus();
+// The route compiler's table ops (CS-56) are internal to its builder: no
+// format carries them, and the writer refuses them as it refuses any op
+// outside its vocabulary. A program that reads a table (flatten's polygon)
+// isn't in this list.
+const programs = corpus().filter(
+  (c) => !c.program.inputs.some((i) => i.type === "column"),
+);
 
 describe("every program in the test suite round-trips through JSON", () => {
   it("covers the suite's programs", () => {

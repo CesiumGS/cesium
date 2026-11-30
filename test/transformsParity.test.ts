@@ -562,7 +562,7 @@ describe("a descriptor's TS function and the IR of its source", () => {
         const out = new Float64Array(3);
         for (const p of points) {
           c.descriptor.forward(p, v, out);
-          const ir = evaluate(program, p, v);
+          const ir = evaluate(program, p, v, c.descriptor.tables);
           for (let i = 0; i < 3; i++) {
             expect(
               near(out[i]!, ir[i]!, 1e-9),
@@ -579,7 +579,7 @@ describe("a descriptor's TS function and the IR of its source", () => {
         for (const p of points) {
           j.fill(Number.NaN);
           c.descriptor.forward(p, v, out, j);
-          const reference = irJacobian(program, p, v); // row-major
+          const reference = irJacobian(program, p, v, c.descriptor.tables); // row-major
           const got = c.numericJacobian ? centralDifferences(c, p) : [...j];
           for (let col = 0; col < 3; col++) {
             for (let row = 0; row < 3; row++) {

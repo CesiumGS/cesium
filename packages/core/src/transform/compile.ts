@@ -53,7 +53,7 @@
 // is the expensive part of a nested route.
 import { KINK_OPS as IR_KINK_OPS, STEP_OPS } from "../ir/kinks.ts";
 import { scalarize } from "../ir/scalarize.ts";
-import type { Program } from "../ir/types.ts";
+import type { Id, Program } from "../ir/types.ts";
 import { hessianProgram, jacobianProgram } from "./ad.ts";
 import {
   CENTER_PARTS_WGSL,
@@ -67,10 +67,10 @@ import {
   splitDouble,
   withDf64MathHelpers,
 } from "./df64Wgsl.ts";
-import { evaluate } from "./evaluate.ts";
+import { columnRows, evaluate, type TableValues } from "./evaluate.ts";
 import type { CurvilinearSpec } from "./graph.ts";
 import { parseTransform } from "./parse.ts";
-import { paramsOf, valueCount } from "./program.ts";
+import { columnsOf, opOf, paramsOf, valueCount } from "./program.ts";
 import {
   lowerComposites,
   RESIDUAL_GLSL,
@@ -81,6 +81,15 @@ import {
   type PassOutput,
 } from "./residual.ts";
 import type { AffineStep, Route, CurvilinearStep } from "./route.ts";
+import {
+  lowerTableWindow,
+  readsTables,
+  tableProblem,
+  type RowReach,
+} from "./tableWindow.ts";
+import { Builder } from "../ir/builder.ts";
+import { searchRows } from "../ir/tableOps.ts";
+import { evaluateInterval } from "./interval.ts";
 
 export interface CompileOptions {
   /**
@@ -114,7 +123,34 @@ export interface CompileOptions {
    * center compute pass is a module of its own and keeps its names.
    */
   prefix?: string;
+  /**
+   * How a step that reads a table reaches its rows (CS-56):
+   * - a number: the row window, the rows either side of a draw's center row
+   *   that each draw stores. The program is then the same for any table of
+   *   the same columns: only the data differs. The window has to cover the
+   *   largest draw (`tableWindow(rows, reach)` is the rule, for the draw's
+   *   reach along the search key): a vertex past it reads the outer row,
+   *   extended.
+   * - "all" (the default): every row, as an unrolled program has it, so a
+   *   draw of any size is covered; the row count is part of the shape.
+   * Routes that read no table ignore it.
+   */
+  window?: number | "all";
 }
+
+/**
+ * The most rows of a table a compiled route unrolls: every row read as a
+ * constant (a polygon's edges), or every row of a table with no window. The
+ * shader grows with the rows (5.6 MB of WGSL at 1,024 a polygon's edges),
+ * and past this the compiler's own recursion runs out of stack.
+ */
+export const MAX_UNROLLED_ROWS = 1024;
+
+/** WebGPU's default `maxUniformBufferBindingSize`, bytes: a uniform buffer past it can't be bound. */
+const MAX_UNIFORM_BYTES = 65536;
+
+/** Keys whose df64 center pass needs a uniform buffer past `MAX_UNIFORM_BYTES`: they compile without it, their center values from the CPU. */
+const bigCenterPass = new Set<string>();
 
 /** "auto" normals go linear for a route whose steps' Jacobian programs have more nodes than this together. */
 export const AUTO_LINEAR_NODES = 400;
@@ -237,6 +273,20 @@ export interface CompiledRoute {
   ): Float32Array;
   /** Draw centers as the compute pass reads them: 8 floats each, hi then lo. */
   packCenters(centers: readonly ArrayLike<number>[]): Float32Array;
+  /**
+   * Why a draw (its center and radius in local coordinates) reaches past a
+   * row window, or undefined: the rows its search key can reach, from
+   * intervals over the draw's box carried through the route, against the
+   * window either side of its center's row. Only a route compiled with a
+   * numeric `window` can fall short; a vertex past the window reads the
+   * outer row, extended, so a caller that draws through one checks each
+   * draw (the engine compiles with "all" and needn't).
+   */
+  rowWindowShort(
+    drawCenterLocal: ArrayLike<number>,
+    radius: number,
+    route?: Route,
+  ): string | undefined;
 }
 
 export interface Refusal {
@@ -247,7 +297,15 @@ export interface Refusal {
 
 export type CompileResult = CompiledRoute | Refusal;
 
-type Core = Omit<CompiledRoute, "centerConstants" | "glsl" | "positionGlsl"> & {
+type Core = Omit<
+  CompiledRoute,
+  "centerConstants" | "glsl" | "positionGlsl" | "rowWindowShort"
+> & {
+  rowWindowShort(
+    drawCenterLocal: ArrayLike<number>,
+    radius: number,
+    route: Route,
+  ): string | undefined;
   /** The GLSL ES module, with Jacobians (`glsl`) or positions only. */
   glslText(positionsOnly: boolean): string;
   centerConstants(
@@ -304,6 +362,12 @@ interface CurvilinearInfo {
   readonly spec: CurvilinearSpec;
   readonly value: Program;
   readonly jacobian: Program | undefined;
+  /** The step reads a table: its value and Jacobian have the row window written out. */
+  readonly tables: boolean;
+  /** How it reaches the rows, for the key: the window, or "all" and the row counts. */
+  readonly reach: string;
+  /** The row window, when the step reads a table through one. */
+  readonly window: number | undefined;
   /** How the step's Jacobian is made in the shader; set once the route's modes are chosen. */
   normal: "exact" | "linear" | "none";
 }
@@ -350,6 +414,128 @@ interface Plan {
 }
 
 const parsed = new Map<string, Program>();
+
+/**
+ * A table read of a constant row (`cesium/tableAt`, a polygon's vertices) as
+ * a parameter named `<table>.<column>#<row>`: from the residual pass on it
+ * is a per-view uniform like any parameter, the df64 pass reads it as one,
+ * and its value comes from the route's own tables (`rowParamValue`). The
+ * program, and so the shader, is then the same for every table of the row
+ * count.
+ */
+function rowParams(program: Program): Program {
+  if (!program.eqns.some((e) => e.op === "cesium/tableAt")) {
+    return program;
+  }
+  // A column that only constant rows read doesn't stay an input.
+  const searched = new Set<Id>();
+  for (const e of program.eqns) {
+    if (e.op !== "cesium/tableAt") {
+      for (const a of e.args) {
+        searched.add(a);
+      }
+    }
+  }
+  const b = new Builder();
+  const map: Id[] = [];
+  program.eqns.forEach((e, id) => {
+    if (e.op === "input" && e.type === "column" && !searched.has(id)) {
+      return;
+    }
+    if (e.op === "cesium/tableAt") {
+      const column = program.inputs[program.eqns[e.args[0]!]!.index!]!.name;
+      map[id] = b.input(`${column}#${e.index!}`, "float", "uniform");
+    } else if (e.op === "input") {
+      const input = program.inputs[e.index!]!;
+      map[id] = b.input(input.name, input.type, input.rate);
+    } else if (e.op === "const") {
+      map[id] = b.const(e.value!);
+    } else if (e.op === "literal") {
+      map[id] = b.literal(e.slot!, e.value!);
+    } else {
+      map[id] = opOf(
+        b,
+        e.op,
+        e.args.map((a) => map[a]!),
+        e.index,
+      );
+    }
+  });
+  return b.program(
+    Object.fromEntries(program.outputs.map((o) => [o.name, map[o.id]!])),
+  );
+}
+
+/** The tables of the route's own spec for a step (the compiled program is shared). */
+function tablesOfStep(
+  route: Route,
+  info: { readonly stepIndex: number },
+): TableValues | undefined {
+  return curvilinearSpecOf(
+    route,
+    route.steps[info.stepIndex] as CurvilinearStep,
+  ).tables;
+}
+
+const rowParamPrograms = new WeakMap<Program, Program>();
+function rowParamsOf(program: Program): Program {
+  let found = rowParamPrograms.get(program);
+  if (!found) {
+    found = rowParams(program);
+    rowParamPrograms.set(program, found);
+  }
+  return found;
+}
+
+/**
+ * Why a spec's tables are too big to unroll, or undefined: a table past
+ * `MAX_UNROLLED_ROWS` rows that the source reads by constant rows
+ * (`column[3]`), or that has no window (`all`), since both unroll every row.
+ */
+function unrolledRowsProblem(
+  spec: CurvilinearSpec,
+  all: boolean,
+): string | undefined {
+  const constantRows = /params\.\w+\.\w+\[\d+\]/.test(spec.source ?? "");
+  if (!all && !constantRows) {
+    return undefined;
+  }
+  for (const [table, columns] of Object.entries(spec.tables ?? {})) {
+    const rows = Math.max(0, ...Object.values(columns).map((c) => c.length));
+    if (rows > MAX_UNROLLED_ROWS) {
+      return `table '${table}' has ${rows.toLocaleString("en-US")} rows, and a compiled route unrolls its rows up to ${MAX_UNROLLED_ROWS.toLocaleString("en-US")} (a polygon of up to ${MAX_UNROLLED_ROWS.toLocaleString("en-US")} vertices)`;
+    }
+  }
+  return undefined;
+}
+
+/** A parameter that stands for a table's row (`rowParams`). */
+const isRowParam = (name: string): boolean => name.includes("#");
+
+/** A row parameter's value: its column's row, clamped, from `tables`. */
+function rowParamValue(name: string, tables: TableValues | undefined): number {
+  const hash = name.lastIndexOf("#");
+  const rows = columnRows(tables, name.slice(0, hash))!;
+  const row = Number(name.slice(hash + 1));
+  return rows[Math.min(Math.max(row, 0), rows.length - 1)]!;
+}
+
+const windowedPrograms = new WeakMap<Program, Map<string, Program>>();
+
+/** `program` with its rows written out (`tableWindow.ts`), cached by `tag` (the reach). */
+function windowedOf(program: Program, reach: RowReach, tag: string): Program {
+  let byReach = windowedPrograms.get(program);
+  if (!byReach) {
+    byReach = new Map();
+    windowedPrograms.set(program, byReach);
+  }
+  let result = byReach.get(tag);
+  if (!result) {
+    result = lowerTableWindow(program, reach);
+    byReach.set(tag, result);
+  }
+  return result;
+}
 
 /** A source's program, composites lowered and scalarized, made once. */
 function programOf(source: string): Program {
@@ -432,6 +618,17 @@ function curvilinearSpecOf(
   return edge.spec;
 }
 
+/** The tables a compiled step reads, from `route`'s own spec for it (CS-56); undefined when it reads none. */
+export function stepTables(
+  route: Route,
+  step: CompiledStep,
+): TableValues | undefined {
+  const at = route.steps[step.stepIndex];
+  return at?.kind === "curvilinear"
+    ? curvilinearSpecOf(route, at).tables
+    : undefined;
+}
+
 /**
  * Compiles `route`'s shape; a second route with the same key reuses the
  * program. Returns the reason when the route can't be compiled.
@@ -449,6 +646,7 @@ export function compileRoute(
   const normals = requested !== "none";
   const centerRows = options.centerRows ?? false;
   const prefix = options.prefix ?? "";
+  const window = options.window ?? "all";
   if (prefix !== "" && !/^[A-Za-z](?:[A-Za-z0-9]|_(?!_))*$/.test(prefix)) {
     throw new Error(
       `compileRoute: '${prefix}' can't be a prefix (a letter, then letters, digits and single underscores)`,
@@ -478,11 +676,46 @@ export function compileRoute(
     let value: Program;
     let jacobian: Program | undefined;
     try {
+      const unrolled = unrolledRowsProblem(spec, window === "all");
+      if (unrolled !== undefined) {
+        throw new Error(unrolled);
+      }
       value = programOf(spec.source);
       if (value.outputs.length !== 3) {
         throw new Error(`it returns ${value.outputs.length} values, not 3`);
       }
+      const read = columnsOf(value);
+      if (read.length > 0) {
+        const missing = read.find(
+          (name) => columnRows(spec.tables, name) === undefined,
+        );
+        if (missing !== undefined) {
+          throw new Error(
+            `it reads table column '${missing}', which its spec has no rows for`,
+          );
+        }
+        const problem = tableProblem(value, spec.tables);
+        if (problem !== undefined) {
+          throw new Error(problem);
+        }
+      }
+      // A read of a constant row is a parameter from here on (`rowParams`).
+      value = rowParamsOf(value);
       jacobian = normals ? jacobianOf(value) : undefined;
+      if (readsTables(value)) {
+        const columns = columnsOf(value);
+        const tables = spec.tables;
+        const reach: RowReach =
+          window === "all"
+            ? { all: (column) => columnRows(tables, column)!.length }
+            : window;
+        const tag =
+          window === "all"
+            ? `all:${columns.map((c) => columnRows(tables, c)!.length).join(",")}`
+            : String(window);
+        value = windowedOf(value, reach, tag);
+        jacobian = jacobian && windowedOf(jacobian, reach, tag);
+      }
     } catch (error) {
       return {
         ok: false,
@@ -491,7 +724,7 @@ export function compileRoute(
     }
     const declared = new Set(Object.keys(spec.params));
     const read = paramsOf(value);
-    const undeclared = read.find((p) => !declared.has(p));
+    const undeclared = read.find((p) => !declared.has(p) && !isRowParam(p));
     if (undeclared !== undefined) {
       return {
         ok: false,
@@ -501,7 +734,10 @@ export function compileRoute(
     const count = (seen.get(step.id) ?? 0) + 1;
     seen.set(step.id, count);
     const prefix = count === 1 ? step.id : `${step.id}#${count}`;
-    const locals = Object.keys(spec.params).filter((p) => read.includes(p));
+    const locals = [
+      ...Object.keys(spec.params).filter((p) => read.includes(p)),
+      ...read.filter(isRowParam),
+    ];
     infos.push({
       j: infos.length,
       stepIndex: i,
@@ -511,20 +747,36 @@ export function compileRoute(
       spec,
       value,
       jacobian,
+      tables: readsTables(value),
+      window: readsTables(value) && window !== "all" ? window : undefined,
+      reach: readsTables(value)
+        ? window === "all"
+          ? `all:${columnsOf(value)
+              .map((c) => columnRows(spec.tables, c)!.length)
+              .join(",")}`
+          : String(window)
+        : "",
       normal: "none",
     });
   }
   chooseNormals(infos, requested);
   // Linear normals are per-draw CPU data: no df64 compute pass makes them.
+  // Nor does it search tables yet: their center values come from the CPU.
   const linear = infos.some((info) => info.normal === "linear");
-  const centerCompute = (options.centerCompute ?? true) && !linear;
-
-  const key = [
-    route.shapeKey,
-    hash(infos.map((info) => `${info.id}:${info.spec.source}`).join("\n")),
-    `n${normals ? (linear ? infos.map((info) => info.normal[0]).join("") : 1) : 0}c${centerCompute ? 1 : 0}${centerRows ? "r" : ""}`,
-    ...(prefix === "" ? [] : [`p:${prefix}`]),
-  ].join("|");
+  const tables = infos.some((info) => info.tables);
+  const keyOf = (compute: boolean) =>
+    [
+      route.shapeKey,
+      hash(infos.map((info) => `${info.id}:${info.spec.source}`).join("\n")),
+      `n${normals ? (linear ? infos.map((info) => info.normal[0]).join("") : 1) : 0}c${compute ? 1 : 0}${centerRows ? "r" : ""}`,
+      ...(prefix === "" ? [] : [`p:${prefix}`]),
+      ...(tables ? [`w:${infos.map((info) => info.reach).join(";")}`] : []),
+    ].join("|");
+  const wantsCompute = (options.centerCompute ?? true) && !linear && !tables;
+  // The key with the pass, which says whether its uniforms were too big to bind.
+  const withPass = keyOf(true);
+  const centerCompute = wantsCompute && !bigCenterPass.has(withPass);
+  const key = keyOf(centerCompute);
   let core = cache.get(key);
   if (!core) {
     const last = infos[infos.length - 1];
@@ -559,6 +811,17 @@ export function compileRoute(
     );
     cache.set(key, core);
   }
+  // A polygon of hundreds of vertices has more row parameters than the
+  // center pass's uniform buffer can hold (hi and lo parts of each): its
+  // draws' center values come from the CPU, as for a route with a table.
+  if (
+    centerCompute &&
+    core.centerConstantsWgsl !== undefined &&
+    core.centerUniforms(route, 1).byteLength > MAX_UNIFORM_BYTES
+  ) {
+    bigCenterPass.add(withPass);
+    return compileRoute(route, options);
+  }
   return bind(core, route);
 }
 
@@ -573,6 +836,8 @@ function bind(core: Core, route: Route): CompiledRoute {
         other?: Route,
         out?: Float32Array,
       ) => core.centerConstants(c, values, other ?? route, out),
+      rowWindowShort: (c: ArrayLike<number>, radius: number, other?: Route) =>
+        core.rowWindowShort(c, radius, other ?? route),
     },
     // Not enumerable: spreading, `toEqual` or a structured clone of a
     // compiled route doesn't run the GLSL emitter.
@@ -699,6 +964,7 @@ function fillPass(
   local: ParamRecord,
   separable: readonly string[],
   record: Float32Array,
+  tables: TableValues | undefined,
 ): { value: Float64Array; derivative: Map<string, Float64Array> } {
   const program = pass.centerProgram();
   const n = pass.outputs.length;
@@ -706,13 +972,13 @@ function fillPass(
   for (const name of separable) {
     zeroed[name] = 0;
   }
-  const base = evaluate(program, x, zeroed);
+  const base = evaluate(program, x, zeroed, tables);
   pass.stored.forEach((s, k) => {
     record[s.offset] = base[n + k]!;
   });
   const derivative = new Map<string, Float64Array>();
   for (const name of separable) {
-    const at = evaluate(program, x, { ...zeroed, [name]: 1 });
+    const at = evaluate(program, x, { ...zeroed, [name]: 1 }, tables);
     pass.stored.forEach((s, k) => {
       const term = s.terms.indexOf(name);
       if (term >= 0) {
@@ -804,11 +1070,22 @@ function assemble(
       const node = (route.steps[info.stepIndex] as CurvilinearStep).node;
       const held = graph.values(node, route.view);
       for (const name of info.locals) {
-        values[keyOf(info, name)] = held[name] ?? info.spec.params[name]!;
+        values[keyOf(info, name)] = isRowParam(name)
+          ? rowParamValue(name, tablesOfStep(route, info))
+          : (held[name] ?? info.spec.params[name]!);
       }
     }
     return values;
   };
+  /** The tables the step at `info` reads, from the route's own spec (the program is shared). */
+  const tablesOf = (
+    route: Route,
+    info: CurvilinearInfo,
+  ): TableValues | undefined =>
+    info.tables
+      ? curvilinearSpecOf(route, route.steps[info.stepIndex] as CurvilinearStep)
+          .tables
+      : undefined;
   const localValues = (info: CurvilinearInfo, values: ParamRecord) => {
     const local: Record<string, number> = {};
     for (const name of info.locals) {
@@ -852,7 +1129,12 @@ function assemble(
       const local = localValues(link.info, values);
       for (const pass of [link.value, link.jac]) {
         if (pass && pass.derived.length > 0) {
-          const result = evaluate(pass.uniformProgram(), [0, 0, 0], local);
+          const result = evaluate(
+            pass.uniformProgram(),
+            [0, 0, 0],
+            local,
+            tablesOf(route, link.info),
+          );
           pass.derived.forEach((d, i) => {
             buffer[d.offset] = result[i]!;
           });
@@ -860,6 +1142,85 @@ function assemble(
       }
     }
     return buffer;
+  };
+
+  /** The box about `x` reaching `half` along each axis. */
+  const boxOf = (x: readonly number[], half: readonly number[]) => ({
+    min: x.map((v, a) => v - half[a]!),
+    max: x.map((v, a) => v + half[a]!),
+  });
+
+  const rowWindowShort: Core["rowWindowShort"] = (
+    drawCenterLocal,
+    radius,
+    route,
+  ) => {
+    if (!infos.some((info) => info.window !== undefined)) {
+      return undefined;
+    }
+    const steps = route.steps;
+    const values = paramValues(route);
+    // The draw's box, carried through the route: affine steps exactly (the
+    // box of the image of a box), curvilinear ones by intervals.
+    let x = [drawCenterLocal[0]!, drawCenterLocal[1]!, drawCenterLocal[2]!];
+    let half = [radius, radius, radius];
+    for (const link of plan.links) {
+      if (link.kind === "affine") {
+        const m = (steps[link.index] as AffineStep).matrix;
+        const nx = [0, 0, 0];
+        const nh = [0, 0, 0];
+        for (let r = 0; r < 3; r++) {
+          nx[r] =
+            m[r]! * x[0]! + m[4 + r]! * x[1]! + m[8 + r]! * x[2]! + m[12 + r]!;
+          nh[r] =
+            Math.abs(m[r]!) * half[0]! +
+            Math.abs(m[4 + r]!) * half[1]! +
+            Math.abs(m[8 + r]!) * half[2]!;
+        }
+        x = nx;
+        half = nh;
+        continue;
+      }
+      const info = link.info;
+      const local = localValues(info, values);
+      const tables = tablesOf(route, info);
+      const box = boxOf(x, half);
+      if (info.window !== undefined) {
+        for (const e of info.value.eqns) {
+          if (
+            e.op !== "cesium/search" ||
+            info.value.eqns[e.args[1]!]!.op === "const"
+          ) {
+            continue;
+          }
+          const keyOnly = Builder.from(info.value).program({
+            key: e.args[1]!,
+          });
+          const column =
+            info.value.inputs[info.value.eqns[e.args[0]!]!.index!]!.name;
+          const rows = columnRows(tables, column)!;
+          const center = searchRows(
+            rows,
+            evaluate(keyOnly, x, local, tables)[0]!,
+          );
+          const [range] = evaluateInterval(keyOnly, box, local, tables);
+          const reach = Math.max(
+            center - searchRows(rows, range!.lo),
+            searchRows(rows, range!.hi) - center,
+          );
+          if (!(reach <= info.window)) {
+            return `curvilinear step "${info.id}": the draw reaches ${reach} rows of '${column}' either side of its center's, past the row window of ${info.window}`;
+          }
+        }
+      }
+      const out = evaluateInterval(info.value, box, local, tables);
+      const at = evaluate(info.value, x, local, tables);
+      half = at.map((v, a) =>
+        Math.max(Math.abs(out[a]!.hi - v), Math.abs(v - out[a]!.lo)),
+      );
+      x = at;
+    }
+    return undefined;
   };
 
   const centerConstants: Core["centerConstants"] = (
@@ -899,14 +1260,15 @@ function assemble(
       }
       const local = localValues(link.info, values);
       const separable = link.info === last ? plan.separable : [];
-      const result = fillPass(link.value, x, local, separable, record);
+      const tables = tablesOf(route, link.info);
+      const result = fillPass(link.value, x, local, separable, record, tables);
       if (link.jac) {
-        fillPass(link.jac, x, local, separable, record);
+        fillPass(link.jac, x, local, separable, record, tables);
       }
       if (link.linear) {
         // J and its change along each axis at the step's input center, in float64.
-        const jv = evaluate(jacobianOf(link.info.value), x, local);
-        const hv = evaluate(hessianOf(link.info.value), x, local);
+        const jv = evaluate(jacobianOf(link.info.value), x, local, tables);
+        const hv = evaluate(hessianOf(link.info.value), x, local, tables);
         for (let k = 0; k < 9; k++) {
           record[link.linear.j0 + k] = jv[k]!;
         }
@@ -967,6 +1329,7 @@ function assemble(
     normalModes: infos.map((info) => info.normal),
     fillUniforms,
     centerConstants,
+    rowWindowShort,
     centerUniforms(route, count, given, into) {
       if (!compute) {
         throw new Error("compileRoute: built with centerCompute: false");

@@ -19,6 +19,12 @@ export function fromEngineIr(src: EngineProgram): Program {
         return;
       case "input": {
         const input = src.inputs[e.index!]!;
+        if (input.type === "column") {
+          // Tables (CS-56) came after the spike: its IR has no columns.
+          throw new Error(
+            `the spike's IR has no table column ('${input.name}')`,
+          );
+        }
         ids[i] = b.input(input.name, input.type, input.rate);
         return;
       }

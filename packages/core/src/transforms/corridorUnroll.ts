@@ -14,6 +14,13 @@
 // parameters named s0, x0, y0, c0, n0, k0, s1, ...: start station, start
 // point, cosine and sine of the start heading, curvature (0 on a line); se,
 // xe, ye, ce, ne is the end. The element kinds are the shape.
+//
+// The table form (CS-56, `corridorUnrollTableDescriptor`): the elements are
+// a table, `plan`, one row per element (start station s, start point x
+// and y, cosine c and sine n of the start heading, curvature k, and ik and
+// l, which make one formula serve a line and an arc), and every alignment
+// has the same source, `CORRIDOR_SOURCE`: the element count and kinds are
+// data, not shape.
 import type { CurvilinearEdge } from "../transform/graph.ts";
 import {
   edgeOf,
@@ -370,6 +377,243 @@ function descriptorOf(
   };
 }
 
+/**
+ * The alignment as one program over a plan table (CS-56): the row is the
+ * last element starting at or before the station, and each row is a line
+ * or an arc by its data alone. A line has l = 1 and ik = 0, an arc l = 0
+ * and ik = 1/k, so one formula serves both with no division by a zero
+ * curvature. Every alignment shares this source, so it compiles to one
+ * program whatever its elements: only the table differs.
+ */
+export const CORRIDOR_SOURCE = `(p, params) => {
+  const st = p[0];
+  const i = search(params.plan.s, st);
+  const u = st - params.plan.s[i];
+  const c = params.plan.c[i];
+  const n = params.plan.n[i];
+  const k = params.plan.k[i];
+  const ik = params.plan.ik[i];
+  const l = params.plan.l[i];
+  const ca = Math.cos(k * u);
+  const sa = Math.sin(k * u);
+  const tx = c * ca - n * sa;
+  const ty = n * ca + c * sa;
+  const qx = params.plan.x[i] + l * u * c + ik * (n * (ca - 1) + c * sa);
+  const qy = params.plan.y[i] + l * u * n - ik * (c * (ca - 1) - n * sa);
+  return [qx - p[1] * ty, qy + p[1] * tx, p[2]];
+}`;
+
+/**
+ * The last row of sorted `rows` at most `key` (row 0 below the first): the
+ * float64 meaning of Cesium IR's `cesium/search`, here so a default view
+ * loads no Cesium IR (`lazyIr.ts`).
+ */
+function rowAt(rows: Float64Array, key: number): number {
+  let lo = 0;
+  let hi = rows.length - 1;
+  if (!(key >= rows[0]!)) {
+    return 0;
+  }
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (rows[mid]! <= key) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return lo;
+}
+
+/**
+ * The corridor's continuity check (`CurvilinearSpec.continuousRows`): the
+ * strip may jump at most 1 µm where two elements join, at offsets out to
+ * ±1.5 km.
+ */
+const CORRIDOR_CONTINUITY = {
+  tolerance: 1e-6,
+  probes: [
+    [0, -1500, 0],
+    [0, 0, 0],
+    [0, 1500, 0],
+  ],
+} as const;
+
+/** One row of the plan table: an element's start, heading and curvature. */
+interface Row {
+  readonly s: number;
+  readonly x: number;
+  readonly y: number;
+  readonly heading: number;
+  readonly k: number;
+}
+
+/**
+ * The plan table's rows: each element; a line before the first when it is
+ * an arc (1 m long, so the tangent continues back from its start); and a
+ * line from the end, so past either end the alignment follows its end
+ * tangent. A search below the first row gives row 0, a line, extended.
+ */
+function rowsOf(elements: readonly Placed[], end: End): Row[] {
+  const rows: Row[] = [];
+  const first = elements[0]!;
+  if (first.curvature !== 0) {
+    rows.push({
+      s: first.station - 1,
+      x: first.x - Math.cos(first.heading),
+      y: first.y - Math.sin(first.heading),
+      heading: first.heading,
+      k: 0,
+    });
+  }
+  for (const e of elements) {
+    rows.push({
+      s: e.station,
+      x: e.x,
+      y: e.y,
+      heading: e.heading,
+      k: e.curvature,
+    });
+  }
+  rows.push({ s: end.station, x: end.x, y: end.y, heading: end.heading, k: 0 });
+  return rows;
+}
+
+/** The plan table's columns, as the source reads them. */
+function planTable(rows: readonly Row[]): Record<string, Float64Array> {
+  const column = (f: (r: Row) => number) => Float64Array.from(rows, f);
+  return {
+    s: column((r) => r.s),
+    x: column((r) => r.x),
+    y: column((r) => r.y),
+    c: column((r) => Math.cos(r.heading)),
+    n: column((r) => Math.sin(r.heading)),
+    k: column((r) => r.k),
+    ik: column((r) => (r.k === 0 ? 0 : 1 / r.k)),
+    l: column((r) => (r.k === 0 ? 1 : 0)),
+  };
+}
+
+function tableDescriptorOf(
+  elements: readonly Placed[],
+  end: End,
+): TransformDescriptor {
+  const N = elements.length;
+  const plan = planTable(rowsOf(elements, end));
+  const s0 = elements[0]!.station;
+  const c0 = Math.cos(elements[0]!.heading);
+  const n0 = Math.sin(elements[0]!.heading);
+  const ce = Math.cos(end.heading);
+  const ne = Math.sin(end.heading);
+
+  /** The alignment's point, tangent and curvature at a station: the plan table's row, as the source reads it. */
+  const at = (st: number): [number, number, number, number, number] => {
+    const i = rowAt(plan.s!, st);
+    const k = plan.k![i]!;
+    const [px, py, tx, ty] = along(
+      plan.x![i]!,
+      plan.y![i]!,
+      plan.c![i]!,
+      plan.n![i]!,
+      k,
+      st - plan.s![i]!,
+    );
+    return [px, py, tx, ty, k];
+  };
+
+  return {
+    id: "corridorUnroll:table",
+    params: {},
+    tables: { plan },
+    forward(p, _values, out, jacobian) {
+      const st = p[0]!;
+      const offset = p[1]!;
+      const z = p[2]!;
+      const [px, py, tx, ty, k] = at(st);
+      out[0] = px - offset * ty;
+      out[1] = py + offset * tx;
+      out[2] = z;
+      if (jacobian) {
+        const scale = 1 - offset * k;
+        jacobian.fill(0);
+        jacobian[0] = tx * scale;
+        jacobian[1] = ty * scale;
+        jacobian[3] = -ty;
+        jacobian[4] = tx;
+        jacobian[8] = 1;
+      }
+    },
+    inverse(q, _values, out) {
+      const x = q[0]!;
+      const y = q[1]!;
+      const z = q[2]!;
+      let best = Infinity;
+      let bestStation = s0;
+      let bestOffset = 0;
+      const consider = (station: number): void => {
+        const [px, py, tx, ty] = at(station);
+        const dx = x - px;
+        const dy = y - py;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < best) {
+          best = d2;
+          bestStation = station;
+          bestOffset = -dx * ty + dy * tx;
+        }
+      };
+      // The ends, and the tangent extensions past them.
+      const first = elements[0]!;
+      consider(s0);
+      consider(end.station);
+      consider(s0 + Math.min(0, (x - first.x) * c0 + (y - first.y) * n0));
+      consider(end.station + Math.max(0, (x - end.x) * ce + (y - end.y) * ne));
+      for (let i = 0; i < N; i++) {
+        const e = elements[i]!;
+        const s = e.station;
+        const c = Math.cos(e.heading);
+        const n = Math.sin(e.heading);
+        const k = e.curvature;
+        const length = (i + 1 < N ? elements[i + 1]!.station : end.station) - s;
+        consider(s);
+        if (k === 0) {
+          consider(
+            s + Math.min(length, Math.max(0, (x - e.x) * c + (y - e.y) * n)),
+          );
+        } else {
+          // Center of the circle; the angle swept from the start, in the turn's direction.
+          const cx = e.x - n / k;
+          const cy = e.y + c / k;
+          const delta = Math.atan2(
+            (e.x - cx) * (y - cy) - (e.y - cy) * (x - cx),
+            (e.x - cx) * (x - cx) + (e.y - cy) * (y - cy),
+          );
+          const turn =
+            k > 0
+              ? delta < 0
+                ? delta + 2 * Math.PI
+                : delta
+              : delta > 0
+                ? delta - 2 * Math.PI
+                : delta;
+          const u = turn / k;
+          if (u <= length) {
+            consider(s + u);
+          }
+        }
+      }
+      out[0] = bestStation;
+      out[1] = bestOffset;
+      out[2] = z;
+    },
+    separable: [],
+    source: CORRIDOR_SOURCE,
+    // Lines and arcs join with one point and one tangent, so the strip is
+    // continuous at every offset; a polyline's corners aren't. The check
+    // decides whether the bounds may take the search as a kink.
+    continuousRows: CORRIDOR_CONTINUITY,
+  };
+}
+
 export type CorridorOptions =
   | {
       start?: readonly [number, number];
@@ -396,6 +640,31 @@ export function corridorUnrollDescriptor(
     throw new RangeError("corridorUnroll: an alignment needs an element");
   }
   return descriptorOf(placed, end);
+}
+
+/**
+ * The same alignment as one program over a plan table (CS-56): every
+ * alignment shares `CORRIDOR_SOURCE`, so the route compiler, given a row
+ * window (`CompileOptions.window`), makes one program for all of them, with
+ * only the table differing. Internal for now: it becomes `corridorUnroll`'s
+ * form once the engine chooses the window from its draws.
+ */
+export function corridorUnrollTableDescriptor(
+  options: CorridorOptions,
+): TransformDescriptor {
+  const { placed, end } =
+    "polyline" in options
+      ? polylineElements(options.polyline, options.station ?? 0)
+      : placeElements(
+          options.start ?? [0, 0],
+          options.heading ?? 0,
+          options.station ?? 0,
+          options.elements,
+        );
+  if (placed.length === 0) {
+    throw new RangeError("corridorUnroll: an alignment needs an element");
+  }
+  return tableDescriptorOf(placed, end);
 }
 
 /**

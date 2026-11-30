@@ -14,7 +14,7 @@ import {
 } from "../ir/ad.ts";
 import { Builder } from "../ir/builder.ts";
 import type { Id, Program } from "../ir/types.ts";
-import { evaluate, type ParamValues } from "./evaluate.ts";
+import { evaluate, type ParamValues, type TableValues } from "./evaluate.ts";
 import { POSITION } from "./program.ts";
 
 const outputNames = (p: Program) => p.outputs.map((o) => o.name);
@@ -116,11 +116,13 @@ export function jacobian(
   program: Program,
   p: ArrayLike<number>,
   params: ParamValues = {},
+  tables?: TableValues,
 ): number[] {
   return evaluate(
     derived(program, "J", () => jacobianProgram(program)),
     p,
     params,
+    tables,
   );
 }
 
@@ -129,11 +131,13 @@ export function hessian(
   program: Program,
   p: ArrayLike<number>,
   params: ParamValues = {},
+  tables?: TableValues,
 ): number[] {
   return evaluate(
     derived(program, "H", () => hessianProgram(program)),
     p,
     params,
+    tables,
   );
 }
 
@@ -143,6 +147,7 @@ export function parameterDerivatives(
   names: readonly string[],
   p: ArrayLike<number>,
   params: ParamValues = {},
+  tables?: TableValues,
 ): number[] {
   return evaluate(
     derived(program, `P:${names.join(",")}`, () =>
@@ -150,5 +155,6 @@ export function parameterDerivatives(
     ),
     p,
     params,
+    tables,
   );
 }

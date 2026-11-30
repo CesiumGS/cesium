@@ -33,7 +33,7 @@ import {
   fromFixParts,
   type CenterInputs,
 } from "./centerTerm.ts";
-import { compileRoute, type CompiledRoute } from "./compile.ts";
+import { compileRoute, stepTables, type CompiledRoute } from "./compile.ts";
 import { evaluate } from "./evaluate.ts";
 import type { Route } from "./route.ts";
 
@@ -201,9 +201,22 @@ export function offsetsOf(half: Vec3): Vec3[] {
   return out;
 }
 
-/** One route compiled with exact normals, its eye at its image of `center`, and its record and uniforms. */
-export function unitOf(route: Route, center: Vec3, prefix = ""): RouteUnit {
-  const compiled = compileRoute(route, { normals: "exact", prefix });
+/**
+ * One route compiled with exact normals, its eye at its image of `center`,
+ * and its record and uniforms. `window` is the row window of a route that
+ * reads a table (`CompileOptions.window`).
+ */
+export function unitOf(
+  route: Route,
+  center: Vec3,
+  prefix = "",
+  window?: number,
+): RouteUnit {
+  const compiled = compileRoute(route, {
+    normals: "exact",
+    prefix,
+    ...(window !== undefined && { window }),
+  });
   if (!compiled.ok) {
     throw new Error(compiled.reason);
   }
@@ -534,6 +547,7 @@ function expectations(c: RouteCase): Expected {
     }
     const step = u.compiled.steps[0]!;
     const values = u.compiled.paramValues(u.route);
+    const tables = stepTables(u.route, step);
     const local: Record<string, number> = {};
     for (const name of step.locals) {
       local[name] = values[step.keys.get(name)!]!;
@@ -547,7 +561,7 @@ function expectations(c: RouteCase): Expected {
       const q = u.route.forward(x);
       const eye = eyeAt(c, u, i);
       // The step's float64 autodiff J (row-major): the content's affine is the identity.
-      const j = evaluate(step.jacobian!, x, local);
+      const j = evaluate(step.jacobian!, x, local, tables);
       const at = stride * i + ROUTE_OUT_FLOATS * k;
       for (let a = 0; a < 3; a++) {
         const lane = lanes * i + 3 * k + a;

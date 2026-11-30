@@ -43,7 +43,12 @@ import {
   type Type,
   type Value,
 } from "./types.ts";
-import { f32Literal, uniformSlots, type UniformSlot } from "./wgsl.ts";
+import {
+  f32Literal,
+  refuseTables,
+  uniformSlots,
+  type UniformSlot,
+} from "./wgsl.ts";
 
 export interface GlslEmitOptions {
   /** The function's name, before `prefix`. Default `cir_main`. */
@@ -84,6 +89,8 @@ const GLSL_TYPE: Record<Type, string> = {
   float2: "vec2",
   float3: "vec3",
   float4: "vec4",
+  // A table's column has no GLSL form here yet (`refuseTables`).
+  column: "",
 };
 
 const LANES = "xyzw";
@@ -293,6 +300,7 @@ export function emitGlsl(
   p: Program,
   options: GlslEmitOptions = {},
 ): EmittedGlsl {
+  refuseTables(p, "GLSL ES");
   const prefix = options.prefix ?? "";
   if (prefix !== "" && !IDENT.test(prefix)) {
     throw new Error(`'${prefix}' can't start a GLSL name`);

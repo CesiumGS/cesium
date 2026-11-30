@@ -3,6 +3,7 @@
 // constant folding and the evaluator share. The float64 meaning is the
 // conformant one; the GPU's is an approximation of it.
 
+import { TABLE_OPS } from "./tableOps.ts";
 import { floatOf, isFloat, type Type, type Value } from "./types.ts";
 
 type Kind =
@@ -158,7 +159,17 @@ export function typeOf(
 ): Type {
   const def = OPS[op];
   if (!def) {
-    throw new Error(`unknown op '${op}'`);
+    // The route compiler's table ops (`tableOps.ts`), internal to the builder.
+    const table = TABLE_OPS[op];
+    if (!table) {
+      throw new Error(`unknown op '${op}'`);
+    }
+    if (args.length !== table.arity) {
+      throw new Error(
+        `${op} takes ${table.arity} operands, got ${args.length}`,
+      );
+    }
+    return table.typeOf(args, index);
   }
   if (args.length !== def.arity) {
     throw new Error(`${op} takes ${def.arity} operands, got ${args.length}`);
@@ -254,7 +265,11 @@ export function applyValue(
 ): Value {
   const def = OPS[op];
   if (!def) {
-    throw new Error(`unknown op '${op}'`);
+    const apply = TABLE_OPS[op]?.apply;
+    if (!apply) {
+      throw new Error(`unknown op '${op}'`);
+    }
+    return apply(args, index);
   }
   switch (def.kind) {
     case "unary":

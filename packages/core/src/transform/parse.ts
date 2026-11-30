@@ -19,6 +19,15 @@
 // log2 log10 log1p expm1 sin cos tan atan asin acos sinh cosh tanh asinh
 // acosh atanh floor ceil sign trunc min max pow atan2 hypot`. That is also what minifiers emit from such code.
 //
+// Tables (CS-56): `params.<table>.<column>` is a table's column (an input
+// of type `column`, named `<table>.<column>`), and `search(column, key)` is
+// `cesium/search` (the last row whose value is at most the key).
+// `column[row]`, `column[row + k]` and `column[row - k]` for a constant
+// integer k read a row (`cesium/tableGet`, clamped to the table), and
+// `column[n]` for a constant whole number n reads row n (`cesium/tableAt`).
+// A row is only ever an index: it isn't a number. `search` is the one free function,
+// for the built-ins' sources; a binding named `search` hides it.
+//
 // Refused, with the construct and its line:column (line 1 is the first line
 // of the function's source): free variables other than `Math`, calls to
 // anything but `Math.*`, object literals, `this`, `new`, nested functions,
@@ -939,7 +948,11 @@ type Val =
   | { t: "bool"; n: NodeId }
   | { t: "vec"; c: readonly (NodeId | null)[]; ro: boolean }
   | { t: "params" }
-  | { t: "undef" };
+  | { t: "undef" }
+  /** A table's column (`params.<table>.<column>`). */
+  | { t: "column"; n: NodeId }
+  /** A row of a table (`search(...)`), `offset` rows on. */
+  | { t: "row"; n: NodeId; offset: number };
 
 interface Binding {
   kind: "const" | "let" | "param" | "out";
@@ -1022,6 +1035,10 @@ function describe(val: Val): string {
       return "the params object";
     case "undef":
       return "undefined";
+    case "column":
+      return "a table column";
+    case "row":
+      return "a table row";
     default:
       return "a number";
   }
@@ -1033,6 +1050,9 @@ function sameVal(a: Val, b: Val): boolean {
   }
   if (a.t === "vec" && b.t === "vec") {
     return a.c.every((id, k) => id === b.c[k]);
+  }
+  if (a.t === "row" && b.t === "row") {
+    return a.n === b.n && a.offset === b.offset;
   }
   if ("n" in a && "n" in b) {
     return a.n === b.n;
@@ -1258,6 +1278,13 @@ class Interpreter {
     }
     if (a.t === "bool" && b.t === "bool") {
       return { t: "bool", n: this.op("math/select", c, a.n, b.n) };
+    }
+    if (a.t === "row" && b.t === "row" && a.offset === b.offset) {
+      return {
+        t: "row",
+        n: this.op("math/select", c, a.n, b.n),
+        offset: a.offset,
+      };
     }
     if (
       (a.t === "num" || a.t === "bool") &&
@@ -1528,6 +1555,17 @@ class Interpreter {
                 : this.op(compare, a, b),
           };
         }
+        if (l.t === "row" && (op === "+" || op === "-")) {
+          const k = r.t === "num" ? this.ir.constOf(r.n) : undefined;
+          if (typeof k !== "number" || !Number.isInteger(k)) {
+            fail(
+              `row ${op} ${describe(r)}`,
+              e,
+              "a row moves only by a constant integer: column[row + 1]",
+            );
+          }
+          return { t: "row", n: l.n, offset: l.offset + (op === "+" ? k : -k) };
+        }
         return this.arithmetic(op, l, r, e);
       }
       case "logical": {
@@ -1633,7 +1671,41 @@ class Interpreter {
       }
       return { t: "num", n: this.constant(value) };
     }
+    if (
+      e.obj.k === "member" &&
+      typeof e.prop === "string" &&
+      typeof e.obj.prop === "string" &&
+      this.eval(e.obj.obj).t === "params"
+    ) {
+      return {
+        t: "column",
+        n: this.ir.column(e.obj.prop, e.prop),
+      };
+    }
     const obj = this.eval(e.obj);
+    if (obj.t === "column") {
+      if (typeof e.prop === "string") {
+        fail(
+          `property '${e.prop}' of a table column`,
+          e,
+          "read a row: column[search(column, key)]",
+        );
+      }
+      const row = this.eval(e.prop);
+      // A constant whole number is a row of its own: `cesium/tableAt`.
+      const at = row.t === "num" ? this.ir.constOf(row.n) : undefined;
+      if (typeof at === "number" && Number.isInteger(at) && at >= 0) {
+        return { t: "num", n: this.ir.tableAt(obj.n, at) };
+      }
+      if (row.t !== "row") {
+        fail(
+          `a column indexed by ${describe(row)}`,
+          e.prop,
+          "index a column by a row: search(column, key), plus or minus a constant",
+        );
+      }
+      return { t: "num", n: this.ir.tableGet(obj.n, row.n, row.offset) };
+    }
     const key = this.key(e);
     if (obj.t === "params") {
       if (typeof key !== "string") {
@@ -1679,6 +1751,29 @@ class Interpreter {
       const name = String(this.key(callee));
       const args = e.args.map((arg) => this.num(this.eval(arg), arg));
       return { t: "num", n: this.mathCall(name, args, e) };
+    }
+    if (
+      callee.k === "id" &&
+      callee.name === "search" &&
+      !this.lookup("search")
+    ) {
+      if (e.args.length !== 2) {
+        fail(
+          `search with ${e.args.length} arguments`,
+          e,
+          "search(column, key)",
+        );
+      }
+      const column = this.eval(e.args[0]!);
+      if (column.t !== "column") {
+        fail(
+          `search over ${describe(column)}`,
+          e.args[0]!,
+          "search a table column: search(params.<table>.<column>, key)",
+        );
+      }
+      const key = this.num(this.eval(e.args[1]!), e.args[1]!);
+      return { t: "row", n: this.ir.search(column.n, key), offset: 0 };
     }
     if (callee.k === "id") {
       return fail(

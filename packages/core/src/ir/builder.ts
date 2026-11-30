@@ -4,6 +4,7 @@
 // never merge, and folding leaves them alone, so a value edit stays a
 // uniform write.
 
+import { TABLE_OPS } from "./tableOps.ts";
 import { COMMUTATIVE, OPS, applyValue, typeOf, typeOfValue } from "./ops.ts";
 import {
   IR_VERSION,
@@ -120,7 +121,12 @@ export class Builder {
         throw new RangeError(`${op}: operand ${a} isn't an equation`);
       }
     }
-    if (op === "const" || op === "literal" || op === "input" || !OPS[op]) {
+    if (
+      op === "const" ||
+      op === "literal" ||
+      op === "input" ||
+      (!OPS[op] && !TABLE_OPS[op])
+    ) {
       throw new Error(`'${op}' isn't an op to apply`);
     }
     const type = typeOf(
@@ -208,6 +214,30 @@ export class Builder {
         }
         return undefined;
     }
+  }
+
+  /** A table's column (CS-56): a uniform input of type `column`, named `<table>.<column>`. */
+  column(table: string, column: string): Id {
+    return this.input(`${table}.${column}`, "column", "uniform");
+  }
+
+  /** `cesium/search`: the last row whose `column` value is at most `key`. */
+  search(column: Id, key: Id): Id {
+    return this.op("cesium/search", [column, key]);
+  }
+
+  /** `cesium/tableGet`: `column` at `row + offset`, clamped to the table. */
+  tableGet(column: Id, row: Id, offset = 0): Id {
+    return this.op(
+      "cesium/tableGet",
+      [column, row],
+      offset === 0 ? undefined : offset,
+    );
+  }
+
+  /** `cesium/tableAt`: `column` at the constant `row`, clamped to the table. */
+  tableAt(column: Id, row: number): Id {
+    return this.op("cesium/tableAt", [column], row);
   }
 
   /** `x` as a float vector of width `n` (KHR has no splat: a combine). */

@@ -137,7 +137,11 @@ export function jvp(
       case "math/not":
       case "type/boolToFloat":
       case "type/intToFloat":
-        // Piecewise constant: the derivative is its piece's (zero).
+      case "cesium/search":
+      case "cesium/tableGet":
+      case "cesium/tableAt":
+        // Piecewise constant: the derivative is its piece's (zero). A table
+        // read is constant within its row, so its tangent is zero too.
         return null;
       case "math/select": {
         const tt = tangent(c);

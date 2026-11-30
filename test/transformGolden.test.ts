@@ -79,11 +79,13 @@ import { parseTransform } from "../packages/core/src/transform/parse.ts";
 /** The parsed program, as Cesium IR. */
 const programOf = (source: string): Program => parseTransform(source);
 
-/** The float parameters the program reads, in input order. */
+/** The float parameters the program reads, in input order (a table's columns aren't). */
 const paramsOf = (p: Program): string[] => [
   ...new Set(
     p.eqns.flatMap((e) =>
-      e.op === "input" && p.inputs[e.index!]!.name !== "p"
+      e.op === "input" &&
+      e.type !== "column" &&
+      p.inputs[e.index!]!.name !== "p"
         ? [p.inputs[e.index!]!.name]
         : [],
     ),
@@ -783,6 +785,8 @@ describe("golden fixtures: the built-ins", () => {
   for (const c of CASES) {
     it(`${c.name}: program, values, derivatives, intervals and its compiled route`, async () => {
       const values = { ...defaultParams(c.descriptor), ...c.params };
+      // A table-driven built-in's data (CS-56: the corridor's plan table).
+      const tables = c.descriptor.tables;
       const today = parseTransform(c.descriptor.source);
       const program = programOf(c.descriptor.source);
       const names = paramsOf(program);
@@ -805,11 +809,13 @@ describe("golden fixtures: the built-ins", () => {
           };
           return {
             p: nums(p),
-            value: nums(evaluate(today, p, values)),
-            jacobian: nums(jacobian(today, p, values)),
-            hessian: nums(hessian(today, p, values)),
-            parameters: nums(parameterDerivatives(today, names, p, values)),
-            interval: evaluateInterval(today, box, values).map((b) => [
+            value: nums(evaluate(today, p, values, tables)),
+            jacobian: nums(jacobian(today, p, values, tables)),
+            hessian: nums(hessian(today, p, values, tables)),
+            parameters: nums(
+              parameterDerivatives(today, names, p, values, tables),
+            ),
+            interval: evaluateInterval(today, box, values, tables).map((b) => [
               num(b.lo),
               num(b.hi),
             ]),

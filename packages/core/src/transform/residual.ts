@@ -29,6 +29,10 @@
 // library in each (`RESIDUAL_WGSL`, `RESIDUAL_GLSL`). Only `select` and the
 // declarations differ.
 //
+// Tables (CS-56) arrive with their row window written out
+// (`tableWindow.ts`): a search and the table reads after it are frozen at
+// the draw's center, per-draw constants with no change at the vertex.
+//
 // The program is Cesium IR, scalarized: `d<n>` takes its number from
 // `numbering`, a lane of the position is `math/extract3` of `p`, and a bool
 // is the float 0 or 1 (`type/boolToFloat` is its operand).
@@ -36,6 +40,7 @@ import { Builder } from "../ir/builder.ts";
 import type { Id, Program } from "../ir/types.ts";
 import { f32Literal } from "./df64Wgsl.ts";
 import { leafOf, numbering, opOf, through } from "./program.ts";
+import { frozen } from "./tableWindow.ts";
 
 type NodeId = Id;
 
@@ -627,6 +632,7 @@ export class ResidualPass {
   readonly outputs: NodeId[];
   private readonly number: (id: NodeId) => number;
   private readonly varyingMemo = new Map<NodeId, boolean>();
+  private readonly changesMemo = new Map<NodeId, boolean>();
   private centerMemo: Program | undefined;
   private uniformMemo: Program | undefined;
   private glslMemo: string[] | undefined;
@@ -668,7 +674,7 @@ export class ResidualPass {
       this.lines.push(`  let ${this.d(id)}: f32 = ${this.rule(id, "wgsl")};`);
     }
     return this.outputs.map((id) => ({
-      delta: this.varying(id) ? this.d(id) : "0.0",
+      delta: this.changes(id) ? this.d(id) : "0.0",
       center: this.cv(id),
     }));
   }
@@ -702,7 +708,7 @@ export class ResidualPass {
       if (
         e.op !== "input" &&
         through(this.program, id) === id &&
-        this.varying(id)
+        this.changes(id)
       ) {
         out.push(id);
       }
@@ -724,6 +730,29 @@ export class ResidualPass {
       named(this.derived.map((d) => d.node)),
     );
     return this.uniformMemo;
+  }
+
+  /**
+   * Equation `id` changes at the vertex: it varies, the row window doesn't
+   * freeze it, and something it reads changes (a product of two frozen
+   * table values varies from draw to draw but not within one).
+   */
+  private changes(id: NodeId): boolean {
+    const known = this.changesMemo.get(id);
+    if (known !== undefined) {
+      return known;
+    }
+    const at = through(this.view, id);
+    const e = this.ir.eqns[at]!;
+    const leaf = leafOf(this.view, at);
+    const result =
+      this.varying(at) &&
+      !frozen(this.view, at) &&
+      (leaf?.kind === "pos" ||
+        (e.op === "input" && e.type === "float3") ||
+        (leaf === undefined && e.args.some((arg) => this.changes(arg))));
+    this.changesMemo.set(id, result);
+    return result;
   }
 
   varying(id: NodeId): boolean {
@@ -835,7 +864,9 @@ export class ResidualPass {
   /** The vertex's value of a condition: the flag itself, or the center value plus its change. */
   private flag(given: NodeId): string {
     const id = through(this.view, given);
-    if (!this.varying(id)) {
+    // A condition with no change at the vertex (one that reads only frozen
+    // table values, say) is its center value: per view, or per draw.
+    if (!this.changes(id)) {
       return this.cv(id);
     }
     return FLAGS.has(this.ir.eqns[id]!.op)
@@ -847,7 +878,7 @@ export class ResidualPass {
     const e = this.ir.eqns[id]!;
     const [a, b, c] = e.args;
     const isVarying = (n: NodeId | undefined) =>
-      n !== undefined && this.varying(n);
+      n !== undefined && this.changes(n);
     const dOf = (n: NodeId | undefined): string | null =>
       isVarying(n) ? this.d(n!) : null;
     const zero = (x: string | null) => x ?? "0.0";

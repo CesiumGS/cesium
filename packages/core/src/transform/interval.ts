@@ -12,6 +12,7 @@ import {
   type Range,
 } from "../ir/interval.ts";
 import type { Program } from "../ir/types.ts";
+import { columnRows, type TableValues } from "./evaluate.ts";
 import { POSITION } from "./program.ts";
 
 export type { Interval } from "../ir/interval.ts";
@@ -24,11 +25,12 @@ export interface Box {
 /** A parameter's range: a value, `[lo, hi]` or an interval. */
 export type ParamRange = number | readonly [number, number] | Interval;
 
-/** Bounds of each output of `program` over `box` and the parameter ranges. */
+/** Bounds of each output of `program` over `box` and the parameter ranges; `tables` holds the columns it reads. */
 export function evaluateInterval(
   program: Program,
   box: Box,
   params: Readonly<Record<string, ParamRange>> = {},
+  tables?: TableValues,
 ): Interval[] {
   const ranges: Record<string, Range> = {
     [POSITION]: [0, 1, 2].map((i) => ({ lo: box.min[i]!, hi: box.max[i]! })),
@@ -39,6 +41,14 @@ export function evaluateInterval(
     }
     const name = program.inputs[e.index!]!.name;
     if (name === POSITION) {
+      continue;
+    }
+    if (e.type === "column") {
+      const rows = columnRows(tables, name);
+      if (rows === undefined) {
+        throw new Error(`table column '${name}' has no rows`);
+      }
+      ranges[name] = { rows };
       continue;
     }
     const r = params[name];

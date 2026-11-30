@@ -88,10 +88,27 @@ const WGSL_TYPE: Record<Type, string> = {
   float2: "vec2f",
   float3: "vec3f",
   float4: "vec4f",
+  // A table's column has no WGSL form here yet (`refuseTables`).
+  column: "",
 };
 
 const LANES = "xyzw";
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Tables (CS-56) reach the GPU through the route compiler's row window
+ * (`transform/compile.ts`), which leaves no table read in a vertex shader.
+ * The emitters don't yet bind a column as storage, a uniform block or a
+ * texture, so a program that reads one is refused, naming the column.
+ */
+export function refuseTables(p: Program, language: string): void {
+  const column = p.inputs.find((i) => i.type === "column");
+  if (column !== undefined) {
+    throw new Error(
+      `the ${language} emitter doesn't bind table columns yet ('${column.name}')`,
+    );
+  }
+}
 
 /** The shortest decimal that reads back as the same float32. */
 export function f32Literal(x: number): string {
@@ -317,6 +334,7 @@ const ident = (name: string) => `in_${name.replace(/[^A-Za-z0-9_]/g, "_")}`;
 
 /** WGSL for `p`: a uniform block, an output struct and one function. */
 export function emitWgsl(p: Program, options: EmitOptions = {}): EmittedWgsl {
+  refuseTables(p, "WGSL");
   const prefix = options.prefix ?? "";
   if (prefix !== "" && !IDENT.test(prefix)) {
     throw new Error(`'${prefix}' can't start a WGSL name`);

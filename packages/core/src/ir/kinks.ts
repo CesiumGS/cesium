@@ -4,6 +4,16 @@
 // had it before CS-53, with KHR_interactivity's ops that IR lacked:
 // `saturate` is a kink, and `trunc`, `round` and `rem` are steps. `sign`
 // stays among the kinks, as it was.
+//
+// A table search (CS-56) is a step: a row's value can jump where the next
+// row starts, and nothing in the program says it doesn't (the 39-line
+// road's polyline jumps 1,410 m at a 1,500 m offset at a corner). A caller
+// that has checked the table continuous at its row joins passes
+// `continuousSearch`, and the search counts as a kink. The cost of a step:
+// no derivative bound holds, so a Taylor bound is refused and the route is
+// sampled; as a kink, the bound takes J's spread over the box (W·L/4)
+// instead of the Hessian's M₂·L²/8, which falls only as 1/n under n-fold
+// subdivision rather than 1/n².
 
 import type { Id, Program } from "./types.ts";
 
@@ -24,7 +34,13 @@ export const STEP_OPS: ReadonlySet<string> = new Set([
   "math/trunc",
   "math/round",
   "math/rem",
+  "cesium/search",
 ]);
+
+export interface KinkOptions {
+  /** The tables' rows are checked continuous at their joins: a search is a kink, not a step. */
+  readonly continuousSearch?: boolean;
+}
 
 export interface OutputKinks {
   /** Equations an output reads whose derivative may jump. */
@@ -34,7 +50,11 @@ export interface OutputKinks {
 }
 
 /** For each output (by name), the kinks and steps it reads, in program order. */
-export function kinks(p: Program): Record<string, OutputKinks> {
+export function kinks(
+  p: Program,
+  options: KinkOptions = {},
+): Record<string, OutputKinks> {
+  const search = options.continuousSearch ? "kink" : "step";
   const out: Record<string, OutputKinks> = {};
   for (const o of p.outputs) {
     const reached = new Uint8Array(p.eqns.length);
@@ -50,10 +70,11 @@ export function kinks(p: Program): Record<string, OutputKinks> {
     const s: Id[] = [];
     p.eqns.forEach((e, id) => {
       if (reached[id]) {
-        if (KINK_OPS.has(e.op)) {
+        if (e.op === "cesium/search") {
+          (search === "kink" ? k : s).push(id);
+        } else if (KINK_OPS.has(e.op)) {
           k.push(id);
-        }
-        if (STEP_OPS.has(e.op)) {
+        } else if (STEP_OPS.has(e.op)) {
           s.push(id);
         }
       }

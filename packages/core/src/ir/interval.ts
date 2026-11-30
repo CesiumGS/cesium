@@ -11,11 +11,17 @@
 //
 // Breakpoint splitting (`evaluateIntervalSplit`) cuts one input lane's
 // range wherever a branch condition changes, so no piece hulls two
-// branches. CS-56 adds a table search's breakpoints through `breakpoints`.
+// branches. A table search's breakpoints come through `breakpoints`
+// (`tableBreakpoints`: the column's values inside the range).
+//
+// Tables (CS-56): a column's range is its rows (`{ rows }`). A search maps a
+// key range to a row range (it's monotone), and a table read takes the hull
+// of the column over those rows.
 
 import { Builder } from "./builder.ts";
 import { jvp } from "./ad.ts";
 import { evaluate } from "./evaluate.ts";
+import { clampRow, searchRows } from "./tableOps.ts";
 import { width, type Id, type Program, type Value } from "./types.ts";
 
 export interface Interval {
@@ -23,8 +29,16 @@ export interface Interval {
   readonly hi: number;
 }
 
-/** An input's range: a point, one interval, or one interval per lane. */
-export type Range = number | Interval | readonly Interval[];
+/** A table column's range: its rows, which are the column's values exactly. */
+export interface ColumnRange {
+  readonly rows: ArrayLike<number>;
+}
+
+/** An input's range: a point, one interval, one interval per lane, or a column's rows. */
+export type Range = number | Interval | readonly Interval[] | ColumnRange;
+
+const isColumn = (r: Range): r is ColumnRange =>
+  typeof r === "object" && "rows" in r;
 
 const TWO_PI = 2 * Math.PI;
 const iv = (lo: number, hi: number): Interval => ({ lo, hi });
@@ -419,6 +433,9 @@ function valueLanes(v: Value): Interval[] {
 }
 
 function rangeLanes(r: Range, n: number, name: string): readonly Interval[] {
+  if (isColumn(r)) {
+    throw new Error(`input '${name}' isn't a column, but its range is rows`);
+  }
   const lanes =
     typeof r === "number"
       ? [point(r)]
@@ -439,9 +456,65 @@ function allBounds(
   ranges: Readonly<Record<string, Range>>,
 ): (readonly Interval[])[] {
   const v: (readonly Interval[])[] = new Array(p.eqns.length);
+  const columns = new Map<Id, ArrayLike<number>>();
   p.eqns.forEach((e, id) => {
     const args = e.args.map((x) => v[x]!);
     const [a, b, c] = args;
+    if (e.op === "input" && e.type === "column") {
+      const input = p.inputs[e.index!]!;
+      const r = ranges[input.name];
+      if (r === undefined || !isColumn(r) || r.rows.length === 0) {
+        throw new Error(`column '${input.name}' has no rows`);
+      }
+      columns.set(id, r.rows);
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 0; i < r.rows.length; i++) {
+        lo = Math.min(lo, r.rows[i]!);
+        hi = Math.max(hi, r.rows[i]!);
+      }
+      v[id] = [iv(lo, hi)];
+      return;
+    }
+    switch (e.op) {
+      case "cesium/search": {
+        // Monotone in the key: the rows of its ends.
+        const rows = columns.get(e.args[0]!)!;
+        const key = b![0]!;
+        v[id] = [
+          Number.isNaN(key.lo)
+            ? NOTHING
+            : iv(searchRows(rows, key.lo), searchRows(rows, key.hi)),
+        ];
+        return;
+      }
+      case "cesium/tableAt": {
+        const rows = columns.get(e.args[0]!)!;
+        const x = rows[clampRow(e.index!, 0, rows.length)]!;
+        v[id] = [iv(x, x)];
+        return;
+      }
+      case "cesium/tableGet": {
+        const rows = columns.get(e.args[0]!)!;
+        const row = b![0]!;
+        if (Number.isNaN(row.lo)) {
+          v[id] = [NOTHING];
+          return;
+        }
+        const first = clampRow(Math.ceil(row.lo), e.index ?? 0, rows.length);
+        const last = clampRow(Math.floor(row.hi), e.index ?? 0, rows.length);
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let r = first; r <= last; r++) {
+          lo = Math.min(lo, rows[r]!);
+          hi = Math.max(hi, rows[r]!);
+        }
+        v[id] = [iv(lo, hi)];
+        return;
+      }
+      default:
+        break;
+    }
     switch (e.op) {
       case "const":
       case "literal":
@@ -527,6 +600,50 @@ export type Breakpoints = (
   input: string,
   lane: number,
 ) => readonly number[];
+
+/**
+ * Breakpoints at a table's rows: for each search whose key is the split
+ * lane itself, the column's values inside the lane's range. Each piece then
+ * reads one row of that column.
+ */
+export const tableBreakpoints: Breakpoints = (p, ranges, input, laneIndex) => {
+  const lanesOf = (id: Id): Id | undefined => {
+    const e = p.eqns[id]!;
+    if (e.op === "input" && p.inputs[e.index!]!.name === input) {
+      return laneIndex === 0 && width(e.type) === 1 ? id : undefined;
+    }
+    if (e.op.startsWith("math/extract") && e.index === laneIndex) {
+      const source = p.eqns[e.args[0]!]!;
+      return source.op === "input" && p.inputs[source.index!]!.name === input
+        ? id
+        : undefined;
+    }
+    return undefined;
+  };
+  const range = rangeLanes(
+    ranges[input]!,
+    width(p.inputs.find((i) => i.name === input)?.type ?? ("float" as const)),
+    input,
+  )[laneIndex]!;
+  const cuts = new Set<number>();
+  for (const e of p.eqns) {
+    if (e.op !== "cesium/search" || lanesOf(e.args[1]!) === undefined) {
+      continue;
+    }
+    const column = p.eqns[e.args[0]!]!;
+    const rows = ranges[p.inputs[column.index!]!.name];
+    if (rows === undefined || !isColumn(rows)) {
+      continue;
+    }
+    for (let r = 0; r < rows.rows.length; r++) {
+      const x = rows.rows[r]!;
+      if (x > range.lo && x <= range.hi) {
+        cuts.add(x);
+      }
+    }
+  }
+  return [...cuts].sort((x, y) => x - y);
+};
 
 export interface SplitOptions {
   /** The input whose lane is split. */

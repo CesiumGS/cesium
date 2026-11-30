@@ -13,6 +13,8 @@ import {
   type CurvilinearForward,
   type CurvilinearInverse,
 } from "../transform/graph.ts";
+import type { TableValues } from "../transform/evaluate.ts";
+import type { RowContinuity } from "../transform/tableWindow.ts";
 
 /** One parameter: its starting value and the range it is valid in. */
 export interface ParamSpec {
@@ -56,6 +58,10 @@ export interface TransformDescriptor {
   readonly geographic?: { readonly in?: boolean; readonly out?: boolean };
   /** `forward` as restricted-JS text: it parses with `parseTransform` to the same function. */
   readonly source: string;
+  /** The constant tables `source` reads (`CurvilinearSpec.tables`). */
+  readonly tables?: TableValues;
+  /** The check that its rows join continuously (`CurvilinearSpec.continuousRows`). */
+  readonly continuousRows?: RowContinuity;
   /** The entry point in `shaders/transforms.slang` that evaluates it with `fwd_diff`, when there is one. */
   readonly slang?: string;
   /**
@@ -126,6 +132,10 @@ export function edgeOf(
     ...(descriptor.inverse !== undefined && { inverse: descriptor.inverse }),
     params: { ...defaultParams(descriptor), ...values },
     source: descriptor.source,
+    ...(descriptor.tables !== undefined && { tables: descriptor.tables }),
+    ...(descriptor.continuousRows !== undefined && {
+      continuousRows: descriptor.continuousRows,
+    }),
     separable: descriptor.separable,
     // What the descriptor declares, or a σ the constructor was given; absent is unstated.
     ...(sigma !== undefined && { accuracy: sigma }),

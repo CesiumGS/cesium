@@ -35,7 +35,7 @@ import {
   type TaylorLink,
 } from "../ir/taylor.ts";
 import type { Program } from "../ir/types.ts";
-import type { TransformNode } from "./graph.ts";
+import type { CurvilinearSpec, TransformNode } from "./graph.ts";
 import type { ParamRange } from "./interval.ts";
 import type { Route } from "./route.ts";
 import { stepIr } from "./stepIr.ts";
@@ -90,14 +90,16 @@ export interface TaylorRefusal {
   readonly reason: string;
 }
 
-/** Each step's map on Cesium IR (`mapIr`), made once per program. */
+/** Each step's map on Cesium IR (`mapIr`), made once per program and table check. */
 const maps = new WeakMap<Program, MapIr>();
+const continuousMaps = new WeakMap<Program, MapIr>();
 
-function mapOf(value: Program): MapIr {
-  let found = maps.get(value);
+function mapOf(value: Program, continuousSearch: boolean): MapIr {
+  const cache = continuousSearch ? continuousMaps : maps;
+  let found = cache.get(value);
   if (!found) {
-    found = mapIr(value);
-    maps.set(value, found);
+    found = mapIr(value, "p", { continuousSearch });
+    cache.set(value, found);
   }
   return found;
 }
@@ -148,16 +150,32 @@ export function taylorBounds(
     links.push({
       kind: "map",
       name,
-      map: mapOf(ir.value),
+      map: mapOf(ir.value, ir.continuousSearch),
       input: Float64Array.from(edge.input),
       params: { ...edge.params! },
       ...(given && { ranges: given }),
+      ...(edge.spec!.tables !== undefined && {
+        columns: columnsOfSpec(edge.spec!),
+      }),
     });
   });
   const chain = taylorChain(box, links, {
     ...(options.cells !== undefined && { cells: options.cells }),
   });
   return chain.ok ? { ...chain, center } : chain;
+}
+
+/** A spec's table columns by `<table>.<column>`, as the Taylor chain takes them. */
+function columnsOfSpec(
+  spec: CurvilinearSpec,
+): Record<string, ArrayLike<number>> {
+  const out: Record<string, ArrayLike<number>> = {};
+  for (const [table, columns] of Object.entries(spec.tables ?? {})) {
+    for (const [column, rows] of Object.entries(columns)) {
+      out[`${table}.${column}`] = rows;
+    }
+  }
+  return out;
 }
 
 /**

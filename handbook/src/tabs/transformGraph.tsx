@@ -474,8 +474,8 @@ const FOLLOW_UPS = [
   {
     task: "9: the IR and the built-ins",
     limit:
-      "The IR has no arrays and no data-dependent loops. The lattice, corridor and flatten sources are generated per shape, so a new polygon or lattice is a new pipeline; the ellipsoid foot is five unrolled Newton steps.",
-    fix: "Array parameters (uniforms or storage, so one pipeline serves every polygon of a kind), bounded loops with an early exit (Newton solves become IR, with AD through the implicit-function theorem), and the missing ops (`asinh`, `acosh`, `atanh`, `expm1`, `log1p`, `%` and `hypot` are in the IR now, each with its float32, df64 and residual forms; CS-371). Per family: flatten measured in a gnomonic frame, corridors from C¹ alignments (lines, arcs, clothoids), a `valid` range for each parameter (a bend's inverse needs |θ| < π), and the TM Jacobian from AD.",
+      "The IR has no arrays and no data-dependent loops. A flatten polygon is table data read by constant rows, so one pipeline serves every polygon whose edge count rounds up to the same power of two (at least 4), and a lattice's control points are parameters, so one serves every lattice of a degree. Only the corridor is still compiled per shape, until the engine chooses its table's row window from its draws (CS-1233). A polygon past 1,024 rows (1,025 vertices) isn't compiled, since the shader unrolls every row. The ellipsoid foot is five unrolled Newton steps.",
+    fix: "Bounded loops with an early exit (Newton solves become IR, with AD through the implicit-function theorem), and the missing ops (`asinh`, `acosh`, `atanh`, `expm1`, `log1p`, `%` and `hypot` are in the IR now, each with its float32, df64 and residual forms; CS-371). Per family: flatten measured in a gnomonic frame, corridors from C¹ alignments (lines, arcs, clothoids), a `valid` range for each parameter (a bend's inverse needs |θ| < π), and the TM Jacobian from AD.",
   },
   {
     task: "10: per-view routes without twins",
@@ -1282,7 +1282,7 @@ export function TransformGraph() {
         />
         <Written
           from="docs/superpowers/plans/2026-11-12-transform-graph.md, tasks 9 to 11, and the design note docs/design/transform-graph.md"
-          on="2026-11-24"
+          on="2026-11-29"
         />
       </Sec>
 
