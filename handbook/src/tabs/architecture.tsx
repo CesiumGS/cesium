@@ -652,14 +652,22 @@ export function Architecture() {
             credentials that go only to the source&apos;s own origin or the
             origins they list, and a renewable credential that refreshes after a
             401 and retries once. Each fetch has three timers, and a failure
-            carries its status as data. <strong>Origin health is built</strong>{" "}
-            (CS-146): each origin&apos;s timers come from what it has delivered,
-            a request is given up only when it stops making progress or after
-            180 s in all, a 429, a 503 or a timeout narrows its request window,
-            and a <C>Retry-After</C> pauses it. <strong>Still planned:</strong>{" "}
-            retries with backoff inside the per-origin retry budget (CS-147). A
-            404 or 204 on 3D Tiles content is empty content and the parent stays
-            drawn. Failed tiles get another chance after cool-downs.
+            carries its status as data.{" "}
+            <strong>One request path is designed</strong> (CS-1617,{" "}
+            <C>docs/design/request-path.md</C>), not built: every fetch goes
+            through one function, which shares one scope per content, keeps each
+            resource&apos;s own address and composes the keys it inherits when
+            it sends, retries a refused request once after a renewal or one
+            answer from the content&apos;s resolver, sends no Referer, and shows
+            every URL with its query values elided.{" "}
+            <strong>Origin health is built</strong> (CS-146): each origin&apos;s
+            timers come from what it has delivered, a request is given up only
+            when it stops making progress or after 180 s in all, a 429, a 503 or
+            a timeout narrows its request window, and a <C>Retry-After</C>{" "}
+            pauses it. <strong>Still planned:</strong> retries with backoff
+            inside the per-origin retry budget (CS-147). A 404 or 204 on 3D
+            Tiles content is empty content and the parent stays drawn. Failed
+            tiles get another chance after cool-downs.
           </li>
           <li>
             <strong>Shading input, MaterialX and a WebGL 2 renderer</strong> are
@@ -778,7 +786,7 @@ export function Architecture() {
           ]}
         />
         <Written
-          from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts and packages/core/src/profile; the support notices from packages/core/src/profile/rules.ts, packages/core/src/profile/limits.ts and packages/core/src/scene/engineLimits.ts"
+          from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts and packages/core/src/profile, the design note docs/design/request-path.md; the support notices from packages/core/src/profile/rules.ts, packages/core/src/profile/limits.ts and packages/core/src/scene/engineLimits.ts"
           on="2026-11-29"
         />
       </Section>

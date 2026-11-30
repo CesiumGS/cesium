@@ -2,9 +2,10 @@
 id: CS-1617
 title: "One request path: the design"
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
+claimed_by: orch-11-CS-1617
 ---
 
 > **Planned** from CS-1517's round 8, relayed by orch-11 on 2026-11-29, under the owner's "Owner first, less policy" (CS-1585's notes): one request path that every engine fetch goes through, built as its own item, designed by one designer against the code.
