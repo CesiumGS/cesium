@@ -2,10 +2,14 @@
 id: CS-1673
 title: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B)
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-8
 decider: owner
+answer: "A. A. Merge it: It joins the next train and merges if green; CS-29 is done."
+answered_at: 2026-11-30T20:40:15.118Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
