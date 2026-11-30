@@ -4,7 +4,7 @@ title: The route-center self-test checks each route kind on its first GPU use, n
 kind: work
 state: proposed
 created: 2026-11-23
-project: CS-10
+project: CS-17
 needs: [CS-955]
 touches: [packages/core/src/scene/world/**, packages/core/src/gpu/**, packages/core/src/profile/**, test/**]
 ---
@@ -16,3 +16,7 @@ touches: [packages/core/src/scene/world/**, packages/core/src/gpu/**, packages/c
 - The first GPU use of each route kind checks that kind's records against the CPU's float64 ones, and only a kind that passes takes the GPU path on that device.
 - A failing kind keeps the CPU path and the device report names it.
 - A test shows one kind passing and another failing on the same device, with the right path for each.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Re-homed from CS-10 to CS-17 on 2026-11-29 by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): it is route-compiler work, and the route compiler keeps its private TypeScript IR (CS-1535 C).

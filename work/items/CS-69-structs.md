@@ -2,7 +2,8 @@
 id: CS-69
 title: Structs
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): WGSL has structs."
 created: 2026-11-13
 project: CS-10
 needs: [CS-68, CS-1459]

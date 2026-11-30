@@ -2,7 +2,8 @@
 id: CS-68
 title: General bounded loops
 kind: work
-state: planned
+state: dropped
+reason: "Merged into CS-58 (docs/design/wgsl-input.md §12). Bounded loops are a validation rule now (section 4.2, check 4)."
 created: 2026-11-13
 project: CS-10
 needs: [CS-67, CS-1459]

@@ -25,7 +25,7 @@ CS-265 and CS-266 closed as superseded by the owner's piecewise answers (CS-1108
 
 ## Note (2026-11-24)
 
-CS-1345 joined: the design for data stages and sandboxed modules above Cesium IR, which settles the plan format's stage kinds and what the meter counts. The owner asked for it on 2026-11-24, and asked that no planned work sit outside the release chain.
+CS-1345 joined: the design for data stages and sandboxed modules above the shading core (then Cesium IR), which settles the plan format's stage kinds and what the meter counts. The owner asked for it on 2026-11-24, and asked that no planned work sit outside the release chain.
 
 ## Note (2026-11-25, CS-1407)
 
@@ -33,7 +33,7 @@ CS-1407 (IR composition across viewers and a tiling pipeline) joined at the owne
 
 ## Note (2026-11-25, the layout)
 
-CS-1434 (the owner's layout: cesium-ir, then cesium-runtime with each front end its own crate, then 2.0) and CS-1435 (the split itself) joined. CS-1401's Slang front end now needs CS-1435, so it is built as its own crate.
+CS-1434 (the owner's layout: the IR crate, then cesium-runtime with each front end its own crate, then 2.0) and CS-1435 (the split itself) joined. CS-1401's Slang front end now needs CS-1435, so it is built as its own crate.
 
 ## Note (2026-11-25, CS-1439)
 
@@ -46,3 +46,7 @@ The owner closed CS-55, CS-1407, CS-1413 and CS-1438 without merging, under CS-1
 ## Note (2026-11-29, the board's health)
 
 CS-1459 moves to CS-560 (alpha.1) and CS-1435 to CS-421 (alpha.2), where the work that needs each sits. Together they tied CS-421, CS-501 and CS-1342 into a loop on the board.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Kept by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12.5): CS-1462 settled the expressive language's form (Slang). CS-1345 and CS-1435 are rescoped, and the IR crate becomes `cesium-style-tree` (CS-1539 A).

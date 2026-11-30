@@ -12,13 +12,13 @@ needs: [CS-1432, CS-1324, CS-1459]
 
 ## Done when
 
-- `Engine.create` loads Cesium IR and the styling runtime's WebAssembly at the same time as GPU device creation and pipeline compilation, compiling the WebAssembly while it downloads. When it resolves, every IR user is synchronous.
-- `test/lazyIr.test.ts`'s rule (CS-794: a view with no style loads no IR) is replaced by a test that IR and the runtime load concurrently during `Engine.create`.
-- Dyno measures what IR and the runtime add to time-to-first-frame, against the commit before, cited by run ID (CS-859). The runtime's size and start time are recorded, closing `styling-runtime.md`'s open point 9.
+- `Engine.create` loads cesium-runtime's WebAssembly module, with its private tree and the MapLibre front end, at the same time as GPU device creation and pipeline compilation, compiling it while it downloads.
+- The shader module stays lazy (`docs/design/wgsl-input.md`, section 4.3): a view with no page WGSL on WebGPU never fetches it.
+- Dyno measures what the runtime adds to time-to-first-frame, against the commit before, and the shader module's first load, each cited by run ID (CS-859). The runtime's size and start time are recorded, closing `styling-runtime.md`'s open point 9.
 - 2.0 imports the runtime only by package name, never by a path into its sources, so its move to its own repository (CS-1324) is a dependency change. The import-boundary test enforces it.
-- `scripts/checkBundle.mjs`'s rule for a Viewer page (no `src/ir` in what the page loads, with IR core in a chunk of its own) changes to match: IR loads during `Engine.create`.
-- The `lazyIr.ts` seam (`irPasses()` and `loadIr()`, with "IR not loaded yet" paths in queries, the world's routes and the function maps) is kept only if it still earns its place, and the call is recorded either way.
-- Source comments citing CS-794 are updated, including `packages/core/src/index.ts:347`, an owner path. The `it.todo` CS-55 left in `test/lazyIr.test.ts` for the `Engine.create` assertion is filled in.
+- The route compiler's lazy seam (`lazyIr.ts`, with `test/lazyIr.test.ts`'s rule from CS-794 and `scripts/checkBundle.mjs`'s Viewer rule) is kept or dropped, and the call is recorded either way.
+- Source comments citing CS-794 are updated, including `packages/core/src/index.ts:347`, an owner path. The `it.todo` CS-55 left in `test/lazyIr.test.ts` is filled in or removed, with the reason.
+- It stays in alpha.1.
 
 ## Note (2026-11-27)
 
@@ -27,3 +27,7 @@ Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as
 ## Note (2026-11-29, the name)
 
 Retitled: under CS-1458 and CS-1539, "Cesium IR" is no longer a public name; what loads is cesium-runtime with its private tree. CS-1459 still gives the item its disposition.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): cesium-runtime's module loads during `Engine.create`; the shader module stays lazy and is measured on its first load; the route compiler's lazy seam is kept or dropped on the record.

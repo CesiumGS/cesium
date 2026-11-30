@@ -4,7 +4,7 @@ title: Can a correct df64 route-center pass meet the 1e-7 m bound on any GPU? Se
 kind: work
 state: proposed
 created: 2026-11-23
-project: CS-10
+project: CS-17
 needs: [CS-955]
 touches: [packages/core/src/transform/**, docs/design/transform-graph.md]
 ---
@@ -16,3 +16,7 @@ touches: [packages/core/src/transform/**, docs/design/transform-graph.md]
 - A written answer in `docs/design/transform-graph.md`: whether a df64 or integer route-center pass can keep 1e-7 m at the Earth's surface on WebGPU, with the arithmetic it needs and the evidence (a Lab run or a derivation).
 - If it can't, the options for CS-161 (a looser stated bound, the CPU path, another representation) go to the owner as a decision item.
 - No accuracy is claimed past what the evidence shows.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Re-homed from CS-10 to CS-17 on 2026-11-29 by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): it is route-compiler work, and the route compiler keeps its private TypeScript IR (CS-1535 C).

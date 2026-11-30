@@ -2,7 +2,8 @@
 id: CS-1401
 title: A Slang front end into Cesium IR
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): superseded by CS-1458 and CS-1460: Slang reaches the engine as WGSL. The CPU half of Slang styles is CS-1463."
 created: 2026-11-25
 project: CS-10
 needs: [CS-1400, CS-57, CS-58, CS-1435, CS-1459]

@@ -1,19 +1,21 @@
 ---
 id: CS-1416
-title: "Cesium IR 0.2: abstract rates and declared output rates"
+title: Abstract rates and declared output rates in a stage's declarations
 kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1208, CS-1459]
+needs: [CS-1459]
 ---
 
 > **Planned through CS-1407.** Source: CS-1407's design (`docs/design/ir-composition.md`, section 12), relayed by orch-11 on 2026-11-25. The design is committed by the owner ("yep, lets do that design").
 
 ## Done when
 
-- Cesium IR 0.2 has abstract rates (uniform, per feature, per element, per sample) and declared output rates, as `ir-composition.md` defines them; `ir/rates.ts`'s vertex and fragment become one viewer's mapping.
-- The conformance vectors (CS-1208) cover the new rates, and the reader refuses an undeclared output rate by name.
+- A stage's declarations carry abstract rates and declared output rates (`docs/design/wgsl-input.md`, section 3.1), and the engine maps them onto stages.
+- An undeclared output rate is refused by name.
+- Instances are a declared rate on the stage's instance declarations (CS-1418, merged here).
+- No format version.
 
 ## Note (2026-11-25): lessons from PTX
 
@@ -28,3 +30,7 @@ The owner asked what PTX, NVIDIA's virtual instruction set, teaches Cesium IR, a
 ## Note (2026-11-27)
 
 Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): rates are declarations on a stage, not a format version. It takes CS-1418 and no longer needs CS-1208's conformance vectors.

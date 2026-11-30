@@ -2,7 +2,8 @@
 id: CS-1231
 title: Tiles are culled by a style's show over their property ranges
 kind: work
-state: proposed
+state: dropped
+reason: "Merged into CS-268 (docs/design/wgsl-input.md §12). Interval culling of tiles by `show` runs on the tree, with CS-268's other features."
 created: 2026-11-24
 project: CS-10
 needs: [CS-1459]

@@ -2,7 +2,8 @@
 id: CS-1450
 title: "Front ends lift naga's IR into Cesium IR: WGSL through naga's reader, Slang through SPIR-V"
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): no lift into Cesium IR; naga's IR is read only by CS-1463's interpreter."
 created: 2026-11-25
 project: CS-10
 needs: [CS-57, CS-1435, CS-1459]

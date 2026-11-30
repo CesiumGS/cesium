@@ -12,10 +12,11 @@ needs: [CS-61]
 
 ## Done when
 
-`npx @cesium/next slang` and a Vite or Rollup plugin compile an app's Slang at the engine's pinned version into `CustomShader` options, reporting version mismatches in the author's terms.
+- `npx @cesium/next slang` and a Vite or Rollup plugin compile an app's Slang at the engine's pinned version into WGSL and `CustomShader` declarations, reporting version mismatches in the author's terms.
+- WESL modules link in the same plugin, into plain WGSL beside Slang's output.
 
 Detail: `docs/design/shaders.md`, "Later (with the 2.0 package's tooling)".
 
 ## Note (2026-11-25)
 
-Under the owner's CS-1400, the CLI and bundler plugin emit Cesium IR, not WGSL, through CS-1401's Slang front end.
+~~Under the owner's CS-1400, the CLI and bundler plugin emit Cesium IR, not WGSL, through CS-1401's Slang front end.~~ Struck on 2026-11-29: CS-1458 supersedes it. The output is WGSL and declarations, as first written, and WESL modules link in the same plugin (`docs/design/wgsl-input.md`, sections 3.3 and 7).

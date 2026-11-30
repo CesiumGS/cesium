@@ -2,7 +2,8 @@
 id: CS-1418
 title: Instances as a rate in Cesium IR
 kind: work
-state: planned
+state: dropped
+reason: "Merged into CS-1416 (docs/design/wgsl-input.md §12). Instances are a declared rate."
 created: 2026-11-25
 project: CS-10
 needs: [CS-1208, CS-1459]

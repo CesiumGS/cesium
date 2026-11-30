@@ -2,7 +2,8 @@
 id: CS-1245
 title: "Cesium IR format 0.2: the column type and the cesium/search and cesium/tableGet extensions"
 kind: decision
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): no public format 0.2; CS-56's ops are internal ops of the route compiler's builder. Out of CS-421's constraints."
 created: 2026-11-24
 project: CS-10
 needs: [CS-1459]

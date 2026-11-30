@@ -13,4 +13,5 @@ needs: [CS-581]
 ## Done when
 
 - `changedFiles` passes `--no-renames`, with a test that a file renamed out of `packages/core/src/ir` still selects irWgsl.
+- The trigger widens from `packages/core/src/ir` to the shader code paths (the route compiler's IR, the engine's shaders and the shader module's crate), with a test for each.
 - A test shows `dyno lab --changed <suite>` with no base refuses or uses the default base, and never reads the suite name as a ref.

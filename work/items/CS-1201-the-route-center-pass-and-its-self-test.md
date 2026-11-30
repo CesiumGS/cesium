@@ -4,7 +4,7 @@ title: The route-center pass and its self-test measured on a second GPU vendor
 kind: work
 state: proposed
 created: 2026-11-23
-project: CS-10
+project: CS-17
 needs: [CS-955]
 touches: [bench/results/**, docs/design/transform-graph.md]
 ---
@@ -15,3 +15,7 @@ touches: [bench/results/**, docs/design/transform-graph.md]
 
 - A Lab run on a non-Apple GPU, with its run ID, and the center-pass errors in meters at the Earth's surface for each route kind.
 - `docs/design/transform-graph.md` states which vendors are measured and which path each takes.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Re-homed from CS-10 to CS-17 on 2026-11-29 by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): it is route-compiler work, and the route compiler keeps its private TypeScript IR (CS-1535 C).

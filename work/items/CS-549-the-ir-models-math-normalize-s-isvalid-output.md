@@ -2,7 +2,8 @@
 id: CS-549
 title: The IR models math/normalize's isValid output
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): as CS-548, for `normalize`'s `isValid`: `KHR_interactivity` conformance isn't a goal."
 created: 2026-11-15
 project: CS-10
 needs: [CS-48, CS-1459]

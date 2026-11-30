@@ -1,14 +1,14 @@
 ---
 id: CS-58
-title: The WGSL front end, through naga and SPIR-V, with diagnostics
+title: "The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option"
 kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
-needs: [CS-48, CS-57, CS-1459]
+needs: [CS-48, CS-57, CS-1459, CS-1645]
 ---
 
-The WGSL front end, through naga and SPIR-V, with diagnostics. Needs CS-48 and CS-57.
+The validation of page and content WGSL (`docs/design/wgsl-input.md`, section 4), in the shader module CS-57 builds. Needs CS-57.
 
 ## Done when
 
@@ -17,7 +17,8 @@ The WGSL front end, through naga and SPIR-V, with diagnostics. Needs CS-48 and C
 - Page and content WGSL are validated with the checks: the shader module's job, refusals with spans, and a fixture per rule.
 - `EngineOptions.allowUnboundedLoops` lifts the loop check for the host's own code only, with `enabled` on custom shaders and styles and `Engine.suspended`.
 - Content stages never lift the check; trust for fetched content is CS-1587's.
-- It takes CS-68, and needs F5 (render-context recovery) once filed.
+- It takes CS-68: bounded loops are a validation rule now (section 4.2, check 4). The check counts iterations through nested loops and calls, at most 256 per invocation.
+- It needs F5 (render-context recovery) before it ships the lift, once F5 is filed.
 
 ### Earlier done-when
 
@@ -28,17 +29,21 @@ The WGSL front end, through naga and SPIR-V, with diagnostics. Needs CS-48 and C
 
 ## Files
 
-- `src/ir/`
-- `tools/naga/`
+- cesium-runtime's workspace: the shader module's crate
+- `packages/core/src/shaders/link/`
 
 ## Plan
 
-`docs/superpowers/plans/2026-11-13-cesium-ir.md`, its milestone table.
+`docs/design/wgsl-input.md`, section 4.
 
 ## Note (2026-11-26)
 
-CS-1438's design changes this item's approach: the WGSL front end lifts naga's IR into Cesium IR (CS-1450), so the SPIR-V bridge serves Slang.
+~~CS-1438's design changes this item's approach: the WGSL front end lifts naga's IR into Cesium IR (CS-1450), so the SPIR-V bridge serves Slang.~~ Struck on 2026-11-29: CS-1450 is dropped; the validation reads naga's IR directly.
 
 ## Note (2026-11-27)
 
 Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): retitled to the validation it now is, and it takes CS-68 (merged here).

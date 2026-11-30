@@ -1,12 +1,12 @@
 ---
 id: CS-419
-title: Cesium IR covers what materials need
+title: "The private lowering covers what styles need: cesium-runtime's tree, its writers and evaluator, and CS-1463's subset"
 kind: milestone
 state: planned
 created: 2026-11-14
 project: CS-10
-outcome: "Cesium IR has noise, textures and samplers, matrices, screen-space derivatives, bounded loops and structs, so the MaterialX and user programs that use them compile."
-constraints: [CS-64 c?, CS-65 c?, CS-66 c?, CS-67 c?, CS-68 c?, CS-69 c?, CS-548 c?, CS-549 c?, CS-550 c?, CS-571 c?, CS-905 c?, CS-1402 c?, CS-1463 c?, CS-1414 c?, CS-1415 c?, CS-1416 c?, CS-1417 c?, CS-1418 c?, CS-1419 c?, CS-1420 c?, CS-1449 c?, CS-1451 c?, CS-1452 c?, CS-1453 c?]
+outcome: "cesium-runtime's private tree, its column evaluator and its WGSL and 1.x GLSL writers cover what styles need, and CS-1463's interpreter covers its subset of Slang styles."
+constraints: [CS-1463 c?, CS-1414 c?, CS-1415 c?, CS-1416 c?, CS-1417 c?, CS-1419 c?, CS-1420 c?, CS-1449 c?, CS-1451 c?, CS-1452 c?]
 ---
 
 ## Done when
@@ -36,3 +36,7 @@ CS-1449 (the owner allowed Z3, Kani and cargo-fuzz in CI), CS-1451 (Z3 proves th
 ## Note (2026-11-28)
 
 The owner closed CS-55, CS-1407, CS-1413 and CS-1438 without merging, under CS-1458. CS-1463 (the CPU interpreter spike) takes CS-1413's place; CS-1414 holds its findings.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Rescoped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12.5): retitled from "Cesium IR covers what materials need", with the outcome above. Its gap-list constraints leave: CS-66, CS-67, CS-69, CS-548, CS-549, CS-550 and CS-1453 were dropped; CS-65 merged into CS-372, CS-68 into CS-58 and CS-1418 into CS-1416; CS-64, CS-905 and CS-1402 moved to CS-418, and CS-571 to CS-417. F3 (the tree, its evaluator and writers) is on alpha.1's path, so it joins CS-1342, not this milestone.

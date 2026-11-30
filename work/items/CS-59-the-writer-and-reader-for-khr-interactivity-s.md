@@ -1,26 +1,33 @@
 ---
 id: CS-59
-title: The writer and reader for `KHR_interactivity`'s graph JSON (vendor extension `BENTLEY_interactivity_ir`)
+title: "A `KHR_interactivity` reader as a cesium-runtime front end: a glTF's math and type nodes lower to the private tree"
 kind: work
-state: planned
+state: proposed
 created: 2026-11-13
 project: CS-10
-needs: [CS-49, CS-1459]
-touches: [packages/next/src/ir/**]
+needs: [CS-1459, CS-1643]
+touches: [cesium-runtime/**]
 ---
 
-The writer and reader for `KHR_interactivity`'s graph JSON (vendor extension `BENTLEY_interactivity_ir`), for everything but tables. Needs CS-49. Tables in the graph JSON are CS-60, split out because only they wait for CS-56.
+A `KHR_interactivity` reader, later, as a cesium-runtime front end (the owner's CS-1538 B). The writer and the `BENTLEY_interactivity_ir` vendor extension are dropped: nothing outside the engine reads our form. It takes CS-60's tables.
+
+**Proposal** (CS-686). Source: the WGSL restructure (`docs/design/wgsl-input.md`, section 12.3), 2026-11-29. Why now: nothing yet. It stays proposed until a glTF file that carries a math graph needs it, and it needs F3 (the private tree) once filed. Decider: the owner.
 
 ## Done when
 
-- Every test program round-trips Cesium IR → KHR JSON → Cesium IR to the same shape key and the same literal values.
-- The written files validate against `KHR_interactivity`'s JSON schemas.
-- A file using a flow node is refused with its node index named.
+- A glTF's `KHR_interactivity` math and type nodes, with variables as inputs, lower to cesium-runtime's private tree.
+- Flow, pointer, animation and event nodes are refused, with the node index named.
+- A file's array variables, where they occur, map onto uniform arrays or per-feature tables (CS-60, merged here).
+- Files are checked against the spec's JSON schemas.
 
 ## Plan
 
-`docs/superpowers/plans/2026-11-13-cesium-ir.md`, its milestone table.
+`docs/design/wgsl-input.md`, sections 6.1 and 12.3.
 
 ## Note (2026-11-27)
 
 Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as the engine's input (CS-1458). CS-1459 gives this item its disposition: kept, rescoped, merged or dropped.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): a reader only, later, as a cesium-runtime front end (CS-1538 B); back to proposed.

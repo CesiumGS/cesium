@@ -32,3 +32,14 @@ On 2026-11-23 its loose work items joined milestones, since a release needs whol
 CS-1342 (the styling runtime builds, ships and loads as job types) joined on 2026-11-24, when the owner planned CS-1324 and CS-1208 ("Plan all four").
 
 CS-1639 (every content kind draws on WebGPU and WebGL 2) joined on 2026-11-29, from the owner's answer to CS-1258: both renderers draw B-reps, point clouds, 3DGS, voxels, vectors, the globe, terrain, imagery, meshes and time-dynamic tiles in alpha.1; f-reps wait for a later alpha.
+
+## Note (2026-11-29, the WGSL restructure)
+
+The WGSL restructure (CS-1458, docs/design/wgsl-input.md §12.6) keeps three of its items in alpha.1, rescoped: CS-1208 (through CS-1342), CS-1433 (through CS-859) and CS-1170 (through CS-560, CS-1536 B). Before alpha.1 closes, in order:
+
+1. CS-1435: the workspace's crates, the private tree's crate (`cesium-style-tree`) among them, with the layering check. It joins CS-1342.
+2. F3: the private tree, its column evaluator, and its WGSL and 1.x GLSL writers, with readback tests, once filed.
+3. CS-1170: the MapLibre front end over the tree.
+4. CS-1433: cesium-runtime's module loads during `Engine.create`, measured with the tree and the MapLibre front end in it.
+
+Not on alpha.1's path: the shader module (CS-57, CS-58), the stub spike (F1), the 1.x front end (F4) and Slang styles (CS-1463). MapLibre expressions reach WebGPU in alpha.1; on WebGL 2 they wait for the shader module and naga's GLSL.

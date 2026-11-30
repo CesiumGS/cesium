@@ -2,7 +2,8 @@
 id: CS-60
 title: Tables in the `KHR_interactivity` graph JSON
 kind: work
-state: planned
+state: dropped
+reason: "Merged into CS-59 (docs/design/wgsl-input.md §12)."
 created: 2026-11-13
 project: CS-10
 needs: [CS-59, CS-56, CS-1459]

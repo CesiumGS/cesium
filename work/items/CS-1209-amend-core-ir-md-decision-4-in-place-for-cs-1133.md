@@ -2,7 +2,8 @@
 id: CS-1209
 title: Amend core-ir.md decision 4 in place for CS-1133
 kind: work
-state: proposed
+state: dropped
+reason: "Merged into CS-1459 (docs/design/wgsl-input.md §12). Its change amends core-ir.md's decision 4 (section 11)."
 created: 2026-11-23
 project: CS-10
 touches: [docs/design/core-ir.md]

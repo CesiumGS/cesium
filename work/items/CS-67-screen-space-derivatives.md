@@ -2,7 +2,8 @@
 id: CS-67
 title: Screen-space derivatives
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): WGSL has derivatives, and naga's validator checks uniformity."
 created: 2026-11-13
 project: CS-10
 needs: [CS-66, CS-1459]

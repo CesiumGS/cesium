@@ -2,7 +2,8 @@
 id: CS-550
 title: The core IR spike's evaluator gets dot and intToFloat's signed zero right
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): the spike retires (CS-1236)."
 created: 2026-11-15
 project: CS-10
 needs: [CS-48, CS-543]

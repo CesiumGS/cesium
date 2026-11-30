@@ -1,6 +1,6 @@
 ---
 id: CS-1414
-title: Must every Cesium IR evaluator agree bit for bit on transcendental functions?
+title: Must cesium-runtime's CPU evaluators agree bit for bit on transcendental functions?
 kind: decision
 state: planned
 created: 2026-11-25
@@ -44,3 +44,7 @@ CS-1413's spike was closed without merging (its branch `hitld/CS-1413-bitforbit-
 - The spike recommended A: bit for bit on the CPU, with pxfm as the one library and CORE-MATH as the test oracle.
 
 The question still stands under CS-1458 and CS-1462, now between cesium-runtime's CPU builds: native for Cesium Native and WebAssembly for the browser, including CS-1463's interpreter. GPU and CPU need not agree on discrete results, since those go to the GPU as tables.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Retitled (CS-1539 A retires "Cesium IR"); the Question text above is unchanged. The WGSL restructure keeps this decision, reworded (docs/design/wgsl-input.md §12.3): it is now between cesium-runtime's native and WebAssembly builds and CS-1463's interpreter. Its options need restating in a merged file, since `ir-composition.md` never merged. Until it is answered, F3 routes every transcendental through one module with Rust's own `f64` functions (section 12.6).

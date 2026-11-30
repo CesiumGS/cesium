@@ -10,14 +10,13 @@ touches: [packages/next/src/**]
 tier_override: 1
 ---
 
-
 Mapbox Vector Tiles (MVT) load as a source through the seam. Related: CS-261 (wide lines, polygons and decals, with vector sources and vector tiles), which draws what this loads.
 
 ## Done when
 
 - An `mvt` kind, a `tree` source on the kit over web Mercator or a declared tile matrix set. Its protobuf decodes on Jobs into `FeatureSink` rows, and it overzooms past the server's last level.
 - The vector pipeline (CS-261) draws it, draped on terrain.
-- A style in the styling language binds to its tags through its schema. Whether to accept MapLibre style JSON as a front end comes back as a question.
+- A style in the styling language binds to its tags through its schema, through cesium-runtime. Whether to accept MapLibre style JSON as a front end comes back as a question.
 - A pick returns the feature's properties and stable ID.
 - Tests use recorded tiles, with no outside service.
 

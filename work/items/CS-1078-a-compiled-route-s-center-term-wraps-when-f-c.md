@@ -4,7 +4,7 @@ title: A compiled route's center term wraps when F(c) minus the eye passes 2³¹
 kind: work
 state: proposed
 created: 2026-11-22
-project: CS-10
+project: CS-17
 needs: [CS-921]
 ---
 
@@ -14,3 +14,7 @@ needs: [CS-921]
 
 - The center term falls back to the float path when the eye is beyond 2³⁰ units, or the limit is documented and refused by name. The executor recommends the fallback.
 - A readback case passes with F(c) and the eye 1.5 × 10⁹ m on either side of the origin, on both backends.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Re-homed from CS-10 to CS-17 on 2026-11-29 by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): it is route-compiler work, and the route compiler keeps its private TypeScript IR (CS-1535 C).

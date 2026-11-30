@@ -2,7 +2,8 @@
 id: CS-1232
 title: VectorStyle on Cesium IR
 kind: work
-state: proposed
+state: dropped
+reason: "Merged into CS-1644 (F4), cesium-runtime's 1.x styling front end (docs/design/wgsl-input.md §12 and §13): VectorStyle moves to it with FeatureStyle."
 created: 2026-11-24
 project: CS-10
 needs: [CS-1459]

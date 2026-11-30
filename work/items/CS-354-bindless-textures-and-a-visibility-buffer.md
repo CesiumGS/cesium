@@ -18,4 +18,4 @@ Detail: `docs/design/risks.md`; `docs/design/geometry-through-placement-review.m
 
 ## Note (2026-11-25)
 
-CS-1407 (the IR composition design) asks for a measurement of whether a visibility-buffer path frees most of the engine's own between-stage values (9 engine locations and 4 named slots today, 13 of WebGPU's 16). That measurement belongs here rather than in an item of its own.
+CS-1407 (the IR composition design) asks for a measurement of whether a visibility-buffer path frees most of the engine's own between-stage values (9 engine locations and 4 named slots today, 13 of WebGPU's 16). That measurement belongs here rather than in an item of its own. (CS-1407 closed without merging; the question stands for CS-1421's allocator.)

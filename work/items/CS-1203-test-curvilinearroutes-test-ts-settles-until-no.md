@@ -8,7 +8,7 @@ project: CS-10
 touches: [test/curvilinearRoutes.test.ts]
 ---
 
-> **Proposal.** Source: CS-955's executor report, relayed by orch-11 (2026-11-24). Why: the test fails on the base commit under load, because a 3-tick settle races the lazy load of the Cesium IR. It is one of the load-sensitive tests that make batch suites red. Size: small. Decider: owner. Filed 2026-11-24.
+> **Proposal.** Source: CS-955's executor report, relayed by orch-11 (2026-11-24). Why: the test fails on the base commit under load, because a 3-tick settle races the route compiler's lazy load (then called Cesium IR's). It is one of the load-sensitive tests that make batch suites red. Size: small. Decider: owner. Filed 2026-11-24.
 
 ## Done when
 

@@ -2,7 +2,8 @@
 id: CS-1453
 title: One grammar file generates Cesium IR's op tables, schema lists and Rust enum
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): no public schema; a small private enum needs no generator."
 created: 2026-11-25
 project: CS-10
 needs: [CS-1435, CS-1459]

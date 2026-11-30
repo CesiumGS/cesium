@@ -12,7 +12,7 @@ needs: [CS-1325, CS-1326, CS-1206]
 
 ## Done when
 
-- Label collision and fading run as an IR compute kernel the runtime plans with declared buffers, reading the candidates, the camera and the depth pyramid (viewer inputs, CS-1206), and writing per label: shown, opacity and the chosen candidate. 2.0 compiles it for WebGPU and runs it each tick.
+- Label collision and fading run as a compute kernel that cesium-runtime writes as WGSL from its tree and plans with declared buffers, reading the candidates, the camera and the depth pyramid (viewer inputs, CS-1206), and writing per label: shown, opacity and the chosen candidate. 2.0 links it and runs it on WebGPU each tick.
 - Overflow is counted and reported on `Engine.errors` (CS-1138).
 - A label that straddles a tile edge is placed once, keyed by its feature's key, tested on a fixture.
 - Every loop is bounded by a constant and every index clamped, and the Metal output is read before the first browser run.

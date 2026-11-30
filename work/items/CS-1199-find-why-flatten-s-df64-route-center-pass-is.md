@@ -4,7 +4,7 @@ title: Find why flatten's df64 route-center pass is off by up to 184 m on Apple 
 kind: work
 state: proposed
 created: 2026-11-23
-project: CS-10
+project: CS-17
 needs: [CS-955]
 touches: [packages/core/src/transform/**, packages/core/src/scene/world/**]
 ---
@@ -15,3 +15,7 @@ touches: [packages/core/src/transform/**, packages/core/src/scene/world/**]
 
 - The term or terms in `flatten`'s compiled chain that amplify the folding are named, with the Metal output read (`scripts/dumpMsl.mjs`).
 - The finding is written into `docs/design/transform-graph.md` and fed to CS-1198.
+
+## Note (2026-11-29, the WGSL restructure)
+
+Re-homed from CS-10 to CS-17 on 2026-11-29 by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): it is route-compiler work, and the route compiler keeps its private TypeScript IR (CS-1535 C).

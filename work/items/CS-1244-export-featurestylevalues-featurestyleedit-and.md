@@ -2,7 +2,8 @@
 id: CS-1244
 title: Export FeatureStyleValues, FeatureStyleEdit and StyledFeature from @cesium/core as types?
 kind: decision
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): its types came from CS-55's `FeatureStyle` and were never merged. Out of CS-420's constraints."
 created: 2026-11-24
 project: CS-10
 decider: owner

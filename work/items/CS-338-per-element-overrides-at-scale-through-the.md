@@ -24,4 +24,4 @@ Committed and reshaped (2026-11-23, CS-1108 A): overrides at scale are per-featu
 
 ## Note (2026-11-25)
 
-CS-1407 (the IR composition design) makes per-feature columns the transport for per-feature style outputs: read by feature ID, through a storage buffer on WebGPU and a texture on WebGL 2 (CS-1423), and written by a tiling pipeline into a tile's feature tables. CS-1421's allocator and CS-1423 need this item.
+CS-1407 (the IR composition design) makes per-feature columns the transport for per-feature style outputs: read by feature ID, through a storage buffer on WebGPU and a texture on WebGL 2 (CS-1423), and written by a tiling pipeline into a tile's feature tables. CS-1421's allocator and CS-1423 need this item. (CS-1407 closed without merging; `docs/design/wgsl-input.md`, section 3.1, carries per-feature tables over.)

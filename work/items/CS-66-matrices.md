@@ -2,7 +2,8 @@
 id: CS-66
 title: Matrices
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): WGSL has matrices; matrix uniforms are CS-372's."
 created: 2026-11-13
 project: CS-10
 needs: [CS-65, CS-1459]

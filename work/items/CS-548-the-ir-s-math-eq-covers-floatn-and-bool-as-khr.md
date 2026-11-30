@@ -2,7 +2,8 @@
 id: CS-548
 title: The IR's math/eq covers floatN and bool, as KHR_interactivity defines it
 kind: work
-state: planned
+state: dropped
+reason: "Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): `KHR_interactivity` conformance of `math/eq` isn't a goal, and the route compiler needs no vector `eq`."
 created: 2026-11-15
 project: CS-10
 needs: [CS-48]

@@ -1,17 +1,21 @@
 ---
 id: CS-1325
-title: The IR crate grows bounded loops, the item rate and a GPU-kernel stage
+title: cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL
 kind: work
 state: proposed
 created: 2026-11-24
 project: CS-190
-needs: [CS-1324, CS-1208]
+needs: [CS-1324, CS-1435, CS-1643]
 ---
 
-> **Proposal.** Source: CS-258's plan (`docs/superpowers/plans/2026-11-24-vector-drawing.md`, section 3.10, its item RI), on CS-258's branch until it merges; the design is `docs/design/vector-drawing.md`. Relayed by orch-11 on 2026-11-24. Why now: label collision runs as an IR compute kernel (Q4: "Yes, a runtime GPU kernel (Recommended)"), and the IR has no bounded loops, item rate or kernel stage yet. Size: medium. Decider: owner. Filed 2026-11-24.
+> **Proposal.** Source: CS-258's plan (`docs/superpowers/plans/2026-11-24-vector-drawing.md`, section 3.10, its item RI), on CS-258's branch until it merges; the design is `docs/design/vector-drawing.md`. Relayed by orch-11 on 2026-11-24. Why now: label collision runs as a runtime compute kernel (Q4: "Yes, a runtime GPU kernel (Recommended)"), and the tree will have no bounded loops, item rate or kernel stage at first. Size: medium. Decider: owner. Filed 2026-11-24.
 
 ## Done when
 
-- On CS-1208's move of `FORMAT.md` and the conformance vectors into the IR crate: loops bounded by a constant, the item rate, and the string handling collision needs, each with conformance vectors, a CPU evaluator, and 2.0's emitter.
+- cesium-runtime's private tree (CS-1435) gains loops bounded by a constant, the item rate, and the string handling collision needs, each with readback tests, the column evaluator and the tree's WGSL writer.
 - A plan-format stage for a GPU kernel, shaped as styling-runtime.md's `GpuKernel` (reads, writes, `maxItems`, `dropped`), versioned with additive minors and refusal by name (section 8 there).
-- 2.0's IR emitter writes a compute kernel from it, applying the GPU-safety rules itself (constant loop bounds, clamped indices) rather than trusting the runtime.
+- The tree's WGSL writer writes the compute kernel with constant loop bounds and clamped indices by construction, and its tests run every output through the shader module's checks (`docs/design/wgsl-input.md`, section 4.1).
+
+## Note (2026-11-29, the WGSL restructure)
+
+Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): the tree grows these, not a public IR crate; it needs CS-1435 instead of CS-1208, and F3 once filed.

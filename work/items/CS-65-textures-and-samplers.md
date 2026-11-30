@@ -2,7 +2,8 @@
 id: CS-65
 title: Textures and samplers
 kind: work
-state: planned
+state: dropped
+reason: "Merged into CS-372 (docs/design/wgsl-input.md §12). WGSL has textures; more texture kinds are CS-372's, and the notes on explicit level of detail go to CS-1426."
 created: 2026-11-13
 project: CS-10
 needs: [CS-56, CS-64, CS-1459]
