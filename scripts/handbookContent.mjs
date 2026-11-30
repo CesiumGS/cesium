@@ -330,7 +330,7 @@ export const TAB_HEADERS = {
   },
   dyno: {
     status: "current",
-    checked: "2026-11-25",
+    checked: "2026-11-29",
     figures: "observations",
     files: ["dyno.tsx"],
   },

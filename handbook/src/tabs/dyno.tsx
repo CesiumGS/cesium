@@ -337,7 +337,7 @@ const GROUPS: readonly { title: string; views: readonly ViewNote[] }[] = [
       },
       {
         name: "The ion token",
-        what: "One token for every view, example, Lab page and benchmark. Paste it for this session, or remember it on this device. It's never shown once saved, and never goes into a URL, a report or the console.",
+        what: "One token for every view, example, Lab page and benchmark. Paste it for this session, or remember it on this device. It's never shown once saved, and never goes into a URL, a report or the console. A headless run reads its own copy when it starts, from the environment or the repository's env files (a worktree whose env files don't set it reads the main checkout's; a dev server reads its own files only), else the one remembered here, and puts it into each page as it loads.",
         when: "To load ion content. Without one, the evaluation token reaches public assets only.",
         how: "The rail's footer.",
       },
@@ -771,9 +771,17 @@ export function Dyno() {
           warning, and the run still measures and ends, and its verdict says it
           was measured on a busy machine.
         </p>
+        <p>
+          Runs that need a Cesium ion token get it when they start, in memory,
+          and put it into each page as it loads. It is never written into a
+          build, a report or a log. In a worktree whose env files don't set the
+          token, a headless run reads the main checkout's, so a fresh one
+          measures with no setup. Without a token, a run refuses the scenes that
+          need one, by name.
+        </p>
         <Written
-          from="dyno --help, the commands under bench/suite/commands, and bench/suite/busyMachine.mjs"
-          on="2026-11-25"
+          from="dyno --help, the commands under bench/suite/commands, bench/suite/busyMachine.mjs and bench/suite/headlessToken.mjs"
+          on="2026-11-29"
         />
       </Section>
 

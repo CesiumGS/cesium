@@ -10,6 +10,15 @@
 //   1. VITE_ION_TOKEN as the dev server sees it: from the environment, else
 //      the env files at the root in Vite's order (`.env.development.local`,
 //      `.env.development`, `.env.local`, `.env`, the first one that sets it);
+//   1b. else, in a linked worktree whose development env files (ENV_FILES)
+//      don't set it (CS-413), the same files of the main checkout, found
+//      through git's common directory, for the token alone. Not when the
+//      environment sets VITE_ION_TOKEN, even empty, and not in Dyno's own
+//      trees and snapshots (any tree inside a folder named `.bench`, under
+//      whichever worktree made it), which hold no token
+//      (copyEnvWithoutToken). Only headless runs do this: a dev server reads
+//      its own tree's env files alone, so an executor copies `.env.local`
+//      into its worktree (`cp -p`);
 //   2. else the token pasted in Dyno and remembered, which Dyno's dev
 //      server saved on this machine (ionTokenStore.mjs: a mode-600 file in
 //      Dyno's state folder);
@@ -30,11 +39,12 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import process from "node:process";
 import {
   BUILD_SECRET_NAMES,
@@ -145,6 +155,76 @@ export function envFileToken(root, env = process.env) {
   return { token: value, from };
 }
 
+/** Whether any env file at `root` sets VITE_ION_TOKEN (even to nothing). */
+function envFilesSetToken(root) {
+  return ENV_FILES.some((name) => {
+    const file = join(root, name);
+    return (
+      existsSync(file) &&
+      Object.hasOwn(parseEnv(readFileSync(file, "utf8")), "VITE_ION_TOKEN")
+    );
+  });
+}
+
+/**
+ * The main checkout's root when `root` is a linked worktree of it, else
+ * undefined: `root` is the main checkout, not in a git repository, or one of
+ * Dyno's own trees (frozen trees and snapshots, which hold no token), that is
+ * any tree inside a folder named `.bench`, whichever worktree made it. Found
+ * through git's common directory, `<main checkout>/.git`.
+ */
+export function mainCheckoutRoot(root, { run = execFileSync } = {}) {
+  if (inBenchFolder(root)) {
+    return undefined;
+  }
+  try {
+    const common = String(
+      run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 10_000,
+      }),
+    ).trim();
+    if (!common || basename(common) !== ".git") {
+      return undefined;
+    }
+    const main = dirname(common);
+    return realpathOrSelf(root) === realpathOrSelf(main) ? undefined : main;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether `root`, or a folder it is in, is named `.bench` (Dyno's trees). */
+function inBenchFolder(root) {
+  return realpathOrSelf(root).split(sep).includes(".bench");
+}
+
+function realpathOrSelf(path) {
+  try {
+    return realpathSync(resolve(path));
+  } catch {
+    return resolve(path);
+  }
+}
+
+/**
+ * VITE_ION_TOKEN from the main checkout's env files, for a linked worktree
+ * whose env files don't set it; undefined otherwise. Parsed here, never
+ * printed.
+ */
+export function mainCheckoutToken(root, { main } = {}) {
+  if (envFilesSetToken(root)) {
+    return { token: undefined, from: undefined };
+  }
+  const mainRoot = main ?? mainCheckoutRoot(root);
+  // An empty environment: the caller has already read the real one.
+  return mainRoot
+    ? envFileToken(mainRoot, {})
+    : { token: undefined, from: undefined };
+}
+
 /**
  * The share keys a headless run passes to its pages (CS-359), by env name:
  * VITE_GOOGLE_MAPS_KEY and VITE_ITWIN_SHARE_KEY as the dev server sees
@@ -178,7 +258,9 @@ export const SECRETS_UNDEFINED = Object.fromEntries(
  * switch and the run's record says what the pages had.
  *
  * - The three names read as `undefined` (SECRETS_UNDEFINED), over the
- *   tree's own config, whatever commit it is.
+ *   tree's own config, whatever commit it is, and over any `define` a
+ *   plugin's `config` hook returns: a last plugin (`enforce: "post"`) sets
+ *   them again after every other plugin's.
  * - Its env files are copies without them (`copyEnvWithoutToken`) in a
  *   temporary `envDir`, so `import.meta.env` as a whole holds none either;
  *   the tree's other settings stay.
@@ -212,12 +294,27 @@ export async function headlessDevServer(
       ...config,
       envDir,
       define: { ...config.define, ...SECRETS_UNDEFINED },
+      plugins: [...(config.plugins ?? []), secretsUndefinedLast()],
     });
   } finally {
     for (const [name, value] of held) {
       env[name] = value;
     }
   }
+}
+
+/**
+ * A plugin whose `config` hook runs after every other plugin's and sets
+ * SECRETS_UNDEFINED again, so no plugin's `define` can give a headless dev
+ * server's pages a secret.
+ */
+function secretsUndefinedLast() {
+  return {
+    name: "dyno-headless-secrets-undefined",
+    enforce: "post",
+    // order "post" too: Vite sorts config hooks by their own order, so enforce alone isn't last (CS-413 check, Minor 1).
+    config: { order: "post", handler: () => ({ define: { ...SECRETS_UNDEFINED } }) },
+  };
 }
 
 /** Where a tree that reads the share keys at run time keeps them. */
@@ -330,17 +427,22 @@ export function keychainToken(
 
 /**
  * The run's token and where it came from: VITE_ION_TOKEN as the dev server
- * sees it (the environment, then the env files in Vite's order), then the
- * token pasted in Dyno and saved on this machine, then the Keychain. Every
- * headless command calls this. With `needed: false` (nothing in the run
- * needs the person's own token) the Keychain isn't read. `note` says where
- * it came from, or where none was found; it never holds the token.
+ * sees it (the environment, then the env files in Vite's order); then, in a
+ * linked worktree whose env files don't set it, and unless the environment
+ * sets it (even empty) or the tree is one of Dyno's own under `.bench`, the
+ * main checkout's env files; then the token pasted in Dyno and saved on this
+ * machine; then the Keychain. Every headless command calls this. With
+ * `needed: false` (nothing in the run needs the person's own token) the
+ * Keychain isn't read. `note` says where it came from, or where none was
+ * found; it never holds the token.
  */
 export function headlessToken(
   root,
   {
     env = process.env,
     needed = true,
+    // A linked worktree whose env files don't set the token: the main checkout's.
+    main = () => mainCheckoutToken(root),
     saved = () => readSavedToken(env),
     // DYNO_TOKEN_KEYCHAIN=off: never read the Keychain.
     keychain = () =>
@@ -354,6 +456,17 @@ export function headlessToken(
       token: fromFile.token,
       source: "env",
       note: `ion token: VITE_ION_TOKEN from ${fromFile.from}, held in memory and seeded into each page`,
+    };
+  }
+  // An environment that sets VITE_ION_TOKEN, even empty, decides, as in Vite.
+  const fromMain = Object.hasOwn(env, ION_TOKEN_NAME)
+    ? { token: undefined, from: undefined }
+    : main();
+  if (fromMain.token) {
+    return {
+      token: fromMain.token,
+      source: "env",
+      note: `ion token: VITE_ION_TOKEN from the main checkout's ${fromMain.from} (this worktree has none), held in memory and seeded into each page`,
     };
   }
   const fromDyno = saved();
@@ -375,7 +488,7 @@ export function headlessToken(
   return {
     token: undefined,
     source: "none",
-    note: `ion token: none (no VITE_ION_TOKEN in the environment or ${ENV_FILES.join(", ")}, none pasted in Dyno and remembered${
+    note: `ion token: none (no VITE_ION_TOKEN in the environment or ${ENV_FILES.join(", ")} here or in the main checkout, none pasted in Dyno and remembered${
       platform !== "darwin"
         ? ""
         : needed

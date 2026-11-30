@@ -490,7 +490,19 @@ addressed in 2.0 (each with a Dyno scene to show the fix):
        They are parsed as Vite parses them (quotes, inline comments), but
        `$OTHER` references are not expanded, as Vite's dotenv-expand
        would: a `VITE_ION_TOKEN=$SOME_VAR` line reads as that text, not
-       the variable's value, so write the token itself there;
+       the variable's value, so write the token itself there. In a linked
+       worktree whose env files don't set it, the main checkout's env files
+       come next (found through git's common directory, CS-413). The
+       fallback reads only the token. It doesn't apply when the environment
+       sets `VITE_ION_TOKEN`, even empty, or in Dyno's own trees and
+       snapshots, which hold no token: any tree inside a folder named
+       `.bench`, whichever worktree made it. It reads the development env
+       files, the mode a headless run uses. Only headless runs do this. A
+       dev server reads its own tree's env files alone, so an executor
+       copies `.env.local` into its worktree (`cp -p`), and a headless dev
+       server (`headlessDevServer`) gives its pages none, over any plugin's
+       `define`. `DEBUG=vite:env` and `DEBUG=vite:config` print a dev
+       server's resolved env and config, the token with them;
     2. the token pasted in Dyno's ion token settings with "Remember on
        this device" on, which Dyno's dev server saved on this machine: one
        file, `<DYNO_STATE or ~/.cesium-bench/dyno>/secrets/ion-token`, mode

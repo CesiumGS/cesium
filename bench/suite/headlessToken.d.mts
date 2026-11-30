@@ -58,6 +58,14 @@ export function secretKinds(
   keys?: Record<string, string | undefined>,
 ): string;
 export function envLocalToken(root: string, env?: Env): string | undefined;
+export function mainCheckoutRoot(
+  root: string,
+  options?: { run?: (...args: never[]) => unknown },
+): string | undefined;
+export function mainCheckoutToken(
+  root: string,
+  options?: { main?: string },
+): { token: string | undefined; from: string | undefined };
 export function copyEnvWithoutToken(from: string, to: string): void;
 export function needsTokenMessage(ids: string[], rest?: string): string;
 
@@ -78,6 +86,7 @@ export function headlessToken(
   options?: {
     env?: Env;
     needed?: boolean;
+    main?: () => { token: string | undefined; from: string | undefined };
     saved?: () => string | undefined;
     keychain?: () => string | undefined;
     platform?: string;

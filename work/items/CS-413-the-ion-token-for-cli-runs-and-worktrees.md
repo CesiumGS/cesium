@@ -2,9 +2,10 @@
 id: CS-413
 title: The ion token for CLI runs and worktrees, without writing it into a build
 kind: work
-state: planned
+state: done
 created: 2026-11-14
 project: CS-199
+claimed_by: orch-11-CS-413
 ---
 
 Found 2026-11-14: `cli.mjs run` on an ion scene (osm-philadelphia) fails every measurement with "needs a Cesium ion token", in a worktree and, by the code, in the main checkout too. The CLI serves a production build of the frozen tree, and production builds never contain `VITE_ION_TOKEN` (by design: `keepEnvSecretsOut`). Each run opens a fresh browser context, so no pasted token is there either. Only `--dev` (a dev server, which reads `.env.local`) gets one. Worktrees add a second gap: they have no `.env.local`, so their dev servers fall back to the evaluation token.
