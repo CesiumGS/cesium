@@ -895,6 +895,60 @@ describe("updateVersion", function () {
     expect(gltf.materials[0].alphaMode).toBeUndefined();
   });
 
+  it("keeps the full byte range of a glTF 1.0 image buffer view that an accessor also references", function () {
+    const gltf = {
+      asset: {
+        version: "1.0",
+      },
+      buffers: {
+        buffer: {
+          byteLength: 80,
+        },
+      },
+      bufferViews: {
+        bufferViewImage: {
+          buffer: "buffer",
+          byteOffset: 12,
+          byteLength: 68,
+        },
+      },
+      accessors: {
+        accessor: {
+          bufferView: "bufferViewImage",
+          byteOffset: 0,
+          componentType: WebGLConstants.UNSIGNED_BYTE,
+          count: 1,
+          type: "VEC4",
+        },
+      },
+      images: {
+        image: {
+          extensions: {
+            KHR_binary_glTF: {
+              bufferView: "bufferViewImage",
+              mimeType: "image/png",
+              height: 1,
+              width: 1,
+            },
+          },
+        },
+      },
+    };
+
+    updateVersion(gltf);
+
+    const image = gltf.images[0];
+    const imageBufferView = gltf.bufferViews[image.bufferView];
+    expect(imageBufferView.byteOffset).toBe(12);
+    expect(imageBufferView.byteLength).toBe(68);
+
+    const accessor = gltf.accessors[0];
+    expect(accessor.bufferView).not.toBe(image.bufferView);
+    const accessorBufferView = gltf.bufferViews[accessor.bufferView];
+    expect(accessorBufferView.byteOffset).toBe(12);
+    expect(accessorBufferView.byteLength).toBe(4);
+  });
+
   it("updates glTF 1.0 techniques to PBR materials", async function () {
     const gltf = await loadGltf(gltf1Techniques);
     updateVersion(gltf);
