@@ -15,3 +15,10 @@ needs: [CS-300, CS-577, CS-1242]
 Subdivision surfaces as another representation, drawn on step 5's patch path.
 
 Detail: `docs/design/breps-and-geometry-queries.md`, "Subdivision surfaces" and "Order", step 11.
+
+## Note (2026-11-29, OpenSubdiv only, loaded lazily)
+
+The owner's CS-1242 answer: "opensubdiv only, and it should lazy load only when required". This item builds on OpenSubdiv in WebAssembly only, with no TypeScript conversion route. Done-whens this adds:
+
+- The OpenSubdiv module loads lazily, only when a subdivision surface is first drawn; `checkBundle` shows it only in a lazy chunk, and a page with no subdivision surface never fetches it.
+- The build pins OpenSubdiv's release by its verified git object IDs (the release has no checksum or signature, per CS-577), builds it with the approved toolchain, and records its license (TOST 1.0) where the package lists third-party licenses.

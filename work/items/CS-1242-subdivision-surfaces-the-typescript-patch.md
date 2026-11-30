@@ -2,10 +2,14 @@
 id: CS-1242
 title: "Subdivision surfaces: the TypeScript patch conversion, OpenSubdiv in WebAssembly, or both?"
 kind: decision
-state: planned
+state: done
 created: 2026-11-24
 project: CS-193
 decider: owner
+answer: B, it should lazy load only when required
+answered_at: 2026-11-30T03:33:25.330Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 > **Decision for the owner.** Source: CS-577's spike, relayed by orch-11 (2026-11-24), text confirmed by a scoped check. CS-312 needs it. Filed 2026-11-24.
@@ -31,3 +35,7 @@ CS-577 measured both routes on the same cages (`spikes/subdivision/README.md`; D
 - C. Both: TypeScript by default, OpenSubdiv as an optional module for cages with many extraordinary vertices.
 
 No recommendation was relayed; the spike leaves the choice to the owner.
+
+## Note (2026-11-29, answered)
+
+The owner, through the question tool: "opensubdiv only, and it should lazy load only when required". Recorded as B with that condition: CS-312 builds on OpenSubdiv in WebAssembly only, and the module loads lazily, only when a subdivision surface needs it, never on a page that has none.

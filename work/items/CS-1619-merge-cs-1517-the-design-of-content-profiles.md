@@ -2,10 +2,14 @@
 id: CS-1619
 title: Merge CS-1517, the design of content profiles and resolvers, with request handling left to its own design item
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train; CS-269's round 2 can start from it."
+answered_at: 2026-11-29T21:57:46.875Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
