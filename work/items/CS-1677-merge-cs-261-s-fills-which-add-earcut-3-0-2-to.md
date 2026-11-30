@@ -2,10 +2,14 @@
 id: CS-1677
 title: Merge CS-261's fills, which add earcut 3.0.2 to @cesium/core
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-190
 decider: owner
+answer: "A. A. Merge it: It joins the next train and merges if green; V4 starts next."
+answered_at: 2026-11-30T23:56:43Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
