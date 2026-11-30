@@ -2,10 +2,14 @@
 id: CS-1676
 title: Merge CS-1626, the one request path for every engine fetch
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It joins the next train and merges if green; CS-1629 starts at the next free slot."
+answered_at: 2026-11-30T23:44:21.978Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
