@@ -23,3 +23,7 @@ The owner committed it before beta.1 (CS-1003 A): the content-source seam's `Wan
 ## Note (2026-11-23)
 
 The owner (2026-11-23, CS-1115): the ledger's kinds, bytes by owner and kind, CPU and GPU, are part of this item's contract. The report call is CS-1121.
+
+## CS-321's answer (2026-11-30)
+
+The budget is host-owned. One documented, conservative default in bytes, picked here by measuring typical scenes in Dyno, with no device guessing. The host sets the bytes, and the engine never resizes them. At the budget the engine stops refining and draws coarser tiles, and `view.support` says so. An out-of-memory error is reported as a notice and changes nothing. Today's `BudgetArbiter` default (1 GiB) is replaced by the measured one.
