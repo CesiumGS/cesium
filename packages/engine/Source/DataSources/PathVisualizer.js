@@ -828,21 +828,25 @@ function addStepSplitTimes(stepStart, rangeStart, rangeStop, step, splitTimes) {
   const offset = JulianDate.secondsDifference(rangeStart, stepStart);
   let previousSplitTime;
   for (let i = Math.floor(offset / step) + 1; ; i++) {
+    // Above 2^53 the index can no longer advance, so stop rather than loop forever.
+    if (i + 1 === i) {
+      return;
+    }
     const splitTime = JulianDate.addSeconds(
       stepStart,
       i * step,
       new JulianDate(),
     );
-    // Also stop once floating-point precision can no longer advance the split time, which
-    // happens when step is tiny compared to the distance from stepStart.
-    if (
-      !JulianDate.lessThan(splitTime, rangeStop) ||
-      (defined(previousSplitTime) &&
-        !JulianDate.greaterThan(splitTime, previousSplitTime))
-    ) {
+    if (!JulianDate.lessThan(splitTime, rangeStop)) {
       return;
     }
-    if (JulianDate.greaterThan(splitTime, rangeStart)) {
+    // Skip times repeated by floating-point rounding when step is tiny compared to the distance
+    // from stepStart; later indices still advance.
+    if (
+      JulianDate.greaterThan(splitTime, rangeStart) &&
+      (!defined(previousSplitTime) ||
+        JulianDate.greaterThan(splitTime, previousSplitTime))
+    ) {
       splitTimes.push(splitTime);
     }
     previousSplitTime = splitTime;
