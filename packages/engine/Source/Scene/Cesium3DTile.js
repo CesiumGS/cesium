@@ -1098,6 +1098,22 @@ Cesium3DTile.prototype.updateVisibility = function (frameState) {
     ? parent._visibilityPlaneMask
     : CullingVolume.MASK_INDETERMINATE;
   this.updateTransform(parentTransform, frameState);
+  const areaSelections = tileset._areaSelections;
+  if (
+    defined(areaSelections) &&
+    areaSelections.length > 0 &&
+    frameState.mode === SceneMode.SCENE3D
+  ) {
+    this._areaSelectionDepth = defined(parent)
+      ? parent._areaSelectionDepth + 1
+      : 0;
+    const parentMask = defined(parent)
+      ? parent._areaSelectionMask
+      : areaSelections._activeMask;
+    this._areaSelectionMask = areaSelections.computeMask(this, parentMask);
+  } else {
+    this._areaSelectionMask = 0;
+  }
   this._distanceToCamera = this.distanceToTile(frameState);
   this._centerZDepth = this.distanceToTileCenter(frameState);
   this._screenSpaceError = this.getScreenSpaceError(frameState, false);
