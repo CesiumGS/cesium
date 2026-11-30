@@ -69,6 +69,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../parity/tracks.ts").then((m) => m.harness),
   },
   {
+    id: "strokes",
+    group: "parity",
+    title: "Strokes",
+    description:
+      "Wide lines on the vector path seen from above: a translucent hairpin whose overlapping pieces hold one value (blended once), a translucent cased stroke with its center line, and an opaque stroke's width.",
+    page: "/parity/strokes.html",
+    entry: "runStrokes",
+    load: () => import("../parity/strokes.ts").then((m) => m.harness),
+  },
+  {
     id: "tileset",
     group: "parity",
     title: "Tileset content parity",

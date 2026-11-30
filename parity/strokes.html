@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Strokes</title>
+  </head>
+  <body>
+    <!-- The runner's entry (bench/run.mjs strokes); in Dyno: /#/lab/strokes. -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./strokes.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runStrokes");
+    </script>
+  </body>
+</html>

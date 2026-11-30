@@ -1,5 +1,6 @@
 // A world's point sets: their cull parameters and their splats.
 import { PointCuller } from "../PointCuller.ts";
+import type { KindCull } from "../../vector/kernels.ts";
 import type { World } from "../World.ts";
 import type { WorldRaster } from "../../render/world/worldRaster.ts";
 import type { UniformDeclaration } from "../uniforms.ts";
@@ -18,7 +19,7 @@ const POINT_MARGIN = 64;
 export function setPointCuller(
   world: PointWorld,
   handle: DrawHandle,
-  culler: PointCuller | undefined,
+  culler: KindCull | undefined,
   tiny = 0,
 ): void {
   const draw = world.raster.pointDraws.get(handle.index);

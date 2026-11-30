@@ -309,6 +309,10 @@ export function addPointMesh(
   streams?: {
     stride: number;
     layout?: Record<string, { offset: number; components: number }>;
+    /** Strokes' vertices, not points (`PointMesh.points.kind`). */
+    kind?: "point" | "stroke";
+    /** Words each draw's list holds per point (default 1). */
+    listFactor?: number;
   },
 ): PointMesh {
   const fields = Object.entries(streams?.layout ?? {});
@@ -342,7 +346,8 @@ export function addPointMesh(
   const streamBytes = capacity * stride * 4;
   const bytes = anchorBytes + streamBytes + directory.byteLength;
   // Its draws' point lists go in the same slab (a word a point each).
-  const wanted = bytes + Math.max(4, capacity * 4);
+  const listFactor = streams?.listFactor ?? 1;
+  const wanted = bytes + Math.max(4, capacity * 4 * listFactor);
   const slab = world.slabs.pick(wanted, 0);
   const offset = slab && world.slabs.allocateVertex(slab, bytes);
   if (!slab || offset === undefined) {
@@ -393,6 +398,8 @@ export function addPointMesh(
       directory: directory.byteLength
         ? (offset + anchorBytes + streamBytes) / 4
         : NO_STREAM,
+      ...(streams?.kind ? { kind: streams.kind } : {}),
+      ...(listFactor !== 1 ? { listFactor } : {}),
     },
   };
 }
@@ -418,6 +425,37 @@ export function setPointProperties(
     mesh.slab,
     "vertex",
     (streams + first * stride) * 4,
+    data,
+  );
+  world.version++;
+  world.changedViews = ALL_VIEWS;
+}
+
+/**
+ * Writes `first`'s points' anchors (four floats a point: x, y, z, and a
+ * fourth the kind reads: a stroke's distance along its line) into a point
+ * mesh, on the CPU. Points never written are as the arena held them.
+ */
+export function setPointAnchors(
+  world: MeshWorld,
+  mesh: PointMesh,
+  first: number,
+  data: Float32Array,
+): void {
+  const { anchors, capacity } = mesh.points;
+  if (
+    first < 0 ||
+    data.length % 4 !== 0 ||
+    first + data.length / 4 > capacity
+  ) {
+    throw new RangeError(
+      `setPointAnchors: ${data.length / 4} points from ${first} don't fit`,
+    );
+  }
+  world.mirror.queueUpload(
+    mesh.slab,
+    "vertex",
+    (anchors + first * 4) * 4,
     data,
   );
   world.version++;

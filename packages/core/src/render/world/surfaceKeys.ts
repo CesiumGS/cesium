@@ -4,7 +4,7 @@
 // and the two cannot drift apart.
 import type { PipelineKey, SurfaceKey } from "../../scene/RenderContext.ts";
 import { clippedKey } from "../../scene/world/clips.ts";
-import type { Batch, PatchMesh } from "../../scene/world/types.ts";
+import type { Batch, PatchMesh, PointMesh } from "../../scene/world/types.ts";
 import { MATERIAL_WORDS, MaterialFlags } from "../layout.ts";
 
 /** A bundle's kind (`recordBundle`); "caps" draws with the engine's own pipelines. */
@@ -85,6 +85,14 @@ export function surfaceKeyOf(
 }
 
 /**
+ * A stroke set's batch: a point mesh that holds strokes' vertices
+ * (vector/StrokeSet.ts). No bundle records it; the stroke path draws it
+ * (render/world/strokeDraws.ts).
+ */
+export const strokeBatch = (batch: Pick<Batch, "mesh">): boolean =>
+  (batch.mesh as Partial<PointMesh>).points?.kind === "stroke";
+
+/**
  * Whether a bundle of `kind` records `batch` (before the retest's own
  * test of occludable batches). Only batches some view draws (`Batch.shown`),
  * and for shadows those some view's cascades alone do: the cache's resident
@@ -97,6 +105,9 @@ export function recordedIn(
   batch: Batch,
   anyView = false,
 ): boolean {
+  if (strokeBatch(batch)) {
+    return false;
+  }
   if (
     !anyView &&
     !(batch.shown > 0 || (kind === "shadow" && batch.casters > 0))

@@ -25,6 +25,7 @@ import {
 import type { EngineRaster } from "./engineRaster.ts";
 import { encodeClipTable } from "./clipTable.ts";
 import { drawSectionCaps } from "./capPasses.ts";
+import { drawStrokes } from "../world/strokeDraws.ts";
 import {
   encodeSecondPhase,
   prepareOcclusionCull,
@@ -512,6 +513,9 @@ export function opaquePassBody(
     drawSectionCaps(engine, view, frame, pass, get, { capLow, capHigh });
     // Tiny point symbols the cull rasterized, depth-tested over them.
     frame.splatted = view.world.drawSplats(pass);
+    // Opaque strokes (vector/StrokeSet.ts), depth-tested and written; the
+    // translucent ones draw into their layer after this pass.
+    drawStrokes(view.world, pass);
     if (atmosphere) {
       engine.raster.sky.draw(pass, frame.sky, get(starLayer));
     }

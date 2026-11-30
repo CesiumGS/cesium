@@ -7,7 +7,7 @@ import type { Vec3 } from "../../math/vec3.ts";
 import type { MeshStreams, MaterialData } from "../../render/layout.ts";
 import type { Body } from "../Body.ts";
 import type { CustomShader } from "../CustomShader.ts";
-import type { PointCuller } from "../PointCuller.ts";
+import type { KindCull } from "../../vector/kernels.ts";
 import type { RouteVariant } from "../routeVariant.ts";
 import type { SceneItem } from "../SceneItem.ts";
 import type { DrawIdentity, Labels, StableId, StableKey } from "../identity.ts";
@@ -153,6 +153,14 @@ export interface PointMesh extends MeshHandle {
     readonly stride: number;
     /** Arena word of the properties' directory (NO_STREAM: none). */
     readonly directory: number;
+    /**
+     * What the set holds: points (the default), or the vertices of strokes
+     * (vector/StrokeSet.ts), whose draws the opaque pass's bundles leave to
+     * the stroke path.
+     */
+    readonly kind?: "point" | "stroke";
+    /** Words a draw's list holds for each point or vertex (default 1; strokes 3). */
+    readonly listFactor?: number;
   };
 }
 
@@ -521,7 +529,7 @@ export interface PointDraw {
   params: GPUBuffer;
   group: GPUBindGroup;
   batch: Batch;
-  culler: PointCuller | undefined;
+  culler: KindCull | undefined;
   /** Symbols up to this many pixels are splatted (0: none). */
   tiny: number;
 }

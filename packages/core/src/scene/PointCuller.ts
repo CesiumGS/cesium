@@ -1,6 +1,11 @@
 // The point cull's kernels (pointCull.slang); the style is appended, the
 // runtime boundary that module declares.
-import { destroyGpu } from "../gpu/deferredDestroys.ts";
+import {
+  KIND_GROUPS,
+  StyleGroup,
+  kindPipelineLayout,
+  type KindCull,
+} from "../vector/kernels.ts";
 import pointCullWgsl from "../shaders/generated/pointCull.wgsl?raw";
 import {
   POINT_STYLE_BOUNDARY,
@@ -8,11 +13,7 @@ import {
   wgslUnit,
 } from "../shaders/link/index.ts";
 import type { RenderContext } from "./RenderContext.ts";
-import {
-  uniformLayout,
-  writeUniform,
-  type UniformDeclaration,
-} from "./uniforms.ts";
+import type { UniformDeclaration } from "./uniforms.ts";
 
 /**
  * A point draw's cull with a style's functions (pointCull.slang; a vector
@@ -23,16 +24,14 @@ import {
  * pixels (`World.setPointCuller`). Until its pipelines compile it culls as
  * the generic cull does (every point a quad).
  */
-export class PointCuller {
+export class PointCuller implements KindCull {
+  readonly kind = "point" as const;
   private pipelines?: {
     cull: GPUComputePipeline;
     splat: GPUComputePipeline;
     args: GPUComputePipeline;
   };
-  private readonly layout: ReturnType<typeof uniformLayout>;
-  private readonly buffer: GPUBuffer;
-  private readonly data: DataView;
-  private readonly group: GPUBindGroup;
+  private readonly style: StyleGroup;
   private destroyed = false;
 
   constructor(
@@ -46,39 +45,12 @@ export class PointCuller {
     },
   ) {
     const { device, pipelines } = ctx;
-    this.layout = uniformLayout(options.uniforms);
-    const bytes = Math.max(16, this.layout.bytes);
-    this.buffer = device.createBuffer({
-      label: `${options.label ?? "pointCuller"}.uniforms`,
-      size: bytes,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    this.data = new DataView(new ArrayBuffer(bytes));
-    for (const field of this.layout.fields) {
-      const declaration = options.uniforms[field.name] as {
-        value?: number | ArrayLike<number>;
-      };
-      writeUniform(this.data, field, declaration.value, false);
-    }
-    device.queue.writeBuffer(this.buffer, 0, this.data.buffer);
-    const styleLayout = device.createBindGroupLayout({
+    // The kind's style group, group 3 of every stage's layout.
+    this.style = new StyleGroup(device, {
+      uniforms: options.uniforms,
+      visibility: GPUShaderStage.COMPUTE,
       label: "pointCuller.style",
-      entries: [
-        {
-          binding: 0,
-          visibility: GPUShaderStage.COMPUTE,
-          buffer: { type: "uniform" },
-        },
-      ],
     });
-    this.group = device.createBindGroup({
-      label: "pointCuller.style",
-      layout: styleLayout,
-      entries: [{ binding: 0, resource: { buffer: this.buffer } }],
-    });
-    const uniformStruct = this.layout.fields.length
-      ? `struct Uniforms { ${this.layout.fields.map((f) => `${f.name}: ${f.type}`).join(", ")} };`
-      : "struct Uniforms { _unused: f32 };";
     // The style after the kernels, across their boundary (pointCull.slang:
     // the functions it calls and exports by name).
     const linked = linkChecked({
@@ -87,7 +59,7 @@ export class PointCuller {
         wgslUnit("pointCull.slang", pointCullWgsl),
         wgslUnit(
           "style uniforms",
-          `${uniformStruct}\n@group(3) @binding(0) var<uniform> uniforms: Uniforms;`,
+          `${this.style.struct}\n@group(${KIND_GROUPS.style}) @binding(0) var<uniform> uniforms: Uniforms;`,
         ),
         wgslUnit("style", options.code),
       ],
@@ -97,14 +69,18 @@ export class PointCuller {
       label: linked.label,
       code: linked.code,
     });
-    const layout = device.createPipelineLayout({
-      bindGroupLayouts: [
+    const layout = kindPipelineLayout(
+      device,
+      "point",
+      "cull",
+      [
         pipelines.viewLayout,
         pipelines.cullPointWorldLayout,
         pipelines.pointCullLayout,
-        styleLayout,
+        this.style.layout,
       ],
-    });
+      "style",
+    );
     const make = (entryPoint: string) =>
       device.createComputePipelineAsync({
         label: `${options.label ?? "pointCuller"}.${entryPoint}`,
@@ -139,7 +115,7 @@ export class PointCuller {
       pass.dispatchWorkgroups(1);
       return;
     }
-    pass.setBindGroup(3, this.group);
+    pass.setBindGroup(KIND_GROUPS.style, this.style.group);
     pass.setPipeline(own.cull);
     pass.dispatchWorkgroups(x, y);
     pass.setPipeline(own.splat);
@@ -150,16 +126,11 @@ export class PointCuller {
 
   /** Changes a style parameter (its uniform's name). */
   setUniform(name: string, value: number | ArrayLike<number>): void {
-    const field = this.layout.fields.find((f) => f.name === name);
-    if (!field) {
-      return;
-    }
-    writeUniform(this.data, field, value, false);
-    this.ctx.device.queue.writeBuffer(this.buffer, 0, this.data.buffer);
+    this.style.set(name, value);
   }
 
   destroy(): void {
     this.destroyed = true;
-    destroyGpu(this.buffer);
+    this.style.destroy();
   }
 }

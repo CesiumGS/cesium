@@ -107,6 +107,8 @@ export function labSuites(env = process.env) {
     translucency: ["/parity/translucency.html?bench", "runTranslucency"],
     customShader: ["/parity/customShader.html?bench", "runCustomShader"],
     tracks: ["/parity/tracks.html?bench", "runTracks"],
+    // Wide lines on the vector path: blended once, a cased stroke, a width (CS-261, V2).
+    strokes: ["/parity/strokes.html?bench", "runStrokes"],
     // Ray hits' stable IDs against the pick pass's, on the real shaders (CS-815).
     rayIds: ["/parity/rayIds.html?bench", "runRayIds"],
     tracksBench: ["/bench/tracksBench.html?bench", "runTracksBench"],

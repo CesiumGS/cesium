@@ -320,6 +320,7 @@ describe("a view's chain", () => {
     "stars",
     "section-caps",
     "opaque",
+    "stroke-layer",
     "occlusion",
     "translucent",
     "meter",

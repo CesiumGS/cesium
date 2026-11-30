@@ -1,5 +1,6 @@
 // A view's render graph: its targets and its passes, in the order they run.
 // Pass order is registration order: FrameGraph has no sort.
+import { strokeLayerPass } from "./strokePasses.ts";
 import { FrameGraph, type TextureHandle } from "../FrameGraph.ts";
 import { CAP_PARITY_FORMAT, VIEW_SIZE } from "../layout.ts";
 import { type ViewFrame, destroyViewFrame } from "./viewFrameData.ts";
@@ -618,6 +619,30 @@ function buildViewFrame(
       depth,
       capLow,
       capHigh,
+    }),
+  );
+
+  // Translucent strokes (vector/StrokeSet.ts), each draw blended once into a
+  // layer (strokePasses.ts), then put over the opaque pass's resolved
+  // targets, ahead of the translucent surfaces.
+  const strokeLayer = graph.createTexture("strokes.layer", {
+    width,
+    height,
+    format: "rgba16float",
+    sampleCount: targets.sampleCount,
+    usage: attachment | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  graph.addPass(
+    "stroke-layer",
+    {
+      reads: [depth],
+      writes: [strokeLayer, resolved, displayResolved],
+      sideEffect: true,
+    },
+    strokeLayerPass(engine, view, frame, {
+      layer: strokeLayer,
+      resolved,
+      displayResolved,
     }),
   );
 

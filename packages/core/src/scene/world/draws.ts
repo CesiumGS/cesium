@@ -432,7 +432,10 @@ export function addDraw(world: AddDrawWorld, options: DrawOptions): DrawHandle {
       );
     }
     pointCounter = world.raster.freePointCounters.pop();
-    const bytes = Math.max(4, pointSet.capacity * 4);
+    const bytes = Math.max(
+      4,
+      pointSet.capacity * 4 * (pointSet.listFactor ?? 1),
+    );
     // In the mesh's slab: the point cull reads anchors and list together.
     pointList =
       pointCounter === undefined
@@ -452,7 +455,10 @@ export function addDraw(world: AddDrawWorld, options: DrawOptions): DrawHandle {
     if (pointList !== undefined) {
       world.slabs
         .get(options.mesh.slab)
-        .vertex.release(pointList, Math.max(4, pointSet!.capacity * 4));
+        .vertex.release(
+          pointList,
+          Math.max(4, pointSet!.capacity * 4 * (pointSet!.listFactor ?? 1)),
+        );
       world.raster.freePointCounters.push(pointCounter!);
     }
   };
@@ -1028,7 +1034,12 @@ export function removeDraw(world: DrawWorld, handle: DrawHandle): void {
       .get(pointDraw.mesh.slab)
       .vertex.release(
         pointDraw.list,
-        Math.max(4, pointDraw.mesh.points.capacity * 4),
+        Math.max(
+          4,
+          pointDraw.mesh.points.capacity *
+            4 *
+            (pointDraw.mesh.points.listFactor ?? 1),
+        ),
       );
     destroyGpu(pointDraw.params);
     world.raster.freePointCounters.push(pointDraw.counter);

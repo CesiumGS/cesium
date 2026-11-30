@@ -73,14 +73,35 @@ export function Vector() {
           overlay lines all draw on it, so a line looks and costs the same
           wherever it comes from. Each kind is culled on the GPU, styled by the
           same style stage, expanded from its stored points in the vertex stage,
-          and antialiased by its coverage per pixel. Only points are built, and
-          not yet on this shared path.
+          and antialiased by its coverage per pixel. Points and strokes are
+          built. Both run on the shared interface: the same four stages and the
+          same four bind groups (the view, the world&apos;s tables, the
+          kind&apos;s lists, the style), with a test that counts each
+          stage&apos;s storage buffers against the base tier&apos;s limit of
+          eight. The cull of each uses all eight in its compute stage, so a new
+          kind&apos;s lists must fit beside the world&apos;s tables, not add to
+          them.
+        </p>
+        <p>
+          A stroke set draws wide lines from their vertices on the GPU: widths
+          in pixels or meters (under a pixel it draws a pixel wide, faded),
+          miter, bevel and round joins, butt, square and round caps, and
+          antialiased edges. A translucent stroke blends once per pixel, however
+          many of its own pieces overlap: it draws into a layer that keeps the
+          largest value per sample, and the layer goes over the scene once. Its
+          geometry has a CPU twin that the tests check against the stroke&apos;s
+          true shape, since the test device draws nothing; the pixels are
+          checked in the Lab&apos;s <C>strokes</C> case. Two limits stand. The
+          layer goes over the scene before the translucent surfaces and is not
+          sorted with them. And a set is not yet in the public API, fed from
+          feature rows, picked, or drawn on the overlay path. Polygons and
+          glyphs aren&apos;t built.
         </p>
         <ul>
           <li>
-            The first step will draw wide lines with joins and caps, filled
-            polygons with holes, and points, from vector features, with picks
-            that return the feature.
+            The first step will draw wide lines with joins and caps (built),
+            filled polygons with holes, and points, from vector features, with
+            picks that return the feature.
           </li>
           <li>
             Lines and fills draped on terrain wait for the surface projection

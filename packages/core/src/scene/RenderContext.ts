@@ -64,6 +64,7 @@ import { ShaderBindings } from "./ShaderBindings.ts";
 import { gpuDestroys, type DeferredDestroys } from "../gpu/deferredDestroys.ts";
 import { checkLinkedModule } from "../render/features/shaderSeam.ts";
 import { UNIFORM_BINDING, textureBinding } from "./uniforms.ts";
+import { kindPipelineLayout } from "../vector/kernels.ts";
 
 /**
  * The single render-target configuration views draw their 3D content into.
@@ -1156,9 +1157,15 @@ async function createPipelines(
       storage(2, true, FRAGMENT),
     ],
   });
-  const pointCullPipelineLayout = device.createPipelineLayout({
-    bindGroupLayouts: [viewLayout, cullPointWorldLayout, pointCullLayout],
-  });
+  // The point kind's pipeline layouts, made through the kernel interface
+  // (vector/kernels.ts), which the budget test counts per stage.
+  const pointCullPipelineLayout = kindPipelineLayout(
+    device,
+    "point",
+    "cull",
+    [viewLayout, cullPointWorldLayout, pointCullLayout],
+    "generic",
+  );
   const diceLayout = device.createPipelineLayout({
     bindGroupLayouts: [viewLayout, cullPatchWorldLayout, patchDiceLayout],
   });
@@ -1166,6 +1173,14 @@ async function createPipelines(
   const opaqueLayout = device.createPipelineLayout({
     bindGroupLayouts: [viewLayout, drawWorldLayout, textureSetLayout],
   });
+  // Point sets' expand and cover (`vsPoints`, `fsPoints`) on the same
+  // groups: the view, the draw's world tables, the texture set.
+  const pointDrawLayout = kindPipelineLayout(
+    device,
+    "point",
+    ["expand", "cover"],
+    [viewLayout, drawWorldLayout, textureSetLayout],
+  );
 
   // The vertex stage's instance data: a draw index (one u32 from the batch's
   // slice of the item list, bound at the batch's offset), or for a patch
@@ -1565,7 +1580,7 @@ async function createPipelines(
           name("opaque.points"),
           "none",
           tri,
-          o,
+          o ?? pointDrawLayout,
           false,
           true,
         ),
