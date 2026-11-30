@@ -547,6 +547,8 @@ class IonAssetElementService extends ElementService {
    * } catch (error) {
    *   console.error(error.statusCode, error.response);
    * }
+   *
+   * @see {@link https://cesium.com/learn/ion/rest-api/#operation/getAssetElementPropertyIndexStatus} ion REST API documentation for details on the possible states.
    */
   async getPropertyIndexStatus() {
     const response = await this._resource
