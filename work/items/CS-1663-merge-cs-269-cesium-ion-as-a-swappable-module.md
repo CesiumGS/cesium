@@ -2,10 +2,14 @@
 id: CS-1663
 title: Merge CS-269, Cesium ion as a swappable module (@cesium/ion, content profiles and resolvers)
 kind: decision
-state: planned
+state: done
 created: 2026-11-29
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It joins the next merge train; tonight's cold-start run checks the Viewer's start."
+answered_at: 2026-11-30T06:33:42.774Z
+answered_via: main-session
+answered_by: owner
 ---
 
 ## Question
@@ -28,3 +32,5 @@ If unanswered by 2026-12-01T12:00:00Z: B. Hold it.
 ## Answer
 
 Recorded in the front matter once answered.
+
+The owner's words, 2026-11-30: "merge 1663".
