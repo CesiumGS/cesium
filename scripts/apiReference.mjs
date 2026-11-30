@@ -6,8 +6,8 @@
 //   node scripts/apiReference.mjs [--out <file>] [--strict]
 //
 // It writes handbook/generated/reference.json (not committed) and prints each
-// group's count, the symbols that no rule in scripts/apiGroups.mjs places, and
-// any rule that places nothing. `--strict` exits 1 if either list isn't empty.
+// group's count, the symbols that no rule in scripts/apiGroups/rules/ places,
+// and any rule that places nothing. `--strict` exits 1 if either list isn't empty.
 // `npm run handbook:data` runs it too.
 //
 // Per symbol: its kind (as in the surface map), tier, entry point, group, source
@@ -32,7 +32,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { ENTRIES, GROUPS, OVERRIDES, RULES, UNMAPPED } from "./apiGroups.mjs";
+import {
+  ENTRIES,
+  GROUPS,
+  OVERRIDE_FRAGMENTS,
+  OVERRIDES,
+  RULES,
+  UNMAPPED,
+} from "./apiGroups.mjs";
 import {
   compilerOptions,
   kindsOf,
@@ -678,10 +685,19 @@ export function buildReference({ root = defaultRoot, entries } = {}) {
   const groups = [...GROUPS, UNMAPPED]
     .filter((group) => counts.has(group.id))
     .map((group) => ({ ...group, count: counts.get(group.id) }));
+  // Each unused rule or override names the fragment to edit.
   const unusedRules = [
-    ...RULES.map((rule) => `rule ${rule.entry} ${rule.from}`),
-    ...Object.keys(OVERRIDES).map((key) => `override ${key}`),
-  ].filter((key) => !used.has(key));
+    ...RULES.map((rule) => [
+      `rule ${rule.entry} ${rule.from}`,
+      rule.fragment,
+    ]),
+    ...Object.keys(OVERRIDES).map((key) => [
+      `override ${key}`,
+      OVERRIDE_FRAGMENTS[key],
+    ]),
+  ]
+    .filter(([key]) => !used.has(key))
+    .map(([key, fragment]) => `${key} (scripts/apiGroups/rules/${fragment})`);
   const emptyGroups = GROUPS.filter((group) => !counts.has(group.id)).map(
     (group) => group.id,
   );
@@ -723,11 +739,11 @@ export function describeReference({ reference, report, file, bytes }) {
   if (report.unmapped.length > 0) {
     lines.push(
       `  UNMAPPED (${report.unmapped.length}): ${report.unmapped.join(", ")}`,
-      "  Add a rule or an override in scripts/apiGroups.mjs.",
+      "  Add a rule or an override as a fragment in scripts/apiGroups/rules/.",
     );
   }
   for (const key of report.unusedRules) {
-    lines.push(`  UNUSED in scripts/apiGroups.mjs: ${key}`);
+    lines.push(`  UNUSED: ${key}`);
   }
   for (const id of report.emptyGroups) {
     lines.push(`  EMPTY group: ${id}`);

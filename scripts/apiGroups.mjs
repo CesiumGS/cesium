@@ -6,13 +6,31 @@
 //
 //   1. OVERRIDES: its name (`Name`, or `entry:Name` outside the core entry
 //      point), for a symbol that belongs elsewhere than its file says.
-//   2. RULES: the first rule whose `entry` matches and whose `from` (a path
-//      prefix ending in `/`, or a whole file) is where the symbol is declared.
+//   2. RULES: the rule whose `entry` matches and whose `from` (a path prefix
+//      ending in `/`, or a whole file) is where the symbol is declared. The
+//      longest `from` wins, so a file's rule beats its folder's, and the
+//      order of the rules means nothing.
+//
+// The rules and overrides are not a table here. They are fragments, one file
+// of `scripts/apiGroups/rules/` each (CS-1602, as CS-1496 did for the
+// registries in test/registry/), so two branches that each add a rule edit
+// two files and merge. A branch adds a fragment named for its item (for
+// example `CS-1500.mjs`) whose default export is `{ rules, overrides }`, both
+// optional, and edits no other branch's file. The groups below stay one
+// table: a new group is a rare, deliberate change that needs a place in the
+// reference's order.
 //
 // There is no catch-all. A symbol that matches nothing is reported by the
 // generator and shown under "Unmapped", and test/apiReference.test.ts fails
-// until a rule is added here. A rule or override that matches nothing is
-// reported too, so the table doesn't collect dead lines.
+// until a rule is added in a fragment. A rule or override that matches
+// nothing is reported too, with the fragment that holds it, so the rules
+// don't collect dead lines. Two fragments that give a folder or file, or a
+// name, a rule each fail the same test, naming both files.
+
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
 
 /** The entry points, in the order the reference lists them. */
 export const ENTRIES = [
@@ -277,223 +295,86 @@ export const UNMAPPED = {
   entry: "",
   title: "Unmapped",
   blurb:
-    "Not in a group yet. Add a rule or an override in scripts/apiGroups.mjs.",
+    "Not in a group yet. Add a rule or an override as a fragment in scripts/apiGroups/rules/.",
 };
 
-/** By declaring file, first match wins. `from` ending in `/` is a directory. */
-export const RULES = [
-  // Core: the scene directory is mixed, so its files are named one by one.
-  { entry: ".", from: "core/src/scene/Engine.ts", group: "core.engine" },
-  { entry: ".", from: "core/src/scene/View.ts", group: "core.engine" },
-  { entry: ".", from: "core/src/profile/", group: "core.engine" },
-  { entry: ".", from: "core/src/scene/renderTarget.ts", group: "core.engine" },
-  { entry: ".", from: "core/src/scene/deviceChoice.ts", group: "core.engine" },
-  { entry: ".", from: "core/src/scene/Body.ts", group: "core.engine" },
-  { entry: ".", from: "core/src/core/sceneClock.ts", group: "core.engine" },
+/** The folder of rule fragments. */
+const rulesDir = fileURLToPath(new URL("./apiGroups/rules/", import.meta.url));
 
-  { entry: ".", from: "core/src/scene/World.ts", group: "core.world" },
-  { entry: ".", from: "core/src/scene/SceneItem.ts", group: "core.world" },
-  // The transform graph and clipping live in files of their own, ahead of the
-  // directories they sit in.
-  {
-    entry: ".",
-    from: "core/src/scene/world/worldCurvilinearMaps.ts",
-    group: "core.transform",
-  },
-  { entry: ".", from: "core/src/camera/route.ts", group: "core.transform" },
-  { entry: ".", from: "core/src/transform/", group: "core.transform" },
-  { entry: ".", from: "core/src/transforms/", group: "core.transforms" },
-  { entry: ".", from: "core/src/georeference/", group: "core.georeference" },
-  { entry: ".", from: "core/src/scene/world/clips.ts", group: "core.clipping" },
-  { entry: ".", from: "core/src/scene/world/caps.ts", group: "core.clipping" },
-  { entry: ".", from: "core/src/scene/world/capFaces.ts", group: "core.clipping" },
-  { entry: ".", from: "core/src/scene/world/meshCaps.ts", group: "core.clipping" },
-  { entry: ".", from: "core/src/scene/world/", group: "core.world" },
-  { entry: ".", from: "core/src/scene/meshes.ts", group: "core.world" },
-  { entry: ".", from: "core/src/scene/gltfModel.ts", group: "core.world" },
-  { entry: ".", from: "core/src/scene/lights.ts", group: "core.world" },
-  { entry: ".", from: "core/src/scene/placement.ts", group: "core.world" },
-  { entry: ".", from: "core/src/scene/HeightClamping.ts", group: "core.world" },
+/**
+ * Reads the fragments of a folder, in file-name order: a rule gets the file
+ * it came from as `fragment`. Anything in the folder but a `.mjs` file (a
+ * name that starts with "." is the system's) throws, so a fragment can't be
+ * skipped without a word.
+ * @param {string} [dir]
+ * @returns {Promise<{
+ *   rules: { entry: string, from: string, group: string, fragment: string }[],
+ *   overrides: Record<string, string>,
+ *   overrideFragments: Record<string, string>,
+ *   duplicates: string[],
+ * }>}
+ */
+export async function loadGroupFragments(dir = rulesDir) {
+  const entries = readdirSync(dir, { withFileTypes: true }).filter(
+    (entry) => !entry.name.startsWith("."),
+  );
+  const stray = entries.filter(
+    (entry) => !entry.isFile() || !entry.name.endsWith(".mjs"),
+  );
+  if (stray.length > 0) {
+    throw new Error(
+      `${dir} holds ${stray.map((e) => e.name).join(", ")}: a fragment is a .mjs file, and the folder has no subfolders`,
+    );
+  }
+  const files = entries
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  const rules = [];
+  const overrides = {};
+  const overrideFragments = {};
+  const duplicates = [];
+  const ruleAt = new Map();
+  for (const file of files) {
+    const { default: fragment } = await import(
+      pathToFileURL(join(dir, file)).href
+    );
+    for (const rule of fragment.rules ?? []) {
+      const key = `${rule.entry} ${rule.from}`;
+      if (ruleAt.has(key)) {
+        duplicates.push(
+          `the rule for ${key} is in ${ruleAt.get(key)} and ${file}`,
+        );
+        continue;
+      }
+      ruleAt.set(key, file);
+      rules.push({ ...rule, fragment: file });
+    }
+    for (const [name, group] of Object.entries(fragment.overrides ?? {})) {
+      if (Object.hasOwn(overrides, name)) {
+        duplicates.push(
+          `the override for ${name} is in ${overrideFragments[name]} and ${file}`,
+        );
+        continue;
+      }
+      overrides[name] = group;
+      overrideFragments[name] = file;
+    }
+  }
+  return { rules, overrides, overrideFragments, duplicates };
+}
 
-  { entry: ".", from: "core/src/scene/Camera.ts", group: "core.camera" },
-  { entry: ".", from: "core/src/scene/projection.ts", group: "core.camera" },
-  { entry: ".", from: "core/src/camera/", group: "core.camera" },
-  { entry: ".", from: "core/src/scene/GlobeController.ts", group: "core.camera" },
-  { entry: ".", from: "core/src/scene/InspectController.ts", group: "core.camera" },
-  { entry: ".", from: "core/src/scene/OrbitController.ts", group: "core.camera" },
-  { entry: ".", from: "core/src/scene/ViewLink.ts", group: "core.camera" },
-  { entry: ".", from: "core/src/scene/touchGestures.ts", group: "core.camera" },
+const loaded = await loadGroupFragments();
 
-  { entry: ".", from: "core/src/scene/CustomShader.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/uniforms.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/slangCache.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/slangControls.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/contract.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/contentLimits.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/RenderContext.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/postStage.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/observer.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/eyeLimit.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/scene/pointSpread.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/gpu/Environment.ts", group: "core.rendering" },
-  { entry: ".", from: "core/src/render/", group: "core.rendering" },
-  { entry: ".", from: "core/src/atmosphere/", group: "core.rendering" },
-  { entry: ".", from: "core/src/shaders/", group: "core.rendering" },
-
-  { entry: ".", from: "core/src/streaming/", group: "core.tiles" },
-  { entry: ".", from: "core/src/tiles/", group: "core.tiles" },
-
-  { entry: ".", from: "core/src/globe/", group: "core.globe" },
-  { entry: ".", from: "core/src/io/moonMap.ts", group: "core.globe" },
-  { entry: ".", from: "core/src/io/moonMapLoad.ts", group: "core.globe" },
-  { entry: ".", from: "core/src/query/terrainBackend.ts", group: "core.globe" },
-
-  { entry: ".", from: "core/src/geometry/", group: "core.geometry" },
-  { entry: ".", from: "core/src/query/", group: "core.geometry" },
-  { entry: ".", from: "core/src/scene/pick.ts", group: "core.geometry" },
-  { entry: ".", from: "core/src/scene/pickDomain.ts", group: "core.geometry" },
-  { entry: ".", from: "core/src/scene/identity.ts", group: "core.geometry" },
-
-  { entry: ".", from: "core/src/brep/", group: "core.brep" },
-
-  { entry: ".", from: "core/src/vector/", group: "core.vector" },
-  { entry: ".", from: "core/src/scene/FeatureStyle.ts", group: "core.vector" },
-
-  { entry: ".", from: "core/src/io/", group: "core.io" },
-  { entry: ".", from: "core/src/source/", group: "core.io" },
-  // The row types a source writes and a render feature reads (CS-848): in
-  // `scene/` so the renderer reaches them without reaching the content tier,
-  // and `source/types.ts` re-exports them. They belong with the sources.
-  { entry: ".", from: "core/src/scene/rows.ts", group: "core.io" },
-  { entry: ".", from: "core/src/math/", group: "core.math" },
-
-  { entry: ".", from: "core/src/core/", group: "core.util" },
-  { entry: ".", from: "core/src/scene/CapacityError.ts", group: "core.util" },
-  { entry: ".", from: "core/src/gpu/EngineErrors.ts", group: "core.util" },
-
-  // Widgets.
-  { entry: "ui", from: "ui/src/Viewer.ts", group: "widgets.viewer" },
-  { entry: "ui", from: "ui/src/orbitFocus.ts", group: "widgets.viewer" },
-  { entry: "ui", from: "ui/src/", group: "widgets.panels" },
-
-  // Frames.
-  {
-    entry: "frames",
-    from: "frames/src/frameAccuracy.ts",
-    group: "frames.accuracy",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/pointAccuracy.ts",
-    group: "frames.accuracy",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/orientationSigma.ts",
-    group: "frames.accuracy",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/coordinates.ts",
-    group: "frames.coordinates",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/pickInterpreter.ts",
-    group: "frames.coordinates",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/pickIn.ts",
-    group: "frames.coordinates",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/placementQuery.ts",
-    group: "frames.coordinates",
-  },
-  { entry: "frames", from: "frames/src/sky.ts", group: "frames.sky" },
-  { entry: "frames", from: "frames/src/skyAnalytic.ts", group: "frames.sky" },
-  { entry: "frames", from: "frames/src/attachSky.ts", group: "frames.sky" },
-  { entry: "frames", from: "frames/src/time/", group: "frames.sky" },
-  { entry: "frames", from: "frames/src/ephemeris/", group: "frames.ephemeris" },
-  { entry: "frames", from: "frames/src/trajectory/", group: "frames.ephemeris" },
-  {
-    entry: "frames",
-    from: "frames/src/curvilinearFrame.ts",
-    group: "frames.graph",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/curvilinearMaps.ts",
-    group: "frames.graph",
-  },
-  {
-    entry: "frames",
-    from: "frames/src/graphOfFrames.ts",
-    group: "frames.graph",
-  },
-  { entry: "frames", from: "frames/src/drawn.ts", group: "frames.graph" },
-  { entry: "frames", from: "frames/src/", group: "frames.tree" },
-
-  // Time.
-  { entry: "time", from: "time/src/sun.ts", group: "time.sun-moon" },
-  { entry: "time", from: "time/src/moon.ts", group: "time.sun-moon" },
-  { entry: "time", from: "time/src/celestial.ts", group: "time.sun-moon" },
-  { entry: "time", from: "time/src/erfa/", group: "time.sun-moon" },
-  { entry: "time", from: "time/src/", group: "time.instants" },
-
-  // Projections.
-  {
-    entry: "crs",
-    from: "crs/src/engineering/EngineeringFrame.ts",
-    group: "proj.engineering",
-  },
-  {
-    entry: "crs",
-    from: "crs/src/engineering/alignment.ts",
-    group: "proj.engineering",
-  },
-  {
-    entry: "crs",
-    from: "crs/src/engineering/placement.ts",
-    group: "proj.engineering",
-  },
-  {
-    entry: "crs",
-    from: "crs/src/engineering/georeference.ts",
-    group: "proj.engineering",
-  },
-  {
-    entry: "crs",
-    from: "crs/src/engineering/georeferenceTileset.ts",
-    group: "proj.engineering",
-  },
-  { entry: "crs", from: "crs/src/engineering/snap.ts", group: "proj.engineering" },
-  { entry: "crs", from: "crs/src/engineering/pick.ts", group: "proj.engineering" },
-  {
-    entry: "crs",
-    from: "crs/src/engineering/fresnel.ts",
-    group: "proj.engineering",
-  },
-  { entry: "crs", from: "crs/src/engineering/", group: "proj.crs" },
-  { entry: "crs", from: "crs/src/", group: "proj.crs" },
-
-  // Measurement.
-  {
-    entry: "measure",
-    from: "core/src/math/constants.ts",
-    group: "measure.constants",
-  },
-  { entry: "measure", from: "measure/src/", group: "measure.measuring" },
-
-  // The GPU layer.
-  { entry: "gpu", from: "core/src/gpu/", group: "gpu.device" },
-  { entry: "gpu", from: "core/src/scene/gpuOf.ts", group: "gpu.device" },
-];
+/** By declaring file, the longest `from` first: `from` ending in `/` is a directory. */
+export const RULES = loaded.rules.toSorted(
+  (a, b) => b.from.length - a.from.length,
+);
 
 /** By name, ahead of the rules: `Name`, or `entry:Name` outside the core. */
-export const OVERRIDES = {
-  // Declared with the catalog, but it's how accurate a frame is.
-  "frames:Precision": "frames.accuracy",
-};
+export const OVERRIDES = loaded.overrides;
+
+/** The fragment, in `scripts/apiGroups/rules/`, that holds each override. */
+export const OVERRIDE_FRAGMENTS = loaded.overrideFragments;
+
+/** Rules and overrides two fragments both give: the later one is ignored. */
+export const FRAGMENT_DUPLICATES = loaded.duplicates;

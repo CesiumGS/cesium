@@ -10,7 +10,14 @@ import {
   groupOf,
   referenceId,
 } from "../scripts/apiReference.mjs";
-import { ENTRIES, GROUPS, OVERRIDES, RULES } from "../scripts/apiGroups.mjs";
+import {
+  ENTRIES,
+  FRAGMENT_DUPLICATES,
+  GROUPS,
+  OVERRIDE_FRAGMENTS,
+  OVERRIDES,
+  RULES,
+} from "../scripts/apiGroups.mjs";
 import {
   Linker,
   declarationText,
@@ -75,6 +82,8 @@ describe("the API reference's coverage", () => {
   });
 
   it("puts every symbol in a group of its own entry point", () => {
+    // Fix an unmapped symbol with a fragment in scripts/apiGroups/rules/
+    // (named for your item): a rule `{ entry, from, group }`, or an override.
     expect(report.unmapped).toEqual([]);
     const groups = new Map(GROUPS.map((g) => [g.id, g]));
     for (const symbol of reference.symbols) {
@@ -85,6 +94,7 @@ describe("the API reference's coverage", () => {
   });
 
   it("has no rule, override or group that places nothing", () => {
+    // Each unused rule names its fragment in scripts/apiGroups/rules/.
     expect(report.unusedRules).toEqual([]);
     expect(report.emptyGroups).toEqual([]);
     for (const group of GROUPS) {
@@ -96,12 +106,35 @@ describe("the API reference's coverage", () => {
     for (const rule of RULES) {
       expect(
         GROUPS.some((g) => g.id === rule.group && g.entry === rule.entry),
-        `${rule.from} -> ${rule.group}`,
+        `${rule.from} -> ${rule.group}: edit scripts/apiGroups/rules/${rule.fragment}`,
       ).toBe(true);
     }
-    for (const group of Object.values(OVERRIDES)) {
-      expect(GROUPS.some((g) => g.id === group)).toBe(true);
+    for (const [name, group] of Object.entries(OVERRIDES)) {
+      expect(
+        GROUPS.some((g) => g.id === group),
+        `${name} -> ${group}: edit scripts/apiGroups/rules/${OVERRIDE_FRAGMENTS[name]}`,
+      ).toBe(true);
     }
+  });
+
+  it("orders the rules so a file's rule comes before its folder's", () => {
+    // The longest `from` wins, so no rule hides a more specific one, and the
+    // order of the fragments means nothing.
+    const hidden = RULES.flatMap((rule, i) =>
+      RULES.slice(i + 1)
+        .filter(
+          (later) =>
+            later.entry === rule.entry && later.from.startsWith(rule.from),
+        )
+        .map((later) => `${rule.from} (${rule.fragment}) hides ${later.from}`),
+    );
+    expect(hidden).toEqual([]);
+  });
+
+  it("has one rule for each folder or file, and one override for each name", () => {
+    // Two fragments that give the same `from` or name would hide one rule
+    // behind the other: the message names both files in scripts/apiGroups/rules/.
+    expect(FRAGMENT_DUPLICATES).toEqual([]);
   });
 
   it("counts match the symbols", () => {

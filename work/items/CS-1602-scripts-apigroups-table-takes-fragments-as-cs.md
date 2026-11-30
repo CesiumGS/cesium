@@ -2,9 +2,10 @@
 id: CS-1602
 title: scripts' apiGroups table and the affected-tests lists take fragments, as CS-1496 made for the registries, so sibling branches don't edit one shared table
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-199
+claimed_by: orch-11-CS-1602
 ---
 
 > **Proposed** from CS-848's and CS-1480's reports, relayed by orch-11 on 2026-11-29.

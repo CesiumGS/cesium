@@ -29,7 +29,9 @@ import {
   checkProtocol,
   type SurfaceRow,
 } from "../packages/core/src/thread/protocol.ts";
+import { loadGroupFragments } from "../scripts/apiGroups.mjs";
 import { repo } from "./packageGraph.ts";
+import { loadAffectedLists } from "./registry/affected/index.ts";
 import { joinRecords, loadFragments } from "./registry/fragments.ts";
 import { loadApiMoves } from "./registry/apiMoves/index.ts";
 import { loadLayerKnowledge } from "./registry/layerKnowledge/index.ts";
@@ -40,6 +42,7 @@ const REGISTRY_DIRS = [
   "test/registry",
   "handbook/src/apiMap",
   "handbook/src/apiSources.ts",
+  "scripts/apiGroups/rules",
 ];
 
 const write = (root: string, path: string, text: string) => {
@@ -267,6 +270,27 @@ describe("two branches that each add a fragment", () => {
       `${reg}/apiMoves/bench/zz-${tag}.ts`,
       `export default { "bench/new${tag}.ts": ["core/new${tag}.ts"] };\n`,
     );
+    // The API reference's rules, and the affected-tests gate's lists (CS-1602).
+    write(
+      root,
+      `scripts/apiGroups/rules/zz-${tag}.mjs`,
+      `export default { rules: [{ entry: ".", from: "core/src/new${tag}/", group: "core.util" }], overrides: { "new${tag}": "core.util" } };\n`,
+    );
+    write(
+      root,
+      `${reg}/affected/scans/zz-${tag}.ts`,
+      `export default [{ file: "test/new${tag}Scan.test.ts", why: "walks the sources" }];\n`,
+    );
+    write(
+      root,
+      `${reg}/affected/inputs/zz-${tag}.ts`,
+      `export default [{ file: "test/new${tag}Inputs.test.ts", why: "reads a file", inputs: ["api/surface.txt"] }];\n`,
+    );
+    write(
+      root,
+      `${reg}/affected/ownFiles/zz-${tag}.ts`,
+      `export default [{ file: "test/new${tag}Own.test.ts", why: "reads only its own folder" }];\n`,
+    );
     write(
       root,
       `handbook/src/apiMap/zz-${tag}.ts`,
@@ -289,7 +313,13 @@ describe("two branches that each add a fragment", () => {
     const apiRows = joinApiRows(
       Object.fromEntries(apiFragments.map((f) => [f.file, f.rows])),
     );
-    return { protocol, layers, moves, apiRows };
+    const groups = await loadGroupFragments(
+      join(root, "scripts/apiGroups/rules"),
+    );
+    const affected = await loadAffectedLists(
+      join(root, "test/registry/affected"),
+    );
+    return { protocol, layers, moves, apiRows, groups, affected };
   }
 
   /** A surface that lists every row of the table, so only mismatches between fragments show. */
@@ -328,6 +358,10 @@ describe("two branches that each add a fragment", () => {
     }
 
     // The same rows whichever branch merged first.
+    expect(merged[0]!.groups.rules.length).toBe(merged[1]!.groups.rules.length);
+    expect(merged[0]!.affected.scans.length).toBe(
+      merged[1]!.affected.scans.length,
+    );
     expect(merged[0]!.protocol.protocol.length).toBe(
       merged[1]!.protocol.protocol.length,
     );
@@ -367,6 +401,35 @@ describe("two branches that each add a fragment", () => {
         expect.arrayContaining(["bench/newA.ts", "bench/newB.ts"]),
       );
       expect(m.moves.duplicateKeys).toEqual([]);
+      // Two branches that each add a rule, and each add an entry to a list.
+      expect(m.groups.rules.map((r) => `${r.from} in ${r.fragment}`)).toEqual(
+        expect.arrayContaining([
+          "core/src/newA/ in zz-A.mjs",
+          "core/src/newB/ in zz-B.mjs",
+        ]),
+      );
+      expect(Object.keys(m.groups.overrides)).toEqual(
+        expect.arrayContaining(["newA", "newB"]),
+      );
+      expect(m.groups.duplicates).toEqual([]);
+      expect(m.affected.scans.map((e) => e.file)).toEqual(
+        expect.arrayContaining([
+          "test/newAScan.test.ts",
+          "test/newBScan.test.ts",
+        ]),
+      );
+      expect(m.affected.inputs.map((e) => e.file)).toEqual(
+        expect.arrayContaining([
+          "test/newAInputs.test.ts",
+          "test/newBInputs.test.ts",
+        ]),
+      );
+      expect(m.affected.ownFiles.map((e) => e.file)).toEqual(
+        expect.arrayContaining([
+          "test/newAOwn.test.ts",
+          "test/newBOwn.test.ts",
+        ]),
+      );
       expect(m.apiRows.map((r) => r.note)).toEqual(
         expect.arrayContaining(["A", "B"]),
       );
@@ -405,6 +468,60 @@ describe("two branches that each add a fragment", () => {
     );
     expect(checkProtocol(surfaceOf(protocol), protocol).duplicated).toEqual([
       ". Engine is listed 2 times (engine, local)",
+    ]);
+  });
+
+  it("a rule or an override two fragments both give fails, naming both files", async () => {
+    const root = join(work, "rules-twice");
+    cpSync(join(work, "base/scripts"), join(root, "scripts"), {
+      recursive: true,
+    });
+    write(
+      root,
+      "scripts/apiGroups/rules/zz-twice.mjs",
+      `export default { rules: [{ entry: "ui", from: "ui/src/Viewer.ts", group: "widgets.panels" }], overrides: { "frames:Precision": "frames.tree" } };\n`,
+    );
+    const { duplicates, rules, overrides } = await loadGroupFragments(
+      join(root, "scripts/apiGroups/rules"),
+    );
+    expect(duplicates).toEqual([
+      "the rule for ui ui/src/Viewer.ts is in widgets.viewer.mjs and zz-twice.mjs",
+      "the override for frames:Precision is in frames.accuracy.mjs and zz-twice.mjs",
+    ]);
+    // The first fragment's rule stands.
+    expect(rules.find((r) => r.from === "ui/src/Viewer.ts")?.group).toBe(
+      "widgets.viewer",
+    );
+    expect(overrides["frames:Precision"]).toBe("frames.accuracy");
+  });
+
+  it("a rule fragment that would be skipped fails the load", async () => {
+    const root = join(work, "rules-stray");
+    cpSync(join(work, "base/scripts"), join(root, "scripts"), {
+      recursive: true,
+    });
+    write(root, "scripts/apiGroups/rules/zz-stray.js", "export default {};\n");
+    await expect(
+      loadGroupFragments(join(root, "scripts/apiGroups/rules")),
+    ).rejects.toThrow(/holds zz-stray\.js/);
+  });
+
+  it("a test two list fragments both name fails, naming both files", async () => {
+    const root = join(work, "list-twice");
+    cpSync(join(work, "base/test/registry"), join(root, "test/registry"), {
+      recursive: true,
+    });
+    write(
+      root,
+      "test/registry/affected/ownFiles/zz-twice.ts",
+      `export default [{ file: "test/shareKeys.test.ts", why: "twice" }];\n`,
+    );
+    const { fragmentsOf } = await loadAffectedLists(
+      join(root, "test/registry/affected"),
+    );
+    expect(fragmentsOf.get("test/shareKeys.test.ts")).toEqual([
+      "scans/CS-1480.ts",
+      "ownFiles/zz-twice.ts",
     ]);
   });
 });

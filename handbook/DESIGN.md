@@ -151,9 +151,10 @@ same files and rules as `api/surface.txt`) and writes
 loads when it opens. `node scripts/apiReference.mjs` alone writes just that file and
 prints each group's count.
 
-Groups are by entry point, then by area. `scripts/apiGroups.mjs` is the only place
-they're defined: rules map a declaring file or directory to a group, and overrides
-map a name. There is no "Other": a symbol no rule places is reported by the generator,
+Groups are by entry point, then by area. `scripts/apiGroups.mjs` defines the groups;
+its rules map a declaring file or directory to a group (the longest match wins), and
+its overrides map a name. The rules and overrides are fragments, one file each in
+`scripts/apiGroups/rules/`, so branches that each add one don't conflict (CS-1602). There is no "Other": a symbol no rule places is reported by the generator,
 shown as "Unmapped", and fails `test/apiReference.test.ts` until a rule is added. The
 test also checks that every line of `api/surface.txt` is in the reference, with the
 same kind and tier, and that no rule places nothing.

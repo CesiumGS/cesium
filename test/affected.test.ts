@@ -11,6 +11,7 @@ import {
   foundInputs,
   INPUTS,
   kindUnder,
+  LISTED_IN,
   listedProblems,
   OWN_FILES,
   ownFilesProblems,
@@ -140,6 +141,16 @@ describe("what the detector finds", () => {
   });
 });
 
+/** A problem line that starts with a test file, with the fragments that list it. */
+const naming = (lines: readonly string[]): string[] =>
+  lines.map((line) => {
+    const file = /^\S+\.test\.ts/.exec(line)?.[0];
+    const fragments = file ? LISTED_IN.get(file) : undefined;
+    return fragments
+      ? `${line} (edit test/registry/affected/${fragments.join(" or test/registry/affected/")})`
+      : line;
+  });
+
 describe("the lists, on the repository's own tests", () => {
   const tests = testFiles(root);
   const listed = [...SCANS, ...INPUTS, ...OWN_FILES];
@@ -150,24 +161,32 @@ describe("the lists, on the repository's own tests", () => {
     const missing = [...found]
       .filter(([file]) => !named.has(file))
       .map(([file, r]) => `${file} (${r.kind}, in ${r.via})`);
-    // Add each to SCANS, INPUTS or OWN_FILES in test/affected.ts, by what it reads.
+    // Add each to a fragment of your own in test/registry/affected/scans/,
+    // inputs/ or ownFiles/, by what it reads.
     expect(missing).toEqual([]);
   });
 
   it("keep in OWN_FILES only tests that read nothing beyond their value imports", () => {
-    // Move each to SCANS or INPUTS: `vitest related` never finds what it reads.
-    expect(ownFilesProblems(found, OWN_FILES, kindUnder(root))).toEqual([]);
+    // Move each to a fragment in test/registry/affected/scans/ or inputs/: `vitest related` never finds what it reads.
+    expect(naming(ownFilesProblems(found, OWN_FILES, kindUnder(root)))).toEqual(
+      [],
+    );
   });
 
   it("keep in SCANS and INPUTS only tests the detector finds, or marks as kept by hand", () => {
-    // Drop a stale entry, or mark one the detector can't read with `hand`.
-    expect(listedProblems(found, [...SCANS, ...INPUTS])).toEqual([]);
+    // Drop a stale entry from its fragment, or mark one the detector can't read with `hand`.
+    expect(naming(listedProblems(found, [...SCANS, ...INPUTS]))).toEqual([]);
   });
 
   it("name each file once, and only files that exist", () => {
     const files = listed.map((l) => l.file);
-    expect(files.filter((f, i) => files.indexOf(f) !== i)).toEqual([]);
-    expect(files.filter((f) => !existsSync(join(root, f)))).toEqual([]);
+    // Each repeat names the fragments in test/registry/affected/ that list it.
+    expect(
+      files
+        .filter((f, i) => files.indexOf(f) !== i)
+        .map((f) => `${f} is in ${LISTED_IN.get(f)?.join(" and ")}`),
+    ).toEqual([]);
+    expect(naming(files.filter((f) => !existsSync(join(root, f))))).toEqual([]);
   });
 
   it("give each input a glob that matches a file", () => {
@@ -176,7 +195,7 @@ describe("the lists, on the repository's own tests", () => {
         .filter((glob) => globSync(glob, { cwd: root }).length === 0)
         .map((glob) => `${i.file}: ${glob}`),
     );
-    expect(stale).toEqual([]);
+    expect(naming(stale)).toEqual([]);
   });
 
   it("scan with the source-scanning tests CS-1442 missed, and their neighbors", () => {

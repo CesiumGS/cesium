@@ -443,7 +443,7 @@ function Overview({ reference }: { reference: Reference }) {
         <Note title="Symbols without a group">
           <p>
             {reference.unmapped.join(", ")} match no rule in{" "}
-            <C>scripts/apiGroups.mjs</C>.
+            <C>scripts/apiGroups/rules/</C>.
           </p>
         </Note>
       ) : null}
