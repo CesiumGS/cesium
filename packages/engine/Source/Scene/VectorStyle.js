@@ -2,8 +2,10 @@
 
 import { Check, defined } from "@cesium/core";
 
+/** @import BlendOption from "./BlendOption.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
+/** @import CircleSymbolizer from "./CircleSymbolizer.js"; */
 /** @import VectorPrimitive from "./VectorPrimitive.js"; */
 /** @import VectorStyleRule from "./VectorStyleRule.js"; */
 
@@ -83,12 +85,14 @@ class VectorStyle {
   }
 
   /**
-   * Creates the vector primitives that draw a collection with this style, one
-   * for each symbolizer that applies to the collection, in rule and symbolizer
-   * order. The primitives are not added to the scene.
+   * Creates the vector primitives that draw a collection with this style. The
+   * symbolizers of the same type and blending mode at the same position in
+   * their rules share one vector primitive, so the number of primitives does
+   * not grow with the number of rules. The primitives are not added to the
+   * scene.
    *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection The primitives to draw.
-   * @returns {VectorPrimitive[]} The created vector primitives.
+   * @returns {VectorPrimitive[]} The created vector primitives, in drawing order.
    */
   createPrimitives(collection) {
     //>>includeStart('debug', pragmas.debug);
@@ -96,43 +100,55 @@ class VectorStyle {
     //>>includeEnd('debug');
 
     const rules = [...this._rules];
-    const primitives = [];
+    const matchRule = (/** @type {*} */ feature) =>
+      rules.findIndex((rule) => rule._matches(feature));
+
+    // Batches are ordered by symbolizer position, so each rule keeps its own symbolizer order.
+    /** @type {Array<{type: typeof CircleSymbolizer, position: number, blendOption: BlendOption, symbolizersByRule: Map<number, CircleSymbolizer>}>} */
+    const batches = [];
     for (let i = 0; i < rules.length; i++) {
-      const filter = createRuleFilter(rules, i);
-      for (const symbolizer of rules[i].symbolizers) {
-        const primitive = symbolizer._createPrimitive(collection, filter);
-        if (defined(primitive)) {
-          primitives.push(primitive);
+      const symbolizers = rules[i].symbolizers;
+      for (let j = 0; j < symbolizers.length; j++) {
+        const symbolizer = symbolizers[j];
+        const type = /** @type {typeof CircleSymbolizer} */ (
+          symbolizer.constructor
+        );
+        const blendOption = symbolizer.blendOption;
+        let batch = batches.find(
+          (b) =>
+            b.type === type &&
+            b.position === j &&
+            b.blendOption === blendOption,
+        );
+        if (!defined(batch)) {
+          batch = {
+            type,
+            position: j,
+            blendOption,
+            symbolizersByRule: new Map(),
+          };
+          batches.push(batch);
         }
+        batch.symbolizersByRule.set(i, symbolizer);
+      }
+    }
+
+    const primitives = [];
+    const sortedBatches = batches.sort((a, b) => a.position - b.position);
+    for (const { type, symbolizersByRule } of sortedBatches) {
+      const drawsAll = symbolizersByRule.has(0) && rules[0].condition === true;
+      const primitive = type._createPrimitive(
+        collection,
+        symbolizersByRule,
+        matchRule,
+        drawsAll,
+      );
+      if (defined(primitive)) {
+        primitives.push(primitive);
       }
     }
     return primitives;
   }
-}
-
-/**
- * Returns a filter that selects the primitives whose feature matches the rule
- * at the given index and no earlier rule.
- *
- * @param {VectorStyleRule[]} rules
- * @param {number} ruleIndex
- * @returns {undefined|function(BufferPrimitive): boolean}
- * @ignore
- */
-function createRuleFilter(rules, ruleIndex) {
-  if (ruleIndex === 0 && rules[0].condition === true) {
-    return undefined;
-  }
-
-  return (primitive) => {
-    const feature = primitive.pickObject;
-    for (let i = 0; i < ruleIndex; i++) {
-      if (rules[i]._matches(feature)) {
-        return false;
-      }
-    }
-    return rules[ruleIndex]._matches(feature);
-  };
 }
 
 export default VectorStyle;

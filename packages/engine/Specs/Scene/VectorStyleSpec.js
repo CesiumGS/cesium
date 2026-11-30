@@ -50,30 +50,59 @@ describe(
       expect(style.rules).toEqual([first, second]);
     });
 
-    it("creates one primitive per symbolizer in rule and symbolizer order", function () {
+    it("creates one primitive per symbolizer position, shared by every rule", function () {
       const style = new VectorStyle({
         rules: [
           new VectorStyleRule({
             condition: "${important}",
             symbolizers: [
-              new CircleSymbolizer({ radius: 1 }),
+              new CircleSymbolizer({ radius: 1, color: Color.RED }),
               new CircleSymbolizer({ radius: 2 }),
             ],
           }),
           new VectorStyleRule({
-            symbolizers: [new CircleSymbolizer({ radius: 3 })],
+            symbolizers: [
+              new CircleSymbolizer({ radius: 3, color: Color.RED }),
+            ],
           }),
         ],
       });
 
       const primitives = style.createPrimitives(collection);
 
-      expect(primitives.length).toBe(3);
+      expect(primitives.length).toBe(2);
       expect(primitives[0]).toBeInstanceOf(CircleVectorPrimitive);
-      expect(primitives.map((primitive) => primitive.radius)).toEqual([
-        1, 2, 3,
-      ]);
+      expect(primitives[0].radius).toEqual(jasmine.any(Function));
+      expect(primitives[0].color).toEqual(Color.RED);
+      expect(primitives[1].radius).toBe(2);
       expect(primitives.every((p) => p.collection === collection)).toBe(true);
+
+      for (const primitive of primitives) {
+        primitive.destroy();
+      }
+    });
+
+    it("creates separate primitives for symbolizers with different blend options", function () {
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${important}",
+            symbolizers: [
+              new CircleSymbolizer({ blendOption: BlendOption.OPAQUE }),
+            ],
+          }),
+          new VectorStyleRule({
+            symbolizers: [new CircleSymbolizer()],
+          }),
+        ],
+      });
+
+      const primitives = style.createPrimitives(collection);
+
+      expect(primitives.map((primitive) => primitive.blendOption)).toEqual([
+        BlendOption.OPAQUE,
+        BlendOption.TRANSLUCENT,
+      ]);
 
       for (const primitive of primitives) {
         primitive.destroy();

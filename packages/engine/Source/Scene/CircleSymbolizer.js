@@ -133,25 +133,67 @@ class CircleSymbolizer {
   }
 
   /**
-   * Creates a vector primitive that draws the collection, or returns undefined
-   * if the collection does not hold points.
+   * Creates one vector primitive that draws the collection for several rules,
+   * or returns undefined if the collection does not hold points. Each point is
+   * drawn with the symbolizer of the rule its feature matches.
    *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
-   * @param {function(BufferPrimitive): boolean} [filter]
+   * @param {Map<number, CircleSymbolizer>} symbolizersByRule The symbolizer of each rule index.
+   * @param {function(*): number} matchRule Returns the index of the rule a feature matches, or -1.
+   * @param {boolean} drawsAll Whether every feature matches one of the rules.
    * @returns {CircleVectorPrimitive|undefined}
    * @ignore
    */
-  _createPrimitive(collection, filter) {
+  static _createPrimitive(collection, symbolizersByRule, matchRule, drawsAll) {
     if (!(collection instanceof BufferPointCollection)) {
       return undefined;
     }
 
+    const symbolizers = [...symbolizersByRule.values()];
+    const fallback = symbolizers[0];
+    const getSymbolizer = (/** @type {BufferPrimitive} */ point) =>
+      symbolizersByRule.get(matchRule(point.pickObject)) ?? fallback;
+
+    /**
+     * @param {"radius"|"color"|"outlineColor"|"outlineWidth"} name
+     * @returns {*}
+     */
+    const createStyle = (name) => {
+      const value = fallback._primitiveOptions[name];
+      const shared = symbolizers.every((symbolizer) =>
+        stylesEqual(symbolizer._primitiveOptions[name], value),
+      );
+      if (shared) {
+        return value;
+      }
+      return (/** @type {BufferPoint} */ point) => {
+        const style = getSymbolizer(point)._primitiveOptions[name];
+        return typeof style === "function" ? style(point) : style;
+      };
+    };
+
     return new CircleVectorPrimitive({
-      ...this._primitiveOptions,
       collection,
-      filter,
+      radius: createStyle("radius"),
+      color: createStyle("color"),
+      outlineColor: createStyle("outlineColor"),
+      outlineWidth: createStyle("outlineWidth"),
+      blendOption: fallback._blendOption,
+      filter: drawsAll
+        ? undefined
+        : (point) => symbolizersByRule.has(matchRule(point.pickObject)),
     });
   }
+}
+
+/**
+ * @param {*} a
+ * @param {*} b
+ * @returns {boolean}
+ * @ignore
+ */
+function stylesEqual(a, b) {
+  return a instanceof Color ? Color.equals(a, b) : a === b;
 }
 
 /**
