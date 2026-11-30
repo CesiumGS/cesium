@@ -69,3 +69,7 @@ CS-1517's round 6 check found two Importants: where each content's current root 
 CS-1517's round 7 check found another Important (the hook's answer is one value per content, but scoped per origin). The owner, in orch-11's session: "ok wtf, why are we still having problems with credentials? didn't we come up with a better design here? did we get things out of order? do we still need this PR? FIX IT RIGHT".
 
 The cause: after "Owner first, less policy", CS-1517 kept designing the request path's internals in its own text instead of leaving them to the request-path item, so each check found the next internal question. The fix: CS-1517's round 8 cuts its credentials sections to the owner's decided choices and a pointer, moving the rest, with every check's findings, into an appendix of inputs. The request path becomes a design item of its own, owned by one designer, and CS-1517 is checked on profiles and resolvers only.
+
+## Note (2026-11-30, a tile's identity)
+
+The owner, in orch-11's session through the question tool, during CS-1617's design: a tile's identity is its "Own address (Recommended)". A query the tile's own URL carries counts; keys and sessions inherited from the root, and a new root after a renewal, don't. The literal reading (ignoring every query) was passed over. `docs/design/request-path.md` builds this reading.
