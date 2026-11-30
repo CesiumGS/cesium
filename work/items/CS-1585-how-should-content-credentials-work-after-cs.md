@@ -70,10 +70,10 @@ CS-1517's round 7 check found another Important (the hook's answer is one value 
 
 The cause: after "Owner first, less policy", CS-1517 kept designing the request path's internals in its own text instead of leaving them to the request-path item, so each check found the next internal question. The fix: CS-1517's round 8 cuts its credentials sections to the owner's decided choices and a pointer, moving the rest, with every check's findings, into an appendix of inputs. The request path becomes a design item of its own, owned by one designer, and CS-1517 is checked on profiles and resolvers only.
 
-## Note (2026-11-30, a tile's identity)
+## Note (2026-11-29, a tile's identity)
 
 The owner, in orch-11's session through the question tool, during CS-1617's design: a tile's identity is its "Own address (Recommended)". A query the tile's own URL carries counts; keys and sessions inherited from the root, and a new root after a renewal, don't. The literal reading (ignoring every query) was passed over. `docs/design/request-path.md` builds this reading.
 
-## Note (2026-11-30, expired presigned children)
+## Note (2026-11-29, expired presigned children)
 
 CS-1617's review found that `onAuthFailure` can't recover an expired presigned child address, as the second step back had assumed: no credential or root query can re-sign a child's own signed URL. The owner, in orch-11's session through the question tool: "Stated limit (Recommended)". The refusal stands and is reported, and a host whose service presigns children reopens the content; CesiumJS has the same limit. Services whose signature rides the root's query are covered by a new root. Passed over: re-fetching the parent.

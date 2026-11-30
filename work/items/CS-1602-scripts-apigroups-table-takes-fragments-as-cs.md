@@ -20,6 +20,6 @@ The affected-tests lists (`SCANS`, `INPUTS`, `OWN_FILES`) were considered too an
 - A test merges two branches that each add a rule, and two that each add a list entry, with no conflict.
 - `test/apiReference.test.ts` reads the assembled table and its failures name the fragment to edit.
 
-## Note (2026-11-30, widened and planned)
+## Note (2026-11-29, widened and planned)
 
 The owner chose it among the iteration-speed work that goes first on the unpause ("Fragments for shared lists"). Since CS-1480 merged, its lists broke three sibling merges in a row (each new disk-reading test needed an entry on CS-1480's branch), so the lists half is in scope now.

@@ -17,6 +17,6 @@ project: CS-389
 - The waiting-merges count lists an item only when its branch has finished work off main (`git cherry` against main shows commits) and main's item isn't done. A branch whose close commit is in its history but whose code is on main (merged as partial, with work left or a measurement to run), a branch with a round running, and a held branch that never merges are shown apart, each with its reason, not as waiting merges.
 - Tests cover a done item with a leftover branch, a partial merge, and a read that takes longer than the timeout.
 
-## Note (2026-11-30, waiting merges)
+## Note (2026-11-29, waiting merges)
 
 The owner saw 6 waiting merges on the board when 2 were real (CS-1606 and CS-413). The other four only looked like merges: CS-1152 (merged as partial, a measurement left), CS-848 (merged as partial, rows 1 and 5 left on its branch), CS-269 (round 1's close in its history, round 2 running) and CS-1442 (held, never merges). Rewriting a branch's close commit would edit history other branches have merged, so the board tells them apart instead.

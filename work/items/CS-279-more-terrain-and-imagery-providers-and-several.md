@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-191
-needs: [CS-810]
+needs: [CS-810, CS-1626]
 tier_override: 1
 ---
 

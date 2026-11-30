@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-191
-needs: [CS-269, CS-1617]
+needs: [CS-269, CS-1617, CS-1626]
 ---
 
 > **Planned** from CS-1517's round 8, relayed by orch-11 on 2026-11-29. `ionProfile` carries ion's `onAuthFailure` adapter on the request path's hook.

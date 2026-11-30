@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-191
-needs: [CS-1564, CS-269]
+needs: [CS-1564, CS-269, CS-1626]
 ---
 
 > **Planned** from CS-1517's content profiles design and the owner's answers (CS-1544 to CS-1547), relayed by orch-11 on 2026-11-29.
