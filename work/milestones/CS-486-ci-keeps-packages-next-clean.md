@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-199
 outcome: "CI runs the package's tests on Node 24, the package is Prettier-clean, a fresh worktree passes `npm test`, and the example runner's loose ends are closed."
-constraints: [CS-361 c?, CS-362 c?, CS-412 c?, CS-445 c?, CS-537 c?, CS-538 c?, CS-540 c?, CS-580 c?, CS-583 c?, CS-850 c?, CS-851 c?, CS-983 c?, CS-984 c?, CS-982 c?, CS-1259 c?, CS-1395 c?, CS-1583 c?]
+constraints: [CS-361 c?, CS-362 c?, CS-412 c?, CS-445 c?, CS-537 c?, CS-538 c?, CS-540 c?, CS-580 c?, CS-583 c?, CS-850 c?, CS-851 c?, CS-983 c?, CS-984 c?, CS-982 c?, CS-1259 c?, CS-1395 c?, CS-1583 c?, CS-1660 c?]
 ---
 
 ## Done when
