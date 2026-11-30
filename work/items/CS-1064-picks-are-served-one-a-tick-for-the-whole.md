@@ -2,7 +2,8 @@
 id: CS-1064
 title: Picks are served one a tick for the whole engine, from unbounded queues
 kind: work
-state: proposed
+state: dropped
+reason: "Done in CS-1607 (picking step 2, E-303, 2026-11-30): PICKS_PER_TICK per view, MAX_PENDING_PICKS, and the picker's latest wins settling superseded picks at once (docs/design/pick-query-service.md)."
 created: 2026-11-22
 project: CS-195
 ---
