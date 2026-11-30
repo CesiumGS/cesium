@@ -2,7 +2,8 @@
 id: CS-157
 title: The app's auth-refresh hook
 kind: work
-state: planned
+state: dropped
+reason: "Done by CS-1626's request path: onAuthFailure is its hook, once per origin, with the answers CS-1617 allows; ion's use of it is CS-1618."
 created: 2026-11-13
 project: CS-16
 needs: [CS-156, CS-150, CS-1626]

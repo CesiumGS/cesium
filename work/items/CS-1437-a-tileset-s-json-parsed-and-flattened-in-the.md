@@ -17,3 +17,5 @@ needs: [CS-1436, CS-87, CS-1324]
 - The engine builds its tiles from the table in the apply phase, within the tick budget, and stops parsing tileset JSON on the page.
 - The tile-table format is written down with a version, as a plain-data interface between the runtime and the engine that other consumers can read. A conformance test decodes the same tilesets through both the old and the new paths and gets the same tiles.
 - Dyno measures a large external tileset's load against the commit before, cited by run ID: main-thread time per tick and time to first tiles.
+
+Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): Its tile-table format and CS-272's implicit tiling must agree; CS-1649 decides whether the table is built in cesium-runtime.

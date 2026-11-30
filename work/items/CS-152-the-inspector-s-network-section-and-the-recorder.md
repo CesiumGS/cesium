@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-16
-needs: [CS-149, CS-150, CS-151]
+needs: [CS-149, CS-151, CS-1618]
 touches: [packages/ui/src/inspector.ts, packages/ui/src/inspectable.ts, packages/ui/src/engine.ts, packages/ui/src/recorder.ts, packages/ui/src/recorderRows.ts, bench/suite]
 ---
 
@@ -23,3 +23,5 @@ The inspector's Network section and the recorder.
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-streaming-robustness.md`, its milestone table.
+
+Needs CS-1618 in place of CS-150, which merged into it. From the owner's overlap pass (2026-11-30: "Resolve, show me after").

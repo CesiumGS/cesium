@@ -45,3 +45,5 @@ needs: [CS-258, CS-1458]
 - **Styles are Slang** (CS-1462). The note says how a Slang style's paint functions and discrete results meet the seam, with the CPU path from CS-1463's spike.
 - **Decisions for the owner** come back as decision items, and the note settles none of them.
 - **The handbook's vector tab** is updated in the same change, with its "checked" date and status.
+
+Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): CS-261 builds the vector path first; this seam design wraps it and shouldn't rebuild it.

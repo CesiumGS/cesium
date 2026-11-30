@@ -2,7 +2,8 @@
 id: CS-150
 title: ion tokens
 kind: work
-state: planned
+state: dropped
+reason: "Merged into CS-1618 (ion's credential adapter on CS-1626's request-path hook), which takes its renewal, no-leak and 403 checks."
 created: 2026-11-13
 project: CS-16
 needs: [CS-147, CS-847, CS-1626]

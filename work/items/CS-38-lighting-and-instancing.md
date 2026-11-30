@@ -13,8 +13,10 @@ Lighting and instancing. Needs CS-36.
 
 ## Done when
 
-Lit `models`, i3dm tiles, b-reps through CPU tessellation within tolerance
+Lit `models` and i3dm tiles within tolerance. B-reps on WebGL 2 are CS-1633's.
 
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-webgl2-renderer.md`, its milestone table.
+
+From the owner's overlap pass (2026-11-30: "Resolve, show me after").

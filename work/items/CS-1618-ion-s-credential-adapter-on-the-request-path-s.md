@@ -12,6 +12,8 @@ needs: [CS-269, CS-1617, CS-1626]
 
 ## Done when
 
+- From CS-150 (merged in): a refresh never loops, no token or query string appears in any output, and whether a 403 also triggers renewal is measured against the real Cesium ion service with a token the owner supplies. 50 simultaneous 401s cause one renewal (CS-1626's single-flight).
+
 - First, a design check against the code and CS-1617's merged design.
 - ion's profile renews its token and endpoint through the request path's `onAuthFailure` hook, with the answers CS-1617 allows, and keeps no keyed URL in a loader.
 - A test with a fake ion endpoint covers a 401 that renews once per origin, and a second 401 that fails cleanly with the display rule's output.

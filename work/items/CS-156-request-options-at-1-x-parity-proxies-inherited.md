@@ -24,3 +24,7 @@ Request options at 1.x parity: proxies (prefix and function), inherited query pa
 `docs/superpowers/plans/2026-11-13-streaming-robustness.md`, its milestone table.
 
 Needs CS-1626 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Its proxy and credentials-for-trusted-origins rules must reach every content, terrain, imagery and worker request, which is only one place once CS-1626 routes every fetch through fetchResource.
+
+## Scope after CS-1626 and CS-1585
+
+From the owner's overlap pass (2026-11-30: "Resolve, show me after"). CS-1626's request path now carries credentials for trusted origins, the auth hook and the bare-proxy rule. CS-1585 A settles query inheritance: a child inherits the parent's query on the same origin only, and `Credential.query` is gone. What is left here is proxies (prefix and function) and request headers at 1.x parity, built on CS-1626, and the external-tileset query cases checked against CS-1585's rule.

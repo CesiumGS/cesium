@@ -20,3 +20,5 @@ A scene run's engine loop, camera path and time-varying content advance on a sim
 - Wall-clock timings (frame time, frames per second) are recorded only in real-time runs; a virtual-clock run says so in its results.
 
 Detail: `docs/design/benchmark-suite.md`; the time director, CS-230, may already hold part of the clock.
+
+Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): Overlaps CS-816 (the host steps the engine) and CS-1629 (virtual-time runs); its brief should build on them, not beside them.

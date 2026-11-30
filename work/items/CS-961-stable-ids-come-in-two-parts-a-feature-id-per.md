@@ -2,7 +2,8 @@
 id: CS-961
 title: "Stable IDs come in two parts: a feature ID per content and an instance ID per placement (CS-957 A)"
 kind: work
-state: planned
+state: dropped
+reason: "Folded into the picking restructure by CS-1497 A: the slot and feature pair and the stable-ID image are CS-1610's, and the two-part identity is CS-1503's design."
 created: 2026-11-22
 project: CS-191
 needs: [CS-957]

@@ -41,3 +41,5 @@ From the general-primitives review of a CAD or BIM host application's needs (202
 The owner's CS-1593 answer, "Pair inside, stable outside", replaces the 2026-11-21 rule below: the GPU's ID pass writes the draw slot and feature pair (CS-1541); picks, queries, selection and styling use stable IDs at the API; a stable-ID image (64-bit, two u32 words per pixel) is a render product asked for when needed, built from per-draw tables only while something reads it.
 
 Needs CS-1610 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Its first done-when (the ID pass writes the slot and feature pair, and the stable-ID image is a render product) is what CS-1610 builds.
+
+From the owner's overlap pass (2026-11-30: "Resolve, show me after"). The stable-ID image and the slot and feature pair are built by CS-1610 (picking step 4). This item hands them out as render products beside depth, normals and motion vectors; it doesn't build its own.

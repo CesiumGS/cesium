@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-191
-needs: [CS-269, CS-270, CS-150, CS-1343]
+needs: [CS-269, CS-270, CS-1343, CS-1618]
 ---
 
 ## Done when
@@ -17,3 +17,5 @@ Detail: `docs/design/ion-as-a-module.md`, "A default evaluation token".
 ## Notes
 
 CS-1343 (ion issues 2.0 its own evaluation token) joined its needs on 2026-11-24, from the owner's answer to CS-270.
+
+Needs CS-1618 in place of CS-150, which merged into it. From the owner's overlap pass (2026-11-30: "Resolve, show me after").

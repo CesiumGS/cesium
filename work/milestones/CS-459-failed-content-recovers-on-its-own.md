@@ -12,7 +12,7 @@ done_when:
   - "c3: When an ion token is rejected mid-session, 50 tiles failing with 401 at once cause one endpoint fetch and load with the new token; a token rejected again after its refresh cools those tiles instead of refreshing in a loop, the app gets one engine error per origin and kind, and no token or query string appears in any output."
   - "c4: While the page is offline, no new request starts and wanted tiles stay pending; on coming back online, tiles cooled by network failures or timeouts load again with no app call, and a request that overlapped a hidden tab or a sleep of more than 1 s isn't counted as a failure."
   - "c5: When a source's server answers 401 or 403, the app's `onAuthFailure` runs once per generation, concurrent failures sharing one call; the source's requests continue with the headers or query parameters it returns, and fail if it returns nothing."
-constraints: [CS-148 c1, CS-149 c2, CS-150 c3, CS-151 c4, CS-157 c5]
+constraints: [CS-148 c1, CS-149 c2, CS-151 c4]
 contributions: [CS-158 value=2 confidence=0.5]
 check: "integration-test scripts/faultCheck.mjs, extended"
 ---
@@ -34,3 +34,5 @@ Written under CS-154 by someone other than the authors of CS-147 to CS-151 and C
 ## Notes
 
 Proposed on 2026-11-15 for items no milestone held, and applied on the owner's answer. Its 7 items are constraints marked `c?` until shaping links each to a clause.
+
+CS-150 and CS-157 left (merged into CS-1618 and done by CS-1626); CS-1618, which takes their work, stays in CS-497. From the owner's overlap pass (2026-11-30: "Resolve, show me after").

@@ -17,3 +17,5 @@ needs: [CS-1511, CS-1512, CS-1554]
 - Invalidation drops every entry of a name from the runtime's one invalidation path, with an epoch per name.
 - The pool's own retention counts as one use (CS-1049 rule 4, as amended by CS-1556).
 - Its ten named tests, and a measurement of a second open's saving.
+
+Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): The decode cache's home depends on CS-1649 (decoding may move into cesium-runtime); its design should read this item.

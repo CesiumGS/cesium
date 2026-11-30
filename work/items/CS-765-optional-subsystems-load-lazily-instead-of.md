@@ -20,3 +20,5 @@ Source: the owner's answer to CS-714 (A, file both items), 2026-11-20. Why now: 
 - The coldstart Dyno run measures module load before and after, with run IDs cited, and the regression budget in `bench/suite/coldStart.mjs` tightens to what is measured, with headroom stated.
 - `scripts/checkBundle.mjs` and the library build still pass.
 - Run on a server of the executor's own, never the owner's 5190 or 5199.
+
+Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): CS-617 (scoped packages) and CS-977 (adapters leave core) may absorb this; check before dispatch.

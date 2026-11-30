@@ -14,3 +14,5 @@ project: CS-191
 - Feature IDs and feature counts read from content are checked against the content's own tables before they reach picks, the ID image or metadata.
 - An out-of-range ID or a count that doesn't match is refused by name, and never names another item's features or breaks feature IDs for the world.
 - Tests cover both, with a hostile tile.
+
+Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): Its feature-ID checks sit in decoders that CS-1651 may move into cesium-runtime; CS-1649 says where they live.
