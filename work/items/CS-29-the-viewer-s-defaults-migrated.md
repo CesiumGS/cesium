@@ -2,11 +2,10 @@
 id: CS-29
 title: The Viewer's defaults migrated
 kind: work
-state: in-progress
+state: planned
 created: 2026-11-13
 project: CS-8
 needs: [CS-23]
-claimed_by: orch-11-CS-29
 touches: [packages/next/widgets/viewer.ts]
 ---
 
