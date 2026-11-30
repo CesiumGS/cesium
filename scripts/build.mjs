@@ -28,6 +28,11 @@ import { buildClassic } from "./build/classic.mjs";
 import { emitDeclarations, packageDirs } from "./build/declarations.mjs";
 import { buildLibrary, readManifest } from "./build/library.mjs";
 import { checkPacked } from "./build/pack.mjs";
+import {
+  OCCT_RULE,
+  occtDependencyProblems,
+  occtInstalledChains,
+} from "./build/vitePluginOcct.ts";
 
 const args = process.argv.slice(2);
 const checks = !args.includes("--no-checks");
@@ -45,6 +50,15 @@ try {
     rmSync(join(dir, "dist"), { recursive: true, force: true });
   }
   step(`${dirs.length} packages: ${dirs.map((d) => readManifest(d).name).join(", ")}`);
+
+  // No Open CASCADE among what the packages declare or install (CS-617).
+  const occtProblems = [
+    ...occtDependencyProblems(dirs.map((dir) => readManifest(dir))),
+    ...dirs.flatMap((dir) => occtInstalledChains(dir)),
+  ];
+  if (occtProblems.length > 0) {
+    throw new Error(`${occtProblems.join("; ")}: ${OCCT_RULE}`);
+  }
 
   const byFolder = new Map(dirs.map((dir) => [basename(dir), dir]));
   const { files, kept } = emitDeclarations({

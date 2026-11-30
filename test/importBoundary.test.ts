@@ -350,6 +350,95 @@ function packageViolations(
   return out;
 }
 
+/**
+ * Every dependency a package declares that none of its files imports: a dead
+ * entry ships to every user that installs the package. A bundled asset's
+ * pin (`BUNDLED_ASSETS`) is a devDependency, which `dependencies` leaves out.
+ */
+function unusedDependencies(
+  all: readonly PackageInfo[],
+  sources: ReadonlyMap<string, string>,
+): string[] {
+  const used = new Map<string, Set<string>>();
+  for (const [file, text] of sources) {
+    const pkg = packageOf(file, all);
+    if (!pkg) {
+      continue;
+    }
+    const names = used.get(pkg.name) ?? new Set<string>();
+    used.set(pkg.name, names);
+    for (const edge of packageEdgesOf(file, text, all)) {
+      if (
+        !edge.specifier.startsWith(".") &&
+        !edge.specifier.startsWith("node:")
+      ) {
+        names.add(
+          namedPackage(edge.specifier, all)?.pkg.name ??
+            outsidePackage(edge.specifier),
+        );
+      }
+    }
+  }
+  return all.flatMap((pkg) =>
+    pkg.dependencies
+      .filter((dep) => !used.get(pkg.name)?.has(dep))
+      .map(
+        (dep) => `${pkg.name} declares ${dep}, which none of its files imports`,
+      ),
+  );
+}
+
+/**
+ * What an umbrella file holds that isn't a re-export of one of its
+ * dependencies: its own code, or a re-export of anything else. The umbrella
+ * wires and re-exports (the package map's "The umbrella"); the code lives in
+ * the packages it names.
+ */
+function umbrellaViolations(
+  umbrella: PackageInfo,
+  all: readonly PackageInfo[],
+  sources: ReadonlyMap<string, string>,
+): string[] {
+  const out: string[] = [];
+  const reexported = new Set<string>();
+  for (const [file, text] of sources) {
+    if (packageOf(file, all) !== umbrella) {
+      continue;
+    }
+    const source = ts.createSourceFile(
+      file,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    for (const statement of source.statements) {
+      const where = `${file}:${source.getLineAndCharacterOfPosition(statement.getStart(source)).line + 1}`;
+      if (
+        ts.isExportDeclaration(statement) &&
+        statement.moduleSpecifier &&
+        ts.isStringLiteral(statement.moduleSpecifier)
+      ) {
+        const named = namedPackage(statement.moduleSpecifier.text, all);
+        if (named && umbrella.dependencies.includes(named.pkg.name)) {
+          reexported.add(named.pkg.name);
+        } else {
+          out.push(
+            `${where} re-exports ${statement.moduleSpecifier.text}, which isn't one of the umbrella's dependencies`,
+          );
+        }
+      } else {
+        out.push(`${where} holds code of the umbrella's own, not a re-export`);
+      }
+    }
+  }
+  for (const dep of umbrella.dependencies) {
+    if (all.some((p) => p.name === dep) && !reexported.has(dep)) {
+      out.push(`the umbrella depends on ${dep} and re-exports none of it`);
+    }
+  }
+  return out;
+}
+
 /** The repository's own package sources. */
 const packageSources = new Map(
   packages
@@ -369,6 +458,42 @@ it(
   () => expect(packageViolations(packages, packageSources)).toEqual([]),
   WALK_LIMIT,
 );
+
+it("each package's declared dependencies are all imported by its files", () =>
+  expect(unusedDependencies(packages, packageSources)).toEqual([]));
+
+it("the umbrella holds only re-exports, and re-exports every package it depends on", () => {
+  const umbrella = packages.find((p) => p.name === UMBRELLA)!;
+  expect(umbrellaViolations(umbrella, packages, packageSources)).toEqual([]);
+});
+
+it("refuses a dead dependency, and an umbrella with code of its own, a stray re-export or a missing one", () => {
+  const good: [string[], Record<string, string>] = [[], {}];
+  const [dead, deadSources] = planted({
+    "@cesium/core": [["ktx-parse"], { "a.ts": "export const a = 1;" }],
+  });
+  expect(unusedDependencies(dead, deadSources)).toEqual([
+    "@cesium/core declares ktx-parse, which none of its files imports",
+  ]);
+  const [all, sources] = planted({
+    "@cesium/core": good,
+    "@cesium/time": good,
+    "@cesium/frames": good,
+    "@cesium/next": [
+      ["@cesium/core", "@cesium/time"],
+      {
+        "index.ts": 'export * from "@cesium/core"; export const own = 1;',
+        "frames.ts": 'export * from "@cesium/frames";',
+      },
+    ],
+  });
+  const umbrella = all.find((p) => p.name === "@cesium/next")!;
+  expect(umbrellaViolations(umbrella, all, sources)).toEqual([
+    "packages/next/src/index.ts:1 holds code of the umbrella's own, not a re-export",
+    "packages/next/src/frames.ts:1 re-exports @cesium/frames, which isn't one of the umbrella's dependencies",
+    "the umbrella depends on @cesium/time and re-exports none of it",
+  ]);
+});
 
 it("the capability packages are the six, the umbrella depends on each and on the standard adapters, and nothing depends on it", () => {
   const names = packages.map((p) => p.name);

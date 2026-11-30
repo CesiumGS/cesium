@@ -2,10 +2,11 @@
 id: CS-617
 title: 2.0 splits into scoped packages, released in lockstep, with cesium@2 as the umbrella
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-615
 needs: [CS-616, CS-834, CS-835]
+claimed_by: orch-11-CS-617
 ---
 
 ## Done when

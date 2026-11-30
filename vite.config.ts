@@ -29,6 +29,7 @@ import {
   skyPackDevRoute,
   skyPackGuard,
 } from "./scripts/build/vitePluginSkyPack.ts";
+import { occtGuard } from "./scripts/build/vitePluginOcct.ts";
 import { isRunFile } from "./bench/suite/identity.mjs";
 import { findRunAsset, findRunFile } from "./bench/suite/storage/runs.mjs";
 import {
@@ -523,6 +524,7 @@ export default defineConfig(({ mode }) => {
       keepEnvSecretsOut(),
       // Sky data never ships uncleared (docs/decisions/2026-11-08-owners-calls-for-later-plans.md); the dev server offers the store's pack.
       skyPackGuard(),
+      occtGuard(),
       skyPackDevRoute(),
       // Stores built in an older format: a notice, Dyno's list, skipped data tests.
       dataStatus({
@@ -573,7 +575,9 @@ export default defineConfig(({ mode }) => {
         : []),
     ],
     // Worker bundles take their own plugins (the Basis glue is decoded there).
-    worker: { plugins: () => [basisTranscoderEsm(), skyPackGuard()] },
+    worker: {
+      plugins: () => [basisTranscoderEsm(), skyPackGuard(), occtGuard()],
+    },
     build: {
       // StrataKit icons are SVG sprites referenced by URL (#icon), never inlined.
       assetsInlineLimit: (file: string) =>

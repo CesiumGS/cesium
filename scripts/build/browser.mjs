@@ -30,6 +30,7 @@ import { build, defaultClientConditions } from "vite";
 import { basisTranscoderEsm } from "./basisTranscoderEsm.ts";
 import { workerFile } from "./library.mjs";
 import { skyPackGuard } from "./vitePluginSkyPack.ts";
+import { occtGuard } from "./vitePluginOcct.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..");
@@ -93,7 +94,7 @@ export async function buildBrowser(options = {}) {
     // 2.0's packages resolve to their sources (the @cesium/source export
     // condition, which a release strips), so nothing needs a build first.
     resolve: { conditions: ["@cesium/source", ...defaultClientConditions] },
-    plugins: [basisTranscoderEsm(), skyPackGuard(), licenses()],
+    plugins: [basisTranscoderEsm(), skyPackGuard(), occtGuard(), licenses()],
     build: {
       outDir: options.outDir ?? join(umbrella, "dist", "browser"),
       emptyOutDir: true,
@@ -111,7 +112,7 @@ export async function buildBrowser(options = {}) {
     worker: {
       format: "es",
       // Worker bundles take their own plugins (the Basis glue is decoded there).
-      plugins: () => [basisTranscoderEsm(), skyPackGuard()],
+      plugins: () => [basisTranscoderEsm(), skyPackGuard(), occtGuard()],
       rolldownOptions: {
         // Named by the version, as the packages' (`workerFile`): the
         // classic script's build writes the same files.

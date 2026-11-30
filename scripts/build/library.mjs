@@ -26,6 +26,7 @@ import { join, resolve, sep } from "node:path";
 import { build } from "vite";
 import { basisTranscoderEsm } from "./basisTranscoderEsm.ts";
 import { skyPackGuard } from "./vitePluginSkyPack.ts";
+import { occtGuard } from "./vitePluginOcct.ts";
 
 /** The package's `package.json`. */
 export function readManifest(packageDir) {
@@ -167,7 +168,7 @@ export async function buildLibrary(packageDir, options = {}) {
     publicDir: false,
     mode: "production",
     logLevel: options.logLevel ?? "warn",
-    plugins: [basisTranscoderEsm(), skyPackGuard(), plainDynamicImports()],
+    plugins: [basisTranscoderEsm(), skyPackGuard(), occtGuard(), plainDynamicImports()],
     build: {
       outDir,
       emptyOutDir: false,
@@ -199,7 +200,7 @@ export async function buildLibrary(packageDir, options = {}) {
       format: "es",
       // A worker is a file of its own that no bundler revisits: it carries
       // what it imports, dependencies included.
-      plugins: () => [basisTranscoderEsm(), skyPackGuard()],
+      plugins: () => [basisTranscoderEsm(), skyPackGuard(), occtGuard()],
       // A worker's own file is named by the package's version (`workerFile`).
       rolldownOptions: {
         output: {

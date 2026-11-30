@@ -64,6 +64,7 @@ import { basisTranscoderEsm } from "./build/basisTranscoderEsm.ts";
 import { umbrellaVersion } from "./build/browser.mjs";
 import { workerFile } from "./build/library.mjs";
 import { skyPackGuard } from "./build/vitePluginSkyPack.ts";
+import { occtGuard } from "./build/vitePluginOcct.ts";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const lib = join(repo, "packages", "cesium", "dist", "browser");
@@ -266,7 +267,7 @@ async function buildRebundled(work) {
     base: "/rebundled/",
     publicDir: false,
     logLevel: "error",
-    plugins: [basisTranscoderEsm(), skyPackGuard()],
+    plugins: [basisTranscoderEsm(), skyPackGuard(), occtGuard()],
     build: {
       outDir: out,
       emptyOutDir: true,

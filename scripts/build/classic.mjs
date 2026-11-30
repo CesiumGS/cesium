@@ -34,6 +34,7 @@ import { basisTranscoderEsm } from "./basisTranscoderEsm.ts";
 import { umbrellaVersion } from "./browser.mjs";
 import { workerFile } from "./library.mjs";
 import { skyPackGuard } from "./vitePluginSkyPack.ts";
+import { occtGuard } from "./vitePluginOcct.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..");
@@ -232,7 +233,7 @@ export async function buildClassic(options = {}) {
             },
     },
     resolve: { conditions: ["@cesium/source", ...defaultClientConditions] },
-    plugins: [basisTranscoderEsm(), skyPackGuard(), scriptUrlForImportMetaUrl()],
+    plugins: [basisTranscoderEsm(), skyPackGuard(), occtGuard(), scriptUrlForImportMetaUrl()],
     build: {
       outDir,
       emptyOutDir: false,
@@ -262,7 +263,7 @@ export async function buildClassic(options = {}) {
     },
     worker: {
       format: "es",
-      plugins: () => [basisTranscoderEsm(), skyPackGuard()],
+      plugins: () => [basisTranscoderEsm(), skyPackGuard(), occtGuard()],
       rolldownOptions: {
         output: {
           entryFileNames: workerFile(umbrellaVersion(), "[name]", ".mjs"),

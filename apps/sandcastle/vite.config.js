@@ -6,6 +6,9 @@ import { dirname, resolve } from "path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// The sandcastle app isn't published, so it carries no occtGuard (CS-617): the
+// guard is for builds and packages that ship.
+
 // https://vite.dev/config/
 /** @type {UserConfig} */
 const baseConfig = {

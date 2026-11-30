@@ -24,6 +24,7 @@ import {
 } from "vite";
 import { basisTranscoderEsm } from "../scripts/build/basisTranscoderEsm.ts";
 import { skyPackGuard } from "../scripts/build/vitePluginSkyPack.ts";
+import { occtGuard } from "../scripts/build/vitePluginOcct.ts";
 import { findSecrets, findUnembeddedImages } from "../scripts/handbookData.mjs";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
@@ -276,7 +277,12 @@ async function buildLiveEngine(): Promise<string> {
     // condition, which a release strips), so nothing needs a build first.
     resolve: { conditions: ["@cesium/source", ...defaultClientConditions] },
 
-    plugins: [liveViewModules(), basisTranscoderEsm(), skyPackGuard()],
+    plugins: [
+      liveViewModules(),
+      basisTranscoderEsm(),
+      skyPackGuard(),
+      occtGuard(),
+    ],
     build: {
       write: false,
       target: "es2023",
@@ -339,6 +345,7 @@ export default defineConfig({
   plugins: [
     liveViewModules(),
     skyPackGuard(),
+    occtGuard(),
     inlineIntoPage(),
     regenerateData(),
   ],

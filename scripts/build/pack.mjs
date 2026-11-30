@@ -22,6 +22,12 @@ import { fileURLToPath } from "node:url";
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
 import { checkDeclarations } from "../checkDeclarations.mjs";
+import {
+  OCCT_RULE,
+  occtDependencyProblems,
+  occtFilesProblems,
+  readPackedFiles,
+} from "./vitePluginOcct.ts";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /** The parts of the API the API review has audited (checkDeclarations --only). */
@@ -215,6 +221,14 @@ export async function checkPacked(packageDirs, options = {}) {
       mkdirSync(dir);
       execFileSync("tar", ["-xzf", tarball, "-C", dir, "--strip-components=1"]);
       const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+      // No Open CASCADE in what the tarball holds or declares (CS-617).
+      const occt = [
+        ...occtDependencyProblems([manifest]),
+        ...occtFilesProblems(readPackedFiles(dir)),
+      ];
+      if (occt.length > 0) {
+        problems.push(`${name}: ${occt.join("; ")}: ${OCCT_RULE}`);
+      }
       // What `files` lists but the tarball lacks: reported while the
       // package is private, failed once it isn't (missingFilesVerdict).
       // CHANGELOG.md is left out: Changesets writes it in a package's first

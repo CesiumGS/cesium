@@ -80,6 +80,7 @@ import { build, parseAst } from "vite";
 import { basisTranscoderEsm } from "./build/basisTranscoderEsm.ts";
 import { workerFile } from "./build/library.mjs";
 import { skyPackGuard } from "./build/vitePluginSkyPack.ts";
+import { occtGuard } from "./build/vitePluginOcct.ts";
 import { streamingBaseline, streamingReport } from "./build/streamingCost.ts";
 import { sp } from "../packages/frames/src/time/erfa/s06Table.ts";
 import { xyp } from "../packages/frames/src/time/erfa/xy06Table.ts";
@@ -291,7 +292,7 @@ async function buildPage(work, name, code, logLevel = "error") {
     logLevel,
     // The packages as they publish: no @cesium/source condition, so each
     // name resolves to its dist/ (Vite's default conditions).
-    plugins: [basisTranscoderEsm(), skyPackGuard()],
+    plugins: [basisTranscoderEsm(), skyPackGuard(), occtGuard()],
     build: {
       outDir,
       emptyOutDir: true,

@@ -54,7 +54,11 @@ integrity hash, about 20 MB) into `~/.cesium-bench/occt`. Only the
 single-threaded build is kept, since the threaded one needs cross-origin
 isolation. It is LGPL 2.1, so it is never bundled: the dev server serves it at
 `/occt/`, and `src/brep/occt.ts` loads it on request and converts its solids
-to `BrepForm`. Check the license before distributing anything built with it.
+to `BrepForm`. No published package, build or bundle holds a copy (CS-617, the
+owner on CS-310, 2026-11-30): `scripts/build/vitePluginOcct.ts` fails a build,
+and a packed tarball, that carries its WebAssembly, its glue, a package of it
+or a URL that fetches it. A run-time load by name from the page's own origin,
+as the examples do, passes.
 `node scripts/occtTools.mjs` fetches it alone, and `OCCT_DIR` points at
 another copy.
 
