@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-9
-needs: [CS-36, CS-1258]
+needs: [CS-36, CS-1258, CS-555]
 touches: [packages/next/src/render/webgl2/**]
 ---
 
@@ -18,3 +18,5 @@ The globe, terrain and imagery. Needs CS-36.
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-webgl2-renderer.md`, its milestone table.
+
+Needs CS-555 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Imagery on WebGL 2 would otherwise copy WebGpuImageryCompositor before CS-555 makes it a first-party render feature in the frame graph.

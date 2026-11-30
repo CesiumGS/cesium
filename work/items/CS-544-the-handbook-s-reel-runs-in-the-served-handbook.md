@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-15
 project: CS-199
+needs: [CS-1145]
 touches: [packages/next/handbook/vite.config.ts, packages/next/handbook/src/reel.tsx, packages/next/handbook/DESIGN.md]
 ---
 
@@ -19,3 +20,5 @@ Keep what the static file guarantees: one file, no network, no token, the sky-pa
 - The served handbook says plainly when the setup store's reel data is missing (`node handbook/reel/fetchData.mjs`), as the build does.
 - `handbook/DESIGN.md`'s "The reel" section describes both.
 - The page passes the UI checks in `packages/next/AGENTS.md` ("UI and examples") in both versions, checked on a server of the executor's own, never the owner's 5199.
+
+Needs CS-1145 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: The reel in the served handbook is the 5199 server and static build CS-1145 retires; the reel should be moved once, into the Docs page and its export.

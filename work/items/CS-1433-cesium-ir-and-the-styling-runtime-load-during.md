@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-25
 project: CS-10
-needs: [CS-1432, CS-1324, CS-1459]
+needs: [CS-1432, CS-1324, CS-1459, CS-1208, CS-1643, CS-764]
 ---
 
 > **Committed by the owner (2026-11-25), through CS-1432:** Cesium IR and the styling runtime are built into 2.0 and load during `Engine.create`.
@@ -31,3 +31,9 @@ Retitled: under CS-1458 and CS-1539, "Cesium IR" is no longer a public name; wha
 ## Note (2026-11-29, the WGSL restructure)
 
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): cesium-runtime's module loads during `Engine.create`; the shader module stays lazy and is measured on its first load; the route compiler's lazy seam is kept or dropped on the record.
+
+Needs CS-1208 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: It must import the runtime only by package name and measure the loaded module; CS-1208 pins cesium-runtime's package and retires the old format's files.
+
+Needs CS-1643 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: It loads the runtime module with its private tree, which exists only once CS-1643 has built it.
+
+Needs CS-764 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: It loads and compiles the wasm module during Engine.create beside device creation and pipeline compile, which is the concurrent round CS-764 restructures.

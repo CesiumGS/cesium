@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-21
 project: CS-437
+needs: [CS-148]
 touches: [packages/next/src/time/**, packages/next/src/scene/Engine.ts, packages/next/src/scene/View.ts, packages/next/src/streaming/**, packages/next/src/index.ts, packages/next/test, packages/next/api/surface.txt]
 ---
 
@@ -20,3 +21,5 @@ Source: the owner's review of 2.0's seams, 2026-11-21, after a survey of physica
 - Wall-clock timings are recorded only in real-time runs.
 - CS-512 builds on this clock rather than a second one.
 - `npm run surface` is run, and `api/surface.txt` is committed.
+
+Needs CS-148 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: 'Wait until settled' must treat a failed child that leaves its parent drawn as settled, which CS-148 defines.

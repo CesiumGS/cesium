@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-195
-needs: [CS-1626]
+needs: [CS-1626, CS-816]
 ---
 
 > **Planned** by the owner on 2026-11-29: "yes, file it. for tests that don't need real wall time i want this", after asking "what would we need to do to run these tests faster than real-time and still produce usable results? a network simulator that could run faster than real time?".
@@ -26,3 +26,5 @@ Lab parity and Dyno's suites render camera paths in real time against live ion (
 - The request path itself: CS-1626.
 - Performance measurement methods: Dyno's measurement items (CS-1494, CS-1152).
 - The frames replay's time and camera directors: CS-230, whose injected clock is an input here.
+
+Needs CS-816 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: The stepped engine clock the design must specify is CS-816's explicit-time stepping and settled promise (and CS-512 is to build on it, not on a second clock).

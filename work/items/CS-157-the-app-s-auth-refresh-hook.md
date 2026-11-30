@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-16
-needs: [CS-156, CS-150]
+needs: [CS-156, CS-150, CS-1626]
 ---
 
 The app's auth-refresh hook among the request options (owner, 2026-11-13). Needs CS-156 and ion tokens (CS-150).
@@ -20,3 +20,5 @@ The app's auth-refresh hook among the request options (owner, 2026-11-13). Needs
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-streaming-robustness.md`, its milestone table.
+
+Needs CS-1626 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: The auth-refresh hook (one onAuthFailure call per origin and generation, returned headers continue the requests) is built on the single request path of CS-1626, whose done-when specifies the hook's behavior.

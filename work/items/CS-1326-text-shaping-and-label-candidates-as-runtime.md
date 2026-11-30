@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-24
 project: CS-190
-needs: [CS-1324]
+needs: [CS-1324, CS-1435]
 ---
 
 > **Proposal.** Source: CS-258's plan (`docs/superpowers/plans/2026-11-24-vector-drawing.md`, section 3.11, its item RS), on CS-258's branch until it merges; the design is `docs/design/vector-drawing.md`. Relayed by orch-11 on 2026-11-24. Why now: labels wait on the runtime (Q2), and shaping is its first CPU job; the owner chose the licenses (Q7: "OFL font, permissive crate (Recommended)"). Size: medium. Decider: owner. Filed 2026-11-24.
@@ -18,3 +18,5 @@ needs: [CS-1324]
 - Tested on fixtures in the runtime's crate and through the WebAssembly package in 2.0.
 
 Planned on 2026-11-29 for CS-1650 (cesium-runtime prepares vector content, alpha.1), on the owner's word.
+
+Needs CS-1435 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: The shaping crate and its WebAssembly package follow the workspace layout and layering check CS-1435 sets, or the crate moves later.

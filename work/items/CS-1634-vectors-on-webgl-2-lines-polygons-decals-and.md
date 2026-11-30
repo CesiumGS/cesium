@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-9
-needs: [CS-261, CS-36, CS-1392, CS-1328]
+needs: [CS-261, CS-36, CS-1392, CS-1328, CS-1333]
 ---
 
 ## Done when
@@ -20,3 +20,5 @@ From the owner's answer to CS-1258 (2026-11-29): for alpha.1, WebGPU and WebGL 2
 CS-1392 and CS-1328 were proposed; they move to planned with this item.
 
 Not decided here: the vector design itself (CS-258, CS-1461).
+
+Needs CS-1333 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Labels drawn on WebGL 2 use the glyph method (coverage kernel or distance-field atlas) that CS-1333's spike decides.

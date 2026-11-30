@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-16
 project: CS-191
-needs: [CS-552, CS-554, CS-261, CS-1334]
+needs: [CS-552, CS-554, CS-261, CS-1334, CS-1643]
 touches: [packages/next/src/**]
 tier_override: 1
 ---
@@ -31,3 +31,5 @@ Mapbox Vector Tiles (MVT) load as a source through the seam. Related: CS-261 (wi
 ## Note (2026-11-29, the name)
 
 CS-1170's front end lowers to cesium-runtime's private tree, not to a public Cesium IR (CS-1458, CS-1539).
+
+Needs CS-1643 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Its style binds to tags through cesium-runtime, which needs the private tree, column evaluator and writers that CS-1643 builds.

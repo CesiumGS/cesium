@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-23
 project: CS-389
-needs: [CS-1027, CS-1144]
+needs: [CS-1027, CS-1144, CS-1411]
 ---
 
 > **Committed by the owner (2026-11-23):** "move the handbook into dyno, the static html generation thing hasn't been useful, so i'd rather have it as a docs page in dyno itself", and CS-1144 C for outside readers.
@@ -17,3 +17,5 @@ needs: [CS-1027, CS-1144]
 - The always-on static build (`npm run handbook`) and the handbook server on 5199 are retired. The owner's 5199 server is stopped only after the owner agrees.
 - AGENTS.md's handbook section, `handbook/DESIGN.md`, the launch configs and the skills describe the new home. AGENTS.md is an owner path.
 - It's checked in both themes, at 380 px wide, by keyboard, with reduced motion and a clean console.
+
+Needs CS-1411 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: The Docs page assembles tabs; CS-1411 splits tabs into per-item fragments, whose byte-for-byte check targets the build CS-1145 retires.

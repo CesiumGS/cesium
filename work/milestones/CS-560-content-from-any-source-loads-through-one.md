@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-16
 project: CS-191
 outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files, MVT, Esri services and USD through one content-source interface, importing only the source modules it uses.
-constraints: [CS-552 c?, CS-554 c?, CS-555 c?, CS-556 c?, CS-1170 c?, CS-559 c?, CS-553 c?, CS-808 c?, CS-809 c?, CS-810 c?, CS-811 c?, CS-831 c?, CS-847 c?, CS-848 c?, CS-849 c?, CS-903 c?, CS-904 c?, CS-906 c?, CS-898 c?, CS-902 c?, CS-914 c?, CS-1049 c?, CS-1399 c?, CS-1459 c?, CS-1512 c?, CS-1513 c?, CS-1558 c?, CS-1560 c?, CS-1591 c?, CS-1586 c?, CS-1590 c?]
+constraints: [CS-552 c?, CS-554 c?, CS-555 c?, CS-556 c?, CS-1170 c?, CS-559 c?, CS-553 c?, CS-808 c?, CS-809 c?, CS-810 c?, CS-831 c?, CS-847 c?, CS-848 c?, CS-849 c?, CS-903 c?, CS-904 c?, CS-906 c?, CS-898 c?, CS-902 c?, CS-914 c?, CS-1049 c?, CS-1399 c?, CS-1459 c?, CS-1512 c?, CS-1513 c?, CS-1558 c?, CS-1560 c?, CS-1591 c?, CS-1586 c?, CS-1590 c?]
 ---
 
 ## Notes
@@ -48,3 +48,5 @@ CS-1626 then moved on to CS-458 the same day, where the fetch budgets live, to b
 CS-1564 and CS-1565 moved to CS-497 the same day: they need CS-269 and CS-1626, whose milestones need this one, so keeping them here made a loop.
 
 CS-1566 (a file-system reader for Node and Electron) followed CS-1565 to CS-497, since it needs it.
+
+CS-811 (2.0 owns its texture and mesh decoders) moved to CS-1651 on 2026-11-30: its decoders follow CS-1649's design for decoding in cesium-runtime.

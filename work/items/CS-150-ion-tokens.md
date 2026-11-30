@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-16
-needs: [CS-147, CS-847]
+needs: [CS-147, CS-847, CS-1626]
 touches: [packages/next/src/io/ion.ts, packages/next/src/globe/ImageryProvider.ts, packages/next/src/streaming/tilesetLoad.ts, packages/next/src/scene/Engine.ts]
 ---
 
@@ -23,3 +23,5 @@ ion tokens.
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-streaming-robustness.md`, its milestone table.
+
+Needs CS-1626 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: ion token renewal (50 simultaneous 401s, one refresh, renewal endpoint timed) is specified again in CS-1626's hook and single-flight rows; CS-1618 puts ion's adapter on it.

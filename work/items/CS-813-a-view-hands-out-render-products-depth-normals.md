@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-21
 project: CS-437
+needs: [CS-1610]
 touches: [packages/next/src/scene/renderTarget.ts, packages/next/src/scene/renderSeam.ts, packages/next/src/render/**, packages/next/src/index.ts, packages/next/test, packages/next/api/surface.txt]
 ---
 
@@ -38,3 +39,5 @@ From the general-primitives review of a CAD or BIM host application's needs (202
 ## Note (2026-11-29, reworded to CS-1593)
 
 The owner's CS-1593 answer, "Pair inside, stable outside", replaces the 2026-11-21 rule below: the GPU's ID pass writes the draw slot and feature pair (CS-1541); picks, queries, selection and styling use stable IDs at the API; a stable-ID image (64-bit, two u32 words per pixel) is a render product asked for when needed, built from per-draw tables only while something reads it.
+
+Needs CS-1610 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Its first done-when (the ID pass writes the slot and feature pair, and the stable-ID image is a render product) is what CS-1610 builds.

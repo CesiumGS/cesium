@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-28
 project: CS-191
-needs: [CS-1049, CS-972, CS-1405]
+needs: [CS-1049, CS-972, CS-1405, CS-1518]
 ---
 
 > **Planned** from CS-1049's design (`docs/design/lifetime-and-boundary.md`, Appendix D, row 1), merged on 2026-11-29 on the owner's CS-1481 A. The appendix lists what this row builds and its tests.
@@ -28,3 +28,5 @@ needs: [CS-1049, CS-972, CS-1405]
 ## Note (2026-11-29, a second report)
 
 A host application reported again that `Tileset3D.anchor` and `.world` throw until an item exists, so it can't read where a loaded tileset hangs before adding it to a world.
+
+Needs CS-1518 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Tileset anchor and world settle semantics (placement readable before drawn, hanging under any transform node) are what CS-1518's design reshapes.
