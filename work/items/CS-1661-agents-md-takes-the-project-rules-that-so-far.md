@@ -19,6 +19,7 @@ AGENTS.md (outside the hitld markers) states each rule below in the section it f
 - **Precision is not accuracy.** Writing keeps them apart, and two computations agreeing shows neither (add to Wording).
 - **Pure refactors batch their tests.** A pure move type-checks per commit and runs the full suite and gates once at the end, bisecting on failure (add to Testing cadence).
 - **No host compatibility yet.** Before alpha.1, "hosts rely on it" is no reason on its own to keep a shape; questions are framed by the architecturally right answer.
+- **Open CASCADE never ships** (owner, 2026-11-30, CS-310). No package, build, bundle or handbook page contains it; `npm run setup` fetches it into the setup store, and only examples load it from there, as with a sky pack.
 - **Measurements and visual checks run in Dyno** and land in its results store; scripts are for quick probes only (check the existing Dyno lines and add only what is missing).
 
 Also:
