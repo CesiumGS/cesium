@@ -2,11 +2,12 @@
 id: CS-1517
 title: "Design: content profiles and resolvers for every provider (ion, a host application's own content service, local disk), so the Viewer has one class and ion is one line away"
 kind: work
-state: planned
-touches: [docs/design, handbook/src/tabs]
+state: done
 created: 2026-11-28
 project: CS-191
 needs: [CS-1516]
+claimed_by: orch-11-CS-1517
+touches: [docs/design, handbook/src/tabs]
 ---
 
 > **Committed by the owner (2026-11-29)** through CS-1516 ("Design it first"), after: "keep in mind that 2.0 is designed to work with multiple tile sources, not just ion (…). what does that imply here for both making ion easy to use and making other tile sources easy to use? (including loading them from local disk)". Source: orch-11's structural note on CS-269, and `docs/design/content-source-seam.md` ("How ion and other hosts supply content").

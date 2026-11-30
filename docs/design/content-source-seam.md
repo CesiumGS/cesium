@@ -464,6 +464,7 @@ interface ResolvedAsset {
 - **iTwin is a second resolver,** which checks that the interface isn't shaped around ion.
 - **A host supplies content its own way** with a resolver of its own: its asset service, signed URLs from its back end, or a local bundle, with its own `FetchProvider` underneath.
 - **The loading call is one entry for every source:** `engine.open(ref)` resolves, picks the kind, opens the source and returns the content, and `world.add(content, options)` places it. `loadTileset(engine, url)` stays as the tiles entry's shorthand.
+- **How the Viewer gets its default content from any of these,** and how a provider registers and proves its resolver, and how local disk loads, are in [content-profiles.md](content-profiles.md) (CS-1517): a content profile is references plus resolvers, ion is one profile, and `@cesium/ui` keeps one `Viewer`.
 
 **Catalogs (CS-818) need nothing more.** A catalog is a query seam, beside this one: a query goes in, asset references come out, with extents, times and credits. Each reference then goes through `engine.open` like any other. A STAC item's signed URL renews through the resolved asset's credentials.
 
