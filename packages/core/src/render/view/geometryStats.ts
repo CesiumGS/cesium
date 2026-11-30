@@ -80,9 +80,11 @@ export function addBatches(
     const kind = out[kindOf(batch)];
     kind.draws += batch.items;
     if (batch.points) {
-      kind.points +=
-        ((batch.mesh as Partial<PointMesh>).points?.capacity ?? 0) *
-        batch.items;
+      // A stroke set's capacity is vertices, not points (vector/StrokeSet.ts).
+      const set = (batch.mesh as Partial<PointMesh>).points;
+      if (set?.kind !== "stroke") {
+        kind.points += (set?.capacity ?? 0) * batch.items;
+      }
     } else if (batch.patches) {
       continue;
     } else if (batch.mesh.topology === "line-list") {

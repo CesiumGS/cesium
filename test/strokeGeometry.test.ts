@@ -8,6 +8,8 @@ import {
   joinDrawn,
   polylineCoverage,
   polylineSegments,
+  segmentRole,
+  STROKE_FLAGS,
   segmentPieces,
   turnBetween,
   type PolylineStyle,
@@ -311,5 +313,77 @@ describe("coverage", () => {
         }
       }
     }
+  });
+});
+
+describe("what a segment draws, from its vertices' state", () => {
+  const ok = (flags = 0) => ({ placed: true, flags });
+  const gone = { placed: false, flags: 0 };
+  const L = STROKE_FLAGS.last;
+
+  it("caps a line's two ends and joins between", () => {
+    const v = [ok(), ok(), ok(), ok(L)];
+    expect(segmentRole(v, 0)).toMatchObject({
+      drawn: true,
+      capStart: true,
+      joinedStart: false,
+      capEnd: false,
+      joinedEnd: true,
+    });
+    expect(segmentRole(v, 1)).toMatchObject({
+      capStart: false,
+      joinedStart: true,
+      capEnd: false,
+      joinedEnd: true,
+    });
+    expect(segmentRole(v, 2)).toMatchObject({ capEnd: true, joinedEnd: false });
+  });
+
+  it("treats a vertex that isn't placed as none: the line starts or ends beside it, with a cap", () => {
+    // A non-finite vertex before: the segment starts a line (a cap).
+    const before = [gone, ok(), ok(), ok(L)];
+    expect(segmentRole(before, 1)).toMatchObject({
+      capStart: true,
+      joinedStart: false,
+    });
+    // After: it ends a line, though no LAST flag says so.
+    const after = [ok(), ok(), ok(), gone];
+    expect(segmentRole(after, 1)).toMatchObject({
+      capEnd: true,
+      joinedEnd: false,
+    });
+    // Past the set's end, the same.
+    expect(segmentRole([ok(), ok(), ok()], 1)).toMatchObject({ capEnd: true });
+    // A segment with an unplaced end draws nothing.
+    expect(segmentRole([ok(), gone, ok(L)], 0).drawn).toBe(false);
+    expect(segmentRole([ok(), gone, ok(L)], 1).drawn).toBe(false);
+  });
+
+  it("leaves no segment after a line's last vertex or beside a neighbor-only one", () => {
+    const v = [ok(), ok(L), ok(), ok(L)];
+    expect(segmentRole(v, 1).drawn).toBe(false);
+    expect(segmentRole(v, 2).capStart).toBe(true);
+    const n = STROKE_FLAGS.neighbor;
+    const split = [ok(n), ok(), ok(), ok(n | L)];
+    expect(segmentRole(split, 0).drawn).toBe(false);
+    expect(segmentRole(split, 1)).toMatchObject({
+      drawn: true,
+      joinedStart: true,
+    });
+    expect(segmentRole(split, 2).drawn).toBe(false);
+  });
+
+  it("draws no cap or join at a vertex the source cut", () => {
+    const c = STROKE_FLAGS.cut;
+    const v = [ok(c), ok(), ok(c), ok(L)];
+    expect(segmentRole(v, 0)).toMatchObject({
+      capStart: false,
+      joinedStart: false,
+    });
+    // Vertex 2 is cut mid-line: neither joined nor capped at it.
+    expect(segmentRole(v, 1)).toMatchObject({
+      capEnd: false,
+      joinedEnd: false,
+    });
   });
 });

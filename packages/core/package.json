@@ -45,6 +45,7 @@
   ],
   "dependencies": {
     "draco3d": "1.5.7",
+    "earcut": "3.0.2",
     "ktx-parse": "^2.0.0",
     "meshoptimizer": "^1.2.0"
   },

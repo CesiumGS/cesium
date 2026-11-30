@@ -25,6 +25,12 @@ import {
 } from "../globe/quantizedMesh.ts";
 import { deviationFromParent } from "../globe/terrainRefit.ts";
 import {
+  FILL_TRIANGULATE_JOB,
+  fillJobTransfer,
+  triangulateFills,
+  type FillJobPayload,
+} from "../vector/fills.ts";
+import {
   TERRAIN_LOCATE_JOB,
   TERRAIN_SAMPLE_JOB,
   locateTiles,
@@ -314,6 +320,13 @@ self.onmessage = async (
         { id, ok: true, result: samples },
         terrainSampleTransfer(samples),
       );
+      return;
+    }
+    if (type === FILL_TRIANGULATE_JOB) {
+      // Polygons' triangles on the ellipsoid (vector/fills.ts): the vector
+      // path's fills, earcut behind one function.
+      const result = triangulateFills(event.data as unknown as FillJobPayload);
+      self.postMessage({ id, ok: true, result }, fillJobTransfer(result));
       return;
     }
     if (type === "starMapFetch") {

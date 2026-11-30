@@ -49,16 +49,16 @@ export function drawStroke(
   { draw, culler }: StrokeDraw,
   sceneDepth?: GPUTextureView,
 ): boolean {
-  if (!culler.bindDraw(pass, draw.params, sceneDepth)) {
+  // Direct submission draws no point set (`drawBatch` issues no draw for
+  // one): nothing drew, so say so. (`drawBatch`'s result is whether it
+  // replaced the bound index buffer, not whether it drew.)
+  const direct = world.raster._submission === "direct";
+  if (direct || !culler.bindDraw(pass, draw.params, sceneDepth)) {
     return false;
   }
   pass.setBindGroup(0, world.ctx.currentViewBindGroup);
   pass.setBindGroup(1, world.slabs.get(draw.mesh.slab).drawGroup!);
-  world.raster.drawArguments.drawBatch(
-    pass,
-    draw.batch,
-    world.raster._submission === "direct",
-  );
+  world.raster.drawArguments.drawBatch(pass, draw.batch, direct);
   return true;
 }
 

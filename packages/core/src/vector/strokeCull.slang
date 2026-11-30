@@ -68,30 +68,41 @@ static const uint ENTRY_VERTICES = 30u;
 // Entries a vertex lists at most: its segment's body, and its two caps.
 static const uint ENTRIES_PER_VERTEX = 3u;
 
+/** Word `at` of the arena, at most its last: the offsets are data. */
+uint arenaWord(uint at) {
+  uint words, stride;
+  arena.GetDimensions(words, stride);
+  return arena[min(at, words - 1u)];
+}
+
 uint flagsOf(uint i) {
   if (i >= strokeCull.capacity) {
     return FLAG_LAST;
   }
-  return arena[strokeCull.streams + i * strokeCull.stride + 1u];
+  return arenaWord(strokeCull.streams + i * strokeCull.stride + 1u);
+}
+
+/** Whether vertex `i` is placed: in the set, and its anchor's x finite (a hidden one's isn't). */
+bool isPlaced(uint i) {
+  if (i >= strokeCull.capacity) {
+    return false;
+  }
+  return abs(asfloat(arenaWord(strokeCull.anchors + i * 4u))) < 1e37;
 }
 
 /** Vertex `i` camera-relative, or w 0 where it isn't drawn (never placed, or hidden). */
 float4 placeVertex(uint i) {
-  if (i >= strokeCull.capacity) {
+  if (!isPlaced(i)) {
     return float4(0.0);
   }
   uint a = strokeCull.anchors + i * 4u;
-  float x = asfloat(arena[a]);
-  if (!(abs(x) < 1e37)) {
-    return float4(0.0);
-  }
   DrawRecord r = drawRecord(strokeCull.record);
   Transform t = transforms[r.transform];
   if (anchorEye(t).eyeHi.w > 0.5) {
     return float4(0.0);
   }
   float3 c = mul(relativeMatrix(t),
-                 float4(x, asfloat(arena[a + 1u]), asfloat(arena[a + 2u]), 1.0))
+                 float4(asfloat(arenaWord(a)), asfloat(arenaWord(a + 1u)), asfloat(arenaWord(a + 2u)), 1.0))
                  .xyz;
   return float4(c, 1.0);
 }
@@ -139,10 +150,13 @@ void cullStrokes(uint3 gid : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
         entries = 1u;
         if (style.cap == CAP_ROUND) {
           // A cap where the line has no vertex before it (and the source
-          // didn't cut it here), and where it has none after.
-          bool startsLine = i == 0u || (flagsOf(i - 1u) & FLAG_LAST) != 0u;
+          // didn't cut it here), and where it has none after. A vertex
+          // that isn't placed is none: strokes.slang `vsStrokes` reads the
+          // same (strokeGeometry.ts `segmentRole`).
+          bool startsLine = i == 0u || (flagsOf(i - 1u) & FLAG_LAST) != 0u ||
+                            !isPlaced(i - 1u);
           capStart = startsLine && (here & FLAG_CUT) == 0u;
-          bool endsLine = (after & FLAG_LAST) != 0u;
+          bool endsLine = (after & FLAG_LAST) != 0u || !isPlaced(i + 2u);
           capEnd = endsLine && (after & FLAG_CUT) == 0u;
           entries += (capStart ? 1u : 0u) + (capEnd ? 1u : 0u);
         }
@@ -173,9 +187,10 @@ void cullStrokes(uint3 gid : SV_DispatchThreadID, uint lane : SV_GroupIndex) {
     uint arenaWords, arenaStride;
     arena.GetDimensions(arenaWords, arenaStride);
     for (uint e = 0u; e < ENTRIES_PER_VERTEX; e++) {
-      if (e < count && at + e < listCapacity) {
-        arena[min(strokeCull.list + at + e, arenaWords - 1u)] = words[e];
+      if (e >= count || at + e >= listCapacity) {
+        break;
       }
+      arena[min(strokeCull.list + at + e, arenaWords - 1u)] = words[e];
     }
   }
 }

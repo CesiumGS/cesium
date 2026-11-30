@@ -166,6 +166,23 @@ describe("a stroke set", () => {
     set.destroy();
   });
 
+  it("says nothing drew in direct submission, which issues no point draw", async () => {
+    const set = new StrokeSet(engine, world, { capacity: 16, origin: ORIGIN });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const raster = world["raster"];
+    raster.pointDraws.get(set.draw.index)!.batch.shown = 1;
+    const was = raster._submission;
+    raster._submission = "direct";
+    try {
+      const { pass, calls } = recorder();
+      expect(drawStrokes(world as never, pass)).toBe(false);
+      expect(calls).toEqual([]);
+    } finally {
+      raster._submission = was;
+    }
+    set.destroy();
+  });
+
   it("draws opaque sets in the opaque pass and translucent ones into the layer", async () => {
     const opaque = new StrokeSet(engine, world, {
       capacity: 16,

@@ -94,14 +94,26 @@ export function Vector() {
           checked in the Lab&apos;s <C>strokes</C> case. Two limits stand. The
           layer goes over the scene before the translucent surfaces and is not
           sorted with them. And a set is not yet in the public API, fed from
-          feature rows, picked, or drawn on the overlay path. Polygons and
-          glyphs aren&apos;t built.
+          feature rows, picked, or drawn on the overlay path.
+        </p>
+        <p>
+          Polygon fills are triangulated, and not yet drawn. A function turns a
+          polygon with holes into triangles on the ellipsoid, using the{" "}
+          <C>earcut</C> library (ISC license) behind that one function, and runs
+          as a worker job. A ring across the antimeridian is one continuous
+          ring, and one around a pole is triangulated in the plane tangent at
+          the pole. Edges are split before triangulating and triangles after, so
+          a country-sized fill sags below the ellipsoid by no more than a stated
+          chord tolerance, 100 meters by default; where neighboring triangles
+          split differently, a gap no wider than that tolerance can open between
+          them. Outlines become stroke lines that skip a tile&apos;s edges.
+          Glyphs aren&apos;t built.
         </p>
         <ul>
           <li>
             The first step will draw wide lines with joins and caps (built),
-            filled polygons with holes, and points, from vector features, with
-            picks that return the feature.
+            filled polygons with holes (triangulated), and points, from vector
+            features, with picks that return the feature.
           </li>
           <li>
             Lines and fills draped on terrain wait for the surface projection

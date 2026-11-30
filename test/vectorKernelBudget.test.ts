@@ -91,6 +91,18 @@ describe("storage buffers per stage, against the base profile", () => {
     );
   });
 
+  it("counts something in every recorded stage, so the budget isn't met vacuously", () => {
+    // A cull, an expand and a cover stage each bind storage buffers in
+    // their own shader stage: zero would mean the count read the wrong stage
+    // or no entries.
+    for (const r of records) {
+      expect(
+        kindStageCounts(r)[STAGE_OF[r.stage]].storageBuffers,
+        `${r.label} (${r.stage})`,
+      ).toBeGreaterThan(0);
+    }
+  });
+
   it("fits every recorded stage in the base tier", () => {
     const over = records
       .map((r) => ({
@@ -118,8 +130,8 @@ describe("storage buffers per stage, against the base profile", () => {
     const cull = records.find(
       (r) => r.kind === "point" && r.stage === "cull" && r.style,
     )!;
-    expect(kindStageCounts(cull).compute.storageBuffers).toBeLessThanOrEqual(
-      MAX_STORAGE,
-    );
+    const count = kindStageCounts(cull).compute.storageBuffers;
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThanOrEqual(MAX_STORAGE);
   });
 });

@@ -520,6 +520,78 @@ export function segmentCoverage(p: Vec2, pieces: SegmentPieces): number {
   return best;
 }
 
+/**
+ * The flags of a stroke vertex's second property word (strokeCull.slang):
+ * `last` ends a polyline, `cut` marks where a source cut the line at a
+ * tile's edge (no cap or join there), and `neighbor` a vertex repeated on
+ * each side of a split, which a join reads but which draws nothing itself.
+ */
+export const STROKE_FLAGS = Object.freeze({
+  last: 1,
+  cut: 2,
+  neighbor: 4,
+});
+
+/** What the kernels know of a vertex: whether it is placed (finite and in the set), and its flags. */
+export interface VertexState {
+  readonly placed: boolean;
+  readonly flags: number;
+}
+
+/** What a segment draws: the decisions strokeCull.slang and strokes.slang both make. */
+export interface SegmentRole {
+  readonly drawn: boolean;
+  readonly capStart: boolean;
+  readonly capEnd: boolean;
+  readonly joinedStart: boolean;
+  readonly joinedEnd: boolean;
+}
+
+/**
+ * Segment `i` (vertex `i` to `i + 1`) of a vertex stream, as the cull
+ * (`cullStrokes`) and the vertex stage (`vsStrokes`) read it. A vertex that
+ * isn't placed (a non-finite anchor, or past the set) is no vertex: it
+ * draws nothing, and a line has no neighbor there, so it starts or ends the
+ * line, with a cap unless the source cut it.
+ */
+export function segmentRole(
+  vertices: readonly VertexState[],
+  i: number,
+): SegmentRole {
+  const at = (k: number): VertexState =>
+    vertices[k] ?? { placed: false, flags: STROKE_FLAGS.last };
+  const here = at(i);
+  const after = at(i + 1);
+  const drawn =
+    i + 1 < vertices.length &&
+    here.placed &&
+    after.placed &&
+    (here.flags & (STROKE_FLAGS.last | STROKE_FLAGS.neighbor)) === 0 &&
+    (after.flags & STROKE_FLAGS.neighbor) === 0;
+  if (!drawn) {
+    return {
+      drawn: false,
+      capStart: false,
+      capEnd: false,
+      joinedStart: false,
+      joinedEnd: false,
+    };
+  }
+  const startsLine =
+    i === 0 || (at(i - 1).flags & STROKE_FLAGS.last) !== 0 || !at(i - 1).placed;
+  const nextExists =
+    (after.flags & STROKE_FLAGS.last) === 0 && at(i + 2).placed;
+  const cutStart = (here.flags & STROKE_FLAGS.cut) !== 0;
+  const cutEnd = (after.flags & STROKE_FLAGS.cut) !== 0;
+  return {
+    drawn: true,
+    capStart: startsLine && !cutStart,
+    capEnd: !nextExists && !cutEnd,
+    joinedStart: !startsLine && !cutStart,
+    joinedEnd: nextExists && !cutEnd,
+  };
+}
+
 /** A polyline of screen points drawn as a stroke, for the tests. */
 export interface PolylineStyle {
   readonly width: number;

@@ -31,6 +31,22 @@ describe("geometry stats", () => {
     expect(kindOf(batch({ points: true }, {}))).toBe("points");
   });
 
+  it("leaves a stroke set's vertices out of the points it counts", () => {
+    const g = emptyGeometry();
+    addBatches(
+      [
+        batch({ points: true, items: 2 }, { points: { capacity: 100 } }),
+        batch(
+          { points: true, items: 1 },
+          { points: { capacity: 5000, kind: "stroke" } },
+        ),
+      ],
+      g,
+    );
+    expect(g.points.points).toBe(200);
+    expect(g.points.draws).toBe(3);
+  });
+
   it("counts whole triangles per draw item and skips hidden batches", () => {
     const g = emptyGeometry();
     addBatches(

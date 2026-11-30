@@ -12,18 +12,9 @@ import type {
   PointMesh,
 } from "../scene/world/types.ts";
 import { StrokeCuller, type StrokeStyle } from "./StrokeCuller.ts";
+import { STROKE_FLAGS } from "./strokeGeometry.ts";
 
-/**
- * The flags of a stroke vertex's second property word (strokeCull.slang):
- * `last` ends a polyline, `cut` marks where a source cut the line at a
- * tile's edge (no cap or join there), and `neighbor` a vertex repeated on
- * each side of a split, which a join reads but which draws nothing itself.
- */
-export const STROKE_FLAGS = Object.freeze({
-  last: 1,
-  cut: 2,
-  neighbor: 4,
-});
+export { STROKE_FLAGS };
 
 /** A polyline for a stroke set. */
 export interface StrokeLine {

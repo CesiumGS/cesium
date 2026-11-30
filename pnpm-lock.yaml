@@ -304,6 +304,9 @@ importers:
       draco3d:
         specifier: 1.5.7
         version: 1.5.7
+      earcut:
+        specifier: 3.0.2
+        version: 3.0.2
       ktx-parse:
         specifier: ^2.0.0
         version: 2.0.0

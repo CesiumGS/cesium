@@ -2,10 +2,11 @@
 id: CS-261
 title: Wide lines, polygons and decals, with vector sources and vector tiles
 kind: work
-state: planned
+state: in-progress
 created: 2026-11-13
 project: CS-190
 needs: [CS-258]
+claimed_by: orch-11-CS-261
 ---
 
 ## Done when

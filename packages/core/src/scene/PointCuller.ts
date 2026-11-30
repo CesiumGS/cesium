@@ -49,7 +49,7 @@ export class PointCuller implements KindCull {
     this.style = new StyleGroup(device, {
       uniforms: options.uniforms,
       visibility: GPUShaderStage.COMPUTE,
-      label: "pointCuller.style",
+      label: `${options.label ?? "pointCuller"}.style`,
     });
     // The style after the kernels, across their boundary (pointCull.slang:
     // the functions it calls and exports by name).
