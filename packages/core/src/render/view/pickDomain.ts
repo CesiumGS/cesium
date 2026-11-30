@@ -336,19 +336,21 @@ export function encodeDomainPick(
 
 /**
  * What the pass read, once its readback is mapped: its sample, and the pool
- * and the buffers made for it given back.
+ * and the buffers made for it given back. All or nothing: when it throws,
+ * nothing is given back yet (`resolvePicks` frees it).
  */
 export function readDomain(
   engine: PickEngine,
   domain: PendingDomain,
 ): DomainSample {
   const words = new Uint32Array(domain.readback.getMappedRange().slice(0));
+  const sample = readSample(words);
   domain.readback.unmap();
   pickDomainResources(engine).readback.push(domain.readback);
   for (const buffer of domain.disposables) {
     destroyGpu(buffer);
   }
-  return readSample(words);
+  return sample;
 }
 
 /**

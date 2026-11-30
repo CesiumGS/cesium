@@ -300,14 +300,15 @@ describe("View.pickPoint", () => {
     const depth = Math.fround(view.camera.near / 1000);
     answers = [{ featureId, depth }];
     const point = view.pickPoint(32, 24);
-    const position = view.pickPosition(32, 24);
     tick(); // tick n: the pick pass reads its image
     expect(mappers).toHaveLength(1);
     const seconds = clock.seconds;
     const placement = view.anchorPlacement(earth);
     const camera = view.anchorCamera(earth);
     const renderEye = Float64Array.from(view.camera.position);
-    tick(); // the pickPosition reads at tick n + 1
+    // Asked after tick n, the pickPosition reads at tick n + 1.
+    const position = view.pickPosition(32, 24);
+    tick();
     tick();
     tick();
     expect(mappers).toHaveLength(2);

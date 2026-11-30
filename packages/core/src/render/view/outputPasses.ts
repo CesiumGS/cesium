@@ -6,7 +6,7 @@ import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import type { ResolveView, TextureHandle } from "../FrameGraph.ts";
 import { ChainSlot } from "../post/chain.ts";
-import { encodePick } from "./picks.ts";
+import { encodeTaken } from "./picks.ts";
 import { translucentInputs } from "./translucency.ts";
 import {
   type ViewFrame,
@@ -346,10 +346,10 @@ export function pickPass(
   frame: ViewFrame,
 ): PassBody {
   return (enc) => {
-    const request = frame.pick;
-    if (request) {
-      frame.pick = undefined;
-      encodePick(engine, enc, view, frame, request);
+    const picks = frame.picks;
+    frame.picks = [];
+    for (const take of picks) {
+      encodeTaken(engine, enc, view, frame, take);
     }
   };
 }

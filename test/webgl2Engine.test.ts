@@ -261,18 +261,36 @@ describe('emulate: "webgl2-basic"', () => {
     expect(engine.errors.at(-1)!.message).toContain("WebGL 2 context was lost");
   });
 
-  it("answers a pick over it with nothing, since nothing is drawn", async () => {
+  it('settles a pick over it at once with "unsupported", without a tick', async () => {
     const engine = await create({ emulate: "webgl2-basic" });
     const view = engine.addView({
       target: canvasTarget().target,
       world: engine.createWorld(),
     });
-    const pick = view.pick(1, 1);
-    const position = view.pickPosition(1, 1);
-    engine.device.servePicks(new Set());
+    expect(engine.device.canPick).toBe(false);
+    const ticks = engine.stats.tick;
+    let settled = 0;
+    const pick = view.pick(1, 1).finally(() => settled++);
+    const position = view.pickPosition(1, 1).finally(() => settled++);
+    const point = view.pickPoint(1, 1).finally(() => settled++);
+    // At once: no tick ran, none is asked for, and the device saw none.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(3);
+    expect(engine.stats.tick).toBe(ticks);
+    expect(engine.pickService.wants(view)).toBe(false);
     expect(await pick).toBeUndefined();
     expect(await position).toBeUndefined();
-    expect(view.pendingPicks).toHaveLength(0);
+    expect(await point).toBeUndefined();
+    // The reason, and no tick it was bound to.
+    expect(await view.pickSlot!.request("pick", 1, 1)).toEqual({
+      value: undefined,
+      reason: "unsupported",
+      bound: undefined,
+    });
+    expect(engine.pickService.pending).toBe(0);
+    expect(engine.errors.filter((e) => e.kind === "pick")).toEqual([]);
+    engine.destroy();
   });
 });
 

@@ -19,6 +19,7 @@ import {
 } from "../streaming/debugViews.ts";
 import { EARTH, bodyKey, type Body } from "./Body.ts";
 import type { CorePick } from "./pick.ts";
+import { type ViewPicks, requestPick } from "./query/picks/pickService.ts";
 import type { SceneItem } from "./SceneItem.ts";
 import { MAX_CLIP_SETS, type ClipSet, type WorldClip } from "./world/clips.ts";
 import type { ClipCaps } from "./world/capFaces.ts";
@@ -727,17 +728,19 @@ export class View {
   }
   set enabled(value: boolean) {
     this.state.enabled = value;
+    if (!value) {
+      // What it has queued or in flight settles now (CS-1501).
+      this.pickSlot?.disabled();
+    }
     this.wake?.();
   }
   readonly overlays: Overlay[] = [];
-  /** @internal */
-  pendingPicks: Array<{
-    x: number;
-    y: number;
-    resolve?: (r: PickResult | undefined) => void;
-    resolvePosition?: (p: PickPositionResult | undefined) => void;
-    resolvePoint?: (p: CorePick | undefined) => void;
-  }> = [];
+  /**
+   * @internal The view's own pick state, in its slot (lifetime rule 5): set
+   * by its engine's pick query service when the view is added
+   * (scene/query/picks/pickService.ts), the only place a pick settles.
+   */
+  pickSlot: ViewPicks | undefined;
   /**
    * @internal What its drawn depth says of the tile boxes selection asks
    * about (`OcclusionFeedback`).
@@ -1179,6 +1182,14 @@ export class View {
    * Feature under a pixel of this view (pixels relative to the view's
    * top-left). Resolves a few frames later; no extra render is needed.
    *
+   * Every pick settles, here and in `pickPosition` and `pickPoint`. It
+   * resolves undefined at once on a disabled or removed view, a view whose
+   * world ended, an ended engine, a device that can't answer picks (WebGL 2
+   * for now), or a view with 64 picks already waiting; a view disabled,
+   * removed or left without its world while a pick waits resolves it
+   * undefined then, and a pick that fails resolves undefined and is
+   * reported in `Engine.errors` with the kind `"pick"`.
+   *
    * What a pick sees through, here and in `pickPosition` and `pickPoint`:
    * blended surfaces (glass, ghosts) are not picked; what lies behind them
    * is. Terrain drawn below full opacity by a region is the exception
@@ -1187,10 +1198,7 @@ export class View {
    * on to what shows through it (a tunnel under the ground).
    */
   pick(x: number, y: number): Promise<PickResult | undefined> {
-    return new Promise((resolve) => {
-      this.pendingPicks.push({ x, y, resolve });
-      this.wake?.();
-    });
+    return requestPick(this.pickSlot, "pick", x, y).then((o) => o.value);
   }
 
   /**
@@ -1219,10 +1227,7 @@ export class View {
    * `.position` (`const hit = await view.pickPosition(x, y); hit?.position`).
    */
   pickPosition(x: number, y: number): Promise<PickPositionResult | undefined> {
-    return new Promise((resolvePosition) => {
-      this.pendingPicks.push({ x, y, resolvePosition });
-      this.wake?.();
-    });
+    return requestPick(this.pickSlot, "position", x, y).then((o) => o.value);
   }
 
   /**
@@ -1237,9 +1242,6 @@ export class View {
    * Translucent terrain stops it unless made with `pickThrough` (`pick`).
    */
   pickPoint(x: number, y: number): Promise<CorePick | undefined> {
-    return new Promise((resolvePoint) => {
-      this.pendingPicks.push({ x, y, resolvePoint });
-      this.wake?.();
-    });
+    return requestPick(this.pickSlot, "point", x, y).then((o) => o.value);
   }
 }

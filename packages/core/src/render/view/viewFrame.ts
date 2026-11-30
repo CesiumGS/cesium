@@ -420,7 +420,7 @@ function buildViewFrame(
     clearTarget: true,
     bundle: undefined,
     bundles: [],
-    pick: undefined,
+    picks: [],
     seconds: 0,
     ids: idsTexture,
     depth: depthTexture,

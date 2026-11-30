@@ -33,7 +33,7 @@ export default {
       "cannot-cross": `
         anchorRoutes anchorState autoExposure clipMaskRevision debugMode
         exposureScale glareResolved hasParameterValue parameterRevision
-        pendingGlareReads pendingHdrReads pendingPicks pickPlacements profile
+        pendingGlareReads pendingHdrReads pickPlacements profile
         profileContext releaseParameters releaseStages setAnchorRoute
         stagesRevision wake
       `,

@@ -2,10 +2,11 @@
 id: CS-1442
 title: A pick with nothing under the pixel resolves while the on-demand loop is idle
 kind: work
-state: planned
+state: done
 created: 2026-11-25
 project: CS-191
 needs: [CS-1606, CS-1607]
+claimed_by: orch-11-CS-1607
 ---
 
 > **Planned (2026-11-26): the host reproduced it as a hang of the page's main thread.** The chief of staff planned it as a call, in alpha.1, since a pick that never returns freezes the host page. Proposal text follows. Source: a host application's report from using 2.0 through a packed set (built at 1e2faf0819), relayed on 2026-11-25. Why now: a pick may never resolve. Unconfirmed: the host saw one hang after picks with nothing under the pixel while the on-demand loop was idle. Related: CS-1064 (picks are served one a tick, from unbounded queues). Size: small. Decider: owner. Filed 2026-11-25.
@@ -30,3 +31,7 @@ needs: [CS-1606, CS-1607]
 ## Note (2026-11-29, closes with the picking restructure)
 
 The owner, through the question tool: "Yes, steps 1 and 2 (Recommended)". This item needs CS-1606 (one ID space, identity for the one hit, which removes the hang's cause and carries this item's 3000-primitive test) and CS-1607 (the pick query service), so alpha.1 waits on them. It closes with CS-1607's evidence; its own branch stays unmerged, as CS-1503's design says.
+
+## Closed (2026-11-29, with CS-1607)
+
+The hang's cause went with CS-1606: a pick computes the identity of its one hit, and `test/pickManyPrimitives.test.ts` picks a tile of 3000 primitives with keys above 2⁵³ with one identity computed. CS-1607 makes the pick query service the only place a pick settles, and every pick settles: `test/pickSettles.test.ts` resolves a pick with nothing under the pixel while the on-demand loop is idle within one tick, with no render, and settles each fault (an encode that throws, a map that rejects, a lost device, a resolve that throws, a view removed or disabled mid-flight, the engine ended, a full queue, a superseded request) exactly once. A pick that fails reports in `Engine.errors` with the kind `"pick"`. On "every loop on the pick path is bounded": the loop that hung, identity for every row of every primitive's table, went with CS-1606 ("resolves the hit's named key in bounded work" in `test/pickManyPrimitives.test.ts`), and the service bounds each view's work, `PICKS_PER_TICK` a tick and `MAX_PENDING_PICKS` waiting (`test/pickService.test.ts`); the renderer's other loops on the path run over the engine's views and the world's globes, terrain regions, batches and slabs, never over a count read back, and no test audits every loop. This item's own branch stays unmerged, as CS-1503's design says.

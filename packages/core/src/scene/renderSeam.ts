@@ -37,6 +37,12 @@ export interface RenderDevice {
   readonly kind: RenderDeviceKind;
   /** What was observed about the device (the profiles plan's facts, under its renderer's own names). */
   readonly facts: Facts;
+  /**
+   * Whether this device answers picks: where it doesn't, the pick query
+   * service settles each pick at once with `"unsupported"`, and the device
+   * never sees one (scene/query/picks/pickService.ts).
+   */
+  readonly canPick: boolean;
   /** The device's copy of a world, made once with it. */
   createWorld(world: World): WorldMirror;
   /** What draws one view, made when the view is added. */
@@ -48,8 +54,10 @@ export interface RenderDevice {
    */
   render(tick: RenderTick): void;
   /**
-   * Answers picks waiting on views that don't draw this tick (`rendering`
-   * are the ones that do): their last image is current.
+   * Encodes picks waiting on views that don't draw this tick (`rendering`
+   * are the ones that do), whose last image is current: it takes them from
+   * the pick query service and reports back through its sink, never
+   * settling one.
    */
   servePicks(rendering: ReadonlySet<View>): void;
   destroy(): void;

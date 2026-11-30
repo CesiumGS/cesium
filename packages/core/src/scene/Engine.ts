@@ -118,6 +118,7 @@ import {
 } from "./deviceChoice.ts";
 import { headlessContext } from "./headlessContext.ts";
 import type { DeviceHost, RenderDevice, ViewRenderer } from "./renderSeam.ts";
+import { PickService } from "./query/picks/pickService.ts";
 import type { PersonaName, Webgl2PersonaName } from "../profile/personas.ts";
 import {
   emptyGeometry,
@@ -448,6 +449,12 @@ export class Engine {
   }
   /** @internal The engine's device (`RenderDevice`): the renderer is reached through it. */
   readonly device: RenderDevice;
+  /**
+   * @internal The pick query service: the only place a pick settles
+   * (scene/query/picks/pickService.ts). The renderer takes each tick's
+   * requests from it and reports back through its sink.
+   */
+  readonly pickService: PickService;
   /** @internal Which device was chosen and why (the inspector shows it). */
   readonly choice: DeviceChoice;
   private readonly webgpu_: WebGpuDevice | undefined;
@@ -960,6 +967,13 @@ export class Engine {
       views: this.views,
       wake: () => this.wake(),
       errors: this.errors_,
+    });
+    const device = this.device;
+    this.pickService = new PickService({
+      canPick: () => device.canPick,
+      report: (message) => void this.errors_.report("pick", message),
+      wake: () => this.wake(),
+      tick: () => this.stats.tick,
     });
     if (opened) {
       this.watchGpu(opened);
@@ -1771,6 +1785,7 @@ export class Engine {
     };
     const id = this.freeViewIds.pop()!;
     this.views.push(view);
+    this.pickService.attach(view);
     this.renderers.set(view, this.device.createRenderer(view));
     this.scene.viewIds.set(view, id);
     view.renderRoot = () => this.cameras.root(view);
@@ -1788,6 +1803,8 @@ export class Engine {
   }
 
   removeView(view: View): void {
+    // Its picks settle now, and every pick on it after (CS-1501).
+    this.pickService.detach(view);
     view.releaseParameters();
     this.viewWatches.get(view)?.();
     this.viewWatches.delete(view);
@@ -2321,7 +2338,7 @@ export class Engine {
         this.reasons |= REASON_REQUESTED;
         return true;
       }
-      if (view.enabled && view.pendingPicks.length > 0) {
+      if (this.pickService.wants(view)) {
         this.reasons |= REASON_PICK;
         return true;
       }
@@ -2397,17 +2414,12 @@ export class Engine {
       const changed = this.viewChanged(view);
       moved ||= changed;
       why.tickReasons |= changed ? REASON_CAMERA : 0;
-      why.tickReasons |=
-        view.pendingPicks.length > 0 && !this.renderers.get(view)?.rendered
-          ? REASON_PICK
-          : 0;
+      const picks =
+        this.pickService.wants(view) && !this.renderers.get(view)?.rendered;
+      why.tickReasons |= picks ? REASON_PICK : 0;
       // A pick renders a frame only when the view has no last frame to
-      // read it from (see `serveIdlePick`).
-      if (
-        all ||
-        changed ||
-        (view.pendingPicks.length > 0 && !this.renderers.get(view)?.rendered)
-      ) {
+      // read it from (`RenderDevice.servePicks`).
+      if (all || changed || picks) {
         dirty.add(view.target);
         dirtyViews.add(view);
       }
@@ -2434,19 +2446,24 @@ export class Engine {
         dirtyViews.add(view);
       }
     }
-    this.device.servePicks(dirtyViews);
-    if (dirty.size === 0) {
-      for (let i = 0; i < this.worlds.length; i++) {
-        this.worlds[i]!.changedViews = 0; // seen by no view
+    try {
+      this.device.servePicks(dirtyViews);
+      if (dirty.size === 0) {
+        for (let i = 0; i < this.worlds.length; i++) {
+          this.worlds[i]!.changedViews = 0; // seen by no view
+        }
+        this.stats.idle = true;
+        return;
       }
-      this.stats.idle = true;
-      return;
+      this.device.render({
+        tilesetsUpdated: true,
+        targets: dirty,
+        views: dirtyViews,
+      });
+    } finally {
+      // A pick the device took but never read back fails, not waits.
+      this.pickService.afterRender();
     }
-    this.device.render({
-      tilesetsUpdated: true,
-      targets: dirty,
-      views: dirtyViews,
-    });
   }
 
   /**
@@ -2617,7 +2634,11 @@ export class Engine {
         sky.advanceUpload();
       }
     }
-    this.device.render({ tilesetsUpdated: false });
+    try {
+      this.device.render({ tilesetsUpdated: false });
+    } finally {
+      this.pickService.afterRender();
+    }
   }
 
   destroy(): void {
@@ -2626,6 +2647,8 @@ export class Engine {
     // system's own `destroy` doesn't matter: `GlareKernels` and `setSkyPack`
     // know the engine is gone and report nothing.
     this.scene.loads.abort();
+    // Every pick still waiting settles now, and every pick after.
+    this.pickService.end();
     this.sourcesClosed = true;
     this.sources_?.destroy();
     this.scene.workers.jobs.destroy();

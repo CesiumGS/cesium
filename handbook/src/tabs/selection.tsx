@@ -1390,17 +1390,49 @@ export function Selection() {
           IDs, and that is reported once.
         </p>
         <p>
-          A pick&apos;s life is still spread over the view, the engine&apos;s
-          loop and the renderer. Known gaps follow from that: a pick on a
-          disabled view waits until the view is enabled again, and one pick is
-          served a tick with no way to cancel. By reading the code, not yet by a
-          test, a pick on WebGL 2 through the engine&apos;s loop is not served.
+          Since the second step (CS-1607), one pick query service in the scene
+          tier owns every pick, and it is the only code that settles one. Each
+          pick is a request with one state at a time: queued, bound to the tick
+          that encodes it, mapping, then resolved, failed or canceled. Every
+          request settles exactly once, and a test fails on any code outside the
+          service that settles a pick, or outside the renderer that touches a
+          pick&apos;s readback. The renderer still encodes the pick pass and
+          reads it back, then hands the raw words to the service, which builds
+          the answer.
+        </p>
+        <ul>
+          <li>
+            A view&apos;s picks are encoded up to four a tick, oldest first, and
+            a view holds at most 64 waiting; past that, a pick settles at once.
+          </li>
+          <li>
+            A pick on a disabled or removed view, or on a view whose world
+            ended, settles at once, and so does what such a view had waiting or
+            in flight. Ending the engine settles every pick.
+          </li>
+          <li>
+            A pick that fails (its encode throws, its readback&apos;s map fails,
+            the device is lost, or reading its answer throws) settles and is
+            reported in <C>Engine.errors</C> under its own kind,{" "}
+            <C>&quot;pick&quot;</C>. A readback whose map failed is destroyed,
+            never reused.
+          </li>
+          <li>
+            On WebGL 2, which draws no content yet, a pick settles at once,
+            without a tick.
+          </li>
+        </ul>
+        <p>
+          The public methods keep their shape for now: a pick that has no hit,
+          for whatever reason, resolves <C>undefined</C>. The reasons, a picker
+          handle for hover that keeps only its latest request, and CSS pixels
+          come with the host API, later in the plan.
         </p>
         <h3>Planned: one owner for every pick</h3>
         <p>
           Committed by the owner, with its four open questions answered. Its
-          first step, one ID space on the CPU, is built; the rest is not. The
-          plan, in steps, is in the design note{" "}
+          first two steps, one ID space on the CPU and the pick query service,
+          are built; the rest is not. The plan, in steps, is in the design note{" "}
           <C>docs/design/pick-query-service.md</C>.
         </p>
         <ul>
@@ -1477,7 +1509,7 @@ export function Selection() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813; its step 1 (CS-1606) against the code"
+          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813; its steps 1 (CS-1606) and 2 (CS-1607) against the code"
           on="2026-11-29"
         />
       </Section>

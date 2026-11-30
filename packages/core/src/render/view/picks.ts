@@ -1,18 +1,20 @@
-// Picks: the pick pass's encoding, and reading its answers back into a tick's
-// camera and placements.
+// Picks: the pick pass's encoding, and reading its words back. The renderer
+// never settles a pick: it takes each tick's requests from the pick query
+// service (scene/query/picks/pickService.ts) and reports what it read, or
+// what failed, through the service's sink.
 import { Globe } from "../../globe/Globe.ts";
 import type { ViewFrame } from "./viewFrameData.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
+import { type PickTick, alongRay } from "../../scene/pick.ts";
 import {
-  type PickTick,
-  corePick,
-  alongRay,
-  depthDistance,
-  hitOfWord,
-  pickResult,
-} from "../../scene/pick.ts";
-import type { IdRead } from "../../scene/world/slotHold.ts";
+  type PickContext,
+  type PickTake,
+  type PositionCamera,
+  type RawPick,
+  PICKS_PER_TICK,
+} from "../../scene/query/picks/pickService.ts";
+import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { CanvasTarget } from "../../scene/renderTarget.ts";
 import type { CameraRecord } from "../../scene/Camera.ts";
 import {
@@ -74,16 +76,15 @@ export function whenMapped(
 /** @internal A pick the pass encoded, awaiting its readback. */
 export interface PendingPick {
   view: View;
+  /** The request, as the pick query service handed it over: it reports through `take.sink`. */
+  take: PickTake;
   /** The camera record the pick used (`PickResult.camera`). */
   cameraRecord: CameraRecord;
   readback: GPUBuffer;
-  request: View["pendingPicks"][number];
-  /** The read its words are, holding the slots they name until resolved (`World.holdIds`). */
-  ids: IdRead;
   /** What a `View.pickPoint` keeps of its tick. */
   tick: PickTick | undefined;
   /** The body anchor's camera, for a `View.pickPosition`. */
-  camera: PendingCamera | undefined;
+  camera: PositionCamera | undefined;
   /**
    * Translucent terrain the pick stops at, nearer than the GPU's hit or
    * not (`translucentTerrainPick`).
@@ -97,17 +98,6 @@ export interface PendingPick {
   domain: PendingDomain | undefined;
 }
 
-interface PendingCamera {
-  /** The record the pick used, in the body anchor's coordinates. */
-  cameraRecord: CameraRecord;
-  position: Float64Array;
-  direction: Float64Array;
-  up: Float64Array;
-  right: Float64Array;
-  lens: CameraLens;
-  ndcX: number;
-  ndcY: number;
-}
 const PICK_PASS: GPUComputePassDescriptor = { label: "pick" };
 const PICK_ENCODER: GPUCommandEncoderDescriptor = { label: "pick" };
 
@@ -169,35 +159,70 @@ function placedGlobes(engine: PickEngine, view: View): Globe[] {
   );
 }
 
+/**
+ * The params buffer for the next pick in this submission: the pick pass's
+ * params are written before the submission runs, so each pick of it has
+ * its own (`EngineRaster.pickParams`).
+ */
+function pickParamsBuffer(engine: PickEngine): GPUBuffer {
+  const pool = engine.raster.pickParams;
+  const buffer =
+    pool.buffers[pool.used] ??
+    engine.ctx.device.createBuffer({
+      label: "pick.params",
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+  pool.buffers[pool.used++] = buffer;
+  return buffer;
+}
+
+/**
+ * @internal Encodes a request the pick query service handed over. One that
+ * throws as it encodes fails through the service's sink (the pick settles
+ * with `"failed"`, reported with the kind `"pick"`); the tick goes on.
+ */
+export function encodeTaken(
+  engine: PickEngine,
+  enc: GPUCommandEncoder,
+  view: View,
+  frame: ViewFrame,
+  take: PickTake,
+  inTick = true,
+): void {
+  try {
+    encodePick(engine, enc, view, frame, take, inTick);
+  } catch (error) {
+    take.sink.fail(take.id, error);
+  }
+}
+
 /** @internal */
 export function encodePick(
   engine: PickEngine,
   enc: GPUCommandEncoder,
   view: View,
   frame: ViewFrame,
-  request: View["pendingPicks"][number],
+  take: PickTake,
   inTick = true,
 ): void {
   const { device, pipelines } = engine.ctx;
   const { width, height } = frame;
   engine.raster.pickParamsData[0] = Math.min(
-    Math.max(Math.floor(request.x), 0),
+    Math.max(Math.floor(take.x), 0),
     width - 1,
   );
   engine.raster.pickParamsData[1] = Math.min(
-    Math.max(Math.floor(request.y), 0),
+    Math.max(Math.floor(take.y), 0),
     height - 1,
   );
-  device.queue.writeBuffer(
-    engine.raster.pickParams,
-    0,
-    engine.raster.pickParamsData,
-  );
+  const params = pickParamsBuffer(engine);
+  device.queue.writeBuffer(params, 0, engine.raster.pickParamsData);
   const group = device.createBindGroup({
     layout: pipelines.pick.getBindGroupLayout(0),
     entries: [
       { binding: 0, resource: frame.idsView },
-      { binding: 1, resource: { buffer: engine.raster.pickParams } },
+      { binding: 1, resource: { buffer: params } },
       { binding: 2, resource: { buffer: engine.raster.pickResult } },
       { binding: 3, resource: frame.depthView },
     ],
@@ -232,21 +257,22 @@ export function encodePick(
     engine.cameras.root(view),
     frame.seconds,
   );
+  const point = take.kind === "point";
   engine.raster.picks.push({
     view,
+    take,
     cameraRecord,
     readback,
-    request,
-    ids: view.world.holdIds(),
-    tick:
-      request.resolvePoint &&
-      pickTick(engine, view, frame, cameraRecord, lens, ndcX, ndcY),
+    tick: point
+      ? pickTick(engine, view, frame, cameraRecord, lens, ndcX, ndcY)
+      : undefined,
     camera:
-      request.resolvePosition &&
-      positionCamera(engine, view, frame, ratio, lens, ndcX, ndcY),
+      take.kind === "position"
+        ? positionCamera(engine, view, frame, ratio, lens, ndcX, ndcY)
+        : undefined,
     translucent: translucentTerrainPick(engine, view, lens, ndcX, ndcY),
     domain:
-      request.resolvePoint || placedGlobes(engine, view).length > 0
+      point || placedGlobes(engine, view).length > 0
         ? encodeDomainPick(
             engine,
             enc,
@@ -335,7 +361,7 @@ function positionCamera(
   lens: CameraLens,
   ndcX: number,
   ndcY: number,
-): PendingCamera {
+): PositionCamera {
   const camera = engine.bodyCamera(view);
   return {
     cameraRecord: camera.record(
@@ -397,23 +423,34 @@ function pickTick(
   };
 }
 
-/** @internal */
+/**
+ * @internal Maps each encoded pick's readbacks and reports what they hold
+ * through the pick query service's sink: `mapping` now, then `complete`
+ * with the raw word, depth and window sample, or `fail`. A readback whose
+ * map failed is destroyed through `destroyGpu`, never reused; the pick's
+ * own words never settle it here.
+ */
 export function resolvePicks(engine: PickEngine, picks: PendingPick[]): void {
   for (const pick of picks) {
-    const { view, readback, request, camera: c, tick } = pick;
-    const read = () => {
+    const { take, readback } = pick;
+    take.sink.mapping(take.id);
+    // What `read` has given back to the pools, so a throw frees only the rest.
+    let pooled = false;
+    let domainRead = false;
+    const read = (): RawPick => {
       const words = new Uint32Array(readback.getMappedRange());
-      let featureId = words[0]!;
+      let word = words[0]!;
       let depth = new Float32Array(words.buffer, 4, 1)[0]!;
       readback.unmap();
       // What the pick variant's pass read, if it ran (the content's own
       // point at the hit; terrain drawn across a curvilinear map).
       const sample = pick.domain && readDomain(engine, pick.domain);
+      domainRead = true;
       // Translucent terrain nearer than what the opaque pass holds
       // (reverse-Z: nearer is greater) stands in for it.
       const translucent = pick.translucent;
       if (translucent && translucent.depth > depth) {
-        featureId = translucent.featureId;
+        word = translucent.featureId;
         depth = translucent.depth;
       }
       // Where the terrain is drawn across a curvilinear map, the CPU can't trace it:
@@ -423,86 +460,103 @@ export function resolvePicks(engine: PickEngine, picks: PendingPick[]): void {
         sample &&
         standsInForTerrain(pick.domain, sample, depth)
       ) {
-        featureId = sample.feature;
+        word = sample.feature;
         depth = sample.depth;
       }
       engine.raster.pickReadback.push(readback);
-      if (request.resolvePoint) {
-        request.resolvePoint(corePick(tick!, featureId, depth, sample));
-        return;
-      }
-      if (request.resolvePosition && c) {
-        // The distance along the view axis, through the projection
-        // (`depthDistance`), then along the pixel's ray.
-        const z = depthDistance(c.lens, depth);
-        if (z === undefined) {
-          request.resolvePosition(undefined);
+      pooled = true;
+      const context: PickContext = {
+        cameraRecord: pick.cameraRecord,
+        ...(pick.tick && { tick: pick.tick }),
+        ...(pick.camera && { camera: pick.camera }),
+      };
+      return { word, depth, sample, context };
+    };
+    // Both mapped before either is read, as the pass wrote them together.
+    const domain = pick.domain;
+    const mapped = domain
+      ? domain.readback
+          .mapAsync(GPUMapMode.READ)
+          .then(() => readback.mapAsync(GPUMapMode.READ))
+      : readback.mapAsync(GPUMapMode.READ);
+    void mapped.then(
+      () => {
+        let raw: RawPick;
+        try {
+          raw = read();
+        } catch (error) {
+          // A read that threw: what it hadn't given back ends here, as a
+          // failed map's buffers do.
+          freeReadbacks(pick, !pooled, !domainRead);
+          take.sink.fail(take.id, error);
           return;
         }
-        const p = alongRay(c, c.lens, c.ndcX, c.ndcY, z);
-        request.resolvePosition({ position: p, camera: c.cameraRecord });
-        return;
-      }
-      request.resolve!(
-        pickResult(
-          view.world,
-          hitOfWord(view.world, featureId),
-          pick.cameraRecord,
-        ),
-      );
-    };
-    // Once its words are identity, or a map failed: the slots go back.
-    const ended = () => pick.ids.end();
-    if (pick.domain) {
-      // Both mapped before either is read, as the pass wrote them together.
-      const domain = pick.domain.readback;
-      let mapped = false;
-      whenMapped(
-        domain,
-        () => {
-          mapped = true;
-          whenMapped(readback, read, ended);
-        },
-        () => {
-          if (!mapped) {
-            ended();
-          }
-        },
-      );
-    } else {
-      whenMapped(readback, read, ended);
+        take.sink.complete(take.id, raw);
+      },
+      (error: unknown) => {
+        // A map that failed (an aborted one, at teardown, included): its
+        // buffers end here and aren't reused.
+        freeReadbacks(pick, true, true);
+        take.sink.fail(take.id, error);
+      },
+    );
+  }
+}
+
+/**
+ * Destroys a pick's buffers through `destroyGpu`, never to be reused (a
+ * destroy unmaps a mapped one): its readback when `own`, and its window
+ * pass's readback and the buffers made for it when `domain`.
+ */
+function freeReadbacks(pick: PendingPick, own: boolean, domain: boolean): void {
+  if (own) {
+    destroyGpu(pick.readback);
+  }
+  if (domain && pick.domain) {
+    destroyGpu(pick.domain.readback);
+    for (const buffer of pick.domain.disposables) {
+      destroyGpu(buffer);
     }
   }
 }
 
 /**
- * Serves one pick of a view that doesn't render this tick from its last
- * frame's feature IDs and depth, which still show what is on screen: just
- * the pick pass, no render (hovering picks on every pointer move).
+ * Encodes the picks of the views that don't render this tick from their
+ * last frame's feature IDs and depth, which still show what is on screen:
+ * just the pick pass, no render (hovering picks on every pointer move).
+ * Each view's requests come from the pick query service, up to
+ * `PICKS_PER_TICK`, in one submission.
  * @internal
  */
 export function serveIdlePick(
-  engine: PickEngine,
+  engine: PickEngine & Pick<Engine, "pickService">,
   rendering: ReadonlySet<View>,
 ): void {
   const views = engine.views;
+  let encoder: GPUCommandEncoder | undefined;
   for (let i = 0; i < views.length; i++) {
     const view = views[i]!;
     const frame = engine.raster.viewFrames.get(view);
     if (
-      !view.enabled ||
       rendering.has(view) ||
-      view.pendingPicks.length === 0 ||
-      !frame?.rendered
+      !frame?.rendered ||
+      !engine.pickService.wants(view)
     ) {
       continue;
     }
-    const encoder = engine.ctx.device.createCommandEncoder(PICK_ENCODER);
-    encodePick(engine, encoder, view, frame, view.pendingPicks.shift()!, false);
-    engine.raster.commandBuffers[0] = encoder.finish();
-    engine.ctx.device.queue.submit(engine.raster.commandBuffers);
-    resolvePicks(engine, engine.raster.picks);
-    engine.raster.picks.length = 0;
-    return; // one per tick: the params and result buffers are shared
+    if (!encoder) {
+      engine.raster.pickParams.used = 0;
+      encoder = engine.ctx.device.createCommandEncoder(PICK_ENCODER);
+    }
+    for (const take of engine.pickService.take(view, PICKS_PER_TICK)) {
+      encodeTaken(engine, encoder, view, frame, take, false);
+    }
   }
+  if (!encoder) {
+    return;
+  }
+  engine.raster.commandBuffers[0] = encoder.finish();
+  engine.ctx.device.queue.submit(engine.raster.commandBuffers);
+  resolvePicks(engine, engine.raster.picks);
+  engine.raster.picks.length = 0;
 }

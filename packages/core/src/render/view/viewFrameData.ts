@@ -3,6 +3,7 @@ import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { SkyView } from "../../atmosphere/Sky.ts";
 import type { FrameGraph, TextureHandle } from "../FrameGraph.ts";
 import type { View } from "../../scene/View.ts";
+import type { PickTake } from "../../scene/query/picks/pickService.ts";
 import type { ToneMapping } from "../../scene/observer.ts";
 import type { PixelRect } from "../../scene/renderTarget.ts";
 import type { ViewChain } from "../post/chain.ts";
@@ -86,8 +87,11 @@ export interface ViewFrame {
   bundle: GPURenderBundle | undefined;
   /** One-element list handed to executeBundles. */
   readonly bundles: GPURenderBundle[];
-  /** @internal */
-  pick: View["pendingPicks"][number] | undefined;
+  /**
+   * @internal The picks this tick encodes for the view, taken from the
+   * pick query service (`PickService.take`) as its passes run.
+   */
+  picks: readonly PickTake[];
   /** The scene clock's seconds when it last rendered (its picks'). */
   seconds: number;
   /** The view's own feature IDs and depth (picks read the last frame's). */

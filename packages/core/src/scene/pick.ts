@@ -17,7 +17,7 @@ import {
   lensDistance,
   lensHalfHeight,
 } from "./projection.ts";
-import { type PickResult, type View } from "./View.ts";
+import type { PickResult, View } from "./View.ts";
 import { inverseRotate } from "./viewAnchors.ts";
 import {
   type DomainSample,

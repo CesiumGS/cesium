@@ -56,6 +56,8 @@ export interface OpenedWebGpu {
 /** One per engine, made by its constructor. */
 export class WebGpuDevice implements RenderDevice {
   readonly kind = "webgpu" as const;
+  /** It answers picks, through its pick pass (render/view/picks.ts). */
+  readonly canPick = true;
   /** The engine-wide rasterizer state the renderer's passes read. */
   readonly raster: EngineRaster = new EngineRaster();
   readonly gpu: GpuDevice;
@@ -217,10 +219,6 @@ export class WebGpuDevice implements RenderDevice {
       // TRANSITION_SECONDS until the engine sets its own (`EngineScene`).
       transitionSeconds: engine.scene.transitionSeconds,
     };
-    raster.pickParams = device.createBuffer({
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
     raster.pickResult = device.createBuffer({
       size: 16,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,

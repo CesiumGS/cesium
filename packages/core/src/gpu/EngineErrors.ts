@@ -2,7 +2,9 @@
  * What went wrong in the engine, where an application can see it: shader
  * and pipeline failures, resources destroyed while still in use, frames
  * the GPU rejected, uncaptured device errors, reference frames a view's
- * rig couldn't resolve (`"camera"`), and support notices (`"support"`: a
+ * rig couldn't resolve (`"camera"`), picks that failed (`"pick"`: an
+ * encode that threw, a readback whose map failed, a resolve that threw;
+ * the pick resolves without an answer), and support notices (`"support"`: a
  * view's look stepped, dropped or limited on this device, with the
  * `notice`). Each distinct message is
  * kept once with a count (a broken frame repeats every frame), the first
@@ -18,6 +20,7 @@ export type EngineErrorKind =
   | "frame"
   | "device"
   | "camera"
+  | "pick"
   | "support";
 
 /**

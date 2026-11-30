@@ -79,7 +79,15 @@ export class EngineRaster {
   /** The environment of a body without an atmosphere: black. */
   darkProbe: EnvironmentProbe | undefined;
   readonly pickReadback: GPUBuffer[] = [];
-  pickParams!: GPUBuffer;
+  /**
+   * The pick pass's params, one buffer for each pick in a submission (they
+   * are written before it, so picks can't share one), reused from the
+   * first in the next submission (`pickParamsBuffer`).
+   */
+  readonly pickParams: { readonly buffers: GPUBuffer[]; used: number } = {
+    buffers: [],
+    used: 0,
+  };
   pickResult!: GPUBuffer;
   readonly pickParamsData = new Uint32Array(4);
   /** The pick variant's targets and result (pickDomainResources), made when first picked. */

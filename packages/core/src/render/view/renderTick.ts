@@ -3,6 +3,7 @@ import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { updateEnvironment } from "./environment.ts";
 import { updateExposure, adaptExposure } from "./exposure.ts";
 import { resolvePicks, whenMapped, halfToFloat } from "./picks.ts";
+import { PICKS_PER_TICK } from "../../scene/query/picks/pickService.ts";
 import { readOcclusion } from "./occlusionPass.ts";
 import { readListCounts, writeTranslucency } from "./translucency.ts";
 import { writeClips } from "./clipTable.ts";
@@ -54,6 +55,7 @@ export interface RenderTickEngine extends Pick<
   | "minimumUploadBytesPerFrame"
   | "moonAxes"
   | "moonPosition"
+  | "pickService"
   | "occlusionCulling"
   | "occlusionFeedback"
   | "reportError"
@@ -378,6 +380,7 @@ function recordAndSubmit(
   );
 
   const encoder = device.createCommandEncoder(FRAME_ENCODER);
+  engine.raster.pickParams.used = 0;
   engine.raster.timer.tag = engine.stats.tick;
   engine.raster.timer.beginFrame();
   engine.raster.timer.startMarker(encoder);
@@ -385,11 +388,9 @@ function recordAndSubmit(
     const view = views[i]!;
     if (drawn.has(view)) {
       const frame = engine.raster.viewFrames.get(view)!;
-      // One pick per frame keeps the shared params/result buffers simple.
-      frame.pick =
-        engine.raster.picks.length === 0
-          ? view.pendingPicks.shift()
-          : undefined;
+      // The view's picks for this tick, oldest first (the pick query
+      // service binds them to it).
+      frame.picks = engine.pickService.take(view, PICKS_PER_TICK);
       // The scene time of this image, for its picks (also idle ones).
       frame.seconds = engine.cameras.clock(view.world)?.seconds ?? 0;
       frame.graph.execute(encoder);
