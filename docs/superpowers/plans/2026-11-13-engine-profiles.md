@@ -126,7 +126,7 @@ interface FeatureEntry<Step extends string> {
   name: FeatureName;                 // "glare", "shadows", "ambientOcclusion", ...
   scope: "engine" | "view";
   steps: readonly Step[];            // best first; "off" is implicit and last
-  defaultLook: boolean | Step;       // the engine's one default (Viewer stops overriding)
+  defaultLook: boolean | Step;       // the engine's one default (shadows and ambient occlusion: off)
   importance: Importance;            // default: "essential" | "preferred" | "extra"
   class: "appearance" | "accuracy";  // accuracy features never step for cost
   stepKind: Record<Step, "runtime" | "compile">; // compile steps count against the variant budget
@@ -400,8 +400,8 @@ The snapshot comes from public reads (`view.support`, `view.effective`) plus `en
 
 **Viewer defaults:**
 
-- One table of defaults: the catalog's `defaultLook`. The Viewer stops overriding shadows and ambient occlusion.
-- Decided (question 1 below): the engine's defaults turn shadows on (`preferred`) and ambient occlusion on (`extra`), because automatic fidelity now handles weak devices. Parity tests set their looks explicitly under `fixed`.
+- One table of defaults: the catalog's `defaultLook`. The Viewer turns shadows and ambient occlusion on for itself, in its own options.
+- Decided (question 1 below, changed by the owner on 2026-11-30, CS-1246 B): the bare engine keeps shadows and ambient occlusion off, as 1.x does, so a page with no look set draws what 1.x draws. The catalog says so, and the Viewer turns both on for itself.
 - The Viewer's `eyeObserver()` stays. It's what the widget is for, not a quality setting.
 - The Viewer's smaller World capacities (65,536 draws against 262,144; 768 MiB of vertex bytes against 1 GiB) become one default derived from device limits, with clamps reported (question 6).
 
@@ -426,7 +426,7 @@ Sized for one agent each. Use Sonnet unless marked Opus. Each milestone runs typ
 | CS-26 | **The resolution governor.** `EngineOptions.governor`, the timestamp and tick-spacing inputs, the hysteresis, a return to `1` when settled, `stepped` notices, and the scale series in the inspector's Frame section. A Node test with synthetic timings | S | CS-24 | one page to check the settle-and-restore behavior |
 | CS-27 | **Inspector and emulation.** The Profile section (DOM-skeleton test), notices in Problems, `emulate`, Dyno `?persona=` | M | CS-23 | one inspector page, both themes |
 | CS-28 | **`@cesium/next/gpu` entry point.** Move exports, update the surface and the import-boundary test. The main API keeps no GPU type | S | CS-23 | none |
-| CS-29 | **Viewer migration and defaults.** One defaults table, the Viewer's overrides removed, its capacities resolved (questions 1 and 6) | S | CS-23 | the Viewer example |
+| CS-29 | **Viewer migration and defaults.** One defaults table, the Viewer's capacities resolved (question 6), and its look set by itself over a bare engine that keeps shadows and ambient occlusion off (question 1, CS-1246 B) | S | CS-23 | the Viewer example |
 | CS-30 | **The WebGL 2 renderer's facts and support rules,** with the WebGL 2 plan. Its persona and the required-content invariant | S | CS-21; the WebGL 2 renderer | per the WebGL 2 plan |
 | CS-31 | **The worker mode.** Snapshot transport for support, effective settings and notices; strict validation from the snapshot; the API tests in both modes | S | CS-23; the worker spike | per the worker plan |
 
@@ -444,7 +444,7 @@ CS-20 to CS-23 are the core. CS-24, CS-25 and CS-27 to CS-29 can run in parallel
 
 These were the lead's proposals. The owner accepted all eight in the review of 2026-11-13. The original questions are kept for the record.
 
-1. **Engine defaults.** Should the engine turn shadows (`preferred`) and ambient occlusion (`extra`) on by default, now that automatic fidelity handles weak devices, so the Viewer's defaults and the engine's become one? _Decided: yes. Parity tests pin their looks under `fixed`._
+1. **Engine defaults.** Should the engine turn shadows (`preferred`) and ambient occlusion (`extra`) on by default, now that automatic fidelity handles weak devices, so the Viewer's defaults and the engine's become one? _Decided yes on 2026-11-13; changed to no on 2026-11-30 (CS-1246 B): the bare engine keeps both off, and the Viewer turns both on for itself._
 2. **Importance names:** `essential`, `preferred`, `extra`? _Decided: yes. Three levels, a catalog default for each feature, per-view overrides._
 3. **Feature values:** `false`, `true` (the engine picks the step) or a named step (pinned)? _Decided: yes. It matches glare's `"auto"` and named tiers today._
 4. **Fidelity modes:** only `"auto"` and `"fixed"`, with `strict` separate, and no `exact` mode? _Decided: yes. A capture uses `fixed`, plus `view.converged()` from the refinement plan._

@@ -11,11 +11,11 @@ exports[`profile invariants > 9. snapshots > intel-uhd-4k: effective, auto, glar
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -69,11 +69,11 @@ exports[`profile invariants > 9. snapshots > intel-uhd-4k: effective, auto, glar
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -116,11 +116,11 @@ exports[`profile invariants > 9. snapshots > intel-uhd-4k: effective, fixed, gla
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -172,11 +172,11 @@ exports[`profile invariants > 9. snapshots > intel-uhd-4k: effective, fixed, gla
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -298,11 +298,11 @@ exports[`profile invariants > 9. snapshots > m2-chrome: effective, auto, glare o
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -354,11 +354,11 @@ exports[`profile invariants > 9. snapshots > m2-chrome: effective, auto, glare o
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -390,11 +390,11 @@ exports[`profile invariants > 9. snapshots > m2-chrome: effective, fixed, glare 
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -446,11 +446,11 @@ exports[`profile invariants > 9. snapshots > m2-chrome: effective, fixed, glare 
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -572,11 +572,11 @@ exports[`profile invariants > 9. snapshots > minimum-limits: effective, auto, gl
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -628,11 +628,11 @@ exports[`profile invariants > 9. snapshots > minimum-limits: effective, auto, gl
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -664,11 +664,11 @@ exports[`profile invariants > 9. snapshots > minimum-limits: effective, fixed, g
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -720,11 +720,11 @@ exports[`profile invariants > 9. snapshots > minimum-limits: effective, fixed, g
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -846,11 +846,11 @@ exports[`profile invariants > 9. snapshots > no-float32-blendable: effective, au
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -902,11 +902,11 @@ exports[`profile invariants > 9. snapshots > no-float32-blendable: effective, au
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -938,11 +938,11 @@ exports[`profile invariants > 9. snapshots > no-float32-blendable: effective, fi
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -994,11 +994,11 @@ exports[`profile invariants > 9. snapshots > no-float32-blendable: effective, fi
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -1119,11 +1119,11 @@ exports[`profile invariants > 9. snapshots > no-optional-features: effective, au
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -1175,11 +1175,11 @@ exports[`profile invariants > 9. snapshots > no-optional-features: effective, au
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -1211,11 +1211,11 @@ exports[`profile invariants > 9. snapshots > no-optional-features: effective, fi
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -1267,11 +1267,11 @@ exports[`profile invariants > 9. snapshots > no-optional-features: effective, fi
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -1392,11 +1392,11 @@ exports[`profile invariants > 9. snapshots > swiftshader: effective, auto, glare
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -1449,11 +1449,11 @@ exports[`profile invariants > 9. snapshots > swiftshader: effective, auto, glare
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -1496,11 +1496,11 @@ exports[`profile invariants > 9. snapshots > swiftshader: effective, fixed, glar
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -1552,11 +1552,11 @@ exports[`profile invariants > 9. snapshots > swiftshader: effective, fixed, glar
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -1678,11 +1678,11 @@ exports[`profile invariants > 9. snapshots > webgl2-basic: effective, auto, glar
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -1736,11 +1736,11 @@ exports[`profile invariants > 9. snapshots > webgl2-basic: effective, auto, glar
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -1800,11 +1800,11 @@ exports[`profile invariants > 9. snapshots > webgl2-basic: effective, fixed, gla
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -1858,11 +1858,11 @@ exports[`profile invariants > 9. snapshots > webgl2-basic: effective, fixed, gla
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -1996,11 +1996,11 @@ exports[`profile invariants > 9. snapshots > webgl2-chrome: effective, auto, gla
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -2054,11 +2054,11 @@ exports[`profile invariants > 9. snapshots > webgl2-chrome: effective, auto, gla
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,
@@ -2118,11 +2118,11 @@ exports[`profile invariants > 9. snapshots > webgl2-chrome: effective, fixed, gl
     "given": "march",
   },
   "ambientOcclusion": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*ambientOcclusion.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "cityLights": {
     "asked": true,
@@ -2176,11 +2176,11 @@ exports[`profile invariants > 9. snapshots > webgl2-chrome: effective, fixed, gl
     "given": 1,
   },
   "shadows": {
-    "asked": true,
+    "asked": false,
     "because": [
       "*shadows.catalog",
     ],
-    "given": "full",
+    "given": "off",
   },
   "sunDisk": {
     "asked": true,

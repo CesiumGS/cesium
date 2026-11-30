@@ -436,7 +436,7 @@ describe("the first rules describe today's behavior", () => {
       const at = (pixels: number) =>
         resolve({
           facts: personas["m2-chrome"],
-          look: {},
+          look: { ambientOcclusion: true },
           fidelity,
           context: { pixels, altitudeKm: 1 },
         });

@@ -21,10 +21,13 @@ export const CATALOG = {
     fallback: "off",
     doc: "Veil and spikes around bright sources, at a cost that grows with the view's pixels.",
   },
+  // The bare engine keeps shadows and ambient occlusion off (CS-1246 B: 1.x
+  // draws neither, and a page with no look set draws what 1.x does). The
+  // Viewer turns both on for itself, in its own options.
   shadows: {
     scope: "view",
     steps: ["full"],
-    defaultLook: true,
+    defaultLook: false,
     importance: "preferred",
     class: "appearance",
     stepKind: runtime("full"),
@@ -34,7 +37,7 @@ export const CATALOG = {
   ambientOcclusion: {
     scope: "view",
     steps: ["full"],
-    defaultLook: true,
+    defaultLook: false,
     importance: "extra",
     class: "appearance",
     stepKind: runtime("full"),
