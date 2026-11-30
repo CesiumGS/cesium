@@ -1283,6 +1283,19 @@ export function Selection() {
             still open; the spike recommends gap-sized skirts.
           </li>
           <li>
+            <strong>A second spike built a third fix: watertight seams.</strong>{" "}
+            Every vertex on a tile's edge is placed bit for bit the same by
+            every draw that holds it: tile centers in whole meters, vertices on
+            a grid that keeps their offsets exact in float32, and a vertex stage
+            that adds the whole-meter offset from the eye to the vertex's offset
+            before anything else. Every drawn edge is then stitched with the two
+            tiles' own vertices, with no T-junctions, and hangs no skirt.
+            Checked by eye at ×4 and ×10, it closed the seams as gap-sized
+            skirts did: the same tiles drawn, no bands, no pinholes. It costs
+            more main-thread time each time the drawn tiles change, and about
+            one more draw per terrain tile. Its measurement is still to run.
+          </li>
+          <li>
             <strong>
               At α = 1 under a steep curvilinear map, terrain converges but its
               imagery runs out of slices.
@@ -1302,8 +1315,8 @@ export function Selection() {
           </li>
         </ul>
         <Written
-          from="the transform-graph plan, task 12 and its notes on the ×10 views (the α 1 item from CS-165's probes), and docs/design/terrain-cracks-spike.md"
-          on="2026-11-25"
+          from="the transform-graph plan, task 12 and its notes on the ×10 views (the α 1 item from CS-165's probes), docs/design/terrain-cracks-spike.md and docs/design/terrain-seams-spike.md"
+          on="2026-11-29"
         />
       </Section>
 
