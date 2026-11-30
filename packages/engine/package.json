@@ -16,6 +16,7 @@
     "index.js",
     "index.d.ts",
     "Source",
+    "!Source/**/*.ts",
     "Build/**",
     "!Build/Specs/**",
     "!Build/minifyShaders.state",

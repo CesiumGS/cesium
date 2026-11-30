@@ -17,6 +17,7 @@
     "index.js",
     "index.d.ts",
     "Source",
+    "!Source/**/*.ts",
     "README.md",
     "LICENSE.md"
   ],
