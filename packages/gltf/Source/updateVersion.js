@@ -24,7 +24,9 @@ const updateFunctions = {
 };
 
 /**
- * Update a glTF 0.8 or 1.x asset to version 2.0. Assets with other versions keep their version.
+ * Update a glTF 0.8 or 1.x asset to version 2.0, and convert `KHR_techniques_webgl` and
+ * `KHR_materials_common` materials in an asset of any version to PBR materials.
+ * Assets with other versions keep their version.
  * Applies changes made to the glTF spec between revisions so that the core library
  * only has to handle the latest version.
  *
