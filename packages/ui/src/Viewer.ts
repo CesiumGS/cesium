@@ -208,7 +208,8 @@ export interface ViewerOptions {
   /**
    * Instance rows the world holds (default 16,384; 64 bytes each of GPU
    * memory from the start): instanced models and track collections take
-   * one per instance and part.
+   * one per instance and part. More than the device holds is limited,
+   * with a `world.maxInstances` limit notice in `engine.errors`.
    */
   maxInstances?: number;
 }
@@ -361,19 +362,14 @@ export class Viewer {
     canvas.style.display = "block";
     container.append(canvas);
     this.target = new CanvasTarget(canvas);
-    // One world: content and the globe come and go in it. Its geometry
-    // grows in slabs of one storage binding each, up to the budgets below.
-    this.world = engine.createWorld({
-      maxDraws: 1 << 16,
-      maxMaterials: 1 << 13,
-      ...(options.maxInstances !== undefined
+    // One world: content and the globe come and go in it. Its capacities
+    // are the engine's defaults within the device's limits; only what the
+    // app asked for is passed, and the engine reports a clamp of that.
+    this.world = engine.createWorld(
+      options.maxInstances !== undefined
         ? { maxInstances: options.maxInstances }
-        : {}),
-      // Budgets across slabs, each slab within one storage binding
-      // (scene/Slabs.ts): no longer capped by the binding itself.
-      vertexBytes: 768 << 20,
-      indexBytes: 384 << 20,
-    });
+        : {},
+    );
     this.shadows = options.shadows ?? true;
     this.ambientOcclusion = options.ambientOcclusion ?? true;
     this.view = engine.addView({

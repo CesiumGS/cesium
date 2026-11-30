@@ -702,7 +702,10 @@ export function Architecture() {
             (<C>intel-uhd-4k</C>, <C>swiftshader</C>) on the real one by hiding
             what that device lacks, so an app sees its look on weaker hardware;
             the inspector names it, and the engine never keeps it. It can't
-            reproduce a slow GPU's timings. The view's options are its look for
+            reproduce a slow GPU's timings. The Viewer asks for no world
+            capacities of its own: its world takes the engine's defaults within
+            the device's limits, and a <C>maxInstances</C> the device can't give
+            is reported as a limit notice. The view's options are its look for
             now; resolution and multisampling are next. The GPU types are in the
             advanced entry point, <C>@cesium/next/gpu</C>, with{" "}
             <C>gpuOf(engine)</C> (CS-28).

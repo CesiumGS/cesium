@@ -221,8 +221,8 @@ would resample them or need a virtual-texture page cache.
   (queued uploads flushed first); a new slab only when none can grow to
   fit, within the world's budgets (`vertexBytes`, `indexBytes`: now
   budgets across slabs, 1 GiB and 512 MiB by default, no longer capped by
-  one binding; the Viewer's and the suite's 768 and 384 MiB). Everything
-  a draw reads by arena offset is in its mesh's slab (`MeshHandle.slab`):
+  one binding; the suite's 768 and 384 MiB, where the Viewer takes the
+  defaults). Everything a draw reads by arena offset is in its mesh's slab (`MeshHandle.slab`):
   streams, the directory, its instances' streams, point anchors and
   lists, and feature table columns (copied per slab, keyed by table and
   slab). Each slab has its draw group; bundles and the translucent pass
