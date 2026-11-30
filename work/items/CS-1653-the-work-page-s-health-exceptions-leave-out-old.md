@@ -11,6 +11,7 @@ project: CS-199
 
 - The Health view (`bench/suite/workHealth.ts`, `bench/suite/views/workHealth.tsx`) no longer lists the `old-proposal` kind. Old proposals show only in the "Proposals for you" card and the Proposals view (CS-750), which already group them for the owner.
 - `no-dispatch` doesn't fire for a claim whose executor the orchestrator started itself and logged as alive (its `executors.log` start without an exit), or the board reads that log, so a running item isn't an exception.
+- The Work page's waiting-merges list (`unmergedScan` in `scripts/workBoard.mjs`) leaves out a branch whose work is already on main as a partial merge (its replay commit is on main and the item reads planned there), as CS-848's and CS-1152's were on 2026-11-30.
 - The Release view's Exceptions count (`HEALTH_RULE`) follows the same rule.
 - The board's tests (`test/dynoWork*.test.ts`, on the fixture tracker) cover both, and the view's design notes say why.
 
