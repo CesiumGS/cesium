@@ -2,10 +2,14 @@
 id: CS-1710
 title: Merge CS-765, core's optional subsystems in entries of their own
 kind: decision
-state: planned
+state: done
 created: 2026-12-01
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It merges now. Imports of the moved names change to the new entries; examples, bench and the handbook already use them."
+answered_at: 2026-12-01T18:14:49Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
