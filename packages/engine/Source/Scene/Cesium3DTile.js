@@ -1023,6 +1023,18 @@ Cesium3DTile.prototype.getScreenSpaceError = function (
 
   error /= frameState.pixelRatio;
 
+  // If the tile is in any area selection, bound the error to its range
+  if (this._areaSelectionMask !== 0) {
+    error = tileset._areaSelections.applyRange(
+      this,
+      useParentGeometricError,
+      defined(progressiveResolutionHeightFraction),
+      error,
+      tileset.memoryAdjustedScreenSpaceError,
+      false, // Not an area pass; to be implemented later
+    );
+  }
+
   return error;
 };
 
