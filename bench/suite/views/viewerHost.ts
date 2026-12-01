@@ -35,6 +35,12 @@ import { DEFAULT_ION_TOKEN, EVALUATION_TOKEN_MISSING } from "../ionToken.ts";
 /** The ion resolver whose token is CesiumJS's evaluation token, for public assets. */
 const EVALUATION = "ion-evaluation";
 import { limitsTier } from "../limitsTier.ts";
+import {
+  framingRadius,
+  placeFor,
+  placeTarget,
+  type SamplePlace,
+} from "./sampleFraming.ts";
 import { itwinShareKey, onShareKeyChange } from "../shareKeys.ts";
 import { personaOption } from "../persona.ts";
 import {
@@ -52,6 +58,7 @@ import {
   MARK,
   endpointAnswered,
   leaveMark,
+  watchCloserNote,
   type FirstContentDetail,
   type LoadStage,
 } from "./loadStages.ts";
@@ -349,6 +356,8 @@ export class NextViewerHost implements ViewerHost {
   private framedOnce = false;
   private veilTimer: ReturnType<typeof setTimeout> | undefined;
   private veil?: HTMLElement;
+  /** The starting place the shown sample names (CS-1714), if it does. */
+  private place?: SamplePlace;
 
   /**
    * `ion: false` (the Docs page's viewer, CS-1145): no ion content profile and
@@ -616,6 +625,9 @@ export class NextViewerHost implements ViewerHost {
         viewer.showGlobe = settings.globe && !photorealistic;
         this.focus = target;
         this.load_ = info;
+        // A place in the URL wins, then the sample's own, else a fit that
+        // moves in until the tileset asks for tiles (`frame`).
+        this.place = at ? undefined : placeFor(source);
         this.frame(at);
         leaveMark(MARK.framed);
       };
@@ -718,7 +730,27 @@ export class NextViewerHost implements ViewerHost {
       });
       // Nothing asked for: the content is loaded and draws closer in, and
       // the page says so instead of leaving the view with no word.
-      this.setStage(at === undefined && wantsNothing ? "closer" : "ready");
+      if (at === undefined && wantsNothing) {
+        this.setStage("closer");
+        // The note goes by itself: the camera moves, the first tile draws,
+        // or a few seconds pass (CS-1714), with no click.
+        const { camera } = this.viewer.view;
+        this.stopWatching = watchCloserNote(
+          {
+            afterTick: (check) => this.viewer.engine.onAfterTick(check),
+            position: () => camera.position,
+            firstTileDrawn: () => tileset.firstContentAt !== undefined,
+          },
+          () => {
+            this.stopWatching = undefined;
+            if (!superseded() && this.stage === "closer") {
+              this.setStage("ready");
+            }
+          },
+        );
+      } else {
+        this.setStage("ready");
+      }
     };
     const off = this.viewer.engine.onAfterTick(() => check(false));
     const timer = setTimeout(() => check(true), QUIET_MS);
@@ -800,9 +832,60 @@ export class NextViewerHost implements ViewerHost {
         latitude: at[1]!,
         ...(at[2] !== undefined ? { range: at[2] } : {}),
       });
-    } else if (this.focus) {
-      this.viewer.zoomTo(this.focus);
+    } else if (this.place) {
+      const target = placeTarget(this.place);
+      this.viewer.zoomTo(
+        {
+          center: ellipsoid.cartographicToCartesian(
+            fromDegrees(target.longitude, target.latitude, target.height),
+            vec3.vec3(),
+          ),
+          radius: target.radius,
+        },
+        target.heading,
+        target.pitch,
+      );
+    } else if (!this.frameWhereTilesDraw()) {
+      if (this.focus) {
+        this.viewer.zoomTo(this.focus);
+      }
     }
+  }
+
+  /**
+   * Frames the shown tileset where its tiles draw (CS-1714): fitted, then
+   * moved in until its root passes the screen-space error, so the first
+   * frame asks for tiles. False when it isn't a bounded tileset (a model,
+   * the city, or planet-scale content, which `zoomTo` frames as a globe).
+   */
+  private frameWhereTilesDraw(): boolean {
+    const tileset = this.content?.tileset;
+    if (!tileset || this.focus !== tileset) {
+      return false;
+    }
+    const { root } = tileset;
+    const volume = root.contentVolume ?? root.volume;
+    const center = Float64Array.from(
+      volume.kind === "box" ? volume.obb.center : volume.sphere.center,
+    );
+    if (vec3.length(center) < 0.1 * ellipsoid.minimumRadius) {
+      return false;
+    }
+    const { canvas } = this.viewer;
+    const height = canvas.clientHeight;
+    const framing = framingRadius({
+      radius: volume.sphere.radius,
+      rootError:
+        tileset.geometricError > 0
+          ? tileset.geometricError
+          : root.geometricError,
+      maxSse: tileset.selection.maximumScreenSpaceError,
+      viewportHeight: height,
+      tanY: this.viewer.view.camera.lens(canvas.clientWidth / (height || 1))
+        .tanY,
+    });
+    this.viewer.zoomTo({ center, radius: framing.radius });
+    return true;
   }
 
   setView(settings: ViewSettings): void {
@@ -1118,6 +1201,8 @@ export class LegacyViewerHost implements ViewerHost {
   private focus?: Json;
   /** A clamped model's sphere where it stands (its own is provisional). */
   private placed?: Json;
+  /** The starting place the shown sample names (CS-1714), if it does. */
+  private place?: SamplePlace;
   private lighting?: Lighting;
   private settings?: ViewSettings;
   private loadToken = 0;
@@ -1293,6 +1378,7 @@ export class LegacyViewerHost implements ViewerHost {
     const photorealistic = source.kind === "ion" && source.asset === 2275207;
     viewer.scene.globe.show = settings.globe && !photorealistic;
     this.applyUnlit(settings.unlit);
+    this.place = placeFor(source);
     this.frame();
     return { warnings };
   }
@@ -1355,6 +1441,14 @@ export class LegacyViewerHost implements ViewerHost {
     if (at && at.length >= 2) {
       const center = Cesium.Cartesian3.fromDegrees(at[0], at[1], 0);
       viewer.camera.lookAt(center, offset(at[2] ?? 1500));
+    } else if (this.place) {
+      // The sample's own place (as 2.0 opens it): the same point, heading,
+      // pitch and range, in the east-north-up frame there.
+      const { longitude, latitude, height, range, heading, pitch } = this.place;
+      viewer.camera.lookAt(
+        Cesium.Cartesian3.fromDegrees(longitude, latitude, height),
+        new Cesium.HeadingPitchRange(heading * deg, pitch * deg, range),
+      );
     } else if (this.content) {
       const sphere = this.placed ?? this.content.boundingSphere;
       if (sphere) {

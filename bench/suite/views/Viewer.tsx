@@ -255,7 +255,6 @@ export function Viewer() {
   // What the host is waiting for while content loads (CS-1702); a host
   // that doesn't say (1.x) leaves the page's own "loading".
   const [hostStage, setHostStage] = useState<LoadStage>("ready");
-  const [noteDismissed, setNoteDismissed] = useState(false);
   const [warnings, setWarnings] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [opening, setOpening] = useState(false);
@@ -450,11 +449,6 @@ export function Viewer() {
     const timer = setTimeout(() => setCardShown(false), 260);
     return () => clearTimeout(timer);
   }, [cardWanted]);
-  useEffect(() => {
-    if (loadingStage !== "closer") {
-      setNoteDismissed(false);
-    }
-  }, [loadingStage, sourceKey]);
   // One plain sentence per stage change, and one when loading ends.
   const [announcement, setAnnouncement] = useState("");
   const wasLoading = useRef(false);
@@ -993,12 +987,7 @@ export function Viewer() {
                 leaving={!cardWanted}
               />
             ) : loadingStage === "closer" && state.phase !== "starting" ? (
-              !noteDismissed && (
-                <CloserNote
-                  name={sourceName(source)}
-                  onDismiss={() => setNoteDismissed(true)}
-                />
-              )
+              <CloserNote name={sourceName(source)} />
             ) : (
               state.phase === "loading" &&
               hostStage === "ready" && (
@@ -1137,23 +1126,16 @@ function StageAnnouncer({ text }: { text: string }) {
 /**
  * The quiet note in the loading card's place when the content is loaded but
  * the view, as framed, asks for none of it (a tileset seen from far, whose
- * tiles are below the screen-space error). It doesn't take focus and the
- * screen reader hears it from `StageAnnouncer`, once.
+ * tiles are below the screen-space error). It goes by itself (the host
+ * leaves the stage when the camera moves, the first tile draws, or a few
+ * seconds pass), takes no click and no focus, and the screen reader hears
+ * it from `StageAnnouncer`, once.
  */
-function CloserNote({
-  name,
-  onDismiss,
-}: {
-  name: string;
-  onDismiss: () => void;
-}) {
+function CloserNote({ name }: { name: string }) {
   return (
     <div className="viewer-loading viewer-note">
       <p className="viewer-loading-title">{stageTitle("closer", name)}</p>
       <p className="viewer-loading-detail">{stageDetail("closer")}</p>
-      <Button size="small" variant="text" onClick={onDismiss}>
-        Dismiss
-      </Button>
     </div>
   );
 }

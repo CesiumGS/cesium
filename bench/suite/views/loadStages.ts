@@ -230,3 +230,68 @@ export function stageAnnouncement(
   const title = stageTitle(stage, name);
   return `Step ${at + 1} of ${steps.length}: ${title.charAt(0).toLowerCase()}${title.slice(1)}.`;
 }
+
+/** How long the "draws closer in" note stays when nothing else ends it, ms. */
+export const CLOSER_NOTE_MS = 6000;
+
+/** The camera moves further than this, meters, and the note has been seen. */
+const CLOSER_MOVE_M = 0.01;
+
+/** What `watchCloserNote` reads (the viewer's engine, in the page). */
+export interface CloserWatch {
+  /** Calls `check` after each engine tick; returns what stops it. */
+  afterTick(check: () => void): () => void;
+  /** The camera's position now (a copy is made; the array may be reused). */
+  position(): ArrayLike<number>;
+  /** The tileset has drawn its first tile. */
+  firstTileDrawn(): boolean;
+}
+
+/**
+ * How the "draws when you zoom in closer" note goes (CS-1714), with no click:
+ * when the camera moves, when the first tile draws, or after `ms`, whichever
+ * comes first. `gone` is called once, with which of the three it was.
+ * Returns what stops the watch without calling `gone` (the load was replaced).
+ */
+export function watchCloserNote(
+  watch: CloserWatch,
+  gone: (why: "moved" | "drew" | "timeout") => void,
+  ms: number = CLOSER_NOTE_MS,
+): () => void {
+  const start = Float64Array.from(watch.position());
+  let done = false;
+  const held: { off?: () => void } = {};
+  const stop = (): void => {
+    done = true;
+    held.off?.();
+    clearTimeout(timer);
+  };
+  const end = (why: "moved" | "drew" | "timeout"): void => {
+    if (!done) {
+      stop();
+      gone(why);
+    }
+  };
+  const timer = setTimeout(() => end("timeout"), ms);
+  held.off = watch.afterTick(() => {
+    if (done) {
+      return;
+    }
+    if (watch.firstTileDrawn()) {
+      end("drew");
+      return;
+    }
+    const now = watch.position();
+    let squared = 0;
+    for (let i = 0; i < start.length; i++) {
+      squared += ((now[i] ?? 0) - start[i]!) ** 2;
+    }
+    if (squared > CLOSER_MOVE_M ** 2) {
+      end("moved");
+    }
+  });
+  if (done) {
+    held.off();
+  }
+  return stop;
+}
