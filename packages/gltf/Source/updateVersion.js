@@ -21,17 +21,6 @@ import removeExtension from "./removeExtension.js";
 /** @import { Rgba } from "./Rgba.js"; */
 
 /**
- * @type {Object<string, function(any): void>}
- *
- * @private
- */
-const updateFunctions = {
-  0.8: glTF08to10,
-  "1.0": glTF10to20,
-  "2.0": undefined,
-};
-
-/**
  * Update a glTF 0.8 or 1.x asset to version 2.0, and convert `KHR_techniques_webgl` and
  * `KHR_materials_common` materials in an asset of any version to PBR materials.
  * Assets with other versions keep their version.
@@ -48,21 +37,15 @@ function updateVersion(gltf) {
   // glTF 0.8 stores its version on the root, possibly as a number
   let version = String(gltfAny.version ?? gltfAny.asset?.version ?? "1.0");
   if (version.startsWith("0.8")) {
-    version = "0.8";
-  } else if (version.split(".")[0] === "1") {
-    // Some assets may be labeled 1.1, but glTF 1.0 is the only 1.x specification
-    version = "1.0";
-  }
-
-  let updateFunction;
-  if (Object.prototype.hasOwnProperty.call(updateFunctions, version)) {
-    updateFunction = updateFunctions[version];
-  }
-
-  while (defined(updateFunction)) {
-    updateFunction(gltfAny);
+    gltf08to1(gltfAny);
     version = gltfAny.asset.version;
-    updateFunction = updateFunctions[version];
+  }
+
+  // Some assets may be labeled 1.1, but glTF 1.0 is the only 1.x specification
+  if (version.split(".")[0] === "1") {
+    // Some glTF 1.0 assets have the glTF 0.8 material.instanceTechnique property
+    updateInstanceTechniques(gltfAny);
+    gltf1to2(gltfAny);
   }
 
   const updatedGltf = /** @type {Gltf2} */ (gltfAny);
@@ -227,7 +210,7 @@ function removeTechniquePasses(gltf) {
  *
  * @private
  */
-function glTF08to10(gltf) {
+function gltf08to1(gltf) {
   if (!defined(gltf.asset)) {
     gltf.asset = {};
   }
@@ -1011,15 +994,13 @@ function validatePresentAccessorMinMax(gltf) {
  *
  * @private
  */
-function glTF10to20(gltf) {
+function gltf1to2(gltf) {
   gltf.asset = gltf.asset ?? {};
   gltf.asset.version = "2.0";
   // Techniques are converted to PBR materials, which don't use shaders
   delete gltf.programs;
   delete gltf.shaders;
   delete gltf.glExtensionsUsed;
-  // material.instanceTechnique properties should be directly on the material. instanceTechnique is a gltf 0.8 property but is seen in some 1.0 models.
-  updateInstanceTechniques(gltf);
   // animation.samplers now refers directly to accessors and animation.parameters should be removed
   removeAnimationSamplersIndirection(gltf);
   // Remove empty nodes and re-assign referencing indices
