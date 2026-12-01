@@ -22,13 +22,19 @@ function checkOperation(name, value) {
  */
 function changeFromResponse(response) {
   return {
-    id: defined(response.id) ? String(response.id) : undefined,
+    id: String(response.id),
     operation: response.operation,
   };
 }
 
 /**
- * An operation reported by change detection. The values are case-sensitive.
+ * An operation reported by change detection. One of the following
+ * case-sensitive values:
+ * <ul>
+ *   <li><code>"Inserted"</code></li>
+ *   <li><code>"Updated"</code></li>
+ *   <li><code>"Deleted"</code></li>
+ * </ul>
  *
  * @typedef {"Inserted"|"Updated"|"Deleted"} IonChangeDetectionService.Operation
  */
