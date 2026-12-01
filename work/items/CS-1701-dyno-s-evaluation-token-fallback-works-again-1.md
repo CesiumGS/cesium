@@ -22,3 +22,7 @@ The owner, 2026-11-30, on their 5190 Dyno: "ok i think we broke something" (NYC 
 The owner chose "Fix it now (Recommended)", during the pause.
 
 Not decided here: ion's content profile and resolvers (CS-269); the request path (CS-1626).
+
+## Note (2026-11-30, the iModel samples too)
+
+The owner: "and fix the imodel loading too, i think the itwin of the stadium gave a similar error in the viewer". In the chief of staff's tab, the two demo iModels (the share-key mesh exports `669dde67…` and `f856f57d…`) load. Every public ion sample outside the account's assets fails with the same 404 and no fallback: 40866, 69380, 2464651 (BIM design model), 2887123, 2887129, 4665927 and 1670818. These include the iModel-backed design models, so the stadium is most likely one of them. Added to the done-when: every entry of `ION_ASSETS` (`bench/suite/views/viewerHost.ts`) and both `IMODELS` load in the viewer on the executor's own Dyno server with a personal token that lacks them, and the report lists each with its result. If an iModel still fails after the token fix, the report gives its error, and it's fixed in this item if the cause is in Dyno.
