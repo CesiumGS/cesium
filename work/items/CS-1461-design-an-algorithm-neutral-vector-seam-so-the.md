@@ -47,3 +47,19 @@ needs: [CS-258, CS-1458]
 - **The handbook's vector tab** is updated in the same change, with its "checked" date and status.
 
 Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): CS-261 builds the vector path first; this seam design wraps it and shouldn't rebuild it.
+
+## Note (2026-11-30, runs before CS-261's V4)
+
+The owner asked whether cesium-runtime, not the engine, prepares vector content and hands the engine a renderer-agnostic format, and how the engine supplies the runtime's inputs. Asked "Should the vector seam design run before CS-261's V4?", the owner chose "CS-1461 first (Recommended)": "CS-1461 (Opus, design) takes the next free slot; V4 needs it and waits, so records are built to the contract you settle, not reworked later."
+
+Added to the done-when: the note says whether records are built from feature rows (V4's `FeatureBatch` records, their precision splits and picks) in cesium-runtime or in the engine, and what crosses between them, in the terms of the viewer inputs (CS-1206) and the runtime's output primitives (`docs/design/styling-runtime.md`, section 4.4).
+
+The "Styles are Slang" bullet above is superseded by CS-1671 A: styling is declarative for content and third parties, and Slang is only for trusted code. The note says how a declarative style's paint and discrete results meet the seam, and how trusted Slang or WGSL paint does.
+
+Not decided here:
+
+- What moves into cesium-runtime for tile selection and decoding, and the seam to it (CS-1649).
+- The relationship with Cesium Native (CS-1457).
+- The declarative styling language itself (CS-1672).
+- Label shaping, candidates and collision (CS-1650's items).
+- Draping's mechanism (CS-654).
