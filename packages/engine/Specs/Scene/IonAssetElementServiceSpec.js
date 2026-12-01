@@ -416,6 +416,26 @@ describe("Scene/IonAssetElementService", function () {
     ).toBeRejectedWithDeveloperError();
   });
 
+  it("getPropertyIndexStatus requests and adapts the status", async function () {
+    const getFetchedResource = mockFetchJson({
+      status: "Completed",
+      requestedAt: "2025-01-15T12:30:00.000Z",
+      updatedAt: "2025-01-15T12:35:00.000Z",
+      ignored: true,
+    });
+
+    const result = await service.getPropertyIndexStatus();
+
+    expect(getFetchedResource().getUrlComponent(false)).toBe(
+      `https://example.com/v1/assets/${assetId}/elements/property-index`,
+    );
+    expect(result).toEqual({
+      status: "Completed",
+      requestedAt: "2025-01-15T12:30:00.000Z",
+      updatedAt: "2025-01-15T12:35:00.000Z",
+    });
+  });
+
   it("getElementTreeChildren requests and adapts nodes", async function () {
     const getFetchedResource = mockFetchJson({
       nodes: [
@@ -487,6 +507,98 @@ describe("Scene/IonAssetElementService", function () {
         { kind: "element", id: "8589934767" },
       ],
     });
+  });
+
+  it("listProperties requests and adapts a page", async function () {
+    const getFetchedResource = mockFetchJson({
+      items: [{ propertyKey: "Height", type: "number", ignored: true }],
+      total: 1,
+      continuationToken: "next",
+    });
+
+    const result = await service.listProperties({
+      top: 10,
+      continuationToken: "current",
+    });
+
+    const resource = getFetchedResource();
+    expect(resource.getUrlComponent(false)).toBe(
+      `https://example.com/v1/assets/${assetId}/elements/properties`,
+    );
+    expect(resource.queryParameters).toEqual({
+      top: 10,
+      continuationToken: "current",
+    });
+    expect(result).toEqual({
+      items: [{ propertyKey: "Height", type: "number" }],
+      total: 1,
+      continuationToken: "next",
+    });
+  });
+
+  it("listPropertyValues requests and adapts a page", async function () {
+    const getFetchedResource = mockFetchJson({
+      items: [
+        {
+          value: 2.5,
+          displayValue: "2.5 m",
+          units: "Units:M",
+          type: "number",
+          ignored: true,
+        },
+      ],
+      continuationToken: "next",
+    });
+
+    const result = await service.listPropertyValues({
+      propertyKey: "Dimensions.Height",
+      type: "number",
+      top: 5,
+      continuationToken: "current",
+    });
+
+    const resource = getFetchedResource();
+    expect(resource.getUrlComponent(false)).toBe(
+      `https://example.com/v1/assets/${assetId}/elements/properties/values`,
+    );
+    expect(resource.queryParameters).toEqual({
+      propertyKey: "Dimensions.Height",
+      type: "number",
+      top: 5,
+      continuationToken: "current",
+    });
+    expect(result).toEqual({
+      items: [
+        {
+          value: 2.5,
+          displayValue: "2.5 m",
+          units: "Units:M",
+        },
+      ],
+      continuationToken: "next",
+    });
+  });
+
+  it("listPropertyValues converts null units and continuationToken to undefined", async function () {
+    mockFetchJson({
+      items: [
+        {
+          value: "Wall",
+          displayValue: "Wall",
+          units: null,
+          type: "string",
+        },
+      ],
+      continuationToken: null,
+    });
+
+    const result = await service.listPropertyValues({
+      propertyKey: "Category.Name",
+      type: "string",
+    });
+
+    expect(result.items[0].units).toBeUndefined();
+    expect(result.continuationToken).toBeUndefined();
   });
 
   it("propagates request errors", async function () {
