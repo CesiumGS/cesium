@@ -736,11 +736,15 @@ describe(
         scene.destroyForSpecs();
       });
 
-      // A tileset mock with a new visibility frame, so updateVisibility runs.
+      // A tileset mock with a new visibility frame, so updateVisibility runs,
+      // and the default screen space error threshold and progressive
+      // resolution fraction.
       function createTileset(areaSelections) {
         const tileset = clone(mockTileset);
         tileset._areaSelections = areaSelections;
         tileset._updatedVisibilityFrame = 1;
+        tileset.memoryAdjustedScreenSpaceError = 16.0;
+        tileset.progressiveResolutionHeightFraction = 0.3;
         return tileset;
       }
 
@@ -891,6 +895,97 @@ describe(
         root.updateVisibility(scene.frameState);
 
         expect(root._areaSelectionMask).toBe(0b10);
+      });
+
+      it("does not bound the screen space error of a tile outside every area", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile._areaSelectionMask = 0;
+        spyOn(tileset._areaSelections, "applyRange").and.callThrough();
+
+        tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(tileset._areaSelections.applyRange).not.toHaveBeenCalled();
+      });
+
+      it("returns the bounded screen space error of a tile in an area", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        const cameraError = tile.getScreenSpaceError(scene.frameState, false);
+        tile._areaSelectionMask = 0b01;
+        spyOn(tileset._areaSelections, "applyRange").and.returnValue(42.0);
+
+        const error = tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(error).toBe(42.0);
+        expect(tileset._areaSelections.applyRange).toHaveBeenCalledWith(
+          tile,
+          false,
+          false,
+          cameraError,
+          16.0,
+          false,
+        );
+      });
+
+      it("passes useParentGeometricError to the area selections", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        const cameraError = tile.getScreenSpaceError(scene.frameState, true);
+        tile._areaSelectionMask = 0b01;
+        spyOn(tileset._areaSelections, "applyRange").and.callThrough();
+
+        tile.getScreenSpaceError(scene.frameState, true);
+
+        expect(tileset._areaSelections.applyRange).toHaveBeenCalledWith(
+          tile,
+          true,
+          false,
+          cameraError,
+          16.0,
+          false,
+        );
+      });
+
+      it("flags only the progressive resolution call", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        spyOn(tileset._areaSelections, "applyRange").and.callThrough();
+
+        tile.updateVisibility(scene.frameState);
+
+        const calls = tileset._areaSelections.applyRange.calls;
+        expect(calls.count()).toBe(2);
+        expect(calls.argsFor(0)[2]).toBe(false);
+        expect(calls.argsFor(1)[2]).toBe(true);
+      });
+
+      it("stops a tile at the fine end of an area when the camera is close", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile.geometricError = 1.0; // Finer than the area's 4.0, so STOP
+        tile._distanceToCamera = 1.0e-6;
+        const cameraError = tile.getScreenSpaceError(scene.frameState, false);
+        expect(cameraError).toBeGreaterThan(16.0);
+        tile._areaSelectionMask = 0b01;
+
+        const error = tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(error).toBe(16.0);
+      });
+
+      it("refines a tile above the coarse end of an area when the camera is far", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile.geometricError = 8.0; // Coarser than the area's 4.0, so REFINE
+        tile._distanceToCamera = 1.0e9;
+        const cameraError = tile.getScreenSpaceError(scene.frameState, false);
+        expect(cameraError).toBeLessThan(16.0);
+        tile._areaSelectionMask = 0b01;
+
+        const error = tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(error).toBe(16.0 + CesiumMath.EPSILON5 * 16.0);
       });
     });
 
