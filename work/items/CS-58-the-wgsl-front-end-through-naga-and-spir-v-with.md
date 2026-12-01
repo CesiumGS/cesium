@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
-needs: [CS-48, CS-57, CS-1459, CS-1645]
+needs: [CS-48, CS-57, CS-1459, CS-1645, CS-1687]
 ---
 
 The validation of page and content WGSL (`docs/design/wgsl-input.md`, section 4), in the shader module CS-57 builds. Needs CS-57.
@@ -51,3 +51,7 @@ Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.
 ## Note (2026-11-30, generated WGSL validated too)
 
 The owner answered CS-1686 A: WGSL that cesium-runtime generates from content styles (style stages and vector paint) also passes this item's checks at run time, once per style and schema pair in a job, before it's linked. This item amends `docs/design/wgsl-input.md` section 4.1 ("Not validated at run time") and `docs/design/vector-seam.md` section 4.4 to say so, and its tests include a planted unbounded loop in a writer's output, refused by name.
+
+## Note (2026-11-30, waits for the trust model)
+
+The owner chose "File it; CS-58 waits (Recommended)": this item needs CS-1687 (the trust model for shader code from the host and its plugins) and builds to its answers.

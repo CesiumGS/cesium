@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-14
 project: CS-10
 outcome: "Validated WGSL from any source reaches both renderers, with diagnostics and the inspector."
-constraints: [CS-62 c?, CS-63 c?, CS-1403 c?, CS-1454 c?, CS-1455 c?, CS-57 c?, CS-58 c?, CS-61 c?, CS-64 c?, CS-905 c?, CS-1402 c?, CS-1642 c?, CS-1645 c?, CS-1587 c?]
+constraints: [CS-62 c?, CS-63 c?, CS-1403 c?, CS-1454 c?, CS-1455 c?, CS-57 c?, CS-58 c?, CS-61 c?, CS-64 c?, CS-905 c?, CS-1402 c?, CS-1642 c?, CS-1645 c?, CS-1587 c?, CS-1687 c?]
 ---
 
 ## Done when
