@@ -3,7 +3,7 @@
 // origin. Every package is bundled in, from source.
 //
 //   packages/cesium/dist/browser/cesium.mjs       the core's ES module (shaders inlined)
-//   packages/cesium/dist/browser/cesium-{time,frames,crs,measure,ui,gpu}.mjs
+//   packages/cesium/dist/browser/cesium-{time,frames,crs,measure,ui,gpu,ion}.mjs
 //                                                  the other entry points (`cesium/time`, ...)
 //   packages/cesium/dist/browser/assets/           the content worker (worker-<version>.mjs), its chunks, and the
 //                                                  Draco and Basis wasm, each found relative to
@@ -20,6 +20,17 @@
 // them); the worker starts through a same-origin blob (WorkerPool). Nothing
 // generates code at runtime: a Content Security Policy needs only
 // 'wasm-unsafe-eval', and only for the worker (basisTranscoderEsm.ts).
+//
+// All eight entry points are one build, so what they share is one module in
+// one chunk: the request path, credentials and the fetch provider (CS-1626)
+// are in exactly one file. That matters most for `cesium-ion.mjs`
+// (CS-1696): an ion asset's headers are a `Credential`'s, which the engine
+// finds by identity in its own copy of the credential code, so an ion entry
+// built apart (its own copy of core) would hand the engine headers that never
+// renew. A host that loads this build imports ion from `cesium-ion.mjs`
+// and never from a second build of the engine (docs/hosts/ion.md). The
+// build fails (scripts/build/oneCopy.ts, which `npm run build` runs) and so
+// does test/browserIonEntry.test.ts when any entry carries its own copy.
 //
 // It has no declarations of its own: an application with a compiler uses
 // the packages, whose declarations are in each package's dist/types.
@@ -63,7 +74,7 @@ const ASSETS = {
 };
 
 /**
- * The seven entry points, by output name; what they share goes into chunks
+ * The eight entry points, by output name; what they share goes into chunks
  * under assets/, so a page loads only what its imports reach.
  */
 export const BROWSER_ENTRIES = {
@@ -75,6 +86,8 @@ export const BROWSER_ENTRIES = {
   "cesium-measure": join(umbrella, "src/measure.ts"),
   "cesium-ui": join(umbrella, "src/ui.ts"),
   "cesium-gpu": join(umbrella, "src/gpu.ts"),
+  // `cesium/ion`, in this build so that it shares core's chunks (CS-1696).
+  "cesium-ion": join(umbrella, "src/ion.ts"),
 };
 
 /**

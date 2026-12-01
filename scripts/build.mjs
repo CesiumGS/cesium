@@ -12,7 +12,10 @@
 // 3. The umbrella's browser build: every package bundled, into
 //    packages/cesium/dist/browser/ (scripts/build/browser.mjs), and beside
 //    it the classic-script build, `cesium-next.js`, a global for a page with
-//    no module support of its own (scripts/build/classic.mjs, CS-363).
+//    no module support of its own (scripts/build/classic.mjs, CS-363). The
+//    browser build must hold the request path, credentials and fetch
+//    provider in one file, ion's entry included (scripts/build/oneCopy.ts,
+//    CS-1696).
 // 4. The packed result: `npm pack` per package, then
 //    scripts/checkDeclarations.mjs over every package, and publint and attw
 //    on each tarball (scripts/build/pack.mjs). `--no-checks` skips them;
@@ -23,8 +26,10 @@
 // (`npm run check:bundle`) builds its pages against this output.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildBrowser } from "./build/browser.mjs";
 import { buildClassic } from "./build/classic.mjs";
+import { browserBuildProblems } from "./build/oneCopy.ts";
 import { emitDeclarations, packageDirs } from "./build/declarations.mjs";
 import { buildLibrary, readManifest } from "./build/library.mjs";
 import { checkPacked } from "./build/pack.mjs";
@@ -86,6 +91,18 @@ try {
 
   await buildBrowser();
   step("browser build: packages/cesium/dist/browser");
+  // One copy of the request path, credentials and fetch provider across the
+  // entries, ion's among them (CS-1696): else ion's renewal wouldn't reach
+  // the engine's requests.
+  const copies = browserBuildProblems(
+    fileURLToPath(new URL("../packages/cesium/dist/browser", import.meta.url)),
+  );
+  if (copies.length > 0) {
+    throw new Error(
+      `the browser build has more or fewer than one copy of: ${copies.join("; ")}`,
+    );
+  }
+  step("browser build: one copy of the request path, credentials and fetch provider");
 
   await buildClassic();
   step("classic script: packages/cesium/dist/browser/cesium-next.js");

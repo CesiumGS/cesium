@@ -2,9 +2,10 @@
 id: CS-1696
 title: @cesium/next's browser build gets an ion entry that shares core's chunks, so a host's ion asset tokens and their renewal reach the engine's own fetches
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-191
+claimed_by: orch-11-CS-1696
 needs: [CS-1697]
 ---
 
