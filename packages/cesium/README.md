@@ -814,8 +814,10 @@ one copy, so a host imports ion from `cesium-ion.mjs`, see
 `docs/hosts/ion.md`) and `assets/` (the content worker and the
 Draco and Basis wasm, each found relative to the module that loads it). A page
 needs no bundler or TypeScript: a module script imports it, from its own
-server or another origin (a CDN, with CORS headers, as npm CDNs send).
-Browsers start workers only from the page's origin, so from another origin
+server or another origin (a CDN, with CORS headers, as npm CDNs send). The
+files are ES modules only, loaded with `<script type="module">`, and 2.0 sets
+no global, so 1.x's `Cesium` global can share the page with it. There is no
+classic script. Browsers start workers only from the page's origin, so from another origin
 the worker starts through a same-origin `blob:` module that imports the
 real one (`WorkerPool`). Nothing generates code at runtime: under a
 Content Security Policy only the workers need `'wasm-unsafe-eval'`, the

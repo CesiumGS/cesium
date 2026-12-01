@@ -16,6 +16,10 @@
 //     import { Engine } from "https://host/cesium/cesium.mjs";
 //   </script>
 //
+// The build sets no page global (CS-1699): 2.0 is ES modules only, so a
+// page that also loads 1.x's `Cesium` global can load both. A page with no
+// module support has no 2.0 build.
+//
 // Served from another origin, the files need CORS headers (npm CDNs send
 // them); the worker starts through a same-origin blob (WorkerPool). Nothing
 // generates code at runtime: a Content Security Policy needs only
@@ -127,8 +131,7 @@ export async function buildBrowser(options = {}) {
       // Worker bundles take their own plugins (the Basis glue is decoded there).
       plugins: () => [basisTranscoderEsm(), skyPackGuard(), occtGuard()],
       rolldownOptions: {
-        // Named by the version, as the packages' (`workerFile`): the
-        // classic script's build writes the same files.
+        // Named by the version, as the packages' (`workerFile`).
         output: {
           entryFileNames: workerFile(umbrellaVersion(), "[name]", ".mjs"),
           ...ASSETS,

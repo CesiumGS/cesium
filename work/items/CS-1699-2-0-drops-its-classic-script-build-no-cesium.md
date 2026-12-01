@@ -2,9 +2,10 @@
 id: CS-1699
 title: "2.0 drops its classic-script build: no cesium-next.js and no global; pages without a build step use the browser ES modules"
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-615
+claimed_by: orch-11-CS-1699
 ---
 
 ## Done when

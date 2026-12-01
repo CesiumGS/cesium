@@ -32,3 +32,7 @@ If unanswered by 2026-11-26T12:00:00Z: B. Hold it.
 ## Answer
 
 Recorded in the front matter once answered.
+
+## Later
+
+CS-1699 (the owner, 2026-11-30) dropped the classic-script build this decision merged: there is no `cesium-next.js` and no `CesiumNext`. Pages without a build step load the ES modules (`cesium.mjs` and `cesium-*.mjs`) with `<script type="module">`, and 2.0 sets no global. `Engine.create({ workerUrl })` and the re-bundled check stay.

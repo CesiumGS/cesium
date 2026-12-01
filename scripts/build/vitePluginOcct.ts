@@ -258,7 +258,7 @@ function emittedFiles(bundle: Record<string, Emitted>): OcctFile[] {
 /**
  * Builds: refuse to emit Open CASCADE. A bundle holding any file that
  * `occtFilesProblems` names fails, naming each file and what is in it.
- * Library, browser, classic, site, handbook and bundle-check builds all list
+ * Library, browser, site, handbook and bundle-check builds all list
  * it (test/occtGuard.test.ts pins that).
  */
 export function occtGuard(): Plugin {

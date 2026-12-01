@@ -1,6 +1,7 @@
-// Pages without a build step, in a real browser (CS-363): the umbrella's
-// browser build (`npm run build`, packages/cesium/dist/browser/) loaded the
-// ways an application with no bundler of its own loads it.
+// Pages without a build step, in a real browser (CS-363, CS-1699): the
+// umbrella's browser build (`npm run build`, packages/cesium/dist/browser/)
+// loaded the way an application with no bundler of its own loads it, as ES
+// modules. The build has no classic script and sets no page global.
 //
 //   node scripts/checkNoBuildPages.mjs --data <folder of glTF models> [--port 4117] [--only <page>]
 //
@@ -12,24 +13,23 @@
 //
 // One server answers on `--port`, as two origins: `localhost` is the
 // application's and `127.0.0.1` is "the CDN" (the same files, with CORS
-// headers). Each page loads both models and reports what it drew:
+// headers). Each page imports `cesium.mjs` and the other entries
+// (`cesium-time.mjs`, `-frames`, `-crs`, `-measure`, `-ui` and `-ion`),
+// loads both models and reports what it drew. Each also holds a stand-in for
+// 1.x's `Cesium` global, and must leave it alone and add no global of its
+// own:
 //
-//   classic          <script src> of cesium-next.js from the page's own origin
-//   classic-cdn      the same script from the other origin; the worker starts
+//   module           <script type="module"> from the page's own origin
+//   module-cdn       the same files from the other origin; the worker starts
 //                    through a same-origin blob that imports the real one
 //   strict-csp       the page's policy has no 'wasm-unsafe-eval' and no blob:
 //                    (WebAssembly can't even compile on it); the library is
-//                    the classic script from the CDN, and Engine.create's
+//                    the module from the CDN, and Engine.create's
 //                    `workerUrl` names the worker, which the application
 //                    serves itself with a policy of its own
-//   clobbered-img, clobbered-form
-//                    HTML before the script shadows document.currentScript
-//                    (DOM clobbering); the script must not take that for its
-//                    URL: nothing loads from there, and the engine refuses
-//                    without `workerUrl`
-//   clobbered-img-worker-url
-//                    the same, with `workerUrl`: the engine works
-//   module           the ES module build (what standalone/index.html loads)
+//   strict-csp-default-worker
+//                    the control: the same policy and no `workerUrl` must
+//                    fail, or the page above proves nothing
 //   rebundled        @cesium/core's published files (its dist/) built into an
 //                    application by Vite, which serves core's dist/assets
 //                    itself and names the worker in `workerUrl`
@@ -41,7 +41,7 @@ import {
   createReadStream,
   readFileSync,
   existsSync,
-    mkdtempSync,
+  mkdtempSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -83,9 +83,9 @@ if (!data || !existsSync(data)) {
   );
   process.exit(2);
 }
-if (!existsSync(join(lib, "cesium-next.js"))) {
+if (!existsSync(join(lib, "cesium.mjs"))) {
   console.error(
-    "checkNoBuildPages: no cesium-next.js; run `npm run build` first",
+    "checkNoBuildPages: no cesium.mjs; run `npm run build` first",
   );
   process.exit(2);
 }
@@ -115,10 +115,13 @@ const TYPES = {
   ".ktx2": "image/ktx2",
 };
 
-/** The page's code, shared by every page: loads both models and reports. */
+/**
+ * The page's code, shared by every page: loads both models and reports.
+ * `cesium` is the module namespace of `cesium.mjs` (or @cesium/core's).
+ */
 const SCENE = `
-async function run(CesiumNext) {
-  const { Engine, CanvasTarget, Ellipsoid, InspectController, eastNorthUpToFixedFrame, fromDegrees, mat4, vec3 } = CesiumNext;
+async function run(cesium) {
+  const { Engine, CanvasTarget, Ellipsoid, eastNorthUpToFixedFrame, fromDegrees, mat4, vec3 } = cesium;
   const engine = await Engine.create(globalThis.engineOptions ?? {});
   const world = engine.createWorld();
   const canvas = document.querySelector("#view");
@@ -137,16 +140,69 @@ async function run(CesiumNext) {
     model.release();
   }
   engine.start();
-  return { draws, namespaces: ["time", "frames", "crs", "measure", "ui"].filter((n) => typeof CesiumNext[n] === "object") };
+  return { draws };
 }
 `;
 
-/** The page that runs `body` once its script has loaded. */
-function html(head, body) {
+/** The other entries of the browser build, by the name a page gives them. */
+const ENTRIES = {
+  time: "cesium-time",
+  frames: "cesium-frames",
+  crs: "cesium-crs",
+  measure: "cesium-measure",
+  ui: "cesium-ui",
+  ion: "cesium-ion",
+};
+
+/**
+ * The page's script, a module: it holds a stand-in for 1.x's `Cesium` global,
+ * imports the build from `origin`, runs the scene, and reports whether the
+ * stand-in is untouched, which globals the page gained, and which entries
+ * loaded.
+ */
+function pageScript(origin, { workerUrl = false, probes = false } = {}) {
+  return `
+import { run } from "/app/run.js";
+window.violations = [];
+document.addEventListener("securitypolicyviolation", (e) => window.violations.push(e.violatedDirective + " " + e.blockedURI));
+${probes ? `
+// The probe: with no 'wasm-unsafe-eval' the page can't compile WebAssembly.
+let wasmOnPage = "compiled";
+try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); } catch (e) { wasmOnPage = "blocked: " + e.name; }
+let evalOnPage = "ran";
+try { new Function("return 1"); } catch (e) { evalOnPage = "blocked: " + e.name; }
+` : `const wasmOnPage = undefined, evalOnPage = undefined;`}
+${workerUrl ? `globalThis.engineOptions = { workerUrl: "/app/assets/" + document.querySelector("meta[name=worker]").content };` : ""}
+const entries = ${JSON.stringify(ENTRIES)};
+// What 1.x's page global stands in for: this build must not touch it.
+const oneX = {};
+globalThis.Cesium = oneX;
+const before = new Set([...Object.getOwnPropertyNames(globalThis), "result", "engineOptions"]);
+window.result = (async () => {
+  const cesium = await import(${JSON.stringify(`${origin}/lib/cesium.mjs`)});
+  const loaded = [];
+  for (const [name, file] of Object.entries(entries)) {
+    const entry = await import(${JSON.stringify(`${origin}/lib/`)} + file + ".mjs");
+    if (typeof entry === "object" && (name !== "ion" || typeof entry.resolveIonAsset === "function")) loaded.push(name);
+  }
+  const drawn = await run(cesium);
+  return {
+    ok: true,
+    ...drawn,
+    loaded,
+    keptOneX: globalThis.Cesium === oneX,
+    added: Object.getOwnPropertyNames(globalThis).filter((n) => !before.has(n)),
+    wasmOnPage, evalOnPage, violations: window.violations,
+  };
+})().catch((e) => ({ ok: false, error: String(e), wasmOnPage, evalOnPage, violations: window.violations }));
+`;
+}
+
+/** The page that runs its module script. */
+function html(body, head = "") {
   return `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>checkNoBuildPages</title>
 <canvas id="view" width="320" height="200"></canvas>
 ${head}
-<script src="/app/run.js"></script>
 ${body}`;
 }
 
@@ -155,28 +211,16 @@ ${body}`;
  * `window.result` is what the page reports.
  */
 const PAGES = {
-  classic: {
-    html: () =>
-      html(
-        `<script src="${APP}/lib/cesium-next.js"></script>`,
-        `<script src="/app/classic.js"></script>`,
-      ),
+  module: {
+    html: () => html(`<script type="module" src="/app/module.js"></script>`),
   },
-  "classic-cdn": {
-    html: () =>
-      html(
-        `<script src="${CDN}/lib/cesium-next.js"></script>`,
-        `<script src="/app/classic.js"></script>`,
-      ),
+  "module-cdn": {
+    html: () => html(`<script type="module" src="/app/module-cdn.js"></script>`),
   },
   "strict-csp": {
-    html: () =>
-      html(
-        `<script src="${CDN}/lib/cesium-next.js"></script>`,
-        `<script src="/app/strict.js"></script>`,
-      ),
+    html: () => html(`<script type="module" src="/app/strict.js"></script>`),
     // No inline script, no eval, no WebAssembly, no blob: on the page. The
-    // CDN holds the library's script, the application serves the worker.
+    // CDN holds the library's modules, the application serves the worker.
     policy: `default-src 'none'; script-src 'self' ${CDN}; worker-src 'self'; connect-src 'self' ${CDN}; img-src 'self' ${CDN} data:; style-src 'self' 'unsafe-inline'; report-uri /csp-report`,
   },
   // The control: the same policy, and no `workerUrl`. The library's own
@@ -185,51 +229,12 @@ const PAGES = {
   "strict-csp-default-worker": {
     expectFailure: true,
     html: () =>
-      html(
-        `<script src="${CDN}/lib/cesium-next.js"></script>`,
-        `<script src="/app/strict-default.js"></script>`,
-      ),
+      html(`<script type="module" src="/app/strict-default.js"></script>`),
     policy: `default-src 'none'; script-src 'self' ${CDN}; worker-src 'self'; connect-src 'self' ${CDN}; img-src 'self' ${CDN} data:; style-src 'self' 'unsafe-inline'; report-uri /csp-report`,
   },
-  // DOM clobbering: HTML before the library's script shadows
-  // `document.currentScript` with a named element whose `src` points at
-  // another origin ("/evil/" on the CDN's). The script must not take it for
-  // its own URL: it starts no worker from there, and without `workerUrl` the
-  // engine refuses with its message.
-  "clobbered-img": {
-    expectRefusal: true,
-    html: () =>
-      html(
-        `<img name="currentScript" src="${CDN}/evil/img.png" alt=""><script src="${APP}/lib/cesium-next.js"></script>`,
-        `<script src="/app/clobbered.js"></script>`,
-      ),
-  },
-  "clobbered-form": {
-    expectRefusal: true,
-    html: () =>
-      html(
-        `<form name="currentScript" action="${CDN}/evil/"><input name="src" value="${CDN}/evil/x"></form><script src="${APP}/lib/cesium-next.js"></script>`,
-        `<script src="/app/clobbered.js"></script>`,
-      ),
-  },
-  // The same image, with `workerUrl`: the engine works.
-  "clobbered-img-worker-url": {
-    html: () =>
-      html(
-        `<img name="currentScript" src="${CDN}/evil/img.png" alt=""><script src="${APP}/lib/cesium-next.js"></script>`,
-        `<script src="/app/clobbered-worker-url.js"></script>`,
-      ),
-  },
   rebundled: {
-    html: () => html("", `<script type="module" src="/rebundled/assets/rebundled.js"></script>`),
+    html: () => html(`<script type="module" src="/rebundled/assets/rebundled.js"></script>`),
     rebundled: true,
-  },
-  module: {
-    html: () =>
-      html(
-        `<script type="module">import * as m from "${APP}/lib/cesium.mjs"; globalThis.CesiumNextModule = m; document.dispatchEvent(new Event("cesium-ready"));</script>`,
-        `<script src="/app/module.js"></script>`,
-      ),
   },
 };
 
@@ -290,43 +295,12 @@ async function buildRebundled(work) {
 }
 
 const APP_FILES = {
-  "run.js": SCENE,
-  "classic.js": `window.result = run(CesiumNext).then((r) => ({ ok: true, ...r, global: typeof CesiumNext.Engine }), (e) => ({ ok: false, error: String(e) }));`,
-  "module.js": `window.result = new Promise((resolve) => document.addEventListener("cesium-ready", resolve, { once: true })).then(() => run(CesiumNextModule)).then((r) => ({ ok: true, ...r }), (e) => ({ ok: false, error: String(e) }));`,
-  "clobbered.js": `
-const clobbered = !(document.currentScript instanceof HTMLScriptElement);
-window.result = run(CesiumNext).then(
-  () => ({ ok: false, error: "the engine started its workers with a clobbered document.currentScript" }),
-  (e) => ({ ok: true, refused: String(e), clobbered }),
-);`,
-  "clobbered-worker-url.js": `
-const clobbered = !(document.currentScript instanceof HTMLScriptElement);
-globalThis.engineOptions = { workerUrl: "/app/assets/" + document.querySelector("meta[name=worker]").content };
-window.result = run(CesiumNext).then((r) => ({ ok: true, ...r, clobbered }), (e) => ({ ok: false, error: String(e), clobbered }));`,
-  "strict-default.js": `
-window.violations = [];
-document.addEventListener("securitypolicyviolation", (e) => window.violations.push(e.violatedDirective + " " + e.blockedURI));
-window.result = run(CesiumNext).then(
-  (r) => ({ ok: true, ...r, violations: window.violations }),
-  (e) => ({ ok: false, error: String(e), violations: window.violations }),
-);`,
-  "strict.js": `
-window.violations = [];
-document.addEventListener("securitypolicyviolation", (e) => window.violations.push(e.violatedDirective + " " + e.blockedURI));
-// The probe: with no 'wasm-unsafe-eval' the page can't compile WebAssembly.
-let wasmOnPage = "compiled";
-try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); } catch (e) { wasmOnPage = "blocked: " + e.name; }
-let evalOnPage = "ran";
-try { new Function("return 1"); } catch (e) { evalOnPage = "blocked: " + e.name; }
-globalThis.engineOptions = { workerUrl: "/app/assets/" + document.querySelector("meta[name=worker]").content };
-window.result = run(CesiumNext).then(
-  (r) => ({ ok: true, ...r, wasmOnPage, evalOnPage, violations: window.violations }),
-  (e) => ({ ok: false, error: String(e), wasmOnPage, evalOnPage, violations: window.violations }),
-);`,
+  "run.js": `export ${SCENE}`,
+  "module.js": pageScript(APP),
+  "module-cdn.js": pageScript(CDN),
+  "strict-default.js": pageScript(CDN, { probes: false }),
+  "strict.js": pageScript(CDN, { workerUrl: true, probes: true }),
 };
-
-/** Requests for "/evil/" files beyond the fixture's own image: a hijacked script URL. */
-const evilRequests = [];
 
 /** The re-bundled app's folder, when that page runs. */
 let rebundledDir;
@@ -340,17 +314,6 @@ function respond(origin, request, response) {
   } catch {
     response.writeHead(400).end("bad path");
     return;
-  }
-  if (path === "/evil/img.png") {
-    // The fixture's own image: a 1×1 GIF, so the page logs no 404.
-    response.writeHead(200, { "content-type": "image/gif" });
-    response.end(
-      Buffer.from("R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIBAAA=", "base64"),
-    );
-    return;
-  }
-  if (path.startsWith("/evil/")) {
-    evilRequests.push(path);
   }
   const send = (file, extra = {}) => {
     response.writeHead(200, {
@@ -442,7 +405,7 @@ function notFound(response) {
   response.writeHead(404).end("not found");
 }
 
-const work = mkdtempSync(join(tmpdir(), "cesium-next-pages-"));
+const work = mkdtempSync(join(tmpdir(), "cesium-pages-"));
 if (!only || only === "rebundled") {
   rebundledDir = await buildRebundled(work);
 }
@@ -505,49 +468,24 @@ try {
       }
       continue;
     }
-    if (PAGES[name].expectRefusal) {
-      const bad = [];
-      if (!result.ok) {
-        bad.push(result.error);
-      } else if (!String(result.refused).includes("Engine.create({ workerUrl })")) {
-        bad.push(`refused for another reason: ${result.refused}`);
-      }
-      if (result.ok && !result.clobbered) {
-        bad.push("the fixture didn't shadow document.currentScript");
-      }
-      if (evilRequests.length > 0) {
-        bad.push(`requests went to the clobbered origin: ${evilRequests.join(", ")}`);
-      }
-      console.log(
-        `checkNoBuildPages: ${name}: ${bad.length === 0 ? `ok (document.currentScript shadowed; refused: ${result.refused}; nothing requested from /evil/)` : `FAILED: ${bad.join("; ")}`}`,
-      );
-      if (bad.length > 0) {
-        failures.push(name);
-      }
-      evilRequests.length = 0;
-      continue;
-    }
     const bad = [];
     if (!result.ok) {
       bad.push(`failed: ${result.error}`);
     } else if (!(result.draws > 0)) {
       bad.push(`drew ${result.draws} draws`);
     }
-    if (name === "clobbered-img-worker-url") {
-      if (!result.clobbered) {
-        bad.push("the fixture didn't shadow document.currentScript");
+    if (name !== "rebundled" && result.ok) {
+      // The build's other entries load, and 1.x's global is left alone: 2.0
+      // sets no page global, so the two can share a page.
+      if (JSON.stringify(result.loaded) !== JSON.stringify(Object.keys(ENTRIES))) {
+        bad.push(`entries loaded: ${JSON.stringify(result.loaded)}`);
       }
-      if (evilRequests.length > 0) {
-        bad.push(`requests went to the clobbered origin: ${evilRequests.join(", ")}`);
+      if (!result.keptOneX) {
+        bad.push("the page's stand-in for 1.x's Cesium global was replaced");
       }
-      evilRequests.length = 0;
-    }
-    if (
-      name.startsWith("classic") &&
-      result.ok &&
-      result.namespaces?.length !== 5
-    ) {
-      bad.push(`namespaces ${JSON.stringify(result.namespaces)}`);
+      if (result.added.length > 0) {
+        bad.push(`globals added to the page: ${result.added.join(", ")}`);
+      }
     }
     if (name === "strict-csp") {
       if (!String(result.wasmOnPage).startsWith("blocked")) {

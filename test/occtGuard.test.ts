@@ -396,7 +396,6 @@ describe("the build configs", () => {
       "handbook/vite.config.ts",
       "scripts/build/library.mjs",
       "scripts/build/browser.mjs",
-      "scripts/build/classic.mjs",
       "scripts/checkBundle.mjs",
       "scripts/checkNoBuildPages.mjs",
     ]) {
@@ -429,7 +428,6 @@ describe("the build configs", () => {
     for (const file of [
       "scripts/build/library.mjs",
       "scripts/build/browser.mjs",
-      "scripts/build/classic.mjs",
     ]) {
       expect(readFileSync(join(root, file), "utf8"), file).not.toContain(
         "occtDirectory",

@@ -41,12 +41,14 @@ Importing ion on demand (`await import("cesium/ion")`) is fine: the bundler give
 </script>
 ```
 
+A page loads these files with `<script type="module">`, and 2.0 sets no global: 1.x's `Cesium` global can share the page with it. There is no classic script for a page that can't load modules.
+
 The build fails if any entry carries its own copy of the request path, credentials or fetch provider (`scripts/build/oneCopy.ts`), and `test/browserIonEntry.test.ts` shows renewal reaching the engine's tile requests through these entries, with a fake ion and a fake clock.
 
 ## What never to do
 
 - Never import ion from a second build of the engine. Examples: `cesium/ion` from the packages next to `cesium.mjs` from the browser build, an ion bundle a host built apart, or two versions of `@cesium/core` in one `node_modules` (for instance, `@cesium/ion` resolving a `@cesium/core` the engine's import doesn't).
-- Never load the classic script `cesium-next.js` and the module entries together for one engine: the script carries its own copy of everything.
+- Never load two builds of the engine on one page, such as `cesium.mjs` from the browser build next to a copy a bundler built: each carries its own copy of everything.
 - Never copy the token out of `asset.headers` into a header of your own. A copy doesn't renew. Pass `asset.headers` itself as the content's `headers`.
 
 A host that can't tell which copy it has can check one thing: `Credential.of(asset.headers)` from the engine's import is the credential (not `undefined`) when both come from one copy.
