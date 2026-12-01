@@ -1,8 +1,7 @@
-import { type ModelPlacement, type Tileset3D } from "cesium";
+import { type ClipFilter, type ModelPlacement, type Tileset3D } from "cesium";
 import {
   brepGeometry,
   meshGeometry,
-  type ClipFilter,
   type GeometryQueries,
 } from "cesium/geometry";
 import { type BrepForm } from "cesium/brep";
