@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-30
 project: CS-191
+needs: [CS-1697]
 ---
 
 ## Done when
@@ -23,3 +24,7 @@ From a host application's need, relayed by the owner on 2026-11-30, before the n
 The owner asked for this before the bundle (2026-11-30), so it runs during the pause.
 
 Not decided here: the request path's design (CS-1626, merged); credentials for other providers (CS-1585); ion as a swappable module beyond this entry (CS-269).
+
+## Note (2026-11-30, after the umbrella's rename)
+
+The owner chose to rename the umbrella with this item (CS-1697, which this item needs): read `@cesium/next` above as `cesium`, `@cesium/next/ion` as `cesium/ion`, and `cesium-next-ion.mjs` as `cesium-ion.mjs`.
