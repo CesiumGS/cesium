@@ -39,8 +39,13 @@ import { createPortal } from "react-dom";
 import { EXAMPLES, type ExampleInfo } from "../../../examples/index.ts";
 import { Engine } from "../../../packages/core/src/index.ts";
 import { Viewer } from "../../../packages/cesium/src/ui.ts";
-import { ionProfile } from "../../../packages/ion/src/index.ts";
-import { needsToken, tokenSource } from "../ionToken.ts";
+import { dynoIonProfile } from "../ionContent.ts";
+import {
+  DEFAULT_ION_TOKEN,
+  EVALUATION_TOKEN_MISSING,
+  needsToken,
+  tokenSource,
+} from "../ionToken.ts";
 import { TokenPrompt } from "../IonTokenSettings.tsx";
 import { useIonToken } from "../useIonToken.ts";
 import { limitsTier } from "../limitsTier.ts";
@@ -576,8 +581,18 @@ function ExampleRunner({
             storageKey: "dyno.examples.inspector",
             placement: info.inspector ?? "top-left",
           },
-          // The default content from ion, with the run's token (CS-269).
-          content: ionProfile(token ? { token } : {}),
+          // The default content from ion, with the run's token (CS-269);
+          // a piece it gets a 401 or 404 for retries with CesiumJS's
+          // evaluation token, as the Viewer page does (CS-1703).
+          content: dynoIonProfile({
+            ...(token ? { token } : {}),
+            ...(DEFAULT_ION_TOKEN
+              ? { evaluationToken: DEFAULT_ION_TOKEN }
+              : {}),
+            ...(EVALUATION_TOKEN_MISSING
+              ? { evaluationMissing: EVALUATION_TOKEN_MISSING }
+              : {}),
+          }),
         });
         if (signal.aborted) {
           v.destroy();

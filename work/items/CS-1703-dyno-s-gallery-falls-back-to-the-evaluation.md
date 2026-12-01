@@ -2,9 +2,10 @@
 id: CS-1703
 title: Dyno's gallery falls back to the evaluation token for the default content an account's token can't reach, as the viewer does
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-199
+claimed_by: orch-11-CS-1703
 ---
 
 ## Done when
