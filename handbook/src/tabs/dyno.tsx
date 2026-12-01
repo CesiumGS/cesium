@@ -614,7 +614,7 @@ const DYNO_COMMANDS: { command: string; what: string; state: string }[] = [
   },
   {
     command: "suite",
-    what: "The catalog, runs, image checks, cold starts, reports, change points and comparisons",
+    what: "The catalog, runs, image checks, cold starts (and time to first pixel, stage by stage), reports, change points and comparisons",
     state: "Built",
   },
   {

@@ -179,6 +179,7 @@ import {
   COLD_START_GOAL_MS,
   budgetCheck,
   measureColdStart,
+  measureFirstPixel,
 } from "../coldStart.mjs";
 import {
   addConfig,
@@ -720,7 +721,12 @@ export async function main(
  * its budget (COLD_START_BUDGET_MS, or --budget) as the regression check.
  */
 async function coldStart() {
-  const budgetMs = Number(opts.budget ?? COLD_START_BUDGET_MS);
+  // --first-pixel (CS-1702, firstPixel.mjs): the first frame with content,
+  // by stage; it has no budget.
+  const firstPixel = Boolean(opts["first-pixel"]);
+  const budgetMs = firstPixel
+    ? Number.NaN
+    : Number(opts.budget ?? COLD_START_BUDGET_MS);
   const identity = beginRun("coldstart");
   // The ion token (headlessToken.mjs): Dyno's pages need none of their own
   // (they fall back to the evaluation token), so the Keychain isn't read;
@@ -747,12 +753,27 @@ async function coldStart() {
   const prepared = prepareDevice();
   const before = conditions();
   const started = new Date();
-  const measured = await measureColdStart(opts, {
-    root,
-    log: (line) => console.log(line),
-    ion: coldIon,
-    allowRemote,
-  });
+  let measured;
+  try {
+    measured = await (firstPixel ? measureFirstPixel : measureColdStart)(opts, {
+      root,
+      log: (line) => console.log(line),
+      ion: coldIon,
+      allowRemote,
+    });
+  } catch (error) {
+    // Said on the run's own output (a measurement's log holds that), never
+    // only as an exit code.
+    const redacted = coldIon.redact(
+      error instanceof Error ? error.message : String(error),
+    );
+    console.log(`coldstart failed before it measured: ${redacted}`);
+    lock.release();
+    // The caller prints what is thrown: it gets the redacted words.
+    // No `cause`: a printed cause would carry the unredacted message.
+    // eslint-disable-next-line preserve-caught-error
+    throw new Error(redacted);
+  }
   const ids = measured.configs.map((c) => c.id);
   const results = {
     date: started.toISOString(),
@@ -764,10 +785,14 @@ async function coldStart() {
     note: opts.note ?? "",
     baseline: opts.baseline ?? ids[0],
     candidate: opts.candidate ?? ids.at(-1),
-    tags: ["cold-start", ...(opts.tag ? String(opts.tag).split(",") : [])],
+    tags: [
+      "cold-start",
+      ...(firstPixel ? ["first-pixel"] : []),
+      ...(opts.tag ? String(opts.tag).split(",") : []),
+    ],
     plan: {
-      primary: "firstFrameMs",
-      guardrails: ["moduleRequests", "duplicateFetches"],
+      primary: firstPixel ? "firstPixelMs" : "firstFrameMs",
+      guardrails: firstPixel ? [] : ["moduleRequests", "duplicateFetches"],
       ...(opts.hypothesis ? { hypothesis: opts.hypothesis } : {}),
       ...(runStudy ? { study: runStudy.expectations } : {}),
     },
@@ -775,16 +800,22 @@ async function coldStart() {
       ? { studyOverrides: runStudy.overrides }
       : {}),
     dirty: git("status --porcelain").length > 0,
-    served: "dev",
+    served: firstPixel ? measured.served.join("+") : "dev",
     command: [...invokedAs, command, ...rest],
     catalog: catalog.sources > 1 ? "public+private" : "public",
     coldStart: {
-      route: String(opts.route ?? "/viewer"),
+      route: firstPixel
+        ? measured.routes.join(" ")
+        : String(opts.route ?? "/viewer"),
       budgetMs: Number.isFinite(budgetMs) ? budgetMs : null,
       goalMs: COLD_START_GOAL_MS,
       commits: measured.configs,
-      method:
-        "each repetition a new browser and empty profile (no HTTP, code or pipeline cache) against a warm dev server; phases read from WebGPU and resource timing hooks in the page; board settings alternate within each repetition",
+      method: firstPixel
+        ? `first pixel by stage: each load a new browser and empty profile (cold)${measured.warm ? ", then the same browser loaded again (warm)" : ""}; served by ${measured.served.join(" and ")}; stages read from WebGPU, worker and resource timing hooks in the page and from the marks the viewer leaves (dyno:*), the board's requests refused`
+        : "each repetition a new browser and empty profile (no HTTP, code or pipeline cache) against a warm dev server; phases read from WebGPU and resource timing hooks in the page; board settings alternate within each repetition",
+      ...(firstPixel
+        ? { firstPixel: { routes: measured.routes, served: measured.served, warm: measured.warm } }
+        : {}),
     },
     environment: {
       os: `${osVersion()} (${platform()} ${release()}, ${arch()})`,
@@ -805,12 +836,18 @@ async function coldStart() {
   );
   // The budget stops the run under the default quiet bars and warns under
   // loosened ones (CS-1410); either way the findings are in the record.
-  const check = budgetCheck(results, budgetMs, results.quietBars);
+  const check = firstPixel
+    ? { mode: "none", over: [], lines: [], exitCode: 0 }
+    : budgetCheck(results, budgetMs, results.quietBars);
   results.coldStart.budgetCheck = {
     mode: check.mode,
     over: check.over,
     lines: check.lines,
   };
+  // What failed, in words, in the record itself.
+  if (measured.problems?.length) {
+    results.coldStart.problems = measured.problems;
+  }
   // An enrolled device's run goes to its folder in the store; otherwise to
   // the legacy folder, as before (storage/runs.mjs).
   const target = runTarget({
@@ -831,6 +868,12 @@ async function coldStart() {
   for (const line of check.lines) {
     console.log(line);
   }
+  // What failed while the run measured the rest: the run is written with
+  // what was measured, and the command still fails, saying why.
+  const problems = measured.problems ?? [];
+  for (const line of problems) {
+    console.log(`failed: ${line}`);
+  }
   for (const line of closingLines(identity, results.id)) {
     console.log(line);
   }
@@ -841,7 +884,8 @@ async function coldStart() {
     budget_check: check.mode,
     quiet_bars: results.quietBars,
     busy_machine: results.busyMachine ?? null,
-    exitCode: check.exitCode,
+    ...(problems.length ? { problems } : {}),
+    exitCode: problems.length ? 1 : check.exitCode,
   };
 }
 

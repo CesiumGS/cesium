@@ -59,13 +59,43 @@
 // `--budget` (default: COLD_START_BUDGET_MS) is the regression
 // check: the command exits 1 when a configuration's median first frame
 // without the board is over it.
+//
+// `--first-pixel` (CS-1702, firstPixel.mjs) measures instead the time to the
+// first presented frame with content in it, for the routes given (default:
+// New York City buildings and the default sample), split by stage, in the
+// dev server and a production build (`--served dev,build`), each load cold
+// (a new, empty profile) and warm (the same browser, loaded again), with
+// `--reps` repetitions (default 3). `--browser <channel>` names the browser
+// (default: BENCH_CHANNEL or msedge; `chrome` for Chrome); `--no-warm` skips
+// the warm loads. It has no budget.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { busyMachineText, isBusyMachine } from "./busyMachine.mjs";
-import { redactor, runIon, seedToken } from "./headlessToken.mjs";
+import {
+  mainCheckoutRoot,
+  redactor,
+  runIon,
+  seedToken,
+} from "./headlessToken.mjs";
 import { BUILD_SECRET_NAMES } from "../../scripts/buildSecretNames.ts";
+import {
+  FRAME_DATA,
+  ION_ENDPOINT,
+  MODULE,
+  analyzeFirstPixel,
+  firstPixelHooks,
+  routeAsset,
+} from "./firstPixel.mjs";
 
 /**
  * The goal, ms from navigation to the first drawn frame: the owner's "used
@@ -102,11 +132,6 @@ export const COLD_START_METRICS = [
   ["pipelines", "pipelines made before the first frame", ""],
 ];
 
-/** Requests that are the page's modules (Vite's dev server serves each). */
-const MODULE =
-  /\.(m?[jt]sx?|css)(\?|$)|\/@vite\/|\/@id\/|\/@fs\/.*\.(m?[jt]sx?)(\?|$)|\/node_modules\/\.vite\/deps\//;
-/** The frames store's files. */
-const FRAME_DATA = /\/frames-data\//;
 /** The viewer's content (its default: a sample glTF from the 1.x specs). */
 const CONTENT = /\/specs-data\//;
 /** The Work board's read (CS-704's). */
@@ -418,11 +443,94 @@ export function cpuByCategory(profile, startUs, endMs) {
   );
 }
 
-/** One cold load of `url`: a new browser, a new profile, nothing cached. */
+/**
+ * What a first-pixel load waits for (in the page): content in the world (the
+ * viewer's mark `dyno:first-content`) and a GPU submit at or after it, with
+ * the animation frame that follows (`firstPixelHooks`).
+ */
+function contentPresented() {
+  const s = window.__coldStart;
+  const m = performance.getEntriesByName("dyno:first-content")[0];
+  return Boolean(
+    s?.frames && m && s.frames.some(([submitted]) => submitted >= m.startTime),
+  );
+}
+
+/**
+ * What the dev server's viewer host says about itself when nothing showed
+ * (in the page): flags and numbers only.
+ */
+function viewerDiagnostic() {
+  const host = window.dynoViewer;
+  if (!host) {
+    return { host: false };
+  }
+  const number = (o, keys) =>
+    Object.fromEntries(
+      keys.filter((k) => typeof o?.[k] === "number").map((k) => [k, o[k]]),
+    );
+  const viewer = host.viewer;
+  const engine = viewer?.engine;
+  const tileset = host.content?.tileset;
+  const veil = document.querySelector(".viewer-engine > div[aria-hidden]");
+  return {
+    host: true,
+    visibility: document.visibilityState,
+    framesRendered: engine?.stats?.framesRendered,
+    renderMode: engine?.renderMode,
+    viewEnabled: viewer?.view?.enabled,
+    framed: Boolean(host.focus),
+    veilOpacity: veil ? getComputedStyle(veil).opacity : null,
+    camera: number(viewer?.controller, ["range", "heading", "pitch"]),
+    tileset: tileset
+      ? {
+          show: tileset.show,
+          createdAt: tileset.createdAt,
+          firstContentAt: tileset.firstContentAt,
+          settledAt: tileset.settledAt,
+          items: tileset.state?.itemList?.length,
+          frame: tileset.state?.frame,
+          lastChange: tileset.state?.lastChange,
+          active: tileset.active,
+          idle: tileset.idle,
+          ...number(tileset.stats, [
+            "tiles",
+            "loaded",
+            "loading",
+            "requestsTotal",
+            "inFlight",
+            "maxInFlight",
+            "canceled",
+            "undrawn",
+            "uploadQueue",
+          ]),
+        }
+      : null,
+  };
+}
+
+/**
+ * One cold load of `url`: a new browser, a new profile, nothing cached. With
+ * `firstPixel`, it waits for content on the screen (not the first frame),
+ * records what `analyzeFirstPixel` reads, and, with `warm`, loads the page
+ * again in the same browser (its HTTP cache, compiled code and pipeline
+ * cache now warm) and returns that load as `warm`.
+ */
 async function coldLoad(
   chromium,
   url,
-  { channel, headless, blockWork, cpuProfile, ion, allowRemote },
+  {
+    channel,
+    headless,
+    blockWork,
+    cpuProfile,
+    ion,
+    allowRemote,
+    firstPixel = false,
+    warm = false,
+    asset,
+    waitMs = 45000,
+  },
 ) {
   const profile = mkdtempSync(join(tmpdir(), "dyno-cold-"));
   const context = await chromium.launchPersistentContext(profile, {
@@ -464,12 +572,26 @@ async function coldLoad(
       await cdp.send("Profiler.start");
     }
     await page.addInitScript(pageHooks);
+    if (firstPixel) {
+      await page.addInitScript(firstPixelHooks);
+    }
     const errors = [];
     const redact = ion?.redact ?? redactor(undefined);
     page.on("console", (m) => {
-      if (m.type() === "error") {
-        errors.push(redact(m.text()).slice(0, 300));
+      if (m.type() !== "error") {
+        return;
       }
+      // Ion turning the account's token away from a public asset (401 or
+      // 404 at its endpoint) is the design: the evaluation token retries
+      // (CS-1701), and the run records both round trips.
+      if (
+        firstPixel &&
+        ION_ENDPOINT.test(m.location().url) &&
+        /\b(401|404)\b/.test(m.text())
+      ) {
+        return;
+      }
+      errors.push(redact(m.text()).slice(0, 300));
     });
     page.on("pageerror", (e) => errors.push(redact(String(e)).slice(0, 300)));
     // Every request the page and its workers make (resource timing in the
@@ -477,13 +599,19 @@ async function coldLoad(
     // page's clock: wall-clock start less the page's time origin.
     const finished = [];
     const failed = [];
-    page.on("requestfinished", (r) => {
+    page.on("requestfinished", async (r) => {
       const t = r.timing();
       if (t.startTime > 0) {
+        // The status of a first-pixel load's requests, for ion's endpoint
+        // round trips (404, then 200) and the tiles.
+        const status = firstPixel
+          ? (await r.response().catch(() => null))?.status()
+          : undefined;
         finished.push({
           name: r.url(),
           wallStart: t.startTime,
           responseEnd: t.responseEnd,
+          status,
         });
       }
     });
@@ -492,57 +620,113 @@ async function coldLoad(
         failed.push(new URL(r.url()).pathname);
       }
     });
-    await page.goto(url, { waitUntil: "commit" });
-    const drew = await page
-      .waitForFunction(() => window.__coldStart?.marks.firstFrame, null, {
-        timeout: 30000,
-      })
-      .then(
-        () => true,
-        () => false,
-      );
-    const profiled = cpuProfile
-      ? (await cdp.send("Profiler.stop")).profile
-      : undefined;
-    // Late requests of the start (a second viewer, the board) land too.
-    await page.waitForTimeout(1500);
-    const raw = await page.evaluate(() => ({
-      marks: window.__coldStart.marks,
-      devices: window.__coldStart.devices,
-      shaderModules: window.__coldStart.shaderModules,
-      pipelines: window.__coldStart.pipelines,
-      timeOrigin: performance.timeOrigin,
-    }));
-    const resources = finished
-      .filter((r) => !r.name.startsWith("data:") && !r.name.startsWith("blob:"))
-      .map((r) => {
-        const startTime = r.wallStart - raw.timeOrigin;
+    const waitFor = firstPixel
+      ? contentPresented
+      : () => window.__coldStart?.marks.firstFrame;
+    // One navigation's load, read once it has drawn (or never did).
+    const attempt = async (profiled) => {
+      finished.length = 0;
+      failed.length = 0;
+      errors.length = 0;
+      await page.goto(url, { waitUntil: "commit" });
+      const drew = await page
+        .waitForFunction(waitFor, null, {
+          timeout: firstPixel ? waitMs : 30000,
+        })
+        .then(
+          () => true,
+          () => false,
+        );
+      // Why nothing showed: numbers and flags from the viewer's host in the
+      // page (the dev server's `dynoViewer`), never a URL or a token.
+      const diagnostic =
+        firstPixel && !drew
+          ? await page.evaluate(viewerDiagnostic).catch(() => undefined)
+          : undefined;
+      const profile_ = profiled
+        ? (await cdp.send("Profiler.stop")).profile
+        : undefined;
+      // Late requests of the start (a second viewer, the board) land too.
+      await page.waitForTimeout(1500);
+      const raw = await page.evaluate((withFirstPixel) => {
+        const state = window.__coldStart;
         return {
-          name: r.name,
-          startTime,
-          responseEnd: startTime + Math.max(0, r.responseEnd),
+          marks: state.marks,
+          devices: state.devices,
+          shaderModules: state.shaderModules,
+          pipelines: state.pipelines,
+          timeOrigin: performance.timeOrigin,
+          ...(withFirstPixel
+            ? {
+                frames: state.frames,
+                compiles: state.compiles,
+                workers: state.workers,
+                wasm: state.wasm,
+                userMarks: performance
+                  .getEntriesByType("mark")
+                  .filter((e) => e.name.startsWith("dyno:"))
+                  .map((e) => ({
+                    name: e.name,
+                    at: e.startTime,
+                    detail: e.detail ?? undefined,
+                  })),
+              }
+            : {}),
         };
-      })
-      .sort((a, b) => a.startTime - b.startTime);
-    return {
-      drew,
-      errors,
-      failed,
-      marks: raw.marks,
-      devices: raw.devices,
-      shaderModules: raw.shaderModules,
-      pipelines: raw.pipelines,
-      resources,
-      ...(profiled && documentAt !== undefined && raw.marks.firstFrame
-        ? {
-            cpu: cpuByCategory(
-              profiled,
-              documentAt * 1e6,
-              raw.marks.firstFrame,
-            ),
-          }
-        : {}),
+      }, firstPixel);
+      const resources = finished
+        .filter(
+          (r) => !r.name.startsWith("data:") && !r.name.startsWith("blob:"),
+        )
+        .map((r) => {
+          const startTime = r.wallStart - raw.timeOrigin;
+          return {
+            name: r.name,
+            startTime,
+            responseEnd: startTime + Math.max(0, r.responseEnd),
+            ...(r.status !== undefined ? { status: r.status } : {}),
+          };
+        })
+        .sort((a, b) => a.startTime - b.startTime);
+      return {
+        drew,
+        errors: [...errors],
+        failed: [...failed],
+        marks: raw.marks,
+        devices: raw.devices,
+        shaderModules: raw.shaderModules,
+        pipelines: raw.pipelines,
+        resources,
+        ...(firstPixel
+          ? {
+              frames: raw.frames,
+              compiles: raw.compiles,
+              workers: raw.workers,
+              wasm: raw.wasm,
+              userMarks: raw.userMarks,
+              asset,
+              ...(diagnostic ? { diagnostic } : {}),
+            }
+          : {}),
+        ...(profile_ && documentAt !== undefined && raw.marks.firstFrame
+          ? {
+              cpu: cpuByCategory(
+                profile_,
+                documentAt * 1e6,
+                raw.marks.firstFrame,
+              ),
+            }
+          : {}),
+      };
     };
+    const first = await attempt(cpuProfile);
+    if (!(firstPixel && warm)) {
+      return first;
+    }
+    // Warm: the same browser and profile, the page loaded again (through a
+    // blank page, so the navigation isn't a change of hash alone).
+    await page.goto("about:blank");
+    return { ...first, warm: await attempt(false) };
   } finally {
     await context.close();
     rmSync(profile, { recursive: true, force: true });
@@ -618,9 +802,10 @@ const withoutSecrets = (env) =>
 
 /** A Vite dev server for `root` on `port`, until `close()`. */
 async function serveRoot(root, port, env, log) {
+  const vite = viteCommand(root);
   const child = spawn(
-    "npx",
-    ["vite", "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
+    vite.command,
+    [...vite.args, "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
     {
       cwd: root,
       // Without the secret names (CS-359): the run seeds what its pages
@@ -761,7 +946,7 @@ export async function measureColdStart(
 ) {
   log(ion.note);
   const { chromium } = await import("@playwright/test");
-  const channel = process.env.BENCH_CHANNEL ?? "msedge";
+  const channel = String(opts.browser ?? process.env.BENCH_CHANNEL ?? "msedge");
   const headless = !process.env.BENCH_HEADED;
   const route = String(opts.route ?? "/viewer");
   const reps = Number(opts.reps ?? 5);
@@ -809,14 +994,20 @@ export async function measureColdStart(
       ? { base: target.url.replace(/\/$/, ""), close: async () => {} }
       : await serveRoot(target.dir, port, env, log);
     // Warm the server (its module transforms), as a long-running one is.
-    for (let i = 0; i < warmLoads; i++) {
-      await coldLoad(chromium, `${server.base}/#${route}`, {
-        channel,
-        headless,
-        blockWork: true,
-        ion,
-        allowRemote,
-      });
+    try {
+      for (let i = 0; i < warmLoads; i++) {
+        await coldLoad(chromium, `${server.base}/#${route}`, {
+          channel,
+          headless,
+          blockWork: true,
+          ion,
+          allowRemote,
+        });
+      }
+    } catch (error) {
+      // A server that was started is not left running.
+      await server.close();
+      throw error;
     }
     return server;
   };
@@ -930,5 +1121,353 @@ export async function measureColdStart(
     browser: channel === "msedge" ? "Microsoft Edge" : channel,
     headless,
     cpuProfile,
+  };
+}
+
+// ------------------------------------------------------------ first pixel
+
+/** The routes a first-pixel run measures without `--route` (CS-1702). */
+export const FIRST_PIXEL_ROUTES = [
+  // New York City buildings as the owner opens them, and framed on Lower
+  // Manhattan (`at`), where the buildings' tiles are what the view asks for.
+  "/viewer?asset=75343",
+  "/viewer?asset=75343&at=-74.0188,40.6911,1500",
+  "/viewer",
+];
+
+/** First-pixel metrics a run records, with labels and units for reports. */
+export const FIRST_PIXEL_METRICS = [
+  ["firstPixelMs", "first frame with content", "ms"],
+  ["skyFrameMs", "first frame (the sky and globe)", "ms"],
+  ["contentInWorldMs", "content in the world", "ms"],
+  ["tilesetRootMs", "tileset root parsed", "ms"],
+  ["pipelineRounds", "pipeline compile rounds", ""],
+  ["ionRoundTrips", "ion endpoint round trips for the asset", ""],
+];
+
+/** A Vite dev server's start, off Windows through npx and on it through Node. */
+function viteCommand(root) {
+  return process.platform === "win32"
+    ? { command: process.execPath, args: [join(root, "node_modules", "vite", "bin", "vite.js")] }
+    : { command: "npx", args: ["vite"] };
+}
+
+/**
+ * The scene name for a route: `dyno-viewer`, and with a query
+ * `dyno-viewer-asset-75343`.
+ */
+export function routeScene(route) {
+  const [path, query = ""] = String(route).split("?");
+  const tail = query.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
+  return `dyno${path.replace(/\//g, "-")}${tail ? `-${tail}` : ""}`;
+}
+
+/** Dyno's page on a server, at `route`: at the root of each (dev, build, --url). */
+export function firstPixelUrl(base, route) {
+  return `${base}/#${route}`;
+}
+
+/** An error's first lines in words, for a log (never a stack). */
+const errorText = (error) =>
+  (error instanceof Error ? error.message : String(error))
+    .split(/\r?\n/)
+    .filter((line) => line.trim() && !/^Call log:/.test(line))
+    .slice(0, 3)
+    .join(" ")
+    .slice(0, 400);
+
+/**
+ * Time to first pixel (CS-1702, firstPixel.mjs): the routes in `--route`
+ * (default FIRST_PIXEL_ROUTES), each served by the dev server and a
+ * production build (`--served`), `--reps` times, every load cold (a new,
+ * empty profile) and warm (the same browser, loaded again). One run record
+ * per load, `scenario` `<cold|warm>-<dev|build>`, the stages in `stages`.
+ *
+ * Nothing fails silently, and nothing measured is lost to a later failure:
+ * a server that can't start, and a load that throws, are logged with why
+ * (redacted) and returned in `problems`; a load that throws is also a run
+ * of its own, invalid, with the reason; the other servers and loads go on.
+ * `deps` replaces the browser, the page load, the servers and the quiet
+ * wait, for tests (`chromium`, `coldLoad`, `open`, `quiet`).
+ */
+export async function measureFirstPixel(
+  opts,
+  {
+    root,
+    log,
+    ion = runIon(root, { needed: false }),
+    allowRemote = false,
+    deps = {},
+  },
+) {
+  log(ion.note);
+  const chromium =
+    deps.chromium ?? (await import("@playwright/test")).chromium;
+  const load = deps.coldLoad ?? coldLoad;
+  const wait = deps.quiet ?? quietMachine;
+  const channel = String(opts.browser ?? process.env.BENCH_CHANNEL ?? "msedge");
+  const headless = !process.env.BENCH_HEADED;
+  const routes = opts.route ? [String(opts.route)] : FIRST_PIXEL_ROUTES;
+  const reps = Number(opts.reps ?? 3);
+  const port = Number(opts.port ?? 4101);
+  const quietPercent = Number(opts.quiet ?? 25);
+  const served = String(opts.served ?? (opts.url ? "url" : "dev,build"))
+    .split(",")
+    .map((x) => x.trim());
+  const warm = !opts["no-warm"];
+  // How long a load may take to show content, ms (--wait, seconds).
+  const waitMs = Number(opts.wait ?? 45) * 1000;
+  const env = viteEnv(opts["env-file"] && String(opts["env-file"]));
+  const sha = gitIn(root, ["rev-parse", "HEAD"]);
+  const dirty = gitIn(root, ["status", "--porcelain", "--untracked-files=no"]);
+  const configs = served.map((kind) => ({
+    id: `dyno${kind === "build" ? "+build" : ""}`,
+    commit: sha,
+    subject: gitIn(root, ["log", "-1", "--format=%s"]),
+    date: gitIn(root, ["log", "-1", "--format=%cI"]),
+    served: kind,
+    dirty: Boolean(dirty),
+  }));
+  const runs = [];
+  /** What failed, one entry per server or load, in words. */
+  const problems = [];
+  const problem = (what, error) => {
+    const text = `${what}: ${ion.redact(errorText(error))}`;
+    problems.push(text);
+    log(`FAILED ${text}`);
+  };
+  const open =
+    deps.open ??
+    (async (kind) => {
+      if (kind === "url") {
+        return {
+          base: String(opts.url).replace(/\/$/, ""),
+          close: async () => {},
+        };
+      }
+      if (kind === "build") {
+        // The working tree frozen as a commit and built for production, once
+        // per commit (frozen.mjs), as `dyno suite run` serves it.
+        const { freezeTree, checkoutFrozen, serveBuild } =
+          await import("./frozen.mjs");
+        const { SPECS_DATA } = await import("./store.mjs");
+        const { framesDataDirectory } =
+          await import("../../scripts/frameData.mjs");
+        // A build has no dev server's middleware behind it: the page asks
+        // for the results' and the releases' indexes, and fails without
+        // them. It gets empty ones, so a production load carries none of
+        // the history the dev page reads (its run summaries).
+        const empty = mkdtempSync(join(tmpdir(), "dyno-empty-"));
+        mkdirSync(join(empty, "bench-results"));
+        mkdirSync(join(empty, "cesium-release"));
+        writeFileSync(
+          join(empty, "bench-results", "index.json"),
+          JSON.stringify({ directory: "", runs: [], summaries: [] }),
+        );
+        writeFileSync(
+          join(empty, "cesium-release", "index.json"),
+          JSON.stringify({ installed: [], recent: [] }),
+        );
+        const frozen = freezeTree(root);
+        const tree = checkoutFrozen(frozen.repo, frozen.sha);
+        // Dyno's page imports the handbook's generated data (not committed,
+        // written by `npm run handbook:data`, which builds the packages): a
+        // copy from the main checkout when it has one, else empty files.
+        // The viewer never reads them; they only have to resolve.
+        const generated = join(tree, "handbook", "generated");
+        if (!existsSync(join(generated, "data.json"))) {
+          mkdirSync(generated, { recursive: true });
+          const main = mainCheckoutRoot(root);
+          for (const name of ["data.json", "reference.json"]) {
+            const from = main && join(main, "handbook", "generated", name);
+            if (from && existsSync(from)) {
+              copyFileSync(from, join(generated, name));
+            } else {
+              writeFileSync(join(generated, name), "{}");
+            }
+          }
+        }
+        const frames = framesDataDirectory();
+        const server = await serveBuild(tree, frozen.sha, {
+          directories: {
+            "/specs-data": SPECS_DATA,
+            "/bench-results": join(empty, "bench-results"),
+            "/cesium-release": join(empty, "cesium-release"),
+            ...(existsSync(join(frames, "manifest.json"))
+              ? { "/frames-data": frames }
+              : {}),
+          },
+          port: port + 1,
+          log,
+          secrets: [ion.token],
+          keys: ion.keys,
+          // Dyno's own page (the root's index.html), which the suite's
+          // build leaves out, in a folder of its own.
+          pages: { dyno: "index.html" },
+          outName: "dist-dyno",
+        });
+        return {
+          base: server.resolvedUrls.local[0].replace(/\/$/, ""),
+          close: async () => {
+            await server.close();
+            rmSync(empty, { recursive: true, force: true });
+          },
+        };
+      }
+      const server = await serveRoot(root, port, env, log);
+      // Warm the dev server (its module transforms), as a long-running one is.
+      try {
+        for (let i = 0; i < 2; i++) {
+          await load(chromium, firstPixelUrl(server.base, "/viewer"), {
+            channel,
+            headless,
+            blockWork: true,
+            ion,
+            allowRemote,
+          });
+        }
+      } catch (error) {
+        // A server that was started is not left running.
+        await server.close();
+        throw error;
+      }
+      return server;
+    });
+  /** One load's run records: the cold load, and the warm one after it. */
+  const record = ({ one, cache, kind, index, route, rep, background }) => {
+    const analysis = analyzeFirstPixel(one);
+    const ok = one.drew && analysis.metrics.firstPixelMs !== undefined;
+    runs.push({
+      scene: routeScene(route),
+      sceneTitle: `Dyno's #${route}, first pixel`,
+      scenario: `${cache}-${kind}`,
+      config: configs[index].id,
+      rep,
+      motionSeconds: 0,
+      metrics: { status: ok ? "ok" : "failed", ...analysis.metrics },
+      background,
+      validity: {
+        verdict: !ok
+          ? "invalid"
+          : one.errors.length || !background.quiet
+            ? "warning"
+            : "valid",
+        reasons: [
+          ...(!ok ? [`never showed content within ${waitMs / 1000} s`] : []),
+          ...(!background.quiet
+            ? [
+                `the machine stayed busy (CPU ${background.cpuPercent}% after ${Math.round(background.waitedMs / 1000)} s)`,
+              ]
+            : []),
+          ...one.errors.map((e) => `console: ${e}`),
+        ],
+      },
+      phases: analysis.phases,
+      stages: analysis.stages,
+      ...(analysis.firstTiles ? { firstTiles: analysis.firstTiles } : {}),
+      failedRequests: one.failed,
+      ...(one.diagnostic ? { diagnostic: one.diagnostic } : {}),
+      ...(rep === 0 ? { requestLog: analysis.requestLog } : {}),
+      marks: Object.fromEntries(
+        Object.entries(one.marks).map(([k, v]) => [k, Math.round(v)]),
+      ),
+    });
+    const m = analysis.metrics;
+    log(
+      `${configs[index].id} ${cache} ${route} rep ${rep} (CPU ${background.cpuPercent}% before): first pixel ${m.firstPixelMs ?? "never"} ms, sky ${m.skyFrameMs ?? "never"} ms | ${analysis.phases.map((p) => `${p.name} ${p.ms}`).join(" · ")} | ${m.ionRoundTrips} ion round trip${m.ionRoundTrips === 1 ? "" : "s"}, ${m.pipelineRounds} compile round${m.pipelineRounds === 1 ? "" : "s"}`,
+    );
+    if (!ok) {
+      problems.push(
+        `${kind} ${route} ${cache} rep ${rep}: never showed content within ${waitMs / 1000} s`,
+      );
+      // Why nothing showed, for whoever reads the log: the viewer's marks,
+      // the page's errors, and the requests by path (never a query, which
+      // may hold a token).
+      const clip = (text) =>
+        text.length > 1800 ? `${text.slice(0, 1800)}…` : text;
+      log(
+        (ion?.redact ?? redactor(undefined))(clip(
+          `  no content: diagnostic ${JSON.stringify(one.diagnostic ?? null)}; marks ${(one.userMarks ?? []).map((u) => `${u.name} ${Math.round(u.at)}`).join(", ") || "none"}; errors ${one.errors.join(" | ") || "none"}; failed ${one.failed.join(", ") || "none"}; requests ${analysis.requestLog.map(([name, a, b, status]) => `${name} ${status ?? ""} ${a}-${b}`).join("; ")}`,
+        )),
+      );
+    }
+  };
+  for (const [index, kind] of served.entries()) {
+    let server;
+    try {
+      server = await open(kind);
+    } catch (error) {
+      problem(`${kind} server didn't start`, error);
+      continue;
+    }
+    try {
+      for (let rep = 0; rep < reps; rep++) {
+        for (const route of rep % 2 ? [...routes].reverse() : routes) {
+          const asset = routeAsset(route);
+          const background = await wait(quietPercent);
+          const busyBefore = cpuTimes();
+          let result;
+          try {
+            result = await load(
+              chromium,
+              firstPixelUrl(server.base, route),
+              {
+                channel,
+                headless,
+                blockWork: true,
+                ion,
+                allowRemote,
+                firstPixel: true,
+                warm,
+                asset,
+                waitMs,
+              },
+            );
+          } catch (error) {
+            // A load that throws is a run of its own, invalid, with why.
+            problem(`${kind} ${route} rep ${rep}`, error);
+            runs.push({
+              scene: routeScene(route),
+              sceneTitle: `Dyno's #${route}, first pixel`,
+              scenario: `cold-${kind}`,
+              config: configs[index].id,
+              rep,
+              motionSeconds: 0,
+              metrics: { status: "failed" },
+              background,
+              validity: {
+                verdict: "invalid",
+                reasons: [
+                  `the load failed: ${ion.redact(errorText(error))}`,
+                ],
+              },
+            });
+            continue;
+          }
+          background.duringPercent = Math.round(
+            busyShare(busyBefore, cpuTimes()),
+          );
+          for (const [cache, one] of [
+            ["cold", result],
+            ...(result.warm ? [["warm", result.warm]] : []),
+          ]) {
+            record({ one, cache, kind, index, route, rep, background });
+          }
+        }
+      }
+    } finally {
+      await server.close().catch((error) => problem(`${kind} server close`, error));
+    }
+  }
+  return {
+    runs,
+    configs,
+    browser: channel === "msedge" ? "Microsoft Edge" : channel,
+    headless,
+    cpuProfile: false,
+    routes,
+    served,
+    warm,
+    problems,
   };
 }

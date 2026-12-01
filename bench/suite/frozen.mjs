@@ -175,7 +175,7 @@ export async function buildBench(
   root,
   sha,
   log,
-  { secrets = [], keys = {} } = {},
+  { secrets = [], keys = {}, pages = PAGES, outName = "dist-bench" } = {},
 ) {
   const loaded = await vite.loadConfigFromFile(
     { command: "build", mode: "production" },
@@ -183,7 +183,7 @@ export async function buildBench(
     root,
     "error",
   );
-  const outDir = join(root, "dist-bench");
+  const outDir = join(root, outName);
   const config = {
     ...loaded.config,
     configFile: false,
@@ -202,7 +202,7 @@ export async function buildBench(
       rollupOptions: {
         ...loaded.config.build?.rollupOptions,
         input: Object.fromEntries(
-          Object.entries(PAGES)
+          Object.entries(pages)
             .filter(([, page]) => existsSync(join(root, page)))
             .map(([name, page]) => [name, join(root, page)]),
         ),
@@ -312,10 +312,23 @@ export function emptyCesium() {
 export async function serveBuild(
   root,
   sha,
-  { directories, port, log, secrets = [], keys = {} },
+  {
+    directories,
+    port,
+    log,
+    secrets = [],
+    keys = {},
+    pages = PAGES,
+    outName = "dist-bench",
+  },
 ) {
   const vite = await import("vite");
-  const config = await buildBench(vite, root, sha, log, { secrets, keys });
+  const config = await buildBench(vite, root, sha, log, {
+    secrets,
+    keys,
+    pages,
+    outName,
+  });
   return vite.preview({
     ...config,
     plugins: [...(config.plugins ?? []), staticDirectories(directories)],

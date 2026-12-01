@@ -153,6 +153,22 @@ const SUITE_OPTIONS = {
     roots: o("trees to compare", "a,b"),
     interleave: o("alternate the trees within each repetition"),
     budget: o("the first-frame budget", "ms"),
+    "first-pixel": o(
+      "measure the time to the first frame with content, by stage (CS-1702), not the first frame",
+    ),
+    served: o(
+      "with --first-pixel: dev, build or both (the dev server, a production build)",
+      "dev,build",
+    ),
+    "no-warm": o("with --first-pixel: skip the warm load after each cold one"),
+    wait: o(
+      "with --first-pixel: seconds a load may take to show content (45)",
+      "seconds",
+    ),
+    browser: o(
+      "the browser channel: msedge (the default), chrome, chromium (BENCH_CHANNEL otherwise)",
+      "channel",
+    ),
     baseline: o("the baseline configuration", "id"),
     candidate: o("the candidate configuration", "id"),
     hypothesis: o("what the run expects", "text"),
@@ -266,6 +282,13 @@ const SUITE_DETAILS = {
     "Its dev server listens on --port, 4101 by default. dyno doesn't pick a free",
     "port for it, as `serve` does: 4101 can be another executor's leased port, so",
     "a scripted run always passes --port <your leased port>.",
+    "",
+    "--first-pixel measures the time to the first frame with content in it, by",
+    "stage (module load, workers, WebAssembly, device, pipeline compile rounds,",
+    "ion's endpoint, the tileset's root, the first tile, the frame), for New York",
+    "City buildings and the default sample (or --route), in the dev server and a",
+    "production build (--served), each load cold and warm. On another machine:",
+    "dyno suite coldstart --first-pixel --browser chrome --port 4101 --reps 3",
   ],
 };
 

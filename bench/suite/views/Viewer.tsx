@@ -56,6 +56,14 @@ import { ionDefaults } from "../../../packages/ion/src/index.ts";
 import { attachInspector } from "../../../packages/cesium/src/ui.ts";
 import { ev100Text } from "../../../packages/ui/src/observerPanel.ts";
 import { Choice, Page, toast, useRuns, useStored } from "./common.tsx";
+import {
+  stageAnnouncement,
+  stageDetail,
+  stageTitle,
+  stepKind,
+  stepsFor,
+  type LoadStage,
+} from "./loadStages.ts";
 import { useAvailableReleases } from "../releases.ts";
 import { limitsTier, reloadWithLimits } from "../limitsTier.ts";
 import {
@@ -148,6 +156,52 @@ const LIGHTING_DEFAULTS: Lighting = {
   fxaa: false,
 };
 
+/**
+ * What the viewer is waiting for, over the sky and the globe it already
+ * draws (CS-1702): the stage in words, its steps, and a progress bar. It is
+ * for the eye: a screen reader hears one plain sentence per stage from the
+ * page's status line (`StageAnnouncer`), not this card's fragments.
+ */
+function LoadingCard({
+  stage,
+  kind,
+  name,
+  leaving,
+}: {
+  stage: LoadStage;
+  kind: ReturnType<typeof stepKind>;
+  name: string;
+  /** Content is in and the veil is fading: fade with it. */
+  leaving: boolean;
+}) {
+  const steps = stepsFor(kind, stage);
+  return (
+    <div
+      className="viewer-loading"
+      data-leaving={leaving ? "" : undefined}
+      aria-hidden="true"
+    >
+      <p className="viewer-loading-title">{stageTitle(stage, name)}</p>
+      <p className="viewer-loading-detail">{stageDetail(stage)}</p>
+      <ol className="viewer-loading-steps">
+        {steps.map((step) => (
+          <li
+            key={step.stage}
+            data-state={step.state}
+            aria-current={step.state === "current" ? "step" : undefined}
+          >
+            {step.label}
+          </li>
+        ))}
+      </ol>
+      <LinearProgress
+        className="viewer-loading-bar"
+        aria-label={`Loading ${name}`}
+      />
+    </div>
+  );
+}
+
 type Phase =
   | { phase: "starting" | "loading" | "ready" }
   | { phase: "failed"; error: string };
@@ -198,6 +252,10 @@ export function Viewer() {
   const { token, source: tokenSource } = useIonToken();
   const [host, setHost] = useState<ViewerHost>();
   const [state, setState] = useState<Phase>({ phase: "starting" });
+  // What the host is waiting for while content loads (CS-1702); a host
+  // that doesn't say (1.x) leaves the page's own "loading".
+  const [hostStage, setHostStage] = useState<LoadStage>("ready");
+  const [noteDismissed, setNoteDismissed] = useState(false);
   const [warnings, setWarnings] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [opening, setOpening] = useState(false);
@@ -335,7 +393,7 @@ export function Viewer() {
     let canceled = false;
     setState({ phase: "loading" });
     host
-      .load(source, viewRef.current)
+      .load(source, viewRef.current, at)
       .then((result) => {
         if (canceled) {
           return;
@@ -362,6 +420,70 @@ export function Viewer() {
     };
     // `source` is keyed by its JSON; `at` only frames a new load.
   }, [host, sourceKey, token, attempt]);
+
+  useEffect(() => {
+    setHostStage("ready");
+    return host?.onStage?.(setHostStage);
+  }, [host]);
+
+  // The card stays through the veil's fade (the host clears it a moment
+  // after the stage is ready), and goes at once with reduced motion.
+  const loadingStage: LoadStage =
+    state.phase === "starting" ? "starting" : hostStage;
+  const cardWanted =
+    state.phase !== "failed" &&
+    (state.phase === "starting" || hostStage !== "ready") &&
+    loadingStage !== "closer";
+  const [cardShown, setCardShown] = useState(cardWanted);
+  useEffect(() => {
+    if (cardWanted) {
+      setCardShown(true);
+      return;
+    }
+    const reduced = globalThis.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduced) {
+      setCardShown(false);
+      return;
+    }
+    const timer = setTimeout(() => setCardShown(false), 260);
+    return () => clearTimeout(timer);
+  }, [cardWanted]);
+  useEffect(() => {
+    if (loadingStage !== "closer") {
+      setNoteDismissed(false);
+    }
+  }, [loadingStage, sourceKey]);
+  // One plain sentence per stage change, and one when loading ends.
+  const [announcement, setAnnouncement] = useState("");
+  const wasLoading = useRef(false);
+  useEffect(() => {
+    if (state.phase === "failed") {
+      wasLoading.current = false;
+      setAnnouncement("");
+      return;
+    }
+    const loading =
+      state.phase === "starting" ||
+      (hostStage !== "ready" && hostStage !== "closer");
+    if (loading) {
+      wasLoading.current = true;
+      setAnnouncement(
+        stageAnnouncement(stepKind(source), loadingStage, sourceName(source)),
+      );
+    } else if (wasLoading.current) {
+      wasLoading.current = false;
+      setAnnouncement(
+        stageAnnouncement(
+          stepKind(source),
+          hostStage === "closer" ? "closer" : "ready",
+          sourceName(source),
+        ),
+      );
+    }
+    // The source's name follows `sourceKey`; stages drive the sentence.
+  }, [state.phase, hostStage, loadingStage, sourceKey]);
 
   // A warning after the load (the frames data's) counts too, as the host
   // counts it (each distinct warning once).
@@ -861,16 +983,31 @@ export function Viewer() {
         >
           {/* The engine's own DOM (canvas or 1.x widget), not React's. */}
           <div className="viewer-engine" key={engine} ref={stage} />
-          {(state.phase === "starting" || state.phase === "loading") && (
-            <LinearProgress
-              className="viewer-progress"
-              aria-label={
-                state.phase === "starting"
-                  ? `Starting ${engineName(engine, index.branch)}`
-                  : `Loading ${sourceName(source)}`
-              }
-            />
-          )}
+          <StageAnnouncer text={announcement} />
+          {state.phase !== "failed" &&
+            (cardShown ? (
+              <LoadingCard
+                stage={cardWanted ? loadingStage : "ready"}
+                kind={stepKind(source)}
+                name={sourceName(source)}
+                leaving={!cardWanted}
+              />
+            ) : loadingStage === "closer" && state.phase !== "starting" ? (
+              !noteDismissed && (
+                <CloserNote
+                  name={sourceName(source)}
+                  onDismiss={() => setNoteDismissed(true)}
+                />
+              )
+            ) : (
+              state.phase === "loading" &&
+              hostStage === "ready" && (
+                <LinearProgress
+                  className="viewer-progress"
+                  aria-label={`Loading ${sourceName(source)}`}
+                />
+              )
+            ))}
           {state.phase === "failed" && needsToken(state.error, tokenSource) && (
             <TokenPrompt className="viewer-alert">
               {tokenSource === "pasted"
@@ -981,6 +1118,44 @@ function engineName(engine: string, branch: string | undefined): string {
       ? `2.0 · ${branch}`
       : "2.0"
     : engineLabel(engine);
+}
+
+/**
+ * One status line, always mounted and hidden from the eye, that says each
+ * stage change once in a plain sentence and says when loading ends. A
+ * region that is already there announces its changes; one inserted filled
+ * can be missed.
+ */
+function StageAnnouncer({ text }: { text: string }) {
+  return (
+    <p className="viewer-sr" role="status" aria-live="polite">
+      {text}
+    </p>
+  );
+}
+
+/**
+ * The quiet note in the loading card's place when the content is loaded but
+ * the view, as framed, asks for none of it (a tileset seen from far, whose
+ * tiles are below the screen-space error). It doesn't take focus and the
+ * screen reader hears it from `StageAnnouncer`, once.
+ */
+function CloserNote({
+  name,
+  onDismiss,
+}: {
+  name: string;
+  onDismiss: () => void;
+}) {
+  return (
+    <div className="viewer-loading viewer-note">
+      <p className="viewer-loading-title">{stageTitle("closer", name)}</p>
+      <p className="viewer-loading-detail">{stageDetail("closer")}</p>
+      <Button size="small" variant="text" onClick={onDismiss}>
+        Dismiss
+      </Button>
+    </div>
+  );
 }
 
 /** What kind of content, and where it comes from. */

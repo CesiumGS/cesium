@@ -61,6 +61,139 @@
   inset: 0 0 auto;
   z-index: 3;
 }
+/* What the viewer waits for while content loads (CS-1702), over the sky and
+   the globe it already draws. Its surface stays dark in either theme, as the
+   engine's overlays do: the canvas under it is the night sky. Left, at
+   mid-height: the time controls are bottom center and the alerts top
+   center. */
+.viewer-loading {
+  position: absolute;
+  inset: 50% auto auto var(--stratakit-space-300);
+  transform: translateY(-50%);
+  z-index: 3;
+  inline-size: min(300px, calc(100% - 2 * var(--stratakit-space-300)));
+  padding: var(--stratakit-space-300) var(--stratakit-space-400);
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(11 14 20 / 0.82);
+  color: #e8ecf3;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(8px);
+  display: grid;
+  gap: var(--stratakit-space-150, 6px);
+  pointer-events: none;
+}
+.viewer-loading p {
+  margin: 0;
+}
+.viewer-loading-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+.viewer-loading-detail {
+  color: #aab3c3;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.viewer-loading-steps {
+  list-style: none;
+  margin: var(--stratakit-space-100, 4px) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+.viewer-loading-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--stratakit-space-150, 6px);
+  color: #7f8aa0;
+}
+.viewer-loading-steps li::before {
+  content: "";
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentcolor;
+}
+.viewer-loading-steps li[data-state="done"] {
+  color: #aab3c3;
+}
+.viewer-loading-steps li[data-state="done"]::before {
+  background: currentcolor;
+}
+.viewer-loading-steps li[data-state="current"] {
+  color: #e8ecf3;
+  font-weight: 600;
+}
+.viewer-loading-steps li[data-state="current"]::before {
+  border-color: var(--stratakit-color-bg-accent-base, #4da3ff);
+  background: var(--stratakit-color-bg-accent-base, #4da3ff);
+}
+/* The card goes with the veil: it fades while the veil clears. */
+.viewer-loading {
+  transition: opacity 240ms ease-out;
+}
+.viewer-loading[data-leaving] {
+  opacity: 0;
+}
+/* The note that stands in the card's place when nothing draws at the
+   framed distance: the same surface, but its button takes clicks. */
+.viewer-note {
+  pointer-events: auto;
+  justify-items: start;
+}
+/* The card is dark in either theme: its button is too, in the accent. */
+.viewer-note .MuiButton-root {
+  color: #8cc4ff;
+  margin-inline-start: calc(-1 * var(--stratakit-space-100, 4px));
+}
+/* The one status line a screen reader hears; nothing to see. */
+.viewer-sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Said to a screen reader after each step's name; nothing to see. */
+.viewer-loading-state {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.viewer-loading-bar {
+  margin-block-start: var(--stratakit-space-100, 4px);
+}
+@media (max-width: 560px) {
+  .viewer-loading {
+    inset: 56px var(--stratakit-space-200) auto var(--stratakit-space-200);
+    transform: none;
+    inline-size: auto;
+  }
+  /* The compact form: the stage and the bar. The globe stays in view, and
+     the status line says the same in words. */
+  .viewer-loading:not(.viewer-note) .viewer-loading-detail,
+  .viewer-loading-steps {
+    display: none;
+  }
+}
+/* A bar that moves is motion: with reduced motion the steps say where it is. */
+@media (prefers-reduced-motion: reduce) {
+  .viewer-loading {
+    transition: none;
+  }
+  .viewer-loading-bar {
+    display: none;
+  }
+}
 .viewer-alert {
   position: absolute;
   inset: var(--stratakit-space-200) 64px auto 50%;

@@ -96,3 +96,34 @@ export function cpuByCategory(
   startUs: number,
   endMs: number,
 ): Record<string, number>;
+
+/** Time to first pixel (coldStart.mjs, firstPixel.mjs, CS-1702). */
+export const FIRST_PIXEL_ROUTES: readonly string[];
+export const FIRST_PIXEL_METRICS: Array<[string, string, string]>;
+export function routeScene(route: string): string;
+export function firstPixelUrl(base: string, route: string): string;
+export function measureFirstPixel(
+  opts: Record<string, unknown>,
+  context: {
+    root: string;
+    log: (line: string) => void;
+    ion?: unknown;
+    allowRemote?: boolean;
+    deps?: {
+      chromium?: unknown;
+      coldLoad?: (...args: any[]) => Promise<any>;
+      open?: (kind: string) => Promise<{ base: string; close(): Promise<void> }>;
+      quiet?: (percent: number) => Promise<any>;
+    };
+  },
+): Promise<{
+  runs: any[];
+  problems: string[];
+  configs: Array<{ id: string; commit: string; subject: string; date: string }>;
+  browser: string;
+  headless: boolean;
+  cpuProfile: boolean;
+  routes: string[];
+  served: string[];
+  warm: boolean;
+}>;

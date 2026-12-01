@@ -48,6 +48,13 @@ import {
   type ZoomTarget,
 } from "../../../packages/cesium/src/ui.ts";
 import { legacyPick, legacySnapshot, type LegacyLoad } from "../suite.ts";
+import {
+  MARK,
+  endpointAnswered,
+  leaveMark,
+  type FirstContentDetail,
+  type LoadStage,
+} from "./loadStages.ts";
 
 /**
  * 1.x keeps the iTwin share key globally (ITwinPlatform.defaultShareKey):
@@ -217,7 +224,15 @@ export interface LoadResult {
 export interface ViewerHost {
   /** Settings this engine can't do, with why (for the page to say). */
   readonly unsupported: Partial<Record<Capability, string>>;
-  load(source: Source, settings: ViewSettings): Promise<LoadResult>;
+  /**
+   * Loads `source` and frames it, on the place `at` (lon, lat, range) when
+   * one is given, so the camera moves once.
+   */
+  load(
+    source: Source,
+    settings: ViewSettings,
+    at?: readonly number[],
+  ): Promise<LoadResult>;
   /** Frames the content (or the `at` location: lon, lat, range). */
   frame(at?: readonly number[]): void;
   setView(settings: ViewSettings): void;
@@ -236,6 +251,12 @@ export interface ViewerHost {
   onWarning?(listener: (count: number) => void): () => void;
   /** How many distinct warnings there are now (the load's and later ones). */
   warningCount?(): number;
+  /**
+   * Calls `listener` with the load's stage now and at each change (CS-1702):
+   * what the page names while content loads. Returns a remover. An engine
+   * that doesn't say leaves the page with its own "loading".
+   */
+  onStage?(listener: (stage: LoadStage) => void): () => void;
   destroy(): void;
 }
 
@@ -319,6 +340,15 @@ export class NextViewerHost implements ViewerHost {
   /** A missing evaluation token (CS-1701): `load` clears `warnings`, this stays. */
   private readonly startupWarnings: string[] = [];
   private readonly warningListeners = new Set<(count: number) => void>();
+  /** The load's stage (CS-1702), and who hears of it. */
+  private stage: LoadStage = "starting";
+  private readonly stageListeners = new Set<(stage: LoadStage) => void>();
+  /** Ends what a load watches while it waits (the endpoint, first content). */
+  private stopWatching?: () => void;
+  /** The first framing happens under the veil; later ones are in place. */
+  private framedOnce = false;
+  private veilTimer: ReturnType<typeof setTimeout> | undefined;
+  private veil?: HTMLElement;
 
   /**
    * `ion: false` (the Docs page's viewer, CS-1145): no ion content profile and
@@ -345,6 +375,7 @@ export class NextViewerHost implements ViewerHost {
             ],
           }
         : ion;
+    leaveMark(MARK.engineStart);
     const viewer = await Viewer.create(element, {
       content,
       engine: { limits: limitsTier(), ...personaOption() },
@@ -368,6 +399,7 @@ export class NextViewerHost implements ViewerHost {
           })
         : false,
     });
+    leaveMark(MARK.hostReady);
     const host = new NextViewerHost(viewer);
     host.settings = settings;
     // Listed with the other load warnings (Problems in the inspector): the
@@ -377,9 +409,10 @@ export class NextViewerHost implements ViewerHost {
       host.startupWarnings.push(EVALUATION_TOKEN_MISSING);
       host.warnings.add(EVALUATION_TOKEN_MISSING);
     }
-    // Content loads next: no frames of the whole Earth (the Viewer's start)
-    // before the camera jumps to it; the view shows once it's framed.
-    host.resume = viewer.suspendPresentation();
+    // Content loads next, and the view draws the sky and the globe while it
+    // does (CS-1702): the page names the stage instead of holding a black
+    // canvas. The camera's first move to the content happens under a veil
+    // (`frameUnderVeil`), so no frame of the whole Earth jumps to it.
     const notify = () => {
       for (const listener of host.warningListeners) {
         listener(host.warnings.size);
@@ -419,11 +452,18 @@ export class NextViewerHost implements ViewerHost {
     return host;
   }
 
-  async load(source: Source, settings: ViewSettings): Promise<LoadResult> {
+  async load(
+    source: Source,
+    settings: ViewSettings,
+    at?: readonly number[],
+  ): Promise<LoadResult> {
     const token = ++this.loadToken;
     this.settings = settings;
     const { viewer } = this;
     const { engine, world } = viewer;
+    // What the last load still watched for (its endpoint, its first tiles).
+    this.stopWatching?.();
+    this.stopWatching = undefined;
     const warnings = this.warnings;
     warnings.clear();
     for (const warning of [
@@ -442,6 +482,24 @@ export class NextViewerHost implements ViewerHost {
     let focus: ZoomTarget;
     let photorealistic = false;
     const superseded = () => token !== this.loadToken;
+    // The stage the page names while this loads (CS-1702), and what ends it.
+    leaveMark(MARK.loadStart);
+    this.setStage(
+      source.kind === "ion"
+        ? "ion"
+        : source.kind === "model" || source.kind === "city"
+          ? "model"
+          : "tileset",
+    );
+    if (source.kind === "ion") {
+      // Ion's endpoint answered: both round trips are behind us when the
+      // account's token was turned away and the evaluation token retried.
+      this.stopWatching = watchEndpoint(info.startedAt, source.asset, () => {
+        if (!superseded() && this.stage === "ion") {
+          this.setStage("tileset");
+        }
+      });
+    }
     try {
       if (source.kind === "city") {
         const city = addCity(engine, world);
@@ -534,40 +592,205 @@ export class NextViewerHost implements ViewerHost {
                 ).href;
           tileset = await viewer.addTileset(url, options);
         }
+        // Hidden beside the old content, which stays until this replaces it.
         tileset.show = false;
         next = { tileset, remove: () => viewer.remove(tileset) };
         focus = tileset;
+        // The root is in: ion's endpoint and the root file are behind us.
+        this.stopWatching?.();
+        this.stopWatching = undefined;
+        leaveMark(MARK.tilesetRoot, { at: tileset.createdAt });
       }
       if (superseded()) {
         throw new Error("superseded");
       }
-      // Swap: the old content leaves as the new one shows, in one frame.
-      this.content?.remove();
-      this.content = next;
+      const content = next;
+      const target = focus;
+      const apply = () => {
+        // Swap: the old content leaves as the new one shows, in one frame.
+        this.content?.remove();
+        this.content = content;
+        if (content.tileset) {
+          content.tileset.show = true;
+        }
+        viewer.showGlobe = settings.globe && !photorealistic;
+        this.focus = target;
+        this.load_ = info;
+        this.frame(at);
+        leaveMark(MARK.framed);
+      };
+      // The view has drawn the sky and the globe while this loaded: the
+      // first move to the content is made under a veil, so no frame of the
+      // whole Earth jumps to it.
+      await this.frameUnderVeil(apply, superseded);
       next = undefined;
-      if (this.content.tileset) {
-        this.content.tileset.show = true;
-      }
-      viewer.showGlobe = settings.globe && !photorealistic;
-      this.focus = focus;
-      this.load_ = info;
-      this.frame();
-      this.show();
+      this.firstContent(content, superseded);
       return { warnings: [...warnings] };
     } catch (error) {
-      this.show();
       next?.remove();
+      if (!superseded()) {
+        this.stopWatching?.();
+        this.stopWatching = undefined;
+        this.setStage("ready");
+      }
       throw error;
     }
   }
 
-  /** Shows the view (held from the start until content is framed). */
-  private show(): void {
-    this.resume?.();
-    this.resume = undefined;
+  /** What the page names while content loads (`onStage`). */
+  private setStage(stage: LoadStage): void {
+    if (stage === this.stage) {
+      return;
+    }
+    this.stage = stage;
+    leaveMark(MARK.stage(stage));
+    for (const listener of this.stageListeners) {
+      listener(stage);
+    }
   }
-  /** Resumes the start's suspended presentation, once content is framed. */
-  private resume?: () => void;
+
+  onStage(listener: (stage: LoadStage) => void): () => void {
+    this.stageListeners.add(listener);
+    listener(this.stage);
+    return () => this.stageListeners.delete(listener);
+  }
+
+  /**
+   * Ends the load's stages when content is in the world: a model or the
+   * city at once, a tileset when its first tile has uploaded (or it settles
+   * with none). Reads two fields of the tileset in the engine's after-tick
+   * until then, and nothing after.
+   */
+  private firstContent(
+    content: { tileset?: Tileset3D },
+    superseded: () => boolean,
+  ): void {
+    const { tileset } = content;
+    if (!tileset) {
+      leaveMark(MARK.firstContent);
+      this.setStage("ready");
+      return;
+    }
+    this.setStage("tiles");
+    // Quiet ticks since the view was framed with nothing asked for: a
+    // tileset framed from where its tiles are below the screen-space error
+    // (a root with no content of its own, seen from far) wants none, and
+    // the page shows it as it is.
+    let quiet = 0;
+    let done = false;
+    const stop = () => {
+      done = true;
+      off();
+      clearTimeout(timer);
+    };
+    // Called after each tick, and once more after QUIET_MS: a sleeping
+    // engine ticks too few times to count.
+    const check = (final: boolean): void => {
+      if (done) {
+        return;
+      }
+      if (superseded()) {
+        stop();
+        return;
+      }
+      const at = tileset.firstContentAt;
+      const wantsNothing =
+        at === undefined &&
+        tileset.idle &&
+        tileset.stats.requestsTotal === 0 &&
+        (final || ++quiet >= QUIET_TICKS);
+      if (
+        at === undefined &&
+        tileset.settledAt === undefined &&
+        !wantsNothing
+      ) {
+        return;
+      }
+      stop();
+      this.stopWatching = undefined;
+      leaveMark(MARK.firstContent, {
+        at: at ?? tileset.settledAt ?? performance.now(),
+        ...(at !== undefined
+          ? { detail: firstTiles(tileset) }
+          : wantsNothing
+            ? { detail: { asked: 0 } }
+            : {}),
+      });
+      // Nothing asked for: the content is loaded and draws closer in, and
+      // the page says so instead of leaving the view with no word.
+      this.setStage(at === undefined && wantsNothing ? "closer" : "ready");
+    };
+    const off = this.viewer.engine.onAfterTick(() => check(false));
+    const timer = setTimeout(() => check(true), QUIET_MS);
+    this.stopWatching = stop;
+  }
+
+  /**
+   * Runs `apply` (the swap and the framing). The first framing, from the
+   * whole-Earth view the viewer starts with, is made under a veil of the
+   * stage's color that comes up quickly and clears once the new view has
+   * drawn; later ones, and a reader who asked for reduced motion, are made
+   * in place.
+   */
+  private async frameUnderVeil(
+    apply: () => void,
+    superseded: () => boolean,
+  ): Promise<void> {
+    const first = !this.framedOnce;
+    const reduced = globalThis.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (!first || reduced || typeof Element.prototype.animate !== "function") {
+      apply();
+      this.framedOnce = true;
+      return;
+    }
+    const veil = this.veil ?? (this.veil = makeVeil(this.viewer.container));
+    try {
+      await veil.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: VEIL_IN_MS,
+        easing: "ease-in",
+        fill: "forwards",
+      }).finished;
+    } catch {
+      // Canceled (the host was destroyed): nothing to cover.
+    }
+    if (superseded() || !veil.isConnected) {
+      veil.getAnimations().forEach((a) => a.cancel());
+      throw new Error("superseded");
+    }
+    apply();
+    // Only now: a first load that was superseded or failed before this point
+    // leaves the next one to frame under the veil again.
+    this.framedOnce = true;
+    // Clear once the engine has drawn the new view (or after a moment).
+    let cleared = false;
+    const clear = () => {
+      if (cleared) {
+        return;
+      }
+      cleared = true;
+      off();
+      clearTimeout(this.veilTimer);
+      this.veilTimer = undefined;
+      requestAnimationFrame(() => {
+        void veil
+          .animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: VEIL_OUT_MS,
+            easing: "ease-out",
+            fill: "forwards",
+          })
+          .finished.then(
+            () => veil.remove(),
+            () => {},
+          );
+        this.veil = undefined;
+      });
+    };
+    const off = this.viewer.engine.onAfterTick(clear);
+    this.veilTimer = setTimeout(clear, VEIL_LIMIT_MS);
+    this.viewer.engine.requestRender();
+  }
 
   frame(at?: readonly number[]): void {
     if (at && at.length >= 2) {
@@ -708,8 +931,88 @@ export class NextViewerHost implements ViewerHost {
 
   destroy(): void {
     this.warningListeners.clear();
+    this.stageListeners.clear();
+    this.stopWatching?.();
+    this.stopWatching = undefined;
+    clearTimeout(this.veilTimer);
+    this.veilTimer = undefined;
+    this.veil?.remove();
+    this.veil = undefined;
     this.viewer.destroy();
   }
+}
+
+/** Ticks with nothing asked for before a framed tileset counts as shown. */
+const QUIET_TICKS = 3;
+/** How long after framing a tileset that has asked for nothing counts as shown, ms. */
+const QUIET_MS = 1500;
+
+/** How long the veil takes to come up, to clear, and the longest it stays, ms. */
+const VEIL_IN_MS = 120;
+const VEIL_OUT_MS = 380;
+const VEIL_LIMIT_MS = 800;
+
+/** The veil over the canvas: the stage's own color, never in the way. */
+function makeVeil(container: HTMLElement): HTMLElement {
+  const veil = document.createElement("div");
+  veil.setAttribute("aria-hidden", "true");
+  veil.style.cssText =
+    "position:absolute;inset:0;background:#0b0e14;opacity:0;pointer-events:none;z-index:1";
+  container.append(veil);
+  return veil;
+}
+
+/**
+ * Calls `answered` when ion answers `asset`'s endpoint request with
+ * success, as the browser's resource timing sees it (a request the page
+ * itself makes; one made in a worker isn't seen, and the stage then waits
+ * for the tileset's root instead). Entries from before `since` are earlier
+ * loads'. Returns what stops watching.
+ */
+function watchEndpoint(
+  since: number,
+  asset: number,
+  answered: () => void,
+): () => void {
+  if (typeof PerformanceObserver === "undefined") {
+    return () => {};
+  }
+  let observer: PerformanceObserver | undefined;
+  try {
+    observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (
+          entry.startTime >= since &&
+          endpointAnswered(
+            entry as PerformanceEntry & { responseStatus?: number },
+            asset,
+          )
+        ) {
+          observer?.disconnect();
+          answered();
+          return;
+        }
+      }
+    });
+    observer.observe({ type: "resource", buffered: true });
+  } catch {
+    return () => {};
+  }
+  return () => observer?.disconnect();
+}
+
+/** The first tiles' pipeline, p50 per stage, ms (`Tileset3D.pipeline`). */
+function firstTiles(tileset: Tileset3D): FirstContentDetail {
+  const { samples, stages } = tileset.pipeline();
+  return {
+    samples,
+    queued: stages.queued.p50,
+    network: stages.network.p50,
+    worker: stages.worker.p50,
+    decode: stages.decode.p50,
+    uploadWait: stages.uploadWait.p50,
+    upload: stages.upload.p50,
+  };
 }
 
 /**
