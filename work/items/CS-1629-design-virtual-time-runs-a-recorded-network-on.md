@@ -2,10 +2,11 @@
 id: CS-1629
 title: "Design: virtual-time runs, a recorded network on the request path and a stepped engine clock, for every test and Lab check that doesn't need real wall time"
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-195
 needs: [CS-1626]
+claimed_by: orch-11-CS-1629
 ---
 
 > **Planned** by the owner on 2026-11-29: "yes, file it. for tests that don't need real wall time i want this", after asking "what would we need to do to run these tests faster than real-time and still produce usable results? a network simulator that could run faster than real time?".

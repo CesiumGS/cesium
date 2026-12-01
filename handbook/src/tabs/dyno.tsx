@@ -597,11 +597,11 @@ const NETWORK = [
       "Profiles from field data, when there is some. Until then they're synthetic: fast, and 20 Mbit/s with 80 ms.",
   },
   {
-    what: "Recorded tiles, replayed",
-    state: "An idea",
+    what: "Recorded tiles, replayed in virtual time",
+    state: "Designed",
     badge: "goal-open",
     means:
-      "A recording could bring stream-only content into the simulated network too. The plan doesn't describe it, and those licenses don't allow mirroring as they stand, so this would need clearing first.",
+      "A recording on this machine holds each response a scene needs, with no token in it. The engine replays it through a modeled link on a stepped clock, so correctness checks run faster than real time and give the same images on every run on one machine; performance measurements stay in real time. docs/design/virtual-time-runs.md has the design. Which streamed content a recording may hold waits on clearing, since those licenses don't allow mirroring as they stand.",
   },
 ];
 
