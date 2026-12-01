@@ -3,6 +3,7 @@ id: CS-544
 title: The handbook's reel runs in the served handbook as well as the static file
 kind: work
 state: dropped
+reason: "The owner ditched the reel concept (2026-11-30): Dyno shows a live viewer, and the export shows a screenshot and how to run Dyno; CS-1145 removes the reel."
 created: 2026-11-15
 project: CS-199
 needs: [CS-1145]
