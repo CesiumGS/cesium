@@ -2,10 +2,11 @@
 id: CS-1435
 title: The workspace has the private tree's crate (cesium-style-tree), each front end its own crate over it, the shader module's crate, and a layering check
 kind: work
-state: planned
+state: done
 created: 2026-11-25
 project: CS-10
 needs: [CS-1434, CS-1324, CS-1208, CS-1459]
+claimed_by: orch-11-CS-1435
 ---
 
 > **Committed by the owner (2026-11-25), through CS-1434: "Yes, that layout".**

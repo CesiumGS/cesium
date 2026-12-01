@@ -7,8 +7,8 @@
 //! end to end (CS-1324). Shaping, candidates and collision come next
 //! (CS-1326, CS-1327).
 
-/// The IR format the runtime reads.
-pub use cesium_ir::FORMAT as IR_FORMAT;
+// The runtime reads the private style tree; its types come with the first front end.
+use cesium_style_tree as _;
 
 /// Multiplies every value of a column by `factor`, in place.
 ///

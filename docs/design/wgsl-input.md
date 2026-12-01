@@ -297,7 +297,7 @@ The route compiler stays in TypeScript, inside `@cesium/core`, as the engine's p
 | `shaders/link/loopGuard.ts`                                                                                                              | small          | **Kept** until the shader module's checks ship, then retired, so two checks don't drift. CS-1029 uses it meanwhile.                                  |
 | `spikes/core-ir/` and `test/irSpike.test.ts`                                                                                             | 4,615          | **Retired** (CS-1236).                                                                                                                               |
 
-The Rust crate `cesium-ir` keeps its place and loses its role: it becomes the private tree, with no `FORMAT` constant and no promise to move to a repository of its own. The name "Cesium IR" is retired (CS-1539 A), so the crate is renamed `cesium-style-tree` in CS-1435.
+The Rust crate `cesium-ir` keeps its place and loses its role: it becomes the private tree, with no `FORMAT` constant and no promise to move to a repository of its own. The name "Cesium IR" is retired (CS-1539 A), so the crate is renamed `cesium-style-tree` in CS-1435 (done: the front ends, the shader module and the layering check landed with it).
 
 ## 9. The path tracer and native targets
 

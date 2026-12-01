@@ -1,0 +1,11 @@
+[package]
+name = "cesium-front-maplibre"
+description = "The language front end for MapLibre expressions: lowers them to the private style tree. Empty for now."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cesium-style-tree = { path = "../style-tree" }

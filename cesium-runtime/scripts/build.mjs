@@ -8,8 +8,9 @@
 // The module is committed, as the engine's generated shaders are, so Cesium
 // 2.0's tests and builds need no Rust; CI runs `--check` with the pinned
 // toolchain, so the committed bytes are what the sources build to. The build
-// is offline (`--offline --locked`: the workspace has no third-party crates)
-// and leaves no machine's paths in the module (`--remap-path-prefix`).
+// is offline (`--offline --locked`) and leaves no machine's paths in the module
+// (`--remap-path-prefix`). It builds only the runtime's own crates: the shader
+// module's naga is no part of it.
 //
 // It also checks that wasm/package.json's version is the workspace's
 // (Cargo.toml), and that the module exports what the job types call.

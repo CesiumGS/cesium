@@ -807,9 +807,11 @@ export function Architecture() {
           on its own job system and GPU (the design note{" "}
           docs/design/styling-runtime.md). Its workspace exists, at{" "}
           <C>cesium-runtime/</C> in this repository for now, with crates for the
-          styling runtime&apos;s private expression tree, the styling runtime
-          and a new 3D Tiles decoder, and moves to a repository of its own
-          later.
+          runtime&apos;s private style tree, a front end over it for each
+          styling language (empty so far), the shader module for trusted engine
+          and host shaders, the styling runtime and a new 3D Tiles decoder, and
+          moves to a repository of its own later. A test fails when a crate
+          depends upward or a front end depends on the runtime.
         </p>
         <ul>
           <li>

@@ -1,6 +1,6 @@
 [package]
-name = "cesium-ir"
-description = "The runtime's private expression tree."
+name = "cesium-style-tree"
+description = "The runtime's private style tree. No serialized form, no version."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

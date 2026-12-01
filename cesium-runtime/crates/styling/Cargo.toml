@@ -1,6 +1,6 @@
 [package]
 name = "cesium-styling"
-description = "The shared styling runtime: plans Cesium IR into CPU jobs and GPU kernels (docs/design/styling-runtime.md)."
+description = "The shared styling runtime: plans styles into CPU jobs and GPU kernels (docs/design/styling-runtime.md)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,4 +8,4 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-cesium-ir = { path = "../ir" }
+cesium-style-tree = { path = "../style-tree" }
