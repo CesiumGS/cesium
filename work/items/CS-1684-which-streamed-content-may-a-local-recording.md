@@ -2,10 +2,14 @@
 id: CS-1684
 title: Which streamed content may a local recording hold? (virtual-time runs, CS-1629)
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-195
 decider: owner
+answer: "A. A. Licensed copies only: Record only content whose catalog license allows a copy, plus generated and fixture content, until clearing."
+answered_at: 2026-12-01T01:08:14Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
