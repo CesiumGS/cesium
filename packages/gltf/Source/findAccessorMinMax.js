@@ -3,12 +3,15 @@ import getAccessorByteStride from "./getAccessorByteStride.js";
 import getComponentReader from "./getComponentReader.js";
 import numberOfComponentsForType from "./numberOfComponentsForType.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { PipelineBuffer } from "./PipelineBuffer.js"; */
+
 /**
  * Finds the min and max values of the accessor.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
- * @param {object} accessor The accessor object from the glTF asset to read.
- * @returns {{min: Array, max: Array}} min holding the array of minimum values and max holding the array of maximum values.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2.Accessor} accessor The accessor object from the glTF asset to read.
+ * @returns {{min: number[], max: number[]}} min holding the array of minimum values and max holding the array of maximum values.
  *
  * @private
  */
@@ -31,7 +34,7 @@ function findAccessorMinMax(gltf, accessor) {
 
   const bufferView = bufferViews[bufferViewId];
   const bufferId = bufferView.buffer;
-  const buffer = buffers[bufferId];
+  const buffer = /** @type {PipelineBuffer} */ (buffers[bufferId]);
   const source = buffer.extras._pipeline.source;
 
   const count = accessor.count;

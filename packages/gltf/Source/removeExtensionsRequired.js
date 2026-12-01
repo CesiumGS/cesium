@@ -1,9 +1,11 @@
 import { defined } from "@cesium/core";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+
 /**
  * Removes an extension from gltf.extensionsRequired if it is present.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {string} extension The extension to remove.
  *
  * @private

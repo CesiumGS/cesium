@@ -1,9 +1,11 @@
 import addToArray from "./addToArray.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+
 /**
  * Adds buffer to gltf.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {Uint8Array} buffer A typed array which will be added to gltf.buffers.
  * @returns {number} The bufferView id of the newly added bufferView.
  *
