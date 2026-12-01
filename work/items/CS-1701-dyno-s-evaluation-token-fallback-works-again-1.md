@@ -2,9 +2,10 @@
 id: CS-1701
 title: "Dyno's evaluation-token fallback works again: 1.x's public token is read so Vite can't pre-bundle it, and a missing token fails loudly"
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-199
+claimed_by: orch-11-CS-1701
 ---
 
 ## Done when

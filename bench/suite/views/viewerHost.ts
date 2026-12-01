@@ -30,7 +30,7 @@ import {
   ionProfile,
   ionResolver,
 } from "../../../packages/ion/src/index.ts";
-import { DEFAULT_ION_TOKEN } from "../ionToken.ts";
+import { DEFAULT_ION_TOKEN, EVALUATION_TOKEN_MISSING } from "../ionToken.ts";
 
 /** The ion resolver whose token is CesiumJS's evaluation token, for public assets. */
 const EVALUATION = "ion-evaluation";
@@ -316,6 +316,8 @@ export class NextViewerHost implements ViewerHost {
    * `/data-status.json`): `load` clears `warnings`, these stay.
    */
   private readonly outOfDateWarnings: string[] = [];
+  /** A missing evaluation token (CS-1701): `load` clears `warnings`, this stays. */
+  private readonly startupWarnings: string[] = [];
   private readonly warningListeners = new Set<(count: number) => void>();
 
   /**
@@ -356,13 +358,25 @@ export class NextViewerHost implements ViewerHost {
       // A public asset: with CesiumJS's evaluation token where the
       // account's doesn't reach it, as other public assets load here.
       cityLights: useIon
-        ? IonTmsImagery.fromIon(3812).catch(() =>
-            IonTmsImagery.fromIon(3812, { accessToken: DEFAULT_ION_TOKEN }),
-          )
+        ? IonTmsImagery.fromIon(3812).catch((error) => {
+            if (EVALUATION_TOKEN_MISSING) {
+              throw new Error(`${message(error)}; ${EVALUATION_TOKEN_MISSING}`);
+            }
+            return IonTmsImagery.fromIon(3812, {
+              accessToken: DEFAULT_ION_TOKEN,
+            });
+          })
         : false,
     });
     const host = new NextViewerHost(viewer);
     host.settings = settings;
+    // Listed with the other load warnings (Problems in the inspector): the
+    // public assets outside the account won't load, and ion's own error
+    // wouldn't say why no fallback ran.
+    if (useIon && EVALUATION_TOKEN_MISSING) {
+      host.startupWarnings.push(EVALUATION_TOKEN_MISSING);
+      host.warnings.add(EVALUATION_TOKEN_MISSING);
+    }
     // Content loads next: no frames of the whole Earth (the Viewer's start)
     // before the camera jumps to it; the view shows once it's framed.
     host.resume = viewer.suspendPresentation();
@@ -415,6 +429,7 @@ export class NextViewerHost implements ViewerHost {
     for (const warning of [
       ...this.frameDataWarnings,
       ...this.outOfDateWarnings,
+      ...this.startupWarnings,
     ]) {
       warnings.add(warning);
     }
@@ -488,6 +503,13 @@ export class NextViewerHost implements ViewerHost {
               // with CesiumJS's evaluation token, as Sandcastle would.
               if (!deniedRetry(error)) {
                 throw error;
+              }
+              // Never silent: without the evaluation token the retry can't
+              // run, and the error says so.
+              if (EVALUATION_TOKEN_MISSING) {
+                throw new Error(
+                  `${message(error)}; ${EVALUATION_TOKEN_MISSING}`,
+                );
               }
               return viewer.addTileset(
                 { resolver: EVALUATION, id: String(source.asset) },
@@ -690,11 +712,15 @@ export class NextViewerHost implements ViewerHost {
   }
 }
 
+/**
+ * Whether `error` is ion turning the account's token away from a public
+ * asset, which CesiumJS's evaluation token may reach. True without that
+ * token too: the caller says it's missing (`EVALUATION_TOKEN_MISSING`).
+ */
 function deniedRetry(error: unknown): boolean {
   return (
     error instanceof Error &&
     /\((401|404)\)/.test(error.message) &&
-    !!DEFAULT_ION_TOKEN &&
     ionDefaults.accessToken !== DEFAULT_ION_TOKEN
   );
 }

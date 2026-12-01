@@ -50,7 +50,12 @@ import type {
 import { limitsTier } from "./limitsTier.ts";
 import { personaOption } from "./persona.ts";
 import { applyViewSettings, readViewSettings } from "./settings.mjs";
-import { DEFAULT_ION_TOKEN, NEEDS_TOKEN, userToken } from "./ionToken.ts";
+import {
+  DEFAULT_ION_TOKEN,
+  EVALUATION_TOKEN_MISSING,
+  NEEDS_TOKEN,
+  userToken,
+} from "./ionToken.ts";
 
 // CesiumJS 1.x, a global on 1.x runs' pages only (see suite.html).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped global
@@ -181,7 +186,12 @@ function tokenFor(dataset: Dataset): string {
       ? userToken()
       : DEFAULT_ION_TOKEN;
   if (!token) {
-    throw new Error(`${dataset.title} ${NEEDS_TOKEN}`);
+    // Never silent: the evaluation token's own absence says so.
+    throw new Error(
+      source.kind === "ion" && source.token === "env"
+        ? `${dataset.title} ${NEEDS_TOKEN}`
+        : `${dataset.title}: ${EVALUATION_TOKEN_MISSING ?? NEEDS_TOKEN}`,
+    );
   }
   return token;
 }

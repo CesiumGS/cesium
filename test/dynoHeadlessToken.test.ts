@@ -64,6 +64,7 @@ import {
   tokenStoreFile,
   writeSavedToken,
 } from "../bench/suite/ionTokenStore.mjs";
+import { evaluationToken } from "../bench/suite/evaluationToken.mjs";
 import { pinned1x } from "../bench/suite/pinned1x.mjs";
 import { buildBench, checkBuildForTokens } from "../bench/suite/frozen.mjs";
 import { imagesIon } from "../bench/suite/images.mjs";
@@ -1109,7 +1110,6 @@ describe("a token pasted in Dyno, saved by its server, then read by a headless r
         hasErrorLogged: () => false,
         hasWarned: false,
       },
-      resolve: { alias: { "cesium-engine-oracle": pinned1x().engine.dir } },
       optimizeDeps: { noDiscovery: true, include: [] },
       server: {
         host: "127.0.0.1",
@@ -1129,6 +1129,8 @@ describe("a token pasted in Dyno, saved by its server, then read by a headless r
             });
           },
         },
+        // ionToken.ts reads the evaluation token from this virtual module.
+        evaluationToken(pinned1x().engine.dir),
         ionTokenStore({ env: storeEnv }),
         {
           name: "pages",

@@ -10,7 +10,11 @@ import {
 import { resolveIonAsset } from "../packages/ion/src/index.ts";
 import type { Harness } from "../lab/harness.ts";
 import { createGpuFlip, type GpuFlip } from "./flipGpu.ts";
-import { DEFAULT_ION_TOKEN, requireToken } from "../bench/suite/ionToken.ts";
+import {
+  DEFAULT_ION_TOKEN,
+  EVALUATION_TOKEN_MISSING,
+  requireToken,
+} from "../bench/suite/ionToken.ts";
 import { itwinShareKey } from "../bench/suite/shareKeys.ts";
 
 /**
@@ -200,11 +204,14 @@ function source(): Promise<Source> {
     let label = "TilesetUniform";
     if (asset) {
       // ?token=default: 1.x's public token, for Cesium's sample assets.
+      const evaluation = params.get("token") === "default";
+      if (evaluation && EVALUATION_TOKEN_MISSING) {
+        throw new Error(`This LOD check: ${EVALUATION_TOKEN_MISSING}`);
+      }
       const resolved = await resolveIonAsset(Number(asset), {
-        accessToken:
-          params.get("token") === "default" && DEFAULT_ION_TOKEN
-            ? DEFAULT_ION_TOKEN
-            : requireToken("This LOD check"),
+        accessToken: evaluation
+          ? DEFAULT_ION_TOKEN
+          : requireToken("This LOD check"),
       });
       url = resolved.url;
       headers = resolved.headers;

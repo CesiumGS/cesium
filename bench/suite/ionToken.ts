@@ -1,4 +1,7 @@
-import ionSource from "cesium-engine-oracle/Core/Ion.js?raw";
+import {
+  EVALUATION_TOKEN,
+  EVALUATION_TOKEN_ERROR,
+} from "virtual:dyno-evaluation-token";
 
 /**
  * The Cesium ion token every Dyno view, example, Lab page and benchmark
@@ -19,12 +22,25 @@ import ionSource from "cesium-engine-oracle/Core/Ion.js?raw";
  */
 
 /**
- * CesiumJS's public evaluation token, read from the 1.x source (kept current
- * by the repo's token workflow) rather than copied here.
+ * CesiumJS's public evaluation token, read from the pinned 1.x's source
+ * (kept current by the repo's token workflow) rather than copied here, by
+ * a virtual module the dev server, a build and Vitest all serve
+ * (evaluationToken.mjs). `undefined` when it can't be read: see
+ * `EVALUATION_TOKEN_MISSING`.
  */
-export const DEFAULT_ION_TOKEN = /defaultAccessToken =\s*"([^"]+)"/.exec(
-  ionSource,
-)?.[1];
+export const DEFAULT_ION_TOKEN: string | undefined = EVALUATION_TOKEN;
+
+/**
+ * Why there is no evaluation token, in words for the person, or `undefined`
+ * when there is one. Never silent: where the fallback would have run, the
+ * error or the warning says this.
+ */
+export const EVALUATION_TOKEN_MISSING: string | undefined =
+  EVALUATION_TOKEN === undefined
+    ? `CesiumJS's evaluation token isn't available (${
+        EVALUATION_TOKEN_ERROR ?? "not found"
+      }), so public ion assets outside this account can't load; reinstall the pinned 1.x (pnpm install)`
+    : undefined;
 
 /**
  * Where a pasted token is kept (the name predates the Dyno-wide setting).

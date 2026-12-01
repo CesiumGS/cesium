@@ -46,6 +46,7 @@ import {
 } from "./bench/suite/storage/serve.mjs";
 import { storeExclusion } from "./bench/suite/storage/paths.mjs";
 import { pinned1x } from "./bench/suite/pinned1x.mjs";
+import { evaluationToken } from "./bench/suite/evaluationToken.mjs";
 import { studiesEndpoint } from "./bench/suite/studiesEndpoint.mjs";
 import { ionTokenStore } from "./bench/suite/ionTokenStore.mjs";
 import { framesDataDirectory } from "./scripts/frameData.mjs";
@@ -539,6 +540,9 @@ export default defineConfig(({ mode }) => {
       slangShaders(),
       // The ion token in .env.local is the dev server's only (ionToken.ts).
       keepEnvSecretsOut(),
+      // CesiumJS's public evaluation token, read from the pinned 1.x as a
+      // virtual module the dependency optimizer can't pre-bundle (CS-1701).
+      evaluationToken(pinned.engine.dir),
       // Sky data never ships uncleared (docs/decisions/2026-11-08-owners-calls-for-later-plans.md); the dev server offers the store's pack.
       skyPackGuard(),
       occtGuard(),
