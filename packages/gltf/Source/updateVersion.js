@@ -19,6 +19,7 @@ import removeExtension from "./removeExtension.js";
 
 /** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
 /** @import { Rgba } from "./Rgba.js"; */
+/** @import { IdMaps, IdMapKey } from "./IdMaps.js"; */
 
 /**
  * Update a glTF 0.8 or 1.x asset to version 2.0, and convert `KHR_techniques_webgl` and
@@ -280,13 +281,35 @@ function objectToArray(object, mapping) {
 }
 
 /**
+ * @type {IdMapKey[]}
+ *
+ * @private
+ */
+const arrayTypes = [
+  "accessors",
+  "animations",
+  "buffers",
+  "bufferViews",
+  "cameras",
+  "images",
+  "materials",
+  "meshes",
+  "nodes",
+  "samplers",
+  "scenes",
+  "skins",
+  "techniques",
+  "textures",
+];
+
+/**
  * @param {any} gltf
  *
  * @private
  */
 function objectsToArrays(gltf) {
-  /** @type {Object<string, Object<string, number>>} */
-  const globalMapping = {
+  /** @type {IdMaps} */
+  const idMaps = {
     accessors: {},
     animations: {},
     buffers: {},
@@ -314,60 +337,51 @@ function objectsToArrays(gltf) {
   });
 
   // Convert top level objects to arrays
-  for (const topLevelId in gltf) {
-    if (
-      !Object.prototype.hasOwnProperty.call(gltf, topLevelId) ||
-      !defined(globalMapping[topLevelId])
-    ) {
-      continue;
+  for (const type of arrayTypes) {
+    if (defined(gltf[type])) {
+      gltf[type] = objectToArray(gltf[type], idMaps[type]);
     }
-
-    /** @type {Object<string, number>} */
-    const objectMapping = {};
-    const object = gltf[topLevelId];
-    gltf[topLevelId] = objectToArray(object, objectMapping);
-    globalMapping[topLevelId] = objectMapping;
   }
 
   // Remap joint names to array indexes
   ForEach.objectLegacy(jointNameToId, function (nodeId, jointName) {
-    jointNameToId[jointName] = globalMapping.nodes[nodeId];
+    jointNameToId[jointName] = idMaps.nodes[nodeId];
   });
 
   // Fix references
   if (defined(gltf.scene)) {
-    gltf.scene = globalMapping.scenes[gltf.scene];
+    gltf.scene = idMaps.scenes[gltf.scene];
   }
   ForEach.bufferView(gltf, function (bufferView) {
     if (defined(bufferView.buffer)) {
-      bufferView.buffer = globalMapping.buffers[bufferView.buffer];
+      bufferView.buffer = idMaps.buffers[bufferView.buffer];
     }
   });
   ForEach.accessor(gltf, function (accessor) {
     if (defined(accessor.bufferView)) {
-      accessor.bufferView = globalMapping.bufferViews[accessor.bufferView];
+      accessor.bufferView = idMaps.bufferViews[accessor.bufferView];
     }
   });
   ForEach.mesh(gltf, function (mesh) {
     ForEach.meshPrimitive(mesh, function (primitive) {
       if (defined(primitive.indices)) {
-        primitive.indices = globalMapping.accessors[primitive.indices];
+        primitive.indices = idMaps.accessors[primitive.indices];
       }
       ForEach.meshPrimitiveAttribute(
         primitive,
         function (accessorId, semantic) {
-          primitive.attributes[semantic] = globalMapping.accessors[accessorId];
+          primitive.attributes[semantic] = idMaps.accessors[accessorId];
         },
       );
       if (defined(primitive.material)) {
-        primitive.material = globalMapping.materials[primitive.material];
+        primitive.material = idMaps.materials[primitive.material];
       }
     });
   });
   ForEach.node(gltf, function (node) {
     let children = node.children;
     if (defined(children)) {
-      children = convertNodeIds(children, globalMapping.nodes);
+      children = convertNodeIds(children, idMaps.nodes);
       node.children = children;
     }
     if (defined(node.meshes)) {
@@ -375,10 +389,10 @@ function objectsToArrays(gltf) {
       const meshes = node.meshes;
       const meshesLength = meshes.length;
       if (meshesLength > 0) {
-        node.mesh = globalMapping.meshes[meshes[0]];
+        node.mesh = idMaps.meshes[meshes[0]];
         for (let i = 1; i < meshesLength; ++i) {
           const meshNode = {
-            mesh: globalMapping.meshes[meshes[i]],
+            mesh: idMaps.meshes[meshes[i]],
           };
           const meshNodeId = addToArray(gltf.nodes, meshNode);
           if (!defined(children)) {
@@ -391,10 +405,10 @@ function objectsToArrays(gltf) {
       delete node.meshes;
     }
     if (defined(node.camera)) {
-      node.camera = globalMapping.cameras[node.camera];
+      node.camera = idMaps.cameras[node.camera];
     }
     if (defined(node.skin)) {
-      node.skin = globalMapping.skins[node.skin];
+      node.skin = idMaps.skins[node.skin];
     }
     if (defined(node.skeletons)) {
       // Assign skeletons to skins
@@ -402,7 +416,7 @@ function objectsToArrays(gltf) {
       const skeletonsLength = skeletons.length;
       if (skeletonsLength > 0 && defined(node.skin)) {
         const skin = gltf.skins[node.skin];
-        skin.skeleton = globalMapping.nodes[skeletons[0]];
+        skin.skeleton = idMaps.nodes[skeletons[0]];
       }
       delete node.skeletons;
     }
@@ -412,8 +426,7 @@ function objectsToArrays(gltf) {
   });
   ForEach.skin(gltf, function (skin) {
     if (defined(skin.inverseBindMatrices)) {
-      skin.inverseBindMatrices =
-        globalMapping.accessors[skin.inverseBindMatrices];
+      skin.inverseBindMatrices = idMaps.accessors[skin.inverseBindMatrices];
     }
     const jointNames = skin.jointNames;
     if (defined(jointNames)) {
@@ -429,7 +442,7 @@ function objectsToArrays(gltf) {
   ForEach.scene(gltf, function (scene) {
     const sceneNodes = scene.nodes;
     if (defined(sceneNodes)) {
-      scene.nodes = convertNodeIds(sceneNodes, globalMapping.nodes);
+      scene.nodes = convertNodeIds(sceneNodes, idMaps.nodes);
     }
   });
   ForEach.animation(gltf, function (animation) {
@@ -437,26 +450,26 @@ function objectsToArrays(gltf) {
     const samplerMapping = {};
     animation.samplers = objectToArray(animation.samplers, samplerMapping);
     ForEach.animationSampler(animation, function (sampler) {
-      sampler.input = globalMapping.accessors[sampler.input];
-      sampler.output = globalMapping.accessors[sampler.output];
+      sampler.input = idMaps.accessors[sampler.input];
+      sampler.output = idMaps.accessors[sampler.output];
     });
     ForEach.animationChannel(animation, function (channel) {
       channel.sampler = samplerMapping[channel.sampler];
       const target = channel.target;
       if (defined(target)) {
-        target.node = globalMapping.nodes[target.id];
+        target.node = idMaps.nodes[target.id];
         delete target.id;
       }
     });
   });
   ForEach.material(gltf, function (material) {
     if (defined(material.technique)) {
-      material.technique = globalMapping.techniques[material.technique];
+      material.technique = idMaps.techniques[material.technique];
     }
     ForEach.materialValue(material, function (value, name) {
       if (typeof value === "string") {
         material.values[name] = {
-          index: globalMapping.textures[value],
+          index: idMaps.textures[value],
         };
       }
     });
@@ -467,7 +480,7 @@ function objectsToArrays(gltf) {
         ForEach.materialValue(materialsCommon, function (value, name) {
           if (typeof value === "string") {
             materialsCommon.values[name] = {
-              index: globalMapping.textures[value],
+              index: idMaps.textures[value],
             };
           }
         });
@@ -479,7 +492,7 @@ function objectsToArrays(gltf) {
     if (defined(extensions)) {
       const binaryGltf = extensions.KHR_binary_glTF;
       if (defined(binaryGltf)) {
-        image.bufferView = globalMapping.bufferViews[binaryGltf.bufferView];
+        image.bufferView = idMaps.bufferViews[binaryGltf.bufferView];
         image.mimeType = binaryGltf.mimeType;
         delete extensions.KHR_binary_glTF;
       }
@@ -490,10 +503,10 @@ function objectsToArrays(gltf) {
   });
   ForEach.texture(gltf, function (texture) {
     if (defined(texture.sampler)) {
-      texture.sampler = globalMapping.samplers[texture.sampler];
+      texture.sampler = idMaps.samplers[texture.sampler];
     }
     if (defined(texture.source)) {
-      texture.source = globalMapping.images[texture.source];
+      texture.source = idMaps.images[texture.source];
     }
   });
 }
@@ -1007,7 +1020,7 @@ function gltf1to2(gltf) {
   requirePositionAccessorMinMax(gltf);
   // An animation sampler's input accessor must have min and max properties defined
   requireAnimationAccessorMinMax(gltf);
-  // When an acccessor has a min- or max, then it is recomputed, to capture the actual
+  // When an accessor has a min- or max, then it is recomputed, to capture the actual
   // value, and not use the (possibly imprecise) value from the input
   validatePresentAccessorMinMax(gltf);
   // buffer.type is unnecessary and should be removed
