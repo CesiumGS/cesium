@@ -2,10 +2,14 @@
 id: CS-1678
 title: Merge CS-1435, cesium-runtime's crates, which add naga 30.0.2
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-10
 decider: owner
+answer: "A. A. Merge it: It joins the next train and merges if green, before the bundle."
+answered_at: 2026-12-01T00:28:27Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
