@@ -37,6 +37,26 @@ vec3 vectorFromOffset(vec4 eyeCoordinate, vec2 positiveOffset) {
 }
 #endif // NORMAL_EC
 
+#if defined(TEXTURE_COORDINATES) && defined(SPHERICAL)
+// atan(y, x) with an error under 3e-7 radians. The built-in atan is off by several times 1e-6 radians
+// on some GPUs, which is tens of meters on the ground and close to the EPSILON5 extent padding.
+float preciseAtan2(float y, float x) {
+    float absX = abs(x);
+    float absY = abs(y);
+    // Reduce to t in [0, 1], then to u in [-tan(pi/8), tan(pi/8)].
+    float t = min(absX, absY) / max(max(absX, absY), 1.0e-30);
+    bool aboveTanPiOverEight = t > 0.41421356;
+    float u = aboveTanPiOverEight ? (t - 1.0) / (t + 1.0) : t;
+    float u2 = u * u;
+    // Taylor series to u^15. The next term is under 2e-8 for |u| <= tan(pi/8).
+    float angle = u * (1.0 + u2 * (-1.0 / 3.0 + u2 * (1.0 / 5.0 + u2 * (-1.0 / 7.0 + u2 * (1.0 / 9.0 + u2 * (-1.0 / 11.0 + u2 * (1.0 / 13.0 - u2 / 15.0)))))));
+    angle += aboveTanPiOverEight ? czm_piOverFour : 0.0;
+    angle = absY > absX ? czm_piOverTwo - angle : angle;
+    angle = x < 0.0 ? czm_pi - angle : angle;
+    return y < 0.0 ? -angle : angle;
+}
+#endif
+
 void main(void)
 {
 #ifdef REQUIRES_EC
@@ -69,7 +89,7 @@ void main(void)
     float derivative = -2.0 * dot(scaledPositionSquared * multiplierSquared * multiplier, inverseRadiiSquared);
     lambda -= func / derivative;
     vec3 geodeticNormal = worldCoordinate * inverseRadiiSquared / (1.0 + lambda * inverseRadiiSquared);
-    vec2 sphericalLatLong = vec2(atan(geodeticNormal.z, length(geodeticNormal.xy)), atan(geodeticNormal.y, geodeticNormal.x));
+    vec2 sphericalLatLong = vec2(preciseAtan2(geodeticNormal.z, length(geodeticNormal.xy)), preciseAtan2(geodeticNormal.y, geodeticNormal.x));
     sphericalLatLong.y += v_uvMinAndSphericalLongitudeRotation.z;
     sphericalLatLong.y = czm_branchFreeTernary(sphericalLatLong.y < czm_pi, sphericalLatLong.y, sphericalLatLong.y - czm_twoPi);
     uv.x = (sphericalLatLong.y - v_sphericalExtents.y) * v_sphericalExtents.w;
