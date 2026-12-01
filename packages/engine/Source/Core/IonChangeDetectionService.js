@@ -63,6 +63,7 @@ function changeFromResponse(response) {
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  *
  * @see Ion
+ * @see {@link https://cesium.com/learn/ion/rest-api/#operation/postAssetsCompare|Compare assets (Cesium ion REST API)}
  *
  * @example
  * const changes = await Cesium.IonChangeDetectionService.fromAssetId(123456);
