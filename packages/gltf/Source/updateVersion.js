@@ -20,6 +20,7 @@ import removeExtension from "./removeExtension.js";
 /** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
 /** @import { Rgba } from "./Rgba.js"; */
 /** @import { IdMaps, IdMapKey } from "./IdMaps.js"; */
+/** @import { PipelineBuffer } from "./PipelineBuffer.js"; */
 
 /**
  * Update a glTF 0.8 or 1.x asset to version 2.0, and convert `KHR_techniques_webgl` and
@@ -487,27 +488,18 @@ function objectsToArrays(gltf) {
       }
     }
   });
-  ForEach.image(gltf, function (image) {
-    const extensions = image.extensions;
-    if (defined(extensions)) {
-      const binaryGltf = extensions.KHR_binary_glTF;
-      if (defined(binaryGltf)) {
-        image.bufferView = idMaps.bufferViews[binaryGltf.bufferView];
-        image.mimeType = binaryGltf.mimeType;
-        delete extensions.KHR_binary_glTF;
-      }
-      if (Object.keys(extensions).length === 0) {
-        delete image.extensions;
-      }
-    }
+  gltf.asset = convertAsset(gltf.asset ?? {});
+  ForEach.buffer(gltf, function (buffer, index) {
+    gltf.buffers[index] = convertBuffer(buffer);
   });
-  ForEach.texture(gltf, function (texture) {
-    if (defined(texture.sampler)) {
-      texture.sampler = idMaps.samplers[texture.sampler];
-    }
-    if (defined(texture.source)) {
-      texture.source = idMaps.images[texture.source];
-    }
+  ForEach.camera(gltf, function (camera, index) {
+    gltf.cameras[index] = convertCamera(camera);
+  });
+  ForEach.image(gltf, function (image, index) {
+    gltf.images[index] = convertImage(image, idMaps);
+  });
+  ForEach.texture(gltf, function (texture, index) {
+    gltf.textures[index] = convertTexture(texture, idMaps);
   });
 }
 
@@ -563,14 +555,14 @@ function removeEmptyArrays(gltf) {
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf1.Asset} asset
+ * @returns {Gltf2.Asset}
  *
  * @private
  */
-function stripAsset(gltf) {
-  const asset = gltf.asset;
-  delete asset.profile;
-  delete asset.premultipliedAlpha;
+function convertAsset(asset) {
+  const { profile, premultipliedAlpha, ...convertedAsset } = asset;
+  return { ...convertedAsset, version: "2.0" };
 }
 
 /**
@@ -602,28 +594,66 @@ function requireKnownExtensions(gltf) {
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf1.Buffer} buffer
+ * @returns {Gltf2.Buffer}
  *
  * @private
  */
-function removeBufferType(gltf) {
-  ForEach.buffer(gltf, function (buffer) {
-    delete buffer.type;
-  });
+function convertBuffer(buffer) {
+  const { type, ...convertedBuffer } = buffer;
+  const pipelineBuffer = /** @type {PipelineBuffer} */ (buffer);
+  return {
+    ...convertedBuffer,
+    byteLength:
+      buffer.byteLength ?? pipelineBuffer.extras._pipeline.source.length,
+  };
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf1.Texture} texture
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Texture}
  *
  * @private
  */
-function removeTextureProperties(gltf) {
-  ForEach.texture(gltf, function (texture) {
-    delete texture.format;
-    delete texture.internalFormat;
-    delete texture.target;
-    delete texture.type;
-  });
+function convertTexture(texture, idMaps) {
+  const { format, internalFormat, target, type, sampler, source, ...rest } =
+    texture;
+  /** @type {Gltf2.Texture} */
+  const convertedTexture = { ...rest };
+  if (defined(sampler)) {
+    convertedTexture.sampler = idMaps.samplers[sampler];
+  }
+  if (defined(source)) {
+    convertedTexture.source = idMaps.images[source];
+  }
+  return convertedTexture;
+}
+
+/**
+ * @param {Gltf1.Image} image
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Image}
+ *
+ * @private
+ */
+function convertImage(image, idMaps) {
+  const { extensions, ...rest } = image;
+  /** @type {Gltf2.Image} */
+  const convertedImage = { ...rest };
+  if (!defined(extensions)) {
+    return convertedImage;
+  }
+
+  const { KHR_binary_glTF: binaryGltf, ...otherExtensions } = extensions;
+  if (defined(binaryGltf)) {
+    convertedImage.bufferView = idMaps.bufferViews[binaryGltf.bufferView];
+    convertedImage.mimeType = binaryGltf.mimeType;
+  }
+  if (Object.keys(otherExtensions).length > 0) {
+    convertedImage.extensions = otherExtensions;
+  }
+  return convertedImage;
 }
 
 /**
@@ -721,24 +751,25 @@ function underscoreApplicationSpecificSemantics(gltf) {
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf1.Camera} camera
+ * @returns {Gltf2.Camera}
  *
  * @private
  */
-function clampCameraParameters(gltf) {
-  ForEach.camera(gltf, function (camera) {
-    const perspective = camera.perspective;
-    if (defined(perspective)) {
-      const aspectRatio = perspective.aspectRatio;
-      if (defined(aspectRatio) && aspectRatio === 0.0) {
-        delete perspective.aspectRatio;
-      }
-      const yfov = perspective.yfov;
-      if (defined(yfov) && yfov === 0.0) {
-        perspective.yfov = 1.0;
-      }
-    }
-  });
+function convertCamera(camera) {
+  if (!defined(camera.perspective)) {
+    return { ...camera };
+  }
+
+  // Fix zero values in perspective
+  const perspective = { ...camera.perspective };
+  if (perspective.aspectRatio === 0.0) {
+    delete perspective.aspectRatio;
+  }
+  if (perspective.yfov === 0.0) {
+    perspective.yfov = 1.0;
+  }
+  return { ...camera, perspective: perspective };
 }
 
 /**
@@ -760,11 +791,6 @@ function computeAccessorByteStride(gltf, accessor) {
  * @private
  */
 function requireByteLength(gltf) {
-  ForEach.buffer(gltf, function (buffer) {
-    if (!defined(buffer.byteLength)) {
-      buffer.byteLength = buffer.extras._pipeline.source.length;
-    }
-  });
   ForEach.accessor(gltf, function (accessor) {
     const bufferViewId = accessor.bufferView;
     if (defined(bufferViewId)) {
@@ -992,8 +1018,6 @@ function validatePresentAccessorMinMax(gltf) {
  * @private
  */
 function gltf1to2(gltf) {
-  gltf.asset = gltf.asset ?? {};
-  gltf.asset.version = "2.0";
   // Techniques are converted to PBR materials, which don't use shaders
   delete gltf.programs;
   delete gltf.shaders;
@@ -1008,11 +1032,9 @@ function gltf1to2(gltf) {
   objectsToArrays(gltf);
   // Animation.sampler objects cannot have names
   removeAnimationSamplerNames(gltf);
-  // asset.profile no longer exists
-  stripAsset(gltf);
   // Move known extensions from extensionsUsed to extensionsRequired
   requireKnownExtensions(gltf);
-  // bufferView.byteLength and buffer.byteLength are required
+  // bufferView.byteLength is required
   requireByteLength(gltf);
   // byteStride moved from accessor to bufferView
   moveByteStrideToBufferView(gltf);
@@ -1023,18 +1045,12 @@ function gltf1to2(gltf) {
   // When an accessor has a min- or max, then it is recomputed, to capture the actual
   // value, and not use the (possibly imprecise) value from the input
   validatePresentAccessorMinMax(gltf);
-  // buffer.type is unnecessary and should be removed
-  removeBufferType(gltf);
-  // Remove format, internalFormat, target, and type
-  removeTextureProperties(gltf);
   // TEXCOORD and COLOR attributes must be written with a set index (TEXCOORD_#)
   requireAttributeSetIndex(gltf);
   // Add underscores to application-specific parameters
   underscoreApplicationSpecificSemantics(gltf);
   // Accessors referenced by JOINTS_0 and WEIGHTS_0 attributes must have correct component types
   updateAccessorComponentTypes(gltf);
-  // Clamp camera parameters
-  clampCameraParameters(gltf);
   // Techniques are replaced by PBR materials
   convertTechniquesToPbr(gltf);
   // Remove empty arrays
