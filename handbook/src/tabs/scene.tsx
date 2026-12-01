@@ -11,6 +11,7 @@ import {
   Written,
 } from "../parts.tsx";
 import { snippetText } from "../snippets.ts";
+import { docsHref } from "../nav.ts";
 
 const OWNS = [
   {
@@ -454,10 +455,10 @@ export function Scene() {
       <Section title="Content placed in frames">
         <p>
           Where content sits in the{" "}
-          <a href="#/transform-graph">transform graph</a> decides what is
-          curvilinear. A curvilinear frame over the Earth's content exaggerates
-          the terrain and the tileset and leaves the Moon alone; the camera
-          stays outside it. Content gets there by its anchor:
+          <a href={docsHref("transform-graph")}>transform graph</a> decides what
+          is curvilinear. A curvilinear frame over the Earth's content
+          exaggerates the terrain and the tileset and leaves the Moon alone; the
+          camera stays outside it. Content gets there by its anchor:
         </p>
         <ul>
           <li>
@@ -484,7 +485,7 @@ export function Scene() {
           <li>
             <C>Georeference</C> is the core interface for where a tileset's
             design coordinates are drawn and the exact way back. The{" "}
-            <a href="#/georeferencing">Georeferencing</a> tab has it.
+            <a href={docsHref("georeferencing")}>Georeferencing</a> tab has it.
           </li>
         </ul>
       </Section>
@@ -498,8 +499,8 @@ export function Scene() {
           solids in a worker and draws the result as a b-rep.{" "}
           <C>engine.whenReady(view)</C> resolves once the view has rendered a
           frame in which no draw used a stand-in, so a page can hold its spinner
-          until the first correct image. The <a href="#/breps">B-reps</a> tab
-          has the details.
+          until the first correct image. The{" "}
+          <a href={docsHref("breps")}>B-reps</a> tab has the details.
         </p>
       </Section>
 

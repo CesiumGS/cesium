@@ -1,5 +1,6 @@
 import { CameraTick } from "../flows.tsx";
 import { C, Figure, Page, Section, Written } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 const LAYERS = [
   {
@@ -188,14 +189,14 @@ export function Cameras() {
       <Section title="Under an exaggeration the camera stays still">
         <p>
           A curvilinear frame, a curvilinear edge of the{" "}
-          <a href="#/transform-graph">transform graph</a>, bends what sits under
-          it, not the camera's frame. Vertical exaggeration puts the camera at
-          ITRF and the curvilinear frame over the content's node, so the camera
-          doesn't move when a slider does, and terrain, tilesets and pins rise
-          toward it. Placing the curvilinear frame between ITRF and the camera
-          instead would bend the camera's own frame and move it. Where an
-          application wants the camera inside a curvilinear space, it sits at a
-          node under the curvilinear frame.
+          <a href={docsHref("transform-graph")}>transform graph</a>, bends what
+          sits under it, not the camera's frame. Vertical exaggeration puts the
+          camera at ITRF and the curvilinear frame over the content's node, so
+          the camera doesn't move when a slider does, and terrain, tilesets and
+          pins rise toward it. Placing the curvilinear frame between ITRF and
+          the camera instead would bend the camera's own frame and move it.
+          Where an application wants the camera inside a curvilinear space, it
+          sits at a node under the curvilinear frame.
         </p>
         <p>
           A lens on the camera branch (distortion applied after the view) is a

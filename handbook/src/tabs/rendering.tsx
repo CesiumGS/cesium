@@ -24,6 +24,7 @@ import {
   PASS_GROUPS,
   SEAMS,
 } from "../pipeline.ts";
+import { docsHref } from "../nav.ts";
 
 const { passes, textures, figures } = data.pipeline;
 
@@ -755,8 +756,8 @@ export function Rendering() {
           module with no Jacobian, so they draw where the color pass does. A
           route the compiler refuses falls back to a fit per draw. Placement
           decides what is curvilinear, and the{" "}
-          <a href="#/transform-graph">Transform graph tab</a> has the compiler,
-          the paths and what was measured.
+          <a href={docsHref("transform-graph")}>Transform graph tab</a> has the
+          compiler, the paths and what was measured.
         </p>
         <Written
           from={

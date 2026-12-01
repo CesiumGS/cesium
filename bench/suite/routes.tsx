@@ -357,6 +357,19 @@ export const labPageRoute = createRoute({
   component: lazyRouteComponent(() => import("./views/Lab.tsx"), "LabPage"),
 });
 
+/**
+ * The Docs page (CS-1145): the handbook's tabs, at `/docs/<tab>/<what the tab
+ * names>`: the tab's id, then the tab's own (a section, a scene, an API
+ * symbol), which the handbook's code reads from the address
+ * (handbook/src/nav.ts). One splat route takes the whole path, and `/docs`
+ * alone is the first tab.
+ */
+export const docsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/docs/$",
+  component: lazyRouteComponent(() => import("./views/Docs.tsx"), "Docs"),
+});
+
 /** Getting started: the setup checked and a first run. */
 export const startRoute = createRoute({
   getParentRoute: () => runsLayoutRoute,
@@ -388,4 +401,5 @@ export const routeTree = rootRoute.addChildren([
   exampleRoute,
   labRoute,
   labPageRoute,
+  docsRoute,
 ]);

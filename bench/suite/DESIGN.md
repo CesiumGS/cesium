@@ -53,6 +53,7 @@ and `test/dynoRail.test.ts` checks this table against it.
 |              | Examples        | x   | `/examples`, `/examples/$id` | What 2.0 is for, one feature or use case each                                                                                                                                                 |
 | Experiment   | Analysis        | n   | `/analysis`                  | Sweeps; Studies replace it (CS-405)                                                                                                                                                           |
 |              | Lab             | l   | `/lab`, `/lab/$id`           | Parity checks, microbenchmarks, spikes                                                                                                                                                        |
+| Read         | Docs            | d   | `/docs`, `/docs/<tab>/…`     | The engine handbook: its tabs, and an export to one page                                                                                                                                      |
 | Footer       | Getting started |     | `/start`                     | Setup checks and a first run                                                                                                                                                                  |
 |              | ion token       |     | (popover)                    | The Cesium ion token every view uses; what's in use. A remembered token is also saved on this machine for headless runs (`ionTokenStore.mjs`); the popover says which token headless runs use |
 |              | Settings        |     | (menu)                       | Theme and keyboard shortcuts                                                                                                                                                                  |
@@ -1530,6 +1531,67 @@ be one.
     motion, and has a button to switch by hand.
 - **Narrow screens.** Panels stack; the tables and the image grid scroll
   sideways inside their own box (focusable, labeled), never the page.
+
+## Docs (CS-1145)
+
+**Story.** The engine handbook is a document for stakeholders deciding what
+gets built and for the 1.x team who will need to know how 2.0 differs
+(`handbook/DESIGN.md` has its promise, content and upkeep). It used to be a
+static page of its own, built on demand and served on its own port. It is Dyno's
+page now, because the people who read it are the people who run, compare and
+review the engine here, and because its figures come from the same stores Dyno
+reads: `bench/results` and the pinned runs, `api/surface.txt`, the import graph
+and the library build. One home means no second server to start, and a link from
+a Dyno page can go straight to the tab that explains it.
+
+**Audience.** First, whoever builds 2.0: they come to check a claim against the
+code, follow an architecture diagram or find a symbol in the API reference.
+Second, a reader the owner sends the export to, who never sees Dyno.
+
+**Layout.** One rail item, Docs, in its own group, "Read", at the bottom: reading
+isn't a queue, a result or an experiment. The page is two columns inside the
+content area. On the left the handbook's 26 tabs in its seven groups, as a list
+that sticks while the page scrolls; on the right the tab, in the handbook's
+own reading column (about 72 characters for prose, figures and tables up to
+1000 px). The export is a quiet panel at the foot of the list, and at the foot of the page
+on a narrow screen: a button, "Export one page", and one line (a "Download" link
+with the size and day, the step it is on, or why it failed or was refused). The list is the only chrome the page adds; the tab keeps its own
+title, status and "checked" date, so the page needs no Dyno header above them.
+
+**Narrow.** Below 900 px the list becomes a strip that scrolls sideways under
+the rail's own, and the page uses the full width left over after the folded rail.
+A "Skip the list of topics" button is the first stop for a keyboard, since the
+list has 26 links.
+
+**Address.** `#/docs/<tab>/<what the tab names>`: a section
+(`#/docs/transform-graph/compiler`), a scene, an API symbol
+(`#/docs/reference/Engine`). The router's `/docs/$` route carries it; the
+handbook's code reads the same path (`handbook/src/nav.ts`), so a link works
+the same in the export, as `#/<tab>/…`. A new tab scrolls to its top and puts
+focus on its title; a link to a section scrolls there.
+
+**The export.** Built by the server on request (`POST /docs-export`, polled
+until it's done), one at a time, refused (503, with the reason shown) while
+`dyno status` says busy or waiting-for-quiet, at `nice -n 5`; and by
+`dyno docs export` for a program. A page built with `--skip-check` goes to
+`handbook/dist/unchecked/` and is never offered. The
+figures are regenerated first, the page is built and then `hitld publish check`
+runs on it; a page that fails is deleted and the failure is shown. A finished
+page downloads from the Docs page. The page is for outside readers, so it
+holds nothing private, and the button says what it did.
+
+**The live viewer.** Overview's "See it run" is Dyno's own viewer host
+(`views/viewerHost.ts`) on one sample model, in `views/DocsViewer.tsx`: it makes no
+GPU device until the reader presses "Run the viewer", needs no ion token (the host's
+`ion: false`), and is destroyed when the page goes. In the export that section is a
+capture and how to run Dyno. A path that names no topic shows "No topic named …" with the way back, and leaves
+the address as it is. Per-item handbook
+fragments (CS-1411) come after, inside this page.
+
+**Styles.** The handbook's stylesheets are scoped under `.docs-root`
+(`scripts/build/postcssScopeCss.mjs`), so they can't change Dyno's pages and
+Dyno's can't change theirs. The page follows Dyno's theme: both themes, since the
+handbook's colors are StrataKit tokens.
 
 ## Page anatomy
 

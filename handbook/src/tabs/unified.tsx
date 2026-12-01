@@ -12,6 +12,7 @@ import {
   Written,
   type Column,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 interface Subsystem {
   name: string;
@@ -33,8 +34,8 @@ const SUBSYSTEMS: Subsystem[] = [
       </>
     ),
     tabs: [
-      { href: "#/transform-graph", label: "Transform graph" },
-      { href: "#/georeferencing", label: "Georeferencing" },
+      { href: docsHref("transform-graph"), label: "Transform graph" },
+      { href: docsHref("georeferencing"), label: "Georeferencing" },
     ],
   },
   {
@@ -48,8 +49,8 @@ const SUBSYSTEMS: Subsystem[] = [
       </>
     ),
     tabs: [
-      { href: "#/breps", label: "B-reps and geometry queries" },
-      { href: "#/tessellation", label: "GPU tessellation" },
+      { href: docsHref("breps"), label: "B-reps and geometry queries" },
+      { href: docsHref("tessellation"), label: "GPU tessellation" },
     ],
   },
   {
@@ -63,8 +64,8 @@ const SUBSYSTEMS: Subsystem[] = [
       </>
     ),
     tabs: [
-      { href: "#/breps", label: "B-reps and geometry queries" },
-      { href: "#/clipping", label: "Clipping" },
+      { href: docsHref("breps"), label: "B-reps and geometry queries" },
+      { href: docsHref("clipping"), label: "Clipping" },
     ],
   },
   {
@@ -77,7 +78,7 @@ const SUBSYSTEMS: Subsystem[] = [
         frame kernel that carries points the GPU writes.
       </>
     ),
-    tabs: [{ href: "#/vector", label: "Vector rendering" }],
+    tabs: [{ href: docsHref("vector"), label: "Vector rendering" }],
   },
   {
     name: "Cameras",
@@ -89,7 +90,7 @@ const SUBSYSTEMS: Subsystem[] = [
         inspect) drive a view&apos;s camera and touch.
       </>
     ),
-    tabs: [{ href: "#/cameras", label: "Cameras" }],
+    tabs: [{ href: docsHref("cameras"), label: "Cameras" }],
   },
   {
     name: "Streaming",
@@ -100,7 +101,7 @@ const SUBSYSTEMS: Subsystem[] = [
         decoding runs in the content workers (<C>io/WorkerPool.ts</C>).
       </>
     ),
-    tabs: [{ href: "#/selection", label: "Tile selection" }],
+    tabs: [{ href: docsHref("selection"), label: "Tile selection" }],
   },
   {
     name: "Globe",
@@ -113,8 +114,8 @@ const SUBSYSTEMS: Subsystem[] = [
       </>
     ),
     tabs: [
-      { href: "#/selection", label: "Tile selection" },
-      { href: "#/rendering", label: "Rendering" },
+      { href: docsHref("selection"), label: "Tile selection" },
+      { href: docsHref("rendering"), label: "Rendering" },
     ],
   },
   {
@@ -127,7 +128,7 @@ const SUBSYSTEMS: Subsystem[] = [
         of them. Shaders read a draw only through <C>drawRecord(index)</C>.
       </>
     ),
-    tabs: [{ href: "#/shading", label: "Shading and linker" }],
+    tabs: [{ href: docsHref("shading"), label: "Shading and linker" }],
   },
   {
     name: "Frame graph",
@@ -139,7 +140,7 @@ const SUBSYSTEMS: Subsystem[] = [
         and tables, and writes the target.
       </>
     ),
-    tabs: [{ href: "#/rendering", label: "Rendering" }],
+    tabs: [{ href: docsHref("rendering"), label: "Rendering" }],
   },
 ];
 
@@ -764,7 +765,7 @@ export function Unified() {
           , <C>adaptation</C>, then the chain, <C>present</C>. The graph
           compiles away a pass nobody reads and allocates each transient texture
           at its first use, so views share them. The{" "}
-          <a href="#/rendering">Rendering tab</a> draws it in full.
+          <a href={docsHref("rendering")}>Rendering tab</a> draws it in full.
         </p>
         <Written
           from="Engine.loop and tick, render/view/renderTick.ts and viewFrame.ts"
@@ -795,8 +796,8 @@ export function Unified() {
             this tab is a vision, from the overall plan&apos;s sections 13.26,
             13.33, 13.34 and 13.37. Each block says whether it is built, partly
             built or planned. The{" "}
-            <a href="#/architecture">System architecture tab</a> shows the
-            modules as they are.
+            <a href={docsHref("architecture")}>System architecture tab</a> shows
+            the modules as they are.
           </p>
         </Note>
         <Figure caption="Every domain sits on the same eight mechanisms, and they on the same four pieces of GPU machinery. Solid blocks are built, striped ones partly built, dashed ones planned.">

@@ -18,6 +18,7 @@ import {
   SHADOW_CASCADES,
   SHADOW_SIZE,
 } from "../../../packages/core/src/scene/shadows.ts";
+import { docsHref } from "../nav.ts";
 
 const TICK: BoardStep[] = [
   {
@@ -613,7 +614,8 @@ export function Shadows() {
           put it, so a mountain stretched tenfold casts from its stretched
           bounds. The request and dynamic-error volumes follow the same rule.
           Which draws are curvilinear is the placement's decision, and the{" "}
-          <a href="#/transform-graph">Transform graph tab</a> has the rest.
+          <a href={docsHref("transform-graph")}>Transform graph tab</a> has the
+          rest.
         </p>
         <h3>How much room they get</h3>
         <p>

@@ -12,6 +12,7 @@ import {
   Written,
 } from "../parts.tsx";
 import { Explorer, TourNotes } from "../transformGraph/Explorer.tsx";
+import { docsHref } from "../nav.ts";
 
 /** Text where `backticked` names are code. */
 function Ticks({ text }: { text: string }) {
@@ -599,12 +600,12 @@ export function TransformGraph() {
           <strong>What the graph doesn&apos;t say.</strong> It encodes no
           meaning. Which CRS a tileset is in, what a design view is, what
           &quot;true&quot; is: those sit above it, in the{" "}
-          <a href="#/georeferencing">Georeferencing tab</a>. Four modules split
-          the work: <C>transform</C> (the graph, the compiler and IR, autodiff,
-          routes, accuracy; core, with no geo knowledge), <C>frames</C> (the
-          reference-frame catalog, which feeds the graph), <C>georeference</C>{" "}
-          (CRSs, reprojection, the height maps) and <C>transforms</C> (the
-          generic built-ins).
+          <a href={docsHref("georeferencing")}>Georeferencing tab</a>. Four
+          modules split the work: <C>transform</C> (the graph, the compiler and
+          IR, autodiff, routes, accuracy; core, with no geo knowledge),{" "}
+          <C>frames</C> (the reference-frame catalog, which feeds the graph),{" "}
+          <C>georeference</C> (CRSs, reprojection, the height maps) and{" "}
+          <C>transforms</C> (the generic built-ins).
         </p>
         <Written
           from="the design note docs/design/transform-graph.md, and packages/core/src/transform/graph.ts and route.ts"

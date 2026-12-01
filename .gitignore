@@ -45,5 +45,5 @@ package-lock.json
 __pycache__/
 # Browser checks' screenshots and pages at the root: local only
 /design-screenshots/
-# The handbook's generated figures (npm run handbook:data); its build goes to handbook/dist/
+# The handbook's generated figures (npm run handbook:data, and Dyno's server on the first visit to Docs); the Docs page's export goes to handbook/dist/
 /handbook/generated/

@@ -10,7 +10,7 @@ import {
 import { drawScaling, ms, num } from "./benchmarks.tsx";
 import { Costs } from "../costs.tsx";
 import { GoalList } from "../goals.tsx";
-import { Reel } from "../reel.tsx";
+import { getLiveViewer } from "../hostSlots.ts";
 import {
   C,
   CodeBlock,
@@ -22,6 +22,63 @@ import {
   Section,
   Written,
 } from "../parts.tsx";
+import { docsHref, dynoHref, inDyno } from "../nav.ts";
+
+// The viewer's stage is dark in both themes, so one capture serves both.
+const LIVE_SHOT = (
+  import.meta.glob("../../shots/live.webp", {
+    query: "?inline",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>
+)["../../shots/live.webp"];
+
+/**
+ * Seeing the engine run. In Dyno's Docs page the host supplies a live viewer.
+ * In the export there is no engine, so it shows a capture of that viewer and
+ * how to run Dyno, which has it.
+ */
+function SeeItRun() {
+  const Live = inDyno() ? getLiveViewer() : undefined;
+  if (Live) {
+    return <Live />;
+  }
+  return (
+    <>
+      <p>
+        The engine runs live in Dyno, the workbench that comes with the
+        repository, which has a viewer for any content in either engine. This
+        page is a copy of the handbook with no engine in it; here is the viewer
+        as it looked when this page was made.
+      </p>
+      {LIVE_SHOT ? (
+        <div className="dyno-shot">
+          <img
+            src={LIVE_SHOT}
+            alt="Dyno's viewer showing a 3D model of a delivery truck on a grey ground."
+            decoding="async"
+          />
+        </div>
+      ) : null}
+      <p>
+        To run it, you need a clone of the repository, Node 24 or later and a
+        browser with WebGPU. From the clone:
+      </p>
+      <CodeBlock
+        language="shell"
+        code={`pnpm install
+npm run setup
+npm run dev`}
+      />
+      <p>
+        The last command starts Dyno and prints its address. Open it, then
+        choose <strong>Viewer</strong> in the side rail to load a model or a
+        tileset, or <strong>Examples</strong> for what each feature is for. The{" "}
+        <a href={docsHref("dyno")}>Dyno</a> tab says more.
+      </p>
+    </>
+  );
+}
 
 /**
  * What each row says by hand has a date under the table. A row's "state" that
@@ -322,8 +379,8 @@ function NumbersSoFar() {
       ) : (
         <li>
           No run is pinned in Dyno&apos;s results store yet, so no figure here
-          comes from it. The <a href="#/benchmarks">Benchmarks</a> tab lists
-          pinned runs by ID and date when there are any.
+          comes from it. The <a href={docsHref("benchmarks")}>Benchmarks</a> tab
+          lists pinned runs by ID and date when there are any.
         </li>
       )}
       <li>
@@ -378,43 +435,30 @@ export function Overview() {
           checks the pinned CesiumJS 1.x that <C>pnpm install</C> put in place.
           The branch no longer holds 1.x&apos;s source (CS-611): the pinned
           CesiumJS 1.x is a dev dependency, <C>cesium-1x</C>, which Dyno and the
-          parity suites load. When the server is up, open{" "}
-          <a href="http://127.0.0.1:5190">http://127.0.0.1:5190</a>.
+          parity suites load.{" "}
+          {inDyno() ? (
+            <>
+              You are in Dyno now: its other pages are in the rail, and{" "}
+              <a href={dynoHref("overview")}>Overview</a> there compares 2.0
+              with 1.x on each machine.
+            </>
+          ) : (
+            <>
+              When the server is up, open{" "}
+              <a href="http://127.0.0.1:5190">http://127.0.0.1:5190</a>.
+            </>
+          )}
         </p>
         <p>
           To load your own Cesium ion content, paste your token into{" "}
           <strong>ion token</strong> at the foot of Dyno's side rail. Without
           one, the evaluation token reaches public assets only. More on the{" "}
-          <a href="#/dyno">Dyno</a> tab.
+          <a href={docsHref("dyno")}>Dyno</a> tab.
         </p>
       </Section>
 
       <Section title="See it run">
-        <p>
-          This is the engine, live, from inside this one file, in five short
-          chapters. It starts only when you ask, and it stops when it's out of
-          view. Take the camera at any point: drag, or use the arrow keys.
-        </p>
-        <Reel />
-        <p className="provenance">
-          Everything it draws is embedded here, which is why this file is about
-          96 MB: nothing is fetched, and no token is used. So it has limits. Its
-          imagery is tiles baked for this page, finest around one valley, and
-          the ground is flat outside that valley. The corridor is cut down to
-          its coarser levels, and the road is made up. It decodes on the main
-          thread, because a page opened from disk can't start the engine's
-          workers. The timings are what your machine did just now, not a
-          benchmark. For the full experience, with real content and both
-          engines, run <a href="#/dyno">Dyno</a>.
-        </p>
-        <p className="provenance">
-          The team's own test, written down on 8 Nov 2026 and not repeated for
-          this page: run from a file on disk in Chrome 156 and Edge 157 on an
-          Apple M2. It can't start yet in WebKit 27.2: its shader compiler
-          rejects one of the engine's kernels. Firefox 157 offered no GPU
-          adapter on that machine. Where it can't run, you see pictures of each
-          chapter and a note saying why.
-        </p>
+        <SeeItRun />
       </Section>
 
       <Section title="What it's aiming for">

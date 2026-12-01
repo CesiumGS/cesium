@@ -882,6 +882,14 @@ pre {
   border-radius: 6px;
   background: var(--stratakit-color-bg-page-base, transparent);
 }
+/* A narrow screen stacks a tier's name over its folders: beside the name the
+   folders had a column too narrow for a word. */
+@media (max-width: 900px) {
+  .core-tier {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--stratakit-space-100);
+  }
+}
 .core-tier h4 {
   margin: 0;
   font-size: var(--stratakit-font-size-body-md);
@@ -905,7 +913,9 @@ pre {
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--stratakit-color-bg-neutral-base);
-  white-space: nowrap;
+  /* A narrow screen keeps the name whole and only breaks one that is longer than the line. */
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
 }
 .tier-folder.in-graph {
   background: var(--stratakit-color-bg-accent-muted);
@@ -1684,25 +1694,6 @@ span.api-source {
   cursor: pointer;
 }
 
-/* The reel's hidden host, and its messages. */
-.live-hidden {
-  position: absolute;
-  inline-size: 1px !important;
-  block-size: 1px !important;
-  opacity: 0;
-}
-.section .live-message {
-  margin-block: var(--stratakit-space-200) 0;
-  font-weight: 600;
-}
-@media print {
-  .reel-start,
-  .reel-bar,
-  .reel-controls {
-    display: none;
-  }
-}
-
 /* Three options side by side, their rows lined up; stacked when narrow. */
 .options {
   display: grid;
@@ -1771,208 +1762,6 @@ span.api-source {
   }
   .why dd {
     margin-block-end: var(--stratakit-space-200);
-  }
-}
-
-/* The reel: a dark stage in either theme, with its words over the picture. */
-.reel {
-  margin-block: var(--stratakit-space-400);
-}
-.reel-stage {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #05070c;
-  color: #f2f5fa;
-}
-.reel-host,
-.reel-still {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
-}
-.reel-host:focus-within canvas,
-.reel-host canvas:focus-visible {
-  outline: 2px solid #7fe0ff;
-  outline-offset: -2px;
-}
-.reel-start {
-  position: absolute;
-  inset-block-end: 12%;
-  inset-inline-start: 50%;
-  translate: -50% 0;
-  padding: 12px 22px;
-  border: 1px solid rgb(255 255 255 / 0.65);
-  border-radius: 6px;
-  background: rgb(8 12 20 / 0.72);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.reel-start:hover {
-  background: rgb(30 40 58 / 0.85);
-}
-.section .reel-note {
-  position: absolute;
-  inset-block-end: 12%;
-  inset-inline: 0;
-  margin: 0;
-  max-inline-size: none;
-  text-align: center;
-}
-.reel-meter {
-  position: absolute;
-  inset-block-start: 12px;
-  inset-inline-end: 12px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: rgb(5 8 14 / 0.62);
-  font-size: var(--stratakit-font-size-caption-lg);
-  line-height: 1.3;
-  pointer-events: none;
-}
-.reel-meter dl {
-  display: flex;
-  gap: 14px;
-  margin: 0;
-}
-.reel-meter dt {
-  color: #aeb9c9;
-}
-.reel-meter dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.section .reel-meter p {
-  margin: 4px 0 0;
-  color: #aeb9c9;
-}
-.reel-caption {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline: 0;
-  padding: 44px 20px 16px;
-  background: linear-gradient(transparent, rgb(3 5 10 / 0.82));
-  pointer-events: none;
-}
-.section .reel-caption h3 {
-  margin: 0 0 4px;
-  color: #fff;
-  font-size: var(--stratakit-font-size-headline-sm);
-}
-.section .reel-caption p {
-  margin: 0;
-  max-inline-size: 70ch;
-  color: #e4e9f2;
-  font-size: var(--stratakit-font-size-body-sm);
-  line-height: 1.4;
-}
-.reel-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--stratakit-space-200);
-  margin-block-start: var(--stratakit-space-200);
-}
-.reel-bar button,
-.reel-poses button {
-  padding: 6px 12px;
-  border: 1px solid var(--stratakit-color-border-neutral-base);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--stratakit-color-text-neutral-primary);
-  font: inherit;
-  font-size: var(--stratakit-font-size-body-sm);
-  cursor: pointer;
-}
-.reel-bar button:hover,
-.reel-poses button:hover {
-  background: var(--stratakit-color-bg-neutral-base);
-}
-.reel-chapters {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: var(--stratakit-space-100);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.reel-chapters li {
-  flex: 1 1 auto;
-}
-.reel-chapters button {
-  position: relative;
-  inline-size: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.reel-chapters button span[aria-hidden] {
-  color: var(--stratakit-color-text-neutral-secondary);
-}
-.reel-chapters button[aria-current] {
-  border-color: var(--stratakit-color-border-accent-base);
-  background: var(--stratakit-color-bg-accent-muted);
-  font-weight: 600;
-}
-.reel-progress {
-  position: absolute;
-  inset-block-end: 0;
-  inset-inline-start: 0;
-  block-size: 3px;
-  background: var(--stratakit-color-icon-accent-base);
-}
-.reel-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--stratakit-space-200) var(--stratakit-space-400);
-  margin-block-start: var(--stratakit-space-200);
-  font-size: var(--stratakit-font-size-body-sm);
-}
-.reel-controls label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--stratakit-space-200);
-}
-.reel-controls input[type="range"] {
-  inline-size: min(280px, 60vw);
-}
-.reel-controls output {
-  font-variant-numeric: tabular-nums;
-  min-inline-size: 7ch;
-}
-.section .reel-honest {
-  margin: 0;
-  max-inline-size: 72ch;
-  color: var(--stratakit-color-text-neutral-secondary);
-}
-.reel-poses {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--stratakit-space-100);
-}
-@media (max-width: 600px) {
-  .reel-stage {
-    aspect-ratio: 4 / 5;
-  }
-  .reel-meter {
-    inset-block-start: 8px;
-    inset-inline-end: 8px;
-    padding: 6px 8px;
-  }
-  .reel-caption {
-    padding: 36px 12px 10px;
-  }
-  .section .reel-caption p {
-    font-size: var(--stratakit-font-size-caption-lg);
   }
 }
 

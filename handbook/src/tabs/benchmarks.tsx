@@ -17,6 +17,7 @@ import {
   Section,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 export const num = (
   row: BenchRow | undefined,
@@ -124,11 +125,11 @@ export function Benchmarks() {
       lede={
         <>
           Two kinds of runs feed this tab: the engine suites in{" "}
-          <C>bench/results</C>, and <a href="#/dyno">Dyno</a>'s scene catalog,
-          which runs real content in 1.x and 2.0 side by side and keeps its runs
-          in a results store outside the repository. Each figure names its run
-          by ID and date, and each result records its GPU, so numbers from
-          different machines never mix.
+          <C>bench/results</C>, and <a href={docsHref("dyno")}>Dyno</a>'s scene
+          catalog, which runs real content in 1.x and 2.0 side by side and keeps
+          its runs in a results store outside the repository. Each figure names
+          its run by ID and date, and each result records its GPU, so numbers
+          from different machines never mix.
         </>
       }
     >

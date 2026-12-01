@@ -12,6 +12,7 @@ import {
   Written,
 } from "../parts.tsx";
 import { snippetText } from "../snippets.ts";
+import { docsHref } from "../nav.ts";
 
 const ENTRY_LABEL: Record<string, string> = {
   ".": "core",
@@ -196,7 +197,8 @@ export function Api() {
           rest), <C>curvilinearFrame</C> and <C>switchFrame</C> in{" "}
           <C>@cesium/next/frames</C> put them in the tree, and your own is a
           restricted-JavaScript function the engine parses, never evaluates. The{" "}
-          <a href="#/transform-graph">Transform graph tab</a> explains it.
+          <a href={docsHref("transform-graph")}>Transform graph tab</a> explains
+          it.
         </p>
         <CodeBlock language="ts" code={snippetText("exaggeration.next.ts")} />
         <ul>

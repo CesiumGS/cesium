@@ -4,6 +4,8 @@
  * handbook/generated/reference.json, written by scripts/apiReference.mjs
  * (its header says what each field is).
  */
+import { docsHref, docsPathOf } from "./nav.ts";
+
 export interface RefParam {
   n: string;
   t: string;
@@ -465,9 +467,9 @@ export type Route =
 
 const GROUP_PREFIX = "group/";
 
-/** `#/reference`, `#/reference/group/<id>` or `#/reference/<symbol id>`. */
+/** `reference`, `reference/group/<id>` or `reference/<symbol id>`, under the docs base (nav.ts). */
 export function parseRoute(hash: string): Route {
-  const match = /^#\/reference(?:\/(.*))?$/.exec(hash);
+  const match = /^reference(?:\/(.*))?$/.exec(docsPathOf(hash) ?? "");
   const rest = match?.[1];
   if (!rest) {
     return { view: "all" };
@@ -486,10 +488,10 @@ export function parseRoute(hash: string): Route {
 export function routeHash(route: Route): string {
   switch (route.view) {
     case "all":
-      return "#/reference";
+      return docsHref("reference");
     case "group":
-      return `#/reference/${GROUP_PREFIX}${route.id}`;
+      return docsHref(`reference/${GROUP_PREFIX}${route.id}`);
     case "symbol":
-      return `#/reference/${route.id}`;
+      return docsHref(`reference/${route.id}`);
   }
 }

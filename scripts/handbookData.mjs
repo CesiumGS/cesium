@@ -619,7 +619,7 @@ async function buildLibrary(root) {
  * Both bundle measurements. The bundle check builds its pages against the
  * packages' dist/, so this builds that first (`npm run build`, without its
  * packed checks): a fresh checkout has no dist/, and an old one would give
- * figures for yesterday's code. So `npm run handbook` stays the one command.
+ * figures for yesterday's code. So `npm run handbook:data` stays the one command.
  */
 async function readBundles(root) {
   execFileSync(
@@ -1184,6 +1184,19 @@ function git(root, ...args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 }
 
+/**
+ * The API reference, from the umbrella package's entry points (the same files
+ * as the surface map), written beside the data. The generator takes the
+ * package's folder, not the repository's: given the repository's root it finds
+ * no entry points and writes an empty reference.
+ */
+export function writeHandbookReference(root, outDir) {
+  return writeReference({
+    root: packageOf(root),
+    out: join(outDir, "reference.json"),
+  });
+}
+
 export async function generate({ root = repoRoot, bundles = true } = {}) {
   const outDir = join(root, "handbook/generated");
   const outFile = join(outDir, "data.json");
@@ -1240,7 +1253,7 @@ export async function generate({ root = repoRoot, bundles = true } = {}) {
   await provideFont(outDir);
   writeFileSync(outFile, `${JSON.stringify(data, null, 1)}\n`);
   // The API reference reads the same entry points as the surface map.
-  const reference = writeReference({ root });
+  const reference = writeHandbookReference(root, outDir);
   if (
     reference.report.unmapped.length > 0 ||
     reference.report.unusedRules.length > 0 ||

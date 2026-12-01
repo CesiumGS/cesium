@@ -1,0 +1,194 @@
+/*
+ * The Docs page's frame (DESIGN.md, "Docs"): a list of topics beside the
+ * handbook's page, a strip of them on a narrow screen. The tabs' own styles
+ * are the handbook's (handbook/src/handbook.css), scoped under .docs-root.
+ */
+
+/* The page is wider than Dyno's usual content: it breaks out of the padding
+   so the list sits flush, as the rail does. */
+.docs {
+  position: relative;
+  /* Clips, without scrolling: a visually hidden element the tabs place far
+     off to one side would widen Dyno's content area now that this is the
+     containing block of absolutely placed ones. */
+  overflow-x: clip;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  align-items: start;
+  margin: calc(-1 * var(--stratakit-space-600))
+    calc(-1 * var(--stratakit-space-800)) calc(-1 * var(--stratakit-space-1000));
+  min-block-size: 100%;
+  color: var(--stratakit-color-text-neutral-primary);
+  font-size: var(--stratakit-font-size-body-md);
+  line-height: 1.55;
+}
+
+/* The first stop for a keyboard: past 26 topics to the page. */
+.docs-skip {
+  position: absolute;
+  inset-inline-start: var(--stratakit-space-300);
+  inset-block-start: var(--stratakit-space-200);
+  z-index: 4;
+  padding: var(--stratakit-space-100) var(--stratakit-space-300);
+  border: 1px solid var(--stratakit-color-border-accent-base);
+  border-radius: 6px;
+  background: var(--stratakit-color-bg-page-base);
+  color: var(--stratakit-color-text-accent-strong);
+  font: inherit;
+  transform: translateY(-300%);
+}
+.docs-skip:focus-visible {
+  transform: none;
+}
+
+.docs-nav {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  block-size: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-400);
+  padding: var(--stratakit-space-600) var(--stratakit-space-300);
+  border-inline-end: 1px solid var(--stratakit-color-border-neutral-muted);
+}
+.docs-nav-heading {
+  margin: 0 0 var(--stratakit-space-100);
+  font-size: var(--stratakit-font-size-body-sm);
+  font-weight: 600;
+  color: var(--stratakit-color-text-neutral-secondary);
+}
+
+/* The strip that replaces the list on a narrow screen. */
+.docs-strip {
+  display: none;
+}
+
+.docs-body {
+  min-width: 0;
+}
+/* The export: a quiet panel at the foot of the topic list; on a narrow screen,
+   where the list is a strip, at the foot of the page. */
+.docs-export {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--stratakit-space-150, 6px);
+}
+.docs-export p {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.docs-export a {
+  color: var(--stratakit-color-text-accent-strong);
+}
+.docs-export-list {
+  margin-block-start: auto;
+  padding-block-start: var(--stratakit-space-300);
+  border-block-start: 1px solid var(--stratakit-color-border-neutral-muted);
+}
+.docs-export-foot {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .docs {
+    display: block;
+  }
+  .docs-nav {
+    display: none;
+  }
+  .docs-strip {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    gap: var(--stratakit-space-100);
+    overflow-x: auto;
+    padding: var(--stratakit-space-200) var(--stratakit-space-300);
+    background: var(--stratakit-color-bg-page-base);
+    border-block-end: 1px solid var(--stratakit-color-border-neutral-muted);
+    font-size: var(--stratakit-font-size-body-sm);
+  }
+  .docs-strip a {
+    flex: none;
+    padding: var(--stratakit-space-100) var(--stratakit-space-200);
+    border-radius: 6px;
+    color: var(--stratakit-color-text-neutral-primary);
+    text-decoration: none;
+  }
+  .docs-strip a[aria-current="page"] {
+    background: var(--stratakit-color-bg-accent-muted);
+    font-weight: 600;
+  }
+  .docs-export-foot {
+    display: flex;
+    margin-block-start: var(--stratakit-space-800);
+    padding-block-start: var(--stratakit-space-300);
+    border-block-start: 1px solid var(--stratakit-color-border-neutral-muted);
+  }
+  /* A section link lands below the sticky strip, not under it. */
+  .docs.docs-root .section[id^="sec-"] {
+    scroll-margin-block-start: 64px;
+  }
+}
+
+/* A phone: Dyno's content gutters narrow (dyno.css), so the page's do too. */
+@media (max-width: 600px) {
+  .docs {
+    margin: calc(-1 * var(--stratakit-space-400))
+      calc(-1 * var(--stratakit-space-300))
+      calc(-1 * var(--stratakit-space-800));
+  }
+}
+
+/* A tab list wider than the page scrolls on its own, not the whole page. */
+.docs-body [role="tablist"] {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+/* The title takes focus when a topic opens (a keyboard or screen-reader reader
+   lands on it), and the handbook shows no ring on it. StrataKit's focus ring
+   would otherwise outline the whole title. */
+.docs.docs-root .page-head h1:focus,
+.docs.docs-root .page-head h1:focus-visible {
+  outline: none;
+}
+
+/* The live viewer in Overview: a dark stage in either theme, as the Viewer's. */
+.docs-viewer-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-inline-size: 1000px;
+  margin-block-start: var(--stratakit-space-300);
+  border: 1px solid var(--stratakit-color-border-neutral-muted);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b0e14;
+}
+.docs-viewer-engine {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+.docs-viewer-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--stratakit-space-400);
+  text-align: center;
+  color: #e8ecf3;
+}
+.docs-viewer-cover p {
+  margin: 0;
+  max-inline-size: 48ch;
+}
+@media (max-width: 600px) {
+  .docs-viewer-stage {
+    aspect-ratio: 4 / 5;
+  }
+}

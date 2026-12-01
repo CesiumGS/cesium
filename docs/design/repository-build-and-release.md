@@ -132,7 +132,7 @@ Nothing changes in how shaders build. Slang sources stay in `packages/core/src/*
 
 - **The bundle check** (`scripts/checkBundle.mjs`) stays a Vite build of small application pages, run in the full tier. It builds them against the packages' `dist/` output, not their source, so it checks what users get; it gains the time-only and frames-only pages (below, under "Tests and gates").
 - **The surface** (`npm run surface`, `scripts/surfaceMap.mjs`) reads every package's `exports` instead of one package's, writes `api/surface.txt` per package and per umbrella entry, and gains `--check` for CI. It stays the source the handbook's API tab and the API review read.
-- **The handbook** builds as today: `npm run handbook` runs `scripts/handbookData.mjs`, then `tsc -p handbook` and its own Vite config, into one HTML file. Its data script reads the new paths (the surface, the import-boundary rules from the packages' `package.json` files, the bundle check, Dyno's results). It isn't a package and never publishes; CI builds it in the `build` job so a broken figure fails there.
+- **The handbook** is Dyno's Docs page (CS-1145): Dyno's server runs `scripts/handbookData.mjs` on the first visit, and "Export one page" (`dyno docs export`) builds one HTML file on demand with the handbook's own Vite config. Its data script reads the new paths (the surface, the import-boundary rules from the packages' `package.json` files, the bundle check, Dyno's results). It isn't a package and never publishes; CI runs its data script and type check in a job of its own, so a broken figure fails there.
 
 ### What the build replaces
 
@@ -216,7 +216,7 @@ GitHub runs a branch's own workflows for `push`, `pull_request` and `merge_group
 | `checks`   | `npm ci --ignore-scripts`; the fast tier (`tsc --build`, the harness's `tsc --noEmit`, eslint, prettier, markdownlint, `npx hitld work check`, `scripts/staleNames.mjs`); the version lines; the changeset rule (below) |
 | `test`     | `npm run build -- --no-checks` (the suite's bundle test builds pages against `dist/`), then `npm test`, on Node 24 and the current release                                                                              |
 | `build`    | `npm run build` (packing and the packed-tarball checks included); the bundle check; `npm run surface -- --check`; Sandcastle's build                                                                                    |
-| `handbook` | `npm run build -- --no-checks`, then `npm run handbook`, a job of its own so a broken figure fails apart from the packages' build                                                                                       |
+| `handbook` | `npm run build -- --no-checks`, then `npm run handbook:data` and `tsc --noEmit -p handbook`, a job of its own so a broken figure fails apart from the packages' build                                                   |
 | `shaders`  | The pinned `slangc` release for Linux, checked against the SHA-256 the release publishes for it on every run, cached by version and hash; `npm run shaders:check`                                                       |
 | `data`     | Nightly, and on changes under `packages/{time,frames,crs}`: `npm run setup` into a cached store (`~/.cesium-bench`), then `npm run test:data`                                                                           |
 

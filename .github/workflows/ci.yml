@@ -202,8 +202,13 @@ jobs:
       - name: Sandcastle
         run: npm run build-sandcastle
 
-  # The handbook's single-file build, so a broken figure fails here. A job
-  # of its own, so its result stays apart from the packages' build.
+  # The Docs page's figures, its types and its export to one file (CS-1145), so
+  # a broken figure fails here. A job of its own, so its result stays apart
+  # from the packages' build. The export carries no engine data and needs no store
+  # (it fetches the pinned font, checked by hash). The one step a runner can't
+  # do is the private-term check: hitld's list isn't on a runner, and
+  # `hitld publish check` passes with nothing to check against, so the job
+  # skips only that step (`--skip-check`). It runs where the page is handed out.
   handbook:
     if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -222,7 +227,10 @@ jobs:
       # Its data script runs the bundle check, which builds against dist/.
       - name: Build (no packed checks)
         run: npm run build -- --no-checks
-      - run: npm run handbook
+      - run: npm run handbook:data
+      - run: npx tsc --noEmit -p handbook
+      - name: The export, without the private-term check
+        run: npx @cesium/dyno docs export --skip-check
 
   # The generated shaders match their Slang sources, compiled with the pinned
   # slangc, checked against the SHA-256 the release publishes for the asset

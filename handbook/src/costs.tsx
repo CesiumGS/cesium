@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { API_ROWS, isBreaking } from "./apiMap.ts";
 import { C } from "./parts.tsx";
+import { docsHref } from "./nav.ts";
 
 /**
  * The Overview's costs, by hand: what more development closes, what the
@@ -199,8 +200,8 @@ const GAPS: readonly {
     state: "unplanned",
     today: (
       <>
-        No plan commits to these. The <a href="#/compare">1.x to 2.0 API</a> tab
-        lists them by name.
+        No plan commits to these. The{" "}
+        <a href={docsHref("compare")}>1.x to 2.0 API</a> tab lists them by name.
       </>
     ),
   },
@@ -218,9 +219,9 @@ const GIVEN_UP: readonly {
       <>
         Between 7% and 18% of browsers, depending on whether versions or working
         adapters are counted: see the{" "}
-        <a href="#/browsers">Browser compatibility</a> tab. Apps that need those
-        browsers stay on 1.x there. The other options are compatibility mode or
-        a second renderer, compared on that tab.
+        <a href={docsHref("browsers")}>Browser compatibility</a> tab. Apps that
+        need those browsers stay on 1.x there. The other options are
+        compatibility mode or a second renderer, compared on that tab.
       </>
     ),
   },
@@ -353,18 +354,18 @@ export function Costs() {
         <C>colorBlendMode</C> <C>"mix"</C> and <C>"replace"</C> and translucent
         colors differ, and shading follows physics over 1.x. Apps tuned to 1.x's
         look will see changes. The plan records why, and the{" "}
-        <a href="#/differences">Differences</a> tab lists them.
+        <a href={docsHref("differences")}>Differences</a> tab lists them.
       </p>
 
       <h3>Migration</h3>
       <p>
         This falls on applications built on 1.x. Their code changes: {breaking}{" "}
         of the {API_ROWS.length} areas in the{" "}
-        <a href="#/compare">1.x to 2.0 API</a> comparison break it. So do their
-        custom shaders, and anything that relied on internals. The{" "}
-        <a href="#/differences">Differences</a> tab's "Why the API changes" says
-        what each break is for. Nobody has estimated or measured the effort, and
-        there's no migration tool.
+        <a href={docsHref("compare")}>1.x to 2.0 API</a> comparison break it. So
+        do their custom shaders, and anything that relied on internals. The{" "}
+        <a href={docsHref("differences")}>Differences</a> tab's "Why the API
+        changes" says what each break is for. Nobody has estimated or measured
+        the effort, and there's no migration tool.
       </p>
       <p>
         <strong>Content doesn't need converting.</strong> 3D Tiles in glTF,
@@ -376,8 +377,8 @@ export function Costs() {
       <p>
         <span className="api-badge goal-open">Not written</span>{" "}
         <strong>A migration guide is needed, and doesn't exist yet.</strong> The{" "}
-        <a href="#/compare">1.x to 2.0 API</a> comparison and its side-by-side
-        tasks would feed it.
+        <a href={docsHref("compare")}>1.x to 2.0 API</a> comparison and its
+        side-by-side tasks would feed it.
       </p>
     </>
   );

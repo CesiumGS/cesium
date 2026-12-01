@@ -24,6 +24,8 @@ import { slangShaders } from "./scripts/vitePluginSlang.ts";
 import { dataStatus } from "./scripts/vitePluginDataStatus.ts";
 import { recordEndpoint } from "./scripts/vitePluginRecord.ts";
 import { workApi } from "./scripts/vitePluginWork.ts";
+import { docsPage } from "./scripts/vitePluginDocs.ts";
+import { scopeCss } from "./scripts/build/postcssScopeCss.mjs";
 import { keepEnvSecretsOut } from "./scripts/vitePluginEnvSecrets.ts";
 import {
   skyPackDevRoute,
@@ -474,12 +476,15 @@ export default defineConfig(({ mode }) => {
       host: "127.0.0.1",
       port: 5190,
       strictPort: true,
-      // The handbook has its own server. Without this, every handbook build
-      // reloads the pages open on this one, mid-example. Dyno's checkouts of
-      // other commits (its .bench/) aren't this tree's sources (CS-919).
+      // The handbook is Dyno's Docs page now (CS-1145), so its sources reload
+      // like any other; its generated figures and its export don't, or every
+      // regeneration would reload the pages open on this one, mid-example.
+      // Dyno's checkouts of other commits (its .bench/) aren't this tree's
+      // sources (CS-919).
       watch: {
         ignored: [
-          "**/handbook/**",
+          "**/handbook/generated/**",
+          "**/handbook/dist/**",
           `${fileURLToPath(new URL("./.bench/", import.meta.url))}**`,
         ],
       },
@@ -500,6 +505,9 @@ export default defineConfig(({ mode }) => {
         "@mui/material",
         "@stratakit/mui",
         "@stratakit/structures",
+        // The Docs page's code blocks (handbook/src/highlight.ts).
+        "@codemirror/legacy-modes/mode/shell",
+        "@codemirror/legacy-modes/mode/javascript",
         // The Slang playground's editor (examples/slang-playground).
         "codemirror",
         "@codemirror/state",
@@ -512,6 +520,15 @@ export default defineConfig(({ mode }) => {
         "@codemirror/theme-one-dark",
         "@lezer/highlight",
       ],
+    },
+    // The handbook's styles were written for a page of their own: on the Docs
+    // page they sit under `.docs-root` (CS-1145), so they can't reach Dyno's.
+    css: {
+      postcss: {
+        plugins: [
+          scopeCss({ scope: ".docs-root", include: /\/handbook\/src\// }),
+        ],
+      },
     },
     // Lower syntax Safari doesn't parse yet (`using` declarations), in dev
     // as in the build, so Dyno and the examples run on an iPhone too.
@@ -540,6 +557,10 @@ export default defineConfig(({ mode }) => {
       ionTokenStore(),
       // The tracker's read API for Dyno's Work board (scripts/workBoard.mjs, over hitld's).
       workApi(),
+      // The Docs page: the handbook's figures, and its export (CS-1145).
+      ...(testing
+        ? []
+        : [docsPage(fileURLToPath(new URL(".", import.meta.url)))]),
       serveDirectory("/cesium1x", cesium1x),
       serveDirectory("/specs-data", specsData),
       // Studies (CS-404): read and validated writes, into this worktree's

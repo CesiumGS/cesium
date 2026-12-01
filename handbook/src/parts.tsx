@@ -50,7 +50,7 @@ export function Page({
           <span>
             {STATUS_TEXT[header.status]}, checked {day(header.checked)}
             {header.pathsMoved
-              ? `; its paths were updated ${day(header.pathsMoved)} for the move to seven packages`
+              ? `; its paths and links were updated ${day(header.pathsMoved)} without re-reading it`
               : ""}
           </span>
         </p>

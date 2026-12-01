@@ -5,122 +5,19 @@ import { Icon, Root } from "@stratakit/mui";
 import { unstable_NavigationList as NavigationList } from "@stratakit/structures";
 import { svgMoon } from "@stratakit/icons/moon";
 import { svgSun } from "@stratakit/icons/sun";
-import {
-  StrictMode,
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type ComponentType,
-  Component,
-  type ReactNode,
-} from "react";
+import { StrictMode, useEffect, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { data, day } from "./data.ts";
-import { Api } from "./tabs/api.tsx";
-import { ApiReference } from "./tabs/reference.tsx";
-import { Breps } from "./tabs/breps.tsx";
-import { Architecture } from "./tabs/architecture.tsx";
-import { Benchmarks } from "./tabs/benchmarks.tsx";
-import { Cameras } from "./tabs/cameras.tsx";
-import { Clipping } from "./tabs/clipping.tsx";
-import { Compatibility } from "./tabs/compatibility.tsx";
-import { Compare } from "./tabs/compare.tsx";
-import { Differences } from "./tabs/differences.tsx";
-import { Dyno } from "./tabs/dyno.tsx";
-import { Georeferencing } from "./tabs/georeference.tsx";
-import { Ion } from "./tabs/ion.tsx";
-import { Mobile } from "./tabs/mobile.tsx";
-import { Overview } from "./tabs/overview.tsx";
-import { Precision } from "./tabs/precision.tsx";
-import { Rendering } from "./tabs/rendering.tsx";
-import { Scene } from "./tabs/scene.tsx";
-import { Selection } from "./tabs/selection.tsx";
-import { Shadows } from "./tabs/shadows.tsx";
-import { Unified } from "./tabs/unified.tsx";
-import { Tessellation } from "./tabs/tessellation.tsx";
-import { Shading } from "./tabs/shading.tsx";
-import { Specs } from "./tabs/specs.tsx";
-import { Vector } from "./tabs/vector.tsx";
-import { TransformGraph } from "./tabs/transformGraph.tsx";
+import { TabBoundary } from "./TabBoundary.tsx";
+import { GROUPS, TABS, tabOfPath, type Tab } from "./registry.ts";
+import { currentDocsPath, docsHref } from "./nav.ts";
 
-interface Tab {
-  id: string;
-  label: string;
-  view: ComponentType;
-}
-
-const GROUPS: { title: string; tabs: Tab[] }[] = [
-  {
-    title: "The engine",
-    tabs: [
-      { id: "overview", label: "Overview", view: Overview },
-      { id: "architecture", label: "System architecture", view: Architecture },
-      { id: "core", label: "Inside the core", view: Unified },
-      { id: "api", label: "Public API", view: Api },
-      { id: "reference", label: "API reference", view: ApiReference },
-    ],
-  },
-  {
-    title: "Coming from 1.x",
-    tabs: [
-      { id: "differences", label: "Differences from 1.x", view: Differences },
-      { id: "compare", label: "1.x to 2.0 API", view: Compare },
-    ],
-  },
-  {
-    title: "Placement and coordinates",
-    tabs: [
-      { id: "transform-graph", label: "Transform graph", view: TransformGraph },
-      { id: "georeferencing", label: "Georeferencing", view: Georeferencing },
-      { id: "precision", label: "Precision and accuracy", view: Precision },
-      { id: "clipping", label: "Clipping", view: Clipping },
-    ],
-  },
-  {
-    title: "Geometry",
-    tabs: [
-      { id: "scene", label: "Scene representation", view: Scene },
-      { id: "breps", label: "B-reps and geometry queries", view: Breps },
-      { id: "tessellation", label: "GPU tessellation", view: Tessellation },
-      { id: "vector", label: "Vector rendering", view: Vector },
-    ],
-  },
-  {
-    title: "Rendering",
-    tabs: [
-      { id: "rendering", label: "Rendering", view: Rendering },
-      { id: "shading", label: "Shading and linker", view: Shading },
-      { id: "shadows", label: "Shadows", view: Shadows },
-      { id: "cameras", label: "Cameras", view: Cameras },
-      { id: "mobile", label: "Mobile", view: Mobile },
-    ],
-  },
-  {
-    title: "Streaming",
-    tabs: [
-      { id: "selection", label: "Tile selection", view: Selection },
-      { id: "ion", label: "Cesium ion", view: Ion },
-    ],
-  },
-  {
-    title: "Evidence and proposals",
-    tabs: [
-      { id: "benchmarks", label: "Benchmarks", view: Benchmarks },
-      { id: "dyno", label: "Dyno", view: Dyno },
-      { id: "browsers", label: "Browser compatibility", view: Compatibility },
-      { id: "specs", label: "Spec extensions", view: Specs },
-    ],
-  },
-];
-const TABS = GROUPS.flatMap((g) => g.tabs);
-const FIRST = TABS[0]!;
+// The exported page: the handbook's tabs on a page of their own, for readers
+// outside Dyno (the page's links are `#/<tab>`, nav.ts's default base). In Dyno
+// the same tabs are the Docs page (bench/suite/views/Docs.tsx).
 
 // A tab's own pages come after its id: `#/reference/Engine`.
-const tabFromHash = (): Tab =>
-  TABS.find(
-    (t) =>
-      location.hash === `#/${t.id}` || location.hash.startsWith(`#/${t.id}/`),
-  ) ?? FIRST;
+const tabFromHash = (): Tab => tabOfPath(currentDocsPath());
 
 function useTab(): Tab {
   const [tab, setTab] = useState(tabFromHash);
@@ -190,48 +87,15 @@ function useScheme(): [Scheme, () => void] {
   ];
 }
 
-/** One tab's failure stays in that tab, and the rest of the handbook works. */
-class TabBoundary extends Component<
-  { label: string; children: ReactNode },
-  { error?: Error }
-> {
-  override state: { error?: Error } = {};
-
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-
-  override render() {
-    const { error } = this.state;
-    if (!error) {
-      return this.props.children;
-    }
-    return (
-      <div className="tab-error" role="alert">
-        <h1>{this.props.label} couldn't draw</h1>
-        <p>
-          The other tabs still work. If this page is being edited, it may just
-          be waiting for new data.
-        </p>
-        <p className="provenance">{error.message}</p>
-        <button
-          type="button"
-          onClick={() => this.setState({ error: undefined })}
-        >
-          Try again
-        </button>
-      </div>
-    );
-  }
-}
-
 function App() {
   const tab = useTab();
   const [scheme, toggle] = useScheme();
   // A new tab reads from its top, and a keyboard or screen-reader user lands
   // on its title rather than back in the list.
   const [first, setFirst] = useState(true);
-  useEffect(() => {
+  // A layout effect, so it runs before the tab's own effects: a link to a
+  // section scrolls there after this has scrolled to the top, not before.
+  useLayoutEffect(() => {
     document.title = `${tab.label}: CesiumJS 2.0 engine handbook`;
     if (first) {
       setFirst(false);
@@ -262,7 +126,7 @@ function App() {
                   items={group.tabs.map((t) => (
                     <NavigationList.Anchor
                       key={t.id}
-                      href={`#/${t.id}`}
+                      href={docsHref(t.id)}
                       label={t.label}
                       active={t.id === tab.id}
                     />
@@ -289,7 +153,7 @@ function App() {
           {TABS.map((t) => (
             <a
               key={t.id}
-              href={`#/${t.id}`}
+              href={docsHref(t.id)}
               aria-current={t.id === tab.id ? "page" : undefined}
             >
               {t.label}

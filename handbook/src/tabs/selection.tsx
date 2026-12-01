@@ -13,6 +13,7 @@ import {
   Section,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 /** Which levels each policy requests on one path from the root to the frontier. */
 function LevelLadder() {
@@ -513,8 +514,9 @@ export function Selection() {
         <p>
           When a curvilinear frame sits over a tileset's content (vertical
           exaggeration, say), selection tests a tile where it draws, not where
-          it was written. The <a href="#/transform-graph">Transform graph</a>{" "}
-          tab says how routes are built. What selection does with one:
+          it was written. The{" "}
+          <a href={docsHref("transform-graph")}>Transform graph</a> tab says how
+          routes are built. What selection does with one:
         </p>
         <ul>
           <li>

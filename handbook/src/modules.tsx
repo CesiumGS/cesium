@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { count, data, libraryEntry, size } from "./data.ts";
 import { C } from "./parts.tsx";
+import { docsHref } from "./nav.ts";
 
 /**
  * The engine's modules as a stack: each block can use what's under it, so
@@ -304,7 +305,8 @@ export function CoreTiers({ deeper = true }: { deeper?: boolean } = {}) {
         are the transform graph
         {deeper ? (
           <>
-            ; the <a href="#/core">Inside the core</a> tab goes deeper.
+            ; the <a href={docsHref("core")}>Inside the core</a> tab goes
+            deeper.
           </>
         ) : (
           "."

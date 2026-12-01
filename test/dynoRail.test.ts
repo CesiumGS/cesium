@@ -19,6 +19,7 @@ describe("Dyno's rail, grouped by what people come to do", () => {
       ["Trends", "Runs", "Scenes"],
       ["Viewer", "Examples"],
       ["Analysis", "Lab"],
+      ["Docs"],
     ]);
   });
 
@@ -37,6 +38,7 @@ describe("Dyno's rail, grouped by what people come to do", () => {
       ["l", "Lab"],
       ["n", "Analysis"],
       ["w", "Work"],
+      ["d", "Docs"],
     ]) {
       expect(destinationForKey(key!)?.label).toBe(label);
     }
@@ -58,6 +60,8 @@ describe("Dyno's rail, grouped by what people come to do", () => {
       ["/examples", "Examples"],
       ["/examples/frames-explorer", "Examples"],
       ["/analysis", "Analysis"],
+      ["/docs", "Docs"],
+      ["/docs/transform-graph/compiler", "Docs"],
       ["/lab", "Lab"],
       ["/lab/precision", "Lab"],
       // The footer's page, and paths that only look like a rail item's.
@@ -70,12 +74,12 @@ describe("Dyno's rail, grouped by what people come to do", () => {
     }
   });
 
-  it("gives every rail item a route", () => {
+  it("gives every rail item a route (a splat route, `/docs/$`, takes its page's whole path)", () => {
     const paths = new Set(
       [...read("routes.tsx").matchAll(/path: "([^"]+)"/g)].map((m) => m[1]),
     );
     for (const d of DESTINATIONS) {
-      expect(paths.has(d.to), d.to).toBe(true);
+      expect(paths.has(d.to) || paths.has(`${d.to}/$`), d.to).toBe(true);
     }
   });
 

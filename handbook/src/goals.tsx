@@ -10,6 +10,7 @@ import {
 import { C } from "./parts.tsx";
 import { drawScaling, ms, num } from "./tabs/benchmarks.tsx";
 import { SEAMS } from "./pipeline.ts";
+import { docsHref } from "./nav.ts";
 
 /**
  * The design targets at the top of the Overview, with each one's evidence.
@@ -430,7 +431,8 @@ const goals = (): readonly Goal[] => [
     sentence: (
       <>
         3D Tiles and glTF at the center, with proposed extensions offered back
-        to the community in the open: see <a href="#/specs">Spec extensions</a>.
+        to the community in the open: see{" "}
+        <a href={docsHref("specs")}>Spec extensions</a>.
       </>
     ),
     state: "partly",
@@ -490,7 +492,8 @@ const goals = (): readonly Goal[] => [
       [
         "built",
         <>
-          <a href="#/dyno">Dyno</a>, the workbench that runs and reads all this.
+          <a href={docsHref("dyno")}>Dyno</a>, the workbench that runs and reads
+          all this.
         </>,
       ],
       [
@@ -599,7 +602,7 @@ export function GoalList() {
                 ))}
               </ul>
               <p className="goal-link">
-                Goes deeper: <a href={`#/${g.tab}`}>{g.tabLabel}</a>
+                Goes deeper: <a href={docsHref(`${g.tab}`)}>{g.tabLabel}</a>
               </p>
             </div>
           </div>

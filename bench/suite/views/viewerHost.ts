@@ -318,23 +318,31 @@ export class NextViewerHost implements ViewerHost {
   private readonly outOfDateWarnings: string[] = [];
   private readonly warningListeners = new Set<(count: number) => void>();
 
+  /**
+   * `ion: false` (the Docs page's viewer, CS-1145): no ion content profile and
+   * no ion city lights, so it needs no token and no network, and a machine
+   * without a token logs nothing for it.
+   */
   static async create(
     element: HTMLElement,
     settings: ViewSettings,
+    { ion: useIon = true }: { ion?: boolean } = {},
   ): Promise<NextViewerHost> {
     // ion's content with the account's token (`ionDefaults`), and a second
     // ion resolver with CesiumJS's evaluation token for public assets the
     // account doesn't reach (`{ resolver: EVALUATION, id }`).
     const ion = ionProfile();
-    const content = DEFAULT_ION_TOKEN
-      ? {
-          ...ion,
-          resolvers: [
-            ...ion.resolvers,
-            ionResolver({ id: EVALUATION, token: DEFAULT_ION_TOKEN }),
-          ],
-        }
-      : ion;
+    const content = !useIon
+      ? undefined
+      : DEFAULT_ION_TOKEN
+        ? {
+            ...ion,
+            resolvers: [
+              ...ion.resolvers,
+              ionResolver({ id: EVALUATION, token: DEFAULT_ION_TOKEN }),
+            ],
+          }
+        : ion;
     const viewer = await Viewer.create(element, {
       content,
       engine: { limits: limitsTier(), ...personaOption() },
@@ -347,9 +355,11 @@ export class NextViewerHost implements ViewerHost {
       warningNotice: false,
       // A public asset: with CesiumJS's evaluation token where the
       // account's doesn't reach it, as other public assets load here.
-      cityLights: IonTmsImagery.fromIon(3812).catch(() =>
-        IonTmsImagery.fromIon(3812, { accessToken: DEFAULT_ION_TOKEN }),
-      ),
+      cityLights: useIon
+        ? IonTmsImagery.fromIon(3812).catch(() =>
+            IonTmsImagery.fromIon(3812, { accessToken: DEFAULT_ION_TOKEN }),
+          )
+        : false,
     });
     const host = new NextViewerHost(viewer);
     host.settings = settings;

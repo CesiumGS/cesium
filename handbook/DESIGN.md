@@ -14,30 +14,66 @@ with the date it was read, and where sources disagree the page says so.
 
 ## What it's built on
 
-A static site, outside Dyno, on Dyno's stack: React and StrataKit (`Root`,
-`unstable_NavigationList`, `Tabs`, MUI's tables, fields and icon buttons, all
-themed). It builds to one self-contained HTML file, so it opens from disk and
-can be attached or hosted with nothing beside it. It has no router: the hash is
-the tab (`#/transform-graph`), so a link goes straight to a tab. Dyno's own data store
-and shell aren't reused, as they bring far more than a document needs.
+Two homes for one set of tabs, on Dyno's stack (React and StrataKit: `Root`,
+`unstable_NavigationList`, `Tabs`, MUI's tables, fields and icon buttons, all themed):
+
+- **Dyno's Docs page** (CS-1145) is where the handbook lives: `#/docs/<tab>` in
+  Dyno's rail, drawn by `bench/suite/views/Docs.tsx`. Its frame, layout and the
+  rules for its design are in `bench/suite/DESIGN.md`, "Docs".
+- **The export** is the same tabs as one self-contained HTML file, on demand, for
+  readers outside Dyno. `handbook/index.html`, `handbook/src/main.tsx` and
+  `handbook/vite.config.ts` are only its entry and build; nothing serves or
+  builds them unless someone exports.
+
+The tabs are listed once, in `src/registry.ts`, and both homes read it. They don't
+know which home they are in: `src/nav.ts` holds the address base (`#/docs/` in
+Dyno, `#/` in the export), and every link, section scroll and API reference route
+goes through it (`docsHref`, `docsSegments`). Write a link as
+`href={docsHref("transform-graph")}`, never `href="#/transform-graph"`. The page
+that hosts the tabs picks its base first (`src/dynoBase.ts` for Dyno).
+
+The handbook's stylesheets were written for a page of their own. In Dyno, a
+PostCSS step (`scripts/build/postcssScopeCss.mjs`, set in the root `vite.config.ts`)
+puts every selector from `handbook/src/` under `.docs-root`, and `html`, `body` and
+`:root` become `:where(.docs-root)`, so nothing reaches Dyno's styles and Dyno's own
+rules still win. The export isn't scoped. A tab's styles go in the handbook's
+stylesheets as before. The export has no router: the hash is the tab
+(`#/transform-graph`), so a link goes straight to a tab. In Dyno the router's
+`/docs/$` route carries the same path.
 
 ## Where the content comes from
 
 `scripts/handbookContent.mjs` is a plain module: `readHandbookContent({ root,
 env })` returns the projects' states, the pinned runs and each tab's header, as
-data, with no build and no bundler. The static page's generator calls it and
-puts the result in `data.json`; Dyno's Docs page (CS-1145) is meant to call it
-too, so keep it free of the page's build.
+data, with no build and no bundler. `scripts/handbookData.mjs` calls it and writes
+`handbook/generated/data.json` (and `reference.json`, and the font), which the tabs
+import. Dyno's server (`scripts/vitePluginDocs.ts`) runs it on the first request
+for one of them, which is the first visit to the Docs page, and never when it
+starts, so a server that only measures builds nothing. It runs under `nice -n 5`:
+in full (with the library build) when a checkout has no `generated/data.json` yet,
+and without the library build after that. While `dyno status` says a measurement
+runs or waits it uses the figures it has, or says why it can't. The page waits for
+the build, so it never sees a missing file. The figures are fixed until the server
+restarts; `npm run
+handbook:data` regenerates them in full, and the export regenerates them in full
+too.
 
 ## Handing it out
 
-`npm run handbook` writes one file to hand out:
-`handbook/dist/cesium-2.0-handbook-<date>-<commit>.html`, or `-dirty` when the
-engine or the handbook has uncommitted changes. Build from a clean commit for
-anything that leaves the team. It opens from disk with no server, and the page
-itself uses no WebGPU.
+`npx @cesium/dyno docs export` (or the Docs page's "Export one page") writes one
+file to hand out: `handbook/dist/cesium-2.0-handbook-<date>-<commit>.html`, or
+`-dirty` when the engine or the handbook has uncommitted changes. It opens from disk
+with no server, and the page itself uses no WebGPU. Export from a clean commit for anything that leaves the team.
 
-Everything is inside the file: scripts, styles, diagrams, data and the font. Only
+The export runs three steps and deletes the page if any fails: it regenerates the
+figures, builds the one file (which refuses a page that holds a secret, this
+machine's home directory or an image it needs beside it), and runs
+`hitld publish check` on it, which refuses a file that holds a term from the
+private list. `--skip-check` leaves out the last, for CI, where hitld's list isn't;
+a page that is handed out is always checked. The handbook's own rule stays:
+nothing in it about markets, buyers, products or prototypes outside this repository.
+
+Everything is inside the file: scripts, styles, diagrams, data, the capture and the font. Only
 links to sources use the network, when someone follows them. Its figures are
 fixed when it's built, and each page's footer and a
 `<meta name="cesium-handbook-build">` tag give the build date and commit.
@@ -45,6 +81,7 @@ fixed when it's built, and each page's footer and a
 The font is the one thing fetched at build time: Inter 4.1, pinned by SHA-256 in
 `scripts/handbookData.mjs` and kept in the setup store, never in the repository.
 Adding it first stops StrataKit's `Root` from requesting it from its usual host.
+In Dyno the page uses Dyno's own `Root` and font.
 
 The build fails, naming the source and never the value, if the page holds a value
 from an env file (this checkout's or the main checkout's), anything shaped like
@@ -54,45 +91,17 @@ build at all (`envDir: false`).
 `BENCH_RESULTS_DIR` points the build at another `bench/results`, as a worktree has
 only the committed runs.
 
-## The reel
+## Seeing it run
 
-Overview's "See it run" is a guided reel of the real engine, in five chapters, from
-inside the one file, with no network and no token. `viewer/` holds its scenes.
-`vite.config.ts` builds them as one module, and puts that in the page as inert text
-(`<script type="text/plain" id="live-engine">`) beside one base64 block of data and
-its index (`reel-data`, `reel-index`). Nothing parses any of it until a reader presses
-Start, when `src/reel.tsx` imports the module from a blob.
-
-The data isn't in the repository. `node handbook/reel/fetchData.mjs` fetches it into
-the setup store's `handbook-reel` directory, and the build reads that and the store's
-packs and corridor, and fails if they're missing. `handbook/reel/CREDITS.md` lists
-each source and its terms. `handbook/reel/shaders/compile.mjs` compiles the Slang
-presets to `presets.json`, with their sliders as constants.
-
-It reaches past the public API in these places, all in `viewer/`:
-
-- `viewer/workerPool.ts` replaces `packages/core/src/io/WorkerPool.ts`, because Chromium won't
-  start module workers from a page opened from disk, even from a blob. It runs the
-  decoders on the main thread: `parseGltf`, `decodeQuantizedMesh`, `flatTerrainTile`
-  and `extractStars`.
-- That stand-in also gives `addEllipsoid`'s tiles the valley's ground, from
-  `viewer/terrain.ts`, which writes quantized-mesh bytes from 3DEP heights. So in the
-  reel an "ellipsoid" isn't flat around the corridor.
-- `viewer/slang.ts` replaces `packages/core/src/scene/slang.ts`, as nothing compiles Slang here.
-
-Its imagery is Web Mercator tiles, as the engine addresses a geographic provider's
-levels as a square grid (`GlobeImagery.job()`), which doesn't suit a geographic pyramid.
-
-The vehicles step up one count at a time. Each step must settle and average under
-26 ms a tick before the next. Three ticks over 250 ms, an average over 50 ms or a GPU
-error steps back down and sets a ceiling for the visit, and the page says which.
-
-Check by hand when the engine changes: from `file://`, with stock browser flags, it
-starts on a click, each chapter looks right, dragging and the arrow keys take the
-camera, reduced motion neither advances nor moves, and it submits no GPU work before
-the click, out of view or after leaving the tab. A lost device shows the message and
-doesn't retry. Recapture `shots/reel-*.webp` if a chapter changes. A Moon chapter can
-go after plan 5c lands.
+Overview's "See it run" depends on where the tabs are. In Dyno's Docs page the host
+hands in a live viewer (`src/hostSlots.ts`; `bench/suite/views/DocsViewer.tsx`):
+Dyno's own viewer host on one sample model, with no ion token and no network, made
+only when the reader presses "Run the viewer" and torn down when they leave. A lost
+device stops it with the reason; it doesn't retry. The export has no engine, so the
+section is one small capture of that viewer (`shots/live.webp`, 1280 × 512 px, the whole model, with no clock or credits, checked
+by eye for a token or an account) and how to run Dyno from a clone: `npm run setup`,
+then `npm run dev`. Recapture it if the viewer's look changes.
+A recorded tour of the engine isn't part of the handbook (the owner, 2026-12-01).
 
 ## Devices without core WebGPU
 
@@ -114,7 +123,9 @@ gains a good answer.
 ## Layout
 
 Twenty-six tabs don't fit a horizontal strip, so they're a grouped side list on a
-desktop and a scrolling strip on a phone. A reading column of about 72 characters
+desktop and a scrolling strip on a phone. In Dyno the list sits beside the page,
+inside the rail's content area, and a "Skip the list of topics" button comes first
+for a keyboard. A reading column of about 72 characters
 holds the prose; tables and figures may run to 1000 px. Nothing sits on a card:
 tables and figures sit on the page, separated by space and headings.
 
@@ -147,8 +158,8 @@ export of each `package.json` entry point, with its signatures, parameters, clas
 hierarchy, members, docs and source line. It is generated, not written:
 `scripts/apiReference.mjs` reads the entry points with the TypeScript compiler (the
 same files and rules as `api/surface.txt`) and writes
-`handbook/generated/reference.json`, which `npm run handbook:data` runs and the tab
-loads when it opens. `node scripts/apiReference.mjs` alone writes just that file and
+`handbook/generated/reference.json`, which `npm run handbook:data` runs (and Dyno's
+server, on the first visit to Docs) and the tab loads when it opens. `node scripts/apiReference.mjs` alone writes just that file and
 prints each group's count.
 
 Groups are by entry point, then by area. `scripts/apiGroups.mjs` defines the groups;
@@ -162,8 +173,9 @@ same kind and tier, and that no rule places nothing.
 Members marked `@internal`, and private and protected members, are left out. A
 member a class inherits from another exported symbol is listed by name under that
 symbol; its signature and docs are on the parent. A `{@link}` and the name of an
-exported symbol in a type or in backticks are links. Pages are `#/reference/<id>` (an
-id is `Name`, or `entry:Name` outside the core) and `#/reference/group/<group id>`.
+exported symbol in a type or in backticks are links. Pages are `reference/<id>` (an
+id is `Name`, or `entry:Name` outside the core) and `reference/group/<group id>`, under
+the base (`#/docs/` in Dyno).
 The 1.x to 2.0 comparison stays its own tab.
 
 ## Code blocks
@@ -223,7 +235,7 @@ Details closed on screen print open.
 | One core, many uses: the vision as layers; the examples by mechanism                                                                           | By hand, in `src/tabs/unified.tsx`, from the overall plan, sections 13.26, 13.33 and 13.34                                                                                                                                                                      | 2026-11-10                   |
 | 1.x to 2.0 API: the mapping and its tasks                                                                                                      | By hand, in `src/apiMap.ts` and `src/snippets.ts`. Counts and shares generated                                                                                                                                                                                  | 2026-11-08                   |
 | Overview: the design targets and what they cost                                                                                                | By hand, in `src/goals.tsx`, `src/costs.tsx` and `src/tabs/overview.tsx`, from the plans and 1.x source. Figures generated where the data exists; others cite the plan                                                                                          | 2026-11-24                   |
-| Overview: the reel's stills, `shots/reel-*.webp`                                                                                               | Captured from the reel itself in Chrome, with its words hidden                                                                                                                                                                                                  | 2026-11-08                   |
+| Overview: the capture of the viewer, `shots/live.webp`                                                                                         | Captured from Dyno's Docs viewer on a server of your own, cropped to the model, with no token, credits or account in it                                                                                                                                         | 2026-12-01                   |
 | Dyno: how the pieces fit; each view by its job                                                                                                 | By hand, in `src/tabs/dyno.tsx`, from `bench/suite` and the design note docs/design/benchmark-suite.md                                                                                                                                                          | 2026-11-08                   |
 | Dyno: screenshots in `shots/`                                                                                                                  | Captured by hand from a short run of the one redistributable scene, in both themes where cheap. Check each by eye for tokens and account details. Licensed renders never go in                                                                                  | 2026-11-08                   |
 | Scene representation: what owns what                                                                                                           | By hand, in `src/tabs/scene.tsx`, from `SceneItem.ts`, `World.ts` and `Engine.ts`                                                                                                                                                                               | 2026-11-08                   |
@@ -241,8 +253,9 @@ the build warns. Add its note in `src/pipeline.ts`.
 
 ## Keeping it up to date
 
-`npm run handbook` regenerates the figures and builds the file to hand out.
-`npm run handbook:dev -- --port <yours>` serves the same page with hot reload.
+Dyno's server regenerates the figures on the first visit to Docs (`dyno serve start dyno`,
+on your own port), and the tabs reload as you edit them. `npx @cesium/dyno docs export`
+builds the file to hand out.
 
 | What                                    | Where it comes from                                                                                                   | When it changes                                                      |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |

@@ -11,6 +11,7 @@ import {
   Section,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 const PATHS: Record<string, string> = {
   core: "@cesium/next",
@@ -422,7 +423,8 @@ export function Architecture() {
           such as vertical exaggeration or a projection). The core compiles each
           route into one GPU function, and the same route answers picks,
           measurements, accuracy and clips on the CPU, in float64. It is built,
-          and the <a href="#/transform-graph">Transform graph tab</a> tours it.
+          and the <a href={docsHref("transform-graph")}>Transform graph tab</a>{" "}
+          tours it.
         </p>
         <DataTable
           label="Modules of the transform graph"

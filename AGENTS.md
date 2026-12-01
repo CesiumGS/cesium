@@ -133,15 +133,16 @@ Example pages are documentation and demos at once. They have to work as a visual
 - Don't gate building on a mockup. Make the design call and build it in the real page, because the design is judged by clicking around in context. Describe structure in words, or a simple wireframe, if it helps beforehand.
 - Do a design pass while implementing: write the page's `DESIGN.md` (its story, audience and layout), then run a UX review on the real page and fix what it finds.
 - Check every page in both themes, at desktop and at 380 px wide, with the keyboard only, with reduced motion, and with a clean console.
-- Ports 5190 (Dyno, `npm run dyno:serve`) and 5199 (the handbook, `npm run handbook:serve`) are the owner's, for interactive use. To look at them, open a browser tab of your own. For your own work, start your own server in your worktree, on another port: the `dyno-own` and `handbook-own` entries in the local `.claude/launch.json` do that, and so does `dyno serve start dyno` (or `handbook`), detached, on a free port. Never pass `--owner` unless the owner asks.
+- Port 5190 (Dyno, `npm run dyno:serve`) is the owner's, for interactive use; so is 5199, the handbook's old server, until the owner stops it. To look at them, open a browser tab of your own. For your own work, start your own server in your worktree, on another port: the `dyno-own` entry in the local `.claude/launch.json` does that, and so does `dyno serve start dyno`, detached, on a free port. The handbook is Dyno's Docs page (`#/docs`), so it needs no server of its own. Never pass `--owner` unless the owner asks.
 
 ## The handbook
 
-`handbook/` is the engine's document for stakeholders and the 1.x team: a static, tabbed site on StrataKit, built into one HTML file by `npm run handbook`. Its figures are generated from `api/surface.txt`, `test/importBoundary.test.ts`, `scripts/checkBundle.mjs`, the library build and `bench/results`, so they stay current by rebuilding.
+`handbook/` is the engine's document for stakeholders and the 1.x team: tabbed pages on StrataKit, shown as the Docs page in Dyno's rail (`#/docs`, `bench/suite/views/Docs.tsx`). Its figures are generated from `api/surface.txt`, `test/importBoundary.test.ts`, `scripts/checkBundle.mjs`, the library build and `bench/results`; Dyno's server regenerates them on the first visit to Docs, never at start. For readers outside Dyno, the Docs page exports one self-contained HTML page on demand (its "Export one page", or `npx @cesium/dyno docs export`), checked for anything private by `hitld publish check`. There is no always-on static build and no handbook server (CS-1145).
 
 - When a plan lands, or you change what a deep dive describes, update its tab in `handbook/src/tabs/` in the same change: the prose, its "checked" date, and the tab's status (stub, sketch, accurate today).
 - Outside facts live in `handbook/src/sources.ts`, each with the date it was read. Read the page before changing one.
 - The handbook is for outside readers. Describe the engine as an embeddable rendering core whose host application can supply its own services, and add nothing about the roadmap beyond the plans in this repository without the owner's agreement.
+- Links inside a tab go through `docsHref` (`handbook/src/nav.ts`), never a bare `#/`: the same tabs sit at `#/docs/<tab>` in Dyno and at `#/<tab>` in the export.
 - `handbook/DESIGN.md` has the full list of what to update by hand.
 
 ## Work items

@@ -14,7 +14,7 @@ const scripts = join(repo, "scripts");
 
 /**
  * True when git ignores `path`. Generated outputs, such as
- * handbook/generated/ (written by `npm run handbook`), are ignored and absent
+ * handbook/generated/ (written by `npm run handbook:data`), are ignored and absent
  * from a fresh checkout, so a script naming one is not a stale path.
  */
 function isGitIgnored(path: string): boolean {

@@ -1,4 +1,6 @@
-// Dyno's and the handbook's dev servers (CS-390, CS-721).
+// Dyno's dev servers (CS-390, CS-721). The handbook's own server is retired
+// (CS-1145): it is Dyno's Docs page; its record and port stay only so the
+// owner's old server on 5199 can still be stopped.
 //
 // `npm run dyno` (`main` below): Dyno on the first free port from 5200 to
 // 5299, in the foreground, with its URL printed. It never stops or reuses a
@@ -264,22 +266,10 @@ export function serverCommand(name, port, root = ROOT) {
       cwd: root,
     };
   }
-  // The handbook: its data, then its dev server (`npm run handbook:dev`).
-  return {
-    file: process.platform === "win32" ? "npm.cmd" : "npm",
-    args: [
-      "run",
-      "handbook:dev",
-      "--",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--strictPort",
-    ],
-    cwd: root,
-    shell: process.platform === "win32",
-  };
+  throw new DynoError(
+    "usage",
+    `no server named ${name}: the handbook is Dyno's Docs page now (CS-1145)`,
+  );
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -330,6 +320,14 @@ export async function startServer({
     throw new DynoError(
       "refused",
       `port ${asked} is the owner's; take any other (or none: dyno picks one from ${PORTS.from} to ${PORTS.to})`,
+    );
+  }
+  // Retired with the static build (CS-1145): the handbook is Dyno's Docs page.
+  // Stopping the owner's old server on 5199 still works (`stop`).
+  if (name === "handbook") {
+    throw new DynoError(
+      "refused",
+      `the handbook's own server is retired: the handbook is Dyno's Docs page. Start Dyno (dyno serve start dyno) and open #/docs. \`dyno serve stop handbook --owner\` still stops the owner's old server on ${server.owner}.`,
     );
   }
   const records = readRecords(directory);

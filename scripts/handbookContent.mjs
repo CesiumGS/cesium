@@ -196,7 +196,8 @@ export function readPinnedRuns({ env = process.env } = {}) {
  * tracker, and `files` are what the tab is written in: a change to any of them
  * after `checked` shows as drift. Change `checked` when you re-read a tab, not
  * when you move a path in it. `pathsMoved` is the day a tab's files changed
- * only to follow a move of the code (CS-835's seven packages), with the paths
+ * only to follow a move (CS-835's seven packages; the links through
+ * `docsHref`, CS-1145), with the paths
  * checked by test/handbookData.test.ts: drift ignores changes up to that day,
  * and the tab says so. `figures` says what kind of source a tab's measured
  * numbers have when none is a run in `bench/results` or Dyno's store: "spikes"
@@ -246,6 +247,7 @@ export const TAB_HEADERS = {
   "transform-graph": {
     status: "current",
     checked: "2026-11-29",
+    pathsMoved: "2026-12-01",
     files: ["transformGraph.tsx"],
   },
   georeferencing: {
@@ -268,7 +270,7 @@ export const TAB_HEADERS = {
   scene: {
     status: "current",
     checked: "2026-11-29",
-    pathsMoved: "2026-11-23",
+    pathsMoved: "2026-12-01",
     files: ["scene.tsx"],
   },
   breps: {
@@ -295,6 +297,7 @@ export const TAB_HEADERS = {
   shading: {
     status: "sketch",
     checked: "2026-11-29",
+    pathsMoved: "2026-12-01",
     files: ["shading.tsx"],
   },
   shadows: {
@@ -331,6 +334,7 @@ export const TAB_HEADERS = {
   dyno: {
     status: "current",
     checked: "2026-11-29",
+    pathsMoved: "2026-12-01",
     figures: "observations",
     files: ["dyno.tsx"],
   },

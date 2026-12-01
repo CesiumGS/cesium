@@ -165,16 +165,17 @@ describe("the build configs", () => {
 
   it("each lists the guard for its page and its workers", () => {
     // The main config, the packages' library build and the browser build
-    // have a worker plugin list; the handbook's page and its live-engine
-    // build have one each.
+    // have a worker plugin list; the handbook's export has only its page's.
     for (const file of [
       "vite.config.ts",
       "scripts/build/library.mjs",
       "scripts/build/browser.mjs",
-      "handbook/vite.config.ts",
     ]) {
       expect(guards(readFileSync(join(root, file), "utf8")), file).toBe(2);
     }
+    expect(
+      guards(readFileSync(join(root, "handbook/vite.config.ts"), "utf8")),
+    ).toBe(1);
   });
 
   it("the detector flags a config without it", () => {

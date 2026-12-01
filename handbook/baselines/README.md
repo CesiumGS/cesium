@@ -14,8 +14,8 @@ npx @cesium/dyno measure start suite --tier full --caller <you>
 
 Pin the catalog run with `npx @cesium/dyno pin <run-id>`. The Benchmarks tab
 lists pinned runs from Dyno's results store by run ID, date and verdict in
-words, with no measured values, so there is nothing to copy here. Then run
-`npm run handbook`.
+words, with no measured values, so there is nothing to copy here. Then restart
+Dyno's server, or run `npm run handbook:data`, to read it into the Docs page.
 
 The first baseline should also settle what the tab summarizes from these files
 (per-scene verdicts, say), because their schema (`bench/suite/schema.ts`) is

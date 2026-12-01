@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { C, DataTable, Figure, Page, Section, Written } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 const W = 170;
 const H = 100;
@@ -499,7 +500,7 @@ export function Precision() {
             curve departs from the flat triangles between vertices. For a draw
             under a curvilinear frame, selection's bounds are carried through
             the route to where the draw is drawn: see the{" "}
-            <a href="#/transform-graph">Transform graph tab</a>.
+            <a href={docsHref("transform-graph")}>Transform graph tab</a>.
           </li>
           <li>
             <strong>What's refused:</strong> a non-finite parameter,
@@ -514,10 +515,10 @@ export function Precision() {
         <p>
           A route through curvilinear nodes (an exaggeration, a projection) is
           compiled to one GPU function. The{" "}
-          <a href="#/transform-graph">Transform graph tab</a> has the compiler;
-          what matters here is where the precision goes. A vertex is an offset δ
-          from its draw's center c, and the route is F(c + δ) = F(c) + [F(c + δ)
-          − F(c)].
+          <a href={docsHref("transform-graph")}>Transform graph tab</a> has the
+          compiler; what matters here is where the precision goes. A vertex is
+          an offset δ from its draw's center c, and the route is F(c + δ) = F(c)
+          + [F(c + δ) − F(c)].
         </p>
         <ul>
           <li>

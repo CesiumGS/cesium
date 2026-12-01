@@ -11,6 +11,7 @@ import {
   Page,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 /** Text where `backticked` names are code. */
 function Ticks({ text }: { text: string }) {
@@ -319,8 +320,8 @@ export function Georeferencing() {
           coordinate system to where it goes, and back again. The content&apos;s
           declared CRS selects the route, so there is no placement mode. The
           route is a chain of nodes in the{" "}
-          <a href="#/transform-graph">transform graph</a>: affine for a site
-          transform, curvilinear for a projection.
+          <a href={docsHref("transform-graph")}>transform graph</a>: affine for
+          a site transform, curvilinear for a projection.
         </>
       }
     >
@@ -569,7 +570,8 @@ export function Georeferencing() {
         <p>
           Each of these is to be checked against the draft&apos;s text before it
           is proposed, and none is needed to remove the mode. The{" "}
-          <a href="#/specs">Spec extensions tab</a> holds the proposals.
+          <a href={docsHref("specs")}>Spec extensions tab</a> holds the
+          proposals.
         </p>
         <DataTable
           label="What the 2.0 extensions may not cover"
@@ -666,7 +668,8 @@ export function Georeferencing() {
           <C>pointAccuracy</C>), and revisions let anything that cached an
           answer know when a route has changed. A curvilinear node adds its own,
           and <C>accuracyAlong</C> carries a point&apos;s σ through the whole
-          route: see the <a href="#/transform-graph">Transform graph tab</a>.
+          route: see the{" "}
+          <a href={docsHref("transform-graph")}>Transform graph tab</a>.
         </p>
         <p>
           Two gaps read as &quot;can&apos;t tell&quot;, never as exact. A

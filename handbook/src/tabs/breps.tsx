@@ -11,6 +11,7 @@ import {
   Sources,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 const FLOW: BoardStep[] = [
   {
@@ -1193,9 +1194,9 @@ export function Breps() {
           feeding the terms. Apart from the B-rep adapter, none of that exists,
           and the adapter has no drawn B-rep behind it yet. It is the example to
           write once one does. The{" "}
-          <a href="#/transform-graph">Transform graph</a> and{" "}
-          <a href="#/precision">Precision and accuracy</a> tabs have the frames
-          side.
+          <a href={docsHref("transform-graph")}>Transform graph</a> and{" "}
+          <a href={docsHref("precision")}>Precision and accuracy</a> tabs have
+          the frames side.
         </p>
         <Written
           from={
@@ -1284,8 +1285,8 @@ export function Breps() {
           unless <C>cpuFaces: &quot;trimmed&quot;</C> asks for one as a
           diagnostic. The CPU tessellator remains for mesh queries, the fallback
           mesh beside a b-rep in a glTF file, the example&apos;s edge lines and
-          tests. The <a href="#/tessellation">Tessellation tab</a> has the
-          pipeline, the bounds, the trim test and what was measured.
+          tests. The <a href={docsHref("tessellation")}>Tessellation tab</a> has
+          the pipeline, the bounds, the trim test and what was measured.
         </p>
         <ul>
           <li>

@@ -26,6 +26,7 @@ import {
   readHistory,
   readOneX,
   readSurface,
+  writeHandbookReference,
 } from "../scripts/handbookData.mjs";
 import {
   frontMatter,
@@ -526,7 +527,7 @@ it("reads pinned runs from the results store with a verdict and no values", () =
 });
 
 it("gives every tab a header, and warns when a tab's files changed after its check", () => {
-  const main = readFileSync("handbook/src/main.tsx", "utf8");
+  const main = readFileSync("handbook/src/registry.ts", "utf8");
   const ids = [...main.matchAll(/\{ id: "([\w-]+)", label:/g)].map(
     (m) => m[1]!,
   );
@@ -665,4 +666,19 @@ it("keeps the figures that have no run ID off the tabs", () => {
     }
   }
   expect(back).toEqual([]);
+});
+
+it("writes the API reference from the umbrella package, so it isn't empty (CS-1145)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "handbook-reference-"));
+  try {
+    const { reference, file } = writeHandbookReference(process.cwd(), dir);
+    expect(file).toBe(join(dir, "reference.json"));
+    expect(reference.symbols.length).toBeGreaterThan(100);
+    const written = JSON.parse(readFileSync(file, "utf8")) as {
+      symbols: { id: string }[];
+    };
+    expect(written.symbols.map((s) => s.id)).toContain("Engine");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

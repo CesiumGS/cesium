@@ -25,6 +25,7 @@ import { svgChartBarLarge } from "@stratakit/icons/chart-bar";
 import { svgChartLineLarge } from "@stratakit/icons/chart-line";
 import { svgClipboardLarge } from "@stratakit/icons/clipboard";
 import { svgDashboardLarge } from "@stratakit/icons/dashboard";
+import { svgDocumentationLarge } from "@stratakit/icons/documentation";
 import { svgDismiss } from "@stratakit/icons/dismiss";
 import { svgGlobeLarge } from "@stratakit/icons/globe";
 import { svgHelpLarge } from "@stratakit/icons/help";
@@ -94,6 +95,7 @@ const ICONS: Record<string, string> = {
   "/examples": svgPlayCircleLarge,
   "/analysis": svgChartBarLarge,
   "/lab": svgModelCubeLarge,
+  "/docs": svgDocumentationLarge,
 };
 
 export function ShellPending() {

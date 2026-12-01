@@ -1,5 +1,6 @@
 import { VectorFlow } from "../flows.tsx";
 import { C, Figure, Page, Section, Written } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 export function Vector() {
   return (
@@ -57,8 +58,8 @@ export function Vector() {
           v) against its pcurves on the GPU, and the line pipeline that draws a
           solid&apos;s exact edges, pulled toward the camera in depth alone. A
           vector fill or stroke would reuse them, but none does yet. The{" "}
-          <a href="#/breps">B-reps tab</a> lists what's shared and the order the
-          work goes in.
+          <a href={docsHref("breps")}>B-reps tab</a> lists what's shared and the
+          order the work goes in.
         </p>
         <Written
           from="the design note docs/design/breps-and-geometry-queries.md"

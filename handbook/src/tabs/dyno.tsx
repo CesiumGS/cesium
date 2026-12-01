@@ -11,6 +11,7 @@ import {
   Section,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 const SHOTS = import.meta.glob("../../shots/*.webp", {
   query: "?inline",
@@ -1335,8 +1336,8 @@ export function Dyno() {
           laptop used so far. That's a development laptop, not a dedicated
           runner, and nothing documents pinned clocks on it, so it has the
           watching and flagging above and not the control. The{" "}
-          <a href="#/benchmarks">Benchmarks</a> tab has its commands and holds
-          its place, with none recorded yet.
+          <a href={docsHref("benchmarks")}>Benchmarks</a> tab has its commands
+          and holds its place, with none recorded yet.
         </p>
         <Note title="What it can't tell you">
           <ul>

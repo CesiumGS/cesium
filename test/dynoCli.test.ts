@@ -597,6 +597,13 @@ describe("serve", () => {
     }
   });
 
+  it("refuses to start the handbook's own server: it is Dyno's Docs page", async () => {
+    const { code, body } = await json("serve", "start", "handbook");
+    expect(code).toBe(EXIT.refused);
+    expect(body.message).toMatch(/retired.*Docs page/);
+    expect(body.message).toMatch(/serve stop handbook --owner/);
+  });
+
   it("refuses the owner's ports, and --owner from a linked worktree", async () => {
     for (const port of ["5190", "5199"]) {
       const { code, body } = await json(

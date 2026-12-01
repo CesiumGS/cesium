@@ -10,7 +10,7 @@
  * the work (the agent system building 2.0), then the engine's four.
  */
 export type RailGroup =
-  "The work" | "Needs a look" | "Results" | "Look" | "Experiment";
+  "The work" | "Needs a look" | "Results" | "Look" | "Experiment" | "Read";
 
 export interface Destination {
   to: string;
@@ -103,6 +103,13 @@ export const DESTINATIONS: readonly Destination[] = [
     group: "Experiment",
     key: "l",
     hint: "Focused checks and measurements, one engine behavior each",
+  },
+  {
+    to: "/docs",
+    label: "Docs",
+    group: "Read",
+    key: "d",
+    hint: "The engine handbook: architecture, API, evidence and proposals, and an export to one page",
   },
 ];
 

@@ -752,6 +752,54 @@ export const TABLE = {
       },
     },
   },
+  docs: {
+    summary: "the Docs page: the handbook's tabs in Dyno, and their export",
+    children: {
+      export: {
+        summary:
+          "build the handbook as one self-contained HTML page, checked for anything private (hitld publish check)",
+        usage: "dyno docs export [--skip-check]",
+        details: [
+          "The same export as the Docs page's \"Export one page\": the figures are",
+          "regenerated from their sources, the page is built into handbook/dist/, and",
+          "`hitld publish check` runs on it. A page that fails a step is deleted.",
+          "It is refused while `dyno status` says busy or waiting-for-quiet, and its",
+          "steps run at nice -n 5.",
+          "A page `hitld publish check` couldn't really check (no private terms on this",
+          "machine) is held in handbook/dist/unchecked/ too.",
+        ],
+        options: {
+          "skip-check": o(
+            "leave out `hitld publish check`, where hitld's private list isn't (CI): the page goes to handbook/dist/unchecked/ and is never offered by the Docs page; never hand it out",
+          ),
+        },
+        async run({ opts }) {
+          const { exportDocs } = await import("../docsExport.mjs");
+          try {
+            const out = await exportDocs({
+              buildOnly: Boolean(opts["skip-check"]),
+              onLine: (line) => process.stderr.write(`${line}\n`),
+            });
+            return {
+              ...out,
+              lines: [
+                `${out.name} (${(out.bytes / (1024 * 1024)).toFixed(1)} MB): ${out.check?.message ?? `built, not checked${out.unchecked ? ` (${out.unchecked})` : ""}: it is in handbook/dist/unchecked/`}`,
+              ],
+            };
+          } catch (error) {
+            const { DocsRefused } = await import("../docsExport.mjs");
+            if (error instanceof DocsRefused) {
+              throw new DynoError("refused", error.message);
+            }
+            throw new DynoError(
+              "problem",
+              error instanceof Error ? error.message : String(error),
+            );
+          }
+        },
+      },
+    },
+  },
   storage: {
     summary: "the stores outside the repository",
     children: {
@@ -874,15 +922,16 @@ export const TABLE = {
   },
   serve: {
     summary:
-      "Dyno's and the handbook's dev servers, detached: a free port per worktree, or the owner's 5190 and 5199",
+      "Dyno's dev server, detached: a free port per worktree, or the owner's 5190 (the handbook's own server is retired: it is Dyno's Docs page)",
     children: {
       start: {
         summary: "start one detached (again: says where the running one is)",
         usage:
           "dyno serve start <dyno|handbook> [--port n] [--owner] [--wait s]",
         details: [
-          "In a fresh worktree the handbook needs one full `npm run handbook:data` first:",
-          "its dev server keeps the bundle figures from an earlier full run.",
+          "Dyno's Docs page (#/docs) regenerates the handbook's figures on its first",
+          "visit, not at start: in full in a fresh worktree, so that visit takes longer.",
+          "`handbook` is refused: its own server is retired (CS-1145).",
         ],
         args: [
           { name: "server", required: true, choices: ["dyno", "handbook"] },

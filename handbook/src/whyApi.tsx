@@ -3,6 +3,7 @@ import { count, day, referenceAdapter } from "./data.ts";
 import { C, CodeBlock, Section, Written } from "./parts.tsx";
 import { snippetText } from "./snippets.ts";
 import { drawScaling, ms, num } from "./tabs/benchmarks.tsx";
+import { docsHref } from "./nav.ts";
 
 /**
  * Why the API breaks: what a shape of 1.x's made hard, what 2.0 does, and
@@ -292,8 +293,9 @@ export function WhyApiChanges() {
           ) : null}
           {r.task ? (
             <p className="provenance">
-              Side by side in code in the <a href="#/compare">1.x to 2.0 API</a>{" "}
-              tab, under its tasks.
+              Side by side in code in the{" "}
+              <a href={docsHref("compare")}>1.x to 2.0 API</a> tab, under its
+              tasks.
             </p>
           ) : null}
         </section>

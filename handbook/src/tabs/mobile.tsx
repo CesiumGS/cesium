@@ -7,6 +7,7 @@ import {
   Section,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 const FOUND = [
   {
@@ -220,8 +221,8 @@ export function Mobile() {
         <p>
           Plan 5d's bindings take this over later, as <C>touch1:drag</C>,{" "}
           <C>touch2:pinch</C>, <C>touch2:rotate</C>, <C>touch2:drag</C> and{" "}
-          <C>touch2:tilt</C>. The <a href="#/cameras">Cameras tab</a> has the
-          controllers themselves.
+          <C>touch2:tilt</C>. The <a href={docsHref("cameras")}>Cameras tab</a>{" "}
+          has the controllers themselves.
         </p>
         <Written
           from="plan 5d, ruling 26 as changed after trying the phone, and packages/core/src/scene/touchGestures.ts"
@@ -277,8 +278,8 @@ export function Mobile() {
           </li>
         </ul>
         <p>
-          The <a href="#/rendering">Rendering tab</a> shows the frame graph's
-          passes and textures.
+          The <a href={docsHref("rendering")}>Rendering tab</a> shows the frame
+          graph's passes and textures.
         </p>
         <Written
           from="general properties of tile-based GPUs, and this engine's frame graph (packages/core/src/render)"

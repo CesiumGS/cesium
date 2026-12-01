@@ -35,10 +35,11 @@ export const MAX_SESSION_BYTES = 2 * 1024 ** 3;
  * recorder's header (so a cross-origin one needed a preflight, never
  * granted), and the browser says it's same-origin where it says anything.
  */
-export function fromOwnPage(headers: {
-  [name: string]: string | string[] | undefined;
-}): boolean {
-  if (headers[RECORD_HEADER_NAME.toLowerCase()] !== "1") {
+export function fromOwnPage(
+  headers: { [name: string]: string | string[] | undefined },
+  header: string = RECORD_HEADER_NAME,
+): boolean {
+  if (headers[header.toLowerCase()] !== "1") {
     return false;
   }
   const site = headers["sec-fetch-site"];

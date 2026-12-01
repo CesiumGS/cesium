@@ -13,6 +13,7 @@ import {
   Sources,
   Written,
 } from "../parts.tsx";
+import { docsHref } from "../nav.ts";
 
 export function Shading() {
   const files = data.runtime.flatMap((g) => g.files);
@@ -364,8 +365,8 @@ export function Shading() {
           haze match the legend, at ×1 to ×10. Keyed to drawn height they
           don&apos;t: at ×10 the color reads ten times the height the legend
           names. So a shader that colors by height reads <C>truePositionEC</C>.
-          The <a href="#/transform-graph">Transform graph tab</a> has the
-          exaggeration.
+          The <a href={docsHref("transform-graph")}>Transform graph tab</a> has
+          the exaggeration.
         </p>
         <Written
           from={

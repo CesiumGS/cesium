@@ -83,6 +83,10 @@ export function findSecrets(
   html: string,
   options?: { files?: string[]; home?: string },
 ): string[];
+export function writeHandbookReference(
+  root: string,
+  outDir: string,
+): { reference: { symbols: unknown[] }; file: string; bytes: number };
 export function generate(options?: {
   root?: string;
   bundles?: boolean;

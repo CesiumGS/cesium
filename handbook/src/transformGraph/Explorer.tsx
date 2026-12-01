@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { C } from "../parts.tsx";
+import { docsSegments, replaceDocsPath } from "../nav.ts";
 import { SCENES } from "./scenes.ts";
 import {
   measureIn,
@@ -52,7 +53,7 @@ function initial(def: SceneDef): SceneState {
 
 /** The scene the hash names (`#/transform-graph/<scene>`), if it names one. */
 const sceneInHash = () => {
-  const id = location.hash.split("/")[2];
+  const id = docsSegments()[1];
   return SCENES.find((s) => s.id === id);
 };
 
@@ -124,7 +125,7 @@ export function Explorer() {
             onClick={() => {
               setDef(s);
               setCursor(undefined);
-              history.replaceState(null, "", `#/transform-graph/${s.id}`);
+              replaceDocsPath(`transform-graph/${s.id}`);
             }}
           >
             {s.short}
