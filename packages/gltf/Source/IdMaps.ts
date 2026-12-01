@@ -19,7 +19,6 @@ export type IdMapKey = keyof Pick<
   | "samplers"
   | "scenes"
   | "skins"
-  | "techniques"
   | "textures"
 >;
 
