@@ -14,6 +14,7 @@ import {
   type FetchTransport,
 } from "../packages/core/src/io/fetchProvider.ts";
 import { ITwinResolver } from "../packages/core/src/io/itwin.ts";
+import { FetchError } from "../packages/core/src/io/fetchFailure.ts";
 import { Jobs } from "../packages/core/src/io/Jobs.ts";
 import { SourceRuntime } from "../packages/core/src/source/runtime.ts";
 import type {
@@ -264,6 +265,26 @@ describe("ion as one resolver among others", () => {
       ),
     ).rejects.toThrow(/no access token/);
     expect(ion.sent).toEqual([]);
+  });
+
+  it("keeps the status of an endpoint ion refused as a request failure, for the Viewer's warning (CS-1704)", async () => {
+    for (const status of [401, 403, 404]) {
+      FetchProvider.default = new FetchProvider({
+        transport: async () => new Response("{}", { status }),
+      });
+      const error = await ionResolver({
+        server: "https://api.ion.test/",
+        token: "token-for-tests",
+      })
+        .resolve({ ion: 4103 }, {})
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(FetchError);
+      expect((error as FetchError).failure).toMatchObject({
+        kind: "http",
+        status,
+      });
+      expect((error as FetchError).message).not.toContain("token-for-tests");
+    }
   });
 });
 

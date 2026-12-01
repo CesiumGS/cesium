@@ -11,6 +11,7 @@ import {
 } from "./dataResources.ts";
 import { isWorkerDataMessage, WorkerDataServer } from "./workerData.ts";
 import { Jobs, type Job, type JobReply } from "./Jobs.ts";
+import { FetchError } from "./fetchFailure.ts";
 import { WorkerGroupPort } from "./workerGroupPort.ts";
 
 export interface MoonMap {
@@ -291,7 +292,10 @@ export function composeInWorker(
     .then(({ image, warnings, mean }) => ({ image, warnings, mean }))
     .catch((error: unknown) => {
       throw timedOut
-        ? new Error(`Moon map: timed out after ${timeoutMs / 1000} s`)
+        ? new FetchError(
+            { kind: "timeout", phase: "deadline" },
+            `Moon map: timed out after ${timeoutMs / 1000} s`,
+          )
         : error instanceof DOMException && error.name === "AbortError"
           ? aborted()
           : error;

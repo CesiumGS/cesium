@@ -36,6 +36,12 @@ export {
   rootResource,
 } from "./io/requestPath.ts";
 export type { ResourceRef } from "./io/requestPath.ts";
+/**
+ * A request's failure as data (CS-145): ion's module sends its HTTP failures
+ * as `httpError`s, and the Viewer reads their status with `failureOf` for its
+ * content warning (CS-1704).
+ */
+export { failureOf, httpError } from "./io/fetchFailure.ts";
 /** The Moon map's loader by URL, for ion's module (`loadIonMoonMap`, CS-269). */
 export { loadMoonMapFromUrl } from "./io/moonMapLoad.ts";
 /** `defineResolver` for the reserved IDs, for ion's module (`ionResolver`, CS-269). */

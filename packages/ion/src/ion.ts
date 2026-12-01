@@ -8,7 +8,7 @@
  * none of it.
  */
 import { Credential, FetchProvider, type Attribution } from "@cesium/core";
-import { engineFetch } from "@cesium/core/internal";
+import { engineFetch, httpError } from "@cesium/core/internal";
 
 export interface IonAsset {
   /** Root resource of the asset, e.g. a tileset.json URL. */
@@ -203,8 +203,11 @@ export async function ionEndpoint(
     options.fetch,
   );
   if (!response.ok) {
-    throw new Error(
+    // A `FetchError`, so the status stays data for the Viewer's warning (CS-1704).
+    throw httpError(
+      response,
       `ion asset ${assetId}: endpoint request failed (${response.status})`,
+      "endpoint",
     );
   }
   return (await response.json()) as IonEndpoint;

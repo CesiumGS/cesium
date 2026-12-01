@@ -48,6 +48,13 @@ export interface FetchFailure {
   readonly phase?: TimeoutPhase;
   /** From `Retry-After` (seconds or an HTTP date), ms from when it arrived. */
   readonly retryAfterMs?: number;
+  /**
+   * `"endpoint"` when the request was a content service's account lookup
+   * (ion's asset endpoint): only that answer says whether the token is
+   * refused or the account lacks the asset (CS-1704). Set on the main
+   * thread, so it isn't read back from a worker's reply.
+   */
+  readonly source?: "endpoint";
 }
 
 /**
@@ -138,8 +145,12 @@ export function httpFailure(
 export function httpError(
   response: { readonly status: number; readonly headers: Headers },
   message: string,
+  source?: "endpoint",
 ): FetchError {
-  return new FetchError(httpFailure(response), message);
+  return new FetchError(
+    { ...httpFailure(response), ...(source ? { source } : {}) },
+    message,
+  );
 }
 
 /**

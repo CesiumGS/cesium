@@ -13,6 +13,7 @@ import {
   type Engine,
   type ResolvedAsset,
 } from "@cesium/core";
+import { failureOf } from "@cesium/core/internal";
 
 /**
  * The profile with nothing in it: the ellipsoid, the star map and the Moon
@@ -29,7 +30,11 @@ const OFFLINE: ContentProfile = Object.freeze({
   resolvers: Object.freeze([]),
 });
 
-/** A profile's piece, as a warning names it. */
+/**
+ * A profile's piece, as a warning names it.
+ *
+ * @experimental
+ */
 export type ContentRole = "terrain" | "imagery" | "nightLights" | "moonMap";
 
 /** Each role in words, for a warning. */
@@ -40,9 +45,74 @@ const ROLE_WORDS: Readonly<Record<ContentRole, string>> = {
   moonMap: "Moon map",
 };
 
-/** A `"contentFailed"` warning's text: its role, never the reference, the URL or the error. */
-export function contentFailedMessage(role: ContentRole): string {
-  return `Viewer: the content profile's ${ROLE_WORDS[role]} didn't load, so the Viewer goes on without it.`;
+/**
+ * Why a piece didn't load, in the four ways a host application can act on:
+ * the content service refused the token (a 401 or 403), the asset isn't in
+ * the token's account (a 404), the network couldn't reach it, or anything
+ * else. Only ion's account lookup (the endpoint request) names the first
+ * two; a later request's status reads `"other"`. `"unreachable"` also
+ * covers a refusal the browser hides behind CORS, which reaches the page as
+ * a network failure.
+ *
+ * @experimental
+ */
+export type ContentFailureReason =
+  "refused" | "notInAccount" | "unreachable" | "other";
+
+/**
+ * The reason a piece failed, from the status or the kind of failure the
+ * request path saw (`FetchError.failure`, CS-1626), never from text in a
+ * response. A status from any request but the account lookup, a failure with
+ * no status, or one the request path didn't make, is `"other"`.
+ */
+export function contentFailureReason(error: unknown): ContentFailureReason {
+  const failure = failureOf(error);
+  switch (failure?.kind) {
+    case "http":
+      // Only the account lookup says whose fault a status is; a later
+      // request's 401 or 404 (a layer.json, Bing's key, a tile map) can't.
+      if (failure.source !== "endpoint") {
+        return "other";
+      }
+      return failure.status === 401 || failure.status === 403
+        ? "refused"
+        : failure.status === 404
+          ? "notInAccount"
+          : "other";
+    case "network":
+    case "timeout":
+      return "unreachable";
+    default:
+      return "other";
+  }
+}
+
+/** What to do about each reason, for the notice's expanded text. */
+const REASON_TEXT: Readonly<
+  Record<Exclude<ContentFailureReason, "other">, (piece: string) => string>
+> = {
+  refused: (piece) =>
+    `The content service refused the access token for the ${piece}. Check the token.`,
+  notInAccount: (piece) =>
+    `The access token's account doesn't have the ${piece}. Add the asset to the account, or use a token whose account has it.`,
+  unreachable: (piece) =>
+    `The ${piece} couldn't be reached over the network. Try again.`,
+};
+
+/**
+ * A `"contentFailed"` warning's text: the role, why in a few words and what
+ * to do, never the reference, the URL, an asset ID, the token or the
+ * error's text. The Viewer goes on without the piece.
+ */
+export function contentFailedMessage(
+  role: ContentRole,
+  reason: ContentFailureReason = "other",
+): string {
+  const piece = ROLE_WORDS[role];
+  if (reason === "other") {
+    return `Viewer: the content profile's ${piece} didn't load, so the Viewer goes on without it.`;
+  }
+  return `Viewer: ${REASON_TEXT[reason](piece)} The Viewer goes on without it.`;
 }
 
 /**

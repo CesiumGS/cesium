@@ -49,6 +49,12 @@ export function warn(
   const entry: ViewerWarning = {
     kind: warning.kind,
     message: warning.message,
+    ...("role" in warning && warning.role !== undefined
+      ? { role: warning.role }
+      : {}),
+    ...("reason" in warning && warning.reason !== undefined
+      ? { reason: warning.reason }
+      : {}),
   };
   viewer.state.warningList.push(entry);
   if (log) {

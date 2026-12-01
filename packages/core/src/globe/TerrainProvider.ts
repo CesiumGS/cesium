@@ -32,6 +32,7 @@ import {
   type ResourceRef,
   type ScopedFetch,
 } from "../io/requestPath.ts";
+import { httpError } from "../io/fetchFailure.ts";
 import type { Attribution } from "../io/attribution.ts";
 import type { TileRange } from "./quantizedMesh.ts";
 import { TilingScheme } from "./TilingScheme.ts";
@@ -214,7 +215,8 @@ export class QuantizedMeshTerrain implements TerrainProvider {
         : root;
     const response = await fetchResource(layerRef, { kind: "terrain" });
     if (!response.ok || !response.bytes) {
-      throw new Error(`terrain layer.json: ${response.status}`);
+      // The status stays data (CS-1704): the Viewer words its warning from it.
+      throw httpError(response, `terrain layer.json: ${response.status}`);
     }
     const layer = JSON.parse(
       new TextDecoder().decode(response.bytes),

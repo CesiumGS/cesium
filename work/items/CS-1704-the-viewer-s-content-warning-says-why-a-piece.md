@@ -2,9 +2,10 @@
 id: CS-1704
 title: "The Viewer's content warning says why a piece didn't load and what to do: refused, not in the account, or unreachable, with the role and never the URL or token"
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-191
+claimed_by: orch-11-CS-1704
 ---
 
 ## Done when

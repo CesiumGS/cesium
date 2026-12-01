@@ -12,6 +12,7 @@ import { RequestScope } from "@cesium/core/internal";
 import type { ViewerState } from "./viewerState.ts";
 import {
   contentFailedMessage,
+  contentFailureReason,
   imageryEntry,
   loadPiece,
   resolveReference,
@@ -46,20 +47,29 @@ export interface ViewerGlobeContext
 }
 
 /**
- * A `"contentFailed"` warning for `role`, once per role: its role only,
- * never the reference, the URL or the error's text. Not while destroyed.
+ * A `"contentFailed"` warning for `role`, once per role: its role, the
+ * reason read from `error`'s status (`contentFailureReason`) and what to
+ * do, never the reference, the URL or the error's text. Not while
+ * destroyed.
  */
 export function contentFailed(
   viewer: Pick<ViewerGlobeContext, "events" | "state">,
   role: ContentRole,
+  error?: unknown,
 ): void {
   if (viewer.state.destroyed || viewer.state.contentFailed.has(role)) {
     return;
   }
   viewer.state.contentFailed.add(role);
+  const reason = contentFailureReason(error);
   warn(
     viewer,
-    { kind: "contentFailed", message: contentFailedMessage(role) },
+    {
+      kind: "contentFailed",
+      message: contentFailedMessage(role, reason),
+      role,
+      reason,
+    },
     true,
   );
 }
@@ -108,7 +118,9 @@ export async function buildGlobe(
         (provider) => (viewer.state.imagery = provider),
       );
       // A failed piece warns and the Viewer goes on without it.
-      viewer.state.imageryLoading.catch(() => contentFailed(viewer, "imagery"));
+      viewer.state.imageryLoading.catch((error: unknown) =>
+        contentFailed(viewer, "imagery", error),
+      );
     }
   } else if (imagery) {
     viewer.state.imagery = imagery;
@@ -141,8 +153,8 @@ export async function setGlobe(
     // that fails warns, and the ellipsoid stands in.
     const resolving = viewer.state.early.terrain ?? terrainOf(viewer);
     viewer.state.early.terrain = undefined; // used once: later switches resolve anew
-    terrain = await resolving?.catch(() => {
-      contentFailed(viewer, "terrain");
+    terrain = await resolving?.catch((error: unknown) => {
+      contentFailed(viewer, "terrain", error);
       return undefined;
     });
     if (viewer.state.destroyed) {
@@ -159,11 +171,11 @@ export async function setGlobe(
         ...options,
       });
       attributions = terrain.attributions;
-    } catch {
+    } catch (error) {
       if (viewer.state.destroyed) {
         return; // its world went while the layer loaded
       }
-      contentFailed(viewer, "terrain");
+      contentFailed(viewer, "terrain", error);
       next = viewer.engine.addEllipsoid(viewer.world, options);
     }
   } else if (kind === "ellipsoid" || kind === "terrain") {

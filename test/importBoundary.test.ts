@@ -99,6 +99,8 @@ const INTERNAL_NAMES: Readonly<Record<string, readonly string[]>> = {
     ...["ResourceRef", "childResource", "fetchResource", "rootResource"],
     ...["eastNorthUpToFixedFrame", "identity", "invertAffine"],
     ...["defineReservedResolver"],
+    // A request's failure as data, for ion's module and the Viewer's content warning (CS-1704).
+    ...["failureOf", "httpError"],
     ...["isOnPolarAxis", "loadMoonMapFromUrl", "mat4", "multiply"],
     ...["obbDistanceSquaredTo"],
     ...["projectToPixel", "rigidMatrixError"],

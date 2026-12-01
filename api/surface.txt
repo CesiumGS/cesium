@@ -1030,7 +1030,9 @@ transforms	scaleAlongAxes	function	-
 transforms	taper	function	-
 transforms	twist	function	-
 transforms	velocityModel	function	-
+ui	ContentFailureReason	type	experimental
 ui	ContentMix	interface	-
+ui	ContentRole	type	experimental
 ui	CreditSource	interface	-
 ui	CreditsHandle	interface	-
 ui	EngineInspectOptions	interface	-
@@ -1812,7 +1814,9 @@ ui	zoneOf	function	-
 @cesium/core/internal	engineFetch	function	-
 @cesium/core/internal	errorNameOf	function	internal
 @cesium/core/internal	errorStatusOf	function	internal
+@cesium/core/internal	failureOf	function	-
 @cesium/core/internal	fetchResource	function	-
+@cesium/core/internal	httpError	function	-
 @cesium/core/internal	identity	function	-
 @cesium/core/internal	invertAffine	function	-
 @cesium/core/internal	isOnPolarAxis	function	-
@@ -2192,7 +2196,9 @@ ui	zoneOf	function	-
 @cesium/time	sunTimes	function	-
 @cesium/time	tdbMinusTt	function	-
 @cesium/time	timeParts	function	-
+@cesium/ui	ContentFailureReason	type	experimental
 @cesium/ui	ContentMix	interface	-
+@cesium/ui	ContentRole	type	experimental
 @cesium/ui	CreditSource	interface	-
 @cesium/ui	CreditsHandle	interface	-
 @cesium/ui	EngineInspectOptions	interface	-

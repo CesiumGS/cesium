@@ -13,6 +13,7 @@ import {
   childResource,
   engineFetch,
   fetchResource,
+  httpError,
   RequestScope,
   rootResource,
   type ResourceRef,
@@ -122,7 +123,7 @@ export class IonTmsImagery implements ImageryProvider {
       { kind: "imagery" },
     );
     if (!map.ok || !map.bytes) {
-      throw new Error(`ion asset ${assetId}: no tile map (${map.status})`);
+      throw httpError(map, `ion asset ${assetId}: no tile map (${map.status})`);
     }
     const xml = new DOMParser().parseFromString(
       new TextDecoder().decode(map.bytes),
@@ -205,7 +206,10 @@ export class BingImagery implements ImageryProvider {
     metadata.searchParams.set("key", key);
     const response = await engineFetch(metadata, { kind: "endpoint" });
     if (!response.ok) {
-      throw new Error(`Bing metadata: request failed (${response.status})`);
+      throw httpError(
+        response,
+        `Bing metadata: request failed (${response.status})`,
+      );
     }
     const meta = await response.json();
     const resource = meta.resourceSets?.[0]?.resources?.[0];

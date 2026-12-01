@@ -102,6 +102,8 @@ import {
   loadPiece,
   offlineProfile,
   resolveReference,
+  type ContentFailureReason,
+  type ContentRole,
   type LoaderAsset,
 } from "./viewerContent.ts";
 import {
@@ -250,12 +252,27 @@ export interface ViewerOptions {
  *   application asked of `viewer.frames` failed;
  * - `"contentFailed"`: a piece of the content profile (its terrain,
  *   imagery, night lights or Moon map) didn't resolve or load, so the
- *   Viewer goes on without it. Its message names the role, never the
- *   reference, the URL or the error.
+ *   Viewer goes on without it. Its message names the role, why in a few
+ *   words and what to do, never the reference, the URL, an asset ID, the
+ *   token or the error. Its `role` and `reason` are for a host application
+ *   that offers its own fallback.
  */
 export interface ViewerWarning {
   readonly kind: FrameDataWarning["kind"] | "frameDataFailed" | "contentFailed";
   readonly message: string;
+  /**
+   * For `"contentFailed"`: the piece that failed.
+   * @experimental
+   */
+  readonly role?: ContentRole;
+  /**
+   * For `"contentFailed"`: why, from the status the request path saw. A
+   * 401 or 403 is `"refused"` (check the token); a 404 is `"notInAccount"`
+   * (the asset isn't in the token's account); no answer from the network
+   * is `"unreachable"` (try again); anything else is `"other"`.
+   * @experimental
+   */
+  readonly reason?: ContentFailureReason;
 }
 
 /** The Moon map's attributions' owner (`addAttributions`). */
@@ -460,8 +477,8 @@ export class Viewer {
             ? undefined
             : loadPiece(entry, new AbortController().signal).then(
                 (provider) => provider as ImageryProvider,
-                () => {
-                  contentFailed(this, "nightLights");
+                (error: unknown) => {
+                  contentFailed(this, "nightLights", error);
                   return undefined;
                 },
               );
@@ -542,7 +559,7 @@ export class Viewer {
             ) {
               return;
             }
-            contentFailed(this, "moonMap");
+            contentFailed(this, "moonMap", error);
           });
       }
     }
