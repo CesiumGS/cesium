@@ -18,3 +18,7 @@ needs: [CS-258]
 - It takes the gpu lock for every browser run, and lives under `spikes/` only.
 
 Planned on 2026-11-29 for CS-1650 (cesium-runtime prepares vector content, alpha.1), on the owner's word.
+
+## Note (2026-11-30, from CS-1461)
+
+Added to the done-when by CS-1461's design (`docs/design/vector-seam.md`, section 11): report each method's signed distance error at the halo widths it tests.

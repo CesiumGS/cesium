@@ -2,10 +2,14 @@
 id: CS-1682
 title: Is the vector paint input (VectorInput, cesium-vector-inputs/0.1) reserved as experimental public API before beta.1, for a host's own paint?
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-190
 decider: owner
+answer: "this should be in alpha.1"
+answered_at: 2026-12-01T01:05:06Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -24,7 +28,7 @@ Not blocking: nothing waits on it before beta.1's API review. For the owner's da
 
 ## Answer
 
-Open.
+The owner answered "this should be in alpha.1" (front matter): `VectorInput` is reserved as experimental public API, in alpha.1 rather than only before beta.1. CS-1688 (the paint contract) builds it, in CS-1639.
 
 ## Note (2026-11-30)
 
