@@ -433,6 +433,40 @@ describe(
       expect(scene).toRender([255, 0, 0, 255]);
     });
 
+    it("does not evaluate expressions for features no rule selects", function () {
+      collection.add(
+        {
+          position,
+          pickObject: {
+            getPropertyInherited: (name) =>
+              name === "type" ? "shop" : undefined,
+          },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'school'",
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [
+                  new CircleSymbolizer({
+                    radius: "${enrollment} > 100 ? 10.0 : 3.0",
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      scene.primitives.add(style.createPrimitives(collection));
+
+      expect(scene).toRender([0, 0, 0, 255]);
+    });
+
     it("evaluates a color expression for each feature", function () {
       collection.add(
         {
