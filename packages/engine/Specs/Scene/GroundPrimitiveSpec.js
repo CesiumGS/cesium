@@ -16,6 +16,7 @@ import {
 } from "@cesium/core";
 import {
   ApproximateTerrainHeights,
+  Camera,
   Pass,
   RenderState,
   ClassificationType,
@@ -1043,7 +1044,10 @@ describe(
         4783602.75,
       );
       let flattenedScene;
+      let defaultViewRectangle;
       beforeAll(function () {
+        // Scene sets Camera.DEFAULT_VIEW_RECTANGLE globally for non-WGS84 ellipsoids, so restore it in afterAll.
+        defaultViewRectangle = Camera.DEFAULT_VIEW_RECTANGLE;
         flattenedScene = createScene({
           canvas: createCanvas(2, 2),
           ellipsoid: flattenedEllipsoid,
@@ -1051,6 +1055,7 @@ describe(
       });
       afterAll(function () {
         flattenedScene.destroyForSpecs();
+        Camera.DEFAULT_VIEW_RECTANGLE = defaultViewRectangle;
       });
       afterEach(function () {
         flattenedScene.primitives.removeAll();
