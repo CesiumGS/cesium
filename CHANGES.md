@@ -41,6 +41,7 @@
 - Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
 - Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
 - Added `IonAssetElementService.listProperties` and `IonAssetElementService.listPropertyValues` for discovering the indexed properties of an asset's elements and their distinct values. [#14071](https://github.com/CesiumGS/cesium/pull/14071)
+- Added experimental `IonChangeDetectionService` for reading paginated results from a Cesium ion change detection report asset, optionally filtered by operation (`"Inserted"`, `"Updated"`, or `"Deleted"`). [#14116](https://github.com/CesiumGS/cesium/pull/14116)
 
 #### Fixes :wrench:
 
