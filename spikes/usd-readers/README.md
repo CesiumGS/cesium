@@ -1,6 +1,6 @@
 # Three USD readers compared ([usd-readers.md](../../../../docs/design/usd-readers.md))
 
-CS-900's instrument: one Lab harness that measures three USD readers over the same six SimReady samples. Nothing here is part of `@cesium/next`, and it adds no dependency. Its result feeds CS-901, the reader decision.
+CS-900's instrument: one Lab harness that measures three USD readers over the same six SimReady samples. Nothing here is part of `cesium`, and it adds no dependency. Its result feeds CS-901, the reader decision.
 
 ## What it measures
 

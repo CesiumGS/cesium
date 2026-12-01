@@ -1,4 +1,4 @@
-// @cesium/next/measure: distances, light time, Doppler, lines of sight and
+// cesium/measure: distances, light time, Doppler, lines of sight and
 // their accuracy statements, with the physical constants they use.
 export {
   C,

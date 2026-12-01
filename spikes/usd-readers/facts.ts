@@ -3,7 +3,7 @@
 // prim records; `stageFacts` counts what CS-802's answer B needs from them,
 // and `coverage` compares a reader's facts with a reference reader's.
 // Browser and Node alike: no imports. Spike code for CS-900; not part of
-// @cesium/next.
+// cesium.
 
 /** One authored attribute, cut to what the facts need. */
 export interface AttrRecord {

@@ -262,13 +262,13 @@ function installHost(
   return { project };
 }
 
-/** Every @cesium entry in the host's lockfile must be a file: tarball of the set, with its integrity. */
+/** Every @cesium entry, and `cesium` itself, in the host's lockfile must be a file: tarball of the set, with its integrity. */
 function expectLockedToSet(project: string, manifest: SetManifest): void {
   const lock = JSON.parse(
     readFileSync(join(project, "package-lock.json"), "utf8"),
   ) as Lock;
   const cesium = Object.entries(lock.packages).filter(([path]) =>
-    /node_modules\/@cesium\//.test(path),
+    /^node_modules\/(@cesium\/|cesium$)/.test(path),
   );
   // One entry per package, at the top: no sibling nested under another, and
   // none from anywhere but the set.
@@ -363,12 +363,22 @@ describe("a packed set, installed by file: path", () => {
     expect(verifySet(setDir)).toEqual([]);
   });
 
+  it("packs the umbrella as cesium, and overrides it so a host never gets 1.x's cesium from the registry", () => {
+    const commit = manifest.commit.slice(0, 10);
+    const umbrella = manifest.packages.find((p) => p.name === "cesium");
+    expect(umbrella?.tarball).toBe(`cesium-${umbrella?.version}-${commit}.tgz`);
+    expect(umbrella?.version).toMatch(/^2\.0\.0/);
+    const spec = `file:./${HOST_FOLDER}/${umbrella?.tarball}`;
+    expect(manifest.install.dependencies.cesium).toBe(spec);
+    expect(manifest.install.overrides.cesium).toBe(spec);
+  });
+
   it("locks every @cesium package to its tarball in the set, with the manifest's integrity", () => {
     expectLockedToSet(project, manifest);
   });
 
   it("installs from the overrides alone, for a host that lists only the umbrella", () => {
-    const name = "@cesium/next";
+    const name = "cesium";
     const { project: host, failure } = installHost(
       setDir,
       manifest,

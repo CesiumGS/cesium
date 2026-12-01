@@ -94,7 +94,7 @@ Two edges into `core` shape the base (decision 1). `time` imports `Emitter`, `Sc
 
 `cesium` depends on the standard set: the six capability packages, `crs-proj`, `ion`, `source-3d-tiles`, `loader-gltf`, `loader-draco`, `loader-basis` and the three `imagery-*` packages above. It has the same entry points as today's package, renamed where the map renames them:
 
-| Today                  | The umbrella     | Re-exports                      |
+| Until CS-1697          | The umbrella     | Re-exports                      |
 | ---------------------- | ---------------- | ------------------------------- |
 | `@cesium/next`         | `cesium`         | `@cesium/core` and the adapters |
 | `@cesium/next/time`    | `cesium/time`    | `@cesium/time`                  |
@@ -165,7 +165,7 @@ The item asks whether `ir`, `gpu`, `render`, the streaming host and `query` stay
 One folder per package, under `packages/next/packages/`. The umbrella stays at `packages/next` itself, with the tools that test the whole engine beside it.
 
 ```text
-packages/next/                  the umbrella (development name @cesium/next) and 2.0's workspace
+packages/next/                  the umbrella (named cesium since CS-1697) and 2.0's workspace
   package.json                  the umbrella: its dependencies and entry points
   src/                          the umbrella's entries only: index.ts, time.ts, frames.ts, crs.ts, measure.ts, ui.ts
   test/  bench/  handbook/  lab/  examples/  demo/  parity/  spikes/  standalone/  scripts/  tools/
@@ -221,7 +221,7 @@ Those of them whose seams aren't built by alpha.1 publish then from core's code,
 
 **How 1.x's `@cesium/core` gives way** is decision 2. `cesium` itself already follows the release plan's rule: 2.0 takes the name over as a new major.
 
-**One constraint on publishing `cesium`.** The repository root's `package.json` is named `cesium` (1.x, 1.147.0), so the umbrella can't take that name in this repository. It keeps `@cesium/next` as its development name and publishes as `cesium` from CS-609's clean 2.0 branch, where the root is 2.0's.
+**One constraint on publishing `cesium`.** The repository root's `package.json` is named `cesium` (1.x, 1.147.0), so the umbrella can't take that name in this repository. The workspace package is named `cesium` (CS-1697), and the root's 1.x package is aliased `cesium-1x` in the root `package.json`. The umbrella publishes from CS-609's clean 2.0 branch, where the root is 2.0's.
 
 **Every name is checked on the registry before alpha.1,** as CS-616 did for the first ones on 2026-11-17. This note didn't check them.
 
@@ -239,8 +239,8 @@ Bottom up, so that every package exists before anything imports it by name.
 4. **`@cesium/frames`.** `frames`, `ephemeris`, `trajectory` and the rest of `time` move.
 5. **`@cesium/crs`.** `engineering` and `proj` move, PROJ included (see below).
 6. **`@cesium/measure`.**
-7. **`@cesium/ui`.** `widgets/` moves, and its imports of `@cesium/next/*` become `@cesium/core`, `@cesium/time` and `@cesium/frames`.
-8. **The umbrella.** `packages/next/src/` keeps only the six entry files, each re-exporting its package. `package.json`'s exports become `.`, `./time`, `./frames`, `./crs`, `./measure` and `./ui`, and its dependencies the six packages. The workspace's own name stays `@cesium/next`.
+7. **`@cesium/ui`.** `widgets/` moves, and its imports of `@cesium/next/*` (the umbrella's development name then) become `@cesium/core`, `@cesium/time` and `@cesium/frames`.
+8. **The umbrella.** `packages/next/src/` keeps only the six entry files, each re-exporting its package. `package.json`'s exports become `.`, `./time`, `./frames`, `./crs`, `./measure` and `./ui`, and its dependencies the six packages. The workspace's own name stayed `@cesium/next` until CS-1697 renamed it `cesium`.
 9. **The import-boundary test** reads the rule from the packages' `package.json` files, as above, and fails if a capability package depends on an adapter. Its own tests plant a bad edge of each kind.
 10. **The handbook and the docs** follow: the architecture tab's stack and the API tab's entry names, read from the new layout.
 
@@ -285,7 +285,7 @@ Each name below had no use for a host. Every user outside core moved, and `api/s
 
 **What has no public replacement.** `rayHitRegions` is gone, so a host can't test a ray against `MeshCapReport.regions`. And "rays go through `Engine.queries` or `terrainQueries`" holds for the verdict only: `castTerrainRay`'s `endTolerance`, `margin` and `known` have no equivalent on `terrainQueries`. The API review can decide whether either is wanted.
 
-**What stayed, though it looks internal.** Public signatures name these, so taking them off would leave a type a host can't name: `SliceUser` (`GlobeImagery` implements it), `ElementCap` (`MeshCapReport`), `SectionRunner`, `SectionRequest` and `SectionOutcome` (`BrepCaps`' options), and `TerrainRayPatch`, `TerrainRayTarget` and `TerrainRayTile` (the globe, `Tileset3D` and `terrainQueries`). `ModelPool` stays too: the release plan names it as one of the APIs that replace 1.x's `Primitive` (`docs/decisions/2026-11-17-release-plan-and-parity.md`). `GpuDevice` and `Capabilities` wait for the API review's answer on the GPU layer (the Fable review's Q3). Since CS-28, `GpuDevice`, `Capabilities` and `LimitsTier` are off the main entry, in the advanced `@cesium/next/gpu` entry (`@cesium/core/gpu`), with `gpuOf(engine)`, which replaces the now internal `Engine.gpu` and `Engine.capabilities`. No public signature on the main entry needs `LimitsTier` any more: `EngineOptions.limits` takes `LimitsOption`, a main-entry name for the same tiers. One reference to the GPU layer is left: `World`'s constructor takes the engine's `RenderContext`, which names the device's capacities; it leaves with `World`'s other GPU internals (CS-107).
+**What stayed, though it looks internal.** Public signatures name these, so taking them off would leave a type a host can't name: `SliceUser` (`GlobeImagery` implements it), `ElementCap` (`MeshCapReport`), `SectionRunner`, `SectionRequest` and `SectionOutcome` (`BrepCaps`' options), and `TerrainRayPatch`, `TerrainRayTarget` and `TerrainRayTile` (the globe, `Tileset3D` and `terrainQueries`). `ModelPool` stays too: the release plan names it as one of the APIs that replace 1.x's `Primitive` (`docs/decisions/2026-11-17-release-plan-and-parity.md`). `GpuDevice` and `Capabilities` wait for the API review's answer on the GPU layer (the Fable review's Q3). Since CS-28, `GpuDevice`, `Capabilities` and `LimitsTier` are off the main entry, in the advanced `cesium/gpu` entry (`@cesium/core/gpu`), with `gpuOf(engine)`, which replaces the now internal `Engine.gpu` and `Engine.capabilities`. No public signature on the main entry needs `LimitsTier` any more: `EngineOptions.limits` takes `LimitsOption`, a main-entry name for the same tiers. One reference to the GPU layer is left: `World`'s constructor takes the engine's `RenderContext`, which names the device's capacities; it leaves with `World`'s other GPU internals (CS-107).
 
 **What joined the entry.** `SectionClient`, `SectionClientOptions` and `SectionWorkerLike` (`brep/sectionClient.ts`), with `SectionMessage` and `SectionReply` (`brep/sectionHost.ts`), which `SectionWorkerLike`'s signatures name. With `runSection` gone, a host had no public way to build a `SectionRunner`, and `BrepCaps`' `runner` option and the handbook's clipping tab both tell a host to section off the main thread. `SectionClient` is that way: the clipping example uses it from the entry now. A host can type its own `createWorker` return with them.
 

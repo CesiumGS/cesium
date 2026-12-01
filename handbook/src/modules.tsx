@@ -42,7 +42,7 @@ const MODULES: Record<string, () => ModuleWords> = {
   ui: () => ({
     title: "Widgets",
     optional: true,
-    path: "@cesium/next/ui",
+    path: "cesium/ui",
     forWhat:
       "Viewer, for a working globe in one call, and the inspector. Kept apart from the engine, as 1.x keeps its widgets.",
     loads: (
@@ -57,7 +57,7 @@ const MODULES: Record<string, () => ModuleWords> = {
   measure: () => ({
     title: "Measure",
     optional: true,
-    path: "@cesium/next/measure",
+    path: "cesium/measure",
     forWhat:
       "Light time, Doppler, geodesics, occultation and line of sight, each with a stated accuracy.",
     loads: <>With the page, if you import it. {entrySize("measure")}.</>,
@@ -66,7 +66,7 @@ const MODULES: Record<string, () => ModuleWords> = {
   crs: () => ({
     title: "CRS",
     optional: true,
-    path: "@cesium/next/crs",
+    path: "cesium/crs",
     forWhat:
       "PROJ for any coordinate operation the core's built-in reprojections don't cover (datum grids, the EPSG catalog), plus snapping and alignments with stations.",
     loads: <>With the page, if you import it. {entrySize("crs")}.</>,
@@ -81,7 +81,7 @@ const MODULES: Record<string, () => ModuleWords> = {
   frames: () => ({
     title: "Frames",
     optional: true,
-    path: "@cesium/next/frames",
+    path: "cesium/frames",
     forWhat:
       "The catalog of reference frames (ICRF, ITRF, the bodies), Earth orientation, ephemerides and trajectories: data feeding the transform graph, answering where one frame is in another at a given time. curvilinearFrame and switchFrame put the graph's curvilinear and per-view nodes in it.",
     loads: <>With the page, if you import it. {entrySize("frames")}.</>,
@@ -105,7 +105,7 @@ const MODULES: Record<string, () => ModuleWords> = {
   time: () => ({
     title: "Time",
     optional: true,
-    path: "@cesium/next/time",
+    path: "cesium/time",
     forWhat:
       "Instant, time scales, leap seconds and the scene clock. An app with a timeline needs it, without the frames catalog.",
     loads: <>With the page, if you import it. {entrySize("time")}.</>,
@@ -115,7 +115,7 @@ const MODULES: Record<string, () => ModuleWords> = {
   core: () => ({
     title: "Core",
     optional: false,
-    path: "@cesium/next",
+    path: "cesium",
     forWhat:
       "Engine, World, View and Camera, with tilesets, the globe, vector layers, b-reps and the camera layer, and the transform graph that places, reprojects and deforms all of it. Everything that draws.",
     loads: <>Always, with the page. {entrySize("core")}.</>,
@@ -371,7 +371,7 @@ export function LoadStories() {
       title: "An engine with a timeline",
       imports: (
         <>
-          <C>@cesium/next</C> and <C>/time</C>
+          <C>cesium</C> and <C>/time</C>
         </>
       ),
       startupKb: withTime?.loadKb ?? 0,
@@ -383,7 +383,7 @@ export function LoadStories() {
       title: "An engine with frames and measurement",
       imports: (
         <>
-          <C>@cesium/next</C> and <C>/measure</C>, which brings <C>/frames</C>,{" "}
+          <C>cesium</C> and <C>/measure</C>, which brings <C>/frames</C>,{" "}
           <C>/crs</C> and <C>/time</C>
         </>
       ),

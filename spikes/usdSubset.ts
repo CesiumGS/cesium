@@ -2,7 +2,7 @@
 // to start in a module worker and compose the spike's fixture there, and what
 // it reads from a SimReady sample folder you open. The design note is
 // docs/design/simready-and-usd.md; the reader and its Node runner are in
-// spikes/usd-subset/. Spike code; not part of @cesium/next.
+// spikes/usd-subset/. Spike code; not part of cesium.
 
 import "../lab/harness.css";
 import type { Harness } from "../lab/harness.ts";

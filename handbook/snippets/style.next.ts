@@ -1,7 +1,7 @@
-import type { Viewer } from "@cesium/next/ui";
+import type { Viewer } from "cesium/ui";
 declare const viewer: Viewer;
 // ---
-import { FeatureStyle } from "@cesium/next";
+import { FeatureStyle } from "cesium";
 
 // The same expressions, compiled for the GPU.
 // Given when the tileset is added.

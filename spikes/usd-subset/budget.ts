@@ -12,7 +12,7 @@
 // entry added to a map or set as MAP_ENTRY. Loops charge
 // per outer item as well as per inner one. So MAX_WORK bounds the heap and
 // ArrayBuffer memory as well as the time. Spike code for CS-833, CS-843 and
-// CS-913; not part of @cesium/next.
+// CS-913; not part of cesium.
 
 /** The bytes one unit stands for. */
 export const UNIT_BYTES = 16;

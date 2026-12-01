@@ -12,7 +12,7 @@
 //    and the box stays at the view's center within one pixel.
 //
 // Check 4 runs first, before the page loads anything of the frames module
-// (`@cesium/next/frames`) or the time library: its scene is the core's
+// (`cesium/frames`) or the time library: its scene is the core's
 // alone, and the page reports how many of their modules had loaded then.
 import "../lab/harness.css";
 import type { Harness } from "../lab/harness.ts";

@@ -43,7 +43,7 @@ The story is one sentence: **the application owns the mesh, and the engine is to
 - `cost.ts`: the drag's measurements, gathered per tick in `Engine.onAfterTick`, and how they're summarized.
 - `main.ts`: the scene, the draws, the pointer and keys, and the panel. `styles.ts`: the panel's look, from the gallery's StrataKit tokens.
 
-The page reaches for nothing private. Everything it uses is in `@cesium/next`'s entry points and the viewer's: `World.addMesh`, `addDraw`, `removeDraw`, `removeMesh`, `addMaterial`, `setInstance`, `Engine.onTick`, `onAfterTick`, `wake`, `trackGpuWork`, `stats` and `gpuSample`, and `Viewer.pick`, `zoomTo` and `setSun`. Its view math is the CSG sample's (`examples/csg/viewMath.ts`), built on the camera's public fields. What it had to work around is in the findings.
+The page reaches for nothing private. Everything it uses is in `cesium`'s entry points and the viewer's: `World.addMesh`, `addDraw`, `removeDraw`, `removeMesh`, `addMaterial`, `setInstance`, `Engine.onTick`, `onAfterTick`, `wake`, `trackGpuWork`, `stats` and `gpuSample`, and `Viewer.pick`, `zoomTo` and `setSun`. Its view math is the CSG sample's (`examples/csg/viewMath.ts`), built on the camera's public fields. What it had to work around is in the findings.
 
 ## Layout
 

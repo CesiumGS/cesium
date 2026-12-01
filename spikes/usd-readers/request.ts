@@ -1,7 +1,7 @@
 // Whether a worker message is a request from the harness page (CS-900).
 // A dedicated worker's messages have no origin to check; only this page can
 // message its own worker, so check the shape. Spike code; not part of
-// @cesium/next.
+// cesium.
 
 const READERS = ["subset", "lightusd", "openusd"];
 

@@ -31,14 +31,14 @@ const OUT = "never-written-declarations";
 
 /** The umbrella's entry points, as the build emits them. */
 const ENTRIES: Readonly<Record<string, string>> = {
-  "@cesium/next": "cesium/index",
-  "@cesium/next/time": "cesium/time",
-  "@cesium/next/frames": "cesium/frames",
-  "@cesium/next/crs": "cesium/crs",
-  "@cesium/next/measure": "cesium/measure",
-  "@cesium/next/ui": "cesium/ui",
-  "@cesium/next/gpu": "cesium/gpu",
-  "@cesium/next/ion": "cesium/ion",
+  cesium: "cesium/index",
+  "cesium/time": "cesium/time",
+  "cesium/frames": "cesium/frames",
+  "cesium/crs": "cesium/crs",
+  "cesium/measure": "cesium/measure",
+  "cesium/ui": "cesium/ui",
+  "cesium/gpu": "cesium/gpu",
+  "cesium/ion": "cesium/ion",
 };
 /** The packages' entry points the umbrella's declarations import by name. */
 const PACKAGE_ENTRIES: Readonly<Record<string, string>> = {

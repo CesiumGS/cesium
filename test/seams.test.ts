@@ -1167,7 +1167,7 @@ describe("the content-source seam", () => {
       'type D = import("../gpu/GpuDevice.ts").GpuDevice;',
       'const r = () => import("../render/view/viewFrame.ts");',
       'import type { World as W, StableId as S } from "@cesium/core";',
-      'import { type Engine as E } from "@cesium/next";',
+      'import { type Engine as E } from "cesium";',
       'import type { DrawSink } from "../streaming/DrawSink.ts";',
       'import { FetchProvider } from "@cesium/core";',
     ].join("\n");
@@ -1178,7 +1178,7 @@ describe("the content-source seam", () => {
       "5: ../gpu/GpuDevice.ts",
       "6: ../render/view/viewFrame.ts",
       "7: World from @cesium/core",
-      "8: Engine from @cesium/next",
+      "8: Engine from cesium",
     ]);
     // Through a barrel: a relative index's names, and any barrel whole.
     const barrels = [
@@ -1565,14 +1565,14 @@ describe("render features sit in the renderer tier (CS-848)", () => {
       'import type { RenderFeature } from "@cesium/core";',
       'import { registerRenderFeature } from "../index.ts";',
       'import { splatPick } from "../render/features/splatPick.ts";',
-      'import type { SplatSample as S } from "@cesium/next";',
+      'import type { SplatSample as S } from "cesium";',
       'import type { CustomRows } from "./types.ts";',
     ].join("\n");
     expect(sourceSeamBypasses(file, plant)).toEqual([
       "1: RenderFeature from @cesium/core",
       "2: registerRenderFeature from ../index.ts",
       "3: ../render/features/splatPick.ts",
-      "4: SplatSample from @cesium/next",
+      "4: SplatSample from cesium",
     ]);
   });
 });

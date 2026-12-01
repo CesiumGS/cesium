@@ -1,4 +1,4 @@
-// @cesium/next/frames: reference frames, Earth orientation, ephemerides,
+// cesium/frames: reference frames, Earth orientation, ephemerides,
 // trajectories and the sky from frames data (`npm run setup` fetches it).
 export { EarthOrientationParameters, type EopSample } from "./time/eop.ts";
 export { celestialToTerrestrial } from "./time/earthOrientation.ts";

@@ -3,7 +3,7 @@
 **What this holds:** The engine's architecture as planned and built: the GPU layer, engine, world and view, the render world and draws, the frame graph, compute, streaming, the globe, tile content, the public API, and the techniques considered and deferred. Moved from the overall plan (`CESIUM2_WEBGPU_PLAN.md`) on 2026-11-13, with its content and dates unchanged.
 
 ```text
-packages/next/                     (working name @cesium/next; TypeScript, ESM)
+packages/next/                     (working name cesium; TypeScript, ESM)
   src/
     gpu/        Device, capability tiers, allocators, PipelineCache, BindGroupCache,
                 GpuTimer, device-loss recovery

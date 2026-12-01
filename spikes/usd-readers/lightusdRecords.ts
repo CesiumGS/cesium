@@ -3,7 +3,7 @@
 // LayerDocument exports that layer as JSON, with each value as USDA text.
 // Prim metadata (apiSchemas) isn't in the JSON, so the caller passes a
 // lookup that asks the LayerDocument. Browser and Node alike. Spike code
-// for CS-900; not part of @cesium/next.
+// for CS-900; not part of cesium.
 
 import type { AttrRecord, PrimRecord, StageRecord } from "./facts.ts";
 

@@ -1,5 +1,5 @@
-import { Ellipsoid, bump, fromDegrees, liveEdge, vec3 } from "@cesium/next";
-import { curvilinearFrame } from "@cesium/next/frames";
+import { Ellipsoid, bump, fromDegrees, liveEdge, vec3 } from "cesium";
+import { curvilinearFrame } from "cesium/frames";
 import { addOsmBuildings, bindEarth, geodeticOf } from "../content.ts";
 import { whenDrawn } from "../loading.ts";
 import { createMarker } from "../markers.ts";

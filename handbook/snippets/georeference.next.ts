@@ -1,12 +1,12 @@
-import type { Viewer } from "@cesium/next/ui";
-declare const world: import("@cesium/next").World;
+import type { Viewer } from "cesium/ui";
+declare const world: import("cesium").World;
 declare const viewer: Viewer;
-declare const catalog: import("@cesium/next/frames").FrameCatalog;
-declare const resolver: import("@cesium/next/frames").FramesResolver;
-declare const geographicNode: import("@cesium/next/frames").Frame;
+declare const catalog: import("cesium/frames").FrameCatalog;
+declare const resolver: import("cesium/frames").FramesResolver;
+declare const geographicNode: import("cesium/frames").Frame;
 // ---
-import { liveEdge, utmToGeographic } from "@cesium/next";
-import { curvilinearFrame } from "@cesium/next/frames";
+import { liveEdge, utmToGeographic } from "cesium";
+import { curvilinearFrame } from "cesium/frames";
 
 // A tileset authored in a projected CRS (here UTM 48S, EPSG:32748) is placed
 // by that CRS's node, not by a mode. Its node's edge is the projection,

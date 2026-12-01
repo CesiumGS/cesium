@@ -326,7 +326,7 @@ describe("the repository's Changesets config", () => {
   it("stages siblings before their dependents and the umbrella last", () => {
     const order = publishOrder(packages).map((p) => p.manifest.name);
     expect(order[0]).toBe("@cesium/core");
-    expect(order.at(-1)).toBe("@cesium/next");
+    expect(order.at(-1)).toBe("cesium");
     for (const p of packages) {
       for (const dep of Object.keys(
         (p.manifest.dependencies as Record<string, string>) ?? {},

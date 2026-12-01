@@ -2,7 +2,7 @@
 // payload, a variant set with a selection, an internal inherit, both label
 // schemas and a UsdPreviewSurface material. It checks the composer against
 // answers worked out by hand. CS-559's fixture can start from it. Spike code
-// for CS-833 and CS-843; not part of @cesium/next.
+// for CS-833 and CS-843; not part of cesium.
 
 export const FIXTURE: Record<string, string> = {
   "fixture/root.usda": `#usda 1.0

@@ -236,7 +236,7 @@ export interface EngineOptions {
    * its chunks and wasm are found from its URL. The script is named by the
    * release: `assets/worker-<version>.js` in `@cesium/core`'s `dist/` (with
    * the package's version), and `assets/worker-<version>.mjs` beside the
-   * browser builds (`cesium-next.mjs` and `cesium-next.js`). The Slang
+   * browser builds (`cesium.mjs` and `cesium-next.js`). The Slang
    * compiler's and the Moon map's workers are not affected. `create`
    * rejects, before it opens a device, when this isn't a URL.
    */

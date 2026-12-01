@@ -4,7 +4,7 @@ import {
   fromDegrees,
   mat4,
   vec3,
-} from "@cesium/next";
+} from "cesium";
 
 /** A point or direction as three numbers. */
 export type V3 = [number, number, number];

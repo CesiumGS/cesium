@@ -5,8 +5,8 @@ import {
   type MeshData,
   type MeshHandle,
   type TransformHandle,
-} from "@cesium/next";
-import type { Viewer } from "@cesium/next/ui";
+} from "cesium";
+import type { Viewer } from "cesium/ui";
 import type { Site } from "./sites.ts";
 
 /** Pixels a pin stands tall. */

@@ -1,4 +1,4 @@
-import type { Tileset3D } from "@cesium/next";
+import type { Tileset3D } from "cesium";
 import { createRefinement, type RefinementSource } from "../refinement.ts";
 import type { SceneHost } from "./scene.ts";
 

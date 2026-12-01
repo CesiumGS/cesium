@@ -1,4 +1,4 @@
-import { Ellipsoid, fromDegrees, vec3 } from "@cesium/next";
+import { Ellipsoid, fromDegrees, vec3 } from "cesium";
 
 /** A named place: degrees, and the label it carries. Its height is the ground's, read from the terrain once it has loaded. */
 export interface Place {

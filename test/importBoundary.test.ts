@@ -38,7 +38,7 @@ const CAPABILITIES = [
 ] as const;
 
 /** The umbrella: it depends on the standard set and re-exports it. */
-const UMBRELLA = "@cesium/next";
+const UMBRELLA = "cesium";
 
 /** The adapters in the umbrella's standard set (the package map's list, as each lands). */
 const STANDARD_ADAPTERS = ["@cesium/ion"] as const;
@@ -483,7 +483,7 @@ it("refuses a dead dependency, and an umbrella with code of its own, a stray re-
     "@cesium/core": good,
     "@cesium/time": good,
     "@cesium/frames": good,
-    "@cesium/next": [
+    cesium: [
       ["@cesium/core", "@cesium/time"],
       {
         "index.ts": 'export * from "@cesium/core"; export const own = 1;',
@@ -491,10 +491,10 @@ it("refuses a dead dependency, and an umbrella with code of its own, a stray re-
       },
     ],
   });
-  const umbrella = all.find((p) => p.name === "@cesium/next")!;
+  const umbrella = all.find((p) => p.name === "cesium")!;
   expect(umbrellaViolations(umbrella, all, sources)).toEqual([
-    "packages/next/src/index.ts:1 holds code of the umbrella's own, not a re-export",
-    "packages/next/src/frames.ts:1 re-exports @cesium/frames, which isn't one of the umbrella's dependencies",
+    "packages/cesium/src/index.ts:1 holds code of the umbrella's own, not a re-export",
+    "packages/cesium/src/frames.ts:1 re-exports @cesium/frames, which isn't one of the umbrella's dependencies",
     "the umbrella depends on @cesium/time and re-exports none of it",
   ]);
 });
@@ -540,7 +540,7 @@ const ION_KEY_HOME = {
   type: "AssetRef",
 };
 /**
- * And the protocol table's row for `@cesium/next/ion`: the table classifies
+ * And the protocol table's row for `cesium/ion`: the table classifies
  * every entry point's exported names as text (thread/protocol.ts,
  * test/threadProtocol.test.ts), so it names the entry by its key, and
  * imports and calls nothing of ion.
@@ -767,7 +767,7 @@ it("refuses a planted bad edge of each kind", () => {
     ],
     [
       "an adapter on the umbrella",
-      { "@cesium/next": good, "@cesium/source-x": [["@cesium/next"], {}] },
+      { cesium: good, "@cesium/source-x": [["cesium"], {}] },
       /@cesium\/source-x depends on the umbrella/,
     ],
     [
@@ -830,10 +830,7 @@ it("refuses a planted bad edge of each kind", () => {
   // The umbrella may re-export, and a declared sibling is fine.
   const [all, sources] = planted({
     "@cesium/core": good,
-    "@cesium/next": [
-      ["@cesium/core"],
-      { "index.ts": 'export * from "@cesium/core";' },
-    ],
+    cesium: [["@cesium/core"], { "index.ts": 'export * from "@cesium/core";' }],
   });
   expect(packageViolations(all, sources)).toEqual([]);
 });

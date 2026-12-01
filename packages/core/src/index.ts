@@ -1,6 +1,6 @@
-// @cesium/next: the engine. The time library, the frames module, PROJ and
+// cesium: the engine. The time library, the frames module, PROJ and
 // engineering frames, and measuring are their own entry points
-// (`@cesium/next/time`, `/frames`, `/proj`, `/measure`); the core imports
+// (`cesium/time`, `/frames`, `/proj`, `/measure`); the core imports
 // none of them (spec section 7.7, test/importBoundary.test.ts).
 export type { ClockChange, SceneClock } from "./core/sceneClock.ts";
 export { Emitter } from "./core/Emitter.ts";
@@ -341,7 +341,7 @@ export type {
   PlacementMode,
 } from "./georeference/georeference.ts";
 // The live helpers for a curvilinear frame (docs/design/transform-graph.md; `curvilinearFrame` is in
-// `@cesium/next/frames`): geo transforms (`georeference`) and generic ones
+// `cesium/frames`): geo transforms (`georeference`) and generic ones
 // (`transforms`). Each returns a spec to place over the content it deforms.
 // The built-ins below return a graph edge (`CurvilinearEdge`); `liveEdge` makes the
 // spec for `curvilinearFrame` of one, with its parameters changeable and a slider.
@@ -395,7 +395,7 @@ export {
 } from "./transforms/index.ts";
 // Queries on the transform graph's routes: a point in another node, the
 // metric between two, and the accuracy along a route (`pickIn` and
-// `graphOfFrames` are in `@cesium/next/frames`, over its frames).
+// `graphOfFrames` are in `cesium/frames`, over its frames).
 // These come from the queries' own modules, not the aggregate `transform/index.ts`,
 // which loads Cesium IR: a view with no curvilinear map starts without it (CS-794).
 export {

@@ -211,8 +211,7 @@ export function signatureText(
 
 /** The import a reader would write for a symbol (a namespace's member imports the namespace). */
 export function importLine(symbol: RefSymbol): string {
-  const from =
-    symbol.entry === "." ? "@cesium/next" : `@cesium/next/${symbol.entry}`;
+  const from = symbol.entry === "." ? "cesium" : `cesium/${symbol.entry}`;
   const typeOnly =
     !symbol.parent &&
     !symbol.kind

@@ -460,7 +460,7 @@ interface ResolvedAsset {
 }
 ```
 
-- **Ion is a resolver and a credential provider, not a source.** It maps ion's asset types to kinds (3D Tiles, terrain, imagery, glTF, CZML, KML, GeoJSON), renews the asset token through CS-809, and brings ion's credits. Its Bing lookup and the Moon's loading move with it into `@cesium/next/ion`, and core imports none of it (CS-269).
+- **Ion is a resolver and a credential provider, not a source.** It maps ion's asset types to kinds (3D Tiles, terrain, imagery, glTF, CZML, KML, GeoJSON), renews the asset token through CS-809, and brings ion's credits. Its Bing lookup and the Moon's loading move with it into `cesium/ion`, and core imports none of it (CS-269).
 - **iTwin is a second resolver,** which checks that the interface isn't shaped around ion.
 - **A host supplies content its own way** with a resolver of its own: its asset service, signed URLs from its back end, or a local bundle, with its own `FetchProvider` underneath.
 - **The loading call is one entry for every source:** `engine.open(ref)` resolves, picks the kind, opens the source and returns the content, and `world.add(content, options)` places it. `loadTileset(engine, url)` stays as the tiles entry's shorthand.
@@ -602,7 +602,7 @@ What each needs that 3D Tiles doesn't. All of them use the fetch provider, Jobs,
 | PostGIS       | `tree`    | features                 | Never direct from a browser: a server the app names (CS-663); queries by view and level                                         |
 | Live feeds    | `push`    | points, features, meshes | No requests by view; time-stamped samples; never settles                                                                        |
 
-**3D Tiles.** The reference source, and the one the kit is built from. It moves behind the seam as a kind (`3d-tiles`) in `@cesium/next/tiles`, with `FeatureStyle` and its parsers. `Engine.loadTileset`, `addTileset` and `addTerrain` move out of `Engine` (`src/scene/Engine.ts:1054-1180`), and `Globe` stops extending `Tileset3D` (CS-554).
+**3D Tiles.** The reference source, and the one the kit is built from. It moves behind the seam as a kind (`3d-tiles`) in `cesium/tiles`, with `FeatureStyle` and its parsers. `Engine.loadTileset`, `addTileset` and `addTerrain` move out of `Engine` (`src/scene/Engine.ts:1054-1180`), and `Globe` stops extending `Tileset3D` (CS-554).
 
 **The globe's terrain.** A `tree` source of its own kind, quantized mesh first, built on the kit but not on `Tileset3D`. Today's `TileSource` (`streaming/tilesetTypes.ts:23-61`) is the start: its optional members are what terrain needs beyond a tree, and they become the source's `queries` and its kind's options. It needs what 3D Tiles doesn't:
 

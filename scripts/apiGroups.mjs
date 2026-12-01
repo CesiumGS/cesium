@@ -37,53 +37,53 @@ export const ENTRIES = [
   {
     id: ".",
     title: "Core",
-    import: "@cesium/next",
+    import: "cesium",
     blurb:
       "The engine: the device, worlds, views, cameras, the transform graph, streaming and the globe. It imports none of the other entry points.",
   },
   {
     id: "ui",
     title: "Widgets",
-    import: "@cesium/next/ui",
+    import: "cesium/ui",
     blurb: "The Viewer and the panels that attach to an engine.",
   },
   {
     id: "frames",
     title: "Frames",
-    import: "@cesium/next/frames",
+    import: "cesium/frames",
     blurb:
       "The reference-frame tree, curvilinear and switch frames, coordinates, accuracy, ephemerides and trajectories.",
   },
   {
     id: "time",
     title: "Time",
-    import: "@cesium/next/time",
+    import: "cesium/time",
     blurb: "Instants, clocks, leap seconds, and the Sun and Moon by time.",
   },
   {
     id: "crs",
     title: "Projections",
-    import: "@cesium/next/crs",
+    import: "cesium/crs",
     blurb:
       "PROJ, coordinate reference systems, and engineering frames with alignments.",
   },
   {
     id: "measure",
     title: "Measurement",
-    import: "@cesium/next/measure",
+    import: "cesium/measure",
     blurb: "Measuring between points, with an accuracy statement.",
   },
   {
     id: "gpu",
     title: "GPU",
-    import: "@cesium/next/gpu",
+    import: "cesium/gpu",
     blurb:
       "The GPU layer, for hosts that share a device, tools and tests: the device, what it reports and its limits. Main thread only.",
   },
   {
     id: "ion",
     title: "Cesium ion",
-    import: "@cesium/next/ion",
+    import: "cesium/ion",
     blurb:
       "Cesium ion as a module: its asset resolver, its imagery and the Moon's map. The engine imports none of it.",
   },

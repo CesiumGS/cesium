@@ -1,8 +1,8 @@
-import type { Viewer } from "@cesium/next/ui";
+import type { Viewer } from "cesium/ui";
 declare const viewer: Viewer;
 declare const url: string;
 // ---
-import { CustomShader } from "@cesium/next";
+import { CustomShader } from "cesium";
 
 // WGSL here, or Slang through CustomShader.fromSlang.
 const customShader = new CustomShader({

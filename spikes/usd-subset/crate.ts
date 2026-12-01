@@ -7,7 +7,7 @@
 //
 // Written from the format as OpenUSD's crateFile.cpp lays it out; there is no
 // published specification. Spike code for CS-833 and CS-843; not part of
-// @cesium/next.
+// cesium.
 
 import {
   Budget,

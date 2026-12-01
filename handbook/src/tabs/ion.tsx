@@ -75,12 +75,12 @@ export function Ion() {
       <Section title="A module a host can replace">
         <p>
           ion lives in its own package, <C>@cesium/ion</C>, also published
-          through the umbrella as <C>@cesium/next/ion</C>. The engine's core has
-          no ion code, and its import-boundary test fails on any ion name,
-          server or import found in its code, but for the asset reference's{" "}
-          <C>ion</C> key and ion's reserved resolver ID. A host that serves
-          content from its own systems adds its own resolver for its own
-          references, and leaves ion out of its bundle.
+          through the umbrella as <C>cesium/ion</C>. The engine's core has no
+          ion code, and its import-boundary test fails on any ion name, server
+          or import found in its code, but for the asset reference's <C>ion</C>{" "}
+          key and ion's reserved resolver ID. A host that serves content from
+          its own systems adds its own resolver for its own references, and
+          leaves ion out of its bundle.
         </p>
         <DataTable
           label="ion's pieces and the interfaces they implement"
@@ -98,19 +98,19 @@ export function Ion() {
             Viewer.create(element, {"{"} content: ionProfile({"{"} token {"}"}){" "}
             {"}"})
           </C>
-          , with <C>ionProfile</C> from <C>@cesium/next/ion</C>. The Viewer
-          knows no provider, and the umbrella's ui entry re-exports it
-          unchanged. With no profile, a Viewer shows the ellipsoid, the stars
-          and the small Moon map the ui package ships, and makes no request for
-          content. ion's code loads when a Viewer first asks for one of its
-          pieces: at start for the imagery, the night lights and the Moon's map
-          unless the application gives or turns off all three. A piece that
-          fails warns, naming its role, and the Viewer goes on without it. A
-          host's own service is a profile of its own, with its resolver written
-          with <C>defineResolver</C> and checked with <C>checkResolver</C>,
-          which ion's resolver and a host's test resolver both pass. A second
-          ion token is a second ion resolver with an ID of its own; a token is
-          never part of a reference.
+          , with <C>ionProfile</C> from <C>cesium/ion</C>. The Viewer knows no
+          provider, and the umbrella's ui entry re-exports it unchanged. With no
+          profile, a Viewer shows the ellipsoid, the stars and the small Moon
+          map the ui package ships, and makes no request for content. ion's code
+          loads when a Viewer first asks for one of its pieces: at start for the
+          imagery, the night lights and the Moon's map unless the application
+          gives or turns off all three. A piece that fails warns, naming its
+          role, and the Viewer goes on without it. A host's own service is a
+          profile of its own, with its resolver written with{" "}
+          <C>defineResolver</C> and checked with <C>checkResolver</C>, which
+          ion's resolver and a host's test resolver both pass. A second ion
+          token is a second ion resolver with an ID of its own; a token is never
+          part of a reference.
         </p>
       </Section>
 

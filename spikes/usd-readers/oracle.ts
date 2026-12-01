@@ -7,7 +7,7 @@
 // OpenUSD never ships and is never a dependency: its build lives in the
 // setup store (openusd/build.sh), and `oracleBuild` answers undefined
 // where the store doesn't have it. Node only. Spike code; not part of
-// @cesium/next.
+// cesium.
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";

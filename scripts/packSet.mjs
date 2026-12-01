@@ -183,9 +183,9 @@ export function realResolve(path) {
 /**
  * The package.json fragment a host merges in: each package by `file:` path to
  * its tarball in the host's copy of the set, and the same for every
- * `@cesium/*` package in `overrides`, so the packages' own exact-version
- * dependencies on one another resolve to the set, never to the registry
- * (where `@cesium/core` is 1.x's package).
+ * package in `overrides` (the umbrella, `cesium`, among them), so the packages' own
+ * exact-version dependencies on one another resolve to the set, never to the
+ * registry (where `@cesium/core` and `cesium` are 1.x's packages).
  */
 export function installFragment(packages, folder = HOST_FOLDER) {
   const spec = Object.fromEntries(

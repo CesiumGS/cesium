@@ -1,9 +1,9 @@
-declare const world: import("@cesium/next").World;
-declare const view: import("@cesium/next").View;
-declare const left: import("@cesium/next").View;
-declare const right: import("@cesium/next").View;
-declare const engine: import("@cesium/next").Engine;
-declare const earth: import("@cesium/next").AnchorHandle;
+declare const world: import("cesium").World;
+declare const view: import("cesium").View;
+declare const left: import("cesium").View;
+declare const right: import("cesium").View;
+declare const engine: import("cesium").Engine;
+declare const earth: import("cesium").AnchorHandle;
 // ---
 import {
   fromFunction,
@@ -11,13 +11,13 @@ import {
   utmToGeographic,
   verticalExaggeration,
   type CurvilinearFrameSpec,
-} from "@cesium/next";
+} from "cesium";
 import {
   createFrameCatalog,
   createFramesResolver,
   curvilinearFrame,
   switchFrame,
-} from "@cesium/next/frames";
+} from "cesium/frames";
 
 // A curvilinear frame is a node over the content it deforms. Its edge maps its own
 // coordinates up to its parent's. This one multiplies heights above WGS84 by

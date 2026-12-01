@@ -25,13 +25,13 @@ const ENTRY_LABEL: Record<string, string> = {
 };
 
 const ENTRY_PATH: Record<string, string> = {
-  ".": "@cesium/next",
-  time: "@cesium/next/time",
-  frames: "@cesium/next/frames",
-  crs: "@cesium/next/crs",
-  measure: "@cesium/next/measure",
-  ui: "@cesium/next/ui",
-  gpu: "@cesium/next/gpu",
+  ".": "cesium",
+  time: "cesium/time",
+  frames: "cesium/frames",
+  crs: "cesium/crs",
+  measure: "cesium/measure",
+  ui: "cesium/ui",
+  gpu: "cesium/gpu",
 };
 
 const KINDS = ["class", "function", "const", "interface", "type"];
@@ -122,13 +122,13 @@ export function Api() {
 
       <Section title="The GPU entry">
         <p>
-          The GPU layer is in <C>@cesium/next/gpu</C>: <C>GpuDevice</C>, the{" "}
+          The GPU layer is in <C>cesium/gpu</C>: <C>GpuDevice</C>, the{" "}
           <C>Capabilities</C> it reports, its <C>LimitsTier</C>, and{" "}
           <C>gpuOf(engine)</C>, which returns an engine's device. It is for
           hosts that share a device, tools and tests, and it runs on the main
           thread only, because a device can't cross threads. The main entry,{" "}
-          <C>@cesium/next</C>, exports none of these, and its declarations name
-          none of them, with one exception: <C>World</C>'s constructor takes the
+          <C>cesium</C>, exports none of these, and its declarations name none
+          of them, with one exception: <C>World</C>'s constructor takes the
           engine's render context, which leaves the main entry with the rest of
           the world's GPU internals (CS-107). The <C>limits</C> engine option
           takes a <C>LimitsOption</C> from the main entry. An application that
@@ -195,7 +195,7 @@ export function Api() {
           exaggeration, a projection, a bend, a lens. The built-ins come from
           the core (<C>verticalExaggeration</C>, <C>utm</C>, <C>bend</C> and the
           rest), <C>curvilinearFrame</C> and <C>switchFrame</C> in{" "}
-          <C>@cesium/next/frames</C> put them in the tree, and your own is a
+          <C>cesium/frames</C> put them in the tree, and your own is a
           restricted-JavaScript function the engine parses, never evaluates. The{" "}
           <a href={docsHref("transform-graph")}>Transform graph tab</a> explains
           it.

@@ -2,7 +2,7 @@
 // each one is read with: shared by serve.mjs (the Lab harness) and
 // oracle.ts (CS-914's test oracle). The samples are data in the setup store
 // (npm run setup), never in the repository. Node only. Spike code; not part
-// of @cesium/next.
+// of cesium.
 
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";

@@ -7,7 +7,7 @@
 // clips, layer offsets on time, variant fallbacks, instancing's prototypes
 // (instanceable prims are composed in place), and list-op subtleties beyond
 // explicit, prepend, append and delete. Spike code for CS-833 and CS-843;
-// not part of @cesium/next.
+// not part of cesium.
 //
 // Broken assets (CS-913) follow OpenUSD (v26.11.1, pcp and usd): a reference,
 // payload or sublayer that can't be opened is reported, in OpenUSD's words,

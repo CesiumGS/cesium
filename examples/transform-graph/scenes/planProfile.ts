@@ -8,13 +8,13 @@ import {
   type MeshHandle,
   type DrawHandle,
   type View,
-} from "@cesium/next";
+} from "cesium";
 import {
   eastNorthUpFrame,
   curvilinearFrame,
   switchFrame,
   type SwitchChoice,
-} from "@cesium/next/frames";
+} from "cesium/frames";
 import { ROAD, ROAD_CREDIT } from "../data/road.ts";
 import { anchorIn } from "../content.ts";
 import { hex, MeshBuilder, polylines, type Rgba } from "../geometry.ts";

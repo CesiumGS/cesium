@@ -2,7 +2,7 @@
 // (usdReaders.ts). It takes one message (the reader, its module's URL, the
 // sample's layers and its root), loads the reader, composes the stage,
 // posts "composed" with its own split of the time, then posts the stage's
-// records. Each run gets a new worker. Spike code; not part of @cesium/next.
+// records. Each run gets a new worker. Spike code; not part of cesium.
 
 import type { StageRecord } from "../spikes/usd-readers/facts.ts";
 import { lightusdRecords } from "../spikes/usd-readers/lightusdRecords.ts";

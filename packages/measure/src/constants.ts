@@ -1,5 +1,5 @@
 // The physical constants live in the math module, where the frames module
-// reads them too; measuring publishes them (`@cesium/next/measure`).
+// reads them too; measuring publishes them (`cesium/measure`).
 export {
   C,
   EARTH_ROTATION_RATE,

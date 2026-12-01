@@ -2142,7 +2142,7 @@ formatter the time controls now use.
   keep `forward` and `up` for the preset's own axes (+X, +Z); `level`'s
   `forward` picks the body axis. The tileset target reads a tile and a tileset
   through two small structural interfaces, so it is tested without a GPU.
-  The widgets import the Intl helpers from `@cesium/next/time`, so the time
+  The widgets import the Intl helpers from `cesium/time`, so the time
   entry exports `ianaOffsetMinutes` and `ianaAbbreviation`.
 - **Not done: `accuracyOf` and the explorer's walk on `separationAccuracy`
   (Task 5, second half).** Building them on the composer would make every

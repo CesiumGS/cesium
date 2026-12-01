@@ -360,7 +360,7 @@ const goals = (): readonly Goal[] => [
       ],
       [
         "built",
-        "The widgets are the ui package, with its own entry point, @cesium/next/ui.",
+        "The widgets are the ui package, with its own entry point, cesium/ui.",
       ],
     ],
     tab: "architecture",

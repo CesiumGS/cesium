@@ -1,11 +1,5 @@
-import {
-  Ellipsoid,
-  fromDegrees,
-  liveEdge,
-  vec3,
-  velocityModel,
-} from "@cesium/next";
-import { Frame, eastNorthUpFrame, curvilinearFrame } from "@cesium/next/frames";
+import { Ellipsoid, fromDegrees, liveEdge, vec3, velocityModel } from "cesium";
+import { Frame, eastNorthUpFrame, curvilinearFrame } from "cesium/frames";
 import {
   addMeshDraw,
   anchorIn,

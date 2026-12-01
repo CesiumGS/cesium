@@ -20,7 +20,7 @@ import { packages, repo, resolveSpecifier } from "./packageGraph.ts";
 // Files by path from the root; imports by package name follow its entry
 // points (test/packageGraph.ts).
 const root = repo;
-const umbrella = packages.find((p) => p.name === "@cesium/next")!;
+const umbrella = packages.find((p) => p.name === "cesium")!;
 
 interface Import {
   /** The imported file, from the root (`packages/core/src/ir/ad.ts`). */

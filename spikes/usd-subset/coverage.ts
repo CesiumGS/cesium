@@ -2,7 +2,7 @@
 // units and axes, composition arcs, semantic labels in both schemas,
 // materials (UsdPreviewSurface, MDL, MaterialX), geometry and physics. This
 // is the spike's report. Spike code for CS-833 and CS-843; not part of
-// @cesium/next.
+// cesium.
 
 import {
   resolveAsset,

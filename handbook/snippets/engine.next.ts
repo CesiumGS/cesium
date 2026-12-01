@@ -3,7 +3,7 @@ declare const url: string;
 declare const x: number;
 declare const y: number;
 // ---
-import { CanvasTarget, Engine } from "@cesium/next";
+import { CanvasTarget, Engine } from "cesium";
 
 // One GPU device, shared by every world and view.
 const engine = await Engine.create();

@@ -7,7 +7,7 @@ import {
   type MeshCapSurfaceHit,
   type ModelPlacement,
   type Tileset3D,
-} from "@cesium/next";
+} from "cesium";
 
 /** Something a ray can hit: asked for its exact queries when a pick is made (a cap's form changes with its clip). */
 export interface PickTarget {

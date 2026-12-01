@@ -11,7 +11,7 @@
 //    applications, so it doesn't count), so a consumer can't write it down.
 //    Members tagged `@internal`, and private ones, are skipped: they aren't
 //    API.
-// 2. Resolution: every `@cesium/*` import and every relative import in the
+// 2. Resolution: every `@cesium/*` or `cesium` import and every relative import in the
 //    declarations resolves, with no `paths` and no source condition, to
 //    declarations in the packages named, the way a consumer's compiler
 //    resolves them through node_modules.
@@ -56,9 +56,9 @@ const slash = (path) => path.split(sep).join("/");
  * `@ts-expect-error` fails the check if the type it names resolved to `any`,
  * as one that couldn't be found does under `skipLibCheck`.
  */
-const CONSUMER = `import { Emitter } from "@cesium/next";
-import { Clock } from "@cesium/next/time";
-import { Viewer, type ViewerOptions } from "@cesium/next/ui";
+const CONSUMER = `import { Emitter } from "cesium";
+import { Clock } from "cesium/time";
+import { Viewer, type ViewerOptions } from "cesium/ui";
 
 const options: ViewerOptions = { clock: new Clock({ mode: "paused" }) };
 // @ts-expect-error a number is not a Clock
@@ -83,7 +83,8 @@ export function checkDeclarations(folders, { only = [] } = {}) {
   const problems = [];
   const pending = [];
   try {
-    // node_modules/@cesium/<name> -> each unpacked package, by its name.
+    // node_modules/@cesium/<name> (the umbrella: node_modules/cesium) -> each
+    // unpacked package, by its name.
     const packages = folders.map((folder) => {
       const dir = resolve(folder);
       if (!statSync(dir).isDirectory()) {
@@ -92,15 +93,19 @@ export function checkDeclarations(folders, { only = [] } = {}) {
       const manifest = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf8"),
       );
-      // The name places the link: only a first-party package name, so it
-      // can't point outside the scratch folder.
+      // The name places the link: only a first-party package name (an
+      // @cesium package, or the umbrella, `cesium`), so it can't point
+      // outside the scratch folder.
       const name = String(manifest.name);
-      if (!/^@cesium\/[a-z0-9][a-z0-9-]*$/.test(name)) {
+      if (!/^(cesium|@cesium\/[a-z0-9][a-z0-9-]*)$/.test(name)) {
         throw new Error(
-          `checkDeclarations: ${folder}/package.json names "${name}", not an @cesium package`,
+          `checkDeclarations: ${folder}/package.json names "${name}", not an @cesium package or cesium`,
         );
       }
-      const link = join(work, "node_modules", "@cesium", name.slice("@cesium/".length));
+      const link =
+        name === "cesium"
+          ? join(work, "node_modules", "cesium")
+          : join(work, "node_modules", "@cesium", name.slice("@cesium/".length));
       mkdirSync(join(link, ".."), { recursive: true });
       symlinkSync(dir, link, "dir");
       return { dir: link, manifest, folder: basename(dir) };
@@ -174,7 +179,12 @@ export function checkDeclarations(folders, { only = [] } = {}) {
           ts.isStringLiteral(statement.moduleSpecifier)
             ? statement.moduleSpecifier.text
             : "";
-        if (!specifier.startsWith(".") && !specifier.startsWith("@cesium/")) {
+        if (
+          !specifier.startsWith(".") &&
+          !specifier.startsWith("@cesium/") &&
+          specifier !== "cesium" &&
+          !specifier.startsWith("cesium/")
+        ) {
           continue;
         }
         const target = ts.resolveModuleName(

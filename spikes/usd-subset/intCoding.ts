@@ -2,7 +2,7 @@
 // as USDC files use it for index tables and integer arrays. The payload is
 // TfFastCompression around a delta coding: a common delta, two bits per value
 // saying which width its delta has, then the deltas that aren't the common
-// one. Spike code for CS-833 and CS-843; not part of @cesium/next.
+// one. Spike code for CS-833 and CS-843; not part of cesium.
 
 import { tfFastDecompress } from "./lz4.ts";
 

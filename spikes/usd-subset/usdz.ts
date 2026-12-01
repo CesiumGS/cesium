@@ -1,7 +1,7 @@
 // USDZ: a zip archive with no compression, whose first file is the root
 // layer. This reads its central directory and hands out each file's bytes
 // without copying, charging the budget for each entry as it goes. Spike code
-// for CS-833, CS-843 and CS-913; not part of @cesium/next.
+// for CS-833, CS-843 and CS-913; not part of cesium.
 
 import { Budget } from "./budget.ts";
 

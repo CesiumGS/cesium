@@ -5,7 +5,7 @@
 // `progress` events, shown as the loading model's "frame data" (the worker's
 // own fetch shows only when it fails).
 import type { Frames } from "../../packages/frames/src/frames.ts";
-import type { Viewer } from "@cesium/next/ui";
+import type { Viewer } from "cesium/ui";
 import type { LoadingModel } from "./loading.ts";
 import { messageOf } from "./page.ts";
 

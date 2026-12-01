@@ -1,5 +1,5 @@
 {
-  "name": "@cesium/next",
+  "name": "cesium",
   "version": "2.0.0-poc.0",
   "private": true,
   "description": "Proof of concept for a WebGPU-native CesiumJS 2.0 engine.",

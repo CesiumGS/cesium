@@ -2,9 +2,10 @@
 id: CS-1697
 title: "The umbrella package takes its final name: @cesium/next becomes cesium (2.0.0), with its subpaths and browser files renamed to match"
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-615
+claimed_by: orch-11-CS-1697
 ---
 
 ## Done when

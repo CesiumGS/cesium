@@ -1,4 +1,4 @@
-import type { Tileset3D, View } from "@cesium/next";
+import type { Tileset3D, View } from "cesium";
 import { CAMERA, positionOf } from "../../vertical-exaggeration/places.ts";
 import {
   bindEarth,

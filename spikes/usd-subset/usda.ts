@@ -3,7 +3,7 @@
 // specifiers, types and list-edited metadata, variant sets, attributes with
 // default values, connections and time samples, and relationships. It keeps
 // what it doesn't understand as `undecoded`, by name, rather than failing.
-// Spike code for CS-833 and CS-843; not part of @cesium/next.
+// Spike code for CS-833 and CS-843; not part of cesium.
 
 import { Budget, MAX_FIELD_NAME, MAX_PATH, TOKEN } from "./budget.ts";
 import type { Layer, ListOp, Spec, SpecType, Value } from "./layer.ts";

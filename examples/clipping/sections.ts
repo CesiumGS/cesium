@@ -1,10 +1,10 @@
-import type { ClipSet, ClipShape } from "@cesium/next";
+import type { ClipSet, ClipShape } from "cesium";
 import {
   curvilinearFrame,
   type Frame,
   type FrameCatalog,
   type CurvilinearFrame,
-} from "@cesium/next/frames";
+} from "cesium/frames";
 import {
   add,
   cross,

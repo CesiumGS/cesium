@@ -10,7 +10,7 @@ import {
   type MeshData,
   type MeshHandle,
   type PickResult,
-} from "@cesium/next";
+} from "cesium";
 import type { ExampleContext } from "../types.ts";
 import { makeRig, type Rig } from "../csg/viewMath.ts";
 import {

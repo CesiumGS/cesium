@@ -1,13 +1,13 @@
-declare const view: import("@cesium/next").View;
-declare const pick: import("@cesium/next").CorePick;
-declare const engine: import("@cesium/next").Engine;
-declare const catalog: import("@cesium/next/frames").FrameCatalog;
-declare const resolver: import("@cesium/next/frames").FramesResolver;
-declare const content: import("@cesium/next/frames").Frame;
-declare const camera: import("@cesium/next/frames").Frame;
+declare const view: import("cesium").View;
+declare const pick: import("cesium").CorePick;
+declare const engine: import("cesium").Engine;
+declare const catalog: import("cesium/frames").FrameCatalog;
+declare const resolver: import("cesium/frames").FramesResolver;
+declare const content: import("cesium/frames").Frame;
+declare const camera: import("cesium/frames").Frame;
 // ---
-import { accuracyAlong, measureIn, pointIn } from "@cesium/next";
-import { graphOfFrames, pickIn } from "@cesium/next/frames";
+import { accuracyAlong, measureIn, pointIn } from "cesium";
+import { graphOfFrames, pickIn } from "cesium/frames";
 
 // What a pick says is a point of the content, in the content's own node.
 // "True" and "drawn" are two named nodes: where the content is, and where

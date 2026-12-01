@@ -1,6 +1,6 @@
 // One USD layer as plain data, the same for USDA and USDC: specs by path,
 // each with its fields. This is Sdf's data model, cut to what the subset
-// reader needs. Spike code for CS-833 and CS-843; not part of @cesium/next.
+// reader needs. Spike code for CS-833 and CS-843; not part of cesium.
 
 /** A field value the reader decoded, or a marker for one it didn't. */
 export type Value =

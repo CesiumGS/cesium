@@ -1,4 +1,4 @@
-import type { View } from "@cesium/next";
+import type { View } from "cesium";
 import { add, dot, scale, sub, type Site, type V3 } from "./site.ts";
 import { designToTrue, planeAxes, type SectionState } from "./sections.ts";
 

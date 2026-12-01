@@ -303,8 +303,8 @@ max)`, `Color(r, g, b)` (linear RGB), `Toggle(on)` and `Label("…")`. A
 
 **Pages without a build step (r39, CS-363).** `npm run build` writes
 `packages/cesium/dist/browser/`: the umbrella's browser build, in two forms of
-the same code. As ES modules, `cesium-next.mjs` (WGSL inlined) and one file
-per other entry point (`cesium-next-time.mjs`, `-frames`, `-crs`, `-measure`
+the same code. As ES modules, `cesium.mjs` (WGSL inlined) and one file
+per other entry point (`cesium-time.mjs`, `-frames`, `-crs`, `-measure`
 and `-ui`), with what they share in chunks under `assets/`. As a classic
 script, `cesium-next.js`: one file that defines the global `CesiumNext` (the
 core's names on it, the other entry points as `CesiumNext.time`, `.frames`,
@@ -328,7 +328,7 @@ How cross-origin loading works, step by step:
 
 1. **No base URL.** Every file the library loads is located from the
    module that loads it, fixed at build time: the worker from
-   `cesium-next.mjs` (`?worker&url`), the wasm from the worker, each as
+   `cesium.mjs` (`?worker&url`), the wasm from the worker, each as
    `new URL(file, import.meta.url)`. Wherever the files are served, the
    URLs follow; there is no `CESIUM_BASE_URL` to set and no folders to
    copy.

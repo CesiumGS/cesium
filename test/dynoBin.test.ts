@@ -1,6 +1,6 @@
 // The dyno bin (CS-774, CS-784): `npx @cesium/dyno` works because the bin lives in a private
 // workspace package, tools/dyno. This checks the package is named @cesium/dyno, stays
-// private, has no dependencies, never ships with @cesium/next, and that its bin runs
+// private, has no dependencies, never ships with cesium, and that its bin runs
 // bench/dyno.mjs. The command is always written with the scope: a bare name that
 // npx can't find locally is downloaded from the registry (without asking when there
 // is no terminal), and an unrelated public package is named `dyno`. Only Cesium can
@@ -72,8 +72,8 @@ describe("the dyno bin package", () => {
     expect(workspaces).toContain("tools/*");
   });
 
-  it("stays out of @cesium/next's tarball", () => {
-    // Its own .npmignore keeps it out of any `npm pack`, and @cesium/next's
+  it("stays out of cesium's tarball", () => {
+    // Its own .npmignore keeps it out of any `npm pack`, and cesium's
     // `files` list (CS-612, CS-613) publishes only the build and its docs.
     const ignore = readFileSync(resolve(pkgDir, ".npmignore"), "utf8");
     expect(ignore.split("\n").map((l) => l.trim())).toContain("*");

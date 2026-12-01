@@ -27,7 +27,7 @@ While it runs, the command keeps scratch files in a `.work` folder inside the ou
 
 ## What the folder holds
 
-- One tarball per package, such as `cesium-core-2.0.0-poc.0-9f2e37af28.tgz`. The file name ends in the first ten characters of the commit. Every pre-release has the version `2.0.0-poc.0`, so without the commit in the name, npm would serve an older set's content from its cache.
+- One tarball per package, such as `cesium-core-2.0.0-poc.0-9f2e37af28.tgz`. The umbrella, `cesium`, packs as `cesium-2.0.0-poc.0-9f2e37af28.tgz`. The file name ends in the first ten characters of the commit. Every pre-release has the version `2.0.0-poc.0`, so without the commit in the name, npm would serve an older set's content from its cache.
 - `manifest.json`:
   - `commit`: the full SHA the set was packed at.
   - `date`: when it was packed, in UTC.
@@ -37,9 +37,9 @@ While it runs, the command keeps scratch files in a `.work` folder inside the ou
 
 ## Install a set in the host
 
-Install the whole set together. The packages depend on each other by exact version, and `@cesium/core` is also the name of 1.x's package on the public registry.
+Install the whole set together. The packages depend on each other by exact version. `@cesium/core` and `cesium` are also the names of 1.x's packages on the public registry.
 
-**The `overrides` are mandatory.** They point every `@cesium/*` package at its tarball, so each sibling comes from the set. Without them, `npm install` can silently install 1.x's `@cesium/core` from the public registry, or fail on a version that doesn't exist there. This holds even when `dependencies` names only the packages the host imports, which is the usual case. A leftover `package-lock.json` or `node_modules` from an earlier install can hide a missing override, because npm reuses what it finds. When the host moves to a new set, delete both and run `npm install`, or run `npm ci` against a lockfile that already names the new set.
+**The `overrides` are mandatory, for `cesium` too.** They point every package of the set, `cesium` and each `@cesium/*` package, at its tarball, so each sibling comes from the set. Without them, `npm install` can silently install 1.x's `@cesium/core` or 1.x's `cesium` from the public registry, or fail on a version that doesn't exist there. The `install` fragment already holds an override for `cesium`; don't drop it when you merge, even though the host imports only `cesium`. This holds even when `dependencies` names only the packages the host imports, which is the usual case. A leftover `package-lock.json` or `node_modules` from an earlier install can hide a missing override, because npm reuses what it finds. When the host moves to a new set, delete both and run `npm install`, or run `npm ci` against a lockfile that already names the new set.
 
 1. Copy the tarballs into a folder of the host, named `cesium-packs` (the fragment's paths use that name), and add the folder to the host's `.gitignore`.
 2. Merge `install` from `manifest.json` into the host's `package.json`. To print it:

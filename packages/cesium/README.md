@@ -1,4 +1,4 @@
-# @cesium/next — CesiumJS 2.0 WebGPU proof of concept
+# cesium — CesiumJS 2.0 WebGPU proof of concept
 
 Clean-slate, WebGPU-only engine prototype. See `CESIUM2_WEBGPU_PLAN.md` at the repo root.
 
@@ -316,7 +316,7 @@ CRS on a body: a projected CRS such as a State Plane zone, with an optional
 site transform, in the CRS's own units. PROJ does the projection and datum
 work. The engine's `Ellipsoid` does geodetic to body-fixed, and body-fixed
 coordinates are in meters, as everywhere else. The proj entry
-(`@cesium/next/proj`, `src/proj/index.ts`) exports all of it: the frame,
+(`cesium/proj`, `src/proj/index.ts`) exports all of it: the frame,
 placement and alignment types, and `loadProj`,
 `gridFactors`, `resolveOperation`, `listOperations`, `crsUnits`,
 `crsDefinition` and `MOON_GEOGRAPHIC_CRS` with their types (`CrsRef`,
@@ -805,10 +805,10 @@ and checks the tarballs (`scripts/checkDeclarations.mjs`, publint and
 through the `@cesium/source` export condition, which a release strips.
 
 **The browser build** (part of `npm run build`, `scripts/build/browser.mjs`)
-writes `packages/cesium/dist/browser/`: `cesium-next.mjs` (the core's ES
-module, the shaders inlined), `cesium-next-time.mjs`,
-`cesium-next-frames.mjs`, `cesium-next-crs.mjs`, `cesium-next-measure.mjs`,
-`cesium-next-ui.mjs` and `cesium-next-gpu.mjs` (the other entry points, `@cesium/next/time` and so
+writes `packages/cesium/dist/browser/`: `cesium.mjs` (the core's ES
+module, the shaders inlined), `cesium-time.mjs`,
+`cesium-frames.mjs`, `cesium-crs.mjs`, `cesium-measure.mjs`,
+`cesium-ui.mjs` and `cesium-gpu.mjs` (the other entry points, `cesium/time` and so
 on, sharing chunks under `assets/`) and `assets/` (the content worker and the
 Draco and Basis wasm, each found relative to the module that loads it). A page
 needs no bundler or TypeScript: a module script imports it, from its own
@@ -821,7 +821,7 @@ page nothing (`scripts/build/basisTranscoderEsm.ts`). `standalone/index.html` lo
 models (Draco, Basis) that way; serve the folder (e.g. `python -m
 http.server` at the repository root; pages opened as `file://` load no modules
 or workers) and open `/standalone/`, with `?lib=<url of
-cesium-next.mjs>` and `?data=<models folder>` to load either from
+cesium.mjs>` and `?data=<models folder>` to load either from
 elsewhere.
 
 Layout: `src/math` (float64 geodesy), `src/gpu` (device, timers, allocators,
@@ -880,7 +880,7 @@ GPU. Pass suite names to run a subset (`precision indirect parity models
 slang-kernels baseline alloc tileset`); set `BENCH_CHANNEL` to use another installed browser and
 `BENCH_HEADED=1` to watch.
 
-**The frames library** (`@cesium/next/frames`, `@cesium/next/time`; plan 5b).
+**The frames library** (`cesium/frames`, `cesium/time`; plan 5b).
 What cameras, replay and measurements stand on. Float64 on the CPU throughout.
 
 - **Two-vector reference frames.** `twoVectorFrame(name, parent, definition)`

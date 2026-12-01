@@ -12,7 +12,7 @@ import {
   vec3,
   type World,
 } from "../packages/core/src/index.ts";
-import { gpuOf } from "@cesium/next/gpu";
+import { gpuOf } from "cesium/gpu";
 
 const ellipsoid = Ellipsoid.WGS84;
 const deg = Math.PI / 180;

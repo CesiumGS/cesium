@@ -1,11 +1,5 @@
-import {
-  Ellipsoid,
-  fromDegrees,
-  mat4,
-  vec3,
-  type BrepForm,
-} from "@cesium/next";
-import { Frame, eastNorthUpFrame } from "@cesium/next/frames";
+import { Ellipsoid, fromDegrees, mat4, vec3, type BrepForm } from "cesium";
+import { Frame, eastNorthUpFrame } from "cesium/frames";
 import { KernelClient } from "../../../packages/core/src/brep/kernelClient.ts";
 import type { FormBounds } from "../../../packages/core/src/brep/formBounds.ts";
 import { anchorIn, geodeticOf, stage } from "../content.ts";

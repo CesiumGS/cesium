@@ -1,6 +1,6 @@
 // LZ4 block decoding, and OpenUSD's TfFastCompression framing around it.
 // USDC ("crate") files compress their tokens, fields, paths and specs this
-// way. Spike code for CS-833 and CS-843; not part of @cesium/next.
+// way. Spike code for CS-833 and CS-843; not part of cesium.
 
 /** Decodes one raw LZ4 block (no frame header) into `out`, returning the bytes written. */
 export function lz4DecodeBlock(src: Uint8Array, out: Uint8Array): number {

@@ -2,9 +2,9 @@
 // page can load with no build step of its own, from its server or another
 // origin. Every package is bundled in, from source.
 //
-//   packages/cesium/dist/browser/cesium-next.mjs   the core's ES module (shaders inlined)
-//   packages/cesium/dist/browser/cesium-next-{time,frames,crs,measure,ui,gpu}.mjs
-//                                                  the other entry points (`@cesium/next/time`, ...)
+//   packages/cesium/dist/browser/cesium.mjs       the core's ES module (shaders inlined)
+//   packages/cesium/dist/browser/cesium-{time,frames,crs,measure,ui,gpu}.mjs
+//                                                  the other entry points (`cesium/time`, ...)
 //   packages/cesium/dist/browser/assets/           the content worker (worker-<version>.mjs), its chunks, and the
 //                                                  Draco and Basis wasm, each found relative to
 //                                                  the module that loads it (import.meta.url)
@@ -13,7 +13,7 @@
 // A page imports it as a module:
 //
 //   <script type="module">
-//     import { Engine } from "https://host/cesium-next/cesium-next.mjs";
+//     import { Engine } from "https://host/cesium/cesium.mjs";
 //   </script>
 //
 // Served from another origin, the files need CORS headers (npm CDNs send
@@ -67,14 +67,14 @@ const ASSETS = {
  * under assets/, so a page loads only what its imports reach.
  */
 export const BROWSER_ENTRIES = {
-  "cesium-next": join(umbrella, "src/index.ts"),
-  "cesium-next-time": join(umbrella, "src/time.ts"),
+  "cesium": join(umbrella, "src/index.ts"),
+  "cesium-time": join(umbrella, "src/time.ts"),
   // Not frames' index itself: see the file.
-  "cesium-next-frames": join(here, "browserFrames.ts"),
-  "cesium-next-crs": join(umbrella, "src/crs.ts"),
-  "cesium-next-measure": join(umbrella, "src/measure.ts"),
-  "cesium-next-ui": join(umbrella, "src/ui.ts"),
-  "cesium-next-gpu": join(umbrella, "src/gpu.ts"),
+  "cesium-frames": join(here, "browserFrames.ts"),
+  "cesium-crs": join(umbrella, "src/crs.ts"),
+  "cesium-measure": join(umbrella, "src/measure.ts"),
+  "cesium-ui": join(umbrella, "src/ui.ts"),
+  "cesium-gpu": join(umbrella, "src/gpu.ts"),
 };
 
 /**

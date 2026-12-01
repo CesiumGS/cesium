@@ -96,7 +96,7 @@ export function releaseNotes({ version, packages }) {
 /** Stable packages first, the umbrella first of all, then the experimental line. */
 function order(packages) {
   const rank = (p) =>
-    p.manifest.name === "@cesium/next" || p.manifest.name === "cesium"
+    p.manifest.name === "cesium"
       ? 0
       : p.line === "stable"
         ? 1

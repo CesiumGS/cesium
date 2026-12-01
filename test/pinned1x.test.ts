@@ -104,9 +104,12 @@ function reachesIntoTree(text: string, file: string): boolean {
   return file !== pinResolver && treePath.test(text);
 }
 
-/** 1.x's packages by name, in import() and require(); 2.0's @cesium/core is its own. */
+/**
+ * 1.x's packages by name, in import() and require(). 2.0's @cesium/core is
+ * its own, and so is `cesium`, the umbrella (CS-1697): 1.x is `cesium-1x` here.
+ */
 const dynamic1x =
-  /\b(?:import|require)\s*\(\s*["'\x60](?:cesium|cesium-1x|@cesium\/(?:engine|widgets|gltf))(?:\/[^"'\x60]*)?["'\x60]/;
+  /\b(?:import|require)\s*\(\s*["'\x60](?:cesium-1x|@cesium\/(?:engine|widgets|gltf))(?:\/[^"'\x60]*)?["'\x60]/;
 
 /** Whether a file loads a 1.x package by import() or require(). */
 function dynamicallyLoads1x(text: string): boolean {
@@ -195,7 +198,7 @@ describe("the pinned 1.x", () => {
       expect(reachesIntoTree(text, "x.ts"), text).toBe(true);
     }
     for (const text of [
-      'import("cesium");',
+      'import("cesium-1x");',
       'await import("@cesium/engine/Source/Core/Cartesian3.js");',
       'const c = require("cesium-1x");',
       "const w = await import(`@cesium/widgets`);",
@@ -210,6 +213,7 @@ describe("the pinned 1.x", () => {
       false,
     );
     expect(dynamicallyLoads1x('await import("@cesium/core");')).toBe(false);
+    expect(dynamicallyLoads1x('await import("cesium/ion");')).toBe(false);
     expect(dynamicallyLoads1x('await import("./cesium.js");')).toBe(false);
   });
 
@@ -242,7 +246,7 @@ describe("the pinned 1.x", () => {
       // Until then 1.x's @cesium/core may hoist, so nothing of 2.0's may
       // import it, or any other 1.x package, by name.
       const named =
-        /\bfrom\s+["'](?:cesium|cesium-1x|@cesium\/(?:core|engine|widgets|gltf))(?:\/[^"']*)?["']/;
+        /\bfrom\s+["'](?:cesium-1x|@cesium\/(?:core|engine|widgets|gltf))(?:\/[^"']*)?["']/;
       const offenders = twoZero
         .flatMap((dir) => sources(dir))
         .filter((file) => named.test(readFileSync(file, "utf8")));

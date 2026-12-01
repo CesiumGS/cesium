@@ -1,6 +1,6 @@
 // The TypeScript subset reader (CS-833's spike) as plain prim records for
 // CS-900's facts. Browser and Node alike. Spike code for CS-900; not part
-// of @cesium/next.
+// of cesium.
 //
 // Building the records, and what the facts then do with each one, is
 // charged to the stage's budget (CS-1153 A): each record, each value it

@@ -1,5 +1,5 @@
 ---
-"@cesium/next": patch
+"cesium": patch
 "@cesium/core": patch
 "@cesium/time": patch
 "@cesium/frames": patch

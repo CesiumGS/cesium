@@ -1,4 +1,4 @@
-import type { MeshData } from "@cesium/next";
+import type { MeshData } from "cesium";
 
 export type V3 = readonly [number, number, number];
 export type Rgba = readonly [number, number, number, number];

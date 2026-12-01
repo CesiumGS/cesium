@@ -1,4 +1,4 @@
-import type { MeshData } from "@cesium/next";
+import type { MeshData } from "cesium";
 import { faceNormal, type EditMesh, type Topology } from "./mesh.ts";
 
 /**

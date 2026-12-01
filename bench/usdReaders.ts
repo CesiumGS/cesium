@@ -5,7 +5,7 @@
 // start time from creating a worker to a composed stage, and its coverage
 // of CS-802 B's features against OpenUSD's answers. The page needs
 // spikes/usd-readers/serve.mjs (its routes and cross-origin isolation).
-// Spike code; not part of @cesium/next.
+// Spike code; not part of cesium.
 
 import {
   coverage,

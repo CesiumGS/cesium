@@ -1,4 +1,4 @@
-// The proj entry (`@cesium/next/proj`) exposes what an entry-only caller
+// The proj entry (`cesium/proj`) exposes what an entry-only caller
 // needs to build an engineering frame, without pulling the browser
 // WebAssembly runtime in.
 //

@@ -2,7 +2,7 @@ declare const leftCanvas: HTMLCanvasElement;
 declare const rightCanvas: HTMLCanvasElement;
 declare const url: string;
 // ---
-import { CanvasTarget, Engine } from "@cesium/next";
+import { CanvasTarget, Engine } from "cesium";
 
 // One device, world and tile cache, two views.
 const engine = await Engine.create();

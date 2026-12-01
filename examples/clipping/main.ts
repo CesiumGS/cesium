@@ -14,8 +14,8 @@ import {
   type MeshCapTile,
   type View,
   type WorldClip,
-} from "@cesium/next";
-import type { Frame } from "@cesium/next/frames";
+} from "cesium";
+import type { Frame } from "cesium/frames";
 import {
   boundsFromKernel,
   KernelSession,

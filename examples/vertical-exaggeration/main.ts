@@ -6,9 +6,9 @@ import {
   mat4,
   type CorePick,
   type ModelPlacement,
-} from "@cesium/next";
-import { truePick, type Frames } from "@cesium/next/frames";
-import { Instant } from "@cesium/next/time";
+} from "cesium";
+import { truePick, type Frames } from "cesium/frames";
+import { Instant } from "cesium/time";
 import { createRefinementChip } from "../refinement.ts";
 import type { Dispose, ExampleContext } from "../types.ts";
 import {

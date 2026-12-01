@@ -9,8 +9,8 @@ import {
   type AnchorHandle,
   type Tileset3D,
   type View,
-} from "@cesium/next";
-import { Frame, curvilinearFrame } from "@cesium/next/frames";
+} from "cesium";
+import { Frame, curvilinearFrame } from "cesium/frames";
 import {
   addMeshDraw,
   addOsmBuildings,

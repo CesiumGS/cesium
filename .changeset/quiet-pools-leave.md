@@ -1,6 +1,6 @@
 ---
 "@cesium/core": major
-"@cesium/next": major
+"cesium": major
 "@cesium/ui": patch
 ---
 

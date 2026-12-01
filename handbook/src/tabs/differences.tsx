@@ -10,7 +10,7 @@ const CONCEPTS = [
   {
     topic: "Top-level objects",
     old: "Viewer and Scene, one WebGL context per viewer",
-    next: "Engine (one GPU device), World (content), View (camera and target). Viewer exists on top, in the ui package (@cesium/next/ui).",
+    next: "Engine (one GPU device), World (content), View (camera and target). Viewer exists on top, in the ui package (cesium/ui).",
   },
   {
     topic: "Several views",

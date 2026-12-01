@@ -1,4 +1,4 @@
-import { vec3, type Engine, type View } from "@cesium/next";
+import { vec3, type Engine, type View } from "cesium";
 declare const engine: Engine;
 declare const view: View;
 // ---

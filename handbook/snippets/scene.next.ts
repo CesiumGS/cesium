@@ -1,7 +1,7 @@
 declare const canvas: HTMLCanvasElement;
 declare const url: string;
 // ---
-import { CanvasTarget, Engine } from "@cesium/next";
+import { CanvasTarget, Engine } from "cesium";
 
 const engine = await Engine.create();
 const world = engine.createWorld();

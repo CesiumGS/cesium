@@ -11,7 +11,7 @@
 // Library names are imported from their modules, not the entry points, because
 // those can't load under vitest (the core reaches the basis transcoder). Every
 // name the catalog imports from src/ is also exported by an entry point
-// (`@cesium/next`, `/time`, `/frames`, `/proj`, `/measure`; ruling F7, checked
+// (`cesium`, `/time`, `/frames`, `/proj`, `/measure`; ruling F7, checked
 // by test/framesExplorerRunner.test.ts), so the example stays a user of the
 // public API.
 //

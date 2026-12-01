@@ -12,7 +12,7 @@ import { stableNames, readConfig } from "../scripts/release/lines.mjs";
 import { packages, repo } from "./packageGraph.ts";
 
 /** The umbrella's development name, until the owner publishes `cesium` (CS-616: `cesium@2.0.0`). */
-const UMBRELLA_NAMES = ["@cesium/next", "cesium"];
+const UMBRELLA_NAMES = ["cesium", "cesium"];
 
 const manifestOf = (dir: string) =>
   JSON.parse(readFileSync(join(repo, dir, "package.json"), "utf8")) as {

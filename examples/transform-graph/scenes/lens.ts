@@ -6,8 +6,8 @@ import {
   mat4,
   radialDistortion,
   vec3,
-} from "@cesium/next";
-import { Frame, curvilinearFrame } from "@cesium/next/frames";
+} from "cesium";
+import { Frame, curvilinearFrame } from "cesium/frames";
 import { addMeshDraw, anchorIn, stage } from "../content.ts";
 import { hex, MeshBuilder, polylines } from "../geometry.ts";
 import { createMarker } from "../markers.ts";

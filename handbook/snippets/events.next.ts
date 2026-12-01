@@ -1,6 +1,6 @@
-import type { Viewer } from "@cesium/next/ui";
+import type { Viewer } from "cesium/ui";
 declare const viewer: Viewer;
-declare const tileset: import("@cesium/next").Tileset3D;
+declare const tileset: import("cesium").Tileset3D;
 // ---
 // When a tile's request starts.
 // There's no event for a tile finishing yet.

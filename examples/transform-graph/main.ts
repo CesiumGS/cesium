@@ -1,6 +1,6 @@
 import "./transform-graph.css";
-import type { AnchorHandle, CorePick, View } from "@cesium/next";
-import type { Frame, FrameCatalog } from "@cesium/next/frames";
+import type { AnchorHandle, CorePick, View } from "cesium";
+import type { Frame, FrameCatalog } from "cesium/frames";
 import type { Dispose, ExampleContext } from "../types.ts";
 import { createRefinementChip } from "../refinement.ts";
 import { createGraphPanel, type GraphSpec } from "./graphPanel.ts";

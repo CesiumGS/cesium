@@ -6,7 +6,7 @@
 // The data directory defaults to ~/.cesium-bench/simready, outside the
 // repository. Nothing read from it is written back into the repository:
 // the report holds counts, names of prim types and schemas, labels and
-// timings. Spike code for CS-833 and CS-843; not part of @cesium/next.
+// timings. Spike code for CS-833 and CS-843; not part of cesium.
 
 import {
   existsSync,

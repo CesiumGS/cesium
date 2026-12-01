@@ -12,7 +12,7 @@ import {
   type MeshCapTile,
   type SectionRunner,
   type World,
-} from "@cesium/next";
+} from "cesium";
 
 /** A b-rep part as the caps need it: where it is drawn, and its coordinates in ITRF. */
 export interface CapPart {

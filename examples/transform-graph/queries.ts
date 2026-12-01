@@ -7,7 +7,7 @@ import {
   type PointIn,
   type SigmaIn,
   type View,
-} from "@cesium/next";
+} from "cesium";
 import {
   graphOfFrames,
   pickIn,
@@ -17,7 +17,7 @@ import {
   type PickedIn,
   type PickInOptions,
   type PickTarget,
-} from "@cesium/next/frames";
+} from "cesium/frames";
 
 /** A point of a frame's own coordinates, m. */
 export interface FramePoint {

@@ -89,7 +89,7 @@ const results: StressResult[] = [
 const env: ReportEnvironment = {
   startedAt: "2026-11-06T09:14:03.000Z",
   durationMs: 4230,
-  packageVersion: "@cesium/next 2.0.0-poc.0",
+  packageVersion: "cesium 2.0.0-poc.0",
   userAgent: "Mozilla/5.0 Chrome/142",
   proj: "proj.js v0.9.2 (PROJ WebAssembly)",
   files: [
@@ -153,7 +153,7 @@ describe("buildReport (R15)", () => {
     for (const text of [
       "2026-11-06T09:14:03.000Z",
       "4.23 s",
-      "@cesium/next 2.0.0-poc.0",
+      "cesium 2.0.0-poc.0",
       "Mozilla/5.0 Chrome/142",
       "proj.js v0.9.2",
       "b192cb2fd7eb",

@@ -191,7 +191,7 @@ it("every seam note's code names and guard tests are where it says", async () =>
 
 it("highlights code without changing a character", () => {
   const ts = `// A comment
-import { Engine } from "@cesium/next";
+import { Engine } from "cesium";
 const engine: Engine = await Engine.create({ count: 3 });
 const name = \`a \${engine} b\`;
 class A<T> extends B { private x?: number = 1; }`;

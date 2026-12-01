@@ -9,7 +9,7 @@
  * content profile, `ViewerOptions.content` (viewerContent.ts). This package
  * knows no provider: with none, the Viewer shows the offline profile, and
  * ion is one line away, `content: ionProfile({ token })` from
- * `@cesium/next/ion`. Content added through it can be framed. Credits belong to the content: whatever is drawn in its
+ * `cesium/ion`. Content added through it can be framed. Credits belong to the content: whatever is drawn in its
  * world (`world.add` too) is credited by its attributions. Everything else is
  * the engine's own API (`viewer.engine`, `viewer.world`, `viewer.view`).
  *

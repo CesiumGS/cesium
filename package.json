@@ -1,7 +1,7 @@
 {
   "name": "cesium-workspace",
   "private": true,
-  "description": "The Cesium 2.0 workspace: @cesium/next, Dyno and Sandcastle. Never published.",
+  "description": "The Cesium 2.0 workspace: cesium, Dyno and Sandcastle. Never published.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -38,7 +38,7 @@
     "@arethetypeswrong/cli": "0.18.5",
     "@cesium/dyno": "0.0.0",
     "@cesium/eslint-config": "^14.0.0",
-    "@cesium/next": "2.0.0-poc.0",
+    "cesium": "2.0.0-poc.0",
     "@changesets/cli": "3.0.3",
     "@playwright/test": "^1.62.1",
     "@types/react": "19.3.0",

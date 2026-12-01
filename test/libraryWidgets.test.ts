@@ -1,4 +1,4 @@
-// `@cesium/next/ui` as a page with no build step sees it: the umbrella's
+// `cesium/ui` as a page with no build step sees it: the umbrella's
 // browser build (scripts/build/browser.mjs) into a temporary directory, its
 // ui entry loaded as a module by its file (the way a page loads it), and its
 // exports compared with the surface map. The widgets reach the engine only
@@ -35,7 +35,7 @@ function surfaceValues(entryName: string): string[] {
 it("loads the widgets entry and exports Viewer and the rest of the surface", async () => {
   installGpuGlobals();
   const widgets = (await import(
-    /* @vite-ignore */ pathToFileURL(join(outDir, "cesium-next-ui.mjs")).href
+    /* @vite-ignore */ pathToFileURL(join(outDir, "cesium-ui.mjs")).href
   )) as Record<string, unknown>;
   expect(typeof widgets.Viewer).toBe("function");
   expect(typeof (widgets.Viewer as { create?: unknown }).create).toBe(
@@ -49,8 +49,7 @@ it("loads the widgets entry and exports Viewer and the rest of the surface", asy
 it("the frames entry, built behind its own module, still exports its surface", async () => {
   installGpuGlobals();
   const frames = (await import(
-    /* @vite-ignore */ pathToFileURL(join(outDir, "cesium-next-frames.mjs"))
-      .href
+    /* @vite-ignore */ pathToFileURL(join(outDir, "cesium-frames.mjs")).href
   )) as Record<string, unknown>;
   expect(Object.keys(frames).sort()).toEqual(surfaceValues("frames").sort());
 });
@@ -115,15 +114,15 @@ it("the widgets entry loads no X, Y or s series and no DAF reader with the page"
         readFileSync(join(outDir, f), "utf8").includes(marker),
       ),
     );
-  const eager = eagerFiles("cesium-next-ui.mjs");
-  expect(eager).toContain("cesium-next-ui.mjs");
+  const eager = eagerFiles("cesium-ui.mjs");
+  expect(eager).toContain("cesium-ui.mjs");
   expect(holding(eager)).toEqual([[], [], []]);
   // Built, and loaded where the precise frames ask for them.
   for (const files of holding(builtFiles())) {
     expect(files.length).toBeGreaterThan(0);
   }
   // The frames entry itself carries them, as its exports need them.
-  for (const files of holding(eagerFiles("cesium-next-frames.mjs"))) {
+  for (const files of holding(eagerFiles("cesium-frames.mjs"))) {
     expect(files.length).toBeGreaterThan(0);
   }
 });

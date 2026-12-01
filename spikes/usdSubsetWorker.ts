@@ -1,7 +1,7 @@
 // The subset reader in a module worker, for the start-time measurement in
 // usdSubset.ts. It posts "ready" once its module has loaded, then answers
 // each request with the fixture's composed prim count and its own timings.
-// Spike code for CS-833 and CS-843; not part of @cesium/next.
+// Spike code for CS-833 and CS-843; not part of cesium.
 
 import { loadLayers, Stage, type Prim } from "./usd-subset/compose.ts";
 import { FIXTURE } from "./usd-subset/fixture.ts";

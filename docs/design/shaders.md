@@ -558,7 +558,7 @@ translucency 8/8, models, tileset and tracks pass.
 - **Later (with the 2.0 package's tooling): ahead-of-time Slang for
   apps.** `scripts/slangShader.mjs` is the package's own script. Apps
   that don't want the WASM compiler need it published: a CLI in the
-  package (`npx @cesium/next slang …`) and a Vite/Rollup plugin turning
+  package (`npx cesium slang …`) and a Vite/Rollup plugin turning
   `import shader from "./x.slang?cesium"` into `CustomShader` options,
   with the same compile as `fromSlang`, pinned to the engine's Slang
   version (the contract is versioned with it). Its output must link

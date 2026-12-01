@@ -589,7 +589,7 @@ describe("the detector flags a planted reach", () => {
         "examples/x/main.ts",
         [
           'import { formBounds, type FormBounds } from "../../packages/core/src/brep/formBounds.ts";',
-          'import { Engine } from "@cesium/next";',
+          'import { Engine } from "cesium";',
           'import shader from "../../packages/core/src/shaders/cesium.slang?raw";',
         ].join("\n"),
       ),
@@ -630,7 +630,7 @@ describe("the detector flags a planted reach", () => {
     expect(
       reachesOf(
         "examples/x/main.ts",
-        'import { a } from "./a.ts";\nimport { Frame } from "@cesium/next/frames";\nimport { createFrames } from "@cesium/frames";\n',
+        'import { a } from "./a.ts";\nimport { Frame } from "cesium/frames";\nimport { createFrames } from "@cesium/frames";\n',
       ),
     ).toEqual([]);
   });

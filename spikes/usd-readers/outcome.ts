@@ -10,7 +10,7 @@
 //     and "failed" when none did. Every distinct error from every run is
 //     kept. Coverage treats "failed" as not opened.
 //
-// Browser and Node alike. Spike code for CS-900; not part of @cesium/next.
+// Browser and Node alike. Spike code for CS-900; not part of cesium.
 
 import type { StageRecord } from "./facts.ts";
 

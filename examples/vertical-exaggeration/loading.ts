@@ -1,4 +1,4 @@
-import type { CurvilinearStats } from "@cesium/next";
+import type { CurvilinearStats } from "cesium";
 import {
   createRefinement,
   type RefinementSource,

@@ -85,9 +85,6 @@ importers:
       '@cesium/eslint-config':
         specifier: ^14.0.0
         version: 14.0.0(@eslint/js@10.0.1(eslint@10.14.0))(eslint-config-prettier@10.1.8(eslint@10.14.0))(eslint-plugin-n@17.24.0(eslint@10.14.0)(typescript@6.0.3))(eslint@10.14.0)(globals@17.14.0)
-      '@cesium/next':
-        specifier: 2.0.0-poc.0
-        version: link:packages/cesium
       '@changesets/cli':
         specifier: 3.0.3
         version: 3.0.3
@@ -106,6 +103,9 @@ importers:
       '@webgpu/types':
         specifier: ^0.1.74
         version: 0.1.74
+      cesium:
+        specifier: 2.0.0-poc.0
+        version: link:packages/cesium
       cesium-1x:
         specifier: npm:cesium@1.147.0
         version: cesium@1.147.0

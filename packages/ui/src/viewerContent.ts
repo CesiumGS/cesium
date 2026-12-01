@@ -2,7 +2,7 @@
 // docs/design/content-profiles.md): references by role and the resolvers
 // they need. The ui package knows no provider: a Viewer with no `content`
 // gets the offline profile, and ion is one line away
-// (`content: ionProfile({ token })`, from `@cesium/next/ion`). Nothing here
+// (`content: ionProfile({ token })`, from `cesium/ion`). Nothing here
 // holds module state, so two Viewers on one page use two profiles.
 import {
   UrlResolver,

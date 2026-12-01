@@ -37,7 +37,7 @@ The final layout, after CS-611 has taken 1.x out and CS-835 has moved 2.0:
   vite.config.ts                  the dev server and Dyno's routes (today's packages/next/vite.config.ts)
   vitest.config.ts                the one suite (split out of vite.config.ts)
   packages/
-    cesium/                       the umbrella, development name @cesium/next until CS-616's names are final
+    cesium/                       the umbrella, named cesium (CS-1697; its development name was @cesium/next)
     core/  time/  frames/  crs/  measure/  ui/
     crs-proj/  ion/  itwin/                                   (as their seams land: the package map)
     source-3d-tiles/  loader-gltf/  loader-draco/  loader-basis/
@@ -374,8 +374,8 @@ It starts after CS-611, so the root is already the private workspace root, its w
 5. **`@cesium/frames`.** `frames`, `ephemeris`, `trajectory` and the rest of `time` move.
 6. **`@cesium/crs`.** `engineering` and `proj` move, PROJ included, until CS-882 splits it out.
 7. **`@cesium/measure`.**
-8. **`@cesium/ui`.** `packages/next/widgets/` moves to `packages/ui/src/`, and its `@cesium/next/*` imports become `@cesium/core`, `@cesium/time` and `@cesium/frames`.
-9. **The umbrella.** `packages/next` becomes `packages/cesium`: its `src/` keeps only the six entry files, each re-exporting its package; its exports become `.`, `./time`, `./frames`, `./crs`, `./measure` and `./ui`; its name stays `@cesium/next`. `vite.lib.config.ts` and the `tsconfig.lib*.json` files move with it and point at the packages, so `npm run build:lib` still works until CS-612 replaces it.
+8. **`@cesium/ui`.** `packages/next/widgets/` moves to `packages/ui/src/`, and its imports of the umbrella (then `@cesium/next/*`) become `@cesium/core`, `@cesium/time` and `@cesium/frames`.
+9. **The umbrella.** `packages/next` becomes `packages/cesium`: its `src/` keeps only the six entry files, each re-exporting its package; its exports become `.`, `./time`, `./frames`, `./crs`, `./measure` and `./ui`; its name stays `@cesium/next` until CS-1697 renames it `cesium`. `vite.lib.config.ts` and the `tsconfig.lib*.json` files move with it and point at the packages, so `npm run build:lib` still works until CS-612 replaces it.
 10. **The import-boundary test** reads the rule from the packages' `package.json` files and plants a bad edge of each kind, as the package map says.
 11. **The handbook and the docs** follow the new paths: the architecture tab, the API tab's entry names, and every design note's `packages/next/src/` paths, by a search and replace that changes no prose.
 

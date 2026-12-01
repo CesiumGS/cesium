@@ -1,8 +1,4 @@
-import {
-  isCurvilinearFrame,
-  isSwitchFrame,
-  type Frame,
-} from "@cesium/next/frames";
+import { isCurvilinearFrame, isSwitchFrame, type Frame } from "cesium/frames";
 import { el } from "./ui.ts";
 
 /** What sits at a node of the graph: content, or the camera. */

@@ -1,4 +1,4 @@
-// The scale-aware curvilinear map functions an application can call (`@cesium/next/frames`):
+// The scale-aware curvilinear map functions an application can call (`cesium/frames`):
 // `curvilinearForward`, `curvilinearInverse`, `routeForward` and `routeInverse` take a curvilinear map's
 // live `scale` into account, where a curvilinear map's own `inverse` is the inverse at
 // scale 1.

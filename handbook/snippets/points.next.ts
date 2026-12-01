@@ -1,7 +1,7 @@
-import type { Viewer } from "@cesium/next/ui";
+import type { Viewer } from "cesium/ui";
 declare const viewer: Viewer;
 // ---
-import { EARTH, Ellipsoid, fromDegrees, PointSource, vec3 } from "@cesium/next";
+import { EARTH, Ellipsoid, fromDegrees, PointSource, vec3 } from "cesium";
 
 // There's no Entity. For points, a typed-array
 // source, updated on the GPU.

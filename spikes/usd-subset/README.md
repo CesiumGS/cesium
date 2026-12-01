@@ -1,6 +1,6 @@
 # USD subset reader spike ([simready-and-usd.md](../../../../docs/design/simready-and-usd.md))
 
-Spike code for CS-833 (a SimReady scoping study) and CS-843 (which USD runtime CS-559 uses). Nothing here is part of `@cesium/next`, and it adds no dependency: Node 24 runs the TypeScript as is, and `size.mjs` uses the esbuild already in the repository root.
+Spike code for CS-833 (a SimReady scoping study) and CS-843 (which USD runtime CS-559 uses). Nothing here is part of `cesium`, and it adds no dependency: Node 24 runs the TypeScript as is, and `size.mjs` uses the esbuild already in the repository root.
 
 ## The decision it informs
 

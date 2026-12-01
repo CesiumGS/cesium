@@ -1,5 +1,5 @@
 // ---
-import { vec3 } from "@cesium/next";
+import { vec3 } from "cesium";
 
 // Typed arrays. The required out comes first.
 const a = vec3.vec3(1, 2, 3);

@@ -4,9 +4,9 @@ import {
   eastNorthUpToFixedFrame,
   mat4,
   type Tileset3D,
-} from "@cesium/next";
-import { Frame, frameTransform } from "@cesium/next/frames";
-import { Instant } from "@cesium/next/time";
+} from "cesium";
+import { Frame, frameTransform } from "cesium/frames";
+import { Instant } from "cesium/time";
 import {
   CAMERA,
   PLACES,

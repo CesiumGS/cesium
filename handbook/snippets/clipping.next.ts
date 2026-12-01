@@ -1,8 +1,8 @@
-declare const world: import("@cesium/next").World;
-declare const view: import("@cesium/next").View;
+declare const world: import("cesium").World;
+declare const view: import("cesium").View;
 // ---
-import type { ClipSet } from "@cesium/next";
-import { createFrameCatalog } from "@cesium/next/frames";
+import type { ClipSet } from "cesium";
+import { createFrameCatalog } from "cesium/frames";
 
 // A clip belongs to the world, so it cuts every tileset, model and b-rep in
 // it. It is named in a reference frame, and it keeps what is on the plane's

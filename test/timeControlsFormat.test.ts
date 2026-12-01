@@ -2,7 +2,7 @@
 // a page shows for every choice it had is unchanged. The expected values are
 // today's functions (the controls' own formulas before this task), written out.
 import { describe, expect, it } from "vitest";
-import { Instant, LeapSeconds, timeParts } from "@cesium/next/time";
+import { Instant, LeapSeconds, timeParts } from "cesium/time";
 import {
   ianaAbbreviation,
   ianaOffsetMinutes,

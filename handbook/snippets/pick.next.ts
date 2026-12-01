@@ -1,4 +1,4 @@
-import type { Viewer } from "@cesium/next/ui";
+import type { Viewer } from "cesium/ui";
 declare const viewer: Viewer;
 // ---
 viewer.canvas.addEventListener("click", async (event) => {

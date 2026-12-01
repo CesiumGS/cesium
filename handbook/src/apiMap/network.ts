@@ -14,7 +14,7 @@ export default [
       "ion:IonResolverOptions",
     ],
     status: "changed",
-    note: "ion is a module, `@cesium/next/ion`, which the engine doesn't import. Set `ionDefaults` or pass a token per call, as `accessToken`; `Ion.defaultAccessToken` doesn't exist. `ionResolver` opens ion assets through the content-source seam.",
+    note: "ion is a module, `cesium/ion`, which the engine doesn't import. Set `ionDefaults` or pass a token per call, as `accessToken`; `Ion.defaultAccessToken` doesn't exist. `ionResolver` opens ion assets through the content-source seam.",
     snippet: "viewer",
   },
   {

@@ -10,9 +10,9 @@ import {
   type Globe,
   type MeshData,
   type WorldClip,
-} from "@cesium/next";
-import { BingImagery, resolveIonAsset } from "@cesium/next/ion";
-import { eastNorthUpFrame, type Frame } from "@cesium/next/frames";
+} from "cesium";
+import { BingImagery, resolveIonAsset } from "cesium/ion";
+import { eastNorthUpFrame, type Frame } from "cesium/frames";
 import type { Dispose, ExampleContext } from "../types.ts";
 
 /**

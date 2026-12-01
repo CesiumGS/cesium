@@ -4,14 +4,14 @@ import {
   verticalExaggeration,
   type PlacementParameter,
   type VerticalExaggeration,
-} from "@cesium/next";
+} from "cesium";
 import {
   curvilinearFrame,
   curvilinearForward,
   curvilinearInverse,
   type FrameCatalog,
   type CurvilinearFrame,
-} from "@cesium/next/frames";
+} from "cesium/frames";
 
 /** The strongest exaggeration the slider reaches: heights drawn ten times as tall. */
 export const MAX_EXAGGERATION = 10;

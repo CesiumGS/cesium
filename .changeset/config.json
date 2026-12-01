@@ -7,7 +7,7 @@
   "access": "public",
   "fixed": [
     [
-      "@cesium/next",
+      "cesium",
       "@cesium/core",
       "@cesium/time",
       "@cesium/frames",

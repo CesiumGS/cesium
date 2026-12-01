@@ -1,4 +1,4 @@
-import type { Engine, World } from "@cesium/next";
+import type { Engine, World } from "cesium";
 declare const engine: Engine;
 declare const world: World;
 declare const url: string;

@@ -1,9 +1,9 @@
-declare const engine: import("@cesium/next").Engine;
-declare const world: import("@cesium/next").World;
-declare const view: import("@cesium/next").View;
-declare const form: import("@cesium/next").BrepForm;
-declare const queries: import("@cesium/next").GeometryQueries;
-declare const pipe: import("@cesium/next").DrawHandle;
+declare const engine: import("cesium").Engine;
+declare const world: import("cesium").World;
+declare const view: import("cesium").View;
+declare const form: import("cesium").BrepForm;
+declare const queries: import("cesium").GeometryQueries;
+declare const pipe: import("cesium").DrawHandle;
 // ---
 import {
   BrepCaps,
@@ -11,8 +11,8 @@ import {
   EARTH,
   type ClipSet,
   type QueryRay,
-} from "@cesium/next";
-import { createFrameCatalog } from "@cesium/next/frames";
+} from "cesium";
+import { createFrameCatalog } from "cesium/frames";
 
 // A section: keep what is below a level plane 100 m above the ellipsoid at
 // longitude 0, latitude 0, named in ITRF. The clip belongs to the world, so it

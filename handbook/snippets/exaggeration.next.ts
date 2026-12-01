@@ -1,14 +1,14 @@
-declare const engine: import("@cesium/next").Engine;
-declare const world: import("@cesium/next").World;
-declare const view: import("@cesium/next").View;
-declare const earth: import("@cesium/next").AnchorHandle;
+declare const engine: import("cesium").Engine;
+declare const world: import("cesium").World;
+declare const view: import("cesium").View;
+declare const earth: import("cesium").AnchorHandle;
 // ---
-import { verticalExaggeration } from "@cesium/next";
+import { verticalExaggeration } from "cesium";
 import {
   createFrameCatalog,
   createFramesResolver,
   curvilinearFrame,
-} from "@cesium/next/frames";
+} from "cesium/frames";
 
 // The exaggeration is a node over the content it exaggerates. Content placed
 // in it keeps its true coordinates and is drawn through the node, so picks and

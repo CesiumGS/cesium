@@ -1,4 +1,4 @@
-import { CustomShader, type Globe } from "@cesium/next";
+import { CustomShader, type Globe } from "cesium";
 
 /**
  * Height visuals, the placement review's open question as a spike (

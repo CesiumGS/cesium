@@ -18,7 +18,7 @@ export default [
       "Emitter",
     ],
     status: "changed",
-    note: "`new Viewer(el)` becomes `await Viewer.create(el)`, because the device is asynchronous, and the options differ. The Viewer and the controls come from `@cesium/next/ui`.",
+    note: "`new Viewer(el)` becomes `await Viewer.create(el)`, because the device is asynchronous, and the options differ. The Viewer and the controls come from `cesium/ui`.",
     snippet: "viewer",
   },
   {

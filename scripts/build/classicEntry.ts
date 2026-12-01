@@ -4,7 +4,7 @@
 // The core's names are on the global itself (`CesiumNext.Engine`). The other
 // entry points are namespaces on it, named as their import paths:
 // `CesiumNext.time`, `.frames`, `.crs`, `.measure` and `.ui`. (As a module,
-// each is an entry of its own: `@cesium/next/time`.)
+// each is an entry of its own: `cesium/time`.)
 export * from "../../packages/cesium/src/index.ts";
 export * as time from "../../packages/cesium/src/time.ts";
 // Behind scripts/build/browserFrames.ts for the same reason as the module

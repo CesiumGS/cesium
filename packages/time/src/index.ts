@@ -1,4 +1,4 @@
-// @cesium/next/time: time scales, the scene's clock, and the Sun and the
+// cesium/time: time scales, the scene's clock, and the Sun and the
 // Moon from analytic models. It imports nothing but the math module and the
 // core's emitter, so a page with a clock and no frames data pays for no
 // more (spec section 7.7).

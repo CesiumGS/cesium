@@ -11,14 +11,14 @@ import {
   type Tileset3D,
   type VerticalExaggeration,
   type View,
-} from "@cesium/next";
+} from "cesium";
 import {
   curvilinearFrame,
   curvilinearForward,
   curvilinearInverse,
   type Frame,
   type CurvilinearFrame,
-} from "@cesium/next/frames";
+} from "cesium/frames";
 import type { SceneHost } from "./scene.ts";
 
 /** The name of the application's reference frame over the Earth's content. */

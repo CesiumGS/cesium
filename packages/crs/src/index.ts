@@ -1,4 +1,4 @@
-// @cesium/next/proj: engineering frames over PROJ, tileset placements and
+// cesium/proj: engineering frames over PROJ, tileset placements and
 // their declarations, alignments, design picks and snapping.
 export {
   EngineeringFrame,

@@ -11,7 +11,7 @@ import {
   type TranslucencyMethod,
   type View,
 } from "../../packages/core/src/index.ts";
-import { gpuOf } from "@cesium/next/gpu";
+import { gpuOf } from "cesium/gpu";
 import type { ExampleContext } from "../types.ts";
 
 /**

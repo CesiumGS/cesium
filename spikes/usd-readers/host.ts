@@ -1,7 +1,7 @@
 // What a USD reader costs its host page (CS-900): the bytes it ships (raw,
 // gzip and Brotli), and what the page must allow for it to run, read from
 // the files themselves. Node only (zlib). Spike code for CS-900; not part of
-// @cesium/next.
+// cesium.
 
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 

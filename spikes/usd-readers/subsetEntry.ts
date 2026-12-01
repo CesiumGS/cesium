@@ -1,7 +1,7 @@
 // The subset reader as one module, the way the other two readers arrive
 // (one file a worker imports): serve.mjs bundles this with esbuild. It
 // opens a stage from files in memory and returns its records. Spike code
-// for CS-900; not part of @cesium/next.
+// for CS-900; not part of cesium.
 
 import {
   loadLayers,

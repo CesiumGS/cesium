@@ -14,12 +14,12 @@ import {
 import { docsHref } from "../nav.ts";
 
 const PATHS: Record<string, string> = {
-  core: "@cesium/next",
-  time: "@cesium/next/time",
-  frames: "@cesium/next/frames",
-  crs: "@cesium/next/crs",
-  measure: "@cesium/next/measure",
-  ui: "@cesium/next/ui",
+  core: "cesium",
+  time: "cesium/time",
+  frames: "cesium/frames",
+  crs: "cesium/crs",
+  measure: "cesium/measure",
+  ui: "cesium/ui",
 };
 
 /** Dynamic imports, and what makes each one load. */
@@ -168,7 +168,7 @@ const GRAPH_MODULES = [
     module: "frames",
     holds:
       "The catalog of reference frames, Earth orientation and ephemerides: data feeding the graph, with curvilinearFrame and switchFrame putting nodes in it",
-    rule: "Its own entry point, @cesium/next/frames",
+    rule: "Its own entry point, cesium/frames",
   },
 ];
 
@@ -229,14 +229,14 @@ export function Architecture() {
         <p>
           The entry points above re-export seven packages, which 2.0's code
           moved into (CS-835): <C>core</C>, <C>time</C>, <C>frames</C>,{" "}
-          <C>crs</C>, <C>measure</C>, <C>ui</C> and the umbrella,{" "}
-          <C>@cesium/next</C> (the folder <C>packages/cesium</C>). They are
-          released together at one version, with Changesets (CS-888), and built
-          with pnpm (CS-1091). A host can install a packed pre-release build at
-          a named commit (CS-938). Their names are under review with the public
-          API review (the design note docs/design/package-map.md). There are
-          three kinds of package, and one rule between them: a capability
-          package never depends on an adapter.
+          <C>crs</C>, <C>measure</C>, <C>ui</C> and the umbrella, <C>cesium</C>{" "}
+          (the folder <C>packages/cesium</C>). They are released together at one
+          version, with Changesets (CS-888), and built with pnpm (CS-1091). A
+          host can install a packed pre-release build at a named commit
+          (CS-938). Their names are under review with the public API review (the
+          design note docs/design/package-map.md). There are three kinds of
+          package, and one rule between them: a capability package never depends
+          on an adapter.
         </p>
         <DataTable
           label="Kinds of package"
@@ -642,8 +642,8 @@ export function Architecture() {
             every renderer draw the globe, terrain, imagery and meshes, with
             named outputs (color, display color, IDs, depth). Those draws are
             planned. <C>GpuDevice</C>, <C>Capabilities</C> and <C>LimitsTier</C>{" "}
-            are built into an advanced entry point, <C>@cesium/next/gpu</C>,
-            with <C>gpuOf(engine)</C>, so the main API doesn&apos;t name the GPU
+            are built into an advanced entry point, <C>cesium/gpu</C>, with{" "}
+            <C>gpuOf(engine)</C>, so the main API doesn&apos;t name the GPU
             layer (CS-28). <C>World</C>&apos;s constructor still takes the
             engine&apos;s render context, until CS-107.
           </li>
@@ -714,8 +714,8 @@ export function Architecture() {
             the device's limits, and a <C>maxInstances</C> the device can't give
             is reported as a limit notice. The view's options are its look for
             now; resolution and multisampling are next. The GPU types are in the
-            advanced entry point, <C>@cesium/next/gpu</C>, with{" "}
-            <C>gpuOf(engine)</C> (CS-28).
+            advanced entry point, <C>cesium/gpu</C>, with <C>gpuOf(engine)</C>{" "}
+            (CS-28).
           </li>
         </ul>
         <p>

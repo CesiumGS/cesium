@@ -311,11 +311,11 @@ export function readBoundaryRules(root = repoRoot) {
  */
 export function readLayers(root = repoRoot) {
   const rules = readBoundaryRules(root);
-  const libraries = graphPackages.filter((p) => p.name !== "@cesium/next");
+  const libraries = graphPackages.filter((p) => p.name !== "cesium");
   const idOf = (pkg) => pkg.dir.slice("packages/".length);
   const layerOfFile = (file) => {
     const pkg = packageOfFile(file);
-    if (!pkg || pkg.name === "@cesium/next") {
+    if (!pkg || pkg.name === "cesium") {
       return undefined;
     }
     const id = idOf(pkg);
@@ -560,7 +560,7 @@ async function buildLibrary(root) {
         }
         const code = [...eager].map((c) => c.code).join("\n");
         return {
-          entry: entry.name.replace(/^cesium-next-?/, "").replace(/^$/, "core"),
+          entry: entry.name.replace(/^cesium-?/, "").replace(/^$/, "core"),
           ownKb: kib(Buffer.byteLength(entry.code)),
           loadKb: kib(Buffer.byteLength(code)),
           loadGzipKb: kib(gzipSync(code).length),
@@ -592,7 +592,7 @@ async function buildLibrary(root) {
       [...chunks.values()].find(
         (c) =>
           c.isEntry &&
-          c.name.replace(/^cesium-next-?/, "").replace(/^$/, "core") === id,
+          c.name.replace(/^cesium-?/, "").replace(/^$/, "core") === id,
       );
     const combinations = [
       ["core", "time"],

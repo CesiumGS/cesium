@@ -3,9 +3,9 @@ import {
   type Frame,
   type Frames,
   type TruePick,
-} from "@cesium/next/frames";
-import { measure } from "@cesium/next/measure";
-import type { Instant } from "@cesium/next/time";
+} from "cesium/frames";
+import { measure } from "cesium/measure";
+import type { Instant } from "cesium/time";
 import type { Exaggeration, Geodetic } from "./exaggeration.ts";
 
 /** What a pick tells of a point: its height as it is, and as it is drawn. */

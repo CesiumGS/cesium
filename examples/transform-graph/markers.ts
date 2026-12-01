@@ -1,4 +1,4 @@
-import type { AnchorHandle, View } from "@cesium/next";
+import type { AnchorHandle, View } from "cesium";
 import { el } from "./ui.ts";
 import type { SceneHost } from "./scene.ts";
 

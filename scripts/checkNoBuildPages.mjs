@@ -227,7 +227,7 @@ const PAGES = {
   module: {
     html: () =>
       html(
-        `<script type="module">import * as m from "${APP}/lib/cesium-next.mjs"; globalThis.CesiumNextModule = m; document.dispatchEvent(new Event("cesium-ready"));</script>`,
+        `<script type="module">import * as m from "${APP}/lib/cesium.mjs"; globalThis.CesiumNextModule = m; document.dispatchEvent(new Event("cesium-ready"));</script>`,
         `<script src="/app/module.js"></script>`,
       ),
   },

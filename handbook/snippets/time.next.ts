@@ -1,7 +1,7 @@
-import type { Viewer } from "@cesium/next/ui";
+import type { Viewer } from "cesium/ui";
 declare const viewer: Viewer;
 // ---
-import { Instant, LeapSeconds } from "@cesium/next/time";
+import { Instant, LeapSeconds } from "cesium/time";
 
 // The time scale and leap seconds are stated, not assumed.
 const leap = LeapSeconds.builtIn();
