@@ -2,10 +2,14 @@
 id: CS-1715
 title: Merge CS-1704, the Viewer's content warning says why a piece didn't load and what to do
 kind: decision
-state: planned
+state: done
 created: 2026-12-01
 project: CS-191
 decider: owner
+answer: "A. A. Merge it: It merges now; a host application can read the warning's role and reason to offer its own fallback."
+answered_at: 2026-12-01T19:07:36Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
