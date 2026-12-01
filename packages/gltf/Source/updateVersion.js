@@ -230,24 +230,6 @@ function gltf08to1(gltf) {
 }
 
 /**
- * @param {any} gltf
- */
-function removeAnimationSamplersIndirection(gltf) {
-  ForEach.objectLegacy(gltf.animations, function (animation) {
-    const parameters = animation.parameters;
-    if (!defined(parameters)) {
-      return;
-    }
-
-    ForEach.objectLegacy(animation.samplers, function (sampler) {
-      sampler.input = parameters[sampler.input];
-      sampler.output = parameters[sampler.output];
-    });
-    delete animation.parameters;
-  });
-}
-
-/**
  * @param {Object<string, object>} object
  * @param {Object<string, number>} mapping
  * @param {Set<string|number>} [omittedIds] The ids of objects to leave out of the array.
@@ -349,22 +331,6 @@ function objectsToArrays(gltf) {
       accessor.bufferView = idMaps.bufferViews[accessor.bufferView];
     }
   });
-  ForEach.mesh(gltf, function (mesh) {
-    ForEach.meshPrimitive(mesh, function (primitive) {
-      if (defined(primitive.indices)) {
-        primitive.indices = idMaps.accessors[primitive.indices];
-      }
-      ForEach.meshPrimitiveAttribute(
-        primitive,
-        function (accessorId, semantic) {
-          primitive.attributes[semantic] = idMaps.accessors[accessorId];
-        },
-      );
-      if (defined(primitive.material)) {
-        primitive.material = idMaps.materials[primitive.material];
-      }
-    });
-  });
   ForEach.node(gltf, function (node) {
     let children = node.children;
     if (defined(children)) {
@@ -432,23 +398,6 @@ function objectsToArrays(gltf) {
       scene.nodes = convertNodeIds(sceneNodes, emptyNodeIds, idMaps.nodes);
     }
   });
-  ForEach.animation(gltf, function (animation) {
-    /** @type {Object<string, number>} */
-    const samplerMapping = {};
-    animation.samplers = objectToArray(animation.samplers, samplerMapping);
-    ForEach.animationSampler(animation, function (sampler) {
-      sampler.input = idMaps.accessors[sampler.input];
-      sampler.output = idMaps.accessors[sampler.output];
-    });
-    ForEach.animationChannel(animation, function (channel) {
-      channel.sampler = samplerMapping[channel.sampler];
-      const target = channel.target;
-      if (defined(target)) {
-        target.node = idMaps.nodes[target.id];
-        delete target.id;
-      }
-    });
-  });
   ForEach.material(gltf, function (material) {
     if (defined(material.technique)) {
       material.technique = idMaps.techniques[material.technique];
@@ -475,6 +424,9 @@ function objectsToArrays(gltf) {
     }
   });
   gltf.asset = convertAsset(gltf.asset ?? {});
+  ForEach.animation(gltf, function (animation, index) {
+    gltf.animations[index] = convertAnimation(animation, idMaps);
+  });
   ForEach.buffer(gltf, function (buffer, index) {
     gltf.buffers[index] = convertBuffer(buffer);
   });
@@ -483,6 +435,9 @@ function objectsToArrays(gltf) {
   });
   ForEach.image(gltf, function (image, index) {
     gltf.images[index] = convertImage(image, idMaps);
+  });
+  ForEach.mesh(gltf, function (mesh, index) {
+    gltf.meshes[index] = convertMesh(mesh, idMaps);
   });
   ForEach.texture(gltf, function (texture, index) {
     gltf.textures[index] = convertTexture(texture, idMaps);
@@ -501,17 +456,6 @@ function convertNodeIds(nodeIds, emptyNodeIds, nodeMapping) {
   return nodeIds
     .filter((nodeId) => !emptyNodeIds.has(nodeId))
     .map((nodeId) => nodeMapping[nodeId]);
-}
-
-/**
- * @param {any} gltf
- */
-function removeAnimationSamplerNames(gltf) {
-  ForEach.animation(gltf, function (animation) {
-    ForEach.animationSampler(animation, function (sampler) {
-      delete sampler.name;
-    });
-  });
 }
 
 /**
@@ -624,25 +568,40 @@ function convertImage(image, idMaps) {
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf1.Mesh} mesh
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Mesh}
  */
-function requireAttributeSetIndex(gltf) {
-  ForEach.mesh(gltf, function (mesh) {
-    ForEach.meshPrimitive(mesh, function (primitive) {
-      ForEach.meshPrimitiveAttribute(
-        primitive,
-        function (accessorId, semantic) {
-          if (semantic === "TEXCOORD") {
-            primitive.attributes.TEXCOORD_0 = accessorId;
-          } else if (semantic === "COLOR") {
-            primitive.attributes.COLOR_0 = accessorId;
-          }
-        },
-      );
-      delete primitive.attributes.TEXCOORD;
-      delete primitive.attributes.COLOR;
-    });
-  });
+function convertMesh(mesh, idMaps) {
+  const { primitives, ...rest } = mesh;
+  return {
+    ...rest,
+    primitives: (primitives ?? []).map((primitive) =>
+      convertMeshPrimitive(primitive, idMaps),
+    ),
+  };
+}
+
+/**
+ * @param {Gltf1.Mesh.Primitive} primitive
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Mesh.Primitive}
+ */
+function convertMeshPrimitive(primitive, idMaps) {
+  const { attributes, indices, material, ...rest } = primitive;
+  /** @type {Gltf2.Mesh.Primitive} */
+  const convertedPrimitive = { ...rest, attributes: {} };
+  for (const [semantic, accessorId] of Object.entries(attributes ?? {})) {
+    convertedPrimitive.attributes[convertAttributeSemantic(semantic)] =
+      idMaps.accessors[accessorId];
+  }
+  if (defined(indices)) {
+    convertedPrimitive.indices = idMaps.accessors[indices];
+  }
+  if (defined(material)) {
+    convertedPrimitive.material = idMaps.materials[material];
+  }
+  return convertedPrimitive;
 }
 
 /** @type {Object<string, boolean>} */
@@ -660,49 +619,97 @@ const indexedSemantics = {
   WEIGHT: "WEIGHTS",
   WEIGHTS: "WEIGHTS",
 };
+
 /**
- * @param {any} gltf
+ * @param {string} semantic
+ * @returns {string}
  */
-function underscoreApplicationSpecificSemantics(gltf) {
-  /** @type {Object<string, *>} */
-  const mappedSemantics = {};
-  ForEach.mesh(gltf, function (mesh) {
-    ForEach.meshPrimitive(mesh, function (primitive) {
-      ForEach.meshPrimitiveAttribute(
-        primitive,
-        function (accessorId, semantic) {
-          if (semantic.charAt(0) !== "_") {
-            const setIndex = semantic.search(/_[0-9]+/g);
-            let strippedSemantic = semantic;
-            let suffix = "_0";
-            if (setIndex >= 0) {
-              strippedSemantic = semantic.substring(0, setIndex);
-              suffix = semantic.substring(setIndex);
-            }
-            let newSemantic;
-            const indexedSemantic = indexedSemantics[strippedSemantic];
-            if (defined(indexedSemantic)) {
-              newSemantic = indexedSemantic + suffix;
-              mappedSemantics[semantic] = newSemantic;
-            } else if (!defined(knownSemantics[strippedSemantic])) {
-              newSemantic = `_${semantic}`;
-              mappedSemantics[semantic] = newSemantic;
-            }
-          }
-        },
-      );
-      ForEach.objectLegacy(
-        mappedSemantics,
-        function (mappedSemantic, semantic) {
-          const accessorId = primitive.attributes[semantic];
-          if (defined(accessorId)) {
-            delete primitive.attributes[semantic];
-            primitive.attributes[mappedSemantic] = accessorId;
-          }
-        },
-      );
-    });
-  });
+function convertAttributeSemantic(semantic) {
+  if (semantic.charAt(0) === "_") {
+    return semantic;
+  }
+
+  // Indexed semantics without a set index, such as TEXCOORD, get the set index _0
+  const setIndex = semantic.search(/_[0-9]+/g);
+  let strippedSemantic = semantic;
+  let suffix = "_0";
+  if (setIndex >= 0) {
+    strippedSemantic = semantic.substring(0, setIndex);
+    suffix = semantic.substring(setIndex);
+  }
+  const indexedSemantic = indexedSemantics[strippedSemantic];
+  if (defined(indexedSemantic)) {
+    return indexedSemantic + suffix;
+  }
+
+  // Application-specific semantics start with an underscore
+  if (!defined(knownSemantics[strippedSemantic])) {
+    return `_${semantic}`;
+  }
+
+  return semantic;
+}
+
+/**
+ * @param {Gltf1.Animation} animation
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Animation}
+ */
+function convertAnimation(animation, idMaps) {
+  const { parameters, samplers, channels, ...rest } = animation;
+
+  /** @type {Record<string, number>} */
+  const samplerMap = {};
+  /** @type {Gltf2.Animation.Sampler[]} */
+  const convertedSamplers = [];
+  for (const [samplerId, sampler] of Object.entries(samplers ?? {})) {
+    samplerMap[samplerId] = convertedSamplers.length;
+    convertedSamplers.push(
+      convertAnimationSampler(sampler, parameters, idMaps),
+    );
+  }
+
+  return {
+    ...rest,
+    channels: (channels ?? []).map((channel) =>
+      convertAnimationChannel(channel, samplerMap, idMaps),
+    ),
+    samplers: convertedSamplers,
+  };
+}
+
+/**
+ * @param {Gltf1.Animation.Channel} channel
+ * @param {Record<string, number>} samplerMap
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Animation.Channel}
+ */
+function convertAnimationChannel(channel, samplerMap, idMaps) {
+  const { sampler, target, ...rest } = channel;
+  const { id, ...targetRest } = target;
+  return {
+    ...rest,
+    sampler: samplerMap[sampler],
+    target: { ...targetRest, node: idMaps.nodes[id] },
+  };
+}
+
+/**
+ * @param {Gltf1.Animation.Sampler} sampler
+ * @param {Record<string, string>|undefined} parameters
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Animation.Sampler}
+ */
+function convertAnimationSampler(sampler, parameters, idMaps) {
+  const { input, output, ...rest } = sampler;
+  // A sampler refers to its accessors through the names in animation.parameters
+  const inputAccessorId = defined(parameters) ? parameters[input] : input;
+  const outputAccessorId = defined(parameters) ? parameters[output] : output;
+  return {
+    ...rest,
+    input: idMaps.accessors[inputAccessorId],
+    output: idMaps.accessors[outputAccessorId],
+  };
 }
 
 /**
@@ -957,12 +964,8 @@ function gltf1to2(gltf) {
   delete gltf.programs;
   delete gltf.shaders;
   delete gltf.glExtensionsUsed;
-  // animation.samplers now refers directly to accessors and animation.parameters should be removed
-  removeAnimationSamplersIndirection(gltf);
   // Remove empty nodes, and convert id-keyed top-level objects to arrays referenced by index
   objectsToArrays(gltf);
-  // Animation.sampler objects cannot have names
-  removeAnimationSamplerNames(gltf);
   // Move known extensions from extensionsUsed to extensionsRequired
   requireKnownExtensions(gltf);
   // bufferView.byteLength is required
@@ -976,10 +979,6 @@ function gltf1to2(gltf) {
   // When an accessor has a min- or max, then it is recomputed, to capture the actual
   // value, and not use the (possibly imprecise) value from the input
   validatePresentAccessorMinMax(gltf);
-  // TEXCOORD and COLOR attributes must be written with a set index (TEXCOORD_#)
-  requireAttributeSetIndex(gltf);
-  // Add underscores to application-specific parameters
-  underscoreApplicationSpecificSemantics(gltf);
   // Accessors referenced by JOINTS_0 and WEIGHTS_0 attributes must have correct component types
   updateAccessorComponentTypes(gltf);
   // Techniques are replaced by PBR materials
