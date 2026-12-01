@@ -2,7 +2,7 @@
 id: CS-1709
 title: The world's b-rep draw path goes behind a seam, so a page without b-reps loads none of it
 kind: work
-state: proposed
+state: planned
 created: 2026-12-01
 project: CS-191
 needs: [CS-1708]
@@ -16,3 +16,5 @@ needs: [CS-1708]
 - The b-rep examples and the parity suites match the previous commit, and Dyno's coldstart measures module load before and after, with run IDs.
 
 Not decided here: the entries' names and shape (CS-1708).
+
+Planned on 2026-12-01: the owner answered CS-1708 A (split entries), the answer this proposal was contingent on.

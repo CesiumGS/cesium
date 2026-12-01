@@ -2,10 +2,14 @@
 id: CS-1708
 title: Move core's optional subsystems to entries of their own, so a page that doesn't use them doesn't load them?
 kind: decision
-state: planned
+state: done
 created: 2026-12-01
 project: CS-389
 decider: owner
+answer: "A. A. Split them into their own entries: b-rep, georeference, transforms and geometry queries get subpath entries; their names leave the main entry (api/surface.txt and package-map.md change, so the merge comes to you). About 12% fewer modules at the core entry, more after the b-rep draw-path follow-up. Then re-measure coldstart."
+answered_at: 2026-12-01T17:19:14.774Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
