@@ -686,7 +686,8 @@ try {
     work,
     "sideEffectModules",
     `import { GpuDevice } from ${JSON.stringify(published("@cesium/core", "gpu.js"))};\n` +
-      `import { ModelResource, fromFunction } from ${JSON.stringify(published("@cesium/core"))};\n` +
+      `import { ModelResource } from ${JSON.stringify(published("@cesium/core"))};\n` +
+      `import { fromFunction } from ${JSON.stringify(published("@cesium/core", "transforms.js"))};\n` +
       `console.log(GpuDevice, ModelResource, fromFunction);\n`,
   );
   found.push(...sideEffectsMissing(effects));

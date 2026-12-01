@@ -1,20 +1,21 @@
 import "./clipping.css";
 import {
-  CapScheduler,
   InspectController,
-  SectionClient,
   enuBasis,
   orbitPose,
-  type BrepForm,
-  type CapColor,
-  type ClipCaps,
   type ClipSet,
   type DrawHandle,
   type PickResult,
-  type MeshCapTile,
   type View,
   type WorldClip,
 } from "cesium";
+import {
+  CapScheduler,
+  type CapColor,
+  type ClipCaps,
+  type MeshCapTile,
+} from "cesium/caps";
+import { SectionClient, type BrepForm } from "cesium/brep";
 import type { Frame } from "cesium/frames";
 import {
   boundsFromKernel,

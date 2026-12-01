@@ -1,18 +1,15 @@
+import { type ClipSet, type DrawHandle, type World } from "cesium";
 import {
   BrepCaps,
   MeshCaps,
   type BrepCapsReport,
-  type BrepForm,
   type CapColor,
   type CapScheduler,
-  type ClipSet,
-  type DrawHandle,
   type MeshCapReport,
   type MeshCapSurfaceHit,
   type MeshCapTile,
-  type SectionRunner,
-  type World,
-} from "cesium";
+} from "cesium/caps";
+import { type BrepForm, type SectionRunner } from "cesium/brep";
 
 /** A b-rep part as the caps need it: where it is drawn, and its coordinates in ITRF. */
 export interface CapPart {

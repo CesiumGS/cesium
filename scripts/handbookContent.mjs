@@ -226,7 +226,7 @@ export const TAB_HEADERS = {
   },
   api: {
     status: "sketch",
-    checked: "2026-11-23",
+    checked: "2026-12-01",
     files: ["api.tsx"],
   },
   reference: {

@@ -3,7 +3,7 @@ declare const world: import("cesium").World;
 declare const view: import("cesium").View;
 declare const earth: import("cesium").AnchorHandle;
 // ---
-import { verticalExaggeration } from "cesium";
+import { verticalExaggeration } from "cesium/georeference";
 import {
   createFrameCatalog,
   createFramesResolver,

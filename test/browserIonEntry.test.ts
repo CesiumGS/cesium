@@ -99,7 +99,7 @@ describe("one copy of the request path", () => {
 
   it("fails on a planted second copy in any entry", () => {
     const entries = Object.keys(BROWSER_ENTRIES).map((name) => `${name}.mjs`);
-    expect(entries).toHaveLength(8);
+    expect(entries).toHaveLength(13);
     for (const entry of entries) {
       const planted = mkdtempSync(join(tmpdir(), "cesium-planted-"));
       try {

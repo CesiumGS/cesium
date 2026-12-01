@@ -807,7 +807,9 @@ through the `@cesium/source` export condition, which a release strips.
 **The browser build** (part of `npm run build`, `scripts/build/browser.mjs`)
 writes `packages/cesium/dist/browser/`: `cesium.mjs` (the core's ES
 module, the shaders inlined), `cesium-time.mjs`, `cesium-frames.mjs`,
-`cesium-crs.mjs`, `cesium-measure.mjs`, `cesium-ui.mjs`, `cesium-gpu.mjs` and
+`cesium-crs.mjs`, `cesium-measure.mjs`, `cesium-ui.mjs`, `cesium-gpu.mjs`,
+`cesium-brep.mjs`, `cesium-caps.mjs`, `cesium-georeference.mjs`,
+`cesium-geometry.mjs`, `cesium-transforms.mjs` and
 `cesium-ion.mjs` (the other entry points, `cesium/time` and so on, sharing
 chunks under `assets/`: the request path, credentials and fetch provider are
 one copy, so a host imports ion from `cesium-ion.mjs`, see

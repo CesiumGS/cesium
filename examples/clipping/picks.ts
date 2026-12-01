@@ -1,13 +1,12 @@
+import { type ModelPlacement, type Tileset3D } from "cesium";
 import {
   brepGeometry,
   meshGeometry,
-  type BrepForm,
   type ClipFilter,
   type GeometryQueries,
-  type MeshCapSurfaceHit,
-  type ModelPlacement,
-  type Tileset3D,
-} from "cesium";
+} from "cesium/geometry";
+import { type BrepForm } from "cesium/brep";
+import { type MeshCapSurfaceHit } from "cesium/caps";
 
 /** Something a ray can hit: asked for its exact queries when a pick is made (a cap's form changes with its clip). */
 export interface PickTarget {

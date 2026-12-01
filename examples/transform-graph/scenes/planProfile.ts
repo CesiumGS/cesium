@@ -1,14 +1,16 @@
 import {
   Ellipsoid,
   cartographic,
-  corridorUnroll,
-  fromFunction,
-  liveEdge,
-  scaleAlongAxes,
   type MeshHandle,
   type DrawHandle,
   type View,
 } from "cesium";
+import {
+  corridorUnroll,
+  fromFunction,
+  liveEdge,
+  scaleAlongAxes,
+} from "cesium/transforms";
 import {
   eastNorthUpFrame,
   curvilinearFrame,

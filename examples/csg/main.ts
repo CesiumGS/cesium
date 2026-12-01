@@ -5,12 +5,12 @@ import {
   eastNorthUpToFixedFrame,
   fromDegrees,
   mat4,
-  tessellateBrep,
   vec3,
   type DrawHandle,
   type PickResult,
   type MeshHandle,
 } from "../../packages/core/src/index.ts";
+import { tessellateBrep } from "../../packages/core/src/brep.ts";
 import { KernelCanceled } from "../../packages/core/src/brep/kernelClient.ts";
 import type { KernelName } from "../../packages/core/src/brep/kernelProtocol.ts";
 import type { ExampleContext } from "../types.ts";

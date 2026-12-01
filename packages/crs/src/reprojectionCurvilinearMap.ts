@@ -14,9 +14,11 @@ import {
   cartographic,
   EARTH,
   type Body,
+} from "@cesium/core";
+import {
   fromFunction,
   type FunctionCurvilinearMap,
-} from "@cesium/core";
+} from "@cesium/core/transforms";
 import { EngineeringFrame } from "./engineering/EngineeringFrame.ts";
 
 /** What `reprojectionCurvilinearMap` takes besides the operation. */

@@ -1,15 +1,17 @@
 import {
   Ellipsoid,
   fromDegrees,
-  geographicToGeocentric,
-  liveEdge,
-  utm,
-  utmToGeographic,
   vec3,
   type AnchorHandle,
   type Tileset3D,
   type View,
 } from "cesium";
+import {
+  geographicToGeocentric,
+  utm,
+  utmToGeographic,
+} from "cesium/georeference";
+import { liveEdge } from "cesium/transforms";
 import { Frame, curvilinearFrame } from "cesium/frames";
 import {
   addMeshDraw,

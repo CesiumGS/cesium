@@ -23,7 +23,7 @@ export default {
     surface: [
       { entry: "@cesium/core", name: "KernelClient", exported: false },
       { entry: "@cesium/core", name: "formBounds", exported: false },
-      { entry: "@cesium/core", name: "BrepForm", exported: true },
+      { entry: "@cesium/core/brep", name: "BrepForm", exported: true },
     ],
   },
 } satisfies MoveFragment;

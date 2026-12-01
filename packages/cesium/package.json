@@ -52,6 +52,31 @@
       "types": "./dist/types/gpu.d.ts",
       "default": "./dist/gpu.js"
     },
+    "./brep": {
+      "@cesium/source": "./src/brep.ts",
+      "types": "./dist/types/brep.d.ts",
+      "default": "./dist/brep.js"
+    },
+    "./caps": {
+      "@cesium/source": "./src/caps.ts",
+      "types": "./dist/types/caps.d.ts",
+      "default": "./dist/caps.js"
+    },
+    "./georeference": {
+      "@cesium/source": "./src/georeference.ts",
+      "types": "./dist/types/georeference.d.ts",
+      "default": "./dist/georeference.js"
+    },
+    "./geometry": {
+      "@cesium/source": "./src/geometry.ts",
+      "types": "./dist/types/geometry.d.ts",
+      "default": "./dist/geometry.js"
+    },
+    "./transforms": {
+      "@cesium/source": "./src/transforms.ts",
+      "types": "./dist/types/transforms.d.ts",
+      "default": "./dist/transforms.js"
+    },
     "./ion": {
       "@cesium/source": "./src/ion.ts",
       "types": "./dist/types/ion.d.ts",

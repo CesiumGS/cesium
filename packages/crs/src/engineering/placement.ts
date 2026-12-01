@@ -1,10 +1,6 @@
 import type { CoordinateOperation, ResolvedCoordinates } from "@cesium/frames";
-import {
-  cartographic,
-  EARTH,
-  type Body,
-  type Georeference,
-} from "@cesium/core";
+import { cartographic, EARTH, type Body } from "@cesium/core";
+import { type Georeference } from "@cesium/core/georeference";
 import type { RecordedOperation } from "./crs.ts";
 import { EngineeringFrame, RigidPlacement } from "./EngineeringFrame.ts";
 

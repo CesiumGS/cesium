@@ -22,6 +22,11 @@ const ENTRY_LABEL: Record<string, string> = {
   measure: "measure",
   ui: "ui",
   gpu: "gpu",
+  brep: "brep",
+  caps: "caps",
+  georeference: "georeference",
+  geometry: "geometry",
+  transforms: "transforms",
 };
 
 const ENTRY_PATH: Record<string, string> = {
@@ -32,6 +37,11 @@ const ENTRY_PATH: Record<string, string> = {
   measure: "cesium/measure",
   ui: "cesium/ui",
   gpu: "cesium/gpu",
+  brep: "cesium/brep",
+  caps: "cesium/caps",
+  georeference: "cesium/georeference",
+  geometry: "cesium/geometry",
+  transforms: "cesium/transforms",
 };
 
 const KINDS = ["class", "function", "const", "interface", "type"];
@@ -144,6 +154,35 @@ export function Api() {
             </>
           }
           on="2026-11-25"
+        />
+      </Section>
+
+      <Section title="The optional subsystems' entries">
+        <p>
+          The main entry, <C>cesium</C>, loads only what a view needs to draw.
+          Five subsystems a page may never use have entries of their own, so a
+          page that doesn't import them doesn't load them: <C>cesium/brep</C>{" "}
+          (the render form, the builder and validator, tessellation and
+          sectioning), <C>cesium/caps</C> (the caps that close a clip),{" "}
+          <C>cesium/georeference</C> (height offsets, vertical exaggeration and
+          the map projections as transform nodes), <C>cesium/transforms</C> (the
+          function maps: bend, twist, lattice and the rest) and{" "}
+          <C>cesium/geometry</C> (geometry queries per object). A name imported
+          from the main entry before this change, such as <C>webMercator</C> or{" "}
+          <C>BrepBuilder</C>, now comes from its entry. The names are the same.
+          A dev server serves each module of an import as its own request, so
+          the split takes about a tenth of the core entry's modules off a page
+          that uses none of them. The world's own b-rep draw path stays in the
+          main entry for now (CS-1709).
+        </p>
+        <Written
+          from={
+            <>
+              <C>packages/core/package.json</C>,{" "}
+              <C>test/coreEntryModules.test.ts</C> and <C>api/surface.txt</C>
+            </>
+          }
+          on="2026-12-01"
         />
       </Section>
 

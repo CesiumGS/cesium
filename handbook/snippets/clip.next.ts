@@ -1,17 +1,12 @@
 declare const engine: import("cesium").Engine;
 declare const world: import("cesium").World;
 declare const view: import("cesium").View;
-declare const form: import("cesium").BrepForm;
-declare const queries: import("cesium").GeometryQueries;
+declare const form: import("cesium/brep").BrepForm;
+declare const queries: import("cesium/geometry").GeometryQueries;
 declare const pipe: import("cesium").DrawHandle;
 // ---
-import {
-  BrepCaps,
-  CapScheduler,
-  EARTH,
-  type ClipSet,
-  type QueryRay,
-} from "cesium";
+import { EARTH, type ClipSet, type QueryRay } from "cesium";
+import { BrepCaps, CapScheduler } from "cesium/caps";
 import { createFrameCatalog } from "cesium/frames";
 
 // A section: keep what is below a level plane 100 m above the ellipsoid at

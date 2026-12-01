@@ -3,7 +3,7 @@
 // origin. Every package is bundled in, from source.
 //
 //   packages/cesium/dist/browser/cesium.mjs       the core's ES module (shaders inlined)
-//   packages/cesium/dist/browser/cesium-{time,frames,crs,measure,ui,gpu,ion}.mjs
+//   packages/cesium/dist/browser/cesium-{time,frames,crs,measure,ui,gpu,brep,caps,georeference,geometry,transforms,ion}.mjs
 //                                                  the other entry points (`cesium/time`, ...)
 //   packages/cesium/dist/browser/assets/           the content worker (worker-<version>.mjs), its chunks, and the
 //                                                  Draco and Basis wasm, each found relative to
@@ -78,7 +78,7 @@ const ASSETS = {
 };
 
 /**
- * The eight entry points, by output name; what they share goes into chunks
+ * The thirteen entry points, by output name; what they share goes into chunks
  * under assets/, so a page loads only what its imports reach.
  */
 export const BROWSER_ENTRIES = {
@@ -90,6 +90,12 @@ export const BROWSER_ENTRIES = {
   "cesium-measure": join(umbrella, "src/measure.ts"),
   "cesium-ui": join(umbrella, "src/ui.ts"),
   "cesium-gpu": join(umbrella, "src/gpu.ts"),
+  // The core's optional subsystems, each an entry of its own (CS-765).
+  "cesium-brep": join(umbrella, "src/brep.ts"),
+  "cesium-caps": join(umbrella, "src/caps.ts"),
+  "cesium-georeference": join(umbrella, "src/georeference.ts"),
+  "cesium-geometry": join(umbrella, "src/geometry.ts"),
+  "cesium-transforms": join(umbrella, "src/transforms.ts"),
   // `cesium/ion`, in this build so that it shares core's chunks (CS-1696).
   "cesium-ion": join(umbrella, "src/ion.ts"),
 };

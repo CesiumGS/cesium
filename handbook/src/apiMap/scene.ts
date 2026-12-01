@@ -17,8 +17,11 @@ export default [
       "Scene.verticalExaggeration",
       "Scene.verticalExaggerationRelativeHeight",
     ],
-    next: ["verticalExaggeration", "frames:curvilinearFrame"],
-    supporting: ["VerticalExaggeration", "VerticalExaggerationOptions"],
+    next: ["georeference:verticalExaggeration", "frames:curvilinearFrame"],
+    supporting: [
+      "georeference:VerticalExaggeration",
+      "georeference:VerticalExaggerationOptions",
+    ],
     status: "changed",
     note: "Exaggeration isn't a scene setting. `verticalExaggeration({ factor, baseHeight, ceiling })` is a curvilinear node placed over the content it exaggerates, so terrain, tilesets and models under it are drawn exaggerated, what isn't under it (the Moon, the camera) isn't, and picks and measurements still return true heights. `baseHeight` is 1.x's relative height; a `ceiling` shifts the sky instead of stretching it. A slider is one float, and a view may hold its own value.",
     source: "The design note docs/design/transform-graph.md",

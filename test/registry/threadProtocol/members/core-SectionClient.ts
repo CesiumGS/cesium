@@ -1,7 +1,7 @@
 import type { MemberFragment } from "../types.ts";
 
 export default {
-  ".": {
+  brep: {
     SectionClient: {
       query: `
         run

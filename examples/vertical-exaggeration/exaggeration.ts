@@ -1,10 +1,8 @@
+import { Ellipsoid, cartographic, type PlacementParameter } from "cesium";
 import {
-  Ellipsoid,
-  cartographic,
   verticalExaggeration,
-  type PlacementParameter,
   type VerticalExaggeration,
-} from "cesium";
+} from "cesium/georeference";
 import {
   curvilinearFrame,
   curvilinearForward,

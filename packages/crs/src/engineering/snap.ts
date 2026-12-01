@@ -22,8 +22,8 @@ import {
   type SceneItem,
   type TileGeometry,
   type Tileset3D,
-  meshGeometry,
 } from "@cesium/core";
+import { meshGeometry } from "@cesium/core/geometry";
 import type {
   CoordinateOperation,
   DrawnThrough,

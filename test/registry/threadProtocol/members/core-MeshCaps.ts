@@ -1,7 +1,7 @@
 import type { MemberFragment } from "../types.ts";
 
 export default {
-  ".": {
+  caps: {
     MeshCaps: {
       snapshot: `
         changedAt dirty report surfaces

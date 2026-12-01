@@ -5,7 +5,8 @@ declare const catalog: import("cesium/frames").FrameCatalog;
 declare const resolver: import("cesium/frames").FramesResolver;
 declare const geographicNode: import("cesium/frames").Frame;
 // ---
-import { liveEdge, utmToGeographic } from "cesium";
+import { liveEdge } from "cesium/transforms";
+import { utmToGeographic } from "cesium/georeference";
 import { curvilinearFrame } from "cesium/frames";
 
 // A tileset authored in a projected CRS (here UTM 48S, EPSG:32748) is placed

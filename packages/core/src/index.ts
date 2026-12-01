@@ -2,6 +2,10 @@
 // engineering frames, and measuring are their own entry points
 // (`cesium/time`, `/frames`, `/proj`, `/measure`); the core imports
 // none of them (spec section 7.7, test/importBoundary.test.ts).
+// The optional subsystems have entries of their own, so a page that doesn't
+// use them doesn't load them (CS-765, test/coreEntryModules.test.ts):
+// `cesium/brep`, `/caps`, `/georeference`, `/geometry` and `/transforms`
+// (`@cesium/core/brep`, and so on).
 export type { ClockChange, SceneClock } from "./core/sceneClock.ts";
 export { Emitter } from "./core/Emitter.ts";
 export {
@@ -64,54 +68,13 @@ export {
   MAX_CLIP_POLYGON_VERTICES,
   MAX_WORLD_CLIPS,
   type CapPlane,
+  type ClipFilter,
   type ClipEffect,
   type ClipSet,
   type ClipShape,
   type ClipsOption,
   type WorldClip,
 } from "./scene/world/clips.ts";
-// Caps for clips (docs/design/geometry-through-placement-review.md, increment 8b): exact b-rep caps and mesh caps,
-// rebuilt within a per-frame budget.
-export {
-  BREP_CAP_NAME,
-  BrepCaps,
-  CapScheduler,
-  DEFAULT_CAP_COLOR,
-  DEFAULT_SECTION_LINE_COLOR,
-  MESH_CAP_LINE_NAME,
-  MESH_CAP_NAME,
-  MeshCaps,
-  type BrepCapsOptions,
-  type BrepCapsReport,
-  type CapBias,
-  type CapColor,
-  type CapDrawOptions,
-  type CapDraws,
-  type CapEngine,
-  type CapPlacement,
-  type CapSchedulerOptions,
-  type CapStyle,
-  type CapStyleInput,
-  type CapTick,
-  type MeshCapSurface,
-  type MeshCapSurfaceHit,
-  type MeshCapsOptions,
-  type MeshCapsReport,
-} from "./scene/world/caps.ts";
-export {
-  DEFAULT_CLIP_CAP_COLOR,
-  type CapHatch,
-  type CapRgba,
-  type ClipCaps,
-} from "./scene/world/capFaces.ts";
-export {
-  type ElementCap,
-  type MeshCapHit,
-  type MeshCapRegion,
-  type MeshCapReport,
-  type MeshCapTile,
-  type TileSection,
-} from "./scene/world/meshCaps.ts";
 export {
   type DrawHandle,
   type DrawOptions,
@@ -336,63 +299,6 @@ export {
   type TilesetOptions,
   type TilesetStats,
 } from "./streaming/tilesetTypes.ts";
-export type {
-  Georeference,
-  PlacementMode,
-} from "./georeference/georeference.ts";
-// The live helpers for a curvilinear frame (docs/design/transform-graph.md; `curvilinearFrame` is in
-// `cesium/frames`): geo transforms (`georeference`) and generic ones
-// (`transforms`). Each returns a spec to place over the content it deforms.
-// The built-ins below return a graph edge (`CurvilinearEdge`); `liveEdge` makes the
-// spec for `curvilinearFrame` of one, with its parameters changeable and a slider.
-export {
-  verticalExaggeration,
-  heightOffset,
-  flatten,
-  geographicToGeocentric,
-  geocentricToGeographic,
-  transverseMercator,
-  transverseMercatorToGeographic,
-  utm,
-  utmToGeographic,
-  lambertConformalConic,
-  lambertConformalConicToGeographic,
-  webMercator,
-  webMercatorToGeographic,
-  type HeightOffset,
-  type HeightOffsetOptions,
-  type ReferenceSurface,
-  type VerticalExaggeration,
-  type VerticalExaggerationOptions,
-} from "./georeference/index.ts";
-export {
-  scaleAbout,
-  scaleAboutEdge,
-  blend,
-  fromFunction,
-  scaleAlongAxes,
-  bump,
-  bend,
-  twist,
-  taper,
-  lattice,
-  radialDistortion,
-  corridorUnroll,
-  velocityModel,
-  liveEdge,
-  LiveEdge,
-  type BlendedCurvilinearMap,
-  type ChangeableCurvilinearMap,
-  type CorridorElement,
-  type CorridorOptions,
-  type Degree,
-  type FromFunctionOptions,
-  type FunctionCurvilinearMap,
-  type LiveEdgeOptions,
-  type PointFunction,
-  type ScaleAbout,
-  type ScaleAboutOptions,
-} from "./transforms/index.ts";
 // Queries on the transform graph's routes: a point in another node, the
 // metric between two, and the accuracy along a route (`pickIn` and
 // `graphOfFrames` are in `cesium/frames`, over its frames).
@@ -739,82 +645,6 @@ export {
   type UnknownSpan,
 } from "./query/queries.ts";
 export { terrainQueries } from "./query/terrainBackend.ts";
-// Geometry queries per object (docs/design/breps-and-geometry-queries.md, a draft before the API review):
-// meshes, b-reps and distance fields.
-export {
-  brepGeometry,
-  meshGeometry,
-  sdfGeometry,
-  type BrepGeometry,
-  type BrepGeometryOptions,
-  type ClipFilter,
-  type ClosestPoint,
-  type ClosestPointOptions,
-  type DisplayMesh,
-  type DistanceField,
-  type EntityInfo,
-  type EntityKind,
-  type EntityRef,
-  type GeometryAccuracy,
-  type GeometryBounds,
-  type GeometryHit,
-  type GeometryKind,
-  type GeometryQueries,
-  type GeometryRayAnswer,
-  type MeshGeometryOptions,
-  type MeshSource,
-  type PickHint,
-  type RayHitOptions,
-  type RefinedPick,
-  type SdfGeometryOptions,
-  type SegmentDistance,
-} from "./geometry/index.ts";
-// B-reps (docs/design/breps-and-geometry-queries.md, a draft before the API review): the render form,
-// exact evaluation, a builder and a validator, and the glTF extension draft.
-export {
-  BrepBuilder,
-  validateBrep,
-  nurbsSurfaceToPatches,
-  nurbsCurveToSegments,
-  evaluateSurface,
-  faceNormal,
-  evaluateCurve2,
-  evaluateCurve3,
-  faceCount,
-  edgeCount,
-  vertexCount,
-  surfaceCount,
-  readBrepExtension,
-  writeBrepExtension,
-  tessellateBrep,
-  faceTrim,
-  sectionBrep,
-  SectionClient,
-  type SectionClientOptions,
-  type SectionWorkerLike,
-  type BrepMesh,
-  type CapFace,
-  type SectionOptions,
-  type SectionMessage,
-  type SectionOutcome,
-  type SectionPlaneInput,
-  type SectionReply,
-  type SectionReport,
-  type SectionRequest,
-  type SectionResult,
-  type SectionRunner,
-  type FaceTrim,
-  type TessellateOptions,
-  type SurfaceKind,
-  type BezierCurves,
-  type BrepForm,
-  type BrepUse,
-  type SurfaceIdentity,
-  type BrepProblem,
-  type NurbsCurve,
-  type NurbsSurface,
-  type SurfaceSample,
-} from "./brep/index.ts";
 export {
   NO_ACCELERATION,
   type AccelerationStructures,

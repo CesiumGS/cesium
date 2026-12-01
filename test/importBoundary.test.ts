@@ -985,6 +985,11 @@ it("the umbrella exports the entry points", () =>
     "./measure",
     "./ui",
     "./gpu",
+    "./brep",
+    "./caps",
+    "./georeference",
+    "./geometry",
+    "./transforms",
     "./ion",
   ]));
 

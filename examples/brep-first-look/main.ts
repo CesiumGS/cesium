@@ -5,17 +5,19 @@ import {
   eastNorthUpToFixedFrame,
   fromDegrees,
   mat4,
-  readBrepExtension,
-  tessellateBrep,
-  validateBrep,
   vec3,
-  writeBrepExtension,
-  type BrepForm,
-  type BrepMesh,
   type DrawHandle,
   type PickResult,
   type MeshData,
 } from "../../packages/core/src/index.ts";
+import {
+  readBrepExtension,
+  tessellateBrep,
+  validateBrep,
+  writeBrepExtension,
+  type BrepForm,
+  type BrepMesh,
+} from "../../packages/core/src/brep.ts";
 import { SurfaceKind } from "../../packages/core/src/brep/index.ts";
 import type { BrepProblem } from "../../packages/core/src/brep/validate.ts";
 import type { ExampleContext } from "../types.ts";

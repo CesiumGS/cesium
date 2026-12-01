@@ -39,7 +39,7 @@ export const ENTRIES = [
     title: "Core",
     import: "cesium",
     blurb:
-      "The engine: the device, worlds, views, cameras, the transform graph, streaming and the globe. It imports none of the other entry points.",
+      "The engine: worlds, views, cameras, the transform graph, streaming and the globe. It imports none of the other entry points; the b-rep, georeference, function-map and geometry-query code has entries of its own.",
   },
   {
     id: "ui",
@@ -81,6 +81,40 @@ export const ENTRIES = [
       "The GPU layer, for hosts that share a device, tools and tests: the device, what it reports and its limits. Main thread only.",
   },
   {
+    id: "brep",
+    title: "B-reps",
+    import: "cesium/brep",
+    blurb:
+      "Boundary representations: the render form, building, validating, tessellating and sectioning. The main entry imports none of it.",
+  },
+  {
+    id: "caps",
+    title: "Section caps",
+    import: "cesium/caps",
+    blurb:
+      "The caps that close a clip: exact for a b-rep, from the triangles for a mesh. It loads the b-rep sectioning code.",
+  },
+  {
+    id: "georeference",
+    title: "Georeference",
+    import: "cesium/georeference",
+    blurb:
+      "Vertical exaggeration, height offset and flattening; the map projections as transform nodes; geocentric conversions.",
+  },
+  {
+    id: "geometry",
+    title: "Geometry queries",
+    import: "cesium/geometry",
+    blurb: "Mesh, b-rep and distance-field geometry queries per object.",
+  },
+  {
+    id: "transforms",
+    title: "Function maps",
+    import: "cesium/transforms",
+    blurb:
+      "Bend, twist, taper, lattice, scale-about, bump, radial distortion, corridor unroll, a velocity model and live edges.",
+  },
+  {
     id: "ion",
     title: "Cesium ion",
     import: "cesium/ion",
@@ -113,14 +147,14 @@ export const GROUPS = [
   },
   {
     id: "core.transforms",
-    entry: ".",
+    entry: "transforms",
     title: "Built-in transforms",
     blurb:
       "Bend, twist, taper, lattice, scale-about, bump, radial distortion, corridor unroll, a velocity model, and live edges for a slider.",
   },
   {
     id: "core.georeference",
-    entry: ".",
+    entry: "georeference",
     title: "Georeference & geo transforms",
     blurb:
       "Vertical exaggeration, height offset and flattening on an ellipsoid; UTM, transverse Mercator, Lambert and web Mercator nodes; geocentric conversions; Georeference.",
@@ -128,9 +162,15 @@ export const GROUPS = [
   {
     id: "core.clipping",
     entry: ".",
-    title: "Clipping & section caps",
+    title: "Clipping",
+    blurb: "World clip sets and their effects.",
+  },
+  {
+    id: "core.caps",
+    entry: "caps",
+    title: "Section caps",
     blurb:
-      "World clip sets and their effects, and the caps that close a cut: exact for a b-rep, from the triangles for a mesh.",
+      "The caps that close a cut: exact for a b-rep, from the triangles for a mesh, and the scheduler that rebuilds them.",
   },
   {
     id: "core.camera",
@@ -158,15 +198,20 @@ export const GROUPS = [
     blurb: "The globe, imagery providers, terrain and terrain regions.",
   },
   {
-    id: "core.geometry",
+    id: "core.queries",
     entry: ".",
-    title: "Geometry & queries",
-    blurb:
-      "Mesh, B-rep and distance-field geometry, spatial queries, rays and picking.",
+    title: "Queries, picking & identity",
+    blurb: "Spatial queries, rays, picking and stable identity.",
+  },
+  {
+    id: "core.geometry",
+    entry: "geometry",
+    title: "Geometry queries",
+    blurb: "Mesh, B-rep and distance-field geometry per object.",
   },
   {
     id: "core.brep",
-    entry: ".",
+    entry: "brep",
     title: "B-reps",
     blurb: "Boundary representations: building, validating and tessellating.",
   },

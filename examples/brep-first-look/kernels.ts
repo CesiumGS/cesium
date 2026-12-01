@@ -1,4 +1,4 @@
-import type { BrepForm } from "../../packages/core/src/index.ts";
+import type { BrepForm } from "../../packages/core/src/brep.ts";
 import type { BrepProblem } from "../../packages/core/src/brep/validate.ts";
 import {
   KernelClient,

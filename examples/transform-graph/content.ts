@@ -2,16 +2,18 @@ import {
   EARTH,
   Ellipsoid,
   cartographic,
-  verticalExaggeration,
   type AnchorHandle,
   type DrawHandle,
   type DrawOptions,
   type MeshData,
   type PlacementParameter,
   type Tileset3D,
-  type VerticalExaggeration,
   type View,
 } from "cesium";
+import {
+  verticalExaggeration,
+  type VerticalExaggeration,
+} from "cesium/georeference";
 import {
   curvilinearFrame,
   curvilinearForward,

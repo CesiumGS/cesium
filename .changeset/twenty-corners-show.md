@@ -1,0 +1,6 @@
+---
+"@cesium/core": major
+"cesium": major
+---
+
+The b-rep, georeference, function-map and geometry-query names moved off the main entry into entries of their own, so a page that doesn't use them doesn't load their modules. The names are unchanged; change the import. From `cesium/brep` (`@cesium/core/brep`): `BrepBuilder`, `validateBrep`, `tessellateBrep`, `sectionBrep`, `SectionClient`, the evaluation helpers, the glTF extension readers and writers, and their types. From `cesium/caps`: `BrepCaps`, `MeshCaps`, `CapScheduler`, the cap colors and names, and their types. From `cesium/georeference`: `verticalExaggeration`, `heightOffset`, `flatten`, the geocentric, UTM, transverse Mercator, Lambert and web Mercator transforms, and `Georeference`. From `cesium/transforms`: `scaleAbout`, `blend`, `fromFunction`, `bend`, `twist`, `taper`, `lattice`, `radialDistortion`, `corridorUnroll`, `velocityModel`, `liveEdge` and their types. From `cesium/geometry`: `brepGeometry`, `meshGeometry`, `sdfGeometry` and their types. The clip names (`clipFilter`, `ClipShape` and the rest) stay on the main entry. The browser build adds `cesium-brep.mjs`, `cesium-caps.mjs`, `cesium-georeference.mjs`, `cesium-geometry.mjs` and `cesium-transforms.mjs`.

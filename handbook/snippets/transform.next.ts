@@ -5,13 +5,9 @@ declare const right: import("cesium").View;
 declare const engine: import("cesium").Engine;
 declare const earth: import("cesium").AnchorHandle;
 // ---
-import {
-  fromFunction,
-  liveEdge,
-  utmToGeographic,
-  verticalExaggeration,
-  type CurvilinearFrameSpec,
-} from "cesium";
+import { type CurvilinearFrameSpec } from "cesium";
+import { fromFunction, liveEdge } from "cesium/transforms";
+import { utmToGeographic, verticalExaggeration } from "cesium/georeference";
 import {
   createFrameCatalog,
   createFramesResolver,

@@ -10,8 +10,8 @@ import type {
   Placement,
   AnchorHandle,
   DrawHandle,
-  Georeference,
 } from "@cesium/core";
+import type { Georeference } from "@cesium/core/georeference";
 import { lensDepth, lensOf, pixelSizeAt } from "@cesium/core/internal";
 import type { Instant } from "@cesium/time";
 import type { DrawnThrough } from "./drawn.ts";

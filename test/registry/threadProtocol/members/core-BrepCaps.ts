@@ -1,7 +1,7 @@
 import type { MemberFragment } from "../types.ts";
 
 export default {
-  ".": {
+  caps: {
     BrepCaps: {
       snapshot: `
         capForm changedAt dirty draw report waiting

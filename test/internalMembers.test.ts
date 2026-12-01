@@ -38,6 +38,11 @@ const ENTRIES: Readonly<Record<string, string>> = {
   "cesium/measure": "cesium/measure",
   "cesium/ui": "cesium/ui",
   "cesium/gpu": "cesium/gpu",
+  "cesium/brep": "cesium/brep",
+  "cesium/caps": "cesium/caps",
+  "cesium/georeference": "cesium/georeference",
+  "cesium/geometry": "cesium/geometry",
+  "cesium/transforms": "cesium/transforms",
   "cesium/ion": "cesium/ion",
 };
 /** The packages' entry points the umbrella's declarations import by name. */
@@ -49,6 +54,11 @@ const PACKAGE_ENTRIES: Readonly<Record<string, string>> = {
     ]),
   ),
   "@cesium/core/gpu": "core/gpu",
+  "@cesium/core/brep": "core/brep",
+  "@cesium/core/caps": "core/caps",
+  "@cesium/core/georeference": "core/georeference",
+  "@cesium/core/geometry": "core/geometry",
+  "@cesium/core/transforms": "core/transforms",
   ...Object.fromEntries(
     ["core", "frames", "crs"].map((name) => [
       `@cesium/${name}/internal`,

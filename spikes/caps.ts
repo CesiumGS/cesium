@@ -23,12 +23,9 @@ import {
   createFramesResolver,
 } from "../packages/frames/src/index.ts";
 import {
-  BrepCaps,
-  CapScheduler,
   EARTH,
   Engine,
   MaterialFlags,
-  MeshCaps,
   OffscreenTarget,
   UNITLESS_EXPOSURE,
   type ClipSet,
@@ -36,6 +33,7 @@ import {
   type View,
   type World,
 } from "../packages/core/src/index.ts";
+import { BrepCaps, CapScheduler, MeshCaps } from "../packages/core/src/caps.ts";
 import type { AnchorHandle } from "../packages/core/src/scene/world/types.ts";
 import { cappedCylinderBrep } from "../test/brepFixtures.ts";
 import { boxMinusCylinderBrep } from "../test/brepSectionFixtures.ts";
