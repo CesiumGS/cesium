@@ -284,7 +284,6 @@ const arrayTypes = [
   "samplers",
   "scenes",
   "skins",
-  "techniques",
   "textures",
 ];
 
@@ -311,7 +310,6 @@ function objectsToArrays(gltf) {
     scenes: {},
     skins: {},
     textures: {},
-    techniques: {},
   };
 
   // Map joint names to id names
@@ -418,31 +416,6 @@ function objectsToArrays(gltf) {
       scene.nodes = convertNodeIds(sceneNodes, emptyNodeIds, idMaps.nodes);
     }
   });
-  ForEach.material(gltf, function (material) {
-    if (defined(material.technique)) {
-      material.technique = idMaps.techniques[material.technique];
-    }
-    ForEach.materialValue(material, function (value, name) {
-      if (typeof value === "string") {
-        material.values[name] = {
-          index: idMaps.textures[value],
-        };
-      }
-    });
-    const extensions = material.extensions;
-    if (defined(extensions)) {
-      const materialsCommon = extensions.KHR_materials_common;
-      if (defined(materialsCommon) && defined(materialsCommon.values)) {
-        ForEach.materialValue(materialsCommon, function (value, name) {
-          if (typeof value === "string") {
-            materialsCommon.values[name] = {
-              index: idMaps.textures[value],
-            };
-          }
-        });
-      }
-    }
-  });
   gltf.asset = convertAsset(gltf.asset ?? {});
   ForEach.animation(gltf, function (animation, index) {
     gltf.animations[index] = convertAnimation(animation, idMaps);
@@ -455,6 +428,13 @@ function objectsToArrays(gltf) {
   });
   ForEach.image(gltf, function (image, index) {
     gltf.images[index] = convertImage(image, idMaps);
+  });
+  ForEach.material(gltf, function (material, index) {
+    gltf.materials[index] = convertMaterial(
+      material,
+      gltf.techniques ?? {},
+      idMaps,
+    );
   });
   ForEach.mesh(gltf, function (mesh, index) {
     gltf.meshes[index] = convertMesh(mesh, idMaps);
@@ -1044,6 +1024,7 @@ function gltf1to2(gltf) {
   delete gltf.glExtensionsUsed;
   // Remove empty nodes, and convert id-keyed top-level objects to arrays referenced by index
   objectsToArrays(gltf);
+  delete gltf.techniques;
   // Move known extensions from extensionsUsed to extensionsRequired
   requireKnownExtensions(gltf);
   // bufferView.byteLength is required
@@ -1059,8 +1040,6 @@ function gltf1to2(gltf) {
   validatePresentAccessorMinMax(gltf);
   // Accessors referenced by JOINTS_0 and WEIGHTS_0 attributes must have correct component types
   updateAccessorComponentTypes(gltf);
-  // Techniques are replaced by PBR materials
-  convertTechniquesToPbr(gltf);
   // Remove empty arrays
   removeEmptyArrays(gltf);
 }
@@ -1174,53 +1153,109 @@ function assignBaseColorFromUniforms(material, values) {
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf1.Material} material
+ * @param {Record<string, Gltf1.Technique>} techniques The techniques of the asset by id.
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Material}
  *
  * @private
  */
-function convertTechniquesToPbr(gltf) {
-  ForEach.material(gltf, function (material) {
-    if (!defined(material.technique)) {
-      return;
-    }
-
-    // glTF 1.0 material values are keyed by technique parameter name
-    const technique = gltf.techniques[material.technique];
-    /** @type {Object<string, string|number>} */
-    const uniformNames = {};
-    ForEach.objectLegacy(
-      technique.uniforms,
-      function (parameterName, uniformName) {
-        uniformNames[parameterName] = uniformName;
-      },
+function convertMaterial(material, techniques, idMaps) {
+  const { technique: techniqueId, values, extensions, ...rest } = material;
+  /** @type {Gltf2.Material} */
+  const convertedMaterial = { ...rest };
+  if (defined(extensions)) {
+    convertedMaterial.extensions = convertMaterialExtensions(
+      extensions,
+      idMaps,
     );
-    // The material value order decides which value becomes the base color
-    /** @type {Object<string, *>} */
-    const uniformValues = {};
-    ForEach.objectLegacy(material.values, function (value, parameterName) {
-      const uniformName = uniformNames[parameterName];
-      if (defined(uniformName)) {
-        uniformValues[uniformName] = value;
-      }
-    });
-    assignBaseColorFromUniforms(material, uniformValues);
+  }
 
-    const states = technique.states;
-    if (defined(states)) {
-      const enabled = states.enable ?? [];
-      if (enabled.indexOf(WebGLConstants.BLEND) !== -1) {
-        material.alphaMode = "BLEND";
-      }
-      if (enabled.indexOf(WebGLConstants.CULL_FACE) === -1) {
-        material.doubleSided = true;
-      }
+  const technique = defined(techniqueId) ? techniques[techniqueId] : undefined;
+  if (!defined(technique)) {
+    return convertedMaterial;
+  }
+
+  // glTF 1.0 material values are keyed by technique parameter name
+  const convertedValues = convertMaterialValues(values ?? {}, idMaps);
+  /** @type {Record<string, string>} */
+  const uniformNames = {};
+  for (const [uniformName, parameterName] of Object.entries(
+    technique.uniforms ?? {},
+  )) {
+    uniformNames[parameterName] = uniformName;
+  }
+  // The material value order decides which value becomes the base color
+  /** @type {Record<string, unknown>} */
+  const uniformValues = {};
+  for (const [parameterName, value] of Object.entries(convertedValues)) {
+    const uniformName = uniformNames[parameterName];
+    if (defined(uniformName)) {
+      uniformValues[uniformName] = value;
     }
+  }
+  assignBaseColorFromUniforms(convertedMaterial, uniformValues);
 
-    delete material.technique;
-    delete material.values;
-  });
+  const states = technique.states;
+  if (defined(states)) {
+    /** @type {number[]} */
+    const enabled = states.enable ?? [];
+    if (enabled.indexOf(WebGLConstants.BLEND) !== -1) {
+      convertedMaterial.alphaMode = "BLEND";
+    }
+    if (enabled.indexOf(WebGLConstants.CULL_FACE) === -1) {
+      convertedMaterial.doubleSided = true;
+    }
+  }
 
-  delete gltf.techniques;
+  return convertedMaterial;
+}
+
+/**
+ * @param {Gltf1.Property.Extensions} extensions
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Material.Extensions}
+ *
+ * @private
+ */
+function convertMaterialExtensions(extensions, idMaps) {
+  // KHR_materials_common has no schema
+  const materialsCommon = /** @type {Record<string, unknown>|undefined} */ (
+    extensions.KHR_materials_common
+  );
+  const values = /** @type {Record<string, unknown>|undefined} */ (
+    materialsCommon?.values
+  );
+  if (!defined(values)) {
+    return extensions;
+  }
+
+  return {
+    ...extensions,
+    KHR_materials_common: {
+      ...materialsCommon,
+      values: convertMaterialValues(values, idMaps),
+    },
+  };
+}
+
+/**
+ * Converts the texture ids in material values to texture indices.
+ *
+ * @param {Record<string, unknown>} values
+ * @param {IdMaps} idMaps
+ * @returns {Record<string, unknown>}
+ *
+ * @private
+ */
+function convertMaterialValues(values, idMaps) {
+  /** @type {Record<string, unknown>} */
+  const convertedValues = {};
+  for (const [name, value] of Object.entries(values)) {
+    convertedValues[name] =
+      typeof value === "string" ? { index: idMaps.textures[value] } : value;
+  }
+  return convertedValues;
 }
 
 /**
