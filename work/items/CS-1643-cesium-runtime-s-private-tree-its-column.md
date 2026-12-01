@@ -18,3 +18,7 @@ needs: [CS-1435]
 From the WGSL restructure's follow-ups (docs/design/wgsl-input.md §13, F3), filed on 2026-11-29 in the IR sweep the owner asked for ("we decided against cesium IR, do a sweep of all open items").
 
 It takes a provisional math module; CS-1414's answer later replaces it (section 12.6). On alpha.1's path through CS-1342 and CS-1170.
+
+## Note (2026-11-30, run-time validation as a second line)
+
+The owner answered CS-1686 A: the writer's output is validated again at run time by CS-58's checks. The writer still bounds loops and clamps indices by construction, and its tests still run every output through the checks; run-time validation catches a writer bug, it doesn't replace them.

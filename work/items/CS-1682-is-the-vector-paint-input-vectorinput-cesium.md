@@ -25,3 +25,7 @@ Not blocking: nothing waits on it before beta.1's API review. For the owner's da
 ## Answer
 
 Open.
+
+## Note (2026-11-30)
+
+The owner: "also for the paint input thing, we need to be careful about security, we already decided slang can't be the styling language, so any paint shading code we generate needs to be safe (which it should be since we generate it)." Generated paint is now validated at run time too (CS-1686 A). Host paint stays the host's own trusted code (CS-1671 A, CS-1460 A); content never supplies paint WGSL (vector-seam.md, section 4.4).

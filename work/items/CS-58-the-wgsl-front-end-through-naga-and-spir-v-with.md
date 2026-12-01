@@ -47,3 +47,7 @@ Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as
 ## Note (2026-11-29, the WGSL restructure)
 
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): retitled to the validation it now is, and it takes CS-68 (merged here).
+
+## Note (2026-11-30, generated WGSL validated too)
+
+The owner answered CS-1686 A: WGSL that cesium-runtime generates from content styles (style stages and vector paint) also passes this item's checks at run time, once per style and schema pair in a job, before it's linked. This item amends `docs/design/wgsl-input.md` section 4.1 ("Not validated at run time") and `docs/design/vector-seam.md` section 4.4 to say so, and its tests include a planted unbounded loop in a writer's output, refused by name.
