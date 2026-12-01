@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
 import { checkDeclarations } from "../checkDeclarations.mjs";
+import { binCommand, npmCommand } from "./nodeTools.mjs";
 import {
   OCCT_RULE,
   occtDependencyProblems,
@@ -112,21 +113,23 @@ export function bundledProblems(manifest, files, readPacked, readSource) {
 
 /** `npm pack`s the packages into `into`; returns each tarball's path, by folder. */
 function pack(packageDirs, into) {
-  const out = execFileSync(
-    "npm",
-    [
-      "pack",
-      "--json",
-      "--ignore-scripts",
-      "--pack-destination",
-      into,
-      ...packageDirs.flatMap((dir) => [
-        "--workspace",
-        relative(repo, dir).split("\\").join("/"),
-      ]),
-    ],
-    { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
+  const npm = npmCommand([
+    "pack",
+    "--json",
+    "--ignore-scripts",
+    "--pack-destination",
+    into,
+    ...packageDirs.flatMap((dir) => [
+      "--workspace",
+      relative(repo, dir).split("\\").join("/"),
+    ]),
+  ]);
+  const out = execFileSync(npm.file, npm.args, {
+    cwd: repo,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+    ...npm.options,
+  });
   // Matched by name: npm's order of the results isn't the order asked.
   const byName = new Map(JSON.parse(out).map((result) => [result.name, result]));
   return packageDirs.map((dir) => {
@@ -182,11 +185,21 @@ export function missingFilesVerdict(manifest, missing) {
 /** The attw problems' kinds, as its command line names them, in one line each. */
 function attw(tarball) {
   try {
-    execFileSync(
-      join(repo, "node_modules", ".bin", "attw"),
-      [tarball, "--profile", "esm-only", "--format", "ascii", "--no-color"],
-      { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-    );
+    // Through its own script: `.bin/attw` is a shim a shell-less spawn can't
+    // start on Windows.
+    const command = binCommand(repo, "@arethetypeswrong/cli", "attw", [
+      tarball,
+      "--profile",
+      "esm-only",
+      "--format",
+      "ascii",
+      "--no-color",
+    ]);
+    execFileSync(command.file, command.args, {
+      cwd: repo,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     return [];
   } catch (error) {
     return [`${error.stdout ?? ""}${error.stderr ?? ""}`.trim()];
@@ -259,12 +272,21 @@ export async function checkPacked(packageDirs, options = {}) {
       // The tarball as a release publishes it, for attw.
       const into = join(work, "published", folder);
       mkdirSync(into, { recursive: true });
+      const repack = npmCommand([
+        "pack",
+        dir,
+        "--json",
+        "--ignore-scripts",
+        "--pack-destination",
+        into,
+      ]);
       const [repacked] = JSON.parse(
-        execFileSync(
-          "npm",
-          ["pack", dir, "--json", "--ignore-scripts", "--pack-destination", into],
-          { cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-        ),
+        execFileSync(repack.file, repack.args, {
+          cwd: work,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "inherit"],
+          ...repack.options,
+        }),
       );
       const published = join(into, repacked.filename);
       folders.push({ folder, name, dir, published, files: files.length });

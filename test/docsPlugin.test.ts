@@ -25,14 +25,22 @@ const makeRoot = (withData: boolean) => {
 };
 
 type Handler = (req: unknown, res: unknown, next: () => void) => void;
+/**
+ * The plugin with its costly parts replaced. The machine's own `dyno status`
+ * is never read (hermetic, CS-1705): `refusal` says "no measurement" unless a
+ * test says otherwise.
+ */
 function started(root: string, parts: Partial<DocsPageParts>) {
-  const plugin = docsPage(root, parts);
+  const plugin = docsPage(root, {
+    refusal: () => Promise.resolve(undefined),
+    ...parts,
+  });
   const handlers = new Map<string, Handler>();
   (plugin.configureServer as (server: unknown) => void)({
     middlewares: { use: (path: string, fn: Handler) => handlers.set(path, fn) },
   });
-  const resolve = plugin.resolveId as (source: string) => Promise<unknown>;
-  const call = (
+  const request = (
+    mount: string,
     method: string,
     path: string,
     headers: Record<string, string> = {},
@@ -49,13 +57,28 @@ function started(root: string, parts: Partial<DocsPageParts>) {
           });
         },
       };
-      handlers.get("/docs-export")!({ method, url: path, headers }, res, () =>
+      handlers.get(mount)!({ method, url: path, headers }, res, () =>
         done({ status: 0, body: undefined, passed: true }),
       );
     });
-  return { resolve, call, handlers };
+  const call = (
+    method: string,
+    path: string,
+    headers: Record<string, string> = {},
+  ) => request("/docs-export", method, path, headers);
+  const figures = (method: string, headers: Record<string, string> = {}) =>
+    request("/docs-figures", method, "/", headers);
+  return { call, figures, handlers, plugin };
 }
 const own = { "x-dyno-docs": "1" };
+
+/** A build that writes the figures, as scripts/handbookData.mjs does. */
+const writes = (root: string) =>
+  vi.fn((_root: string, _full: boolean, onLine?: (line: string) => void) => {
+    onLine?.("building");
+    writeFileSync(join(root, "handbook", "generated", "data.json"), "{}");
+    return Promise.resolve();
+  });
 
 describe("the Docs page's figures", () => {
   it("starts no figure build when the server starts (a measurement server loads the plugin too)", () => {
@@ -66,43 +89,125 @@ describe("the Docs page's figures", () => {
     expect(refusal).not.toHaveBeenCalled();
   });
 
-  it("builds them once, on the first request for one: in full when there are none, else without the library build", async () => {
-    const fresh = vi.fn((_root: string, _full: boolean) => Promise.resolve());
-    const a = started(makeRoot(false), { regenerate: fresh });
-    await Promise.all([
-      a.resolve("../generated/data.json"),
-      a.resolve("../../generated/reference.json?raw"),
-    ]);
-    expect(fresh).toHaveBeenCalledTimes(1);
-    expect(fresh.mock.calls[0]![1]).toBe(true);
-    await a.resolve("../generated/data.json");
+  it("no longer builds anything when a module is resolved: the page asks for the figures", () => {
+    const { plugin } = started(makeRoot(false), {});
+    expect(plugin.resolveId).toBeUndefined();
+  });
+
+  it("builds them once, on the first request: in full when there are none, else without the library build", async () => {
+    const root = makeRoot(false);
+    const fresh = writes(root);
+    const a = started(root, { regenerate: fresh });
+    expect((await a.figures("GET")).body).toMatchObject({ state: "idle" });
+    const first = await a.figures("POST", own);
+    expect(first.status).toBe(202);
+    expect(first.body).toMatchObject({ state: "building", full: true });
+    await vi.waitFor(async () =>
+      expect((await a.figures("GET")).body).toMatchObject({
+        state: "ready",
+        lines: ["building"],
+      }),
+    );
+    await a.figures("POST", own);
     expect(fresh).toHaveBeenCalledTimes(1);
 
-    const again = vi.fn((_root: string, _full: boolean) => Promise.resolve());
-    await started(makeRoot(true), { regenerate: again }).resolve(
-      "../generated/data.json",
+    const again = writes(makeRoot(true));
+    const b = started(roots.at(-1)!, { regenerate: again });
+    await b.figures("POST", own);
+    await vi.waitFor(async () =>
+      expect((await b.figures("GET")).body).toMatchObject({ state: "ready" }),
     );
     expect(again.mock.calls[0]![1]).toBe(false);
   });
 
-  it("leaves other imports alone", async () => {
+  it("answers a request that isn't from Dyno's own page with 403, and builds nothing", async () => {
     const regenerate = vi.fn(() => Promise.resolve());
-    await started(makeRoot(false), { regenerate }).resolve("./tabs/api.tsx");
+    const { figures } = started(makeRoot(false), { regenerate });
+    expect((await figures("POST")).status).toBe(403);
+    expect(
+      (await figures("POST", { ...own, "sec-fetch-site": "cross-site" }))
+        .status,
+    ).toBe(403);
     expect(regenerate).not.toHaveBeenCalled();
+    expect((await figures("DELETE")).status).toBe(405);
   });
 
   it("while a measurement runs, uses the figures it has, or says why it can't", async () => {
+    const waiting = () => Promise.resolve("A measurement is running.");
     const regenerate = vi.fn(() => Promise.resolve());
-    const refusal = () => Promise.resolve("A measurement is running");
-    await started(makeRoot(true), { regenerate, refusal }).resolve(
-      "../generated/data.json",
+    const have = started(makeRoot(true), { regenerate, refusal: waiting });
+    await have.figures("POST", own);
+    await vi.waitFor(async () =>
+      expect((await have.figures("GET")).body).toMatchObject({
+        state: "ready",
+        note: expect.stringContaining("A measurement is running.") as string,
+      }),
     );
     expect(regenerate).not.toHaveBeenCalled();
-    await expect(
-      started(makeRoot(false), { regenerate, refusal }).resolve(
-        "../generated/data.json",
-      ),
-    ).rejects.toThrow(/aren't generated.*A measurement is running/);
+
+    const none = started(makeRoot(false), { regenerate, refusal: waiting });
+    await none.figures("POST", own);
+    await vi.waitFor(async () =>
+      expect((await none.figures("GET")).body).toMatchObject({
+        state: "failed",
+        error: expect.stringMatching(
+          /aren't generated.*A measurement is running/,
+        ) as string,
+        command: "node scripts/handbookData.mjs",
+      }),
+    );
+    expect(regenerate).not.toHaveBeenCalled();
+  });
+
+  it("says why a build failed, with its last lines, and starts again on the next request", async () => {
+    const root = makeRoot(false);
+    let fail = true;
+    const regenerate = vi.fn(
+      (_root: string, _full: boolean, onLine?: (line: string) => void) => {
+        onLine?.("api/surface.txt: unexpected header");
+        onLine?.(`reading ${root}/api/surface.txt`);
+        if (fail) {
+          return Promise.reject(
+            new Error(`node ${root}/scripts/handbookData.mjs exited with 1`),
+          );
+        }
+        writeFileSync(join(root, "handbook", "generated", "data.json"), "{}");
+        return Promise.resolve();
+      },
+    );
+    const { figures } = started(root, { regenerate });
+    await figures("POST", own);
+    await vi.waitFor(async () =>
+      expect((await figures("GET")).body).toMatchObject({
+        state: "failed",
+        error: "node ./scripts/handbookData.mjs exited with 1",
+        // Absolute paths never go out: the page's response is readable from
+        // any localhost page.
+        lines: [
+          "api/surface.txt: unexpected header",
+          "reading ./api/surface.txt",
+        ],
+      }),
+    );
+    fail = false;
+    await figures("POST", own);
+    await vi.waitFor(async () =>
+      expect((await figures("GET")).body).toMatchObject({ state: "ready" }),
+    );
+    expect(regenerate).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails when a build ends without writing the data", async () => {
+    const { figures } = started(makeRoot(false), {
+      regenerate: () => Promise.resolve(),
+    });
+    await figures("POST", own);
+    await vi.waitFor(async () =>
+      expect((await figures("GET")).body).toMatchObject({
+        state: "failed",
+        error: expect.stringContaining("wrote no data.json") as string,
+      }),
+    );
   });
 });
 

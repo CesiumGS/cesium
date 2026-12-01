@@ -23,12 +23,13 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The front matter of a work file: scalars and `[a, b]` lists, nothing else. */
 export function frontMatter(text) {
-  const m = /^---\n([\s\S]*?)\n---/.exec(text);
+  // Either line ending: git for Windows checks text out with CRLF.
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!m) {
     return {};
   }
   const out = {};
-  for (const line of m[1].split("\n")) {
+  for (const line of m[1].split(/\r?\n/)) {
     const kv = /^([A-Za-z_]+):\s*(.*)$/.exec(line);
     if (!kv) {
       continue;

@@ -24,5 +24,18 @@ export function heavyWorkRefusal(options?: {
 export function regenerateFigures(options?: {
   root?: string;
   full?: boolean;
+  /** Fail, after the data is written, when the exported page's font can't be provided. */
+  requireFont?: boolean;
   onLine?: (line: string) => void;
 }): Promise<string>;
+/** What to start for a program: under `nice -n 5` except on Windows. No shell. */
+export function commandFor(
+  file: string,
+  args: string[],
+  options?: { nice?: boolean; platform?: NodeJS.Platform },
+): { file: string; args: string[] };
+/** `hitld publish check` as `node <hitld's script> …`, never `npx` or `npx.cmd`. */
+export function hitldCheckCommand(
+  page: string,
+  options?: { root?: string; node?: string },
+): { file: string; args: string[] };

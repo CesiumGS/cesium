@@ -4,6 +4,7 @@
 import {
   existsSync,
   globSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -11,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it, vi } from "vitest";
 import {
   findSecrets,
@@ -24,6 +25,7 @@ import {
   readLayers,
   readCatalog,
   readHistory,
+  provideExportFont,
   readOneX,
   readSurface,
   writeHandbookReference,
@@ -681,4 +683,92 @@ it("writes the API reference from the umbrella package, so it isn't empty (CS-11
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// Git for Windows checks text out with CRLF (`* text=auto`): every reader of a
+// checked-in text file on the Docs path takes either line ending (CS-1705).
+const crlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
+
+function fixture(files: Record<string, string>) {
+  const root = mkdtempSync(join(tmpdir(), "handbook-crlf-"));
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text);
+  }
+  return root;
+}
+
+it("reads api/surface.txt with CRLF line endings, as with LF", () => {
+  const lf =
+    "entry\tname\tkind\ttier\n.\tEngine\tclass\tstable\ntime\tJulian\tclass\tbeta\n";
+  const read = (text: string) => {
+    const root = fixture({ "api/surface.txt": text });
+    try {
+      return readSurface(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+  const surface = read(crlf(lf));
+  expect(surface).toEqual(read(lf));
+  expect(surface.total).toBe(2);
+  expect(surface.entries[0]!.names).toEqual([
+    { name: "Engine", kind: "class", tier: "stable" },
+  ]);
+  // The tier keeps no carriage return: it is a key of the tier table.
+  expect(Object.keys(surface.tiers).sort()).toEqual(["beta", "stable"]);
+});
+
+it("reads work files' front matter with CRLF line endings, as with LF", () => {
+  const text = '---\nid: CS-1\ntitle: "A: b"\nneeds: [CS-2, CS-3]\n---\nbody\n';
+  expect(frontMatter(crlf(text))).toEqual(frontMatter(text));
+  expect(frontMatter(crlf(text))).toEqual({
+    id: "CS-1",
+    title: "A: b",
+    needs: ["CS-2", "CS-3"],
+  });
+  const item = (id: string, state: string) =>
+    crlf(`---\nid: ${id}\nstate: ${state}\nproject: CS-10\n---\n`);
+  const root = fixture({
+    "work/projects/CS-10-p.md": crlf('---\nid: CS-10\ntitle: "P"\n---\n'),
+    "work/items/CS-11-a.md": item("CS-11", "done"),
+    "work/items/CS-12-b.md": item("CS-12", "planned"),
+  });
+  try {
+    expect(readProjects(root)["CS-10"]).toMatchObject({
+      title: "P",
+      total: 2,
+      done: 1,
+      planned: 1,
+      state: "Mostly built",
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("writes data.json before the font, and a font that can't be provided is a warning unless asked for", async () => {
+  // generate() needs the whole checkout, so its order is read from the source.
+  const source = readFileSync(
+    join(import.meta.dirname, "../scripts/handbookData.mjs"),
+    "utf8",
+  );
+  const write = source.indexOf("writeFileSync(outFile");
+  const font = source.indexOf("await provideExportFont(outDir");
+  expect(write).toBeGreaterThan(0);
+  expect(font).toBeGreaterThan(write);
+
+  const failing = () => Promise.reject(new Error("HTTP 407 from the proxy"));
+  const warn = vi.fn();
+  await provideExportFont("out", { provide: failing, warn });
+  expect(warn).toHaveBeenCalledOnce();
+  expect(String(warn.mock.calls[0]![0])).toMatch(
+    /407 from the proxy.*node scripts\/handbookData\.mjs --no-bundles --require-font/,
+  );
+  await expect(
+    provideExportFont("out", { provide: failing, warn, requireFont: true }),
+  ).rejects.toThrow(/font isn't available: HTTP 407/);
+  await expect(
+    provideExportFont("out", { provide: () => Promise.resolve(), warn }),
+  ).resolves.toBeUndefined();
 });

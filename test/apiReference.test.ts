@@ -42,7 +42,7 @@ const { report } = built;
 // The umbrella's entries, which the reference documents; each package's
 // rows, which name it (`@cesium/core`), repeat them.
 const surface = readFileSync(join(repo, "api/surface.txt"), "utf8")
-  .split("\n")
+  .split(/\r?\n/)
   .slice(1)
   .filter((line) => line.length > 0 && !line.startsWith("@"))
   .map((line) => {

@@ -90,7 +90,19 @@ export function writeHandbookReference(
 export function generate(options?: {
   root?: string;
   bundles?: boolean;
+  /** Fail, after data.json is written, when the exported page's font can't be provided. */
+  requireFont?: boolean;
+  provide?: (outDir: string) => Promise<void>;
 }): Promise<unknown>;
+/** Provides the exported page's font; a failure is a warning unless `requireFont`. */
+export function provideExportFont(
+  outDir: string,
+  options?: {
+    requireFont?: boolean;
+    provide?: (outDir: string) => Promise<void>;
+    warn?: (line: string) => void;
+  },
+): Promise<void>;
 export function readOneX(root?: string): {
   version: string;
   total: number;

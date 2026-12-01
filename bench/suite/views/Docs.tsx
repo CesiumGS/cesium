@@ -1,155 +1,51 @@
-// First: the handbook's links take the Docs page's base before any tab builds one.
-import "../../../handbook/src/dynoBase.ts";
-import { setLiveViewer } from "../../../handbook/src/hostSlots.ts";
+import { Button, LinearProgress, Typography } from "@mui/material";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import "./docs.css";
-import "../../../handbook/src/handbook.css";
-import { Button, Typography } from "@mui/material";
-import { svgDownload } from "@stratakit/icons/download";
-import { Icon } from "@stratakit/mui";
-import { unstable_NavigationList as NavigationList } from "@stratakit/structures";
-import { useRouterState } from "@tanstack/react-router";
-import {
-  Suspense,
-  lazy,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { data, day } from "../../../handbook/src/data.ts";
-import {
-  FIRST,
-  GROUPS,
-  TABS,
-  knownTab,
-} from "../../../handbook/src/registry.ts";
 import { TabBoundary } from "../../../handbook/src/TabBoundary.tsx";
-import { DYNO_BASE } from "../../../handbook/src/nav.ts";
-import { toast } from "./common.tsx";
+import { followFigures, type Figures } from "./docsFigures.ts";
 
 /**
- * The Docs page (DESIGN.md, "Docs"): the engine handbook's tabs inside Dyno,
- * for the people who build 2.0 and the stakeholders who read about it. The
- * tabs and their generated figures are the handbook's own
- * (handbook/src/registry.ts, handbook/DESIGN.md); this file is their frame:
- * a list of tabs beside the page (a strip on a phone), and the export to one
- * self-contained page for readers outside Dyno.
- *
- * The address is `#/docs/<tab>/<what the tab names>`, so a link goes
- * straight to a tab, a section, a scene or an API symbol.
+ * The Docs page (DESIGN.md, "Docs"). Its tabs read figures that the server
+ * builds on the first visit (CS-1705): this page asks for them and says how
+ * the build goes, and the tabs (DocsContent.tsx, loaded only then) open when
+ * the figures are ready. A fresh clone has none, so it is a wait of a minute
+ * or so, with progress. If the build fails, the page says why and offers
+ * another try and the command to run by hand.
  */
-
-// The live viewer for Overview's "See it run", before any tab draws.
-// Lazy: the engine is another chunk, fetched when Overview draws it.
-const LazyViewer = lazy(() =>
-  import("./DocsViewer.tsx").then((m) => ({ default: m.DocsViewer })),
+const Content = lazy(() =>
+  import("./DocsContent.tsx").then((m) => ({ default: m.DocsContent })),
 );
-setLiveViewer(() => (
-  <Suspense fallback={<p role="status">Loading the viewer…</p>}>
-    <LazyViewer />
-  </Suspense>
-));
 
-/** The docs path in the router's path: `/docs/reference/Engine` is `reference/Engine`. */
-const pathIn = (pathname: string) =>
-  decodeURIComponent(pathname.replace(/^\/docs\/?/, ""));
+const COMMAND = "node scripts/handbookData.mjs";
 
-interface ExportState {
-  state: "idle" | "running" | "done" | "failed";
-  lines?: string[];
-  name?: string;
-  bytes?: number;
-  message?: string;
-  error?: string;
-  exports?: { name: string; bytes: number; at: string }[];
-}
-
-/** The export's progress, polled while one runs. */
-function useExport() {
-  const [status, setStatus] = useState<ExportState>({ state: "idle" });
-  /** Why the last request was refused (a measurement runs), until the next. */
-  const [refused, setRefused] = useState<string>();
-  const read = async () => {
-    const response = await fetch("/docs-export");
-    if (!response.ok) {
-      throw new Error(`the export's status: ${response.status}`);
-    }
-    const next = (await response.json()) as ExportState;
-    setStatus(next);
-    return next;
-  };
+function Building({ state }: { state: Figures | undefined }) {
+  const [seconds, setSeconds] = useState(0);
   useEffect(() => {
-    void read().catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    if (status.state !== "running") {
-      return;
-    }
-    const timer = setInterval(() => {
-      void read()
-        .then((next) => {
-          if (next.state === "done") {
-            toast("The page is ready to download");
-          } else if (next.state === "failed") {
-            toast("The export failed", "bad");
-          }
-        })
-        .catch(() => undefined);
-    }, 1500);
+    const started = Date.now();
+    const timer = setInterval(
+      () => setSeconds(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
     return () => clearInterval(timer);
-  }, [status.state]);
-  const start = async () => {
-    setRefused(undefined);
-    const response = await fetch("/docs-export", {
-      method: "POST",
-      headers: { "X-Dyno-Docs": "1" },
-    });
-    if (!response.ok && response.status !== 409) {
-      // The server says why: a measurement runs, so the build waits.
-      const why = await response
-        .json()
-        .then((body: { error?: string }) => body.error)
-        .catch(() => undefined);
-      setRefused(why ?? `The export didn't start (${response.status}).`);
-      return;
-    }
-    setStatus({ state: "running", lines: [] });
-  };
-  return { status, refused, start };
-}
-
-const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-const shortDay = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-});
-
-type ExportControl = ReturnType<typeof useExport>;
-
-/**
- * The export, as a quiet panel at the foot of the topic list (and of the page on
- * a narrow screen, where the list is a strip): one button, and one line that
- * says what it did last. The file's own name is its download's, never the text.
- */
-function ExportPanel({
-  control: { status, refused, start },
-  className,
-}: {
-  control: ExportControl;
-  className: string;
-}) {
-  const latest = status.exports?.[0];
+  }, []);
+  const lines = state && "lines" in state ? state.lines : [];
+  // Before the server's first answer, and while the tabs load, no claim.
+  const full = state?.state === "building" ? state.full : undefined;
   return (
-    <section className={`docs-export ${className}`} aria-label="Export">
-      <Button
-        variant="outlined"
-        size="small"
-        disabled={status.state === "running"}
-        onClick={() => void start()}
-        endIcon={<Icon href={svgDownload} />}
-      >
-        {status.state === "running" ? "Building the page…" : "Export one page"}
-      </Button>
+    <section className="docs-wait" aria-labelledby="docs-wait-title">
+      <h1 id="docs-wait-title" className="docs-wait-title">
+        Building the figures
+      </h1>
+      <Typography variant="body-md" render={<p />}>
+        The Docs page reads figures from this checkout: the public API, the
+        packages&apos; sizes, the benchmark results and the work items.{" "}
+        {full === undefined
+          ? "Loading the Docs page."
+          : full
+            ? "They aren't built yet, so Dyno's server is building them now. The first build includes the packages, and takes a minute or two."
+            : "Dyno's server is bringing them up to date. This takes a few seconds."}
+      </Typography>
+      <LinearProgress aria-label="Building the figures" />
       <Typography
         variant="body-sm"
         color="textSecondary"
@@ -157,145 +53,96 @@ function ExportPanel({
         role="status"
         aria-live="polite"
       >
-        {refused ? (
-          refused
-        ) : status.state === "running" ? (
-          (status.lines?.at(-1) ?? "Starting…")
-        ) : status.state === "failed" ? (
-          <>The export failed: {status.error}</>
-        ) : latest ? (
-          <>
-            <a
-              href={`/docs-export/file/${encodeURIComponent(latest.name)}`}
-              download
-              title={latest.name}
-            >
-              Download
-            </a>{" "}
-            ({mb(latest.bytes)}, {shortDay.format(new Date(latest.at))}),
-            checked for anything private.
-          </>
-        ) : (
-          "One self-contained page of these tabs, checked for anything private."
-        )}
+        {lines.at(-1) ?? "Starting…"} ({seconds} s)
       </Typography>
     </section>
   );
 }
 
-/** A path that names no topic: said plainly, with the way back, not another page in its place. */
-function NoTopic({ path }: { path: string }) {
-  const asked = path.split("/")[0];
+function Failed({
+  state,
+  retry,
+}: {
+  state: Extract<Figures, { state: "failed" }>;
+  retry: () => void;
+}) {
   return (
-    <article className="page">
-      <header className="page-head">
-        <h1 tabIndex={-1} id="page-title">
-          No topic named &ldquo;{asked}&rdquo;
-        </h1>
-      </header>
-      <section className="section">
-        <p>
-          The list has every topic in Docs. The first,{" "}
-          <a href={`${DYNO_BASE}${FIRST.id}`}>{FIRST.label}</a>, is a good place
-          to begin.
-        </p>
-      </section>
-    </article>
+    <section className="docs-wait" aria-labelledby="docs-wait-title">
+      <h1 id="docs-wait-title" className="docs-wait-title">
+        The figures couldn&apos;t be built
+      </h1>
+      <Typography variant="body-md" render={<p />} role="alert">
+        {state.error}
+      </Typography>
+      {state.lines.length > 0 ? (
+        <pre className="docs-wait-output" aria-label="The build's last lines">
+          {state.lines.join("\n")}
+        </pre>
+      ) : null}
+      <Typography variant="body-md" render={<p />}>
+        Try again, or run <code>{state.command ?? COMMAND}</code> in a terminal
+        in the repository, then reload this page.
+      </Typography>
+      <div>
+        <Button variant="contained" onClick={retry}>
+          Try again
+        </Button>
+      </div>
+    </section>
   );
 }
 
 export function Docs() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const path = pathIn(pathname);
-  const tab = knownTab(path);
-  const View = tab?.view;
-  // The topic's id, or "none" for a path that names none.
-  const drawnId = tab?.id ?? "none";
-  const exportControl = useExport();
-  const top = useRef<HTMLDivElement>(null);
-  // The tab last drawn, so the first draw (and a strict-mode repeat of it) moves nothing.
-  const drawn = useRef<string>(undefined);
-  // A layout effect, so it runs before the tab's own effects: a link to a
-  // section scrolls there after this has scrolled to the top, not before.
-  useLayoutEffect(() => {
-    document.title = `${tab?.label ?? "No such topic"}: Docs, Dyno`;
-    const before = drawn.current;
-    drawn.current = drawnId;
-    if (before === undefined || before === drawnId) {
-      return;
-    }
-    // Dyno's content area scrolls, not the window. A new tab reads from its
-    // top, and a keyboard or screen-reader user lands on its title.
-    top.current?.closest(".content")?.scrollTo({ top: 0 });
-    document.getElementById("page-title")?.focus({ preventScroll: true });
-    document
-      .querySelector('.docs-strip a[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "center" });
-    // Only when the tab changes.
-  }, [drawnId]);
-  return (
-    <div className="docs docs-root" ref={top}>
-      <button
-        type="button"
-        className="docs-skip"
-        onClick={() =>
-          document.getElementById("page-title")?.focus({ preventScroll: false })
+  const [state, setState] = useState<Figures>();
+  // Bumped by "Try again": the effect starts a new build and follows it.
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState(undefined);
+    void followFigures(
+      (next) => {
+        if (live) {
+          setState(next);
         }
-      >
-        Skip the list of topics
-      </button>
-      <nav className="docs-nav" aria-label="Docs, by topic">
-        {GROUPS.map((group) => (
-          <div
-            className="docs-nav-group"
-            key={group.title}
-            role="group"
-            aria-labelledby={`docs-group-${group.title}`}
-          >
-            {/* Not a heading: the page's own title is the first heading. */}
-            <p className="docs-nav-heading" id={`docs-group-${group.title}`}>
-              {group.title}
-            </p>
-            <NavigationList.Root
-              items={group.tabs.map((t) => (
-                <NavigationList.Anchor
-                  key={t.id}
-                  href={`${DYNO_BASE}${t.id}`}
-                  label={t.label}
-                  active={t.id === tab?.id}
-                />
-              ))}
-            />
-          </div>
-        ))}
-        <ExportPanel control={exportControl} className="docs-export-list" />
-      </nav>
-      <nav className="docs-strip" aria-label="Docs, as a strip">
-        {TABS.map((t) => (
-          <a
-            key={t.id}
-            href={`${DYNO_BASE}${t.id}`}
-            aria-current={t.id === tab?.id ? "page" : undefined}
-          >
-            {t.label}
-          </a>
-        ))}
-      </nav>
-      {/* Dyno's own <main> holds this page: the handbook's styles want the class. */}
-      <div className="docs-body main">
-        <TabBoundary key={drawnId} label={tab?.label ?? "No such topic"}>
-          {View ? <View /> : <NoTopic path={path} />}
-        </TabBoundary>
-        <ExportPanel control={exportControl} className="docs-export-foot" />
-        <footer className="stamp">
-          <p>
-            Figures from commit {data.meta.commit}, {day(data.meta.commitDate)}
-            {data.meta.dirty ? ", plus uncommitted changes" : ""}. They were
-            made when this page was first opened after Dyno&apos;s server
-            started.
-          </p>
-        </footer>
-      </div>
+      },
+      { stopped: () => !live },
+    );
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  useEffect(() => {
+    if (state?.state !== "ready") {
+      document.title = "Docs, Dyno";
+    }
+  }, [state?.state]);
+  if (state?.state === "ready") {
+    return (
+      <TabBoundary label="The Docs page">
+        <Suspense fallback={<Building state={undefined} />}>
+          {state.note ? (
+            <Typography
+              variant="body-sm"
+              color="textSecondary"
+              render={<p />}
+              role="status"
+            >
+              {state.note}
+            </Typography>
+          ) : null}
+          <Content />
+        </Suspense>
+      </TabBoundary>
+    );
+  }
+  return (
+    <div className="docs-gate">
+      {state?.state === "failed" ? (
+        <Failed state={state} retry={retry} />
+      ) : (
+        <Building state={state} />
+      )}
     </div>
   );
 }

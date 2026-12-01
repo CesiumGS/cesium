@@ -192,3 +192,49 @@
     aspect-ratio: 4 / 5;
   }
 }
+
+/* Before the figures are ready (CS-1705): one calm column, no tabs yet. */
+.docs-gate {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--stratakit-space-800);
+  color: var(--stratakit-color-text-neutral-primary);
+  line-height: 1.55;
+}
+.docs-wait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-300);
+  inline-size: min(100%, 40rem);
+  min-inline-size: 0;
+}
+.docs-wait p {
+  margin: 0;
+}
+.docs-wait-title {
+  margin: 0;
+  font-size: var(--stratakit-font-size-heading-lg, 1.5rem);
+  font-weight: 600;
+}
+.docs-wait-output {
+  margin: 0;
+  max-block-size: 12rem;
+  overflow: auto;
+  padding: var(--stratakit-space-200) var(--stratakit-space-300);
+  border: 1px solid var(--stratakit-color-border-neutral-muted);
+  border-radius: 6px;
+  background: var(--stratakit-color-bg-neutral-base, transparent);
+  font-size: var(--stratakit-font-size-body-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.docs-wait code {
+  overflow-wrap: anywhere;
+}
+
+/* Reduced motion: the status line says how it goes; the sweeping bar stays out. */
+@media (prefers-reduced-motion: reduce) {
+  .docs-wait .MuiLinearProgress-root {
+    display: none;
+  }
+}

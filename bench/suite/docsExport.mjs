@@ -26,6 +26,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { binCommand } from "../../scripts/build/nodeTools.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -86,12 +87,44 @@ const stripColor = (line) =>
   // eslint-disable-next-line no-control-regex
   line.replace(/\u001b\[[0-9;]*m/g, "");
 
+/**
+ * The program and arguments to start: `file args`, under `nice -n 5` where
+ * there is a `nice` (not Windows), so a build doesn't take the machine from
+ * other work. No shell is involved: since Node's April 2024 security releases
+ * (CVE-2024-27980) Windows refuses to start a `.cmd` file (`npx.cmd`) without
+ * one, so every program here is `node` or
+ * a real executable, never a `.cmd`.
+ */
+export function commandFor(file, args, { nice = false, platform = process.platform } = {}) {
+  return nice && platform !== "win32"
+    ? { file: "nice", args: ["-n", "5", file, ...args] }
+    : { file, args };
+}
+
+/**
+ * `hitld publish check --file <page>`, as `node <hitld's script> …`: the
+ * command line's own script, found through the package that holds it, so
+ * neither `npx` nor `npx.cmd` is started and no shell parses an argument.
+ * Fails saying how to install it where the package isn't there.
+ */
+export function hitldCheckCommand(
+  page,
+  { root = ROOT, node = process.execPath } = {},
+) {
+  return binCommand(
+    root,
+    "human-in-the-lead",
+    "hitld",
+    ["publish", "check", "--file", page],
+    node,
+  );
+}
+
 /** Runs a program, passing each output line on; resolves with its output. */
 function run(file, args, { cwd, onLine, env, nice = false }) {
   return new Promise((resolve, reject) => {
-    // Under `nice -n 5`, so a build doesn't take the machine from other work.
-    const lowered = nice && process.platform !== "win32";
-    const child = spawn(lowered ? "nice" : file, lowered ? ["-n", "5", file, ...args] : args, {
+    const command = commandFor(file, args, { nice });
+    const child = spawn(command.file, command.args, {
       cwd,
       env: { ...cleanEnv(), ...env },
       stdio: ["ignore", "pipe", "pipe"],
@@ -135,11 +168,17 @@ function run(file, args, { cwd, onLine, env, nice = false }) {
 export function regenerateFigures({
   root = ROOT,
   full = true,
+  requireFont = false,
   onLine,
 } = {}) {
   return run(
     process.execPath,
-    [join(root, "scripts", "handbookData.mjs"), ...(full ? [] : ["--no-bundles"])],
+    [
+      join(root, "scripts", "handbookData.mjs"),
+      ...(full ? [] : ["--no-bundles"]),
+      // Only the exported page needs the font: Dyno's Docs page doesn't.
+      ...(requireFont ? ["--require-font"] : []),
+    ],
     { cwd: root, onLine, nice: true },
   );
 }
@@ -160,7 +199,7 @@ export async function exportDocs({
   const dist = exportsDirectory(root);
   const node = process.execPath;
   onLine?.("figures: regenerating from their sources");
-  await regenerateFigures({ root, onLine });
+  await regenerateFigures({ root, onLine, requireFont: true });
   const vite = join(
     dirname(createRequire(join(root, "package.json")).resolve("vite/package.json")),
     "bin",
@@ -209,11 +248,11 @@ export async function exportDocs({
   onLine?.("check: hitld publish check, for anything private");
   let check;
   try {
-    const out = await run(
-      process.platform === "win32" ? "npx.cmd" : "npx",
-      ["--no-install", "hitld", "publish", "check", "--file", file],
-      { cwd: root, nice: true },
-    );
+    const command = hitldCheckCommand(file, { root });
+    const out = await run(command.file, command.args, {
+      cwd: root,
+      nice: true,
+    });
     check = JSON.parse(out);
   } catch (error) {
     rmSync(staging, { recursive: true, force: true });

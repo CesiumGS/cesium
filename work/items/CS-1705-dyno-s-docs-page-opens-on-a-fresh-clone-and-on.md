@@ -2,9 +2,10 @@
 id: CS-1705
 title: "Dyno's Docs page opens on a fresh clone and on Windows: its generated data builds on demand, and the export's privacy check runs on Windows"
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-389
+claimed_by: orch-11-CS-1705
 ---
 
 ## Done when

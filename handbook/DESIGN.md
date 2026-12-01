@@ -47,14 +47,22 @@ stylesheets as before. The export has no router: the hash is the tab
 env })` returns the projects' states, the pinned runs and each tab's header, as
 data, with no build and no bundler. `scripts/handbookData.mjs` calls it and writes
 `handbook/generated/data.json` (and `reference.json`, and the font), which the tabs
-import. Dyno's server (`scripts/vitePluginDocs.ts`) runs it on the first request
-for one of them, which is the first visit to the Docs page, and never when it
-starts, so a server that only measures builds nothing. It runs under `nice -n 5`:
-in full (with the library build) when a checkout has no `generated/data.json` yet,
-and without the library build after that. While `dyno status` says a measurement
-runs or waits it uses the figures it has, or says why it can't. The page waits for
-the build, so it never sees a missing file. The figures are fixed until the server
-restarts; `npm run
+import. Dyno's server (`scripts/vitePluginDocs.ts`) runs it when the Docs page asks
+for the figures (`POST /docs-figures`), which is the first visit to the Docs page, and
+never when it starts, so a server that only measures builds nothing. It runs under
+`nice -n 5`: in full (with the library build) when a checkout has no
+`generated/data.json` yet, and without the library build after that. While `dyno
+status` says a measurement runs or waits it uses the figures it has, or fails and
+says why. The figures are git-ignored, so a fresh clone has none: the Docs page
+(`bench/suite/views/Docs.tsx`) shows "Building the figures" with the build's last
+line until `GET /docs-figures` says ready, and only then loads the tabs
+(`DocsContent.tsx`), which import `data.json`. So the page never sees a missing
+file, and a failed build shows its reason, "Try again" and the command to run by
+hand (`node scripts/handbookData.mjs`). The readers of checked-in text take LF
+or CRLF (git for Windows checks out CRLF), and the font only the export needs is
+provided after `data.json` is written: a failed fetch is a warning
+(`--require-font`, which the export passes, makes it an error). The figures are
+fixed until the server restarts; `npm run
 handbook:data` regenerates them in full, and the export regenerates them in full
 too.
 

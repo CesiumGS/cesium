@@ -1,4 +1,5 @@
 import { createReadStream, existsSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { fromOwnPage } from "./vitePluginRecord.ts";
@@ -16,7 +17,11 @@ const DOCS_HEADER = "X-Dyno-Docs";
 /** What the plugin does that costs something, so a test can stand in for it. */
 export interface DocsPageParts {
   /** Regenerates the figures; `full` includes the library build. */
-  regenerate(root: string, full: boolean): Promise<unknown>;
+  regenerate(
+    root: string,
+    full: boolean,
+    onLine?: (line: string) => void,
+  ): Promise<unknown>;
   /** Why heavy work should wait (a measurement runs or waits), if it should. */
   refusal(): Promise<string | undefined>;
   /** Builds the export. */
@@ -24,23 +29,39 @@ export interface DocsPageParts {
 }
 
 const REAL: DocsPageParts = {
-  regenerate: (root, full) => regenerateFigures({ root, full }),
+  regenerate: (root, full, onLine) => regenerateFigures({ root, full, onLine }),
   refusal: () => heavyWorkRefusal(),
   exportPages: exportDocs,
 };
 
 /**
- * What Dyno's Docs page needs from the dev server (CS-1145):
+ * How the figures' build stands, as the Docs page reads it (`GET /docs-figures`).
+ * `ready` means `handbook/generated/data.json` can be imported.
+ */
+export type FiguresState =
+  | { state: "idle" }
+  | { state: "building"; lines: string[]; since: string; full: boolean }
+  | { state: "ready"; lines: string[]; note?: string }
+  | { state: "failed"; lines: string[]; error: string };
+
+/** What to run by hand when the page can't build the figures. */
+export const FIGURES_COMMAND = "node scripts/handbookData.mjs";
+
+/**
+ * What Dyno's Docs page needs from the dev server (CS-1145, CS-1705):
  *
  * - The handbook's figures (`handbook/generated/`, from `api/surface.txt`, the
  *   import-boundary test, the library build, `bench/results` and pinned runs)
- *   are regenerated on the first request for one of them, which is the first
- *   visit to the Docs page: never when the server starts, so a measurement
- *   server (coldstart, suite, lab, images) starts no figure build. The build
- *   runs under `nice -n 5`, in full when this checkout has none yet (else
- *   without the library build), and is skipped, using the figures already
- *   there, while `dyno status` says a measurement runs or waits. With none to
- *   use, the request fails and says why.
+ *   are git-ignored, so a fresh clone has none. The Docs page asks for them
+ *   when it opens (`POST /docs-figures`, the first visit: never when the
+ *   server starts, so a measurement server (coldstart, suite, lab, images)
+ *   starts no figure build), shows how the build goes (`GET /docs-figures`),
+ *   and loads the tabs, which import the figures, only once they are ready.
+ *   The build runs under `nice -n 5`, in full when this checkout has none yet
+ *   (else without the library build), once per server. It is skipped, using
+ *   the figures already there, while `dyno status` says a measurement runs or
+ *   waits. With none to use, it fails and says why, and the page offers
+ *   another try.
  * - The export to one self-contained page, on demand: `POST /docs-export`
  *   starts it (refused while a measurement runs or waits), `GET /docs-export`
  *   says how it is going, and `GET /docs-export/file/<name>` hands a checked
@@ -52,26 +73,59 @@ export function docsPage(
 ): Plugin {
   const { regenerate, refusal, exportPages } = { ...REAL, ...parts };
   const generated = join(root, "handbook", "generated");
-  let figures: Promise<void> | undefined;
-  const ensureFigures = (): Promise<void> => {
-    figures ??= (async () => {
-      const present = existsSync(join(generated, "data.json"));
+  let figures: FiguresState = { state: "idle" };
+  // Any localhost page can read /docs-figures, so no absolute path goes out.
+  const scrub = (text: string) =>
+    text.replaceAll(root, ".").replaceAll(homedir(), "~");
+  const lastLines = (lines: string[]) => lines.slice(-8);
+  /** Starts the build unless one has run or runs: a failed one starts again. */
+  const ensureFigures = (): void => {
+    if (figures.state !== "idle" && figures.state !== "failed") {
+      return;
+    }
+    const present = existsSync(join(generated, "data.json"));
+    const lines: string[] = [];
+    const building: FiguresState = {
+      state: "building",
+      lines,
+      since: new Date().toISOString(),
+      full: !present,
+    };
+    figures = building;
+    const fail = (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      figures = {
+        state: "failed",
+        lines: lastLines(lines),
+        error: scrub(message),
+      };
+    };
+    void (async () => {
       const waiting = await refusal();
       if (waiting) {
         if (present) {
+          figures = {
+            state: "ready",
+            lines: [],
+            note: `${waiting} The figures already here are used.`,
+          };
           return;
         }
         throw new Error(
           `The Docs page's figures aren't generated in this checkout yet. ${waiting}`,
         );
       }
-      await regenerate(root, !present);
-    })().catch((error: unknown) => {
-      // Try again on the next request, not never.
-      figures = undefined;
-      throw error;
-    });
-    return figures;
+      await regenerate(root, !present, (line) => {
+        lines.push(scrub(line));
+        if (lines.length > 200) {
+          lines.shift();
+        }
+      });
+      if (!existsSync(join(generated, "data.json"))) {
+        throw new Error("The build finished but wrote no data.json.");
+      }
+      figures = { state: "ready", lines: lastLines(lines) };
+    })().catch(fail);
   };
 
   type Job =
@@ -90,19 +144,34 @@ export function docsPage(
   return {
     name: "docs-page",
     enforce: "pre",
-    // The page imports `data.json` and `reference.json`. Resolving one is the
-    // first request for it, and it may not exist yet.
-    async resolveId(source) {
-      if (
-        /handbook\/generated\/|\.\.\/generated\/(data|reference)\.json/.test(
-          source.replaceAll("\\", "/"),
-        )
-      ) {
-        await ensureFigures();
-      }
-      return null;
-    },
     configureServer(server) {
+      server.middlewares.use("/docs-figures", (req, res, next) => {
+        const url = new URL(req.url ?? "/", "http://localhost");
+        if (url.pathname !== "/") {
+          next();
+          return;
+        }
+        const json = (body: unknown, status = 200) => {
+          res.statusCode = status;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify(body));
+        };
+        if (req.method === "POST") {
+          // Starting a build is a write: only from Dyno's own page.
+          if (!fromOwnPage(req.headers, DOCS_HEADER)) {
+            json({ error: "not from this dev server's pages" }, 403);
+            return;
+          }
+          ensureFigures();
+          json({ ...figures, command: FIGURES_COMMAND }, 202);
+          return;
+        }
+        if (req.method === "GET") {
+          json({ ...figures, command: FIGURES_COMMAND });
+          return;
+        }
+        json({ error: "GET or POST" }, 405);
+      });
       server.middlewares.use("/docs-export", (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://localhost");
         const json = (body: unknown, status = 200) => {

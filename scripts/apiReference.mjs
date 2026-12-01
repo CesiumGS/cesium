@@ -195,7 +195,9 @@ export function buildReference({ root = defaultRoot, entries } = {}) {
     );
   };
 
-  const display = (parts) => ts.displayPartsToString(parts ?? []);
+  // Line endings as LF, whatever the source file's (CRLF on Windows).
+  const display = (parts) =>
+    ts.displayPartsToString(parts ?? []).replace(/\r\n?/g, "\n");
   const exampleText = (value) =>
     value
       .trim()

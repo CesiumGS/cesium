@@ -1570,6 +1570,16 @@ handbook's code reads the same path (`handbook/src/nav.ts`), so a link works
 the same in the export, as `#/<tab>/…`. A new tab scrolls to its top and puts
 focus on its title; a link to a section scrolls there.
 
+**The figures.** They are git-ignored, so a fresh clone has none. The page
+(`views/Docs.tsx`) asks the server for them when it opens (`POST /docs-figures`,
+from Dyno's own page only), shows "Building the figures" with the build's last
+line and the time so far, and loads the tabs (`views/DocsContent.tsx`, which
+import them) only when `GET /docs-figures` says ready, so no tab ever imports a
+file that isn't there. If the build fails (or is refused while a measurement runs
+or waits, with no figures to fall back on), the page says why, offers "Try again"
+(which builds again) and names the command to run by hand,
+`node scripts/handbookData.mjs`.
+
 **The export.** Built by the server on request (`POST /docs-export`, polled
 until it's done), one at a time, refused (503, with the reason shown) while
 `dyno status` says busy or waiting-for-quiet, at `nice -n 5`; and by

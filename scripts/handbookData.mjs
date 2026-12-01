@@ -1,7 +1,7 @@
 // The handbook's generated data (handbook/DESIGN.md): figures read from the
 // sources that stay current, never copied into the site by hand.
 //
-//   node scripts/handbookData.mjs [--no-bundles]
+//   node scripts/handbookData.mjs [--no-bundles] [--require-font]
 //
 // It writes handbook/generated/data.json (not committed):
 //
@@ -29,9 +29,11 @@
 // from scripts/apiReference.mjs (run alone, `node scripts/apiReference.mjs`
 // writes just that).
 //
-// It also copies the page's font into handbook/generated/, from the setup
-// store, fetching it there first against a pinned hash, so the built page
-// loads nothing from the network.
+// It also copies the exported page's font into handbook/generated/, from the
+// setup store, fetching it there first against a pinned hash, so the built
+// page loads nothing from the network. That comes after data.json is written,
+// and a failure is a warning (Dyno's Docs page doesn't need the font);
+// `--require-font`, which the export passes, makes it an error.
 //
 // `--no-bundles` keeps the bundle section of the last run, for quick
 // iteration on the site (without it, the step builds the packages first).
@@ -79,8 +81,9 @@ const kib = (bytes) => Math.round((bytes / 1024) * 10) / 10;
  * the umbrella's and are left out.
  */
 export function readSurface(root = repoRoot) {
+  // Either line ending: git for Windows checks text out with CRLF.
   const lines = readFileSync(join(root, "api/surface.txt"), "utf8")
-    .split("\n")
+    .split(/\r?\n/)
     .filter((line) => line.length > 0);
   if (lines[0] !== "entry\tname\tkind\ttier") {
     throw new Error(`api/surface.txt: unexpected header "${lines[0]}"`);
@@ -1123,6 +1126,32 @@ async function provideFont(outDir) {
   copyFileSync(stored, join(outDir, "InterVariable.woff2"));
 }
 
+/**
+ * Provides the exported page's font, after data.json is written. A font that
+ * can't be had (no network, a proxy, a changed file) is a warning with the
+ * command to retry, since Dyno's Docs page doesn't need it and the figures
+ * must not wait on it; the export asks for it (`requireFont`) and fails with
+ * the reason instead.
+ */
+export async function provideExportFont(
+  outDir,
+  { requireFont = false, provide = provideFont, warn = console.warn } = {},
+) {
+  try {
+    await provide(outDir);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (requireFont) {
+      throw new Error(`the page's font isn't available: ${reason}`, {
+        cause: error,
+      });
+    }
+    warn(
+      `handbook: the exported page's font isn't available (${reason}). The Docs page in Dyno doesn't need it. To fetch it, run: node scripts/handbookData.mjs --no-bundles --require-font`,
+    );
+  }
+}
+
 /** `KEY=value` lines of an env file, as [key, value], quotes removed. */
 const envEntries = (path) =>
   existsSync(path)
@@ -1197,7 +1226,12 @@ export function writeHandbookReference(root, outDir) {
   });
 }
 
-export async function generate({ root = repoRoot, bundles = true } = {}) {
+export async function generate({
+  root = repoRoot,
+  bundles = true,
+  requireFont = false,
+  provide = provideFont,
+} = {}) {
   const outDir = join(root, "handbook/generated");
   const outFile = join(outDir, "data.json");
   const previous = existsSync(outFile)
@@ -1250,8 +1284,10 @@ export async function generate({ root = repoRoot, bundles = true } = {}) {
     console.warn(`handbook: ${line}`);
   }
   mkdirSync(outDir, { recursive: true });
-  await provideFont(outDir);
   writeFileSync(outFile, `${JSON.stringify(data, null, 1)}\n`);
+  // The font only the exported page needs (handbook/src/font.ts), after the
+  // data: Dyno's Docs page opens without it.
+  await provideExportFont(outDir, { requireFont, provide });
   // The API reference reads the same entry points as the surface map.
   const reference = writeHandbookReference(root, outDir);
   if (
@@ -1271,6 +1307,7 @@ export async function generate({ root = repoRoot, bundles = true } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const data = await generate({
     bundles: !process.argv.includes("--no-bundles"),
+    requireFont: process.argv.includes("--require-font"),
   });
   console.log(
     `handbook data: ${data.surface.total} exports, ${data.layers.layers.length} layers, core ${data.bundles.library.entries.find((e) => e.entry === "core")?.loadKb} KB, ${data.bench.runs} bench runs`,
