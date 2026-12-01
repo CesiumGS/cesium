@@ -2,10 +2,14 @@
 id: CS-1695
 title: Merge CS-1145, the handbook as Dyno's Docs page
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It joins the next train and merges if green; then the pause is complete and the bundle can be made."
+answered_at: 2026-12-01T02:20:55Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
