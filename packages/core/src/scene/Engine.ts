@@ -110,6 +110,7 @@ import type { EngineRaster } from "../render/view/engineRaster.ts";
 import { WebGpuDevice, type OpenedWebGpu } from "../render/webgpuDevice.ts";
 import {
   chooseDevice,
+  mayChooseWebgpu,
   probeWebgpu,
   warnFallback,
   type DeviceChoice,
@@ -1021,27 +1022,54 @@ export class Engine {
         `Engine.create: workerUrl ${JSON.stringify(String(options.workerUrl))} is not a URL or a path`,
       );
     }
-    // The probe runs where the engine will; the real device is made once, after it.
+    // The probe runs where the engine will; the real device is made once.
     const probes: Probes = {
       webgpu: probeWebgpu,
       webgl2: async () => (await loadWebgl2()).probeWebgl2(),
     };
-    const choice = await chooseDevice(
-      {
-        ...(options.renderer && { renderer: options.renderer }),
-        ...(options.strict && { strict: options.strict }),
-        ...(options.emulate && { emulate: options.emulate }),
-      },
-      probes,
-    );
+    const choiceOptions = {
+      ...(options.renderer && { renderer: options.renderer }),
+      ...(options.strict && { strict: options.strict }),
+      ...(options.emulate && { emulate: options.emulate }),
+    };
+    // The adapter and the device are asked for now, beside the probes, not
+    // after them (CS-1712): the choice needs the probe's answer, but the
+    // request doesn't, and it is the same request either way (same options,
+    // limits and persona clamp). Used if
+    // WebGPU is chosen; if not, or if the choice throws, it is destroyed.
+    const requested = mayChooseWebgpu(choiceOptions)
+      ? WebGpuDevice.request(
+          options,
+          options.emulate as PersonaName | undefined,
+        )
+      : undefined;
+    // Settled here so an unused request that fails is not unhandled; `open`
+    // still sees its rejection where it uses it.
+    requested?.catch(() => {});
+    const drop = () =>
+      void requested?.then(
+        (gpu) => gpu.destroy(),
+        () => {},
+      );
+    let choice: DeviceChoice;
+    try {
+      choice = await chooseDevice(choiceOptions, probes);
+    } catch (error) {
+      drop();
+      throw error;
+    }
     if (options.warnings !== false) {
       warnFallback(choice);
+    }
+    if (choice.renderer !== "webgpu") {
+      drop();
     }
     const opened =
       choice.renderer === "webgpu"
         ? await WebGpuDevice.open(
             options,
             choice.emulating as PersonaName | undefined,
+            requested,
           )
         : undefined;
     const webgl2 = opened ? undefined : await loadWebgl2();

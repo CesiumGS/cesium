@@ -92,6 +92,21 @@ export class NoRendererError extends Error {
 const list = (items: readonly string[]) => items.join("; ");
 
 /**
+ * Whether `chooseDevice` could choose WebGPU for these options: the engine
+ * asks for the WebGPU device at once, beside the probes, only then. False
+ * for `renderer: "webgl2"`, a WebGL 2 persona and a name that is no persona
+ * (which `chooseDevice` rejects), so nothing is asked for that a choice
+ * can't use.
+ */
+export function mayChooseWebgpu(options: ChoiceOptions): boolean {
+  const named = options.emulate as string | undefined;
+  return (
+    options.renderer !== "webgl2" &&
+    (named === undefined || isWebgpuPersona(named))
+  );
+}
+
+/**
  * Picks the device. `auto` is WebGPU, then WebGL 2 if WebGPU is missing;
  * naming one forces it, and the rejection names what is missing. Under
  * `strict`, a fallback is refused. Throws `NoRendererError`.

@@ -72,8 +72,24 @@ export class WebGpuDevice implements RenderDevice {
   private support_: SupportReport | undefined;
 
   /**
-   * Opens the device: requests it (clamped toward the persona `emulating`
-   * names, if any), then starts the startup probes and every pipeline
+   * Requests the adapter and the device (clamped toward the persona
+   * `emulating` names, if any): the one place that asks. `Engine.create`
+   * calls it as it starts, beside the device choice's probes, and hands the
+   * promise to `open` (CS-1712); `open` calls it itself when none is given.
+   */
+  static request(
+    options: GpuDeviceOptions = {},
+    emulating?: PersonaName,
+  ): Promise<GpuDevice> {
+    return GpuDevice.create(
+      options,
+      emulating && { name: emulating, facts: personas[emulating] },
+    );
+  }
+
+  /**
+   * Opens the device: takes the request (`requested`, or makes it), then
+   * starts the startup probes and every pipeline
    * compile in one concurrent round. Only what uses another's result waits:
    * the sky follows the atmosphere's textures, the render context's view
    * bind groups follow the sky's, and the translucency lists follow the
@@ -82,11 +98,9 @@ export class WebGpuDevice implements RenderDevice {
   static async open(
     options: GpuDeviceOptions & { shaders?: ShaderOverrides } = {},
     emulating?: PersonaName,
+    requested: Promise<GpuDevice> = WebGpuDevice.request(options, emulating),
   ): Promise<OpenedWebGpu> {
-    const gpu = await GpuDevice.create(
-      options,
-      emulating && { name: emulating, facts: personas[emulating] },
-    );
+    const gpu = await requested;
     // One concurrent round: the probes, the atmosphere's and the sky's
     // pipelines, and the render context's start together. Each waits only
     // where it uses another's result:

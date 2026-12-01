@@ -2,9 +2,10 @@
 id: CS-1712
 title: Engine.create asks for the adapter and device while its modules load, not after
 kind: work
-state: planned
+state: done
 created: 2026-12-01
 project: CS-389
+claimed_by: orch-11-CS-1712
 ---
 
 ## Done when
