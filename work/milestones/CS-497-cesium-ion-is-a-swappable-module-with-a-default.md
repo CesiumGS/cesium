@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-191
 outcome: "ion sits behind a content-source interface in `@cesium/next/ion`, and a default evaluation token works with an on-screen notice."
-constraints: [CS-269 c?, CS-270 c?, CS-271 c?, CS-1618 c?, CS-1592 c?, CS-1564 c?, CS-1565 c?, CS-1566 c?]
+constraints: [CS-269 c?, CS-270 c?, CS-271 c?, CS-1618 c?, CS-1592 c?, CS-1564 c?, CS-1565 c?, CS-1566 c?, CS-1696 c?]
 ---
 
 ## Done when
