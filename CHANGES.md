@@ -6,7 +6,7 @@
 
 #### Breaking Changes :mega:
 
-- CesiumJS builds now target ES2022 instead of ES2020. Class fields are no longer rewritten into helper functions, so browsers must support ES2022 syntax such as public and private class fields. [#14023](https://github.com/CesiumGS/cesium/pull/14023)
+- CesiumJS builds now target ES2022 instead of ES2020, so browsers must support ES2022 syntax such as class fields. [#14023](https://github.com/CesiumGS/cesium/pull/14023)
 
 #### Fixes :wrench:
 
@@ -28,44 +28,42 @@
 
 #### Breaking Changes :mega:
 
-- `IonAssetElementService` aggregation and property results now use `undefined` instead of `null` to indicate missing values [#14118](https://github.com/CesiumGS/cesium/pull/14118)
+- `IonAssetElementService` aggregation and property results now use `undefined` instead of `null` to indicate missing values. [#14118](https://github.com/CesiumGS/cesium/pull/14118)
 
 #### Additions :tada:
 
-- Added experimental `Cesium3DTileset` option `vectorGeoJson`, which loads `MAXAR_content_geojson` tile content as vector primitives with filled polygons, instead of as a model. [#14007](https://github.com/CesiumGS/cesium/pull/14007)
-- Added support for Custom Shaders in Gaussian Splat tilesets. [#13418](https://github.com/CesiumGS/cesium/pull/13418)
-- Added experimental `VectorPrimitive` and `CircleVectorPrimitive`. A vector primitive draws a `BufferPrimitiveCollection` with styling held by the vector primitive instead of per-primitive materials, and several vector primitives may draw the same collection. `CircleVectorPrimitive` draws points with a radius, fill color, and outline. [#13932](https://github.com/CesiumGS/cesium/pull/13932)
-- `CircleVectorPrimitive` can style each point individually, e.g. `radius: (point) => ...`, and `filter` selects which points are drawn. [#13942](https://github.com/CesiumGS/cesium/pull/13942)
+- Added support for custom shaders in Gaussian splat tilesets. [#13418](https://github.com/CesiumGS/cesium/pull/13418)
 - Added experimental feature layers for showing and hiding named sets of features: `Cesium3DTileset.featureLayers` for tilesets (using 3D Tiles 1.1 groups), and `GeoJsonFeatureLayerProvider` (a `FeatureLayerProvider`) for standalone GeoJSON layers. [#13921](https://github.com/CesiumGS/cesium/pull/13921)
 - Added experimental `MVTDataProvider.featureLayers`, with one feature layer per MVT source layer. [#14055](https://github.com/CesiumGS/cesium/pull/14055)
-- Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
-- Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
+- Added experimental `VectorPrimitive`, which draws a `BufferPrimitiveCollection` with its own styling instead of per-primitive materials. Several vector primitives can draw the same collection. `CircleVectorPrimitive` draws points as circles, with per-point styling via callback functions and an optional `filter`. [#13932](https://github.com/CesiumGS/cesium/pull/13932) [#13942](https://github.com/CesiumGS/cesium/pull/13942)
+- Added experimental `Cesium3DTileset` option `vectorGeoJson`, to load `MAXAR_content_geojson` tile content as vector primitives with filled polygons. [#14007](https://github.com/CesiumGS/cesium/pull/14007)
+- Added experimental `IonChangeDetectionService` for reading the results of a Cesium ion change detection report, optionally filtered by type of change. [#14116](https://github.com/CesiumGS/cesium/pull/14116)
 - Added `IonAssetElementService.listProperties` and `IonAssetElementService.listPropertyValues` for discovering the indexed properties of an asset's elements and their distinct values. [#14071](https://github.com/CesiumGS/cesium/pull/14071)
-- Added experimental `IonChangeDetectionService` for reading paginated results from a Cesium ion change detection report asset, optionally filtered by operation (`"Inserted"`, `"Updated"`, or `"Deleted"`). [#14116](https://github.com/CesiumGS/cesium/pull/14116)
+- Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
+- Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
 
 #### Fixes :wrench:
 
+- Fixed WebGL contexts not being released when a `Viewer` or `CesiumWidget` is destroyed. [#11533](https://github.com/CesiumGS/cesium/issues/11533)
+- Fixed a memory leak where a destroyed `Cesium3DTileset` could stay in memory with its whole tile tree. [#13894](https://github.com/CesiumGS/cesium/issues/13894)
+- Fixed slow loading of models and tilesets using the `CESIUM_primitive_outline` extension, and reduced the size of their outline vertex buffers. [#12084](https://github.com/CesiumGS/cesium/pull/12084)
+- Fixed tiles failing to load when their tile or content metadata uses a class missing from the root tileset's schema. The metadata is now ignored with a warning. [#14050](https://github.com/CesiumGS/cesium/pull/14050)
+- Fixed an "Expected rectangle to be typeof object" crash in `ImageryLayer` when a tile does not intersect the imagery provider's bounds. [#13694](https://github.com/CesiumGS/cesium/pull/13694)
+- Improved performance of entity paths with long `leadTime` and `trailTime`, up to 4× faster with `PathMode.PORTIONS`, and of `PolylineCollection` in 3D when its `modelMatrix` changes every frame. [#14067](https://github.com/CesiumGS/cesium/pull/14067)
+- Reduced shader compilation for tilesets whose tiles embed different metadata classes or statistics, by only adding the `metadataClass` and `metadataStatistics` values a `CustomShader` reads. [#14008](https://github.com/CesiumGS/cesium/pull/14008)
+- Fixed translucency errors and page hangs when polyline entities with different depth fail materials change between opaque and translucent colors. [#13952](https://github.com/CesiumGS/cesium/issues/13952)
+- Fixed `WebGL: INVALID_VALUE: uniform3fv: no array` errors on some Mesa drivers. [#13980](https://github.com/CesiumGS/cesium/issues/13980)
 - Fixed picking for clamped vector tilesets and `GeoJsonPrimitive` polylines and polygons. [#13917](https://github.com/CesiumGS/cesium/pull/13917)
 - Fixed the globe failing to render when clamped vector data is combined with many imagery layers. [#13922](https://github.com/CesiumGS/cesium/pull/13922)
-- Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
-- Fixed `WebGL: INVALID_VALUE: uniform3fv: no array` errors on drivers that list a uniform array as active but return no location for its elements. [#13980](https://github.com/CesiumGS/cesium/issues/13980)
-- `metadataClass` and `metadataStatistics` values are now only added to a model's shader for the properties a `CustomShader` reads through `fsInput.metadataClass` / `fsInput.metadataStatistics` (or the `vsInput` equivalents). Since these values are baked into the GLSL, tilesets whose tiles embed different class definitions or statistics previously compiled a separate shader program for each variant. [#14008](https://github.com/CesiumGS/cesium/pull/14008)
-- Fixed `Heap.insert` keeping a reference to the element it removes once the heap is full. Through `RequestScheduler`, a destroyed `Cesium3DTileset` could stay in memory with its whole tile tree. [#13894](https://github.com/CesiumGS/cesium/issues/13894)
-- Fixed KML loading option types to accept a Resource as sourceUri, matching existing runtime support. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
-- Fixed the page hanging, or polylines being drawn with the wrong translucency, when the color of polylines with different depth fail materials changed between opaque and translucent. [#13952](https://github.com/CesiumGS/cesium/issues/13952)
-- Fixed slow loading of models and tilesets using the `CESIUM_primitive_outline` extension, and reduced the size of their outline vertex buffers. [#12084](https://github.com/CesiumGS/cesium/pull/12084)
-- Fixed `Scene.pickVoxel` returning the wrong cell for tiles with more than 65,280 samples, and returning a cell when no voxel sample was rendered at the pick position. [#13950](https://github.com/CesiumGS/cesium/issues/13950)
-- Improved error reporting for problems with the metadata schema in a voxel tileset. [#13559](https://github.com/CesiumGS/cesium/issues/13559)
-- Fixed a crash in `ImageryLayer` when computing tile imagery skeletons for rectangles that do not intersect the imagery provider's bounds. [#13964](https://github.com/CesiumGS/cesium/pull/13694)
-- Fixed GPX loading failing when descriptive fields contain URLs by using the current Autolinker replacement callback signature. [#13944](https://github.com/CesiumGS/cesium/pull/13944)
-- Fixed WebGL contexts not being released when a `Viewer` or `CesiumWidget` is destroyed. [#11533](https://github.com/CesiumGS/cesium/issues/11533)
-- Fixed tiles failing to load when their tile or content metadata uses a class missing from the root tileset's schema. The metadata is now ignored with a warning. [#14050](https://github.com/CesiumGS/cesium/pull/14050)
 - Fixed `MVTDataProvider` freezing or running out of memory on load when `maxZoom` is high. Tiles are now created as they come into view. [#13867](https://github.com/CesiumGS/cesium/pull/13867)
-- Fixed `BufferPrimitiveCollection` rendering nothing after `destroy()`. [#13895](https://github.com/CesiumGS/cesium/pull/13895)
-- Improved performance of entity paths with long `leadTime` and `trailTime`, especially with `materialMode` set to `PathMode.PORTIONS`, and of `PolylineCollection` in 3D when its `modelMatrix` changes every frame, such as paths in the inertial frame or using `relativeTo`. [#14067](https://github.com/CesiumGS/cesium/pull/14067)
-- Fixed paths with `materialMode` set to `PathMode.PORTIONS` and a material defined over intervals incorrectly drawing only one color per interval of a sampled material property, instead of following the sampled values. [#14067](https://github.com/CesiumGS/cesium/pull/14067)
-- Fixed ETC2 compressed texture support never being detected because `Context` checked for a misspelled `WEBGL_compressed_texture_etc` extension name. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
-- Fixed path portions with time-dynamic materials jittering in `PathMode.PORTIONS` once the trailing edge of the path starts moving. [#14109](https://github.com/CesiumGS/cesium/pull/14109)
+- Fixed `BufferPrimitiveCollection` rendering nothing when drawn again after `destroy()`. [#13895](https://github.com/CesiumGS/cesium/pull/13895)
+- Fixed `PathMode.PORTIONS` paths with time-dynamic materials jittering once the trailing edge of the path starts moving, and with interval-based materials drawing one color per interval instead of following sampled values. [#14067](https://github.com/CesiumGS/cesium/pull/14067) [#14109](https://github.com/CesiumGS/cesium/pull/14109)
+- Fixed `Scene.pickVoxel` returning the wrong cell for tiles with more than 65,280 samples, and returning a cell when no voxel sample was rendered at the pick position. [#13950](https://github.com/CesiumGS/cesium/issues/13950)
+- Fixed unclear rendering errors for voxel tilesets with unsupported metadata schemas. [#13559](https://github.com/CesiumGS/cesium/issues/13559)
+- Fixed `GpxDataSource` failing to load files whose descriptive fields contain URLs. [#13944](https://github.com/CesiumGS/cesium/pull/13944)
+- Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
+- Fixed the TypeScript types of `KmlDataSource` load options to accept a `Resource` for `sourceUri`. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
+- Fixed ETC2 compressed texture support never being detected. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
 
 ## 1.147 - 2026-11-02
 
