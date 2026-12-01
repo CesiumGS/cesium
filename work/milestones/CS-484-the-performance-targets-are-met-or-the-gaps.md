@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-195
 outcome: "Throttled network scenarios run against a link-shaping server, Dyno's guardrails are revisited per scene, and every performance target, multi-view included, is met or its gap explained."
-constraints: [CS-328 c?, CS-329 c?, CS-451 c?, CS-1010 c?, CS-1028 c?, CS-1152 c?, CS-1182 c?, CS-1177 c?, CS-1008 c?, CS-1179 c?, CS-1601 c?, CS-1580 c?, CS-1702 c?]
+constraints: [CS-328 c?, CS-329 c?, CS-451 c?, CS-1010 c?, CS-1028 c?, CS-1152 c?, CS-1182 c?, CS-1177 c?, CS-1008 c?, CS-1179 c?, CS-1601 c?, CS-1580 c?, CS-1702 c?, CS-1711 c?, CS-1712 c?, CS-1713 c?]
 ---
 
 ## Done when
