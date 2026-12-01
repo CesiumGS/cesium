@@ -3,6 +3,8 @@
 **What this holds:** The design CS-258 asks for: one drawing path for points, strokes, fills and glyphs, shared by vector layers, CAD display styles, B-rep edges and the engine's own overlays. It says what each producer hands the path, how each kind is culled, styled and drawn, where it sits among the view's passes, how it meets draping (CS-654), and what the first increment (CS-261) must draw so that GeoJSON (CS-661), MVT (CS-557) and Esri feature services (CS-558) can follow it. The plan that turns it into work is [2026-11-24-vector-drawing.md](../superpowers/plans/2026-11-24-vector-drawing.md).
 
 > **Superseded in part (2026-11-29, [wgsl-input.md](wgsl-input.md)):** `VectorStyle` moves to cesium-runtime's 1.x front end, not onto Cesium IR (CS-1232 merges into its follow-up F4), and Slang is the expressive styling language (CS-1462).
+>
+> **Extended (2026-11-30, [vector-seam.md](vector-seam.md), CS-1461):** the path becomes an algorithm-neutral seam: marks in geometric meaning, records with exact curve sources and coverage functions, paint over a fixed set of vector inputs, and the engine's algorithms private behind them. Under the owner's CS-1671 A, content styling is declarative and Slang is for trusted code only, which supersedes the Slang styling in the banner above. Records are built from feature rows in the engine (vector-seam.md, section 9).
 
 **Read first:** "Decisions at a glance" (section 1), "The first increment" (section 12) and "The owner's answers" (section 13).
 

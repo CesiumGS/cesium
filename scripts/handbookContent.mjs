@@ -283,7 +283,7 @@ export const TAB_HEADERS = {
   },
   vector: {
     status: "sketch",
-    checked: "2026-11-24",
+    checked: "2026-11-30",
     pathsMoved: "2026-11-23",
     files: ["vector.tsx"],
   },

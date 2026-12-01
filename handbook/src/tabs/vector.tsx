@@ -8,11 +8,12 @@ export function Vector() {
       title="Vector rendering"
       lede={
         <>
-          So far this means live points: tracks, vehicles and symbols, styled
-          and clamped on the GPU. A point isn't a JavaScript object on the hot
-          path, which is what lets the count reach millions. Lines, polygons,
-          labels and vector tiles are designed to draw on the same path, and
-          aren't built yet.
+          So far this means live points (tracks, vehicles and symbols, styled
+          and clamped on the GPU) and wide lines. A point isn&apos;t a
+          JavaScript object on the hot path, which is what lets the count reach
+          millions. Polygon fills are triangulated but not yet drawn. Labels and
+          vector tiles are designed to draw on the same path, and aren&apos;t
+          built yet.
         </>
       }
     >
@@ -55,7 +56,7 @@ export function Vector() {
           quadratic pieces in bands, which tests every trimmed face&apos;s (u,
           v) against its pcurves on the GPU, and the line pipeline that draws a
           solid&apos;s exact edges, pulled toward the camera in depth alone. A
-          vector fill or stroke would reuse them, but none is built. The{" "}
+          vector fill or stroke would reuse them, but none does yet. The{" "}
           <a href="#/breps">B-reps tab</a> lists what's shared and the order the
           work goes in.
         </p>
@@ -133,6 +134,86 @@ export function Vector() {
         <Written
           from="the design note docs/design/vector-drawing.md and its plan"
           on="2026-11-24"
+        />
+      </Section>
+
+      <Section title="One seam, several ways to draw: the design">
+        <p>
+          A style says what to draw; the engine decides how. The design
+          separates three layers, so the engine can change how it draws a line
+          without changing what a style can say about it.
+        </p>
+        <ul>
+          <li>
+            <strong>What to draw,</strong> in geometric meaning only: paths,
+            strokes (a width with its unit, joins, caps, dashes), fills with a
+            winding rule, clips, layers and their order, and paint. Styles and
+            the styling runtime hand this over, and it never mentions pixels,
+            triangles or texture atlases.
+          </li>
+          <li>
+            <strong>A neutral contract</strong> between them. Each batch of
+            marks keeps every mark&apos;s exact geometry and a function that
+            says how much of any point the mark covers. Paint is one shader
+            function over a small, versioned set of inputs: the position in the
+            mark&apos;s own plane, the coverage, the signed distance to the
+            mark&apos;s edge, the distance along a line, and the feature.
+          </li>
+          <li>
+            <strong>The drawing methods,</strong> private to the engine. Each
+            says which marks it draws, which curve types it takes as they are
+            and which it converts (within a stated error on screen), and which
+            inputs it gives exactly or approximately. Three exist today: wide
+            lines expanded into triangles with antialiased edges, which is also
+            the form a WebGL 2 renderer can use; the per-pixel coverage test
+            B-rep trims use; and B-rep patches diced on the GPU by their error
+            on screen. Distance-field text and binning marks into screen tiles
+            in compute shaders are proposals, each to be measured first.
+          </li>
+        </ul>
+        <p>
+          Curves are part of the contract, not only lines. A curve is stored as
+          the B-rep path stores its edges: rational Bézier pieces of degree 1 to
+          3, so lines, quadratic and cubic curves and circular arcs are exact. A
+          NURBS curve of degree 3 or less splits into them exactly; one of a
+          higher degree is approximated, and the error is carried with it.
+          Surface patches come from the B-rep form too, and curves share their
+          evaluation and their refinement by screen error with the B-rep path.
+          The exact geometry is kept for snapping, measuring and picking,
+          whatever drew it.
+        </p>
+        <p>
+          The engine picks a method for each batch from what its paint reads,
+          the device, and each mark&apos;s size on screen. Where no method gives
+          an input exactly, it draws with a stated approximation if the paint
+          allows one, and otherwise doesn&apos;t draw the batch and says which
+          input was missing. Work that changes with the camera (culling, curve
+          refinement, line expansion, dashes, coverage, data-driven widths and
+          colors, label collision) runs on the GPU. Text shaping, geometry that
+          changes shape, and a style&apos;s yes-or-no results (show, filter,
+          category) run on the CPU, so picks, labels and queries read the same
+          answers the drawing does.
+        </p>
+        <p>
+          Styles from content and from third parties are declarative: the
+          styling runtime compiles their paint to the shader function, so
+          content never carries shader code. Shader code is for trusted code
+          only: the engine&apos;s own paints, and a host application&apos;s own,
+          checked as its custom shaders are. The design recommends that the
+          styling runtime hand over marks in geometric meaning and the engine
+          build its batches from them, since how a batch is stored depends on
+          the renderer. That choice is the owner&apos;s, since it sets what the
+          runtime hands other engines.
+        </p>
+        <p>
+          A planned Lab suite will draw the same marks with each method and
+          compare them against a reference computed exactly on the CPU, so a
+          change of method comes with evidence. None of the seam is built beyond
+          the three methods above.
+        </p>
+        <Written
+          from="the design note docs/design/vector-seam.md"
+          on="2026-11-30"
         />
       </Section>
 

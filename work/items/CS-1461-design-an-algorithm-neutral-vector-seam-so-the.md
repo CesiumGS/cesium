@@ -2,11 +2,12 @@
 id: CS-1461
 title: "Design: an algorithm-neutral vector seam, so the engine can draw marks with different algorithms while the styling language stays the same"
 kind: work
-state: planned
-touches: [docs/design, handbook/src/tabs]
+state: done
 created: 2026-11-27
 project: CS-190
 needs: [CS-258, CS-1458]
+claimed_by: orch-11-CS-1461
+touches: [docs/design, handbook/src/tabs]
 ---
 
 > **Committed by the owner (2026-11-28):** "how might we design this system to give us flexibility in the engine to render vectors with different algorithms and innovate under the hood, while maintaing the styling expressivity in the language?", with "maybe there's a different representation that a different rendering algorithm would want (SDFs, for example?)" and "i'm very interested in what of this can live in the GPU". The owner answered "Yes, file it" to filing this design.
