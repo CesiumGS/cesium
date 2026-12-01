@@ -1232,9 +1232,16 @@ export class Sky {
     destroyGpu(weights);
   }
 
+  /**
+   * Compiles the sky's pipelines and makes it. The pipelines don't use the
+   * atmosphere's (they share its bind group shapes only, which this makes
+   * itself), so `atmosphere` may still be compiling: both run in one
+   * round, and the sky is made when both are done, because its tables and
+   * bind groups are made from the atmosphere's textures.
+   */
   static async create(
     device: GPUDevice,
-    atmosphere: RealtimeAtmosphere,
+    atmosphere: RealtimeAtmosphere | PromiseLike<RealtimeAtmosphere>,
     targets: SkyTargets,
   ): Promise<Sky> {
     const fragment = GPUShaderStage.FRAGMENT;
@@ -1398,19 +1405,9 @@ export class Sky {
       },
       primitive: { topology: "triangle-list" },
     });
-    const [
-      march,
-      skyView,
-      fromTable,
-      sunLight,
-      environment,
-      environmentFromTable,
-      aerial0,
-      aerial1,
-      stars,
-      aerialScreen,
-      starCull,
-    ] = await Promise.all([
+    // No await between starting these and waiting on `atmosphere`, so a
+    // failure of either is handled whichever fails first.
+    const compiled = Promise.all([
       device.createRenderPipelineAsync(
         scene("skyStarsFragment", [...marching, layouts.stars]),
       ),
@@ -1508,9 +1505,25 @@ export class Sky {
         compute: { module, entryPoint: "starCull" },
       }),
     ]);
+    const [
+      [
+        march,
+        skyView,
+        fromTable,
+        sunLight,
+        environment,
+        environmentFromTable,
+        aerial0,
+        aerial1,
+        stars,
+        aerialScreen,
+        starCull,
+      ],
+      ready,
+    ] = await Promise.all([compiled, atmosphere]);
     return new Sky(
       device,
-      atmosphere,
+      ready,
       {
         march,
         table: skyView,

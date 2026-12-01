@@ -570,28 +570,51 @@ export interface ShaderOverrides {
   linker?: Linker;
 }
 
+/** What the sky's textures and buffers give the render context's view bind groups. */
+export interface SkyBindings {
+  sunLight: GPUTextureView;
+  /** In-scatter, then transmittance, along depth (Sky.aerialVolume). */
+  aerialVolume: GPUTextureView;
+  /** In-scatter (layer 0) and transmittance (layer 1). */
+  aerialScreen: GPUTextureView;
+  air: GPUBuffer;
+  airTransmittance: GPUTextureView;
+  airScattering: GPUTextureView;
+}
+
+/**
+ * The device's choices as the render context needs them while the startup
+ * probes still run. `moments` follows the device's facts alone, so it is
+ * known at once; the paths include the probes' answers (`translucencyLists`
+ * reads the sample-rate probe), so they arrive when the probes have run.
+ */
+export interface StartupChoices {
+  readonly moments: DeviceChoices["moments"];
+  readonly paths: Promise<DeviceChoices["paths"]>;
+}
+
+/**
+ * Makes the render context. Everything compiles in one concurrent round:
+ * the engine's pipelines, the IBL kernels and the mip generator for the
+ * formats glTF textures use. A pipeline waits on something outside the
+ * round only where it uses that thing's result: the four translucency-list
+ * pipelines wait on the sample-rate probe (`choices.paths`), and the view
+ * bind groups wait on the sky's textures (`skyBindings`), which are views of
+ * resources the sky makes, so they never hold a compile back.
+ */
 export async function createRenderContext(
   device: GPUDevice,
-  choices: DeviceChoices,
+  choices: StartupChoices,
   outputFormat: GPUTextureFormat,
-  sky: {
-    sunLight: GPUTextureView;
-    /** In-scatter, then transmittance, along depth (Sky.aerialVolume). */
-    aerialVolume: GPUTextureView;
-    /** In-scatter (layer 0) and transmittance (layer 1). */
-    aerialScreen: GPUTextureView;
-    air: GPUBuffer;
-    airTransmittance: GPUTextureView;
-    airScattering: GPUTextureView;
-  },
+  skyBindings: SkyBindings | PromiseLike<SkyBindings>,
   overrides: ShaderOverrides = {},
 ): Promise<RenderContext> {
-  // Everything compiles in parallel: engine pipelines, IBL kernels and the
-  // mip generator for the formats glTF textures use.
   const mips = new MipGenerator(device);
-  const [pipelines, environment] = await Promise.all([
+  const [pipelines, environment, found, sky] = await Promise.all([
     createPipelines(device, choices, outputFormat, overrides),
     Environment.create(device),
+    choices.paths,
+    skyBindings,
     mips.prepare("rgba8unorm"),
     mips.prepare("rgba8unorm-srgb"),
   ]);
@@ -694,7 +717,7 @@ export async function createRenderContext(
   return {
     device,
     errors,
-    paths: choices.paths,
+    paths: found,
     capacities: deviceCapacities(device),
     targets: SCENE_TARGETS,
     pipelines,
@@ -762,13 +785,18 @@ function storage(
 
 async function createPipelines(
   device: GPUDevice,
-  choices: DeviceChoices,
+  choices: StartupChoices,
   outputFormat: GPUTextureFormat,
   overrides: ShaderOverrides,
 ): Promise<Pipelines> {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const moments32 = choices.moments === "moments32";
-  const perSample = choices.paths.translucencyLists === "per-sample";
+  // The startup probe's answer. Only the four translucency-list pipelines
+  // wait on it (`translucentList` and its three siblings: their entry point
+  // differs by this path); every other pipeline compiles beside the probe.
+  const perSample = choices.paths.then(
+    (found) => found.translucencyLists === "per-sample",
+  );
   const viewLayout = device.createBindGroupLayout({
     label: "view",
     entries: [
@@ -1642,22 +1670,22 @@ async function createPipelines(
         depthPipeline(caster, name("depth.masked"), "back", true, o),
       depthMaskedDoubleSided: () =>
         depthPipeline(caster, name("depth.maskedDoubleSided"), "none", true, o),
-      translucentList: () =>
+      translucentList: async () =>
         translucentPipeline(
           translucent(),
           name("translucent.list"),
           "back",
-          perSample ? "fsListSamples" : "fsList",
+          (await perSample) ? "fsListSamples" : "fsList",
           listTargets,
           SCENE_TARGETS.sampleCount,
           t,
         ),
-      translucentListDoubleSided: () =>
+      translucentListDoubleSided: async () =>
         translucentPipeline(
           translucent(),
           name("translucent.list.doubleSided"),
           "none",
-          perSample ? "fsListSamples" : "fsList",
+          (await perSample) ? "fsListSamples" : "fsList",
           listTargets,
           SCENE_TARGETS.sampleCount,
           t,
@@ -1704,23 +1732,23 @@ async function createPipelines(
         ),
       // Patch draws in the translucent passes: the chunk vertex stage and
       // the entries with the trim test (`fsPatchList` and the others).
-      translucentListPatch: () =>
+      translucentListPatch: async () =>
         translucentPipeline(
           translucent(),
           name("translucent.list.patch"),
           "back",
-          perSample ? "fsPatchListSamples" : "fsPatchList",
+          (await perSample) ? "fsPatchListSamples" : "fsPatchList",
           listTargets,
           SCENE_TARGETS.sampleCount,
           t,
           true,
         ),
-      translucentListPatchDoubleSided: () =>
+      translucentListPatchDoubleSided: async () =>
         translucentPipeline(
           translucent(),
           name("translucent.list.patch.doubleSided"),
           "none",
-          perSample ? "fsPatchListSamples" : "fsPatchList",
+          (await perSample) ? "fsPatchListSamples" : "fsPatchList",
           listTargets,
           SCENE_TARGETS.sampleCount,
           t,
@@ -2689,6 +2717,6 @@ async function createPipelines(
     // 400,000 random stacks of one to four layers). In 16-bit (without
     // their quantization), more.
     momentBias: moments32 ? 5e-6 : 6e-4,
-    listsPerSample: perSample,
+    listsPerSample: await perSample,
   };
 }

@@ -2,9 +2,10 @@
 id: CS-764
 title: Engine.create compiles its pipelines in one concurrent round instead of three
 kind: work
-state: planned
+state: done
 created: 2026-11-20
 project: CS-389
+claimed_by: orch-11-CS-764
 touches: [packages/core/src/scene/Engine.ts, packages/core/src/atmosphere/**, packages/core/src/gpu/**, test, bench/suite/coldStart.mjs]
 ---
 

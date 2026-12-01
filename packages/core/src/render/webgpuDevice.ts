@@ -9,7 +9,7 @@ import { GpuTimer } from "../gpu/GpuTimer.ts";
 import { runStartupProbes } from "../gpu/sampleRateProbe.ts";
 import { RealtimeAtmosphere } from "../atmosphere/RealtimeAtmosphere.ts";
 import { Sky } from "../atmosphere/Sky.ts";
-import { deviceChoices, paths } from "../profile/paths.ts";
+import { deviceChoices, momentsStep, paths } from "../profile/paths.ts";
 import { personas, type PersonaName } from "../profile/personas.ts";
 import { support } from "../profile/support.ts";
 import type { SupportReport } from "../profile/types.ts";
@@ -21,6 +21,7 @@ import {
   SCENE_TARGETS,
   type RenderContext,
   type ShaderOverrides,
+  type StartupChoices,
 } from "../scene/RenderContext.ts";
 import type {
   PickReadback,
@@ -72,9 +73,11 @@ export class WebGpuDevice implements RenderDevice {
 
   /**
    * Opens the device: requests it (clamped toward the persona `emulating`
-   * names, if any), runs the startup probes while the atmosphere
-   * precomputes, then makes the render context from the paths the device's
-   * facts choose.
+   * names, if any), then starts the startup probes and every pipeline
+   * compile in one concurrent round. Only what uses another's result waits:
+   * the sky follows the atmosphere's textures, the render context's view
+   * bind groups follow the sky's, and the translucency lists follow the
+   * paths the device's facts choose.
    */
   static async open(
     options: GpuDeviceOptions & { shaders?: ShaderOverrides } = {},
@@ -84,30 +87,45 @@ export class WebGpuDevice implements RenderDevice {
       options,
       emulating && { name: emulating, facts: personas[emulating] },
     );
-    // The startup probes record into the device's facts, which the paths
-    // are chosen from; they run while the atmosphere precomputes.
+    // One concurrent round: the probes, the atmosphere's and the sky's
+    // pipelines, and the render context's start together. Each waits only
+    // where it uses another's result:
+    // - the sky's tables and bind groups are made from the atmosphere's
+    //   textures, so the sky is made after the atmosphere (its pipelines
+    //   compile beside it);
+    // - the render context's view bind groups bind the sky's textures, so
+    //   they are made after the sky (its pipelines compile beside it);
+    // - the four translucency-list pipelines take their entry point from the
+    //   sample-rate probe (the paths are chosen from the probes' facts).
     const probed = runStartupProbes(gpu.device);
-    const atmosphere = await RealtimeAtmosphere.create(gpu.device);
-    const sky = await Sky.create(gpu.device, atmosphere, SCENE_TARGETS);
-    await probed;
-    const ctx = await createRenderContext(
-      gpu.device,
-      deviceChoices(gpu.facts),
-      gpu.preferredCanvasFormat,
-      {
-        sunLight: sky.sunLight.createView(),
-        aerialVolume: sky.aerialVolume.createView({ dimension: "3d" }),
-        aerialScreen: sky.aerialScreen.createView({ dimension: "2d-array" }),
-        air: sky.air,
-        airTransmittance: sky.airTransmittance.createView({
-          dimension: "2d-array",
-        }),
-        airScattering: sky.airScattering.createView({
-          dimension: "2d-array",
-        }),
-      },
-      options.shaders,
-    );
+    const atmosphere = RealtimeAtmosphere.create(gpu.device);
+    const skyMade = Sky.create(gpu.device, atmosphere, SCENE_TARGETS);
+    const choices: StartupChoices = {
+      // The moments step follows the device's facts, not a probe.
+      moments: momentsStep(gpu.facts),
+      paths: probed.then(() => deviceChoices(gpu.facts).paths),
+    };
+    const [sky, ctx] = await Promise.all([
+      skyMade,
+      createRenderContext(
+        gpu.device,
+        choices,
+        gpu.preferredCanvasFormat,
+        skyMade.then((sky) => ({
+          sunLight: sky.sunLight.createView(),
+          aerialVolume: sky.aerialVolume.createView({ dimension: "3d" }),
+          aerialScreen: sky.aerialScreen.createView({ dimension: "2d-array" }),
+          air: sky.air,
+          airTransmittance: sky.airTransmittance.createView({
+            dimension: "2d-array",
+          }),
+          airScattering: sky.airScattering.createView({
+            dimension: "2d-array",
+          }),
+        })),
+        options.shaders,
+      ),
+    ]);
     return { gpu, ctx, sky };
   }
 
