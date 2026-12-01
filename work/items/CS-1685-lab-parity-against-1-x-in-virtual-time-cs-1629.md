@@ -2,10 +2,14 @@
 id: CS-1685
 title: Lab parity against 1.x in virtual time (CS-1629)
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-195
 decider: owner
+answer: "A. A. Cache 1.x's answers: Cache 1.x's settled answers per recording, pinned 1.x version, camera and size, and replay only 2.0 in virtual time."
+answered_at: 2026-12-01T01:09:26Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
