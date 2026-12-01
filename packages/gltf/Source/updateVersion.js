@@ -367,10 +367,8 @@ function objectsToArrays(gltf) {
   ForEach.node(gltf, function (node) {
     let children = node.children;
     if (defined(children)) {
-      const childrenLength = children.length;
-      for (let i = 0; i < childrenLength; ++i) {
-        children[i] = globalMapping.nodes[children[i]];
-      }
+      children = convertNodeIds(children, globalMapping.nodes);
+      node.children = children;
     }
     if (defined(node.meshes)) {
       // Split out meshes on nodes
@@ -431,10 +429,7 @@ function objectsToArrays(gltf) {
   ForEach.scene(gltf, function (scene) {
     const sceneNodes = scene.nodes;
     if (defined(sceneNodes)) {
-      const sceneNodesLength = sceneNodes.length;
-      for (let i = 0; i < sceneNodesLength; ++i) {
-        sceneNodes[i] = globalMapping.nodes[sceneNodes[i]];
-      }
+      scene.nodes = convertNodeIds(sceneNodes, globalMapping.nodes);
     }
   });
   ForEach.animation(gltf, function (animation) {
@@ -501,6 +496,21 @@ function objectsToArrays(gltf) {
       texture.source = globalMapping.images[texture.source];
     }
   });
+}
+
+/**
+ * Converts node ids to indices, leaving out the ids of nodes that were removed.
+ *
+ * @param {string[]} nodeIds
+ * @param {Record<string, number>} nodeMap
+ * @returns {number[]}
+ *
+ * @private
+ */
+function convertNodeIds(nodeIds, nodeMap) {
+  return nodeIds
+    .filter((nodeId) => defined(nodeMap[nodeId]))
+    .map((nodeId) => nodeMap[nodeId]);
 }
 
 /**
@@ -871,14 +881,16 @@ function requirePositionAccessorMinMax(gltf) {
 }
 
 /**
- * @param {any} node
+ * @param {Gltf1.Node} node
+ * @param {Record<string, Gltf1.Node>} nodes The nodes not yet found empty.
  * @returns {boolean}
  *
  * @private
  */
-function isNodeEmpty(node) {
+function isNodeEmpty(node, nodes) {
   return (
-    (!defined(node.children) || node.children.length === 0) &&
+    (!defined(node.children) ||
+      node.children.every((childId) => !defined(nodes[childId]))) &&
     (!defined(node.meshes) || node.meshes.length === 0) &&
     !defined(node.camera) &&
     !defined(node.skin) &&
@@ -900,56 +912,28 @@ function isNodeEmpty(node) {
 }
 
 /**
- * @param {any} gltf
- * @param {string|number} nodeId
+ * Returns a copy of the id-keyed nodes without the empty nodes. Also discards parent
+ * nodes that are empty after their empty children are discarded.
+ *
+ * @param {Record<string, Gltf1.Node>} nodes
+ * @returns {Record<string, Gltf1.Node>} The nodes that aren't empty.
  *
  * @private
  */
-function deleteNode(gltf, nodeId) {
-  // Remove from list of nodes in scene
-  ForEach.scene(gltf, function (scene) {
-    const sceneNodes = scene.nodes;
-    if (defined(sceneNodes)) {
-      const sceneNodesLength = sceneNodes.length;
-      for (let i = sceneNodesLength; i >= 0; --i) {
-        if (sceneNodes[i] === nodeId) {
-          sceneNodes.splice(i, 1);
-          return;
-        }
+function getNonEmptyNodes(nodes) {
+  const nonEmptyNodes = { ...nodes };
+  let removedNode;
+  do {
+    removedNode = false;
+    for (const nodeId of Object.keys(nonEmptyNodes)) {
+      if (isNodeEmpty(nonEmptyNodes[nodeId], nonEmptyNodes)) {
+        delete nonEmptyNodes[nodeId];
+        removedNode = true;
       }
     }
-  });
+  } while (removedNode);
 
-  // Remove parent node's reference to this node, and delete the parent if also empty
-  ForEach.node(gltf, function (parentNode, parentNodeId) {
-    if (defined(parentNode.children)) {
-      const index = parentNode.children.indexOf(nodeId);
-      if (index > -1) {
-        parentNode.children.splice(index, 1);
-
-        if (isNodeEmpty(parentNode)) {
-          deleteNode(gltf, parentNodeId);
-        }
-      }
-    }
-  });
-
-  delete gltf.nodes[nodeId];
-}
-
-/**
- * @param {any} gltf
- *
- * @private
- */
-function removeEmptyNodes(gltf) {
-  ForEach.node(gltf, function (node, nodeId) {
-    if (isNodeEmpty(node)) {
-      deleteNode(gltf, nodeId);
-    }
-  });
-
-  return gltf;
+  return nonEmptyNodes;
 }
 
 /**
@@ -1003,8 +987,10 @@ function gltf1to2(gltf) {
   delete gltf.glExtensionsUsed;
   // animation.samplers now refers directly to accessors and animation.parameters should be removed
   removeAnimationSamplersIndirection(gltf);
-  // Remove empty nodes and re-assign referencing indices
-  removeEmptyNodes(gltf);
+  // Remove empty nodes
+  if (defined(gltf.nodes)) {
+    gltf.nodes = getNonEmptyNodes(gltf.nodes);
+  }
   // Top-level objects are now arrays referenced by index instead of id
   objectsToArrays(gltf);
   // Animation.sampler objects cannot have names
