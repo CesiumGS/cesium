@@ -292,16 +292,6 @@ function objectsToArrays(gltf) {
     textures: {},
   };
 
-  // Map joint names to id names
-  /** @type {Object<string, *>} */
-  const jointNameToId = {};
-  ForEach.objectLegacy(gltf.nodes, function (node, id) {
-    const jointName = node.jointName;
-    if (defined(jointName)) {
-      jointNameToId[jointName] = id;
-    }
-  });
-
   // Convert top level objects to arrays
   for (const type of arrayTypes) {
     if (defined(gltf[type])) {
@@ -310,10 +300,8 @@ function objectsToArrays(gltf) {
     }
   }
 
-  // Remap joint names to array indexes
-  ForEach.objectLegacy(jointNameToId, function (nodeId, jointName) {
-    jointNameToId[jointName] = idMaps.nodes[nodeId];
-  });
+  const jointNames = getJointNames(gltf.nodes ?? []);
+  const skeletons = getSkeletons(gltf.nodes ?? [], idMaps);
 
   // Fix references
   if (defined(gltf.scene)) {
@@ -327,73 +315,6 @@ function objectsToArrays(gltf) {
   ForEach.accessor(gltf, function (accessor) {
     if (defined(accessor.bufferView)) {
       accessor.bufferView = idMaps.bufferViews[accessor.bufferView];
-    }
-  });
-  ForEach.node(gltf, function (node) {
-    let children = node.children;
-    if (defined(children)) {
-      children = convertNodeIds(children, emptyNodeIds, idMaps.nodes);
-      node.children = children;
-    }
-    if (defined(node.meshes)) {
-      // Split out meshes on nodes
-      const meshes = node.meshes;
-      const meshesLength = meshes.length;
-      if (meshesLength > 0) {
-        node.mesh = idMaps.meshes[meshes[0]];
-        for (let i = 1; i < meshesLength; ++i) {
-          const meshNode = {
-            mesh: idMaps.meshes[meshes[i]],
-          };
-          const meshNodeId = addToArray(gltf.nodes, meshNode);
-          if (!defined(children)) {
-            children = [];
-            node.children = children;
-          }
-          children.push(meshNodeId);
-        }
-      }
-      delete node.meshes;
-    }
-    if (defined(node.camera)) {
-      node.camera = idMaps.cameras[node.camera];
-    }
-    if (defined(node.skin)) {
-      node.skin = idMaps.skins[node.skin];
-    }
-    if (defined(node.skeletons)) {
-      // Assign skeletons to skins
-      const skeletons = node.skeletons;
-      const skeletonsLength = skeletons.length;
-      if (skeletonsLength > 0 && defined(node.skin)) {
-        const skin = gltf.skins[node.skin];
-        skin.skeleton = idMaps.nodes[skeletons[0]];
-      }
-      delete node.skeletons;
-    }
-    if (defined(node.jointName)) {
-      delete node.jointName;
-    }
-  });
-  ForEach.skin(gltf, function (skin) {
-    if (defined(skin.inverseBindMatrices)) {
-      skin.inverseBindMatrices = idMaps.accessors[skin.inverseBindMatrices];
-    }
-    const jointNames = skin.jointNames;
-    if (defined(jointNames)) {
-      const joints = [];
-      const jointNamesLength = jointNames.length;
-      for (let i = 0; i < jointNamesLength; ++i) {
-        joints[i] = jointNameToId[jointNames[i]];
-      }
-      skin.joints = joints;
-      delete skin.jointNames;
-    }
-  });
-  ForEach.scene(gltf, function (scene) {
-    const sceneNodes = scene.nodes;
-    if (defined(sceneNodes)) {
-      scene.nodes = convertNodeIds(sceneNodes, emptyNodeIds, idMaps.nodes);
     }
   });
   gltf.asset = convertAsset(gltf.asset ?? {});
@@ -419,23 +340,156 @@ function objectsToArrays(gltf) {
   ForEach.mesh(gltf, function (mesh, index) {
     gltf.meshes[index] = convertMesh(mesh, idMaps);
   });
+  if (defined(gltf.nodes)) {
+    gltf.nodes = convertNodes(gltf.nodes, idMaps);
+  }
+  ForEach.scene(gltf, function (scene, index) {
+    gltf.scenes[index] = convertScene(scene, idMaps);
+  });
+  ForEach.skin(gltf, function (skin, index) {
+    gltf.skins[index] = convertSkin(skin, jointNames, skeletons[index], idMaps);
+  });
   ForEach.texture(gltf, function (texture, index) {
     gltf.textures[index] = convertTexture(texture, idMaps);
   });
 }
 
 /**
- * Converts node ids to indices, leaving out the nodes that are removed.
+ * Converts the nodes, then splits the second and later meshes of each node into
+ * child nodes, appended after the converted nodes.
  *
- * @param {Array<string|number>} nodeIds
- * @param {Set<string|number>} emptyNodeIds
- * @param {Object<string, number>} nodeMapping
+ * @param {Gltf1.Node[]} nodes
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Node[]}
+ */
+function convertNodes(nodes, idMaps) {
+  const convertedNodes = nodes.map((node) => convertNode(node, idMaps));
+
+  for (let i = 0; i < nodes.length; ++i) {
+    const meshIds = nodes[i].meshes ?? [];
+    for (let j = 1; j < meshIds.length; ++j) {
+      const meshNodeIndex = addToArray(convertedNodes, {
+        mesh: idMaps.meshes[meshIds[j]],
+      });
+      const convertedNode = convertedNodes[i];
+      convertedNode.children = convertedNode.children ?? [];
+      convertedNode.children.push(meshNodeIndex);
+    }
+  }
+
+  return convertedNodes;
+}
+
+/**
+ * @param {Gltf1.Node} node
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Node}
+ */
+function convertNode(node, idMaps) {
+  const { camera, children, skeletons, skin, jointName, meshes, ...rest } =
+    node;
+  /** @type {Gltf2.Node} */
+  const convertedNode = { ...rest };
+  if (defined(camera)) {
+    convertedNode.camera = idMaps.cameras[camera];
+  }
+  if (defined(children)) {
+    const convertedChildren = convertNodeIds(children, idMaps.nodes);
+    if (convertedChildren.length > 0) {
+      convertedNode.children = convertedChildren;
+    }
+  }
+  if (defined(skin)) {
+    convertedNode.skin = idMaps.skins[skin];
+  }
+  if (defined(meshes) && meshes.length > 0) {
+    convertedNode.mesh = idMaps.meshes[meshes[0]];
+  }
+  return convertedNode;
+}
+
+/**
+ * Converts node ids to indices, leaving out the ids of nodes that were removed.
+ *
+ * @param {string[]} nodeIds
+ * @param {Record<string, number>} nodeMap
  * @returns {number[]}
  */
-function convertNodeIds(nodeIds, emptyNodeIds, nodeMapping) {
+function convertNodeIds(nodeIds, nodeMap) {
   return nodeIds
-    .filter((nodeId) => !emptyNodeIds.has(nodeId))
-    .map((nodeId) => nodeMapping[nodeId]);
+    .filter((nodeId) => defined(nodeMap[nodeId]))
+    .map((nodeId) => nodeMap[nodeId]);
+}
+
+/**
+ * @param {Gltf1.Scene} scene
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Scene}
+ */
+function convertScene(scene, idMaps) {
+  const { nodes, ...rest } = scene;
+  /** @type {Gltf2.Scene} */
+  const convertedScene = { ...rest };
+  if (defined(nodes)) {
+    convertedScene.nodes = convertNodeIds(nodes, idMaps.nodes);
+  }
+  return convertedScene;
+}
+
+/**
+ * @param {Gltf1.Skin} skin
+ * @param {Record<string, number>} jointNames The node index of each joint name.
+ * @param {number|undefined} skeleton The node index of the skeleton of the skin.
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.Skin}
+ */
+function convertSkin(skin, jointNames, skeleton, idMaps) {
+  const { inverseBindMatrices, jointNames: skinJointNames, ...rest } = skin;
+  /** @type {Gltf2.Skin} */
+  const convertedSkin = {
+    ...rest,
+    joints: (skinJointNames ?? []).map((jointName) => jointNames[jointName]),
+  };
+  if (defined(inverseBindMatrices)) {
+    convertedSkin.inverseBindMatrices = idMaps.accessors[inverseBindMatrices];
+  }
+  if (defined(skeleton)) {
+    convertedSkin.skeleton = skeleton;
+  }
+  return convertedSkin;
+}
+
+/**
+ * @param {Gltf1.Node[]} nodes
+ * @returns {Record<string, number>} The node index of each joint name.
+ */
+function getJointNames(nodes) {
+  /** @type {Record<string, number>} */
+  const jointNames = {};
+  for (let i = 0; i < nodes.length; ++i) {
+    const jointName = nodes[i].jointName;
+    if (defined(jointName)) {
+      jointNames[jointName] = i;
+    }
+  }
+  return jointNames;
+}
+
+/**
+ * @param {Gltf1.Node[]} nodes
+ * @param {IdMaps} idMaps
+ * @returns {Record<string, number>} The node index of the skeleton of each skin, by skin index.
+ */
+function getSkeletons(nodes, idMaps) {
+  /** @type {Record<string, number>} */
+  const skeletons = {};
+  for (const node of nodes) {
+    const { skin, skeletons: skeletonIds } = node;
+    if (defined(skin) && defined(skeletonIds) && skeletonIds.length > 0) {
+      skeletons[idMaps.skins[skin]] = idMaps.nodes[skeletonIds[0]];
+    }
+  }
+  return skeletons;
 }
 
 /**
@@ -452,11 +506,6 @@ function removeEmptyArrays(gltf) {
       delete gltf[topLevelId];
     }
   }
-  ForEach.node(gltf, function (node) {
-    if (defined(node.children) && node.children.length === 0) {
-      delete node.children;
-    }
-  });
 }
 
 /**
