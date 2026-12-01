@@ -527,6 +527,28 @@ describe(
       }).contextToRender();
     });
 
+    it("has czm_pbrNeutralTonemapping, which keeps a tiny darkest channel non-negative", function () {
+      const uniformMap = {
+        u_color: function () {
+          return new Cartesian3(0.3, 0.25, 1.0e-6);
+        },
+      };
+      const fs = `uniform vec3 u_color;
+      void main() {
+        bool nonNegative = true;
+        for (int i = 0; i < 64; i++) {
+          vec3 color = czm_pbrNeutralTonemapping(u_color * vec3(1.0, 1.0, 1.0 + float(i) / 64.0));
+          nonNegative = nonNegative && color.b >= 0.0;
+        }
+        out_FragColor = vec4(nonNegative);
+      }`;
+      expect({
+        context: context,
+        fragmentShader: fs,
+        uniformMap: uniformMap,
+      }).contextToRender();
+    });
+
     it("has czm_eyeToCartographicDelta at the camera position", function () {
       const camera = createCamera({
         target: Cartesian3.fromRadians(0.3, 0.5, 0.0),

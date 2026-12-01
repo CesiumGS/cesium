@@ -55,6 +55,7 @@
 - Fixed paths with `materialMode` set to `PathMode.PORTIONS` and a material defined over intervals incorrectly drawing only one color per interval of a sampled material property, instead of following the sampled values. [#14067](https://github.com/CesiumGS/cesium/pull/14067)
 - Fixed ETC2 compressed texture support never being detected because `Context` checked for a misspelled `WEBGL_compressed_texture_etc` extension name. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
 - Fixed path portions with time-dynamic materials jittering in `PathMode.PORTIONS` once the trailing edge of the path starts moving. [#14109](https://github.com/CesiumGS/cesium/pull/14109)
+- Fixed fogged globe tiles turning yellow with ripple banding when the sun is just above the horizon and `Globe.enableLighting` is on. Shader compilers could rewrite the `czm_branchFreeTernary` call in `czm_pbrNeutralTonemapping` so that it returned slightly negative colors, which `czm_inverseGamma` turned into NaN. [#14125](https://github.com/CesiumGS/cesium/pull/14125)
 
 ## 1.147 - 2026-11-02
 
