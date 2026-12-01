@@ -58,6 +58,29 @@ describe("Core/AttributeCompression", function () {
     expect(result).toEqual(negativeUnitZ);
   });
 
+  it("oct encode never returns (0, 0) for vectors near (0, 0, -1)", function () {
+    // czm_octDecode reads (0, 0) as no vector
+    const normal = Cartesian3.normalize(
+      new Cartesian3(-0.001, -0.001, -1.0),
+      new Cartesian3(),
+    );
+    const result = new Cartesian2();
+    AttributeCompression.octEncode(normal, result);
+    expect(result).toEqual(new Cartesian2(255, 255));
+
+    const decoded = AttributeCompression.octDecode(
+      result.x,
+      result.y,
+      new Cartesian3(),
+    );
+    expect(decoded).toEqualEpsilon(normal, CesiumMath.EPSILON2);
+
+    Cartesian3.normalize(new Cartesian3(-1.0e-6, -1.0e-6, -1.0), normal);
+    AttributeCompression.octEncodeInRange(normal, 65535, result);
+    expect(result).toEqual(new Cartesian2(65535, 65535));
+    expect(AttributeCompression.octEncodeFloat(normal)).not.toEqual(0.0);
+  });
+
   it("throws oct encode vector undefined", function () {
     const vector = undefined;
     const result = new Cartesian3();
