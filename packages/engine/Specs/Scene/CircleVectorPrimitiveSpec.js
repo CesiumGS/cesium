@@ -421,9 +421,29 @@ describe(
       scene.renderForSpecs();
       expect(calls).toBe(initialCalls);
 
-      point.show = false;
+      point.setPosition(new Cartesian3(0, -1001, 0));
       scene.renderForSpecs();
       expect(calls).toBe(initialCalls + 1);
+    });
+
+    it("does not evaluate callbacks for points that are not drawn", function () {
+      collection.add({ position, show: false }, new BufferPoint());
+      collection.add({ position, featureId: 1 }, new BufferPoint());
+
+      const evaluatedIds = [];
+      scene.primitives.add(
+        new CircleVectorPrimitive({
+          collection,
+          color: (point) => {
+            evaluatedIds.push(point.featureId);
+            return Color.RED;
+          },
+          filter: (point) => point.featureId !== 1,
+        }),
+      );
+      scene.renderForSpecs();
+
+      expect(evaluatedIds).toEqual([]);
     });
 
     it("evaluates callbacks for added points", function () {

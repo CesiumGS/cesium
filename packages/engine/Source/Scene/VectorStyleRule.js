@@ -8,7 +8,7 @@ import Expression from "./Expression.js";
 /**
  * @typedef {object} VectorStyleRuleOptions
  * @property {string|boolean} [condition=true] An expression in the {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification/Styling|3D Tiles Styling language} that selects the features the rule applies to.
- * @property {CircleSymbolizer[]} symbolizers How the selected features are drawn, in drawing order.
+ * @property {CircleSymbolizer[]} symbolizers How the selected features are drawn. Later opaque symbolizers draw above earlier ones; translucent symbolizers blend independently of order.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
@@ -71,7 +71,8 @@ class VectorStyleRule {
   }
 
   /**
-   * How the selected features are drawn, in drawing order.
+   * How the selected features are drawn. Later opaque symbolizers draw above
+   * earlier ones; translucent symbolizers blend independently of order.
    *
    * @type {CircleSymbolizer[]}
    * @readonly

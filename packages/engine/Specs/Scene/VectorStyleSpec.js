@@ -229,6 +229,66 @@ describe(
       expect(scene).toRender([0, 0, 0, 255]);
     });
 
+    it("draws a later opaque symbolizer of a rule on top", function () {
+      collection.add({ position }, new BufferPoint());
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            symbolizers: [
+              new CircleSymbolizer({
+                radius: 10,
+                color: Color.RED,
+                blendOption: BlendOption.OPAQUE,
+              }),
+              new CircleSymbolizer({
+                radius: 10,
+                color: Color.BLUE,
+                blendOption: BlendOption.OPAQUE,
+              }),
+            ],
+          }),
+        ],
+      });
+
+      for (const primitive of style.createPrimitives(collection)) {
+        scene.primitives.add(primitive);
+      }
+
+      expect(scene).toRender([0, 0, 255, 255]);
+    });
+
+    it("does not evaluate expressions for features no rule selects", function () {
+      collection.add(
+        {
+          position,
+          pickObject: {
+            getPropertyInherited: (name) =>
+              name === "type" ? "shop" : undefined,
+          },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'school'",
+            symbolizers: [
+              new CircleSymbolizer({
+                radius: "${enrollment} > 100 ? 10.0 : 3.0",
+                blendOption: BlendOption.OPAQUE,
+              }),
+            ],
+          }),
+        ],
+      });
+
+      for (const primitive of style.createPrimitives(collection)) {
+        scene.primitives.add(primitive);
+      }
+
+      expect(scene).toRender([0, 0, 0, 255]);
+    });
+
     it("evaluates a color expression for each feature", function () {
       collection.add(
         {
