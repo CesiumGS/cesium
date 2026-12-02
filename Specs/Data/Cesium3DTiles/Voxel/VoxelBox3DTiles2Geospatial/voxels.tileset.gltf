@@ -1,0 +1,100 @@
+{
+  "asset": {
+    "version": "2.1"
+  },
+  "extensions": {
+    "EXT_structural_metadata": {
+      "schema": {
+        "id": "voxel",
+        "classes": {
+          "voxel": {
+            "properties": {
+              "a": {
+                "type": "VEC4",
+                "componentType": "FLOAT32"
+              }
+            }
+          }
+        }
+      },
+      "statistics": {
+        "classes": {
+          "voxel": {
+            "count": 24,
+            "properties": {
+              "a": {
+                "min": [0.0, 0.0, 0.0, 1.0],
+                "max": [1.0, 1.0, 1.0, 1.0]
+              }
+            }
+          }
+        }
+      }
+    },
+    "3DTILES_tileset": {
+      "geometricError": 16.0
+    },
+    "3DTILES_tileset_voxels": {
+      "dimensions": [2, 4, 3],
+      "class": "voxel"
+    },
+    "EXT_geospatial_crs": {
+      "format": "wkid",
+      "extensions": {
+        "EXT_geospatial_crs_wkid": {
+          "authority": "EPSG",
+          "wkid": 4978
+        }
+      }
+    }
+  },
+  "extensionsRequired": [
+    "3DTILES_tileset",
+    "3DTILES_implicit_tiling",
+    "3DTILES_tileset_voxels",
+    "EXT_structural_metadata"
+  ],
+  "extensionsUsed": [
+    "3DTILES_tileset",
+    "3DTILES_implicit_tiling",
+    "3DTILES_tileset_voxels",
+    "EXT_structural_metadata",
+    "EXT_geospatial_crs",
+    "EXT_geospatial_crs_wkid"
+  ],
+  "scenes": [
+    {
+      "nodes": [0]
+    }
+  ],
+  "nodes": [
+    {
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 16.0,
+          "refine": "REPLACE"
+        },
+        "3DTILES_implicit_tiling": {
+          "contentUri": "content/{level}/{right}/{forward}/{up}.gltf",
+          "subtreeUri": "subtrees/{level}/{right}/{forward}/{up}.subtree.gltf",
+          "subdivisionScheme": "OCTREE",
+          "availableLevels": 1,
+          "subtreeLevels": 1
+        }
+      },
+      "boundingVolume": {
+        "shape": 0
+      },
+      "translation": [4398300.053152602, 472578.92829477764, 4579885.795729321],
+      "rotation": [0.2516236620003573, 0.27546080667547945, 0.6953505503760434, 0.6142430209607249]
+    }
+  ],
+  "shapes": [
+    {
+      "type": "box",
+      "box": {
+        "size": [2.0, 4.0, 6.0]
+      }
+    }
+  ]
+}
