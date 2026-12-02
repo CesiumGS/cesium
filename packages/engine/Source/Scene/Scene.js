@@ -1613,7 +1613,7 @@ Object.defineProperties(Scene.prototype, {
   },
 
   /**
-   * Whether or not to use a logarithmic depth buffer. Enabling this option will allow for less frustums in the multi-frustum,
+   * Whether or not to use a logarithmic depth buffer. Enabling this option will allow for fewer frustums in the multi-frustum,
    * increasing performance. This property relies on fragmentDepth being supported.
    * @memberof Scene.prototype
    * @type {boolean}
@@ -3712,6 +3712,13 @@ function updateVectorProvider(scene, frameState) {
 
   const frameNumber = frameState.frameNumber;
   markVectorCollections(scene._primitives, vectorProvider, frameNumber);
+
+  if (frameState.passes.render) {
+    // Surfaces bake draped collections as a frame begins, so changes made during it show next frame.
+    frameState.afterRender.push(() =>
+      vectorProvider.changedDuringFrame(frameNumber),
+    );
+  }
 }
 
 /**
