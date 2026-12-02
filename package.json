@@ -1,6 +1,6 @@
 {
   "name": "cesium",
-  "version": "1.147.0",
+  "version": "1.148.0",
   "description": "CesiumJS is a JavaScript library for creating 3D globes and 2D maps in a web browser without a plugin.",
   "homepage": "http://cesium.com/cesiumjs/",
   "license": "Apache-2.0",
@@ -51,16 +51,18 @@
     "./Specs/**/*"
   ],
   "dependencies": {
-    "@cesium/core": "^0.1.1",
-    "@cesium/engine": "^26.5.0",
-    "@cesium/gltf": "^0.1.1",
-    "@cesium/widgets": "^16.3.1",
+    "@cesium/core": "^0.1.2",
+    "@cesium/engine": "^26.6.0",
+    "@cesium/gltf": "^0.2.0",
+    "@cesium/widgets": "^16.3.2",
     "protobufjs": "^8.8.0"
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.1",
     "@cesium/eslint-config": "^14.0.0",
+    "@microsoft/api-extractor": "^7.60.1",
     "@playwright/test": "^1.62.1",
+    "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
     "@types/gulp": "^4.0.18",
     "@types/istanbul-lib-instrument": "^1.7.8",
@@ -68,7 +70,7 @@
     "@types/yargs": "^17.0.35",
     "@types/yazl": "^3.3.1",
     "chokidar": "^5.0.0",
-    "cloc": "^2.6.0-cloc",
+    "cloc": "^2.12.0-cloc",
     "compression": "^1.7.4",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
@@ -101,7 +103,7 @@
     "lebab": "^3.2.8",
     "markdownlint-cli": "^0.50.0",
     "open": "^11.0.2",
-    "prettier": "3.9.10",
+    "prettier": "3.10.1",
     "prismjs": "^1.28.0",
     "tsd-jsdoc": "^2.5.0",
     "typescript": "^6.0.2",
@@ -187,9 +189,9 @@
     }
   },
   "allowScripts": {
-    "esbuild@0.28.2": true,
-    "onnxruntime-node@1.30.0": true,
-    "protobufjs@7.6.6": true,
-    "@ast-grep/cli@0.51.1": true
+    "esbuild": true,
+    "onnxruntime-node": true,
+    "protobufjs": true,
+    "@ast-grep/cli": true
   }
 }
