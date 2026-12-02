@@ -55,7 +55,7 @@ Interested in contributing? See [CONTRIBUTING.md](CONTRIBUTING.md). :heart:
 
 ### Build and test from a clone
 
-This branch holds Cesium 2.0's packages (`packages/`). A fresh clone builds and tests with one command, with Node 24 and pnpm 11.12.0 or later. Node 24 ships corepack, which provides the pnpm version `package.json` names once you run `corepack enable pnpm`. Node 25 and later don't ship corepack: install it with `npm install --global corepack` first, or install pnpm itself with `npm install --global pnpm@11.12.0`.
+This branch holds Cesium 2.0's packages (`packages/`). A fresh clone builds and tests with one command, with Node 24.15 or later (Node 25 works; an older Node only warns) and pnpm 11.12.0 or later (an older pnpm stops the install). Node 24 ships corepack, which provides the pnpm version `package.json` names once you run `corepack enable pnpm`. Node 25 and later don't ship corepack: install it with `npm install --global corepack` first, or install pnpm itself with `npm install --global pnpm@11.12.0`.
 
 ```sh
 pnpm install --frozen-lockfile && pnpm run build && pnpm test

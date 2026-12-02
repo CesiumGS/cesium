@@ -7,6 +7,10 @@ packages:
   # The runtime's WebAssembly package (CS-1324), built from cesium-runtime/'s
   # Rust workspace; @cesium/core pins its version.
   - "cesium-runtime/wasm"
+# No `engineStrict` (CS-1700, CS-1726): pnpm stops an install on an older pnpm
+# than package.json's "engines.pnpm" by itself, and only warns on an older Node
+# than "engines.node". Strict mode would also enforce every dependency's own
+# Node range, which refuses Node 25 and Node 24 before 24.15.
 # Overrides, in pnpm's selector form. pnpm takes one parent only
 # ("parent>child"), so a rule applies under any parent of that name.
 overrides:

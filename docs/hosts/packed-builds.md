@@ -6,7 +6,7 @@ Nothing here depends on any host. The command only writes to its output folder.
 
 ## Make a set
 
-In any 2.0 checkout or worktree, at the commit you want, installed with `pnpm install` (the repository installs with pnpm; the set is still packed with `npm pack`, and a host installs it with its own package manager, npm below):
+In any 2.0 checkout or worktree, at the commit you want, installed with `pnpm install` (the repository installs with pnpm; the set is still packed with `npm pack`, and a host installs it with its own package manager, npm below). The checkout needs Node 24.15 or later (the floor; Node 25 works, and an older Node only warns) and pnpm 11.12.0 or later (an older pnpm stops the install). Node 24 ships corepack, so `corepack enable pnpm` provides the pnpm that `package.json` names; Node 25 and later don't, so install pnpm with `npm install --global pnpm@11.12.0`. The packed packages' own `engines` say `node >=24`, which a host's install reads:
 
 ```sh
 node scripts/packSet.mjs
