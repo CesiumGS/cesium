@@ -1,5 +1,19 @@
 # Change Log
 
+## 1.149 - 2027-01-01
+
+### @cesium/engine
+
+#### Additions :tada:
+
+- Added support for the draft `EXT_georeference` glTF extension to the experimental 3D Tiles 2.0 support in `Cesium3DTileset.fromGltf`, so tiles placed at a longitude, latitude and height render in place instead of at the Earth's center. [#14134](https://github.com/CesiumGS/cesium/pull/14134)
+
+### @cesium/gltf
+
+#### Additions :tada:
+
+- Added generated TypeScript types for the draft `EXT_georeference` and `EXT_geospatial_crs_wkid` glTF extensions. [#14134](https://github.com/CesiumGS/cesium/pull/14134)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
