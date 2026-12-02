@@ -9,6 +9,7 @@ import {
   largestCosts,
   requestLabel,
   routeAsset,
+  type FirstPixelMark,
 } from "../bench/suite/firstPixel.mjs";
 import {
   firstPixelUrl,
@@ -265,7 +266,34 @@ describe("helpers", () => {
       tilesetRoot: MARK.tilesetRoot,
       framed: MARK.framed,
       firstContent: MARK.firstContent,
+      laterRound: MARK.laterRound,
     });
+  });
+
+  it("reads when the later compile round started, and what started it", () => {
+    const raw = {
+      ...nyc(),
+      userMarks: [
+        ...nyc().userMarks,
+        { name: MARKS.laterRound, at: 1180, detail: { trigger: "workers" } },
+      ] as FirstPixelMark[],
+    };
+    const stage = analyzeFirstPixel(raw).stages.find(
+      (s: { id: string }) => s.id === "later-round",
+    );
+    expect(stage).toMatchObject({
+      from: 1180,
+      to: 1180,
+      ms: 0,
+      trigger: "workers",
+      name: "Later compile round starts (workers)",
+    });
+    // No mark (a base before CS-1720): no stage.
+    expect(
+      analyzeFirstPixel(nyc()).stages.some(
+        (s: { id: string }) => s.id === "later-round",
+      ),
+    ).toBe(false);
   });
 });
 

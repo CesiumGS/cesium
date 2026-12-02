@@ -1,5 +1,6 @@
 // A view's translucency per tick: its parameters, its list buffer, and the bind
 // groups of its passes.
+import { featureReady } from "./kernelWaits.ts";
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { LIST_HEADER, type ViewFrame } from "./viewFrameData.ts";
 import type { EngineRaster } from "./engineRaster.ts";
@@ -82,8 +83,13 @@ export function writeTranslucency(
           far: Math.max(drawn.far, ghost.far),
         }
       : (drawn ?? ghost);
-  frame.translucent = range !== undefined;
-  if (!range) {
+  // Its sort and composites compile in the later round (CS-1720): until
+  // they are made, the view draws no blended surface, each of which waits
+  // for them too (render/world/surfaceKeys.ts `engineKeys`), and its frame
+  // is a gap.
+  frame.translucent =
+    range !== undefined && featureReady(engine.ctx, frame, "translucency");
+  if (!range || !frame.translucent) {
     return;
   }
   const pixels = frame.width * frame.height;

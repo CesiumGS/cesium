@@ -3,6 +3,7 @@ import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { SkyView } from "../../atmosphere/Sky.ts";
 import type { FrameGraph, TextureHandle } from "../FrameGraph.ts";
 import type { View } from "../../scene/View.ts";
+import type { KernelFeature } from "../../scene/RenderContext.ts";
 import type { QueuedPick } from "./picks.ts";
 import type { ToneMapping } from "../../scene/observer.ts";
 import type { PixelRect } from "../../scene/renderTarget.ts";
@@ -156,6 +157,12 @@ export interface ViewFrame {
   clipGhost: { near: number; far: number } | undefined;
   /** Ambient occlusion is computed for this view this frame. */
   ambient: boolean;
+  /**
+   * The features this frame went without because their kernels still
+   * compile (CS-1720, `featureReady`): not ready (`Engine.whenReady`).
+   * Cleared as each tick prepares the view.
+   */
+  readonly kernelGaps: Set<KernelFeature>;
   /** Its kernels' parameters (ao.slang `AoParams`). */
   readonly aoParams: GPUBuffer;
   /** It draws blended surfaces this frame (`writeTranslucency`). */

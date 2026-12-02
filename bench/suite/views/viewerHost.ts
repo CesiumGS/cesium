@@ -400,6 +400,11 @@ export class NextViewerHost implements ViewerHost {
         : false,
     });
     leaveMark(MARK.hostReady);
+    // When the engine's later compile round started, and why (CS-1720):
+    // the first-pixel measurement reads it beside the workers' start.
+    void viewer.engine.laterRoundStarted.then(({ trigger, at }) =>
+      leaveMark(MARK.laterRound, { at, detail: { trigger } }),
+    );
     const host = new NextViewerHost(viewer);
     host.settings = settings;
     // Listed with the other load warnings (Problems in the inspector): the

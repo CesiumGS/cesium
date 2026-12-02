@@ -1190,6 +1190,14 @@ export class View {
    * undefined then, and a pick that fails resolves undefined and is
    * reported in `Engine.errors` with the kind `"pick"`.
    *
+   * The pick kernels compile after `Engine.create` (CS-1720). A pick asked
+   * before they are made starts them, waits in its queue and is served by
+   * a tick rendered once they are: the running loop renders it by itself.
+   * A host that renders its own ticks (`engine.stop()`, then
+   * `renderFrame()`) renders again until the pick settles, or awaits
+   * `engine.pipelinesReady` before its first pick. If they failed, each
+   * pick fails, as above (the engine's errors also have the pipeline).
+   *
    * What a pick sees through, here and in `pickPosition` and `pickPoint`:
    * blended surfaces (glass, ghosts) are not picked; what lies behind them
    * is. Terrain drawn below full opacity by a region is the exception

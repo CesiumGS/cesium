@@ -9,6 +9,7 @@ export const MARKS: {
   tilesetRoot: string;
   framed: string;
   firstContent: string;
+  laterRound: string;
 };
 
 export function firstPixelHooks(): void;

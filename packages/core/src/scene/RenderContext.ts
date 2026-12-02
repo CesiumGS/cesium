@@ -335,15 +335,105 @@ export const LATER_SURFACE_KEYS: readonly SurfaceKey[] = SURFACE_KEYS.filter(
 );
 
 /**
+ * The render context's kernels for features a first frame doesn't show, by
+ * feature (CS-1720), compiled in the later round with `LATER_SURFACE_KEYS`.
+ * The one place that names which kernel a feature waits for: each pass asks
+ * for its feature here (`Pipelines.featureState`, `kernelsMade`), and a
+ * batch for the features its kind needs (surfaceKeys.ts `engineKeys`).
+ *
+ * - Points, patch draws and translucency: their batches wait, as for their
+ *   later surface pipelines, drawn in no pass and a gap until made.
+ * - Ambient occlusion, FXAA and overlays: the view draws without the
+ *   feature, and its frame is a gap (`View`'s readiness), until made.
+ * - Picks and ray casts: they wait to be encoded until made.
+ * - Culling by occlusion and the tiles' occlusion queries: until made, a
+ *   view culls by its frustum only and asks no query, which shows the same
+ *   visible surfaces (they only skip what is hidden), so no gap; nothing
+ *   asks them ahead of the round, which asks them first
+ *   (`LATER_ROUND_ORDER`): they are on by default.
+ *
+ * The rest of the context's kernels draw every first frame and stay in the
+ * first round: the cull of records and instances and the draw arguments,
+ * the table upload (`scatter`), present (and its 8-bit image, which display
+ * stages read too), exposure's meter and the eye's adaptation, the lights'
+ * froxels and the depth range.
+ */
+export const KERNEL_FEATURES = {
+  points: ["cullPoints", "writePointArgs", "splatResolve"],
+  patches: ["dicePatches", "writePatchArgs"],
+  translucency: ["translucentSort", "compositeExact", "compositeMoments"],
+  ambientOcclusion: ["aoTrace", "aoDenoise"],
+  fxaa: ["fxaa"],
+  overlays: ["overlay"],
+  picks: ["pick", "pickGather", "pickTriangle"],
+  rays: ["raycast", "raycastFeature"],
+  occlusionCulling: [
+    "cullRecordsOccluded",
+    "cullInstancesOccluded",
+    "writeDrawArgsOccluded",
+    "retestOccluded",
+    "hzbLevel0",
+    "hzbLevel0Pixels",
+    "hzbReduce",
+  ],
+  tileOcclusion: [
+    "hzbLevel0",
+    "hzbLevel0Pixels",
+    "hzbReduce",
+    "occlusionQuery",
+  ],
+} as const satisfies Record<string, readonly (keyof Pipelines)[]>;
+
+/** A feature whose kernels compile in the later round (`KERNEL_FEATURES`). */
+export type KernelFeature = keyof typeof KERNEL_FEATURES;
+/** One of the render context's kernels the later round makes. */
+export type KernelKey = (typeof KERNEL_FEATURES)[KernelFeature][number];
+/** What the later round makes: engine surface pipelines and the context's kernels. */
+export type LaterKey = SurfaceKey | KernelKey;
+
+/** Every kernel of the later round, each once, in `KERNEL_FEATURES`' order. */
+export const LATER_KERNEL_KEYS: readonly KernelKey[] = [
+  ...new Set(Object.values(KERNEL_FEATURES).flat()),
+];
+
+/**
+ * The later round in the order it asks for its compiles: culling by
+ * occlusion's and the tiles' queries' kernels first, since those features
+ * are on by default and a view goes without them until they are made (its
+ * frustum alone, every tile answered visible, so more tiles load); then the
+ * surface pipelines, then the other kernels.
+ */
+const ON_BY_DEFAULT: ReadonlySet<KernelKey> = new Set([
+  ...KERNEL_FEATURES.occlusionCulling,
+  ...KERNEL_FEATURES.tileOcclusion,
+]);
+export const LATER_ROUND_ORDER: readonly LaterKey[] = [
+  ...LATER_KERNEL_KEYS.filter((key) => ON_BY_DEFAULT.has(key)),
+  ...LATER_SURFACE_KEYS,
+  ...LATER_KERNEL_KEYS.filter((key) => !ON_BY_DEFAULT.has(key)),
+];
+
+const KERNEL_KEY_SET: ReadonlySet<string> = new Set(LATER_KERNEL_KEYS);
+const isKernelKey = (key: LaterKey): key is KernelKey =>
+  KERNEL_KEY_SET.has(key);
+
+/** The features that wait for kernel `key`, for its failure's report. */
+function featuresOf(key: KernelKey): KernelFeature[] {
+  return (Object.keys(KERNEL_FEATURES) as KernelFeature[]).filter((feature) =>
+    (KERNEL_FEATURES[feature] as readonly KernelKey[]).includes(key),
+  );
+}
+
+/**
  * One of the engine's own surface pipelines (`SurfacePipelines`) read before
  * it is made, or after it failed: a draw that needs it must wait, or never
  * draw (`Pipelines.surfaceState`).
  */
-function notMade(key: SurfaceKey, failed: boolean): never {
+function notMade(key: LaterKey, failed: boolean): never {
   throw new Error(
     failed
-      ? `[cesium/next] the engine's ${key} pipeline failed (reported in the engine's errors): a draw asked for it without checking (Pipelines.surfaceState)`
-      : `[cesium/next] the engine's ${key} pipeline is still compiling: a draw asked for it without waiting (Pipelines.surfaceState)`,
+      ? `[cesium/next] the engine's ${key} pipeline failed (reported in the engine's errors): a draw asked for it without checking (Pipelines.surfaceState, featureState)`
+      : `[cesium/next] the engine's ${key} pipeline is still compiling: a draw asked for it without waiting (Pipelines.surfaceState, featureState)`,
   );
 }
 
@@ -420,12 +510,27 @@ export interface Pipelines extends SurfacePipelines {
    * Where the engine's own pipelines `keys` are, the one place a draw waits
    * for one by name (CS-1711). Those a first frame draws with
    * (`FIRST_SURFACE_KEYS`) are made with the context; the rest
-   * (`LATER_SURFACE_KEYS`) compile after it. "waiting" while one still
-   * compiles: `ready` is then called once when it settles (made or failed).
-   * "failed" if one failed: it was reported through the engine's errors,
-   * and the draws that need it are never drawn. Else "made".
+   * (`LATER_SURFACE_KEYS`, and the kernels of `KERNEL_FEATURES` a batch's
+   * kind needs) compile after it. "waiting" while one still compiles, or is
+   * still to start (it starts now): `ready` is then called once when it
+   * settles (made or failed). "failed" if one failed: it was reported
+   * through the engine's errors, and the draws that need it are never
+   * drawn. Else "made".
    */
-  surfaceState(keys: Iterable<SurfaceKey>, ready: () => void): LaterState;
+  surfaceState(keys: Iterable<LaterKey>, ready: () => void): LaterState;
+  /**
+   * Where a feature's kernels are (`KERNEL_FEATURES`, CS-1720), the one
+   * place a pass waits for them by name: as `surfaceState`. With `demand`
+   * (the default) a kernel still to start starts now, for a feature on
+   * before the round's turn.
+   */
+  featureState(
+    feature: KernelFeature,
+    ready: () => void,
+    demand?: boolean,
+  ): LaterState;
+  /** Whether a feature's kernels are all made. Asks for nothing. */
+  kernelsMade(feature: KernelFeature): boolean;
   /**
    * Whether every later pipeline was made: nothing waits, and nothing is
    * held for a failure. False for good once one has failed.
@@ -434,10 +539,18 @@ export interface Pipelines extends SurfacePipelines {
   /** Settles when every later pipeline has, made or failed. */
   laterSettled(): Promise<void>;
   /**
-   * Resolves once every later pipeline is made; rejects at the first that
-   * fails (with its "pipeline" error's message), or on a lost device
-   * (`LaterPipelines.made`, `Engine.pipelinesReady`). This context's: a
-   * context made again has its own.
+   * Starts the later round's compiles not started yet. The engine calls it
+   * once the content workers answer, or after a bound (`Engine.create`,
+   * `startAfter`); until then a pipeline starts when something asks for it.
+   */
+  startLater(): void;
+  /**
+   * Resolves once every later pipeline is made, the context's kernels
+   * among them, so not before the round starts; rejects at the first that
+   * fails (with its "pipeline" error's message), or on a lost device or a
+   * destroyed engine, started or not (`LaterPipelines.made`,
+   * `Engine.pipelinesReady`). This context's: a context made again has its
+   * own.
    */
   laterMade(): Promise<void>;
   /**
@@ -464,6 +577,8 @@ export interface Pipelines extends SurfacePipelines {
   /** What glare adds, made when first asked for. */
   glare(): Promise<GlarePipelines>;
   fxaa: GPURenderPipeline;
+  /** FXAA's group 0, which the copy after a display stage shares (`fxaa` compiles later). */
+  fxaaGroupLayout: GPUBindGroupLayout;
   overlay: GPURenderPipeline;
   overlayLayout: GPUBindGroupLayout;
   pick: GPUComputePipeline;
@@ -583,6 +698,11 @@ export interface RenderContext {
    */
   wake: () => void;
   /**
+   * Asks for every view to be drawn again (`Engine.requestRender`): a
+   * feature's kernels a view went without are made (CS-1720).
+   */
+  redraw: () => void;
+  /**
    * @internal Makes a world's mirror on the device this context belongs to
    * (`RenderDevice.createWorld`). Set when the engine is made.
    */
@@ -693,15 +813,14 @@ export async function createRenderContext(
   overrides: ShaderOverrides = {},
 ): Promise<RenderContext> {
   const mips = new MipGenerator(device);
-  const [{ pipelines, startLater }, environment, found, sky] =
-    await Promise.all([
-      createPipelines(device, choices, outputFormat, overrides),
-      Environment.create(device),
-      choices.paths,
-      skyBindings,
-      mips.prepare("rgba8unorm"),
-      mips.prepare("rgba8unorm-srgb"),
-    ]);
+  const [{ pipelines, armLater }, environment, found, sky] = await Promise.all([
+    createPipelines(device, choices, outputFormat, overrides),
+    Environment.create(device),
+    choices.paths,
+    skyBindings,
+    mips.prepare("rgba8unorm"),
+    mips.prepare("rgba8unorm-srgb"),
+  ]);
   const currentViewBuffer = device.createBuffer({
     label: "currentView",
     size: VIEW_SIZE,
@@ -796,12 +915,14 @@ export async function createRenderContext(
   );
   const whiteView = white.createView();
   const errors = new EngineErrors();
-  // Every pipeline of the first round is made: the later ones start now,
-  // after it, so none of them competes with it (CS-1711). They belong to
-  // this context: a context made again starts its own (CS-1645 will make
-  // one after a lost device). The loss is heard before any of them is
-  // asked for; a failure is reported a task after it (`LaterPipelines`).
-  startLater((message) => errors.report("pipeline", message), device.lost);
+  // Every pipeline of the first round is made: the later ones are armed
+  // now, after it, so none of them competes with it (CS-1711). They start
+  // once the content workers answer, or after a bound (`Engine.create`,
+  // CS-1720), or one by one as something asks for it first. They belong to
+  // this context: a context made again arms its own (CS-1645 will make one
+  // after a lost device). The loss is heard from here, before any of them
+  // is asked for; a failure is reported a task after it (`LaterPipelines`).
+  armLater((message) => errors.report("pipeline", message), device.lost);
   // The realm's list: render begins it around each tick.
   const destroys = gpuDestroys;
   return {
@@ -818,6 +939,7 @@ export async function createRenderContext(
     shaderBindings: new ShaderBindings(device, { whiteView }, mips, destroys),
     destroys,
     wake: () => {},
+    redraw: () => {},
     defaults: {
       whiteView,
       sampler: device.createSampler({
@@ -880,8 +1002,11 @@ async function createPipelines(
   overrides: ShaderOverrides,
 ): Promise<{
   pipelines: Pipelines;
-  /** Starts the later round (`LATER_SURFACE_KEYS`): after every first-round pipeline is made. */
-  startLater: (report: LaterReport, lost: PromiseLike<LaterLoss>) => void;
+  /**
+   * Arms the later round (`LATER_SURFACE_KEYS`, `LATER_KERNEL_KEYS`): after
+   * every first-round pipeline is made. Nothing compiles until it starts.
+   */
+  armLater: (report: LaterReport, lost: PromiseLike<LaterLoss>) => void;
 }> {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const moments32 = choices.moments === "moments32";
@@ -1159,17 +1284,16 @@ async function createPipelines(
     ],
   });
   // Shared by FXAA and the copy that takes its place after a display stage.
-  const fxaaLayout = device.createPipelineLayout({
-    bindGroupLayouts: [
-      device.createBindGroupLayout({
-        label: "fxaa",
-        entries: [
-          { binding: 0, visibility: FRAGMENT, texture: {} },
-          { binding: 1, visibility: FRAGMENT, sampler: { type: "filtering" } },
-          { binding: 2, visibility: FRAGMENT, buffer: { type: "uniform" } },
-        ],
-      }),
+  const fxaaGroupLayout = device.createBindGroupLayout({
+    label: "fxaa",
+    entries: [
+      { binding: 0, visibility: FRAGMENT, texture: {} },
+      { binding: 1, visibility: FRAGMENT, sampler: { type: "filtering" } },
+      { binding: 2, visibility: FRAGMENT, buffer: { type: "uniform" } },
     ],
+  });
+  const fxaaLayout = device.createPipelineLayout({
+    bindGroupLayouts: [fxaaGroupLayout],
   });
   const overlayLayout = device.createBindGroupLayout({
     label: "overlay",
@@ -1180,6 +1304,12 @@ async function createPipelines(
 
   const module = (label: string, ...sources: string[]) =>
     device.createShaderModule({ label, code: sources.join("\n") });
+  // A module only the later round's kernels use, made when first asked for
+  // (CS-1720): its WGSL isn't parsed while the first round compiles.
+  const lazy = <T extends object>(make: () => T): (() => T) => {
+    let made: T | undefined;
+    return () => (made ??= make());
+  };
   const linker = overrides.linker ?? new WgslLinker();
   // The surface shaders as compilation units (docs/design/shaders.md, step 5), linked
   // with a custom shader's or the engine's own stages across the surface
@@ -1233,7 +1363,7 @@ async function createPipelines(
     bindGroupLayouts: [viewLayout, cullWorldLayout],
   });
   // The occlusion cull's kernels are the engine's whatever `overrides.cull` is.
-  const occlusionCullModule = module("cull", cullWgsl);
+  const occlusionCullModule = lazy(() => module("cull", cullWgsl));
   const occlusionCullLayout = device.createBindGroupLayout({
     label: "cull.occlusion",
     entries: [
@@ -1252,7 +1382,7 @@ async function createPipelines(
     device.createComputePipelineAsync({
       label: `cull.${entryPoint}`,
       layout: occludedCullLayout,
-      compute: { module: occlusionCullModule, entryPoint },
+      compute: { module: occlusionCullModule(), entryPoint },
     });
   const pointCullLayout = device.createBindGroupLayout({
     label: "cull.points",
@@ -1266,10 +1396,8 @@ async function createPipelines(
     ],
   });
   // The generic point cull: every point drawn as a quad (no style).
-  const pointCullModule = module(
-    "cull.points",
-    pointCullWgsl,
-    POINT_STYLE_DEFAULTS,
+  const pointCullModule = lazy(() =>
+    module("cull.points", pointCullWgsl, POINT_STYLE_DEFAULTS),
   );
   const splatLayout = device.createBindGroupLayout({
     label: "splats",
@@ -1291,7 +1419,7 @@ async function createPipelines(
   const diceLayout = device.createPipelineLayout({
     bindGroupLayouts: [viewLayout, cullPatchWorldLayout, patchDiceLayout],
   });
-  const diceModule = module("dice", diceWgsl);
+  const diceModule = lazy(() => module("dice", diceWgsl));
   const opaqueLayout = device.createPipelineLayout({
     bindGroupLayouts: [viewLayout, drawWorldLayout, textureSetLayout],
   });
@@ -1597,14 +1725,14 @@ async function createPipelines(
     srcFactor: "one",
     dstFactor: "one-minus-src-alpha",
   };
-  const compositeModule = module("composite", compositeWgsl);
+  const compositeModule = lazy(() => module("composite", compositeWgsl));
   const compositePipeline = (label: string, entryPoint: string) =>
     device.createRenderPipelineAsync({
       label,
       layout: "auto",
-      vertex: { module: compositeModule, entryPoint: "vs" },
+      vertex: { module: compositeModule(), entryPoint: "vs" },
       fragment: {
-        module: compositeModule,
+        module: compositeModule(),
         entryPoint,
         targets: [
           { format: "rgba16float", blend: { color: over, alpha: over } },
@@ -2182,87 +2310,41 @@ async function createPipelines(
     casterModule,
     () => translucentModule,
   );
-  const later = new LaterPipelines(LATER_SURFACE_KEYS, engineBuilder);
-
-  const [
-    cullRecords,
-    cullInstances,
-    writeDrawArgs,
-    cullRecordsOccluded,
-    cullInstancesOccluded,
-    writeDrawArgsOccluded,
-    retestOccluded,
-    cullPoints,
-    writePointArgs,
-    dicePatches,
-    writePatchArgs,
-    splatResolve,
-    firstSurface,
-    aoTrace,
-    aoDenoise,
-    present,
-    presentLdr,
-    fxaa,
-    overlay,
-    pick,
-    pickGather,
-    pickTriangle,
-    scatter,
-    raycast,
-    raycastFeature,
-    meter,
-    adaptReduce,
-    adaptBlur,
-    lightsAssign,
-    depthRange,
-    translucentSort,
-    compositeExact,
-    compositeMoments,
-    hzbLevel0,
-    hzbLevel0Pixels,
-    hzbReduce,
-    occlusionQuery,
-  ] = await Promise.all([
-    device.createComputePipelineAsync({
-      label: "cull.records",
-      layout: cullLayout,
-      compute: { module: cullModule, entryPoint: "cullRecords" },
-    }),
-    device.createComputePipelineAsync({
-      label: "cull.instances",
-      layout: cullLayout,
-      compute: { module: cullModule, entryPoint: "cullInstances" },
-    }),
-    device.createComputePipelineAsync({
-      label: "cull.args",
-      layout: cullLayout,
-      compute: { module: cullModule, entryPoint: "writeDrawArgs" },
-    }),
-    occludedCull("cullRecordsOccluded"),
-    occludedCull("cullInstancesOccluded"),
-    occludedCull("writeDrawArgsOccluded"),
-    occludedCull("retestOccluded"),
-    device.createComputePipelineAsync({
-      label: "cull.points",
-      layout: pointCullPipelineLayout,
-      compute: { module: pointCullModule, entryPoint: "cullPoints" },
-    }),
-    device.createComputePipelineAsync({
-      label: "cull.pointArgs",
-      layout: pointCullPipelineLayout,
-      compute: { module: pointCullModule, entryPoint: "writePointArgs" },
-    }),
-    device.createComputePipelineAsync({
-      label: "dice.patches",
-      layout: diceLayout,
-      compute: { module: diceModule, entryPoint: "dicePatches" },
-    }),
-    device.createComputePipelineAsync({
-      label: "dice.patchArgs",
-      layout: diceLayout,
-      compute: { module: diceModule, entryPoint: "writePatchArgs" },
-    }),
-    (() => {
+  // The kernels for features a first frame doesn't show (`KERNEL_FEATURES`,
+  // CS-1720): each made when the later round asks for it, its module too.
+  const kernelMakers: Record<
+    KernelKey,
+    () => Promise<GPUComputePipeline | GPURenderPipeline>
+  > = {
+    cullRecordsOccluded: () => occludedCull("cullRecordsOccluded"),
+    cullInstancesOccluded: () => occludedCull("cullInstancesOccluded"),
+    writeDrawArgsOccluded: () => occludedCull("writeDrawArgsOccluded"),
+    retestOccluded: () => occludedCull("retestOccluded"),
+    cullPoints: () =>
+      device.createComputePipelineAsync({
+        label: "cull.points",
+        layout: pointCullPipelineLayout,
+        compute: { module: pointCullModule(), entryPoint: "cullPoints" },
+      }),
+    writePointArgs: () =>
+      device.createComputePipelineAsync({
+        label: "cull.pointArgs",
+        layout: pointCullPipelineLayout,
+        compute: { module: pointCullModule(), entryPoint: "writePointArgs" },
+      }),
+    dicePatches: () =>
+      device.createComputePipelineAsync({
+        label: "dice.patches",
+        layout: diceLayout,
+        compute: { module: diceModule(), entryPoint: "dicePatches" },
+      }),
+    writePatchArgs: () =>
+      device.createComputePipelineAsync({
+        label: "dice.patchArgs",
+        layout: diceLayout,
+        compute: { module: diceModule(), entryPoint: "writePatchArgs" },
+      }),
+    splatResolve: () => {
       const splatModule = module("splats", splatWgsl);
       return device.createRenderPipelineAsync({
         label: "splats",
@@ -2301,18 +2383,179 @@ async function createPipelines(
         },
         multisample: { count: SCENE_TARGETS.sampleCount },
       });
-    })(),
+    },
+    aoTrace: () =>
+      device.createComputePipelineAsync({
+        label: "ao.trace",
+        layout: "auto",
+        compute: { module: module("ao", aoWgsl), entryPoint: "gtao" },
+      }),
+    aoDenoise: () =>
+      device.createComputePipelineAsync({
+        label: "ao.denoise",
+        layout: "auto",
+        compute: { module: module("ao", aoWgsl), entryPoint: "denoise" },
+      }),
+    fxaa: () =>
+      device.createRenderPipelineAsync({
+        label: "fxaa",
+        layout: fxaaLayout,
+        vertex: { module: module("fxaa", fxaaWgsl), entryPoint: "vs" },
+        fragment: {
+          module: module("fxaa", fxaaWgsl),
+          entryPoint: "fs",
+          targets: [{ format: outputFormat }],
+        },
+        primitive: { topology: "triangle-list" },
+      }),
+    overlay: () =>
+      device.createRenderPipelineAsync({
+        label: "overlay",
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [viewLayout, overlayLayout],
+        }),
+        vertex: {
+          module: module("overlay", overlayWgsl),
+          entryPoint: "vs",
+          buffers: [
+            {
+              arrayStride: 12,
+              attributes: [
+                { shaderLocation: 0, offset: 0, format: "float32x3" },
+              ],
+            },
+          ],
+        },
+        fragment: {
+          module: module("overlay", overlayWgsl),
+          entryPoint: "fs",
+          targets: [{ format: outputFormat }],
+        },
+        primitive: { topology: "line-list" },
+      }),
+    pick: () =>
+      device.createComputePipelineAsync({
+        label: "pick",
+        layout: "auto",
+        compute: { module: module("pick", pickWgsl), entryPoint: "main" },
+      }),
+    pickGather: () =>
+      device.createComputePipelineAsync({
+        label: "pickDomain.gather",
+        layout: "auto",
+        compute: {
+          module: module("pickDomain", pickDomainWgsl),
+          entryPoint: "gather",
+        },
+      }),
+    pickTriangle: () =>
+      device.createComputePipelineAsync({
+        label: "pickDomain.triangle",
+        layout: "auto",
+        compute: {
+          module: module("raycast", raycastWgsl),
+          entryPoint: "pickTriangle",
+        },
+      }),
+    raycast: () =>
+      device.createComputePipelineAsync({
+        label: "raycast",
+        layout: "auto",
+        compute: {
+          module: module("raycast", raycastWgsl),
+          entryPoint: "main",
+        },
+      }),
+    raycastFeature: () =>
+      device.createComputePipelineAsync({
+        label: "raycast.feature",
+        layout: "auto",
+        compute: {
+          module: module("raycast", raycastWgsl),
+          entryPoint: "rayFeature",
+        },
+      }),
+    translucentSort: () =>
+      device.createComputePipelineAsync({
+        label: "translucent.sort",
+        layout: "auto",
+        compute: { module: compositeModule(), entryPoint: "sortLists" },
+      }),
+    compositeExact: () => compositePipeline("composite.exact", "fsSorted"),
+    compositeMoments: () => compositePipeline("composite.moments", "fsMoments"),
+    hzbLevel0: () =>
+      device.createComputePipelineAsync({
+        label: "hzb.level0",
+        layout: "auto",
+        compute: { module: module("hzb", hzbWgsl), entryPoint: "level0" },
+      }),
+    hzbLevel0Pixels: () =>
+      device.createComputePipelineAsync({
+        label: "hzb.level0Pixels",
+        layout: "auto",
+        compute: {
+          module: module("hzb", hzbWgsl),
+          entryPoint: "level0Pixels",
+        },
+      }),
+    hzbReduce: () =>
+      device.createComputePipelineAsync({
+        label: "hzb.reduce",
+        layout: "auto",
+        compute: { module: module("hzb", hzbWgsl), entryPoint: "reduce" },
+      }),
+    occlusionQuery: () =>
+      device.createComputePipelineAsync({
+        label: "occlusionQuery",
+        layout: "auto",
+        compute: {
+          module: module("occlusionQuery", occlusionQueryWgsl),
+          entryPoint: "main",
+        },
+      }),
+  };
+  const later = new LaterPipelines<
+    LaterKey,
+    GPURenderPipeline | GPUComputePipeline
+  >(
+    LATER_ROUND_ORDER,
+    (key) => (isKernelKey(key) ? kernelMakers[key]() : engineBuilder(key)),
+    (key) =>
+      isKernelKey(key)
+        ? `${featuresOf(key).join(", ")} stay${featuresOf(key).length > 1 ? "" : "s"} off`
+        : "the draws that need it are not drawn",
+  );
+
+  const [
+    cullRecords,
+    cullInstances,
+    writeDrawArgs,
+    firstSurface,
+    present,
+    presentLdr,
+    scatter,
+    meter,
+    adaptReduce,
+    adaptBlur,
+    lightsAssign,
+    depthRange,
+  ] = await Promise.all([
+    device.createComputePipelineAsync({
+      label: "cull.records",
+      layout: cullLayout,
+      compute: { module: cullModule, entryPoint: "cullRecords" },
+    }),
+    device.createComputePipelineAsync({
+      label: "cull.instances",
+      layout: cullLayout,
+      compute: { module: cullModule, entryPoint: "cullInstances" },
+    }),
+    device.createComputePipelineAsync({
+      label: "cull.args",
+      layout: cullLayout,
+      compute: { module: cullModule, entryPoint: "writeDrawArgs" },
+    }),
     Promise.all(FIRST_SURFACE_KEYS.map((key) => engineBuilder(key))),
-    device.createComputePipelineAsync({
-      label: "ao.trace",
-      layout: "auto",
-      compute: { module: module("ao", aoWgsl), entryPoint: "gtao" },
-    }),
-    device.createComputePipelineAsync({
-      label: "ao.denoise",
-      layout: "auto",
-      compute: { module: module("ao", aoWgsl), entryPoint: "denoise" },
-    }),
     device.createRenderPipelineAsync({
       label: "present",
       layout: presentLayout,
@@ -2335,82 +2578,12 @@ async function createPipelines(
       },
       primitive: { topology: "triangle-list" },
     }),
-    device.createRenderPipelineAsync({
-      label: "fxaa",
-      layout: fxaaLayout,
-      vertex: { module: module("fxaa", fxaaWgsl), entryPoint: "vs" },
-      fragment: {
-        module: module("fxaa", fxaaWgsl),
-        entryPoint: "fs",
-        targets: [{ format: outputFormat }],
-      },
-      primitive: { topology: "triangle-list" },
-    }),
-    device.createRenderPipelineAsync({
-      label: "overlay",
-      layout: device.createPipelineLayout({
-        bindGroupLayouts: [viewLayout, overlayLayout],
-      }),
-      vertex: {
-        module: module("overlay", overlayWgsl),
-        entryPoint: "vs",
-        buffers: [
-          {
-            arrayStride: 12,
-            attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }],
-          },
-        ],
-      },
-      fragment: {
-        module: module("overlay", overlayWgsl),
-        entryPoint: "fs",
-        targets: [{ format: outputFormat }],
-      },
-      primitive: { topology: "line-list" },
-    }),
-    device.createComputePipelineAsync({
-      label: "pick",
-      layout: "auto",
-      compute: { module: module("pick", pickWgsl), entryPoint: "main" },
-    }),
-    device.createComputePipelineAsync({
-      label: "pickDomain.gather",
-      layout: "auto",
-      compute: {
-        module: module("pickDomain", pickDomainWgsl),
-        entryPoint: "gather",
-      },
-    }),
-    device.createComputePipelineAsync({
-      label: "pickDomain.triangle",
-      layout: "auto",
-      compute: {
-        module: module("raycast", raycastWgsl),
-        entryPoint: "pickTriangle",
-      },
-    }),
     device.createComputePipelineAsync({
       label: "scatter",
       layout: device.createPipelineLayout({
         bindGroupLayouts: [scatterLayout],
       }),
       compute: { module: module("scatter", scatterWgsl), entryPoint: "main" },
-    }),
-    device.createComputePipelineAsync({
-      label: "raycast",
-      layout: "auto",
-      compute: {
-        module: module("raycast", raycastWgsl),
-        entryPoint: "main",
-      },
-    }),
-    device.createComputePipelineAsync({
-      label: "raycast.feature",
-      layout: "auto",
-      compute: {
-        module: module("raycast", raycastWgsl),
-        entryPoint: "rayFeature",
-      },
     }),
     device.createComputePipelineAsync({
       label: "meter",
@@ -2440,39 +2613,6 @@ async function createPipelines(
       layout: "auto",
       compute: {
         module: module("depthRange", depthRangeWgsl),
-        entryPoint: "main",
-      },
-    }),
-    device.createComputePipelineAsync({
-      label: "translucent.sort",
-      layout: "auto",
-      compute: { module: compositeModule, entryPoint: "sortLists" },
-    }),
-    compositePipeline("composite.exact", "fsSorted"),
-    compositePipeline("composite.moments", "fsMoments"),
-    device.createComputePipelineAsync({
-      label: "hzb.level0",
-      layout: "auto",
-      compute: { module: module("hzb", hzbWgsl), entryPoint: "level0" },
-    }),
-    device.createComputePipelineAsync({
-      label: "hzb.level0Pixels",
-      layout: "auto",
-      compute: {
-        module: module("hzb", hzbWgsl),
-        entryPoint: "level0Pixels",
-      },
-    }),
-    device.createComputePipelineAsync({
-      label: "hzb.reduce",
-      layout: "auto",
-      compute: { module: module("hzb", hzbWgsl), entryPoint: "reduce" },
-    }),
-    device.createComputePipelineAsync({
-      label: "occlusionQuery",
-      layout: "auto",
-      compute: {
-        module: module("occlusionQuery", occlusionQueryWgsl),
         entryPoint: "main",
       },
     }),
@@ -2743,17 +2883,10 @@ async function createPipelines(
     cullRecords,
     cullInstances,
     writeDrawArgs,
-    cullRecordsOccluded,
-    cullInstancesOccluded,
-    writeDrawArgsOccluded,
-    retestOccluded,
-    dicePatches,
-    writePatchArgs,
     pointCullLayout,
-    cullPoints,
-    writePointArgs,
     splatLayout,
-    splatResolve,
+    // The later round's kernels are getters, defined below.
+    ...({} as Pick<Pipelines, KernelKey>),
     // The first round's; the later ones are getters, defined below.
     ...(Object.fromEntries(
       FIRST_SURFACE_KEYS.map((key, i) => [key, firstSurface[i]!]),
@@ -2773,40 +2906,29 @@ async function createPipelines(
       await Promise.all(SURFACE_KEYS.map((key) => makeClipped(key)));
     },
     surfaceState: (keys, ready) => later.state(keys, ready),
+    featureState: (feature, ready, demand = true) =>
+      later.state(KERNEL_FEATURES[feature], ready, demand),
+    kernelsMade: (feature) => later.allOf(KERNEL_FEATURES[feature]),
     laterAllMade: () => later.allMade,
     laterSettled: () => later.settled,
+    startLater: () => later.start(),
     laterMade: () => later.made,
     setLayout,
     depthPrepass,
-    aoTrace,
-    aoDenoise,
     present,
     presentLdr,
     chain: () => (chainPipelines ??= makeChainPipelines()),
     glare: () => (glarePipelines ??= makeGlarePipelines()),
-    fxaa,
-    overlay,
+    fxaaGroupLayout,
     overlayLayout,
-    pick,
-    pickGather,
-    pickTriangle,
     scatter,
     scatterLayout,
-    raycast,
-    raycastFeature,
     meter,
     adaptReduce,
     adaptBlur,
     lightsAssign,
     depthRange,
     translucentLayout,
-    translucentSort,
-    compositeExact,
-    compositeMoments,
-    hzbLevel0,
-    hzbLevel0Pixels,
-    hzbReduce,
-    occlusionQuery,
     momentFormats,
     // Münstermann et al. give 5·10⁻⁷ for four power moments in 32-bit
     // floats; computed in 32-bit floats here, that left a lone layer's
@@ -2818,7 +2940,7 @@ async function createPipelines(
   };
   // A later pipeline read before it is made, or after it failed, is a draw
   // that didn't wait: it throws, naming it, rather than draw with nothing.
-  for (const key of LATER_SURFACE_KEYS) {
+  for (const key of [...LATER_SURFACE_KEYS, ...LATER_KERNEL_KEYS]) {
     Object.defineProperty(pipelines, key, {
       get: () => later.get(key) ?? notMade(key, later.failed(key)),
       enumerable: false,
@@ -2827,6 +2949,6 @@ async function createPipelines(
   }
   return {
     pipelines,
-    startLater: (report, lost) => later.start(report, lost),
+    armLater: (report, lost) => later.arm(report, lost),
   };
 }

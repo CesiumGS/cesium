@@ -119,6 +119,11 @@ export function drawSplats(
   if (![...world.raster.pointDraws.values()].some((d) => d.tiny > 0)) {
     return false;
   }
+  // Until the point kernels are made (CS-1720) no point set is drawn, nor
+  // its splats: each waits for them (render/world/surfaceKeys.ts).
+  if (!world.ctx.pipelines.kernelsMade("points")) {
+    return false;
+  }
   pass.setPipeline(world.ctx.pipelines.splatResolve);
   pass.setBindGroup(0, world.ctx.currentViewBindGroup);
   pass.setBindGroup(1, world.raster.splats.group);

@@ -1,10 +1,12 @@
 // Engine.create compiles what a first frame draws with in one concurrent
 // round (CS-764): the atmosphere's, the sky's and the render context's are
 // all asked for before any of them has finished. The rest, the later round
-// (CS-1711, test/engineCreateLater.test.ts), is asked for once that round is
-// made, among them the four translucency-list pipelines that take their
-// entry point from the sample-rate probe. On a fake device whose pipeline
-// compiles are held until released. Node only.
+// (CS-1711, test/engineCreateLater.test.ts; CS-1720's kernels,
+// test/engineCreateKernels.test.ts), is armed once that round is made and
+// starts when the content workers answer, among them the four
+// translucency-list pipelines that take their entry point from the
+// sample-rate probe. On a fake device whose pipeline compiles are held until
+// released. Node only.
 import { afterEach, describe, expect, it } from "vitest";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import {
@@ -60,7 +62,8 @@ describe("Engine.create's pipeline round", () => {
       expect(held.asked, label).toContain(label);
     }
     // The later round waits for the first: translucency, and the kinds a
-    // first frame doesn't have.
+    // first frame doesn't have; and the kernels of features a first frame
+    // doesn't show (CS-1720).
     const later = [
       "translucent.list",
       "translucent.list.patch.doubleSided",
@@ -70,6 +73,19 @@ describe("Engine.create's pipeline round", () => {
       "opaque.instanced",
       "opaque.patch",
       "pick.patch.trimmed",
+      "pickDomain.gather",
+      "ao.trace",
+      "fxaa",
+      "overlay",
+      "raycast",
+      "cull.points",
+      "dice.patches",
+      "splats",
+      "composite.exact",
+      "translucent.sort",
+      "cull.cullRecordsOccluded",
+      "hzb.level0",
+      "occlusionQuery",
     ];
     for (const label of later) {
       expect(held.asked, label).not.toContain(label);
@@ -84,7 +100,14 @@ describe("Engine.create's pipeline round", () => {
     held.releaseAll();
     await creating;
     expect(done).toBe(true);
-    // Asked for once the first round was made.
+    // Made, and not asked for yet: the round waits for the content workers.
+    await settle();
+    for (const label of later) {
+      expect(held.asked, label).not.toContain(label);
+    }
+    made!.ctx.pipelines.startLater();
+    await settle();
+    // Asked for once the round starts.
     for (const label of later) {
       expect(held.asked, label).toContain(label);
     }
@@ -133,6 +156,7 @@ describe("Engine.create's pipeline round", () => {
       held.releaseAll();
       made = await Engine.create({ warnings: false });
       made.stop();
+      made.ctx.pipelines.startLater();
       await made.ctx.pipelines.laterSettled();
       const expected = {
         "translucent.list": entryPoint,

@@ -6,7 +6,10 @@ import type { WorldRaster } from "../../render/world/worldRaster.ts";
 import type { DrawHandle } from "./types.ts";
 
 export interface ReadyWorld {
-  readonly raster: Pick<WorldRaster, "bundle" | "patchDraws" | "pipelineGaps">;
+  readonly raster: Pick<
+    WorldRaster,
+    "bundle" | "patchDraws" | "pipelineGaps" | "pipelineStates"
+  >;
   readonly draws: Pick<WorldDraws, "drawBatches">;
 }
 
@@ -37,6 +40,10 @@ export function drawsReady(
     if (
       draw.batch.shown > 0 &&
       !draw.diced &&
+      // One whose pipelines or dice kernels failed is never drawn nor
+      // diced: not waited for, as a broken texture set's (the engine's
+      // errors have it). One that waits for them is a gap above.
+      raster.pipelineStates.get(draw.batch) !== "failed" &&
       (!wanted || wanted.has(draw.batch))
     ) {
       return false;

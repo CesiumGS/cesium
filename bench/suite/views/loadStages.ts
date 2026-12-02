@@ -42,6 +42,12 @@ export const MARK = {
    * tile pipeline's stages for the first tiles (`FirstContentDetail`).
    */
   firstContent: "dyno:first-content",
+  /**
+   * The engine's later compile round started (`Engine.laterRoundStarted`,
+   * CS-1720), at the engine's own time; its detail says what started it:
+   * `{ trigger: "workers" | "bound" }`.
+   */
+  laterRound: "dyno:later-round",
   /** A stage began: `dyno:stage:<stage>`. */
   stage: (stage: LoadStage) => `dyno:stage:${stage}`,
 } as const;

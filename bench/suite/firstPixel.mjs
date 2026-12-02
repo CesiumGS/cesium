@@ -12,7 +12,8 @@
 // - engine and viewer: the device to the host's mark `dyno:host-ready`;
 // - pipeline compiles, in rounds: the browser's `createRenderPipeline` and
 //   `createComputePipeline` calls (and their async forms), grouped by when
-//   they overlap, as CS-764 counts rounds;
+//   they overlap, as CS-764 counts rounds; and when the engine's later
+//   round started and why, from the mark `dyno:later-round` (CS-1720);
 // - ion's endpoint: each round trip for the content asset (two when the
 //   account's token is turned away with 404 and the evaluation token
 //   retries, CS-1701);
@@ -56,6 +57,7 @@ export const MARKS = {
   tilesetRoot: "dyno:tileset-root",
   framed: "dyno:framed",
   firstContent: "dyno:first-content",
+  laterRound: "dyno:later-round",
 };
 
 /**
@@ -352,6 +354,20 @@ export function analyzeFirstPixel(raw) {
       { count: round_.count },
     ),
   );
+
+  // The engine's later compile round starting (CS-1720): a point, with
+  // what started it (a content worker's first message, or the bound).
+  const laterRound = userMark(MARKS.laterRound);
+  if (laterRound) {
+    const trigger = laterRound.detail?.trigger;
+    stage(
+      "later-round",
+      `Later compile round starts${typeof trigger === "string" ? ` (${trigger})` : ""}`,
+      laterRound.at,
+      laterRound.at,
+      typeof trigger === "string" ? { trigger } : {},
+    );
+  }
 
   // Ion's endpoint for the content asset: every round trip, in order.
   const endpoints = resources

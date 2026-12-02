@@ -15,7 +15,10 @@ export interface WhenReadyOptions {
 type ReadyEngine = Pick<
   Engine,
   "onAfterTick" | "requestRender" | "reportError" | "stats"
->;
+> & {
+  /** Whether the view went without a feature whose kernels compile (`Engine.kernelsWaiting`, internal). */
+  kernelsWaiting(view: View): boolean;
+};
 
 export function whenReady(
   engine: ReadyEngine,
@@ -43,13 +46,15 @@ export function whenReady(
     const onAbort = () => finish(signal!.reason ?? new Error("aborted"));
     // After each frame of the loop: a frame must have rendered since the
     // call (it records the bundles and dices what was added), and then no
-    // draw may have used a stand-in in any of them.
+    // draw may have used a stand-in in any of them, nor the view gone
+    // without a feature whose kernels still compile (CS-1720).
     const stop = engine.onAfterTick(() => {
       if (view.world.destroyed) {
         finish();
       } else if (
         engine.stats.framesRendered > first &&
-        view.world.ready(draws)
+        view.world.ready(draws) &&
+        !engine.kernelsWaiting(view)
       ) {
         finish();
       } else {

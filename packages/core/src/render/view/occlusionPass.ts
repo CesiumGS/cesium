@@ -403,6 +403,10 @@ export function occlusionPass(
     // included, so it isn't an occluder.
     if (
       !occlusionOn(engine, view) ||
+      // Its kernels compile in the later round (CS-1720): until they are
+      // made, no query, and a tile no query answered is visible, so the
+      // pixels are the same; nothing asks for them ahead of the round.
+      !pipelines.kernelsMade("tileOcclusion") ||
       // The queries see from one eye point (hzbTest.slang).
       !lensMeetsAtEye(camera.lens(frame.width / frame.height, scratchLens)) ||
       !list ||

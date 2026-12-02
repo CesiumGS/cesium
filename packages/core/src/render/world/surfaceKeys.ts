@@ -4,6 +4,8 @@
 // and the two cannot drift apart.
 import {
   isClippedKey,
+  KERNEL_FEATURES,
+  type LaterKey,
   type PipelineKey,
   type SurfaceKey,
 } from "../../scene/RenderContext.ts";
@@ -260,21 +262,37 @@ export function batchKeys(
 /**
  * The engine's own pipelines `batch` is drawn or asked for with in any pass
  * of any view (`batchKeys`, wait and warm, unclipped: a clipped one's stand-in
- * is the unclipped one). A batch waits for all of these before any pass draws
- * it (CS-1711, bundles.ts `pipelineWaits`), so it never shows in one pass and
+ * is the unclipped one), and the render context's kernels its kind needs
+ * (`KERNEL_FEATURES`, CS-1720): a point set's cull and splats, a patch draw's
+ * dice, and for one drawn translucent the translucent passes' sort and
+ * composites. They follow from its surface keys alone, so they change when
+ * those do. A batch waits for all of these before any pass draws it
+ * (CS-1711, bundles.ts `pipelineWaits`), so it never shows in one pass and
  * not in another.
  */
 export function engineKeys(
   world: KeyWorld,
   batch: Batch,
   ghosts: boolean,
-): SurfaceKey[] {
+): LaterKey[] {
   const { wait, warm } = batchKeys(world, batch, false, ghosts);
-  const keys: SurfaceKey[] = [];
+  const keys: LaterKey[] = [];
+  let translucent = false;
   for (const key of [...wait, ...warm]) {
     if (!isClippedKey(key)) {
       keys.push(key);
+      translucent ||= key.startsWith("translucent");
     }
+  }
+  // A stroke culls with its own kernels (vector/StrokeCuller.ts).
+  if (batch.points && !strokeBatch(batch)) {
+    keys.push(...KERNEL_FEATURES.points);
+  }
+  if (batch.patches) {
+    keys.push(...KERNEL_FEATURES.patches);
+  }
+  if (translucent) {
+    keys.push(...KERNEL_FEATURES.translucency);
   }
   return keys;
 }

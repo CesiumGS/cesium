@@ -498,11 +498,18 @@ export function encodeCull(
   );
   // Point draws: their points in view into their lists (or splatted),
   // then their arguments (over `writeDrawArgs`'), with the narrower
-  // world group their kernels read.
+  // world group their kernels read. Until the point kernels are made
+  // (CS-1720) a point set without a culler of its own isn't culled: it
+  // waits for them, drawn in no pass (`engineKeys`); a culler that falls
+  // back on them checks the same (PointCuller.ts).
+  const pointKernels = pipelines.kernelsMade("points");
   if (points && world.raster.pointDraws.size) {
     pass.setBindGroup(1, world.raster.pointCullBindGroup);
   }
   for (const draw of points ? world.raster.pointDraws.values() : []) {
+    if (!pointKernels && !draw.culler) {
+      continue;
+    }
     pass.setBindGroup(2, draw.group);
     const groups = Math.ceil(Math.max(1, draw.mesh.points.capacity) / 64);
     const x = Math.min(groups, 65535);
@@ -521,7 +528,9 @@ export function encodeCull(
   // a pass of their own so the timer shows the dice apart from the cull.
   // A draw no view shows has zeroed arguments already.
   pass.end();
-  if (world.raster.patchDraws.size) {
+  // Until the dice's kernels are made (CS-1720) nothing is diced: a patch
+  // draw waits for them, drawn in no pass and undiced (`World.ready`).
+  if (world.raster.patchDraws.size && pipelines.kernelsMade("patches")) {
     for (const draw of world.raster.patchDraws.values()) {
       encoder.clearBuffer(draw.stats);
       draw.diced = false;

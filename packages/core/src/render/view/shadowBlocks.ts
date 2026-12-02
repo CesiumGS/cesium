@@ -28,6 +28,7 @@ import {
 import { shadowTuneRow } from "../../scene/shadowTuning.ts";
 import { rotateVector } from "../../scene/tileSelection.ts";
 import type { EngineRaster } from "./engineRaster.ts";
+import { featureReady } from "./kernelWaits.ts";
 import type { EngineScene } from "../../scene/engineScene.ts";
 
 /** Rasterizer side: the shadow cascades' and height captures' blocks. */
@@ -227,8 +228,12 @@ export function writeViewShadows(
   }
   writeCaptures(engine, view);
   // Ambient occlusion: its prepass and kernels' parameters.
+  // Its kernels compile in the later round (CS-1720): until they are made,
+  // the view goes without, and its frame is a gap.
   frame.ambient =
-    view.ambientOcclusion && frame.width * frame.height <= AO_MAX_PIXELS;
+    view.ambientOcclusion &&
+    frame.width * frame.height <= AO_MAX_PIXELS &&
+    featureReady(engine.ctx, frame, "ambientOcclusion");
   if (frame.ambient) {
     const lens = camera.lens(aspect, scratchLens);
     const { tanX, tanY, shiftX, shiftY } = lens;

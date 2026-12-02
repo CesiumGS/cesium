@@ -83,6 +83,17 @@ export class WorkerPool {
   private readonly appWatchdog: WorkerWatchdog;
   /** Where this pool's workers start, when the application named the script (`useScript`). */
   private script: string | undefined;
+  private answer!: () => void;
+  /**
+   * Resolves at the first message any content worker sends back: its
+   * script has loaded and run, and it is at work (a request on the page, a
+   * reply). The engine starts the render context's later compiles then
+   * (CS-1720), so they don't compete with the workers' start. Never, if no
+   * worker starts or none answers.
+   */
+  readonly answered: Promise<void> = new Promise(
+    (resolve) => (this.answer = resolve),
+  );
 
   /** The app group's workers (`APP_GROUP`): theirs alone, started with their first job. */
   static readonly APP_WORKERS = 2;
@@ -370,6 +381,7 @@ export class WorkerPool {
       );
       const data = new WorkerDataServer(worker);
       worker.onmessage = (event: MessageEvent<JobReply>) => {
+        this.answer();
         if (isWatchdogPong(event.data)) {
           this.watchdog.answered(index, event.data.seq);
           return;

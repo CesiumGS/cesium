@@ -12,6 +12,7 @@ import * as m4 from "../math/mat4.ts";
 import * as v3 from "../math/vec3.ts";
 import type { Vec3 } from "../math/vec3.ts";
 import type { RenderContext, ShaderOverrides } from "./RenderContext.ts";
+import { startAfter, type LaterTrigger } from "./laterRound.ts";
 import { createBox } from "./meshes.ts";
 import { View, type ViewOptions } from "./View.ts";
 import { SupportNotices, noticeMessage } from "../profile/notices.ts";
@@ -147,6 +148,20 @@ const NO_GPU_SAMPLE = Object.freeze({
  * edge into `src/webgl2/` (test/importBoundary.test.ts).
  */
 const loadWebgl2 = () => import("../webgl2/index.ts");
+/**
+ * How long the render context's later round waits for the content workers
+ * to answer before it starts anyway (CS-1720, `Engine.orderLaterRound`), ms:
+ * a page with no content has workers that never answer. A pipeline something
+ * needs sooner starts when it is asked for. A judgment, untuned: no
+ * measurement backs the value yet.
+ */
+const LATER_ROUND_WAIT_MS = 1000;
+
+/** When the later round started, and what started it (`Engine.laterRoundStarted`). */
+interface LaterRoundStart {
+  readonly trigger: LaterTrigger;
+  readonly at: number;
+}
 /** `Engine.pipelinesReady` on a WebGL 2 engine: nothing compiles after `create`. */
 const PIPELINES_MADE: Promise<void> = Promise.resolve();
 type Webgl2Tier = Awaited<ReturnType<typeof loadWebgl2>>;
@@ -953,6 +968,7 @@ export class Engine {
       this.webgpu_ = new WebGpuDevice(this, opened, maxViews);
       this.device = this.webgpu_;
       opened.ctx.wake = () => this.wake();
+      opened.ctx.redraw = () => this.requestRender();
       opened.ctx.shaderBindings.wake = opened.ctx.wake;
     } else {
       const host: DeviceHost = {
@@ -1022,8 +1038,14 @@ export class Engine {
    *
    * - `Engine.create` resolves once the engine can draw a first frame. The
    *   rest of its pipelines (lines, point sets, instances, patch draws and
-   *   translucency) are still compiling: a draw that needs one isn't drawn
-   *   until it is made, never with a stand-in.
+   *   translucency) and the kernels of features a first frame doesn't show
+   *   (ambient occlusion, FXAA, overlays, picks, ray casts, culling by
+   *   occlusion and the tiles' occlusion queries, point sets, patch draws,
+   *   translucency) compile after it, starting once the content workers
+   *   answer (or a second after `create`). A draw, a feature, a pick or a
+   *   ray cast that needs one waits until it is made, never with a
+   *   stand-in; until culling by occlusion's are made, a view culls by its
+   *   frustum alone.
    * - `engine.pipelinesReady` resolves once every pipeline the engine
    *   makes at startup is made, those too. Few pages need it: a draw
    *   waits for its own pipelines.
@@ -1118,9 +1140,45 @@ export class Engine {
         options.aerosol ?? "continental",
       );
       engine.warmUp();
+      engine.orderLaterRound(opened.ctx);
     }
     return engine;
   }
+
+  /**
+   * Starts the render context's later round (CS-1711's surface pipelines,
+   * CS-1720's kernels) once the content workers answer, so its compiles
+   * don't compete with their start, their WebAssembly or the host's own
+   * setup after `create`; or `LATER_ROUND_WAIT_MS` after now, for a page
+   * whose workers never answer (one with no content). Before then a draw,
+   * a pass or a pick that needs one of them starts it at once.
+   */
+  private orderLaterRound(ctx: RenderContext): void {
+    this.stopLaterWait = startAfter(
+      (trigger) => {
+        ctx.pipelines.startLater();
+        this.laterRoundStart({ trigger, at: performance.now() });
+      },
+      this.scene.workers.answered,
+      LATER_ROUND_WAIT_MS,
+    );
+  }
+
+  private laterRoundStart!: (start: LaterRoundStart) => void;
+  /**
+   * @internal When the later round started (`performance.now()`), and what
+   * started it: a content worker's first message, or the bound (CS-1720).
+   * Dyno's first-pixel measurement marks it. Never on WebGL 2, or if the
+   * engine is destroyed first.
+   */
+  readonly laterRoundStarted: Promise<LaterRoundStart> = new Promise(
+    (resolve) => (this.laterRoundStart = resolve),
+  );
+
+  /** Cancels the later round's wait (`orderLaterRound`), on destroy. */
+  private stopLaterWait: (() => void) | undefined;
+  /** Wakes the loop once kernels a pick waits for settle (`servePicks`). */
+  private readonly wakeForKernels = (): void => this.wake();
 
   /**
    * Starts the content workers, and renders one 1×1 frame with a single
@@ -1461,17 +1519,23 @@ export class Engine {
 
   /**
    * Every pipeline the engine makes at startup is made: those `Engine.create`
-   * waits for, and the rest, which compile after it resolves (lines, point
-   * sets, instances, patch draws and translucency). Pipelines made when first
-   * used aren't in it: post stages, clipped variants, section caps and
-   * custom shaders' (`compileShader` waits for those).
+   * waits for, and the rest, which compile after it resolves: the surface
+   * pipelines of lines, point sets, instances, patch draws and translucency,
+   * and the kernels of ambient occlusion, FXAA, overlays, picks, ray casts,
+   * culling by occlusion and the tiles' occlusion queries, point sets, patch
+   * draws and translucency. Those start once the content workers answer, or
+   * a second after `create`, so this can't resolve sooner. Pipelines made
+   * when first used aren't in it: post stages, clipped variants, section
+   * caps and custom shaders' (`compileShader` waits for those).
    *
    * It rejects if one fails to compile, at once, with the message of the
-   * kind "pipeline" error that names it in `errors` (already there). The
-   * draws that need that pipeline are never drawn; the rest draw on. It
-   * rejects too if the device is lost, or the engine destroyed, before
-   * every pipeline is made. What a destroy rejects with is being settled
-   * (CS-1723), so don't depend on the error's message.
+   * kind "pipeline" error that names it in `errors` (already there), even
+   * one a page never uses: the ambient occlusion kernel, say, on a page
+   * that never turns it on. The draws or the feature that need that
+   * pipeline stay off; the rest draw on. It rejects too if the device is
+   * lost, or the engine destroyed, before every pipeline is made, the round
+   * started or not. What a destroy rejects with is being settled (CS-1723),
+   * so don't depend on the error's message.
    *
    * It belongs to the render context: a context made again gives a new
    * promise, so read it again rather than keep it. A WebGL 2 engine has
@@ -1502,12 +1566,28 @@ export class Engine {
    * on demand; a disabled view isn't drawn, so nothing is ready until it is
    * enabled (`timeoutMs` ends the wait). It rejects with the signal's reason if aborted, and
    * resolves anyway after `timeoutMs`, reporting an engine error. A draw
-   * whose pipeline is still compiling after `Engine.create` is waited for;
-   * one whose pipeline failed isn't (it is never drawn, and the failure is
-   * in `errors`). `pipelinesReady` waits for every pipeline instead.
+   * whose pipeline is still compiling after `Engine.create` is waited for,
+   * and so is a feature the view shows whose kernels are (ambient
+   * occlusion, FXAA, overlays, translucency); one whose pipeline failed
+   * isn't (it is never drawn, and the failure is in `errors`). Culling by
+   * occlusion and the tiles' queries aren't waited for: until their kernels
+   * are made, a view culls by its frustum alone, which shows what is
+   * visible all the same. A capture that must match another bit for bit
+   * awaits `pipelinesReady` too. `pipelinesReady` waits for every pipeline.
    */
   whenReady(view: View, options?: WhenReadyOptions): Promise<void> {
     return whenReady(this, view, options);
+  }
+
+  /**
+   * @internal Whether `view`'s last frame went without a feature whose
+   * kernels still compile (CS-1720: ambient occlusion, FXAA, overlays,
+   * translucency): not ready (`whenReady`).
+   */
+  kernelsWaiting(view: View): boolean {
+    return (
+      (this.webgpu_?.raster.viewFrames.get(view)?.kernelGaps.size ?? 0) > 0
+    );
   }
 
   /**
@@ -2725,8 +2805,23 @@ export class Engine {
     this.device.render({ tilesetsUpdated: false });
   }
 
-  /** Hands each enabled view's picks to the device (`RenderDevice.encodePicks`); how many. */
+  /**
+   * Hands each enabled view's picks to the device (`RenderDevice.encodePicks`);
+   * how many. While the pick kernels compile (CS-1720: the later round, or
+   * at once once a pick asks) none is handed over: the picks wait in their
+   * queues, and the engine wakes when the kernels settle. Once one failed,
+   * the device fails each pick it is handed (the engine's errors have the
+   * pipeline).
+   */
   private servePicks(): number {
+    const pipelines = this.webgpu_?.ctx.pipelines;
+    if (
+      pipelines &&
+      this.views.some((view) => this.pickService.wants(view)) &&
+      pipelines.featureState("picks", this.wakeForKernels) === "waiting"
+    ) {
+      return 0;
+    }
     let served = 0;
     const views = this.views;
     for (let i = 0; i < views.length; i++) {
@@ -2758,6 +2853,7 @@ export class Engine {
       world.destroy();
     }
     this.bulkSlices.dispose();
+    this.stopLaterWait?.();
     this.scene.workers.destroy();
     this.requests.dispose();
     this.device.destroy();

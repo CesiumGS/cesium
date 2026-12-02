@@ -406,7 +406,10 @@ export async function fakeEngine(
   const { Engine } = await import("../packages/core/src/scene/Engine.ts");
   const engine = await Engine.create({ limits: "adapter" });
   // Every pipeline made, so a test's first frame draws whatever it adds
-  // (the later round, CS-1711, is test/engineCreateLater.test.ts's).
+  // (the later round, CS-1711 and CS-1720, is test/engineCreateLater.test.ts's
+  // and test/engineCreateKernels.test.ts's). The fake's workers never
+  // answer, so it is started here rather than after the engine's bound.
+  engine.ctx.pipelines.startLater();
   await engine.ctx.pipelines.laterSettled();
   return contentThroughLoadGltf(engine);
 }

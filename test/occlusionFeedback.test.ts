@@ -820,6 +820,8 @@ describe("what may block", () => {
     view?: "on" | "off";
     engine?: "on" | "off";
     splatted?: boolean;
+    /** Whether the tiles' query kernels are made (CS-1720; default yes). */
+    kernels?: boolean;
   }) {
     const { occlusionPass } =
       await import("../packages/core/src/render/view/occlusionPass.ts");
@@ -861,7 +863,10 @@ describe("what may block", () => {
             throw new Error("stand-in");
           },
         },
-        pipelines: {},
+        pipelines: {
+          kernelsMade: (feature: string) =>
+            feature === "tileOcclusion" ? (opts.kernels ?? true) : true,
+        },
       },
       raster: { occlusionReads: [], timer: { passWrites: () => undefined } },
       scene: { viewIds: new Map() },
@@ -883,6 +888,11 @@ describe("what may block", () => {
     // The view's own switch wins over the engine's.
     expect(await run({ engine: "off", view: "on" })).toBe(false);
     expect(await run({ engine: "on" })).toBe(false);
+  });
+
+  it("builds nothing and asks nothing until its kernels are made, every tile staying visible (CS-1720)", async () => {
+    expect(await run({ kernels: false })).toBe(true);
+    expect(await run({ kernels: true })).toBe(false);
   });
 
   it("builds no pyramid from a depth that point splats wrote into", async () => {

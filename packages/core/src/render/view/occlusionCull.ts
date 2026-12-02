@@ -66,8 +66,16 @@ export function cullsByOcclusion(state: {
   depthPrepass: boolean;
   indirect: boolean;
   clipped: boolean;
+  /** Its kernels are made (CS-1720); absent: they are. */
+  kernels?: boolean;
 }): boolean {
-  return state.on && state.depthPrepass && state.indirect && !state.clipped;
+  return (
+    state.on &&
+    state.depthPrepass &&
+    state.indirect &&
+    !state.clipped &&
+    state.kernels !== false
+  );
 }
 
 /** What the uniforms need of a camera, in its body's fixed axes. */
@@ -317,6 +325,10 @@ export function prepareOcclusionCull(
     depthPrepass: pipelines.depthPrepass,
     indirect: view.world.submission === "indirect",
     clipped: frame.clipBytes > 0,
+    // Its kernels compile in the later round (CS-1720): until they are
+    // made, the view culls by its frustum alone, which draws the same
+    // pixels, so no gap; nothing asks for them ahead of the round.
+    kernels: pipelines.kernelsMade("occlusionCulling"),
   });
   if (!active) {
     if (frame.cull) {

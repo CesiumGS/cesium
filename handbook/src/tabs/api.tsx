@@ -140,32 +140,46 @@ export function Api() {
             frame: the device is open, and the pipelines the sky, the globe and
             plain meshes are drawn with are made. On WebGPU, the rest of the
             engine&apos;s pipelines (lines, point sets, instances, patch draws
-            and translucency) are still compiling. A draw that needs one of them
-            isn&apos;t drawn until it is made, and never with a stand-in.
+            and translucency) and the kernels of features a first frame
+            doesn&apos;t show (ambient occlusion, FXAA, overlays, picks, ray
+            casts, culling by occlusion and the tiles&apos; occlusion queries,
+            point sets, patch draws and translucency) compile after it. They
+            start once the content workers answer, or a second after{" "}
+            <C>create</C>, so they don&apos;t compete with the workers&apos;
+            start. A draw, a feature, a pick or a ray cast that needs one of
+            them waits until it is made, and is never drawn with a stand-in.
+            Until culling by occlusion&apos;s kernels are made, a view culls by
+            its frustum alone, which shows the same visible surfaces.
           </li>
           <li>
             <C>engine.pipelinesReady</C> resolves once every pipeline the engine
-            makes at startup is made, those too. It rejects if one fails to
-            compile, with the message of the <C>&quot;pipeline&quot;</C> error
-            that names it in <C>engine.errors</C>, and if the device is lost or
-            the engine is destroyed first. What a destroy rejects with is being
-            settled (CS-1723), so don&apos;t depend on the error&apos;s message.
-            On WebGL 2, nothing compiles after <C>create</C>, so it resolves at
-            once. Pipelines made when first used, such as the post stages and
-            custom shaders, aren&apos;t in it. Few pages need it, because each
-            draw waits for its own pipelines. It is experimental.
+            makes at startup is made, those too, so it can&apos;t resolve before
+            the later ones start. It rejects if one fails to compile, with the
+            message of the <C>&quot;pipeline&quot;</C> error that names it in{" "}
+            <C>engine.errors</C>, even one the page never uses (the ambient
+            occlusion kernel on a page that never turns it on, say), and if the
+            device is lost or the engine is destroyed first. What a destroy
+            rejects with is being settled (CS-1723), so don&apos;t depend on the
+            error&apos;s message. On WebGL 2, nothing compiles after{" "}
+            <C>create</C>, so it resolves at once. Pipelines made when first
+            used, such as the post stages and custom shaders, aren&apos;t in it.
+            Few pages need it, because each draw waits for its own pipelines. It
+            is experimental.
           </li>
           <li>
             <C>engine.whenReady(view)</C> resolves once a view&apos;s frames
-            show what its world&apos;s draws should, including the draws that
-            waited for a pipeline. A page that keeps a loading indicator up
-            until its first frame is right waits for this one.
+            show what its world&apos;s draws should, including the draws and the
+            view&apos;s features (ambient occlusion, FXAA, overlays,
+            translucency) that waited for a pipeline. A page that keeps a
+            loading indicator up until its first frame is right waits for this
+            one. Culling by occlusion isn&apos;t waited for, so a capture that
+            must match another bit for bit awaits <C>pipelinesReady</C> too.
           </li>
         </ul>
         <p>
           A pipeline that fails to compile doesn&apos;t stop the others: its
-          draws are never drawn, the failure is in <C>engine.errors</C>, and{" "}
-          <C>whenReady</C> still resolves.
+          draws are never drawn, or its feature stays off, the failure is in{" "}
+          <C>engine.errors</C>, and <C>whenReady</C> still resolves.
         </p>
         <Written
           from={

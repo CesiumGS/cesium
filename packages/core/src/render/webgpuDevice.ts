@@ -51,6 +51,9 @@ import {
 import { destroyViewFrame } from "./view/viewFrameData.ts";
 import { WebGpuWorldMirror } from "./world/worldMirror.ts";
 
+/** A wait that needs no wake: what it waits for is asked again. */
+const noWake = (): void => {};
+
 /** What opening the device made: the device, its context and the sky. */
 export interface OpenedWebGpu {
   readonly gpu: GpuDevice;
@@ -284,6 +287,15 @@ export class WebGpuDevice implements RenderDevice {
     view: View,
     requests: readonly PickWindowRequest[],
   ): readonly PickReadback[] {
+    // The pick kernels compile in the later round (CS-1720), and the engine
+    // hands picks over only once they settle (`Engine.servePicks`). If one
+    // failed, the engine's errors have it, and no pick is encoded.
+    if (this.ctx.pipelines.featureState("picks", noWake, false) === "failed") {
+      const error = new Error(
+        'the pick kernels failed to compile (the engine\'s errors have it, kind "pipeline")',
+      );
+      return requests.map(() => ({ mapped: Promise.reject(error) }));
+    }
     return queuePicks(this.engine, view, requests);
   }
 

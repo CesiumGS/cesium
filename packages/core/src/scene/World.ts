@@ -1739,6 +1739,14 @@ export class World {
    * triangles are tested where its vertex buffers have them, unplaced
    * (only its bounds grow), and so is terrain line of sight through the
    * query interface. Picks read the drawn depth and agree with it.
+   *
+   * Its kernels compile after `Engine.create` (CS-1720): a cast before they
+   * are made waits for them (they start compiling then). If the world is
+   * destroyed meanwhile, it resolves with no hits, or rejects if the
+   * kernels' compile fails or is lost with it, so a caller handles both. A
+   * cast after one of them failed, or after the device was lost, rejects,
+   * naming the failure, which the engine's errors have (kind "pipeline"),
+   * or the loss.
    */
   async castRays(
     rays: readonly CastRay[],

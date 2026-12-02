@@ -60,6 +60,9 @@ async function create(held: HeldDevice): Promise<Engine> {
   const engine = await Engine.create({ warnings: false });
   engine.stop();
   made.push(engine);
+  // The fake's workers never answer: the round starts as it would once they
+  // do (CS-1720, test/engineCreateKernels.test.ts has the wait itself).
+  engine.ctx.pipelines.startLater();
   return engine;
 }
 
@@ -711,16 +714,44 @@ describe("Engine.pipelinesReady", () => {
     }
   });
 
-  it("says the engine was destroyed when the device is lost to a destroy mid-round", async () => {
+  it("says the engine was destroyed when the device is lost to a destroy mid-round, or before the round starts", async () => {
     const { LaterPipelines } =
       await import("../packages/core/src/gpu/laterPipelines.ts");
     const round = new LaterPipelines(["a", "b"], never);
-    round.start(
+    round.arm(() => {}, Promise.resolve({ reason: "destroyed", message: "" }));
+    round.start();
+    await expect(round.made).rejects.toThrow(
+      "The engine was destroyed before every pipeline was made.",
+    );
+    // Armed and never started (CS-1720: the workers hadn't answered): the
+    // same, and `settled` settles too.
+    const waiting = new LaterPipelines(["a", "b"], never);
+    waiting.arm(
       () => {},
       Promise.resolve({ reason: "destroyed", message: "" }),
     );
-    await expect(round.made).rejects.toThrow(
+    await expect(waiting.made).rejects.toThrow(
       "The engine was destroyed before every pipeline was made.",
+    );
+    await expect(waiting.settled).resolves.toBe(undefined);
+    // A loss fails the keys not made, so a wait for one gives up (CS-1720):
+    // one compiling, and one never begun.
+    const lossy = new LaterPipelines(["a", "b"], never);
+    let lose!: (info: { message: string }) => void;
+    lossy.arm(
+      () => {},
+      new Promise<{ message: string }>((resolve) => (lose = resolve)),
+    );
+    let called = 0;
+    expect(lossy.state(["a"], () => called++)).toBe("waiting");
+    expect(lossy.state(["b"], () => called++, false)).toBe("waiting");
+    lose({ message: "gone" });
+    await expect(lossy.made).rejects.toThrow(/device was lost/);
+    expect(called).toBe(2);
+    expect(lossy.state(["a", "b"], () => {})).toBe("failed");
+    // A start before the round is armed is a mistake: it says so.
+    expect(() => new LaterPipelines(["a"], never).start()).toThrow(
+      /started before it was armed/,
     );
     // An empty round is made at once.
     await expect(new LaterPipelines([], never).made).resolves.toBe(undefined);

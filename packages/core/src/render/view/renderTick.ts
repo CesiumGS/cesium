@@ -410,6 +410,8 @@ function recordAndSubmit(
     const rect = rects.get(view)!;
     const frame = viewFrameFor(engine, view, rect);
     frame.slot = slots;
+    // What this tick's frame goes without, asked afresh (`featureReady`).
+    frame.kernelGaps.clear();
     addGeometry(geometry, worldGeometry(view.world));
     pixels += rect.width * rect.height;
     // Every frame takes the view's exposure as it is now: only the

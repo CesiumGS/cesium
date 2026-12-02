@@ -14,6 +14,7 @@ import {
   TONE_MAPPINGS,
 } from "./viewFrameData.ts";
 import type { EngineRaster } from "./engineRaster.ts";
+import { featureReady } from "./kernelWaits.ts";
 import type { EngineScene } from "../../scene/engineScene.ts";
 
 /** Rasterizer side: meter, readbacks, adaptation, present and overlay pass bodies. */
@@ -74,13 +75,16 @@ function drawOverlays(
   engine: OutputPassEngine,
   pass: GPURenderPassEncoder,
   view: View,
+  frame: ViewFrame,
 ): void {
   const overlays = view.overlays;
   let vertices = 0;
   for (let i = 0; i < overlays.length; i++) {
     vertices += overlays[i]!.count;
   }
-  if (vertices === 0) {
+  // Its kernel compiles in the later round (CS-1720): until it is made, the
+  // view goes without, and its frame is a gap.
+  if (vertices === 0 || !featureReady(engine.ctx, frame, "overlays")) {
     return;
   }
   const device = engine.ctx.device;
@@ -503,7 +507,7 @@ export function presentPasses(
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
     pass.draw(3);
-    drawOverlays(engine, pass, view);
+    drawOverlays(engine, pass, view, frame);
     pass.end();
   };
 
@@ -527,7 +531,7 @@ export function presentPasses(
       });
       frame.fxaaGroup = device.createBindGroup({
         label: "fxaa",
-        layout: pipelines.fxaa.getBindGroupLayout(0),
+        layout: pipelines.fxaaGroupLayout,
         entries: [
           { binding: 0, resource: image },
           { binding: 1, resource: engine.raster.fxaaSampler },
@@ -576,7 +580,9 @@ export function presentPasses(
       pass.end();
     },
     present: (enc, get) => {
-      const fxaa = view.fxaa;
+      // FXAA's kernel compiles in the later round (CS-1720): until it is
+      // made, the view goes without, and its frame is a gap.
+      const fxaa = view.fxaa && featureReady(engine.ctx, frame, "fxaa");
       const split = chain.splits;
       const staged = chain.displays;
       const encoded = fxaa || staged;
@@ -666,7 +672,9 @@ export function presentPasses(
       toTarget(
         enc,
         get,
-        view.fxaa ? pipelines.fxaa : chain.pipelines!.copy,
+        view.fxaa && featureReady(engine.ctx, frame, "fxaa")
+          ? pipelines.fxaa
+          : chain.pipelines!.copy,
         group,
       );
     },

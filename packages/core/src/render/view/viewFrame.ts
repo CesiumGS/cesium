@@ -460,6 +460,7 @@ function buildViewFrame(
     capFaces: 0,
     clipGhost: undefined,
     ambient: false,
+    kernelGaps: new Set(),
     lightCount: 0,
     depthRange: undefined,
     rangePending: false,

@@ -109,6 +109,11 @@ export class PointCuller implements KindCull {
   encode(pass: GPUComputePassEncoder, x: number, y: number): void {
     const own = this.pipelines;
     if (!own) {
+      // The generic kernels stand in until the style's are made; until
+      // those are (CS-1720), nothing: the set waits, drawn in no pass.
+      if (!this.ctx.pipelines.kernelsMade("points")) {
+        return;
+      }
       pass.setPipeline(this.ctx.pipelines.cullPoints);
       pass.dispatchWorkgroups(x, y);
       pass.setPipeline(this.ctx.pipelines.writePointArgs);

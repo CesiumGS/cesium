@@ -163,6 +163,8 @@ function worldOf(options: {
   gaps?: Record<string, Batch[]>;
   patchDraws?: Array<{ batch: Batch; diced: boolean }>;
   drawBatches?: Batch[];
+  /** Batches' engine pipeline states (CS-1711, CS-1720). */
+  states?: Array<[Batch, "made" | "waiting" | "failed"]>;
 }): ReadyWorld {
   return {
     raster: {
@@ -175,6 +177,7 @@ function worldOf(options: {
           ([kind, batches]) => [kind, new Set(batches)] as const,
         ),
       ),
+      pipelineStates: new Map(options.states ?? []),
     },
     draws: { drawBatches: options.drawBatches ?? [] },
   } as unknown as ReadyWorld;
@@ -206,6 +209,11 @@ describe("drawsReady", () => {
     expect(
       drawsReady(worldOf({ patchDraws: [{ batch: a, diced: true }] })),
     ).toBe(true);
+    // One whose pipelines or dice kernels failed is never diced, and not
+    // waited for (CS-1720).
+    expect(
+      drawsReady(worldOf({ patchDraws: [undiced], states: [[a, "failed"]] })),
+    ).toBe(true);
     // A draw no view shows is not diced, and not waited for.
     expect(
       drawsReady(worldOf({ patchDraws: [{ batch: batch(0), diced: false }] })),
@@ -220,6 +228,11 @@ describe("whenReady", () => {
     const engine = {
       stats: { framesRendered: 0 },
       renders: 0,
+      /** A feature the view showed waited for its kernels (CS-1720). */
+      waiting: false,
+      kernelsWaiting() {
+        return this.waiting;
+      },
       onAfterTick(listener: (now: number) => void) {
         listeners.add(listener);
         return () => listeners.delete(listener);
@@ -262,6 +275,25 @@ describe("whenReady", () => {
     await waiting;
     expect(done).toBe(true);
     expect(listeners.size).toBe(0);
+  });
+
+  it("waits while the view went without a feature whose kernels compile, however ready the world is", async () => {
+    const { engine, frame } = fake();
+    engine.waiting = true;
+    let done = false;
+    const waiting = whenReady(
+      engine as never,
+      viewOf(() => true),
+    ).then(() => {
+      done = true;
+    });
+    frame();
+    await flush();
+    expect(done).toBe(false);
+    engine.waiting = false;
+    frame();
+    await waiting;
+    expect(done).toBe(true);
   });
 
   it("wants a frame rendered since the call, however ready the world looks", async () => {

@@ -23,6 +23,7 @@ import type { CastRay, CastOptions } from "./types.ts";
 import type { WorldRaster } from "../../render/world/worldRaster.ts";
 import type { WorldScene } from "./worldScene.ts";
 import { excludedFromRays } from "./rayExclusions.ts";
+import { kernelsReady } from "../../render/view/kernelWaits.ts";
 
 /** Scene side, reading the rasterizer's records to find what a ray can hit. */
 export interface RayWorld extends Pick<
@@ -57,6 +58,7 @@ export interface CastWorld extends Pick<
   | "addAnchor"
   | "changedViews"
   | "ctx"
+  | "destroyed"
   | "flushUploads"
   | "hasDraw"
   | "instanceBuffer"
@@ -271,6 +273,17 @@ async function castOnce(
   const out: Array<RayHit | undefined> = rays.map(() => undefined);
   if (rays.length === 0) {
     return out;
+  }
+  // Its kernels compile in the later round (CS-1720): a cast before they
+  // are made waits for them, then reads the world as it is then; after one
+  // failed, it rejects.
+  const kernels = kernelsReady(world.ctx.pipelines, "rays");
+  if (kernels) {
+    await kernels;
+    // Destroyed while it waited: nothing to cast against.
+    if (world.destroyed) {
+      return out;
+    }
   }
   world.flushUploads();
   resolveTransforms(world);
