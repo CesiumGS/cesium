@@ -29,6 +29,7 @@ const columbusViewPath =
  * @param {Element|string} container The DOM element or ID that will contain the widget.
  * @param {Scene} scene The Scene instance to use.
  * @param {number} [duration=2.0] The time, in seconds, it takes for the scene to transition.
+ * @param {SceneMode[]} [sceneModes] The scene modes available in the picker. Defaults to all scene modes.
  *
  * @exception {DeveloperError} Element with id "container" does not exist in the document.
  *
@@ -39,7 +40,7 @@ const columbusViewPath =
  *
  * const sceneModePicker = new Cesium.SceneModePicker('sceneModePickerContainer', scene);
  */
-function SceneModePicker(container, scene, duration) {
+function SceneModePicker(container, scene, duration, sceneModes) {
   //>>includeStart('debug', pragmas.debug);
   if (!defined(container)) {
     throw new DeveloperError("container is required.");
@@ -51,7 +52,7 @@ function SceneModePicker(container, scene, duration) {
 
   container = getElement(container);
 
-  const viewModel = new SceneModePickerViewModel(scene, duration);
+  const viewModel = new SceneModePickerViewModel(scene, duration, sceneModes);
 
   viewModel._globePath = globePath;
   viewModel._flatMapPath = flatMapPath;
@@ -88,7 +89,7 @@ click: toggleDropDown',
   morphTo3DButton.setAttribute(
     "data-bind",
     '\
-css: { "cesium-sceneModePicker-visible" : (dropDownVisible && (sceneMode !== _sceneMode.SCENE3D)) || (!dropDownVisible && (sceneMode === _sceneMode.SCENE3D)),\
+css: { "cesium-sceneModePicker-visible" : (sceneModes.indexOf(_sceneMode.SCENE3D) !== -1) && ((dropDownVisible && (sceneMode !== _sceneMode.SCENE3D)) || (!dropDownVisible && (sceneMode === _sceneMode.SCENE3D))),\
        "cesium-sceneModePicker-none" : sceneMode === _sceneMode.SCENE3D,\
        "cesium-sceneModePicker-hidden" : !dropDownVisible },\
 attr: { title: tooltip3D },\
@@ -104,7 +105,7 @@ cesiumSvgPath: { path: _globePath, width: 64, height: 64 }',
   morphTo2DButton.setAttribute(
     "data-bind",
     '\
-css: { "cesium-sceneModePicker-visible" : (dropDownVisible && (sceneMode !== _sceneMode.SCENE2D)),\
+css: { "cesium-sceneModePicker-visible" : (sceneModes.indexOf(_sceneMode.SCENE2D) !== -1) && (dropDownVisible && (sceneMode !== _sceneMode.SCENE2D)),\
        "cesium-sceneModePicker-none" : sceneMode === _sceneMode.SCENE2D,\
        "cesium-sceneModePicker-hidden" : !dropDownVisible },\
 attr: { title: tooltip2D },\
@@ -120,7 +121,7 @@ cesiumSvgPath: { path: _flatMapPath, width: 64, height: 64 }',
   morphToCVButton.setAttribute(
     "data-bind",
     '\
-css: { "cesium-sceneModePicker-visible" : (dropDownVisible && (sceneMode !== _sceneMode.COLUMBUS_VIEW)) || (!dropDownVisible && (sceneMode === _sceneMode.COLUMBUS_VIEW)),\
+css: { "cesium-sceneModePicker-visible" : (sceneModes.indexOf(_sceneMode.COLUMBUS_VIEW) !== -1) && ((dropDownVisible && (sceneMode !== _sceneMode.COLUMBUS_VIEW)) || (!dropDownVisible && (sceneMode === _sceneMode.COLUMBUS_VIEW))),\
        "cesium-sceneModePicker-none" : sceneMode === _sceneMode.COLUMBUS_VIEW,\
        "cesium-sceneModePicker-hidden" : !dropDownVisible},\
 attr: { title: tooltipColumbusView },\
