@@ -102,6 +102,8 @@ describe(
       "./Data/Models/glTF-2.0/MorphPrimitivesTest/glTF/MorphPrimitivesTest.gltf";
     const pointCloudUrl =
       "./Data/Models/glTF-2.0/PointCloudWithRGBColors/glTF-Binary/PointCloudWithRGBColors.glb";
+    const pointCloudWithPropertyAttributesUrl =
+      "./Data/Models/glTF-2.0/PointCloudWithPropertyAttributes/glTF/PointCloudWithPropertyAttributes.gltf";
     const twoSidedPlaneUrl =
       "./Data/Models/glTF-2.0/TwoSidedPlane/glTF/TwoSidedPlane.gltf";
     const vertexColorTestUrl =
@@ -1330,6 +1332,96 @@ describe(
           expect(rgba[1]).toEqual(original[1]);
           expect(rgba[2]).toEqual(original[2]);
           expect(rgba[3]).toEqual(original[3]);
+        });
+      });
+
+      describe("point cloud with property attributes", function () {
+        const renderOptions = {
+          time: defaultDate,
+        };
+
+        beforeEach(function () {
+          renderOptions.scene = scene;
+        });
+
+        function expectRed(rgba) {
+          expect(rgba[0]).toBeGreaterThan(0);
+          expect(rgba[1]).toEqual(0);
+          expect(rgba[2]).toEqual(0);
+          expect(rgba[3]).toEqual(255);
+        }
+
+        function expectBlue(rgba) {
+          expect(rgba[0]).toEqual(0);
+          expect(rgba[1]).toEqual(0);
+          expect(rgba[2]).toBeGreaterThan(0);
+          expect(rgba[3]).toEqual(255);
+        }
+
+        it("applies color style with arithmetic and ordering on properties", async function () {
+          const model = await loadAndZoomToModelAsync(
+            { gltf: pointCloudWithPropertyAttributesUrl },
+            scene,
+          );
+          verifyRender(model, true);
+
+          model.style = new Cesium3DTileStyle({
+            color: "vec4((${pointId} + 1.0) / 20.0, 0.0, 0.0, 1.0)",
+          });
+          expect(renderOptions).toRenderAndCall(expectRed);
+
+          model.style = new Cesium3DTileStyle({
+            color: "${iteration} >= 0.0 ? color('blue') : color('red')",
+          });
+          expect(renderOptions).toRenderAndCall(expectBlue);
+        });
+
+        it("applies show style with equality on properties", async function () {
+          const model = await loadAndZoomToModelAsync(
+            { gltf: pointCloudWithPropertyAttributesUrl },
+            scene,
+          );
+          verifyRender(model, true);
+
+          // Only the first ring of points is shown.
+          model.style = new Cesium3DTileStyle({
+            show: "${iteration} === 0.0",
+          });
+          verifyRender(model, true, { zoomToModel: false });
+
+          model.style = new Cesium3DTileStyle({
+            show: "${iteration} === -1.0",
+          });
+          verifyRender(model, false, { zoomToModel: false });
+        });
+
+        it("rebuilds the style when it changes or is removed", async function () {
+          const model = await loadAndZoomToModelAsync(
+            { gltf: pointCloudWithPropertyAttributesUrl },
+            scene,
+          );
+          let original;
+          expect(renderOptions).toRenderAndCall(function (rgba) {
+            original = rgba;
+          });
+
+          model.style = new Cesium3DTileStyle({
+            color: "color('red')",
+          });
+          expect(renderOptions).toRenderAndCall(expectRed);
+
+          model.style = new Cesium3DTileStyle({
+            color: "color('blue')",
+          });
+          expect(renderOptions).toRenderAndCall(expectBlue);
+
+          model.style = new Cesium3DTileStyle({
+            show: "${iteration} === -1.0",
+          });
+          verifyRender(model, false, { zoomToModel: false });
+
+          model.style = undefined;
+          expect(renderOptions).toRender(original);
         });
       });
     });

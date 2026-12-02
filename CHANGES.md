@@ -1,5 +1,13 @@
 # Change Log
 
+## 1.149 - 2027-01-04
+
+### @cesium/engine
+
+#### Fixes :wrench:
+
+- Fixed styling of glTF point clouds, which now style like `.pnts` point clouds. Styles were also evaluated once per model on the CPU, where per-point properties are undefined, so arithmetic or ordering on a property threw a `RuntimeError` and an equality test applied a single color or `show` to every point. Changing or removing a style now also takes effect without reloading tiles. Point clouds whose points are features of a batch table or property table are now styled only per feature, without also compiling the style into the shader. [#XXXXX](https://github.com/CesiumGS/cesium/pull/XXXXX)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
