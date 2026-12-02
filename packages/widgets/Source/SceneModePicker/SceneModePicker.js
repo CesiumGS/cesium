@@ -39,6 +39,14 @@ const columbusViewPath =
  * // Note: This code assumes you already have a Scene instance.
  *
  * const sceneModePicker = new Cesium.SceneModePicker('sceneModePickerContainer', scene);
+ *
+ * // Show only 3D and 2D modes in the picker.
+ * const sceneModePicker = new Cesium.SceneModePicker(
+ *   'sceneModePickerContainer',
+ *   scene,
+ *   undefined,
+ *   [Cesium.SceneMode.SCENE3D, Cesium.SceneMode.SCENE2D],
+ * );
  */
 function SceneModePicker(container, scene, duration, sceneModes) {
   //>>includeStart('debug', pragmas.debug);
