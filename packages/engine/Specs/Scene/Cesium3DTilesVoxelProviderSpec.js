@@ -57,6 +57,19 @@ describe("Scene/Cesium3DTilesVoxelProvider", function () {
     expect(provider.maximumValues).toEqual([[1]]);
   });
 
+  it("fromUrl creates a voxel provider from a 3D Tiles 2.0 tileset", async function () {
+    const url =
+      "./Data/Cesium3DTiles/Voxel/VoxelBox3DTiles2/voxels.tileset.gltf";
+    const provider = await Cesium3DTilesVoxelProvider.fromUrl(url);
+
+    expect(provider).toBeInstanceOf(Cesium3DTilesVoxelProvider);
+    expect(provider.shape).toEqual(VoxelShapeType.BOX);
+    expect(provider.dimensions).toEqual(new Cartesian3(2, 4, 3));
+    expect(provider.names).toEqual(["a"]);
+    expect(provider.types).toEqual([MetadataType.VEC4]);
+    expect(provider.componentTypes).toEqual([MetadataComponentType.FLOAT32]);
+  });
+
   describe("fromUrl validates the metadata schema", function () {
     const url = "./Data/Cesium3DTiles/Voxel/VoxelEllipsoid3DTiles/tileset.json";
     let validTilesetJson;
