@@ -7,11 +7,11 @@
 #### Additions :tada:
 
 - Added experimental support for `3DTILES_shape_ellipsoid_region` and `3DTILES_tileset_vectors` 3D Tiles 2.0 glTF extensions, so vector tilesets with region bounding volumes can be loaded. [#13916](https://github.com/CesiumGS/cesium/pull/13916)
-- `Cesium3DTileset.fromUrl` now loads 3D Tiles 2.0 tilesets.
+- `Cesium3DTileset.fromUrl` and `Cesium3DTilesVoxelProvider.fromUrl` now load 3D Tiles 2.0 tilesets. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
 #### Deprecated :hourglass_flowing_sand:
 
-- `Cesium3DTileset.fromGltf` has been deprecated and will be removed in 1.152. Use `Cesium3DTileset.fromUrl` instead.
+- `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
 ## 1.148 - 2026-12-01
 
