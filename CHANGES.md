@@ -1,5 +1,13 @@
 # Change Log
 
+## 1.149 - 2027-01-02
+
+### @cesium/engine
+
+#### Additions :tada:
+
+- Added experimental `VectorStyle`, `VectorStyleRule`, and `CircleSymbolizer` for styling vector data with rules written in the 3D Tiles Styling language. [#14058](https://github.com/CesiumGS/cesium/pull/14058)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
@@ -41,7 +49,6 @@
 - Added `IonAssetElementService.listProperties` and `IonAssetElementService.listPropertyValues` for discovering the indexed properties of an asset's elements and their distinct values. [#14071](https://github.com/CesiumGS/cesium/pull/14071)
 - Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
 - Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
-- Added experimental `VectorStyle`, `VectorStyleRule`, and `CircleSymbolizer` for styling vector data with rules written in the 3D Tiles Styling language. [#14058](https://github.com/CesiumGS/cesium/pull/14058)
 
 #### Fixes :wrench:
 
