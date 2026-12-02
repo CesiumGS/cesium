@@ -399,7 +399,19 @@ Cesium3DTilesVoxelProvider.fromUrl = async function (url) {
 
   const resource = Resource.createIfNeeded(url);
   const tilesetJson = await resource.fetchJson();
+  return createProviderFromJson(resource, tilesetJson);
+};
 
+/**
+ * Creates a voxel provider from a parsed 3D Tiles tileset JSON.
+ *
+ * @param {Resource} resource The resource for the tileset JSON file.
+ * @param {object} tilesetJson The parsed tileset JSON.
+ * @returns {Promise<Cesium3DTilesVoxelProvider>}
+ *
+ * @private
+ */
+async function createProviderFromJson(resource, tilesetJson) {
   validateTilesetJson(tilesetJson);
 
   const schemaLoader = getMetadataSchemaLoader(tilesetJson, resource);
@@ -451,7 +463,7 @@ Cesium3DTilesVoxelProvider.fromUrl = async function (url) {
   ResourceCache.unload(schemaLoader);
 
   return provider;
-};
+}
 
 /**
  * Creates a {@link Cesium3DTilesVoxelProvider} that fetches voxel data from a 3D Tiles 2.0 tileset stored as glTF.
@@ -484,7 +496,19 @@ Cesium3DTilesVoxelProvider.fromGltf = async function (url) {
 
   const resource = Resource.createIfNeeded(url);
   const gltfJson = await resource.fetchJson();
+  return createProviderFromGltf(resource, gltfJson);
+};
 
+/**
+ * Creates a voxel provider from a parsed glTF JSON with the <code>3DTILES_tileset</code> extension.
+ *
+ * @param {Resource} resource The resource for the glTF JSON file.
+ * @param {object} gltfJson The parsed glTF JSON.
+ * @returns {Promise<Cesium3DTilesVoxelProvider>}
+ *
+ * @private
+ */
+async function createProviderFromGltf(resource, gltfJson) {
   const rootNode = getGltfRootNode(gltfJson);
   validateGltf(gltfJson, rootNode);
 
@@ -535,7 +559,7 @@ Cesium3DTilesVoxelProvider.fromGltf = async function (url) {
   ResourceCache.unload(schemaLoader);
 
   return provider;
-};
+}
 
 function getGltfRootNode(gltf) {
   const rootNodeIndex = gltf.scenes?.[0]?.nodes?.[0];
