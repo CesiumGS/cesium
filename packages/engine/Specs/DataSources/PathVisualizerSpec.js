@@ -2,6 +2,7 @@ import {
   Cartesian3,
   Color,
   DistanceDisplayCondition,
+  Event,
   JulianDate,
   LinearSpline,
   Math as CesiumMath,
@@ -17,6 +18,7 @@ import {
   CzmlDataSource,
   CompositePositionProperty,
   CompositeMaterialProperty,
+  CompositeProperty,
   ConstantPositionProperty,
   ConstantProperty,
   ColorMaterialProperty,
@@ -34,6 +36,7 @@ import {
   ScaledPositionProperty,
   CelestialFrameTransforms,
   TimeIntervalCollectionPositionProperty,
+  TimeIntervalCollectionProperty,
   SceneMode,
 } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
@@ -670,6 +673,62 @@ describe(
         ),
         property.getValue(stop),
       ]);
+    });
+
+    it("subSample takes sub-steps that straddle the window edges for sampled properties", function () {
+      const property = new SampledPositionProperty();
+      const epoch = new JulianDate(0, 0);
+      const at = (seconds) =>
+        JulianDate.addSeconds(epoch, seconds, new JulianDate());
+      for (let s = 0; s <= 1000; s += 100) {
+        property.addSample(at(s), new Cartesian3(s, 0, 0));
+      }
+
+      // A maximum step of 60 seconds splits each 100 second gap in half.
+      const result = PathVisualizer._subSample(
+        property,
+        at(230),
+        at(560),
+        at(400),
+        ReferenceFrame.FIXED,
+        60,
+        [],
+      );
+
+      expect(result.map((p) => p.x)).toEqual([
+        230, 250, 300, 350, 400, 450, 500, 550, 560,
+      ]);
+    });
+
+    it("subSample only steps through sampled property times near the window", function () {
+      const property = new SampledPositionProperty();
+      const epoch = new JulianDate(0, 0);
+      const times = [];
+      const positions = [];
+      for (let s = 0; s <= 1000000; s += 100) {
+        times.push(JulianDate.addSeconds(epoch, s, new JulianDate()));
+        positions.push(new Cartesian3(s, 0, 0));
+      }
+      property.addSamples(times, positions);
+      const start = JulianDate.addSeconds(epoch, 500030, new JulianDate());
+      const stop = JulianDate.addSeconds(epoch, 500360, new JulianDate());
+
+      spyOn(JulianDate, "addSeconds").and.callThrough();
+      const result = PathVisualizer._subSample(
+        property,
+        start,
+        stop,
+        undefined,
+        ReferenceFrame.FIXED,
+        60,
+        [],
+      );
+
+      expect(result.map((p) => p.x)).toEqual([
+        500030, 500050, 500100, 500150, 500200, 500250, 500300, 500350, 500360,
+      ]);
+      // Sub-steps are only taken for the gaps that overlap the window.
+      expect(JulianDate.addSeconds.calls.count()).toBeLessThan(10);
     });
 
     it("subSample works for interval properties", function () {
@@ -1454,6 +1513,321 @@ describe(
       expect(Color.equals(firstColor, secondColor)).toEqual(false);
     });
 
+    /**
+     * Creates a path entity in PORTIONS material mode with a straight sampled path from the
+     * epoch to 400 seconds after it, moving 1000 m along y per second. The lead and trail
+     * times are 200 seconds.
+     *
+     * @param {MaterialProperty} material The path material.
+     * @param {number} resolution The path resolution, in seconds.
+     * @param {object} [options]
+     * @param {string} [options.epoch="2026-04-01T00:00:00Z"] ISO 8601 time of the first position sample.
+     * @param {number} [options.availabilityStart] Seconds after the epoch at which the entity becomes available. If undefined, the entity has no availability.
+     * @returns {JulianDate} The time 200 seconds after the epoch, when the window spans the whole path.
+     */
+    function createPortionsPathEntity(material, resolution, options) {
+      options = options ?? {};
+      const epoch = JulianDate.fromIso8601(
+        options.epoch ?? "2026-04-01T00:00:00Z",
+      );
+      const times = [];
+      const positions = [];
+      for (let s = 0; s <= 400; s += 10) {
+        times.push(JulianDate.addSeconds(epoch, s, new JulianDate()));
+        positions.push(new Cartesian3(7000000.0, s * 1000.0, 0.0));
+      }
+
+      const entityCollection = new EntityCollection();
+      visualizer = new PathVisualizer(scene, entityCollection);
+      const testObject = entityCollection.getOrCreateEntity("test");
+      const position = new SampledPositionProperty();
+      position.addSamples(times, positions);
+      testObject.position = position;
+      if (options.availabilityStart !== undefined) {
+        testObject.availability = new TimeIntervalCollection([
+          new TimeInterval({
+            start: JulianDate.addSeconds(
+              epoch,
+              options.availabilityStart,
+              new JulianDate(),
+            ),
+            stop: times[times.length - 1],
+          }),
+        ]);
+      }
+
+      const path = (testObject.path = new PathGraphics());
+      path.materialMode = new ConstantProperty(PathMode.PORTIONS);
+      path.resolution = new ConstantProperty(resolution);
+      path.leadTime = new ConstantProperty(200);
+      path.trailTime = new ConstantProperty(200);
+      path.material = material;
+
+      return JulianDate.addSeconds(epoch, 200, new JulianDate());
+    }
+
+    it("splits interval-based materials only at their interval boundaries in PORTIONS materialMode", function () {
+      const epoch = JulianDate.fromIso8601("2026-04-01T00:00:00Z");
+      const at = (seconds) =>
+        JulianDate.addSeconds(epoch, seconds, new JulianDate());
+      const color = new TimeIntervalCollectionProperty();
+      color.intervals.addInterval(
+        new TimeInterval({
+          start: at(0),
+          stop: at(100),
+          isStopIncluded: false,
+          data: Color.RED,
+        }),
+      );
+      color.intervals.addInterval(
+        new TimeInterval({
+          start: at(100),
+          stop: at(250),
+          isStopIncluded: false,
+          data: Color.BLUE,
+        }),
+      );
+      color.intervals.addInterval(
+        new TimeInterval({ start: at(250), stop: at(400), data: Color.GREEN }),
+      );
+      const time = createPortionsPathEntity(
+        new ColorMaterialProperty(color),
+        1.0,
+      );
+      visualizer.update(time);
+
+      const shownColors = getShownPolylines(scene).map(function (polyline) {
+        return polyline.material.uniforms.color;
+      });
+      expect(shownColors).toEqual([Color.RED, Color.BLUE, Color.GREEN]);
+    });
+
+    it("splits time-varying interval data every resolution step in PORTIONS materialMode", function () {
+      const epoch = JulianDate.fromIso8601("2026-04-01T00:00:00Z");
+      const at = (seconds) =>
+        JulianDate.addSeconds(epoch, seconds, new JulianDate());
+      const sampledColor = new SampledProperty(Color);
+      sampledColor.addSample(at(200), Color.RED);
+      sampledColor.addSample(at(400), Color.BLUE);
+      const color = new CompositeProperty();
+      color.intervals.addInterval(
+        new TimeInterval({
+          start: at(0),
+          stop: at(200),
+          isStopIncluded: false,
+          data: new ConstantProperty(Color.GREEN),
+        }),
+      );
+      color.intervals.addInterval(
+        new TimeInterval({ start: at(200), stop: at(400), data: sampledColor }),
+      );
+      // Availability anchors the resolution steps to the start of the path.
+      const time = createPortionsPathEntity(
+        new ColorMaterialProperty(color),
+        50.0,
+        { availabilityStart: 0.0 },
+      );
+      visualizer.update(time);
+
+      // One segment for the constant interval, then one per resolution step for the sampled interval.
+      const shownColors = getShownPolylines(scene).map(function (polyline) {
+        return polyline.material.uniforms.color;
+      });
+      expect(shownColors.length).toEqual(5);
+      expect(shownColors[0]).toEqual(Color.GREEN);
+      expect(shownColors[1].red).toBeGreaterThan(shownColors[4].red);
+      expect(shownColors[1].blue).toBeLessThan(shownColors[4].blue);
+    });
+
+    it("splits time-varying interval data within CZML material intervals in PORTIONS materialMode", async function () {
+      // CZML wraps the material in an interval (a CompositeMaterialProperty), and a color that
+      // mixes constant and sampled intervals loads as a CompositeProperty.
+      const cartesian = [];
+      for (let s = 0; s <= 400; s += 10) {
+        cartesian.push(s, 7000000.0, s * 1000.0, 0.0);
+      }
+      const dataSource = await CzmlDataSource.load([
+        { id: "document", version: "1.0" },
+        {
+          id: "satellite",
+          availability: "2026-04-01T00:00:00Z/2026-04-01T00:06:40Z",
+          position: { epoch: "2026-04-01T00:00:00Z", cartesian: cartesian },
+          path: {
+            materialMode: "PORTIONS",
+            resolution: 50,
+            leadTime: 200,
+            trailTime: 200,
+            material: [
+              {
+                interval: "2026-04-01T00:00:00Z/2026-04-01T00:06:40Z",
+                solidColor: {
+                  color: [
+                    {
+                      interval: "2026-04-01T00:00:00Z/2026-04-01T00:03:20Z",
+                      rgba: [0, 255, 0, 255],
+                    },
+                    {
+                      interval: "2026-04-01T00:03:20Z/2026-04-01T00:06:40Z",
+                      epoch: "2026-04-01T00:03:20Z",
+                      rgba: [0, 255, 0, 0, 255, 200, 0, 0, 255, 255],
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ]);
+
+      visualizer = new PathVisualizer(scene, dataSource.entities);
+      visualizer.update(JulianDate.fromIso8601("2026-04-01T00:03:20Z"));
+
+      // One segment for the constant interval, then one per resolution step for the sampled interval.
+      const shownColors = getShownPolylines(scene).map(function (polyline) {
+        return polyline.material.uniforms.color;
+      });
+      expect(shownColors.length).toEqual(5);
+      expect(shownColors[0]).toEqual(Color.LIME);
+      expect(shownColors[1].red).toBeGreaterThan(shownColors[4].red);
+      expect(shownColors[1].blue).toBeLessThan(shownColors[4].blue);
+    });
+
+    function expectInteriorSplitsToStayFixed(firstTime, secondTime) {
+      // Skip the first segment, whose start is the trailing edge of the moving window.
+      const getInteriorSegmentStarts = function () {
+        return getShownPolylines(scene)
+          .slice(1)
+          .map(function (polyline) {
+            return Cartesian3.clone(polyline.positions[0]);
+          });
+      };
+
+      visualizer.update(firstTime);
+      const before = getInteriorSegmentStarts();
+      visualizer.update(secondTime);
+      const after = getInteriorSegmentStarts();
+      // Paths from createPortionsPathEntity advance along +y, so splits behind the new trailing edge have dropped off.
+      const trailingEdgeY = getShownPolylines(scene)[0].positions[0].y;
+
+      expect(before.length).toBeGreaterThan(1);
+      for (let i = 0; i < before.length; i++) {
+        if (before[i].y <= trailingEdgeY) {
+          continue;
+        }
+        const stillPresent = after.some(function (position) {
+          return Cartesian3.equalsEpsilon(
+            position,
+            before[i],
+            CesiumMath.EPSILON7,
+          );
+        });
+        expect(stillPresent).toBe(true);
+      }
+      return before;
+    }
+
+    function createSampledColorMaterial(epochIso8601) {
+      const epoch = JulianDate.fromIso8601(epochIso8601);
+      const sampledColor = new SampledProperty(Color);
+      sampledColor.addSample(epoch, Color.RED);
+      sampledColor.addSample(
+        JulianDate.addSeconds(epoch, 400, new JulianDate()),
+        Color.BLUE,
+      );
+      return new ColorMaterialProperty(sampledColor);
+    }
+
+    it("keeps time-dynamic material split times fixed as the path window moves in PORTIONS materialMode", function () {
+      const time = createPortionsPathEntity(
+        createSampledColorMaterial("2026-04-01T00:00:00Z"),
+        50.0,
+      );
+
+      expectInteriorSplitsToStayFixed(
+        time,
+        JulianDate.addSeconds(time, 7.3, new JulianDate()),
+      );
+    });
+
+    it("keeps time-dynamic material split times fixed for paths before the default step anchor in PORTIONS materialMode", function () {
+      const epoch = "1999-06-01T00:00:00Z";
+      const time = createPortionsPathEntity(
+        createSampledColorMaterial(epoch),
+        50.0,
+        { epoch: epoch },
+      );
+
+      expectInteriorSplitsToStayFixed(
+        time,
+        JulianDate.addSeconds(time, 7.3, new JulianDate()),
+      );
+    });
+
+    it("steps time-dynamic material split times from the entity availability start in PORTIONS materialMode", function () {
+      const availabilityStart = 3.0;
+      const resolution = 50.0;
+      const time = createPortionsPathEntity(
+        createSampledColorMaterial("2026-04-01T00:00:00Z"),
+        resolution,
+        { availabilityStart: availabilityStart },
+      );
+
+      const splitPositions = expectInteriorSplitsToStayFixed(
+        time,
+        JulianDate.addSeconds(time, 7.3, new JulianDate()),
+      );
+
+      // Sample positions are 1000 m apart per second along y, so y recovers each split's time.
+      for (let i = 0; i < splitPositions.length; i++) {
+        const seconds = splitPositions[i].y / 1000.0;
+        const steps = (seconds - availabilityStart) / resolution;
+        expect(steps).toEqualEpsilon(Math.round(steps), CesiumMath.EPSILON7);
+      }
+    });
+
+    it("keeps split times fixed when the path window clips a time-dynamic material interval in PORTIONS materialMode", function () {
+      const epoch = JulianDate.fromIso8601("2026-04-01T00:00:00Z");
+      const material = new CompositeMaterialProperty();
+      material.intervals.addInterval(
+        new TimeInterval({
+          start: epoch,
+          stop: JulianDate.addSeconds(epoch, 400, new JulianDate()),
+          data: createSampledColorMaterial("2026-04-01T00:00:00Z"),
+        }),
+      );
+      const time = createPortionsPathEntity(material, 50.0);
+
+      expectInteriorSplitsToStayFixed(
+        time,
+        JulianDate.addSeconds(time, 7.3, new JulianDate()),
+      );
+    });
+
+    it("splits time-dynamic materials without inspectable properties every resolution step in PORTIONS materialMode", function () {
+      const material = {
+        isConstant: false,
+        definitionChanged: new Event(),
+        getType: function () {
+          return "Color";
+        },
+        getValue: function (time, result) {
+          result = result ?? {};
+          result.color = Color.clone(Color.RED, result.color);
+          return result;
+        },
+        equals: function (other) {
+          return this === other;
+        },
+      };
+      // Availability anchors the resolution steps to the start of the path.
+      const time = createPortionsPathEntity(material, 50.0, {
+        availabilityStart: 0.0,
+      });
+      visualizer.update(time);
+
+      expect(getShownPolylines(scene).length).toEqual(8);
+    });
+
     it("handles sampled properties within a time-dynamic material in PORTIONS materialMode", function () {
       const times = [
         JulianDate.fromIso8601("2026-04-01T00:00:00Z"),
@@ -1572,6 +1946,115 @@ describe(
       expect(shownPolylines.length).toBeGreaterThan(1);
     });
 
+    it("does not sample the hidden path polyline in PORTIONS materialMode", function () {
+      const times = [
+        JulianDate.fromIso8601("2026-04-01T00:00:00Z"),
+        JulianDate.fromIso8601("2026-04-01T00:00:10Z"),
+        JulianDate.fromIso8601("2026-04-01T00:00:20Z"),
+      ];
+      const earlyTime = JulianDate.fromIso8601("2026-04-01T00:00:05Z");
+      const lateTime = JulianDate.fromIso8601("2026-04-01T00:00:15Z");
+      const switchTime = JulianDate.fromIso8601("2026-04-01T00:00:10Z");
+
+      const entityCollection = new EntityCollection();
+      visualizer = new PathVisualizer(scene, entityCollection);
+
+      const testObject = entityCollection.getOrCreateEntity("test");
+      const position = new SampledPositionProperty();
+      position.addSamples(times, [
+        new Cartesian3(1234, 5678, 9101112),
+        new Cartesian3(5678, 1234, 1101112),
+        new Cartesian3(6789, 2345, 2101112),
+      ]);
+      testObject.position = position;
+
+      const path = (testObject.path = new PathGraphics());
+      path.show = new ConstantProperty(true);
+      path.materialMode = new CallbackProperty(function (time) {
+        return JulianDate.lessThan(time, switchTime)
+          ? PathMode.PORTIONS
+          : PathMode.WHOLE;
+      }, false);
+      path.leadTime = new ConstantProperty(10);
+      path.trailTime = new ConstantProperty(10);
+
+      const material = new CompositeMaterialProperty();
+      material.intervals.addInterval(
+        TimeInterval.fromIso8601({
+          iso8601: "2026-04-01T00:00:00Z/2026-04-01T00:00:10Z",
+          data: new ColorMaterialProperty(Color.RED),
+        }),
+      );
+      material.intervals.addInterval(
+        TimeInterval.fromIso8601({
+          iso8601: "2026-04-01T00:00:10Z/2026-04-01T00:00:20Z",
+          data: new ColorMaterialProperty(Color.BLUE),
+        }),
+      );
+      path.material = material;
+
+      visualizer.update(earlyTime);
+      const pathPolyline = scene.primitives.get(0).get(0);
+      expect(pathPolyline.show).toEqual(false);
+      expect(pathPolyline.positions.length).toEqual(0);
+      expect(getShownPolylines(scene).length).toBeGreaterThan(1);
+
+      visualizer.update(lateTime);
+      const shownPolylines = getShownPolylines(scene);
+      expect(shownPolylines).toEqual([pathPolyline]);
+      expect(pathPolyline.positions.length).toBeGreaterThan(1);
+    });
+
+    it("updates segment polyline positions when the window moves in PORTIONS materialMode", function () {
+      const times = [
+        JulianDate.fromIso8601("2026-04-01T00:00:00Z"),
+        JulianDate.fromIso8601("2026-04-01T00:00:10Z"),
+        JulianDate.fromIso8601("2026-04-01T00:00:20Z"),
+      ];
+      const entityCollection = new EntityCollection();
+      visualizer = new PathVisualizer(scene, entityCollection);
+
+      const testObject = entityCollection.getOrCreateEntity("test");
+      const position = new SampledPositionProperty();
+      position.addSamples(times, [
+        new Cartesian3(1234, 5678, 9101112),
+        new Cartesian3(5678, 1234, 1101112),
+        new Cartesian3(6789, 2345, 2101112),
+      ]);
+      testObject.position = position;
+
+      const path = (testObject.path = new PathGraphics());
+      path.materialMode = new ConstantProperty(PathMode.PORTIONS);
+      path.leadTime = new ConstantProperty(5);
+      path.trailTime = new ConstantProperty(5);
+      const material = new CompositeMaterialProperty();
+      material.intervals.addInterval(
+        TimeInterval.fromIso8601({
+          iso8601: "2026-04-01T00:00:00Z/2026-04-01T00:00:20Z",
+          data: new ColorMaterialProperty(Color.RED),
+        }),
+      );
+      path.material = material;
+
+      visualizer.update(JulianDate.fromIso8601("2026-04-01T00:00:06Z"));
+
+      const secondTime = JulianDate.fromIso8601("2026-04-01T00:00:12Z");
+      visualizer.update(secondTime);
+      const shownPolylines = getShownPolylines(scene);
+      expect(shownPolylines.length).toEqual(1);
+      const positions = shownPolylines[0].positions;
+      expect(positions[0]).toEqual(
+        position.getValue(
+          JulianDate.addSeconds(secondTime, -5, new JulianDate()),
+        ),
+      );
+      expect(positions[positions.length - 1]).toEqual(
+        position.getValue(
+          JulianDate.addSeconds(secondTime, 5, new JulianDate()),
+        ),
+      );
+    });
+
     it("shows no visible segments during uncovered material intervals", function () {
       const times = [
         JulianDate.fromIso8601("2026-04-01T00:00:00Z"),
@@ -1658,6 +2141,41 @@ describe(
       }).not.toThrow();
 
       expect(getShownPolylines(scene).length).toBeGreaterThan(0);
+    });
+
+    it("does not hang when the resolution is too small to step from the anchor in PORTIONS materialMode", function () {
+      // Far from the J2000 default step anchor, a 1e-8 second resolution is below the
+      // floating-point precision of the step index and split times.
+      const updateTime = JulianDate.fromIso8601("2026-04-01T00:00:10Z");
+      const sampledColor = new SampledProperty(Color);
+      sampledColor.addSample(
+        JulianDate.fromIso8601("2026-04-01T00:00:00Z"),
+        Color.RED,
+      );
+      sampledColor.addSample(
+        JulianDate.fromIso8601("2026-04-01T00:00:20Z"),
+        Color.BLUE,
+      );
+
+      const entityCollection = new EntityCollection();
+      visualizer = new PathVisualizer(scene, entityCollection);
+
+      // A constant position keeps position subsampling from stepping at the tiny resolution.
+      const testObject = entityCollection.getOrCreateEntity("test");
+      testObject.position = new ConstantPositionProperty(
+        new Cartesian3(1234, 5678, 9101112),
+      );
+
+      const path = (testObject.path = new PathGraphics());
+      path.materialMode = new ConstantProperty(PathMode.PORTIONS);
+      path.resolution = new ConstantProperty(1e-8);
+      path.leadTime = new ConstantProperty(5e-7);
+      path.trailTime = new ConstantProperty(5e-7);
+      path.material = new ColorMaterialProperty(sampledColor);
+
+      expect(function () {
+        visualizer.update(updateTime);
+      }).not.toThrow();
     });
 
     it("shows only colors in the active lead/trail window", function () {
