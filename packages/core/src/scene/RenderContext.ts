@@ -6,6 +6,7 @@ import { deviceCapacities, type DeviceCapacities } from "../gpu/limits.ts";
 import { MipGenerator } from "../gpu/MipGenerator.ts";
 import {
   LaterPipelines,
+  type LaterLoss,
   type LaterReport,
   type LaterState,
 } from "../gpu/laterPipelines.ts";
@@ -433,6 +434,13 @@ export interface Pipelines extends SurfacePipelines {
   /** Settles when every later pipeline has, made or failed. */
   laterSettled(): Promise<void>;
   /**
+   * Resolves once every later pipeline is made; rejects at the first that
+   * fails (with its "pipeline" error's message), or on a lost device
+   * (`LaterPipelines.made`, `Engine.pipelinesReady`). This context's: a
+   * context made again has its own.
+   */
+  laterMade(): Promise<void>;
+  /**
    * A custom shader's group-2 layout: the texture set's and its uniforms'
    * (uniforms.ts); undefined without uniforms.
    */
@@ -791,16 +799,9 @@ export async function createRenderContext(
   // Every pipeline of the first round is made: the later ones start now,
   // after it, so none of them competes with it (CS-1711). They belong to
   // this context: a context made again starts its own (CS-1645 will make
-  // one after a lost device). The loss is seen here, before any of them is
+  // one after a lost device). The loss is heard before any of them is
   // asked for; a failure is reported a task after it (`LaterPipelines`).
-  let lost = false;
-  void device.lost.then(() => {
-    lost = true;
-  });
-  startLater(
-    (message) => errors.report("pipeline", message),
-    () => lost,
-  );
+  startLater((message) => errors.report("pipeline", message), device.lost);
   // The realm's list: render begins it around each tick.
   const destroys = gpuDestroys;
   return {
@@ -880,7 +881,7 @@ async function createPipelines(
 ): Promise<{
   pipelines: Pipelines;
   /** Starts the later round (`LATER_SURFACE_KEYS`): after every first-round pipeline is made. */
-  startLater: (report: LaterReport, lost: () => boolean) => void;
+  startLater: (report: LaterReport, lost: PromiseLike<LaterLoss>) => void;
 }> {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const moments32 = choices.moments === "moments32";
@@ -2774,6 +2775,7 @@ async function createPipelines(
     surfaceState: (keys, ready) => later.state(keys, ready),
     laterAllMade: () => later.allMade,
     laterSettled: () => later.settled,
+    laterMade: () => later.made,
     setLayout,
     depthPrepass,
     aoTrace,

@@ -3,10 +3,17 @@
 // ready, so `Engine.create` resolves without waiting for these; they start
 // together once it is, and a draw that needs one waits for it by name here
 // (`state`), never with a stand-in. A context made again (CS-1645 will make
-// one after a lost device) makes a round of its own.
+// one after a lost device) makes a round of its own, and with it a `made`
+// promise of its own (`Engine.pipelinesReady`, CS-1719).
 
 /** Reports a pipeline that failed: the engine's errors, kind "pipeline". */
 export type LaterReport = (message: string) => void;
+
+/** What a device's `lost` promise gives, as much of it as the round reads. */
+export interface LaterLoss {
+  readonly reason?: string;
+  readonly message: string;
+}
 
 /**
  * Where a draw's pipelines are: all made; one still compiling (it waits);
@@ -20,10 +27,21 @@ export class LaterPipelines<K extends string> {
   private readonly waiting = new Map<K, Set<() => void>>();
   private readonly keys: ReadonlySet<K>;
   private started = false;
+  private lost = false;
   private left: number;
   private settle!: () => void;
+  private resolveMade!: () => void;
+  private rejectMade!: (error: Error) => void;
   /** Settles when every pipeline of the round has, made or failed. */
   readonly settled: Promise<void>;
+  /**
+   * Resolves once every pipeline of the round is made. Rejects at the
+   * first that fails, once it is in the engine's errors, with the same
+   * message (naming the pipeline); or, if the device is lost (or the
+   * engine destroyed) first, saying so. Never unhandled: it is caught here,
+   * and an awaiter still sees the rejection.
+   */
+  readonly made: Promise<void>;
 
   constructor(
     keys: readonly K[],
@@ -32,8 +50,14 @@ export class LaterPipelines<K extends string> {
     this.keys = new Set(keys);
     this.left = this.keys.size;
     this.settled = new Promise((resolve) => (this.settle = resolve));
+    this.made = new Promise((resolve, reject) => {
+      this.resolveMade = resolve;
+      this.rejectMade = reject;
+    });
+    this.made.catch(() => {});
     if (this.left === 0) {
       this.settle();
+      this.resolveMade();
     }
   }
 
@@ -49,14 +73,27 @@ export class LaterPipelines<K extends string> {
   /**
    * Starts every compile of the round, once. A failure is reported through
    * `report` (the engine's errors) a task later, unless the device was lost
-   * by then (`lost`): the loss is the report, and a compile that fails with
-   * it is no failure of its own. Either way its draws are never drawn.
+   * by then (`lost` has resolved): the loss is the report, and a compile
+   * that fails with it is no failure of its own. Either way its draws are
+   * never drawn. The loss is heard before any compile is asked for.
    */
-  start(report: LaterReport, lost: () => boolean): void {
+  start(report: LaterReport, lost: PromiseLike<LaterLoss>): void {
     if (this.started) {
       return;
     }
     this.started = true;
+    void lost.then((info) => {
+      this.lost = true;
+      if (!this.allMade) {
+        this.rejectMade(
+          new Error(
+            info.reason === "destroyed"
+              ? "The engine was destroyed before every pipeline was made."
+              : `The GPU device was lost before every pipeline was made (${info.message}).`,
+          ),
+        );
+      }
+    });
     for (const key of this.keys) {
       let making: Promise<GPURenderPipeline>;
       try {
@@ -67,6 +104,9 @@ export class LaterPipelines<K extends string> {
       making.then(
         (pipeline) => {
           this.made_.set(key, pipeline);
+          if (this.allMade) {
+            this.resolveMade();
+          }
           this.settled_(key);
         },
         (error: unknown) => {
@@ -75,10 +115,11 @@ export class LaterPipelines<K extends string> {
           // A task later: a loss seen with the failure, in either order,
           // has set `lost` by then.
           setTimeout(() => {
-            if (!lost()) {
-              report(
-                `${error instanceof Error ? error.message : String(error)} (the draws that need it are not drawn)`,
-              );
+            if (!this.lost) {
+              const message = `${error instanceof Error ? error.message : String(error)} (the draws that need it are not drawn)`;
+              report(message);
+              // After the report, so an awaiter finds it in the errors.
+              this.rejectMade(new Error(message, { cause: error }));
             }
           }, 0);
         },

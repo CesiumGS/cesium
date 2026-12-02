@@ -130,6 +130,54 @@ export function Api() {
         </p>
       </Section>
 
+      <Section title="Starting the engine">
+        <p>
+          Startup gives three promises, and each answers a different question:
+        </p>
+        <ul>
+          <li>
+            <C>Engine.create</C> resolves once the engine can draw a first
+            frame: the device is open, and the pipelines the sky, the globe and
+            plain meshes are drawn with are made. On WebGPU, the rest of the
+            engine&apos;s pipelines (lines, point sets, instances, patch draws
+            and translucency) are still compiling. A draw that needs one of them
+            isn&apos;t drawn until it is made, and never with a stand-in.
+          </li>
+          <li>
+            <C>engine.pipelinesReady</C> resolves once every pipeline the engine
+            makes at startup is made, those too. It rejects if one fails to
+            compile, with the message of the <C>&quot;pipeline&quot;</C> error
+            that names it in <C>engine.errors</C>, and if the device is lost or
+            the engine is destroyed first. What a destroy rejects with is being
+            settled (CS-1723), so don&apos;t depend on the error&apos;s message.
+            On WebGL 2, nothing compiles after <C>create</C>, so it resolves at
+            once. Pipelines made when first used, such as the post stages and
+            custom shaders, aren&apos;t in it. Few pages need it, because each
+            draw waits for its own pipelines. It is experimental.
+          </li>
+          <li>
+            <C>engine.whenReady(view)</C> resolves once a view&apos;s frames
+            show what its world&apos;s draws should, including the draws that
+            waited for a pipeline. A page that keeps a loading indicator up
+            until its first frame is right waits for this one.
+          </li>
+        </ul>
+        <p>
+          A pipeline that fails to compile doesn&apos;t stop the others: its
+          draws are never drawn, the failure is in <C>engine.errors</C>, and{" "}
+          <C>whenReady</C> still resolves.
+        </p>
+        <Written
+          from={
+            <>
+              <C>packages/core/src/scene/Engine.ts</C> and{" "}
+              <C>packages/core/src/gpu/laterPipelines.ts</C>
+            </>
+          }
+          on="2026-12-01"
+        />
+      </Section>
+
       <Section title="The GPU entry">
         <p>
           The GPU layer is in <C>cesium/gpu</C>: <C>GpuDevice</C>, the{" "}

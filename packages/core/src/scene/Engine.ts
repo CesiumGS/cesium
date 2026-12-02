@@ -147,6 +147,8 @@ const NO_GPU_SAMPLE = Object.freeze({
  * edge into `src/webgl2/` (test/importBoundary.test.ts).
  */
 const loadWebgl2 = () => import("../webgl2/index.ts");
+/** `Engine.pipelinesReady` on a WebGL 2 engine: nothing compiles after `create`. */
+const PIPELINES_MADE: Promise<void> = Promise.resolve();
 type Webgl2Tier = Awaited<ReturnType<typeof loadWebgl2>>;
 
 // `LimitsOption` and the device's `LimitsTier` are the same tiers: a tier added
@@ -1012,6 +1014,26 @@ export class Engine {
     });
   }
 
+  /**
+   * Makes an engine: it chooses the renderer (WebGPU, else WebGL 2), opens
+   * the device and makes the pipelines a first frame draws with (the sky,
+   * the globe's tiles, plain meshes and the render passes), then resolves.
+   * Startup gives three promises, each for a different question:
+   *
+   * - `Engine.create` resolves once the engine can draw a first frame. The
+   *   rest of its pipelines (lines, point sets, instances, patch draws and
+   *   translucency) are still compiling: a draw that needs one isn't drawn
+   *   until it is made, never with a stand-in.
+   * - `engine.pipelinesReady` resolves once every pipeline the engine
+   *   makes at startup is made, those too. Few pages need it: a draw
+   *   waits for its own pipelines.
+   * - `engine.whenReady(view)` resolves once a view's frames show what its
+   *   world's draws should, those that waited for a pipeline included. For
+   *   a loading indicator, this is the one to wait for.
+   *
+   * It rejects if the device can't be opened or a first frame's pipeline
+   * fails to compile.
+   */
   static async create(options: EngineOptions = {}): Promise<Engine> {
     // Checked first, so a bad URL never leaves a device open.
     if (
@@ -1438,6 +1460,37 @@ export class Engine {
   }
 
   /**
+   * Every pipeline the engine makes at startup is made: those `Engine.create`
+   * waits for, and the rest, which compile after it resolves (lines, point
+   * sets, instances, patch draws and translucency). Pipelines made when first
+   * used aren't in it: post stages, clipped variants, section caps and
+   * custom shaders' (`compileShader` waits for those).
+   *
+   * It rejects if one fails to compile, at once, with the message of the
+   * kind "pipeline" error that names it in `errors` (already there). The
+   * draws that need that pipeline are never drawn; the rest draw on. It
+   * rejects too if the device is lost, or the engine destroyed, before
+   * every pipeline is made. What a destroy rejects with is being settled
+   * (CS-1723), so don't depend on the error's message.
+   *
+   * It belongs to the render context: a context made again gives a new
+   * promise, so read it again rather than keep it. A WebGL 2 engine has
+   * nothing to compile after `create`: resolved.
+   *
+   * Draws wait for their own pipelines, and `whenReady(view)` waits for
+   * what a view shows: this settles once the startup pipelines are made
+   * (the first round and the later one), for a page that measures only
+   * after them, a benchmark, say. Post stages and custom shaders still
+   * compile when first used.
+   * @experimental
+   */
+  get pipelinesReady(): Promise<void> {
+    return this.webgpu_
+      ? this.webgpu_.ctx.pipelines.laterMade()
+      : PIPELINES_MADE;
+  }
+
+  /**
    * Provisional. Resolves once `view`'s next frames show what its world's
    * draws should: no draw is drawn with a stand-in (the default material
    * while a custom shader's pipelines compile, or white while its textures
@@ -1448,7 +1501,10 @@ export class Engine {
    * waits for those draws only. The loop runs frames while it waits, also
    * on demand; a disabled view isn't drawn, so nothing is ready until it is
    * enabled (`timeoutMs` ends the wait). It rejects with the signal's reason if aborted, and
-   * resolves anyway after `timeoutMs`, reporting an engine error.
+   * resolves anyway after `timeoutMs`, reporting an engine error. A draw
+   * whose pipeline is still compiling after `Engine.create` is waited for;
+   * one whose pipeline failed isn't (it is never drawn, and the failure is
+   * in `errors`). `pipelinesReady` waits for every pipeline instead.
    */
   whenReady(view: View, options?: WhenReadyOptions): Promise<void> {
     return whenReady(this, view, options);

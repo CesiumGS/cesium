@@ -581,3 +581,153 @@ describe("Engine.create's later round", () => {
     }
   });
 });
+
+// `engine.pipelinesReady` (CS-1719): the public promise over the later
+// round. It resolves once every pipeline is made, rejects with the
+// "pipeline" error's message at a failure, never unhandled, and belongs to
+// the render context: a context made again gives a new one.
+describe("Engine.pipelinesReady", () => {
+  /** Whether `promise` has settled, and how, after the queue drains. */
+  function track(promise: Promise<void>) {
+    const state: { settled?: "resolved" | "rejected"; error?: unknown } = {};
+    promise.then(
+      () => (state.settled = "resolved"),
+      (error: unknown) => {
+        state.settled = "rejected";
+        state.error = error;
+      },
+    );
+    return state;
+  }
+
+  it("resolves only once the last later compile is made, the same promise on every read", async () => {
+    installGpuGlobals();
+    const held = heldDevice();
+    held.holdOnly(later);
+    const engine = await create(held);
+    const ready = engine.pipelinesReady;
+    expect(engine.pipelinesReady).toBe(ready);
+    const state = track(ready);
+    const last = held.held().at(-1)!;
+    held.release((label) => label !== last);
+    await settle();
+    expect(held.held()).toEqual([last]);
+    expect(state.settled).toBeUndefined();
+    held.release();
+    await ready;
+    expect(state.settled).toBe("resolved");
+    expect(engine.ctx.pipelines.laterAllMade()).toBe(true);
+    expect(engine.errors).toEqual([]);
+  });
+
+  it("rejects at a failed compile with its pipeline error's message, which is in errors first, and nothing is unhandled", async () => {
+    installGpuGlobals();
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", listener);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // No one awaits this engine's promise.
+      const quiet = heldDevice();
+      quiet.holdOnly(later);
+      await create(quiet);
+      quiet.fail((label) => label === "opaque.lines");
+      quiet.releaseAll();
+      await settle();
+      expect(unhandled).toEqual([]);
+
+      const held = heldDevice();
+      held.holdOnly(later);
+      const engine = await create(held);
+      let reportedFirst: string[] | undefined;
+      const ready = engine.pipelinesReady.catch((error: unknown) => {
+        reportedFirst = engine.errors
+          .filter((e) => e.kind === "pipeline")
+          .map((e) => e.message);
+        throw error;
+      });
+      held.fail((label) => label === "opaque.lines");
+      held.releaseAll();
+      const error = await ready.then(
+        () => undefined,
+        (thrown: unknown) => thrown,
+      );
+      expect(error).toBeInstanceOf(Error);
+      const message = (error as Error).message;
+      expect(message).toContain('render pipeline "opaque.lines" failed');
+      expect(message).toContain("fake compile failure");
+      expect(reportedFirst).toEqual([message]);
+      await settle();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  });
+
+  it("rejects on a lost device, and a context made again gives a new promise that settles with its own round", async () => {
+    installGpuGlobals();
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", listener);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const held = heldDevice();
+      held.holdOnly(later);
+      const engine = await create(held);
+      const first = track(engine.pipelinesReady);
+      // The engine asks for a replacement: a device of its own.
+      installFakeNavigator(
+        fakeDevice(personas["m2-chrome"].limits),
+        personas["m2-chrome"],
+      );
+      held.lose("gone");
+      await settle();
+      expect(first.settled).toBe("rejected");
+      expect((first.error as Error).message).toBe(
+        "The GPU device was lost before every pipeline was made (gone).",
+      );
+      // The loss is the report: no "pipeline" error for the round.
+      held.fail();
+      await settle();
+      expect(engine.errors.filter((e) => e.kind === "pipeline")).toEqual([]);
+
+      // A context made again, on another device: a promise of its own,
+      // held until its own round is made.
+      const again = heldDevice();
+      again.holdOnly(later);
+      const next = await create(again);
+      expect(next.ctx).not.toBe(engine.ctx);
+      expect(next.pipelinesReady).not.toBe(engine.pipelinesReady);
+      const second = track(next.pipelinesReady);
+      await settle();
+      expect(second.settled).toBeUndefined();
+      again.releaseAll();
+      await next.pipelinesReady;
+      expect(second.settled).toBe("resolved");
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  });
+
+  it("says the engine was destroyed when the device is lost to a destroy mid-round", async () => {
+    const { LaterPipelines } =
+      await import("../packages/core/src/gpu/laterPipelines.ts");
+    const round = new LaterPipelines(["a", "b"], never);
+    round.start(
+      () => {},
+      Promise.resolve({ reason: "destroyed", message: "" }),
+    );
+    await expect(round.made).rejects.toThrow(
+      "The engine was destroyed before every pipeline was made.",
+    );
+    // An empty round is made at once.
+    await expect(new LaterPipelines([], never).made).resolves.toBe(undefined);
+  });
+});
+
+/** A compile that never settles. */
+function never(): Promise<GPURenderPipeline> {
+  return new Promise(() => {});
+}
