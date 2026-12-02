@@ -40,6 +40,11 @@ export interface MachineConditions {
     background_per_core?: number;
     background_quiet_below?: number | null;
     background_counted?: boolean;
+    preemptible_cores?: number;
+    preemptible_per_core?: number;
+    preemptible_counted?: boolean;
+    preemptible_processes?: { pid: number; name: string; cores: number }[];
+    preemptible_note?: string;
   };
   gpu: {
     busy_percent: number | null;

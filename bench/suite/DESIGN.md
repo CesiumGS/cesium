@@ -1709,7 +1709,8 @@ thread with its priority and its %CPU. It needs no extra privilege; the
 kernel's own threads aren't listed. A thread at priority 4 or below
 (Darwin's `MAXPRI_THROTTLE`: background quality of service and
 throttled threads) is background. Every thread above it is foreground,
-utility quality of service included. The kernel's own threads
+utility quality of service included, except the preemptible system
+daemons' below. The kernel's own threads
 (`kernel_task`) aren't in `ps -M -A`, so kernel CPU is in neither
 figure; only the thermal check covers it. Each figure is the sum of its
 threads' %CPU, in cores, and per core over all cores. A thread's %CPU is
@@ -1717,6 +1718,52 @@ the scheduler's average over the last few seconds. A background
 thread's priority is raised for moments while a foreground thread waits
 on it, so one reading jumps. The rule reads four times over a second
 and a half and takes the mean.
+
+**Preemptible system work (CS-1721).** macOS runs Photos and media
+analysis and Spotlight's indexing whenever the machine is idle, and
+takes the cores back for foreground work. Their threads often run at
+default priority (`mediaanalysisd` showed PRI 31, NI 0, for two hours),
+so the priority split above called them foreground, and a queued
+measurement waited on them (the owner, 2026-11-24 about Spotlight, and
+again about `mediaanalysisd`: "a preemptible process that shouldn't be
+counted as load"). `status` now names a short list of system daemons,
+`PREEMPTIBLE_DAEMONS` in `telemetry.mjs`: `mediaanalysisd`,
+`photoanalysisd`, `corespotlightd`, `spotlightknowledged`, `mds`,
+`mds_stores`, `mdworker`, `mdworker_shared`. `ps -M -A` shows each
+thread's process command on the process's own line, so the reader knows
+whose thread it is. A thread of those programs above priority 4 counts
+as preemptible, in neither the foreground nor the background bar.
+`machine.cpu` reports it (`preemptible_cores`, `preemptible_per_core`,
+`preemptible_counted: false`) and names the three largest processes it
+left out (`preemptible_processes`: name, pid, cores, each the mean of the
+readings), and `dyno status` prints that line, so a wait is never a
+mystery.
+
+_Why a list._ What macOS knows about a process (its quality of service,
+a clamp to the efficiency cores, its taskpolicy) is readable from
+another process only with `taskinfo` (refuses without root) or a
+`proc_pidinfo` call on its task, which Node can't make without a native
+helper. `ps` shows none of them: the flags are the same for every
+process, and the nice value is 0 for these daemons. launchd's
+`ProcessType` doesn't separate them either (`mediaanalysisd` is
+Adaptive, `photoanalysisd` and `mds` Interactive). Their threads'
+priority moves with what they do (31 in the incident, 20 when read
+later). The program name is the one signal that stays put. A program
+counts only when its path starts in `/System/`, `/usr/libexec/` or
+`/usr/sbin/`, so a build of ours that shares a name still counts as
+foreground. The list is short on purpose. A daemon that isn't on it
+counts as before, and the `preemptible_processes` line is where to see
+the next one.
+
+_What it does not change._ CS-1179's result for background-priority load
+holds: a thread at priority 4 or below is background and counts against
+`DYNO_QUIET_BACKGROUND`, those daemons' too. Only the daemons' threads
+above priority 4, which were counted as foreground, are reclassified. A
+real foreground process still counts. Whether background-priority load
+counts at all, and the GPU bar, are still the noise test's question, not
+this one's. On Linux and Windows nothing is read: the CPU isn't split by
+priority (Linux: the load average decides; Windows: the CPU isn't
+checked), so nothing is excluded.
 
 **The GPU's busy share** (macOS). `ioreg -r -d 1 -c IOAccelerator`
 gives each accelerator's `PerformanceStatistics`. The rule reads its

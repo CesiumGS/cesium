@@ -707,6 +707,8 @@ export const TABLE = {
       "CPU per core, background CPU per core and the GPU's busy share under their",
       "bars (DYNO_QUIET_FOREGROUND, DYNO_QUIET_BACKGROUND, DYNO_QUIET_GPU); where the",
       "CPU can't be split by priority, the load average decides (DYNO_QUIET_LOAD).",
+      "macOS's preemptible system work (Photos and media analysis, Spotlight indexing)",
+      "isn't counted; status names the largest such processes it left out.",
       "measure.allowed is false while any dataset is out of date (dyno data status).",
     ],
     options: {
@@ -741,6 +743,11 @@ export const TABLE = {
           cpu.read
             ? `  CPU: foreground ${cpu.foreground_cores} cores (${cpu.foreground_per_core} per core, quiet below ${cpu.foreground_quiet_below}); background ${cpu.background_cores} cores (${cpu.background_per_core} per core, ${cpu.background_counted ? `quiet below ${cpu.background_quiet_below}` : "not counted"})`
             : `  CPU: ${cpu.note}`,
+          ...(cpu.read && cpu.preemptible_cores > 0
+            ? [
+                `  excluded as preemptible (macOS system work that yields to foreground work, not counted): ${cpu.preemptible_cores} cores (${cpu.preemptible_per_core} per core), largest ${cpu.preemptible_processes.map((p) => `${p.name} ${p.cores} (pid ${p.pid})`).join(", ")}`,
+              ]
+            : []),
           gpu.read
             ? `  GPU: ${gpu.busy_percent}% busy (quiet below ${gpu.quiet_below}%)`
             : `  GPU: ${gpu.note}`,

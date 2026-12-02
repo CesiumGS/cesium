@@ -106,7 +106,10 @@ const run = (file, args) => {
 /**
  * The quiet rule's bars (CS-1179), each a named setting:
  *   DYNO_QUIET_FOREGROUND  foreground CPU per core (threads above background
- *                          priority), quiet below 0.2;
+ *                          priority, except macOS's preemptible system
+ *                          daemons: Photos and media analysis, Spotlight
+ *                          indexing, which are reported, not counted:
+ *                          CS-1721), quiet below 0.2;
  *   DYNO_QUIET_GPU         the GPU's busy share, percent, quiet below 15;
  *   DYNO_QUIET_BACKGROUND  background CPU per core, quiet below 0.2: the
  *                          noise test found heavy background work moves
@@ -155,6 +158,33 @@ export function quietBarSettings(env = process.env) {
 }
 
 const round2 = (v) => Math.round(v * 100) / 100;
+
+/** How many preemptible processes `dyno status` names. */
+const PREEMPTIBLE_NAMED = 3;
+
+/**
+ * The largest preemptible system processes (CS-1721) over the readings:
+ * each one's mean cores (a reading it is missing from is zero), largest
+ * first, the top few. They are what `dyno status` names as excluded.
+ */
+function meanPreemptible(readings) {
+  const sums = new Map();
+  for (const r of readings) {
+    for (const p of r.preemptible ?? []) {
+      const key = `${p.pid} ${p.name}`;
+      sums.set(key, {
+        pid: p.pid,
+        name: p.name,
+        cores: (sums.get(key)?.cores ?? 0) + p.cores,
+      });
+    }
+  }
+  return [...sums.values()]
+    .map((p) => ({ ...p, cores: round2(p.cores / readings.length) }))
+    .filter((p) => p.cores > 0)
+    .sort((a, b) => b.cores - a.cores)
+    .slice(0, PREEMPTIBLE_NAMED);
+}
 
 /** Blocks for `ms`: machineConditions is synchronous, like its callers. */
 function sleepSync(ms) {
@@ -224,6 +254,10 @@ export function machineConditions({
         backgroundCores: round2(
           mean(cpuReadings.map((r) => r.backgroundCores)),
         ),
+        preemptibleCores: round2(
+          mean(cpuReadings.map((r) => r.preemptibleCores ?? 0)),
+        ),
+        preemptible: meanPreemptible(cpuReadings),
       }
     : undefined;
   // Windows has no load average (Node reports 0).
@@ -256,6 +290,13 @@ export function machineConditions({
       background_per_core: round2(split.backgroundCores / cores),
       background_quiet_below: bars.background,
       background_counted: bars.background !== null,
+      // Preemptible system work (CS-1721): reported, never counted.
+      preemptible_cores: split.preemptibleCores,
+      preemptible_per_core: round2(split.preemptibleCores / cores),
+      preemptible_counted: false,
+      preemptible_processes: split.preemptible,
+      preemptible_note:
+        "macOS's preemptible system work (Photos and media analysis, Spotlight indexing) isn't counted: it yields to foreground work",
     };
     if (cpu.foreground_per_core >= bars.foreground) {
       reasons.push(
@@ -359,6 +400,7 @@ export function fakeMachineConditions({
       "USER   PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND",
       thread(figure("DYNO_FAKE_FOREGROUND", 0.5) * 100, 31),
       thread(figure("DYNO_FAKE_BACKGROUND", 0.2) * 100, 4),
+      `me   4612   ??   ${(figure("DYNO_FAKE_PREEMPTIBLE", 0) * 100).toFixed(1)} R    31T   0:00.10   0:00.15 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd`,
     ].join("\n"),
     ioreg: `"PerformanceStatistics" = {"Device Utilization %"=${figure("DYNO_FAKE_GPU", 2)}}`,
     pmset: "Now drawing from 'AC Power'\nCPU_Speed_Limit = 100",

@@ -63,17 +63,86 @@ function tryExecLarge(file, args) {
 const THREAD =
   /\s(\d+(?:\.\d+)?)\s+[A-Z][A-Za-z<>+]*\s+(\d+)[A-Z]?\s+\d+:\d+(?:\.\d+)?\s+\d+:\d+(?:\.\d+)?/;
 
+// A process's own line in `ps -M -A`: USER PID TT %CPU STAT PRI STIME UTIME
+// COMMAND, starting in column 0. The thread lines under it start with
+// spaces. The command is the full path and arguments.
+const PROCESS =
+  /^(\S+)\s+(\d+)\s+\S+\s+\d+(?:\.\d+)?\s+[A-Z][A-Za-z<>+]*\s+\d+[A-Z]?\s+\d+:\d+(?:\.\d+)?\s+\d+:\d+(?:\.\d+)?\s+(.*)$/;
+
 /**
- * Splits `ps -M -A` output into foreground and background CPU, in cores:
- * each thread's %CPU (the scheduler's decaying average over the last few
- * seconds) summed by whether its priority is above BACKGROUND_PRIORITY.
- * Undefined when no thread line is found.
+ * The macOS system daemons that do preemptible work (CS-1721): Photos and
+ * media analysis, and Spotlight's indexing. macOS runs them whenever the
+ * machine is idle and takes the cores back for foreground work, so their
+ * CPU isn't load a measurement competes with. A short list by program
+ * name, matched only on a program in the system's own folders (so a build
+ * of ours that happens to share a name still counts).
+ *
+ * Why a list: the process's quality of service, its clamp to the
+ * efficiency cores and its taskpolicy need `taskinfo` or `proc_pidinfo`
+ * on another process's task, which `taskinfo` refuses without root, and
+ * `ps` shows none of them. launchd's own `ProcessType` for these daemons
+ * is inconsistent (`mediaanalysisd` Adaptive, `photoanalysisd` and `mds`
+ * Interactive). Their threads' priority varies with what they do:
+ * `mediaanalysisd` ran at 31 (default), the same as foreground work, for
+ * two hours in the incident behind CS-1721, and at 20 (utility) when read
+ * later. The name is the one signal that doesn't move.
+ */
+export const PREEMPTIBLE_DAEMONS = [
+  "mediaanalysisd",
+  "photoanalysisd",
+  "corespotlightd",
+  "spotlightknowledged",
+  "mds",
+  "mds_stores",
+  "mdworker",
+  "mdworker_shared",
+];
+
+/** The system's own folders: where a preemptible daemon's program lives. */
+const SYSTEM_FOLDERS = ["/System/", "/usr/libexec/", "/usr/sbin/"];
+
+/**
+ * The name of a preemptible system daemon whose command this is, else
+ * undefined. The program is the command's first word, and must be in a
+ * system folder.
+ */
+export function preemptibleDaemon(command) {
+  const program = /^(\/\S*)/.exec(command ?? "")?.[1];
+  if (!program || !SYSTEM_FOLDERS.some((f) => program.startsWith(f))) {
+    return undefined;
+  }
+  const name = program.slice(program.lastIndexOf("/") + 1);
+  return PREEMPTIBLE_DAEMONS.includes(name) ? name : undefined;
+}
+
+/**
+ * Splits `ps -M -A` output into foreground, preemptible and background
+ * CPU, in cores: each thread's %CPU (the scheduler's decaying average over
+ * the last few seconds) summed by whether its priority is above
+ * BACKGROUND_PRIORITY. A thread above it that belongs to a preemptible
+ * system daemon (PREEMPTIBLE_DAEMONS) counts as preemptible, not
+ * foreground (CS-1721); every thread at or below it is background, the
+ * daemons' too (CS-1179). `preemptible` lists those daemons' processes,
+ * largest first, with their cores. Undefined when no thread line is found.
  */
 export function parseThreadPriorities(text) {
   let foreground = 0;
   let background = 0;
+  let preemptible = 0;
   let threads = 0;
+  let daemon; // the current process's entry, when it is a preemptible daemon
+  const processes = [];
   for (const line of (text ?? "").split("\n")) {
+    const p = PROCESS.exec(line);
+    if (p) {
+      const name = preemptibleDaemon(p[3]);
+      daemon = name ? { pid: Number(p[2]), name, percent: 0 } : undefined;
+      if (daemon) {
+        processes.push(daemon);
+      }
+    } else if (/^\S/.test(line)) {
+      daemon = undefined;
+    }
     const m = THREAD.exec(line);
     if (!m) {
       continue;
@@ -82,6 +151,9 @@ export function parseThreadPriorities(text) {
     const cpu = Number(m[1]);
     if (Number(m[2]) <= BACKGROUND_PRIORITY) {
       background += cpu;
+    } else if (daemon) {
+      preemptible += cpu;
+      daemon.percent += cpu;
     } else {
       foreground += cpu;
     }
@@ -93,14 +165,20 @@ export function parseThreadPriorities(text) {
   return {
     foregroundCores: cores(foreground),
     backgroundCores: cores(background),
+    preemptibleCores: cores(preemptible),
+    preemptible: processes
+      .filter((d) => d.percent > 0)
+      .map((d) => ({ pid: d.pid, name: d.name, cores: cores(d.percent) }))
+      .sort((a, b) => b.cores - a.cores),
     threads,
   };
 }
 
 /**
- * Foreground and background CPU on this machine, in cores (CS-1179). On
- * macOS `ps -M -A` lists every thread's priority with no extra privilege
- * (the kernel's own threads aren't listed). Undefined where the platform
+ * Foreground, preemptible and background CPU on this machine, in cores
+ * (CS-1179, CS-1721). On macOS `ps -M -A` lists every thread's priority
+ * and its process's command with no extra privilege (the kernel's own
+ * threads aren't listed). Undefined where the platform
  * can't tell: callers fall back to the load average and say so.
  */
 export function cpuSplit({ os = platform(), run = tryExecLarge } = {}) {
@@ -188,6 +266,7 @@ export function machineState({
       out.cpu = {
         foregroundCores: cpu.foregroundCores,
         backgroundCores: cpu.backgroundCores,
+        preemptibleCores: cpu.preemptibleCores,
       };
     }
     const gpu = gpuBusy({ os, run });

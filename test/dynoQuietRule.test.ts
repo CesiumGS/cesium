@@ -25,6 +25,7 @@ import {
   gpuBusy,
   machineState,
   parseGpuBusy,
+  preemptibleDaemon,
   parseThreadPriorities,
 } from "../bench/suite/telemetry.mjs";
 
@@ -93,10 +94,14 @@ const conditions = (
 describe("the CPU, split by thread priority", () => {
   it("sums each thread's %CPU into foreground (above priority 4) and background", () => {
     expect(parseThreadPriorities(PS)).toEqual({
-      // 0.0 + 0.3 + 10.0 + 4.0 + 50.0 percent above priority 4;
-      foregroundCores: 0.64,
-      // 83.2 + 12.8 + 1.7 at priority 4.
+      // 0.0 + 0.3 + 50.0 percent above priority 4, in processes that
+      // aren't preemptible system daemons;
+      foregroundCores: 0.5,
+      // 83.2 + 12.8 + 1.7 at priority 4, corespotlightd's among them;
       backgroundCores: 0.98,
+      // corespotlightd's 10.0 + 4.0 above priority 4: not foreground.
+      preemptibleCores: 0.14,
+      preemptible: [{ pid: 39044, name: "corespotlightd", cores: 0.14 }],
       threads: 8,
     });
   });
@@ -118,6 +123,223 @@ describe("the CPU, split by thread priority", () => {
     expect(asked).toEqual([]);
     expect(cpuSplit({ os: "darwin", run })?.backgroundCores).toBe(0.98);
     expect(asked).toEqual(["ps -M -A"]);
+  });
+});
+
+// mediaanalysisd at a full core at default priority (PRI 31, NI 0), as in
+// the incident behind CS-1721, with a real foreground process beside it.
+const daemonPs = (extra: string[] = []) =>
+  [
+    PS.split("\n")[0],
+    "arobison          4612   ??  101.0 R    31T   0:00.10   0:00.15 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd",
+    "                  4612        20.0 R    31T   0:02.93   1:02.62",
+    "arobison          4700   ??    9.0 S    31T   0:00.10   0:00.15 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared",
+    ...extra,
+  ].join("\n");
+
+describe("preemptible system work (CS-1721)", () => {
+  it("names the daemons by program, and only in the system's folders", () => {
+    const ok = (command: string | undefined) => preemptibleDaemon(command);
+    expect(
+      ok(
+        "/System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd",
+      ),
+    ).toBe("mediaanalysisd");
+    expect(ok("/usr/libexec/photoanalysisd")).toBe("photoanalysisd");
+    expect(
+      ok(
+        "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores",
+      ),
+    ).toBe("mds_stores");
+    expect(ok("/System/Library/CoreServices/mdworker_shared -s mdworker")).toBe(
+      "mdworker_shared",
+    );
+    // A program of ours with a daemon's name, or a daemon's name inside another's, isn't one.
+    expect(ok("/Users/me/build/mediaanalysisd")).toBeUndefined();
+    expect(
+      ok("/System/Library/PrivateFrameworks/X.framework/mediaanalysisd-helper"),
+    ).toBeUndefined();
+    expect(
+      ok("/Applications/Safari.app/Contents/MacOS/Safari"),
+    ).toBeUndefined();
+    expect(ok("mediaanalysisd")).toBeUndefined();
+    expect(ok(undefined)).toBeUndefined();
+  });
+
+  it("moves a daemon's CPU above background priority out of foreground, and names it", () => {
+    const split = parseThreadPriorities(
+      daemonPs([
+        "me                 777 s001   50.0 R+   46T 123:45.67 10:00.00 node bench/dyno.mjs",
+      ]),
+    );
+    expect(split).toMatchObject({
+      // Only node's 50 percent is real foreground work.
+      foregroundCores: 0.5,
+      backgroundCores: 0,
+      // 101.0 + 20.0 + 9.0.
+      preemptibleCores: 1.3,
+    });
+    expect(split?.preemptible).toEqual([
+      { pid: 4612, name: "mediaanalysisd", cores: 1.21 },
+      { pid: 4700, name: "mdworker_shared", cores: 0.09 },
+    ]);
+  });
+
+  it("keeps a daemon's background-priority threads as background, as CS-1179 counts them", () => {
+    const split = parseThreadPriorities(
+      [
+        PS.split("\n")[0],
+        "arobison          4612   ??    1.0 S    31T   0:00.10   0:00.15 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd",
+        "                  4612        90.0 R     4T   0:02.93   1:02.62",
+      ].join("\n"),
+    );
+    expect(split).toMatchObject({
+      foregroundCores: 0,
+      backgroundCores: 0.9,
+      preemptibleCores: 0.01,
+    });
+  });
+
+  it("leaves the machine quiet with mediaanalysisd at a full core and nothing else running", () => {
+    const run = (file: string) =>
+      file === "ps"
+        ? [
+            PS.split("\n")[0],
+            "arobison          4612   ??  100.0 R    31T   0:00.10   0:00.15 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd",
+            "root                 1   ??    0.5 S    31T   0:00.71   0:00.00 /sbin/launchd",
+          ].join("\n")
+        : machine()(file);
+    const c = conditions(run);
+    expect(c.quiet_enough).toBe(true);
+    expect(c.reasons).toEqual([]);
+    expect(c.cpu).toMatchObject({
+      foreground_cores: 0.01,
+      preemptible_cores: 1,
+      preemptible_per_core: 0.13,
+      preemptible_counted: false,
+      preemptible_processes: [{ pid: 4612, name: "mediaanalysisd", cores: 1 }],
+    });
+  });
+
+  it("without the exclusion that load would have held it: the same machine, named as foreground, is not quiet", () => {
+    // The same full core, in a process that isn't a system daemon (a real
+    // foreground process), still counts against the foreground bar.
+    const run = (file: string) =>
+      file === "ps"
+        ? [
+            PS.split("\n")[0],
+            "arobison          4612   ??  250.0 R    31T   0:00.10   0:00.15 /Users/me/build/mediaanalysisd",
+          ].join("\n")
+        : machine()(file);
+    const c = conditions(run);
+    expect(c.quiet_enough).toBe(false);
+    expect(c.reasons).toEqual([
+      "foreground CPU 2.5 cores on 8 (0.31 per core, quiet below 0.2)",
+    ]);
+    expect(c.cpu.preemptible_cores).toBe(0);
+  });
+
+  it("still counts a real foreground process beside the daemon", () => {
+    const run = (file: string) =>
+      file === "ps"
+        ? daemonPs([
+            "me                 777 s001  200.0 R+   46T 123:45.67 10:00.00 node bench/dyno.mjs",
+          ])
+        : machine()(file);
+    const c = conditions(run);
+    expect(c.quiet_enough).toBe(false);
+    expect(c.reasons).toEqual([
+      "foreground CPU 2 cores on 8 (0.25 per core, quiet below 0.2)",
+    ]);
+    expect(c.cpu.preemptible_processes?.[0]).toMatchObject({
+      name: "mediaanalysisd",
+    });
+  });
+
+  it("averages the named processes over the readings", () => {
+    let reading = 0;
+    const figures = [2, 0, 0, 0];
+    const run = (file: string) => {
+      if (file === "ps") {
+        return [
+          PS.split("\n")[0],
+          `arobison          4612   ??  ${((figures[reading] ?? 0) * 100).toFixed(1)} R    31T   0:00.10   0:00.15 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd`,
+        ].join("\n");
+      }
+      if (file === "ioreg") {
+        reading++;
+      }
+      return machine()(file);
+    };
+    const c = conditions(run);
+    expect(c.cpu).toMatchObject({
+      preemptible_cores: 0.5,
+      preemptible_processes: [
+        { pid: 4612, name: "mediaanalysisd", cores: 0.5 },
+      ],
+    });
+  });
+
+  it("names the three largest it excluded, and says nothing when there are none", () => {
+    const daemon = (pid: number, name: string, percent: number) =>
+      `arobison  ${pid}   ??  ${percent.toFixed(1)} R    31T   0:00.10   0:00.15 /usr/libexec/${name}`;
+    const busy = conditions((file) =>
+      file === "ps"
+        ? [
+            PS.split("\n")[0],
+            daemon(1, "mds_stores", 30),
+            daemon(2, "photoanalysisd", 80),
+            daemon(3, "mdworker_shared", 20),
+            daemon(4, "corespotlightd", 50),
+          ].join("\n")
+        : machine()(file),
+    );
+    expect(
+      busy.cpu.preemptible_processes?.map((p: { name: string }) => p.name),
+    ).toEqual(["photoanalysisd", "corespotlightd", "mds_stores"]);
+    expect(conditions(machine()).cpu.preemptible_processes).toEqual([]);
+  });
+
+  it("says so in status's text and --json", async () => {
+    const env = { ...process.env, DYNO_FAKE_PREEMPTIBLE: "1" };
+    const lines: string[] = [];
+    const code = await dispatch(["status", "--fake"], {
+      table: TABLE,
+      env,
+      stdout: (line) => lines.push(line),
+      stderr: () => {},
+    });
+    expect(code).toBe(EXIT.ok);
+    expect(lines.join("\n")).toMatch(
+      /excluded as preemptible .*: 1 cores \(0\.13 per core\), largest mediaanalysisd 1 \(pid 4612\)/,
+    );
+    expect(lines.join("\n")).toMatch(/machine: quiet enough to measure/);
+    const out: string[] = [];
+    await dispatch(["status", "--fake", "--json"], {
+      table: TABLE,
+      env,
+      stdout: (line) => out.push(line),
+      stderr: () => {},
+    });
+    expect(JSON.parse(out.join("\n")).machine.cpu).toMatchObject({
+      preemptible_cores: 1,
+      preemptible_counted: false,
+      preemptible_processes: [{ name: "mediaanalysisd", cores: 1 }],
+    });
+  });
+
+  it("reads nothing on Windows and says the CPU isn't split", () => {
+    const asked: string[] = [];
+    const c = conditions(
+      (file) => {
+        asked.push(file);
+        return undefined;
+      },
+      { os: "win32" },
+    );
+    expect(c.cpu.read).toBeNull();
+    expect(c.cpu.preemptible_cores).toBeUndefined();
+    expect(asked).not.toContain("ps");
   });
 });
 

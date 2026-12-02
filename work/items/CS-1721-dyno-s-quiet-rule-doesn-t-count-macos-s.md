@@ -2,9 +2,10 @@
 id: CS-1721
 title: Dyno's quiet rule doesn't count macOS's preemptible system work (Photos and Spotlight analysis) as foreground load
 kind: work
-state: planned
+state: done
 created: 2026-12-01
 project: CS-389
+claimed_by: orch-11-CS-1721
 ---
 
 ## Done when
