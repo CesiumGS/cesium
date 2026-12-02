@@ -39,6 +39,7 @@ import BlendOption from "./BlendOption.js";
 import Cesium3DTile from "./Cesium3DTile.js";
 import Cesium3DTileColorBlendMode from "./Cesium3DTileColorBlendMode.js";
 import Cesium3DTileContentState from "./Cesium3DTileContentState.js";
+import FeatureLayerCollection from "./FeatureLayerCollection.js";
 import Cesium3DTilesetMetadata from "./Cesium3DTilesetMetadata.js";
 import Cesium3DTileOptimizations from "./Cesium3DTileOptimizations.js";
 import Cesium3DTilePass from "./Cesium3DTilePass.js";
@@ -124,6 +125,7 @@ import ImageryLayerCollection from "./ImageryLayerCollection.js";
  * @property {boolean} [vectorClassificationOnly=false] Indicates that only the tileset's vector tiles should be used for classification.
  * @property {boolean} [vectorKeepDecodedPositions=false] Whether vector tiles should keep decoded positions in memory. This is used with {@link Cesium3DTileFeature.getPolylinePositions}.
  * @property {BlendOption} [vectorBlendOption=BlendOption.TRANSLUCENT] Determines how vector primitives in the tileset are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}; {@link BlendOption.OPAQUE_AND_TRANSLUCENT} is not supported.
+ * @property {boolean} [vectorGeoJson=false] Whether GeoJSON content is loaded as vector primitives instead of as a model. Vector primitives fill polygons, where the model draws only their outlines.
  * @property {string|number} [featureIdLabel="featureId_0"] Label of the feature ID set to use for picking and styling. For EXT_mesh_features, this is the feature ID's label property, or "featureId_N" (where N is the index in the featureIds array) when not specified. EXT_feature_metadata did not have a label field, so such feature ID sets are always labeled "featureId_N" where N is the index in the list of all feature Ids, where feature ID attributes are listed before feature ID textures. If featureIdLabel is an integer N, it is converted to the string "featureId_N" automatically. If both per-primitive and per-instance feature IDs are present, the instance feature IDs take priority.
  * @property {string|number} [instanceFeatureIdLabel="instanceFeatureId_0"] Label of the instance feature ID set used for picking and styling. If instanceFeatureIdLabel is set to an integer N, it is converted to the string "instanceFeatureId_N" automatically. If both per-primitive and per-instance feature IDs are present, the instance feature IDs take priority.
  * @property {boolean} [showCreditsOnScreen=false] Whether to display the credits of this tileset on screen.
@@ -379,6 +381,8 @@ function Cesium3DTileset(options) {
 
   this._vectorBlendOption =
     options.vectorBlendOption ?? BlendOption.TRANSLUCENT;
+
+  this._vectorGeoJson = options.vectorGeoJson ?? false;
 
   /**
    * The collection of <code>ImageryLayer</code> objects providing 2D georeferenced
@@ -1131,6 +1135,8 @@ function Cesium3DTileset(options) {
   // like tileset.metadata and tileset.schema will delegate to this object.
   this._metadataExtension = undefined;
 
+  this._featureLayers = new FeatureLayerCollection();
+
   this._customShader = options.customShader;
 
   let featureIdLabel = options.featureIdLabel ?? "featureId_0";
@@ -1483,6 +1489,25 @@ Object.defineProperties(Cesium3DTileset.prototype, {
         !this._disableSkipLevelOfDetail &&
         !this._allTilesAdditive
       );
+    },
+  },
+
+  /**
+   * The tileset's feature layers: named sets of features defined by its data. Hide a
+   * layer to skip loading and rendering its tiles. Currently created from the root
+   * tileset JSON's 3D Tiles 1.1 groups, one layer per group. A tile inherits its parent
+   * tile's layer, including across external tilesets. If the parent has no layer, the
+   * tile uses the layer created from its content's group.
+   *
+   * @memberof Cesium3DTileset.prototype
+   * @type {FeatureLayerCollection}
+   * @readonly
+   *
+   * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+   */
+  featureLayers: {
+    get: function () {
+      return this._featureLayers;
     },
   },
 
@@ -2109,6 +2134,23 @@ Object.defineProperties(Cesium3DTileset.prototype, {
   },
 
   /**
+   * Whether GeoJSON content is loaded as vector primitives instead of as a model.
+   *
+   * @memberof Cesium3DTileset.prototype
+   *
+   * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+   *
+   * @type {boolean}
+   * @default false
+   * @readonly
+   */
+  vectorGeoJson: {
+    get: function () {
+      return this._vectorGeoJson;
+    },
+  },
+
+  /**
    * Determines whether the credits of the tileset will be displayed on the screen
    *
    * @memberof Cesium3DTileset.prototype
@@ -2304,6 +2346,9 @@ Cesium3DTileset.fromUrl = async function (url, options) {
   tileset._url = resource.url;
   tileset._basePath = basePath;
   tileset._metadataExtension = metadataExtension;
+  // Layers must exist before tiles are created so tiles can resolve them.
+  tileset._featureLayers._addGroups(metadataExtension);
+  // TODO(#13900): add layers for each external tileset JSON's own groups.
   // Set these before loading the tileset since _geometricError
   // and _scaledGeometricError get accessed during tile creation
   tileset._geometricError = tilesetJson.geometricError;

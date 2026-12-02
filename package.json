@@ -1,6 +1,6 @@
 {
   "name": "cesium",
-  "version": "1.147.0",
+  "version": "1.148.0",
   "description": "CesiumJS is a JavaScript library for creating 3D globes and 2D maps in a web browser without a plugin.",
   "homepage": "http://cesium.com/cesiumjs/",
   "license": "Apache-2.0",
@@ -51,19 +51,26 @@
     "./Specs/**/*"
   ],
   "dependencies": {
-    "@cesium/core": "^0.1.1",
-    "@cesium/gltf": "^0.1.1",
-    "@cesium/engine": "^26.5.0",
-    "@cesium/widgets": "^16.3.1",
+    "@cesium/core": "^0.1.2",
+    "@cesium/engine": "^26.6.0",
+    "@cesium/gltf": "^0.2.0",
+    "@cesium/widgets": "^16.3.2",
     "protobufjs": "^8.8.0"
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.1",
     "@cesium/eslint-config": "^14.0.0",
+    "@microsoft/api-extractor": "^7.60.1",
     "@playwright/test": "^1.62.1",
+    "@types/compression": "^1.8.1",
     "@types/express": "^5.0.6",
+    "@types/gulp": "^4.0.18",
+    "@types/istanbul-lib-instrument": "^1.7.8",
+    "@types/karma": "^6.3.9",
+    "@types/yargs": "^17.0.35",
+    "@types/yazl": "^3.3.1",
     "chokidar": "^5.0.0",
-    "cloc": "^2.6.0-cloc",
+    "cloc": "^2.12.0-cloc",
     "compression": "^1.7.4",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
@@ -77,9 +84,6 @@
     "globals": "^17.11.0",
     "glsl-strip-comments": "^1.0.0",
     "gulp": "^5.0.0",
-    "gulp-rename": "^2.0.0",
-    "gulp-tap": "^2.0.0",
-    "gulp-zip": "^6.0.0",
     "husky": "^9.0.7",
     "istanbul-lib-instrument": "^6.0.0",
     "jasmine-core": "^5.9.0",
@@ -99,12 +103,13 @@
     "lebab": "^3.2.8",
     "markdownlint-cli": "^0.50.0",
     "open": "^11.0.2",
-    "prettier": "3.9.10",
+    "prettier": "3.10.1",
     "prismjs": "^1.28.0",
     "tsd-jsdoc": "^2.5.0",
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.68.0",
-    "yargs": "^18.1.0"
+    "yargs": "^18.1.0",
+    "yazl": "^3.3.1"
   },
   "scripts": {
     "prepare": "gulp prepare && husky && node scripts/isCI.js || playwright install --with-deps",
@@ -112,7 +117,6 @@
     "start-public": "node server.js --public",
     "build": "gulp build",
     "build-release": "gulp buildRelease",
-    "build-watch": "gulp buildWatch",
     "build-ts": "gulp buildTs",
     "build-third-party": "gulp buildThirdParty",
     "build-apps": "gulp -f gulpfile.apps.js buildApps",
@@ -124,7 +128,6 @@
     "create-demo": "npm run create-demo --workspace=packages/sandcastle",
     "coverage": "gulp coverage",
     "build-docs": "gulp buildDocs",
-    "build-docs-watch": "gulp buildDocsWatch",
     "eslint": "eslint \"./**/*.*js\" \"./**/*.*ts*\" \"./**/*.html\" --cache --quiet",
     "tsc": "gulp tsc",
     "sg-scan": "ast-grep scan --context 3",
@@ -152,7 +155,17 @@
     "cspell": "npx cspell lint -c .vscode/cspell.json --unique --no-progress"
   },
   "engines": {
-    "node": ">=22.17.0"
+    "node": ">=22.0.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.17.0"
+    },
+    "packageManager": {
+      "name": "npm",
+      "version": ">=11.16.0"
+    }
   },
   "workspaces": [
     "packages/core",
@@ -174,5 +187,11 @@
         "react-dom": "^19.0.0"
       }
     }
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "onnxruntime-node": true,
+    "protobufjs": true,
+    "@ast-grep/cli": true
   }
 }

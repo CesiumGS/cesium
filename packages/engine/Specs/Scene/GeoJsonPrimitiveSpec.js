@@ -3,8 +3,14 @@ import {
   BufferPoint,
   BufferPolygon,
   BufferPolyline,
+  GeoJsonFeatureLayerProvider,
   GeoJsonPrimitive,
+  GeographicTilingScheme,
+  HeightReference,
+  SceneMode,
+  VectorProvider,
 } from "../../index.js";
+import createContext from "../../../../Specs/createContext.js";
 
 describe("Scene/GeoJsonPrimitive", function () {
   it("builds buffer primitive collections from mixed feature geometries", function () {
@@ -165,5 +171,110 @@ describe("Scene/GeoJsonPrimitive", function () {
     await expectAsync(
       GeoJsonPrimitive.fromUrl(),
     ).toBeRejectedWithDeveloperError();
+  });
+
+  it("update assigns pick IDs to draped collections", function () {
+    const context = createContext();
+    const vectorProvider = new VectorProvider({
+      tilingScheme: new GeographicTilingScheme(),
+    });
+    const geoJson = {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "GeometryCollection",
+        geometries: [
+          {
+            type: "LineString",
+            coordinates: [
+              [-95.0, 40.0],
+              [-90.0, 40.0],
+            ],
+          },
+          {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-95.0, 40.0],
+                [-90.0, 40.0],
+                [-90.0, 45.0],
+                [-95.0, 40.0],
+              ],
+            ],
+          },
+        ],
+      },
+    };
+
+    const loader = GeoJsonPrimitive.fromGeoJson(geoJson, {
+      heightReference: HeightReference.CLAMP_TO_GROUND,
+      scene: { vectorProvider },
+    });
+
+    loader.update({
+      mode: SceneMode.SCENE3D,
+      passes: { render: true },
+      frameNumber: 0,
+      context,
+    });
+
+    const polylines = loader.polylines;
+    const polylineId = polylines.get(0, new BufferPolyline())._pickId;
+    expect(vectorProvider.has(polylines)).toBe(true);
+    expect(context.getObjectByPickColor(polylineId)).toEqual(
+      jasmine.objectContaining({ collection: polylines, index: 0 }),
+    );
+    expect(polylines._renderContext).toBeNull();
+
+    const polygons = loader.polygons;
+    const polygonId = polygons.get(0, new BufferPolygon())._pickId;
+    expect(vectorProvider.has(polygons)).toBe(true);
+    expect(context.getObjectByPickColor(polygonId)).toEqual(
+      jasmine.objectContaining({ collection: polygons, index: 0 }),
+    );
+    expect(polygons._renderContext).toBeNull();
+
+    context.destroyForSpecs();
+  });
+  describe("fromProvider", function () {
+    const geoJson = {
+      type: "Feature",
+      properties: { kind: "tower" },
+      geometry: { type: "Point", coordinates: [0.0, 0.0] },
+    };
+
+    it("draws the features of a provider", function () {
+      const provider = GeoJsonFeatureLayerProvider.fromGeoJson(geoJson);
+      const layer = provider.featureLayers.get(0);
+      const primitive = GeoJsonPrimitive.fromProvider(provider);
+      expect(primitive.featureCount).toBe(1);
+      expect(primitive.points.get(0, new BufferPoint()).pickObject).toEqual(
+        jasmine.objectContaining({
+          featureLayer: layer,
+          properties: { kind: "tower" },
+        }),
+      );
+    });
+
+    it("draws nothing while the layer is hidden", function () {
+      const provider = GeoJsonFeatureLayerProvider.fromGeoJson(geoJson);
+      const layer = provider.featureLayers.get(0);
+      const primitive = GeoJsonPrimitive.fromProvider(provider);
+      const update = spyOn(primitive.points, "update");
+
+      layer.show = false;
+      primitive.update({});
+      expect(update).not.toHaveBeenCalled();
+
+      layer.show = true;
+      primitive.update({});
+      expect(update).toHaveBeenCalled();
+    });
+
+    it("throws for a provider without GeoJSON", function () {
+      expect(function () {
+        GeoJsonPrimitive.fromProvider({});
+      }).toThrowDeveloperError();
+    });
   });
 });
