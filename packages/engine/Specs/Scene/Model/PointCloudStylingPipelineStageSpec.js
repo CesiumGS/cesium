@@ -650,6 +650,44 @@ describe(
       ]);
     });
 
+    it("does not apply style if model has feature table and structural metadata without property attributes", function () {
+      const renderResources = mockPntsRenderResources({
+        style: new Cesium3DTileStyle({
+          show: "${id} < 8",
+        }),
+        content: {
+          tile: {
+            refine: Cesium3DTileRefine.ADD,
+          },
+          tileset: {
+            maximumScreenSpaceError: 16,
+          },
+        },
+        structuralMetadata: {
+          propertyAttributes: [],
+        },
+        featureTableId: 0,
+        featureTables: [
+          {
+            featuresLength: 8,
+          },
+        ],
+      });
+      const shaderBuilder = renderResources.shaderBuilder;
+
+      PointCloudStylingPipelineStage.process(
+        renderResources,
+        mockPrimitive,
+        scene.frameState,
+      );
+
+      ShaderBuilderTester.expectHasVertexDefines(shaderBuilder, []);
+      ShaderBuilderTester.expectHasFragmentDefines(shaderBuilder, []);
+      ShaderBuilderTester.expectVertexLinesEqual(shaderBuilder, [
+        _shadersPointCloudStylingStageVS,
+      ]);
+    });
+
     it("adds point cloud back face culling define to the shader", function () {
       const pointCloudShading = new PointCloudShading({
         backFaceCulling: true,

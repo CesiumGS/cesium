@@ -698,6 +698,40 @@ describe(
         Cesium3DTilesTester.expectRender(scene, tileset);
       });
 
+      it("renders point cloud with batch table with style", async function () {
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          pointCloudBatchedUrl,
+        );
+
+        // Batch table properties are styled per feature on the CPU.
+        tileset.style = new Cesium3DTileStyle({
+          color: "${id} < 8 ? color('red') : color('blue')",
+        });
+        expect(renderOptions).toRenderAndCall(function (rgba) {
+          expect(rgba[0]).toBeGreaterThan(0);
+          expect(rgba[1]).toBe(0);
+          expect(rgba[2]).toBe(0);
+        });
+
+        tileset.style = new Cesium3DTileStyle({
+          show: "${id} < 8",
+        });
+        expect(renderOptions).notToRender([0, 0, 0, 255]);
+
+        // Rebuilding the draw commands doesn't add the style to the shader.
+        tileset.pointCloudShading.attenuation = true;
+        expect(renderOptions).notToRender([0, 0, 0, 255]);
+
+        tileset.style = new Cesium3DTileStyle({
+          show: "${id} > 7",
+        });
+        expect(renderOptions).toRender([0, 0, 0, 255]);
+
+        tileset.style = undefined;
+        expect(renderOptions).notToRender([0, 0, 0, 255]);
+      });
+
       it("renders point cloud with batch table that contains only JSON data", async function () {
         const tileset = await Cesium3DTilesTester.loadTileset(
           scene,

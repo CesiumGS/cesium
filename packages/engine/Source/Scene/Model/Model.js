@@ -11,6 +11,7 @@ import {
   Frozen,
   Matrix3,
   Matrix4,
+  PrimitiveType,
   Rectangle,
   RuntimeError,
   defined,
@@ -3565,10 +3566,45 @@ Model.prototype.applyColorAndShow = function (style) {
 };
 
 /**
+ * Counts the primitives of the model that are rendered as points.
+ *
+ * @param {Model} model The model.
+ * @param {object} result The object onto which to store the counts.
+ * @returns {object} The modified result parameter.
+ *
+ * @private
+ */
+function countPointPrimitives(model, result) {
+  result.pointsLength = 0;
+  result.primitivesLength = 0;
+
+  const nodes = model._sceneGraph.components.nodes;
+  for (let i = 0; i < nodes.length; i++) {
+    const primitives = nodes[i].primitives;
+    for (let j = 0; j < primitives.length; j++) {
+      if (primitives[j].primitiveType === PrimitiveType.POINTS) {
+        result.pointsLength++;
+      }
+      result.primitivesLength++;
+    }
+  }
+
+  return result;
+}
+
+const scratchPrimitiveCounts = {
+  pointsLength: 0,
+  primitivesLength: 0,
+};
+
+/**
  * @private
  */
 Model.prototype.applyStyle = function (style) {
-  const isPnts = this.type === ModelType.TILE_PNTS;
+  const counts = countPointPrimitives(this, scratchPrimitiveCounts);
+  const hasPoints = counts.pointsLength > 0;
+  const isPointCloud =
+    hasPoints && counts.pointsLength === counts.primitivesLength;
 
   const hasFeatureTable =
     defined(this.featureTableId) &&
@@ -3580,14 +3616,24 @@ Model.prototype.applyStyle = function (style) {
   const hasPropertyAttributes =
     defined(propertyAttributes) && defined(propertyAttributes[0]);
 
-  // Point clouds will be styled on the GPU unless they contain a batch table.
-  // That is, CPU styling will not be applied if:
+  // Points are styled on the GPU by PointCloudStylingPipelineStage unless they
+  // are features of a property table, such as a .pnts batch table, which are
+  // styled on the CPU by the feature table. That is, GPU styling is applied if:
   // - points have no metadata at all, or
   // - points have metadata stored as a property attribute
-  if (isPnts && (!hasFeatureTable || hasPropertyAttributes)) {
-    // Commands are rebuilt for point cloud styling since the new style may
-    // contain different shader functions.
+  const hasPointCloudStyle =
+    hasPoints && (!hasFeatureTable || hasPropertyAttributes);
+
+  // Commands are rebuilt for point cloud styling since the new style may
+  // contain different shader functions.
+  if (hasPointCloudStyle) {
     this.resetDrawCommands();
+  }
+
+  // Point clouds, from .pnts or glTF, styled on the GPU are not styled on the
+  // CPU. Otherwise the style would also be evaluated once for the whole model,
+  // without a feature, so per-point properties would be undefined.
+  if (hasPointCloudStyle && isPointCloud) {
     return;
   }
 
