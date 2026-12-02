@@ -2,9 +2,10 @@
 id: CS-1706
 title: pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-189
+claimed_by: orch-11-CS-1706
 ---
 
 ## Done when

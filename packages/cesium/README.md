@@ -6,7 +6,8 @@ Clean-slate, WebGPU-only engine prototype. See `CESIUM2_WEBGPU_PLAN.md` at the r
 
 ```sh
 pnpm install                                # at the repo root (pnpm 11.12.0 or later, through corepack)
-npm run setup      # checks the pinned 1.x, the CesiumJS releases Dyno and the benchmarks run, the Slang WASM build, SMLib, Open CASCADE, NIST's STEP samples
+npm run setup      # checks the pinned 1.x, the CesiumJS releases Dyno and the benchmarks run, the Slang WASM build, SMLib, Open CASCADE, NIST's STEP samples, the sky pack
+npm run setup -- --no-sky   # the same, without the sky pack (about 220 MB)
 ```
 
 `pnpm install` installs the pinned CesiumJS 1.x (`cesium-1x`), which
@@ -16,13 +17,21 @@ CesiumJS releases from npm into `~/.cesium-bench/cesium` (or
 `BENCH_CESIUM_DIR`), checked against the registry's integrity hash. The dev
 server also fetches a missing release the first time a page asks for it.
 
-**A sky data pack, optional** (local only; builds refuse it): `npm run sky --
-build` fetches NASA's star map layers and the HYG catalog into `~/.cesium-bench/sky`
-(or `SKY_DATA_DIR`), about 220 MB, and writes a pack to `packs/default`. The
-pack's manifest lists its sources, credits and terms as each page read, with
-`distributable: false`. The dev server offers it at `/sky-pack/`; the engine
-takes it with `setSkyPack`. `npm run sky -- info` lists what is there.
-It also fetches the Slang toolchain, pinned to one release in
+**The sky data pack** (local only; builds refuse it): `setup` fetches NASA's
+star map layers and the HYG catalog into `~/.cesium-bench/sky` (or
+`SKY_DATA_DIR`), about 220 MB, and builds a pack to `packs/default` with the
+default recipe, when the local pack is missing or was built in an older format.
+A current pack is left alone, and setup says so. It names the sources it
+fetched and says the pack is for local use only. `npm run setup -- --no-sky`
+leaves the step out. If the fetch fails (no network, a source that moved),
+setup prints a warning that names the step and the command to retry
+(`npm run sky -- build`), finishes its other steps, and ends by saying it
+finished with a warning (its exit code stays 0). The pack's manifest lists its
+sources, credits and terms as each page read, with `distributable: false`. The
+dev server offers it at `/sky-pack/`; the engine takes it with `setSkyPack`.
+`npm run sky -- info` lists what is there.
+
+`setup` also fetches the Slang toolchain, pinned to one release in
 `scripts/slangTools.mjs` and checked against the release's SHA-256:
 
 - the native `slangc` for this platform, into `~/.cesium-bench/slang-native`,

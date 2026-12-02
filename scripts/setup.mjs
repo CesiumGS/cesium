@@ -20,15 +20,20 @@
 //    sample's second kernel (LGPL 2.1, so never bundled);
 //  - NIST's public-domain STEP test models (scripts/stepSamples.mjs): four
 //    parts from NIST's official zip (about 14 MB to fetch, 0.9 MB kept), each
-//    pinned by SHA-256, for the b-rep example's "STEP file" scene.
+//    pinned by SHA-256, for the b-rep example's "STEP file" scene;
+//  - the sky pack (scripts/setupSky.mjs): NASA's star map layers and the HYG
+//    catalog, fetched and built with the default recipe when the local pack is
+//    missing or older than its format (about 220 MB). It is for local use
+//    only and stays in the sky store outside the repo. A failed fetch is a
+//    warning, and `--no-sky` leaves the step out; `npm run sky` still builds
+//    one by hand.
 // Each derived dataset records the format it was built with, beside what it
 // built (scripts/dataFormats.mjs); a store built in an older format is built
 // again here, and the code that reads it says "out of date, run npm run setup"
-// until then. The sky pack is separate (`npm run sky -- build`); setup only
-// reports whether the local one is current.
+// until then.
 // Nothing here is committed: all of it lives outside version control.
 // A machine also gets its name in benchmark runs (BENCH_MACHINE).
-// Usage: npm run setup [-- --frames-span[ =]2000-2050] [--grids[ =]portfolio,tests]
+// Usage: npm run setup [-- --frames-span[ =]2000-2050] [--grids[ =]portfolio,tests] [--no-sky]
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import process from "node:process";
@@ -44,6 +49,7 @@ import { ensureSmlib } from "./smlibTools.mjs";
 import { ensureOcct } from "./occtTools.mjs";
 import { ensureStepSamples } from "./stepSamples.mjs";
 import { datasetStatuses } from "./dataStatus.mjs";
+import { ensureSkyPack, setupSummary } from "./setupSky.mjs";
 
 // `--frames-span y0-y1` or `--frames-span=y0-y1`, checked before any work.
 const spanArg = process.argv.findIndex(
@@ -139,6 +145,10 @@ try {
   await runner.close();
 }
 
+// The sky pack, last of the downloads: a failed fetch is a warning and
+// nothing above is held up by it.
+const sky = await ensureSkyPack({ argv: process.argv.slice(2) });
+
 // What each store records now: all current, or the sentence that says what to run.
 console.log("data formats:");
 for (const status of datasetStatuses()) {
@@ -146,3 +156,5 @@ for (const status of datasetStatuses()) {
     `  ${status.name}: ${status.state === "current" ? `format ${status.found}, current` : status.message}`,
   );
 }
+
+console.log(setupSummary(sky));

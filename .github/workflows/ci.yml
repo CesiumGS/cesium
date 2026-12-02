@@ -345,6 +345,8 @@ jobs:
           key: setup-store-${{ hashFiles('scripts/setup.mjs', 'scripts/frameData.mjs', 'scripts/projGrids.mjs', 'scripts/gridSets.mjs', 'scripts/designTiles.mjs', 'scripts/dataFormats.mjs', 'scripts/slangTools.mjs', 'scripts/smlibTools.mjs', 'scripts/occtTools.mjs', 'scripts/stepSamples.mjs', 'packages/core/src/scene/slangVersion.ts', 'bench/suite/catalog/public.json') }}
           restore-keys: setup-store-
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # --no-sky: this job doesn't set SKY_DATA, so its tests don't read the
+      # sky pack, and setup would otherwise fetch 220 MB of sources (CS-1706).
       - name: The setup store
-        run: npm run setup
+        run: npm run setup -- --no-sky
       - run: npm run test:data
