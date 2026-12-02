@@ -542,6 +542,67 @@ describe(
       expect(scene).toRender([0, 255, 0, 255]);
     });
 
+    it("uses the default for a number expression without a value", function () {
+      collection.add(
+        { position, pickObject: { getPropertyInherited: () => undefined } },
+        new BufferPoint(),
+      );
+      const warn = spyOn(console, "warn");
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [
+                  new CircleSymbolizer({
+                    radius: "${missingRadius}",
+                    color: Color.RED,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      scene.primitives.add(style.createPrimitives(collection));
+
+      expect(scene).toRender([255, 0, 0, 255]);
+      expect(warn).toHaveBeenCalledWith(
+        jasmine.stringContaining("${missingRadius}"),
+      );
+    });
+
+    it("uses the default for a color expression without a value", function () {
+      collection.add(
+        { position, pickObject: { getPropertyInherited: () => undefined } },
+        new BufferPoint(),
+      );
+      const warn = spyOn(console, "warn");
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [
+                  new CircleSymbolizer({ color: "${missingColor}" }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      scene.primitives.add(style.createPrimitives(collection));
+
+      expect(scene).toRender([255, 255, 255, 255]);
+      expect(warn).toHaveBeenCalledWith(
+        jasmine.stringContaining("${missingColor}"),
+      );
+    });
+
     it("compiles a GeoJSON feature layer with feature properties", function () {
       const provider = GeoJsonFeatureLayerProvider.fromGeoJson({
         type: "Feature",
