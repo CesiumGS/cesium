@@ -2,10 +2,14 @@
 id: CS-1722
 title: Merge CS-1721, Dyno's quiet rule leaves out macOS's preemptible system work
 kind: decision
-state: planned
+state: done
 created: 2026-12-01
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It merges once its train is green; Dyno stops waiting on Photos and Spotlight analysis, and CS-1711's quiet re-measure runs."
+answered_at: 2026-12-02T03:01:19Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
