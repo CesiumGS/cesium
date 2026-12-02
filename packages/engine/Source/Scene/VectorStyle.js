@@ -124,7 +124,7 @@ class VectorStyle {
     Check.typeOf.object("collection", collection);
     //>>includeEnd('debug');
 
-    const rules = this._rules;
+    const rules = [...this._rules];
     /** @type {Array<{symbologyLayer: SymbologyLayer, ruleIndex: number}>} */
     const entries = [];
     for (let i = 0; i < rules.length; i++) {
@@ -140,8 +140,14 @@ class VectorStyle {
     /** @type {Array<{template: SymbologyLayer, layersByRule: Map<number, SymbologyLayer>}>} */
     const levels = [];
     for (const { symbologyLayer, ruleIndex } of entries) {
+      const minimumLevelIndex = levels.reduce(
+        (minimum, candidate, index) =>
+          candidate.layersByRule.has(ruleIndex) ? index + 1 : minimum,
+        0,
+      );
       let level = levels.find(
-        ({ template, layersByRule }) =>
+        ({ template, layersByRule }, index) =>
+          index >= minimumLevelIndex &&
           !layersByRule.has(ruleIndex) &&
           template.zIndex === symbologyLayer.zIndex &&
           template.name === symbologyLayer.name &&
