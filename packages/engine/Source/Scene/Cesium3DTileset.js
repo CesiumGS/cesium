@@ -2276,12 +2276,14 @@ Cesium3DTileset.fromIonAssetId = async function (assetId, options) {
  * Creates a {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification|3D Tiles tileset},
  * used for streaming massive heterogeneous 3D geospatial datasets.
  *
- * @param {Resource|string} url The url to a tileset JSON file.
+ * @param {Resource|string} url The url to a tileset JSON file, or to a glTF JSON file with the <code>3DTILES_tileset</code> extension.
  * @param {Cesium3DTileset.ConstructorOptions} [options] An object describing initialization options
  * @returns {Promise<Cesium3DTileset>}
  *
  * @exception {RuntimeError} When the tileset asset version is not 0.0, 1.0, or 1.1,
  * or when the tileset contains a required extension that is not supported.
+ * @exception {RuntimeError} When a glTF tileset's asset version is not 2.1,
+ * or when it contains a required extension that is not supported.
  *
  * @see Cesium3DTileset#fromIonAssetId
  *
@@ -2294,6 +2296,13 @@ Cesium3DTileset.fromIonAssetId = async function (assetId, options) {
  * } catch (error) {
  *   console.error(`Error creating tileset: ${error}`);
  * }
+ *
+ * @example
+ * // Load a 3D Tiles 2.0 tileset
+ * const tileset = await Cesium.Cesium3DTileset.fromUrl(
+ *   "http://localhost:8002/tilesets/Seattle/root.tileset.gltf"
+ * );
+ * scene.primitives.add(tileset);
  *
  * @example
  * // Common setting for the skipLevelOfDetail optimization
@@ -2329,6 +2338,9 @@ Cesium3DTileset.fromUrl = async function (url, options) {
 
   const resource = Resource.createIfNeeded(url);
   const tilesetJson = await Cesium3DTileset.loadJson(resource);
+  if (hasExtension(tilesetJson, "3DTILES_tileset")) {
+    return createTilesetFromGltf(resource, tilesetJson, options);
+  }
   return createTilesetFromJson(resource, tilesetJson, options);
 };
 
@@ -2430,22 +2442,14 @@ async function createTilesetFromJson(resource, tilesetJson, options) {
  *
  * @see Cesium3DTileset#fromIonAssetId
  *
+ * @deprecated Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.149 and will be removed in 1.152. Use {@link Cesium3DTileset.fromUrl} instead.
  */
 Cesium3DTileset.fromGltf = async function (url, options) {
-  //>>includeStart('debug', pragmas.debug);
-  Check.defined("url", url);
-  //>>includeEnd('debug');
-
-  options = options ?? Frozen.EMPTY_OBJECT;
-
-  const resource = Resource.createIfNeeded(url);
-  const gltfJson = await Cesium3DTileset.loadJson(resource);
-
-  if (!hasExtension(gltfJson, "3DTILES_tileset")) {
-    throw new DeveloperError("3DTILES_tileset extension is required.");
-  }
-
-  return createTilesetFromGltf(resource, gltfJson, options);
+  deprecationWarning(
+    "Cesium3DTileset.fromGltf",
+    "Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.149 and will be removed in 1.152. Use Cesium3DTileset.fromUrl instead.",
+  );
+  return Cesium3DTileset.fromUrl(url, options);
 };
 
 /**
@@ -4399,8 +4403,8 @@ Cesium3DTileset.supportedGltfExtensions = {
 };
 
 /**
- * Checks to see if a given extension is supported by Cesium3DTileset.fromGltf.
- * If the extension is not supported by Cesium3DTileset.fromGltf, it throws a RuntimeError.
+ * Checks to see if a given extension is supported for 3D Tiles 2.0 tilesets.
+ * If the extension is not supported, it throws a RuntimeError.
  *
  * @param {object} extensionsRequired The extensions we wish to check
  *
