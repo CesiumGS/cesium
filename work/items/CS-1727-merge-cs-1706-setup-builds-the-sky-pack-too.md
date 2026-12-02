@@ -2,10 +2,14 @@
 id: CS-1727
 title: Merge CS-1706, setup builds the sky pack too
 kind: decision
-state: planned
+state: done
 created: 2026-12-01
 project: CS-189
 decider: owner
+answer: "A. A. Merge it: It merges once its train is green; setup builds the sky pack, and CI's data job skips it."
+answered_at: 2026-12-02T06:55:17Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
