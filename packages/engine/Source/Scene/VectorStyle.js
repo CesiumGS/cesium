@@ -123,7 +123,7 @@ class VectorStyle {
     Check.typeOf.object("collection", collection);
     //>>includeEnd('debug');
 
-    const rules = this._rules;
+    const rules = [...this._rules];
     /** @type {Array<{symbologyLayer: SymbologyLayer, ruleIndex: number}>} */
     const entries = [];
     for (let i = 0; i < rules.length; i++) {
