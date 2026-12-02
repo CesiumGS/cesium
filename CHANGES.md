@@ -8,6 +8,12 @@
 
 - Fixed `AttributeCompression.octEncodeInRange` returning (0, 0) for unit vectors just off (0, 0, -1), which `czm_octDecode` decodes as a zero vector. [#14017](https://github.com/CesiumGS/cesium/issues/14017)
 
+### @cesium/engine
+
+#### Additions :tada:
+
+- Added experimental support for `3DTILES_shape_ellipsoid_region` and `3DTILES_tileset_vectors` 3D Tiles 2.0 glTF extensions, so vector tilesets with region bounding volumes can be loaded. [#13916](https://github.com/CesiumGS/cesium/pull/13916)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
