@@ -359,6 +359,65 @@ describe(
       expect(scene).toRender([0, 255, 0, 255]);
     });
 
+    it("uses the default for a number expression without a value", function () {
+      collection.add(
+        { position, pickObject: { getPropertyInherited: () => undefined } },
+        new BufferPoint(),
+      );
+      const warn = spyOn(console, "warn");
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            symbolizers: [
+              new CircleSymbolizer({
+                radius: "${missingRadius}",
+                color: Color.RED,
+                blendOption: BlendOption.OPAQUE,
+              }),
+            ],
+          }),
+        ],
+      });
+
+      for (const primitive of style.createPrimitives(collection)) {
+        scene.primitives.add(primitive);
+      }
+
+      expect(scene).toRender([255, 0, 0, 255]);
+      expect(warn).toHaveBeenCalledWith(
+        jasmine.stringContaining("${missingRadius}"),
+      );
+    });
+
+    it("uses the default for a color expression without a value", function () {
+      collection.add(
+        { position, pickObject: { getPropertyInherited: () => undefined } },
+        new BufferPoint(),
+      );
+      const warn = spyOn(console, "warn");
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            symbolizers: [
+              new CircleSymbolizer({
+                color: "${missingColor}",
+                blendOption: BlendOption.OPAQUE,
+              }),
+            ],
+          }),
+        ],
+      });
+
+      for (const primitive of style.createPrimitives(collection)) {
+        scene.primitives.add(primitive);
+      }
+
+      expect(scene).toRender([255, 255, 255, 255]);
+      expect(warn).toHaveBeenCalledWith(
+        jasmine.stringContaining("${missingColor}"),
+      );
+    });
+
     it("evaluates a number expression for each feature", function () {
       collection.add(
         {

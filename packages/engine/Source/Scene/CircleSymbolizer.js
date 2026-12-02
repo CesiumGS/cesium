@@ -1,6 +1,6 @@
 // @ts-check
 
-import { Color, defined } from "@cesium/core";
+import { Color, defined, oneTimeWarning } from "@cesium/core";
 import BlendOption from "./BlendOption.js";
 import BufferPointCollection from "./BufferPointCollection.js";
 import CircleVectorPrimitive from "./CircleVectorPrimitive.js";
@@ -24,7 +24,8 @@ import Expression from "./Expression.js";
  * Draws point features as screen-space circles with a fill and an outline.
  * Each visual property is either one value for every feature, or an
  * expression in the {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification/Styling|3D Tiles Styling language}
- * evaluated for each feature.
+ * evaluated for each feature. Features an expression does not evaluate to a
+ * valid value for use the property's default value.
  *
  * @example
  * const symbolizer = new Cesium.CircleSymbolizer({
@@ -79,10 +80,10 @@ class CircleSymbolizer {
      * @private
      */
     this._primitiveOptions = {
-      radius: createNumberStyle(this._radius),
-      color: createColorStyle(this._color),
-      outlineColor: createColorStyle(this._outlineColor),
-      outlineWidth: createNumberStyle(this._outlineWidth),
+      radius: createNumberStyle(this._radius, 5.0),
+      color: createColorStyle(this._color, Color.WHITE),
+      outlineColor: createColorStyle(this._outlineColor, Color.BLACK),
+      outlineWidth: createNumberStyle(this._outlineWidth, 0.0),
       blendOption: this._blendOption,
     };
   }
@@ -222,32 +223,52 @@ function cloneColor(value) {
 
 /**
  * @param {number|string} value
+ * @param {number} defaultValue Used for features the expression does not evaluate to a number for.
  * @returns {number|function(BufferPoint): number}
  * @ignore
  */
-function createNumberStyle(value) {
+function createNumberStyle(value, defaultValue) {
   if (typeof value !== "string") {
     return value;
   }
 
   const expression = new Expression(value);
-  return (point) =>
-    /** @type {number} */ (expression.evaluate(point.pickObject));
+  return (point) => {
+    const result = expression.evaluate(point.pickObject);
+    if (Number.isFinite(result)) {
+      return /** @type {number} */ (result);
+    }
+    oneTimeWarning(
+      `vector-style-number-${value}`,
+      `Expression "${value}" did not evaluate to a number for a feature; using ${defaultValue}.`,
+    );
+    return defaultValue;
+  };
 }
 
 /**
  * @param {Color|string} value
+ * @param {Color} defaultValue Used for features the expression does not evaluate to a color for.
  * @returns {Color|function(BufferPoint): Color}
  * @ignore
  */
-function createColorStyle(value) {
+function createColorStyle(value, defaultValue) {
   if (typeof value !== "string") {
     return value;
   }
 
   const expression = new Expression(value);
   const result = new Color();
-  return (point) => expression.evaluateColor(point.pickObject, result);
+  return (point) => {
+    if (expression.evaluate(point.pickObject, result) instanceof Color) {
+      return result;
+    }
+    oneTimeWarning(
+      `vector-style-color-${value}`,
+      `Expression "${value}" did not evaluate to a color for a feature; using ${defaultValue.toCssColorString()}.`,
+    );
+    return defaultValue;
+  };
 }
 
 export default CircleSymbolizer;
