@@ -1,6 +1,6 @@
 // @ts-check
 
-import { Color } from "@cesium/core";
+import { Color, defined } from "@cesium/core";
 import BufferPointCollection from "./BufferPointCollection.js";
 import CircleVectorPrimitive from "./CircleVectorPrimitive.js";
 import Expression from "./Expression.js";
@@ -140,10 +140,26 @@ class CircleSymbolizer {
       return undefined;
     }
 
-    const symbolizers = [...symbolizersByRule.values()];
+    // Every feature matches rule 0 when it draws all, so only its symbolizer is used.
+    const symbolizers = drawsAll
+      ? [/** @type {CircleSymbolizer} */ (symbolizersByRule.get(0))]
+      : [...symbolizersByRule.values()];
     const fallback = symbolizers[0];
+
+    // The filter runs before the style callbacks for each point, so they reuse its match.
+    /** @type {*} */
+    let matchedFeature;
+    /** @type {CircleSymbolizer|undefined} */
+    let matchedSymbolizer;
+    const filter = (/** @type {BufferPrimitive} */ point) => {
+      matchedFeature = point.pickObject;
+      matchedSymbolizer = symbolizersByRule.get(matchRule(matchedFeature));
+      return defined(matchedSymbolizer);
+    };
     const getSymbolizer = (/** @type {BufferPrimitive} */ point) =>
-      symbolizersByRule.get(matchRule(point.pickObject)) ?? fallback;
+      (point.pickObject === matchedFeature ? matchedSymbolizer : undefined) ??
+      symbolizersByRule.get(matchRule(point.pickObject)) ??
+      fallback;
 
     /**
      * @param {"radius"|"color"|"outlineColor"|"outlineWidth"} name
@@ -170,9 +186,7 @@ class CircleSymbolizer {
       outlineColor: createStyle("outlineColor"),
       outlineWidth: createStyle("outlineWidth"),
       blendOption,
-      filter: drawsAll
-        ? undefined
-        : (point) => symbolizersByRule.has(matchRule(point.pickObject)),
+      filter: drawsAll ? undefined : filter,
     });
   }
 }

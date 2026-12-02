@@ -467,6 +467,43 @@ describe(
       expect(scene).toRender([0, 0, 0, 255]);
     });
 
+    it("evaluates the rule conditions of a point once", function () {
+      let lookups = 0;
+      collection.add(
+        {
+          position,
+          pickObject: {
+            getPropertyInherited: (name) => {
+              lookups++;
+              return name === "type" ? "b" : undefined;
+            },
+          },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'a'",
+            symbolizers: [
+              new CircleSymbolizer({ radius: 4, color: Color.RED }),
+            ],
+          }),
+          new VectorStyleRule({
+            condition: "${type} === 'b'",
+            symbolizers: [
+              new CircleSymbolizer({ radius: 6, color: Color.LIME }),
+            ],
+          }),
+        ],
+      });
+
+      scene.primitives.add(style.createPrimitives(collection));
+      scene.renderForSpecs();
+
+      expect(lookups).toBe(2);
+    });
+
     it("evaluates a color expression for each feature", function () {
       collection.add(
         {
