@@ -511,6 +511,86 @@ describe(
       expect(lookups).toBe(2);
     });
 
+    it("evaluates the rule conditions of a point once across levels", function () {
+      let lookups = 0;
+      collection.add(
+        {
+          position,
+          pickObject: {
+            getPropertyInherited: (name) => {
+              lookups++;
+              return name === "type" ? "poi" : undefined;
+            },
+          },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'poi'",
+            symbologyLayers: [
+              new SymbologyLayer({
+                name: "icons",
+                symbolizers: [new CircleSymbolizer({ radius: 8 })],
+              }),
+              new SymbologyLayer({
+                name: "labels",
+                zIndex: 1,
+                symbolizers: [new CircleSymbolizer({ radius: 2 })],
+              }),
+            ],
+          }),
+        ],
+      });
+
+      scene.primitives.add(style.createPrimitives(collection));
+      scene.renderForSpecs();
+
+      expect(lookups).toBe(1);
+    });
+
+    it("matches rules again after feature properties change", function () {
+      const feature = { type: "poi" };
+      collection.add(
+        {
+          position,
+          pickObject: { getPropertyInherited: (name) => feature[name] },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'poi'",
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [new CircleSymbolizer({ color: Color.RED })],
+              }),
+            ],
+          }),
+          new VectorStyleRule({
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [new CircleSymbolizer({ color: Color.LIME })],
+              }),
+            ],
+          }),
+        ],
+      });
+      const group = scene.primitives.add(style.createPrimitives(collection));
+      expect(scene).toRender([255, 0, 0, 255]);
+
+      feature.type = "transit";
+      for (const primitive of group.flatten()) {
+        primitive.makeStyleDirty();
+      }
+
+      expect(scene).toRender([0, 255, 0, 255]);
+    });
+
     it("evaluates a color expression for each feature", function () {
       collection.add(
         {
