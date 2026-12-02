@@ -1,7 +1,7 @@
 // Waiting for a view's first right frame (`Engine.whenReady`, provisional): the
 // shader cache says when a pipeline is still to come, the world says when its
 // draws had none of those and were diced, and the wait follows the frames.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { installGpuGlobals } from "./fakeGpu.ts";
 import { whenReady } from "../packages/core/src/scene/engineReady.ts";
 import {
@@ -222,11 +222,15 @@ describe("drawsReady", () => {
 });
 
 describe("whenReady", () => {
+  const views_: View[] = [];
   function fake() {
     const listeners = new Set<(now: number) => void>();
     const errors: string[] = [];
+    const removals = new Set<() => void>();
     const engine = {
       stats: { framesRendered: 0 },
+      /** The views the engine has (`removeView` takes one out). */
+      views: views_,
       renders: 0,
       /** A feature the view showed waited for its kernels (CS-1720). */
       waiting: false,
@@ -236,6 +240,10 @@ describe("whenReady", () => {
       onAfterTick(listener: (now: number) => void) {
         listeners.add(listener);
         return () => listeners.delete(listener);
+      },
+      onViewRemoved(_view: View, end: () => void) {
+        removals.add(end);
+        return () => removals.delete(end);
       },
       requestRender() {
         this.renders++;
@@ -250,10 +258,36 @@ describe("whenReady", () => {
         listener(0);
       }
     };
-    return { engine, listeners, errors, frame };
+    return { engine, listeners, errors, frame, removals };
   }
-  const viewOf = (ready: () => boolean) =>
-    ({ world: { destroyed: false, ready } }) as unknown as View;
+  /** A view on a world that ends its contained children as `World.destroy` does. */
+  function fakeWorld(ready: () => boolean) {
+    const contained = new Set<{ dispose(): void }>();
+    const world = {
+      destroyed: false,
+      ready,
+      contained,
+      contain(child: { dispose(): void }) {
+        contained.add(child);
+        return () => contained.delete(child);
+      },
+      destroy() {
+        world.destroyed = true;
+        for (const child of [...contained]) {
+          child.dispose();
+        }
+      },
+    };
+    return world;
+  }
+  const viewOf = (
+    ready: () => boolean,
+    world: ReturnType<typeof fakeWorld> = fakeWorld(ready),
+  ) => {
+    const view = { world } as unknown as View;
+    views_.push(view);
+    return view;
+  };
 
   it("resolves after a frame that finds everything ready, asking for frames until then", async () => {
     const { engine, listeners, frame } = fake();
@@ -323,19 +357,98 @@ describe("whenReady", () => {
     const { engine, frame } = fake();
     const draws = [handle(3)];
     let seen: unknown;
-    const view = {
-      world: {
-        destroyed: false,
-        ready: (d: unknown) => {
-          seen = d;
-          return true;
-        },
-      },
-    } as unknown as View;
+    const world = fakeWorld(() => true);
+    (world as { ready: (d?: unknown) => boolean }).ready = (d) => {
+      seen = d;
+      return true;
+    };
+    const view = viewOf(() => true, world);
     const waiting = whenReady(engine as never, view, { draws });
     frame();
     await waiting;
     expect(seen).toBe(draws);
+  });
+
+  /** Whether a promise rejected with an `AbortError`, as a destroy gives. */
+  const abortOf = (promise: Promise<void>) =>
+    promise.then(
+      () => "resolved",
+      (error: unknown) => (error as { name?: string }).name,
+    );
+
+  it("rejects with an AbortError when the view's world ends (as the engine's destroy ends it), and leaves no listener or timer", async () => {
+    vi.useFakeTimers();
+    try {
+      const { engine, listeners } = fake();
+      const controller = new AbortController();
+      const world = fakeWorld(() => false);
+      const waiting = abortOf(
+        whenReady(
+          engine as never,
+          viewOf(() => false, world),
+          { signal: controller.signal, timeoutMs: 60_000 },
+        ),
+      );
+      expect(listeners.size).toBe(1);
+      expect(vi.getTimerCount()).toBe(1);
+      world.destroy();
+      expect(await waiting).toBe("AbortError");
+      expect(listeners.size).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      // The signal's own abort no longer reaches it.
+      controller.abort(new Error("late"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects with an AbortError the moment the view's world is destroyed, without a frame, and when it already is", async () => {
+    const { engine, listeners } = fake();
+    const world = fakeWorld(() => false);
+    const waiting = abortOf(
+      whenReady(
+        engine as never,
+        viewOf(() => false, world),
+      ),
+    );
+    world.destroy();
+    expect(await waiting).toBe("AbortError");
+    expect(listeners.size).toBe(0);
+    expect(world.contained.size).toBe(0);
+    expect(
+      await abortOf(
+        whenReady(
+          engine as never,
+          viewOf(() => false, world),
+        ),
+      ),
+    ).toBe("AbortError");
+    expect(listeners.size).toBe(0);
+  });
+
+  it("rejects with an AbortError at the next frame after the view is removed", async () => {
+    const { engine, listeners, frame } = fake();
+    const view = viewOf(() => false);
+    const waiting = abortOf(whenReady(engine as never, view));
+    views_.splice(views_.indexOf(view), 1);
+    frame();
+    expect(await waiting).toBe("AbortError");
+    expect(listeners.size).toBe(0);
+    expect(
+      (view.world as unknown as { contained: Set<unknown> }).contained.size,
+    ).toBe(0);
+  });
+
+  it("takes itself out of the world's children once it resolves", async () => {
+    const { engine, frame } = fake();
+    const view = viewOf(() => true);
+    const waiting = whenReady(engine as never, view);
+    const contained = (view.world as unknown as { contained: Set<unknown> })
+      .contained;
+    expect(contained.size).toBe(1);
+    frame();
+    await waiting;
+    expect(contained.size).toBe(0);
   });
 
   it("rejects when aborted, and resolves with a report after its timeout", async () => {

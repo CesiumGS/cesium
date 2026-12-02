@@ -723,6 +723,9 @@ describe("Engine.pipelinesReady", () => {
     await expect(round.made).rejects.toThrow(
       "The engine was destroyed before every pipeline was made.",
     );
+    // A destroy is an AbortError, which a host tells from a failure by name
+    // (CS-1723), not a plain Error.
+    await expect(round.made).rejects.toMatchObject({ name: "AbortError" });
     // Armed and never started (CS-1720: the workers hadn't answered): the
     // same, and `settled` settles too.
     const waiting = new LaterPipelines(["a", "b"], never);
@@ -755,6 +758,74 @@ describe("Engine.pipelinesReady", () => {
     );
     // An empty round is made at once.
     await expect(new LaterPipelines([], never).made).resolves.toBe(undefined);
+  });
+});
+
+describe("LaterPipelines.destroy", () => {
+  it("ends the round at once as a loss does, with an AbortError, whatever the device says later", async () => {
+    const { LaterPipelines } =
+      await import("../packages/core/src/gpu/laterPipelines.ts");
+    let lose!: (info: { reason: string; message: string }) => void;
+    const asked: string[] = [];
+    const round = new LaterPipelines(["a", "b", "c"], (key) => {
+      asked.push(key);
+      return never();
+    });
+    round.arm(
+      () => {},
+      new Promise<{ reason: string; message: string }>(
+        (resolve) => (lose = resolve),
+      ),
+    );
+    let called = 0;
+    expect(round.state(["a"], () => called++)).toBe("waiting");
+    round.destroy();
+    await expect(round.made).rejects.toMatchObject({ name: "AbortError" });
+    await expect(round.settled).resolves.toBe(undefined);
+    // What waits for a pipeline is called, to give up; nothing more starts.
+    expect(called).toBe(1);
+    expect(round.state(["a"], () => {})).toBe("failed");
+    // Only "a", which the wait above demanded, was ever asked for.
+    round.start();
+    expect(asked).toEqual(["a"]);
+    // The device's own report of the destroy changes nothing.
+    lose({ reason: "destroyed", message: "" });
+    await Promise.resolve();
+    await expect(round.made).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("keeps a resolved round resolved, and drops a failure report waiting for its task", async () => {
+    vi.useFakeTimers();
+    try {
+      const { LaterPipelines } =
+        await import("../packages/core/src/gpu/laterPipelines.ts");
+      const done = new LaterPipelines(["a"], () =>
+        Promise.resolve({} as GPURenderPipeline),
+      );
+      done.arm(() => {}, new Promise(() => {}));
+      done.start();
+      await done.made;
+      done.destroy();
+      await expect(done.made).resolves.toBe(undefined);
+
+      const reports: string[] = [];
+      const failing = new LaterPipelines(["a", "b"], (key) =>
+        key === "a" ? Promise.reject(new Error("no")) : never(),
+      );
+      failing.arm((message) => reports.push(message), new Promise(() => {}));
+      failing.start();
+      await Promise.resolve();
+      await Promise.resolve();
+      // The report is a task away: one timer.
+      expect(vi.getTimerCount()).toBe(1);
+      failing.destroy();
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.runAllTimersAsync();
+      expect(reports).toEqual([]);
+      await expect(failing.made).rejects.toMatchObject({ name: "AbortError" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

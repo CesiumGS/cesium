@@ -11,6 +11,8 @@
 // device) makes a round of its own, and with it a `made` promise of its own
 // (`Engine.pipelinesReady`, CS-1719).
 
+import { destroyedError } from "./destroyedError.ts";
+
 /** Reports a pipeline that failed: the engine's errors, kind "pipeline". */
 export type LaterReport = (message: string) => void;
 
@@ -26,6 +28,9 @@ export interface LaterLoss {
  */
 export type LaterState = "made" | "waiting" | "failed";
 
+const DESTROYED_MESSAGE =
+  "The engine was destroyed before every pipeline was made.";
+
 export class LaterPipelines<K extends string, P = GPURenderPipeline> {
   private readonly made_ = new Map<K, P>();
   private readonly failed_ = new Set<K>();
@@ -39,6 +44,8 @@ export class LaterPipelines<K extends string, P = GPURenderPipeline> {
   private settle!: () => void;
   private resolveMade!: () => void;
   private rejectMade!: (error: Error) => void;
+  /** The failure reports waiting for their task (`begin`): none outlives the round's end. */
+  private readonly reports = new Set<ReturnType<typeof setTimeout>>();
   /**
    * Settles when every pipeline of the round has, made or failed; or once
    * the device is lost (or the engine destroyed), whatever is left.
@@ -48,9 +55,11 @@ export class LaterPipelines<K extends string, P = GPURenderPipeline> {
    * Resolves once every pipeline of the round is made, so not before the
    * round starts. Rejects at the first that fails, once it is in the
    * engine's errors, with the same message (naming the pipeline and what
-   * stays off); or, if the device is lost (or the engine destroyed) first,
-   * saying so, whether or not the round had started. Never unhandled: it is
-   * caught here, and an awaiter still sees the rejection.
+   * stays off); or, if the device is lost first, saying so, whether or not
+   * the round had started. If the engine is destroyed first it rejects with
+   * an `AbortError` `DOMException` (`destroyedError`), which a host tells
+   * from a failure by its `name`. Never unhandled: it is caught here, and an
+   * awaiter still sees the rejection.
    */
   readonly made: Promise<void>;
 
@@ -104,33 +113,58 @@ export class LaterPipelines<K extends string, P = GPURenderPipeline> {
       return;
     }
     this.report = report;
-    void lost.then((info) => {
-      this.lost = true;
-      if (!this.allMade) {
-        this.rejectMade(
-          new Error(
-            info.reason === "destroyed"
-              ? "The engine was destroyed before every pipeline was made."
-              : `The GPU device was lost before every pipeline was made (${info.message}).`,
-          ),
-        );
+    void lost.then((info) =>
+      this.end(
+        info.reason === "destroyed"
+          ? destroyedError(DESTROYED_MESSAGE)
+          : new Error(
+              `The GPU device was lost before every pipeline was made (${info.message}).`,
+            ),
+      ),
+    );
+  }
+
+  /**
+   * The engine is destroyed: ends the round as a loss does (`arm`), at once,
+   * without waiting for the device's `lost` (which says the same a task
+   * later, and finds this done). A promise already settled keeps its outcome.
+   */
+  destroy(): void {
+    this.end(destroyedError(DESTROYED_MESSAGE));
+  }
+
+  /**
+   * The round's end, by a loss or a destroy, once: `made` rejects with
+   * `why` unless it resolved, `settled` settles, nothing more is asked for,
+   * every pipeline not made counts as failed, and what waits for one is
+   * called, to read "failed" and give up. A failure report still waiting for
+   * its task is dropped: the end is the report.
+   */
+  private end(why: Error): void {
+    if (this.lost) {
+      return;
+    }
+    this.lost = true;
+    if (!this.allMade) {
+      this.rejectMade(why);
+    }
+    this.settle();
+    for (const timer of this.reports) {
+      clearTimeout(timer);
+    }
+    this.reports.clear();
+    const calls: Array<() => void> = [];
+    for (const key of this.keys) {
+      if (!this.made_.has(key) && !this.failed_.has(key)) {
+        this.failed_.add(key);
+        calls.push(...(this.waiting.get(key) ?? []));
+        this.waiting.delete(key);
       }
-      this.settle();
-      // Nothing more is asked for, so a wait for a key that isn't made
-      // would never end: each is failed (the loss is the report), and the
-      // waiters called, to read "failed" and give up.
-      const calls: Array<() => void> = [];
-      for (const key of this.keys) {
-        if (!this.made_.has(key) && !this.failed_.has(key)) {
-          this.failed_.add(key);
-          calls.push(...(this.waiting.get(key) ?? []));
-          this.waiting.delete(key);
-        }
-      }
-      for (const call of calls) {
-        call();
-      }
-    });
+    }
+    this.waiting.clear();
+    for (const call of calls) {
+      call();
+    }
   }
 
   /**
@@ -230,7 +264,8 @@ export class LaterPipelines<K extends string, P = GPURenderPipeline> {
         this.settled_(key);
         // A task later: a loss seen with the failure, in either order,
         // has set `lost` by then.
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          this.reports.delete(timer);
           if (!this.lost) {
             const message = `${error instanceof Error ? error.message : String(error)} (${this.consequence(key)})`;
             report(message);
@@ -238,6 +273,7 @@ export class LaterPipelines<K extends string, P = GPURenderPipeline> {
             this.rejectMade(new Error(message, { cause: error }));
           }
         }, 0);
+        this.reports.add(timer);
       },
     );
   }

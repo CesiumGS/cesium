@@ -2,9 +2,10 @@
 id: CS-1723
 title: whenReady settles when the engine or world is destroyed, instead of staying pending
 kind: work
-state: planned
+state: done
 created: 2026-12-01
 project: CS-389
+claimed_by: orch-11-CS-1723
 ---
 
 ## Done when

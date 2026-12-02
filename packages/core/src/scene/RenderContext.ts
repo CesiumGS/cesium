@@ -554,6 +554,12 @@ export interface Pipelines extends SurfacePipelines {
    */
   laterMade(): Promise<void>;
   /**
+   * The engine is destroyed: the later round ends at once (`LaterPipelines.
+   * destroy`): `laterMade` rejects with an `AbortError` if it hasn't
+   * settled, and nothing more compiles.
+   */
+  endLater(): void;
+  /**
    * A custom shader's group-2 layout: the texture set's and its uniforms'
    * (uniforms.ts); undefined without uniforms.
    */
@@ -2913,6 +2919,7 @@ async function createPipelines(
     laterSettled: () => later.settled,
     startLater: () => later.start(),
     laterMade: () => later.made,
+    endLater: () => later.destroy(),
     setLayout,
     depthPrepass,
     present,

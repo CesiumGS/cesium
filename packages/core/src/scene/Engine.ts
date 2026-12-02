@@ -442,6 +442,19 @@ export interface GlobeOptions extends TilesetOptions {
  *   engine or viewer is still starting included: loads in flight stop
  *   quietly (no console errors, no "device lost"), and nothing is left
  *   behind (device, buffers, workers, listeners, observers).
+ * - A wait that a destroy ends rejects with an `AbortError` (a
+ *   `DOMException`, as an aborted `fetch` does): `engine.pipelinesReady`
+ *   when it hasn't settled, and `engine.whenReady(view)` when the engine,
+ *   the view's world or the view (`removeView`) is destroyed first, or
+ *   already was. Test `error.name === "AbortError"`, never the message. A
+ *   cleanup that destroys while an effect awaits one of them gives that
+ *   effect this rejection, so catch it there
+ *   (`.catch((e) => { if (e.name !== "AbortError") throw e; })`). Nothing
+ *   is left pending, and no listener or timer a wait registered outlives
+ *   the destroy. A promise that settled before keeps its outcome. A
+ *   shader swap (`ModelPlacement.setShader` with `swap: "whenReady"`)
+ *   still waiting for its pipelines ends with its world, and its model
+ *   keeps the shader it had.
  * - A `create` still in flight can't be canceled: destroy what it gives
  *   when it resolves, as above.
  * - `Viewer.create` on a container whose previous viewer is still being
@@ -1533,9 +1546,12 @@ export class Engine {
    * one a page never uses: the ambient occlusion kernel, say, on a page
    * that never turns it on. The draws or the feature that need that
    * pipeline stay off; the rest draw on. It rejects too if the device is
-   * lost, or the engine destroyed, before every pipeline is made, the round
-   * started or not. What a destroy rejects with is being settled (CS-1723),
-   * so don't depend on the error's message.
+   * lost before every pipeline is made, the round started or not. If the
+   * engine is destroyed first it rejects with an `AbortError`
+   * (`DOMException`): test `error.name === "AbortError"` to tell a destroy
+   * from a failure, never the message, and catch it where an effect's cleanup
+   * can destroy the engine under an `await`. A promise that settled before
+   * the destroy keeps its outcome.
    *
    * It belongs to the render context: a context made again gives a new
    * promise, so read it again rather than keep it. A WebGL 2 engine has
@@ -1565,9 +1581,14 @@ export class Engine {
    * waits for those draws only. The loop runs frames while it waits, also
    * on demand; a disabled view isn't drawn, so nothing is ready until it is
    * enabled (`timeoutMs` ends the wait). It rejects with the signal's reason if aborted, and
-   * resolves anyway after `timeoutMs`, reporting an engine error. A draw
-   * whose pipeline is still compiling after `Engine.create` is waited for,
-   * and so is a feature the view shows whose kernels are (ambient
+   * resolves anyway after `timeoutMs`, reporting an engine error. It
+   * rejects with an `AbortError` (`DOMException`) if the engine, the view
+   * (`removeView`) or the view's world is destroyed first, or already was:
+   * there is no frame left to wait for, and resolving would claim a view
+   * ready that isn't. Test `error.name === "AbortError"`, never the message.
+   * A destroy leaves nothing of the wait behind: no tick listener, no timer.
+   * A draw whose pipeline is still compiling after `Engine.create` is
+   * waited for, and so is a feature the view shows whose kernels are (ambient
    * occlusion, FXAA, overlays, translucency); one whose pipeline failed
    * isn't (it is never drawn, and the failure is in `errors`). Culling by
    * occlusion and the tiles' queries aren't waited for: until their kernels
@@ -1970,7 +1991,30 @@ export class Engine {
     return (1 << this.scene.viewIds.get(view)!) >>> 0;
   }
 
+  /**
+   * @internal Calls `end` when `removeView(view)` runs, before the tick
+   * that would notice it (`whenReady`, CS-1723). Returns its release.
+   */
+  onViewRemoved(view: View, end: () => void): () => void {
+    let ends = this.viewRemovals.get(view);
+    if (!ends) {
+      ends = new Set();
+      this.viewRemovals.set(view, ends);
+    }
+    ends.add(end);
+    return () => {
+      ends.delete(end);
+    };
+  }
+
+  private readonly viewRemovals = new Map<View, Set<() => void>>();
+
   removeView(view: View): void {
+    const ends = this.viewRemovals.get(view);
+    this.viewRemovals.delete(view);
+    for (const end of ends ?? []) {
+      end();
+    }
     // Its picks settle now, and every pick on it after (CS-1501).
     this.pickService.detach(view);
     view.releaseParameters();
@@ -2834,6 +2878,10 @@ export class Engine {
   }
 
   destroy(): void {
+    // Ends the later round first, so `pipelinesReady` rejects with an
+    // `AbortError` (a `whenReady` ends with its world, which is destroyed
+    // below), without waiting for the device to report its own end.
+    this.webgpu_?.ctx.pipelines.endLater();
     // Cancels the one-off loads (`EngineScene.backgroundLoad`). A canceled job rejects
     // asynchronously, after this method has run, so the order against the job
     // system's own `destroy` doesn't matter: `GlareKernels` and `setSkyPack`
@@ -2858,5 +2906,7 @@ export class Engine {
     this.requests.dispose();
     this.device.destroy();
     this.errors_.dispose();
+    // The loop is stopped for good: no listener is called again.
+    this.afterTickListeners.length = 0;
   }
 }

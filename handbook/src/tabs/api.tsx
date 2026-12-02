@@ -158,13 +158,15 @@ export function Api() {
             message of the <C>&quot;pipeline&quot;</C> error that names it in{" "}
             <C>engine.errors</C>, even one the page never uses (the ambient
             occlusion kernel on a page that never turns it on, say), and if the
-            device is lost or the engine is destroyed first. What a destroy
-            rejects with is being settled (CS-1723), so don&apos;t depend on the
-            error&apos;s message. On WebGL 2, nothing compiles after{" "}
-            <C>create</C>, so it resolves at once. Pipelines made when first
-            used, such as the post stages and custom shaders, aren&apos;t in it.
-            Few pages need it, because each draw waits for its own pipelines. It
-            is experimental.
+            device is lost first. If the engine is destroyed first it rejects
+            with an <C>AbortError</C> (a <C>DOMException</C>, as an aborted{" "}
+            <C>fetch</C> does): test <C>error.name</C>, never the message, and
+            catch it where an effect&apos;s cleanup can destroy the engine under
+            an <C>await</C>. On WebGL 2, nothing compiles after <C>create</C>,
+            so it resolves at once. Pipelines made when first used, such as the
+            post stages and custom shaders, aren&apos;t in it. Few pages need
+            it, because each draw waits for its own pipelines. It is
+            experimental.
           </li>
           <li>
             <C>engine.whenReady(view)</C> resolves once a view&apos;s frames
@@ -173,7 +175,11 @@ export function Api() {
             translucency) that waited for a pipeline. A page that keeps a
             loading indicator up until its first frame is right waits for this
             one. Culling by occlusion isn&apos;t waited for, so a capture that
-            must match another bit for bit awaits <C>pipelinesReady</C> too.
+            must match another bit for bit awaits <C>pipelinesReady</C> too. It
+            rejects with an <C>AbortError</C> too if the engine, the view or the
+            view&apos;s world is destroyed first, or already was, so no wait
+            stays pending after a destroy and none leaves a listener or a timer
+            behind.
           </li>
         </ul>
         <p>
@@ -188,7 +194,7 @@ export function Api() {
               <C>packages/core/src/gpu/laterPipelines.ts</C>
             </>
           }
-          on="2026-12-01"
+          on="2026-12-02"
         />
       </Section>
 

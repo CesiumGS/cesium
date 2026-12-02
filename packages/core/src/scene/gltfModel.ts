@@ -1441,7 +1441,9 @@ export class ModelPlacement implements Disposable {
    * textures are loaded, then change in one step. A newer `setShader`
    * (either kind) replaces a swap still waiting, so only the latest wins. A
    * shader that fails to compile is never swapped to: the model keeps the
-   * current one and `Engine.errors` has the failure.
+   * current one and `Engine.errors` has the failure. A swap still waiting
+   * when the world is destroyed ends the same way: the model keeps the
+   * current shader, and nothing it waited with outlives the world.
    */
   setShader(
     shader: CustomShader | undefined,

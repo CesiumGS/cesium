@@ -22,7 +22,13 @@ import type { Batch, DrawHandle } from "./world/types.ts";
 export interface SwapContent {
   readonly world: Pick<
     World,
-    "ctx" | "draws" | "hasDraw" | "raster" | "clipSets" | "destroyed"
+    | "ctx"
+    | "draws"
+    | "hasDraw"
+    | "raster"
+    | "clipSets"
+    | "destroyed"
+    | "contain"
   >;
   /**
    * The draws to change, now. A streaming content's change as it streams,
@@ -42,6 +48,8 @@ export class ShaderSwap {
   private pending_ = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private looking = false;
+  /** Takes the swap out of the world's containment when it ends (`request`). */
+  private uncontain: (() => void) | undefined;
   /**
    * Called when a pipeline asked for is made or failed. The cache clears the
    * callbacks it has just called, so the swap looks again after it has (and
@@ -76,12 +84,19 @@ export class ShaderSwap {
     next: CustomShader | undefined,
     current: CustomShader | undefined,
   ): void {
+    const { world } = this.content;
     this.cancel();
     if (next === current) {
       return;
     }
     this.next = next;
     this.pending_ = true;
+    // A world that ends while the swap waits ends it too: a swap that waits
+    // for a pipeline is woken by nothing then, and its callbacks and its
+    // poll timer must not outlive the world (CS-1723).
+    if (!world.destroyed) {
+      this.uncontain ??= world.contain({ dispose: () => this.cancel() });
+    }
     this.hold(next);
     this.check();
   }
@@ -93,6 +108,9 @@ export class ShaderSwap {
     const next = this.next;
     this.next = undefined;
     this.pending_ = false;
+    const uncontain = this.uncontain;
+    this.uncontain = undefined;
+    uncontain?.();
     this.release(next);
   }
 

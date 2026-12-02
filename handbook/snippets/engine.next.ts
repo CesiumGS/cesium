@@ -14,6 +14,7 @@ const view = engine.addView({ target: new CanvasTarget(canvas), world });
 await engine.addTileset(world, url);
 
 // Waiting is explicit: this resolves after the first frame with no stand-ins.
+// (A destroy rejects it with an AbortError.)
 await engine.whenReady(view);
 
 // Picks read back from the GPU, so the answer is a promise.
