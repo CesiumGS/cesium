@@ -10,8 +10,9 @@
  * the host are being made); the host takes over from "ion" or "tileset".
  *
  * - starting: the engine, its device and the viewer are being made;
- * - ion: asking ion where an asset is (two round trips when the account's
- *   token is turned away and the evaluation token retries);
+ * - ion: asking ion where an asset is (one round trip for a public sample,
+ *   asked with the evaluation token first; two for other content when the
+ *   account's token is turned away and the evaluation token retries);
  * - model: a sample glTF model is loading (decode and upload);
  * - tileset: the tileset's root file is loading;
  * - tiles: the root is in and the view is framed; the first tiles are

@@ -31,6 +31,7 @@ import {
   ionResolver,
 } from "../../../packages/ion/src/index.ts";
 import { DEFAULT_ION_TOKEN, EVALUATION_TOKEN_MISSING } from "../ionToken.ts";
+import { ION_ASSETS, askIon } from "../ionPublic.ts";
 
 /** The ion resolver whose token is CesiumJS's evaluation token, for public assets. */
 const EVALUATION = "ion-evaluation";
@@ -105,19 +106,8 @@ export const TILESETS = [
   "Batched/BatchedTextured/tileset.json",
 ];
 
-/** Public ion 3D Tiles assets (all from the Sandcastle gallery). */
-export const ION_ASSETS = [
-  ["2275207", "Google Photorealistic 3D Tiles"],
-  ["96188", "Cesium OSM Buildings"],
-  ["75343", "New York City buildings"],
-  ["40866", "Photogrammetry sample"],
-  ["69380", "Photogrammetry (3D Tiles Compare)"],
-  ["2464651", "BIM design model"],
-  ["2887123", "Architectural design model"],
-  ["2887129", "Architectural design site"],
-  ["4665927", "Design model with edge visibility"],
-  ["1670818", "Proposed building (Clipping Regions)"],
-] as const;
+/** Public ion 3D Tiles assets (ionPublic.ts): asked with the evaluation token first. */
+export { ION_ASSETS };
 
 /** Public demo iModels (the iModel mesh export Sandcastle). */
 export const IMODELS = [
@@ -371,7 +361,8 @@ export class NextViewerHost implements ViewerHost {
   ): Promise<NextViewerHost> {
     // ion's content with the account's token (`ionDefaults`), and a second
     // ion resolver with CesiumJS's evaluation token for public assets the
-    // account doesn't reach (`{ resolver: EVALUATION, id }`).
+    // account doesn't reach (`{ resolver: EVALUATION, id }`), and asks
+    // first for Dyno's public samples (ionPublic.ts).
     const ion = ionProfile();
     const content = !useIon
       ? undefined
@@ -563,26 +554,24 @@ export class NextViewerHost implements ViewerHost {
         const options = { maximumScreenSpaceError: settings.sse };
         let tileset: Tileset3D;
         if (source.kind === "ion") {
-          tileset = await viewer
-            .addTileset({ ion: source.asset }, options)
-            .catch((error) => {
-              // A public asset that isn't in this account (401/404) loads
-              // with CesiumJS's evaluation token, as Sandcastle would.
-              if (!deniedRetry(error)) {
-                throw error;
-              }
-              // Never silent: without the evaluation token the retry can't
-              // run, and the error says so.
-              if (EVALUATION_TOKEN_MISSING) {
-                throw new Error(
-                  `${message(error)}; ${EVALUATION_TOKEN_MISSING}`,
-                );
-              }
-              return viewer.addTileset(
+          // One of Dyno's public samples asks ion with CesiumJS's evaluation
+          // token first (one round trip), the account's only if that is
+          // turned away. Anything else asks with the account's token, and
+          // a public asset it isn't in (401/404) retries with the
+          // evaluation token, as Sandcastle would (CS-1713, CS-1701).
+          tileset = await askIon({
+            asset: source.asset,
+            accountToken: ionDefaults.accessToken,
+            evaluationToken: DEFAULT_ION_TOKEN,
+            evaluationMissing: EVALUATION_TOKEN_MISSING,
+            withAccount: () =>
+              viewer.addTileset({ ion: source.asset }, options),
+            withEvaluation: () =>
+              viewer.addTileset(
                 { resolver: EVALUATION, id: String(source.asset) },
                 options,
-              );
-            });
+              ),
+          });
           // Photorealistic tiles from an external provider (Google) are
           // their own terrain: the globe starts hidden, as 1.x apps hide it.
           photorealistic = /tile\.googleapis\.com/.test(tileset.url);
@@ -1096,19 +1085,6 @@ function firstTiles(tileset: Tileset3D): FirstContentDetail {
     uploadWait: stages.uploadWait.p50,
     upload: stages.upload.p50,
   };
-}
-
-/**
- * Whether `error` is ion turning the account's token away from a public
- * asset, which CesiumJS's evaluation token may reach. True without that
- * token too: the caller says it's missing (`EVALUATION_TOKEN_MISSING`).
- */
-function deniedRetry(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /\((401|404)\)/.test(error.message) &&
-    ionDefaults.accessToken !== DEFAULT_ION_TOKEN
-  );
 }
 
 /** 144 boxes standing on the ground, clamped as terrain loads. */

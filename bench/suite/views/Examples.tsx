@@ -581,9 +581,9 @@ function ExampleRunner({
             storageKey: "dyno.examples.inspector",
             placement: info.inspector ?? "top-left",
           },
-          // The default content from ion, with the run's token (CS-269);
-          // a piece it gets a 401 or 404 for retries with CesiumJS's
-          // evaluation token, as the Viewer page does (CS-1703).
+          // The default content from ion (CS-269): each piece asks with
+          // the run's token first, and with CesiumJS's evaluation token
+          // only after a 401 or 404 (CS-1703, CS-1713).
           content: dynoIonProfile({
             ...(token ? { token } : {}),
             ...(DEFAULT_ION_TOKEN

@@ -1,9 +1,10 @@
-// Dyno's ion content profile with the evaluation-token fallback (CS-1703):
-// with an account whose token can't reach the public assets (ion answers
-// 401 or 404), every piece of the Viewer's default content loads, with the
-// evaluation token, and none fails. The ion package is a fake ion here:
-// each piece asks "may this token have asset N?", and a refusal reads as
-// ion's own error. The tokens are canaries, never real ones.
+// Dyno's ion content profile (CS-1703, CS-1713): every piece of the
+// Viewer's default content asks with the account's token first, and with the
+// evaluation token only after ion answers 401 or 404. Only the public
+// sample list (`ION_ASSETS`) asks the evaluation token first. The ion
+// package is a fake ion here: each piece asks "may this token have asset
+// N?", and a refusal reads as ion's own error. The tokens are canaries,
+// never real ones.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContentLoader } from "../packages/core/src/index.ts";
 import {
@@ -12,6 +13,7 @@ import {
   type ContentRole,
   type ContentTokenUse,
 } from "../bench/suite/ionContent.ts";
+import { isPublicSample } from "../bench/suite/ionPublic.ts";
 
 const ACCOUNT = "canary-account-token-without-the-public-assets";
 const EVALUATION = "canary-evaluation-token-with-the-public-assets";
@@ -31,7 +33,25 @@ function endpoint(asset: number, token: string): void {
   }
 }
 
-vi.mock("../packages/ion/src/index.ts", () => {
+vi.mock("../packages/ion/src/index.ts", async () => {
+  const { Credential } = await import("../packages/core/src/index.ts");
+  const fakeResolver = (
+    { token }: { token?: string } = {},
+    asCredential = false,
+  ) => ({
+    id: "ion",
+    accepts: () => true,
+    resolve: async (ref: { ion?: number; id?: string }) => {
+      endpoint(ref.ion ?? Number(ref.id), token ?? "");
+      return {
+        url: new URL(`https://assets.test/${ref.ion ?? ref.id}/tileset.json`),
+        credits: [{ html: "credit", collapsible: false }],
+        credentials: asCredential
+          ? Credential.of({ Authorization: "Bearer asset-canary" })
+          : { headers: { Authorization: "Bearer asset-canary" } },
+      };
+    },
+  });
   const loader =
     (asset: number, token: string | undefined): ContentLoader =>
     async () => {
@@ -41,23 +61,15 @@ vi.mock("../packages/ion/src/index.ts", () => {
   return {
     ionProfile: ({ token }: { token?: string } = {}) => ({
       id: "ion",
-      resolvers: [],
+      resolvers: [fakeResolver({ token })],
       globe: { terrain: { ion: 1 }, imagery: [loader(2, token)] },
       nightLights: loader(3812, token),
       moonMap: loader(2684829, token),
     }),
-    ionResolver: ({ token }: { token?: string } = {}) => ({
-      id: "ion",
-      accepts: () => true,
-      resolve: async (ref: { ion: number }) => {
-        endpoint(ref.ion, token ?? "");
-        return {
-          url: new URL(`https://assets.test/${ref.ion}/tileset.json`),
-          credits: [{ html: "credit", collapsible: false }],
-          credentials: { headers: { Authorization: "Bearer asset-canary" } },
-        };
-      },
-    }),
+    // A named resolver is one Dyno's own resolver wraps, whose result the
+    // engine checks: a real credential.
+    ionResolver: (options: { token?: string; id?: string }) =>
+      fakeResolver(options, options.id !== undefined),
   };
 });
 
@@ -87,7 +99,7 @@ beforeEach(() => {
 
 describe("Dyno's ion content profile", () => {
   it.each([401, 404])(
-    "loads every piece with the evaluation token when the account's gets a %i",
+    "asks the account's token first for every piece, then the evaluation token after a %i",
     async (status) => {
       refusal = status;
       const used: Array<[ContentRole, ContentTokenUse]> = [];
@@ -114,7 +126,7 @@ describe("Dyno's ion content profile", () => {
         headers: { Authorization: "Bearer asset-canary" },
         attributions: [{ html: "credit", collapsible: false }],
       });
-      // Each piece asked with the account's token first, then the evaluation one.
+      // Each piece asked the account's token first, then the evaluation one.
       for (const asset of [1, 2, 3812, 2684829]) {
         expect(asked.filter(([a]) => a === asset).map(([, t]) => t)).toEqual([
           ACCOUNT,
@@ -124,28 +136,35 @@ describe("Dyno's ion content profile", () => {
     },
   );
 
-  it("keeps the account's token for the pieces it reaches", async () => {
-    reaches = () => true;
+  it("asks once, with the account's token, when the account reaches the pieces", async () => {
+    reaches = (_asset, token) => token === ACCOUNT;
     const used: Array<[ContentRole, ContentTokenUse]> = [];
-    const profile = dynoIonProfile({
-      token: ACCOUNT,
-      evaluationToken: EVALUATION,
-      onLoaded: (role, use) => used.push([role, use]),
-    });
-    await loadAll(profile);
+    await loadAll(
+      dynoIonProfile({
+        token: ACCOUNT,
+        evaluationToken: EVALUATION,
+        onLoaded: (role, use) => used.push([role, use]),
+      }),
+    );
     expect(used.map(([, use]) => use)).toEqual([
       "account",
       "account",
       "account",
       "account",
     ]);
-    expect(asked.every(([, token]) => token === ACCOUNT)).toBe(true);
+    for (const asset of [1, 2, 3812, 2684829]) {
+      expect(asked.filter(([a]) => a === asset).map(([, t]) => t)).toEqual([
+        ACCOUNT,
+      ]);
+    }
   });
 
-  it("falls back piece by piece: one the account reaches stays with it", async () => {
-    // An account that reaches only the night lights (asset 3812).
+  it("falls back piece by piece: one only the account reaches comes from it", async () => {
+    // The evaluation token reaches everything but the night lights (asset 3812),
+    // which only this account does; the account reaches only that one.
     reaches = (asset, token) =>
-      token === EVALUATION || (token === OTHER && asset === 3812);
+      (token === EVALUATION && asset !== 3812) ||
+      (token === OTHER && asset === 3812);
     const used: Array<[ContentRole, ContentTokenUse]> = [];
     await loadAll(
       dynoIonProfile({
@@ -160,6 +179,13 @@ describe("Dyno's ion content profile", () => {
       nightLights: "account",
       moonMap: "evaluation",
     });
+    expect(asked.filter(([a]) => a === 3812).map(([, token]) => token)).toEqual(
+      [OTHER],
+    );
+    expect(asked.filter(([a]) => a === 2).map(([, token]) => token)).toEqual([
+      OTHER,
+      EVALUATION,
+    ]);
   });
 
   it("fails a piece when neither token reaches it, and says so without a token", async () => {
@@ -182,8 +208,9 @@ describe("Dyno's ion content profile", () => {
       evaluationToken: EVALUATION,
     });
     const terrain = profile.globe!.terrain as ContentLoader;
-    // A server error (500) is not the account's reach.
+    // A server error (500) is not a token's reach: no second ask.
     refusal = 500;
+    reaches = () => false;
     await expect(terrain(init())).rejects.toThrow(/\(500\)/);
     expect(asked).toEqual([[1, ACCOUNT]]);
   });
@@ -218,6 +245,83 @@ describe("Dyno's ion content profile", () => {
     const text = JSON.stringify(profile) + String(Object.keys(profile));
     expect(text).not.toContain(ACCOUNT);
     expect(text).not.toContain(EVALUATION);
+  });
+});
+
+describe("the profile's resolvers (an example loading { ion: N })", () => {
+  const resolveRef = (
+    profile: ReturnType<typeof dynoIonProfile>,
+    asset: number,
+  ) => {
+    const ref = { ion: asset };
+    const resolver = profile.resolvers?.find((r) => r.accepts(ref));
+    expect(resolver, `a resolver takes ${asset}`).toBeDefined();
+    return resolver!.resolve(ref, {
+      signal: new AbortController().signal,
+      fetch: (async () => new Response()) as never,
+    });
+  };
+
+  it("asks a listed public sample with the evaluation token first", async () => {
+    // OSM Buildings, 96188, as examples/transform-graph loads it.
+    await resolveRef(
+      dynoIonProfile({ token: ACCOUNT, evaluationToken: EVALUATION }),
+      96188,
+    );
+    expect(asked).toEqual([[96188, EVALUATION]]);
+  });
+
+  it("asks the account's token for a listed sample only after the evaluation token is turned away", async () => {
+    reaches = (_asset, token) => token === ACCOUNT;
+    await resolveRef(
+      dynoIonProfile({ token: ACCOUNT, evaluationToken: EVALUATION }),
+      96188,
+    );
+    expect(asked).toEqual([
+      [96188, EVALUATION],
+      [96188, ACCOUNT],
+    ]);
+  });
+
+  it("asks an unlisted asset with the account's token first", async () => {
+    reaches = () => true;
+    await resolveRef(
+      dynoIonProfile({ token: ACCOUNT, evaluationToken: EVALUATION }),
+      123456,
+    );
+    expect(asked).toEqual([[123456, ACCOUNT]]);
+  });
+});
+
+describe("the four default pieces are not public samples", () => {
+  it("keeps their ids out of ION_ASSETS, so the public resolver never takes them", () => {
+    const profile = dynoIonProfile({
+      token: ACCOUNT,
+      evaluationToken: EVALUATION,
+    });
+    for (const asset of [1, 2, 3812, 2684829]) {
+      expect(isPublicSample(asset), `${asset} is listed`).toBe(false);
+      expect(
+        profile.resolvers?.some(
+          (r) => r.id === "dyno-ion-public" && r.accepts({ ion: asset }),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("asks a default piece's id through a reference with the account's token first", async () => {
+    reaches = () => true;
+    const profile = dynoIonProfile({
+      token: ACCOUNT,
+      evaluationToken: EVALUATION,
+    });
+    const ref = { ion: 3812 };
+    const resolver = profile.resolvers?.find((r) => r.accepts(ref));
+    await resolver!.resolve(ref, {
+      signal: new AbortController().signal,
+      fetch: (async () => new Response()) as never,
+    });
+    expect(asked).toEqual([[3812, ACCOUNT]]);
   });
 });
 
