@@ -159,8 +159,17 @@ class VectorStyle {
       level.layersByRule.set(ruleIndex, symbologyLayer);
     }
 
-    const matchRule = (/** @type {*} */ feature) =>
-      rules.findIndex((rule) => rule._matches(feature));
+    // Every primitive of the group shares one match per feature; the group clears it each frame.
+    /** @type {Map<*, number>} */
+    const ruleMatches = new Map();
+    const matchRule = (/** @type {*} */ feature) => {
+      let ruleIndex = ruleMatches.get(feature);
+      if (ruleIndex === undefined) {
+        ruleIndex = rules.findIndex((rule) => rule._matches(feature));
+        ruleMatches.set(feature, ruleIndex);
+      }
+      return ruleIndex;
+    };
     const levelGroups = levels.map(
       ({ template, layersByRule }) =>
         new VectorPrimitiveGroup({
@@ -174,7 +183,9 @@ class VectorStyle {
           ),
         }),
     );
-    return new VectorPrimitiveGroup({ primitives: levelGroups });
+    const group = new VectorPrimitiveGroup({ primitives: levelGroups });
+    group._ruleMatches = ruleMatches;
+    return group;
   }
 }
 

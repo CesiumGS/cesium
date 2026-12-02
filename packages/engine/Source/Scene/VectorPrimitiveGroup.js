@@ -50,6 +50,14 @@ class VectorPrimitiveGroup {
      * @default true
      */
     this.show = options.show ?? true;
+
+    /**
+     * The rule index each feature matches, shared by the group's primitives
+     * and cleared every frame.
+     * @type {Map<*, number>|undefined}
+     * @ignore
+     */
+    this._ruleMatches = undefined;
   }
 
   /**
@@ -118,6 +126,7 @@ class VectorPrimitiveGroup {
    * @ignore
    */
   update(frameState) {
+    this._ruleMatches?.clear();
     if (!this.show) {
       return;
     }
