@@ -2328,6 +2328,21 @@ Cesium3DTileset.fromUrl = async function (url, options) {
   options = options ?? Frozen.EMPTY_OBJECT;
 
   const resource = Resource.createIfNeeded(url);
+  const tilesetJson = await Cesium3DTileset.loadJson(resource);
+  return createTilesetFromJson(resource, tilesetJson, options);
+};
+
+/**
+ * Creates a tileset from a parsed 3D Tiles tileset JSON.
+ *
+ * @param {Resource} resource The resource for the tileset JSON file.
+ * @param {object} tilesetJson The parsed tileset JSON.
+ * @param {Cesium3DTileset.ConstructorOptions} options An object describing initialization options
+ * @returns {Promise<Cesium3DTileset>}
+ *
+ * @private
+ */
+async function createTilesetFromJson(resource, tilesetJson, options) {
   let basePath;
   if (resource.extension === "json") {
     basePath = resource.getBaseUri(true);
@@ -2335,7 +2350,6 @@ Cesium3DTileset.fromUrl = async function (url, options) {
     basePath = "";
   }
 
-  const tilesetJson = await Cesium3DTileset.loadJson(resource);
   const metadataExtension = await processMetadataExtension(
     resource,
     tilesetJson,
@@ -2401,7 +2415,7 @@ Cesium3DTileset.fromUrl = async function (url, options) {
   );
 
   return tileset;
-};
+}
 
 /**
  * Creates a {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification|3D Tiles tileset},
@@ -2425,17 +2439,31 @@ Cesium3DTileset.fromGltf = async function (url, options) {
   options = options ?? Frozen.EMPTY_OBJECT;
 
   const resource = Resource.createIfNeeded(url);
+  const gltfJson = await Cesium3DTileset.loadJson(resource);
+
+  if (!hasExtension(gltfJson, "3DTILES_tileset")) {
+    throw new DeveloperError("3DTILES_tileset extension is required.");
+  }
+
+  return createTilesetFromGltf(resource, gltfJson, options);
+};
+
+/**
+ * Creates a tileset from a parsed glTF JSON with the <code>3DTILES_tileset</code> extension.
+ *
+ * @param {Resource} resource The resource for the glTF JSON file.
+ * @param {object} gltfJson The parsed glTF JSON.
+ * @param {Cesium3DTileset.ConstructorOptions} options An object describing initialization options
+ * @returns {Cesium3DTileset}
+ *
+ * @private
+ */
+function createTilesetFromGltf(resource, gltfJson, options) {
   let basePath;
   if (resource.extension === "json") {
     basePath = resource.getBaseUri(true);
   } else if (resource.isDataUri) {
     basePath = "";
-  }
-
-  const gltfJson = await Cesium3DTileset.loadJson(resource);
-
-  if (!hasExtension(gltfJson, "3DTILES_tileset")) {
-    throw new DeveloperError("3DTILES_tileset extension is required.");
   }
 
   const tileset = new Cesium3DTileset(options);
@@ -2507,7 +2535,7 @@ Cesium3DTileset.fromGltf = async function (url, options) {
   );
 
   return tileset;
-};
+}
 
 /**
  * Provides a hook to override the method used to request the tileset json
