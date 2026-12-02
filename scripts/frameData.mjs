@@ -27,11 +27,11 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { gunzipSync } from "node:zlib";
 import { DATASETS } from "./dataFormats.mjs";
+import { setupStorePath } from "./setupStore.mjs";
 import { GridCatalog } from "../packages/crs/src/engineering/gridCatalog.ts";
 import {
   PROJ_DATA_CATALOG,
@@ -134,11 +134,9 @@ const SOURCES = {
   },
 };
 
-/** FRAMES_DATA_DIR, else ~/.cesium-bench/frames. */
+/** FRAMES_DATA_DIR, else `frames` in the setup store (scripts/setupStore.mjs). */
 export function framesDataDirectory() {
-  return (
-    process.env.FRAMES_DATA_DIR ?? join(homedir(), ".cesium-bench", "frames")
-  );
+  return process.env.FRAMES_DATA_DIR ?? setupStorePath(process.env, "frames");
 }
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");

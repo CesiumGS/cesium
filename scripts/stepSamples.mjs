@@ -20,12 +20,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { inflateRawSync } from "node:zlib";
 import { verifiedDownload } from "./verifiedDownload.mjs";
+import { setupStorePath } from "./setupStore.mjs";
 import {
   adoptFormat1,
   datasetStatus,
@@ -76,9 +76,8 @@ export const STEP_SAMPLES = [
 
 const NOTICE_FILE = "NOTICE.txt";
 
-const defaultStore = join(
-  homedir(),
-  ".cesium-bench",
+const defaultStore = setupStorePath(
+  process.env,
   "step",
   "nist-pmi",
   STEP_DATASET.version,

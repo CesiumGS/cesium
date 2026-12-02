@@ -2,9 +2,10 @@
 id: CS-1728
 title: "Setup runs on a fresh clone: the design tiles' module runner resolves package dependencies, and every store follows BENCH_STORE"
 kind: work
-state: planned
+state: done
 created: 2026-12-01
 project: CS-609
+claimed_by: orch-11-CS-1728
 ---
 
 ## Done when
@@ -21,3 +22,7 @@ Found by orch-11's end-to-end setup check (2026-12-02, main at 5b0c533b41). Inst
 Not decided here: what setup downloads; the sky pack's rules (CS-1706).
 
 The owner, 2026-12-02, chose "Yes, run it next, bundle waits (Recommended)": it runs at the next free slot, and the next bundle waits for it.
+
+Review notes (2026-12-02): `BENCH_STORE` now means the root of every store setup fills; before, it meant only the benchmark datasets folder. The datasets path is unchanged (`<BENCH_STORE>/datasets`). Dyno's CesiumJS releases route (`vite.config.ts`, `bench/suite/commands/suite.mjs`) and the handbook's store figures (`scripts/handbookData.mjs`) now follow it. Left on `~/.cesium-bench` because setup does not write them: results, servers, measurements, devices, the handbook font. Not done here: the sky fetch has no retry and its 120 s timeout covers the whole body (`scripts/verifiedDownload.mjs`); a flaky server can leave a fresh clone without a pack. File it if it bites.
+
+Fix (2026-12-02): orch-11's sky build failed on `milkyway_2020_8k.exr` (137 MB) with "TimeoutError: The operation was aborted due to timeout", because `verifiedDownload` capped the whole request, body included, at 120 s, so a link under about 1.1 MB/s could never finish it. The timeout now bounds a stall (60 s with no connect, headers or body bytes), a failed or stalled try is retried twice with a 2 s wait, and a wrong hash, a body past the length or an HTTP 4xx stays final. The change reaches every caller of `scripts/verifiedDownload.mjs`: the frames data and catalog, PROJ grids (and the dev server's grid cache), the sky pack, the STEP samples and the handbook font.

@@ -18,10 +18,10 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { SLANG_VERSION } from "../packages/core/src/scene/slangVersion.ts";
+import { setupStorePath } from "./setupStore.mjs";
 import {
   adoptFormat1,
   datasetStatus,
@@ -33,7 +33,7 @@ import {
 export { SLANG_VERSION };
 
 const store = (kind) =>
-  join(homedir(), ".cesium-bench", `slang-${kind}`, SLANG_VERSION);
+  setupStorePath(process.env, `slang-${kind}`, SLANG_VERSION);
 
 /** The folder under `root` holding a file named `file`, if any. */
 function find(root, file) {

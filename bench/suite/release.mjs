@@ -7,13 +7,13 @@
 // /cesium-release/<version>/. Results record the exact version.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { setupStorePath } from "../../scripts/setupStore.mjs";
 
 export function releasesDirectory() {
   return (
-    process.env.BENCH_CESIUM_DIR ?? join(homedir(), ".cesium-bench", "cesium")
+    process.env.BENCH_CESIUM_DIR ?? setupStorePath(process.env, "cesium")
   );
 }
 

@@ -22,7 +22,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { availableParallelism, homedir } from "node:os";
+import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -34,6 +34,7 @@ import {
   overrideStatus,
   writeFormat,
 } from "./dataFormats.mjs";
+import { setupStoreRoot } from "./setupStore.mjs";
 
 /** NVIDIA-Omniverse/usd-brep "Release 1.0.1" (2026-10-22). */
 export const SMLIB_COMMIT = "3fd5b9548d19aa8c12c29bc9637a96d42a06f8a5";
@@ -50,7 +51,7 @@ const SPARSE = [
 
 const here = dirname(fileURLToPath(import.meta.url));
 const inputs = join(here, "smlib");
-const store = join(homedir(), ".cesium-bench");
+const store = setupStoreRoot();
 const smlibStore = join(store, "smlib", SMLIB_COMMIT.slice(0, 8));
 const emsdkRoot = join(store, "emsdk", EMSDK_VERSION);
 const windows = process.platform === "win32";

@@ -55,6 +55,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 import { gzipSync } from "node:zlib";
 import ts from "typescript";
+import { setupStoreRoot } from "./setupStore.mjs";
 import { verifiedDownload } from "./verifiedDownload.mjs";
 import { describeReference, writeReference } from "./apiReference.mjs";
 import { readHandbookContent } from "./handbookContent.mjs";
@@ -643,7 +644,7 @@ async function readBundles(root) {
 
 /** Files fetched at run time, measured in this machine's setup store. */
 function readRuntimeAssets() {
-  const store = join(homedir(), ".cesium-bench");
+  const store = setupStoreRoot();
   const frames = process.env.FRAMES_DATA_DIR ?? join(store, "frames");
   const slangRoot = process.env.SLANG_WASM_DIR ?? join(store, "slang-wasm");
   const slangVersions = existsSync(slangRoot)

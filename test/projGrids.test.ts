@@ -694,7 +694,7 @@ describe("createGridCache", () => {
 
   it("frees a fetch's slot when it fails", async () => {
     const { calls, fetcher } = stubFetch(
-      () => new Response(null, { status: 503 }),
+      () => new Response(null, { status: 404 }),
     );
     const cache = createGridCache({
       dir,

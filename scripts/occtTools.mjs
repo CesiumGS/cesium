@@ -13,7 +13,6 @@
 // OCCT_DIR overrides the store (a folder holding replicad_single.js).
 import { execFileSync, execSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -23,6 +22,7 @@ import {
   overrideStatus,
   writeFormat,
 } from "./dataFormats.mjs";
+import { setupStorePath } from "./setupStore.mjs";
 
 export const OCCT_PACKAGE = "replicad-opencascadejs";
 export const OCCT_VERSION = "1.2.1";
@@ -31,7 +31,7 @@ const INTEGRITY =
   "sha512-nFWkL5+24JiN1sv5fLGhdQr3FKCOLR3PIBkeZJcLm37p4eraEtD7Jueo8dP2BoqClJwb9hTSkf2QMli3GVqhpg==";
 const FILES = ["replicad_single.js", "replicad_single.wasm"];
 
-const store = join(homedir(), ".cesium-bench", "occt", OCCT_VERSION);
+const store = setupStorePath(process.env, "occt", OCCT_VERSION);
 
 const complete = (directory) =>
   FILES.every((file) => existsSync(join(directory, file)));

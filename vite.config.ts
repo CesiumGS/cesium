@@ -48,6 +48,7 @@ import { storeExclusion } from "./bench/suite/storage/paths.mjs";
 import { pinned1x } from "./bench/suite/pinned1x.mjs";
 import { evaluationToken } from "./bench/suite/evaluationToken.mjs";
 import { studiesEndpoint } from "./bench/suite/studiesEndpoint.mjs";
+import { releasesDirectory } from "./bench/suite/release.mjs";
 import { ionTokenStore } from "./bench/suite/ionTokenStore.mjs";
 import { framesDataDirectory } from "./scripts/frameData.mjs";
 import { framesDataExclusion, projGridsPlugin } from "./scripts/projGrids.mjs";
@@ -406,8 +407,7 @@ const benchResults =
 // Released CesiumJS builds fetched by the suite (bench/suite/release.mjs).
 /** npm's latest stable CesiumJS releases Dyno offers beside its own. */
 const RECENT_RELEASES = 6;
-const cesiumReleases =
-  process.env.BENCH_CESIUM_DIR ?? join(homedir(), ".cesium-bench", "cesium");
+const cesiumReleases = releasesDirectory();
 
 // The Slang WebAssembly build (runtime Slang): SLANG_WASM_DIR, or the store
 // `npm run setup` fills (scripts/slangTools.mjs).

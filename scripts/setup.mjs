@@ -32,6 +32,10 @@
 // again here, and the code that reads it says "out of date, run npm run setup"
 // until then.
 // Nothing here is committed: all of it lives outside version control.
+// All of it goes under one root, ~/.cesium-bench, or BENCH_STORE when that is
+// set (scripts/setupStore.mjs): an empty BENCH_STORE is a fresh machine. A
+// store's own variable (BENCH_CESIUM_DIR, FRAMES_DATA_DIR, SKY_DATA_DIR)
+// moves that store alone.
 // A machine also gets its name in benchmark runs (BENCH_MACHINE).
 // Usage: npm run setup [-- --frames-span[ =]2000-2050] [--grids[ =]portfolio,tests] [--no-sky]
 import { readFileSync } from "node:fs";

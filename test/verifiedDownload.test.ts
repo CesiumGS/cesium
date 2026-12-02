@@ -9,7 +9,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { verifiedDownload } from "../scripts/verifiedDownload.mjs";
+import { verifiedDownload as download } from "../scripts/verifiedDownload.mjs";
+
+type Options = NonNullable<Parameters<typeof download>[3]>;
+const verifiedDownload = (
+  url: string,
+  path: string,
+  expected: { sha256: string; bytes: number },
+  options: Options = {},
+) => download(url, path, expected, { retryDelayMs: 0, ...options });
 
 // Lets a test change what writeSync does: "short" writes one byte at a time,
 // "lie" reports a full write but stores nothing.
@@ -73,7 +81,7 @@ describe("verifiedDownload", () => {
     expect(readdirSync(dir)).toEqual(["x.tif"]);
   });
 
-  it("fetches with redirect: error and a timeout signal", async () => {
+  it("fetches with redirect: error and an abort signal", async () => {
     let seen: RequestInit | undefined;
     const fetchStub = (async (_u: string, init?: RequestInit) => {
       seen = init;
@@ -193,5 +201,137 @@ describe("verifiedDownload", () => {
     expect(results.map((r) => r.status)).toEqual(["rejected", "fulfilled"]);
     expect(new Uint8Array(readFileSync(path))).toEqual(GOOD);
     expect(readdirSync(dir)).toEqual(["x.tif"]);
+  });
+
+  describe("stalls and retries", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A body that yields one byte every `everyMs`, on the fake clock. */
+    const trickle = (bytes: Uint8Array, everyMs: number): Response => {
+      let at = 0;
+      return new Response(
+        new ReadableStream({
+          pull: async (c) => {
+            await new Promise((r) => setTimeout(r, everyMs));
+            if (at < bytes.length) {
+              c.enqueue(bytes.slice(at, at + 1));
+              at += 1;
+            } else {
+              c.close();
+            }
+          },
+        }),
+      );
+    };
+
+    it("finishes a slow but steady body past the old 120 s cap", async () => {
+      vi.useFakeTimers();
+      const fetchStub = (async () =>
+        trickle(GOOD, 30_000)) as unknown as typeof fetch;
+      const done = verifiedDownload(URL_, path, expected, {
+        fetch: fetchStub,
+        stallMs: 60_000,
+        retries: 0,
+      });
+      await vi.advanceTimersByTimeAsync(30_000 * (GOOD.length + 2));
+      await done; // 240 s in all
+      expect(new Uint8Array(readFileSync(path))).toEqual(GOOD);
+      expect(readdirSync(dir)).toEqual(["x.tif"]);
+    });
+
+    it("aborts a body that stalls, naming the URL, and keeps nothing", async () => {
+      vi.useFakeTimers();
+      const fetchStub = (async () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(GOOD.slice(0, 3));
+            },
+          }),
+        )) as unknown as typeof fetch;
+      const result = verifiedDownload(URL_, path, expected, {
+        fetch: fetchStub,
+        stallMs: 60_000,
+        retries: 0,
+      }).catch((e: Error) => e);
+      await vi.advanceTimersByTimeAsync(61_000);
+      const error = (await result) as Error;
+      expect(error.message).toMatch(
+        /x\.tif.*no data for 60000 ms.*cdn\.proj\.org/,
+      );
+      expect(readdirSync(dir)).toEqual([]);
+    });
+
+    it("aborts a connect that never answers", async () => {
+      vi.useFakeTimers();
+      const fetchStub = (() =>
+        new Promise(() => {})) as unknown as typeof fetch;
+      const result = verifiedDownload(URL_, path, expected, {
+        fetch: fetchStub,
+        stallMs: 1_000,
+        retries: 0,
+      }).catch((e: Error) => e);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(((await result) as Error).message).toMatch(/no data for 1000 ms/);
+    });
+
+    it("retries a first failure and then succeeds", async () => {
+      let calls = 0;
+      const fetchStub = (async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new TypeError("fetch failed");
+        }
+        return respond(GOOD);
+      }) as unknown as typeof fetch;
+      await verifiedDownload(URL_, path, expected, { fetch: fetchStub });
+      expect(calls).toBe(2);
+      expect(readdirSync(dir)).toEqual(["x.tif"]);
+    });
+
+    it("fails with the URL after three failed tries", async () => {
+      let calls = 0;
+      const fetchStub = (async () => {
+        calls += 1;
+        throw new TypeError("connection reset");
+      }) as unknown as typeof fetch;
+      const error = await verifiedDownload(URL_, path, expected, {
+        fetch: fetchStub,
+      }).catch((e: Error) => e);
+      expect(calls).toBe(3);
+      expect((error as Error).message).toContain(URL_);
+      expect((error as Error).message).toContain("connection reset");
+      expect((error as Error).message).toContain("3 tries");
+      expect(readdirSync(dir)).toEqual([]);
+    });
+
+    it("never keeps a truncated body as verified, on every try", async () => {
+      let calls = 0;
+      const fetchStub = (async () => {
+        calls += 1;
+        return respond(GOOD.slice(0, 5));
+      }) as unknown as typeof fetch;
+      const error = await verifiedDownload(URL_, path, expected, {
+        fetch: fetchStub,
+      }).catch((e: Error) => e);
+      expect(calls).toBe(3);
+      expect((error as Error).message).toContain(URL_);
+      expect(existsSync(path)).toBe(false);
+      expect(readdirSync(dir)).toEqual([]);
+    });
+
+    it("does not retry a wrong hash", async () => {
+      let calls = 0;
+      const fetchStub = (async () => {
+        calls += 1;
+        return respond(new Uint8Array(8));
+      }) as unknown as typeof fetch;
+      await expect(
+        verifiedDownload(URL_, path, expected, { fetch: fetchStub }),
+      ).rejects.toThrow(/SHA-256 mismatch/);
+      expect(calls).toBe(1);
+    });
   });
 });

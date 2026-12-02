@@ -120,7 +120,7 @@ import {
 } from "../manifest.mjs";
 import { SPECS_DATA, fetchDatasets, verify } from "../store.mjs";
 import { pinned1x } from "../pinned1x.mjs";
-import { releaseList } from "../release.mjs";
+import { releaseList, releasesDirectory } from "../release.mjs";
 import { describeBuild, resolveEngine, treeRef } from "../engineBuilds.mjs";
 import { parseEngine } from "../engines.mjs";
 import {
@@ -1454,9 +1454,7 @@ async function run() {
   const directories = {
     "/cesium1x": pinned1x().build,
     "/specs-data": SPECS_DATA,
-    "/cesium-release":
-      process.env.BENCH_CESIUM_DIR ??
-      join(homedir(), ".cesium-bench", "cesium"),
+    "/cesium-release": releasesDirectory(),
   };
   const log = (line) => console.log(line);
   // Snapshot servers for 2.0 at other refs, one per worktree. Pages from
