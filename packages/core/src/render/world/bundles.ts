@@ -1,6 +1,7 @@
 // A world's GPU work for a tick: the cull, its render bundles and its translucent
 // draws.
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
+import type { LaterState } from "../../gpu/laterPipelines.ts";
 import type { WorldDraws } from "../../scene/world/worldDraws.ts";
 import {
   MATERIAL_SIZE,
@@ -35,8 +36,11 @@ import { resolveTransforms } from "../../scene/world/transforms.ts";
 import type { Batch, PatchMesh } from "../../scene/world/types.ts";
 import {
   drawnTranslucent,
+  engineKeys,
+  ghostsInAnyView,
   masked,
   recordedIn,
+  strokeBatch,
   surfaceKeyOf,
   translucent,
 } from "./surfaceKeys.ts";
@@ -47,6 +51,7 @@ import type { WorldScene } from "../../scene/world/worldScene.ts";
 export interface BundleWorld extends Pick<
   World,
   | "clipBuffer"
+  | "clipSets"
   | "ctx"
   | "itemBuffer"
   | "materialBuffer"
@@ -74,6 +79,8 @@ export interface BundleWorld extends Pick<
     | "pickBundle_"
     | "pickFor"
     | "pipelineGaps"
+    | "pipelineStates"
+    | "pipelineStatesGhosts"
     | "placementTable"
     | "prepassBundle_"
     | "prepassFor"
@@ -146,6 +153,7 @@ export interface PrepareWorld extends Pick<
   | "addAnchor"
   | "changedViews"
   | "clipBuffer"
+  | "clipSets"
   | "ctx"
   | "flushUploads"
   | "hasDraw"
@@ -187,6 +195,8 @@ export interface PrepareWorld extends Pick<
     | "patchWorldBindGroup"
     | "pendingUploads"
     | "pipelineGaps"
+    | "pipelineStates"
+    | "pipelineStatesGhosts"
     | "placementTable"
     | "pointCounts"
     | "pointCullBindGroup"
@@ -270,13 +280,26 @@ export function prepareFrame(world: PrepareWorld): GPURenderBundle {
     world.raster.bundle = undefined;
     world.raster.translucentDraws = undefined;
   }
+  // A clip that ghosts, added or removed while the later round compiles,
+  // changes what each batch waits for: record again, so the gaps follow.
+  if (
+    world.raster.bundle &&
+    !world.ctx.pipelines.laterAllMade() &&
+    ghostsInAnyView(world.clipSets) !== world.raster.pipelineStatesGhosts
+  ) {
+    world.raster.bundle = undefined;
+  }
   if (!world.raster.bundle) {
     world.raster.pipelineGaps.clear();
+    // Asked again: a pipeline made or failed since records the bundle again.
+    world.raster.pipelineStates.clear();
     writeBatches(world);
     world.raster.bundle = recordBundle(world);
+    markPipelineWaits(world);
   } else if (world.draws.batchesShownChanged) {
     world.raster.pipelineGaps.clear();
     world.raster.bundle = recordBundle(world);
+    markPipelineWaits(world);
   }
   world.draws.batchesShownChanged = false;
   world.raster.cullParamsData[0] = world.draws.drawCount;
@@ -694,8 +717,14 @@ export function recordBundle(
     );
   const rank = (batch: Batch) =>
     batch.mesh.topology === "line-list" ? 2 : Number(batch.doubleSided);
+  // A batch waiting for an engine pipeline, or needing one that failed, is
+  // in no pass (CS-1711, `pipelineStates`; its gap is `markPipelineWaits`').
+  const state = pipelineStates(world);
+  const gaps = new Set<Batch>();
   const order = world.draws.batchList
-    .filter((batch) => recordedIn(world, kind, batch))
+    .filter(
+      (batch) => recordedIn(world, kind, batch) && state(batch) === "made",
+    )
     .sort(
       (a, b) =>
         rank(a) - rank(b) ||
@@ -705,7 +734,6 @@ export function recordBundle(
         a.mesh.slab - b.mesh.slab,
     );
   const direct = world.raster._submission === "direct";
-  const gaps = new Set<Batch>();
   let pipeline: GPURenderPipeline | undefined;
   let group: GPUBindGroup | undefined;
   let slab = -1;
@@ -755,6 +783,83 @@ export function recordBundle(
   }
   return encoder.finish();
 }
+
+/** Per world: records it again, and wakes the engine, once a pipeline it waits for settles. */
+const pipelineSettled = new WeakMap<BundleWorld, () => void>();
+
+/**
+ * Where a batch's engine pipelines are (CS-1711, `Pipelines.surfaceState`),
+ * the one place a draw waits for one by name: every pipeline it is drawn or
+ * asked for with, in any pass of any view (`engineKeys`), so it is drawn in
+ * all of its passes or in none, never with a stand-in. "made": drawn.
+ * "waiting": in no pass yet, a gap (`markPipelineWaits`); the world records
+ * again when one it waits for settles. "failed": in no pass, and no gap: it
+ * never draws, as a broken texture set doesn't, and the engine's errors have
+ * the failure. Asked once per draw bundle recorded (`pipelineStates` in the
+ * world's raster), and not at all once every later pipeline is made. A
+ * custom shader's batch waits too: the engine's are its stand-ins.
+ */
+function pipelineStates(world: BundleWorld): (batch: Batch) => LaterState {
+  const pipelines = world.ctx.pipelines;
+  if (pipelines.laterAllMade()) {
+    return () => "made";
+  }
+  const states = world.raster.pipelineStates;
+  // What a batch needs depends on whether a clip ghosts what it removes
+  // (`engineKeys`): a clip added or removed since the map was filled gives
+  // other keys, so every answer is asked again.
+  const ghosts = ghostsInAnyView(world.clipSets);
+  if (ghosts !== world.raster.pipelineStatesGhosts) {
+    world.raster.pipelineStatesGhosts = ghosts;
+    states.clear();
+  }
+  let settled = pipelineSettled.get(world);
+  if (!settled) {
+    settled = () => {
+      world.shaderReady();
+      world.ctx.wake();
+    };
+    pipelineSettled.set(world, settled);
+  }
+  const ready = settled;
+  return (batch) => {
+    let state = states.get(batch);
+    if (state === undefined) {
+      state = pipelines.surfaceState(engineKeys(world, batch, ghosts), ready);
+      states.set(batch, state);
+    }
+    return state;
+  };
+}
+
+/**
+ * The batches that wait for an engine pipeline (`pipelineStates`) and that
+ * a view shows, or whose shadows it does: a gap of their own (`World.ready`),
+ * whichever passes would draw them, the translucent ones' included.
+ */
+function markPipelineWaits(world: BundleWorld): void {
+  const gaps = new Set<Batch>();
+  if (!world.ctx.pipelines.laterAllMade()) {
+    const state = pipelineStates(world);
+    for (const batch of world.draws.batchList) {
+      if (
+        (batch.shown > 0 || batch.casters > 0) &&
+        !strokeBatch(batch) &&
+        state(batch) === "waiting"
+      ) {
+        gaps.add(batch);
+      }
+    }
+  }
+  if (gaps.size > 0) {
+    world.raster.pipelineGaps.set(LATER_GAPS, gaps);
+  } else {
+    world.raster.pipelineGaps.delete(LATER_GAPS);
+  }
+}
+
+/** `pipelineGaps`' key for the batches that wait for an engine pipeline. */
+const LATER_GAPS = "later pipelines";
 
 /**
  * A batch's pipeline in the section caps' parity pass: the engine's own, by
@@ -989,12 +1094,15 @@ export function encodeTranslucent(
   let current: GPURenderPipeline | undefined;
   let bound: GPUBindGroup | undefined;
   let slab = -1;
+  const state = pipelineStates(world);
   for (const batch of world.draws.batchList) {
     // `ghosts`: the view's clips ghost what they remove, which the
     // translucent passes draw from every opaque triangle batch too (the
     // fragment stage keeps only what is ghosted, surface.slang). A patch
     // draw's chunks are its view's dice (the same the opaque pass draws).
-    if (!drawnTranslucent(world, batch, ghosts)) {
+    // A batch waiting for a pipeline, or needing one that failed, is in no
+    // pass (`pipelineStates`).
+    if (!drawnTranslucent(world, batch, ghosts) || state(batch) !== "made") {
       continue;
     }
     if (batch.mesh.slab !== slab) {

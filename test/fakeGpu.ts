@@ -404,7 +404,11 @@ export async function fakeEngine(
   installGpuGlobals();
   installFakeNavigator(fakeDevice(limits));
   const { Engine } = await import("../packages/core/src/scene/Engine.ts");
-  return contentThroughLoadGltf(await Engine.create({ limits: "adapter" }));
+  const engine = await Engine.create({ limits: "adapter" });
+  // Every pipeline made, so a test's first frame draws whatever it adds
+  // (the later round, CS-1711, is test/engineCreateLater.test.ts's).
+  await engine.ctx.pipelines.laterSettled();
+  return contentThroughLoadGltf(engine);
 }
 
 /**
@@ -577,6 +581,142 @@ export function strictSubmits(gpuDevice: GPUDevice): StrictSubmits {
     destroyed: (buffer) => destroyed.has(buffer),
     get writes() {
       return writes;
+    },
+  };
+}
+
+type Compile = (descriptor: { label?: string }) => Promise<unknown>;
+
+/** What `heldDevice` makes: a fake device whose pipeline compiles wait to be let through. */
+export interface HeldDevice {
+  readonly device: GPUDevice;
+  /** Every compile's label, in the order it was asked for. */
+  readonly asked: string[];
+  /** Each label's descriptor (the last asked for it). */
+  readonly descriptors: Map<string, GPURenderPipelineDescriptor>;
+  /** The labels still held. */
+  held(): string[];
+  /** Lets the held compiles `only` passes through go (all, without it). */
+  release(only?: (label: string) => boolean): void;
+  /** Lets every held compile go, and every later one through at once. */
+  releaseAll(): void;
+  /** Rejects the held compiles `only` passes (all, without it), as a browser does. */
+  fail(only?: (label: string) => boolean): void;
+  /** From now on, holds only the compiles `hold` passes; lets the rest go now and at once. */
+  holdOnly(hold: (label: string) => boolean): void;
+  /** The label a made pipeline was compiled with. */
+  labelOf(pipeline: unknown): string | undefined;
+  /** Loses the device (`device.lost` resolves). */
+  lose(message?: string): void;
+}
+
+/**
+ * A fake device whose pipeline compiles wait until released (test/
+ * engineCreateRound.test.ts, test/engineCreateLater.test.ts). `failing`: a
+ * label whose compile rejects as a browser's does; `probeRuns`: the runs
+ * the sample-rate probe's readback holds (64, 8 x 8 pixels once each,
+ * answers "once a pixel"; the fake's zeros "per sample").
+ */
+export function heldDevice(
+  options: { failing?: string; probeRuns?: number } = {},
+): HeldDevice {
+  const device = fakeDevice(personas["m2-chrome"].limits);
+  const asked: string[] = [];
+  const descriptors = new Map<string, GPURenderPipelineDescriptor>();
+  const labels = new WeakMap<object, string>();
+  let lose: (info: GPUDeviceLostInfo) => void = () => {};
+  (device as unknown as { lost: Promise<GPUDeviceLostInfo> }).lost =
+    new Promise((resolve) => (lose = resolve));
+  if (options.probeRuns !== undefined) {
+    const runs = options.probeRuns;
+    const create = device.createBuffer.bind(device);
+    device.createBuffer = (d) => {
+      const buffer = create(d);
+      if (
+        d.label === "sample-rate probe" &&
+        d.usage & GPUBufferUsage.MAP_READ
+      ) {
+        const view = new ArrayBuffer(4);
+        new Uint32Array(view)[0] = runs;
+        (
+          buffer as unknown as { getMappedRange: () => ArrayBuffer }
+        ).getMappedRange = () => view;
+      }
+      return buffer;
+    };
+  }
+  const waiting: {
+    label: string;
+    go: () => void;
+    fail: (error: Error) => void;
+  }[] = [];
+  let hold: (label: string) => boolean = () => true;
+  const wrap = (
+    name: "createRenderPipelineAsync" | "createComputePipelineAsync",
+  ) => {
+    const device_ = device as unknown as Record<string, Compile>;
+    const original = device_[name]!.bind(device);
+    const made = (descriptor: { label?: string }) =>
+      original(descriptor).then((pipeline) => {
+        labels.set(pipeline as object, descriptor.label ?? "");
+        return pipeline;
+      });
+    device_[name] = (descriptor) => {
+      const label = descriptor.label ?? "";
+      asked.push(label);
+      descriptors.set(label, descriptor as GPURenderPipelineDescriptor);
+      if (label === options.failing) {
+        return Promise.reject(new Error("fake compile failure"));
+      }
+      if (!hold(label)) {
+        return made(descriptor);
+      }
+      return new Promise((resolve, reject) => {
+        waiting.push({
+          label,
+          go: () => resolve(made(descriptor)),
+          fail: reject,
+        });
+      });
+    };
+  };
+  wrap("createRenderPipelineAsync");
+  wrap("createComputePipelineAsync");
+  const release = (only?: (label: string) => boolean) => {
+    for (const entry of waiting.splice(0)) {
+      if (!only || only(entry.label)) {
+        entry.go();
+      } else {
+        waiting.push(entry);
+      }
+    }
+  };
+  return {
+    device,
+    asked,
+    descriptors,
+    held: () => waiting.map((entry) => entry.label),
+    release,
+    releaseAll() {
+      hold = () => false;
+      release();
+    },
+    fail(only) {
+      for (const entry of waiting.splice(0)) {
+        if (!only || only(entry.label)) {
+          entry.fail(new Error("fake compile failure"));
+        } else {
+          waiting.push(entry);
+        }
+      }
+    },
+    holdOnly(only) {
+      hold = only;
+      release((label) => !only(label));
+    },
+    labelOf: (pipeline) => labels.get(pipeline as object),
+    lose(message = "fake loss") {
+      lose({ reason: "unknown", message } as GPUDeviceLostInfo);
     },
   };
 }

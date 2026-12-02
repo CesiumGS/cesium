@@ -11,7 +11,11 @@ import type { CustomShader } from "./CustomShader.ts";
 import type { PipelineKey } from "./RenderContext.ts";
 import type { World } from "./World.ts";
 import { ALL_VIEWS } from "../render/layout.ts";
-import { batchKeys } from "../render/world/surfaceKeys.ts";
+import {
+  batchKeys,
+  engineKeys,
+  ghostsInAnyView,
+} from "../render/world/surfaceKeys.ts";
 import type { Batch, DrawHandle } from "./world/types.ts";
 
 /** What a swap needs of the content it changes. A tileset's reuses it with its tiles' draws. */
@@ -121,19 +125,33 @@ export class ShaderSwap {
     }
     const { shaders, shaderBindings } = world.ctx;
     const clipped = world.clipSets.inMask(ALL_VIEWS).length > 0;
-    const ghosts = world.clipSets
-      .setsInMask(ALL_VIEWS)
-      .some(
-        (set) =>
-          typeof set.effect === "object" && set.effect.kind === "translucent",
-      );
+    const ghosts = ghostsInAnyView(world.clipSets);
+    const pipelines = world.ctx.pipelines;
     let ready = true;
     for (const draw of this.content.draws()) {
       if (!world.hasDraw(draw)) {
         continue;
       }
       const batch: Batch = world.draws.drawBatches[draw.index]!;
-      // The engine's own pipelines are always there, unless routed.
+      // The engine's own pipelines, which every batch waits for before it
+      // is drawn (CS-1711): made with the context, but for the later round.
+      // One that failed never draws the batch: as a shader that fails, the
+      // swap ends (the engine's errors have it), and the content keeps
+      // `current`.
+      if (!pipelines.laterAllMade()) {
+        const state = pipelines.surfaceState(
+          engineKeys(world, batch, ghosts),
+          this.wake,
+        );
+        if (state === "failed") {
+          this.cancel();
+          return;
+        }
+        if (state === "waiting") {
+          ready = false;
+        }
+      }
+      // Otherwise the engine's own pipelines are there, unless routed.
       if (next === undefined && !batch.route) {
         continue;
       }

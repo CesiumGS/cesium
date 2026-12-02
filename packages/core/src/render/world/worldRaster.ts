@@ -8,6 +8,7 @@ import type {
   PatchDraw,
   PointDraw,
 } from "../../scene/world/types.ts";
+import type { LaterState } from "../../gpu/laterPipelines.ts";
 import type { MirroredTable } from "../../scene/MirroredTable.ts";
 import type { PlacementTable } from "../../scene/placementTable.ts";
 import type { DrawArguments } from "../drawArguments.ts";
@@ -86,6 +87,16 @@ export class WorldRaster {
    * bundle is recorded again.
    */
   readonly pipelineGaps = new Map<string, ReadonlySet<Batch>>();
+  /**
+   * While the engine's later pipelines compile (CS-1711), each batch's
+   * answer from `Pipelines.surfaceState`, asked once per draw bundle
+   * recorded and shared by every pass that tick and after
+   * (bundles.ts `pipelineStates`). Cleared when the draw bundle is recorded
+   * again.
+   */
+  readonly pipelineStates = new Map<Batch, LaterState>();
+  /** Whether a clip ghosted when `pipelineStates` was filled: a change clears it. */
+  pipelineStatesGhosts = false;
   readonly cullParamsData = new Uint32Array(4);
   readonly cullPassDesc: GPUComputePassDescriptor = { label: "cull" };
   /** The patch dice's own pass, timed apart from the cull. */

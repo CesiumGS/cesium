@@ -1,0 +1,137 @@
+// The pipelines a context compiles after it is made (CS-1711): what no first
+// frame draws with. The context is made once the first frame's pipelines are
+// ready, so `Engine.create` resolves without waiting for these; they start
+// together once it is, and a draw that needs one waits for it by name here
+// (`state`), never with a stand-in. A context made again (CS-1645 will make
+// one after a lost device) makes a round of its own.
+
+/** Reports a pipeline that failed: the engine's errors, kind "pipeline". */
+export type LaterReport = (message: string) => void;
+
+/**
+ * Where a draw's pipelines are: all made; one still compiling (it waits);
+ * or one failed (it is never drawn: the failure was reported once).
+ */
+export type LaterState = "made" | "waiting" | "failed";
+
+export class LaterPipelines<K extends string> {
+  private readonly made_ = new Map<K, GPURenderPipeline>();
+  private readonly failed_ = new Set<K>();
+  private readonly waiting = new Map<K, Set<() => void>>();
+  private readonly keys: ReadonlySet<K>;
+  private started = false;
+  private left: number;
+  private settle!: () => void;
+  /** Settles when every pipeline of the round has, made or failed. */
+  readonly settled: Promise<void>;
+
+  constructor(
+    keys: readonly K[],
+    private readonly make: (key: K) => Promise<GPURenderPipeline>,
+  ) {
+    this.keys = new Set(keys);
+    this.left = this.keys.size;
+    this.settled = new Promise((resolve) => (this.settle = resolve));
+    if (this.left === 0) {
+      this.settle();
+    }
+  }
+
+  /**
+   * Whether every pipeline of the round was made: nothing waits, and
+   * nothing is held for a failure. False while one compiles, and for good
+   * once one has failed.
+   */
+  get allMade(): boolean {
+    return this.made_.size === this.keys.size;
+  }
+
+  /**
+   * Starts every compile of the round, once. A failure is reported through
+   * `report` (the engine's errors) a task later, unless the device was lost
+   * by then (`lost`): the loss is the report, and a compile that fails with
+   * it is no failure of its own. Either way its draws are never drawn.
+   */
+  start(report: LaterReport, lost: () => boolean): void {
+    if (this.started) {
+      return;
+    }
+    this.started = true;
+    for (const key of this.keys) {
+      let making: Promise<GPURenderPipeline>;
+      try {
+        making = this.make(key);
+      } catch (error) {
+        making = Promise.reject(error);
+      }
+      making.then(
+        (pipeline) => {
+          this.made_.set(key, pipeline);
+          this.settled_(key);
+        },
+        (error: unknown) => {
+          this.failed_.add(key);
+          this.settled_(key);
+          // A task later: a loss seen with the failure, in either order,
+          // has set `lost` by then.
+          setTimeout(() => {
+            if (!lost()) {
+              report(
+                `${error instanceof Error ? error.message : String(error)} (the draws that need it are not drawn)`,
+              );
+            }
+          }, 0);
+        },
+      );
+    }
+  }
+
+  /** The pipeline `key`, once made; undefined before, or if it failed. */
+  get(key: K): GPURenderPipeline | undefined {
+    return this.made_.get(key);
+  }
+
+  /** Whether the pipeline `key` failed. */
+  failed(key: K): boolean {
+    return this.failed_.has(key);
+  }
+
+  /**
+   * Where `keys` are (a key this round doesn't make is the first round's,
+   * made before the context): "failed" if one failed; else "waiting" if one
+   * still compiles, and `ready` is then called once when each such one
+   * settles; else "made".
+   */
+  state(keys: Iterable<K>, ready: () => void): LaterState {
+    const pending: K[] = [];
+    for (const key of keys) {
+      if (!this.keys.has(key) || this.made_.has(key)) {
+        continue;
+      }
+      if (this.failed_.has(key)) {
+        return "failed";
+      }
+      pending.push(key);
+    }
+    for (const key of pending) {
+      let calls = this.waiting.get(key);
+      if (!calls) {
+        calls = new Set();
+        this.waiting.set(key, calls);
+      }
+      calls.add(ready);
+    }
+    return pending.length > 0 ? "waiting" : "made";
+  }
+
+  private settled_(key: K): void {
+    const calls = this.waiting.get(key);
+    this.waiting.delete(key);
+    if (--this.left === 0) {
+      this.settle();
+    }
+    for (const call of calls ?? []) {
+      call();
+    }
+  }
+}

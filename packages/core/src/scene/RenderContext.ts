@@ -4,6 +4,11 @@ import type { DeviceChoices, Paths } from "../profile/paths.ts";
 import type { CenterPassSelfTest } from "../gpu/centerPassProbe.ts";
 import { deviceCapacities, type DeviceCapacities } from "../gpu/limits.ts";
 import { MipGenerator } from "../gpu/MipGenerator.ts";
+import {
+  LaterPipelines,
+  type LaterReport,
+  type LaterState,
+} from "../gpu/laterPipelines.ts";
 import { Environment } from "../gpu/Environment.ts";
 import {
   CAP_PARITY_FORMAT,
@@ -288,6 +293,59 @@ export const SURFACE_KEYS: readonly SurfaceKey[] = [
   "pickSurfacePatchTrimmedDoubleSided",
 ];
 
+/**
+ * The engine's own surface pipelines a first frame draws with (CS-1711):
+ * one- and double-sided triangles, cut out or not, in every pass a plain
+ * mesh is drawn in or asked for in (opaque, its depth, the sun's shadows,
+ * height captures, the ambient-occlusion prepass, picks). The sky, the
+ * globe's tiles and a warm-up box need no other. The context is made, and
+ * `Engine.create` resolves, once these are ready with the rest of the
+ * first round (every pipeline that isn't one of the engine's surface ones).
+ */
+export const FIRST_SURFACE_KEYS: readonly SurfaceKey[] = [
+  "opaque",
+  "opaqueDoubleSided",
+  "shadow",
+  "shadowDoubleSided",
+  "shadowMasked",
+  "shadowMaskedDoubleSided",
+  "height",
+  "heightDoubleSided",
+  "heightMasked",
+  "heightMaskedDoubleSided",
+  "prepass",
+  "prepassDoubleSided",
+  "depth",
+  "depthDoubleSided",
+  "depthMasked",
+  "depthMaskedDoubleSided",
+  "pickSurface",
+  "pickSurfaceDoubleSided",
+];
+
+/**
+ * The rest, compiled after the context is made (`LaterPipelines`): kinds a
+ * first frame doesn't have yet (lines, point sets, instances, patch draws)
+ * and translucency. A batch that needs one waits for it, drawn in no pass
+ * until it is made (`Pipelines.surfaceState`), and in none if it failed.
+ */
+export const LATER_SURFACE_KEYS: readonly SurfaceKey[] = SURFACE_KEYS.filter(
+  (key) => !FIRST_SURFACE_KEYS.includes(key),
+);
+
+/**
+ * One of the engine's own surface pipelines (`SurfacePipelines`) read before
+ * it is made, or after it failed: a draw that needs it must wait, or never
+ * draw (`Pipelines.surfaceState`).
+ */
+function notMade(key: SurfaceKey, failed: boolean): never {
+  throw new Error(
+    failed
+      ? `[cesium/next] the engine's ${key} pipeline failed (reported in the engine's errors): a draw asked for it without checking (Pipelines.surfaceState)`
+      : `[cesium/next] the engine's ${key} pipeline is still compiling: a draw asked for it without waiting (Pipelines.surfaceState)`,
+  );
+}
+
 export interface Pipelines extends SurfacePipelines {
   viewLayout: GPUBindGroupLayout;
   cullWorldLayout: GPUBindGroupLayout;
@@ -357,6 +415,23 @@ export interface Pipelines extends SurfacePipelines {
   clippedPending(key: SurfaceKey): boolean;
   /** Makes every clipped pipeline now, for a page that must not show a frame uncut. */
   warmClipped(): Promise<void>;
+  /**
+   * Where the engine's own pipelines `keys` are, the one place a draw waits
+   * for one by name (CS-1711). Those a first frame draws with
+   * (`FIRST_SURFACE_KEYS`) are made with the context; the rest
+   * (`LATER_SURFACE_KEYS`) compile after it. "waiting" while one still
+   * compiles: `ready` is then called once when it settles (made or failed).
+   * "failed" if one failed: it was reported through the engine's errors,
+   * and the draws that need it are never drawn. Else "made".
+   */
+  surfaceState(keys: Iterable<SurfaceKey>, ready: () => void): LaterState;
+  /**
+   * Whether every later pipeline was made: nothing waits, and nothing is
+   * held for a failure. False for good once one has failed.
+   */
+  laterAllMade(): boolean;
+  /** Settles when every later pipeline has, made or failed. */
+  laterSettled(): Promise<void>;
   /**
    * A custom shader's group-2 layout: the texture set's and its uniforms'
    * (uniforms.ts); undefined without uniforms.
@@ -610,14 +685,15 @@ export async function createRenderContext(
   overrides: ShaderOverrides = {},
 ): Promise<RenderContext> {
   const mips = new MipGenerator(device);
-  const [pipelines, environment, found, sky] = await Promise.all([
-    createPipelines(device, choices, outputFormat, overrides),
-    Environment.create(device),
-    choices.paths,
-    skyBindings,
-    mips.prepare("rgba8unorm"),
-    mips.prepare("rgba8unorm-srgb"),
-  ]);
+  const [{ pipelines, startLater }, environment, found, sky] =
+    await Promise.all([
+      createPipelines(device, choices, outputFormat, overrides),
+      Environment.create(device),
+      choices.paths,
+      skyBindings,
+      mips.prepare("rgba8unorm"),
+      mips.prepare("rgba8unorm-srgb"),
+    ]);
   const currentViewBuffer = device.createBuffer({
     label: "currentView",
     size: VIEW_SIZE,
@@ -712,6 +788,19 @@ export async function createRenderContext(
   );
   const whiteView = white.createView();
   const errors = new EngineErrors();
+  // Every pipeline of the first round is made: the later ones start now,
+  // after it, so none of them competes with it (CS-1711). They belong to
+  // this context: a context made again starts its own (CS-1645 will make
+  // one after a lost device). The loss is seen here, before any of them is
+  // asked for; a failure is reported a task after it (`LaterPipelines`).
+  let lost = false;
+  void device.lost.then(() => {
+    lost = true;
+  });
+  startLater(
+    (message) => errors.report("pipeline", message),
+    () => lost,
+  );
   // The realm's list: render begins it around each tick.
   const destroys = gpuDestroys;
   return {
@@ -788,7 +877,11 @@ async function createPipelines(
   choices: StartupChoices,
   outputFormat: GPUTextureFormat,
   overrides: ShaderOverrides,
-): Promise<Pipelines> {
+): Promise<{
+  pipelines: Pipelines;
+  /** Starts the later round (`LATER_SURFACE_KEYS`): after every first-round pipeline is made. */
+  startLater: (report: LaterReport, lost: () => boolean) => void;
+}> {
   const { VERTEX, FRAGMENT, COMPUTE } = GPUShaderStage;
   const moments32 = choices.moments === "moments32";
   // The startup probe's answer. Only the four translucency-list pipelines
@@ -1559,22 +1652,6 @@ async function createPipelines(
       },
     });
 
-  // One shader's set: the opaque stages from `opaque`, the casters' and
-  // prepass's from `caster` (the same but for an override), translucency
-  // from `translucent` (the same module but for an override).
-  const surfacePipelines = async (
-    prefix: string,
-    opaque: GPUShaderModule,
-    caster: GPUShaderModule,
-    translucent: GPUShaderModule,
-  ): Promise<SurfacePipelines> => {
-    const build = surfaceBuilder(prefix, opaque, caster, () => translucent);
-    const built = await Promise.all(SURFACE_KEYS.map((key) => build(key)));
-    return Object.fromEntries(
-      SURFACE_KEYS.map((key, i) => [key, built[i]!]),
-    ) as unknown as SurfacePipelines;
-  };
-
   // One pipeline of a shader's set by key: from its opaque stages, its
   // casters' (the same but for an override) and its translucent ones (the
   // same module but for an override).
@@ -2094,6 +2171,18 @@ async function createPipelines(
       isClippedKey(key) ? clipped(unclippedKey(key)) : plain(key);
   };
 
+  // The engine's own set: the opaque stages from `opaqueModule`, the
+  // casters' and prepass's from `casterModule` (the same but for an
+  // override), translucency from `translucentModule`. What a first frame
+  // draws with is made in this round; the rest after it (`later`).
+  const engineBuilder = surfaceBuilder(
+    "",
+    opaqueModule,
+    casterModule,
+    () => translucentModule,
+  );
+  const later = new LaterPipelines(LATER_SURFACE_KEYS, engineBuilder);
+
   const [
     cullRecords,
     cullInstances,
@@ -2107,7 +2196,7 @@ async function createPipelines(
     dicePatches,
     writePatchArgs,
     splatResolve,
-    builtinSurface,
+    firstSurface,
     aoTrace,
     aoDenoise,
     present,
@@ -2212,7 +2301,7 @@ async function createPipelines(
         multisample: { count: SCENE_TARGETS.sampleCount },
       });
     })(),
-    surfacePipelines("", opaqueModule, casterModule, translucentModule),
+    Promise.all(FIRST_SURFACE_KEYS.map((key) => engineBuilder(key))),
     device.createComputePipelineAsync({
       label: "ao.trace",
       layout: "auto",
@@ -2630,7 +2719,7 @@ async function createPipelines(
     });
   });
 
-  return {
+  const pipelines: Pipelines = {
     viewLayout,
     cullWorldLayout,
     occlusionCullLayout,
@@ -2664,7 +2753,10 @@ async function createPipelines(
     writePointArgs,
     splatLayout,
     splatResolve,
-    ...builtinSurface,
+    // The first round's; the later ones are getters, defined below.
+    ...(Object.fromEntries(
+      FIRST_SURFACE_KEYS.map((key, i) => [key, firstSurface[i]!]),
+    ) as unknown as SurfacePipelines),
     surface,
     clippedPipeline: (key, ready) => {
       const made = clippedMade.get(key);
@@ -2679,6 +2771,9 @@ async function createPipelines(
     warmClipped: async () => {
       await Promise.all(SURFACE_KEYS.map((key) => makeClipped(key)));
     },
+    surfaceState: (keys, ready) => later.state(keys, ready),
+    laterAllMade: () => later.allMade,
+    laterSettled: () => later.settled,
     setLayout,
     depthPrepass,
     aoTrace,
@@ -2718,5 +2813,18 @@ async function createPipelines(
     // their quantization), more.
     momentBias: moments32 ? 5e-6 : 6e-4,
     listsPerSample: await perSample,
+  };
+  // A later pipeline read before it is made, or after it failed, is a draw
+  // that didn't wait: it throws, naming it, rather than draw with nothing.
+  for (const key of LATER_SURFACE_KEYS) {
+    Object.defineProperty(pipelines, key, {
+      get: () => later.get(key) ?? notMade(key, later.failed(key)),
+      enumerable: false,
+      configurable: false,
+    });
+  }
+  return {
+    pipelines,
+    startLater: (report, lost) => later.start(report, lost),
   };
 }

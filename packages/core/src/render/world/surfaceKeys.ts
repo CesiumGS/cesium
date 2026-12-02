@@ -2,10 +2,18 @@
 // (`recordBundle`), the translucent passes and a shader swap (`ShaderSwap`)
 // all ask here, so a swap waits for exactly the pipelines the draws will use
 // and the two cannot drift apart.
-import type { PipelineKey, SurfaceKey } from "../../scene/RenderContext.ts";
-import { clippedKey } from "../../scene/world/clips.ts";
+import {
+  isClippedKey,
+  type PipelineKey,
+  type SurfaceKey,
+} from "../../scene/RenderContext.ts";
+import {
+  clippedKey,
+  type ClipSet,
+  type WorldClips,
+} from "../../scene/world/clips.ts";
 import type { Batch, PatchMesh, PointMesh } from "../../scene/world/types.ts";
-import { MATERIAL_WORDS, MaterialFlags } from "../layout.ts";
+import { ALL_VIEWS, MATERIAL_WORDS, MaterialFlags } from "../layout.ts";
 
 /** A bundle's kind (`recordBundle`); "caps" draws with the engine's own pipelines. */
 export type PassKind =
@@ -179,6 +187,17 @@ const WAITED: readonly Exclude<PassKind, "caps">[] = [
 /** Passes asked for in advance, never waited for: picks and ground heights are rare, and by then the pipelines are made or on their way. */
 const WARMED: readonly Exclude<PassKind, "caps">[] = ["pick", "height"];
 
+/** Whether a clip set of some view's ghosts what it removes (the translucent passes draw every triangle batch again). */
+export const ghostsInAnyView = (
+  clipSets: Pick<WorldClips, "setsInMask">,
+): boolean =>
+  clipSets
+    .setsInMask(ALL_VIEWS)
+    .some(
+      (set: ClipSet) =>
+        typeof set.effect === "object" && set.effect.kind === "translucent",
+    );
+
 export interface BatchKeys {
   /** Pipelines of batches some view draws: a swap waits for these. */
   readonly wait: PipelineKey[];
@@ -236,4 +255,26 @@ export function batchKeys(
     warm.delete(key);
   }
   return { wait: [...wait], warm: [...warm] };
+}
+
+/**
+ * The engine's own pipelines `batch` is drawn or asked for with in any pass
+ * of any view (`batchKeys`, wait and warm, unclipped: a clipped one's stand-in
+ * is the unclipped one). A batch waits for all of these before any pass draws
+ * it (CS-1711, bundles.ts `pipelineWaits`), so it never shows in one pass and
+ * not in another.
+ */
+export function engineKeys(
+  world: KeyWorld,
+  batch: Batch,
+  ghosts: boolean,
+): SurfaceKey[] {
+  const { wait, warm } = batchKeys(world, batch, false, ghosts);
+  const keys: SurfaceKey[] = [];
+  for (const key of [...wait, ...warm]) {
+    if (!isClippedKey(key)) {
+      keys.push(key);
+    }
+  }
+  return keys;
 }
