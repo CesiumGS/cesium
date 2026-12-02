@@ -72,7 +72,7 @@ class VectorStyleRule {
 
   /**
    * How the selected features are drawn. Later opaque symbolizers draw above
-   * earlier ones; translucent symbolizers blend independently of order.
+   * earlier opaque ones; translucent symbolizers blend independently of order.
    *
    * @type {CircleSymbolizer[]}
    * @readonly
