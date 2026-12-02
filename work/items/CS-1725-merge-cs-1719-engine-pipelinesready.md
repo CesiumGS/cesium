@@ -2,10 +2,14 @@
 id: CS-1725
 title: Merge CS-1719, engine.pipelinesReady
 kind: decision
-state: planned
+state: done
 created: 2026-12-01
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It merges once its train is green; CS-1723 then starts and settles the destroy rule for every readiness promise, this one included."
+answered_at: 2026-12-02T03:53:18Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
