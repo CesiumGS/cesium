@@ -1731,13 +1731,107 @@ counted as load"). `status` now names a short list of system daemons,
 `photoanalysisd`, `corespotlightd`, `spotlightknowledged`, `mds`,
 `mds_stores`, `mdworker`, `mdworker_shared`. `ps -M -A` shows each
 thread's process command on the process's own line, so the reader knows
-whose thread it is. A thread of those programs above priority 4 counts
-as preemptible, in neither the foreground nor the background bar.
-`machine.cpu` reports it (`preemptible_cores`, `preemptible_per_core`,
-`preemptible_counted: false`) and names the three largest processes it
-left out (`preemptible_processes`: name, pid, cores, each the mean of the
+whose thread it is. A thread of those programs, at any priority, counts
+as preemptible, in neither the foreground nor the background bar, and
+never counts, whatever it uses (CS-1724 below). `machine.cpu` reports it
+(`preemptible_cores`, `preemptible_per_core`, `preemptible_counted:
+false`) and names the three largest
+processes it left out (`preemptible_processes`: name, pid, cores, each the mean of the
 readings), and `dyno status` prints that line, so a wait is never a
 mystery.
+
+**No cap (CS-1724, the owner's answer).** CS-1721 left the daemons out
+with no ceiling: its review noted an indexer at several cores would
+still read quiet. CS-1724 first added a cap, 1.5 cores in total, over
+which the daemons' whole total counted on the foreground bar
+(`DYNO_QUIET_PREEMPTIBLE`). The owner removed it (CS-1731, 2026-12-02):
+"No cap: Preemptible daemons never count, whatever they use." So there is
+no cap, no `DYNO_QUIET_PREEMPTIBLE` setting and no fifth quiet bar. A
+daemon at several cores now never blocks a measurement, on the owner's
+word, and a run taken then may read noisier. `dyno status` still names
+the largest daemons it left out and how much they used
+(`machine.cpu.preemptible_processes`, and a line in text), so a reader
+sees what wasn't counted. Runs recorded while the cap existed carry a
+`preemptible` bar in `quiet_bars`; readers take any bar by name, so those
+records still read, and one that was raised still says "measured on a
+busy machine".
+
+_What the noise test says, and what it can't._ It was run to place a cap,
+and it placed none. It stays here as what is known about the daemons'
+cost, not as a bar. It is the same A/A comparison as the noise test
+below, with a load that stands in for the daemons:
+the same build (2.0 from this branch against 1.147.0), scenes
+(nyc-buildings, aerometrex-sf), scenarios (cold orbit, uncapped
+orbit), three repetitions, no reuse, no early stop, started through
+`dyno measure start suite`. The stand-in is memory-streaming processes
+(64 MB arrays) at default priority (PRI 31, nice 0, as the daemons show
+in `ps`), started when its run began and stopped when it ended. The
+first two arms ran at the normal bars. The last two ran with the
+background bar off (`DYNO_QUIET_BACKGROUND=off`, the owner's word, see
+"The background half" below), so the stand-in's own CPU and the system's background work
+didn't hold the queue. Each arm takes about nine minutes when it has
+the machine. The arms, in order:
+
+| arm                  | run                                  |
+| -------------------- | ------------------------------------ |
+| no added load        | `2026-12-02T03-22-50-095Z-mac-apple` |
+| one core             | `2026-12-02T03-31-24-263Z-mac-apple` |
+| no added load, again | `2026-12-02T06-40-49-836Z-mac-apple` |
+| three cores          | `2026-12-02T07-21-58-948Z-mac-apple` |
+
+Reading them against the second no-load arm, which is the noise floor:
+
+- The two no-load arms differ by themselves: CPU per frame +9 percent
+  (geometric mean) on 1.147.0 and +37 percent on 2.0, with one of four
+  pairs beyond noise on each (nyc-buildings uncapped orbit). Time to
+  settle moved −27 percent on 2.0 between them, with no load added to
+  either. That is the floor.
+- One core, against the first no-load arm, moved CPU per frame +43
+  percent on 1.147.0 and +79 percent on 2.0, in three of four pairs on
+  each, and frame interval at the 95th percentile in the uncapped
+  orbits. Against the second no-load arm it is +31 and +30 percent,
+  with two of four pairs beyond noise on 1.x and one or two on 2.0:
+  about the floor.
+- Three cores, against the second no-load arm, moved CPU per frame +16
+  percent on 1.147.0 and +19 percent on 2.0, with one or two of four
+  pairs beyond noise, and time to settle +8 and +10 percent: inside the
+  floor, and no more than one core's. Against the first no-load arm it
+  is +27 and +63 percent. Which no-load arm the load is compared with
+  changes the answer, and that is the point: the machine's two no-load
+  runs drift by as much as the load did.
+
+So these runs don't place a level at which the stand-in clearly moves
+results. They show a floor of tens of percent on CPU per frame, and one and
+three cores of the stand-in at or just above it. Read with the rest:
+
+- The owner's Mac showed about one core of these daemons as normal
+  (2026-12-01), and about two cores of Spotlight's re-index after the
+  2026-12-02 reboot.
+- CS-1179 found about 2.3 to 3.4 cores of background-priority streaming
+  (0.29 to 0.42 per core) made time to settle longer and noisier. The
+  three-core arm here, at default priority, didn't clearly do more than
+  the floor.
+- The stand-in is an ordinary process, free to run on the performance
+  cores. macOS clamps the real daemons toward the efficiency cores, so
+  the stand-in probably overstates what they cost. Nothing readable
+  without root says how far (`taskinfo` refuses; see "Why a list").
+- Each arm ran once. A repeated, interleaved test at several levels
+  would say more. Until then, a measurement taken while a daemon runs at
+  several cores is of unknown extra noise, and its record's
+  `machine_at_start` and the named line in `dyno status` are where to
+  look.
+
+A half-core arm was queued and cancelled: below levels that show nothing
+beyond the floor, it could not say more.
+
+_What these runs say about leaving the daemons off the background bar._
+The runs with the bar off (the second no-load arm and the three-core arm)
+ran as usual. The two no-load arms differ from each other by 9 to 37
+percent in CPU per frame, so the floor is too wide for these runs to say
+whether turning the bar off added noise, either way. The test
+did not run the stand-in at background priority, so it doesn't check
+CS-1179's result for that case; it says only that three cores at default
+priority don't clearly move results beyond the floor.
 
 _Why a list._ What macOS knows about a process (its quality of service,
 a clamp to the efficiency cores, its taskpolicy) is readable from
@@ -1755,13 +1849,19 @@ foreground. The list is short on purpose. A daemon that isn't on it
 counts as before, and the `preemptible_processes` line is where to see
 the next one.
 
-_What it does not change._ CS-1179's result for background-priority load
-holds: a thread at priority 4 or below is background and counts against
-`DYNO_QUIET_BACKGROUND`, those daemons' too. Only the daemons' threads
-above priority 4, which were counted as foreground, are reclassified. A
-real foreground process still counts. Whether background-priority load
-counts at all, and the GPU bar, are still the noise test's question, not
-this one's. On Linux and Windows nothing is read: the CPU isn't split by
+_The background half (the owner, 2026-12-02, CS-1724)._ CS-1721 first
+left the daemons' threads at priority 4 and below on the background bar.
+On 2026-12-02, after a reboot, Spotlight's re-index ran `mdworker` and
+`mdworker_shared` at about two cores at background priority and held
+measurements, and the owner answered "Stop counting them", then, on
+whether to cap them, "No cap: Preemptible daemons never count, whatever
+they use." So the daemons count on neither bar, at any priority and at
+any level. CS-1179's finding is unchanged for any other
+background-priority work: a thread at priority 4 or below that isn't one
+of these daemons counts against `DYNO_QUIET_BACKGROUND`. A real
+foreground process still counts. Whether background-priority load counts
+at all, and the GPU bar, are still the noise test's question, not this
+one's. On Linux and Windows nothing is read: the CPU isn't split by
 priority (Linux: the load average decides; Windows: the CPU isn't
 checked), so nothing is excluded.
 
@@ -1784,7 +1884,8 @@ four, so status calls don't add bursts of `ps` and `ioreg` inside it.
 `DYNO_QUIET_FOREGROUND` (0.2 by default), background CPU per core is
 below `DYNO_QUIET_BACKGROUND` (0.2 by default), and the GPU's busy share
 is below `DYNO_QUIET_GPU` (15 percent by default), on AC power, with no
-thermal limit. Background CPU has a separate bar that counts only
+thermal limit. The preemptible daemons count on neither CPU bar, at any
+level. Background CPU has a separate bar that counts only
 threads at priority 4 and below, because the noise test below suggests
 that heavy background work moves results. The test's result is
 provisional, and so is this bar. `DYNO_QUIET_BACKGROUND=off` reports

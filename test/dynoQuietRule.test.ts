@@ -97,11 +97,12 @@ describe("the CPU, split by thread priority", () => {
       // 0.0 + 0.3 + 50.0 percent above priority 4, in processes that
       // aren't preemptible system daemons;
       foregroundCores: 0.5,
-      // 83.2 + 12.8 + 1.7 at priority 4, corespotlightd's among them;
-      backgroundCores: 0.98,
-      // corespotlightd's 10.0 + 4.0 above priority 4: not foreground.
-      preemptibleCores: 0.14,
-      preemptible: [{ pid: 39044, name: "corespotlightd", cores: 0.14 }],
+      // 1.7 at priority 4, in mDNSResponder (not a preemptible daemon);
+      backgroundCores: 0.02,
+      // all of corespotlightd's threads, at any priority: 83.2 + 12.8
+      // at priority 4, 10.0 + 4.0 above it. In neither bar.
+      preemptibleCores: 1.1,
+      preemptible: [{ pid: 39044, name: "corespotlightd", cores: 1.1 }],
       threads: 8,
     });
   });
@@ -121,7 +122,7 @@ describe("the CPU, split by thread priority", () => {
     expect(cpuSplit({ os: "linux", run })).toBeUndefined();
     expect(cpuSplit({ os: "win32", run })).toBeUndefined();
     expect(asked).toEqual([]);
-    expect(cpuSplit({ os: "darwin", run })?.backgroundCores).toBe(0.98);
+    expect(cpuSplit({ os: "darwin", run })?.backgroundCores).toBe(0.02);
     expect(asked).toEqual(["ps -M -A"]);
   });
 });
@@ -185,18 +186,19 @@ describe("preemptible system work (CS-1721)", () => {
     ]);
   });
 
-  it("keeps a daemon's background-priority threads as background, as CS-1179 counts them", () => {
+  it("counts a daemon's background-priority threads in neither bar (the owner, 2026-12-02), and other background work as before", () => {
     const split = parseThreadPriorities(
       [
         PS.split("\n")[0],
         "arobison          4612   ??    1.0 S    31T   0:00.10   0:00.15 /System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd",
         "                  4612        90.0 R     4T   0:02.93   1:02.62",
+        "me                 888   ??   70.0 R     4T   0:02.93   1:02.62 /Users/me/indexer",
       ].join("\n"),
     );
     expect(split).toMatchObject({
       foregroundCores: 0,
-      backgroundCores: 0.9,
-      preemptibleCores: 0.01,
+      backgroundCores: 0.7,
+      preemptibleCores: 0.91,
     });
   });
 
@@ -470,7 +472,12 @@ describe("the quiet rule", () => {
         DYNO_QUIET_GPU: "abc",
         DYNO_QUIET_LOAD: "-1",
       }),
-    ).toEqual({ foreground: 0.1, background: 0.5, gpu: 15, load: 0.3 });
+    ).toEqual({
+      foreground: 0.1,
+      background: 0.5,
+      gpu: 15,
+      load: 0.3,
+    });
   });
 
   it("falls back to the load average where the CPU can't be split, and says so", () => {
@@ -710,5 +717,126 @@ describe("what gates read", () => {
     const running = measureStatus({ env, fake: true });
     expect(running.state).toBe("busy");
     expect(running.machine.cpu).toMatchObject({ readings: 1 });
+  });
+});
+
+// Photos analysis and Spotlight indexing at chosen cores (CS-1724): the
+// daemons CS-1721 leaves out never count, whatever they use (the owner,
+// 2026-12-02: "No cap: Preemptible daemons never count, whatever they use.").
+const program = (name: string) =>
+  name === "mediaanalysisd"
+    ? "/System/Library/PrivateFrameworks/MediaAnalysis.framework/Versions/A/mediaanalysisd"
+    : `/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/${name}`;
+const daemons =
+  (list: { name: string; cores: number; pri?: number }[]) => (file: string) =>
+    file === "ps"
+      ? [
+          PS.split("\n")[0],
+          ...list.map(
+            (d, i) =>
+              `arobison  ${4600 + i}   ??  ${(d.cores * 100).toFixed(1)} R  ${String(d.pri ?? 31).padStart(4)}T   0:00.10   0:00.15 ${program(d.name)}`,
+          ),
+        ].join("\n")
+      : machine({ foreground: 0.05 })(file);
+
+describe("preemptible system work has no cap (CS-1724)", () => {
+  it("never counts a daemon at several cores, at default priority", () => {
+    const c = conditions(daemons([{ name: "mediaanalysisd", cores: 3.1 }]));
+    expect(c.quiet_enough).toBe(true);
+    expect(c.reasons).toEqual([]);
+    expect(c.cpu).toMatchObject({
+      foreground_cores: 0,
+      background_cores: 0,
+      preemptible_cores: 3.1,
+      preemptible_counted: false,
+      preemptible_processes: [
+        { pid: 4600, name: "mediaanalysisd", cores: 3.1 },
+      ],
+    });
+  });
+
+  it("never counts Spotlight's re-index at background priority either, at about two cores", () => {
+    // mdworker and mdworker_shared at about 2 cores, priority 4: the
+    // post-reboot re-index that held measurements on 2026-12-02.
+    const c = conditions(
+      daemons([
+        { name: "mdworker", cores: 1.2, pri: 4 },
+        { name: "mdworker_shared", cores: 0.8, pri: 4 },
+      ]),
+    );
+    expect(c.quiet_enough).toBe(true);
+    expect(c.cpu).toMatchObject({
+      foreground_cores: 0,
+      background_cores: 0,
+      preemptible_cores: 2,
+      preemptible_counted: false,
+    });
+    expect(
+      c.cpu.preemptible_processes?.map((p: { name: string }) => p.name),
+    ).toEqual(["mdworker", "mdworker_shared"]);
+  });
+
+  it("still counts other background work and a real foreground process beside them", () => {
+    const run = (file: string) =>
+      file === "ps"
+        ? [
+            PS.split("\n")[0],
+            `arobison  4600   ??  400.0 R    31T   0:00.10   0:00.15 ${program("mediaanalysisd")}`,
+            "me                 888   ??  200.0 R     4T   0:02.93   1:02.62 /Users/me/indexer",
+            "me                 777 s001  250.0 R+   46T 123:45.67 10:00.00 node bench/dyno.mjs",
+          ].join("\n")
+        : machine()(file);
+    const c = conditions(run);
+    expect(c.quiet_enough).toBe(false);
+    expect(c.cpu).toMatchObject({
+      foreground_cores: 2.5,
+      background_cores: 2,
+      preemptible_cores: 4,
+    });
+    expect(c.reasons).toEqual([
+      "foreground CPU 2.5 cores on 8 (0.31 per core, quiet below 0.2)",
+      "background CPU 2 cores on 8 (0.25 per core, quiet below 0.2)",
+    ]);
+  });
+
+  it("has no setting for a cap: DYNO_QUIET_PREEMPTIBLE is ignored", () => {
+    const run = daemons([{ name: "mediaanalysisd", cores: 5 }]);
+    const c = conditions(run, { env: { DYNO_QUIET_PREEMPTIBLE: "0.5" } });
+    expect(c.quiet_enough).toBe(true);
+    expect(c.cpu.preemptible_counted).toBe(false);
+    expect(Object.keys(quietBars({ DYNO_QUIET_PREEMPTIBLE: "0.5" }))).toEqual([
+      "foreground",
+      "background",
+      "gpu",
+      "load",
+    ]);
+  });
+
+  it("names the largest it left out, and how much, in status's text and --json", async () => {
+    const env = { ...process.env, DYNO_FAKE_PREEMPTIBLE: "3.1" };
+    const lines: string[] = [];
+    const code = await dispatch(["status", "--fake"], {
+      table: TABLE,
+      env,
+      stdout: (line) => lines.push(line),
+      stderr: () => {},
+    });
+    expect(code).toBe(EXIT.ok);
+    expect(lines.join("\n")).toMatch(
+      /excluded as preemptible .*: 3\.1 cores \(0\.39 per core\), largest mediaanalysisd 3\.1 \(pid 4612\)/,
+    );
+    expect(lines.join("\n")).toMatch(/machine: quiet enough to measure/);
+    const out: string[] = [];
+    await dispatch(["status", "--fake", "--json"], {
+      table: TABLE,
+      env,
+      stdout: (line) => out.push(line),
+      stderr: () => {},
+    });
+    expect(JSON.parse(out.join("\n")).machine.cpu).toMatchObject({
+      preemptible_cores: 3.1,
+      preemptible_counted: false,
+      preemptible_processes: [{ name: "mediaanalysisd", cores: 3.1 }],
+    });
   });
 });

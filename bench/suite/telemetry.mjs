@@ -119,11 +119,13 @@ export function preemptibleDaemon(command) {
  * Splits `ps -M -A` output into foreground, preemptible and background
  * CPU, in cores: each thread's %CPU (the scheduler's decaying average over
  * the last few seconds) summed by whether its priority is above
- * BACKGROUND_PRIORITY. A thread above it that belongs to a preemptible
- * system daemon (PREEMPTIBLE_DAEMONS) counts as preemptible, not
- * foreground (CS-1721); every thread at or below it is background, the
- * daemons' too (CS-1179). `preemptible` lists those daemons' processes,
- * largest first, with their cores. Undefined when no thread line is found.
+ * BACKGROUND_PRIORITY. Every thread of a preemptible system daemon
+ * (PREEMPTIBLE_DAEMONS) counts as preemptible, at any priority: in neither
+ * the foreground nor the background bar (CS-1721; the background half is
+ * the owner's, 2026-12-02, CS-1724). Any other thread at or below
+ * BACKGROUND_PRIORITY is background (CS-1179). `preemptible` lists the
+ * daemons' processes, largest first, with their cores. Undefined when no
+ * thread line is found.
  */
 export function parseThreadPriorities(text) {
   let foreground = 0;
@@ -149,11 +151,11 @@ export function parseThreadPriorities(text) {
     }
     threads++;
     const cpu = Number(m[1]);
-    if (Number(m[2]) <= BACKGROUND_PRIORITY) {
-      background += cpu;
-    } else if (daemon) {
+    if (daemon) {
       preemptible += cpu;
       daemon.percent += cpu;
+    } else if (Number(m[2]) <= BACKGROUND_PRIORITY) {
+      background += cpu;
     } else {
       foreground += cpu;
     }

@@ -106,15 +106,18 @@ const run = (file, args) => {
 /**
  * The quiet rule's bars (CS-1179), each a named setting:
  *   DYNO_QUIET_FOREGROUND  foreground CPU per core (threads above background
- *                          priority, except macOS's preemptible system
- *                          daemons: Photos and media analysis, Spotlight
- *                          indexing, which are reported, not counted:
- *                          CS-1721), quiet below 0.2;
+ *                          priority), quiet below 0.2. macOS's preemptible
+ *                          system daemons (Photos and media analysis,
+ *                          Spotlight indexing) count on neither this bar
+ *                          nor the background bar, at any priority and
+ *                          whatever they use (CS-1721, CS-1724); they are
+ *                          reported, not counted;
  *   DYNO_QUIET_GPU         the GPU's busy share, percent, quiet below 15;
- *   DYNO_QUIET_BACKGROUND  background CPU per core, quiet below 0.2: the
- *                          noise test found heavy background work moves
- *                          results (bench/suite/DESIGN.md); "off" reports
- *                          it without counting it;
+ *   DYNO_QUIET_BACKGROUND  background CPU per core (not those daemons),
+ *                          quiet below 0.2: the noise test found heavy
+ *                          background work moves results
+ *                          (bench/suite/DESIGN.md); "off" reports it without
+ *                          counting it;
  *   DYNO_QUIET_LOAD        the one-minute load average per core, quiet below
  *                          0.3: the fallback where the CPU can't be split by
  *                          priority. Where it can, the load is reported only.

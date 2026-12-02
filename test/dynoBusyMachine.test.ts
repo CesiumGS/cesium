@@ -71,6 +71,33 @@ describe("the quiet bars a run records", () => {
     expect(busyMachineText(bars)).toContain("background CPU off");
   });
 
+  it("read an older record that carries a preemptible work cap bar (CS-1724's first version)", () => {
+    // The cap was removed (the owner, 2026-12-02); records written while it
+    // existed keep their bar, and every reader still takes them.
+    const old = {
+      ...quietBarRecord({}),
+      preemptible: {
+        value: 3,
+        default: 1.5,
+        source: "DYNO_QUIET_PREEMPTIBLE",
+        loosened: true,
+      },
+    };
+    expect(isBusyMachine(old)).toBe(true);
+    expect(busyMachineText(old)).toMatch(/^measured on a busy machine/);
+    const calm = {
+      ...quietBarRecord({}),
+      preemptible: {
+        value: 1.5,
+        default: 1.5,
+        source: "default",
+        loosened: false,
+      },
+    };
+    expect(isBusyMachine(calm)).toBe(false);
+    expect(busyMachineText(calm)).toBeUndefined();
+  });
+
   it("don't count a bar set at the default, below it, or to nonsense", () => {
     const bars = quietBarRecord({
       DYNO_QUIET_FOREGROUND: "0.2",
