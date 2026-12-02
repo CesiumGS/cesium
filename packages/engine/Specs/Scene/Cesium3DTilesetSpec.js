@@ -12,6 +12,7 @@ import {
   Intersect,
   JulianDate,
   Math as CesiumMath,
+  Matrix3,
   Matrix4,
   PerspectiveFrustum,
   PrimitiveType,
@@ -5615,6 +5616,82 @@ describe(
         tileset.debugShowUrl = false;
         scene.renderForSpecs();
         expect(tileset._tileDebugLabels).not.toBeDefined();
+      });
+    });
+
+    describe("3DTILES_implicit_tiling in a glTF tileset", function () {
+      // A y-up box of size (8, 4, 2) at (1, 2, 3), with one level per
+      // subtree. The root subtree makes one child subtree available, at
+      // (level 1, right 1, forward 1, up 0), and each subtree's root tile has
+      // one point of content at the centre of its box.
+      const implicitBoxCoordinatesUrl =
+        "Data/Cesium3DTiles/Implicit/ImplicitBoxCoordinates/tileset.gltf";
+
+      async function loadGltfTileset(url) {
+        const tileset = await Cesium3DTileset.fromGltf(url, options);
+        tileset.modelMatrix = FixedFrameTransforms.eastNorthUpToFixedFrame(
+          Cartesian3.fromRadians(centerLongitude, centerLatitude),
+        );
+        scene.primitives.add(tileset);
+        await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+        return tileset;
+      }
+
+      it("numbers box tiles along the right, forward, and up axes", async function () {
+        const tileset = await loadGltfTileset(implicitBoxCoordinatesUrl);
+        const implicitRootTile = tileset.root.children[0];
+        expect(implicitRootTile.implicitCoordinates.level).toEqual(0);
+
+        const subtreeTile = implicitRootTile.children[0];
+        expect(implicitRootTile.children.length).toEqual(1);
+        expect(
+          endsWith(
+            subtreeTile._contentResource.url,
+            "subtrees/1/1_1_0.subtree.glb",
+          ),
+        ).toEqual(true);
+        const coordinates = subtreeTile.implicitCoordinates;
+        expect(coordinates.level).toEqual(1);
+        expect(coordinates.x).toEqual(1);
+        expect(coordinates.y).toEqual(1);
+        expect(coordinates.z).toEqual(0);
+
+        // Right runs from +x to -x, forward from -z to +z, and up from -y
+        // to +y, so the tile is the half of the box with x from -4 to 0, the
+        // half with z from 0 to 1, and the half with y from -2 to 0.
+        const expectedCenter = Matrix4.multiplyByPoint(
+          subtreeTile.computedTransform,
+          new Cartesian3(1.0 - 2.0, 2.0 - 1.0, 3.0 + 0.5),
+          new Cartesian3(),
+        );
+        const box = subtreeTile.boundingVolume.boundingVolume;
+        expect(box.center).toEqualEpsilon(expectedCenter, CesiumMath.EPSILON7);
+        const halfAxisLengths = [0, 1, 2]
+          .map((i) =>
+            Cartesian3.magnitude(
+              Matrix3.getColumn(box.halfAxes, i, new Cartesian3()),
+            ),
+          )
+          .sort((a, b) => a - b);
+        expect(halfAxisLengths).toEqualEpsilon(
+          [0.5, 1.0, 2.0],
+          CesiumMath.EPSILON7,
+        );
+
+        const tile = subtreeTile.children[0];
+        expect(tile.implicitCoordinates).toEqual(coordinates);
+        expect(tile.content._model.boundingSphere.center).toEqualEpsilon(
+          expectedCenter,
+          CesiumMath.EPSILON7,
+        );
+      });
+
+      it("renders the content of every tile", async function () {
+        const tileset = await loadGltfTileset(implicitBoxCoordinatesUrl);
+        const statistics = tileset._statistics;
+        // 2 implicit placeholder tiles and 2 tiles with content
+        expect(statistics.visited).toEqual(4);
+        expect(statistics.numberOfCommands).toEqual(2);
       });
     });
 

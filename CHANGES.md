@@ -1,5 +1,13 @@
 # Change Log
 
+## 1.149 - 2027-01-04
+
+### @cesium/engine
+
+#### Fixes :wrench:
+
+- Fixed the experimental 3D Tiles 2.0 support in `Cesium3DTileset.fromGltf` to number the tiles of a `3DTILES_implicit_tiling` box as the draft specifies: `right` from `+x` to `-x`, `forward` from `-z` to `+z`, and `up` from `-y` to `+y` of the box. Tiles were numbered along the box's `+x`, `+y`, and `+z`, so the bounding volumes of child subtrees were misplaced and their tiles could be culled. 3D Tiles 1.1 implicit tiling is unchanged. [#XXXXX](https://github.com/CesiumGS/cesium/pull/XXXXX)
+
 ## 1.148 - 2026-12-01
 
 ### cesium

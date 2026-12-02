@@ -2815,6 +2815,7 @@ function makeTileFromGltfNode(
   const implicitTilingExtension =
     nodeJson.extensions["3DTILES_implicit_tiling"];
   const { contentUri, subtreeUri } = implicitTilingExtension;
+  tileHeader.boundingVolume = getImplicitTilingBoundingVolume(boundingVolume);
   tileHeader.content.uri = contentUri
     .replace("{right}", "{x}")
     .replace("{forward}", "{y}")
@@ -2869,6 +2870,51 @@ function makeTileFromGltfNode(
   tile.implicitTileset = implicitTileset;
   tile.implicitCoordinates = rootCoordinates;
   return tile;
+}
+
+/**
+ * Get the bounding volume of an implicit root tile of a glTF tileset in the
+ * form that implicit tiling subdivides.
+ * <p>
+ * The <code>3DTILES_implicit_tiling</code> extension numbers the tiles of a box
+ * along its right axis (<code>+x</code> to <code>-x</code>), its forward axis
+ * (<code>-z</code> to <code>+z</code>), and its up axis (<code>-y</code> to
+ * <code>+y</code>), which are the <code>{right}</code>, <code>{forward}</code>,
+ * and <code>{up}</code> tile coordinates. 3D Tiles 1.1 implicit tiling numbers
+ * the tiles of a box along its half axes instead, which are the
+ * <code>{x}</code>, <code>{y}</code>, and <code>{z}</code> tile coordinates.
+ * The box with the half axes <code>-x</code>, <code>+z</code>, and
+ * <code>+y</code> is the same box, so its tile coordinates are the right,
+ * forward, and up coordinates.
+ * </p>
+ *
+ * @param {object} boundingVolume The bounding volume in tileset JSON format
+ * @returns {object} The bounding volume to subdivide
+ *
+ * @private
+ */
+function getImplicitTilingBoundingVolume(boundingVolume) {
+  const box = boundingVolume.box;
+  if (!defined(box)) {
+    return boundingVolume;
+  }
+
+  return {
+    box: [
+      box[0],
+      box[1],
+      box[2],
+      -box[3],
+      -box[4],
+      -box[5],
+      box[9],
+      box[10],
+      box[11],
+      box[6],
+      box[7],
+      box[8],
+    ],
+  };
 }
 
 /**
