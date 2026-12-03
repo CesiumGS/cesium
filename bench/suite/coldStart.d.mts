@@ -45,6 +45,44 @@ export function analyzeColdStart(load: {
   duplicates: Array<{ path: string; count: number }>;
   firstModuleMs?: number;
 };
+export interface PreemptibleProcess {
+  pid: number;
+  name: string;
+  cores: number;
+}
+/** A load's quiet check (CS-1742): CPU share without the preemptible daemons. */
+export interface QuietReading {
+  waitedMs: number;
+  cpuPercent: number;
+  cpuPercentAll: number;
+  preemptibleCores: number;
+  preemptible: PreemptibleProcess[];
+  quiet: boolean;
+}
+export function shareWithoutPreemptible(
+  raw: number,
+  split?: { preemptibleCores?: number; preemptible?: PreemptibleProcess[] },
+  cores?: number,
+): {
+  percent: number;
+  preemptibleCores: number;
+  preemptible: PreemptibleProcess[];
+};
+export function preemptibleText(preemptible?: PreemptibleProcess[]): string;
+export function busyReason(
+  background: Pick<QuietReading, "cpuPercent" | "waitedMs" | "preemptible">,
+): string;
+export function quietMachine(
+  maxPercent: number,
+  maxMs?: number,
+  deps?: {
+    times?: () => { busy: number; all: number };
+    split?: () => unknown;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
+    cores?: number;
+  },
+): Promise<QuietReading>;
 export function median(values: Array<number | undefined>): number | undefined;
 export function overBudget(
   results: {

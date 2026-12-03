@@ -81,6 +81,7 @@ import {
 import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { busyMachineText, isBusyMachine } from "./busyMachine.mjs";
+import { cpuSplit } from "./telemetry.mjs";
 import {
   mainCheckoutRoot,
   redactor,
@@ -751,29 +752,96 @@ function busyShare(a, b) {
   return b.all > a.all ? (100 * (b.busy - a.busy)) / (b.all - a.all) : 0;
 }
 
-/** The whole machine's CPU busy share over `ms`, percent. */
-async function cpuBusy(ms = 1000) {
-  const a = cpuTimes();
-  await new Promise((r) => setTimeout(r, ms));
-  return busyShare(a, cpuTimes());
+/** How many preemptible processes a load's record and warning name. */
+const PREEMPTIBLE_NAMED = 3;
+
+/**
+ * A busy share with macOS's preemptible system daemons taken out (CS-1742):
+ * the same rule as Dyno's queue (CS-1721, CS-1724; the owner's, CS-1731: no
+ * cap, they never count, whatever they use). `raw` is the whole machine's
+ * busy share, percent, over a window; `split` is `cpuSplit()`'s reading
+ * (undefined where the platform can't tell, so nothing is taken out). The
+ * daemons' cores come from the one classifier the queue uses
+ * (telemetry.mjs), not a list of this file's own. Never below 0: `ps`'s
+ * figure is the scheduler's average over a few seconds, the window's is
+ * exact.
+ */
+export function shareWithoutPreemptible(raw, split, cores = cpus().length) {
+  const preemptibleCores = split?.preemptibleCores ?? 0;
+  return {
+    percent: Math.max(0, raw - (100 * preemptibleCores) / cores),
+    preemptibleCores,
+    preemptible: (split?.preemptible ?? []).slice(0, PREEMPTIBLE_NAMED),
+  };
+}
+
+/** The daemons in words, "corespotlightd 1.6 cores, mds 0.3 cores". */
+export function preemptibleText(preemptible) {
+  return (preemptible ?? [])
+    .map((p) => `${p.name} ${p.cores} cores`)
+    .join(", ");
 }
 
 /**
- * Waits until the machine is quiet (CPU under `maxPercent` over a second)
- * or `maxMs` passes, so other work on the machine doesn't land in a load:
- * the dev server's answers and the page's parsing both need the CPU.
+ * The whole machine's CPU busy share over `ms`, percent, not counting the
+ * preemptible daemons. `deps` is for tests: `times` (cpuTimes), `split`
+ * (cpuSplit), `sleep`, `cores`.
  */
-async function quietMachine(maxPercent, maxMs = 60000) {
-  const start = Date.now();
-  let busy = await cpuBusy();
-  while (busy >= maxPercent && Date.now() - start < maxMs) {
-    busy = await cpuBusy();
+async function cpuBusy(ms = 1000, deps = {}) {
+  const {
+    times = cpuTimes,
+    split = cpuSplit,
+    sleep = (t) => new Promise((r) => setTimeout(r, t)),
+    cores = cpus().length,
+  } = deps;
+  const a = times();
+  await sleep(ms);
+  const raw = busyShare(a, times());
+  return { raw, ...shareWithoutPreemptible(raw, split(), cores) };
+}
+
+/**
+ * Waits until the machine is quiet (CPU under `maxPercent` over a second,
+ * not counting macOS's preemptible daemons) or `maxMs` passes, so other
+ * work on the machine doesn't land in a load: the dev server's answers and
+ * the page's parsing both need the CPU. `cpuPercent` is the figure that
+ * was compared; `cpuPercentAll` is the same window with the daemons, and
+ * `preemptible` names the largest of them, so a run says what it left out.
+ */
+export async function quietMachine(maxPercent, maxMs = 60000, deps = {}) {
+  const now = deps.now ?? Date.now;
+  const start = now();
+  let busy = await cpuBusy(1000, deps);
+  while (busy.percent >= maxPercent && now() - start < maxMs) {
+    busy = await cpuBusy(1000, deps);
   }
   return {
-    waitedMs: Date.now() - start,
-    cpuPercent: Math.round(busy),
-    quiet: busy < maxPercent,
+    waitedMs: now() - start,
+    cpuPercent: Math.round(busy.percent),
+    cpuPercentAll: Math.round(busy.raw),
+    preemptibleCores: busy.preemptibleCores,
+    preemptible: busy.preemptible,
+    quiet: busy.percent < maxPercent,
   };
+}
+
+/** The busy share since `before` (a `cpuTimes()`), percent, the same rule. */
+function busyDuring(before) {
+  return Math.round(
+    shareWithoutPreemptible(busyShare(before, cpuTimes()), cpuSplit()).percent,
+  );
+}
+
+/** ", not counting corespotlightd 1.6 cores" for a load's log line, else "". */
+function leftOut(background) {
+  const left = preemptibleText(background.preemptible);
+  return left ? `, not counting preemptible ${left}` : "";
+}
+
+/** The reason a load's verdict gives for a machine that stayed busy. */
+export function busyReason(background) {
+  const left = preemptibleText(background.preemptible);
+  return `the machine stayed busy (CPU ${background.cpuPercent}% after ${Math.round(background.waitedMs / 1000)} s${left ? `, not counting preemptible system work: ${left}` : ""})`;
 }
 
 /** VITE_ variables from an env file, for a child's environment only. */
@@ -1028,7 +1096,7 @@ export async function measureColdStart(
         allowRemote,
       });
       // The whole machine during the load, this load's browser included.
-      background.duringPercent = Math.round(busyShare(busyBefore, cpuTimes()));
+      background.duringPercent = busyDuring(busyBefore);
       const analysis = analyzeColdStart(load);
       const ok = load.drew;
       runs.push({
@@ -1050,7 +1118,7 @@ export async function measureColdStart(
             ...(!ok ? ["never drew within 30 s"] : []),
             ...(!background.quiet
               ? [
-                  `the machine stayed busy (CPU ${background.cpuPercent}% after ${Math.round(background.waitedMs / 1000)} s)`,
+                  busyReason(background),
                 ]
               : []),
             ...load.errors.map((e) => `console: ${e}`),
@@ -1078,7 +1146,7 @@ export async function measureColdStart(
       });
       const m = analysis.metrics;
       log(
-        `${config} ${blockWork ? "no board" : "board   "} rep ${rep} (CPU ${background.cpuPercent}% before, ${background.duringPercent}% during): first frame ${m.firstFrameMs ?? "never"} ms | ${analysis.phases.map((p) => `${p.name} ${p.ms}`).join(" · ")} | ${m.moduleRequests} modules, ${m.devices} device${m.devices === 1 ? "" : "s"}, ${m.pipelines} pipelines, ${m.duplicateFetches} repeated requests${
+        `${config} ${blockWork ? "no board" : "board   "} rep ${rep} (CPU ${background.cpuPercent}% before, ${background.duringPercent}% during${leftOut(background)}): first frame ${m.firstFrameMs ?? "never"} ms | ${analysis.phases.map((p) => `${p.name} ${p.ms}`).join(" · ")} | ${m.moduleRequests} modules, ${m.devices} device${m.devices === 1 ? "" : "s"}, ${m.pipelines} pipelines, ${m.duplicateFetches} repeated requests${
           load.cpu
             ? ` | main thread: ${Object.entries(load.cpu)
                 .filter(([, v]) => v >= 10)
@@ -1356,7 +1424,7 @@ export async function measureFirstPixel(
           ...(!ok ? [`never showed content within ${waitMs / 1000} s`] : []),
           ...(!background.quiet
             ? [
-                `the machine stayed busy (CPU ${background.cpuPercent}% after ${Math.round(background.waitedMs / 1000)} s)`,
+                busyReason(background),
               ]
             : []),
           ...one.errors.map((e) => `console: ${e}`),
@@ -1374,7 +1442,7 @@ export async function measureFirstPixel(
     });
     const m = analysis.metrics;
     log(
-      `${configs[index].id} ${cache} ${route} rep ${rep} (CPU ${background.cpuPercent}% before): first pixel ${m.firstPixelMs ?? "never"} ms, sky ${m.skyFrameMs ?? "never"} ms | ${analysis.phases.map((p) => `${p.name} ${p.ms}`).join(" · ")} | ${m.ionRoundTrips} ion round trip${m.ionRoundTrips === 1 ? "" : "s"}, ${m.pipelineRounds} compile round${m.pipelineRounds === 1 ? "" : "s"}`,
+      `${configs[index].id} ${cache} ${route} rep ${rep} (CPU ${background.cpuPercent}% before${leftOut(background)}): first pixel ${m.firstPixelMs ?? "never"} ms, sky ${m.skyFrameMs ?? "never"} ms | ${analysis.phases.map((p) => `${p.name} ${p.ms}`).join(" · ")} | ${m.ionRoundTrips} ion round trip${m.ionRoundTrips === 1 ? "" : "s"}, ${m.pipelineRounds} compile round${m.pipelineRounds === 1 ? "" : "s"}`,
     );
     if (!ok) {
       problems.push(
@@ -1444,9 +1512,7 @@ export async function measureFirstPixel(
             });
             continue;
           }
-          background.duringPercent = Math.round(
-            busyShare(busyBefore, cpuTimes()),
-          );
+          background.duringPercent = busyDuring(busyBefore);
           for (const [cache, one] of [
             ["cold", result],
             ...(result.warm ? [["warm", result.warm]] : []),

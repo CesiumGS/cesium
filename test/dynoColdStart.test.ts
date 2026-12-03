@@ -4,11 +4,14 @@ import {
   COLD_START_BUDGET_MS,
   COLD_START_GOAL_MS,
   analyzeColdStart,
+  busyReason,
   cpuByCategory,
   cpuCategory,
   median,
   overBudget,
+  quietMachine,
 } from "../bench/suite/coldStart.mjs";
+import { cpuSplit } from "../bench/suite/telemetry.mjs";
 
 describe("analyzeColdStart", () => {
   const base = "http://127.0.0.1:4101";
@@ -188,5 +191,92 @@ describe("the cold-start budget", () => {
   it("takes the lower middle of an even count", () => {
     expect(median([4, 1, 3, 2])).toBe(2);
     expect(median([])).toBeUndefined();
+  });
+});
+
+// A load's own check before it loads (CS-1742): the same rule as Dyno's
+// queue, so macOS's preemptible daemons never count. Every figure here is
+// fake `ps -M -A` output and a fake clock; nothing reads this machine.
+describe("a load's quiet check", () => {
+  const CORES = 8;
+  const SPOTLIGHT =
+    "/System/Library/Frameworks/CoreSpotlight.framework/Versions/A/Support/corespotlightd";
+  const HEADER =
+    "USER               PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND";
+  const thread = (percent: number, priority: number) =>
+    `                 100        ${percent.toFixed(1)} R    ${priority}T   0:00.01   0:00.01`;
+  const process = (pid: number, command: string) =>
+    `me               ${pid}   ??    0.0 S    31T   0:00.01   0:00.01 ${command}`;
+
+  /** Spotlight at `spotlight` cores; a foreground process at `foreground`. */
+  const ps = (spotlight: number, foreground = 0) =>
+    [
+      HEADER,
+      process(39044, SPOTLIGHT),
+      thread(spotlight * 100, 31),
+      ...(foreground
+        ? [process(777, "node build.mjs"), thread(foreground * 100, 31)]
+        : []),
+    ].join("\n");
+
+  /** One check on a machine whose cores are `busyCores` busy in all. */
+  const check = (busyCores: number, text: string, maxPercent = 10) => {
+    let reads = 0;
+    let clock = 0;
+    return quietMachine(maxPercent, 3000, {
+      // The window's start, then its end: `busyCores` of 8 busy between.
+      times: () =>
+        reads++ % 2
+          ? { busy: (100 * busyCores) / CORES, all: 100 }
+          : { busy: 0, all: 0 },
+      split: () =>
+        cpuSplit({ os: "darwin", run: (file) => (file === "ps" ? text : "") }),
+      sleep: async () => {
+        clock += 1000;
+      },
+      now: () => clock,
+      cores: CORES,
+    });
+  };
+
+  it("reads a machine with Spotlight at 1.6 cores and nothing else as quiet", async () => {
+    const out = await check(1.6, ps(1.6));
+    expect(out).toMatchObject({
+      quiet: true,
+      cpuPercent: 0,
+      // With the daemon counted, the same window read 20%: over the bar.
+      cpuPercentAll: 20,
+      waitedMs: 1000,
+      preemptibleCores: 1.6,
+      preemptible: [{ pid: 39044, name: "corespotlightd", cores: 1.6 }],
+    });
+  });
+
+  it("reads the same load with a real foreground process as busy, and says what it left out", async () => {
+    const out = await check(3.2, ps(1.6, 1.6));
+    expect(out.quiet).toBe(false);
+    expect(out.cpuPercent).toBe(20);
+    expect(out.cpuPercentAll).toBe(40);
+    // It waited out its budget before giving up.
+    expect(out.waitedMs).toBeGreaterThanOrEqual(3000);
+    expect(busyReason(out)).toBe(
+      "the machine stayed busy (CPU 20% after 3 s, not counting preemptible system work: corespotlightd 1.6 cores)",
+    );
+  });
+
+  it("counts everything where the CPU can't be split", async () => {
+    let reads = 0;
+    let clock = 0;
+    const out = await quietMachine(10, 2000, {
+      times: () => (reads++ % 2 ? { busy: 20, all: 100 } : { busy: 0, all: 0 }),
+      split: () => cpuSplit({ os: "linux", run: () => "" }),
+      sleep: async () => {
+        clock += 1000;
+      },
+      now: () => clock,
+      cores: CORES,
+    });
+    expect(out).toMatchObject({ quiet: false, cpuPercent: 20 });
+    expect(out.preemptible).toEqual([]);
   });
 });

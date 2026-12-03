@@ -2019,6 +2019,23 @@ measures and ends (exit 0), and its verdict says it was measured on a busy
 machine. The cold start's own wait (`--quiet`, a CPU percentage) is a
 separate setting and isn't one of these bars.
 
+**The cold start's per-load check follows the same preemptible rule
+(CS-1742).** Before each load, the cold start waits until the whole
+machine's CPU share over a second is under `--quiet` (25 percent by
+default). That share leaves out the preemptible daemons: it takes
+`cpuSplit()`'s preemptible cores (the one classifier above, in
+`telemetry.mjs`; the cold start keeps no list of its own) off the window's
+busy share, never below 0, at any level (CS-1731). The first CS-1218 run
+had ten loads and none valid, because Spotlight's `corespotlightd` at
+about 1.6 cores kept the check above its bar. Each load's record keeps the
+figure that was compared (`background.cpuPercent`), the same window with
+the daemons (`cpuPercentAll`) and the largest daemons it left out
+(`preemptible`, name, pid and cores). The log line for a load and the
+reason on a load that stayed busy name them. Where the CPU can't be split
+(not macOS), nothing is taken out. The load average and total CPU read
+elsewhere in Dyno are reports, or the queue's own fallback where there are
+no such daemons, so they stay as they are.
+
 **Gates.** `dyno status --exit-code` exits 4 while a measurement runs or
 waits and 0 when none does, so a script can gate heavy work on the exit
 code alone. A waiting measurement starts as soon as the rule says quiet,

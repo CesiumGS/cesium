@@ -2,9 +2,10 @@
 id: CS-1742
 title: Dyno's per-load busy check leaves out macOS's preemptible daemons, the same rule as the queue
 kind: work
-state: planned
+state: done
 created: 2026-12-02
 project: CS-389
+claimed_by: orch-11-CS-1742
 ---
 
 ## Done when
