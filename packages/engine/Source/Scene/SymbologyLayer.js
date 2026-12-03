@@ -9,7 +9,7 @@ import BlendOption from "./BlendOption.js";
  * @typedef {object} SymbologyLayerOptions
  * @property {CircleSymbolizer[]} symbolizers How the features selected by the rule are drawn, in drawing order.
  * @property {string} [name] The name of the layer.
- * @property {number} [zIndex=0] The drawing order of the layer within its {@link VectorStyle}. Layers with a higher zIndex are drawn above layers with a lower one; layers with the same zIndex are drawn in declaration order. Drawing order applies to opaque layers at the same depth, such as the layers of one feature; elsewhere the nearer feature is drawn on top. Translucent layers blend independently of order.
+ * @property {number} [zIndex=0] The drawing order of the layer. Layers with a higher zIndex are drawn above layers with a lower one; layers with the same zIndex are drawn in declaration order. The zIndex also offsets the depth of the layer, so it is drawn above coincident or nearly coincident geometry with a lower zIndex, including that of other styles; geometry at clearly different depths is drawn nearest on top. Translucent layers blend independently of order.
  * @property {BlendOption} [blendOption=BlendOption.TRANSLUCENT] Determines how the layer is blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
@@ -19,7 +19,8 @@ import BlendOption from "./BlendOption.js";
  * {@link VectorStyle}. Layers of all rules are drawn in order of
  * {@link SymbologyLayer#zIndex}, so related layers of different rules, such
  * as icons and labels, can be ordered without reordering the rules. The order
- * decides which layer is on top only where layers are drawn at the same depth.
+ * decides which layer is on top only where layers are drawn at the same or
+ * nearly the same depth.
  *
  * @example
  * // Labels are drawn above icons at the same position, whichever rule draws them.
@@ -103,10 +104,11 @@ class SymbologyLayer {
   }
 
   /**
-   * The drawing order of the layer within its {@link VectorStyle}. Higher
-   * values are drawn above lower ones. Drawing order applies to opaque layers
-   * at the same depth; elsewhere the nearer feature is drawn on top.
-   * Translucent layers blend independently of order.
+   * The drawing order of the layer. Higher values are drawn above lower ones,
+   * and offset the depth of the layer so it is drawn above coincident or nearly
+   * coincident geometry with a lower zIndex. Geometry at clearly different
+   * depths is drawn nearest on top. Translucent layers blend independently of
+   * order.
    *
    * @type {number}
    * @readonly

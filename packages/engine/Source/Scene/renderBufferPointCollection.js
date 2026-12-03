@@ -25,6 +25,7 @@ import BufferPointMaterialFS from "../Shaders/BufferPointMaterialFS.js";
 import BufferPointMaterial from "./BufferPointMaterial.js";
 import BlendOption from "./BlendOption.js";
 import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
+import VectorPrimitive from "./VectorPrimitive.js";
 
 /** @import FrameState from "./FrameState.js"; */
 /** @import BufferPointCollection from "./BufferPointCollection.js"; */
@@ -42,6 +43,7 @@ import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
  * @property {Color|function(BufferPoint): Color} outlineColor
  * @property {number|function(BufferPoint): number} outlineWidth Width of the outline, in pixels.
  * @property {BlendOption} blendOption
+ * @property {number} zIndex
  * @property {boolean} _hasStyleCallbacks
  * @property {number} _styleVersion
  * @property {function(BufferPoint, BufferPointStyleResult): BufferPointStyleResult} _evaluatePoint
@@ -99,6 +101,7 @@ const BufferPointAttributeLocations = {
  * @property {ShaderProgram} [shaderProgram]
  * @property {Record<string, function(): *>} [uniformMap]
  * @property {boolean} [useStyleUniforms]
+ * @property {boolean} [useDepthOffset]
  * @property {number} [styleVersion]
  * @property {DrawCommand} [command]
  * @property {BufferPointCollection} [collection]
@@ -404,9 +407,11 @@ function renderBufferPointCollection(
     });
   }
 
+  const useDepthOffset = defined(style) && style.zIndex !== 0;
   if (
     defined(renderContext.shaderProgram) &&
-    renderContext.useStyleUniforms !== useStyleUniforms
+    (renderContext.useStyleUniforms !== useStyleUniforms ||
+      renderContext.useDepthOffset !== useDepthOffset)
   ) {
     renderContext.shaderProgram.destroy();
     renderContext.shaderProgram = undefined;
@@ -428,7 +433,19 @@ function renderBufferPointCollection(
         u_outlineWidth: () => style.outlineWidth,
       };
     }
+    // Points are offset only through the logarithmic depth the fragment shader writes.
+    /** @type {string[]} */
+    const fragmentDefines = [];
+    if (useDepthOffset) {
+      renderContext.uniformMap ??= {};
+      VectorPrimitive._addDepthOffset(
+        style,
+        fragmentDefines,
+        renderContext.uniformMap,
+      );
+    }
     renderContext.useStyleUniforms = useStyleUniforms;
+    renderContext.useDepthOffset = useDepthOffset;
 
     renderContext.shaderProgram = ShaderProgram.fromCache({
       context,
@@ -438,6 +455,7 @@ function renderBufferPointCollection(
       }),
       fragmentShaderSource: new ShaderSource({
         sources: [BufferPointMaterialFS],
+        defines: fragmentDefines,
       }),
       attributeLocations,
     });

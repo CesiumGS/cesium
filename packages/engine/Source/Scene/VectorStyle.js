@@ -24,7 +24,7 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  * it matches; features that match no rule are not drawn. The
  * {@link SymbologyLayer} instances of all rules are drawn in order of
  * {@link SymbologyLayer#zIndex}, then declaration order, which decides which
- * layer is on top where layers are drawn at the same depth. Expressions read the
+ * layer is on top where layers are drawn at the same or nearly the same depth. Expressions read the
  * properties of each primitive's {@link BufferPrimitive#pickObject}, such as a
  * {@link Cesium3DTileFeature}.
  *
@@ -180,6 +180,7 @@ class VectorStyle {
             collection,
             layersByRule,
             template.blendOption,
+            template.zIndex,
             matchRule,
             rules[0]?.condition === true,
           ),
@@ -237,6 +238,7 @@ class VectorStyle {
  * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
  * @param {Map<number, SymbologyLayer>} layersByRule
  * @param {BlendOption} blendOption
+ * @param {number} zIndex
  * @param {function(*): number} matchRule
  * @param {boolean} firstRuleMatchesAll
  * @returns {VectorPrimitive[]}
@@ -246,6 +248,7 @@ function createLevelPrimitives(
   collection,
   layersByRule,
   blendOption,
+  zIndex,
   matchRule,
   firstRuleMatchesAll,
 ) {
@@ -279,6 +282,7 @@ function createLevelPrimitives(
       blendOption,
     );
     if (defined(primitive)) {
+      primitive.zIndex = zIndex;
       primitives.push(primitive);
     }
   }
