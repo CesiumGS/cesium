@@ -406,7 +406,10 @@ describe(
       });
 
       it("sends the returned picks", function () {
-        const other = editor.addMesh(createGeometrySource(square));
+        const other = editor.addMesh(
+          createGeometrySource(square),
+          Matrix4.IDENTITY,
+        );
         tool.resolvePicks = () => [
           { mesh, componentKeys: { verts: BigUint64Array.of(1n, 2n) } },
           { mesh: other, componentKeys: {} },
@@ -449,7 +452,10 @@ describe(
 
       it("throws if it returns a mesh from another editor", async function () {
         const otherEditor = await MeshEditor.addToScene(scene);
-        const otherMesh = otherEditor.addMesh(createGeometrySource(square));
+        const otherMesh = otherEditor.addMesh(
+          createGeometrySource(square),
+          Matrix4.IDENTITY,
+        );
         tool.resolvePicks = () => [{ mesh: otherMesh, componentKeys: {} }];
 
         // Errors thrown by event listeners are reported globally.

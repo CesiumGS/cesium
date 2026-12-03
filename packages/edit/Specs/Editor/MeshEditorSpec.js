@@ -379,7 +379,10 @@ describe(
       }
 
       function addSquare(editor, attributes) {
-        return editor.addMesh(createGeometrySource({ ...square, attributes }));
+        return editor.addMesh(
+          createGeometrySource({ ...square, attributes }),
+          Matrix4.IDENTITY,
+        );
       }
 
       function getAttribute(mesh, name) {
@@ -613,6 +616,7 @@ describe(
               edges,
               attributes: [createAttribute(edgeId, [10, 11, 12, 13, 14])],
             }),
+            Matrix4.IDENTITY,
           );
         }
 
@@ -738,7 +742,9 @@ describe(
           createReadSession: jasmine.createSpy("createReadSession"),
         });
 
-        expect(() => editor.addMesh(source)).toThrowError(RuntimeError);
+        expect(() => editor.addMesh(source, Matrix4.IDENTITY)).toThrowError(
+          RuntimeError,
+        );
       });
 
       it("throws a RuntimeError without positions", async function () {
@@ -749,7 +755,9 @@ describe(
           createReadSession: jasmine.createSpy("createReadSession"),
         });
 
-        expect(() => editor.addMesh(source)).toThrowError(RuntimeError);
+        expect(() => editor.addMesh(source, Matrix4.IDENTITY)).toThrowError(
+          RuntimeError,
+        );
       });
     });
 
@@ -782,6 +790,7 @@ describe(
             },
           ],
         }),
+        Matrix4.IDENTITY,
       );
       return { editor, mesh };
     }
@@ -1294,7 +1303,10 @@ describe(
         it("is only raised for the mesh whose selection changed", async function () {
           const { editor, mesh, listener } =
             await addActiveSquareWithListener();
-          const other = editor.addMesh(createGeometrySource(square));
+          const other = editor.addMesh(
+            createGeometrySource(square),
+            Matrix4.IDENTITY,
+          );
           editor.setMeshActive(other);
           scene.renderForSpecs();
           const otherListener = jasmine.createSpy("otherSelectionChanged");
@@ -1321,7 +1333,10 @@ describe(
         it("is not raised for a mesh a listener removed", async function () {
           const { editor, mesh, listener } =
             await addActiveSquareWithListener();
-          const other = editor.addMesh(createGeometrySource(square));
+          const other = editor.addMesh(
+            createGeometrySource(square),
+            Matrix4.IDENTITY,
+          );
           editor.setMeshActive(other);
           scene.renderForSpecs();
           const otherListener = jasmine.createSpy("otherSelectionChanged");
@@ -2926,7 +2941,10 @@ describe(
     describe("wireframe", function () {
       it("is false by default for the editor and its meshes", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createGeometrySource(square));
+        const mesh = editor.addMesh(
+          createGeometrySource(square),
+          Matrix4.IDENTITY,
+        );
 
         expect(editor.wireframe).toBe(false);
         expect(mesh.wireframe).toBe(false);
@@ -2934,7 +2952,10 @@ describe(
 
       it("draws a mesh in wireframe while the editor or the mesh is", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createGeometrySource(square));
+        const mesh = editor.addMesh(
+          createGeometrySource(square),
+          Matrix4.IDENTITY,
+        );
 
         for (const [editorWireframe, meshWireframe, expected] of [
           [false, false, false],
@@ -2952,7 +2973,10 @@ describe(
 
       it("draws an inactive mesh's edges without picking them", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createGeometrySource(square));
+        const mesh = editor.addMesh(
+          createGeometrySource(square),
+          Matrix4.IDENTITY,
+        );
         editor.wireframe = true;
 
         expect(renderInstanceCounts(mesh)).toEqual([2, 5]);
