@@ -27,6 +27,7 @@ import MeshEditorGroup from "./MeshEditorGroup.js";
 import MeshEditorModule from "./MeshEditorModule.js";
 import MeshEditorStyle from "./MeshEditorStyle.js";
 
+/** @import { Matrix4 } from "@cesium/core"; */
 /** @import { FrameState, GeometryReadSession, GeometrySource, Scene } from "@cesium/engine"; */
 /** @import { ComponentMask } from "@cesium/mesh-editor"; */
 
@@ -81,7 +82,11 @@ const scratchAabb = new AxisAlignedBoundingBox();
  * @example
  * const editor = await Cesium.MeshEditor.addToScene(viewer.scene);
  * const group = editor.addGroup({ name: "Milk truck" });
- * const mesh = editor.addMesh(model.nodes[0].primitives[0], { parent: group });
+ * const node = model.nodes[0];
+ * const worldMatrix = node.computeWorldMatrix(new Cesium.Matrix4());
+ * const mesh = editor.addMesh(node.primitives[0], worldMatrix, {
+ *   parent: group,
+ * });
  * editor.setMeshActive(mesh);
  * editor.mode = Cesium.EditMode.VERTEX;
  */
@@ -265,6 +270,7 @@ class MeshEditor {
    * The new mesh starts inactive.
    *
    * @param {GeometrySource} source The geometry to edit.
+   * @param {Matrix4} worldMatrix The transform from the source's local coordinates to world coordinates, which places the mesh in the scene. It's copied, and becomes the mesh's {@link Mesh#modelMatrix}.
    * @param {object} [options] Object with the following properties:
    * @param {string} [options.name] The mesh's name.
    * @param {MeshEditorGroup} [options.parent] The group to add the mesh to. Defaults to {@link MeshEditor#root}.
@@ -274,12 +280,13 @@ class MeshEditor {
    * @exception {DeveloperError} options.parent isn't a group in this editor.
    * @exception {RuntimeError} The source's geometry can't be edited.
    */
-  addMesh(source, options) {
+  addMesh(source, worldMatrix, options) {
     const name = options?.name;
     const parent = options?.parent ?? this.#root;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.object("source", source);
+    Check.typeOf.object("worldMatrix", worldMatrix);
     if (this.#meshesBySource.has(source)) {
       throw new DeveloperError("The source was already added.");
     }
@@ -290,6 +297,7 @@ class MeshEditor {
 
     const mesh = new Mesh({
       source,
+      worldMatrix,
       name,
       parent,
       key,
