@@ -179,7 +179,7 @@ async function upgradeVersion(gltfJsonLoader, gltf) {
     !usesExtension(gltf, "KHR_techniques_webgl") &&
     !usesExtension(gltf, "KHR_materials_common")
   ) {
-    return Promise.resolve();
+    return gltf;
   }
 
   // Load all buffers into memory. updateVersion will read and in some cases modify
@@ -212,7 +212,7 @@ async function upgradeVersion(gltfJsonLoader, gltf) {
   });
 
   await Promise.all(promises);
-  updateVersion(gltf);
+  return updateVersion(gltf);
 }
 
 function decodeDataUris(gltf) {
@@ -258,7 +258,7 @@ async function processGltfJson(gltfJsonLoader, gltf) {
     addPipelineExtras(gltf);
 
     await decodeDataUris(gltf);
-    await upgradeVersion(gltfJsonLoader, gltf);
+    gltf = await upgradeVersion(gltfJsonLoader, gltf);
     addDefaults(gltf);
     await loadEmbeddedBuffers(gltfJsonLoader, gltf);
     removePipelineExtras(gltf);
