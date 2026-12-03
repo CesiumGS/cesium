@@ -302,6 +302,179 @@ describe("Scene/Controllers/ScreenSpaceCameraControllers", function () {
       });
     });
 
+    // Acceptance checks adapted from swissgeol-viewer-app PR #2069 (docs/camera-zoom.md).
+    describe("approach limits", function () {
+      // Runs a scripted zoom and returns the smallest signed distance remaining to the target
+      // along the initial view direction, measured after every frame.
+      function runZoom(options) {
+        const {
+          minimumZoomDistance = 0.0,
+          wheelDelta = 100.0,
+          frameTime = 1000.0 / 60.0,
+          frames = 600,
+          scrollFrames = 120,
+          scrollEvery = 3,
+          targetDistance = 1000.0,
+          targetApproachPerFrame = 0.0,
+          inertiaEnabled = false,
+          dampingEnabled = true,
+        } = options;
+
+        const camera = createLevelCamera(100.0);
+        const direction = Cartesian3.clone(camera.directionWC);
+        const target = Cartesian3.add(
+          camera.positionWC,
+          Cartesian3.multiplyByScalar(
+            direction,
+            targetDistance,
+            new Cartesian3(),
+          ),
+          new Cartesian3(),
+        );
+        const step = Cartesian3.multiplyByScalar(
+          direction,
+          -targetApproachPerFrame,
+          new Cartesian3(),
+        );
+
+        const controller = new ScreenSpaceZoomCameraController();
+        controller.minimumZoomDistance = minimumZoomDistance;
+        controller.inertiaEnabled = inertiaEnabled;
+        controller.dampingEnabled = dampingEnabled;
+        controller.pickWorldPosition = (scene, windowPosition, result) =>
+          Cartesian3.clone(target, result);
+        const scene = createScene(camera);
+
+        let closest = Number.POSITIVE_INFINITY;
+        let crossed = false;
+        const before = new Cartesian3();
+        const after = new Cartesian3();
+        for (let i = 0; i < frames; i++) {
+          if (i < scrollFrames && i % scrollEvery === 0) {
+            controller._handleZoom(wheelDelta);
+          }
+          // Simulates the picked surface moving toward the camera, e.g. terrain tiles refining.
+          if (i < scrollFrames) {
+            Cartesian3.add(target, step, target);
+          }
+          Cartesian3.subtract(target, camera.positionWC, before);
+          controller._lastUpdateTime = getTimestamp() - frameTime;
+          controller.update(scene);
+          Cartesian3.subtract(target, camera.positionWC, after);
+          // The controller must never carry the camera past the target it picked this frame.
+          if (
+            Cartesian3.dot(before, after) < 0.0 &&
+            Cartesian3.magnitude(before) > minimumZoomDistance
+          ) {
+            crossed = true;
+          }
+          closest = Math.min(closest, Cartesian3.dot(after, direction));
+        }
+        return options.returnCrossed ? crossed : closest;
+      }
+
+      it("does not overshoot on a single very large scroll", function () {
+        const closest = runZoom({ wheelDelta: 1.0e6, scrollFrames: 1 });
+        expect(closest).toBeGreaterThanOrEqual(0.0);
+      });
+
+      it("does not overshoot with slow frames", function () {
+        // 4 fps with continuous heavy scrolling.
+        const closest = runZoom({
+          frameTime: 250.0,
+          frames: 80,
+          scrollFrames: 40,
+          scrollEvery: 1,
+          wheelDelta: 1000.0,
+        });
+        expect(closest).toBeGreaterThanOrEqual(0.0);
+      });
+
+      it("does not overshoot with a single very long frame", function () {
+        const closest = runZoom({
+          frameTime: 5000.0,
+          frames: 5,
+          scrollFrames: 5,
+          scrollEvery: 1,
+          wheelDelta: 1000.0,
+        });
+        expect(closest).toBeGreaterThanOrEqual(0.0);
+      });
+
+      it("respects the minimum zoom distance with slow frames", function () {
+        const closest = runZoom({
+          minimumZoomDistance: 200.0,
+          frameTime: 250.0,
+          frames: 80,
+          scrollFrames: 40,
+          scrollEvery: 1,
+          wheelDelta: 1000.0,
+        });
+        expect(closest).toBeGreaterThanOrEqual(200.0 - CesiumMath.EPSILON3);
+      });
+
+      it("does not overshoot with inertia enabled", function () {
+        const closest = runZoom({ inertiaEnabled: true, wheelDelta: 1000.0 });
+        expect(closest).toBeGreaterThanOrEqual(0.0);
+      });
+
+      it("does not overshoot with damping disabled", function () {
+        const closest = runZoom({ dampingEnabled: false, wheelDelta: 1000.0 });
+        expect(closest).toBeGreaterThanOrEqual(0.0);
+      });
+
+      it("does not overshoot when the picked surface moves toward the camera", function () {
+        const crossed = runZoom({
+          wheelDelta: 1000.0,
+          targetApproachPerFrame: 1.0,
+          frames: 300,
+          returnCrossed: true,
+        });
+        expect(crossed).toBe(false);
+      });
+
+      it("does not zoom below the ellipsoid when nothing is picked", function () {
+        const height = 1000.0;
+        const camera = createCamera({ canvas });
+        const position = Cartesian3.fromDegrees(-123.0, 44.0, height);
+        const up = Ellipsoid.WGS84.geodeticSurfaceNormal(
+          position,
+          new Cartesian3(),
+        );
+        camera.position = position;
+        camera.direction = Cartesian3.negate(up, new Cartesian3());
+        camera.up = Cartesian3.clone(Cartesian3.UNIT_Z);
+        camera.right = Cartesian3.normalize(
+          Cartesian3.cross(camera.direction, camera.up, new Cartesian3()),
+          new Cartesian3(),
+        );
+        camera.up = Cartesian3.cross(
+          camera.right,
+          camera.direction,
+          new Cartesian3(),
+        );
+
+        const controller = new ScreenSpaceZoomCameraController();
+        controller.pickWorldPosition = () => undefined;
+        const scene = createScene(camera);
+
+        let lowest = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < 300; i++) {
+          if (i < 120) {
+            controller._handleZoom(1000.0);
+          }
+          controller._lastUpdateTime = getTimestamp() - 1000.0 / 60.0;
+          controller.update(scene);
+          lowest = Math.min(
+            lowest,
+            Ellipsoid.WGS84.cartesianToCartographic(camera.positionWC).height,
+          );
+        }
+        expect(lowest).toBeGreaterThanOrEqual(-CesiumMath.EPSILON3);
+        expect(lowest).toBeLessThan(height);
+      });
+    });
+
     it("re-enabling discards zoom input and inertia", function () {
       const controller = new ScreenSpaceZoomCameraController();
 

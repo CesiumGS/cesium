@@ -1,0 +1,6 @@
+title: Camera Zoom Controller Acceptance — Development
+description: Manual acceptance checks for ScreenSpaceZoomCameraController over terrain, with a translucent globe, slow frames, and a configurable minimum zoom distance. Logs any frame where the camera passes the zoom target.
+labels:
+  - Camera
+  - Development
+development: true
