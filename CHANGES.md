@@ -1,5 +1,13 @@
 # Change Log
 
+## 1.149 - 2027-01-04
+
+### @cesium/engine
+
+#### Fixes :wrench:
+
+- Fixed 3D Tiles replacement refinement so that empty tiles no longer block a parent tile from refining. This was previously limited to vector tilesets. [#12683](https://github.com/CesiumGS/cesium/issues/12683)
+
 ## 1.148.1 - 2026-12-02
 
 ### @cesium/engine
