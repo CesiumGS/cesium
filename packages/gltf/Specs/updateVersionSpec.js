@@ -982,6 +982,68 @@ describe("updateVersion", function () {
     expect(accessorBufferView.byteLength).toBe(4);
   });
 
+  it("puts interleaved glTF 1.0 vertex attributes in one buffer view", function () {
+    const gltf = {
+      asset: {
+        version: "1.0",
+      },
+      buffers: {
+        buffer: {
+          byteLength: 72,
+          extras: {
+            _pipeline: {
+              source: new Uint8Array(new Float32Array(18).buffer),
+            },
+          },
+        },
+      },
+      bufferViews: {
+        bufferView: {
+          buffer: "buffer",
+          byteOffset: 0,
+        },
+      },
+      accessors: {
+        accessorPosition: {
+          bufferView: "bufferView",
+          byteOffset: 0,
+          byteStride: 24,
+          componentType: WebGLConstants.FLOAT,
+          count: 3,
+          type: "VEC3",
+        },
+        accessorNormal: {
+          bufferView: "bufferView",
+          byteOffset: 12,
+          byteStride: 24,
+          componentType: WebGLConstants.FLOAT,
+          count: 3,
+          type: "VEC3",
+        },
+      },
+      meshes: {
+        mesh: {
+          primitives: [
+            {
+              attributes: {
+                POSITION: "accessorPosition",
+                NORMAL: "accessorNormal",
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    updateVersion(gltf);
+
+    expect(gltf.bufferViews.length).toBe(1);
+    expect(gltf.accessors[0].bufferView).toBe(0);
+    expect(gltf.accessors[1].bufferView).toBe(0);
+    expect(gltf.bufferViews[0].byteStride).toBe(24);
+    expect(gltf.bufferViews[0].byteLength).toBe(72);
+  });
+
   it("updates glTF 1.0 techniques to PBR materials", async function () {
     const gltf = await loadGltf(gltf1Techniques);
     updateVersion(gltf);

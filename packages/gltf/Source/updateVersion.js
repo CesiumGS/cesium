@@ -5,14 +5,12 @@ import {
   Matrix4,
   Quaternion,
   WebGLConstants,
-  clone,
   defined,
 } from "@cesium/core";
 import addExtensionsUsed from "./addExtensionsUsed.js";
 import addToArray from "./addToArray.js";
 import findAccessorMinMax from "./findAccessorMinMax.js";
 import ForEach from "./ForEach.js";
-import getAccessorByteStride from "./getAccessorByteStride.js";
 import numberOfComponentsForType from "./numberOfComponentsForType.js";
 import updateAccessorComponentTypes from "./updateAccessorComponentTypes.js";
 import removeExtension from "./removeExtension.js";
@@ -319,16 +317,16 @@ function objectsToArrays(gltf) {
   if (defined(gltf.scene)) {
     gltf.scene = idMaps.scenes[gltf.scene];
   }
-  ForEach.bufferView(gltf, function (bufferView) {
-    if (defined(bufferView.buffer)) {
-      bufferView.buffer = idMaps.buffers[bufferView.buffer];
-    }
-  });
-  ForEach.accessor(gltf, function (accessor) {
-    if (defined(accessor.bufferView)) {
-      accessor.bufferView = idMaps.bufferViews[accessor.bufferView];
-    }
-  });
+  Object.assign(
+    gltf,
+    convertBufferViewsAndAccessors(
+      gltf.bufferViews ?? [],
+      gltf.accessors ?? [],
+      gltf.images ?? [],
+      gltf.meshes ?? [],
+      idMaps,
+    ),
+  );
   gltf.asset = convertAsset(gltf.asset ?? {});
   ForEach.animation(gltf, function (animation, index) {
     gltf.animations[index] = convertAnimation(animation, idMaps);
@@ -826,134 +824,214 @@ function convertCamera(camera) {
 }
 
 /**
- * @param {any} gltf
- * @param {any} accessor
- * @returns {number}
+ * Converts the bufferViews and accessors, splitting each bufferView into a bufferView
+ * for each group of its accessors with the same byte stride.
+ *
+ * @param {Gltf1.BufferView[]} bufferViews
+ * @param {Gltf1.Accessor[]} accessors
+ * @param {Gltf1.Image[]} images
+ * @param {Gltf1.Mesh[]} meshes
+ * @param {IdMaps} idMaps
+ * @returns {Pick<Gltf2, "bufferViews" | "accessors">}
  *
  * @private
  */
-function computeAccessorByteStride(gltf, accessor) {
-  return defined(accessor.byteStride) && accessor.byteStride !== 0
-    ? accessor.byteStride
-    : getAccessorByteStride(gltf, accessor);
-}
-
-/**
- * @param {any} gltf
- *
- * @private
- */
-function requireByteLength(gltf) {
-  ForEach.accessor(gltf, function (accessor) {
-    const bufferViewId = accessor.bufferView;
-    if (defined(bufferViewId)) {
-      const bufferView = gltf.bufferViews[bufferViewId];
-      const accessorByteStride = computeAccessorByteStride(gltf, accessor);
-      const accessorByteEnd =
-        accessor.byteOffset + accessor.count * accessorByteStride;
-      bufferView.byteLength = Math.max(
-        bufferView.byteLength ?? 0,
-        accessorByteEnd,
-      );
-    }
-  });
-}
-
-/**
- * @param {any} gltf
- *
- * @private
- */
-function moveByteStrideToBufferView(gltf) {
-  const bufferViews = gltf.bufferViews;
-
-  /** @type {Object<string, boolean>} */
-  const bufferViewHasVertexAttributes = {};
-  ForEach.accessorContainingVertexAttributeData(gltf, function (accessorId) {
-    const accessor = gltf.accessors[accessorId];
-    if (defined(accessor.bufferView)) {
-      bufferViewHasVertexAttributes[accessor.bufferView] = true;
-    }
-  });
-
-  /** @type {Object<string, boolean>} */
-  const bufferViewHasImage = {};
-  ForEach.image(gltf, function (image) {
-    if (defined(image.bufferView)) {
-      bufferViewHasImage[image.bufferView] = true;
-    }
-  });
-
-  // Map buffer views to a list of accessors
-  /** @type {Object<string, any[]>} */
-  const bufferViewMap = {};
-  ForEach.accessor(gltf, function (accessor) {
-    if (defined(accessor.bufferView)) {
-      bufferViewMap[accessor.bufferView] =
-        bufferViewMap[accessor.bufferView] ?? [];
-      bufferViewMap[accessor.bufferView].push(accessor);
-    }
-  });
-
-  // Split accessors with different byte strides
-  for (const bufferViewId in bufferViewMap) {
-    if (!Object.prototype.hasOwnProperty.call(bufferViewMap, bufferViewId)) {
-      continue;
-    }
-
-    const bufferView = bufferViews[bufferViewId];
-    const bufferViewByteOffset = bufferView.byteOffset;
-    const accessors = bufferViewMap[bufferViewId];
-    accessors.sort(function (a, b) {
-      return a.byteOffset - b.byteOffset;
-    });
-    // Writing the first group's byteStride to the buffer view changes what getAccessorByteStride returns
-    const accessorByteStrides = accessors.map(function (accessor) {
-      return computeAccessorByteStride(gltf, accessor);
-    });
-    let currentByteOffset = 0;
-    let currentIndex = 0;
-    const accessorsLength = accessors.length;
-    for (let i = 0; i < accessorsLength; ++i) {
-      const accessor = accessors[i];
-      const accessorByteStride = accessorByteStrides[i];
-      const accessorByteOffset = accessor.byteOffset;
-      const accessorByteLength = accessor.count * accessorByteStride;
-      delete accessor.byteStride;
-
-      const hasNextAccessor = i < accessorsLength - 1;
-      const nextAccessorByteStride = hasNextAccessor
-        ? accessorByteStrides[i + 1]
-        : undefined;
-      if (accessorByteStride === nextAccessorByteStride) {
-        continue;
-      }
-
-      // The first group of accessors keeps the original buffer view, unless an image needs its full byte range
-      let groupBufferView = bufferView;
-      if (currentIndex > 0 || bufferViewHasImage[bufferViewId]) {
-        groupBufferView = clone(bufferView, true);
-        const groupBufferViewId = addToArray(bufferViews, groupBufferView);
-        for (let j = currentIndex; j <= i; ++j) {
-          const groupAccessor = accessors[j];
-          groupAccessor.bufferView = groupBufferViewId;
-          groupAccessor.byteOffset =
-            groupAccessor.byteOffset - currentByteOffset;
-        }
-      }
-      if (bufferViewHasVertexAttributes[bufferViewId]) {
-        groupBufferView.byteStride = accessorByteStride;
-      }
-      groupBufferView.byteOffset = bufferViewByteOffset + currentByteOffset;
-      groupBufferView.byteLength =
-        accessorByteOffset + accessorByteLength - currentByteOffset;
-      // Set current byte offset to next accessor's byte offset
-      currentByteOffset = hasNextAccessor
-        ? accessors[i + 1].byteOffset
-        : undefined;
-      currentIndex = i + 1;
+function convertBufferViewsAndAccessors(
+  bufferViews,
+  accessors,
+  images,
+  meshes,
+  idMaps,
+) {
+  // Find the bufferViews used by images
+  /** @type {Set<number>} */
+  const imageBufferViewIndices = new Set();
+  for (const image of images) {
+    const binaryGltf = image.extensions?.KHR_binary_glTF;
+    if (defined(binaryGltf)) {
+      imageBufferViewIndices.add(idMaps.bufferViews[binaryGltf.bufferView]);
     }
   }
+
+  // Find the accessors used as vertex attributes
+  /** @type {Set<number>} */
+  const attributeAccessorIndices = new Set();
+  for (const mesh of meshes) {
+    for (const primitive of mesh.primitives ?? []) {
+      for (const accessorId of Object.values(primitive.attributes ?? {})) {
+        attributeAccessorIndices.add(idMaps.accessors[accessorId]);
+      }
+    }
+  }
+
+  // Find each accessor's byte stride and the byte offset just past its last element,
+  // and list the accessors in each bufferView
+  /** @type {number[]} */
+  const byteStrides = [];
+  /** @type {number[]} */
+  const byteEnds = [];
+  const bufferViewAccessorIndices = bufferViews.map(
+    () => /** @type {number[]} */ ([]),
+  );
+  for (let i = 0; i < accessors.length; ++i) {
+    const accessor = accessors[i];
+    const elementByteSize =
+      // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+      ComponentDatatype.getSizeInBytes(accessor.componentType) *
+      numberOfComponentsForType(accessor.type);
+    const byteStride =
+      defined(accessor.byteStride) && accessor.byteStride !== 0
+        ? accessor.byteStride
+        : elementByteSize;
+    byteStrides.push(byteStride);
+    byteEnds.push(
+      accessor.byteOffset + (accessor.count - 1) * byteStride + elementByteSize,
+    );
+
+    const bufferViewIndex = idMaps.bufferViews[accessor.bufferView];
+    if (defined(bufferViewIndex)) {
+      bufferViewAccessorIndices[bufferViewIndex].push(i);
+    }
+  }
+
+  // Convert each bufferView, and record the glTF 2.0 bufferView and byteOffset of
+  // each accessor. Converted glTF 1.0 bufferViews keep their indices, and new
+  // bufferViews are appended after them.
+  /** @type {Gltf2.BufferView[]} */
+  const convertedBufferViews = new Array(bufferViews.length);
+  /** @type {number[]} */
+  const accessorBufferViews = [];
+  /** @type {number[]} */
+  const accessorByteOffsets = [];
+  for (let i = 0; i < bufferViews.length; ++i) {
+    const bufferView = bufferViews[i];
+    const accessorIndices = bufferViewAccessorIndices[i].sort(
+      (a, b) => accessors[a].byteOffset - accessors[b].byteOffset,
+    );
+
+    // A glTF 2.0 bufferView has one byteStride for all its accessors,
+    // so split accessors with different byte strides
+    /** @type {number[][]} */
+    const groups = [];
+    for (const accessorIndex of accessorIndices) {
+      const group = groups[groups.length - 1];
+      if (
+        defined(group) &&
+        byteStrides[group[0]] === byteStrides[accessorIndex]
+      ) {
+        group.push(accessorIndex);
+      } else {
+        groups.push([accessorIndex]);
+      }
+    }
+
+    // The first group's bufferView takes the glTF 1.0 bufferView's index. If there
+    // are no groups, or an image uses the whole bufferView, convert it as it is.
+    const firstGroupKeepsIndex =
+      groups.length > 0 && !imageBufferViewIndices.has(i);
+    if (!firstGroupKeepsIndex) {
+      convertedBufferViews[i] = convertBufferView(
+        bufferView,
+        bufferView.byteOffset,
+        bufferView.byteLength ?? 0,
+        idMaps,
+      );
+    }
+
+    // Strided data isn't repacked, so keep its byteStride. (Not valid glTF 2.0
+    // except for vertex attributes: we should repack other data.)
+    const hasVertexAttributes = accessorIndices.some((accessorIndex) =>
+      attributeAccessorIndices.has(accessorIndex),
+    );
+    for (let j = 0; j < groups.length; ++j) {
+      // Each group gets a segment of the bufferView, from its first accessor to the end
+      // of its last element. The first segment starts at the start of the bufferView.
+      const group = groups[j];
+      const groupByteOffset = j === 0 ? 0 : accessors[group[0]].byteOffset;
+      const groupByteEnd = Math.max(
+        ...group.map((accessorIndex) => byteEnds[accessorIndex]),
+      );
+      const groupBufferView = convertBufferView(
+        bufferView,
+        bufferView.byteOffset + groupByteOffset,
+        groupByteEnd - groupByteOffset,
+        idMaps,
+      );
+      if (hasVertexAttributes) {
+        groupBufferView.byteStride = byteStrides[group[0]];
+      }
+
+      let groupBufferViewIndex;
+      if (j === 0 && firstGroupKeepsIndex) {
+        convertedBufferViews[i] = groupBufferView;
+        groupBufferViewIndex = i;
+      } else {
+        groupBufferViewIndex = addToArray(
+          convertedBufferViews,
+          groupBufferView,
+        );
+      }
+
+      // Accessor byte offsets are relative to the start of the segment
+      for (const accessorIndex of group) {
+        accessorBufferViews[accessorIndex] = groupBufferViewIndex;
+        accessorByteOffsets[accessorIndex] =
+          accessors[accessorIndex].byteOffset - groupByteOffset;
+      }
+    }
+  }
+
+  return {
+    bufferViews: convertedBufferViews,
+    accessors: accessors.map((accessor, i) =>
+      convertAccessor(accessor, accessorBufferViews[i], accessorByteOffsets[i]),
+    ),
+  };
+}
+
+/**
+ * Converts a segment of a glTF 1.0 bufferView to a glTF 2.0 bufferView.
+ *
+ * @param {Gltf1.BufferView} bufferView
+ * @param {number} byteOffset The byte offset of the segment in the buffer.
+ * @param {number} byteLength The byte length of the segment.
+ * @param {IdMaps} idMaps
+ * @returns {Gltf2.BufferView}
+ *
+ * @private
+ */
+function convertBufferView(bufferView, byteOffset, byteLength, idMaps) {
+  const { buffer, ...rest } = bufferView;
+  return {
+    ...rest,
+    buffer: idMaps.buffers[buffer],
+    byteOffset: byteOffset,
+    byteLength: byteLength,
+  };
+}
+
+/**
+ * Converts a glTF 1.0 accessor to a glTF 2.0 accessor in the given bufferView.
+ *
+ * @param {Gltf1.Accessor} accessor
+ * @param {number} [bufferViewIndex] The index of the glTF 2.0 bufferView.
+ * @param {number} [byteOffsetInBufferView] The byte offset of the accessor in that bufferView.
+ * @returns {Gltf2.Accessor}
+ *
+ * @private
+ */
+function convertAccessor(accessor, bufferViewIndex, byteOffsetInBufferView) {
+  const { bufferView, byteOffset, byteStride, ...rest } = accessor;
+  // bufferViewIndex may be undefined for badly formed input
+  if (!defined(bufferViewIndex)) {
+    // Return an accessor without a bufferView, which will read as zeros
+    return rest;
+  }
+  return {
+    ...rest,
+    bufferView: bufferViewIndex,
+    byteOffset: byteOffsetInBufferView,
+  };
 }
 
 /**
@@ -1084,10 +1162,6 @@ function gltf1to2(gltf) {
   delete gltf.techniques;
   // Move known extensions from extensionsUsed to extensionsRequired
   requireKnownExtensions(gltf);
-  // bufferView.byteLength is required
-  requireByteLength(gltf);
-  // byteStride moved from accessor to bufferView
-  moveByteStrideToBufferView(gltf);
   // accessor.min and accessor.max must be defined for accessors containing POSITION attributes
   requirePositionAccessorMinMax(gltf);
   // An animation sampler's input accessor must have min and max properties defined
