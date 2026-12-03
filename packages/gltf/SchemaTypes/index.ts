@@ -4,6 +4,7 @@
 export type * from "./Gltf1.js";
 export type * from "./Gltf2.js";
 export type * from "./Extensions/3DTILES_implicit_tiling.js";
+export type * from "./Extensions/3DTILES_shape_ellipsoid_region.js";
 export type * from "./Extensions/3DTILES_subtree.js";
 export type * from "./Extensions/3DTILES_tileset.js";
 export type * from "./Extensions/3DTILES_tileset_voxels.js";
