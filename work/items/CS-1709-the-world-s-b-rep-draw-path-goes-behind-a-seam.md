@@ -2,7 +2,7 @@
 id: CS-1709
 title: The world's b-rep draw path goes behind a seam, so a page without b-reps loads none of it
 kind: work
-state: proposed
+state: planned
 created: 2026-12-01
 project: CS-191
 needs: [CS-1708]
@@ -18,3 +18,5 @@ needs: [CS-1708]
 Not decided here: the entries' names and shape (CS-1708).
 
 CS-1708 was answered A (split entries) on 2026-12-01, so this proposal is ready for the owner to commit or drop.
+
+Committed by the owner on 2026-12-02 ("Commit CS-1709").

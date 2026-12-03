@@ -2,7 +2,7 @@
 id: CS-1707
 title: "The release scripts and packSet run on Windows: npm and pnpm spawned without a shell"
 kind: work
-state: proposed
+state: planned
 created: 2026-12-01
 project: CS-615
 ---
@@ -16,3 +16,5 @@ project: CS-615
 - `node scripts/packSet.mjs` on a fresh Windows clone produces a set that `--verify` passes. Where only macOS can run it, the report says what was read and not run.
 
 Not decided here: whether releases are cut on Windows at all (the release process).
+
+Committed by the owner on 2026-12-02 ("Commit CS-1707").
