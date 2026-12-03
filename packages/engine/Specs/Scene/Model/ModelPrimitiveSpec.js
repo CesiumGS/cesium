@@ -796,6 +796,21 @@ describe(
       });
     });
 
+    it("throws when reading primitive indices in a domain other than vertices", async function () {
+      const { CORNER, EDGE, FACE } = GeometryAttributeDomain;
+      const [primitive] = await loadPrimitives(triangleWithoutIndicesUrl);
+      const options = { primitives: true };
+      primitive.geometryReader.withReadSession(options, function (session) {
+        for (const domain of [CORNER, EDGE, FACE]) {
+          expect(function () {
+            session.primitiveReader(domain);
+          })
+            .withContext(domain)
+            .toThrowDeveloperError();
+        }
+      });
+    });
+
     it("throws when reading after the session ends", async function () {
       if (webglStub) {
         return;

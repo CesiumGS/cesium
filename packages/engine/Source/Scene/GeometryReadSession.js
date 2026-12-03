@@ -17,16 +17,13 @@ import { DeveloperError } from "@cesium/core";
  */
 
 /**
- * Reads the vertex indices of one primitive, and optionally the index of the
- * edge from each of its vertices to the next. Get one from
- * {@link GeometryReadSession#primitiveReader}.
+ * Reads one primitive's element indices in the domain the reader was created
+ * for. Get one from {@link GeometryReadSession#primitiveReader}.
  *
  * @callback GeometryPrimitiveReader
  * @param {number} primitiveIndex The index of the primitive to read.
- * @param {number[]|TypedArray} result The array to write the {@link GeometryReadSession#primitiveVertexCount} vertex indices into.
- * @param {number} [offset=0] The index in <code>result</code> at which to write the first vertex index.
- * @param {number[]|TypedArray} [edgeResult] The array to write the {@link GeometryReadSession#primitiveVertexCount} edge indices into.
- * @param {number} [edgeOffset=0] The index in <code>edgeResult</code> at which to write the first edge index.
+ * @param {number[]|TypedArray} result The array to write the primitive's {@link GeometryReadSession#primitiveVertexCount} indices into.
+ * @param {number} [offset=0] The index in <code>result</code> at which to write the first index.
  * @returns {number[]|TypedArray} The result array.
  */
 
@@ -81,21 +78,34 @@ class GeometryReadSession {
   }
 
   /**
-   * Gets a function that reads the vertex indices of a primitive.
+   * Gets a function that reads a primitive's element indices in a domain, one
+   * per vertex of the primitive: the <code>i</code>th index is the primitive's
+   * <code>i</code>th vertex, the corner at that vertex, or the edge from that
+   * vertex to the next.
+   * <p>
+   * The indices this reader writes may be used directly with an
+   * {@link GeometryReadSession#attributeReader} for an attribute in the same
+   * {@link GeometryAttributeDescriptor#domain}. Face attributes are indexed by
+   * the primitive index itself.
+   * </p>
    *
+   * @param {GeometryAttributeDomain} [domain=GeometryAttributeDomain.VERTEX] The domain of the indices to read. Can't be {@link GeometryAttributeDomain.FACE}.
    * @returns {GeometryPrimitiveReader} The primitive reader.
    *
    * @exception {DeveloperError} Primitives were not requested for this session.
+   * @exception {DeveloperError} The domain is not supported by this session.
    */
-  primitiveReader() {
+  primitiveReader(domain) {
     DeveloperError.throwInstantiationError();
   }
 
   /**
-   * Creates a function that reads an attribute's value for an element of its
-   * domain. Elements are indexed by vertex, by corner in the order
-   * {@link GeometryPrimitiveReader} returns them, by primitive, or by the edge
-   * index {@link GeometryPrimitiveReader} returns.
+   * Gets a function that reads an attribute's value, one element at a time.
+   * The reader accepts an element index, e.g. a face index or vertex index,
+   * depending on the attribute's {@link GeometryAttributeDescriptor#domain}.
+   *
+   * Not all domains are guaranteed to be supported by the session. For instance, glTF-backed readers
+   * only support vertex attributes.
    *
    * @param {GeometryAttributeDescriptor} descriptor The attribute to read. Must be one of the attributes requested for this session.
    * @returns {GeometryAttributeReader} The attribute reader.
