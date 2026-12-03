@@ -6,7 +6,7 @@ state: done
 created: 2026-12-02
 project: CS-389
 decider: owner
-answer: "A. A. Merge it: It merges once its train is green; the daemons count on neither bar up to 1.5 cores."
+answer: "Merge it (Recommended): It merges now with the skill edit. (Asked as updated for CS-1731's no cap.)"
 answered_at: 2026-12-03T02:39:34Z
 answered_via: question-tool
 answered_by: owner
