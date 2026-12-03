@@ -27,8 +27,8 @@ import removeExtension from "./removeExtension.js";
  * Applies changes made to the glTF spec between revisions so that the core library
  * only has to handle the latest version.
  *
- * @param {Gltf1 | Gltf2} gltf A javascript object containing a glTF asset.
- * @returns {Gltf2} The updated glTF asset.
+ * @param {Gltf1 | Gltf2} gltf A javascript object containing a glTF asset. It may be modified.
+ * @returns {Gltf2} The updated glTF asset, which may be a new object. Use it in place of the input.
  *
  * @internal
  */
