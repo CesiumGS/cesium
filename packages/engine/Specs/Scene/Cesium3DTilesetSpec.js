@@ -368,6 +368,41 @@ describe(
       );
     });
 
+    it("fromUrl loads a tileset stored as glTF", async function () {
+      const gltfJson = {
+        asset: {
+          version: "2.1",
+        },
+        extensionsUsed: ["3DTILES_tileset"],
+        extensions: {
+          "3DTILES_tileset": {
+            geometricError: 100.0,
+          },
+        },
+        scenes: [{ nodes: [0] }],
+        nodes: [
+          {
+            extensions: {
+              "3DTILES_tileset": {
+                geometricError: 16.0,
+                refine: "ADD",
+              },
+            },
+            boundingVolume: {
+              shape: 0,
+            },
+          },
+        ],
+        shapes: [{ type: "box", box: { size: [1.0, 1.0, 1.0] } }],
+      };
+
+      const uri = `data:text/plain;base64,${btoa(JSON.stringify(gltfJson))}`;
+      const tileset = await Cesium3DTileset.fromUrl(uri);
+      expect(tileset.asset.version).toEqual("2.1");
+      expect(tileset.root.geometricError).toEqual(16.0);
+      expect(tileset.root.refine).toEqual(Cesium3DTileRefine.ADD);
+    });
+
     it("fromUrl throws with invalid tileset JSON file", async function () {
       await expectAsync(Cesium3DTileset.fromUrl("invalid.json")).toBeRejected();
     });
@@ -452,6 +487,17 @@ describe(
       );
       expect(tileset.hasExtension("3DTILES_batch_table_hierarchy")).toBe(true);
       expect(tileset.hasExtension("3DTILES_nonexistant_extension")).toBe(false);
+    });
+
+    it("isVectorTileset returns true for the 1.1 and 2.0 vector extensions", async function () {
+      const tileset = await Cesium3DTileset.fromUrl(tilesetUrl, options);
+      expect(tileset.isVectorTileset()).toBe(false);
+
+      tileset._extensionsUsed = ["3DTILES_content_gltf_vector"];
+      expect(tileset.isVectorTileset()).toBe(true);
+
+      tileset._extensionsUsed = ["3DTILES_tileset_vectors"];
+      expect(tileset.isVectorTileset()).toBe(true);
     });
 
     it("passes version in query string to tiles", async function () {

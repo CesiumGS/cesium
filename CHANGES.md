@@ -4,9 +4,19 @@
 
 ### @cesium/engine
 
+#### Additions :tada:
+
+- Added experimental support for `3DTILES_shape_ellipsoid_region` and `3DTILES_tileset_vectors` 3D Tiles 2.0 glTF extensions, so vector tilesets with region bounding volumes can be loaded. [#13916](https://github.com/CesiumGS/cesium/pull/13916)
+- `Cesium3DTileset.fromUrl` and `Cesium3DTilesVoxelProvider.fromUrl` now load 3D Tiles 2.0 tilesets. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
+- Added experimental `VectorStyle`, `VectorStyleRule`, and `CircleSymbolizer` for styling vector data with rules written in the 3D Tiles Styling language. [#14058](https://github.com/CesiumGS/cesium/pull/14058)
+
 #### Fixes :wrench:
 
 - Fixed models and tilesets with `KHR_mesh_quantization` integer `POSITION` attributes being drawn at wrong positions in 2D and Columbus View when `projectTo2D` is enabled. [#14038](https://github.com/CesiumGS/cesium/issues/14038)
+
+#### Deprecated :hourglass_flowing_sand:
+
+- `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
 ## 1.148 - 2026-12-01
 
