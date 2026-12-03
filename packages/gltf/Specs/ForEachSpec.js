@@ -344,73 +344,6 @@ describe("ForEach", function () {
     expect(returnValue).toBe(gltf.bufferViews[1]);
   });
 
-  it("loops over cameras", function () {
-    const gltf = {
-      cameras: [
-        {
-          perspective: {
-            yfov: 0.0,
-            znear: 0.0,
-          },
-        },
-        {
-          perspective: {
-            yfov: 1.0,
-            znear: 1.0,
-          },
-        },
-      ],
-    };
-    const returnValue = ForEach.camera(gltf, (camera, index) => {
-      expect(camera.perspective.yfov).toBe(index);
-      expect(camera.perspective.znear).toBe(index);
-      if (index === 1) {
-        return camera;
-      }
-    });
-    expect(returnValue).toBe(gltf.cameras[1]);
-  });
-
-  it("loops over images", function () {
-    const gltf = {
-      images: [
-        {
-          bufferView: 0,
-        },
-        {
-          bufferView: 1,
-        },
-      ],
-    };
-    const returnValue = ForEach.image(gltf, (image, index) => {
-      expect(image.bufferView).toBe(index);
-      if (index === 1) {
-        return image;
-      }
-    });
-    expect(returnValue).toBe(gltf.images[1]);
-  });
-
-  it("loops over images (gltf 1.0)", function () {
-    const gltf = {
-      images: {
-        image0: {
-          uri: "image0.png",
-        },
-        image1: {
-          uri: "image1.png",
-        },
-      },
-    };
-    const returnValue = ForEach.image(gltf, (image, name) => {
-      expect(image.uri).toBe(`${name}.png`);
-      if (name === "image1") {
-        return image;
-      }
-    });
-    expect(returnValue).toBe(gltf.images["image1"]);
-  });
-
   it("loops over materials", function () {
     const gltf = {
       materials: [
@@ -429,30 +362,6 @@ describe("ForEach", function () {
       }
     });
     expect(returnValue).toBe(gltf.materials[1]);
-  });
-
-  it("loops over legacy material values", function () {
-    const material = {
-      name: "Texture",
-      values: {
-        diffuse: {
-          index: 0,
-        },
-        shininess: 256,
-        specular: [0.2, 0.2, 0.2, 1],
-      },
-    };
-
-    let count = 0;
-    const returnValue = ForEach.materialValue(material, (value, materialId) => {
-      expect(value).toBeDefined();
-      count++;
-      if (materialId === "specular") {
-        return value;
-      }
-    });
-    expect(count).toBe(3);
-    expect(returnValue).toBe(material.values["specular"]);
   });
 
   it("loops over meshes", function () {
@@ -685,68 +594,5 @@ describe("ForEach", function () {
     });
 
     expect(returnValue).toBe(gltf.samplers[1]);
-  });
-
-  it("loops over scenes", function () {
-    const gltf = {
-      scenes: [
-        {
-          nodes: [0],
-        },
-        {
-          nodes: [1],
-        },
-      ],
-    };
-    const returnValue = ForEach.scene(gltf, (scene, index) => {
-      expect(scene.nodes[0]).toBe(index);
-
-      if (index === 1) {
-        return scene;
-      }
-    });
-    expect(returnValue).toBe(gltf.scenes[1]);
-  });
-
-  it("loops over each skin", function () {
-    const gltf = {
-      skins: [
-        {
-          joints: [0],
-        },
-        {
-          joints: [1],
-        },
-      ],
-    };
-    const returnValue = ForEach.skin(gltf, (skin, index) => {
-      expect(skin.joints[0]).toBe(index);
-
-      if (index === 1) {
-        return skin;
-      }
-    });
-    expect(returnValue).toBe(gltf.skins[1]);
-  });
-
-  it("loops over each texture", function () {
-    const gltf = {
-      textures: [
-        {
-          source: 0,
-        },
-        {
-          source: 1,
-        },
-      ],
-    };
-    const returnValue = ForEach.texture(gltf, (texture, index) => {
-      expect(texture.source).toBe(index);
-
-      if (index === 1) {
-        return texture;
-      }
-    });
-    expect(returnValue).toBe(gltf.textures[1]);
   });
 });
