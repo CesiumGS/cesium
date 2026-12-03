@@ -2,10 +2,14 @@
 id: CS-1730
 title: Merge CS-1724, Dyno's quiet rule caps the daemons it leaves out
 kind: decision
-state: planned
+state: done
 created: 2026-12-02
 project: CS-389
 decider: owner
+answer: "A. A. Merge it: It merges once its train is green; the daemons count on neither bar up to 1.5 cores."
+answered_at: 2026-12-03T02:39:34Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -29,3 +33,7 @@ If unanswered by 2026-12-03T12:00:00Z: C. Hold it.
 ## Answer
 
 Recorded in the front matter once answered.
+
+## Note (2026-12-02, asked as updated)
+
+Asked after CS-1724's no-cap round (b844c24dba), per CS-1731: the left-out daemons count on neither bar at any level, the cap setting and the fifth quiet bar are removed, old records still read, and `dyno status` still names the three largest left-out processes. The options were unchanged.
