@@ -40,6 +40,7 @@ import Cesium3DTile from "./Cesium3DTile.js";
 import Cesium3DTileColorBlendMode from "./Cesium3DTileColorBlendMode.js";
 import Cesium3DTileContentState from "./Cesium3DTileContentState.js";
 import FeatureLayerCollection from "./FeatureLayerCollection.js";
+import GltfGeoreference from "./GltfGeoreference.js";
 import Cesium3DTilesetMetadata from "./Cesium3DTilesetMetadata.js";
 import Cesium3DTileOptimizations from "./Cesium3DTileOptimizations.js";
 import Cesium3DTilePass from "./Cesium3DTilePass.js";
@@ -72,6 +73,8 @@ import Cesium3DTilesetBaseTraversal from "./Cesium3DTilesetBaseTraversal.js";
 import Cesium3DTilesetSkipTraversal from "./Cesium3DTilesetSkipTraversal.js";
 import DynamicEnvironmentMapManager from "./DynamicEnvironmentMapManager.js";
 import ImageryLayerCollection from "./ImageryLayerCollection.js";
+
+/** @import { Gltf2 } from "@cesium/gltf"; */
 
 /**
  * @typedef {object} Cesium3DTileset.ConstructorOptions
@@ -2451,9 +2454,12 @@ Cesium3DTileset.fromGltf = async function (url, options) {
   tileset._asset = gltfJson.asset;
   tileset._extras = gltfJson.extras;
 
-  const gltfUpAxis = hasExtension(gltfJson, "EXT_geospatial_crs")
-    ? Axis.Z
-    : Axis.Y;
+  // A tileset that declares a coordinate reference system or places nodes
+  // with EXT_georeference is in a global, z-up coordinate system
+  const isGlobal =
+    hasExtension(gltfJson, "EXT_geospatial_crs") ||
+    GltfGeoreference.isUsed(gltfJson);
+  const gltfUpAxis = isGlobal ? Axis.Z : Axis.Y;
   const modelUpAxis = options.modelUpAxis ?? gltfUpAxis;
   const modelForwardAxis = options.modelForwardAxis ?? Axis.X;
 
@@ -2633,6 +2639,10 @@ Cesium3DTileset.prototype.loadTilesetFromGltf = function (
 
   const statistics = this._statistics;
 
+  const georeferenceEllipsoid = GltfGeoreference.isUsed(gltfJson)
+    ? GltfGeoreference.getEllipsoid(gltfJson, this._ellipsoid)
+    : undefined;
+
   const rootNodeIndex = gltfJson.scenes[0].nodes[0];
   const rootTile = makeTileFromGltfNode(
     this,
@@ -2640,6 +2650,7 @@ Cesium3DTileset.prototype.loadTilesetFromGltf = function (
     gltfJson,
     rootNodeIndex,
     parentTile,
+    georeferenceEllipsoid,
   );
 
   // If there is a parentTile, add the root of the currently loading tileset
@@ -2667,6 +2678,7 @@ Cesium3DTileset.prototype.loadTilesetFromGltf = function (
           gltfJson,
           childIndex,
           tile,
+          georeferenceEllipsoid,
         );
         tile.children.push(childTile);
         childTile._depth = tile._depth + 1;
@@ -2759,6 +2771,7 @@ function makeTile(tileset, baseResource, tileHeader, parentTile) {
  * @param {object} gltfJson The JSON for the tileset
  * @param {number} nodeIndex The index of the node within the glTF file
  * @param {Cesium3DTile} [parentTile] The parent tile of the new tile
+ * @param {Ellipsoid} [georeferenceEllipsoid] The ellipsoid on which <code>EXT_georeference</code> places nodes
  * @returns {Cesium3DTile} The newly created tile
  *
  * @private
@@ -2769,6 +2782,7 @@ function makeTileFromGltfNode(
   gltfJson,
   nodeIndex,
   parentTile,
+  georeferenceEllipsoid,
 ) {
   const nodeJson = gltfJson.nodes[nodeIndex];
   const tilesetExtension = nodeJson.extensions?.["3DTILES_tileset"];
@@ -2787,10 +2801,11 @@ function makeTileFromGltfNode(
     );
   }
 
+  const nodeTransform = getTileTransform(nodeJson, georeferenceEllipsoid);
   const tileHeader = {
     transform: defined(parentTile)
-      ? getNodeTransform(nodeJson)
-      : getRootTransform(tileset._tilesetUpAxis, nodeJson),
+      ? nodeTransform
+      : getRootTransform(tileset._tilesetUpAxis, nodeTransform),
     geometricError: tilesetExtension.geometricError,
     refine: tilesetExtension.refine,
     boundingVolume: boundingVolume,
@@ -2872,17 +2887,40 @@ function makeTileFromGltfNode(
 }
 
 /**
- * Get the transform of the root tile of a glTF tileset, including the
- * conversion of the tileset's up axis to z-up.
+ * Get the transform of the tile for a glTF node: the node's matrix or
+ * translation, rotation and scale, followed by its <code>EXT_georeference</code>
+ * placement, if any.
  *
- * @param {Axis} upAxis The up axis of the tileset
- * @param {object} nodeJson The glTF node of the root tile
+ * @param {Gltf2.Node} nodeJson The glTF node of the tile
+ * @param {Ellipsoid} [georeferenceEllipsoid] The ellipsoid on which <code>EXT_georeference</code> places nodes
  * @returns {number[]|undefined} The column-major transform, or <code>undefined</code> if it is the identity
  *
  * @private
  */
-function getRootTransform(upAxis, nodeJson) {
-  const nodeTransform = getNodeTransform(nodeJson);
+function getTileTransform(nodeJson, georeferenceEllipsoid) {
+  if (!hasExtension(nodeJson, "EXT_georeference")) {
+    return getNodeTransform(nodeJson);
+  }
+
+  const transform = GltfGeoreference.getNodeTransform(
+    nodeJson,
+    georeferenceEllipsoid,
+    new Matrix4(),
+  );
+  return Matrix4.pack(transform, new Array(16));
+}
+
+/**
+ * Get the transform of the root tile of a glTF tileset, including the
+ * conversion of the tileset's up axis to z-up.
+ *
+ * @param {Axis} upAxis The up axis of the tileset
+ * @param {number[]|undefined} nodeTransform The column-major transform of the root tile's node
+ * @returns {number[]|undefined} The column-major transform, or <code>undefined</code> if it is the identity
+ *
+ * @private
+ */
+function getRootTransform(upAxis, nodeTransform) {
   if (upAxis === Axis.Z) {
     return nodeTransform;
   }
@@ -4337,6 +4375,7 @@ Cesium3DTileset.checkSupportedExtensions = function (extensionsRequired) {
 Cesium3DTileset.supportedGltfExtensions = {
   "3DTILES_tileset": true,
   "3DTILES_implicit_tiling": true,
+  EXT_georeference: true,
   EXT_geospatial_crs: true,
   EXT_geospatial_crs_wkid: true,
 };

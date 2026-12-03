@@ -1,0 +1,58 @@
+{
+  "asset": {
+    "version": "2.1"
+  },
+  "extensionsUsed": [
+    "3DTILES_tileset",
+    "EXT_georeference",
+    "EXT_geospatial_crs",
+    "EXT_geospatial_crs_wkid"
+  ],
+  "extensionsRequired": ["3DTILES_tileset"],
+  "extensions": {
+    "3DTILES_tileset": {
+      "geometricError": 100.0
+    },
+    "EXT_geospatial_crs": {
+      "format": "wkid",
+      "extensions": {
+        "EXT_geospatial_crs_wkid": {
+          "authority": "IAU_2015",
+          "wkid": 49900
+        }
+      }
+    }
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [0]
+    }
+  ],
+  "shapes": [
+    {
+      "type": "sphere",
+      "sphere": {
+        "radius": 1.0
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "extensions": {
+        "3DTILES_tileset": {
+          "geometricError": 0.0,
+          "refine": "ADD"
+        },
+        "EXT_georeference": {
+          "longitude": -75.16,
+          "latitude": 39.95,
+          "height": 10.0
+        }
+      },
+      "boundingVolume": {
+        "shape": 0
+      }
+    }
+  ]
+}

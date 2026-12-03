@@ -402,6 +402,158 @@ describe(
       );
     });
 
+    describe("fromGltf", function () {
+      // Root node with EXT_georeference, its own translation and rotation, a
+      // child node and a grandchild node
+      const georeferencedUrl =
+        "Data/Cesium3DTiles/Tilesets/TilesetGltfGeoreferenced/root.tileset.gltf";
+      // Root node with EXT_georeference, but no EXT_geospatial_crs
+      const georeferencedWithoutCrsUrl =
+        "Data/Cesium3DTiles/Tilesets/TilesetGltfGeoreferencedWithoutCrs/root.tileset.gltf";
+      // Root node with EXT_georeference and a CRS without a known ellipsoid
+      const georeferencedWithUnknownCrsUrl =
+        "Data/Cesium3DTiles/Tilesets/TilesetGltfGeoreferencedWithUnknownCrs/root.tileset.gltf";
+
+      const longitude = -75.16;
+      const latitude = 39.95;
+      const height = 10.0;
+
+      // The world position of a point given in metres east, north and up of
+      // the georeferenced location
+      function eastNorthUpPoint(east, north, up, ellipsoid) {
+        ellipsoid = ellipsoid ?? Ellipsoid.WGS84;
+        const origin = Cartesian3.fromDegrees(
+          longitude,
+          latitude,
+          height,
+          ellipsoid,
+        );
+        const transform = FixedFrameTransforms.eastNorthUpToFixedFrame(
+          origin,
+          ellipsoid,
+        );
+        return Matrix4.multiplyByPoint(
+          transform,
+          new Cartesian3(east, north, up),
+          new Cartesian3(),
+        );
+      }
+
+      function localPointToWorld(tile, x, y, z) {
+        return Matrix4.multiplyByPoint(
+          tile.computedTransform,
+          new Cartesian3(x, y, z),
+          new Cartesian3(),
+        );
+      }
+
+      it("converts a tileset without a coordinate reference system from y-up to z-up", async function () {
+        const gltfJson = {
+          asset: { version: "2.1" },
+          extensionsUsed: ["3DTILES_tileset"],
+          extensionsRequired: ["3DTILES_tileset"],
+          extensions: { "3DTILES_tileset": { geometricError: 10.0 } },
+          scene: 0,
+          scenes: [{ nodes: [0] }],
+          shapes: [{ type: "sphere", sphere: { radius: 1.0 } }],
+          nodes: [
+            {
+              extensions: {
+                "3DTILES_tileset": { geometricError: 0.0, refine: "ADD" },
+              },
+              translation: [1.0, 2.0, 3.0],
+              boundingVolume: { shape: 0 },
+            },
+          ],
+        };
+        const uri = `data:text/plain;base64,${btoa(JSON.stringify(gltfJson))}`;
+
+        const tileset = await Cesium3DTileset.fromGltf(uri);
+
+        expect(localPointToWorld(tileset.root, 0.0, 0.0, 0.0)).toEqualEpsilon(
+          new Cartesian3(1.0, -3.0, 2.0),
+          CesiumMath.EPSILON12,
+        );
+      });
+
+      it("places a node with EXT_georeference after the node's own transform", async function () {
+        const tileset = await Cesium3DTileset.fromGltf(georeferencedUrl);
+        const root = tileset.root;
+
+        // The node translates by (10, 20, 30) and rotates 90 degrees about +y,
+        // then EXT_georeference maps -x to east, +z to north and +y to up
+        expect(root.boundingSphere.center).toEqualEpsilon(
+          eastNorthUpPoint(-10.0, 30.0, 20.0),
+          CesiumMath.EPSILON9,
+        );
+        expect(localPointToWorld(root, 1.0, 0.0, 0.0)).toEqualEpsilon(
+          eastNorthUpPoint(-10.0, 29.0, 20.0),
+          CesiumMath.EPSILON9,
+        );
+        expect(localPointToWorld(root, 0.0, 1.0, 0.0)).toEqualEpsilon(
+          eastNorthUpPoint(-10.0, 30.0, 21.0),
+          CesiumMath.EPSILON9,
+        );
+        expect(localPointToWorld(root, 0.0, 0.0, 1.0)).toEqualEpsilon(
+          eastNorthUpPoint(-11.0, 30.0, 20.0),
+          CesiumMath.EPSILON9,
+        );
+      });
+
+      it("composes the transforms of nodes below a node with EXT_georeference", async function () {
+        const tileset = await Cesium3DTileset.fromGltf(georeferencedUrl);
+        const child = tileset.root.children[0];
+        const grandchild = child.children[0];
+
+        // The child translates by (5, 0, 0) and the grandchild by (0, 0, 7),
+        // in the root node's rotated frame
+        expect(child.boundingSphere.center).toEqualEpsilon(
+          eastNorthUpPoint(-10.0, 25.0, 20.0),
+          CesiumMath.EPSILON9,
+        );
+        expect(grandchild.boundingSphere.center).toEqualEpsilon(
+          eastNorthUpPoint(-17.0, 25.0, 20.0),
+          CesiumMath.EPSILON9,
+        );
+      });
+
+      it("places nodes on WGS 84 when EXT_geospatial_crs is missing", async function () {
+        const tileset = await Cesium3DTileset.fromGltf(
+          georeferencedWithoutCrsUrl,
+        );
+        const root = tileset.root;
+
+        // The tileset is treated as global, so it isn't converted from y-up
+        expect(root.boundingSphere.center).toEqualEpsilon(
+          Cartesian3.fromDegrees(longitude, latitude, height, Ellipsoid.WGS84),
+          CesiumMath.EPSILON9,
+        );
+        expect(root.children[0].boundingSphere.center).toEqualEpsilon(
+          eastNorthUpPoint(0.0, 1.0, 0.0),
+          CesiumMath.EPSILON9,
+        );
+      });
+
+      it("places nodes on the tileset's ellipsoid when the coordinate reference system is unknown", async function () {
+        const tileset = await Cesium3DTileset.fromGltf(
+          georeferencedWithUnknownCrsUrl,
+        );
+        expect(tileset.root.boundingSphere.center).toEqualEpsilon(
+          Cartesian3.fromDegrees(longitude, latitude, height, Ellipsoid.WGS84),
+          CesiumMath.EPSILON9,
+        );
+
+        const marsTileset = await Cesium3DTileset.fromGltf(
+          georeferencedWithUnknownCrsUrl,
+          { ellipsoid: Ellipsoid.MARS },
+        );
+        expect(marsTileset.root.boundingSphere.center).toEqualEpsilon(
+          Cartesian3.fromDegrees(longitude, latitude, height, Ellipsoid.MARS),
+          CesiumMath.EPSILON9,
+        );
+      });
+    });
+
     it("loads tileset JSON file", async function () {
       const tileset = await Cesium3DTilesTester.loadTileset(scene, tilesetUrl);
       expect(tileset).toBeDefined();

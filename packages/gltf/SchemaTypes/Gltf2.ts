@@ -15,6 +15,7 @@ import type { CESIUM_primitive_outline } from "./Extensions/CESIUM_primitive_out
 import type { CESIUM_RTC } from "./Extensions/CESIUM_RTC.js";
 import type { CESIUM_tile_edges } from "./Extensions/CESIUM_tile_edges.js";
 import type { EXT_feature_metadata } from "./Extensions/EXT_feature_metadata.js";
+import type { EXT_georeference } from "./Extensions/EXT_georeference.js";
 import type { EXT_geospatial_crs } from "./Extensions/EXT_geospatial_crs.js";
 import type { EXT_instance_features } from "./Extensions/EXT_instance_features.js";
 import type { EXT_mesh_features } from "./Extensions/EXT_mesh_features.js";
@@ -1186,6 +1187,11 @@ export namespace Gltf2 {
        * with the model's root AGI_articulations object.
        */
       AGI_articulations?: AGI_articulations.Node;
+      /**
+       * This extension georeferences a node to the provided geographic
+       * coordinates. (glTF 2.1)
+       */
+      EXT_georeference?: EXT_georeference.Node;
       /**
        * An object describing per-instance feature IDs.
        */
