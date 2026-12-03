@@ -93,6 +93,11 @@ Object.defineProperties(ModelPrimitive.prototype, {
    * A reader for accessing this primitive's geometry: its vertices, their attributes, and the
    * points, lines, or triangles they form. Values are in the primitive's
    * local space and rest pose, so they don't include the node's transform.
+   * <p>
+   * Attributes are named like glTF attribute semantics, e.g. <code>POSITION</code>,
+   * <code>TEXCOORD_1</code> or <code>_TEMPERATURE</code>. Colors are always
+   * {@link AttributeType.VEC4}; RGB colors read with an alpha of 1.
+   * </p>
    *
    * @memberof ModelPrimitive.prototype
    *
@@ -101,7 +106,8 @@ Object.defineProperties(ModelPrimitive.prototype, {
    *
    * @example
    * const position = new Cesium.GeometryAttributeDescriptor({
-   *   semantic: Cesium.VertexAttributeSemantic.POSITION,
+   *   name: "POSITION",
+   *   type: Cesium.AttributeType.VEC3,
    * });
    *
    * const positions = primitive.geometryReader.withReadSession(
@@ -146,7 +152,8 @@ Object.defineProperties(ModelPrimitive.prototype, {
    *
    * @example
    * const position = new Cesium.GeometryAttributeDescriptor({
-   *   semantic: Cesium.VertexAttributeSemantic.POSITION,
+   *   name: "POSITION",
+   *   type: Cesium.AttributeType.VEC3,
    * });
    *
    * primitive.geometryWriter.withWriteSession(
