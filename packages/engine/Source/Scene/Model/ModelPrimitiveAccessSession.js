@@ -205,15 +205,21 @@ class ModelPrimitiveAccessSession {
   }
 
   /**
+   * @param {GeometryAttributeDomain} [domain=GeometryAttributeDomain.VERTEX]
    * @returns {GeometryPrimitiveReader}
+   *
+   * @exception {DeveloperError} Only vertex indices are supported for models.
    */
-  primitiveReader() {
+  primitiveReader(domain = GeometryAttributeDomain.VERTEX) {
     //>>includeStart('debug', pragmas.debug);
     this.#checkNotDestroyed();
     if (!defined(this.#primitiveReader)) {
       throw new DeveloperError(
         "Primitives were not requested for this session.",
       );
+    }
+    if (domain !== GeometryAttributeDomain.VERTEX) {
+      throw new DeveloperError("Only vertex indices are supported for models.");
     }
     //>>includeEnd('debug');
 
