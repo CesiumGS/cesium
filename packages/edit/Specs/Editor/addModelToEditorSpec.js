@@ -1,4 +1,4 @@
-import { DeveloperError } from "@cesium/core";
+import { Cartesian3, DeveloperError, Matrix4 } from "@cesium/core";
 import { Mesh, MeshEditor, addModelToEditor } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
 import createGeometrySource, { square } from "../createGeometrySource.js";
@@ -26,11 +26,13 @@ describe(
     });
 
     function createNode(options) {
+      const worldMatrix = options.worldMatrix ?? Matrix4.IDENTITY;
       return {
         id: options.id,
         name: options.name,
         primitives: options.primitives ?? [],
         children: options.children ?? [],
+        computeWorldMatrix: (result) => Matrix4.clone(worldMatrix, result),
       };
     }
 
@@ -113,6 +115,20 @@ describe(
       expect(wheel.children.length).toBe(1);
       expect(wheel.children[0].source).toBe(third);
       expect(editor.meshes.length).toBe(3);
+    });
+
+    it("places each mesh at its node's world matrix", function () {
+      const worldMatrix = Matrix4.fromTranslation(
+        new Cartesian3(1.0, 2.0, 3.0),
+      );
+      const primitive = createGeometrySource(square);
+      const model = createModel([
+        createNode({ id: 0, primitives: [primitive], worldMatrix }),
+      ]);
+
+      addModelToEditor(editor, model);
+
+      expect(editor.getMesh(primitive).modelMatrix).toEqual(worldMatrix);
     });
 
     it("names unnamed nodes by their ID", function () {

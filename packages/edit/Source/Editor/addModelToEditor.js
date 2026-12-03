@@ -1,15 +1,18 @@
 // @ts-check
 
-import { Check } from "@cesium/core";
+import { Check, Matrix4 } from "@cesium/core";
 
 /** @import { Model, ModelNode } from "@cesium/engine"; */
 /** @import MeshEditor from "./MeshEditor.js"; */
 /** @import MeshEditorGroup from "./MeshEditorGroup.js"; */
 
+const scratchWorldMatrix = new Matrix4();
+
 /**
  * Convenience function for adding a model's primitives to an editor, in groups that mirror the
  * model's node hierarchy. Each node with primitives beneath it gets a group of
- * its own, and each primitive is added as a mesh.
+ * its own, and each primitive is added as a mesh, placed at its node's world
+ * matrix (see {@link ModelNode#computeWorldMatrix}).
  *
  * @function addModelToEditor
  *
@@ -59,8 +62,9 @@ function addNodes(editor, nodes, parent) {
       parent,
     });
 
+    const worldMatrix = node.computeWorldMatrix(scratchWorldMatrix);
     node.primitives.forEach((primitive, index) => {
-      editor.addMesh(primitive, {
+      editor.addMesh(primitive, worldMatrix, {
         name: `Primitive ${index}`,
         parent: group,
       });
