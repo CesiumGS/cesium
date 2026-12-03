@@ -40,15 +40,13 @@ describe(
     });
 
     function addCage(modelMatrix = Matrix4.IDENTITY) {
-      const mesh = editor.addMesh(createGeometrySource(square));
-      mesh.modelMatrix = modelMatrix;
-      return mesh;
+      return editor.addMesh(createGeometrySource(square), modelMatrix);
     }
 
     // A deformable that records the bindings added to it.
     function createDeformable(positions, worldMatrix = Matrix4.IDENTITY) {
       const deformable = createGeometrySource({ positions, primitives: [] });
-      Matrix4.clone(worldMatrix, deformable.worldMatrix);
+      deformable.worldMatrix = Matrix4.clone(worldMatrix);
       deformable[Deformable.symbol] = true;
       deformable.bindings = new Set();
       deformable.addDeformerBinding = (binding) =>

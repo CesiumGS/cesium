@@ -81,7 +81,7 @@ Object.defineProperties(ModelPrimitive.prototype, {
    * coordinates of the scene, taking the model's transform and the node
    * hierarchy into account. This is the world matrix of the primitive's
    * {@link ModelPrimitive#node}. It's computed on each access and is only
-   * supported in 3D.
+   * supported in 3D. Implements {@link Deformable#worldMatrix}.
    *
    * @memberof ModelPrimitive.prototype
    *

@@ -57,7 +57,7 @@ const scratchRestFrame = createFrame();
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  *
  * @example
- * const cage = editor.addMesh(cageSource);
+ * const cage = editor.addMesh(cageSource, cageWorldMatrix);
  * const deformer = Cesium.SurfaceDeformer.fromMesh(cage);
  * for (const node of model.nodes) {
  *   node.primitives.forEach((primitive) => deformer.bind(primitive));

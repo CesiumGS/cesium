@@ -2,6 +2,7 @@
 
 import { DeveloperError, defined } from "@cesium/core";
 import GeometrySource from "./GeometrySource.js";
+/** @import { Matrix4 } from "@cesium/core"; */
 /** @import DeformerBinding from "./DeformerBinding.js"; */
 
 /**
@@ -29,6 +30,18 @@ class Deformable extends GeometrySource {
    */
   static isDeformable(object) {
     return defined(object) && object[Deformable.symbol] === true;
+  }
+
+  /**
+   * The transform from the deformable's local coordinates to world
+   * coordinates. Deformers use it to relate the deformable's geometry to their
+   * own when binding.
+   *
+   * @type {Matrix4}
+   * @readonly
+   */
+  get worldMatrix() {
+    return DeveloperError.throwInstantiationError();
   }
 
   /**
