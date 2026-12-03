@@ -1986,6 +1986,7 @@ Cesium3DTile.prototype.createBoundingVolume = function (
     if (this._verticalExaggeration !== 1.0) {
       exaggerateBoundingBox(
         tileOrientedBoundingBox,
+        this._tileset.ellipsoid,
         this._verticalExaggeration,
         this._verticalExaggerationRelativeHeight,
       );
@@ -2005,6 +2006,7 @@ Cesium3DTile.prototype.createBoundingVolume = function (
     if (tileBoundingVolume instanceof TileOrientedBoundingBox) {
       exaggerateBoundingBox(
         tileBoundingVolume,
+        Ellipsoid.WGS84,
         this._verticalExaggeration,
         this._verticalExaggerationRelativeHeight,
       );
@@ -2028,7 +2030,7 @@ Cesium3DTile.prototype.createBoundingVolume = function (
     if (this._verticalExaggeration !== 1.0) {
       const exaggeratedCenter = VerticalExaggeration.getPosition(
         tileBoundingSphere.center,
-        Ellipsoid.WGS84,
+        this._tileset.ellipsoid,
         this._verticalExaggeration,
         this._verticalExaggerationRelativeHeight,
         scratchCenter,
@@ -2053,11 +2055,13 @@ const scratchExaggeratedCorners = Cartesian3.unpackArray(
  *
  * @private
  * @param {TileOrientedBoundingBox} tileOrientedBoundingBox - The oriented bounding box of the tile.
+ * @param {Ellipsoid} ellipsoid - The ellipsoid relative to which the bounding box is exaggerated.
  * @param {number} exaggeration - The exaggeration factor to apply to the tile's bounding box.
  * @param {number} exaggerationRelativeHeight - The height relative to which exaggeration will be applied.
  */
 function exaggerateBoundingBox(
   tileOrientedBoundingBox,
+  ellipsoid,
   exaggeration,
   exaggerationRelativeHeight,
 ) {
@@ -2066,7 +2070,7 @@ function exaggerateBoundingBox(
     .map((corner) =>
       VerticalExaggeration.getPosition(
         corner,
-        Ellipsoid.WGS84,
+        ellipsoid,
         exaggeration,
         exaggerationRelativeHeight,
         corner,
