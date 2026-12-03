@@ -30,12 +30,12 @@ const scratchLinear = new Matrix3();
 class SurfaceDeformerBinding {
   static #vertexAttributes = [
     new GeometryAttributeDescriptor({
-      semantic: "triangle",
+      name: "triangle",
       type: AttributeType.VEC3,
       componentDatatype: ComponentDatatype.FLOAT,
     }),
     new GeometryAttributeDescriptor({
-      semantic: "frameCoordinates",
+      name: "frameCoordinates",
       type: AttributeType.VEC3,
       componentDatatype: ComponentDatatype.FLOAT,
     }),

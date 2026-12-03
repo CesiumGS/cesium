@@ -1,12 +1,17 @@
 // @ts-check
 
-import { Cartesian3, Check, Matrix3, Matrix4 } from "@cesium/core";
+import {
+  AttributeType,
+  Cartesian3,
+  Check,
+  Matrix3,
+  Matrix4,
+} from "@cesium/core";
 import {
   Buffer,
   BufferUsage,
   Deformer,
   GeometryAttributeDescriptor,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 import SurfaceDeformerBinding from "./SurfaceDeformerBinding.js";
 import readAttributeValues from "./readAttributeValues.js";
@@ -16,7 +21,8 @@ import readAttributeValues from "./readAttributeValues.js";
 /** @import Mesh from "./Mesh.js"; */
 
 const POSITION = new GeometryAttributeDescriptor({
-  semantic: VertexAttributeSemantic.POSITION,
+  name: "POSITION",
+  type: AttributeType.VEC3,
 });
 
 // i0, i1, i2, a, b, c per deformable vertex.

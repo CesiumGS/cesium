@@ -15,12 +15,12 @@ describe("Scene/Model/ModelDeformerPipelineStage", function () {
     return {
       vertexAttributes: [
         new GeometryAttributeDescriptor({
-          semantic: "weight",
+          name: "weight",
           type: AttributeType.SCALAR,
           componentDatatype: ComponentDatatype.UNSIGNED_SHORT,
         }),
         new GeometryAttributeDescriptor({
-          semantic: "direction",
+          name: "direction",
           type: AttributeType.VEC3,
           componentDatatype: ComponentDatatype.FLOAT,
         }),

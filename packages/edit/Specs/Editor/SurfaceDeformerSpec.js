@@ -1,4 +1,5 @@
 import {
+  AttributeType,
   AxisAlignedBoundingBox,
   Cartesian3,
   Color,
@@ -10,7 +11,6 @@ import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
   Model,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 import { MeshEditor, SurfaceDeformer } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
@@ -77,7 +77,8 @@ describe(
     }
 
     const position = new GeometryAttributeDescriptor({
-      semantic: VertexAttributeSemantic.POSITION,
+      name: "POSITION",
+      type: AttributeType.VEC3,
     });
 
     function readPositions(primitive) {
