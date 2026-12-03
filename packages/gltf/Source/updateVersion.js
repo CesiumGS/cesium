@@ -248,24 +248,32 @@ function gltf08to1(gltf) {
  *
  * @template {{ name?: string }} T
  * @param {Record<string, T>|undefined} objects
- * @param {Record<string, number>} idMap Filled with the index in the array of each id.
- * @param {Set<string>} [omittedIds] The ids of objects to leave out of the array.
  * @returns {T[]}
  *
  * @private
  */
-function objectToArray(objects, idMap, omittedIds) {
-  /** @type {T[]} */
-  const array = [];
-  for (const [id, object] of Object.entries(objects ?? {})) {
-    if (omittedIds?.has(id)) {
-      continue;
-    }
+function objectToArray(objects) {
+  return Object.entries(objects ?? {}).map(([id, object]) => ({
+    ...object,
+    name: object.name ?? id,
+  }));
+}
 
-    idMap[id] = array.length;
-    array.push({ ...object, name: object.name ?? id });
-  }
-  return array;
+/**
+ * Maps each key of a glTF 1.0 object to the corresponding index in a glTF 2.0 array.
+ *
+ * @param {Record<string, unknown>|undefined} objects
+ * @returns {Record<string, number>}
+ *
+ * @private
+ */
+function getIdMap(objects) {
+  /** @type {Record<string, number>} */
+  const idMap = {};
+  Object.keys(objects ?? {}).forEach((id, index) => {
+    idMap[id] = index;
+  });
+  return idMap;
 }
 
 /**
@@ -953,15 +961,15 @@ function requirePositionAccessorMinMax(gltf) {
 
 /**
  * @param {Gltf1.Node} node
- * @param {Set<string>} emptyNodeIds The ids of nodes already found empty.
+ * @param {Record<string, Gltf1.Node>} nodes The nodes not yet found empty.
  * @returns {boolean}
  *
  * @private
  */
-function isNodeEmpty(node, emptyNodeIds) {
+function isNodeEmpty(node, nodes) {
   return (
     (!defined(node.children) ||
-      node.children.every((childId) => emptyNodeIds.has(childId))) &&
+      node.children.every((childId) => !defined(nodes[childId]))) &&
     (!defined(node.meshes) || node.meshes.length === 0) &&
     !defined(node.camera) &&
     !defined(node.skin) &&
@@ -983,28 +991,28 @@ function isNodeEmpty(node, emptyNodeIds) {
 }
 
 /**
- * Finds the nodes that are empty, and the parents left empty once their empty
- * children are removed.
+ * Returns a copy of the id-keyed nodes without the empty nodes. Also discards parent
+ * nodes that are empty after their empty children are discarded.
  *
- * @param {Object<string, Gltf1.Node>} nodes
- * @returns {Set<string>} The ids of the nodes to remove.
+ * @param {Record<string, Gltf1.Node>} nodes
+ * @returns {Record<string, Gltf1.Node>} The nodes that aren't empty.
  *
  * @private
  */
-function getEmptyNodeIds(nodes) {
-  /** @type {Set<string>} */
-  const emptyNodeIds = new Set();
-  let previousSize;
+function getNonEmptyNodes(nodes) {
+  const nonEmptyNodes = { ...nodes };
+  let removedNode;
   do {
-    previousSize = emptyNodeIds.size;
-    for (const [nodeId, node] of Object.entries(nodes)) {
-      if (!emptyNodeIds.has(nodeId) && isNodeEmpty(node, emptyNodeIds)) {
-        emptyNodeIds.add(nodeId);
+    removedNode = false;
+    for (const nodeId of Object.keys(nonEmptyNodes)) {
+      if (isNodeEmpty(nonEmptyNodes[nodeId], nonEmptyNodes)) {
+        delete nonEmptyNodes[nodeId];
+        removedNode = true;
       }
     }
-  } while (emptyNodeIds.size !== previousSize);
+  } while (removedNode);
 
-  return emptyNodeIds;
+  return nonEmptyNodes;
 }
 
 /**
@@ -1053,41 +1061,39 @@ function validatePresentAccessorMinMax(gltf) {
  * @private
  */
 function gltf1to2(gltf) {
+  const nonEmptyNodes = getNonEmptyNodes(gltf.nodes ?? {});
+
   /** @type {IdMaps} */
   const idMaps = {
-    accessors: {},
-    animations: {},
-    buffers: {},
-    bufferViews: {},
-    cameras: {},
-    images: {},
-    materials: {},
-    meshes: {},
-    nodes: {},
-    samplers: {},
-    scenes: {},
-    skins: {},
-    textures: {},
+    accessors: getIdMap(gltf.accessors),
+    animations: getIdMap(gltf.animations),
+    buffers: getIdMap(gltf.buffers),
+    bufferViews: getIdMap(gltf.bufferViews),
+    cameras: getIdMap(gltf.cameras),
+    images: getIdMap(gltf.images),
+    materials: getIdMap(gltf.materials),
+    meshes: getIdMap(gltf.meshes),
+    nodes: getIdMap(nonEmptyNodes),
+    samplers: getIdMap(gltf.samplers),
+    scenes: getIdMap(gltf.scenes),
+    skins: getIdMap(gltf.skins),
+    textures: getIdMap(gltf.textures),
   };
 
-  // Copy the id-keyed top-level objects into arrays, leaving out empty nodes
-  const accessors = objectToArray(gltf.accessors, idMaps.accessors);
-  const animations = objectToArray(gltf.animations, idMaps.animations);
-  const buffers = objectToArray(gltf.buffers, idMaps.buffers);
-  const bufferViews = objectToArray(gltf.bufferViews, idMaps.bufferViews);
-  const cameras = objectToArray(gltf.cameras, idMaps.cameras);
-  const images = objectToArray(gltf.images, idMaps.images);
-  const materials = objectToArray(gltf.materials, idMaps.materials);
-  const meshes = objectToArray(gltf.meshes, idMaps.meshes);
-  const nodes = objectToArray(
-    gltf.nodes,
-    idMaps.nodes,
-    getEmptyNodeIds(gltf.nodes ?? {}),
-  );
-  const samplers = objectToArray(gltf.samplers, idMaps.samplers);
-  const scenes = objectToArray(gltf.scenes, idMaps.scenes);
-  const skins = objectToArray(gltf.skins, idMaps.skins);
-  const textures = objectToArray(gltf.textures, idMaps.textures);
+  // Copy the id-keyed top-level objects into arrays
+  const accessors = objectToArray(gltf.accessors);
+  const animations = objectToArray(gltf.animations);
+  const buffers = objectToArray(gltf.buffers);
+  const bufferViews = objectToArray(gltf.bufferViews);
+  const cameras = objectToArray(gltf.cameras);
+  const images = objectToArray(gltf.images);
+  const materials = objectToArray(gltf.materials);
+  const meshes = objectToArray(gltf.meshes);
+  const nodes = objectToArray(nonEmptyNodes);
+  const samplers = objectToArray(gltf.samplers);
+  const scenes = objectToArray(gltf.scenes);
+  const skins = objectToArray(gltf.skins);
+  const textures = objectToArray(gltf.textures);
 
   const convertedBufferViewsAndAccessors = convertBufferViewsAndAccessors(
     bufferViews,
