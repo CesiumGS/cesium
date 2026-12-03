@@ -37,6 +37,7 @@ class Mesh {
    *
    * @param {object} options
    * @param {GeometrySource} options.source The geometry being edited.
+   * @param {Matrix4} options.worldMatrix The transform from the source's local coordinates to world coordinates.
    * @param {string} [options.name] The mesh's name.
    * @param {MeshEditorGroup} options.parent The group holding the mesh.
    * @param {bigint} options.key The mesh's key in its editor's wasm.
@@ -81,7 +82,7 @@ class Mesh {
       module: options.module,
       mesh: this,
       style: options.style,
-      modelMatrix: this.source.worldMatrix,
+      modelMatrix: options.worldMatrix,
     });
 
     // TODO: consider an interface that guarantees the source can be shown/hidden.
@@ -125,8 +126,8 @@ class Mesh {
 
   /**
    * The transform from the mesh's local coordinates to world coordinates.
-   * Starts as the source's {@link GeometrySource#worldMatrix}. Setting it
-   * doesn't change the source. Don't modify it; assign a new matrix instead.
+   * Starts as the world matrix passed to {@link MeshEditor#addMesh}. Setting
+   * it doesn't change the source. Don't modify it; assign a new matrix instead.
    *
    * @type {Matrix4}
    */

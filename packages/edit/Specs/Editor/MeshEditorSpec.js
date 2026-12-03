@@ -54,7 +54,7 @@ const lines = {
  * Creates a geometry source that reads the given geometry.
  *
  * @param {object} geometry positions ([x, y, z] per vertex) and primitives (vertex indices per primitive).
- * @returns {object} The source, with an identity world matrix and a show property.
+ * @returns {object} The source, with a show property.
  */
 function createSource(geometry) {
   const position = new GeometryAttributeDescriptor({
@@ -87,7 +87,6 @@ function createSource(geometry) {
 
   return {
     geometryReader,
-    worldMatrix: Matrix4.clone(Matrix4.IDENTITY),
     show: true,
   };
 }
@@ -205,7 +204,7 @@ describe(
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
 
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(source, Matrix4.IDENTITY);
 
         expect(mesh).toBeInstanceOf(Mesh);
         expect(mesh.source).toBe(source);
@@ -216,7 +215,7 @@ describe(
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
 
-        editor.addMesh(source);
+        editor.addMesh(source, Matrix4.IDENTITY);
 
         expect(source.show).toBe(false);
       });
@@ -226,7 +225,7 @@ describe(
         const source = createSource(square);
         delete source.show;
 
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(source, Matrix4.IDENTITY);
         editor.removeMesh(mesh);
 
         expect(source.show).toBeUndefined();
@@ -235,7 +234,7 @@ describe(
       it("returns a shown, inactive mesh", async function () {
         const editor = await MeshEditor.addToScene(scene);
 
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(mesh.show).toBe(true);
         expect(editor.isMeshActive(mesh)).toBe(false);
@@ -244,16 +243,28 @@ describe(
       it("throws if the source was already added", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
-        editor.addMesh(source);
+        editor.addMesh(source, Matrix4.IDENTITY);
 
-        expect(() => editor.addMesh(source)).toThrowDeveloperError();
+        expect(() =>
+          editor.addMesh(source, Matrix4.IDENTITY),
+        ).toThrowDeveloperError();
+      });
+
+      it("throws if worldMatrix is undefined", async function () {
+        const editor = await MeshEditor.addToScene(scene);
+        const source = createSource(square);
+
+        expect(() => editor.addMesh(source, undefined)).toThrowDeveloperError();
+        expect(source.show).toBe(true);
       });
 
       it("throws a RuntimeError if the geometry can't be edited", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(lines);
 
-        expect(() => editor.addMesh(source)).toThrowError(RuntimeError);
+        expect(() => editor.addMesh(source, Matrix4.IDENTITY)).toThrowError(
+          RuntimeError,
+        );
         expect(source.show).toBe(true);
       });
 
@@ -264,7 +275,7 @@ describe(
         });
         editor.meshAdded.addEventListener(listener);
 
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(listener).toHaveBeenCalledOnceWith(mesh);
       });
@@ -274,16 +285,16 @@ describe(
         const listener = jasmine.createSpy("meshAdded");
         editor.meshAdded.addEventListener(listener);
 
-        expect(() => editor.addMesh(createSource(lines))).toThrowError(
-          RuntimeError,
-        );
+        expect(() =>
+          editor.addMesh(createSource(lines), Matrix4.IDENTITY),
+        ).toThrowError(RuntimeError);
         expect(listener).not.toHaveBeenCalled();
       });
 
       it("adds the mesh to the root group by default", async function () {
         const editor = await MeshEditor.addToScene(scene);
 
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(mesh.parent).toBe(editor.root);
         expect(mesh.name).toBeUndefined();
@@ -294,7 +305,7 @@ describe(
         const editor = await MeshEditor.addToScene(scene);
         const group = editor.addGroup();
 
-        const mesh = editor.addMesh(createSource(square), {
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY, {
           name: "Body",
           parent: group,
         });
@@ -309,13 +320,17 @@ describe(
         const editor = await MeshEditor.addToScene(scene);
         const otherEditor = await MeshEditor.addToScene(scene);
         const otherGroup = otherEditor.addGroup();
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(() =>
-          editor.addMesh(createSource(square), { parent: otherGroup }),
+          editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+            parent: otherGroup,
+          }),
         ).toThrowDeveloperError();
         expect(() =>
-          editor.addMesh(createSource(square), { parent: mesh }),
+          editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+            parent: mesh,
+          }),
         ).toThrowDeveloperError();
         expect(editor.meshes).toEqual([mesh]);
       });
@@ -324,7 +339,7 @@ describe(
         const editor = await MeshEditor.addToScene(scene);
 
         expect(() =>
-          editor.addMesh(createSource(square), { name: 1 }),
+          editor.addMesh(createSource(square), Matrix4.IDENTITY, { name: 1 }),
         ).toThrowDeveloperError();
       });
 
@@ -339,7 +354,9 @@ describe(
           expect(changedGroup.children.length).toBe(1);
         });
 
-        editor.addMesh(createSource(square), { parent: group });
+        editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+          parent: group,
+        });
 
         expect(calls).toEqual(["meshAdded", "meshGroupChanged"]);
       });
@@ -349,9 +366,9 @@ describe(
         const listener = jasmine.createSpy("meshGroupChanged");
         editor.meshGroupChanged.addEventListener(listener);
 
-        expect(() => editor.addMesh(createSource(lines))).toThrowError(
-          RuntimeError,
-        );
+        expect(() =>
+          editor.addMesh(createSource(lines), Matrix4.IDENTITY),
+        ).toThrowError(RuntimeError);
         expect(editor.root.children).toEqual([]);
         expect(listener).not.toHaveBeenCalled();
       });
@@ -366,9 +383,9 @@ describe(
 
       it("lists the meshes in the order they were added", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const first = editor.addMesh(createSource(square));
-        const second = editor.addMesh(createSource(square));
-        const third = editor.addMesh(createSource(square));
+        const first = editor.addMesh(createSource(square), Matrix4.IDENTITY);
+        const second = editor.addMesh(createSource(square), Matrix4.IDENTITY);
+        const third = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.removeMesh(second);
 
         expect(editor.meshes).toEqual([first, third]);
@@ -376,7 +393,7 @@ describe(
 
       it("returns a copy", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         editor.meshes.length = 0;
 
@@ -388,7 +405,7 @@ describe(
       it("returns the mesh that edits the source", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(source, Matrix4.IDENTITY);
 
         expect(editor.getMesh(source)).toBe(mesh);
       });
@@ -397,7 +414,7 @@ describe(
         const editor = await MeshEditor.addToScene(scene);
         const otherEditor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
-        otherEditor.addMesh(source);
+        otherEditor.addMesh(source, Matrix4.IDENTITY);
 
         expect(editor.getMesh(source)).toBeUndefined();
       });
@@ -405,7 +422,7 @@ describe(
       it("returns undefined once the mesh is removed", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
-        editor.removeMesh(editor.addMesh(source));
+        editor.removeMesh(editor.addMesh(source, Matrix4.IDENTITY));
 
         expect(editor.getMesh(source)).toBeUndefined();
       });
@@ -413,9 +430,9 @@ describe(
       it("allows a removed source to be added again", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
-        editor.removeMesh(editor.addMesh(source));
+        editor.removeMesh(editor.addMesh(source, Matrix4.IDENTITY));
 
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(source, Matrix4.IDENTITY);
 
         expect(editor.getMesh(source)).toBe(mesh);
       });
@@ -424,7 +441,7 @@ describe(
     describe("removeMesh", function () {
       it("returns true and removes the mesh", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(editor.removeMesh(mesh)).toBe(true);
         expect(editor.hasMesh(mesh)).toBe(false);
@@ -432,7 +449,7 @@ describe(
 
       it("destroys the mesh", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         editor.removeMesh(mesh);
 
@@ -442,7 +459,7 @@ describe(
       it("shows the source", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(source, Matrix4.IDENTITY);
 
         editor.removeMesh(mesh);
 
@@ -452,7 +469,10 @@ describe(
       it("returns false for a mesh that isn't in the editor", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const otherEditor = await MeshEditor.addToScene(scene);
-        const mesh = otherEditor.addMesh(createSource(square));
+        const mesh = otherEditor.addMesh(
+          createSource(square),
+          Matrix4.IDENTITY,
+        );
 
         expect(editor.removeMesh(mesh)).toBe(false);
         expect(otherEditor.hasMesh(mesh)).toBe(true);
@@ -460,7 +480,7 @@ describe(
 
       it("stops drawing the mesh's overlay", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         expect(renderCommands(mesh).length).toBeGreaterThan(0);
 
         editor.removeMesh(mesh);
@@ -471,7 +491,7 @@ describe(
       it("raises meshRemoved after removing the mesh and before destroying it", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const source = createSource(square);
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(source, Matrix4.IDENTITY);
         const listener = jasmine
           .createSpy("meshRemoved")
           .and.callFake((removedMesh) => {
@@ -491,7 +511,10 @@ describe(
       it("does not raise meshRemoved for a mesh that isn't in the editor", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const otherEditor = await MeshEditor.addToScene(scene);
-        const mesh = otherEditor.addMesh(createSource(square));
+        const mesh = otherEditor.addMesh(
+          createSource(square),
+          Matrix4.IDENTITY,
+        );
         const listener = jasmine.createSpy("meshRemoved");
         editor.meshRemoved.addEventListener(listener);
 
@@ -503,8 +526,12 @@ describe(
       it("removes the mesh from its parent", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const group = editor.addGroup();
-        const first = editor.addMesh(createSource(square), { parent: group });
-        const second = editor.addMesh(createSource(square), { parent: group });
+        const first = editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+          parent: group,
+        });
+        const second = editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+          parent: group,
+        });
 
         editor.removeMesh(first);
 
@@ -514,7 +541,9 @@ describe(
       it("raises meshGroupChanged with the parent after meshRemoved", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const group = editor.addGroup();
-        const mesh = editor.addMesh(createSource(square), { parent: group });
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+          parent: group,
+        });
         const calls = [];
         editor.meshRemoved.addEventListener(() => calls.push("meshRemoved"));
         editor.meshGroupChanged.addEventListener((changedGroup) => {
@@ -531,7 +560,10 @@ describe(
       it("does not raise meshGroupChanged for a mesh that isn't in the editor", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const otherEditor = await MeshEditor.addToScene(scene);
-        const mesh = otherEditor.addMesh(createSource(square));
+        const mesh = otherEditor.addMesh(
+          createSource(square),
+          Matrix4.IDENTITY,
+        );
         const listener = jasmine.createSpy("meshGroupChanged");
         editor.meshGroupChanged.addEventListener(listener);
 
@@ -586,9 +618,9 @@ describe(
 
       it("lists meshes and groups in the order they were added", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const first = editor.addMesh(createSource(square));
+        const first = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         const second = editor.addGroup();
-        const third = editor.addMesh(createSource(square));
+        const third = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(editor.root.children).toEqual([first, second, third]);
       });
@@ -614,7 +646,7 @@ describe(
         const editor = await MeshEditor.addToScene(scene);
         const otherEditor = await MeshEditor.addToScene(scene);
         const otherGroup = otherEditor.addGroup();
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(() =>
           editor.addGroup({ parent: otherGroup }),
@@ -665,9 +697,16 @@ describe(
         const group = editor.addGroup();
         const innerGroup = editor.addGroup({ parent: group });
         const sources = [createSource(square), createSource(square)];
-        const mesh = editor.addMesh(sources[0], { parent: group });
-        const innerMesh = editor.addMesh(sources[1], { parent: innerGroup });
-        const otherMesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(sources[0], Matrix4.IDENTITY, {
+          parent: group,
+        });
+        const innerMesh = editor.addMesh(sources[1], Matrix4.IDENTITY, {
+          parent: innerGroup,
+        });
+        const otherMesh = editor.addMesh(
+          createSource(square),
+          Matrix4.IDENTITY,
+        );
 
         editor.removeGroup(group);
 
@@ -687,10 +726,16 @@ describe(
         const parent = editor.addGroup();
         const group = editor.addGroup({ parent });
         const innerGroup = editor.addGroup({ parent: group });
-        const mesh = editor.addMesh(createSource(square), { parent: group });
-        const innerMesh = editor.addMesh(createSource(square), {
-          parent: innerGroup,
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+          parent: group,
         });
+        const innerMesh = editor.addMesh(
+          createSource(square),
+          Matrix4.IDENTITY,
+          {
+            parent: innerGroup,
+          },
+        );
         const calls = [];
         editor.meshRemoved.addEventListener((removedMesh) => {
           expect(removedMesh.isDestroyed()).toBe(false);
@@ -730,7 +775,7 @@ describe(
     describe("active meshes", function () {
       it("setMeshActive makes a mesh active", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         editor.setMeshActive(mesh);
 
@@ -739,7 +784,7 @@ describe(
 
       it("setMeshInactive makes a mesh inactive", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
 
         editor.setMeshInactive(mesh);
@@ -750,7 +795,10 @@ describe(
       it("throws for a mesh that isn't in the editor", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const otherEditor = await MeshEditor.addToScene(scene);
-        const mesh = otherEditor.addMesh(createSource(square));
+        const mesh = otherEditor.addMesh(
+          createSource(square),
+          Matrix4.IDENTITY,
+        );
 
         expect(() => editor.setMeshActive(mesh)).toThrowDeveloperError();
         expect(() => editor.setMeshInactive(mesh)).toThrowDeveloperError();
@@ -759,7 +807,7 @@ describe(
 
       it("draws an inactive mesh as faces in every mode", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         expect(renderInstanceCounts(mesh)).toEqual([2]);
 
@@ -769,7 +817,7 @@ describe(
 
       it("draws a mesh as faces once it's inactive", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.mode = EditMode.VERTEX;
         editor.setMeshActive(mesh);
 
@@ -790,7 +838,7 @@ describe(
 
       it("raises modeChanged after updating the mode and mesh", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
         const listener = jasmine.createSpy("modeChanged").and.callFake(() => {
           expect(editor.mode).toBe(EditMode.EDGE);
@@ -816,7 +864,7 @@ describe(
 
       it("draws only the components the mode renders", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
 
         editor.mode = EditMode.VERTEX;
@@ -828,8 +876,8 @@ describe(
 
       it("picks only faces and the components the mode selects", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
-        const inactive = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
+        const inactive = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
 
         expect(pickInstanceCounts(mesh)).toEqual([2]);
@@ -849,7 +897,7 @@ describe(
 
       it("draws faces and their outline in EditMode.NONE", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
 
         // Faces, then the outline's edges and points.
@@ -859,7 +907,7 @@ describe(
       it("applies the mode to meshes activated later", async function () {
         const editor = await MeshEditor.addToScene(scene);
         editor.mode = EditMode.EDGE;
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         editor.setMeshActive(mesh);
 
@@ -868,8 +916,8 @@ describe(
 
       it("doesn't affect inactive meshes", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const active = editor.addMesh(createSource(square));
-        const inactive = editor.addMesh(createSource(square));
+        const active = editor.addMesh(createSource(square), Matrix4.IDENTITY);
+        const inactive = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(active);
 
         editor.mode = EditMode.VERTEX;
@@ -904,36 +952,32 @@ describe(
       it("draws the overlay", async function () {
         const editor = await MeshEditor.addToScene(scene);
         editor.mode = EditMode.VERTEX;
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         editor.setMeshActive(mesh);
 
         expect(renderInstanceCounts(mesh)).toEqual([2, 5, 4]);
       });
 
-      it("draws the overlay at the source's world transform", async function () {
+      it("draws the overlay at the given world matrix", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const source = createSource(square);
-        Matrix4.fromTranslation(
+        const worldMatrix = Matrix4.fromTranslation(
           new Cartesian3(1.0, 2.0, 3.0),
-          source.worldMatrix,
         );
 
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(createSource(square), worldMatrix);
 
         for (const command of renderCommands(mesh)) {
-          expect(command.modelMatrix).toEqual(source.worldMatrix);
+          expect(command.modelMatrix).toEqual(worldMatrix);
         }
       });
 
-      it("has the oriented bounding box of its geometry at the source's world transform", async function () {
+      it("has the oriented bounding box of its geometry at the given world matrix", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const source = createSource(square);
-        Matrix4.fromTranslation(
+        const worldMatrix = Matrix4.fromTranslation(
           new Cartesian3(1.0, 2.0, 3.0),
-          source.worldMatrix,
         );
-        const mesh = editor.addMesh(source);
+        const mesh = editor.addMesh(createSource(square), worldMatrix);
         expect(mesh.orientedBoundingBox).toBeUndefined();
 
         scene.renderForSpecs();
@@ -946,27 +990,22 @@ describe(
         );
       });
 
-      it("starts with a copy of the source's world matrix", async function () {
+      it("starts with a copy of the given world matrix", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const source = createSource(square);
-        Matrix4.fromTranslation(
+        const worldMatrix = Matrix4.fromTranslation(
           new Cartesian3(1.0, 2.0, 3.0),
-          source.worldMatrix,
         );
-        const mesh = editor.addMesh(source);
-        const expected = Matrix4.clone(source.worldMatrix);
+        const mesh = editor.addMesh(createSource(square), worldMatrix);
+        const expected = Matrix4.clone(worldMatrix);
 
-        Matrix4.fromTranslation(
-          new Cartesian3(4.0, 5.0, 6.0),
-          source.worldMatrix,
-        );
+        Matrix4.fromTranslation(new Cartesian3(4.0, 5.0, 6.0), worldMatrix);
 
         expect(mesh.modelMatrix).toEqual(expected);
       });
 
       it("draws the overlay and fits its bounding box at a new model matrix", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         scene.renderForSpecs();
 
         const modelMatrix = Matrix4.fromTranslation(
@@ -988,7 +1027,7 @@ describe(
 
       it("culls the overlay with its bounding volume", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
         const commands = renderCommands(mesh);
         expect(commands.length).toBeGreaterThan(0);
@@ -1000,7 +1039,7 @@ describe(
 
       it("doesn't draw or pick a mesh whose show is false", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         mesh.show = false;
 
         expect(renderCommands(mesh)).toEqual([]);
@@ -1017,7 +1056,7 @@ describe(
 
         try {
           const editor = await MeshEditor.addToScene(scene2D);
-          const mesh = editor.addMesh(createSource(square));
+          const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
 
           expect(renderCommands(mesh, scene2D)).toEqual([]);
         } finally {
@@ -1027,7 +1066,7 @@ describe(
 
       it("makes overlay components pickable as the mesh", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         scene.renderForSpecs();
 
         expect(scene).toPickAndCall((result) => {
@@ -1039,13 +1078,11 @@ describe(
 
       it("supports drillPick across meshes", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const far = editor.addMesh(createSource(square));
-        const nearSource = createSource(square);
-        Matrix4.fromTranslation(
-          new Cartesian3(0.0, 0.0, 0.5),
-          nearSource.worldMatrix,
+        const far = editor.addMesh(createSource(square), Matrix4.IDENTITY);
+        const near = editor.addMesh(
+          createSource(square),
+          Matrix4.fromTranslation(new Cartesian3(0.0, 0.0, 0.5)),
         );
-        const near = editor.addMesh(nearSource);
         scene.renderForSpecs();
 
         const results = scene.drillPick(getWindowPosition(facePosition));
@@ -1071,7 +1108,7 @@ describe(
 
       it("draws the meshes with its changes on the next frame", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        editor.addMesh(createSource(square));
+        editor.addMesh(createSource(square), Matrix4.IDENTITY);
         scene.renderForSpecs();
 
         editor.style.faceColor = Color.BLUE;
@@ -1083,8 +1120,8 @@ describe(
     describe("outline", function () {
       it("outlines only active meshes in EditMode.NONE", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const active = editor.addMesh(createSource(square));
-        const inactive = editor.addMesh(createSource(square));
+        const active = editor.addMesh(createSource(square), Matrix4.IDENTITY);
+        const inactive = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(active);
 
         // Faces, then the outline's edges and points.
@@ -1094,7 +1131,7 @@ describe(
 
       it("outlines active meshes only while in EditMode.NONE", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
 
         editor.mode = EditMode.EDGE;
@@ -1106,7 +1143,7 @@ describe(
 
       it("removes the outline when a mesh is deactivated", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
 
         editor.setMeshInactive(mesh);
@@ -1116,8 +1153,8 @@ describe(
 
       it("adds outlines after every mesh's other commands", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const first = editor.addMesh(createSource(square));
-        const second = editor.addMesh(createSource(square));
+        const first = editor.addMesh(createSource(square), Matrix4.IDENTITY);
+        const second = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(first);
         editor.setMeshActive(second);
         const renderers = [first._renderer, second._renderer];
@@ -1133,7 +1170,7 @@ describe(
 
       it("draws outlines in the style's color and width", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        const mesh = editor.addMesh(createSource(square));
+        const mesh = editor.addMesh(createSource(square), Matrix4.IDENTITY);
         editor.setMeshActive(mesh);
 
         editor.style.outlineColor = Color.RED;
@@ -1149,7 +1186,9 @@ describe(
       it("destroys every mesh and shows its source", async function () {
         const editor = await MeshEditor.addToScene(scene);
         const sources = [createSource(square), createSource(square)];
-        const meshes = sources.map((source) => editor.addMesh(source));
+        const meshes = sources.map((source) =>
+          editor.addMesh(source, Matrix4.IDENTITY),
+        );
 
         scene.primitives.remove(editor);
 
@@ -1163,7 +1202,7 @@ describe(
 
       it("does not raise meshRemoved", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        editor.addMesh(createSource(square));
+        editor.addMesh(createSource(square), Matrix4.IDENTITY);
         const listener = jasmine.createSpy("meshRemoved");
         editor.meshRemoved.addEventListener(listener);
 
@@ -1187,7 +1226,9 @@ describe(
 
       it("does not raise meshGroupChanged", async function () {
         const editor = await MeshEditor.addToScene(scene);
-        editor.addMesh(createSource(square), { parent: editor.addGroup() });
+        editor.addMesh(createSource(square), Matrix4.IDENTITY, {
+          parent: editor.addGroup(),
+        });
         const listener = jasmine.createSpy("meshGroupChanged");
         editor.meshGroupChanged.addEventListener(listener);
 
