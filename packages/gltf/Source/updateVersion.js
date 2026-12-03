@@ -8,6 +8,7 @@ import {
 } from "@cesium/core";
 import addExtensionsUsed from "./addExtensionsUsed.js";
 import addToArray from "./addToArray.js";
+import convert08Material from "./convert08Material.js";
 import findAccessorMinMax from "./findAccessorMinMax.js";
 import ForEach from "./ForEach.js";
 import gltf08to1 from "./gltf08to1.js";
@@ -16,6 +17,7 @@ import updateAccessorComponentTypes from "./updateAccessorComponentTypes.js";
 import removeExtension from "./removeExtension.js";
 
 /** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { Gltf08 } from "./Gltf08.js"; */
 /** @import { Rgba } from "./Rgba.js"; */
 /** @import { IdMaps, IdMapKey } from "./IdMaps.js"; */
 /** @import { PipelineBuffer } from "./PipelineBuffer.js"; */
@@ -27,26 +29,23 @@ import removeExtension from "./removeExtension.js";
  * Applies changes made to the glTF spec between revisions so that the core library
  * only has to handle the latest version.
  *
- * @param {Gltf1 | Gltf2} gltf A javascript object containing a glTF asset. It may be modified.
- * @returns {Gltf2} The updated glTF asset, which may be a new object. Use it in place of the input.
+ * @param {Gltf08 | Gltf1 | Gltf2} gltf A javascript object containing a glTF asset.
+ * It may be modified in place.
+ * @returns {Gltf2} The updated glTF asset, which may be a new object. Use it in place
+ * of the input.
  *
  * @internal
  */
 function updateVersion(gltf) {
   // glTF 0.8 stores its version on the root, possibly as a number
-  const rootVersion = /** @type {any} */ (gltf).version;
-  let version = String(rootVersion ?? gltf.asset?.version ?? "1.0");
-  if (version.startsWith("0.8")) {
-    gltf08to1(gltf);
-    version = gltf.asset.version;
-  }
+  const rootVersion = /** @type {Gltf08} */ (gltf).version;
+  const version = String(rootVersion ?? gltf.asset?.version ?? "1.0");
 
-  /** @type {Gltf2} */
   let updatedGltf;
-  // Some assets may be labeled 1.1, but glTF 1.0 is the only 1.x specification
-  if (version.split(".")[0] === "1") {
-    // Some glTF 1.0 assets have the glTF 0.8 material.instanceTechnique property
-    updateInstanceTechniques(gltf);
+  if (version.startsWith("0.8")) {
+    updatedGltf = gltf1to2(gltf08to1(/** @type {Gltf08} */ (gltf)));
+  } else if (version.split(".")[0] === "1") {
+    // Some assets may be labeled 1.1, but glTF 1.0 is the only 1.x specification
     updatedGltf = gltf1to2(/** @type {Gltf1} */ (gltf));
   } else {
     updatedGltf = /** @type {Gltf2} */ (gltf);
@@ -56,24 +55,6 @@ function updateVersion(gltf) {
   convertMaterialsCommonToPbr(updatedGltf);
 
   return updatedGltf;
-}
-
-/**
- * @param {any} gltf
- *
- * @private
- */
-function updateInstanceTechniques(gltf) {
-  ForEach.objectLegacy(gltf.materials, function (material) {
-    const instanceTechnique = material.instanceTechnique;
-    if (!defined(instanceTechnique)) {
-      return;
-    }
-
-    material.technique = instanceTechnique.technique;
-    material.values = instanceTechnique.values;
-    delete material.instanceTechnique;
-  });
 }
 
 /**
@@ -890,7 +871,8 @@ function validatePresentAccessorMinMax(gltf) {
  * Builds a glTF 2.0 asset from a glTF 1.0 asset.
  *
  * @param {Gltf1} gltf
- * @returns {Gltf2}
+ * @returns {Gltf2} The glTF 2.0 asset. It shares objects with the input, so
+ * modifying it can modify the input.
  *
  * @private
  */
@@ -1112,7 +1094,14 @@ function assignBaseColorFromUniforms(material, values) {
  * @private
  */
 function convertMaterial(material, techniques, idMaps) {
-  const { technique: techniqueId, values, extensions, ...rest } = material;
+  // Some non-compliant glTF 1.0 assets have the glTF 0.8
+  // material.instanceTechnique property
+  const {
+    technique: techniqueId,
+    values,
+    extensions,
+    ...rest
+  } = convert08Material(material);
   /** @type {Gltf2.Material} */
   const convertedMaterial = { ...rest };
   if (defined(extensions)) {
