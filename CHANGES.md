@@ -80,6 +80,8 @@
 - Fixed unclear rendering errors for voxel tilesets with unsupported metadata schemas. [#13559](https://github.com/CesiumGS/cesium/issues/13559)
 - Fixed `GpxDataSource` failing to load files whose descriptive fields contain URLs. [#13944](https://github.com/CesiumGS/cesium/pull/13944)
 - Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
+- Fixed the TypeScript types of `KmlDataSource` load options to accept a `Resource` for `sourceUri`. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
+- Fixed ETC2 compressed texture support never being detected. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
 
 ## 1.147 - 2026-11-02
 
