@@ -1,4 +1,5 @@
 import {
+  AttributeType,
   Cartesian2,
   Cartesian3,
   Color,
@@ -13,7 +14,6 @@ import {
   GeometryReader,
   SceneTransforms,
   StencilFunction,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 import { ComponentType } from "@cesium/mesh-editor";
 import {
@@ -58,7 +58,8 @@ const lines = {
  */
 function createSource(geometry) {
   const position = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.POSITION,
+    name: "POSITION",
+    type: AttributeType.VEC3,
   });
 
   const copyInto = (values, result, offset = 0) => {
