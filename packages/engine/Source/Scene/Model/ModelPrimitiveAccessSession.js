@@ -219,17 +219,17 @@ class ModelPrimitiveAccessSession {
    * @returns {GeometryAttributeReader}
    */
   attributeReader(descriptor) {
-    const { attribute, attributeValues } =
-      this.#getRequestedAttribute(descriptor);
+    const requested = this.#getRequestedAttribute(descriptor);
+    const { attribute, attributeValues } = requested;
 
     let reader = ModelPrimitiveAccessSession.#createDecodedReader(
       attribute,
       attributeValues,
     );
 
-    // Colors always read as RGBA, so RGB colors get an alpha of 1, as in Cesium's shaders.
+    // RGB colors are described as RGBA (see #getDescriptor), so they read with an alpha of 1.
     if (
-      attribute.semantic === VertexAttributeSemantic.COLOR &&
+      requested.descriptor.componentCount === 4 &&
       ModelPrimitiveAccessSession.#getComponentCount(attribute.type) === 3
     ) {
       reader = ModelPrimitiveAccessSession.#createRgbaReader(reader);
@@ -343,7 +343,7 @@ class ModelPrimitiveAccessSession {
     this.#checkNotDestroyed();
     if (!defined(requested)) {
       throw new DeveloperError(
-        `Attribute ${descriptor.semantic} was not requested for this session.`,
+        `Attribute ${descriptor.name} was not requested for this session.`,
       );
     }
     //>>includeEnd('debug');
@@ -368,30 +368,35 @@ class ModelPrimitiveAccessSession {
   }
 
   /**
-   * Gets the descriptor for a model attribute. Custom attributes have no
-   * semantic, so their full name, e.g. _TEMPERATURE_0, is the semantic.
+   * Gets the descriptor for a model attribute. Built-in attributes are named
+   * by their semantic and set index, e.g. TEXCOORD_1, and custom attributes by
+   * their glTF name, e.g. _TEMPERATURE.
    *
    * @param {Attribute} attribute
    * @returns {GeometryAttributeDescriptor}
    * @ignore
    */
   static #getDescriptor(attribute) {
+    const { semantic, setIndex } = attribute;
+    let name = attribute.name;
+    if (defined(semantic)) {
+      name = defined(setIndex) ? `${semantic}_${setIndex}` : semantic;
+    }
+
+    // A Cesium-specific quirk: colors are always RGBA. RGB colors read with an alpha of 1.
+    const type =
+      semantic === VertexAttributeSemantic.COLOR
+        ? AttributeType.VEC4
+        : attribute.type;
+
     const componentDatatype =
       defined(attribute.quantization) || attribute.normalized
         ? ComponentDatatype.FLOAT
         : attribute.componentDatatype;
 
-    if (defined(attribute.semantic)) {
-      return new GeometryAttributeDescriptor({
-        semantic: /** @type {VertexAttributeSemantic} */ (attribute.semantic),
-        setIndex: attribute.setIndex,
-        componentDatatype,
-      });
-    }
-
     return new GeometryAttributeDescriptor({
-      semantic: attribute.name,
-      type: attribute.type,
+      name,
+      type,
       componentDatatype,
     });
   }
