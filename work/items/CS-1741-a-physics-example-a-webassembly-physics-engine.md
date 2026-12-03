@@ -2,7 +2,7 @@
 id: CS-1741
 title: "A physics example: a WebAssembly physics engine drives scene items through CS-672's physics seam"
 kind: work
-state: proposed
+state: planned
 created: 2026-12-02
 project: CS-193
 needs: [CS-672]
@@ -30,3 +30,5 @@ needs: [CS-672]
 What the repository already has: CS-672 designs physics representations as a face of the geometry query seam (convex hulls, simplified meshes, SDFs, `KHR_implicit_shapes`), in milestone CS-676. CS-1048 (proposed) asks for that design before beta.1. CS-802 B decided that UsdPhysics from SimReady is read into CS-672's seam (`docs/design/simready-and-usd.md`).
 
 Not decided here: the physics seam itself (CS-672); whether the engine ever ships a physics engine (it doesn't today).
+
+Committed by the owner on 2026-12-02 ("we can commit to 1741").

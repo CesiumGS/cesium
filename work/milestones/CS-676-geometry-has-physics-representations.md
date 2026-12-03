@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-17
 project: CS-193
 outcome: Meshes, B-reps, SDFs, tiles and terrain offer physics representations to simulators through one seam.
-constraints: [CS-672 c?, CS-907 c?]
+constraints: [CS-672 c?, CS-907 c?, CS-1741 c?]
 ---
 
 ## Done when
