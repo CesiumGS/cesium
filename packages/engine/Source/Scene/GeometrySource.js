@@ -1,13 +1,13 @@
 // @ts-check
 
 import { DeveloperError } from "@cesium/core";
-/** @import { Matrix4 } from "@cesium/core"; */
 /** @import GeometryReader from "./GeometryReader.js"; */
 /** @import GeometryWriter from "./GeometryWriter.js"; */
 
 /**
  * An object that owns geometry: a {@link GeometryReader} and
- * {@link GeometryWriter} for it, and the transform that places the geometry in the scene.
+ * {@link GeometryWriter} for it. The geometry is in its own local space; where
+ * it's placed in the scene isn't part of this interface.
  *
  * @interface
  *
@@ -37,17 +37,6 @@ class GeometrySource {
    * @readonly
    */
   get geometryWriter() {
-    return DeveloperError.throwInstantiationError();
-  }
-
-  /**
-   * The transform from the geometry's local coordinates to the world (ECEF)
-   * coordinates of the scene.
-   *
-   * @type {Matrix4}
-   * @readonly
-   */
-  get worldMatrix() {
     return DeveloperError.throwInstantiationError();
   }
 }
