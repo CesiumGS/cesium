@@ -2,11 +2,15 @@
 id: CS-1293
 title: "Terrain cracks: gap-sized skirts or zipper strips?"
 kind: decision
-state: planned
+state: done
 created: 2026-11-24
 project: CS-17
 needs: [CS-1292, CS-1640]
 decider: owner
+answer: "C: watertight seams (Recommended): No skirts inside the drawn set, so a translucent globe has no skirt artifacts; follow-ups: stitches in a worker, picks on stitches, morphs across a seam, the border's edges."
+answered_at: 2026-12-03T03:06:39Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 > **Decision for the owner.** Source: CS-166 (the ×10 cliff bands are shadows of terrain skirts). The owner asked for a spike before choosing (2026-11-24). Filed 2026-11-24.
@@ -47,3 +51,5 @@ CS-1640 (2026-11-29) added option C above. The spike's own recommendation, not C
 ## Answer
 
 Open.
+
+Asked with CS-1640's Dyno run, 2026-12-01T07-05-30-684Z-mac-apple, 24 of 24 valid, which agrees with the probe. The written recommendation above was A, and the spike's was C. The owner chose C. The build on `hitld/CS-1640-watertight-build` at 20551e4f7c becomes the base for the follow-up items.
