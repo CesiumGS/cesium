@@ -875,7 +875,10 @@ describe(
       describe("meshActiveChanged", function () {
         async function createEditorWithListener() {
           const editor = await MeshEditor.addToScene(scene);
-          const mesh = editor.addMesh(createGeometrySource(square));
+          const mesh = editor.addMesh(
+            createGeometrySource(square),
+            Matrix4.IDENTITY,
+          );
           scene.renderForSpecs();
           const listener = jasmine.createSpy("meshActiveChanged");
           editor.meshActiveChanged.addEventListener(listener);
@@ -949,7 +952,10 @@ describe(
 
         it("is raised after every changed mesh is synced", async function () {
           const { editor, mesh, listener } = await createEditorWithListener();
-          const other = editor.addMesh(createGeometrySource(square));
+          const other = editor.addMesh(
+            createGeometrySource(square),
+            Matrix4.IDENTITY,
+          );
           editor.setMeshActive(mesh);
           editor.setMeshActive(other);
           const setShownComponents = spyOn(
@@ -970,7 +976,10 @@ describe(
 
         it("keeps a listener's changes to meshes in the same frame", async function () {
           const { editor, mesh, listener } = await createEditorWithListener();
-          const other = editor.addMesh(createGeometrySource(square));
+          const other = editor.addMesh(
+            createGeometrySource(square),
+            Matrix4.IDENTITY,
+          );
           listener.and.callFake((changedMesh) => {
             if (changedMesh === mesh) {
               editor.setMeshInactive(other);
@@ -995,7 +1004,10 @@ describe(
 
         it("is not raised for a mesh a listener removed", async function () {
           const { editor, mesh, listener } = await createEditorWithListener();
-          const other = editor.addMesh(createGeometrySource(square));
+          const other = editor.addMesh(
+            createGeometrySource(square),
+            Matrix4.IDENTITY,
+          );
           listener.and.callFake((changedMesh) => {
             if (changedMesh === mesh) {
               editor.removeMesh(other);
