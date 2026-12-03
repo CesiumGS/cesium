@@ -1,11 +1,14 @@
-import { AxisAlignedBoundingBox, Cartesian3 } from "@cesium/core";
+import {
+  AttributeType,
+  AxisAlignedBoundingBox,
+  Cartesian3,
+} from "@cesium/core";
 import {
   Deformable,
   Deformer,
   GeometryAttributeDescriptor,
   GeometryReader,
   GeometryWriter,
-  VertexAttributeSemantic,
 } from "../../index.js";
 
 describe("Scene/Deformer", function () {
@@ -57,41 +60,40 @@ describe("Scene/Deformer", function () {
   }
 
   const position = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.POSITION,
+    name: "POSITION",
+    type: AttributeType.VEC3,
   });
   const normal = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.NORMAL,
+    name: "NORMAL",
+    type: AttributeType.VEC3,
   });
   const tangent = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.TANGENT,
+    name: "TANGENT",
+    type: AttributeType.VEC4,
   });
 
-  // A deformable whose vertex attributes are arrays of values, by semantic,
+  // A deformable whose vertex attributes are arrays of values, by name,
   // that sessions read and write directly.
   function createBakeableDeformable(values, writable = Object.keys(values)) {
     const createSession = () => ({
       elementCount: () => values.POSITION.length / 3,
       attributeReader:
-        ({ semantic, componentCount: n }) =>
+        ({ name, componentCount: n }) =>
         (i, result, offset = 0) => {
-          result.set(values[semantic].slice(i * n, (i + 1) * n), offset);
+          result.set(values[name].slice(i * n, (i + 1) * n), offset);
           return result;
         },
       attributeWriter:
-        ({ semantic, componentCount: n }) =>
+        ({ name, componentCount: n }) =>
         (i, source, offset = 0) => {
-          values[semantic].splice(
-            i * n,
-            n,
-            ...source.slice(offset, offset + n),
-          );
+          values[name].splice(i * n, n, ...source.slice(offset, offset + n));
         },
       commit: () => {},
       destroy: () => {},
     });
-    const getDescriptors = (semantics) =>
+    const getDescriptors = (names) =>
       [position, normal, tangent].filter((descriptor) =>
-        semantics.includes(descriptor.semantic),
+        names.includes(descriptor.name),
       );
 
     const deformable = createDeformable();

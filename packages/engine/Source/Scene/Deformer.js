@@ -1,6 +1,7 @@
 // @ts-check
 
 import {
+  AttributeType,
   AxisAlignedBoundingBox,
   Cartesian3,
   DeveloperError,
@@ -13,20 +14,22 @@ import {
 import Deformable from "./Deformable.js";
 import GeometryAttributeDescriptor from "./GeometryAttributeDescriptor.js";
 import GeometryAttributeDomain from "./GeometryAttributeDomain.js";
-import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
 
 /** @import DeformerBinding from "./DeformerBinding.js"; */
 /** @import FrameState from "./FrameState.js"; */
 /** @import GeometryWriteSession from "./GeometryWriteSession.js"; */
 
 const POSITION = new GeometryAttributeDescriptor({
-  semantic: VertexAttributeSemantic.POSITION,
+  name: "POSITION",
+  type: AttributeType.VEC3,
 });
 const NORMAL = new GeometryAttributeDescriptor({
-  semantic: VertexAttributeSemantic.NORMAL,
+  name: "NORMAL",
+  type: AttributeType.VEC3,
 });
 const TANGENT = new GeometryAttributeDescriptor({
-  semantic: VertexAttributeSemantic.TANGENT,
+  name: "TANGENT",
+  type: AttributeType.VEC4,
 });
 
 const scratchJacobian = new Matrix3();
@@ -159,8 +162,8 @@ class Deformer {
         attributes.push(descriptor);
       } else if (geometryReader.hasAttribute(descriptor)) {
         oneTimeWarning(
-          `Deformer.bake-${descriptor.semantic}`,
-          `The deformable's ${descriptor.semantic} attribute can't be written, so it isn't baked.`,
+          `Deformer.bake-${descriptor.name}`,
+          `The deformable's ${descriptor.name} attribute can't be written, so it isn't baked.`,
         );
       }
     }

@@ -1006,7 +1006,7 @@ describe(
         const binding = createBinding(new Cartesian3(1000.0, 1000.0, 1000.0));
         binding.vertexAttributes = [
           new GeometryAttributeDescriptor({
-            semantic: "direction",
+            name: "direction",
             type: AttributeType.VEC3,
             componentDatatype: ComponentDatatype.FLOAT,
           }),
