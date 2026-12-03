@@ -33,22 +33,25 @@ import removeExtension from "./removeExtension.js";
  * @internal
  */
 function updateVersion(gltf) {
-  const gltfAny = /** @type {any} */ (gltf);
   // glTF 0.8 stores its version on the root, possibly as a number
-  let version = String(gltfAny.version ?? gltfAny.asset?.version ?? "1.0");
+  const rootVersion = /** @type {any} */ (gltf).version;
+  let version = String(rootVersion ?? gltf.asset?.version ?? "1.0");
   if (version.startsWith("0.8")) {
-    gltf08to1(gltfAny);
-    version = gltfAny.asset.version;
+    gltf08to1(gltf);
+    version = gltf.asset.version;
   }
 
+  /** @type {Gltf2} */
+  let updatedGltf;
   // Some assets may be labeled 1.1, but glTF 1.0 is the only 1.x specification
   if (version.split(".")[0] === "1") {
     // Some glTF 1.0 assets have the glTF 0.8 material.instanceTechnique property
-    updateInstanceTechniques(gltfAny);
-    gltf1to2(gltfAny);
+    updateInstanceTechniques(gltf);
+    updatedGltf = gltf1to2(/** @type {Gltf1} */ (gltf));
+  } else {
+    updatedGltf = /** @type {Gltf2} */ (gltf);
   }
 
-  const updatedGltf = /** @type {Gltf2} */ (gltfAny);
   convertTechniquesWebglToPbr(updatedGltf);
   convertMaterialsCommonToPbr(updatedGltf);
 
@@ -240,136 +243,29 @@ function gltf08to1(gltf) {
 }
 
 /**
- * @param {Object<string, object>} object
- * @param {Object<string, number>} mapping
- * @param {Set<string|number>} [omittedIds] The ids of objects to leave out of the array.
- * @returns {object[]}
+ * Copies id-keyed glTF 1.0 objects into an array. Each copy without a name is named
+ * after its id.
+ *
+ * @template {{ name?: string }} T
+ * @param {Record<string, T>|undefined} objects
+ * @param {Record<string, number>} idMap Filled with the index in the array of each id.
+ * @param {Set<string>} [omittedIds] The ids of objects to leave out of the array.
+ * @returns {T[]}
  *
  * @private
  */
-function objectToArray(object, mapping, omittedIds) {
-  /** @type {object[]} */
+function objectToArray(objects, idMap, omittedIds) {
+  /** @type {T[]} */
   const array = [];
-  ForEach.objectLegacy(object, function (value, id) {
+  for (const [id, object] of Object.entries(objects ?? {})) {
     if (omittedIds?.has(id)) {
-      return;
+      continue;
     }
 
-    mapping[id] = array.length;
-    array.push(value);
-    if (!defined(value.name)) {
-      value.name = id;
-    }
-  });
+    idMap[id] = array.length;
+    array.push({ ...object, name: object.name ?? id });
+  }
   return array;
-}
-
-/**
- * @type {IdMapKey[]}
- *
- * @private
- */
-const arrayTypes = [
-  "accessors",
-  "animations",
-  "buffers",
-  "bufferViews",
-  "cameras",
-  "images",
-  "materials",
-  "meshes",
-  "nodes",
-  "samplers",
-  "scenes",
-  "skins",
-  "textures",
-];
-
-/**
- * @param {any} gltf
- *
- * @private
- */
-function objectsToArrays(gltf) {
-  const emptyNodeIds = getEmptyNodeIds(gltf);
-
-  /** @type {IdMaps} */
-  const idMaps = {
-    accessors: {},
-    animations: {},
-    buffers: {},
-    bufferViews: {},
-    cameras: {},
-    images: {},
-    materials: {},
-    meshes: {},
-    nodes: {},
-    samplers: {},
-    scenes: {},
-    skins: {},
-    textures: {},
-  };
-
-  // Convert top level objects to arrays
-  for (const type of arrayTypes) {
-    if (defined(gltf[type])) {
-      const omittedIds = type === "nodes" ? emptyNodeIds : undefined;
-      gltf[type] = objectToArray(gltf[type], idMaps[type], omittedIds);
-    }
-  }
-
-  const jointNames = getJointNames(gltf.nodes ?? []);
-  const skeletons = getSkeletons(gltf.nodes ?? [], idMaps);
-
-  // Fix references
-  if (defined(gltf.scene)) {
-    gltf.scene = idMaps.scenes[gltf.scene];
-  }
-  Object.assign(
-    gltf,
-    convertBufferViewsAndAccessors(
-      gltf.bufferViews ?? [],
-      gltf.accessors ?? [],
-      gltf.images ?? [],
-      gltf.meshes ?? [],
-      idMaps,
-    ),
-  );
-  gltf.asset = convertAsset(gltf.asset ?? {});
-  ForEach.animation(gltf, function (animation, index) {
-    gltf.animations[index] = convertAnimation(animation, idMaps);
-  });
-  ForEach.buffer(gltf, function (buffer, index) {
-    gltf.buffers[index] = convertBuffer(buffer);
-  });
-  ForEach.camera(gltf, function (camera, index) {
-    gltf.cameras[index] = convertCamera(camera);
-  });
-  ForEach.image(gltf, function (image, index) {
-    gltf.images[index] = convertImage(image, idMaps);
-  });
-  ForEach.material(gltf, function (material, index) {
-    gltf.materials[index] = convertMaterial(
-      material,
-      gltf.techniques ?? {},
-      idMaps,
-    );
-  });
-  ForEach.mesh(gltf, function (mesh, index) {
-    gltf.meshes[index] = convertMesh(mesh, idMaps);
-  });
-  if (defined(gltf.nodes)) {
-    gltf.nodes = convertNodes(gltf.nodes, idMaps);
-  }
-  ForEach.scene(gltf, function (scene, index) {
-    gltf.scenes[index] = convertScene(scene, idMaps);
-  });
-  ForEach.skin(gltf, function (skin, index) {
-    gltf.skins[index] = convertSkin(skin, jointNames, skeletons[index], idMaps);
-  });
-  ForEach.texture(gltf, function (texture, index) {
-    gltf.textures[index] = convertTexture(texture, idMaps);
-  });
 }
 
 /**
@@ -525,19 +421,34 @@ function getSkeletons(nodes, idMaps) {
 }
 
 /**
- * @param {any} gltf
+ * Deletes the empty top-level arrays. glTF 2.0 allows them to be missing but not empty.
+ *
+ * @param {Gltf2} gltf
  *
  * @private
  */
 function removeEmptyArrays(gltf) {
-  for (const topLevelId in gltf) {
-    if (!Object.prototype.hasOwnProperty.call(gltf, topLevelId)) {
-      continue;
-    }
-
-    const array = gltf[topLevelId];
-    if (Array.isArray(array) && array.length === 0) {
-      delete gltf[topLevelId];
+  /** @type {Array<IdMapKey | "extensionsUsed" | "extensionsRequired">} */
+  const arrayNames = [
+    "accessors",
+    "animations",
+    "buffers",
+    "bufferViews",
+    "cameras",
+    "images",
+    "materials",
+    "meshes",
+    "nodes",
+    "samplers",
+    "scenes",
+    "skins",
+    "textures",
+    "extensionsUsed",
+    "extensionsRequired",
+  ];
+  for (const arrayName of arrayNames) {
+    if (defined(gltf[arrayName]) && gltf[arrayName].length === 0) {
+      delete gltf[arrayName];
     }
   }
 }
@@ -562,24 +473,6 @@ const knownExtensions = {
   CESIUM_RTC: true,
   WEB3D_quantized_attributes: true,
 };
-/**
- * @param {any} gltf
- *
- * @private
- */
-function requireKnownExtensions(gltf) {
-  const extensionsUsed = gltf.extensionsUsed;
-  gltf.extensionsRequired = gltf.extensionsRequired ?? [];
-  if (defined(extensionsUsed)) {
-    const extensionsUsedLength = extensionsUsed.length;
-    for (let i = 0; i < extensionsUsedLength; ++i) {
-      const extension = extensionsUsed[i];
-      if (defined(knownExtensions[extension])) {
-        gltf.extensionsRequired.push(extension);
-      }
-    }
-  }
-}
 
 /**
  * @param {Gltf1.Buffer} buffer
@@ -1043,7 +936,7 @@ function convertAccessor(accessor, bufferViewIndex, byteOffsetInBufferView) {
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf2} gltf
  *
  * @private
  */
@@ -1060,7 +953,7 @@ function requirePositionAccessorMinMax(gltf) {
 
 /**
  * @param {Gltf1.Node} node
- * @param {Set<string|number>} emptyNodeIds The ids of nodes already found empty.
+ * @param {Set<string>} emptyNodeIds The ids of nodes already found empty.
  * @returns {boolean}
  *
  * @private
@@ -1093,29 +986,29 @@ function isNodeEmpty(node, emptyNodeIds) {
  * Finds the nodes that are empty, and the parents left empty once their empty
  * children are removed.
  *
- * @param {any} gltf
- * @returns {Set<string|number>} The ids of the nodes to remove.
+ * @param {Object<string, Gltf1.Node>} nodes
+ * @returns {Set<string>} The ids of the nodes to remove.
  *
  * @private
  */
-function getEmptyNodeIds(gltf) {
-  /** @type {Set<string|number>} */
+function getEmptyNodeIds(nodes) {
+  /** @type {Set<string>} */
   const emptyNodeIds = new Set();
   let previousSize;
   do {
     previousSize = emptyNodeIds.size;
-    ForEach.node(gltf, function (node, nodeId) {
+    for (const [nodeId, node] of Object.entries(nodes)) {
       if (!emptyNodeIds.has(nodeId) && isNodeEmpty(node, emptyNodeIds)) {
         emptyNodeIds.add(nodeId);
       }
-    });
+    }
   } while (emptyNodeIds.size !== previousSize);
 
   return emptyNodeIds;
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf2} gltf
  *
  * @private
  */
@@ -1133,7 +1026,7 @@ function requireAnimationAccessorMinMax(gltf) {
 }
 
 /**
- * @param {any} gltf
+ * @param {Gltf2} gltf
  *
  * @private
  */
@@ -1152,31 +1045,114 @@ function validatePresentAccessorMinMax(gltf) {
 }
 
 /**
- * @param {any} gltf
+ * Builds a glTF 2.0 asset from a glTF 1.0 asset.
+ *
+ * @param {Gltf1} gltf
+ * @returns {Gltf2}
  *
  * @private
  */
 function gltf1to2(gltf) {
-  // Techniques are converted to PBR materials, which don't use shaders
-  delete gltf.programs;
-  delete gltf.shaders;
-  delete gltf.glExtensionsUsed;
-  // Remove empty nodes, and convert id-keyed top-level objects to arrays referenced by index
-  objectsToArrays(gltf);
-  delete gltf.techniques;
-  // Move known extensions from extensionsUsed to extensionsRequired
-  requireKnownExtensions(gltf);
+  /** @type {IdMaps} */
+  const idMaps = {
+    accessors: {},
+    animations: {},
+    buffers: {},
+    bufferViews: {},
+    cameras: {},
+    images: {},
+    materials: {},
+    meshes: {},
+    nodes: {},
+    samplers: {},
+    scenes: {},
+    skins: {},
+    textures: {},
+  };
+
+  // Copy the id-keyed top-level objects into arrays, leaving out empty nodes
+  const accessors = objectToArray(gltf.accessors, idMaps.accessors);
+  const animations = objectToArray(gltf.animations, idMaps.animations);
+  const buffers = objectToArray(gltf.buffers, idMaps.buffers);
+  const bufferViews = objectToArray(gltf.bufferViews, idMaps.bufferViews);
+  const cameras = objectToArray(gltf.cameras, idMaps.cameras);
+  const images = objectToArray(gltf.images, idMaps.images);
+  const materials = objectToArray(gltf.materials, idMaps.materials);
+  const meshes = objectToArray(gltf.meshes, idMaps.meshes);
+  const nodes = objectToArray(
+    gltf.nodes,
+    idMaps.nodes,
+    getEmptyNodeIds(gltf.nodes ?? {}),
+  );
+  const samplers = objectToArray(gltf.samplers, idMaps.samplers);
+  const scenes = objectToArray(gltf.scenes, idMaps.scenes);
+  const skins = objectToArray(gltf.skins, idMaps.skins);
+  const textures = objectToArray(gltf.textures, idMaps.textures);
+
+  const convertedBufferViewsAndAccessors = convertBufferViewsAndAccessors(
+    bufferViews,
+    accessors,
+    images,
+    meshes,
+    idMaps,
+  );
+  const techniques = gltf.techniques ?? {};
+  const jointNames = getJointNames(nodes);
+  const skeletons = getSkeletons(nodes, idMaps);
+  const extensionsUsed = gltf.extensionsUsed ?? [];
+
+  // Techniques are converted to PBR materials, so programs, shaders, techniques,
+  // and glExtensionsUsed are left out
+  /** @type {Gltf2} */
+  const result = {
+    asset: convertAsset(gltf.asset ?? { version: "1.0" }),
+    accessors: convertedBufferViewsAndAccessors.accessors,
+    animations: animations.map((animation) =>
+      convertAnimation(animation, idMaps),
+    ),
+    buffers: buffers.map((buffer) => convertBuffer(buffer)),
+    bufferViews: convertedBufferViewsAndAccessors.bufferViews,
+    cameras: cameras.map((camera) => convertCamera(camera)),
+    images: images.map((image) => convertImage(image, idMaps)),
+    materials: materials.map((material) =>
+      convertMaterial(material, techniques, idMaps),
+    ),
+    meshes: meshes.map((mesh) => convertMesh(mesh, idMaps)),
+    nodes: convertNodes(nodes, idMaps),
+    samplers: samplers,
+    scenes: scenes.map((scene) => convertScene(scene, idMaps)),
+    skins: skins.map((skin, index) =>
+      convertSkin(skin, jointNames, skeletons[index], idMaps),
+    ),
+    textures: textures.map((texture) => convertTexture(texture, idMaps)),
+    extensionsUsed: extensionsUsed,
+    extensionsRequired: extensionsUsed.filter((extension) =>
+      defined(knownExtensions[extension]),
+    ),
+  };
+  if (defined(gltf.scene)) {
+    result.scene = idMaps.scenes[gltf.scene];
+  }
+  if (defined(gltf.extensions)) {
+    result.extensions = gltf.extensions;
+  }
+  if (defined(gltf.extras)) {
+    result.extras = gltf.extras;
+  }
+
+  // The result is not a valid glTF 2.0 asset until these passes run.
   // accessor.min and accessor.max must be defined for accessors containing POSITION attributes
-  requirePositionAccessorMinMax(gltf);
+  requirePositionAccessorMinMax(result);
   // An animation sampler's input accessor must have min and max properties defined
-  requireAnimationAccessorMinMax(gltf);
+  requireAnimationAccessorMinMax(result);
   // When an accessor has a min- or max, then it is recomputed, to capture the actual
   // value, and not use the (possibly imprecise) value from the input
-  validatePresentAccessorMinMax(gltf);
+  validatePresentAccessorMinMax(result);
   // Accessors referenced by JOINTS_0 and WEIGHTS_0 attributes must have correct component types
-  updateAccessorComponentTypes(gltf);
-  // Remove empty arrays
-  removeEmptyArrays(gltf);
+  updateAccessorComponentTypes(result);
+  removeEmptyArrays(result);
+
+  return result;
 }
 
 // It's not possible to upgrade glTF 1.0 shaders to 2.0 PBR materials in a generic way,
