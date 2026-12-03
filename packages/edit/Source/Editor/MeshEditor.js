@@ -1,6 +1,7 @@
 // @ts-check
 
 import {
+  AttributeType,
   AxisAlignedBoundingBox,
   Cartesian3,
   Check,
@@ -13,7 +14,6 @@ import {
 import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 import {
   ComponentType,
@@ -32,7 +32,8 @@ import MeshEditorStyle from "./MeshEditorStyle.js";
 
 // The attribute read from each source.
 const POSITION_ATTRIBUTE = new GeometryAttributeDescriptor({
-  semantic: VertexAttributeSemantic.POSITION,
+  name: "POSITION",
+  type: AttributeType.VEC3,
 });
 
 // The data read from each source.
