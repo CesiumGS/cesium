@@ -16,7 +16,6 @@ import {
   GeometryReader,
   SceneTransforms,
   StencilFunction,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 import {
   AttributeDomain,
@@ -398,7 +397,6 @@ describe(
           ["POSITION", "NORMAL"],
         );
         const position = getAttribute(mesh, "POSITION");
-        expect(position.semantic).toBe(VertexAttributeSemantic.POSITION);
         expect(position.type).toBe(AttributeType.VEC3);
         expect(position.domain).toBe(GeometryAttributeDomain.VERTEX);
         expect(position.componentDatatype).toBe(ComponentDatatype.FLOAT);
@@ -413,7 +411,7 @@ describe(
         const mesh = addSquare(editor, [
           createAttribute(
             {
-              semantic: "_TEMPERATURE",
+              name: "_TEMPERATURE",
               type: AttributeType.SCALAR,
               componentDatatype: ComponentDatatype.FLOAT,
             },
@@ -421,7 +419,7 @@ describe(
           ),
           createAttribute(
             {
-              semantic: "_ID",
+              name: "_ID",
               type: AttributeType.SCALAR,
               componentDatatype: ComponentDatatype.UNSIGNED_SHORT,
             },
@@ -429,7 +427,7 @@ describe(
           ),
           createAttribute(
             {
-              semantic: "_OFFSET",
+              name: "_OFFSET",
               type: AttributeType.VEC2,
               componentDatatype: ComponentDatatype.SHORT,
             },
@@ -480,8 +478,8 @@ describe(
         const mesh = addSquare(editor, [
           createAttribute(
             {
-              semantic: VertexAttributeSemantic.COLOR,
-              setIndex: 1,
+              name: "COLOR_1",
+              type: AttributeType.VEC4,
               componentDatatype: ComponentDatatype.FLOAT,
             },
             square.positions.map(() => [1, 0, 0, 1]),
@@ -495,8 +493,6 @@ describe(
           jasmine.any(Float32Array),
         );
         const color = getAttribute(mesh, "COLOR_1");
-        expect(color.semantic).toBe(VertexAttributeSemantic.COLOR);
-        expect(color.setIndex).toBe(1);
         expect(color.type).toBe(AttributeType.VEC4);
 
         spyOn(WasmMeshEditor.prototype, "meshAttributes").and.callThrough();
@@ -515,14 +511,16 @@ describe(
         const mesh = addSquare(editor, [
           createAttribute(
             {
-              semantic: VertexAttributeSemantic.NORMAL,
+              name: "NORMAL",
+              type: AttributeType.VEC3,
               componentDatatype: ComponentDatatype.FLOAT,
             },
             square.positions.map(() => [0, 0, 1]),
           ),
           createAttribute(
             {
-              semantic: VertexAttributeSemantic.TEXCOORD,
+              name: "TEXCOORD_0",
+              type: AttributeType.VEC2,
               componentDatatype: ComponentDatatype.FLOAT,
             },
             [
@@ -552,7 +550,7 @@ describe(
         const mesh = addSquare(editor, [
           createAttribute(
             {
-              semantic: "_CORNER_ID",
+              name: "_CORNER_ID",
               type: AttributeType.SCALAR,
               domain: GeometryAttributeDomain.CORNER,
               componentDatatype: ComponentDatatype.UNSIGNED_INT,
@@ -579,7 +577,7 @@ describe(
         const mesh = addSquare(editor, [
           createAttribute(
             {
-              semantic: "_FACE_ID",
+              name: "_FACE_ID",
               type: AttributeType.SCALAR,
               domain: GeometryAttributeDomain.FACE,
               componentDatatype: ComponentDatatype.UNSIGNED_INT,
@@ -602,7 +600,7 @@ describe(
 
       describe("per edge", function () {
         const edgeId = {
-          semantic: "_EDGE_ID",
+          name: "_EDGE_ID",
           type: AttributeType.SCALAR,
           domain: GeometryAttributeDomain.EDGE,
           componentDatatype: ComponentDatatype.UNSIGNED_INT,
@@ -676,7 +674,7 @@ describe(
         const mesh = addSquare(editor, [
           createAttribute(
             {
-              semantic: "_SKIPPED_DOUBLE",
+              name: "_SKIPPED_DOUBLE",
               type: AttributeType.SCALAR,
               componentDatatype: ComponentDatatype.DOUBLE,
             },
@@ -684,7 +682,7 @@ describe(
           ),
           createAttribute(
             {
-              semantic: "_SKIPPED_MATRIX",
+              name: "_SKIPPED_MATRIX",
               type: AttributeType.MAT2,
               componentDatatype: ComponentDatatype.FLOAT,
             },
@@ -692,14 +690,15 @@ describe(
           ),
           createAttribute(
             {
-              semantic: "_SKIPPED_UNKNOWN_DATATYPE",
+              name: "_SKIPPED_UNKNOWN_DATATYPE",
               type: AttributeType.SCALAR,
             },
             [1, 2, 3, 4],
           ),
           createAttribute(
             {
-              semantic: VertexAttributeSemantic.NORMAL,
+              name: "NORMAL",
+              type: AttributeType.VEC3,
               domain: GeometryAttributeDomain.CORNER,
               componentDatatype: ComponentDatatype.FLOAT,
             },
@@ -731,7 +730,8 @@ describe(
         source.geometryReader = new GeometryReader({
           availableAttributes: [
             new GeometryAttributeDescriptor({
-              semantic: VertexAttributeSemantic.POSITION,
+              name: "POSITION",
+              type: AttributeType.VEC3,
               domain: GeometryAttributeDomain.CORNER,
             }),
           ],
@@ -757,12 +757,12 @@ describe(
     async function addSquareWithAttributes() {
       const editor = await MeshEditor.addToScene(scene);
       const id = new GeometryAttributeDescriptor({
-        semantic: "_ID",
+        name: "_ID",
         type: AttributeType.SCALAR,
         componentDatatype: ComponentDatatype.UNSIGNED_SHORT,
       });
       const offset = new GeometryAttributeDescriptor({
-        semantic: "_OFFSET",
+        name: "_OFFSET",
         type: AttributeType.VEC2,
         componentDatatype: ComponentDatatype.SHORT,
       });
@@ -866,9 +866,9 @@ describe(
         ).toThrowDeveloperError();
       });
 
-      function createDescriptor(semantic, domain, type, componentDatatype) {
+      function createDescriptor(name, domain, type, componentDatatype) {
         return new GeometryAttributeDescriptor({
-          semantic,
+          name,
           domain,
           type,
           componentDatatype,
@@ -958,12 +958,7 @@ describe(
           .toThrowDeveloperError();
         expect(() =>
           mesh.addAttribute(
-            createDescriptor(
-              VertexAttributeSemantic.NORMAL,
-              VERTEX,
-              VEC2,
-              FLOAT,
-            ),
+            createDescriptor("NORMAL", VERTEX, VEC2, FLOAT),
             [0, 0],
           ),
         )

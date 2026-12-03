@@ -9,7 +9,6 @@ import {
 import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 import {
   AttributeComponentType,
@@ -194,24 +193,8 @@ WasmMeshAttributeTranslator.createDefaultValue = function (descriptor, value) {
 WasmMeshAttributeTranslator.toDescriptor = function (attribute) {
   const { name, domain, componentType, componentCount } = attribute;
 
-  // Built-in names end with their set index, if they have one.
-  let semantic = name;
-  let setIndex;
-  const match = /^(.+)_(\d+)$/.exec(name);
-  if (
-    defined(match) &&
-    /** @type {string[]} */ (Object.values(VertexAttributeSemantic)).includes(
-      match[1],
-    ) &&
-    /** @type {any} */ (VertexAttributeSemantic).hasSetIndex(match[1])
-  ) {
-    semantic = match[1];
-    setIndex = Number(match[2]);
-  }
-
   return new GeometryAttributeDescriptor({
-    semantic,
-    setIndex,
+    name,
     type: TYPES[componentCount - 1],
     domain: DOMAINS[domain],
     componentDatatype: DATATYPES[componentType],

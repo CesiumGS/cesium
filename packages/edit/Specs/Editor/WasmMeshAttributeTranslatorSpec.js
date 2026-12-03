@@ -2,7 +2,6 @@ import { AttributeType, ComponentDatatype } from "@cesium/core";
 import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 import {
   AttributeComponentType,
@@ -14,7 +13,7 @@ import { WasmMeshAttributeTranslator } from "../../index.js";
 describe("Editor/WasmMeshAttributeTranslator", function () {
   function createDescriptor(type, componentDatatype) {
     return new GeometryAttributeDescriptor({
-      semantic: "_VALUE",
+      name: "_VALUE",
       type,
       componentDatatype,
     });
@@ -125,20 +124,20 @@ describe("Editor/WasmMeshAttributeTranslator", function () {
       });
     }
 
-    it("splits built-in names into their semantic and set index", function () {
-      const texCoord = toDescriptor("TEXCOORD_1", { componentCount: 2 });
-      expect(texCoord.semantic).toBe(VertexAttributeSemantic.TEXCOORD);
-      expect(texCoord.setIndex).toBe(1);
-
-      const position = toDescriptor("POSITION", { componentCount: 3 });
-      expect(position.semantic).toBe(VertexAttributeSemantic.POSITION);
-      expect(position.setIndex).toBeUndefined();
+    it("names the descriptor by the wasm attribute's name", function () {
+      for (const name of ["POSITION", "TEXCOORD_1", "_TEMPERATURE_1"]) {
+        expect(toDescriptor(name).name).toBe(name);
+      }
     });
 
-    it("keeps custom names whole, even if they end in a number", function () {
-      const descriptor = toDescriptor("_TEMPERATURE_1");
-      expect(descriptor.semantic).toBe("_TEMPERATURE_1");
-      expect(descriptor.setIndex).toBeUndefined();
+    it("equals the descriptor of the source attribute it was loaded from", function () {
+      const texCoord = new GeometryAttributeDescriptor({
+        name: "TEXCOORD_1",
+        type: AttributeType.VEC2,
+      });
+      expect(
+        toDescriptor("TEXCOORD_1", { componentCount: 2 }).equals(texCoord),
+      ).toBe(true);
     });
 
     it("translates the domain, type and datatype", function () {
