@@ -1,4 +1,4 @@
-import { DeveloperError } from "@cesium/core";
+import { Cartesian3, DeveloperError, Matrix4 } from "@cesium/core";
 import { Mesh, MeshEditor, addModelToEditor } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
 import createGeometrySource, { square } from "../createGeometrySource.js";
@@ -36,6 +36,13 @@ describe(
 
     function createModel(rootNodes) {
       return { ready: true, rootNodes };
+    }
+
+    // A stand-in for a ModelPrimitive: a geometry source with a world matrix.
+    function createPrimitive(worldMatrix = Matrix4.IDENTITY) {
+      const primitive = createGeometrySource(square);
+      primitive.worldMatrix = Matrix4.clone(worldMatrix);
+      return primitive;
     }
 
     it("throws without an editor", function () {
@@ -83,9 +90,9 @@ describe(
     });
 
     it("mirrors the node hierarchy, adding each primitive as a mesh", function () {
-      const first = createGeometrySource(square);
-      const second = createGeometrySource(square);
-      const third = createGeometrySource(square);
+      const first = createPrimitive();
+      const second = createPrimitive();
+      const third = createPrimitive();
       const model = createModel([
         createNode({
           id: 0,
@@ -115,13 +122,27 @@ describe(
       expect(editor.meshes.length).toBe(3);
     });
 
+    it("places each mesh at its primitive's world matrix", function () {
+      const worldMatrix = Matrix4.fromTranslation(
+        new Cartesian3(1.0, 2.0, 3.0),
+      );
+      const primitive = createPrimitive(worldMatrix);
+      const model = createModel([
+        createNode({ id: 0, primitives: [primitive] }),
+      ]);
+
+      addModelToEditor(editor, model);
+
+      expect(editor.getMesh(primitive).modelMatrix).toEqual(worldMatrix);
+    });
+
     it("names unnamed nodes by their ID", function () {
       const model = createModel([
-        createNode({ id: 4, primitives: [createGeometrySource(square)] }),
+        createNode({ id: 4, primitives: [createPrimitive()] }),
         createNode({
           id: 7,
           name: "",
-          primitives: [createGeometrySource(square)],
+          primitives: [createPrimitive()],
         }),
       ]);
 
@@ -134,7 +155,7 @@ describe(
     });
 
     it("leaves out nodes with no primitives beneath them", function () {
-      const source = createGeometrySource(square);
+      const source = createPrimitive();
       const model = createModel([
         createNode({ id: 0, name: "Empty" }),
         createNode({

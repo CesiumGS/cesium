@@ -9,7 +9,8 @@ import { Check } from "@cesium/core";
 /**
  * Convenience function for adding a model's primitives to an editor, in groups that mirror the
  * model's node hierarchy. Each node with primitives beneath it gets a group of
- * its own, and each primitive is added as a mesh.
+ * its own, and each primitive is added as a mesh, placed at the primitive's
+ * {@link ModelPrimitive#worldMatrix}.
  *
  * @function addModelToEditor
  *
@@ -60,7 +61,7 @@ function addNodes(editor, nodes, parent) {
     });
 
     node.primitives.forEach((primitive, index) => {
-      editor.addMesh(primitive, {
+      editor.addMesh(primitive, primitive.worldMatrix, {
         name: `Primitive ${index}`,
         parent: group,
       });
