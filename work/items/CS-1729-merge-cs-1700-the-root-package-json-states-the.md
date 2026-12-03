@@ -2,10 +2,14 @@
 id: CS-1729
 title: Merge CS-1700, the root package.json states the toolchain
 kind: decision
-state: planned
+state: done
 created: 2026-12-01
 project: CS-609
 decider: owner
+answer: "A. A. Merge it: It merges once its train is green; a fresh clone with an old pnpm is told what to install."
+answered_at: 2026-12-03T02:38:18Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
