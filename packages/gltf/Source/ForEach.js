@@ -276,28 +276,6 @@ ForEach.bufferView = function (gltf, handler) {
 
 /**
  * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each camera.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.camera = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "cameras", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each image.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.image = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "images", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
  * @param {ForEachElementHandler} handler Called with each material.
  * @returns {*} The first defined value returned by the handler.
  *
@@ -305,26 +283,6 @@ ForEach.image = function (gltf, handler) {
  */
 ForEach.material = function (gltf, handler) {
   return ForEach.topLevel(gltf, "materials", handler);
-};
-
-/**
- * @param {*} material A glTF material.
- * @param {ForEachNamedHandler} handler Called with each material value and its name.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.materialValue = function (material, handler) {
-  const values = material.values;
-  for (const name in values) {
-    if (Object.prototype.hasOwnProperty.call(values, name)) {
-      const value = handler(values[name], name);
-
-      if (defined(value)) {
-        return value;
-      }
-    }
-  }
 };
 
 /**
@@ -441,39 +399,6 @@ ForEach.node = function (gltf, handler) {
  */
 ForEach.sampler = function (gltf, handler) {
   return ForEach.topLevel(gltf, "samplers", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each scene.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.scene = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "scenes", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each skin.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.skin = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "skins", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each texture.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.texture = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "textures", handler);
 };
 
 export default ForEach;
