@@ -3,18 +3,19 @@ import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
   GeometryReader,
-  VertexAttributeSemantic,
 } from "../../index.js";
 
 describe("Scene/GeometryReader", function () {
   const position = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.POSITION,
+    name: "POSITION",
+    type: AttributeType.VEC3,
   });
   const normal = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.NORMAL,
+    name: "NORMAL",
+    type: AttributeType.VEC3,
   });
   const temperature = new GeometryAttributeDescriptor({
-    semantic: "_TEMPERATURE",
+    name: "_TEMPERATURE",
     type: AttributeType.SCALAR,
   });
 
@@ -74,7 +75,8 @@ describe("Scene/GeometryReader", function () {
     expect(
       reader.hasAttribute(
         new GeometryAttributeDescriptor({
-          semantic: VertexAttributeSemantic.POSITION,
+          name: "POSITION",
+          type: AttributeType.VEC3,
         }),
       ),
     ).toBe(true);
@@ -134,7 +136,7 @@ describe("Scene/GeometryReader", function () {
 
   it("withReadSession throws if an attribute's type doesn't match", function () {
     const temperatureVector = new GeometryAttributeDescriptor({
-      semantic: "_TEMPERATURE",
+      name: "_TEMPERATURE",
       type: AttributeType.VEC3,
     });
     expect(function () {
@@ -148,7 +150,7 @@ describe("Scene/GeometryReader", function () {
 
   it("withReadSession throws if an attribute's domain doesn't match", function () {
     const cornerTemperature = new GeometryAttributeDescriptor({
-      semantic: "_TEMPERATURE",
+      name: "_TEMPERATURE",
       type: AttributeType.SCALAR,
       domain: GeometryAttributeDomain.CORNER,
     });
@@ -164,7 +166,7 @@ describe("Scene/GeometryReader", function () {
   it("withReadSession checks the component datatype only if requested", function () {
     const createTemperature = (componentDatatype) =>
       new GeometryAttributeDescriptor({
-        semantic: "_TEMPERATURE",
+        name: "_TEMPERATURE",
         type: AttributeType.SCALAR,
         componentDatatype,
       });

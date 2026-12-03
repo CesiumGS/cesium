@@ -26,16 +26,21 @@ describe(
     const simpleSkinUrl = `${modelsUrl}/SimpleSkin/glTF/SimpleSkin.gltf`;
 
     const position = new GeometryAttributeDescriptor({
-      semantic: VertexAttributeSemantic.POSITION,
+      name: "POSITION",
+      type: AttributeType.VEC3,
     });
     const normal = new GeometryAttributeDescriptor({
-      semantic: VertexAttributeSemantic.NORMAL,
+      name: "NORMAL",
+      type: AttributeType.VEC3,
     });
     const texCoord = new GeometryAttributeDescriptor({
-      semantic: VertexAttributeSemantic.TEXCOORD,
+      name: "TEXCOORD_0",
+      type: AttributeType.VEC2,
     });
+    // RGB colors are described as RGBA.
     const color = new GeometryAttributeDescriptor({
-      semantic: VertexAttributeSemantic.COLOR,
+      name: "COLOR_0",
+      type: AttributeType.VEC4,
     });
 
     const webglStub = !!window.webglStub;
@@ -207,20 +212,25 @@ describe(
       expect(reader).toBe(primitive.geometryReader);
 
       const attributes = reader.getAvailableAttributes();
-      expect(attributes.length).toBe(5);
+      expect(attributes.map((attribute) => attribute.name).sort()).toEqual([
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0",
+        "_TEMPERATURES",
+        "_WARP_MATRIX",
+      ]);
       expect(reader.hasAttribute(position)).toBe(true);
       expect(reader.hasAttribute(normal)).toBe(true);
       expect(reader.hasAttribute(texCoord)).toBe(true);
       expect(reader.hasAttribute(color)).toBe(false);
 
       const temperatures = attributes.find(
-        (attribute) => attribute.semantic === "_TEMPERATURES",
+        (attribute) => attribute.name === "_TEMPERATURES",
       );
-      expect(temperatures.setIndex).toBeUndefined();
       expect(temperatures.type).toBe(AttributeType.VEC2);
 
       const warpMatrix = attributes.find(
-        (attribute) => attribute.semantic === "_WARP_MATRIX",
+        (attribute) => attribute.name === "_WARP_MATRIX",
       );
       expect(warpMatrix.type).toBe(AttributeType.MAT2);
     });
@@ -369,6 +379,11 @@ describe(
         return;
       }
       const [primitive] = await loadPrimitives(pointCloudWithRgbColorsUrl);
+      const available = primitive.geometryReader
+        .getAvailableAttributes()
+        .find((attribute) => attribute.equals(color));
+      expect(available.type).toBe(AttributeType.VEC4);
+
       const geometry = readGeometry(primitive, [color]);
       const [colors] = geometry.values;
 
@@ -392,10 +407,10 @@ describe(
       );
       const attributes = primitive.geometryReader.getAvailableAttributes();
       const temperatures = attributes.find(
-        (attribute) => attribute.semantic === "_TEMPERATURES",
+        (attribute) => attribute.name === "_TEMPERATURES",
       );
       const warpMatrix = attributes.find(
-        (attribute) => attribute.semantic === "_WARP_MATRIX",
+        (attribute) => attribute.name === "_WARP_MATRIX",
       );
 
       const geometry = readGeometry(primitive, [temperatures, warpMatrix]);
@@ -434,11 +449,11 @@ describe(
       if (webglStub) {
         return;
       }
-      const getAttribute = async function (url, semantic) {
+      const getAttribute = async function (url, name) {
         const [primitive] = await loadPrimitives(url);
         return primitive.geometryReader
           .getAvailableAttributes()
-          .find((attribute) => attribute.semantic === semantic);
+          .find((attribute) => attribute.name === name);
       };
 
       const cases = [
@@ -449,15 +464,15 @@ describe(
         // Quantized
         [`${unitSquareUrl}/unitSquare11x11_draco.glb`, "POSITION", "FLOAT"],
         // Integer
-        [simpleSkinUrl, "JOINTS", "UNSIGNED_SHORT"],
+        [simpleSkinUrl, "JOINTS_0", "UNSIGNED_SHORT"],
       ];
-      for (const [url, semantic, datatype] of cases) {
-        const attribute = await getAttribute(url, semantic);
+      for (const [url, name, datatype] of cases) {
+        const attribute = await getAttribute(url, name);
         expect(attribute.componentDatatype)
-          .withContext(semantic)
+          .withContext(name)
           .toBe(ComponentDatatype[datatype]);
         expect(attribute.domain)
-          .withContext(semantic)
+          .withContext(name)
           .toBe(GeometryAttributeDomain.VERTEX);
       }
     });
@@ -506,7 +521,7 @@ describe(
       const [primitive] = await loadPrimitives(simpleSkinUrl);
       const joints = primitive.geometryReader
         .getAvailableAttributes()
-        .find((attribute) => attribute.semantic === "JOINTS");
+        .find((attribute) => attribute.name === "JOINTS_0");
       const values = readValues(primitive, joints).map((j) => j + 1);
 
       writeValues(primitive, joints, values);
@@ -515,7 +530,7 @@ describe(
 
     it("can only write attributes stored without an encoding", async function () {
       const temperatures = new GeometryAttributeDescriptor({
-        semantic: "_TEMPERATURES",
+        name: "_TEMPERATURES",
         type: AttributeType.VEC2,
       });
       const cases = [

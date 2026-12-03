@@ -1,16 +1,18 @@
+import { AttributeType } from "@cesium/core";
 import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
   GeometryWriter,
-  VertexAttributeSemantic,
 } from "../../index.js";
 
 describe("Scene/GeometryWriter", function () {
   const position = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.POSITION,
+    name: "POSITION",
+    type: AttributeType.VEC3,
   });
   const normal = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.NORMAL,
+    name: "NORMAL",
+    type: AttributeType.VEC3,
   });
 
   let session;
@@ -63,7 +65,8 @@ describe("Scene/GeometryWriter", function () {
     expect(
       writer.hasAttribute(
         new GeometryAttributeDescriptor({
-          semantic: VertexAttributeSemantic.POSITION,
+          name: "POSITION",
+          type: AttributeType.VEC3,
         }),
       ),
     ).toBe(true);

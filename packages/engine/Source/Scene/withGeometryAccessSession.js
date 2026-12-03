@@ -46,25 +46,21 @@ function withGeometryAccessSession(
       attribute.equals(descriptor),
     );
 
-    const setIndex = defined(descriptor.setIndex)
-      ? ` (set ${descriptor.setIndex})`
-      : "";
-
     if (!defined(available)) {
       throw new DeveloperError(
-        `Attribute ${descriptor.semantic}${setIndex} is not available.`,
+        `Attribute ${descriptor.name} is not available.`,
       );
     }
 
     if (available.type !== descriptor.type) {
       throw new DeveloperError(
-        `Attribute ${descriptor.semantic}${setIndex} has type ${available.type}, but ${descriptor.type} was requested.`,
+        `Attribute ${descriptor.name} has type ${available.type}, but ${descriptor.type} was requested.`,
       );
     }
 
     if (available.domain !== descriptor.domain) {
       throw new DeveloperError(
-        `Attribute ${descriptor.semantic}${setIndex} has domain ${available.domain}, but ${descriptor.domain} was requested.`,
+        `Attribute ${descriptor.name} has domain ${available.domain}, but ${descriptor.domain} was requested.`,
       );
     }
 
@@ -73,7 +69,7 @@ function withGeometryAccessSession(
       available.componentDatatype !== descriptor.componentDatatype
     ) {
       throw new DeveloperError(
-        `Attribute ${descriptor.semantic}${setIndex} doesn't have the requested component datatype.`,
+        `Attribute ${descriptor.name} doesn't have the requested component datatype.`,
       );
     }
   }
