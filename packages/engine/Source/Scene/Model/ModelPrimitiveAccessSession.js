@@ -176,6 +176,8 @@ class ModelPrimitiveAccessSession {
   /**
    * @param {GeometryAttributeDomain} domain
    * @returns {number}
+   *
+   * @exception {DeveloperError} Edges are not supported for models.
    */
   elementCount(domain) {
     switch (domain) {
@@ -185,6 +187,10 @@ class ModelPrimitiveAccessSession {
         return this.#primitiveCount * this.#primitiveVertexCount;
       case GeometryAttributeDomain.FACE:
         return this.#primitiveCount;
+      case GeometryAttributeDomain.EDGE:
+        //>>includeStart('debug', pragmas.debug);
+        throw new DeveloperError("Edges are not supported for models.");
+      //>>includeEnd('debug');
       default:
         return 0;
     }
@@ -211,7 +217,7 @@ class ModelPrimitiveAccessSession {
     }
     //>>includeEnd('debug');
 
-    return /** @type {GeometryPrimitiveReader} */ (this.#primitiveReader);
+    return this.#primitiveReader;
   }
 
   /**
