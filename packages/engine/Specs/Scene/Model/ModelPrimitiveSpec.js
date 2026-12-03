@@ -328,7 +328,7 @@ describe(
     });
 
     it("counts the elements of each domain", async function () {
-      const { VERTEX, CORNER, FACE, EDGE } = GeometryAttributeDomain;
+      const { VERTEX, CORNER, FACE } = GeometryAttributeDomain;
       const files = [
         // Strips and fans share vertices between triangles, so they have
         // more corners than indices.
@@ -348,7 +348,6 @@ describe(
           expect(session.elementCount(FACE))
             .withContext(name)
             .toBe(triangleCount);
-          expect(session.elementCount(EDGE)).withContext(name).toBe(0);
         });
       }
     });
@@ -784,6 +783,15 @@ describe(
         expect(session.primitiveVertexCount(0)).toBe(3);
         expect(function () {
           session.primitiveReader();
+        }).toThrowDeveloperError();
+      });
+    });
+
+    it("throws when counting edges", async function () {
+      const [primitive] = await loadPrimitives(triangleWithoutIndicesUrl);
+      primitive.geometryReader.withReadSession({}, function (session) {
+        expect(function () {
+          session.elementCount(GeometryAttributeDomain.EDGE);
         }).toThrowDeveloperError();
       });
     });
