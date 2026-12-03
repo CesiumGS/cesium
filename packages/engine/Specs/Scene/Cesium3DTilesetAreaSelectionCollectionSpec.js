@@ -126,20 +126,6 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
     expect(collection.length).toBe(31);
   });
 
-  it("uses its relaxation for the effective minimum", () => {
-    const collection = new Cesium3DTilesetAreaSelectionCollection();
-    const area = Cesium3DTilesetAreaSelection.fromGeometricError({
-      area: rectangle,
-      minimumGeometricError: 2.0,
-      maximumGeometricError: 16.0,
-    });
-    collection.add(area);
-
-    collection._relaxation = 4.0;
-
-    expect(area.effectiveMinimumMeasure).toBe(8.0);
-  });
-
   it("starts at version 0", () => {
     const collection = new Cesium3DTilesetAreaSelectionCollection();
     expect(collection._version).toBe(0);
@@ -295,68 +281,44 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       const area = collection.add(createRangeArea());
 
-      expect(collection.classify(area, 32.0, false)).toBe(AreaDecision.REFINE);
+      expect(collection.classify(area, 32.0)).toBe(AreaDecision.REFINE);
     });
 
     it("defers a tile inside the range", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       const area = collection.add(createRangeArea());
 
-      expect(collection.classify(area, 8.0, false)).toBe(AreaDecision.DEFER);
+      expect(collection.classify(area, 8.0)).toBe(AreaDecision.DEFER);
     });
 
     it("stops a tile at the fine bound", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       const area = collection.add(createRangeArea());
 
-      expect(collection.classify(area, 2.0, false)).toBe(AreaDecision.STOP);
+      expect(collection.classify(area, 2.0)).toBe(AreaDecision.STOP);
     });
 
     it("stops a tile finer than the range", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       const area = collection.add(createRangeArea());
 
-      expect(collection.classify(area, 1.0, false)).toBe(AreaDecision.STOP);
+      expect(collection.classify(area, 1.0)).toBe(AreaDecision.STOP);
     });
 
     it("refines or stops at a fixed level of detail", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       const area = collection.add(createFixedArea());
 
-      expect(collection.classify(area, 4.0, false)).toBe(AreaDecision.REFINE);
-      expect(collection.classify(area, 2.0, false)).toBe(AreaDecision.STOP);
+      expect(collection.classify(area, 4.0)).toBe(AreaDecision.REFINE);
+      expect(collection.classify(area, 2.0)).toBe(AreaDecision.STOP);
     });
 
     it("defers an invalid measure", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       const area = collection.add(createRangeArea());
 
-      expect(collection.classify(area, NaN, false)).toBe(AreaDecision.DEFER);
-      expect(collection.classify(area, -1.0, false)).toBe(AreaDecision.DEFER);
-    });
-
-    it("refines a tile inside the range in the area pass", () => {
-      const collection = new Cesium3DTilesetAreaSelectionCollection();
-      const area = collection.add(createRangeArea());
-
-      expect(collection.classify(area, 8.0, true)).toBe(AreaDecision.REFINE);
-    });
-
-    it("defers an invalid measure in the area pass", () => {
-      const collection = new Cesium3DTilesetAreaSelectionCollection();
-      const area = collection.add(createRangeArea());
-
-      expect(collection.classify(area, NaN, true)).toBe(AreaDecision.DEFER);
-      expect(collection.classify(area, -1.0, true)).toBe(AreaDecision.DEFER);
-    });
-
-    it("stops at the relaxed fine bound", () => {
-      const collection = new Cesium3DTilesetAreaSelectionCollection();
-      const area = collection.add(createRangeArea());
-
-      collection._relaxation = 4.0;
-
-      expect(collection.classify(area, 8.0, false)).toBe(AreaDecision.STOP);
+      expect(collection.classify(area, NaN)).toBe(AreaDecision.DEFER);
+      expect(collection.classify(area, -1.0)).toBe(AreaDecision.DEFER);
     });
   });
 
@@ -563,15 +525,6 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       expect(collection.applyRange(tile, false, false, 40.0, threshold)).toBe(
         40.0,
       );
-    });
-
-    it("refines a deferring tile in the area pass", () => {
-      const collection = createCollection();
-      const tile = createTile(8.0);
-
-      expect(
-        collection.applyRange(tile, false, false, 3.0, threshold, true),
-      ).toBe(refinedError);
     });
 
     it("leaves the error unchanged when no area covers the tile", () => {

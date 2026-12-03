@@ -257,21 +257,6 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(areaSelection.maximumMeasure).toBe(8.0);
   });
 
-  it("uses minimumMeasure as the effective minimum without a collection", () => {
-    const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
-    expect(areaSelection.effectiveMinimumMeasure).toBe(2.0);
-  });
-
-  it("relaxes the effective minimum and clamps it at maximumMeasure", () => {
-    const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
-
-    areaSelection._collection = { _relaxation: 4.0 };
-    expect(areaSelection.effectiveMinimumMeasure).toBe(8.0);
-
-    areaSelection._collection._relaxation = 10.0;
-    expect(areaSelection.effectiveMinimumMeasure).toBe(16.0);
-  });
-
   it("builds a culling volume for a Rectangle", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
     const cullingVolume = areaSelection._cullingVolume;

@@ -1031,7 +1031,6 @@ Cesium3DTile.prototype.getScreenSpaceError = function (
       defined(progressiveResolutionHeightFraction),
       error,
       tileset.memoryAdjustedScreenSpaceError,
-      false, // Not an area pass; to be implemented later
     );
   }
 
