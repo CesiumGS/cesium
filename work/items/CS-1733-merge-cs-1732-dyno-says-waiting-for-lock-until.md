@@ -2,10 +2,14 @@
 id: CS-1733
 title: Merge CS-1732, Dyno says waiting-for-lock until a run holds the lock
 kind: decision
-state: planned
+state: done
 created: 2026-12-02
 project: CS-389
 decider: owner
+answer: "Merge it (Recommended): It merges now with the skill line."
+answered_at: 2026-12-03T03:01:21Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
