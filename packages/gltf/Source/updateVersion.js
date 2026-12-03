@@ -20,6 +20,7 @@ import removeExtension from "./removeExtension.js";
 /** @import { Gltf08 } from "./Gltf08.js"; */
 /** @import { Rgba } from "./Rgba.js"; */
 /** @import { IdMaps, IdMapKey } from "./IdMaps.js"; */
+/** @import { KHR_materials_common } from "./KHR_materials_common.js"; */
 /** @import { PipelineBuffer } from "./PipelineBuffer.js"; */
 
 /**
@@ -1003,23 +1004,34 @@ function initializePbrMaterial(material) {
 }
 
 /**
- * @param {*} value
- * @returns {boolean}
+ * @param {unknown} value
+ * @returns {Gltf2.Material.TextureInfo|undefined} The value, if it's a texture.
  *
  * @private
  */
-function isTexture(value) {
-  return defined(value.index);
+function asTexture(value) {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "index" in value &&
+    defined(value.index)
+  ) {
+    return /** @type {Gltf2.Material.TextureInfo} */ (value);
+  }
+  return undefined;
 }
 
 /**
- * @param {*} value
- * @returns {boolean}
+ * @param {unknown} value
+ * @returns {Rgba|undefined} The value, if it's an array of four numbers.
  *
  * @private
  */
-function isVec4(value) {
-  return Array.isArray(value) && value.length === 4;
+function asVec4(value) {
+  if (Array.isArray(value) && value.length === 4) {
+    return /** @type {Rgba} */ (value);
+  }
+  return undefined;
 }
 
 /**
@@ -1055,7 +1067,7 @@ function srgbToLinear(srgb) {
 
 /**
  * @param {Gltf2.Material} material
- * @param {Object<string, *>} values
+ * @param {Record<string, unknown>} values
  *
  * @private
  */
@@ -1064,22 +1076,24 @@ function assignBaseColorFromUniforms(material, values) {
   ForEach.objectLegacy(
     values,
     /**
-     * @param {*} value
+     * @param {unknown} value
      * @param {string} name
      */
     function (value, name) {
+      const texture = asTexture(value);
+      const color = asVec4(value);
       if (
         defaultBaseColorTextureNames.indexOf(name) !== -1 &&
-        isTexture(value)
+        defined(texture)
       ) {
         initializePbrMaterial(material);
-        material.pbrMetallicRoughness.baseColorTexture = value;
+        material.pbrMetallicRoughness.baseColorTexture = texture;
       } else if (
         defaultBaseColorFactorNames.indexOf(name) !== -1 &&
-        isVec4(value)
+        defined(color)
       ) {
         initializePbrMaterial(material);
-        material.pbrMetallicRoughness.baseColorFactor = srgbToLinear(value);
+        material.pbrMetallicRoughness.baseColorFactor = srgbToLinear(color);
       }
     },
   );
@@ -1159,13 +1173,12 @@ function convertMaterial(material, techniques, idMaps) {
  * @private
  */
 function convertMaterialExtensions(extensions, idMaps) {
-  // KHR_materials_common has no schema
-  const materialsCommon = /** @type {Record<string, unknown>|undefined} */ (
-    extensions.KHR_materials_common
-  );
-  const values = /** @type {Record<string, unknown>|undefined} */ (
-    materialsCommon?.values
-  );
+  // The KHR_materials_common material extension has no schema file
+  const materialsCommon =
+    /** @type {KHR_materials_common.Material|undefined} */ (
+      extensions.KHR_materials_common
+    );
+  const values = materialsCommon?.values;
   if (!defined(values)) {
     return extensions;
   }
@@ -1216,33 +1229,33 @@ function convertTechniquesWebglToPbr(gltf) {
 
 /**
  * @param {Gltf2.Material} material
- * @param {*} baseColor
+ * @param {unknown} baseColor
  *
  * @private
  */
 function assignAsBaseColor(material, baseColor) {
-  if (defined(baseColor)) {
-    if (isVec4(baseColor)) {
-      material.pbrMetallicRoughness.baseColorFactor = srgbToLinear(baseColor);
-    } else if (isTexture(baseColor)) {
-      material.pbrMetallicRoughness.baseColorTexture = baseColor;
-    }
+  const color = asVec4(baseColor);
+  const texture = asTexture(baseColor);
+  if (defined(color)) {
+    material.pbrMetallicRoughness.baseColorFactor = srgbToLinear(color);
+  } else if (defined(texture)) {
+    material.pbrMetallicRoughness.baseColorTexture = texture;
   }
 }
 
 /**
  * @param {Gltf2.Material} material
- * @param {*} emissive
+ * @param {unknown} emissive
  *
  * @private
  */
 function assignAsEmissive(material, emissive) {
-  if (defined(emissive)) {
-    if (isVec4(emissive)) {
-      material.emissiveFactor = emissive.slice(0, 3);
-    } else if (isTexture(emissive)) {
-      material.emissiveTexture = emissive;
-    }
+  const color = asVec4(emissive);
+  const texture = asTexture(emissive);
+  if (defined(color)) {
+    material.emissiveFactor = [color[0], color[1], color[2]];
+  } else if (defined(texture)) {
+    material.emissiveTexture = texture;
   }
 }
 
@@ -1254,7 +1267,10 @@ function assignAsEmissive(material, emissive) {
 function convertMaterialsCommonToPbr(gltf) {
   // Future work: convert KHR_materials_common lights to KHR_lights_punctual
   ForEach.material(gltf, function (material) {
-    const materialsCommon = (material.extensions ?? {}).KHR_materials_common;
+    const materialsCommon =
+      /** @type {KHR_materials_common.Material|undefined} */ (
+        material.extensions?.KHR_materials_common
+      );
     if (!defined(materialsCommon)) {
       // Nothing to do
       return;
@@ -1264,7 +1280,7 @@ function convertMaterialsCommonToPbr(gltf) {
     const ambient = values.ambient;
     const diffuse = values.diffuse;
     const emission = values.emission;
-    const transparency = values.transparency;
+    const transparency = /** @type {number|undefined} */ (values.transparency);
 
     // These actually exist on the extension object, not the values object despite what's shown in the spec
     const doubleSided = materialsCommon.doubleSided;

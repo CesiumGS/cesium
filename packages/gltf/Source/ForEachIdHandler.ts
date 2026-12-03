@@ -5,4 +5,4 @@
  *
  * @private
  */
-export type ForEachIdHandler = (id: number) => any;
+export type ForEachIdHandler = (id: number) => unknown;

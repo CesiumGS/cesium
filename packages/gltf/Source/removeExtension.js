@@ -9,7 +9,7 @@ import removeExtensionsUsed from "./removeExtensionsUsed.js";
  * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {string} extension The extension to remove.
  *
- * @returns {*} The extension data removed from gltf.extensions.
+ * @returns {unknown} The extension data removed from gltf.extensions.
  *
  * @private
  */
@@ -20,9 +20,9 @@ function removeExtension(gltf, extension) {
 }
 
 /**
- * @param {*} object
+ * @param {unknown} object
  * @param {string} extension
- * @returns {*}
+ * @returns {unknown}
  *
  * @private
  */
@@ -37,20 +37,23 @@ function removeExtensionAndTraverse(object, extension) {
     typeof object === "object" &&
     object.constructor === Object
   ) {
-    const extensions = object.extensions;
+    const properties = /** @type {Record<string, unknown>} */ (object);
+    const extensions = /** @type {Record<string, unknown>|undefined} */ (
+      properties.extensions
+    );
     let extensionData;
     if (defined(extensions)) {
       extensionData = extensions[extension];
       if (defined(extensionData)) {
         delete extensions[extension];
         if (Object.keys(extensions).length === 0) {
-          delete object.extensions;
+          delete properties.extensions;
         }
       }
     }
-    for (const key in object) {
-      if (Object.prototype.hasOwnProperty.call(object, key)) {
-        removeExtensionAndTraverse(object[key], extension);
+    for (const key in properties) {
+      if (Object.prototype.hasOwnProperty.call(properties, key)) {
+        removeExtensionAndTraverse(properties[key], extension);
       }
     }
     return extensionData;

@@ -8,8 +8,8 @@ import ForEach from "./ForEach.js";
  * Calls the handler with each buffer in a glTF.
  *
  * @param {Gltf08 | Gltf1 | Gltf2} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each buffer.
- * @returns {*} The first defined value returned by the handler.
+ * @param {ForEachElementHandler<Gltf1.Buffer | Gltf2.Buffer>} handler Called with each buffer.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @internal
  */
