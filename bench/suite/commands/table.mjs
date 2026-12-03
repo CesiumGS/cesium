@@ -352,6 +352,10 @@ const MEASURE_OPTIONS = {
   caller: o("the program asking (status reports it as via: caller)", "name"),
   "no-queue": o("refuse instead of waiting when the machine isn't quiet"),
   "fake-wait": o("fake: polls spent waiting for quiet (0)", "n"),
+  "fake-lock-wait": o(
+    "fake: polls spent waiting for the run lock after it starts (0; refused for lab, which takes no lock)",
+    "n",
+  ),
   "fake-steps": o("fake: polls spent running (2)", "n"),
   "fake-outcome": o("fake: how it ends (done)", "done|failed"),
 };
@@ -674,6 +678,7 @@ export const TABLE = {
         measurement_states: [
           "waiting-for-quiet",
           "queued",
+          "waiting-for-lock",
           "running",
           "done",
           "failed",
@@ -703,6 +708,10 @@ export const TABLE = {
     details: [
       "busy: a measurement runs. waiting-for-quiet: one is queued behind other work;",
       "start no heavy work (tests, builds) and let what runs finish. quiet: neither.",
+      "Each queued entry has its own state: waiting-for-quiet, queued (behind another",
+      "measurement) or waiting-for-lock (it holds no run lock yet: another run does).",
+      "A measurement reads running only once it holds the lock and measures, so key",
+      "anything that must run during a measurement, such as a load generator, to running.",
       "machine.quiet_enough says whether a queued measurement may start: foreground",
       "CPU per core, background CPU per core and the GPU's busy share under their",
       "bars (DYNO_QUIET_FOREGROUND, DYNO_QUIET_BACKGROUND, DYNO_QUIET_GPU); where the",
@@ -1146,7 +1155,7 @@ export const TABLE = {
           if (!fake && Object.keys(opts).some((k) => k.startsWith("fake-"))) {
             throw new DynoError(
               "usage",
-              "--fake-wait, --fake-steps and --fake-outcome are for --fake",
+              "--fake-wait, --fake-lock-wait, --fake-steps and --fake-outcome are for --fake",
             );
           }
           const { startMeasurement } = await import("./measure.mjs");

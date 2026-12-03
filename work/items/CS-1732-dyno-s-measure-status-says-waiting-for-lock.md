@@ -2,9 +2,10 @@
 id: CS-1732
 title: Dyno's measure status says waiting-for-lock until a run holds the benchmark lock, and running only once it measures
 kind: work
-state: planned
+state: done
 created: 2026-12-02
 project: CS-389
+claimed_by: orch-11-CS-1732
 ---
 
 ## Done when

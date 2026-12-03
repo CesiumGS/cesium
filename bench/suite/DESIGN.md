@@ -1687,6 +1687,50 @@ them), hosted by `Chart`. Their surfaces and ink map to StrataKit tokens
 (dyno.css); data colors stay on the validated categorical palette
 (1.x blue, 2.0 orange, …), the same in every view.
 
+## A measurement's states (CS-1732)
+
+A measurement is `waiting-for-quiet` (other work keeps the machine busy),
+`queued` (behind another of Dyno's measurements), `waiting-for-lock`,
+`running`, and then `done`, `failed` or `canceled`.
+
+`waiting-for-lock` is the stretch between leaving the quiet wait and
+holding the benchmark run lock. The worker sets it when the quiet rule
+lets the measurement start. The command it spawns (`suite run`, `images`,
+`coldstart` or `tests`) works out its identity, then takes the run lock
+in `takeLock` (`commands/suite.mjs`), and another run may hold the lock
+for a long time. Once it holds the lock, the command marks the
+measurement `running` (`markMeasurementRunning` in `commands/measure.mjs`),
+and `started` is that moment. The record also keeps
+`waiting_for_lock_since` (when the worker set `waiting-for-lock`) and
+`lock_wait_s` (whole seconds from that to `started`), and the completion
+record carries both, so the wait for the lock is not lost when `started`
+moves to the start of measuring. `duration_s` counts from `started`, and a
+running measurement's `for_seconds` counts from it too, so `for_seconds`
+restarts at zero when the state flips to `running`; before that it counts
+from `requested`. If marking the record `running` fails, the command tries
+once more; if that fails too, it says so in its output and the record keeps
+`mark_running_error`, so a reader knows the state is not to be trusted. So `running` means it measures, and
+anything that must run during a measurement, such as a load generator,
+waits for `running`, never for a state that comes earlier. `lab` takes no
+run lock, so a lab measurement reads `running` as it starts, and the fake
+target's `--fake-lock-wait` is refused for it.
+
+Only one measurement at a time is past the quiet wait: the gate holds a
+measurement back while another reads `waiting-for-lock` or `running`.
+`markMeasurementRunning` also waits, up to ten seconds, while another
+record still reads `running`, which is the lock's last holder whose
+worker hasn't written its end yet, so two measurements never read
+`running` together.
+
+`dyno status` keeps its three top-level states (`busy`, `waiting-for-quiet`,
+`quiet`). The new state shows in each `waiting` entry's `state`, in the
+text view, in `dyno measure status`, in `capabilities`
+(`measurement_states`) and in the record. While another run holds the lock, the top-level state
+is `busy` because of that holder, whose run is the current one; the
+measurement that waits for the lock only appears in `waiting`. The event log's completion record is written when
+a measurement ends, so it carries `started` (when it began to measure) and no
+intermediate state.
+
 ## The quiet rule (CS-1179)
 
 A queued measurement starts when the machine is quiet. `dyno status`

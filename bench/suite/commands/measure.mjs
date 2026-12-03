@@ -12,8 +12,12 @@
 //                                when a measurement ends
 //
 // A measurement's states: waiting-for-quiet (other work keeps the machine
-// busy), queued (behind another of dyno's measurements), running, and the
-// ends: done, failed, canceled.
+// busy), queued (behind another of dyno's measurements), waiting-for-lock
+// (it left the quiet wait and its command is starting, but it doesn't hold
+// the benchmark run lock yet: another run may), running (it holds the lock
+// and measures; `started` is set then), and the ends: done, failed,
+// canceled. Anything keyed to a measurement's state, such as a load
+// generator, waits for running (CS-1732).
 //
 // The local target runs each measurement in a detached worker (`measure
 // _work`, below) that waits until the machine is quiet (status.mjs), then
@@ -67,6 +71,12 @@ export const KINDS = {
 };
 
 export const TERMINAL = new Set(["done", "failed", "canceled"]);
+
+/**
+ * The kinds whose command takes the benchmark run lock (suite.mjs's
+ * takeLock). `lab` doesn't, so it reads running as it starts.
+ */
+export const TAKES_RUN_LOCK = new Set(["suite", "images", "coldstart", "tests"]);
 
 /** The store's folder for a target. */
 export function storeDirectory({ env = process.env, fake = false } = {}) {
@@ -124,6 +134,14 @@ function fakeClock(dir, advance) {
   return FAKE_EPOCH + next * 60000;
 }
 
+/** Whole seconds from one ISO time to another (0 when either is missing). */
+function secondsBetween(from, to) {
+  if (!from || !to) {
+    return 0;
+  }
+  return Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
+}
+
 /** The completion record: what a caller reads when a measurement ends. */
 export function completion(record) {
   const duration =
@@ -141,6 +159,12 @@ export function completion(record) {
     target: record.target,
     requested_by: record.requested_by,
     requested: record.requested,
+    ...(record.waiting_for_lock_since
+      ? { waiting_for_lock_since: record.waiting_for_lock_since }
+      : {}),
+    ...(record.lock_wait_s !== undefined
+      ? { lock_wait_s: record.lock_wait_s }
+      : {}),
     ...(record.started ? { started: record.started } : {}),
     finished: record.finished,
     duration_s: duration,
@@ -215,7 +239,23 @@ function advanceFake(dir, nowIso) {
       save(dir, m);
     }
   }
-  const running = live.find((m) => m.state === "running");
+  const locking = live.find((m) => m.state === "waiting-for-lock");
+  if (locking) {
+    // The simulated run lock's other holder lets go one step at a time.
+    locking.fake.lock -= 1;
+    if (locking.fake.lock <= 0) {
+      locking.state = "running";
+      locking.started = nowIso;
+      locking.lock_wait_s = secondsBetween(
+        locking.waiting_for_lock_since,
+        nowIso,
+      );
+    }
+    save(dir, locking);
+  }
+  const running = live.find(
+    (m) => m.state === "running" && m.handle !== locking?.handle,
+  );
   if (running) {
     running.fake.steps -= 1;
     if (running.fake.steps <= 0) {
@@ -231,16 +271,27 @@ function advanceFake(dir, nowIso) {
   promoteFake(dir, nowIso);
 }
 
-/** Starts the first queued fake measurement when none runs. */
+/**
+ * Starts the first queued fake measurement when none runs or waits for the
+ * lock: it reads waiting-for-lock for its `fake.lock` steps (another run
+ * holds the lock), then running.
+ */
 function promoteFake(dir, nowIso) {
   const live = listMeasurements(dir).filter((m) => !TERMINAL.has(m.state));
-  if (live.some((m) => m.state === "running")) {
+  if (
+    live.some((m) => m.state === "running" || m.state === "waiting-for-lock")
+  ) {
     return;
   }
   const next = live.find((m) => m.state === "queued");
   if (next) {
-    next.state = "running";
-    next.started = nowIso;
+    if (next.fake?.lock > 0) {
+      next.state = "waiting-for-lock";
+      next.waiting_for_lock_since = nowIso;
+    } else {
+      next.state = "running";
+      next.started = nowIso;
+    }
     save(dir, next);
   }
 }
@@ -312,16 +363,25 @@ export async function startMeasurement({
   if (fake) {
     const wait = Number(opts["fake-wait"] ?? 0);
     const steps = Number(opts["fake-steps"] ?? 2);
+    const lock = Number(opts["fake-lock-wait"] ?? 0);
     const outcome = String(opts["fake-outcome"] ?? "done");
+    if (lock > 0 && !TAKES_RUN_LOCK.has(kind)) {
+      throw new DynoError(
+        "usage",
+        `--fake-lock-wait: ${kind} takes no run lock, so it has no lock to wait for`,
+      );
+    }
     if (
       !Number.isInteger(wait) ||
       wait < 0 ||
+      !Number.isInteger(lock) ||
+      lock < 0 ||
       !Number.isInteger(steps) ||
       steps < 1
     ) {
       throw new DynoError(
         "usage",
-        "--fake-wait is a whole number ≥ 0, --fake-steps ≥ 1",
+        "--fake-wait and --fake-lock-wait are whole numbers ≥ 0, --fake-steps ≥ 1",
       );
     }
     if (!["done", "failed"].includes(outcome)) {
@@ -330,7 +390,7 @@ export async function startMeasurement({
         `--fake-outcome: done or failed, not "${outcome}"`,
       );
     }
-    record.fake = { wait, steps, outcome };
+    record.fake = { wait, steps, lock, outcome };
     record.state = wait > 0 ? "waiting-for-quiet" : "queued";
     save(dir, record);
     promoteFake(dir, nowIso);
@@ -353,6 +413,15 @@ export function describeMeasurement(record, now) {
     state: record.state,
     requested_by: record.requested_by,
     requested: record.requested,
+    ...(record.waiting_for_lock_since
+      ? { waiting_for_lock_since: record.waiting_for_lock_since }
+      : {}),
+    ...(record.lock_wait_s !== undefined
+      ? { lock_wait_s: record.lock_wait_s }
+      : {}),
+    ...(record.mark_running_error
+      ? { mark_running_error: record.mark_running_error }
+      : {}),
     ...(record.started ? { started: record.started } : {}),
     ...(record.finished ? { finished: record.finished } : {}),
     for_seconds: Math.max(
@@ -568,13 +637,70 @@ function runDynoCommand(record, env, log) {
  * the record's `machine_at_start`.
  */
 export function quietGate(status, handle) {
-  const others = Boolean(status.current && status.current.handle !== handle);
+  // Another measurement past the gate but not holding the lock yet counts
+  // too, so only one measurement at a time is on its way to the lock.
+  const others = Boolean(
+    (status.current && status.current.handle !== handle) ||
+      status.waiting?.some(
+        (w) => w.handle !== handle && w.state === "waiting-for-lock",
+      ),
+  );
   return {
     quiet: !others && status.machine.quiet_enough,
     others,
     reasons: status.machine.reasons,
     machine: status.machine,
   };
+}
+
+/**
+ * Called by a measurement's command once it holds the benchmark run lock
+ * (`DYNO_MEASUREMENT` names the handle): waiting-for-lock becomes running,
+ * and `started` is when it began to measure. It waits (up to `waitMs`) while
+ * another record still reads running, which is the lock's previous holder
+ * whose worker hasn't written its end yet, so two never read running at once.
+ * A measurement that was canceled meanwhile stays canceled.
+ */
+export async function markMeasurementRunning({
+  handle,
+  env = process.env,
+  waitMs = 10000,
+  pollMs = 100,
+  now = () => new Date().toISOString(),
+}) {
+  const dir = storeDirectory({ env });
+  const deadline = Date.now() + waitMs;
+  const another = () =>
+    listMeasurements(dir).some(
+      (m) => m.handle !== handle && m.state === "running",
+    );
+  while (another() && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+  const record = readMeasurement(dir, handle);
+  if (record.state !== "waiting-for-lock") {
+    return record;
+  }
+  record.state = "running";
+  record.started = now();
+  record.lock_wait_s = secondsBetween(
+    record.waiting_for_lock_since,
+    record.started,
+  );
+  save(dir, record);
+  return record;
+}
+
+/** Notes on a record that marking it running failed (CS-1732). */
+export function recordMarkRunningError({
+  handle,
+  message,
+  env = process.env,
+}) {
+  const dir = storeDirectory({ env });
+  const record = readMeasurement(dir, handle);
+  record.mark_running_error = String(message);
+  save(dir, record);
 }
 
 /**
@@ -617,8 +743,18 @@ export async function work({
     await new Promise((r) => setTimeout(r, pollMs));
   }
   const record = readMeasurement(dir, handle);
-  record.state = "running";
-  record.started = new Date().toISOString();
+  // It has left the quiet wait. Its command takes the run lock before it
+  // measures (takeLock in suite.mjs, which then calls markMeasurementRunning),
+  // and another run may hold it: until then the state is waiting-for-lock,
+  // not running (CS-1732). `lab` takes no run lock, so it runs at once.
+  if (TAKES_RUN_LOCK.has(record.kind)) {
+    record.state = "waiting-for-lock";
+    record.waiting_for_lock_since = new Date().toISOString();
+    log("waiting-for-lock: its command is taking the benchmark run lock\n");
+  } else {
+    record.state = "running";
+    record.started = new Date().toISOString();
+  }
   // What ran beside it: the foreground, background and GPU figures the
   // quiet rule read when it let the measurement start (CS-1179).
   if (gate.machine) {

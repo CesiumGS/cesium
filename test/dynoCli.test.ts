@@ -26,10 +26,17 @@ import {
   type CommandNode,
 } from "../bench/suite/commands/dispatch.mjs";
 import {
+  completion,
+  listMeasurements,
+  markMeasurementRunning,
+  quietGate,
+  recordMarkRunningError,
   readMeasurement,
   storeDirectory,
   work,
 } from "../bench/suite/commands/measure.mjs";
+import { machineState } from "../bench/suite/commands/status.mjs";
+import { acquireRunLock } from "../bench/suite/runLock.mjs";
 import {
   answers,
   serverLogs,
@@ -423,6 +430,89 @@ describe("the fake target", () => {
     expect(list.runs.map((r: Json) => r.id)).toEqual(["fake-run-0001"]);
   });
 
+  it("reads waiting-for-lock until the lock is free, and never has two running (CS-1732)", async () => {
+    // The first waits two polls for the run lock another run holds.
+    await dyno(
+      "measure",
+      "start",
+      "suite",
+      "--fake",
+      "--fake-lock-wait",
+      "2",
+      "--fake-steps",
+      "2",
+    );
+    await dyno("measure", "start", "images", "--fake", "--fake-steps", "1");
+    await dyno("measure", "start", "coldstart", "--fake", "--fake-steps", "1");
+    const read = async () => {
+      const all = (await json("measure", "list", "--fake")).body.measurements;
+      return ["fake-0001", "fake-0002", "fake-0003"].map(
+        (h) => all.find((m: Json) => m.handle === h).state as string,
+      );
+    };
+    // After start: it is waiting for the lock, the others are queued behind it.
+    const first = await json("measure", "status", "fake-0001", "--fake");
+    expect(first.body.state).toBe("waiting-for-lock");
+    expect(first.body).not.toHaveProperty("started");
+    const waiting = (await json("status", "--fake")).body;
+    expect(waiting.waiting.map((w: Json) => [w.handle, w.state])).toEqual([
+      ["fake-0001", "waiting-for-lock"],
+      ["fake-0002", "queued"],
+      ["fake-0003", "queued"],
+    ]);
+    expect(waiting.current).toBeNull();
+    // The text view says it too.
+    expect((await dyno("status", "--fake")).out).toMatch(
+      /waiting-for-lock: fake-0001/,
+    );
+    const seen = new Set<string>(await read());
+    for (let i = 0; i < 8; i++) {
+      // Each of these moves the simulation one step.
+      await json("measure", "status", "fake-0001", "--fake");
+      const states = await read();
+      expect(states.filter((s) => s === "running").length).toBeLessThanOrEqual(
+        1,
+      );
+      expect(
+        states.filter((s) => s === "waiting-for-lock" || s === "running")
+          .length,
+      ).toBeLessThanOrEqual(1);
+      states.forEach((s) => seen.add(s));
+    }
+    expect([...seen]).toEqual(
+      expect.arrayContaining(["waiting-for-lock", "running", "done"]),
+    );
+    const events = readFileSync(
+      join(storeDirectory({ env, fake: true }), "events.jsonl"),
+      "utf8",
+    )
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    // Each measurement started measuring when it held the lock: after it left the wait.
+    expect(events.map((e: Json) => e.handle)).toEqual([
+      "fake-0001",
+      "fake-0002",
+      "fake-0003",
+    ]);
+    for (let i = 1; i < events.length; i++) {
+      expect(Date.parse(events[i].started)).toBeGreaterThanOrEqual(
+        Date.parse(events[i - 1].finished),
+      );
+    }
+  });
+
+  it("capabilities and status name the new state", async () => {
+    const { body } = await json("capabilities");
+    expect(body.measurement_states).toContain("waiting-for-lock");
+    expect(body.states).toEqual(["busy", "waiting-for-quiet", "quiet"]);
+    await dyno("measure", "start", "suite", "--fake", "--fake-lock-wait", "1");
+    const { body: status } = await json("status", "--fake");
+    // The top-level state is unchanged for readers that gate on it.
+    expect(["busy", "waiting-for-quiet", "quiet"]).toContain(status.state);
+    expect(status.waiting[0].state).toBe("waiting-for-lock");
+  });
+
   it("cancels, fails, and queues one measurement behind another", async () => {
     await dyno("measure", "start", "suite", "--fake", "--fake-steps", "5");
     const queued = await json(
@@ -512,7 +602,8 @@ describe("the local measurement worker", () => {
           : { quiet: true, reasons: [] };
       },
       runCommand: async (r) => {
-        expect(r.state).toBe("running");
+        // Its command hasn't taken the run lock yet (CS-1732).
+        expect(r.state).toBe("waiting-for-lock");
         return {
           code: 0,
           answer: { ok: true, run_id: "2026-11-20T00-00-00-000Z-mac-apple" },
@@ -565,6 +656,183 @@ describe("the local measurement worker", () => {
       },
     });
     expect(canceled.state).toBe("canceled");
+  });
+
+  it("reads waiting-for-lock while another run holds the run lock, and running only once it holds it (CS-1732)", async () => {
+    const lockFile = join(state, "run.lock");
+    const lockEnv = { ...env, BENCH_LOCK: lockFile };
+    put("m-a");
+    put("m-b");
+    const states = () =>
+      Object.fromEntries(
+        listMeasurements(state).map((m: Json) => [m.handle, m.state]),
+      );
+    const running = () =>
+      listMeasurements(state).filter((m: Json) => m.state === "running");
+    // A holds the lock, as its command does once it passes takeLock.
+    const holdA = await acquireRunLock({
+      file: lockFile,
+      info: { command: "suite run", measurement: "m-a" },
+      pollMs: 5,
+    });
+    let bDone: Promise<Json> = Promise.resolve({});
+    // B's lock wait says when it starts (onWait), so no poll or timeout is
+    // needed to see B waiting; the lock file's own polling is the only clock.
+    let bWaits: () => void = () => {};
+    const bWaiting = new Promise<void>((resolve) => {
+      bWaits = resolve;
+    });
+    const a = work({
+      handle: "m-a",
+      env: lockEnv,
+      pollMs: 1,
+      log: () => {},
+      quiet: () => ({ quiet: true, reasons: [] }),
+      runCommand: async () => {
+        expect(readMeasurement(state, "m-a").state).toBe("waiting-for-lock");
+        await markMeasurementRunning({ handle: "m-a", env: lockEnv });
+        expect(readMeasurement(state, "m-a").state).toBe("running");
+        expect(readMeasurement(state, "m-a").started).toBeTruthy();
+        // B's command starts now; the lock is A's, so B waits for it.
+        const b = work({
+          handle: "m-b",
+          env: lockEnv,
+          pollMs: 1,
+          log: () => {},
+          quiet: () => ({ quiet: true, reasons: [] }),
+          runCommand: async () => {
+            const lock = await acquireRunLock({
+              file: lockFile,
+              info: { command: "suite run", measurement: "m-b" },
+              pollMs: 5,
+              handlers: false,
+              onWait: () => bWaits(),
+            });
+            await markMeasurementRunning({
+              handle: "m-b",
+              env: lockEnv,
+              pollMs: 5,
+            });
+            lock.release();
+            return { code: 0, answer: { ok: true } };
+          },
+        });
+        bDone = b;
+        await bWaiting;
+        expect(readMeasurement(state, "m-b").state).toBe("waiting-for-lock");
+        // While A holds the lock: A reads running, B waiting-for-lock, never two running.
+        expect(states()).toMatchObject({
+          "m-a": "running",
+          "m-b": "waiting-for-lock",
+        });
+        expect(running().map((m: Json) => m.handle)).toEqual(["m-a"]);
+        const holder = { ...JSON.parse(readFileSync(lockFile, "utf8")) };
+        const view = machineState({
+          holder,
+          measurements: listMeasurements(state),
+          now: Date.now(),
+          conditions: {},
+        });
+        expect(view.state).toBe("busy");
+        expect(view.current).toMatchObject({ handle: "m-a" });
+        expect(view.waiting.map((w: Json) => [w.handle, w.state])).toEqual([
+          ["m-b", "waiting-for-lock"],
+        ]);
+        holdA.release();
+        return { code: 0, answer: { ok: true } };
+      },
+    });
+    // A's own record: it ends, then B runs.
+    expect((await a).state).toBe("done");
+    expect((await bDone).state).toBe("done");
+    expect(
+      Date.parse(readMeasurement(state, "m-b").started ?? ""),
+    ).toBeGreaterThanOrEqual(
+      Date.parse(readMeasurement(state, "m-a").finished ?? ""),
+    );
+    // B's wait for the lock is recorded (CS-1732).
+    const recorded = readMeasurement(state, "m-b");
+    expect(recorded.waiting_for_lock_since).toBeTruthy();
+    expect(recorded.lock_wait_s).toBeGreaterThanOrEqual(0);
+    expect(completion(recorded)).toMatchObject({
+      waiting_for_lock_since: recorded.waiting_for_lock_since,
+      lock_wait_s: recorded.lock_wait_s,
+    });
+  }, 60000);
+
+  it("the fake lab kind refuses --fake-lock-wait, since it takes no lock", async () => {
+    const r = await dyno(
+      "measure",
+      "start",
+      "lab",
+      "precision",
+      "--fake",
+      "--fake-lock-wait",
+      "1",
+    );
+    expect(r.code).not.toBe(0);
+    expect(r.out + r.err).toMatch(/takes no run lock/);
+  });
+
+  it("a failed mark is noted on the record", () => {
+    put("m-mark");
+    recordMarkRunningError({
+      handle: "m-mark",
+      message: "disk full",
+      env,
+    });
+    expect(readMeasurement(state, "m-mark").mark_running_error).toBe(
+      "disk full",
+    );
+  });
+
+  it("a measurement canceled while it waits for the lock stays canceled", async () => {
+    put("m-gone");
+    const record = readMeasurement(state, "m-gone");
+    writeFileSync(
+      join(state, "measurements", "m-gone.json"),
+      JSON.stringify({ ...record, state: "canceled" }),
+    );
+    await markMeasurementRunning({ handle: "m-gone", env });
+    expect(readMeasurement(state, "m-gone").state).toBe("canceled");
+  });
+
+  it("lab takes no run lock, so it reads running as it starts", async () => {
+    put("m-lab");
+    writeFileSync(
+      join(state, "measurements", "m-lab.json"),
+      JSON.stringify({ ...record("m-lab"), kind: "lab", args: ["precision"] }),
+    );
+    let seen = "";
+    await work({
+      handle: "m-lab",
+      env,
+      log: () => {},
+      quiet: () => ({ quiet: true, reasons: [] }),
+      runCommand: async (r) => {
+        seen = r.state;
+        return { code: 0, answer: { ok: true } };
+      },
+    });
+    expect(seen).toBe("running");
+  });
+
+  it("the gate lets one measurement at a time through to the lock", () => {
+    const quietMachine = { quiet_enough: true, reasons: [] };
+    const status = (waiting: { handle: string; state: string }[]) => ({
+      current: null,
+      waiting,
+      machine: quietMachine,
+    });
+    expect(
+      quietGate(status([{ handle: "m-1", state: "waiting-for-lock" }]), "m-2"),
+    ).toMatchObject({ quiet: false, others: true });
+    expect(
+      quietGate(status([{ handle: "m-1", state: "waiting-for-lock" }]), "m-1"),
+    ).toMatchObject({ quiet: true, others: false });
+    expect(
+      quietGate(status([{ handle: "m-1", state: "queued" }]), "m-2"),
+    ).toMatchObject({ quiet: true });
   });
 });
 

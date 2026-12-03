@@ -84,3 +84,30 @@ export function storageStatus(options?: {
   env?: Env;
   fake?: boolean;
 }): Promise<{ stores: StoreRow[] }>;
+/** The machine's state and the measurements behind it (CS-1732: `waiting` entries carry their own state). */
+export function machineState(options: {
+  holder?: Record<string, unknown>;
+  measurements: {
+    handle: string;
+    kind: string;
+    state: string;
+    requested: string;
+    started?: string;
+    requested_by: { via: string; caller?: string };
+  }[];
+  now: number;
+  conditions: unknown;
+}): {
+  state: "busy" | "waiting-for-quiet" | "quiet";
+  current: Record<string, unknown> | null;
+  waiting: {
+    handle: string;
+    kind: string;
+    state: string;
+    via: string;
+    caller?: string;
+    since: string;
+    for_seconds: number;
+  }[];
+  conditions: unknown;
+};

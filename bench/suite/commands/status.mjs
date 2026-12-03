@@ -10,6 +10,11 @@
 //                      start no heavy work (tests, builds) and let what runs
 //                      finish, so the measurement isn't starved;
 //   quiet              no measurement runs or waits.
+// These three never change (callers read them). Each entry under `waiting`
+// has its own state: waiting-for-quiet, queued, or waiting-for-lock (it left
+// the quiet wait and its command is taking the run lock, which another run
+// may hold; CS-1732). A measurement reads `running`, in `current`, only once
+// it holds the lock and measures.
 // The machine's own conditions say whether a queued measurement may start:
 // `machine.quiet_enough` (machineConditions: foreground CPU, the GPU, power
 // and thermal state; the load average where the CPU can't be split).
@@ -445,7 +450,10 @@ const seconds = (from, now) =>
 export function machineState({ holder, measurements, now, conditions }) {
   const running = measurements.find((m) => m.state === "running");
   const waiting = measurements.filter(
-    (m) => m.state === "waiting-for-quiet" || m.state === "queued",
+    (m) =>
+      m.state === "waiting-for-quiet" ||
+      m.state === "queued" ||
+      m.state === "waiting-for-lock",
   );
   let current = null;
   if (running) {

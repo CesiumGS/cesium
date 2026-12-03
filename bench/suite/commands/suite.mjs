@@ -423,6 +423,36 @@ async function takeLock(identity) {
   } catch (error) {
     fail(error.message);
   }
+  if (process.env.DYNO_MEASUREMENT) {
+    // A measurement's command holds the lock: its state becomes running
+    // (measure.mjs, CS-1732). If marking fails, it is tried once more; if
+    // that fails too, the run says so and the record keeps the error
+    // (`mark_running_error`), so a reader knows its state is not to be trusted.
+    const handle = process.env.DYNO_MEASUREMENT;
+    const { markMeasurementRunning, recordMarkRunningError } = await import(
+      "./measure.mjs"
+    );
+    let markError;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await markMeasurementRunning({ handle });
+        markError = undefined;
+        break;
+      } catch (error) {
+        markError = error;
+      }
+    }
+    if (markError) {
+      console.warn(
+        `warning: could not mark measurement ${handle} running after two tries (${markError.message}); it measures on, but its record reads waiting-for-lock`,
+      );
+      try {
+        recordMarkRunningError({ handle, message: markError.message });
+      } catch {
+        // The store itself is unreadable: the warning above is all there is.
+      }
+    }
+  }
   if (lock.waitedFor) {
     console.log(
       `the run lock is free: that run (${lock.waitedFor.item ?? lock.waitedFor.branch ?? `pid ${lock.waitedFor.pid}`}) is done; going on`,
