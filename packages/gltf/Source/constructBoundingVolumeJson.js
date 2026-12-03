@@ -6,7 +6,7 @@ import {
   defined,
 } from "@cesium/core";
 
-/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { Gltf2, _3DTILES_shape_ellipsoid_region } from "../SchemaTypes/index.js"; */
 
 /**
  * Converts the <code>boundingVolume</code> of a glTF node using the <code>3DTILES_tileset</code>
@@ -45,7 +45,7 @@ function constructBoundingVolumeJson(boundingVolumeJson, shapes) {
 }
 
 /**
- * @param {unknown} ellipsoidRegion The <code>3DTILES_shape_ellipsoid_region</code> extension object.
+ * @param {_3DTILES_shape_ellipsoid_region.Shape} ellipsoidRegion
  * @returns {{region: number[]}}
  *
  * @private
@@ -58,9 +58,7 @@ function constructRegion(ellipsoidRegion) {
     maximumLatitude = Math.PI / 2.0,
     minimumHeight,
     maximumHeight,
-  } = /** @type {{minimumLongitude: (number|undefined), minimumLatitude: (number|undefined), maximumLongitude: (number|undefined), maximumLatitude: (number|undefined), minimumHeight: number, maximumHeight: number}} */ (
-    ellipsoidRegion
-  );
+  } = ellipsoidRegion;
   return {
     region: [
       minimumLongitude,
