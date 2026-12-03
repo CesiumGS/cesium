@@ -14,6 +14,12 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+### @cesium/widgets
+
+#### Additions :tada:
+
+- Added a `sceneModes` option to `SceneModePicker`, `SceneModePickerViewModel`, and `Viewer` to control which scene modes appear in the picker. [#8005](https://github.com/CesiumGS/cesium/issues/8005)
+
 ## 1.148 - 2026-12-01
 
 ### cesium

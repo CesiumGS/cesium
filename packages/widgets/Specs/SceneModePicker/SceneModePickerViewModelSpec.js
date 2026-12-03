@@ -29,6 +29,34 @@ describe(
       expect(scene.morphStart.numberOfListeners).toEqual(0);
     });
 
+    it("sceneModes defaults to all scene modes", function () {
+      const viewModel = new SceneModePickerViewModel(scene);
+      expect(viewModel.sceneModes.length).toEqual(3);
+      expect(viewModel.sceneModes[0]).toEqual(SceneMode.SCENE2D);
+      expect(viewModel.sceneModes[1]).toEqual(SceneMode.SCENE3D);
+      expect(viewModel.sceneModes[2]).toEqual(SceneMode.COLUMBUS_VIEW);
+      viewModel.destroy();
+    });
+
+    it("sceneModes can be restricted", function () {
+      const viewModel = new SceneModePickerViewModel(scene, undefined, [
+        SceneMode.SCENE3D,
+      ]);
+      expect(viewModel.sceneModes.length).toEqual(1);
+      expect(viewModel.sceneModes[0]).toEqual(SceneMode.SCENE3D);
+      viewModel.destroy();
+    });
+
+    it("create throws with sceneModes that is not an array", function () {
+      expect(function () {
+        return new SceneModePickerViewModel(
+          scene,
+          undefined,
+          SceneMode.SCENE3D,
+        );
+      }).toThrowDeveloperError();
+    });
+
     it("dropDownVisible and toggleDropDown work", function () {
       const viewModel = new SceneModePickerViewModel(scene);
 
