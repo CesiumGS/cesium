@@ -6,7 +6,7 @@
  *
  * @internal
  */
-export type ForEachElementHandler = (
-  element: any,
+export type ForEachElementHandler<T> = (
+  element: T,
   index: number | string,
-) => any;
+) => unknown;
