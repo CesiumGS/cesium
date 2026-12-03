@@ -5,6 +5,7 @@
 // See packages/gltf/README.md#generated-gltf-types.
 
 import type { _3DTILES_implicit_tiling } from "./Extensions/3DTILES_implicit_tiling.js";
+import type { _3DTILES_shape_ellipsoid_region } from "./Extensions/3DTILES_shape_ellipsoid_region.js";
 import type { _3DTILES_subtree } from "./Extensions/3DTILES_subtree.js";
 import type { _3DTILES_tileset } from "./Extensions/3DTILES_tileset.js";
 import type { _3DTILES_tileset_voxels } from "./Extensions/3DTILES_tileset_voxels.js";
@@ -1330,6 +1331,11 @@ export namespace Gltf2 {
      * Parameter values defining a sphere shape.
      */
     sphere?: Gltf2.Shape.Sphere;
+    /**
+     * JSON object with extension objects. Property names correspond to glTF
+     * extension names and property values are extension-specific objects.
+     */
+    extensions?: Gltf2.Shape.Extensions;
   }
   export namespace Shape {
     /**
@@ -1436,6 +1442,12 @@ export namespace Gltf2 {
        * dimension should be considered infinite.
        */
       sizeZ?: number;
+    }
+    export interface Extensions extends Gltf2.Property.Extensions {
+      /**
+       * (glTF 2.1)
+       */
+      "3DTILES_shape_ellipsoid_region"?: _3DTILES_shape_ellipsoid_region.Shape;
     }
     /**
      * A sphere, centered at the origin in local space with a radius equal in
