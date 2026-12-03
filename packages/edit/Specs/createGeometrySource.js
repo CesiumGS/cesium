@@ -1,8 +1,8 @@
+import { AttributeType } from "@cesium/core";
 import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
   GeometryReader,
-  VertexAttributeSemantic,
 } from "@cesium/engine";
 
 /**
@@ -30,7 +30,8 @@ export const square = {
  */
 function createGeometrySource(geometry) {
   const position = new GeometryAttributeDescriptor({
-    semantic: VertexAttributeSemantic.POSITION,
+    name: "POSITION",
+    type: AttributeType.VEC3,
   });
 
   const copyInto = (values, result, offset = 0) => {
