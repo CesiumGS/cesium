@@ -44,7 +44,6 @@ class Cesium3DTilesetAreaSelectionCollection {
   constructor() {
     /** @type {Cesium3DTilesetAreaSelection[]} */
     this._areas = [];
-    this._relaxation = 1.0;
     this._version = 0;
     this._activeMask = 0;
   }
@@ -165,26 +164,25 @@ class Cesium3DTilesetAreaSelectionCollection {
    * area's range. A tile coarser than the range refines, a tile at or finer
    * than the fine bound stops, and a tile inside the range is left to the
    * screen space error. NaN and negative measures are invalid and are left to
-   * the screen space error, in every pass.
+   * the screen space error.
    *
    * @param {Cesium3DTilesetAreaSelection} area The area to classify against.
    * @param {number} m The tile's measure for this area.
-   * @param {boolean} isAreaPass Whether this is the area pass, where tiles inside the range refine.
    * @returns {number} An {@link AreaDecision} value.
    * @private
    */
-  classify(area, m, isAreaPass) {
+  classify(area, m) {
     if (Number.isNaN(m) || m < 0.0) {
       return AreaDecision.DEFER;
     }
     if (m > area.maximumMeasure) {
       return AreaDecision.REFINE;
     }
-    if (m <= area.effectiveMinimumMeasure) {
+    if (m <= area.minimumMeasure) {
       return AreaDecision.STOP;
     }
 
-    return isAreaPass ? AreaDecision.REFINE : AreaDecision.DEFER;
+    return AreaDecision.DEFER;
   }
 
   /**
@@ -197,11 +195,10 @@ class Cesium3DTilesetAreaSelectionCollection {
    *
    * @param {number} mask The mask of the areas to combine.
    * @param {Cesium3DTile} measuredTile The tile to measure: the tile itself, or its parent.
-   * @param {boolean} isAreaPass Whether this is the area pass.
    * @returns {number} An {@link AreaDecision} value.
    * @private
    */
-  combine(mask, measuredTile, isAreaPass) {
+  combine(mask, measuredTile) {
     let classified = false;
     let allStop = true;
     for (let i = 0; i < this._areas.length; ++i) {
@@ -212,7 +209,7 @@ class Cesium3DTilesetAreaSelectionCollection {
       classified = true;
       const area = this._areas[i];
       const m = area._measure(measuredTile, measuredTile._areaSelectionDepth);
-      const decision = this.classify(area, m, isAreaPass);
+      const decision = this.classify(area, m);
       if (decision === AreaDecision.REFINE) {
         return AreaDecision.REFINE;
       }
@@ -240,7 +237,6 @@ class Cesium3DTilesetAreaSelectionCollection {
    * @param {boolean} isProgressiveResolutionCall Whether the error was computed for the progressive resolution height.
    * @param {number} cameraError The screen space error computed from the camera.
    * @param {number} threshold The maximum screen space error. The traversal refines a tile whose error is greater than this.
-   * @param {boolean} isAreaPass Whether this is the area pass.
    * @returns {number} The bounded screen space error.
    * @private
    */
@@ -250,7 +246,6 @@ class Cesium3DTilesetAreaSelectionCollection {
     isProgressiveResolutionCall,
     cameraError,
     threshold,
-    isAreaPass,
   ) {
     if (tile._areaSelectionMask === 0) {
       return cameraError;
@@ -262,11 +257,7 @@ class Cesium3DTilesetAreaSelectionCollection {
     if (!defined(measuredTile)) {
       decision = AreaDecision.REFINE;
     } else {
-      decision = this.combine(
-        tile._areaSelectionMask,
-        measuredTile,
-        isAreaPass,
-      );
+      decision = this.combine(tile._areaSelectionMask, measuredTile);
     }
 
     if (decision === AreaDecision.STOP) {

@@ -924,7 +924,6 @@ describe(
           false,
           cameraError,
           16.0,
-          false,
         );
       });
 
@@ -943,7 +942,6 @@ describe(
           false,
           cameraError,
           16.0,
-          false,
         );
       });
 

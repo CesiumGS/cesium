@@ -122,8 +122,8 @@ function geometricErrorMeasure(tile) {
  */
 
 /**
- * An area of a {@link Cesium3DTileset} in which tiles are selected within a
- * level-of-detail range, whether or not the camera can see them.
+ * An area of a {@link Cesium3DTileset} in which the level of detail is kept
+ * within a range, wherever the camera is.
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
@@ -309,17 +309,6 @@ class Cesium3DTilesetAreaSelection {
    */
   get maximumMeasure() {
     return this._maximumMeasure;
-  }
-
-  /**
-   * The fine bound in use. It equals {@link Cesium3DTilesetAreaSelection#minimumMeasure} unless the tileset is reducing detail to save memory.
-   *
-   * @type {number}
-   * @readonly
-   */
-  get effectiveMinimumMeasure() {
-    const relaxation = this._collection?._relaxation ?? 1.0;
-    return Math.min(this._minimumMeasure * relaxation, this._maximumMeasure);
   }
 
   /**
