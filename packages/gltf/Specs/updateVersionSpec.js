@@ -10,6 +10,7 @@ import {
   updateVersion,
 } from "../index.js";
 import ForEach from "../Source/ForEach.js";
+import readAccessorPacked from "../Source/readAccessorPacked.js";
 
 const gltf1Techniques = "./Data/Models/glTF-1.0/box/box.gltf";
 const gltf1TechniquesTextured =
@@ -1057,6 +1058,67 @@ describe("updateVersion", function () {
     expect(updatedGltf.accessors[1].bufferView).toBe(0);
     expect(updatedGltf.bufferViews[0].byteStride).toBe(24);
     expect(updatedGltf.bufferViews[0].byteLength).toBe(72);
+  });
+
+  it("keeps the values of a strided accessor in a glTF 1.0 buffer view with vertex attributes", function () {
+    const values = new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const gltf = {
+      asset: {
+        version: "1.0",
+      },
+      buffers: {
+        buffer: {
+          byteLength: 48,
+          extras: {
+            _pipeline: {
+              source: new Uint8Array(values.buffer),
+            },
+          },
+        },
+      },
+      bufferViews: {
+        bufferView: {
+          buffer: "buffer",
+          byteOffset: 0,
+        },
+      },
+      accessors: {
+        accessorPosition: {
+          bufferView: "bufferView",
+          byteOffset: 0,
+          byteStride: 12,
+          componentType: WebGLConstants.FLOAT,
+          count: 3,
+          type: "VEC3",
+        },
+        // Every other float, starting at float 9: [9, 11]
+        accessorStrided: {
+          bufferView: "bufferView",
+          byteOffset: 36,
+          byteStride: 8,
+          componentType: WebGLConstants.FLOAT,
+          count: 2,
+          type: "SCALAR",
+        },
+      },
+      meshes: {
+        mesh: {
+          primitives: [
+            {
+              attributes: {
+                POSITION: "accessorPosition",
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    const updatedGltf = updateVersion(gltf);
+
+    expect(readAccessorPacked(updatedGltf, updatedGltf.accessors[1])).toEqual([
+      9, 11,
+    ]);
   });
 
   it("updates glTF 1.0 techniques to PBR materials", async function () {
