@@ -127,7 +127,7 @@ class ScreenSpaceZoomCameraController {
     /**
      * Enable or disable inertia when zooming. When enabled, the camera will continue to move after the user input stops, gradually slowing down based on {@link ScreenSpaceZoomCameraController#inertialDecay}.
      * @type {boolean}
-     * @default true
+     * @default false
      */
     this.inertiaEnabled = false;
 
@@ -160,7 +160,7 @@ class ScreenSpaceZoomCameraController {
     this.minimumZoomVelocity = CesiumMath.EPSILON20;
 
     /**
-     * The maximum zoom velocity in meters per second. This limits the speed at which the camera can zoom in and out.
+     * The maximum speed of the inertial zoom that continues after user input stops. Only applies when {@link ScreenSpaceZoomCameraController#inertiaEnabled} is <code>true</code>.
      * @type {number}
      * @default 1.0
      */
