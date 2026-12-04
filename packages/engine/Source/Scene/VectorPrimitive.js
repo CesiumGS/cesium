@@ -1,6 +1,6 @@
 // @ts-check
 
-import { Check, DeveloperError, destroyObject } from "@cesium/core";
+import { Check, DeveloperError, defined, destroyObject } from "@cesium/core";
 import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
 
 /** @import FrameState from "./FrameState.js"; */
@@ -76,6 +76,14 @@ class VectorPrimitive {
      * @ignore
      */
     this._styleVersion = 0;
+
+    /**
+     * The rule index each feature matches, shared by the primitives of a style
+     * and cleared once per frame.
+     * @type {{frameNumber: number, matches: Map<*, number>}|undefined}
+     * @ignore
+     */
+    this._ruleMatches = undefined;
   }
 
   /**
@@ -145,6 +153,15 @@ class VectorPrimitive {
     const passes = frameState.passes;
     if (!this.show || !(passes.render || passes.pick)) {
       return;
+    }
+
+    const ruleMatches = this._ruleMatches;
+    if (
+      defined(ruleMatches) &&
+      ruleMatches.frameNumber !== frameState.frameNumber
+    ) {
+      ruleMatches.matches.clear();
+      ruleMatches.frameNumber = frameState.frameNumber;
     }
 
     // Updates bounds and pick ids without drawing the collection itself.

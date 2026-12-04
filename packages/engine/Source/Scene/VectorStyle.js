@@ -23,8 +23,9 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  * features are drawn. Each feature is drawn by the first rule whose condition
  * it matches; features that match no rule are not drawn. The
  * {@link SymbologyLayer} instances of all rules are drawn in order of
- * {@link SymbologyLayer#zIndex}, then declaration order, which decides which
- * layer is on top where layers are drawn at the same depth. Expressions read the
+ * {@link SymbologyLayer#zIndex}, then declaration order within a rule, which
+ * decides which layer is on top where layers are drawn at the same depth.
+ * Expressions read the
  * properties of each primitive's {@link BufferPrimitive#pickObject}, such as a
  * {@link Cesium3DTileFeature}.
  *
@@ -57,9 +58,11 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  *         new Cesium.SymbologyLayer({
  *           name: "halos",
  *           zIndex: -1,
+ *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 12 })],
  *         }),
  *         new Cesium.SymbologyLayer({
+ *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [
  *             new Cesium.CircleSymbolizer({ radius: 6, color: Cesium.Color.LIME }),
  *           ],
@@ -71,9 +74,11 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  *         new Cesium.SymbologyLayer({
  *           name: "halos",
  *           zIndex: -1,
+ *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 10 })],
  *         }),
  *         new Cesium.SymbologyLayer({
+ *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 4 })],
  *         }),
  *       ],
@@ -161,14 +166,13 @@ class VectorStyle {
       level.layersByRule.set(ruleIndex, symbologyLayer);
     }
 
-    // Every primitive of the group shares one match per feature; the group clears it each frame.
-    /** @type {Map<*, number>} */
-    const ruleMatches = new Map();
+    // Every primitive of the style shares one match per feature, cleared once per frame.
+    const ruleMatches = { frameNumber: -1, matches: new Map() };
     const matchRule = (/** @type {*} */ feature) => {
-      let ruleIndex = ruleMatches.get(feature);
+      let ruleIndex = ruleMatches.matches.get(feature);
       if (ruleIndex === undefined) {
         ruleIndex = rules.findIndex((rule) => rule._matches(feature));
-        ruleMatches.set(feature, ruleIndex);
+        ruleMatches.matches.set(feature, ruleIndex);
       }
       return ruleIndex;
     };
@@ -186,7 +190,9 @@ class VectorStyle {
         }),
     );
     const group = new VectorPrimitiveGroup({ primitives: levelGroups });
-    group._ruleMatches = ruleMatches;
+    for (const primitive of group.flatten()) {
+      primitive._ruleMatches = ruleMatches;
+    }
     return group;
   }
 
