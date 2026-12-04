@@ -21,7 +21,9 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @example
  * const vectors = style.createPrimitives(collection);
  * viewer.scene.primitives.add(vectors);
- * vectors.get(vectors.getPrimitiveIndexByName("labels")).show = false;
+ * for (const labels of vectors.getByName("labels")) {
+ *   labels.show = false;
+ * }
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  *
@@ -50,14 +52,6 @@ class VectorPrimitiveGroup {
      * @default true
      */
     this.show = options.show ?? true;
-
-    /**
-     * The rule index each feature matches, shared by the group's primitives
-     * and cleared every frame.
-     * @type {Map<*, number>|undefined}
-     * @ignore
-     */
-    this._ruleMatches = undefined;
   }
 
   /**
@@ -91,15 +85,18 @@ class VectorPrimitiveGroup {
   }
 
   /**
-   * Returns the index of the first member group with the given name.
+   * Returns the member groups with the given name. Names are not required to
+   * be unique.
    *
-   * @param {string} name The name of the group.
-   * @returns {number} The index of the member, or -1 if no member has the name.
+   * @param {string} name The name of the groups.
+   * @returns {VectorPrimitiveGroup[]} The matching member groups.
    */
-  getPrimitiveIndexByName(name) {
-    return this._primitives.findIndex(
-      (primitive) =>
-        primitive instanceof VectorPrimitiveGroup && primitive.name === name,
+  getByName(name) {
+    return /** @type {VectorPrimitiveGroup[]} */ (
+      this._primitives.filter(
+        (primitive) =>
+          primitive instanceof VectorPrimitiveGroup && primitive.name === name,
+      )
     );
   }
 
@@ -126,7 +123,6 @@ class VectorPrimitiveGroup {
    * @ignore
    */
   update(frameState) {
-    this._ruleMatches?.clear();
     if (!this.show) {
       return;
     }
