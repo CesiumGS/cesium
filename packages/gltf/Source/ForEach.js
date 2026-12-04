@@ -1,5 +1,7 @@
 import { defined } from "@cesium/core";
 
+/** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { Gltf08 } from "./Gltf08.js"; */
 /** @import { ForEachElementHandler } from "./ForEachElementHandler.js"; */
 /** @import { ForEachIdHandler } from "./ForEachIdHandler.js"; */
 /** @import { ForEachNamedHandler } from "./ForEachNamedHandler.js"; */
@@ -15,9 +17,10 @@ const ForEach = {};
 /**
  * Fallback for glTF 1.0
  *
- * @param {Object<string, object>|undefined} objects The id-keyed objects to iterate over.
- * @param {ForEachElementHandler} handler Called with each object and its id.
- * @returns {*} The first defined value returned by the handler.
+ * @template T
+ * @param {Record<string, T>|undefined} objects The id-keyed objects to iterate over.
+ * @param {ForEachElementHandler<T>} handler Called with each object and its id.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -37,9 +40,10 @@ ForEach.objectLegacy = function (objects, handler) {
 };
 
 /**
- * @param {object[]|undefined} arrayOfObjects The objects to iterate over.
- * @param {ForEachElementHandler} handler Called with each object and its index.
- * @returns {*} The first defined value returned by the handler.
+ * @template T
+ * @param {T[]|undefined} arrayOfObjects The objects to iterate over.
+ * @param {ForEachElementHandler<T>} handler Called with each object and its index.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -58,40 +62,21 @@ ForEach.object = function (arrayOfObjects, handler) {
 };
 
 /**
- * Supports glTF 1.0 and 2.0
- *
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {string} name The name of the top-level glTF property.
- * @param {ForEachElementHandler} handler Called with each element and its index or id.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.topLevel = function (gltf, name, handler) {
-  const gltfProperty = gltf[name];
-  if (defined(gltfProperty) && !Array.isArray(gltfProperty)) {
-    return ForEach.objectLegacy(gltfProperty, handler);
-  }
-
-  return ForEach.object(gltfProperty, handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each accessor.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf2.Accessor>} handler Called with each accessor.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.accessor = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "accessors", handler);
+  return ForEach.object(gltf.accessors, handler);
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {string} semantic The attribute semantic prefix to match.
  * @param {ForEachIdHandler} handler Called once with each matching accessor id.
- * @returns {*} The first defined value returned by the handler.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -144,9 +129,9 @@ ForEach.accessorWithSemantic = function (gltf, semantic, handler) {
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {ForEachIdHandler} handler Called once with each accessor id used by a vertex attribute.
- * @returns {*} The first defined value returned by the handler.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -193,9 +178,9 @@ ForEach.accessorContainingVertexAttributeData = function (gltf, handler) {
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {ForEachIdHandler} handler Called once with each accessor id used for indices.
- * @returns {*} The first defined value returned by the handler.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -218,20 +203,20 @@ ForEach.accessorContainingIndexData = function (gltf, handler) {
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each animation.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf2.Animation>} handler Called with each animation.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.animation = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "animations", handler);
+  return ForEach.object(gltf.animations, handler);
 };
 
 /**
- * @param {*} animation A glTF animation.
- * @param {ForEachElementHandler} handler Called with each channel.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2.Animation} animation A glTF animation.
+ * @param {ForEachElementHandler<Gltf2.Animation.Channel>} handler Called with each channel.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -241,9 +226,9 @@ ForEach.animationChannel = function (animation, handler) {
 };
 
 /**
- * @param {*} animation A glTF animation.
- * @param {ForEachElementHandler} handler Called with each sampler.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2.Animation} animation A glTF animation.
+ * @param {ForEachElementHandler<Gltf2.Animation.Sampler>} handler Called with each sampler.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -253,95 +238,57 @@ ForEach.animationSampler = function (animation, handler) {
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each buffer.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf08 | Gltf1 | Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf1.Buffer | Gltf2.Buffer>} handler Called with each buffer.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.buffer = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "buffers", handler);
+  const buffers = gltf.buffers;
+  if (Array.isArray(buffers)) {
+    return ForEach.object(buffers, handler);
+  }
+  return ForEach.objectLegacy(buffers, handler);
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each buffer view.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf2.BufferView>} handler Called with each buffer view.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.bufferView = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "bufferViews", handler);
+  return ForEach.object(gltf.bufferViews, handler);
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each camera.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.camera = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "cameras", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each image.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.image = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "images", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each material.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf2.Material>} handler Called with each material.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.material = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "materials", handler);
+  return ForEach.object(gltf.materials, handler);
 };
 
 /**
- * @param {*} material A glTF material.
- * @param {ForEachNamedHandler} handler Called with each material value and its name.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.materialValue = function (material, handler) {
-  const values = material.values;
-  for (const name in values) {
-    if (Object.prototype.hasOwnProperty.call(values, name)) {
-      const value = handler(values[name], name);
-
-      if (defined(value)) {
-        return value;
-      }
-    }
-  }
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each mesh.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf2.Mesh>} handler Called with each mesh.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.mesh = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "meshes", handler);
+  return ForEach.object(gltf.meshes, handler);
 };
 
 /**
- * @param {*} mesh A glTF mesh.
- * @param {ForEachElementHandler} handler Called with each primitive.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2.Mesh} mesh A glTF mesh.
+ * @param {ForEachElementHandler<Gltf2.Mesh.Primitive>} handler Called with each primitive.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -361,9 +308,9 @@ ForEach.meshPrimitive = function (mesh, handler) {
 };
 
 /**
- * @param {*} primitive A glTF mesh primitive.
- * @param {ForEachNamedHandler} handler Called with each attribute's accessor id and semantic.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2.Mesh.Primitive} primitive A glTF mesh primitive.
+ * @param {ForEachNamedHandler<number>} handler Called with each attribute's accessor id and semantic.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -381,9 +328,9 @@ ForEach.meshPrimitiveAttribute = function (primitive, handler) {
 };
 
 /**
- * @param {*} primitive A glTF mesh primitive.
- * @param {ForEachElementHandler} handler Called with each morph target.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2.Mesh.Primitive} primitive A glTF mesh primitive.
+ * @param {ForEachElementHandler<Record<string, number>>} handler Called with each morph target.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -403,8 +350,8 @@ ForEach.meshPrimitiveTarget = function (primitive, handler) {
 
 /**
  * @param {Object<string, number>} target A glTF morph target.
- * @param {ForEachNamedHandler} handler Called with each attribute's accessor id and semantic.
- * @returns {*} The first defined value returned by the handler.
+ * @param {ForEachNamedHandler<number>} handler Called with each attribute's accessor id and semantic.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
@@ -422,58 +369,25 @@ ForEach.meshPrimitiveTargetAttribute = function (target, handler) {
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each node.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf2.Node>} handler Called with each node.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.node = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "nodes", handler);
+  return ForEach.object(gltf.nodes, handler);
 };
 
 /**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each sampler.
- * @returns {*} The first defined value returned by the handler.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
+ * @param {ForEachElementHandler<Gltf2.Sampler>} handler Called with each sampler.
+ * @returns {unknown} The first defined value returned by the handler.
  *
  * @private
  */
 ForEach.sampler = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "samplers", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each scene.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.scene = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "scenes", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each skin.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.skin = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "skins", handler);
-};
-
-/**
- * @param {*} gltf A javascript object containing a glTF asset.
- * @param {ForEachElementHandler} handler Called with each texture.
- * @returns {*} The first defined value returned by the handler.
- *
- * @private
- */
-ForEach.texture = function (gltf, handler) {
-  return ForEach.topLevel(gltf, "textures", handler);
+  return ForEach.object(gltf.samplers, handler);
 };
 
 export default ForEach;
