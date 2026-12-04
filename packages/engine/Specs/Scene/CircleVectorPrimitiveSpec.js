@@ -180,6 +180,76 @@ describe(
       expect(scene).toRender([0, 0, 0, 255]);
     });
 
+    it("draws a primitive with a higher zIndex over a later one", function () {
+      if (!scene.logarithmicDepthBuffer) {
+        return;
+      }
+      scene.camera.position = new Cartesian3(10.0, 0.0, 0.0);
+      scene.camera.direction = new Cartesian3(-1.0, 0.0, 0.0);
+      scene.camera.up = Cartesian3.clone(Cartesian3.UNIT_Z);
+      collection.add({ position: Cartesian3.ZERO }, new BufferPoint());
+      // Behind the camera, so the near plane is not at the visible point.
+      collection.add({ position: new Cartesian3(20, 0, 0) }, new BufferPoint());
+
+      const red = scene.primitives.add(
+        new CircleVectorPrimitive({
+          collection,
+          color: Color.RED,
+          blendOption: BlendOption.OPAQUE,
+        }),
+      );
+      scene.primitives.add(
+        new CircleVectorPrimitive({
+          collection,
+          color: Color.BLUE,
+          blendOption: BlendOption.OPAQUE,
+        }),
+      );
+      expect(scene).toRender([0, 0, 255, 255]);
+
+      red.zIndex = 1;
+      expect(scene).toRender([255, 0, 0, 255]);
+
+      red.zIndex = 0;
+      expect(scene).toRender([0, 0, 255, 255]);
+    });
+
+    it("draws a primitive with a higher zIndex over a nearly coincident collection", function () {
+      if (!scene.logarithmicDepthBuffer) {
+        return;
+      }
+      scene.camera.position = new Cartesian3(10.0, 0.0, 0.0);
+      scene.camera.direction = new Cartesian3(-1.0, 0.0, 0.0);
+      scene.camera.up = Cartesian3.clone(Cartesian3.UNIT_Z);
+      collection.add({ position: Cartesian3.ZERO }, new BufferPoint());
+      // Behind the camera, so the near plane is not at the visible point.
+      collection.add({ position: new Cartesian3(20, 0, 0) }, new BufferPoint());
+      const nearer = new BufferPointCollection();
+      nearer.add({ position: new Cartesian3(1e-5, 0, 0) }, new BufferPoint());
+
+      const red = scene.primitives.add(
+        new CircleVectorPrimitive({
+          collection,
+          color: Color.RED,
+          blendOption: BlendOption.OPAQUE,
+        }),
+      );
+      scene.primitives.add(
+        new CircleVectorPrimitive({
+          collection: nearer,
+          color: Color.BLUE,
+          blendOption: BlendOption.OPAQUE,
+        }),
+      );
+      expect(scene).toRender([0, 0, 255, 255]);
+
+      red.zIndex = 10;
+      expect(scene).toRender([255, 0, 0, 255]);
+
+      scene.primitives.removeAll();
+      nearer.destroy();
+    });
+
     it("draws a later translucent primitive over an earlier one without OIT", function () {
       const sceneWithoutOIT = createScene({
         orderIndependentTranslucency: false,

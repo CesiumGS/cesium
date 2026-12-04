@@ -115,6 +115,9 @@ describe(
         BlendOption.OPAQUE,
         BlendOption.TRANSLUCENT,
       ]);
+      expect(primitives.map((primitive) => primitive.zIndex)).toEqual([
+        0, 0, 0, 1, 1,
+      ]);
       expect(primitives.every((p) => p.collection === collection)).toBe(true);
 
       group.destroy();
