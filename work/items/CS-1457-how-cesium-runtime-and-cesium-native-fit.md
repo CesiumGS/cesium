@@ -36,3 +36,7 @@ project: CS-1648
 Kept by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12), reworded: cesium-runtime's WGSL through naga, with no cesium-ir crate.
 
 Re-homed from CS-1456 to CS-1648 (cesium-runtime) on 2026-11-29, on the owner's word.
+
+## Note (2026-12-04, shaping CS-1652)
+
+The owner is the product manager for Cesium Native and the Unreal, Unity and Omniverse integrations too: "my decisions, i am the PM for all of those teams, too". So anything an option would need those teams to change comes to the owner as a decision item, not to the follow-ups for other teams (CS-19). The note serves CS-1652's c1. Its decision items cover c2 (the relationship), c3 (the integrations and our native viewer) and c4 (build and release).

@@ -6,14 +6,27 @@ state: planned
 created: 2026-11-29
 project: CS-1648
 outcome: How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime, is designed and decided.
-constraints: [CS-1457 c?]
+done_when:
+  - "c1: A design note in docs/design/ maps Cesium Native's libraries against cesium-runtime's crates, and lays out the options for how they relate, with a recommendation. Each fact about Cesium Native and the integrations cites a public source with the date it was read, and says \"can't tell\" where the sources don't."
+  - "c2: The owner has decided how cesium-runtime and Cesium Native relate (cesium-runtime replaces Cesium Native, Cesium Native becomes a thin shell over it, they sit side by side, or another option the note turns up), on a decision item that carries the note's options and recommendation."
+  - "c3: The owner has decided, for each of Cesium for Unreal, Unity and Omniverse, how it consumes cesium-runtime (through Cesium Native or directly over the C interface) and what reaches its shader system, and where our own native viewer sits."
+  - "c4: The owner has decided how the two build and release together: Rust inside CMake builds, how the C interface is generated and versioned, versions across repositories, and where Cesium Native in WebAssembly (CS-806) fits."
+  - "c5: The work those decisions call for is filed as items under the projects that will do it, each needing the decision it follows from."
+constraints: [CS-1457 c1]
+check: "study the design note and its answered decision items, with a fresh reviewer checking each cited fact against its source"
 ---
-
-## Notes
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Shaped with the owner on 2026-12-04. The clauses, the check and CS-1457's clause are in the front matter. The decision items for c2 to c4 come from CS-1457, and join the constraints when they're filed.
+
+The owner settles it alone. Asked whether the milestone also waits for the Cesium Native and integration teams to agree, the owner answered (2026-12-04): "my decisions, i am the PM for all of those teams, too". So what those teams would have to change comes to the owner as a decision, not to the follow-ups for other teams (CS-19).
+
+## Check
+
+The owner reads the design note and the answered decision items. A fresh reviewer, who didn't write the note, checks each cited fact about Cesium Native and the integrations against its source and its date, and checks that every option in c2 to c4 has an answered decision item. For c5, `npx hitld work query` lists the filed items, each with a `needs` on its decision.
+
+## Notes
 
 The owner, 2026-11-29: "we need a cesium-runtime project if we don't have that already, and the milestones should be things related to its vector rendering runtime, tile selection and decoding moving to it, integration with cesium-native, etc. those milestones probably all go in alpha.1". The owner put it in alpha.1.
 
