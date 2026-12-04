@@ -661,6 +661,9 @@
         "2.x"
       ],
       "extends": {
+        "glTF.KHR_techniques_webgl.schema.json": [
+          "glTF"
+        ],
         "material.KHR_techniques_webgl.schema.json": [
           "material"
         ]

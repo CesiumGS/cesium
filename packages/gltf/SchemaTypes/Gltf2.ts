@@ -676,6 +676,12 @@ export namespace Gltf2 {
      * Top level implicit shapes.
      */
     KHR_implicit_shapes?: KHR_implicit_shapes.Gltf;
+    /**
+     * Instances of shading techniques with external shader programs along with
+     * their parameterized values. Shading techniques describe data types and
+     * semantics for GLSL vertex and fragment shader programs.
+     */
+    KHR_techniques_webgl?: KHR_techniques_webgl.Gltf;
   }
   /**
    * Common type for all glTF JSON objects that are elements of top-level
