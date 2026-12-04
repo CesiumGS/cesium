@@ -6,8 +6,17 @@ state: planned
 created: 2026-11-23
 project: CS-188
 outcome: A host sets an orthographic or general projective camera, fits it to bounds, dollies between projections, and moves it with @cesium/navigation's orbit, globe and inspect controllers, with level of detail and picking right in each projection.
-constraints: [CS-218 c?, CS-1117 c?, CS-1124 c?, CS-1176 c?]
+done_when:
+  - "c1: A host sets an orthographic camera, fits it to bounds, and dollies between perspective and orthographic."
+  - "c2: The camera record carries a general projective transform, and level of detail, culling, picking, depth and translucency's layer order are right in each projection."
+  - "c3: @cesium/navigation moves the camera with orbit, globe and inspect controllers, transitions and flights, on core's public API only."
+constraints: [CS-218 c1, CS-1117 c2, CS-1176 c2, CS-1124 c3]
+check: "demo a gallery page that dollies a scene from perspective to orthographic, fits bounds, orbits and picks in each projection"
 ---
+
+## Done when
+
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

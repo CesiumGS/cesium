@@ -6,7 +6,12 @@ state: planned
 created: 2026-11-15
 project: CS-389
 outcome: Dyno's rail switches between two spaces, the engine and the work, each with its own pages, so the agent system's pages can grow without crowding the engine's.
-constraints: [CS-517 c?, CS-518 c?, CS-1145 c?, CS-1411 c?]
+done_when:
+  - "c1: A switch at the top of Dyno's rail chooses the engine or the work, each with its own pages, groups, counts and landing page."
+  - "c2: The work space shows the agent system's pages: the merge queue, quotas, the controllers' latest steps, and tokens spent per item and milestone."
+  - "c3: The handbook is Dyno's Docs page with an export on demand, and a branch updates it in its own fragment, without editing a file another branch edits."
+constraints: [CS-518 c1, CS-517 c2, CS-1145 c3, CS-1411 c3]
+check: "demo Dyno's rail switching between the engine and the work, each landing on its own page, with the Docs page in the rail"
 ---
 
 ## Why
@@ -15,7 +20,7 @@ Dyno answers questions about two systems, the engine and the work. Today the wor
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 On 2026-11-24, CS-1145 joined. It was planned outside every release, and the owner asked that no planned work sit outside the release chain.
 

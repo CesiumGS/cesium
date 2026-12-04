@@ -6,14 +6,20 @@ state: planned
 created: 2026-11-29
 project: CS-1648
 outcome: Labels are shaped, placed and collided by cesium-runtime, on the GPU where it can run and on the CPU for WebGL 2, and the engine draws what it hands over.
-constraints: [CS-1325 c?, CS-1326 c?, CS-1327 c?, CS-1333 c?]
+done_when:
+  - "c1: cesium-runtime's private tree has constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL, each with readback tests."
+  - "c2: Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate."
+  - "c3: Label collision and fading run as a compute kernel cesium-runtime writes as WGSL, and the engine draws what it hands over."
+  - "c4: A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas."
+constraints: [CS-1325 c1, CS-1326 c2, CS-1327 c3, CS-1333 c4]
+check: "demo a gallery page of labels shaped, placed and collided by cesium-runtime, fading as the camera moves"
 ---
 
 ## Notes
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 The owner, 2026-11-29: "we need a cesium-runtime project if we don't have that already, and the milestones should be things related to its vector rendering runtime, tile selection and decoding moving to it, integration with cesium-native, etc. those milestones probably all go in alpha.1". The owner put it in alpha.1.
 

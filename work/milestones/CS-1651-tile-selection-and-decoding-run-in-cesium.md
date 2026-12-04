@@ -6,14 +6,20 @@ state: planned
 created: 2026-11-29
 project: CS-1648
 outcome: cesium-runtime selects tiles and decodes 3D Tiles and glTF content for the engine, behind the engine's content-source seam, on both renderers.
-constraints: [CS-1649 c?, CS-1437 c?, CS-1662 c?, CS-811 c?]
+done_when:
+  - "c1: A design (CS-1649) says what of tile selection and decoding moves into cesium-runtime and the seam to it, and the owner has answered its decisions."
+  - "c2: A tileset's JSON is parsed and flattened in the runtime's decoder into a defined tile table."
+  - "c3: Tile selection, eviction, level-of-detail transitions and occlusion for 3D Tiles and the globe run in cesium-runtime, as the design decides, on both renderers."
+  - "c4: 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree."
+constraints: [CS-1649 c1, CS-1437 c2, CS-1662 c3, CS-811 c4]
+check: "demo a tileset and the globe selected and decoded by cesium-runtime on WebGPU and WebGL 2, with a Dyno run against the TypeScript path"
 ---
 
 ## Notes
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 The owner, 2026-11-29: "we need a cesium-runtime project if we don't have that already, and the milestones should be things related to its vector rendering runtime, tile selection and decoding moving to it, integration with cesium-native, etc. those milestones probably all go in alpha.1". The owner put it in alpha.1.
 

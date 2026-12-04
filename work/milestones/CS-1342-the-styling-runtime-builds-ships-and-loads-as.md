@@ -6,8 +6,18 @@ state: planned
 created: 2026-11-24
 project: CS-1648
 outcome: The styling runtime's Rust workspace builds in CI, its WebAssembly package ships with the engine and loads as job types, and 2.0 pins cesium-runtime's package version.
-constraints: [CS-1324 c?, CS-1208 c?, CS-1435 c?, CS-1643 c?]
+done_when:
+  - "c1: The styling runtime's Rust workspace builds in CI, and its WebAssembly package ships with the engine and loads as job types."
+  - "c2: The old public format's files are gone from @cesium/core, and 2.0 pins cesium-runtime's package version."
+  - "c3: The workspace has the private tree's crate, each front end in its own crate over it, and the shader module's crate."
+  - "c4: cesium-runtime has its private expression tree, a column evaluator over feature tables, and WGSL and 1.x GLSL writers, each with readback tests."
+constraints: [CS-1324 c1, CS-1208 c2, CS-1435 c3, CS-1643 c4]
+check: "integration-test CI building cesium-runtime's workspace, with the engine loading its package as job types and the readback tests passing"
 ---
+
+## Done when
+
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

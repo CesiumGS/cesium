@@ -6,12 +6,17 @@ state: planned
 created: 2026-11-17
 project: CS-628
 outcome: 2.0's examples run in Sandcastle, editable and shareable, for hosts building on alpha.1.
-constraints: [CS-629 c?, CS-630 c?, CS-631 c?]
+done_when:
+  - "c1: The 1.x team agrees how Sandcastle hosts 2.0's examples, and whether 2.0 may use the @cesium/core and @cesium/gltf names."
+  - "c2: Sandcastle runs examples that import cesium@2 as module scripts, with editable source, sharing and gallery metadata."
+  - "c3: Each 2.0 gallery example is a Sandcastle folder and runs there."
+constraints: [CS-629 c1, CS-630 c2, CS-631 c3]
+check: "demo 2.0's gallery examples in Sandcastle: one edited, shared by link and reopened"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

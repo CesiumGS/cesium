@@ -6,12 +6,17 @@ state: planned
 created: 2026-11-21
 project: CS-389
 outcome: A default view starts without waiting on three compile rounds or loading optional subsystems it doesn't use, measured by Dyno's cold-start run.
-constraints: [CS-764 c?, CS-765 c?, CS-1433 c?]
+done_when:
+  - "c1: The pipelines Engine.create needs compile in one concurrent round."
+  - "c2: A page that uses no optional subsystem loads none of their modules."
+  - "c3: cesium-runtime's WebAssembly loads during Engine.create, alongside device creation and pipeline compilation, and its cost is shown in time to first frame."
+constraints: [CS-764 c1, CS-765 c2, CS-1433 c3]
+check: "integration-test Dyno's cold-start run, against the run before these items, with run IDs"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…) and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

@@ -6,12 +6,15 @@ state: planned
 created: 2026-11-21
 project: CS-193
 outcome: A measured comparison settles how 2.0 draws subdivision surfaces, by size, start time and fidelity, so the B-rep and mesh work builds on one path.
-constraints: [CS-577 c?, CS-1242 c?]
+done_when:
+  - "c1: Both routes for subdivision surfaces are measured on the same models (conversion time, patch counts, memory, draw cost, download size), and the owner has chosen the path 2.0 takes."
+constraints: [CS-577 c1, CS-1242 c1]
+check: "study the spike's measurements and the owner's answer to CS-1242"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…) and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 
