@@ -385,18 +385,23 @@ describe(
     it("re-evaluates callbacks after a point moves", function () {
       const point = collection.add({ position }, new BufferPoint());
       const scratch = new Cartesian3();
+      const evaluatedY = [];
       scene.primitives.add(
         new CircleVectorPrimitive({
           collection,
-          color: (p) =>
-            p.getPosition(scratch).y < -1500 ? Color.BLUE : Color.RED,
+          color: (p) => {
+            evaluatedY.push(p.getPosition(scratch).y);
+            return Color.RED;
+          },
           blendOption: BlendOption.OPAQUE,
         }),
       );
-      expect(scene).toRender([255, 0, 0, 255]);
+      scene.renderForSpecs();
 
       point.setPosition(new Cartesian3(0, -2000, 0));
-      expect(scene).toRender([0, 0, 255, 255]);
+      scene.renderForSpecs();
+
+      expect(evaluatedY).toEqual([-1000, -2000]);
     });
 
     it("evaluates callbacks only for changed points", function () {
@@ -421,9 +426,29 @@ describe(
       scene.renderForSpecs();
       expect(calls).toBe(initialCalls);
 
-      point.show = false;
+      point.setPosition(new Cartesian3(0, -1001, 0));
       scene.renderForSpecs();
       expect(calls).toBe(initialCalls + 1);
+    });
+
+    it("does not evaluate callbacks for points that are not drawn", function () {
+      collection.add({ position, show: false }, new BufferPoint());
+      collection.add({ position, featureId: 1 }, new BufferPoint());
+
+      const evaluatedIds = [];
+      scene.primitives.add(
+        new CircleVectorPrimitive({
+          collection,
+          color: (point) => {
+            evaluatedIds.push(point.featureId);
+            return Color.RED;
+          },
+          filter: (point) => point.featureId !== 1,
+        }),
+      );
+      scene.renderForSpecs();
+
+      expect(evaluatedIds).toEqual([]);
     });
 
     it("evaluates callbacks for added points", function () {

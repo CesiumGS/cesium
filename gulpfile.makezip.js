@@ -41,7 +41,6 @@ async function pruneScriptsForZip(packageJsonPath) {
   // Remove build and transform tasks since they do not function as intended from within the release zip
   delete scripts.build;
   delete scripts["build-release"];
-  delete scripts["build-watch"];
   delete scripts["build-ts"];
   delete scripts["build-third-party"];
   delete scripts["build-apps"];
@@ -49,7 +48,6 @@ async function pruneScriptsForZip(packageJsonPath) {
   delete scripts.clean;
   delete scripts.cloc;
   delete scripts["build-docs"];
-  delete scripts["build-docs-watch"];
   delete scripts["make-zip"];
   delete scripts.release;
   delete scripts.prettier;
@@ -202,6 +200,7 @@ async function createZipFile() {
           "!Build/InlineWorkers.js",
           "!packages/core/Build/Specs/**",
           "!packages/gltf/Build/Specs/**",
+          "!packages/gltf/Build/Types/**",
           "!packages/engine/Build/Specs/**",
           "!packages/widgets/Build/Specs/**",
           "!packages/engine/Build/minifyShaders.state",
@@ -222,24 +221,28 @@ async function createZipFile() {
           "packages/core/README.md",
           "packages/core/scripts/**",
           "packages/core/Source/**",
+          "!packages/core/Source/**/*.ts",
           "packages/gltf/index.js",
           "packages/gltf/index.d.ts",
           "packages/gltf/LICENSE.md",
           "packages/gltf/README.md",
           "packages/gltf/scripts/**",
           "packages/gltf/Source/**",
+          "!packages/gltf/Source/**/*.ts",
           "packages/engine/index.js",
           "packages/engine/index.d.ts",
           "packages/engine/LICENSE.md",
           "packages/engine/README.md",
           "packages/engine/scripts/**",
           "packages/engine/Source/**",
+          "!packages/engine/Source/**/*.ts",
           "packages/widgets/index.js",
           "packages/widgets/index.d.ts",
           "packages/widgets/LICENSE.md",
           "packages/widgets/README.md",
           "packages/widgets/scripts/**",
           "packages/widgets/Source/**",
+          "!packages/widgets/Source/**/*.ts",
           "Source/**",
           "Specs/**",
           "scripts/**",
