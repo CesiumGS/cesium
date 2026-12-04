@@ -2,7 +2,7 @@
 id: CS-355
 title: Immediates and transient MSAA attachments, where measured to win
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-198
 ---
@@ -14,3 +14,7 @@ project: CS-198
 WebGPU immediates and `TRANSIENT_ATTACHMENT` for MSAA adopted where a measurement shows a win.
 
 Detail: `docs/design/architecture.md`.
+
+## Note (2026-12-04, rc.1)
+
+Committed into CS-1770 for 2.0.0-rc.1 on the owner's word, triaging proposals left waiting: "let's add them to the rc.1 release, i want to see them in the roadmap, can reorder their releases as needed once i can read all of them". It stays there until the owner reads it and moves it, and it doesn't start before then.

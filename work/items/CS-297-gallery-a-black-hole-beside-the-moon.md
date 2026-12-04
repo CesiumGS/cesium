@@ -2,7 +2,7 @@
 id: CS-297
 title: "Gallery: a black hole beside the Moon"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-192
 needs: [CS-296]
@@ -15,3 +15,7 @@ needs: [CS-296]
 The example the note sketches, built in its order once the owner answers its questions.
 
 Detail: `docs/design/black-hole-visualization.md`.
+
+## Note (2026-12-04, rc.1)
+
+Committed into CS-1767 for 2.0.0-rc.1 on the owner's word, triaging proposals left waiting: "let's add them to the rc.1 release, i want to see them in the roadmap, can reorder their releases as needed once i can read all of them". It stays there until the owner reads it and moves it, and it doesn't start before then.

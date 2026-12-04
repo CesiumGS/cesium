@@ -2,7 +2,7 @@
 id: CS-313
 title: F-reps drawn by ray marching
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-193
 ---
@@ -16,3 +16,7 @@ Implicit surfaces draw by ray marching with a constant step count, sharing the p
 Detail: `docs/design/breps-and-geometry-queries.md`, "Order", steps 3 and 10.
 
 The owner, on CS-1258 (2026-11-29): "f-reps can go in a later alpha", so they stay out of alpha.1.
+
+## Note (2026-12-04, rc.1)
+
+Committed into CS-1768 for 2.0.0-rc.1 on the owner's word, triaging proposals left waiting: "let's add them to the rc.1 release, i want to see them in the roadmap, can reorder their releases as needed once i can read all of them". It stays there until the owner reads it and moves it, and it doesn't start before then.

@@ -2,7 +2,7 @@
 id: CS-167
 title: Imagery levels chosen by drawn footprint
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-17
 ---
@@ -14,3 +14,7 @@ Choose imagery levels by drawn footprint (capped), only if imagery stretch is sh
 ## Plan
 
 `docs/superpowers/plans/2026-11-12-transform-graph.md`, its milestone table.
+
+## Note (2026-12-04, rc.1)
+
+Committed into CS-1763 for 2.0.0-rc.1 on the owner's word, triaging proposals left waiting: "let's add them to the rc.1 release, i want to see them in the roadmap, can reorder their releases as needed once i can read all of them". It stays there until the owner reads it and moves it, and it doesn't start before then.

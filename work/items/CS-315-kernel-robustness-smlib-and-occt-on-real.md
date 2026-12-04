@@ -2,7 +2,7 @@
 id: CS-315
 title: "Kernel robustness: SMLib and OCCT on real trimmed models"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-193
 ---
@@ -14,3 +14,7 @@ project: CS-193
 Speed, correctness and memory measured on real trimmed models, including OCCT 8's STEP reader returning the complementary patch for seam-bounded sphere faces.
 
 Detail: `docs/design/breps-and-geometry-queries.md`, "Open" and "CSG spike, OCCT's half".
+
+## Note (2026-12-04, rc.1)
+
+Committed into CS-1768 for 2.0.0-rc.1 on the owner's word, triaging proposals left waiting: "let's add them to the rc.1 release, i want to see them in the roadmap, can reorder their releases as needed once i can read all of them". It stays there until the owner reads it and moves it, and it doesn't start before then.
