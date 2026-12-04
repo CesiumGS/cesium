@@ -2,7 +2,9 @@
 // the CSG sample's second kernel, beside SMLib (smlib.ts). OCCT is replicad's
 // WebAssembly build of OpenCascade.js, LGPL 2.1: a separate module
 // (scripts/occtTools.mjs fetches it; the dev server serves it at /occt/),
-// loaded only by whoever asks for it. Nothing in the engine imports it.
+// loaded only by whoever asks for it. It is the examples' own: the engine
+// holds no Open CASCADE (CS-1674), and the kernel host reaches it only through
+// `KernelAdapter` (adapter.ts), registered in this folder's worker.
 //
 // Unlike SMLib's, OCCT's analytic surfaces keep their analytic
 // parameterizations, and those are the form's own: a plane, cylinder, sphere
@@ -18,15 +20,15 @@
 // Every embind object lives in the WASM heap until its `delete()`: a `new`, a
 // shape from an explorer, a curve or surface a call returns. Temporaries are
 // freed by `withScope`; what escapes (`OcctSolid`) is owned by its caller.
-import { BrepBuilder } from "./build.ts";
-import type { BrepForm } from "./form.ts";
-import { windLoop, type CurveUse } from "./loops.ts";
-import type { Placement } from "./kernelProtocol.ts";
+import { BrepBuilder } from "../../packages/core/src/brep/build.ts";
+import type { BrepForm } from "../../packages/core/src/brep/form.ts";
+import { windLoop, type CurveUse } from "../../packages/core/src/brep/loops.ts";
+import type { Placement } from "../../packages/core/src/brep/kernelProtocol.ts";
 import {
   approximateCubic,
   reverseNurbsCurve,
   type NurbsCurve,
-} from "./nurbs.ts";
+} from "../../packages/core/src/brep/nurbs.ts";
 
 interface Deletable {
   delete(): void;

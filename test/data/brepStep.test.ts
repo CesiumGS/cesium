@@ -20,7 +20,7 @@ import {
   OcctKernel,
   type OcctModule,
   type OcctSolid,
-} from "../../packages/core/src/brep/occt.ts";
+} from "../../examples/occt/occt.ts";
 import { tessellateBrep } from "../../packages/core/src/brep/tessellate.ts";
 import { formBounds } from "../../packages/core/src/brep/formBounds.ts";
 import { validateBrep } from "../../packages/core/src/brep/validate.ts";

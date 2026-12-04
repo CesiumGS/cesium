@@ -10,10 +10,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
-import {
-  OcctKernel,
-  type OcctModule,
-} from "../../packages/core/src/brep/occt.ts";
+import { OcctKernel, type OcctModule } from "../../examples/occt/occt.ts";
 import { SmlibKernel } from "../../packages/core/src/brep/smlib.ts";
 import { validateBrep } from "../../packages/core/src/brep/validate.ts";
 import {

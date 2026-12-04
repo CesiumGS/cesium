@@ -7,11 +7,11 @@ import {
 import type {
   BooleanOperation,
   KernelForm,
-  KernelName as WorkerKernel,
   Primitive,
 } from "../../packages/core/src/brep/kernelProtocol.ts";
 import type { FormBounds } from "../../packages/core/src/brep/formBounds.ts";
 import type { GpuPatches } from "../../packages/core/src/brep/gpuPatches.ts";
+import { withOcct, type ExampleKernel } from "../occt/client.ts";
 
 /**
  * The kernels behind the example's second and third scenes. The CSG spike's
@@ -78,7 +78,7 @@ export const RECIPES: readonly Recipe[] = [
 
 export type KernelName = "SMLib" | "Open CASCADE";
 export const KERNELS: readonly KernelName[] = ["SMLib", "Open CASCADE"];
-const WORKER_KERNEL: Record<KernelName, WorkerKernel> = {
+const WORKER_KERNEL: Record<KernelName, ExampleKernel> = {
   SMLib: "smlib",
   "Open CASCADE": "occt",
 };
@@ -142,8 +142,8 @@ export class KernelSession {
 
   constructor(options?: KernelClientOptions) {
     this.clients = {
-      SMLib: new KernelClient(options),
-      "Open CASCADE": new KernelClient(options),
+      SMLib: new KernelClient(withOcct(options)),
+      "Open CASCADE": new KernelClient(withOcct(options)),
     };
   }
 
@@ -241,6 +241,7 @@ export class KernelSession {
     const size = bytes.length;
     try {
       const imported = await this.clients["Open CASCADE"].importStep(bytes, {
+        kernel: "occt",
         onStage: (text) => void stage(text),
         validate: true,
         prepare: true,

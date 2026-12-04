@@ -12,7 +12,7 @@ import {
 } from "../../packages/core/src/index.ts";
 import { tessellateBrep } from "../../packages/core/src/brep.ts";
 import { KernelCanceled } from "../../packages/core/src/brep/kernelClient.ts";
-import type { KernelName } from "../../packages/core/src/brep/kernelProtocol.ts";
+import type { ExampleKernel } from "../occt/client.ts";
 import type { ExampleContext } from "../types.ts";
 import { KIND_NAMES, linearOf } from "../brep-first-look/analysis.ts";
 import { edgeLines } from "../brep-first-look/meshes.ts";
@@ -217,7 +217,7 @@ export async function run({
   const tree: { current: CsgTree } = { current: defaultBracket() };
   const uiFlags = new Set((params.ui ?? "").split(",").filter(Boolean));
   const settings = {
-    kernel: (params.kernel === "smlib" ? "smlib" : "occt") as KernelName,
+    kernel: (params.kernel === "smlib" ? "smlib" : "occt") as ExampleKernel,
     edges: !uiFlags.has("noedges"),
     byLeaf: !uiFlags.has("nocolor"),
     wire: uiFlags.has("wire"),
@@ -1666,7 +1666,7 @@ export async function run({
   const stepPopover: { current?: ReturnType<typeof popover> } = {};
   const detailsPopover: { current?: ReturnType<typeof popover> } = {};
 
-  const kernelChoice = segmented<KernelName>(
+  const kernelChoice = segmented<ExampleKernel>(
     "Kernel",
     [
       {
@@ -1685,7 +1685,7 @@ export async function run({
     () => settings.kernel,
     (kernel) => setKernel(kernel),
   );
-  const setKernel = (kernel: KernelName) => {
+  const setKernel = (kernel: ExampleKernel) => {
     if (kernel === settings.kernel) {
       return;
     }

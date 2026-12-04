@@ -41,7 +41,7 @@ import {
   type NurbsCurve,
   type NurbsSurface,
 } from "../packages/core/src/brep/index.ts";
-import { OcctKernel } from "../packages/core/src/brep/occt.ts";
+import { OcctKernel } from "../examples/occt/occt.ts";
 import {
   CustomShader,
   Engine,

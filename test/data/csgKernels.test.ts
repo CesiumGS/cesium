@@ -25,10 +25,7 @@ import type {
   KernelName,
   SolidRecipe,
 } from "../../packages/core/src/brep/kernelProtocol.ts";
-import {
-  OcctKernel,
-  type OcctModule,
-} from "../../packages/core/src/brep/occt.ts";
+import { OcctKernel, type OcctModule } from "../../examples/occt/occt.ts";
 import {
   SmlibKernel,
   type SmlibModule,
@@ -38,6 +35,7 @@ import { smlibDirectory } from "../../scripts/smlibTools.mjs";
 import { stepSamplesDirectory } from "../../scripts/stepSamples.mjs";
 import { loopback } from "../kernelLoopback.ts";
 import { expectSolidForm, inBox } from "./brepSolids.ts";
+import { occtAdapter } from "../../examples/occt/adapter.ts";
 import { trackHandles } from "./occtHandles.ts";
 
 let oc: OcctModule;
@@ -66,7 +64,9 @@ function setup() {
   const client = new KernelClient({
     createWorker: () =>
       loopback({
-        loadOcct: async () => new OcctKernel(handles.module),
+        kernels: {
+          occt: occtAdapter(async () => new OcctKernel(handles.module)),
+        },
         loadSmlib: async () => new SmlibKernel(smlibModule),
       }),
   });

@@ -276,7 +276,7 @@ The B-rep path: spans diced per view on the GPU, evaluated in the vertex stage, 
 
 - **Special cases of it:** line segments (degree 1, `FeatureBatch`'s only type today), quadratic Béziers (the coverage kernel's piece), cubic Béziers (fonts' CFF outlines, SVG paths, CAD), and conics as rational quadratics (circular arcs and ellipses, exactly).
 - **NURBS curves of degree 3 or less** split into rational Bézier pieces exactly at their knots, as the B-rep loader does (`nurbsCurveToSegments`, `brep/nurbs.ts`).
-- **Above degree 3** the form holds no exact piece. The B-rep loader approximates such a curve by a piecewise cubic (`approximateCubic`, `brep/nurbs.ts`) and adds the measured error to the edge's tolerance (`brep/occt.ts`). A vector source does the same: the piece carries that representation error, and the record's stated bound includes it (section 6.2).
+- **Above degree 3** the form holds no exact piece. The B-rep loader approximates such a curve by a piecewise cubic (`approximateCubic`, `brep/nurbs.ts`) and adds the measured error to the edge's tolerance (`examples/occt/occt.ts`). A vector source does the same: the piece carries that representation error, and the record's stated bound includes it (section 6.2).
 - **Patches** are the render B-rep form's spans, loops and pcurves, for marks that are surfaces.
 
 **The contracts are the B-rep design's, reused:**

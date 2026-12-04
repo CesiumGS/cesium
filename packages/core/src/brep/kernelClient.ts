@@ -42,7 +42,11 @@ export interface KernelWorkerLike {
 }
 
 export interface KernelClientOptions {
-  /** Makes the worker (default: `kernelWorker.ts` as a module Web Worker). */
+  /**
+   * Makes the worker. Default: `kernelWorker.ts` as a module Web Worker, which
+   * hosts SMLib alone. A host with kernels of its own passes a worker entry
+   * that calls `serveKernelHost` with them.
+   */
   createWorker?: () => KernelWorkerLike;
   /**
    * The job system the calls run in, as a dedicated worker group of its
@@ -103,7 +107,7 @@ export interface EvaluateResult {
   packMs: number;
   /** The worker's waits on its message loop between stages, ms. */
   stageMs: number;
-  /** Faces the conversion took from the worker's cache of the last Open CASCADE solid. */
+  /** Faces the conversion took from the kernel's cache of the last solid converted (0 for a kernel with none). */
   extractReused: number;
   /** Request posted to the page's receipt of the reply, split by where the time went, ms. */
   hops: {
@@ -160,13 +164,14 @@ export class KernelClient {
   }
 
   /**
-   * Imports a STEP file with Open CASCADE: one form per solid, in meters. The
-   * bytes' buffer moves to the worker (a view of part of a larger buffer is
-   * copied first), so `bytes` is detached afterwards.
+   * Imports a STEP file: one form per solid, in meters. `kernel` names the
+   * kernel to read it (default: the first registered that reads STEP files).
+   * The bytes' buffer moves to the worker (a view of part of a larger buffer
+   * is copied first), so `bytes` is detached afterwards.
    */
   async importStep(
     bytes: Uint8Array,
-    options: CallOptions = {},
+    options: CallOptions & { kernel?: KernelName } = {},
   ): Promise<ImportResult> {
     const whole =
       bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
@@ -175,6 +180,7 @@ export class KernelClient {
       (id) => ({
         type: "importStep",
         id,
+        ...(options.kernel ? { kernel: options.kernel } : {}),
         bytes: moved,
         validate: options.validate ?? false,
         prepare: options.prepare ?? false,
@@ -190,21 +196,28 @@ export class KernelClient {
   }
 
   /**
-   * Imports a STEP file with Open CASCADE and keeps its solid in the worker
-   * under `key`, for `evaluate`'s recipes' `step` leaves (a file of several
-   * solids is fused; the part is centered on its bounds). Not superseded by
+   * Imports a STEP file and keeps its solid in the worker under `key`, for
+   * `evaluate`'s recipes' `step` leaves (a file of several solids is fused;
+   * the part is centered on its bounds). `kernel` as for `importStep`; the
+   * recipes that use the part name the same kernel. Not superseded by
    * evaluations. The bytes' buffer moves to the worker, as `importStep`'s.
    */
   async registerStep(
     key: number,
     bytes: Uint8Array,
-    options: Pick<CallOptions, "onStage"> = {},
+    options: Pick<CallOptions, "onStage"> & { kernel?: KernelName } = {},
   ): Promise<RegisterStepResult> {
     const whole =
       bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength;
     const moved = whole ? bytes : bytes.slice();
     const reply = await this.send(
-      (id) => ({ type: "registerStep", id, key, bytes: moved }),
+      (id) => ({
+        type: "registerStep",
+        id,
+        ...(options.kernel ? { kernel: options.kernel } : {}),
+        key,
+        bytes: moved,
+      }),
       { supersedable: false, onStage: options.onStage },
       [moved.buffer as ArrayBuffer],
     );

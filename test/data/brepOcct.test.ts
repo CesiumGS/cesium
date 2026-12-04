@@ -13,7 +13,7 @@ import {
   type OcctBrep,
   type OcctModule,
   type OcctSolid,
-} from "../../packages/core/src/brep/occt.ts";
+} from "../../examples/occt/occt.ts";
 import { occtDirectory } from "../../scripts/occtTools.mjs";
 import { expectSolidForm, inBox, type Inside } from "./brepSolids.ts";
 import { trackHandles } from "./occtHandles.ts";

@@ -434,17 +434,19 @@ const STATUS: { piece: string; state: State; where: string }[] = [
   {
     piece: "Open CASCADE in WebAssembly, and its conversion",
     state: "Built",
-    where: "scripts/occtTools.mjs, packages/core/src/brep/occt.ts",
+    where:
+      "scripts/occtTools.mjs, examples/occt/occt.ts (the examples' own adapter)",
   },
   {
     piece: "STEP import and export",
     state: "Built",
-    where: "packages/core/src/brep/occt.ts. One reader issue is open",
+    where: "examples/occt/occt.ts. One reader issue is open",
   },
   {
     piece: "Kernels in Web Workers",
     state: "Provisional",
-    where: "kernelProtocol.ts, kernelHost.ts, kernelClient.ts",
+    where:
+      "kernelProtocol.ts, kernelHost.ts, kernelAdapter.ts, kernelClient.ts",
   },
   {
     piece: "A form's bounds, with no tessellation",
@@ -887,7 +889,13 @@ export function Breps() {
           since SMLib's context isn't thread-safe and Open CASCADE's is heavy.{" "}
           <C>KernelHost</C> (<C>kernelHost.ts</C>) runs the requests of{" "}
           <C>kernelProtocol.ts</C>: load, import a STEP file, a boolean of two
-          primitives, evaluate a tree, and cancel.
+          primitives, evaluate a tree, and cancel. The host runs the kernels
+          registered with it, each a <C>KernelAdapter</C> (
+          <C>kernelAdapter.ts</C>) under a name a request uses. SMLib is the
+          engine's own. Any other kernel is the host application's module: the
+          CSG example plugs in Open CASCADE this way, with a worker entry that
+          calls <C>serveKernelHost</C> with its adapter, and the engine holds no
+          copy of it.
         </p>
         <ul>
           <li>

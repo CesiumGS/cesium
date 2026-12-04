@@ -1,6 +1,6 @@
 // Loops for kernel converters (docs/design/breps-and-geometry-queries.md): edge uses with their
 // pcurves as NURBS, turned to the render form's winding before they go to
-// `BrepBuilder`. Shared by the SMLib and Open CASCADE readers.
+// `BrepBuilder`. Shared by the kernels' readers (SMLib's, and a host's own).
 import type { BrepUse } from "./build.ts";
 import {
   evaluateNurbsCurve,

@@ -13,7 +13,7 @@ import {
   ExtractCache,
   OcctKernel,
   type OcctModule,
-} from "../../packages/core/src/brep/occt.ts";
+} from "../../examples/occt/occt.ts";
 import {
   createPrepareCache,
   prepareGpuPatches,
@@ -27,6 +27,7 @@ import { occtDirectory } from "../../scripts/occtTools.mjs";
 import { smlibDirectory } from "../../scripts/smlibTools.mjs";
 import { stepSamplesDirectory } from "../../scripts/stepSamples.mjs";
 import { loopback } from "../kernelLoopback.ts";
+import { occtAdapter } from "../../examples/occt/adapter.ts";
 import { trackHandles } from "./occtHandles.ts";
 
 let oc: OcctModule;
@@ -149,7 +150,9 @@ describe.each<KernelName>(["occt", "smlib"])(
       const client = new KernelClient({
         createWorker: () =>
           loopback({
-            loadOcct: async () => new OcctKernel(handles.module),
+            kernels: {
+              occt: occtAdapter(async () => new OcctKernel(handles.module)),
+            },
             loadSmlib: async () => new SmlibKernel(smlibModule),
           }),
       });
@@ -240,7 +243,11 @@ describe("occt: a STEP part cut by a cylinder that moves", () => {
     const handles = trackHandles(oc);
     const client = new KernelClient({
       createWorker: () =>
-        loopback({ loadOcct: async () => new OcctKernel(handles.module) }),
+        loopback({
+          kernels: {
+            occt: occtAdapter(async () => new OcctKernel(handles.module)),
+          },
+        }),
     });
     await client.registerStep(1, sample());
     const scene = SCENES.ftc06!;
@@ -254,7 +261,11 @@ describe("occt: a STEP part cut by a cylinder that moves", () => {
       // Whatever the validator finds (this cut leaves 0.1 µm gaps in two loops), a worker of its own finds too.
       const fresh = new KernelClient({
         createWorker: () =>
-          loopback({ loadOcct: async () => new OcctKernel(handles.module) }),
+          loopback({
+            kernels: {
+              occt: occtAdapter(async () => new OcctKernel(handles.module)),
+            },
+          }),
       });
       await fresh.registerStep(1, sample());
       const whole = await fresh.evaluate("occt", scene.recipe(i * scene.drag), {
@@ -278,7 +289,11 @@ describe("the solid cache leaves no solid alive", () => {
     const handles = trackHandles(oc);
     const client = new KernelClient({
       createWorker: () =>
-        loopback({ loadOcct: async () => new OcctKernel(handles.module) }),
+        loopback({
+          kernels: {
+            occt: occtAdapter(async () => new OcctKernel(handles.module)),
+          },
+        }),
     });
     await client.registerStep(1, sample());
     await client.evaluate("occt", SCENES.ftc06!.recipe(0.002));

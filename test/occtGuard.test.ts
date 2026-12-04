@@ -207,10 +207,7 @@ describe("occtGuard", () => {
       }),
     ).toContain("assets/x.wasm");
     // The adapter's source, class names and all, is no copy.
-    const adapter = readFileSync(
-      join(root, "packages/core/src/brep/occt.ts"),
-      "utf8",
-    );
+    const adapter = readFileSync(join(root, "examples/occt/occt.ts"), "utf8");
     expect(adapter).toContain("BRepPrimAPI_MakeBox");
     expect(run(chunk("dist/brep/occt.js", adapter))).toBeUndefined();
   });

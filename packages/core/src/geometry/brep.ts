@@ -61,7 +61,7 @@ export interface BrepGeometryOptions {
   readonly matrix?: Float64Array;
   /** Where the arithmetic is centered unless a query gives its own, in placed coordinates (default the origin). */
   readonly origin?: ArrayLike<number>;
-  /** The model's tolerance, m: how far the stored surfaces may be from the model's (default 0.1 µm, Open CASCADE's confusion). */
+  /** The model's tolerance, m: how far the stored surfaces may be from the model's (default 0.1 µm, the confusion tolerance a modeling kernel typically uses). */
   readonly modelTolerance?: number;
   /** The content version (default the form's). */
   readonly version?: number;

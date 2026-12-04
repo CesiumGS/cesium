@@ -1,19 +1,7 @@
-// The kernel worker (docs/design/breps-and-geometry-queries.md): the Web Worker that hosts SMLib and
-// Open CASCADE for `KernelClient`. Provisional. All of its logic is in
-// `KernelHost`, which tests run in-process.
-import { KernelHost } from "./kernelHost.ts";
-import type { KernelReply, KernelRequest } from "./kernelProtocol.ts";
+// The kernel worker (docs/design/breps-and-geometry-queries.md): the Web Worker that hosts SMLib
+// for `KernelClient`. Provisional. All of its logic is in `KernelHost`, which
+// tests run in-process. A host that adds a kernel makes a worker entry of its
+// own with `serveKernelHost` and passes it to `KernelClient`'s `createWorker`.
+import { serveKernelHost, type KernelWorkerScope } from "./kernelHost.ts";
 
-interface Scope {
-  postMessage(message: KernelReply, transfer: ArrayBuffer[]): void;
-  addEventListener(
-    type: "message",
-    listener: (event: { data: KernelRequest }) => void,
-  ): void;
-}
-
-const scope = self as unknown as Scope;
-const host = new KernelHost({
-  post: (reply, transfer) => scope.postMessage(reply, transfer),
-});
-scope.addEventListener("message", (event) => host.receive(event.data));
+serveKernelHost(self as unknown as KernelWorkerScope);

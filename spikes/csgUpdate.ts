@@ -10,7 +10,7 @@ import "../lab/harness.css";
 import type { Harness } from "../lab/harness.ts";
 import { tessellateBrep } from "../packages/core/src/brep/index.ts";
 import { KernelClient } from "../packages/core/src/brep/kernelClient.ts";
-import type { KernelName } from "../packages/core/src/brep/kernelProtocol.ts";
+import { withOcct, type ExampleKernel } from "../examples/occt/client.ts";
 import {
   Engine,
   OffscreenTarget,
@@ -83,7 +83,7 @@ export async function runCsgUpdate(): Promise<{
   });
   const rows: Record<string, number | string>[] = [];
   const checks: Check[] = [];
-  const kernels: KernelName[] = ["smlib", "occt"];
+  const kernels: ExampleKernel[] = ["smlib", "occt"];
   const wanted = new URLSearchParams(location.search);
   try {
     for (const [name, scene] of Object.entries(SCENES)) {
@@ -94,7 +94,7 @@ export async function runCsgUpdate(): Promise<{
         if (scene.step && kernel === "smlib") {
           continue;
         }
-        const client = new KernelClient();
+        const client = new KernelClient(withOcct());
         let previous: ReturnType<typeof world.addBrep> | undefined;
         const samples: Record<string, number[]> = {};
         const put = (key: string, value: number) =>

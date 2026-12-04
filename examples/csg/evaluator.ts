@@ -7,10 +7,10 @@ import type { FormBounds } from "../../packages/core/src/brep/formBounds.ts";
 import type { GpuPatches } from "../../packages/core/src/brep/gpuPatches.ts";
 import {
   recipeLeaves,
-  type KernelName,
   type SolidRecipe,
 } from "../../packages/core/src/brep/kernelProtocol.ts";
 import type { BrepProblem } from "../../packages/core/src/brep/validate.ts";
+import { withOcct, type ExampleKernel } from "../occt/client.ts";
 
 /** Why SMLib can't build a tree with a STEP part. */
 export const STEP_NEEDS_OCCT =
@@ -24,7 +24,7 @@ export const STEP_NEEDS_OCCT =
 
 /** A recipe made by a kernel, with what the worker measured of it. */
 export interface Evaluated {
-  kernel: KernelName;
+  kernel: ExampleKernel;
   form: BrepForm;
   /** Per face, the id of the leaf that made it (-1: the kernel gave none). */
   faceTags: Int32Array;
@@ -50,29 +50,29 @@ export interface Evaluated {
   };
 }
 
-export const KERNEL_NAMES: Record<KernelName, string> = {
+export const KERNEL_NAMES: Record<ExampleKernel, string> = {
   smlib: "SMLib",
   occt: "Open CASCADE",
 };
 
 /** The two kernels' workers for one visit to the example. */
 export class KernelSession {
-  private readonly clients: Record<KernelName, KernelClient>;
-  private readonly loaded = new Set<KernelName>();
+  private readonly clients: Record<ExampleKernel, KernelClient>;
+  private readonly loaded = new Set<ExampleKernel>();
 
   constructor(options?: KernelClientOptions) {
     this.clients = {
-      smlib: new KernelClient(options),
-      occt: new KernelClient(options),
+      smlib: new KernelClient(withOcct(options)),
+      occt: new KernelClient(withOcct(options)),
     };
   }
 
-  isLoaded(kernel: KernelName): boolean {
+  isLoaded(kernel: ExampleKernel): boolean {
     return this.loaded.has(kernel);
   }
 
   /** Loads a kernel's module in its worker. */
-  async load(kernel: KernelName, onStage?: (stage: string) => void) {
+  async load(kernel: ExampleKernel, onStage?: (stage: string) => void) {
     const { ms } = await this.clients[kernel].load(
       kernel,
       onStage ? { onStage } : {},
@@ -90,11 +90,10 @@ export class KernelSession {
     bytes: Uint8Array,
     onStage?: (stage: string) => void,
   ) {
-    const made = await this.clients.occt.registerStep(
-      key,
-      bytes,
-      onStage ? { onStage } : {},
-    );
+    const made = await this.clients.occt.registerStep(key, bytes, {
+      kernel: "occt",
+      ...(onStage ? { onStage } : {}),
+    });
     this.loaded.add("occt");
     return made;
   }
@@ -111,7 +110,7 @@ export class KernelSession {
    * parts are Open CASCADE's: SMLib refuses a recipe that has one.
    */
   async evaluate(
-    kernel: KernelName,
+    kernel: ExampleKernel,
     recipe: SolidRecipe,
     options: { final: boolean; onStage?: (stage: string) => void },
   ): Promise<Evaluated> {

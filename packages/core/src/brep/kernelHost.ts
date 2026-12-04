@@ -1,7 +1,10 @@
 // The kernel worker's brain (docs/design/breps-and-geometry-queries.md): runs the requests of
-// kernelProtocol.ts against SMLib and Open CASCADE, one at a time, in
-// whatever scope it is created in. `kernelWorker.ts` makes one in a Web
-// Worker; tests make one in-process. Provisional.
+// kernelProtocol.ts against the kernels registered with it, one at a time, in
+// whatever scope it is created in. SMLib is registered by default; a host
+// registers any other as a `KernelAdapter` (`KernelHostOptions.kernels`) and
+// serves it with `serveKernelHost`, as the CSG example does for Open CASCADE.
+// `kernelWorker.ts` makes one in a Web Worker; tests make one in-process.
+// Provisional.
 //
 // Canceling: a request waits its turn in a queue, and a running one reports
 // its stages and yields to the message loop at each, where a `cancel` for it
@@ -22,6 +25,13 @@ import {
   type PrepareCache,
 } from "./gpuPatches.ts";
 import {
+  makePrimitive,
+  type KernelAdapter,
+  type KernelBrep,
+  type KernelSolid,
+  type LoadedKernel,
+} from "./kernelAdapter.ts";
+import {
   checkRecipe,
   countBooleans,
   recipeLeaves,
@@ -32,61 +42,17 @@ import {
   type KernelName,
   type KernelReply,
   type KernelRequest,
-  type Placement,
   type Primitive,
   type SolidRecipe,
   type StepPart,
 } from "./kernelProtocol.ts";
-import { ExtractCache, OcctKernel, type OcctSolid } from "./occt.ts";
 import { SmlibKernel, type SmlibSolid } from "./smlib.ts";
 import { validateBrep, type BrepProblem } from "./validate.ts";
 
-/** The primitives both kernels make the same way. */
-interface Primitives<S> {
-  box(origin: ArrayLike<number>, size: ArrayLike<number>): S;
-  cylinder(base: ArrayLike<number>, radius: number, height: number): S;
-  sphere(center: ArrayLike<number>, radius: number): S;
-  cone(
-    base: ArrayLike<number>,
-    radiusBase: number,
-    radiusTop: number,
-    height: number,
-  ): S;
-  torus(center: ArrayLike<number>, major: number, minor: number): S;
-}
-
-function makePrimitive<S>(kernel: Primitives<S>, p: Primitive): S {
-  switch (p.kind) {
-    case "box":
-      return kernel.box(p.origin, p.size);
-    case "cylinder":
-      return kernel.cylinder(p.base, p.radius, p.height);
-    case "sphere":
-      return kernel.sphere(p.center, p.radius);
-    case "cone":
-      return kernel.cone(p.base, p.radiusBase, p.radiusTop, p.height);
-    case "torus":
-      return kernel.torus(p.center, p.major, p.minor);
-  }
-}
-
-/** What evaluating a recipe needs of a kernel, the same for both. Solids are `delete`d idempotently. */
-interface Evaluator<S extends { delete(): void }> {
-  primitives: Primitives<S>;
-  /** A new solid of an imported STEP part (not for SMLib). */
+/** What evaluating a recipe needs of a loaded kernel, with the STEP parts the host keeps. */
+interface Evaluator<S extends KernelSolid> extends LoadedKernel<S> {
+  /** A new solid of an imported STEP part (not for a kernel that can't read STEP). */
   step?(key: number): S;
-  place(solid: S, placement: Placement): S;
-  tag(solid: S, tag: number): S;
-  /** Combines two solids into one, taking both (each is deleted or consumed). */
-  combine(operation: BooleanOperation, a: S, b: S): S;
-  /**
-   * Combines two solids into a new one and leaves both as they were, so a
-   * solid can be an operand again (SMLib's change `a` and consume `b`, so it
-   * has none). Where this is, a host keeps solids from one evaluation to the
-   * next (`SolidCache`).
-   */
-  combineKeeping?(operation: BooleanOperation, a: S, b: S): S;
-  toForm(solid: S): { form: BrepForm; faceTags: Int32Array };
 }
 
 const nodeKeys = new WeakMap<SolidRecipe, string>();
@@ -195,48 +161,26 @@ class SolidCache<S extends { delete(): void }> {
   }
 }
 
-function smlibEvaluator(kernel: SmlibKernel): Evaluator<SmlibSolid> {
+/** SMLib as a kernel adapter: the engine's own. A boolean changes `a` in place and consumes `b`. */
+export function smlibAdapter(
+  load: (url?: string) => Promise<SmlibKernel> = (url) => SmlibKernel.load(url),
+): KernelAdapter<SmlibSolid> {
   return {
-    primitives: kernel,
-    place: (solid, placement) => kernel.place(solid, placement),
-    tag: (solid, tag) => {
-      kernel.tag(solid, tag);
-      return solid;
+    label: "SMLib",
+    readsStep: false,
+    load: async (url) => {
+      const kernel = await load(url);
+      return {
+        primitives: kernel,
+        place: (solid, placement) => kernel.place(solid, placement),
+        tag: (solid, tag) => {
+          kernel.tag(solid, tag);
+          return solid;
+        },
+        combine: (operation, a, b) => kernel.boolean(operation, a, b),
+        toForm: (solid) => kernel.toForm(solid),
+      };
     },
-    // Changes `a` in place and consumes `b`.
-    combine: (operation, a, b) => kernel.boolean(operation, a, b),
-    toForm: (solid) => kernel.toForm(solid),
-  };
-}
-
-function occtEvaluator(
-  kernel: OcctKernel,
-  steps: ReadonlyMap<number, OcctSolid>,
-  extract?: ExtractCache,
-): Evaluator<OcctSolid> {
-  return {
-    primitives: kernel,
-    step: (key) => {
-      const part = steps.get(key);
-      if (!part) {
-        throw new Error(`the STEP part ${key} isn't loaded in the worker`);
-      }
-      return kernel.clone(part);
-    },
-    place: (solid, placement) => kernel.place(solid, placement),
-    tag: (solid, tag) => kernel.tag(solid, tag),
-    combineKeeping: (operation, a, b) => kernel.boolean(operation, a, b),
-    // Makes a new solid and leaves its operands, which are freed here.
-    combine: (operation, a, b) => {
-      try {
-        return kernel.boolean(operation, a, b);
-      } finally {
-        a.delete();
-        b.delete();
-      }
-    },
-    toForm: (solid) =>
-      kernel.toForm(solid, extract ? { cache: extract } : undefined),
   };
 }
 
@@ -246,17 +190,16 @@ class Canceled extends Error {}
 export interface KernelHostOptions {
   /** Sends a reply, moving `transfer`'s buffers with it. */
   post(reply: KernelReply, transfer: ArrayBuffer[]): void;
-  /** Loads a kernel from a URL (default: the dev server's build). Tests pass their own. */
+  /** Loads SMLib from a URL (default: the dev server's build). Tests pass their own. */
   loadSmlib?: (url?: string) => Promise<SmlibKernel>;
-  loadOcct?: (url?: string) => Promise<OcctKernel>;
+  /**
+   * The kernels a host adds to SMLib, by the name a request's `kernel` uses.
+   * A name that is "smlib" replaces the built-in SMLib.
+   */
+  kernels?: Readonly<Record<string, KernelAdapter>>;
   /** Lets the message loop run (default: a message to itself). A test whose transport is a timer yields on a timer. */
   yield?: () => Promise<void>;
 }
-
-const NAMES: Record<KernelName, string> = {
-  smlib: "SMLib",
-  occt: "Open CASCADE",
-};
 
 /**
  * Lets the message loop run, so a waiting `cancel` is delivered. A message
@@ -329,10 +272,8 @@ export class KernelHost {
     KernelName,
     { prepare: PrepareCache; bounds: BoundsCache }
   >();
-  /** The Open CASCADE solids of the last evaluation, to build the next from. */
-  private readonly solidCache = new SolidCache<OcctSolid>();
-  /** The faces and edges of the last Open CASCADE solid converted, to reuse in the next. */
-  private readonly extract = new ExtractCache();
+  /** The solids of the last evaluation on each kernel that keeps them (`combineKeeping`), to build the next from. */
+  private readonly solidCaches = new Map<KernelName, SolidCache<KernelSolid>>();
 
   private faceCache(kernel: KernelName) {
     let cache = this.faceCaches.get(kernel);
@@ -342,23 +283,82 @@ export class KernelHost {
     }
     return cache;
   }
-  /** STEP parts kept for recipes' `step` leaves, centered, by key. */
-  private readonly steps = new Map<number, OcctSolid>();
+  /** STEP parts kept for recipes' `step` leaves, centered, by key, with the kernel that read each. */
+  private readonly steps = new Map<
+    number,
+    { kernel: KernelName; solid: KernelSolid }
+  >();
   private running = false;
-  private smlib: Promise<SmlibKernel> | undefined;
-  private occt: Promise<OcctKernel> | undefined;
+  /** The registered kernels, by name. */
+  private readonly adapters: ReadonlyMap<KernelName, KernelAdapter>;
+  /** Each kernel's load, from the request that first needed it. */
+  private readonly loads = new Map<KernelName, Promise<LoadedKernel>>();
+  /** The kernels whose load is done. */
+  private readonly loaded = new Map<KernelName, LoadedKernel>();
 
-  constructor(private readonly options: KernelHostOptions) {}
+  constructor(private readonly options: KernelHostOptions) {
+    this.adapters = new Map<KernelName, KernelAdapter>(
+      Object.entries({
+        smlib: smlibAdapter(options.loadSmlib) as unknown as KernelAdapter,
+        ...options.kernels,
+      }),
+    );
+  }
 
-  /** Frees what the host keeps (the STEP parts). A worker's termination does the same; tests call it. */
+  /** Frees what the host keeps (the STEP parts and the kernels' caches). A worker's termination does the same; tests call it. */
   dispose(): void {
     this.faceCaches.clear();
-    this.solidCache.clear();
-    this.extract.release();
+    this.clearSolidCaches();
+    for (const kernel of this.loaded.values()) {
+      kernel.release?.();
+    }
     for (const part of this.steps.values()) {
-      part.delete();
+      part.solid.delete();
     }
     this.steps.clear();
+  }
+
+  private clearSolidCaches(): void {
+    for (const cache of this.solidCaches.values()) {
+      cache.clear();
+    }
+  }
+
+  private solidCache(kernel: KernelName): SolidCache<KernelSolid> {
+    let cache = this.solidCaches.get(kernel);
+    if (!cache) {
+      cache = new SolidCache();
+      this.solidCaches.set(kernel, cache);
+    }
+    return cache;
+  }
+
+  /** The adapter registered under `kernel`; throws, naming the registered ones, if there is none. */
+  private adapter(kernel: KernelName): KernelAdapter {
+    const adapter = this.adapters.get(kernel);
+    if (!adapter) {
+      throw new Error(
+        `no kernel is registered as "${kernel}" (registered: ${[...this.adapters.keys()].join(", ")})`,
+      );
+    }
+    return adapter;
+  }
+
+  /** The kernel that reads STEP for a request: the one it names, or the first registered that does. */
+  private stepKernel(requested?: KernelName): KernelName {
+    if (requested !== undefined) {
+      const adapter = this.adapter(requested);
+      if (!adapter.readsStep) {
+        throw new Error(`${adapter.label} can't read STEP files`);
+      }
+      return requested;
+    }
+    for (const [name, adapter] of this.adapters) {
+      if (adapter.readsStep) {
+        return name;
+      }
+    }
+    throw new Error("no registered kernel reads STEP files");
   }
 
   /** Takes a request from the page. */
@@ -422,24 +422,25 @@ export class KernelHost {
     }
   }
 
-  private loadSmlib(url?: string): Promise<SmlibKernel> {
-    this.smlib ??= (this.options.loadSmlib ?? ((u) => SmlibKernel.load(u)))(
-      url,
-    ).catch((error: unknown) => {
-      this.smlib = undefined;
-      throw error;
-    });
-    return this.smlib;
-  }
-
-  private loadOcct(url?: string): Promise<OcctKernel> {
-    this.occt ??= (this.options.loadOcct ?? ((u) => OcctKernel.load(u)))(
-      url,
-    ).catch((error: unknown) => {
-      this.occt = undefined;
-      throw error;
-    });
-    return this.occt;
+  /** Loads a kernel once; a failed load is tried again by the next request. */
+  private load(kernel: KernelName, url?: string): Promise<LoadedKernel> {
+    let load = this.loads.get(kernel);
+    if (!load) {
+      load = this.adapter(kernel)
+        .load(url)
+        .then(
+          (loaded) => {
+            this.loaded.set(kernel, loaded);
+            return loaded;
+          },
+          (error: unknown) => {
+            this.loads.delete(kernel);
+            throw error;
+          },
+        );
+      this.loads.set(kernel, load);
+    }
+    return load;
   }
 
   /** Loads a kernel, naming the stage when it isn't loaded yet; the time that took, 0 if it was. */
@@ -448,14 +449,15 @@ export class KernelHost {
     kernel: KernelName,
     url?: string,
   ): Promise<number> {
-    const loaded = kernel === "smlib" ? this.smlib : this.occt;
-    if (loaded) {
-      await loaded;
+    const adapter = this.adapter(kernel);
+    const loading = this.loads.get(kernel);
+    if (loading) {
+      await loading;
       return 0;
     }
-    await this.stage(id, `Loading ${NAMES[kernel]}…`);
+    await this.stage(id, `Loading ${adapter.label}…`);
     const start = performance.now();
-    await (kernel === "smlib" ? this.loadSmlib(url) : this.loadOcct(url));
+    await this.load(kernel, url);
     return performance.now() - start;
   }
 
@@ -473,12 +475,17 @@ export class KernelHost {
         return;
       }
       case "importStep":
-        return this.importStep(id, request.bytes, request);
+        return this.importStep(id, request.bytes, request, request.kernel);
       case "registerStep":
-        return this.registerStep(id, request.key, request.bytes);
+        return this.registerStep(
+          id,
+          request.key,
+          request.bytes,
+          request.kernel,
+        );
       case "releaseStep":
-        this.solidCache.clear();
-        this.steps.get(request.key)?.delete();
+        this.clearSolidCaches();
+        this.steps.get(request.key)?.solid.delete();
         this.steps.delete(request.key);
         this.options.post({ type: "stepReleased", id, key: request.key }, []);
         return;
@@ -557,14 +564,16 @@ export class KernelHost {
     id: number,
     bytes: Uint8Array,
     work: FormWork,
+    requested?: KernelName,
   ): Promise<void> {
-    const loadMs = await this.ensure(id, "occt");
-    const kernel = await this.loadOcct();
-    let solids: OcctSolid[] = [];
+    const name = this.stepKernel(requested);
+    const loadMs = await this.ensure(id, name);
+    const kernel = await this.load(name);
+    let solids: KernelSolid[] = [];
     try {
       await this.stage(id, "Importing STEP…");
       let start = performance.now();
-      solids = kernel.importStep(bytes);
+      solids = kernel.importStep!(bytes);
       const importMs = performance.now() - start;
       await this.stage(
         id,
@@ -594,15 +603,17 @@ export class KernelHost {
     id: number,
     key: number,
     bytes: Uint8Array,
+    requested?: KernelName,
   ): Promise<void> {
-    const loadMs = await this.ensure(id, "occt");
-    const kernel = await this.loadOcct();
-    let solids: OcctSolid[] = [];
-    let part: OcctSolid | undefined;
+    const name = this.stepKernel(requested);
+    const loadMs = await this.ensure(id, name);
+    const kernel = await this.load(name);
+    let solids: KernelSolid[] = [];
+    let part: KernelSolid | undefined;
     try {
       await this.stage(id, "Importing STEP…");
       let start = performance.now();
-      solids = kernel.importStep(bytes);
+      solids = kernel.importStep!(bytes);
       const importMs = performance.now() - start;
       const count = solids.length;
       if (count === 0) {
@@ -616,7 +627,7 @@ export class KernelHost {
         const next = solids.shift()!;
         const left = part;
         part = undefined;
-        part = occtEvaluator(kernel, this.steps).combine("union", left, next);
+        part = kernel.combine("union", left, next);
       }
       const { form } = kernel.toForm(part);
       const { min, max } = formBounds(form);
@@ -633,9 +644,9 @@ export class KernelHost {
         size: [max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!],
       };
       const convertMs = performance.now() - start;
-      this.solidCache.clear();
-      this.steps.get(key)?.delete();
-      this.steps.set(key, part);
+      this.clearSolidCaches();
+      this.steps.get(key)?.solid.delete();
+      this.steps.set(key, { kernel: name, solid: part });
       part = undefined;
       this.options.post(
         {
@@ -662,39 +673,73 @@ export class KernelHost {
     work: FormWork,
   ): Promise<void> {
     checkRecipe(recipe);
+    const adapter = this.adapter(kernel);
     if (
-      kernel === "smlib" &&
+      !adapter.readsStep &&
       recipeLeaves(recipe).some((leaf) => leaf.type === "step")
     ) {
-      throw new Error(
-        `${NAMES[kernel]} can't read STEP files: use Open CASCADE`,
-      );
+      throw new Error(`${adapter.label} can't read STEP files`);
     }
     const loadMs = await this.ensure(id, kernel);
-    if (kernel === "smlib") {
-      return this.evaluateWith(
-        id,
-        kernel,
-        smlibEvaluator(await this.loadSmlib()),
-        recipe,
-        work,
-        loadMs,
-      );
-    }
     return this.evaluateWith(
       id,
       kernel,
-      occtEvaluator(await this.loadOcct(), this.steps, this.extract),
+      adapter.label,
+      this.evaluatorFor(kernel, adapter.label, await this.load(kernel)),
       recipe,
       work,
       loadMs,
     );
   }
 
+  /** A loaded kernel with the host's STEP parts, to build a recipe from. */
+  private evaluatorFor(
+    name: KernelName,
+    label: string,
+    loaded: LoadedKernel,
+  ): Evaluator<KernelSolid> {
+    return {
+      primitives: loaded.primitives,
+      place: (solid, placement) => loaded.place(solid, placement),
+      tag: (solid, tag) => loaded.tag(solid, tag),
+      combine: (operation, a, b) => loaded.combine(operation, a, b),
+      ...(loaded.combineKeeping
+        ? {
+            combineKeeping: (operation, a, b) =>
+              loaded.combineKeeping!(operation, a, b),
+          }
+        : {}),
+      toForm: (solid) =>
+        loaded.toFormReusing
+          ? loaded.toFormReusing(solid)
+          : loaded.toForm(solid),
+      reused: () => loaded.reused?.() ?? 0,
+      ...(loaded.clone
+        ? {
+            step: (key: number) => {
+              const part = this.steps.get(key);
+              if (!part) {
+                throw new Error(
+                  `the STEP part ${key} isn't loaded in the worker`,
+                );
+              }
+              if (part.kernel !== name) {
+                throw new Error(
+                  `the STEP part ${key} was read by ${this.adapter(part.kernel).label}, and ${label} can't build from it`,
+                );
+              }
+              return loaded.clone!(part.solid);
+            },
+          }
+        : {}),
+    };
+  }
+
   /** Builds the recipe's tree in the kernel, one stage per boolean (where a cancel stops it, freeing what it holds), and converts the result. */
-  private async evaluateWith<S extends { delete(): void }>(
+  private async evaluateWith<S extends KernelSolid>(
     id: number,
     kernel: KernelName,
+    label: string,
     evaluator: Evaluator<S>,
     recipe: SolidRecipe,
     work: FormWork,
@@ -713,9 +758,7 @@ export class KernelHost {
     };
     const stepSolid = (key: number): S => {
       if (!evaluator.step) {
-        throw new Error(
-          `${NAMES[kernel]} can't read STEP files: use Open CASCADE`,
-        );
+        throw new Error(`${label} can't read STEP files`);
       }
       return evaluator.step(key);
     };
@@ -736,12 +779,9 @@ export class KernelHost {
         }
       });
     const stageFor = (operation: BooleanOperation) =>
-      this.stage(
-        id,
-        `${NAMES[kernel]}: ${operation} (${done} of ${booleans})…`,
-      );
+      this.stage(id, `${label}: ${operation} (${done} of ${booleans})…`);
     const cache = evaluator.combineKeeping
-      ? (this.solidCache as unknown as SolidCache<S>)
+      ? (this.solidCache(kernel) as unknown as SolidCache<S>)
       : undefined;
     const buildPlain = async (node: SolidRecipe): Promise<S> => {
       if (node.type !== "boolean") {
@@ -824,7 +864,7 @@ export class KernelHost {
       }
       return acc;
     };
-    let brep: { form: BrepForm; faceTags: Int32Array };
+    let brep: KernelBrep;
     let convertMs: number;
     let solid: S;
     if (cache) {
@@ -863,7 +903,7 @@ export class KernelHost {
         booleans,
         convertMs,
         packMs,
-        extractReused: kernel === "occt" ? this.extract.reused : 0,
+        extractReused: evaluator.reused?.() ?? 0,
         stageMs: this.stalled.get(id) ?? 0,
         startedAt: this.arrived.get(id) ?? epochNow(),
         sentAt: epochNow(),
@@ -880,12 +920,10 @@ export class KernelHost {
     b: Primitive,
     work: FormWork,
   ): Promise<void> {
+    const adapter = this.adapter(kernel);
     const loadMs = await this.ensure(id, kernel);
-    await this.stage(id, `${NAMES[kernel]}: ${operation}…`);
-    const made =
-      kernel === "smlib"
-        ? await this.smlibBoolean(operation, a, b)
-        : await this.occtBoolean(operation, a, b);
+    await this.stage(id, `${adapter.label}: ${operation}…`);
+    const made = await this.primitiveBoolean(kernel, operation, a, b);
     const [result] = await this.measured(id, [made.form], work, made.faceTags);
     const { forms, buffers } = transferable([result!]);
     this.options.post(
@@ -901,21 +939,28 @@ export class KernelHost {
     );
   }
 
-  private async smlibBoolean(
+  /** A boolean of two tagged primitives (the first 1, the second 2), converted. */
+  private async primitiveBoolean(
+    name: KernelName,
     operation: BooleanOperation,
     specA: Primitive,
     specB: Primitive,
   ) {
-    const kernel = await this.loadSmlib();
-    const a: SmlibSolid = makePrimitive(kernel, specA);
-    let b: SmlibSolid | undefined;
+    const kernel = await this.load(name);
+    const a = makePrimitive(kernel.primitives, specA);
+    let b: KernelSolid | undefined;
+    let result: KernelSolid | undefined;
     try {
-      b = makePrimitive(kernel, specB);
-      kernel.tag(a, 1);
-      kernel.tag(b, 2);
+      b = makePrimitive(kernel.primitives, specB);
+      const first = kernel.tag(a, 1);
+      const second = kernel.tag(b, 2);
       let start = performance.now();
-      // The boolean changes `a` in place and consumes `b`.
-      const result = kernel.boolean(operation, a, b);
+      // A kernel that keeps its operands leaves them for the frees below;
+      // one that doesn't (SMLib's change the first and consume the second)
+      // makes them no-ops.
+      result = kernel.combineKeeping
+        ? kernel.combineKeeping(operation, first, second)
+        : kernel.combine(operation, first, second);
       const booleanMs = performance.now() - start;
       start = performance.now();
       const brep = kernel.toForm(result);
@@ -926,38 +971,36 @@ export class KernelHost {
         convertMs: performance.now() - start,
       };
     } finally {
-      a.delete();
-      b?.delete();
-    }
-  }
-
-  private async occtBoolean(
-    operation: BooleanOperation,
-    specA: Primitive,
-    specB: Primitive,
-  ) {
-    const kernel = await this.loadOcct();
-    const a: OcctSolid = makePrimitive(kernel, specA);
-    let b: OcctSolid | undefined;
-    let result: OcctSolid | undefined;
-    try {
-      b = makePrimitive(kernel, specB);
-      let start = performance.now();
-      result = kernel.boolean(operation, kernel.tag(a, 1), kernel.tag(b, 2));
-      const booleanMs = performance.now() - start;
-      start = performance.now();
-      const brep = kernel.toForm(result);
-      return {
-        form: brep.form,
-        faceTags: brep.faceTags,
-        booleanMs,
-        convertMs: performance.now() - start,
-      };
-    } finally {
-      // OCCT's solids are the caller's to free; the form is its own copy.
+      // The form is its own copy; the solids are the host's to free.
       result?.delete();
       b?.delete();
       a.delete();
     }
   }
+}
+
+/** Where a kernel host runs: a Web Worker's global scope has it. */
+export interface KernelWorkerScope {
+  postMessage(message: KernelReply, transfer: ArrayBuffer[]): void;
+  addEventListener(
+    type: "message",
+    listener: (event: { data: KernelRequest }) => void,
+  ): void;
+}
+
+/**
+ * Hosts kernels in a worker's scope: makes a `KernelHost` that replies
+ * through `scope` and takes the page's requests from it. A host's worker
+ * entry is this call with its own kernels (`options.kernels`).
+ */
+export function serveKernelHost(
+  scope: KernelWorkerScope,
+  options: Omit<KernelHostOptions, "post"> = {},
+): KernelHost {
+  const host = new KernelHost({
+    ...options,
+    post: (reply, transfer) => scope.postMessage(reply, transfer),
+  });
+  scope.addEventListener("message", (event) => host.receive(event.data));
+  return host;
 }

@@ -9,7 +9,6 @@ export default {
       "KernelClient",
       "KernelClientOptions",
       "KernelForm",
-      "KernelName",
       "Primitive",
     ],
     move: "P7",

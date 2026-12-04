@@ -15,11 +15,12 @@ import type {
   Placement,
   SolidRecipe,
 } from "../packages/core/src/brep/kernelProtocol.ts";
-import type { OcctKernel, OcctSolid } from "../packages/core/src/brep/occt.ts";
+import type { OcctKernel, OcctSolid } from "../examples/occt/occt.ts";
 import type {
   SmlibKernel,
   SmlibSolid,
 } from "../packages/core/src/brep/smlib.ts";
+import { occtAdapter } from "../examples/occt/adapter.ts";
 import { loopback } from "./kernelLoopback.ts";
 
 /** A fake solid: named, recorded in the log when made and freed, idempotent to delete. */
@@ -119,7 +120,7 @@ function setup(log: Log, hooks?: { failBoolean?: boolean }) {
     createWorker: () =>
       loopback({
         loadSmlib: async () => fakeSmlib(log, hooks),
-        loadOcct: async () => fakeOcct(log),
+        kernels: { occt: occtAdapter(async () => fakeOcct(log)) },
       }),
   });
 }
@@ -364,7 +365,7 @@ describe("STEP parts in the kernel worker", () => {
       createWorker: () =>
         loopback({
           loadSmlib: async () => fakeSmlib(log),
-          loadOcct: async () => fakeOcct(log),
+          kernels: { occt: occtAdapter(async () => fakeOcct(log)) },
         }),
     });
     await expect(

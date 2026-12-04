@@ -2,6 +2,7 @@ import { Ellipsoid, fromDegrees, mat4, vec3 } from "cesium";
 import { type BrepForm } from "cesium/brep";
 import { Frame, eastNorthUpFrame } from "cesium/frames";
 import { KernelClient } from "../../../packages/core/src/brep/kernelClient.ts";
+import { withOcct } from "../../occt/client.ts";
 import type { FormBounds } from "../../../packages/core/src/brep/formBounds.ts";
 import { anchorIn, geodeticOf, stage } from "../content.ts";
 import { hex, type Rgba } from "../geometry.ts";
@@ -90,7 +91,7 @@ async function load(
     host.loading("Fetching the AS1 assembly…");
     const bytes = await fetchStep(AS1_URL, host.signal);
     host.loading("Importing the assembly with Open CASCADE…");
-    const imported = await client.importStep(bytes, {});
+    const imported = await client.importStep(bytes, { kernel: "occt" });
     const boxes = imported.forms.map((f) => f.bounds);
     const union: FormBounds = {
       min: [0, 1, 2].map((k) =>
@@ -123,7 +124,7 @@ async function load(
       const parts: Part[] = [];
       for (let i = 0; i < NIST.length; i++) {
         const bytes = await fetchStep(`/step-samples/${NIST[i]}`, host.signal);
-        const imported = await client.importStep(bytes, {});
+        const imported = await client.importStep(bytes, { kernel: "occt" });
         const f = imported.forms[0]!;
         const s = 0.5 / extent(f.bounds);
         const m = middle(f.bounds);
@@ -177,7 +178,7 @@ export const assembly: Scene = {
     const { engine, world, view } = viewer;
     stage(host);
     viewer.setSun(40, 50);
-    const client = new KernelClient();
+    const client = new KernelClient(withOcct());
     host.scope.defer(() => client.dispose());
     const { loaded, note } = await load(client, host);
     host.loading(undefined);

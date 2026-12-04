@@ -14,7 +14,7 @@ import {
   transferable,
   type KernelForm,
 } from "../packages/core/src/brep/kernelProtocol.ts";
-import type { OcctKernel, OcctSolid } from "../packages/core/src/brep/occt.ts";
+import type { OcctKernel, OcctSolid } from "../examples/occt/occt.ts";
 import type {
   SmlibKernel,
   SmlibSolid,
@@ -25,6 +25,7 @@ import {
   prepareGpuPatches,
 } from "../packages/core/src/brep/gpuPatches.ts";
 import { loopback, type Loopback } from "./kernelLoopback.ts";
+import { occtAdapter } from "../examples/occt/adapter.ts";
 
 /** Counts the solids a fake kernel makes and the ones deleted. */
 class Ledger {
@@ -110,9 +111,11 @@ function setup(ledger: Ledger, hooks?: Parameters<typeof fakeOcct>[1]) {
   const client = new KernelClient({
     createWorker: () =>
       (port = loopback({
-        loadOcct: async () => {
-          occtLoads++;
-          return fakeOcct(ledger, hooks);
+        kernels: {
+          occt: occtAdapter(async () => {
+            occtLoads++;
+            return fakeOcct(ledger, hooks);
+          }),
         },
         loadSmlib: async () => fakeSmlib(ledger),
       })),
@@ -245,11 +248,13 @@ describe("KernelClient over a loopback worker", () => {
     const client = new KernelClient({
       createWorker: () =>
         loopback({
-          loadOcct: async () => {
-            if (++attempts === 1) {
-              throw new Error("404 /occt/replicad_single.js");
-            }
-            return fakeOcct(ledger);
+          kernels: {
+            occt: occtAdapter(async () => {
+              if (++attempts === 1) {
+                throw new Error("404 /occt/replicad_single.js");
+              }
+              return fakeOcct(ledger);
+            }),
           },
         }),
     });
@@ -266,13 +271,17 @@ describe("KernelClient over a loopback worker", () => {
     const client = new KernelClient({
       createWorker: () =>
         loopback({
-          loadOcct: async () =>
-            ({
-              ...fakeOcct(ledger),
-              boolean: () => {
-                throw new Error("OCCT: difference failed");
-              },
-            }) as unknown as OcctKernel,
+          kernels: {
+            occt: occtAdapter(
+              async () =>
+                ({
+                  ...fakeOcct(ledger),
+                  boolean: () => {
+                    throw new Error("OCCT: difference failed");
+                  },
+                }) as unknown as OcctKernel,
+            ),
+          },
         }),
     });
     await expect(client.boolean("occt", job)).rejects.toThrow(

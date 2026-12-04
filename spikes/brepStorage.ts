@@ -9,7 +9,7 @@
 import "../lab/harness.css";
 import type { Harness } from "../lab/harness.ts";
 import type { BrepForm } from "../packages/core/src/brep/index.ts";
-import { OcctKernel } from "../packages/core/src/brep/occt.ts";
+import { OcctKernel } from "../examples/occt/occt.ts";
 import { SmlibKernel } from "../packages/core/src/brep/smlib.ts";
 import { validateBrep } from "../packages/core/src/brep/validate.ts";
 import { CapacityError } from "../packages/core/src/scene/CapacityError.ts";

@@ -13,7 +13,7 @@ import {
   OcctKernel,
   type OcctModule,
   type OcctSolid,
-} from "../../packages/core/src/brep/occt.ts";
+} from "../../examples/occt/occt.ts";
 import {
   SmlibKernel,
   type SmlibModule,

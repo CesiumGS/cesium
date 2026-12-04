@@ -1,6 +1,6 @@
 // The kernel worker's messages (docs/design/breps-and-geometry-queries.md, the CSG sample's
 // "kernel interface, workers"): what a page asks of the worker that hosts the
-// WebAssembly kernels (SMLib, Open CASCADE), and what comes back. Provisional:
+// WebAssembly kernels (SMLib, and the ones a host registers), and what comes back. Provisional:
 // the CSG sample reshapes it. Every message is structured-cloneable; the
 // forms in replies are plain typed arrays, which move by transfer, so a page
 // receives them without a copy.
@@ -9,7 +9,11 @@ import type { FormBounds } from "./formBounds.ts";
 import type { GpuPatches } from "./gpuPatches.ts";
 import type { BrepProblem } from "./validate.ts";
 
-export type KernelName = "smlib" | "occt";
+/**
+ * A kernel's name: what a host registered it as (`KernelHostOptions.kernels`).
+ * "smlib" is the engine's own.
+ */
+export type KernelName = "smlib" | (string & Record<never, never>);
 
 type Vec3 = readonly [number, number, number];
 
@@ -50,7 +54,7 @@ export type BooleanOperation = "union" | "difference" | "intersection";
  *
  * A `step` leaf is a solid imported earlier (`registerStep`) under `step`'s
  * key, centered on the middle of its bounds and placed like a primitive. Only
- * Open CASCADE reads it.
+ * a kernel that reads STEP files builds it, and the part must have been read by it.
  */
 export type SolidRecipe =
   | {
@@ -127,12 +131,28 @@ export interface FormWork {
  */
 export type KernelRequest =
   | { type: "load"; id: number; kernel: KernelName; url?: string }
-  | ({ type: "importStep"; id: number; bytes: Uint8Array } & FormWork)
   /**
-   * Imports a STEP file with Open CASCADE and keeps its solid in the worker
-   * under `key` (replacing one already there), for recipes' `step` leaves.
+   * Imports a STEP file with `kernel`, or with the first registered kernel
+   * that reads STEP files when it is left out.
    */
-  | { type: "registerStep"; id: number; key: number; bytes: Uint8Array }
+  | ({
+      type: "importStep";
+      id: number;
+      kernel?: KernelName;
+      bytes: Uint8Array;
+    } & FormWork)
+  /**
+   * Imports a STEP file and keeps its solid in the worker under `key`
+   * (replacing one already there), for recipes' `step` leaves. `kernel` as
+   * for `importStep`.
+   */
+  | {
+      type: "registerStep";
+      id: number;
+      kernel?: KernelName;
+      key: number;
+      bytes: Uint8Array;
+    }
   | { type: "releaseStep"; id: number; key: number }
   | ({
       type: "boolean";
@@ -198,7 +218,7 @@ export type KernelReply =
       convertMs: number;
       /** Making the reply's copy of the form (`transferable`), ms. */
       packMs: number;
-      /** Faces the conversion took from the worker's cache of the last Open CASCADE solid, not converted again. */
+      /** Faces the conversion took from the kernel's cache of the last solid converted, not converted again (0 for a kernel with none). */
       extractReused: number;
       /** What the stages' waits on the message loop added, ms (a cancel can get in at each). */
       stageMs: number;

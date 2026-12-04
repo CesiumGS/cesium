@@ -12,7 +12,7 @@
 // (usdWrite.ts) and read back with the subset reader and usdBrep.ts.
 // Spike code; not part of any package.
 import type { BrepForm } from "../../packages/core/src/brep/index.ts";
-import type { OcctKernel } from "../../packages/core/src/brep/occt.ts";
+import type { OcctKernel } from "../../examples/occt/occt.ts";
 import type {
   SmlibKernel,
   SmlibSolid,
