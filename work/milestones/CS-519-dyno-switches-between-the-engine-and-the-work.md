@@ -10,7 +10,7 @@ done_when:
   - "c1: A switch at the top of Dyno's rail chooses the engine or the work, each with its own pages, groups, counts and landing page."
   - "c2: The work space shows the agent system's pages: the merge queue, quotas, the controllers' latest steps, and tokens spent per item and milestone."
   - "c3: The handbook is Dyno's Docs page with an export on demand, and a branch updates it in its own fragment, without editing a file another branch edits."
-constraints: [CS-518 c1, CS-517 c2, CS-1145 c3, CS-1411 c3]
+constraints: [CS-518 c1, CS-517 c2, CS-1145 c3, CS-1411 c3, CS-1774 c3]
 check: "demo Dyno's rail switching between the engine and the work, each landing on its own page, with the Docs page in the rail"
 ---
 
