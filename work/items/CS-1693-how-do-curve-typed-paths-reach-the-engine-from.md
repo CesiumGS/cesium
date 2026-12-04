@@ -2,10 +2,14 @@
 id: CS-1693
 title: "How do curve-typed paths reach the engine from feature sources: a curve column in FeatureBatch, or rows from cesium-runtime?"
 kind: decision
-state: planned
+state: done
 created: 2026-11-30
 project: CS-190
 decider: owner
+answer: "Decide when needed (Recommended): No planned feature source carries curves yet; decide when the first one is planned, with the vector seam's curve contract (CS-1461) as the input."
+answered_at: 2026-12-04T20:43:49Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -22,4 +26,4 @@ Recommended: none yet; the design left it open. The chief of staff leans C, sinc
 
 ## Answer
 
-Open.
+C (decide when needed), in the front matter. The first item that plans a curve-carrying feature source raises this question again, with CS-1461's curve contract as the input.
