@@ -94,6 +94,7 @@
 - Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
 - Fixed the TypeScript types of `KmlDataSource` load options to accept a `Resource` for `sourceUri`. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
 - Fixed ETC2 compressed texture support never being detected. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
+- Fixed textures on large ground primitives, such as KML `GroundOverlay`s, being misaligned in 3D by up to tens of kilometers. Texture coordinates now use geodetic latitude and longitude, matching 2D and Google Earth. [#12943](https://github.com/CesiumGS/cesium/issues/12943)
 
 ## 1.147 - 2026-11-02
 
