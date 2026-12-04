@@ -5,6 +5,7 @@ kind: decision
 state: planned
 created: 2026-11-24
 project: CS-17
+needs: [CS-1743]
 decider: owner
 ---
 
@@ -26,4 +27,4 @@ Related: CS-1263 and CS-1264 are bugs whatever this decides. CS-441 counts image
 
 ## Answer
 
-Open.
+Open, and waiting on CS-1743's design. The owner, 2026-12-04, asked for a system that doesn't rely on the capped limit, managed behind the bindless seam so it feels like a bindless interface, and chose "Design it first". This decision needs CS-1743.

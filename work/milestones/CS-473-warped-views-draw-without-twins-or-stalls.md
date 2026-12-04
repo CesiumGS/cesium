@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-17
 outcome: "Each view routes without twins, the camera branch takes eye steps, centre constants live on the GPU, a refused draw shows a stand-in at once, level of detail works through a warp, each warp family's fixes are in, and the inspector counts warped draws by how they are drawn."
-constraints: [CS-159 c?, CS-160 c?, CS-161 c?, CS-162 c?, CS-164 c?, CS-168 c?, CS-450 c?, CS-253 c?, CS-1262 c?, CS-1527 c?]
+constraints: [CS-159 c?, CS-160 c?, CS-161 c?, CS-162 c?, CS-164 c?, CS-168 c?, CS-450 c?, CS-253 c?, CS-1262 c?, CS-1527 c?, CS-1743 c?]
 ---
 
 ## Done when
