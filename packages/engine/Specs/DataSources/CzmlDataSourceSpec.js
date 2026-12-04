@@ -37,6 +37,7 @@ import {
   ConstantProperty,
   CzmlDataSource,
   EntityCollection,
+  PositionProperty,
   ReferenceProperty,
   SampledPositionProperty,
   SampledProperty,
@@ -2277,11 +2278,143 @@ describe("DataSources/CzmlDataSource", function () {
     return CzmlDataSource.load(makeDocument(packet)).then(
       function (dataSource) {
         const entity = dataSource.entities.values[0];
+        expect(entity.polyline.positions.isConstant).toEqual(true);
         expect(entity.polyline.positions.getValue(time)).toEqual(
           Cartesian3.unpackArray(packet.polyline.positions.cartesian),
         );
       },
     );
+  });
+
+  it("converts inertial Cartesian position lists to fixed coordinates", function () {
+    const packet = {
+      polyline: {
+        positions: {
+          referenceFrame: "INERTIAL",
+          cartesian: [
+            1000000.0, 2000000.0, 3000000.0, -4000000.0, 5000000.0, 6000000.0,
+          ],
+        },
+      },
+    };
+    const time1 = JulianDate.fromIso8601("2012-08-04T16:10:00Z");
+    const time2 = JulianDate.fromIso8601("2012-08-04T17:10:00Z");
+    const inertialPositions = Cartesian3.unpackArray(
+      packet.polyline.positions.cartesian,
+    );
+
+    return CzmlDataSource.load(makeDocument(packet)).then(
+      function (dataSource) {
+        const positions = dataSource.entities.values[0].polyline.positions;
+        const result1 = positions.getValue(time1);
+        const result2 = positions.getValue(time2);
+        const expected1 = inertialPositions.map(function (position) {
+          return PositionProperty.convertToReferenceFrame(
+            time1,
+            position,
+            ReferenceFrame.INERTIAL,
+            ReferenceFrame.FIXED,
+          );
+        });
+
+        expect(positions.isConstant).toEqual(false);
+        expect(positions.referenceFrame).toEqual(ReferenceFrame.INERTIAL);
+        expect(result1[0]).toEqualEpsilon(expected1[0], CesiumMath.EPSILON12);
+        expect(result1[1]).toEqualEpsilon(expected1[1], CesiumMath.EPSILON12);
+        expect(result1[0]).not.toEqualEpsilon(result2[0], CesiumMath.EPSILON12);
+      },
+    );
+  });
+
+  it("converts interval Cartesian position lists in their declared reference frames", function () {
+    const fixedPositions = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+    const inertialPositions = [
+      1000000.0, 2000000.0, 3000000.0, -4000000.0, 5000000.0, 6000000.0,
+    ];
+    const packet = {
+      polyline: {
+        positions: [
+          {
+            interval: "2012-08-04T16:00:00Z/2012-08-04T16:20:00Z",
+            cartesian: fixedPositions,
+          },
+          {
+            interval: "2012-08-04T16:20:00Z/2012-08-04T16:40:00Z",
+            referenceFrame: "INERTIAL",
+            cartesian: inertialPositions,
+          },
+        ],
+      },
+    };
+    const fixedTime = JulianDate.fromIso8601("2012-08-04T16:10:00Z");
+    const inertialTime = JulianDate.fromIso8601("2012-08-04T16:30:00Z");
+
+    return CzmlDataSource.load(makeDocument(packet)).then(
+      function (dataSource) {
+        const positions = dataSource.entities.values[0].polyline.positions;
+        const result = positions.getValue(inertialTime);
+        const expected = Cartesian3.unpackArray(inertialPositions).map(
+          function (position) {
+            return PositionProperty.convertToReferenceFrame(
+              inertialTime,
+              position,
+              ReferenceFrame.INERTIAL,
+              ReferenceFrame.FIXED,
+            );
+          },
+        );
+
+        expect(positions.isConstant).toEqual(false);
+        expect(positions.getValue(fixedTime)).toEqual(
+          Cartesian3.unpackArray(fixedPositions),
+        );
+        expect(result[0]).toEqualEpsilon(expected[0], CesiumMath.EPSILON12);
+        expect(result[1]).toEqualEpsilon(expected[1], CesiumMath.EPSILON12);
+      },
+    );
+  });
+
+  it("honors delete for reference position lists", function () {
+    const packets = [
+      {
+        id: "document",
+        version: "1.0",
+      },
+      {
+        id: "target",
+        position: {
+          cartesian: [1.0, 2.0, 3.0],
+        },
+      },
+      {
+        id: "source",
+        polyline: {
+          positions: {
+            cartesian: [4.0, 5.0, 6.0, 7.0, 8.0, 9.0],
+          },
+        },
+      },
+    ];
+    const dataSource = new CzmlDataSource();
+
+    return dataSource
+      .load(packets)
+      .then(function () {
+        return dataSource.process({
+          id: "source",
+          polyline: {
+            positions: {
+              delete: true,
+              references: ["target#position"],
+            },
+          },
+        });
+      })
+      .then(function () {
+        expect(
+          dataSource.entities.getById("source").polyline.positions,
+        ).toBeUndefined();
+      });
   });
 
   it("can load positions expressed as cartographicRadians", function () {
