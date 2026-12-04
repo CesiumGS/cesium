@@ -1,3 +1,5 @@
+// @ts-check
+
 import Color from "./Color.js";
 import ComponentDatatype from "./ComponentDatatype.js";
 import defined from "./defined.js";
@@ -143,6 +145,7 @@ class ColorGeometryInstanceAttribute {
     if (!defined(result)) {
       return new Uint8Array(color.toBytes());
     }
+    // @ts-expect-error https://github.com/CesiumGS/cesium/pull/13302
     return color.toBytes(result);
   }
 

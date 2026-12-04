@@ -1,5 +1,12 @@
+// @ts-check
+
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
+
+/**
+ * @typedef {string|number|boolean|Array<string|number|boolean>} ObjectValue
+ * @ignore
+ */
 
 /**
  * Converts an object representing a set of name/value pairs into a query string,
@@ -32,7 +39,7 @@ function objectToQuery(obj) {
   let result = "";
   for (const propName in obj) {
     if (obj.hasOwnProperty(propName)) {
-      const value = obj[propName];
+      const value = /** @type {Object<string, ObjectValue>} */ (obj)[propName];
 
       const part = `${encodeURIComponent(propName)}=`;
       if (Array.isArray(value)) {

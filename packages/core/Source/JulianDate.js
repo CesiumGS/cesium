@@ -1,3 +1,5 @@
+// @ts-check
+
 import binarySearch from "./binarySearch.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
@@ -11,6 +13,12 @@ const gregorianDateScratch = new GregorianDate();
 const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const daysInLeapFebruary = 29;
 
+/**
+ * @param {LeapSecond} leapSecond
+ * @param {LeapSecond} dateToFind
+ * @returns {number}
+ * @ignore
+ */
 function compareLeapSecondDates(leapSecond, dateToFind) {
   return JulianDate.compare(leapSecond.julianDate, dateToFind.julianDate);
 }
@@ -18,6 +26,10 @@ function compareLeapSecondDates(leapSecond, dateToFind) {
 // we don't really need a leap second instance, anything with a julianDate property will do
 const binarySearchScratchLeapSecond = new LeapSecond();
 
+/**
+ * @param {JulianDate} julianDate
+ * @ignore
+ */
 function convertUtcToTai(julianDate) {
   //Even though julianDate is in UTC, we'll treat it as TAI and
   //search the leap second table for it.
@@ -56,6 +68,12 @@ function convertUtcToTai(julianDate) {
   JulianDate.addSeconds(julianDate, offset, julianDate);
 }
 
+/**
+ * @param {JulianDate} julianDate
+ * @param {JulianDate} result
+ * @returns {JulianDate|undefined}
+ * @ignore
+ */
 function convertTaiToUtc(julianDate, result) {
   binarySearchScratchLeapSecond.julianDate = julianDate;
   const leapSeconds = JulianDate.leapSeconds;
@@ -111,6 +129,13 @@ function convertTaiToUtc(julianDate, result) {
   );
 }
 
+/**
+ * @param {number} wholeDays
+ * @param {number} secondsOfDay
+ * @param {JulianDate} julianDate
+ * @returns {JulianDate}
+ * @ignore
+ */
 function setComponents(wholeDays, secondsOfDay, julianDate) {
   const extraDays = (secondsOfDay / TimeConstants.SECONDS_PER_DAY) | 0;
   wholeDays += extraDays;
@@ -126,6 +151,17 @@ function setComponents(wholeDays, secondsOfDay, julianDate) {
   return julianDate;
 }
 
+/**
+ * @param {number} year
+ * @param {number} month
+ * @param {number} day
+ * @param {number} hour
+ * @param {number} minute
+ * @param {number} second
+ * @param {number} millisecond
+ * @returns {number[]}
+ * @ignore
+ */
 function computeJulianDateComponents(
   year,
   month,
