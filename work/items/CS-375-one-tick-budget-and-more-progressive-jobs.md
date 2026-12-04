@@ -2,7 +2,7 @@
 id: CS-375
 title: One tick budget, and more progressive jobs
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-12
 needs: [CS-90, CS-91, CS-93]
@@ -15,3 +15,7 @@ needs: [CS-90, CS-91, CS-93]
 The fixed per-phase budgets come from one tick budget (the time to the next vsync), and imagery compositing and stats recounts become progressive jobs.
 
 Detail: `docs/design/job-system.md`, "Where it plugs in" and "Next steps".
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting: it already sat in a milestone a release needs, and the owner chose "Commit them all".

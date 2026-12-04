@@ -2,7 +2,7 @@
 id: CS-349
 title: A near-field bounded terrain trace, and terrain error over open water
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-197
 needs: [CS-344]
@@ -15,3 +15,7 @@ needs: [CS-344]
 A sight line loads tiles 20–50 km around each end at a level chosen for the error, and open water carries its own per-tile error.
 
 Detail: `docs/design/bodies-frames-and-engineering-coordinates.md`, "Carried forward from the frames explorer scenarios plan".
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting: it already sat in a milestone a release needs, and the owner chose "Commit them all".

@@ -2,7 +2,7 @@
 id: CS-337
 title: "Scalar fields on any geometry: values, color ramps, legends and picks"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-196
 needs: [CS-1146]
@@ -26,3 +26,7 @@ Detail: `docs/design/styling-runtime.md`; `docs/design/infrastructure-and-geosci
 ## Note (2026-11-23)
 
 This replaces the first scope ("values per vertex, element or cell on any representation, with color ramps and transfer functions, legends, and picks that read the value"), which it contains. CS-534 still counts on it. The item stays proposed until the owner decides it (CS-686).
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting: it already sat in a milestone a release needs, and the owner chose "Commit them all".

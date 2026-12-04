@@ -2,7 +2,7 @@
 id: CS-119
 title: A shared snapshot
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-13
 needs: [CS-118]
@@ -20,3 +20,7 @@ A/B under isolation shows the saving CS-117 asked for; behaviour identical with 
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-worker-facade.md`, its milestone table.
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting: it already sat in a milestone a release needs, and the owner chose "Commit them all".

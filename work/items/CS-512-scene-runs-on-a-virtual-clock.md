@@ -2,7 +2,7 @@
 id: CS-512
 title: Scene runs on a virtual clock
 kind: work
-state: proposed
+state: planned
 created: 2026-11-15
 project: CS-195
 needs: [CS-328, CS-1679]
@@ -22,3 +22,7 @@ A scene run's engine loop, camera path and time-varying content advance on a sim
 Detail: `docs/design/benchmark-suite.md`; the time director, CS-230, may already hold part of the clock.
 
 Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): Overlaps CS-816 (the host steps the engine) and CS-1629 (virtual-time runs); its brief should build on them, not beside them.
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting: it already sat in a milestone a release needs, and the owner chose "Commit them all".
