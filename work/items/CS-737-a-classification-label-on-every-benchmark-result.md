@@ -18,3 +18,7 @@ Model: the most capable one for design-heavy parts, a fast one for the rest.
 - Every new run records `classification`, from the store's default or `--classification`, and legacy runs read with the default (tested).
 - `dyno result show` prints no raw values without `--values`, and `dyno result fetch` refuses to put a confidential blob into a git working tree (tested).
 - A relabel is an event, and the run file doesn't change.
+
+## Note (2026-12-04, HITLd's measurement interface and issue 363)
+
+HITLd's interface note proposes a two-dimensional label: who or what may read the data (the public, any agent including a remote model, a local model only, no model, the owner only), and where it may go (anywhere, the synced private store, this machine only). Its issue 363 would sync project data across the owner's machines through HITLd's private store. So the label set stays open (CS-728 A's confidential, internal and public included), and the label can carry where a result may go. The default keeps results on the machine that made them until the owner chooses otherwise, so no sync moves a result its label doesn't allow. Dyno stores the label and never writes values anywhere public; it doesn't enforce HITLd's rules beyond that.
