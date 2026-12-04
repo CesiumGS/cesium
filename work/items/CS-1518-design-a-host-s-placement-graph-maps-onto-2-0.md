@@ -39,3 +39,7 @@ Two more needs for the design, from a host placing reality data beside its own m
 
 - An Earth-fixed tileset hangs under an anchor today only if the host passes the anchor's place inverted as a float64 `modelMatrix` (an Earth-radius translation) and rewrites it whenever the anchor moves. The design should let content say its coordinates are Earth-fixed and have the engine re-express them under the node it hangs from.
 - `Tile.ownVolume` is the only way a host reads a tileset's root bounds, and its sphere includes the load-time `modelMatrix`. A content's bounds should be readable in any node's coordinates, as the design's other answers are, so a host can found a site on a reality model safely.
+
+## Note (2026-12-04, shaping CS-1752)
+
+CS-1518 moved from CS-1159 to its own alpha.1 milestone, CS-1752 (a host's placement graph maps onto 2.0), on the owner's word. The owner chose that the milestone closes once a host can do it in alpha.1, not at the design. So the note serves CS-1752's c1, and its report lists the build items for c2 (items under any transform), c3 (answers in any node's coordinates), c4 (run-time scale) and c5 (Earth-fixed content under a node), with their needs, for the main session to file into CS-1752. Engine-chosen precision roots and engineering frames beyond a similarity scale stay options for the owner, not clauses.
