@@ -144,7 +144,7 @@ function readBuffers(session, attributes) {
  *
  * @param {GeometryReadSession} session The read session.
  * @param {boolean} withEdges Whether to read edge indices.
- * @returns {{ indices: Uint32Array, faceVertexCounts: Uint32Array, primitiveEdges: Uint32Array|undefined }} The primitives' vertex indices, sizes, and edge indices, with <code>UNSET</code> where the source didn't give one.
+ * @returns {{ indices: Uint32Array, faceVertexCounts: Uint32Array, primitiveEdges: Uint32Array|undefined }} The primitives' vertex indices, sizes, and edge indices.
  * @ignore
  */
 function readPrimitives(session, withEdges) {
@@ -158,14 +158,17 @@ function readPrimitives(session, withEdges) {
   }
 
   const indices = new Uint32Array(indexCount);
-  const primitiveEdges = withEdges
-    ? new Uint32Array(indexCount).fill(UNSET)
-    : undefined;
+  const primitiveEdges = withEdges ? new Uint32Array(indexCount) : undefined;
 
   const readPrimitive = session.primitiveReader();
+  const readEdges = withEdges
+    ? session.primitiveReader(GeometryAttributeDomain.EDGE)
+    : () => {};
+
   let offset = 0;
   for (let i = 0; i < primitiveCount; ++i) {
-    readPrimitive(i, indices, offset, primitiveEdges, offset);
+    readPrimitive(i, indices, offset);
+    readEdges(i, primitiveEdges, offset);
     offset += faceVertexCounts[i];
   }
 
@@ -185,6 +188,10 @@ function readPrimitives(session, withEdges) {
  */
 function readEdgeIndices(session, indices, faceVertexCounts, primitiveEdges) {
   const edgeCount = session.elementCount(GeometryAttributeDomain.EDGE);
+  if (edgeCount === 0) {
+    return new Uint32Array(0);
+  }
+
   const edgeIndices = new Uint32Array(edgeCount * 2).fill(UNSET);
 
   let first = 0;
@@ -192,7 +199,7 @@ function readEdgeIndices(session, indices, faceVertexCounts, primitiveEdges) {
     for (let i = 0; i < vertexCount; ++i) {
       const edge = primitiveEdges[first + i];
 
-      if (edge !== UNSET && edgeIndices[edge * 2] === UNSET) {
+      if (edgeIndices[edge * 2] === UNSET) {
         edgeIndices[edge * 2] = indices[first + i];
         edgeIndices[edge * 2 + 1] = indices[first + ((i + 1) % vertexCount)];
       }
