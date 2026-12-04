@@ -9,7 +9,8 @@ outcome: The ITRF frame in use names its realization, confirmed from the EOP ser
 done_when:
   - "c1: The frame now called ITRF is named by the realization its Earth orientation data give, confirmed against the EOP series the setup store holds and cited with that series' version. Every frame in the catalog names its realization, in its name or its accuracy note. A request for another ITRF realization is refused by name. The 0.26 m difference against SPICE is explained in the accuracy note, or reduced."
   - "c2: Instant's storage is private: callers take time differences, convert between time scales and format through methods, never a raw field. Its doc states its resolution near the present as an accuracy term."
-constraints: [CS-1020 c1, CS-1021 c2]
+  - "c3: Each measurement's accuracy statement names the ITRF realization its Earth-fixed positions are in, and carries Instant's time resolution as a term sized by the relative velocity."
+constraints: [CS-1020 c1, CS-1021 c2, CS-1753 c3]
 check: "integration-test npm run test:data with test/frameCatalog.test.ts and test/instant.test.ts: the realization is checked against the stored EOP series, another realization is refused, and no caller outside packages/time reads Instant's storage"
 ---
 
@@ -23,9 +24,9 @@ CS-1518 (the placement-graph design) left on 2026-12-04 for its own milestone, C
 
 `npm run test:data` checks the ITRF frame's realization against the EOP series in the setup store, with its version. `test/frameCatalog.test.ts` checks that every catalog frame names its realization and that a request for another ITRF realization is refused by name. `test/instant.test.ts` and the type check show Instant's storage is private: no code outside `packages/time` reads it.
 
-## Shaping questions
+## Shaping answers
 
-- The outcome's last part, "so an accuracy figure can name what it rests on", is met here through the frame's accuracy note and Instant's documented resolution term. Making `measure`'s accuracy statement list them as named terms would be new work, in no item today.
+- The outcome's last part, "so an accuracy figure can name what it rests on": asked whether each measurement's accuracy statement should carry the realization and the time resolution, beyond the frame's and Instant's documentation, the owner chose "Put them in each result" (2026-12-04). That is c3, built by CS-1753.
 
 ## Notes
 
