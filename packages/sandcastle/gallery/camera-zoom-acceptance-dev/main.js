@@ -1,6 +1,28 @@
 import * as Cesium from "cesium";
 import Sandcastle from "Sandcastle";
 
+// Manual acceptance checks for ScreenSpaceZoomCameraController. Results are logged to the console;
+// use "Report" for totals. To run all scenarios automatically with Playwright, see
+// scripts/zoom-acceptance.js (npm start, then: node scripts/zoom-acceptance.js --headed).
+//
+// Sample Copilot (agent mode) prompt to run the Playwright checks in a visible browser window:
+//
+//   Run the camera zoom acceptance tests in scripts/zoom-acceptance.js with Playwright in a
+//   headed browser window. Steps:
+//   1. Run `npm run build-sandcastle` so the camera-zoom-acceptance-dev example is built.
+//   2. Start the dev server with `npm start` as a background process and leave it running.
+//      Wait until http://localhost:8080/ responds before continuing. Don't stop the server.
+//   3. If Playwright's Chromium isn't installed, run `npx playwright install chromium`.
+//   4. Run `node scripts/zoom-acceptance.js --headed` and wait for it to finish
+//      (it takes several minutes).
+//   5. Summarize the results as a table with one row per scenario showing the
+//      overshoot count and underground frame count. Any nonzero overshoot is a controller bug.
+//      For underground frames, compare the logged camera, terrain, and picked target heights
+//      to say whether the cause is a bad pick or the controller passing its target.
+//      Screenshots are in /tmp/zoom-*.png.
+//   6. If a scenario fails because of a selector or timeout, fix the script and rerun it;
+//      don't change the controller source without asking.
+
 const viewer = new Cesium.Viewer("cesiumContainer", {
   terrain: Cesium.Terrain.fromWorldTerrain(),
 });
@@ -92,9 +114,11 @@ scene.postUpdate.addEventListener(() => {
   const ground = globe.getHeight(carto);
   if (Cesium.defined(ground) && carto.height < ground) {
     underground++;
+    const targetHeight =
+      Cesium.Cartographic.fromCartesian(target)?.height ?? Number.NaN;
     console.warn(
       `Underground #${underground}: camera ${carto.height.toFixed(2)} m, ` +
-        `terrain ${ground.toFixed(2)} m`,
+        `terrain ${ground.toFixed(2)} m, picked target ${targetHeight.toFixed(2)} m`,
     );
   }
 });
