@@ -1,6 +1,7 @@
 // Generated from the glTF JSON schemas at:
 //   https://github.com/CesiumGS/glTF/tree/e68efc9086f60743c331a2c757a1ffadcdb5d532/extensions/2.0/Vendor/EXT_implicit_ellipsoid_region/schema
 // Do not edit; rerun `npm run generate-types -w @cesium/gltf` instead.
+// See packages/gltf/README.md#generated-gltf-types.
 
 import type { Gltf2 } from "../Gltf2.js";
 

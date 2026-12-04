@@ -299,6 +299,7 @@ function getHeader(schemaSources) {
   }
   lines.push(
     "// Do not edit; rerun `npm run generate-types -w @cesium/gltf` instead.",
+    "// See packages/gltf/README.md#generated-gltf-types.",
   );
   return `${lines.join("\n")}\n\n`;
 }

@@ -4394,6 +4394,8 @@ Cesium3DTileset.checkSupportedExtensions = function (extensionsRequired) {
   }
 };
 
+// Add each extension to the glTF types in @cesium/gltf; see the "Generated glTF types"
+// section of packages/gltf/README.md.
 Cesium3DTileset.supportedGltfExtensions = {
   "3DTILES_tileset": true,
   "3DTILES_implicit_tiling": true,

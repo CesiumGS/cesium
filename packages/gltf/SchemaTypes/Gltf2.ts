@@ -2,6 +2,7 @@
 //   https://github.com/KhronosGroup/glTF/tree/da88a3bbbe168cc728eddf71fa5e1915cc2c0629/specification/2.0/schema
 //   https://github.com/KhronosGroup/glTF/tree/c330f9e5a324c9858145be183d2a1e63718fd3e8/specification/2.1/schema
 // Do not edit; rerun `npm run generate-types -w @cesium/gltf` instead.
+// See packages/gltf/README.md#generated-gltf-types.
 
 import type { _3DTILES_implicit_tiling } from "./Extensions/3DTILES_implicit_tiling.js";
 import type { _3DTILES_subtree } from "./Extensions/3DTILES_subtree.js";

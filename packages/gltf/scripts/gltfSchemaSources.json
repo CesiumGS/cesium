@@ -218,6 +218,20 @@
         ]
       }
     },
+    "EXT_geospatial_crs_wkid": {
+      "repository": "CesiumGS/glTF",
+      "branch": "3d-tiles-2.0",
+      "commit": "e68efc9086f60743c331a2c757a1ffadcdb5d532",
+      "schemaDirectory": "extensions/2.1/Vendor/EXT_geospatial_crs_wkid/schema",
+      "core": [
+        "2.1"
+      ],
+      "extends": {
+        "EXT_geospatial_crs_wkid.schema.json": [
+          "EXT_geospatial_crs/EXT_geospatial_crs"
+        ]
+      }
+    },
     "EXT_implicit_cylinder_region": {
       "repository": "CesiumGS/glTF",
       "branch": "3d-tiles-2.0",

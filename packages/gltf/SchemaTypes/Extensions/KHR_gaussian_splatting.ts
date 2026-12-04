@@ -1,6 +1,7 @@
 // Generated from the glTF JSON schemas at:
 //   https://github.com/KhronosGroup/glTF/tree/da88a3bbbe168cc728eddf71fa5e1915cc2c0629/extensions/2.0/Khronos/KHR_gaussian_splatting/schema
 // Do not edit; rerun `npm run generate-types -w @cesium/gltf` instead.
+// See packages/gltf/README.md#generated-gltf-types.
 
 import type { KHR_gaussian_splatting_compression_spz_2 } from "./KHR_gaussian_splatting_compression_spz_2.js";
 import type { Gltf2 } from "../Gltf2.js";

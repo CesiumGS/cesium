@@ -147,6 +147,7 @@ Here's the full set of scripts and what they do.
   - `eslint` - Runs [ESLint](http://eslint.org/), a static code analysis tool, on the entire source tree
   - `prettier` - Formats the code base using [Prettier](https://prettier.io/)
   - `prettier-check` - Verifies prettier formatting, but does not write the output
+  - `download-schemas` and `generate-types` in `@cesium/gltf` (run with `-w @cesium/gltf`) - Download the glTF JSON Schemas and generate TypeScript types for glTF JSON from them. See [Generated glTF types](../../../packages/gltf/README.md#generated-gltf-types).
 - **Testing scripts** -- build and run the unit tests
   - `test` - Runs all tests with [Karma](http://karma-runner.github.io/0.13/index.html) using the default browser specified in the Karma config file.
   - `test-all` - Runs all tests with Karma using all browsers installed on the current system
