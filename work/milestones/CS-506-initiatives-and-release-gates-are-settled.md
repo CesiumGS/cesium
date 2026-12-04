@@ -6,12 +6,17 @@ state: planned
 created: 2026-11-15
 project: CS-18
 outcome: "The owner has decided which projects get initiatives of their own and which release gates the tracker has."
-constraints: [CS-388 c?, CS-455 c?, CS-679 c?, CS-680 c?, CS-1654 c?, CS-1657 c?, CS-1655 c?, CS-1658 c?, CS-1656 c?, CS-1659 c?]
+done_when:
+  - "c1: The owner has decided which projects get initiatives of their own, and which release items the tracker has."
+  - "c2: Every milestone alpha.1 needs is shaped: clauses, a check, and each item tied to a clause."
+  - "c3: No planned item sits outside every release, and the stale records are fixed."
+constraints: [CS-388 c1, CS-455 c1, CS-1654 c2, CS-1657 c2, CS-1655 c2, CS-1658 c2, CS-1656 c2, CS-1659 c2, CS-680 c3, CS-679 c3]
+check: "study the tracker: npx hitld work show on each milestone CS-530 needs lists nothing to shape, and a query for planned items in no release returns none"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter. The owner shaped alpha.1's milestones with the chief of staff in session from 2026-12-04, so the six shaping batches (CS-1654 to CS-1659) close as each batch's milestones are shaped.
 
 ## Notes
 

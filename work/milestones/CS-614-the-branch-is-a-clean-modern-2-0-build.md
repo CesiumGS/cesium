@@ -6,12 +6,17 @@ state: planned
 created: 2026-11-17
 project: CS-609
 outcome: The branch holds 2.0 alone, built, tested and released by a modern pipeline.
-constraints: [CS-611 c?, CS-612 c?, CS-613 c?, CS-610 c?, CS-835 c?, CS-1027 c?]
+done_when:
+  - "c1: The branch holds 2.0 alone, its folders are its packages, and the layer rule is read from package.json."
+  - "c2: 2.0 builds, tests and releases on its own build system, CI/CD and release pipeline, as its design says."
+  - "c3: The handbook describes the branch as it is: generated project states, the packages, WebGPU first, and pinned runs."
+constraints: [CS-611 c1, CS-835 c1, CS-610 c2, CS-612 c2, CS-613 c2, CS-1027 c3]
+check: "integration-test a fresh clone: pnpm install --frozen-lockfile && pnpm run build && pnpm test"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

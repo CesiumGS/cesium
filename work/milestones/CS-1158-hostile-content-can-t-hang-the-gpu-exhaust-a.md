@@ -6,8 +6,18 @@ state: planned
 created: 2026-11-23
 project: CS-191
 outcome: A tileset, model or file from an untrusted source can't run a shader loop without bound, make a worker allocate or recurse past stated limits, name a feature in another tile, or send credentials to another origin; each limit has a test.
-constraints: [CS-966 c?, CS-969 c?, CS-970 c?, CS-971 c?, CS-972 c?, CS-1188 c?, CS-1295 c?, CS-1577 c?]
+done_when:
+  - "c1: No shader loop runs without a constant bound, and a render feature reaches the GPU only through the seams, each enforced by a test."
+  - "c2: A content worker can't be made to allocate, recurse or build a graph past stated limits, a hung worker ends, every inlet passes one trust boundary, AVIF headers are read for the size check, and worker messages are validated."
+  - "c3: A tile can't name a feature in another item: feature IDs and counts from content are checked."
+  - "c4: Credentials go only to their own origins, and a base URL's query is never copied to another origin."
+constraints: [CS-971 c1, CS-972 c1, CS-969 c2, CS-1188 c2, CS-1295 c2, CS-1577 c2, CS-970 c3, CS-966 c4]
+check: "integration-test the hostile-content tests: each stated limit has a test that feeds a file past it and sees the refusal"
 ---
+
+## Done when
+
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

@@ -6,8 +6,17 @@ state: planned
 created: 2026-11-16
 project: CS-18
 outcome: A reader of Dyno's Work page sees what's moving now (dispatches, branches waiting to merge, the active run) and where each release falls among the milestones that feed it.
-constraints: [CS-545 c?, CS-547 c?, CS-562 c?, CS-563 c?, CS-573 c?, CS-683 c?, CS-684 c?, CS-685 c?, CS-688 c?, CS-692 c?, CS-693 c?, CS-694 c?, CS-696 c?, CS-698 c?, CS-1653 c?]
+done_when:
+  - "c1: The Work page shows what's moving now: dispatches in flight, branches finished but not merged, and the active run, with Health leaving out what other views already list."
+  - "c2: The roadmap shows each release among the milestones that feed it: release flags after their milestones, proposed milestones dashed, a Plan, Projects and Dependencies view, zoom and a legend."
+  - "c3: Every kind of entity looks the same everywhere, with one hover card, items in no milestone listed and filterable, the proposal flow followed, retired outcomes gone, and the flow chart read by day."
+constraints: [CS-547 c1, CS-1653 c1, CS-545 c2, CS-563 c2, CS-683 c2, CS-685 c2, CS-692 c2, CS-693 c2, CS-694 c2, CS-562 c3, CS-573 c3, CS-684 c3, CS-688 c3, CS-696 c3, CS-698 c3]
+check: "demo Dyno's Work page on the live tracker during a run: the run's dispatches and unmerged branches in progress, and alpha.1's flag after the milestones that feed it"
 ---
+
+## Done when
+
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

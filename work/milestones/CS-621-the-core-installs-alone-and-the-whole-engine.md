@@ -6,12 +6,19 @@ state: planned
 created: 2026-11-17
 project: CS-615
 outcome: A host installs only the core, or the whole engine through `cesium@2`, with every package at one version.
-constraints: [CS-616 c?, CS-617 c?, CS-618 c?, CS-363 c?, CS-310 c?, CS-834 c?, CS-882 c?, CS-943 c?, CS-977 c?, CS-978 c?, CS-1001 c?, CS-1445 c?, CS-1446 c?, CS-1511 c?, CS-1674 c?, CS-1697 c?, CS-1699 c?]
+done_when:
+  - "c1: An embedding app installs @cesium/core alone and builds, checked by an install and bundle test, using the package names and map 2.0 settled."
+  - "c2: The whole engine installs from cesium@2, with every package at one version, and pages without a build step load its browser ES modules."
+  - "c3: Core's public entry holds only public API: adapters and internals sit in the packages the map gives them, shared utilities in their own internal package, PROJ behind its own seam, and Open CASCADE outside every published package."
+  - "c4: Engine, World and View end their children through dispose(), every disposable has Symbol.dispose, and no table outlives what it's keyed by."
+  - "c5: Packed sets install without per-package overrides and list their licenses, and worker assets survive Vite's pre-bundling, or hosts get a tested recipe."
+constraints: [CS-618 c1, CS-616 c1, CS-617 c1, CS-834 c1, CS-1697 c2, CS-1699 c2, CS-363 c2, CS-977 c3, CS-1001 c3, CS-882 c3, CS-1674 c3, CS-310 c3, CS-943 c3, CS-978 c4, CS-1511 c4, CS-1446 c5, CS-1445 c5]
+check: "integration-test a fresh Vite app that installs @cesium/core alone from a packed set, then cesium@2, and builds and draws with each"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

@@ -6,12 +6,17 @@ state: planned
 created: 2026-11-19
 project: CS-389
 outcome: The Work page opens on a release's remaining milestones and the gates holding it, shows only the graph's exceptions, draws the path to any target, says what changed, shows projects as bets, orders work without a slot setting, makes each proposal a clear call, shows how well the system and the owner work together, and keeps Your move calm.
-constraints: [CS-744 c?, CS-745 c?, CS-746 c?, CS-747 c?, CS-748 c?, CS-749 c?, CS-750 c?, CS-752 c?, CS-753 c?, CS-1156 c?, CS-1172 c?, CS-1174 c?, CS-1178 c?, CS-1154 c?]
+done_when:
+  - "c1: The Work page answers what needs the owner, what's on track and what's wrong, one view each: Release, Health, Path, Since you last looked, Projects as bets, Order, Proposals, Flow, and a calm Your move."
+  - "c2: Your move and In progress show only what's running and which step each finished item is at: in review, fixing, waiting for a measurement, checking, waiting for the owner's yes, or stalled."
+  - "c3: The board reads live sources cheaply, pauses for measurements, and shows each executor's item, stage, context and running cost."
+constraints: [CS-744 c1, CS-745 c1, CS-746 c1, CS-747 c1, CS-748 c1, CS-749 c1, CS-750 c1, CS-752 c1, CS-753 c1, CS-1156 c2, CS-1154 c2, CS-1172 c3, CS-1178 c3, CS-1174 c3]
+check: "demo each view on the live tracker, with a finished item shown at its step on Your move"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), one per view, and the independent check, a demo of each view on the live tracker.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

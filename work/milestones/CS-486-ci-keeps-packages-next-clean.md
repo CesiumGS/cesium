@@ -6,12 +6,19 @@ state: planned
 created: 2026-11-15
 project: CS-199
 outcome: "CI runs the package's tests on Node 24, the package is Prettier-clean, a fresh worktree passes `npm test`, and the example runner's loose ends are closed."
-constraints: [CS-361 c?, CS-362 c?, CS-412 c?, CS-445 c?, CS-537 c?, CS-538 c?, CS-540 c?, CS-580 c?, CS-583 c?, CS-850 c?, CS-851 c?, CS-983 c?, CS-984 c?, CS-982 c?, CS-1259 c?, CS-1395 c?, CS-1583 c?, CS-1660 c?]
+done_when:
+  - "c1: CI runs the repository's tests on Node 24, and validates the WGSL emitter's output with naga."
+  - "c2: The repository is Prettier- and eslint-clean, and the handbook and its API reference type-check and build from packages/cesium."
+  - "c3: A fresh worktree runs npm test clean, and the tests that once failed under full-suite load hold, with FRAMES_DATA no longer an include switch."
+  - "c4: The example runner's loose ends are closed: the search-parameter rollback, and dispose after viewer.destroy."
+  - "c5: Every Lab parity suite gives a verdict against the last accepted run and the design's thresholds, at the gate the owner chose, and every baseline or golden change carries a logged reason that merge decisions list."
+constraints: [CS-361 c1, CS-580 c1, CS-362 c2, CS-850 c2, CS-851 c2, CS-1660 c2, CS-412 c3, CS-537 c3, CS-538 c3, CS-540 c3, CS-583 c3, CS-1395 c3, CS-1583 c3, CS-445 c4, CS-983 c5, CS-984 c5, CS-982 c5, CS-1259 c5]
+check: "integration-test CI on a fresh clone: install, build, npm test, lint, Prettier and the Lab verdict all pass"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter.
 
 ## Notes
 

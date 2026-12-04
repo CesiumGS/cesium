@@ -5,13 +5,19 @@ kind: milestone
 state: planned
 created: 2026-11-15
 project: CS-191
-outcome: "ion sits behind a content-source interface in `@cesium/next/ion`, and a default evaluation token works with an on-screen notice."
-constraints: [CS-269 c?, CS-270 c?, CS-271 c?, CS-1618 c?, CS-1592 c?, CS-1564 c?, CS-1565 c?, CS-1566 c?, CS-1696 c?, CS-1704 c?]
+outcome: "ion sits behind a content-source interface in `cesium/ion`, a default evaluation token works with an on-screen notice, and requests and local content go through the same providers."
+done_when:
+  - "c1: ion is a swappable module behind the content-source interface, in cesium/ion, and the browser build's ion entry shares core's chunks."
+  - "c2: A default evaluation token works with an on-screen notice, and the Viewer's warning says why a piece didn't load and what to do."
+  - "c3: ion's credentials go through the request path's hook, and worker requests go through the content's own fetch provider."
+  - "c4: Content loads from a local folder in the browser and from the file system in Node and Electron hosts, as content providers."
+constraints: [CS-269 c1, CS-1696 c1, CS-270 c2, CS-271 c2, CS-1704 c2, CS-1592 c2, CS-1618 c3, CS-1564 c3, CS-1565 c4, CS-1566 c4]
+check: "demo a gallery page with no token that draws ion's default content under the notice, then the same scene from a local folder through a content provider"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), each checkable, and the independent check.
+Drafted on 2026-12-04 for the owner's review, while the owner shaped alpha.1's milestones in session. The clauses, the check and each constraint's clause are in the front matter. The outcome says `cesium/ion`, the umbrella's final name (CS-1697), for `@cesium/next/ion`.
 
 ## Notes
 
