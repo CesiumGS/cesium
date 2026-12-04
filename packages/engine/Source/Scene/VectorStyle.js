@@ -22,8 +22,9 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  * features are drawn. Each feature is drawn by the first rule whose condition
  * it matches; features that match no rule are not drawn. The
  * {@link SymbologyLayer} instances of all rules are drawn in order of
- * {@link SymbologyLayer#zIndex}, then declaration order, which decides which
- * layer is on top where layers are drawn at the same depth. Expressions read the
+ * {@link SymbologyLayer#zIndex}, then declaration order within a rule, which
+ * decides which layer is on top where layers are drawn at the same depth.
+ * Expressions read the
  * properties of each primitive's {@link BufferPrimitive#pickObject}, such as a
  * {@link Cesium3DTileFeature}.
  *

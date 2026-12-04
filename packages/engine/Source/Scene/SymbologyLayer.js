@@ -9,7 +9,7 @@ import BlendOption from "./BlendOption.js";
  * @typedef {object} SymbologyLayerOptions
  * @property {CircleSymbolizer[]} symbolizers How the features selected by the rule are drawn, in drawing order.
  * @property {string} [name] The name of the layer.
- * @property {number} [zIndex=0] The drawing order of the layer within its {@link VectorStyle}. Layers with a higher zIndex are drawn above layers with a lower one; layers with the same zIndex are drawn in declaration order. Drawing order applies to opaque layers at the same depth, such as the layers of one feature; elsewhere the nearer feature is drawn on top. Translucent layers blend independently of order.
+ * @property {number} [zIndex=0] The drawing order of the layer within its {@link VectorStyle}. Layers with a higher zIndex are drawn above layers with a lower one; layers of a rule with the same zIndex are drawn in declaration order. Layers of different rules with the same zIndex, name, and blending mode are drawn together, in the order of their features in the collection. Drawing order applies to opaque layers at the same depth, such as the layers of one feature; elsewhere the nearer feature is drawn on top. Translucent layers blend independently of order.
  * @property {BlendOption} [blendOption=BlendOption.TRANSLUCENT] Determines how the layer is blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */

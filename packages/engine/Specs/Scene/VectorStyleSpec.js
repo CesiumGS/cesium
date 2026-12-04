@@ -332,13 +332,13 @@ describe(
       expect(scene).toRender([0, 255, 0, 255]);
     });
 
-    it("draws the symbology layers of a later rule above an earlier rule", function () {
+    it("draws the features of rules that share a level in collection order", function () {
       collection.add(
-        { position, pickObject: { getPropertyInherited: () => "poi" } },
+        { position, pickObject: { getPropertyInherited: () => "transit" } },
         new BufferPoint(),
       );
       collection.add(
-        { position, pickObject: { getPropertyInherited: () => "transit" } },
+        { position, pickObject: { getPropertyInherited: () => "poi" } },
         new BufferPoint(),
       );
       const style = new VectorStyle({
@@ -366,7 +366,7 @@ describe(
 
       scene.primitives.add(style.createPrimitives(collection));
 
-      expect(scene).toRender([0, 255, 0, 255]);
+      expect(scene).toRender([255, 0, 0, 255]);
     });
 
     it("draws a symbology layer with a higher zIndex above layers of later rules", function () {
