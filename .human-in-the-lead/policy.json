@@ -39,7 +39,7 @@
     "worktree_setup": [
       "pnpm install --frozen-lockfile --ignore-scripts --prefer-offline"
     ],
-    "serial_resources": ["gpu", "cpu-heavy", "benchmark", "merge-queue"]
+    "serial_resources": ["gpu", "cpu-heavy", "cpu-heavy.slot1", "cpu-heavy.slot2", "benchmark", "merge-queue"]
   },
   "ids": {
     "blocks": [
