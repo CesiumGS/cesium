@@ -2,10 +2,14 @@
 id: CS-210
 title: Should a world clip cut the Moon's impostor?
 kind: decision
-state: planned
+state: done
 created: 2026-11-13
 project: CS-188
 decider: owner
+answer: "Yes, cut it too (Recommended): The impostor is a level of detail of the same content, and levels must agree on what's visible; already the planned default."
+answered_at: 2026-12-04T20:45:04Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -19,4 +23,4 @@ decider: owner
 
 ## Answer
 
-Open.
+Yes, in the front matter.

@@ -2,10 +2,14 @@
 id: CS-296
 title: "Black hole visualization: how much physics, and an engine feature or a gallery example?"
 kind: decision
-state: planned
+state: done
 created: 2026-11-13
 project: CS-192
 decider: owner
+answer: "Take the note's plan (Recommended): Ray-marching pass in the engine, geodesics in an example, in that order; Kerr and the colour model later."
+answered_at: 2026-12-04T20:50:49Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -18,4 +22,4 @@ The note recommends: the recurring part, a ray-marching pass shared with f-reps 
 
 ## Answer
 
-Open.
+The note's plan, in the front matter.

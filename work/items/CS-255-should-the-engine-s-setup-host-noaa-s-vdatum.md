@@ -2,10 +2,14 @@
 id: CS-255
 title: Should the engine's setup host NOAA's VDatum surfaces (MLLW, MHW)?
 kind: decision
-state: planned
+state: done
 created: 2026-11-13
 project: CS-189
 decider: owner
+answer: "Fetch from NOAA in setup (Recommended): An optional setup dataset downloaded from NOAA to each machine, like PROJ's grids; terms checked first (likely US public domain); nothing re-hosted by us."
+answered_at: 2026-12-04T20:47:06Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -21,4 +25,4 @@ The source makes no recommendation.
 
 ## Answer
 
-Open.
+Fetch from NOAA in setup, in the front matter.

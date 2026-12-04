@@ -2,10 +2,14 @@
 id: CS-256
 title: When do the upstream proposals go to the 3D Tiles and glTF groups, and who takes them?
 kind: decision
-state: planned
+state: done
 created: 2026-11-13
 project: CS-189
 decider: owner
+answer: "Hold for 3D Tiles 2.0 (Recommended): Wait until the 3D Tiles 2.0 georeferencing draft settles, so the proposals fit it; revisit then."
+answered_at: 2026-12-04T20:50:08Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -21,4 +25,4 @@ The source makes no recommendation on timing.
 
 ## Answer
 
-Open.
+Hold, in the front matter.

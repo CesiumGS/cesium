@@ -2,10 +2,14 @@
 id: CS-254
 title: Which long models fill the design globe's ion slots?
 kind: decision
-state: planned
+state: done
 created: 2026-11-13
 project: CS-189
 decider: owner
+answer: "use the metrostation key for now, and we'll get a new key after that one expires"
+answered_at: 2026-12-04T20:49:04Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -21,4 +25,4 @@ The source makes no recommendation: the models are the owner's to supply.
 
 ## Answer
 
-Open.
+In the owner's words, in the front matter: the Metrostation share key fills a slot now, and a new key replaces it after it expires (2027-01-01). The second slot stays empty.
