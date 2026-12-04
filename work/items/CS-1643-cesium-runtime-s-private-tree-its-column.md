@@ -22,3 +22,7 @@ It takes a provisional math module; CS-1414's answer later replaces it (section 
 ## Note (2026-11-30, run-time validation as a second line)
 
 The owner answered CS-1686 A: the writer's output is validated again at run time by CS-58's checks. The writer still bounds loops and clamps indices by construction, and its tests still run every output through the checks; run-time validation catches a writer bug, it doesn't replace them.
+
+## Note (2026-12-04, transcendentals)
+
+The owner answered CS-1414: bit for bit on the CPU through pxfm. The runtime's single module for transcendentals uses pxfm (pinned, license and maintenance checked before it's added), not Rust's own f64 functions, with CORE-MATH as the test oracle. Its native and WebAssembly builds agree bit for bit; the GPU stays free.

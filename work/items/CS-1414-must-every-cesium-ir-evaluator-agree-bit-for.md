@@ -2,11 +2,15 @@
 id: CS-1414
 title: Must cesium-runtime's CPU evaluators agree bit for bit on transcendental functions?
 kind: decision
-state: planned
+state: done
 created: 2026-11-25
 project: CS-10
 needs: []
 decider: owner
+answer: "Bit for bit, pxfm (Recommended): Every CPU evaluator correctly rounded via pxfm (a new, pinned Rust dependency, license checked); CORE-MATH as the test oracle; the GPU stays free."
+answered_at: 2026-12-04T20:40:48Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -29,7 +33,7 @@ A baked result records the contract each operation used (CS-1420). The decision 
 
 ## Answer
 
-Open.
+Bit for bit on the CPU through pxfm, in the front matter (asked 2026-12-04 with CS-1413's findings). F3's single module for transcendentals routes through pxfm instead of Rust's own `f64` functions; pxfm's license and maintenance are checked before it's added, and CORE-MATH stays the test oracle.
 
 ## Note (2026-11-28)
 

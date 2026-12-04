@@ -2,10 +2,14 @@
 id: CS-1271
 title: How does the 1.x compatibility layer relate to the migration kit, how is it packaged, and which release does it target?
 kind: decision
-state: planned
+state: done
 created: 2026-11-24
 project: CS-1270
 decider: owner
+answer: "Take all four (Recommended): 1A beside the kit, 2A own package, 3A gallery-parity compatibility, 4A design now, build after the API review."
+answered_at: 2026-12-04T20:39:58Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 > **Decision for the owner.** The owner asked for a 1.x compatibility layer over 2.0 covering 1.x's public API (2026-11-24, CS-1270). Asked because it reopens the 2026-11-17 call and creates a public package outsiders will depend on. Filed 2026-11-24.
@@ -38,4 +42,4 @@ The layer covers 1.x's public API. Four things are open:
 
 ## Answer
 
-Open.
+1A, 2A, 3A and 4A, in the front matter.
