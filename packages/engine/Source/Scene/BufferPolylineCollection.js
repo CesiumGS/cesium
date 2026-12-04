@@ -6,11 +6,9 @@ import BufferPolyline from "./BufferPolyline.js";
 import renderPolylines from "./renderBufferPolylineCollection.js";
 import BufferPolylineMaterial from "./BufferPolylineMaterial.js";
 
-/** @import { BoundingSphere, ComponentDatatype, Matrix4, TypedArray } from "@cesium/core"; */
-/** @import BlendOption from "./BlendOption.js"; */
-/** @import HeightReference from "./HeightReference.js"; */
+/** @import { Intersection, TypedArray } from "@cesium/core"; */
 /** @import FrameState from "./FrameState.js" */
-/** @import { BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
+/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
 
 const { DirtyFlags } = BufferPrimitiveCollection;
 
@@ -18,13 +16,18 @@ const polylineScratch = new BufferPolyline();
 
 /**
  * @typedef {object} BufferPolylineOptions
- * @property {Matrix4} [modelMatrix=Matrix4.IDENTITY] Transforms geometry from model to world coordinates.
- * @property {boolean} [show=true]
  * @property {BufferPolylineMaterial} [material=BufferPolylineMaterial.DEFAULT_MATERIAL]
- * @property {number} [featureId]
- * @property {object} [pickObject]
  * @property {TypedArray} [positions]
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+ */
+
+/**
+ * @typedef {object} BufferPolylineCollectionOptions
+ * @property {"pixels"|"meters"} [options.widthUnits="pixels"] Unit of polyline widths in this collection:
+ *   <code>"pixels"</code> on the screen, or <code>"meters"</code> in world space. A clamped
+ *   {@link HeightReference} measures those meters on the ellipsoid surface, so elevation and terrain
+ *   slope stretch the drawn width. Widths in meters have an upper limit to reduce discontinuities
+ *   across tile seams.
  */
 
 /**
@@ -64,23 +67,7 @@ const polylineScratch = new BufferPolyline();
  */
 class BufferPolylineCollection extends BufferPrimitiveCollection {
   /**
-   * @param {object} [options]
-   * @param {Matrix4} [options.modelMatrix=Matrix4.IDENTITY] Transforms geometry from model to world coordinates.
-   * @param {number} [options.primitiveCountMax=BufferPrimitiveCollection.DEFAULT_CAPACITY]
-   * @param {number} [options.vertexCountMax=BufferPrimitiveCollection.DEFAULT_CAPACITY]
-   * @param {boolean} [options.show=true]
-   * @param {ComponentDatatype} [options.positionDatatype=ComponentDatatype.DOUBLE]
-   * @param {boolean} [options.positionNormalized=false]
-   * @param {boolean} [options.allowPicking=false] When <code>true</code>, primitives are pickable with {@link Scene#pick}. When <code>false</code>, memory and initialization cost are lower.
-   * @param {BoundingSphere} [options.boundingVolume] Bounding volume, in world space, for the collection.
-   * @param {boolean} [options.debugShowBoundingVolume=false]
-   * @param {BlendOption} [options.blendOption=BlendOption.TRANSLUCENT] Determines how primitives in the collection are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}; {@link BlendOption.OPAQUE_AND_TRANSLUCENT} is not supported.
-   * @param {HeightReference} [options.heightReference=HeightReference.NONE]
-   * @param {"pixels"|"meters"} [options.widthUnits="pixels"] Unit of polyline widths in this collection:
-   *   <code>"pixels"</code> on the screen, or <code>"meters"</code> in world space. A clamped
-   *   {@link HeightReference} measures those meters on the ellipsoid surface, so elevation and terrain
-   *   slope stretch the drawn width. Widths in meters have an upper limit to reduce discontinuities
-   *   across tile seams.
+   * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolylineCollectionOptions>} [options]
    */
   constructor(options = Frozen.EMPTY_OBJECT) {
     super(options);
@@ -151,7 +138,7 @@ class BufferPolylineCollection extends BufferPrimitiveCollection {
    * calls, prefer to reuse a single BufferPolyline instance rather than
    * allocating a new instance on each call.
    *
-   * @param {BufferPolylineOptions} options
+   * @param {Intersection<BufferPrimitiveOptions, BufferPolylineOptions>} options
    * @param {BufferPolyline} result
    * @returns {BufferPolyline}
    * @override
