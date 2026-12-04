@@ -16,7 +16,7 @@ import Quaternion from "./Quaternion.js";
 import Rectangle from "./Rectangle.js";
 import FixedFrameTransforms from "./FixedFrameTransforms.js";
 
-/** @import { KeyOf } from "./globalTypes.js"; */
+/** @import { KeyOf } from "./utilityTypes.js"; */
 /** @import BoundingSphere from "./BoundingSphere.js"; */
 /** @import Ellipsoid from "./Ellipsoid.js"; */
 /** @import GeometryAttributes from "./GeometryAttributes.js"; */
