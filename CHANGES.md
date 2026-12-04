@@ -63,6 +63,7 @@
 - Added `IonAssetElementService.listProperties` and `IonAssetElementService.listPropertyValues` for discovering the indexed properties of an asset's elements and their distinct values. [#14071](https://github.com/CesiumGS/cesium/pull/14071)
 - Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
 - Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
+- Promoted `Transforms.earthOrientationParameters` and `EarthOrientationParameters` to the public API. Set `Transforms.earthOrientationParameters` to use Earth Orientation Parameters (EOP) data in all ICRF to Earth-fixed transformations, including those done internally. [#14119](https://github.com/CesiumGS/cesium/pull/14119)
 
 #### Fixes :wrench:
 
@@ -86,6 +87,7 @@
 - Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
 - Fixed the TypeScript types of `KmlDataSource` load options to accept a `Resource` for `sourceUri`. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
 - Fixed ETC2 compressed texture support never being detected. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
+- Fixed assigning `Transforms.earthOrientationParameters` or `Transforms.computeIcrfToCentralBodyFixedMatrix` having no effect since CesiumJS 1.146. [#14119](https://github.com/CesiumGS/cesium/pull/14119)
 
 ## 1.147 - 2026-11-02
 
