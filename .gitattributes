@@ -1,3 +1,26 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Every checkout gets LF line endings, on Windows too (CS-1739).
+# Git guesses which files are text; eol=lf pins the working copy to LF.
+* text=auto eol=lf
+
+# Formats git could guess wrong are marked binary: no conversion, no diff.
+*.b3dm binary
+*.bin binary
+*.cmpt binary
+*.geom binary
+*.glb binary
+*.gif binary
+*.i3dm binary
+*.ico binary
+*.jpg binary
+*.kmz binary
+*.ktx2 binary
+*.pdf binary
+*.png binary
+*.pnts binary
+*.ttf binary
+*.wasm binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+
 package.json text eol=lf
