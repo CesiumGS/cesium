@@ -1,4 +1,5 @@
 // Do not edit; rerun `npm run generate-types -w @cesium/gltf` instead.
+// See packages/gltf/README.md#generated-gltf-types.
 
 export type * from "./Gltf1.js";
 export type * from "./Gltf2.js";
@@ -15,6 +16,7 @@ export type * from "./Extensions/CESIUM_primitive_outline.js";
 export type * from "./Extensions/CESIUM_tile_edges.js";
 export type * from "./Extensions/EXT_feature_metadata.js";
 export type * from "./Extensions/EXT_geospatial_crs.js";
+export type * from "./Extensions/EXT_geospatial_crs_wkid.js";
 export type * from "./Extensions/EXT_implicit_cylinder_region.js";
 export type * from "./Extensions/EXT_implicit_ellipsoid_region.js";
 export type * from "./Extensions/EXT_instance_features.js";

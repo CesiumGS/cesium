@@ -1,9 +1,17 @@
 // @ts-check
 
+// Downloads the glTF JSON schemas listed in `gltfSchemaSources.json`, at their
+// pinned commits, into `Build/Schemas`, which `generateGltfTypes.js` reads.
+// The glTF schemas go in `Build/Schemas/<version>`, and each extension's
+// schemas in `Build/Schemas/Extensions/<NAME>`. See the "Generated glTF types"
+// section of `packages/gltf/README.md`.
+
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /**
+ * Where a set of schemas comes from, as listed in `gltfSchemaSources.json`.
+ *
  * @typedef {object} SchemaSource
  * @property {string} repository
  * @property {string} commit
@@ -26,6 +34,7 @@ for (const [version, source] of Object.entries(sources.core)) {
   await downloadSchemas(source, join(schemasDirectory, version), version);
 }
 for (const [name, source] of Object.entries(sources.extensions)) {
+  // An extension without a schema has nothing to download
   if ("schemaDirectory" in source) {
     await downloadSchemas(
       source,
