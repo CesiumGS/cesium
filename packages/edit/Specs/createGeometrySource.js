@@ -60,11 +60,13 @@ function createGeometrySource(geometry) {
     createReadSession: () => ({
       elementCount: (domain) => counts[domain],
       primitiveVertexCount: (i) => geometry.primitives[i].length,
-      primitiveReader: () => (i, result, offset, edgeResult, edgeOffset) => {
-        if (edgeResult && geometry.edges) {
-          copyInto(geometry.edges[i], edgeResult, edgeOffset);
-        }
-        return copyInto(geometry.primitives[i], result, offset);
+      primitiveReader: (domain = GeometryAttributeDomain.VERTEX) => {
+        const indices =
+          domain === GeometryAttributeDomain.EDGE
+            ? (geometry.edges ?? [])
+            : geometry.primitives;
+        return (i, result, offset) =>
+          copyInto(indices[i] ?? [], result, offset);
       },
       attributeReader: (descriptor) => {
         const { values } = getAttribute(descriptor);
