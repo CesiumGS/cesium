@@ -5,9 +5,26 @@ kind: milestone
 state: planned
 created: 2026-11-16
 project: CS-191
-outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files, MVT, Esri services and USD through one content-source interface, importing only the source modules it uses.
-constraints: [CS-552 c?, CS-554 c?, CS-555 c?, CS-556 c?, CS-1170 c?, CS-559 c?, CS-553 c?, CS-808 c?, CS-809 c?, CS-810 c?, CS-831 c?, CS-847 c?, CS-848 c?, CS-849 c?, CS-903 c?, CS-904 c?, CS-906 c?, CS-898 c?, CS-902 c?, CS-914 c?, CS-1049 c?, CS-1399 c?, CS-1459 c?, CS-1512 c?, CS-1513 c?, CS-1558 c?, CS-1560 c?, CS-1591 c?, CS-1586 c?, CS-1590 c?]
+outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files and USD through one content-source interface, importing only the source modules it uses. MVT and Esri services load through the same interface in CS-1639.
+done_when:
+  - "c1: 3D Tiles, the globe's terrain and imagery, glTF files and USD each load through a source module that implements the content-source interface, with no special case for any of them in core. Content can be another content's child, content built in memory loads with relative URIs, and a tileset that draws nothing says why."
+  - "c2: An application that imports no 3D Tiles source module carries none of its code: the bundle check shows it, against CS-553's measured baseline."
+  - "c3: Every request goes through the fetch and credential provider, outside data through the data-resource provider, and imagery and terrain through the provider seam with any tiling scheme. Push sources connect as streams on the same provider."
+  - "c4: Content modules extend drawing through render features in named slots, declared for picks, rays and shadows."
+  - "c5: Every seam hands out capability objects within one ownership tree: outcomes are annotations on the schema, a decoded model is an opaque handle, the decode cache is a pool in the source runtime, and a removed view's bit is cleared before its ID is reused."
+  - "c6: Style expressions written in MapLibre's form lower to cesium-runtime's expression tree."
+  - "c7: Editing back through the seams is designed: write capabilities, an edit layer, change sets and conflicts."
+constraints: [CS-552 c1, CS-847 c1, CS-554 c1, CS-555 c1, CS-556 c1, CS-559 c1, CS-902 c1, CS-903 c1, CS-904 c1, CS-906 c1, CS-914 c1, CS-898 c1, CS-1560 c1, CS-1590 c1, CS-1591 c1, CS-553 c2, CS-808 c3, CS-809 c3, CS-810 c3, CS-849 c3, CS-1586 c3, CS-848 c4, CS-1049 c5, CS-1512 c5, CS-1513 c5, CS-1558 c5, CS-1399 c5, CS-1170 c6, CS-1459 c6, CS-831 c7]
+check: "demo a gallery page that loads 3D Tiles, terrain, imagery, a glTF file and a USD stage through the seam, with scripts/checkBundle.mjs showing an application without 3D Tiles carries none of its code"
 ---
+
+## Done when
+
+Drafted on 2026-12-04 for the owner's review. The clauses, the check and each constraint's clause are in the front matter. The outcome no longer names MVT and Esri services, which moved to CS-1639 with CS-557 and CS-558 on 2026-11-29.
+
+## Check
+
+A gallery page loads a 3D Tiles tileset, the globe's terrain and imagery, a glTF file and a USD stage, each through its source module and the content-source interface. `scripts/checkBundle.mjs` shows that an application importing no 3D Tiles module carries none of its code, compared with CS-553's baseline. The seam tests (`test/seams.test.ts` and its neighbors) show no request or decode goes around the providers.
 
 ## Notes
 
