@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-199
 outcome: "The dev server and bench suite have no open Snyk findings, share keys and ion tokens stay out of builds, and the built gallery runs from static hosting."
-constraints: [CS-358 c?, CS-359 c?, CS-360 c?, CS-413 c?, CS-1127 c?, CS-1624 c?, CS-1701 c?, CS-1703 c?, CS-1705 c?, CS-1721 c?, CS-1724 c?, CS-1732 c?, CS-1740 c?, CS-1742 c?]
+constraints: [CS-358 c?, CS-359 c?, CS-360 c?, CS-413 c?, CS-1127 c?, CS-1624 c?, CS-1701 c?, CS-1703 c?, CS-1705 c?, CS-1721 c?, CS-1724 c?, CS-1732 c?, CS-1740 c?, CS-1742 c?, CS-1747 c?, CS-1748 c?]
 ---
 
 ## Done when

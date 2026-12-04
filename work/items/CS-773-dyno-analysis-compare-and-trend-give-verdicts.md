@@ -2,7 +2,7 @@
 id: CS-773
 title: dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325
 kind: work
-state: proposed
+state: planned
 created: 2026-11-20
 project: CS-389
 needs: [CS-721]
@@ -19,3 +19,5 @@ CS-721's `dyno` command exits 3, "not built yet", for analysis compare, trend an
 - `dyno analysis trend <metric>` lists the baseline runs and any change points, using `changepoints.mjs`.
 - `dyno analysis bisect` prints what CS-325 will need and exits 3, naming CS-325, until that item lands.
 - Each command prints one JSON object and has `--help`. Tests use stored fixture runs and need no GPU.
+
+Committed by the owner on 2026-12-04, for HITLd's measurement interface (its point 5): compare two commits, a trend over commits for a metric, and the commit a regression came in, each with run-to-run noise estimates.
