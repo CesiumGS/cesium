@@ -49,17 +49,18 @@ describe(
     it("gets members by index and nested groups by name", function () {
       const circle = new CircleVectorPrimitive({ collection });
       const labels = new VectorPrimitiveGroup({ name: "labels" });
+      const moreLabels = new VectorPrimitiveGroup({ name: "labels" });
       const group = new VectorPrimitiveGroup({
         name: "style",
-        primitives: [circle, labels],
+        primitives: [circle, labels, moreLabels],
       });
 
       expect(group.name).toBe("style");
-      expect(group.length).toBe(2);
+      expect(group.length).toBe(3);
       expect(group.get(0)).toBe(circle);
       expect(group.get(1)).toBe(labels);
-      expect(group.getPrimitiveIndexByName("labels")).toBe(1);
-      expect(group.getPrimitiveIndexByName("missing")).toBe(-1);
+      expect(group.getByName("labels")).toEqual([labels, moreLabels]);
+      expect(group.getByName("missing")).toEqual([]);
 
       group.destroy();
     });

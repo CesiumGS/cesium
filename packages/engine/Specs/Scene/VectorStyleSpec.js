@@ -288,6 +288,53 @@ describe(
       expect(scene).toRender([255, 0, 0, 255]);
     });
 
+    it("matches rules again each frame when primitives are drawn outside their group", function () {
+      let type = "school";
+      collection.add(
+        {
+          position,
+          pickObject: {
+            getPropertyInherited: (name) =>
+              name === "type" ? type : undefined,
+          },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'school'",
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [new CircleSymbolizer({ color: Color.LIME })],
+              }),
+            ],
+          }),
+          new VectorStyleRule({
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [new CircleSymbolizer({ color: Color.RED })],
+              }),
+            ],
+          }),
+        ],
+      });
+      const group = style.createPrimitives(collection);
+      const primitives = group.flatten();
+      for (const primitive of primitives) {
+        scene.primitives.add(primitive);
+      }
+      expect(scene).toRender([0, 255, 0, 255]);
+
+      type = "shop";
+      for (const primitive of primitives) {
+        primitive.makeStyleDirty();
+      }
+      expect(scene).toRender([255, 0, 0, 255]);
+    });
+
     it("does not draw a point that matches no rule", function () {
       collection.add(
         {
@@ -342,13 +389,13 @@ describe(
       expect(scene).toRender([0, 255, 0, 255]);
     });
 
-    it("draws the symbology layers of a later rule above an earlier rule", function () {
+    it("draws the features of rules that share a level in collection order", function () {
       collection.add(
-        { position, pickObject: { getPropertyInherited: () => "poi" } },
+        { position, pickObject: { getPropertyInherited: () => "transit" } },
         new BufferPoint(),
       );
       collection.add(
-        { position, pickObject: { getPropertyInherited: () => "transit" } },
+        { position, pickObject: { getPropertyInherited: () => "poi" } },
         new BufferPoint(),
       );
       const style = new VectorStyle({
@@ -376,7 +423,7 @@ describe(
 
       scene.primitives.add(style.createPrimitives(collection));
 
-      expect(scene).toRender([0, 255, 0, 255]);
+      expect(scene).toRender([255, 0, 0, 255]);
     });
 
     it("draws a symbology layer with a higher zIndex above layers of later rules", function () {
@@ -438,7 +485,7 @@ describe(
       });
       const group = scene.primitives.add(style.createPrimitives(collection));
 
-      group.get(group.getPrimitiveIndexByName("top")).show = false;
+      group.getByName("top")[0].show = false;
 
       expect(scene).toRender([255, 0, 0, 255]);
     });
