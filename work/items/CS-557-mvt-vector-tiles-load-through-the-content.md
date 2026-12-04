@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-16
 project: CS-191
-needs: [CS-552, CS-554, CS-261, CS-1334, CS-1643]
+needs: [CS-552, CS-554, CS-261, CS-1334, CS-1643, CS-1755]
 touches: [packages/core/src/**]
 tier_override: 1
 ---
@@ -33,3 +33,7 @@ Mapbox Vector Tiles (MVT) load as a source through the seam. Related: CS-261 (wi
 CS-1170's front end lowers to cesium-runtime's private tree, not to a public Cesium IR (CS-1458, CS-1539).
 
 Needs CS-1643 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: Its style binds to tags through cesium-runtime, which needs the private tree, column evaluator and writers that CS-1643 builds.
+
+## Note (2026-12-04, transcoding in cesium-runtime)
+
+CS-557 now needs CS-1755, the design for transcoding MVT and other sources into 3D Tiles in cesium-runtime (the owner, in alpha.1). That design decides whether 2.0 reads MVT through the transcoder or keeps this item's direct path, so MVT isn't built twice. This item is rescoped to the owner's answer before it starts.
