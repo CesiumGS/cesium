@@ -914,10 +914,10 @@ export async function test() {
  * - Fix up the WebGLConstants aliasing by simply unquoting the strings.
 
  * @param {string} source
- * @param {boolean} includeKnockout Whether to append the knockout type definition
+ * @param {string} workspaceName
  * @returns The modified source
  */
-function fixTypeScriptDefinitionsSource(source, includeKnockout) {
+function fixTypeScriptDefinitionsSource(source, workspaceName) {
   let fixedSource = source
     .replace(/^declare /gm, "export ")
     .replace(/module "Math"/gm, "namespace Math")
@@ -953,7 +953,14 @@ function fixTypeScriptDefinitionsSource(source, includeKnockout) {
       "raiseEvent(...arguments: Parameters<Listener>): void;",
     );
 
-  if (includeKnockout) {
+  // Append the core workspace's utility types, which have no JSDoc equivalent.
+  if (workspaceName === "core") {
+    fixedSource += readFileSync("./packages/core/Source/utilityTypes.d.ts")
+      .toString()
+      .replace(/^\/\/.*\n/gm, "");
+  }
+
+  if (workspaceName === "widgets") {
     fixedSource += readFileSync("./packages/widgets/Source/knockout.d.ts")
       .toString()
       .replace(/^\/\/.*\n/gm, "")
@@ -987,7 +994,7 @@ function generateWorkspaceTypeScriptDefinitions(
 
   let source = readFileSync(definitionsPath).toString();
 
-  source = fixTypeScriptDefinitionsSource(source, workspaceName === "widgets");
+  source = fixTypeScriptDefinitionsSource(source, workspaceName);
 
   if (processSourceFunc) {
     source = processSourceFunc(source);
