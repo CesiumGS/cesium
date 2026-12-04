@@ -64,16 +64,13 @@
 - Added support for custom shaders in Gaussian splat tilesets. [#13418](https://github.com/CesiumGS/cesium/pull/13418)
 - Added experimental feature layers for showing and hiding named sets of features: `Cesium3DTileset.featureLayers` for tilesets (using 3D Tiles 1.1 groups), and `GeoJsonFeatureLayerProvider` (a `FeatureLayerProvider`) for standalone GeoJSON layers. [#13921](https://github.com/CesiumGS/cesium/pull/13921)
 - Added experimental `MVTDataProvider.featureLayers`, with one feature layer per MVT source layer. [#14055](https://github.com/CesiumGS/cesium/pull/14055)
-<<<<<<< HEAD
 - Added experimental `VectorPrimitive`, which draws a `BufferPrimitiveCollection` with its own styling instead of per-primitive materials. Several vector primitives can draw the same collection. `CircleVectorPrimitive` draws points as circles, with per-point styling via callback functions and an optional `filter`. [#13932](https://github.com/CesiumGS/cesium/pull/13932) [#13942](https://github.com/CesiumGS/cesium/pull/13942)
 - Added experimental `Cesium3DTileset` option `vectorGeoJson`, to load `MAXAR_content_geojson` tile content as vector primitives with filled polygons. [#14007](https://github.com/CesiumGS/cesium/pull/14007)
 - Added experimental `IonChangeDetectionService` for reading the results of a Cesium ion change detection report, optionally filtered by type of change. [#14116](https://github.com/CesiumGS/cesium/pull/14116)
 - Added `IonAssetElementService.listProperties` and `IonAssetElementService.listPropertyValues` for discovering the indexed properties of an asset's elements and their distinct values. [#14071](https://github.com/CesiumGS/cesium/pull/14071)
 - Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
 - Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
-=======
 - Added `ControllerHost.controllers` to get the controllers registered to a scene. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
->>>>>>> 6a9a9e29d0 (Changes.md)
 
 #### Fixes :wrench:
 
