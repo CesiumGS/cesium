@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-21
 project: CS-191
-needs: [CS-847, CS-841, CS-1049]
+needs: [CS-847, CS-841, CS-1049, CS-1511, CS-1512]
 tier_override: 1
 touches: [packages/next/src/render/view/viewFrame.ts, packages/next/src/render/features/**, packages/next/test/seams.test.ts, packages/next/src/index.ts, packages/next/api/surface.txt]
 ---
@@ -26,3 +26,7 @@ From CS-552's design and plan (`docs/design/content-source-seam.md`; `docs/super
 ## Amended by CS-1049 (2026-11-29)
 
 Row 2 of Appendix D in `docs/design/lifetime-and-boundary.md` amends this item: rows routed by the custom sink's ID (no `follow`, `RowsContent` or `releaseWorld`); features contained by their world, registered on a live world of this engine on a device that can run it; public registration takes produced or validated WGSL and the built-in kinds, never user Slang compiled in the page (CS-1400, CS-1458), while engine-internal features keep native Slang; `registries` and `viewInfos` in slots; `ids` and `rays` as `callback`; the registrar and the stage handle annotated in row 5's format; features end with `dispose()`.
+
+## Note (2026-12-04, its last rows)
+
+CS-848 merged as a partial on 2026-11-29 (CS-1569 A). Its last two rows from CS-1049 are built as items of their own: row 1 as CS-1511 (shared containment) and row 5 as CS-1512 (annotations on the schema). Its claim was given up on 2026-12-04, since nothing more lands on its branch. It needs both, and closes when they land.
