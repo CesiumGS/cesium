@@ -1,4 +1,5 @@
 import {
+  Cartesian2,
   Cartesian3,
   Color,
   HeadingPitchRange,
@@ -333,6 +334,54 @@ describe(
         primitive.makeStyleDirty();
       }
       expect(scene).toRender([255, 0, 0, 255]);
+    });
+
+    it("matches rules again after a pick between a feature change and the next render", function () {
+      let type = "school";
+      const points = new BufferPointCollection({ allowPicking: true });
+      points.add(
+        {
+          position,
+          pickObject: {
+            getPropertyInherited: (name) =>
+              name === "type" ? type : undefined,
+          },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            condition: "${type} === 'school'",
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [new CircleSymbolizer({ color: Color.LIME })],
+              }),
+            ],
+          }),
+          new VectorStyleRule({
+            symbologyLayers: [
+              new SymbologyLayer({
+                blendOption: BlendOption.OPAQUE,
+                symbolizers: [new CircleSymbolizer({ color: Color.RED })],
+              }),
+            ],
+          }),
+        ],
+      });
+      const group = scene.primitives.add(style.createPrimitives(points));
+      expect(scene).toRender([0, 255, 0, 255]);
+
+      type = "shop";
+      for (const primitive of group.flatten()) {
+        primitive.makeStyleDirty();
+      }
+      scene.pick(new Cartesian2(0, 0));
+
+      expect(scene).toRender([255, 0, 0, 255]);
+      scene.primitives.removeAll();
+      points.destroy();
     });
 
     it("does not draw a point that matches no rule", function () {
