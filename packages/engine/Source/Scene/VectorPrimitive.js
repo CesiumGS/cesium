@@ -79,7 +79,7 @@ class VectorPrimitive {
 
     /**
      * The rule index each feature matches, shared by the primitives of a style
-     * and cleared once per frame.
+     * and cleared once per frame and when a style is marked dirty.
      * @type {{frameNumber: number, matches: Map<*, number>}|undefined}
      * @ignore
      */
@@ -104,6 +104,7 @@ class VectorPrimitive {
    * changing data that a callback reads.
    */
   makeStyleDirty() {
+    this._ruleMatches?.matches.clear();
     this._styleVersion++;
   }
 
