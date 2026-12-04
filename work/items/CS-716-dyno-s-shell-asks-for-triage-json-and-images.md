@@ -2,7 +2,7 @@
 id: CS-716
 title: Dyno's shell asks for triage.json and images/index.json once per page load, not three times
 kind: work
-state: proposed
+state: planned
 created: 2026-11-19
 project: CS-389
 touches: [bench/suite/shell.tsx]
@@ -15,3 +15,7 @@ touches: [bench/suite/shell.tsx]
 - A cold page load of any Dyno route asks for `triage.json` and `images/index.json` once each, checked with the network log in Dyno's cold-start run.
 - StrictMode's double mount doesn't bring the repeats back.
 - It lands after CS-704 and CS-706, which also change `shell.tsx`.
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting (the owner: "the rest sounds good, apply"), into CS-722 (benchmark results and the dyno command), c2.

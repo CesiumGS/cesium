@@ -2,7 +2,7 @@
 id: CS-772
 title: Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port
 kind: work
-state: proposed
+state: planned
 created: 2026-11-20
 project: CS-389
 needs: [CS-721]
@@ -19,3 +19,7 @@ CS-721 made `node bench/dyno.mjs <command>` the one command for Dyno's runs, Lab
 - The wrappers are removed, or, where something still calls them, kept with a named caller and a date to retire them.
 - `dyno suite coldstart` takes a free port when `--port` isn't given, the way `serve` does, and prints the port it chose.
 - Run on a server of the executor's own, never the owner's 5190 or 5199.
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting (the owner: "the rest sounds good, apply"), into CS-722, c2.

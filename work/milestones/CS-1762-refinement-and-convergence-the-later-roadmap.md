@@ -6,7 +6,7 @@ state: planned
 created: 2026-12-04
 project: CS-15
 outcome: Accumulation sources and view.capture are built or set aside, as the owner orders them.
-constraints: [CS-381 c?]
+constraints: [CS-381 c?, CS-380 c?]
 ---
 
 ## Done when

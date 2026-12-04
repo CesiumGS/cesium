@@ -2,7 +2,7 @@
 id: CS-771
 title: The seam bypass tests catch the five plants CS-430's audit found passing
 kind: work
-state: proposed
+state: planned
 created: 2026-11-20
 project: CS-437
 needs: [CS-430]
@@ -26,3 +26,7 @@ This item changes tests only.
 - Each of the five plants fails its test, naming the file and line. The plants are listed in the commit message and none is committed.
 - The fixes are the ones CS-430 names: the ray scan is widened, the bindless detector also covers property textures, the capability lists are derived from types instead of written out by hand, and the single `DrawConstants.write` site is pinned.
 - Every seam test still passes on main. If one doesn't, it is reported, not changed.
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting (the owner: "the rest sounds good, apply"), into CS-1158 (hostile content), c1.

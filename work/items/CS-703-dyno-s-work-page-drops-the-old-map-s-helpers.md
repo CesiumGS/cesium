@@ -2,7 +2,7 @@
 id: CS-703
 title: Dyno's Work page drops the old map's helpers that nothing uses
 kind: work
-state: proposed
+state: planned
 created: 2026-11-19
 project: CS-18
 touches: [bench/suite/work.ts, test/dynoWork.test.ts]
@@ -14,3 +14,7 @@ touches: [bench/suite/work.ts, test/dynoWork.test.ts]
 
 - The map helpers no view uses are removed from `bench/suite/work.ts`, with their tests, after a search shows nothing else imports them.
 - `npm run typecheck` and `npm test` pass.
+
+## Note (2026-12-04, committed)
+
+Committed on the owner's word, triaging proposals left waiting (the owner: "the rest sounds good, apply"), into CS-751 (the owner's views).
