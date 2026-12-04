@@ -522,6 +522,8 @@ function Cesium3DTile(tileset, baseResource, header, parent) {
 
   this._finalResolution = true;
   this._depth = 0;
+  this._areaSelectionDepth = 0; // Depth passed to area selection measures
+  this._areaSelectionMask = 0; // One bit per area selection covering this tile
   this._stackLength = 0;
   this._selectionDepth = 0;
 
@@ -1021,6 +1023,17 @@ Cesium3DTile.prototype.getScreenSpaceError = function (
 
   error /= frameState.pixelRatio;
 
+  // If the tile is in any area selection, bound the error to its range
+  if (this._areaSelectionMask !== 0) {
+    error = tileset._areaSelections.applyRange(
+      this,
+      useParentGeometricError,
+      defined(progressiveResolutionHeightFraction),
+      error,
+      tileset.memoryAdjustedScreenSpaceError,
+    );
+  }
+
   return error;
 };
 
@@ -1096,6 +1109,22 @@ Cesium3DTile.prototype.updateVisibility = function (frameState) {
     ? parent._visibilityPlaneMask
     : CullingVolume.MASK_INDETERMINATE;
   this.updateTransform(parentTransform, frameState);
+  const areaSelections = tileset._areaSelections;
+  if (
+    defined(areaSelections) &&
+    areaSelections.length > 0 &&
+    frameState.mode === SceneMode.SCENE3D
+  ) {
+    this._areaSelectionDepth = defined(parent)
+      ? parent._areaSelectionDepth + 1
+      : 0;
+    const parentMask = defined(parent)
+      ? parent._areaSelectionMask
+      : areaSelections._activeMask;
+    this._areaSelectionMask = areaSelections.computeMask(this, parentMask);
+  } else {
+    this._areaSelectionMask = 0;
+  }
   this._distanceToCamera = this.distanceToTile(frameState);
   this._centerZDepth = this.distanceToTileCenter(frameState);
   this._screenSpaceError = this.getScreenSpaceError(frameState, false);
