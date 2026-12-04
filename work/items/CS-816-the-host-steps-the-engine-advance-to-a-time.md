@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-21
 project: CS-437
-needs: [CS-148]
+needs: [CS-148, CS-1679]
 touches: [packages/time/src/**, packages/core/src/scene/Engine.ts, packages/core/src/scene/View.ts, packages/core/src/streaming/**, packages/core/src/index.ts, test, api/surface.txt]
 ---
 
@@ -25,3 +25,7 @@ Source: the owner's review of 2.0's seams, 2026-11-21, after a survey of physica
 Needs CS-148 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: 'Wait until settled' must treat a failed child that leaves its parent drawn as settled, which CS-148 defines.
 
 Note (2026-11-30): CS-1629's design (`docs/design/virtual-time-runs.md`) builds one engine clock (CS-1679). The host's stepping builds on that clock rather than a second one. This is a pointer, not a need.
+
+## Note (2026-12-04, the engine clock)
+
+Needs CS-1679 since 2026-12-04, on the owner's word: stepping runs on the one injected engine clock that CS-1679 builds, not a clock of its own.

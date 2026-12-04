@@ -21,3 +21,10 @@ From the owner's answer to CS-1258 (2026-11-29): for alpha.1, WebGPU and WebGL 2
 The owner's list ended with "etc."; asked, the owner added 1.x's tile formats, 3D Tiles' format gaps, and GeoJSON, KML and CZML (2026-11-29).
 
 Not decided here: how any kind draws (CS-1639's other items).
+
+## Note (2026-12-04, named gaps)
+
+Shaping CS-1639, the owner chose "Same scene, named gaps" for what "matching WebGPU" means: each kind has a Lab scene that runs on both renderers, WebGL 2 matches WebGPU within a stated per-kind tolerance, and where WebGL 2 can't, the gap is named. The owner then asked that this item carry the naming. So, beyond the lines above:
+
+- Where a kind on WebGL 2 can't match WebGPU within its tolerance, `view.support` names the gap for that kind on that renderer, with its measured size and the Lab run that measured it.
+- The handbook tab on renderers lists the same gaps.

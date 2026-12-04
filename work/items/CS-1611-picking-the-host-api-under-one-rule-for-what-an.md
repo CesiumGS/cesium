@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-191
-needs: [CS-1607, CS-1610]
+needs: [CS-1607, CS-1610, CS-1518]
 ---
 
 > **Planned** from CS-1503's design (merged 2026-11-29, CS-1603 A), its plan's step 5, filed one item per step as the owner chose (CS-1578). The design is `docs/design/pick-query-service.md`, "The plan". File and line references are from main at the design's merge.
@@ -29,3 +29,7 @@ needs: [CS-1607, CS-1610]
 - `View.support` for picking, and callers that coalesce.
 - `in` follows CS-1518.
 - Surface and changeset.
+
+## Note (2026-12-04, placement)
+
+Needs CS-1518 since 2026-12-04, on the owner's word: CS-1518 designs answers in any placement node's coordinates, with a pick saying which content and which node it hit (CS-1752's c3). The pick host API waits for that design, so what a pick answer holds isn't reworked.
