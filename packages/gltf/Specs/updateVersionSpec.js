@@ -895,6 +895,39 @@ describe("updateVersion", function () {
     expect(gltf.materials[0].alphaMode).toBeUndefined();
   });
 
+  it("chooses the base color texture of a glTF 1.0 technique in material value order", function () {
+    const gltf = {
+      asset: {
+        version: "1.0",
+      },
+      materials: {
+        material: {
+          technique: "technique",
+          values: {
+            emission: "emissionTexture",
+            diffuse: "diffuseTexture",
+          },
+        },
+      },
+      techniques: {
+        technique: {
+          uniforms: {
+            u_diffuse: "diffuse",
+            u_emission: "emission",
+          },
+        },
+      },
+      textures: {
+        emissionTexture: {},
+        diffuseTexture: {},
+      },
+    };
+    updateVersion(gltf);
+    expect(gltf.materials[0].pbrMetallicRoughness.baseColorTexture).toEqual({
+      index: 1,
+    });
+  });
+
   it("keeps the full byte range of a glTF 1.0 image buffer view that an accessor also references", function () {
     const gltf = {
       asset: {

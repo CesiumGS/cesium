@@ -952,16 +952,21 @@ function convertTechniquesToPbr(gltf) {
 
     // glTF 1.0 material values are keyed by technique parameter name
     const technique = gltf.techniques[material.technique];
-    const values = material.values ?? {};
-    const uniformValues = {};
+    const uniformNames = {};
     ForEach.objectLegacy(
       technique.uniforms,
       function (parameterName, uniformName) {
-        if (Object.prototype.hasOwnProperty.call(values, parameterName)) {
-          uniformValues[uniformName] = values[parameterName];
-        }
+        uniformNames[parameterName] = uniformName;
       },
     );
+    // The material value order decides which value becomes the base color
+    const uniformValues = {};
+    ForEach.objectLegacy(material.values, function (value, parameterName) {
+      const uniformName = uniformNames[parameterName];
+      if (defined(uniformName)) {
+        uniformValues[uniformName] = value;
+      }
+    });
     assignBaseColorFromUniforms(material, uniformValues);
 
     const states = technique.states;
