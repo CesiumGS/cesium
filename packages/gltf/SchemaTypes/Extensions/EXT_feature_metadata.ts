@@ -120,7 +120,7 @@ export namespace EXT_feature_metadata {
        * `componentCount` number of elements. The `normalized` property has no
        * effect on these values: they always correspond to the integer values.
        */
-      max?: number | unknown[];
+      max?: number | number[];
       /**
        * Minimum allowed values for property values. Only applicable for numeric
        * types and fixed-length arrays of numeric types. For numeric types this
@@ -128,7 +128,7 @@ export namespace EXT_feature_metadata {
        * `componentCount` number of elements. The `normalized` property has no
        * effect on these values: they always correspond to the integer values.
        */
-      min?: number | unknown[];
+      min?: number | number[];
       /**
        * A default value to use when the property value is not defined. If used,
        * `optional` must be set to true. The type of the default value must
@@ -494,7 +494,7 @@ export namespace EXT_feature_metadata {
          * `componentCount` number of elements. The `normalized` property has no
          * effect on these values.
          */
-        min?: number | unknown[];
+        min?: number | number[];
         /**
          * The maximum property value. Only applicable for numeric types and
          * fixed-length arrays of numeric types. For numeric types this is a
@@ -502,7 +502,7 @@ export namespace EXT_feature_metadata {
          * `componentCount` number of elements. The `normalized` property has no
          * effect on these values.
          */
-        max?: number | unknown[];
+        max?: number | number[];
         /**
          * The arithmetic mean of the property values. Only applicable for
          * numeric types and fixed-length arrays of numeric types. For numeric
@@ -510,7 +510,7 @@ export namespace EXT_feature_metadata {
          * array with `componentCount` number of elements. The `normalized`
          * property has no effect on these values.
          */
-        mean?: number | unknown[];
+        mean?: number | number[];
         /**
          * The median of the property values. Only applicable for numeric types
          * and fixed-length arrays of numeric types. For numeric types this is a
@@ -518,7 +518,7 @@ export namespace EXT_feature_metadata {
          * `componentCount` number of elements. The `normalized` property has no
          * effect on these values.
          */
-        median?: number | unknown[];
+        median?: number | number[];
         /**
          * The standard deviation of the property values. Only applicable for
          * numeric types and fixed-length arrays of numeric types. For numeric
@@ -526,7 +526,7 @@ export namespace EXT_feature_metadata {
          * array with `componentCount` number of elements. The `normalized`
          * property has no effect on these values.
          */
-        standardDeviation?: number | unknown[];
+        standardDeviation?: number | number[];
         /**
          * The variance of the property values. Only applicable for numeric
          * types and fixed-length arrays of numeric types. For numeric types
@@ -534,7 +534,7 @@ export namespace EXT_feature_metadata {
          * with `componentCount` number of elements. The `normalized` property
          * has no effect on these values.
          */
-        variance?: number | unknown[];
+        variance?: number | number[];
         /**
          * The sum of the property values. Only applicable for numeric types and
          * fixed-length arrays of numeric types. For numeric types this is a
@@ -542,14 +542,14 @@ export namespace EXT_feature_metadata {
          * `componentCount` number of elements. The `normalized` property has no
          * effect on these values.
          */
-        sum?: number | unknown[];
+        sum?: number | number[];
         /**
          * A dictionary, where each key corresponds to an enum `name` and each
          * value is the number of occurrences of that enum. Only applicable when
          * `type` or `componentType` is `ENUM`. For fixed-length arrays, this is
          * an array with `componentCount` number of elements.
          */
-        occurrences?: Record<string, number | unknown[]>;
+        occurrences?: Record<string, number | number[]>;
       }
     }
   }

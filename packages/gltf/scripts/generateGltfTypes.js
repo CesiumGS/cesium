@@ -610,7 +610,7 @@ function resolveType(schemaSet, schema) {
 
   if (Array.isArray(schema.type)) {
     return schema.type
-      .map((type) => resolveType(schemaSet, { type: type }))
+      .map((type) => resolveType(schemaSet, { ...schema, type: type }))
       .join(" | ");
   }
 
