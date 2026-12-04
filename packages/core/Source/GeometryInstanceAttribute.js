@@ -1,6 +1,19 @@
+// @ts-check
+
 import Frozen from "./Frozen.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
+
+/** @import ComponentDatatype from "./ComponentDatatype.js"; */
+
+/**
+ * @typedef {object} GeometryInstanceAttributeConstructorOptions
+ *
+ * @property {ComponentDatatype} componentDatatype The datatype of each component in the attribute, e.g., individual elements in values.
+ * @property {number} componentsPerAttribute A number between 1 and 4 that defines the number of components in an attributes.
+ * @property {boolean} [normalize=false] When <code>true</code> and <code>componentDatatype</code> is an integer format, indicate that the components should be mapped to the range [0, 1] (unsigned) or [-1, 1] (signed) when they are accessed as floating-point for rendering.
+ * @property {number[]} value The value for the attribute.
+ */
 
 /**
  * Values and type information for per-instance geometry attributes.
@@ -29,16 +42,16 @@ import DeveloperError from "./DeveloperError.js";
  */
 class GeometryInstanceAttribute {
   /**
-   * @param {object} options Object with the following properties:
-   * @param {ComponentDatatype} options.componentDatatype The datatype of each component in the attribute, e.g., individual elements in values.
-   * @param {number} options.componentsPerAttribute A number between 1 and 4 that defines the number of components in an attributes.
-   * @param {boolean} [options.normalize=false] When <code>true</code> and <code>componentDatatype</code> is an integer format, indicate that the components should be mapped to the range [0, 1] (unsigned) or [-1, 1] (signed) when they are accessed as floating-point for rendering.
-   * @param {number[]} options.value The value for the attribute.
+   * @param {GeometryInstanceAttributeConstructorOptions} [options]
    *
    * @exception {DeveloperError} options.componentsPerAttribute must be between 1 and 4.
    */
   constructor(options) {
-    options = options ?? Frozen.EMPTY_OBJECT;
+    options =
+      options ??
+      /** @type {GeometryInstanceAttributeConstructorOptions} */ (
+        Frozen.EMPTY_OBJECT
+      );
 
     //>>includeStart('debug', pragmas.debug);
     if (!defined(options.componentDatatype)) {

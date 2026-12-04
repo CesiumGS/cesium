@@ -1,3 +1,5 @@
+// @ts-check
+
 import Cartesian3 from "./Cartesian3.js";
 import Cartesian4 from "./Cartesian4.js";
 import Check from "./Check.js";
@@ -11,6 +13,11 @@ const scratchTimeVec = new Cartesian4();
 const scratchTemp0 = new Cartesian3();
 const scratchTemp1 = new Cartesian3();
 
+/**
+ * @param {CatmullRomSpline} spline
+ * @returns {function(number, Cartesian3=): Cartesian3}
+ * @ignore
+ */
 function createEvaluateFunction(spline) {
   const points = spline.points;
   const times = spline.times;
@@ -104,6 +111,17 @@ const firstTangentScratch = new Cartesian3();
 const lastTangentScratch = new Cartesian3();
 
 /**
+ * @typedef {object} CatmullRomSplineConstructorOptions
+ * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
+ *                The values are in no way connected to the clock time. They are the parameterization for the curve.
+ * @property {Cartesian3[]} points The array of {@link Cartesian3} control points.
+ * @property {Cartesian3} [firstTangent] The tangent of the curve at the first control point.
+ *                     If the tangent is not given, it will be estimated.
+ * @property {Cartesian3} [lastTangent] The tangent of the curve at the last control point.
+ *                     If the tangent is not given, it will be estimated.
+ */
+
+/**
  * A Catmull-Rom spline is a cubic spline where the tangent at control points,
  * except the first and last, are computed using the previous and next control points.
  * Catmull-Rom splines are in the class C<sup>1</sup>.
@@ -134,14 +152,7 @@ const lastTangentScratch = new Cartesian3();
  */
 class CatmullRomSpline extends Spline {
   /**
-   * @param {object} options Object with the following properties:
-   * @param {number[]} options.times An array of strictly increasing, unit-less, floating-point times at each point.
-   *                The values are in no way connected to the clock time. They are the parameterization for the curve.
-   * @param {Cartesian3[]} options.points The array of {@link Cartesian3} control points.
-   * @param {Cartesian3} [options.firstTangent] The tangent of the curve at the first control point.
-   *                     If the tangent is not given, it will be estimated.
-   * @param {Cartesian3} [options.lastTangent] The tangent of the curve at the last control point.
-   *                     If the tangent is not given, it will be estimated.
+   * @param {CatmullRomSplineConstructorOptions} [options]
    *
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be equal to points.length.
@@ -149,7 +160,9 @@ class CatmullRomSpline extends Spline {
   constructor(options) {
     super();
 
-    options = options ?? Frozen.EMPTY_OBJECT;
+    options =
+      options ??
+      /** @type {CatmullRomSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;
@@ -257,7 +270,7 @@ class CatmullRomSpline extends Spline {
 }
 
 /**
- * @private
+ * @ignore
  */
 CatmullRomSpline.catmullRomCoefficientMatrix = new Matrix4(
   -0.5,

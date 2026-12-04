@@ -1,7 +1,18 @@
+// @ts-check
+
 import Frozen from "./Frozen.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
 import Spline from "./Spline.js";
+
+/** @import Cartesian3 from "./Cartesian3.js"; */
+/** @import Quaternion from "./Quaternion.js"; */
+
+/**
+ * @typedef {object} SteppedSplineConstructorOptions
+ * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point. The values are in no way connected to the clock time. They are the parameterization for the curve.
+ * @property {number[]|Cartesian3[]|Quaternion[]} points The array of control points.
+ */
 
 /**
  * A spline that is composed of piecewise constants representing a step function.
@@ -31,9 +42,7 @@ import Spline from "./Spline.js";
  */
 class SteppedSpline extends Spline {
   /**
-   * @param {object} options Object with the following properties:
-   * @param {number[]} options.times An array of strictly increasing, unit-less, floating-point times at each point. The values are in no way connected to the clock time. They are the parameterization for the curve.
-   * @param {number[]|Cartesian3[]|Quaternion[]} options.points The array of control points.
+   * @param {SteppedSplineConstructorOptions} [options]
    *
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be equal to points.length.
@@ -41,7 +50,9 @@ class SteppedSpline extends Spline {
   constructor(options) {
     super();
 
-    options = options ?? Frozen.EMPTY_OBJECT;
+    options =
+      options ??
+      /** @type {SteppedSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;

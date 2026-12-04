@@ -1,3 +1,5 @@
+// @ts-check
+
 import Cartesian3 from "./Cartesian3.js";
 import Check from "./Check.js";
 import defined from "./defined.js";
@@ -40,8 +42,8 @@ class EncodedCartesian3 {
    * </p>
    *
    * @param {number} value The floating-point value to encode.
-   * @param {object} [result] The object onto which to store the result.
-   * @returns {object} The modified result parameter or a new instance if one was not provided.
+   * @param {{high: number, low: number}} [result] The object onto which to store the result.
+   * @returns {{high: number, low: number}} The modified result parameter or a new instance if one was not provided.
    *
    * @example
    * const value = 1234567.1234567;
