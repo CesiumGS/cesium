@@ -384,4 +384,4 @@ Nothing stands in for TBB. SMLib's TBB code (parallel UV trim curves and tessell
 4. Float64 throughout the file.
 5. The `BENTLEY_` prefix, and the name.
 
-**Open:** the extension's name, and review of its schema; whether tiles store NURBS or pre-split Bézier patches (size against loader work); how b-rep edges meet the vector design's exact circles and clothoids; SMLib on real trimmed models (speed, correctness, memory); the USD input path; an error bound that is safe for rational surfaces; crack-free edges between patches of different density.
+**Open:** the extension's name, and review of its schema; whether tiles store NURBS or pre-split Bézier patches (size against loader work; CS-576's spike measures both and asks the owner, [brep-tile-storage-spike.md](brep-tile-storage-spike.md), which also tries the USD input path); how b-rep edges meet the vector design's exact circles and clothoids; SMLib on real trimmed models (speed, correctness, memory); the USD input path; an error bound that is safe for rational surfaces; crack-free edges between patches of different density.

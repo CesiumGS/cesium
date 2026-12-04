@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>B-rep Tile Storage</title>
+  </head>
+  <body>
+    <!-- CS-576: b-rep tiles as NURBS or pre-split Bézier patches, and the USD path; open with ?bench and call runBrepStorage(). -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./brepStorage.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runBrepStorage");
+    </script>
+  </body>
+</html>

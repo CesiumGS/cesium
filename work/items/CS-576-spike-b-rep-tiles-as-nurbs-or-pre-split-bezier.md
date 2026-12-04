@@ -2,10 +2,11 @@
 id: CS-576
 title: "Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps"
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-193
 needs: [CS-299]
+claimed_by: orch-11-CS-576
 touches: [spikes/**]
 tier_override: 3
 ---
@@ -24,3 +25,12 @@ It's a decision tool (the project's rule for spikes): the spike page or report s
 - Both storage forms are measured on the same models: bytes per tile, client decode and split time, and GPU tessellation time, with the run IDs and the machine.
 - At least one USD input path is tried, with its size, its build and its limits, and what not building OpenUSD gives up.
 - A decision item is filed for the owner with the options, the measurements and a recommendation, and CS-304's approach follows its answer.
+
+## Outcome
+
+The spike's data went to the owner as two decisions, answered on 2026-12-02:
+
+- CS-1736 (storage): C. The tiler stores NURBS or pre-split Bézier per entry, and the client splits NURBS directly. CS-304's approach follows this answer.
+- CS-1737 (USD input): A. A subset reader with a browser adapter, and offline conversion for the tiler.
+
+Closed by orch-11 on 2026-12-04 in the change that lands the spike.
