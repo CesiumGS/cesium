@@ -25,3 +25,7 @@ new `bench/suite/hub/ca.mjs`, `hub.mjs`, `pairing.mjs`, `devices.mjs`, `commands
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-dyno-dev-harness.md`, its milestone table.
+
+## Note (2026-12-04, results travel through HITLd's store)
+
+The owner, asked whether cross-machine results take this item's hub or HITLd's issue 363 (a project-owned data area in HITLd's private store, synced and encrypted across the owner's machines), chose "HITLd's store, if 363 ships". So Dyno writes its results as per-device, append-only shards into a data area HITLd syncs, and this item drops its own results sharing. It keeps only what 363 can't do, such as live remote driving of another machine's measurements, if that's still needed when the farm (CS-407) starts. Rescope this item before it runs, against what 363 shipped. Results move only where their label allows (CS-737).
