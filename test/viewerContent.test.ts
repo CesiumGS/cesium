@@ -176,6 +176,7 @@ describe("a Viewer's content profile", () => {
     imagery: /imagery/,
     nightLights: /night lights/,
     moonMap: /Moon map/,
+    tileset: /tileset/,
   };
   const CASES: Array<{
     name: string;
@@ -474,6 +475,118 @@ describe("a Viewer's content profile", () => {
     await expect(
       viewer.addTileset({ resolver: "assets", id: "terrain" }),
     ).rejects.toThrow(/quantized-mesh content, not 3D Tiles/);
+    viewer.destroy();
+  });
+
+  const TILESET_CASES = CASES.filter((c) =>
+    ["401", "404", "a network failure", "a 500"].includes(c.name),
+  );
+  it.each(TILESET_CASES)(
+    `warns with the tileset role and its reason when a reference fails with $name, naming no URL, asset ID or token (CS-1740)`,
+    async (c) => {
+      const { Viewer } = await import("../packages/ui/src/Viewer.ts");
+      const text = `ion asset 96188 at https://secret.test/v1/assets/96188/endpoint?key=${CANARY} Bearer ${CANARY}`;
+      const refusing = defineResolver({
+        id: "assets",
+        accepts: "assets",
+        resolve: () =>
+          Promise.reject(
+            c.failure ? new FetchError(c.failure, text) : new Error(text),
+          ),
+      });
+      const viewer = await Viewer.create(element() as HTMLElement, {
+        ...quiet,
+        engine,
+        globe: false,
+        content: { id: "refused", resolvers: [refusing] },
+      });
+      const heard: ViewerWarning[] = [];
+      viewer.events.on("warning", (w) => heard.push(w));
+      // The call still rejects, for the caller's own handling.
+      await expect(
+        viewer.addTileset({ resolver: "assets", id: "city" }),
+      ).rejects.toThrow();
+      expect(heard).toHaveLength(1);
+      const [warning] = heard;
+      expect(warning).toMatchObject({
+        kind: "contentFailed",
+        role: "tileset",
+        reason: c.reason,
+      });
+      expect(warning!.message).toMatch(/tileset/);
+      expect(warning!.message).toMatch(c.says);
+      expect(warning!.message).not.toContain(CANARY);
+      expect(warning!.message).not.toContain("96188");
+      expect(warning!.message).not.toMatch(/https?:|Bearer|key=/);
+      viewer.destroy();
+    },
+  );
+
+  it("warns once per failed tileset, each with its own reason and no URL, asset ID or token (CS-1740)", async () => {
+    const { Viewer } = await import("../packages/ui/src/Viewer.ts");
+    const failures = [
+      new FetchError(
+        { kind: "http", status: 401, source: "endpoint" },
+        `https://secret.test/96188?key=${CANARY}`,
+      ),
+      new FetchError(
+        { kind: "network" },
+        `https://secret.test/1?key=${CANARY}`,
+      ),
+    ];
+    let call = 0;
+    const refusing = defineResolver({
+      id: "assets",
+      accepts: "assets",
+      resolve: () => Promise.reject(failures[call++ % failures.length]),
+    });
+    const viewer = await Viewer.create(element() as HTMLElement, {
+      ...quiet,
+      engine,
+      globe: false,
+      content: { id: "refused", resolvers: [refusing] },
+    });
+    for (const id of ["a", "b", "a"]) {
+      await expect(
+        viewer.addTileset({ resolver: "assets", id }),
+      ).rejects.toThrow();
+    }
+    // Three failures, three warnings (a retry that fails again is a new one).
+    expect(viewer.warnings.map((w) => w.reason)).toEqual([
+      "refused",
+      "unreachable",
+      "refused",
+    ]);
+    expect(viewer.warnings.every((w) => w.role === "tileset")).toBe(true);
+    expect(viewer.warnings[0]!.message).not.toBe(viewer.warnings[1]!.message);
+    for (const w of viewer.warnings) {
+      expect(w.message).not.toContain(CANARY);
+      expect(w.message).not.toMatch(/https?:|96188|key=/);
+    }
+    viewer.destroy();
+  });
+
+  it("doesn't warn for a tileset URL that fails, or for an aborted load", async () => {
+    const { Viewer } = await import("../packages/ui/src/Viewer.ts");
+    const aborting = defineResolver({
+      id: "assets",
+      accepts: "assets",
+      resolve: () => Promise.reject(new DOMException("aborted", "AbortError")),
+    });
+    const viewer = await Viewer.create(element() as HTMLElement, {
+      ...quiet,
+      engine,
+      globe: false,
+      content: { id: "a", resolvers: [aborting] },
+    });
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 500 }));
+    await expect(
+      viewer.addTileset("https://a.test/missing/tileset.json"),
+    ).rejects.toThrow();
+    await expect(
+      viewer.addTileset({ resolver: "assets", id: "city" }),
+    ).rejects.toThrow();
+    expect(viewer.warnings).toEqual([]);
     viewer.destroy();
   });
 

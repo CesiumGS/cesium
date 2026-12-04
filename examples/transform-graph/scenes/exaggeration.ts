@@ -1,10 +1,4 @@
-import {
-  MOON,
-  Ellipsoid,
-  eastNorthUpToFixedFrame,
-  mat4,
-  type Tileset3D,
-} from "cesium";
+import { MOON, Ellipsoid, eastNorthUpToFixedFrame, mat4 } from "cesium";
 import { Frame, frameTransform } from "cesium/frames";
 import { Instant } from "cesium/time";
 import {
@@ -14,6 +8,7 @@ import {
 } from "../../vertical-exaggeration/places.ts";
 import {
   addMeshDraw,
+  addOsmBuildings,
   anchorIn,
   bindEarth,
   createExaggerationFrame,
@@ -25,7 +20,6 @@ import { createMarker } from "../markers.ts";
 import type { Scene, SceneHost, ScenePick } from "../scene.ts";
 import { button, checkbox, el, length, slider, trueDrawnTable } from "../ui.ts";
 
-const ION_OSM_BUILDINGS = 96188;
 const deg = Math.PI / 180;
 const MAX = 10;
 const CEILING = 12_000;
@@ -367,20 +361,7 @@ export const exaggeration: Scene = {
     refresh();
 
     // --------------------------------------------------------- content
-    const buildings: Promise<Tileset3D | undefined> = viewer
-      .addTileset({ ion: ION_OSM_BUILDINGS })
-      .then((added) => {
-        if (host.signal.aborted) {
-          viewer.remove(added);
-          return undefined;
-        }
-        host.scope.defer(() => viewer.remove(added));
-        return added;
-      })
-      .catch((error: unknown) => {
-        host.note(`Cesium OSM Buildings didn't load: ${host.scrub(error)}`);
-        return undefined;
-      });
+    const buildings = addOsmBuildings(host);
     whenDrawn(host, {
       terrainAt: { longitude: 7.7491 * deg, latitude: 46.0207 * deg },
       tilesets: [{ name: "Cesium OSM Buildings", tileset: buildings }],

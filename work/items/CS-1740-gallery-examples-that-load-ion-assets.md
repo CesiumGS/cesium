@@ -2,9 +2,10 @@
 id: CS-1740
 title: Gallery examples that load ion assets themselves warn when it fails, and Dyno retries public ones with the evaluation token
 kind: work
-state: planned
+state: done
 created: 2026-12-02
 project: CS-199
+claimed_by: orch-11-CS-1740
 ---
 
 ## Done when
@@ -19,3 +20,9 @@ project: CS-199
 From CS-1703's executor (2026-12-01): with a refused account token, these two examples load ion 96188 themselves and get a 401, with no evaluation retry and no warning. The owner, 2026-12-02: "Yes, warn and fall back".
 
 Not decided here: an engine-level fallback token.
+
+## Moved to CS-1750 (2026-12-04)
+
+The owner chose a host-supplied ion loader for examples (CS-1749). CS-1750 builds it and takes the rest of this item: clip-effects' own terrain (asset 1) and Bing imagery (asset 2) loads, and the live check with a deliberately invalid token. CS-1740 closes without them.
+
+The owner, 2026-12-04, "One per failure": the Viewer warns once per failed tileset, each with its own reason.

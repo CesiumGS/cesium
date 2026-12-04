@@ -47,20 +47,27 @@ export interface ViewerGlobeContext
 }
 
 /**
- * A `"contentFailed"` warning for `role`, once per role: its role, the
- * reason read from `error`'s status (`contentFailureReason`) and what to
- * do, never the reference, the URL or the error's text. Not while
- * destroyed.
+ * A `"contentFailed"` warning for `role`: its role, the reason read from
+ * `error`'s status (`contentFailureReason`) and what to do, never the
+ * reference, the URL or the error's text. Once per role for the profile's
+ * pieces; the `"tileset"` role warns for every failure (CS-1740), each with
+ * its own reason. Not while destroyed.
  */
 export function contentFailed(
   viewer: Pick<ViewerGlobeContext, "events" | "state">,
   role: ContentRole,
   error?: unknown,
 ): void {
-  if (viewer.state.destroyed || viewer.state.contentFailed.has(role)) {
+  if (viewer.state.destroyed) {
     return;
   }
-  viewer.state.contentFailed.add(role);
+  // A tileset is one the application added, so each failed one warns.
+  if (role !== "tileset") {
+    if (viewer.state.contentFailed.has(role)) {
+      return;
+    }
+    viewer.state.contentFailed.add(role);
+  }
   const reason = contentFailureReason(error);
   warn(
     viewer,
@@ -202,11 +209,36 @@ export async function setGlobe(
  * first, then the engine's (`ViewerOptions.content`), and loaded by URL
  * until 3D Tiles loads through the seam (CS-554). A reference that isn't
  * 3D Tiles is refused.
+ *
+ * A reference that fails to resolve or load also warns `"contentFailed"`
+ * with the role `"tileset"` and its own reason, once per failed tileset
+ * (CS-1740), and the call rejects as before. A retry of the same one that
+ * fails again warns again: it is a new failure. A URL has no account to blame, so it only
+ * rejects.
  */
 export async function addTileset(
   viewer: ViewerGlobeContext,
   source: TilesetSource,
   options: TilesetOptions = {},
+): Promise<Tileset3D> {
+  try {
+    return await loadTileset(viewer, source, options);
+  } catch (error) {
+    if (
+      typeof source === "object" &&
+      !(source instanceof URL) &&
+      !(error instanceof DOMException && error.name === "AbortError")
+    ) {
+      contentFailed(viewer, "tileset", error);
+    }
+    throw error;
+  }
+}
+
+async function loadTileset(
+  viewer: ViewerGlobeContext,
+  source: TilesetSource,
+  options: TilesetOptions,
 ): Promise<Tileset3D> {
   let url: string | URL;
   let requestScope: RequestScope | undefined;

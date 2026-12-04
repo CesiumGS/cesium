@@ -13,6 +13,7 @@ import {
 } from "cesium";
 import { BingImagery, resolveIonAsset } from "cesium/ion";
 import { eastNorthUpFrame, type Frame } from "cesium/frames";
+import { tilesetFailure, warningsSeen } from "../tilesetFailure.ts";
 import type { Dispose, ExampleContext } from "../types.ts";
 
 /**
@@ -555,15 +556,26 @@ export async function run({
   // --------------------------------------------------------------- buildings
   let buildings: Awaited<ReturnType<typeof viewer.addTileset>> | undefined;
   let loadingBuildings = false;
+  // Why the buildings didn't load, from the Viewer's warning (role and
+  // reason: no URL, asset ID or token), shown beside the switch.
+  const buildingsNote = document.createElement("p");
+  buildingsNote.hidden = true;
   const setBuildings = async (on: boolean) => {
     if (buildings) {
       viewer.remove(buildings);
       buildings = undefined;
     }
+    buildingsNote.hidden = true;
     if (on && !loadingBuildings) {
       loadingBuildings = true;
+      const seen = warningsSeen(viewer);
       try {
         buildings = await viewer.addTileset({ ion: OSM_BUILDINGS });
+      } catch {
+        // The Viewer warns too (CS-1704, CS-1740), in its notice over the
+        // view. The scene goes on without the buildings, and says so.
+        buildingsNote.textContent = `OSM buildings: ${tilesetFailure(viewer, seen)}`;
+        buildingsNote.hidden = false;
       } finally {
         loadingBuildings = false;
       }
@@ -701,6 +713,7 @@ export async function run({
         void setBuildings(on);
       },
     ),
+    buildingsNote,
     el("h3", {}, "Section plane (a custom shader reads its distance)"),
     check(
       "Plane on",

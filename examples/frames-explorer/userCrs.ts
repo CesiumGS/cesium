@@ -2,6 +2,7 @@
 // bound-CRS checks on the user's WKT2 in the worker, queued with the
 // catalog's runs. The token goes to the viewer's tileset request only;
 // every message is scrubbed of it.
+import { tilesetFailure, warningsSeen } from "../tilesetFailure.ts";
 import type { StressResult } from "./tests.ts";
 import type { UserCrsView } from "./panel/model.ts";
 import { isAbort, messageOf, type PageCore } from "./page.ts";
@@ -52,6 +53,7 @@ export function createUserCrs(deps: {
     const asked = deps.camera.ask();
     userCrs = { state: "fetching", id };
     invalidate();
+    const seen = warningsSeen(viewer);
     try {
       if (assetTileset) {
         viewer.remove(assetTileset);
@@ -78,7 +80,12 @@ export function createUserCrs(deps: {
       userCrs = {
         state: "error",
         id,
-        message: `Asset ${id} didn't load: ${scrub(messageOf(error))}`,
+        message: `Asset ${id} didn't load: ${
+          // The Viewer's warning for this failure says why (role and reason),
+          // with no URL or token. The Viewer warns once, so a failure after
+          // an earlier one gets a generic text, never the first's reason.
+          tilesetFailure(viewer, seen)
+        }`,
       };
     }
     invalidate();

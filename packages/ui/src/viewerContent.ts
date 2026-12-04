@@ -35,7 +35,8 @@ const OFFLINE: ContentProfile = Object.freeze({
  *
  * @experimental
  */
-export type ContentRole = "terrain" | "imagery" | "nightLights" | "moonMap";
+export type ContentRole =
+  "terrain" | "imagery" | "nightLights" | "moonMap" | "tileset";
 
 /** Each role in words, for a warning. */
 const ROLE_WORDS: Readonly<Record<ContentRole, string>> = {
@@ -43,6 +44,7 @@ const ROLE_WORDS: Readonly<Record<ContentRole, string>> = {
   imagery: "imagery",
   nightLights: "night lights",
   moonMap: "Moon map",
+  tileset: "tileset",
 };
 
 /**
@@ -110,7 +112,10 @@ export function contentFailedMessage(
 ): string {
   const piece = ROLE_WORDS[role];
   if (reason === "other") {
-    return `Viewer: the content profile's ${piece} didn't load, so the Viewer goes on without it.`;
+    // A tileset is one the application added by reference, not a piece of the profile.
+    return role === "tileset"
+      ? "Viewer: a tileset didn't load, so the Viewer goes on without it."
+      : `Viewer: the content profile's ${piece} didn't load, so the Viewer goes on without it.`;
   }
   return `Viewer: ${REASON_TEXT[reason](piece)} The Viewer goes on without it.`;
 }

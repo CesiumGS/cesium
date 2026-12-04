@@ -21,6 +21,7 @@ import {
   type Frame,
   type CurvilinearFrame,
 } from "cesium/frames";
+import { tilesetFailure, warningsSeen } from "../tilesetFailure.ts";
 import type { SceneHost } from "./scene.ts";
 
 /** The name of the application's reference frame over the Earth's content. */
@@ -159,6 +160,7 @@ export function addOsmBuildings(
   host: SceneHost,
 ): Promise<Tileset3D | undefined> {
   const { viewer } = host;
+  const seen = warningsSeen(viewer);
   return viewer
     .addTileset({ ion: 96188 })
     .then((added) => {
@@ -169,8 +171,8 @@ export function addOsmBuildings(
       host.scope.defer(() => viewer.remove(added));
       return added;
     })
-    .catch((error: unknown) => {
-      host.note(`Cesium OSM Buildings didn't load: ${host.scrub(error)}`);
+    .catch(() => {
+      host.note(`Cesium OSM Buildings: ${tilesetFailure(viewer, seen)}`);
       return undefined;
     });
 }

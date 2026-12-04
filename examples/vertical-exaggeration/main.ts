@@ -10,6 +10,7 @@ import {
 import { truePick, type Frames } from "cesium/frames";
 import { Instant } from "cesium/time";
 import { createRefinementChip } from "../refinement.ts";
+import { tilesetFailure, warningsSeen } from "../tilesetFailure.ts";
 import type { Dispose, ExampleContext } from "../types.ts";
 import {
   createExaggeration,
@@ -740,16 +741,20 @@ export async function run({
       }
     });
 
-  const failed = (what: string, error: unknown) => {
+  const failedWith = (what: string, why: string) => {
     if (!signal.aborted) {
-      notes.push(
-        `${what} didn't load: ${scrub(error instanceof Error ? error.message : String(error))}`,
-      );
+      notes.push(`${what} didn't load: ${why}`);
       buildingsNote.hidden = false;
       buildingsNote.textContent = notes.join(" ");
     }
   };
+  const failed = (what: string, error: unknown) =>
+    failedWith(
+      what,
+      scrub(error instanceof Error ? error.message : String(error)),
+    );
   buildings = "loading";
+  const seenWarnings = warningsSeen(viewer);
   void viewer
     .addTileset({ ion: ION_OSM_BUILDINGS })
     .then((added) => {
@@ -762,9 +767,11 @@ export async function run({
       label(added, "osm");
       scope.defer(() => viewer.remove(added));
     })
-    .catch((error: unknown) => {
+    .catch(() => {
       buildings = "failed";
-      failed("Cesium OSM Buildings", error);
+      // Why, as the Viewer's warning says it (role and reason): no URL,
+      // asset ID or token (CS-1704, CS-1740).
+      failedWith("Cesium OSM Buildings", tilesetFailure(viewer, seenWarnings));
     });
   void addTruck().catch((error: unknown) => failed("The truck model", error));
 

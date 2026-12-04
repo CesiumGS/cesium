@@ -1,6 +1,7 @@
-import type { Tileset3D, View } from "cesium";
+import type { View } from "cesium";
 import { CAMERA, positionOf } from "../../vertical-exaggeration/places.ts";
 import {
+  addOsmBuildings,
   bindEarth,
   createExaggerationFrame,
   drawnAt,
@@ -11,7 +12,6 @@ import { createMarker } from "../markers.ts";
 import type { Scene, SceneHost, ScenePick } from "../scene.ts";
 import { checkbox, el, length, slider } from "../ui.ts";
 
-const ION_OSM_BUILDINGS = 96188;
 const deg = Math.PI / 180;
 const MAX = 10;
 
@@ -205,20 +205,7 @@ export const splitView: Scene = {
     host.readouts.append(readout, frameNote);
     tags();
 
-    const buildings: Promise<Tileset3D | undefined> = viewer
-      .addTileset({ ion: ION_OSM_BUILDINGS })
-      .then((added) => {
-        if (host.signal.aborted) {
-          viewer.remove(added);
-          return undefined;
-        }
-        host.scope.defer(() => viewer.remove(added));
-        return added;
-      })
-      .catch((error: unknown) => {
-        host.note(`Cesium OSM Buildings didn't load: ${host.scrub(error)}`);
-        return undefined;
-      });
+    const buildings = addOsmBuildings(host);
     whenDrawn(host, {
       terrainAt: { longitude: 7.7491 * deg, latitude: 46.0207 * deg },
       tilesets: [{ name: "Cesium OSM Buildings", tileset: buildings }],
