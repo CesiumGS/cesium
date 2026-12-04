@@ -16,3 +16,7 @@ STAC, CSW, OGC API Records and ion's asset list each answer "what data is there 
 
 - A catalog interface, a query in and asset references out, with extents, times, credits and signed-URL renewal through CS-809.
 - STAC (including Planetary Computer) and ion's asset list fit it, and a sample STAC catalog loads imagery through CS-810's provider.
+
+## Note (2026-12-04, cesium-runtime)
+
+CS-1755, the design for cesium-runtime reading outside sources on the client, now covers imagery, terrain and catalog sources, on the owner's word. It says where this proposal goes.

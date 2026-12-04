@@ -1,6 +1,6 @@
 ---
 id: CS-1755
-title: "Design: cesium-runtime transcodes MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML into 3D Tiles on the client, shared across viewers"
+title: "Design: cesium-runtime reads outside sources on the client, shared across viewers: vector sources and documents transcoded into 3D Tiles, and imagery and terrain services"
 kind: work
 state: planned
 touches: [docs/design]
@@ -22,6 +22,7 @@ Today 2.0's plan loads these sources directly: CS-557 decodes MVT straight into 
   - **time and documents:** how CZML's time-bound values (models, paths, articulations, sensors' poses) and KML's time spans, folders, styles and network links carry over into tiled content, or which parts stay outside the transcoder, with the reason;
   - **the output:** which 3D Tiles content the transcoder writes (tileset JSON and glTF with which vector and feature-metadata extensions), how source properties become feature metadata, and how it validates;
   - **tiling on the client:** how an untiled source (GeoParquet, a PostGIS query) gets a tile tree, overzoom past a tiled source's last level, and what is left to a backend tiling service, as a stated non-goal;
+  - **imagery and terrain sources:** WMS, WMTS, TMS, ArcGIS and OGC API Tiles imagery, STAC and other catalogs (CS-818's proposal), cloud-optimized GeoTIFFs, heightmaps (CS-1319's proposal), OGC API Coverages and quantized mesh: which cesium-runtime reads and decodes, which it turns into 3D Tiles (terrain, say) and which stay raster overlays, how several imagery layers combine, and how this lines up with Cesium Native's raster overlays (CS-1457's map);
   - **2.0's own path:** whether 2.0 reads these sources through the transcoder or keeps direct paths (CS-557's MVT, CS-663's PostGIS, CS-664's GeoParquet, CS-661's GeoJSON, CS-659's KML and CS-658's CZML), with the cost of each measured or cited (decode time, memory, records built), and how it fits the content-source seam;
   - **sharing:** the transcoder's interface for other viewers, through cesium-runtime's C interface (CS-1129) and Cesium Native (CS-1457's answer), and what a viewer other than 2.0 needs to load its output;
   - **1.x's case:** what 1.x does today for MVT, read from its source with the date, and what the transcoder covers of it. "Can't tell" is fine.
@@ -37,3 +38,7 @@ Today 2.0's plan loads these sources directly: CS-557 decodes MVT straight into 
 ## Note (2026-12-04, more sources)
 
 The owner, after reading the handbook: "looking at the handbook, czml, kml, and geojson can come in through the new cesium-runtime client-side tiling path". So GeoJSON, KML and KMZ, and CZML are sources of this design too, and CS-661, CS-659 and CS-658 wait on it, as CS-557 does.
+
+## Note (2026-12-04, imagery and terrain)
+
+The owner, asking whether other imagery and terrain sources take the same cesium-runtime path ("i suppose cesium-runtime can also handle WMTS, STAC, etc. etc."), chose "Into the transcoding design": this design covers them too. CS-279 (more terrain and imagery providers, alpha.4) waits on it and is rescoped to its answer. CS-818 and CS-1319 stay proposals; the design says where each goes.

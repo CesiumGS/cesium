@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-191
-needs: [CS-810, CS-1626]
+needs: [CS-810, CS-1626, CS-1755]
 tier_override: 1
 ---
 
@@ -24,3 +24,7 @@ Added 2026-11-24 from a host application's need, which the owner moved to tier 1
 ## Note (2026-11-29, the request path)
 
 Needs the request path's implementation item, which CS-1617's design files; that need is added then.
+
+## Note (2026-12-04, cesium-runtime)
+
+Needs CS-1755 since 2026-12-04, on the owner's word ("Into the transcoding design"): the design for cesium-runtime reading outside sources on the client now covers imagery and terrain services. This item is rescoped to the owner's answer on that design before it starts, and stays in its release.

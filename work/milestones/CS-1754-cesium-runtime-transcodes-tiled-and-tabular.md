@@ -32,3 +32,7 @@ A gallery page draws an MVT source, a PMTiles archive, a PostGIS layer and a Geo
 ## Note (2026-12-04, more sources)
 
 The owner: "looking at the handbook, czml, kml, and geojson can come in through the new cesium-runtime client-side tiling path". c5 and the check now include them. Their items (CS-661, CS-659, CS-658) wait on CS-1755 and are rescoped to its answer before they start.
+
+## Note (2026-12-04, imagery and terrain)
+
+CS-1755's design now also covers imagery and terrain services, on the owner's word. Building them stays with CS-279 in alpha.4; this milestone's build clauses stay the vector sources and documents.

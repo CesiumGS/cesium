@@ -16,3 +16,7 @@ needs: [CS-810]
 - `TerrainSource` accepts heightmap tiles through it, instead of refusing them.
 - Tests decode a small grid in Node and check heights at known points, edges shared with the neighbors, and no-data handling.
 - The handbook tab that lists terrain formats names heightmaps.
+
+## Note (2026-12-04, cesium-runtime)
+
+CS-1755, the design for cesium-runtime reading outside sources on the client, now covers imagery, terrain and catalog sources, on the owner's word. It says where this proposal goes.
