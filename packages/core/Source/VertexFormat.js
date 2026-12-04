@@ -1,3 +1,5 @@
+// @ts-check
+
 import Frozen from "./Frozen.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
@@ -20,6 +22,12 @@ import DeveloperError from "./DeveloperError.js";
 class VertexFormat {
   /**
    * @param {object} [options] An object with boolean properties corresponding to VertexFormat properties as shown in the code example.
+   * @param {boolean} [options.position=false] When <code>true</code>, the vertex has a 3D position attribute.
+   * @param {boolean} [options.normal=false] When <code>true</code>, the vertex has a normal attribute.
+   * @param {boolean} [options.st=false] When <code>true</code>, the vertex has a 2D texture coordinate attribute.
+   * @param {boolean} [options.bitangent=false] When <code>true</code>, the vertex has a bitangent attribute.
+   * @param {boolean} [options.tangent=false] When <code>true</code>, the vertex has a tangent attribute.
+   * @param {boolean} [options.color=false] When <code>true</code>, the vertex has an RGB color attribute.
    */
   constructor(options) {
     options = options ?? Frozen.EMPTY_OBJECT;
