@@ -22,6 +22,10 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+#### Fixes :wrench:
+
+- Fixed camera heading, pitch, and roll getters introducing roundoff drift and spurious camera movement events when repeatedly observed. [#12546](https://github.com/CesiumGS/cesium/issues/12546)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
