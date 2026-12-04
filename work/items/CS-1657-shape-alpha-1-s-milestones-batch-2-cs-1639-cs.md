@@ -2,7 +2,7 @@
 id: CS-1657
 title: "Shape alpha.1's milestones, batch 2: CS-1639, CS-560, CS-819, CS-621, CS-1646"
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-18
 needs: [CS-1654]
