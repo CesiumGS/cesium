@@ -2,7 +2,7 @@
 id: CS-268
 title: "Style features on cesium-runtime's tree: tiles culled by interval `show`, legends, explicit color spaces"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-190
 needs: [CS-1459, CS-1643]
@@ -27,3 +27,7 @@ CS-55 closed without merging (the owner, 2026-11-28). This item now waits on CS-
 ## Note (2026-11-29, the WGSL restructure)
 
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): on the runtime's tree, taking CS-1231.
+
+## Note (2026-12-04, alpha.1)
+
+Committed into CS-1771 (cesium-runtime styling and shading: the later work) in alpha.1, on the owner's word, triaging proposals left waiting.

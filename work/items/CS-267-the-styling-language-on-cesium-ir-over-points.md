@@ -2,7 +2,7 @@
 id: CS-267
 title: The styling language in cesium-runtime, over points, lines, polygons and B-rep faces
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-190
 needs: [CS-1140, CS-1459, CS-1672]
@@ -25,3 +25,7 @@ CS-55 closed without merging (the owner, 2026-11-28). This item now waits on CS-
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): the same spikes, in cesium-runtime with Slang styles. It needs CS-1463 too.
 
 Needs CS-1672 in place of CS-1463 (dropped). The owner, 2026-11-30, answered A on CS-1671: content and third-party styling is declarative only; Slang and WGSL are for trusted code (engine authoring, a host application's own custom shaders).
+
+## Note (2026-12-04, alpha.1)
+
+Committed into CS-1771 (cesium-runtime styling and shading: the later work) in alpha.1, on the owner's word, triaging proposals left waiting.

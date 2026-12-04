@@ -2,7 +2,7 @@
 id: CS-372
 title: Custom shading and styling leftovers
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-10
 needs: [CS-61]
@@ -20,3 +20,7 @@ Detail: `docs/history/custom-shading-milestone.md`.
 ## Note (2026-11-29, the WGSL restructure)
 
 Kept by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): it needs the rescoped CS-61 and takes CS-65.
+
+## Note (2026-12-04, alpha.1)
+
+Committed into CS-1771 (cesium-runtime styling and shading: the later work) in alpha.1, on the owner's word, triaging proposals left waiting.

@@ -2,7 +2,7 @@
 id: CS-59
 title: "A `KHR_interactivity` reader as a cesium-runtime front end: a glTF's math and type nodes lower to the private tree"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-13
 project: CS-10
 needs: [CS-1459, CS-1643]
@@ -31,3 +31,7 @@ Held on CS-1459, the design that restructures the Cesium IR plans around WGSL as
 ## Note (2026-11-29, the WGSL restructure)
 
 Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.md §12): a reader only, later, as a cesium-runtime front end (CS-1538 B); back to proposed.
+
+## Note (2026-12-04, alpha.1)
+
+Committed into CS-1771 (cesium-runtime styling and shading: the later work) in alpha.1, on the owner's word, triaging proposals left waiting.
