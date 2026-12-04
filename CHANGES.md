@@ -22,6 +22,10 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+#### Fixes :wrench:
+
+- Fixed vertical exaggeration of 3D Tiles box and sphere bounding volumes using the WGS84 ellipsoid instead of the tileset's ellipsoid, which caused tilesets on other ellipsoids to be culled. [#14133](https://github.com/CesiumGS/cesium/issues/14133)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
