@@ -1,5 +1,12 @@
 // @ts-check
 
+// Generates TypeScript types for glTF JSON from the glTF JSON schemas, which
+// `npm run download-schemas -w @cesium/gltf` downloads into `Build/Schemas`.
+// Each schema describes one kind of glTF object, such as a node or a material,
+// and becomes an interface. The types are written to `SchemaTypes`: `Gltf1.ts`
+// for glTF 1.0, `Gltf2.ts` for glTF 2.0 and 2.1, and a file per extension in
+// `SchemaTypes/Extensions`.
+
 import {
   mkdirSync,
   readFileSync,
@@ -11,7 +18,8 @@ import { join, posix, sep } from "node:path";
 import { format, resolveConfig } from "prettier";
 
 /**
- * The keywords of the glTF JSON schemas that this generator reads.
+ * The keywords of the glTF JSON schemas that this generator reads. Most are
+ * JSON Schema keywords; the `gltf_` keywords are glTF additions.
  *
  * @typedef {object} SchemaKeywords
  * @property {string} [$ref]
@@ -35,16 +43,16 @@ import { format, resolveConfig } from "prettier";
  */
 
 /**
- * The schemas of one generated file.
+ * The schemas of one generated file: glTF 1.0, glTF 2.x, or one extension.
  *
  * @typedef {object} SchemaSet
- * @property {string} rootName The name of the root interface and namespace.
+ * @property {string} rootName The name of the root interface and namespace, like `Gltf2`.
  * @property {string} modulePath Path in `SchemaTypes`, without an extension.
  * @property {Map<string, SchemaKeywords>} schemas Keyed by path in the schema directory.
- * @property {Map<string, SchemaKeywords>} [baseline] The glTF 2.0 schemas, to mark glTF 2.1 additions.
+ * @property {Map<string, SchemaKeywords>} [baseline] For glTF 2.x, the glTF 2.0 schemas, to mark what glTF 2.1 adds.
  * @property {string} [extensionName]
- * @property {SchemaSet} [core] The core schemas an extension's references resolve against.
- * @property {Map<string, Attachment[]>} extensionsByFile Each object's extensions, keyed by its schema's path.
+ * @property {SchemaSet} [core] For an extension, the glTF schemas to look in for a referenced schema that the extension doesn't have.
+ * @property {Map<string, Attachment[]>} extensionsByFile For each object that can have extensions, the extensions it can have, keyed by the path of the object's schema.
  * @property {Set<SchemaSet>} imports The schema sets the generated file refers to.
  */
 
@@ -67,18 +75,26 @@ import { format, resolveConfig } from "prettier";
  */
 
 /**
+ * A node in the tree of generated types. A node has an interface, a namespace
+ * of the same name holding its children, or both: `Gltf2.Material` is an
+ * interface, and also a namespace holding `Gltf2.Material.TextureInfo`.
+ *
  * @typedef {object} TypeNode
- * @property {string} [interfaceCode]
- * @property {Map<string, TypeNode>} children
+ * @property {string} [interfaceCode] The code of the node's interface, if it has one.
+ * @property {Map<string, TypeNode>} children Keyed by name.
  */
 
 /**
+ * One allowed value of an enum property, with its description.
+ *
  * @typedef {object} EnumValue
  * @property {unknown} value
  * @property {string} [description]
  */
 
 /**
+ * Where a set of schemas comes from, as listed in `gltfSchemaSources.json`.
+ *
  * @typedef {object} SchemaSource
  * @property {string} repository
  * @property {string} commit
@@ -86,17 +102,20 @@ import { format, resolveConfig } from "prettier";
  */
 
 /**
+ * Where an extension's schemas come from, as listed in `gltfSchemaSources.json`.
+ *
  * @typedef {object} ExtensionSource
  * @property {string} repository
  * @property {string} commit
  * @property {string} schemaDirectory
- * @property {string[]} core
- * @property {Record<string, string[]>} extends
+ * @property {string[]} core The glTF versions the extension applies to: `1.0`, `2.x`, or `2.1`.
+ * @property {Record<string, string[]>} extends For each of the extension's schemas, the glTF objects whose `extensions` it can appear in.
  */
 
 const packageDirectory = join(import.meta.dirname, "..");
 const schemasDirectory = join(packageDirectory, "Build/Schemas");
 const outputDirectory = join(packageDirectory, "SchemaTypes");
+// The base of every glTF object, which declares `extensions` and `extras`
 const propertySchema = "glTFProperty.schema.json";
 
 /** @type {{core: Record<string, SchemaSource>, extensions: Record<string, ExtensionSource | {core: string[]}>}} */
@@ -105,15 +124,19 @@ const sources = JSON.parse(
 );
 
 const gltf1 = createSchemaSet("Gltf1", "Gltf1", "1.0");
+// Gltf2 is generated from the glTF 2.1 schemas, which include all of glTF 2.0.
+// The glTF 2.0 schemas are loaded to mark what glTF 2.1 adds.
 const gltf2 = createSchemaSet("Gltf2", "Gltf2", "2.1");
 gltf2.baseline = loadSchemas("2.0");
 
 /** @type {Map<string, SchemaSet>} */
 const extensionSets = new Map();
 for (const [name, source] of Object.entries(sources.extensions)) {
+  // An extension without a schema has no types to generate
   if (!("schemaDirectory" in source)) {
     continue;
   }
+  // A TypeScript name can't start with a digit. 3DTILES_tileset becomes _3DTILES_tileset
   let rootName = name;
   if (/^\d/.test(name)) {
     rootName = `_${name}`;
@@ -132,6 +155,7 @@ for (const [name, source] of Object.entries(sources.extensions)) {
 }
 attachExtensions();
 
+// Write a file per schema set, and an index.ts that re-exports them all
 rmSync(join(outputDirectory, "Extensions"), { recursive: true, force: true });
 mkdirSync(join(outputDirectory, "Extensions"), { recursive: true });
 await writeSchemaSet(gltf1, [sources.core["1.0"]]);
@@ -145,15 +169,18 @@ for (const [name, extensionSet] of extensionSets) {
 await writeTypeScript("index.ts", indexCode);
 
 /**
- * @param {string} rootName
- * @param {string} modulePath
+ * Loads a schema directory into a new schema set.
+ *
+ * @param {string} rootName The name of the root interface and namespace, like `Gltf2`.
+ * @param {string} modulePath The generated file's path in `SchemaTypes`, without an extension.
  * @param {string} directory The schema directory, in `Build/Schemas`.
  * @returns {SchemaSet}
  */
 function createSchemaSet(rootName, modulePath, directory) {
   /** @type {Map<string, Attachment[]>} */
   const extensionsByFile = new Map();
-  // Every core object inherits the extensions of glTFProperty.
+  // Give glTFProperty an `Extensions` interface even when no extension applies
+  // to every object, since every other object's `Extensions` extends it
   if (!directory.startsWith("Extensions/")) {
     extensionsByFile.set(propertySchema, []);
   }
@@ -193,7 +220,8 @@ function loadSchemas(directory) {
 }
 
 /**
- * Records the objects that each extension in `gltfSchemaSources.json` extends.
+ * Records, for each glTF object, the extensions that `gltfSchemaSources.json`
+ * lists for its `extensions` property, in `extensionsByFile`.
  */
 function attachExtensions() {
   for (const [name, extensionSet] of extensionSets) {
@@ -222,8 +250,10 @@ function attachExtensions() {
 }
 
 /**
- * Returns the objects that an `extends` entry names: a core object, `*` for
- * any object, or `<NAME>/<object>` for an object of another extension.
+ * Returns the objects that an `extends` entry names: a glTF object like `node`,
+ * `*` for any glTF object, or `<NAME>/<object>` for an object of another
+ * extension. A glTF object is returned for each glTF version the extension
+ * applies to.
  *
  * @param {ExtensionSource} source
  * @param {string} object
@@ -252,6 +282,8 @@ function getExtendedObjects(source, object) {
 }
 
 /**
+ * Returns the comment at the top of a generated file.
+ *
  * @param {SchemaSource[]} schemaSources
  * @returns {string}
  */
@@ -297,6 +329,8 @@ async function writeSchemaSet(schemaSet, schemaSources) {
 }
 
 /**
+ * Formats code with prettier and writes it to a file in `SchemaTypes`.
+ *
  * @param {string} fileName
  * @param {string} code
  */
@@ -329,6 +363,8 @@ async function wrapDocComments(code, width) {
       continue;
     }
 
+    // Take the comment's text without its ` * ` line prefixes, wrap it as
+    // markdown, and put the prefixes back
     const bodyStart = index;
     while (lines[index].trim() !== "*/") {
       index++;
@@ -351,7 +387,10 @@ async function wrapDocComments(code, width) {
 }
 
 /**
- * Generates the root interface and namespace of a schema set.
+ * Generates a schema set's types. Each schema with properties becomes an
+ * interface, nested in namespaces by the parts of its file name:
+ * `material.textureInfo.schema.json` becomes `Gltf2.Material.TextureInfo`.
+ * Other schemas get no interface; their types are written where they're used.
  *
  * @param {SchemaSet} schemaSet
  * @returns {string}
@@ -363,6 +402,7 @@ function generateTypes(schemaSet) {
     if (!hasInterface(schema)) {
       continue;
     }
+    // The root schema, like `glTF.schema.json`, has no name parts
     const nameParts = getNameParts(schemaSet, fileName);
     let node = root;
     for (const part of nameParts) {
@@ -380,6 +420,8 @@ function generateTypes(schemaSet) {
       nameParts.at(-1) ?? schemaSet.rootName,
       nameParts.length === 0,
     );
+    // An object that can have extensions gets an `Extensions` interface in
+    // its namespace
     if (schemaSet.extensionsByFile.has(fileName)) {
       node.children.set("Extensions", {
         interfaceCode: generateExtensions(schemaSet, fileName, schema),
@@ -391,6 +433,9 @@ function generateTypes(schemaSet) {
 }
 
 /**
+ * Generates a node's interface, followed by a namespace of the same name
+ * holding its children.
+ *
  * @param {string} name
  * @param {TypeNode} node
  * @param {boolean} isRoot
@@ -412,10 +457,12 @@ function generateNode(name, node, isRoot) {
 }
 
 /**
+ * Generates the interface of a schema with properties.
+ *
  * @param {SchemaSet} schemaSet
  * @param {string} fileName
  * @param {SchemaKeywords} schema
- * @param {string} name
+ * @param {string} name The last part of the interface's name, like `TextureInfo`.
  * @param {boolean} isRoot
  * @returns {string}
  */
@@ -428,6 +475,8 @@ function generateInterface(schemaSet, fileName, schema, name, isRoot) {
     docLines.push("@internal");
   }
 
+  // A schema that refers to a base schema, like `glTFProperty`, extends the
+  // base's interface
   let heritage = "";
   const reference = getReference(schema);
   if (reference !== undefined) {
@@ -444,8 +493,10 @@ function generateInterface(schemaSet, fileName, schema, name, isRoot) {
 }
 
 /**
- * Generates an object's `Extensions` interface, which accepts any other
- * extension unless it extends another `Extensions` interface.
+ * Generates an object's `Extensions` interface, listing the extensions the
+ * object can have. It extends the `Extensions` interface of the object's base
+ * schema, if there is one. Otherwise it also accepts any other extension, as
+ * `unknown`.
  *
  * @param {SchemaSet} schemaSet
  * @param {string} fileName
@@ -478,7 +529,8 @@ function generateExtensions(schemaSet, fileName, schema) {
 }
 
 /**
- * Returns the `Extensions` interface of the nearest base object that has one.
+ * Returns the `Extensions` interface of the nearest base schema that has one,
+ * following each schema's reference to its base schema.
  *
  * @param {SchemaSet} schemaSet
  * @param {SchemaKeywords} schema
@@ -499,8 +551,9 @@ function getBaseExtensionsName(schemaSet, schema) {
 }
 
 /**
- * Generates an object schema's properties, skipping empty ones, which only
- * mark inherited properties.
+ * Generates the properties of a schema. The glTF 1.0 schemas list the
+ * properties they inherit from their base schema as empty schemas, like
+ * `"name": {}`. These are skipped, since the base interface declares them.
  *
  * @param {SchemaSet} schemaSet
  * @param {SchemaKeywords} schema
@@ -520,6 +573,7 @@ function generateProperties(schemaSet, schema, fileName, extensionsType) {
     if (Object.keys(property).length === 0) {
       continue;
     }
+    // An object with its own `Extensions` interface declares `extensions` below
     if (name === "extensions" && extensionsType !== undefined) {
       continue;
     }
@@ -540,6 +594,8 @@ function generateProperties(schemaSet, schema, fileName, extensionsType) {
     code += `${formatDoc(docLines)}${formatPropertyName(name)}${optional}: ${resolveType(schemaSet, property)};\n`;
   }
 
+  // Declare `extensions` with the object's `Extensions` interface, and the
+  // description of `extensions` in glTFProperty
   if (extensionsType !== undefined) {
     const coreSet = schemaSet.core ?? schemaSet;
     const coreProperties = getSchema(coreSet, propertySchema).properties ?? {};
@@ -566,14 +622,16 @@ function getPropertyDocLines(schemaSet, property) {
 }
 
 /**
- * Resolves a schema's TypeScript type, inlining referenced schemas that have
- * no interface.
+ * Returns the TypeScript type of a schema, such as the schema of a property.
  *
  * @param {SchemaSet} schemaSet
  * @param {SchemaKeywords} schema
  * @returns {string}
  */
 function resolveType(schemaSet, schema) {
+  // A schema can refer to another schema. If that schema has properties, use
+  // its interface. Otherwise use its type: in glTF 2.x, `glTFid.schema.json`
+  // is a `number`. Any properties of the referring schema are added to the type.
   const reference = getReference(schema);
   if (reference !== undefined) {
     const target = resolveReference(schemaSet, reference);
@@ -589,9 +647,12 @@ function resolveType(schemaSet, schema) {
     return referenceType;
   }
 
+  // A schema with a list of allowed values is the union of those values.
+  // Some lists also allow any other value of a type, written as an `anyOf`
+  // member with a `type` instead of a value, like accessor `componentType`'s
+  // `{ "type": "integer" }`. The schema then has that member's type.
   const enumValues = getEnumValues(schema);
   if (enumValues !== undefined) {
-    // The member of an enum's anyOf without a const accepts other values.
     const fallback = schema.anyOf?.find((member) => !("const" in member));
     if (fallback !== undefined) {
       return resolveType(schemaSet, fallback);
@@ -601,6 +662,7 @@ function resolveType(schemaSet, schema) {
       .join(" | ");
   }
 
+  // A schema that matches any of several schemas is the union of their types
   const alternatives = schema.anyOf ?? schema.oneOf;
   if (alternatives !== undefined) {
     return alternatives
@@ -608,12 +670,15 @@ function resolveType(schemaSet, schema) {
       .join(" | ");
   }
 
+  // A schema can describe several types. Resolve each one individually,
+  // passing the whole schema along with each type.
   if (Array.isArray(schema.type)) {
     return schema.type
       .map((type) => resolveType(schemaSet, { ...schema, type: type }))
       .join(" | ");
   }
 
+  // A schema without a type allows any value
   switch (schema.type) {
     case "integer":
     case "number":
@@ -632,8 +697,10 @@ function resolveType(schemaSet, schema) {
 }
 
 /**
- * Resolves an array schema's type, as a tuple if its length is fixed at 4 or
- * less and its items aren't enum-valued.
+ * Returns the type of an array schema, using the schema of its elements
+ * (`items`). An array whose length is fixed at 4 or less, like a node's
+ * `translation`, is a tuple: `[number, number, number]`. Longer arrays, like a
+ * node's 16-element `matrix`, and arrays of enum values are plain arrays.
  *
  * @param {SchemaSet} schemaSet
  * @param {SchemaKeywords} schema
@@ -658,6 +725,10 @@ function resolveArrayType(schemaSet, schema) {
 }
 
 /**
+ * Returns the type of an object schema written inside another schema: an
+ * object type for one with properties, a `Record` for a dictionary whose
+ * values all have the same schema (`additionalProperties`), or else `object`.
+ *
  * @param {SchemaSet} schemaSet
  * @param {SchemaKeywords} schema
  * @returns {string}
@@ -674,6 +745,8 @@ function resolveObjectType(schemaSet, schema) {
 }
 
 /**
+ * Whether a schema gets its own interface, which only schemas with properties do.
+ *
  * @param {SchemaKeywords} schema
  * @returns {boolean}
  */
@@ -684,6 +757,8 @@ function hasInterface(schema) {
 }
 
 /**
+ * Returns a schema set's schema with a file name, throwing if there is none.
+ *
  * @param {SchemaSet} schemaSet
  * @param {string} fileName
  * @returns {SchemaKeywords}
@@ -697,9 +772,12 @@ function getSchema(schemaSet, fileName) {
 }
 
 /**
- * Finds the schema a reference names. An extension's reference to a schema it
- * lacks names a core schema, by its name or the end of its name:
- * `textureInfo.schema.json` names `material.textureInfo.schema.json`.
+ * Finds the schema a reference names. A reference is a file name, optionally
+ * followed by `#` and a path to a schema inside that file, like
+ * `definitions.schema.json#/definitions/numericValue`. An extension's
+ * reference to a schema it doesn't have names a glTF schema, by its name or
+ * the end of its name: `textureInfo.schema.json` names
+ * `material.textureInfo.schema.json`.
  *
  * @param {SchemaSet} schemaSet
  * @param {string} reference
@@ -739,6 +817,7 @@ function resolveReference(schemaSet, reference) {
   if (schema === undefined) {
     throw new Error(`${schemaSet.rootName}: unknown schema ${reference}`);
   }
+  // Follow the path after `#` to the schema inside the file
   for (const key of (pointer ?? "").split("/")) {
     if (key !== "") {
       schema = /** @type {Record<string, SchemaKeywords>} */ (schema)[key];
@@ -753,7 +832,10 @@ function resolveReference(schemaSet, reference) {
 
 /**
  * Returns the parts of a schema's type name, from the parts of its file name:
- * `material.textureInfo.schema.json` gives `["Material", "TextureInfo"]`, and
+ * `material.textureInfo.schema.json` gives `["Material", "TextureInfo"]`.
+ * A glTF schema drops a leading `glTF`, so `glTFProperty.schema.json` gives
+ * `["Property"]`, and the root `glTF.schema.json` gives `[]`. An extension's
+ * schema drops the extension's name, so
  * `glTF.EXT_structural_metadata.schema.json` gives `["Gltf"]`.
  *
  * @param {SchemaSet} schemaSet
@@ -797,7 +879,8 @@ function getTypeName(schemaSet, target) {
 }
 
 /**
- * Returns a schema's `$ref`, directly or through `allOf`.
+ * Returns the reference to another schema in a schema, written as `$ref`, or
+ * as the `$ref` of the first member of `allOf`.
  *
  * @param {SchemaKeywords} schema
  * @returns {string | undefined}
@@ -807,8 +890,9 @@ function getReference(schema) {
 }
 
 /**
- * Returns the values of an enum-valued schema: the `const` members of its
- * `anyOf`, or its `enum` values described by `gltf_enumNames`.
+ * Returns the allowed values of a schema that lists them, or undefined. glTF
+ * 2.x lists each value as a member of `anyOf` with a `const`. glTF 1.0 lists
+ * them in `enum`, with their names in `gltf_enumNames`.
  *
  * @param {SchemaKeywords} schema
  * @returns {EnumValue[] | undefined}
@@ -832,6 +916,9 @@ function getEnumValues(schema) {
 }
 
 /**
+ * Returns a schema's description as doc comment lines, using the longer
+ * `gltf_detailedDescription` when there is one.
+ *
  * @param {SchemaKeywords} schema
  * @returns {string[]}
  */
@@ -844,6 +931,8 @@ function getDescriptionLines(schema) {
 }
 
 /**
+ * Marks the subject of a doc comment as added in glTF 2.1.
+ *
  * @param {string[]} docLines
  */
 function appendGltf21Marker(docLines) {
@@ -897,6 +986,8 @@ function getEnumDocLines(property, baselineProperty) {
 }
 
 /**
+ * Formats lines as a doc comment.
+ *
  * @param {string[]} lines
  * @returns {string}
  */
@@ -915,6 +1006,8 @@ function formatDoc(lines) {
 }
 
 /**
+ * Quotes a property name that isn't a valid identifier, like `3DTILES_tileset`.
+ *
  * @param {string} name
  * @returns {string}
  */
@@ -926,6 +1019,9 @@ function formatPropertyName(name) {
 }
 
 /**
+ * Puts parentheses around a union or intersection type, so that a following
+ * `[]` applies to all of it.
+ *
  * @param {string} type
  * @returns {string}
  */
