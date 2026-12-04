@@ -6,12 +6,23 @@ state: planned
 created: 2026-11-21
 project: CS-437
 outcome: A simulator, a synthetic-data pipeline or a world model drives the engine step by step and reads back depth, normals, motion and IDs, with each frame's camera record and stable, labeled identity.
-constraints: [CS-813 c?, CS-814 c?, CS-815 c?, CS-816 c?, CS-832 c?, CS-833 c?, CS-962 c?, CS-939 c?, CS-940 c?, CS-1081 c?, CS-1120 c?, CS-1442 c?, CS-1607 c?, CS-1608 c?, CS-1609 c?, CS-1610 c?, CS-1611 c?, CS-1612 c?, CS-1613 c?, CS-1472 c?, CS-1625 c?, CS-1667 c?]
+done_when:
+  - "c1: A view hands out render products beside color: depth, normals, motion vectors, and instance and semantic IDs, and a host can set its own light rig and read the products it needs for its own looks."
+  - "c2: Each rendered tick has a camera record with intrinsics, an off-center principal point and a named distortion model."
+  - "c3: Scene content has stable identity and semantic labels that don't depend on load order. A saved feature ID has one persisted format, and change sets name a feature by the source's own key with the engine's stable ID beside it."
+  - "c4: The host steps the engine: it advances to a time, waits until the scene is settled, renders and reads back, with no wall-clock dependence."
+  - "c5: Picks settle in one place under one rule for what an answer holds and which hit wins: single, rectangle and drill picks, through one ID pass, with a CPU geometry backend. Pick IDs are reused as draws unload, so long sessions don't wrap, and a pick over empty space resolves while the loop is idle. The pick window's cost and draw removal's cost are measured in Dyno."
+constraints: [CS-813 c1, CS-1120 c1, CS-814 c2, CS-939 c2, CS-815 c3, CS-832 c3, CS-833 c3, CS-940 c3, CS-1081 c3, CS-962 c3, CS-816 c4, CS-1607 c5, CS-1608 c5, CS-1609 c5, CS-1610 c5, CS-1611 c5, CS-1612 c5, CS-1613 c5, CS-1667 c5, CS-1472 c5, CS-1442 c5, CS-1625 c5]
+check: "integration-test a script that steps a scene to a time, waits until it is settled, and reads back depth, normals, motion and IDs with the tick's camera record and stable, labeled identity"
 ---
 
 ## Done when
 
-To shape: clauses (c1, c2…), one per seam, and the independent check, a script that steps a scene and reads back depth and IDs with the camera record.
+Drafted on 2026-12-04 for the owner's review: one clause per seam, as the earlier note asked. The clauses, the check and each constraint's clause are in the front matter.
+
+## Check
+
+A script steps a scene to a given time, waits until it is settled, renders, and reads back depth, normals, motion vectors and instance and semantic IDs, with that tick's camera record. Two runs that load the same content in different orders report the same stable IDs and labels. Rectangle and drill picks over the same scene agree with the ID image. The Dyno runs for the pick window and draw removal are cited by run ID.
 
 ## Notes
 
