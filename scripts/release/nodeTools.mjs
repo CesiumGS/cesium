@@ -3,6 +3,11 @@
 // starts a `.cmd` file (`npm.cmd`, a `.bin` shim) only through a shell, and a
 // shell would parse the arguments. So each tool
 // is started as `node <the tool's own script> …`: no shell, no `.cmd`.
+//
+// It lives in scripts/release/ and imports only Node: the release workflow's
+// publish job checks out that folder alone, and its record and publish jobs
+// run no `npm ci`.
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -74,4 +79,60 @@ export function binCommand(root, packageName, binName, args, node = process.exec
     throw new Error(`${packageName} has no ${binName} command`);
   }
   return { file: node, args: [join(dirname(manifestPath), script), ...args] };
+}
+
+/**
+ * `pnpm <args>` as a program and arguments. pnpm has no fixed place beside
+ * node (corepack, a standalone install or npm's global folder), so its
+ * script is used where `env.npm_execpath` names it (a run through
+ * `pnpm run`). Otherwise, on Windows, where pnpm is `pnpm.cmd` or a corepack
+ * shim that only a shell starts, the command runs through a shell, and
+ * every argument is a constant of the caller's. Elsewhere it is the bare
+ * `pnpm`.
+ */
+export function pnpmCommand(args, options = {}) {
+  const {
+    node = process.execPath,
+    env = process.env,
+    platform = process.platform,
+    exists = existsSync,
+  } = options;
+  const fromEnv = env.npm_execpath;
+  if (fromEnv && /pnpm\.(c|m)?js$/.test(fromEnv) && exists(fromEnv)) {
+    return { file: node, args: [fromEnv, ...args], options: {} };
+  }
+  return {
+    file: "pnpm",
+    args,
+    options: platform === "win32" ? { shell: true } : {},
+  };
+}
+
+/**
+ * Runs a command from the builders above with `execFileSync`. `tools` is
+ * what a test injects: the builders' `node`, `env`, `platform` and `exists`,
+ * and `exec` in place of execFileSync.
+ */
+export function runCommand(command, spawnOptions = {}, tools = {}) {
+  const exec = tools.exec ?? execFileSync;
+  return exec(command.file, command.args, { ...spawnOptions, ...command.options });
+}
+
+/** `npm <args>`, run as node plus npm's script. */
+export function runNpm(args, spawnOptions = {}, tools = {}) {
+  return runCommand(npmCommand(args, tools), spawnOptions, tools);
+}
+
+/** `pnpm <args>`, run as pnpmCommand builds it. */
+export function runPnpm(args, spawnOptions = {}, tools = {}) {
+  return runCommand(pnpmCommand(args, tools), spawnOptions, tools);
+}
+
+/** A package's command line (`changeset`, `attw`), run as node plus its script. */
+export function runBin(root, packageName, binName, args, spawnOptions = {}, tools = {}) {
+  return runCommand(
+    binCommand(root, packageName, binName, args, tools.node),
+    spawnOptions,
+    tools,
+  );
 }

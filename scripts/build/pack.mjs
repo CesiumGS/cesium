@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
 import { checkDeclarations } from "../checkDeclarations.mjs";
-import { binCommand, npmCommand } from "./nodeTools.mjs";
+import { binCommand, npmCommand } from "../release/nodeTools.mjs";
 import {
   OCCT_RULE,
   occtDependencyProblems,

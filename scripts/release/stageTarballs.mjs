@@ -11,7 +11,7 @@
 //
 // It runs in release.yml's `publish` job, the only one with `id-token:
 // write`, which runs no `npm ci` and no build, so it imports nothing
-// outside Node and this folder's lines.mjs. Before it stages anything, it
+// outside Node and this folder (lines.mjs, nodeTools.mjs). Before it stages anything, it
 // checks, and stops on the first failure:
 // 1. it runs in GitHub Actions with an OIDC token to ask for, so no local
 //    login ever stages;
@@ -43,6 +43,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { distTag, pairedVersion, parseVersion } from "./lines.mjs";
+import { runNpm as npmTool } from "./nodeTools.mjs";
 
 /** The only branch the `npm` environment may deploy from. */
 export const RELEASE_BRANCH = "cesium-2.0-webgpu-poc";
@@ -354,8 +355,9 @@ function readJson(path) {
   }
 }
 
-function runNpm(args, cwd) {
-  execFileSync("npm", args, { cwd, stdio: "inherit" });
+/** Runs npm in `cwd` as node plus npm's script (`tools`: nodeTools.mjs). */
+export function runNpm(args, cwd, tools = {}) {
+  npmTool(args, { cwd, stdio: "inherit" }, tools);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

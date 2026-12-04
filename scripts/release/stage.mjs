@@ -23,11 +23,11 @@
 // gate, and passes `--dry-run` to npm, so it publishes nothing: npm 11's
 // dry run skips only the upload (lib/commands/publish.js), and still reads
 // each name's versions from the registry.
-import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { runNpm } from "./nodeTools.mjs";
 import { checkPacked } from "../build/pack.mjs";
 import { distTag, isLower, lineProblems, repositoryPackages } from "./lines.mjs";
 import { scratchFolder, sha256, stageTarballs } from "./stageTarballs.mjs";
@@ -65,13 +65,16 @@ export function publishOrder(packages) {
   return order;
 }
 
-/** The `latest` npm has for `name`, or undefined when the name isn't published. */
-function publishedLatest(name) {
+/**
+ * The `latest` npm has for `name`, or undefined when the name isn't published.
+ * `tools` is what a test injects (nodeTools.mjs).
+ */
+export function publishedLatest(name, tools = {}) {
   try {
-    const out = execFileSync("npm", ["view", name, "dist-tags.latest"], {
+    const out = runNpm(["view", name, "dist-tags.latest"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
+    }, tools).trim();
     return out === "" ? undefined : out;
   } catch (error) {
     if (/E404|404 Not Found/.test(`${error.stderr ?? ""}`)) {

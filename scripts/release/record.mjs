@@ -26,13 +26,14 @@
 // `record` job). It never ends green while a version could be lost: once
 // the before commit resolves, a push whose head moves the umbrella's
 // version up, with no tag and not on npm, either holds its record or fails
-// (pushIsRelease). It imports nothing outside Node.
+// (pushIsRelease). It imports nothing outside Node and this folder.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compareVersions, lineProblems, parseVersion, stableNames, withLines } from "./lines.mjs";
+import { runNpm } from "./nodeTools.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -275,12 +276,12 @@ export function changedPaths(base, head, cwd = repo) {
  * registry refuses a second staging, and stageTarballs.mjs checks for an
  * earlier run that staged it first.
  */
-export function onNpm(name, version) {
+export function onNpm(name, version, tools = {}) {
   try {
-    const out = execFileSync("npm", ["view", `${name}@${version}`, "version"], {
+    const out = runNpm(["view", `${name}@${version}`, "version"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
+    }, tools).trim();
     return out !== "";
   } catch (error) {
     if (/E404|404 Not Found/.test(`${error.stderr ?? ""}`)) {
@@ -657,7 +658,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const { release, version, sha } = pushIsRelease(
         option("--before") ?? "",
         option("--head") ?? "HEAD",
-        { published: onNpm },
+        { published: (name, version) => onNpm(name, version) },
       );
       const lines = `release=${release}\nversion=${version}\nsha=${sha}\n`;
       process.stdout.write(lines);

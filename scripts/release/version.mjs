@@ -21,7 +21,6 @@
 //
 // It changes files only; review them, run `npm run release:notes`, and
 // commit the result as its own change. Nothing here publishes.
-import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -36,6 +35,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyPaired, lineProblems, pairedVersion, repositoryPackages } from "./lines.mjs";
+import { runBin, runNpm, runPnpm } from "./nodeTools.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -79,12 +79,25 @@ function changesetEnv() {
 }
 
 /**
+ * `changeset version` in `spawnOptions.cwd`, as node plus the script of the
+ * `@changesets/cli` that `root` installs.
+ */
+function runChangeset(root, spawnOptions, tools) {
+  return runBin(root, "@changesets/cli", "changeset", ["version"], {
+    ...spawnOptions,
+    env: changesetEnv(),
+  }, tools);
+}
+
+/**
  * The version `changeset version` would give the stable group, found by
  * running it in a scratch copy of the root's manifests, lockfile and
- * `.changeset/` (the tree itself is left alone).
+ * `.changeset/` (the tree itself is left alone). `tools` is what a test
+ * injects (nodeTools.mjs); `changeset version` runs as node plus
+ * `@changesets/cli`'s own script, found from `root`, never a `.bin` shim.
  * @returns {{ before: string, after: string }}
  */
-export function planRelease(root, changeset) {
+export function planRelease(root, tools = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "cesium-release-plan-"));
   try {
     const rootManifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -100,11 +113,7 @@ export function planRelease(root, changeset) {
     }
     // Changesets loads its changelog writer from the config, by name.
     symlinkSync(join(root, "node_modules"), join(scratch, "node_modules"), "dir");
-    execFileSync(changeset, ["version"], {
-      cwd: scratch,
-      stdio: ["ignore", "pipe", "pipe"],
-      env: changesetEnv(),
-    });
+    runChangeset(root, { cwd: scratch, stdio: ["ignore", "pipe", "pipe"] }, tools);
     return { before: stableVersion(root), after: stableVersion(scratch) };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -128,18 +137,18 @@ export function planProblem({ before, after }) {
  * Writes a release record in `root`. Throws, with the tree untouched, when
  * the plan is refused.
  * @param {string} root
- * @param {{ lockfile?: boolean, log?: (line: string) => void }} [options]
+ * @param {{ lockfile?: boolean, log?: (line: string) => void, tools?: object }} [options]
+ *   `tools` is what a test injects (nodeTools.mjs).
  */
 export function writeReleaseRecord(root, options = {}) {
-  const { lockfile = true, log = console.log } = options;
-  const changeset = join(root, "node_modules", ".bin", "changeset");
-  const plan = planRelease(root, changeset);
+  const { lockfile = true, log = console.log, tools = {} } = options;
+  const plan = planRelease(root, tools);
   const refused = planProblem(plan);
   if (refused) {
     throw new Error(refused);
   }
   log(`release:version: the stable packages go from ${plan.before} to ${plan.after}`);
-  execFileSync(changeset, ["version"], { cwd: root, stdio: "inherit", env: changesetEnv() });
+  runChangeset(root, { cwd: root, stdio: "inherit" }, tools);
   const { stable, packages, rootManifest } = repositoryPackages(root);
   const changed = applyPaired(packages, { dir: root, manifest: rootManifest });
   log(
@@ -151,21 +160,28 @@ export function writeReleaseRecord(root, options = {}) {
   if (problems.length > 0) {
     throw new Error(`the version lines after versioning:\n  ${problems.join("\n  ")}`);
   }
-  // Both branches run the command by its bare name, so on Windows, where
-  // the installers are pnpm.cmd and npm.cmd, this step doesn't run as is.
-  if (lockfile && existsSync(join(root, "pnpm-lock.yaml"))) {
-    execFileSync("pnpm", ["install", "--lockfile-only", "--ignore-scripts"], {
-      cwd: root,
-      stdio: "inherit",
-    });
-  } else if (lockfile) {
-    execFileSync(
-      "npm",
-      ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
-      { cwd: root, stdio: "inherit" },
-    );
+  if (lockfile) {
+    refreshLockfile(root, tools);
   }
   return plan;
+}
+
+/**
+ * Moves the lockfile's workspace versions with the packages': pnpm's where
+ * the tree has pnpm-lock.yaml, else npm's. pnpm runs through its script or,
+ * on Windows, a shell with these fixed arguments; npm as node plus npm's
+ * script (nodeTools.mjs).
+ */
+export function refreshLockfile(root, tools = {}) {
+  if (existsSync(join(root, "pnpm-lock.yaml"))) {
+    runPnpm(["install", "--lockfile-only", "--ignore-scripts"], { cwd: root, stdio: "inherit" }, tools);
+  } else {
+    runNpm(
+      ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
+      { cwd: root, stdio: "inherit" },
+      tools,
+    );
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

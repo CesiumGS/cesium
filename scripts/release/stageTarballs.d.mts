@@ -1,3 +1,5 @@
+import type { Tools } from "./nodeTools.mjs";
+
 /** The only branch the `npm` environment may deploy from. */
 export const RELEASE_BRANCH: string;
 
@@ -54,3 +56,6 @@ export function stageTarballs(
     npm?: (args: string[], cwd: string) => void;
   },
 ): string[];
+
+/** Runs npm in `cwd` as node plus npm's script. */
+export function runNpm(args: string[], cwd: string, tools?: Tools): void;

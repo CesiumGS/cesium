@@ -52,6 +52,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publishedManifest } from "./build/pack.mjs";
 import { packageDirs } from "./build/declarations.mjs";
+import { runNpm } from "./release/nodeTools.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -62,6 +63,15 @@ export const MANIFEST_FORMAT = 1;
 
 function run(command, args, cwd, stdio = ["ignore", "pipe", "inherit"]) {
   return execFileSync(command, args, { cwd, encoding: "utf8", stdio });
+}
+
+/**
+ * Runs `npm <args>` as node plus npm's own script, never a shell or a bare
+ * `npm` (npm is npm.cmd on Windows, which Node starts only through a shell).
+ * `tools` is what a test injects (release/nodeTools.mjs).
+ */
+export function npmStep(args, cwd, stdio = ["ignore", "pipe", "inherit"], tools = {}) {
+  return runNpm(args, { cwd, encoding: "utf8", stdio }, tools);
 }
 
 /** The folder a set goes to by default: ~/.cesium-bench/packs/<commit>. */
@@ -241,8 +251,9 @@ function readSet(folder) {
  * manifest.
  * @param {{
  *   out?: string, force?: boolean, build?: boolean, requireClean?: boolean,
- *   repoDir?: string, log?: (line: string) => void, beforeReplace?: () => void
- * }} [options] `build: false` and `requireClean: false` are for the test,
+ *   repoDir?: string, log?: (line: string) => void, beforeReplace?: () => void,
+ *   tools?: object
+ * }} [options] `tools` is what a test injects (release/nodeTools.mjs). `build: false` and `requireClean: false` are for the test,
  *   which packs whatever `dist/` holds; the command always builds from a
  *   clean tree.
  */
@@ -267,7 +278,7 @@ export function packSet(options = {}) {
   const dirs = packageDirs();
   if (build) {
     log(`packSet: npm run build, at ${commit.slice(0, 10)}`);
-    execFileSync("npm", ["run", "build"], { cwd: repoDir, stdio: "inherit" });
+    npmStep(["run", "build"], repoDir, "inherit", options.tools);
     if (requireClean) {
       // The build writes only ignored outputs; a change here would mean the
       // set isn't what its commit says.
@@ -291,7 +302,7 @@ export function packSet(options = {}) {
   try {
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work);
-    const packed = dirs.map((dir) => packOne(dir, work, commit));
+    const packed = dirs.map((dir) => packOne(dir, work, commit, options.tools));
     packed.sort((a, b) => a.name.localeCompare(b.name));
     if (requireClean) {
       // Packing reads the tree too: an edit made since the build shows here.
@@ -309,7 +320,7 @@ export function packSet(options = {}) {
       commit,
       date: new Date().toISOString(),
       node: process.version,
-      npm: run("npm", ["--version"], repoDir).trim(),
+      npm: npmStep(["--version"], repoDir, undefined, options.tools).trim(),
       packages: packed.map(({ name, version, tarball, integrity, size }) => ({
         name,
         version,
@@ -355,11 +366,11 @@ export function packSet(options = {}) {
 }
 
 /** Packs one package as a release publishes it, with `gitHead`; returns its record. */
-function packOne(dir, work, commit) {
+export function packOne(dir, work, commit, tools = {}) {
   const into = join(work, basename(dir));
   mkdirSync(join(into, "first"), { recursive: true });
   const [first] = JSON.parse(
-    run("npm", ["pack", dir, "--json", "--ignore-scripts", "--pack-destination", join(into, "first")], work),
+    npmStep(["pack", dir, "--json", "--ignore-scripts", "--pack-destination", join(into, "first")], work, undefined, tools),
   );
   const unpacked = join(into, "package");
   mkdirSync(unpacked);
@@ -370,7 +381,7 @@ function packOne(dir, work, commit) {
     `${JSON.stringify({ ...publishedManifest(manifest), gitHead: commit }, null, 2)}\n`,
   );
   const [final] = JSON.parse(
-    run("npm", ["pack", unpacked, "--json", "--ignore-scripts", "--pack-destination", work], work),
+    npmStep(["pack", unpacked, "--json", "--ignore-scripts", "--pack-destination", work], work, undefined, tools),
   );
   // The commit in the file name: two sets at one version (every pre-release
   // is 2.0.0-poc.0) then differ in the host's package.json and lockfile.

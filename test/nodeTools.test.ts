@@ -6,7 +6,7 @@ import {
   binCommand,
   npmCommand,
   npmScript,
-} from "../scripts/build/nodeTools.mjs";
+} from "../scripts/release/nodeTools.mjs";
 
 // How the Docs export and the build start their tools (CS-1705). Since Node's
 // April 2024 security releases (CVE-2024-27980), Node refuses to start a

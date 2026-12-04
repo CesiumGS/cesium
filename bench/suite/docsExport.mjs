@@ -26,7 +26,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { binCommand } from "../../scripts/build/nodeTools.mjs";
+import { binCommand } from "../../scripts/release/nodeTools.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 

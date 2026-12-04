@@ -1,3 +1,5 @@
+import type { Tools } from "./nodeTools.mjs";
+
 /** A tree as the release record's check reads it. */
 export interface Tree {
   /** Each pending changeset's path and text. */
@@ -40,7 +42,7 @@ export function parseNameStatus(text: string): Changed[];
 export function changedPaths(base: string, head: string, cwd?: string): Changed[];
 
 /** Whether npm already has `name@version`, published. */
-export function onNpm(name: string, version: string): boolean;
+export function onNpm(name: string, version: string, tools?: Tools): boolean;
 
 /** A commit with its parents; `parent` is the first. */
 export interface PushCommit {

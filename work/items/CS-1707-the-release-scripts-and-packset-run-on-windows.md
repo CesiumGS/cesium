@@ -2,9 +2,10 @@
 id: CS-1707
 title: "The release scripts and packSet run on Windows: npm and pnpm spawned without a shell"
 kind: work
-state: planned
+state: done
 created: 2026-12-01
 project: CS-615
+claimed_by: orch-11-CS-1707
 ---
 
 **Proposal** (CS-686). Source: CS-1705's executor, 2026-12-01, while fixing the Docs path's spawns. Why now: a host's setup guide tells newcomers to build the packed set themselves (`node scripts/packSet.mjs`), and some of them are on Windows. Rough size: small. Decider: the owner. Filed: 2026-12-01.

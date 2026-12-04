@@ -1,3 +1,5 @@
+import type { Tools } from "./release/nodeTools.mjs";
+
 export const HOST_FOLDER: string;
 export const MANIFEST_FORMAT: number;
 
@@ -61,6 +63,17 @@ export function packSet(options?: {
   log?: (line: string) => void;
   /** Called once the new set is staged, before it replaces the old one; for tests. */
   beforeReplace?: () => void;
+  /** Injected for tests: where npm's script is, and how a command starts. */
+  tools?: Tools;
 }): SetManifest;
+/** Runs `npm <args>` as node plus npm's own script. */
+export function npmStep(
+  args: string[],
+  cwd: string,
+  stdio?: "inherit" | (string | null)[],
+  tools?: Tools,
+): string;
+/** Packs one package as a release publishes it, with `gitHead`. */
+export function packOne(dir: string, work: string, commit: string, tools?: Tools): PackedPackage;
 /** Checks a set's folder against its manifest; returns the problems. */
 export function verifySet(folder: string): string[];
