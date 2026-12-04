@@ -10,7 +10,7 @@ done_when:
   - "c1: The pipelines Engine.create needs compile in one concurrent round."
   - "c2: A page that uses no optional subsystem loads none of their modules."
   - "c3: cesium-runtime's WebAssembly loads during Engine.create, alongside device creation and pipeline compilation, and its cost is shown in time to first frame."
-constraints: [CS-764 c1, CS-765 c2, CS-1433 c3]
+constraints: [CS-764 c1, CS-765 c2, CS-1433 c3, CS-1709 c2]
 check: "integration-test Dyno's cold-start run, against the run before these items, with run IDs"
 ---
 
@@ -29,3 +29,7 @@ CS-1433 (cesium-runtime loads during Engine.create) joined, through the owner's 
 ## Note (2026-11-29, the WGSL restructure)
 
 Kept by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12.5): the shader module's first load joins CS-1433's measurement.
+
+## Note (2026-12-04, Health)
+
+Joined on 2026-12-04, from the Health view's "planned work in no milestone", by the owner's 2026-11-29 rule that every planned item goes into the milestone it serves.
