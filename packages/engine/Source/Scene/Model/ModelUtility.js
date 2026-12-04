@@ -346,6 +346,8 @@ ModelUtility.sanitizeGlslIdentifier = function (identifier) {
 };
 
 // Keep the list of supported extensions in the Model.js class docstring in sync with this object.
+// Also add each extension to the glTF types in @cesium/gltf; see the "Generated glTF types"
+// section of packages/gltf/README.md.
 ModelUtility.supportedExtensions = {
   AGI_articulations: true,
   CESIUM_mesh_vector: true,
