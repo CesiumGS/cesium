@@ -305,6 +305,7 @@ CS-615 Packaging and package names
   CS-1707  The release scripts and packSet run on Windows: npm and pnpm spawned without a shell
 
 CS-647 Conditional content and motion
+  CS-648  The conditional content and motion design
   CS-649  Intervals and interval sets in /time
 
 CS-196 Infrastructure and geoscience capabilities
@@ -327,5 +328,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-268 merged item(s) not in a release
+269 merged item(s) not in a release
 ```

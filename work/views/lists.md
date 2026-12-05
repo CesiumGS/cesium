@@ -2227,7 +2227,7 @@ Milestone: Geometry generators make 1.x's shapes on the ellipsoid (CS-646, Plann
 
 ### Conditional content and motion
 
-CS-647, Planned, led by owner: 2 of 7 done, 2 ready, 3 blocked.
+CS-647, Planned, led by owner: 3 of 7 done, 3 ready, 1 blocked.
 
 Milestone: Content and motion follow one time model (CS-653, Planned)
 
@@ -2238,7 +2238,7 @@ Milestone: Content and motion follow one time model (CS-653, Planned)
 
 No milestone
 
-- [ ] CS-648 The conditional content and motion design. Needs CS-552 (Content sources and formats).
+- [x] CS-648 The conditional content and motion design. Done.
 - [ ] CS-652 Time-dynamic and conditional 3D Tiles content. Needs CS-648 and CS-554 (Content sources and formats).
 - [x] CS-1354 decision: Merge CS-649, intervals and interval sets in /time. Done.
 

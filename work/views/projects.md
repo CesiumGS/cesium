@@ -65,7 +65,7 @@ CS-190 Vector drawing and the styling language [Planned], led by owner
   waited on by: CS-193 B-reps and geometry queries (1); CS-18 The work tracker (5); CS-191 Content sources and formats (7); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (3); CS-628 Sandcastle as 2.0's gallery (4); CS-9 The WebGL 2 renderer (4); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
 CS-191 Content sources and formats [Planned], led by owner
   139 of 268 done, 80 ready, 45 blocked, 4 proposed, 10 dropped
-  waits on: CS-9 The WebGL 2 renderer (5); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (9); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-190 Vector drawing and the styling language (7); CS-647 Conditional content and motion (1); CS-437 The public API reviews (6)
+  waits on: CS-9 The WebGL 2 renderer (5); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (9); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-190 Vector drawing and the styling language (7); CS-437 The public API reviews (6)
   waited on by: CS-9 The WebGL 2 renderer (3); CS-437 The public API reviews (4); CS-16 Streaming robustness (5); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-190 Vector drawing and the styling language (6); CS-196 Infrastructure and geoscience capabilities (1); CS-18 The work tracker (8); CS-584 The widgets library (1); CS-647 Conditional content and motion (1); CS-628 Sandcastle as 2.0's gallery (8); CS-197 Ray queries and path tracing (1); CS-579 Editing (3); CS-193 B-reps and geometry queries (2); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (2)
 CS-192 Sky, light and atmosphere [Planned], led by owner
   6 of 26 done, 14 ready, 6 blocked
@@ -144,9 +144,9 @@ CS-642 Geometry generators [Planned], led by owner
   waits on: CS-189 Frames and engineering coordinates follow-ups (1)
   waited on by: CS-18 The work tracker (1)
 CS-647 Conditional content and motion [Planned], led by owner
-  2 of 7 done, 2 ready, 3 blocked
+  3 of 7 done, 3 ready, 1 blocked
   waits on: CS-191 Content sources and formats (1)
-  waited on by: CS-191 Content sources and formats (1); CS-18 The work tracker (1); CS-9 The WebGL 2 renderer (1)
+  waited on by: CS-18 The work tracker (1); CS-9 The WebGL 2 renderer (1)
 CS-1270 A 1.x compatibility layer: 1.x's public API over 2.0 [Proposed], led by owner
   1 of 1 done, 0 ready, 0 blocked
   waits on: nothing open

@@ -39,7 +39,7 @@ graph LR
   CS_628["Sandcastle as 2.0's gallery<br/>0 of 20 done"]
   CS_637["particle system<br/>0 of 3 done"]
   CS_642["Geometry generators<br/>0 of 2 done"]
-  CS_647["Conditional content and motion<br/>2 of 7 done"]
+  CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
   CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>37 of 63 done"]
@@ -113,7 +113,6 @@ graph LR
   CS_10 -->|1| CS_637
   CS_189 -->|1| CS_642
   CS_191 -->|1| CS_647
-  CS_647 -->|1| CS_191
   CS_16 -->|1| CS_437
   CS_195 -->|1| CS_437
   CS_191 -->|8| CS_628

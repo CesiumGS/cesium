@@ -1702,7 +1702,7 @@ graph LR
     CS_645["CS-645 The generators: box, ellipsoid, cylinder, frustum, wall, corrid"]:::open
   end
   subgraph CS_647["Conditional content and motion"]
-    CS_648["CS-648 The conditional content and motion design"]:::open
+    CS_648["CS-648 The conditional content and motion design"]:::done
     CS_649["CS-649 Intervals and interval sets in /time"]:::done
     CS_650["CS-650 Public interpolation: one module for trajectories, glTF sampler"]:::open
     CS_651["CS-651 Articulations as transform-graph nodes"]:::open

@@ -521,7 +521,8 @@ CS-642 Geometry generators
   CS-644  The geometry generators' design, with the vector pipeline's overlap
 
 CS-647 Conditional content and motion
-  CS-648  The conditional content and motion design
+  CS-650  Public interpolation: one module for trajectories, glTF samplers, CZML and camera paths
+  CS-651  Articulations as transform-graph nodes
   CS-1287  Interval and IntervalSet's loose ends before the API review
 
 CS-437 The public API reviews
@@ -575,5 +576,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-496 ready
+497 ready
 ```

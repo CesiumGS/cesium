@@ -506,8 +506,7 @@ CS-191 Content sources and formats
   CS-559  USD loads through the content-source seam
       ← CS-1068 The USD subset reader is not ready for hostile files (a spike today)
   CS-658  CZML loads through the content-source seam
-      ← CS-648 The conditional content and motion design
-        CS-1803 The CZML reader in cesium-runtime: packets, intervals and references, static graphics as features, every time-bound value to the time side channel, streaming updates
+      ← CS-1803 The CZML reader in cesium-runtime: packets, intervals and references, static graphics as features, every time-bound value to the time side channel, streaming updates
   CS-659  KML and KMZ load through the content-source seam
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-1802 The KML and KMZ reader in cesium-runtime: placemarks, folders, resolved styles and extended data as properties, time values to the time side channel, and network links, models and overlays reported to the host
@@ -981,13 +980,8 @@ CS-642 Geometry generators
         CS-643 Edge types shared across the engine: geodesic, rhumb and straight in a CRS
 
 CS-647 Conditional content and motion
-  CS-650  Public interpolation: one module for trajectories, glTF samplers, CZML and camera paths
-      ← CS-648 The conditional content and motion design
-  CS-651  Articulations as transform-graph nodes
-      ← CS-648 The conditional content and motion design
   CS-652  Time-dynamic and conditional 3D Tiles content
-      ← CS-648 The conditional content and motion design
-        CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
+      ← CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
 
 CS-579 Editing
   CS-870  An OGC API Features source and its Part 4 writer, checked against the standard's status and two servers
@@ -1094,5 +1088,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
 
-361 blocked
+359 blocked
 ```
