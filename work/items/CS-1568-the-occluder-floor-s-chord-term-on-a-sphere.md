@@ -2,7 +2,7 @@
 id: CS-1568
 title: The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source
 kind: work
-state: proposed
+state: planned
 created: 2026-11-29
 project: CS-12
 needs: [CS-90]
@@ -17,3 +17,7 @@ The floor's chord term uses a flat triangle's circumradius, edge / √3. For ver
 - The chord term computes the sphere's angle, applies the margin, and clamps at π/2.
 - Tests cover acute, right and obtuse triangles and an edge past the clamp, and removing the clamp or the `max(0, …)` fails them.
 - The Challenger Deep depth behind the −11 km floor is cited from a published source, with a second source compared. The handbook states the floor's margin against the cited figure, rather than "about 100 m below".
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1158 on the owner's word, triaging proposals: "Commit all four (Recommended)".

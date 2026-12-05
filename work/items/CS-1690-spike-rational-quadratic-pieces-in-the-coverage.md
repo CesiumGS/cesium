@@ -2,7 +2,7 @@
 id: CS-1690
 title: "Spike: rational quadratic pieces in the coverage kernel's words, for exact conics and arcs"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-30
 project: CS-190
 needs: [CS-1461, CS-1689]
@@ -14,3 +14,7 @@ needs: [CS-1461, CS-1689]
 
 - Measured in the `vector-algorithms` suite (CS-1689) against the reference, with run IDs: accuracy against the algorithm's declared bound, and cost in Dyno.
 - The report states the data, the settings, the costs, the comparison and the decision it asks for.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1765 on the owner's word, triaging proposals: "Suite now, spikes later (Recommended)". It sits in the rc.1 roadmap, held until the owner reads and orders it, and doesn't start before then.

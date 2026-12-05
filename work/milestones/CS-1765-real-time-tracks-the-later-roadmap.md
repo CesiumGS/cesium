@@ -1,12 +1,12 @@
 ---
 id: CS-1765
-title: "Real-time tracks: the later roadmap"
+title: "Vector drawing and tracks: the later roadmap"
 kind: milestone
 state: planned
 created: 2026-12-04
 project: CS-190
-outcome: The real-time tracks' polish is built or set aside, as the owner orders it.
-constraints: [CS-263 c?]
+outcome: The vector drawing spikes and the real-time tracks' polish are built or set aside, as the owner orders them.
+constraints: [CS-263 c?, CS-1690 c?, CS-1691 c?, CS-1692 c?]
 ---
 
 ## Done when

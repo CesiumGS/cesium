@@ -14,7 +14,7 @@ done_when:
   - "c5: Every seam hands out capability objects within one ownership tree: outcomes are annotations on the schema, a decoded model is an opaque handle, the decode cache is a pool in the source runtime, and a removed view's bit is cleared before its ID is reused."
   - "c6: Style expressions written in MapLibre's form lower to cesium-runtime's expression tree."
   - "c7: Editing back through the seams is designed: write capabilities, an edit layer, change sets and conflicts."
-constraints: [CS-552 c1, CS-847 c1, CS-554 c1, CS-555 c1, CS-556 c1, CS-559 c1, CS-902 c1, CS-903 c1, CS-904 c1, CS-906 c1, CS-914 c1, CS-898 c1, CS-1560 c1, CS-1590 c1, CS-1591 c1, CS-553 c2, CS-808 c3, CS-809 c3, CS-810 c3, CS-849 c3, CS-1586 c3, CS-848 c4, CS-1049 c5, CS-1512 c5, CS-1513 c5, CS-1558 c5, CS-1399 c5, CS-1170 c6, CS-1459 c6, CS-831 c7, CS-1485 c5, CS-1469 c5]
+constraints: [CS-552 c1, CS-847 c1, CS-554 c1, CS-555 c1, CS-556 c1, CS-559 c1, CS-902 c1, CS-903 c1, CS-904 c1, CS-906 c1, CS-914 c1, CS-898 c1, CS-1560 c1, CS-1590 c1, CS-1591 c1, CS-553 c2, CS-808 c3, CS-809 c3, CS-810 c3, CS-849 c3, CS-1586 c3, CS-848 c4, CS-1049 c5, CS-1512 c5, CS-1513 c5, CS-1558 c5, CS-1399 c5, CS-1170 c6, CS-1459 c6, CS-831 c7, CS-1485 c5, CS-1469 c5, CS-1784 c5, CS-1563 c1, CS-1562 c1]
 check: "demo a gallery page that loads 3D Tiles, terrain, imagery, a glTF file and a USD stage through the seam, with scripts/checkBundle.mjs showing an application without 3D Tiles carries none of its code"
 ---
 

@@ -2,7 +2,7 @@
 id: CS-1447
 title: "Dyno's ion token field: a text input masked with CSS, not type=password"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-199
 needs: [CS-359]
@@ -15,3 +15,7 @@ needs: [CS-359]
 - The field is a text input masked with CSS (`-webkit-text-security`, or a masked display), as CS-359's ShareKeyField is, with `autoComplete` off, `spellCheck` false and `autoCapitalize` off. Its Remember-on save to Dyno's own secrets file is unchanged.
 - A markup test pins that the field has no password type.
 - A person confirms by hand in Chrome that no save prompt appears after Use or after Remember.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-485 on the owner's word, triaging proposals: "Commit all five (Recommended)".
