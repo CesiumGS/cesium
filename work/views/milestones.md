@@ -765,8 +765,8 @@ CS-1652 cesium-runtime and Cesium Native have one settled relationship [Planned]
 
 CS-1752 A host's placement graph maps onto 2.0 [Planned], under CS-189 Frames and engineering coordinates follow-ups
   outcome: A host mirrors its own placement graph into 2.0 once and it works in alpha.1: anchors stay rigid precision roots, every scene item hangs under any transform, answers come back in any node's coordinates, and scale and Earth-fixed content follow the node they hang from.
-  constraints: 0 of 6 done
-  unmet: c1 A design note (CS-1518) says how a host's placement graph maps onto 2.0, and the owner has answered the decision items it raises. The build items it calls for are filed and join this milestone. (open: CS-1518; check not passed)
+  constraints: 1 of 6 done
+  unmet: c1 A design note (CS-1518) says how a host's placement graph maps onto 2.0, and the owner has answered the decision items it raises. The build items it calls for are filed and join this milestone. (check not passed)
   unmet: c2 Every scene item, tilesets included, hangs under any transform node, not only under an anchor plus a matrix. Several items under one node follow it when the host moves that node once. (open: CS-1486, CS-1470, CS-1466, CS-1467; check not passed)
   unmet: c3 Picks, positions and a content's bounds answer in any transform node's coordinates, and a pick says which content and which node it hit. (open: CS-1465; check not passed)
   unmet: c4 A tileset's selection follows a scale changed at run time, on its transform or its modelMatrix: its geometric errors scale at run time, not only at load. (check not passed)

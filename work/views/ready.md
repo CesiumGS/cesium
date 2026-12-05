@@ -182,7 +182,6 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1466  A tileset under an anchor with no body defaults to no body, so horizon culling stays off in local coordinates
   CS-1470  Body-less anchors are first-class: every API and subsystem states its body dependence, with a body-less test profile
   CS-1486  CameraLayer.setRig can keep the camera's numbers as given in the new root, instead of re-expressing them
-  CS-1518  Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform
   CS-1744  An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark
   CS-1745  Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
   CS-1746  The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement
@@ -268,6 +267,7 @@ CS-191 Content sources and formats
   CS-1441  SceneItem exposes the id given to World.add, read-only
   CS-1469  Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads
   CS-1472  Pick slots are reused when draws unload, so long sessions with large feature tables don't wrap the 32-bit ID
+  CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
   CS-1563  glTF nodes as named parts with overrides, and animation per item on the scene clock
   CS-1564  Worker requests go through the content's own fetch provider, and ResolvedAsset.fetch
   CS-1586  The Credential origins refusal quotes only the normalized origin, never the raw entry

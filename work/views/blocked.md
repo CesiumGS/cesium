@@ -554,8 +554,6 @@ CS-191 Content sources and formats
         CS-1334 Vector strokes and fills draped on terrain, through CS-654's chosen mechanism
   CS-1344  Render features' loose ends after alpha.1's review
       ← CS-848 Render features: content modules register passes in named slots, declared for picks, rays and shadows
-  CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
-      ← CS-1518 Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform
   CS-1513  The model sink as a capability: an opaque decoded-asset handle, annotated
       ← CS-1189 Other seams adopt the shared trust boundary
   CS-1557  The parent handle: one item class with a place of its own
@@ -585,7 +583,6 @@ CS-191 Content sources and formats
       ← CS-1609 Picking: the pick window behind a switch, measured in Dyno
   CS-1611  Picking: the host API under one rule for what an answer holds
       ← CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image
-        CS-1518 Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform
   CS-1612  Picking: rectangle and drill picks
       ← CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image
         CS-1611 Picking: the host API under one rule for what an answer holds
@@ -1136,5 +1133,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
 
-376 blocked
+375 blocked
 ```

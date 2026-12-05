@@ -609,7 +609,7 @@ graph LR
     CS_1466["CS-1466 A tileset under an anchor with no body defaults to no body, so"]:::open
     CS_1470["CS-1470 Body-less anchors are first-class: every API and subsystem sta"]:::open
     CS_1486["CS-1486 CameraLayer.setRig can keep the camera's numbers as given in t"]:::open
-    CS_1518["CS-1518 Design: a host's placement graph maps onto 2.0, with anchors a"]:::open
+    CS_1518["CS-1518 Design: a host's placement graph maps onto 2.0, with anchors a"]:::done
     CS_1706["CS-1706 pnpm run setup builds the sky pack too, when it's missing or o"]:::done
     CS_1727["CS-1727 Merge CS-1706, setup builds the sky pack too"]:::done
     CS_1744["CS-1744 An engineering frame with geoidFallback never takes a ballpark"]:::open

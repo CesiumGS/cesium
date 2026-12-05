@@ -790,7 +790,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-CS-189, Planned, led by owner: 9 of 33 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
+CS-189, Planned, led by owner: 10 of 33 done, 21 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 
@@ -823,7 +823,7 @@ Milestone: A host's placement graph maps onto 2.0 (CS-1752, Planned)
 - [ ] CS-1466 A tileset under an anchor with no body defaults to no body, so horizon culling stays off in local coordinates. Needs nothing.
 - [ ] CS-1470 Body-less anchors are first-class: every API and subsystem states its body dependence, with a body-less test profile. Needs nothing.
 - [ ] CS-1486 CameraLayer.setRig can keep the camera's numbers as given in the new root, instead of re-expressing them. Needs nothing.
-- [ ] CS-1518 Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform. Needs nothing.
+- [x] CS-1518 Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform. Done.
 
 Milestone: Frames and engineering coordinates: the later roadmap (CS-1764, Planned)
 
@@ -929,7 +929,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 138 of 264 done, 74 ready, 48 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 138 of 264 done, 75 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 

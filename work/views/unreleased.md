@@ -255,6 +255,7 @@ CS-437 The public API reviews
 
 CS-189 Frames and engineering coordinates follow-ups
   CS-443  Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error
+  CS-1518  Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform
   CS-1706  pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command
 
 CS-193 B-reps and geometry queries
@@ -311,5 +312,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1794  Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno
   CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
 
-256 merged item(s) not in a release
+257 merged item(s) not in a release
 ```
