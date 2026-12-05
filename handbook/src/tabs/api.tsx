@@ -441,6 +441,58 @@ export function Api() {
         />
       </Section>
 
+      <Section title="The API's shape, checked">
+        <p>
+          A second check read every public signature for shape, the way users
+          meet it in three.js, Babylon.js and MapLibre: how asynchronous work is
+          waited for and canceled, how things end, how a page hears about
+          changes, whether units and reference frames are stated, and whether
+          errors say what to do. What it found:
+        </p>
+        <ul>
+          <li>
+            <strong>Canceling</strong> is already the web platform&apos;s shape
+            (a <C>signal</C> option, as <C>fetch</C> takes) on 36 of the 88
+            calls that return a promise. Tileset, terrain and ion loads and
+            picks don&apos;t take the caller&apos;s own signal yet.
+          </li>
+          <li>
+            <strong>Ending things</strong> uses six verbs today. One word,{" "}
+            <C>dispose()</C> with <C>Symbol.dispose</C>, is already chosen.
+          </li>
+          <li>
+            <strong>Listening</strong> has five shapes: an <C>events</C>{" "}
+            emitter, <C>onX</C> and <C>watch</C> methods, single-listener
+            properties and standing queries. The proposal is one emitter whose
+            listeners can end with a signal.
+          </li>
+          <li>
+            <strong>Units</strong> are in the documentation, never in a type, as
+            in the three libraries. Angles are radians in most of the core and
+            degrees in about ten places, which the proposal names in those
+            places.
+          </li>
+          <li>
+            <strong>No WebGPU type in the main entry</strong>: 34 members still
+            name one, most of them the renderer&apos;s internals on <C>World</C>
+            . The proposal moves them out and adds a test that holds the line.
+          </li>
+        </ul>
+        <p>
+          Nothing has moved yet. The public API review decides each point with
+          the owner.
+        </p>
+        <Written
+          from={
+            <>
+              <C>api/surface.txt</C>, the signatures behind it, and the three
+              libraries&apos; sources
+            </>
+          }
+          on="2026-12-05"
+        />
+      </Section>
+
       <Section title="Still to write">
         <ul>
           <li>
