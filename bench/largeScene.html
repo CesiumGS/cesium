@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Style evaluation and label collision on a large scene</title>
+  </head>
+  <body>
+    <!-- CS-1854's Lab suite (npx @cesium/dyno lab largeScene): per-tick style evaluation over about a million features, on the CPU and by the runtime's generated WGSL kernel, and label collision over 20,000 candidates. -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./largeScene.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runLargeScene");
+    </script>
+  </body>
+</html>

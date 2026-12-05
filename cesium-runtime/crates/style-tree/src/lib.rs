@@ -27,9 +27,13 @@
 //!   data (CS-1778's answer, which covers 1.x too: the owner, 2026-12-05;
 //!   CS-1439).
 //! - [`readback`]: the cases the GPU readback suite runs, and their CPU answers.
+//! - [`large_scene`]: a large scene's style, its kernel and its sampled
+//!   answers, for 2.0's Lab suite `largeScene` (CS-1854).
 
 pub mod eval;
 mod forms;
+#[doc(hidden)] // Fixture code for the Lab's largeScene suite, not API.
+pub mod large_scene;
 pub use cesium_math::elementary as math;
 pub mod ops;
 pub mod readback;

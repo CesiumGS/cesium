@@ -172,6 +172,10 @@ export function labSuites(env = process.env) {
     // cesium-runtime's style tree: each readback case's WGSL kernel on WebGPU,
     // against the CPU's answers (CS-1643).
     runtimeTree: ["/bench/runtimeTree.html?bench", "runRuntimeTree"],
+    // Style evaluation and label collision on a large scene, per tick: the
+    // CPU, the runtime's generated WGSL kernel, and the slots not built yet
+    // (CS-1854). Synthetic data from a seed; no token.
+    largeScene: ["/bench/largeScene.html?bench", "runLargeScene"],
     // A crossing into cesium-runtime's WebAssembly per call and per batch,
     // against today's @cesium/frames (CS-1880). Needs the bench module built
     // (bench/framesCrossingWasm.ts says how).

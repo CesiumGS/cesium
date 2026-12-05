@@ -886,6 +886,11 @@ pub fn fixture() -> (String, String) {
         );
     }
     json.push_str("\n]\n}\n");
+    let (scene, _, _) = crate::large_scene::kernel();
+    let _ = writeln!(
+        modules,
+        "// ==== large scene: a feature-rate style that reads time\n{scene}"
+    );
     let frag = write_wgsl(&fragment_style(), &options).unwrap();
     let _ = writeln!(
         modules,

@@ -238,6 +238,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../bench/runtimeTree.ts").then((m) => m.harness),
   },
   {
+    id: "large-scene",
+    group: "microbenchmarks",
+    title: "Style evaluation and collision on a large scene",
+    description:
+      "A feature-rate style that reads time, per tick over about a million synthetic features, by a fused CPU stand-in and by the runtime's generated WGSL kernel (a comparison arm only: the engine makes no shader from a style), and label collision over 20,000 candidates (CS-1854).",
+    page: "/bench/largeScene.html",
+    entry: "runLargeScene",
+    load: () => import("../bench/largeScene.ts").then((m) => m.harness),
+  },
+  {
     id: "frames-crossing",
     group: "microbenchmarks",
     title: "Crossing into cesium-runtime",

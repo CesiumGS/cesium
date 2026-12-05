@@ -1248,6 +1248,88 @@ fn style_out_pulse(style_feature: u32) -> f32 {
   style_k_out[min(i * 1u + 0u, arrayLength(&style_k_out) - 1u)] = r0;
 }
 
+// ==== large scene: a feature-rate style that reads time
+struct style_Uniforms { k: array<vec4f, 10> }
+@group(0) @binding(0) var<uniform> style_u: style_Uniforms;
+@group(0) @binding(1) var<storage, read> style_t_height: array<f32>;
+@group(0) @binding(2) var<storage, read> style_t_phase: array<f32>;
+fn style_out_color(style_feature: u32) -> vec4f {
+  let v0 = style_t_height[min(style_feature, arrayLength(&style_t_height) - 1u)]; // %0
+  let v1 = style_t_phase[min(style_feature, arrayLength(&style_t_phase) - 1u)]; // %1
+  let v2 = style_u.k[0].x; // %2
+  let v3 = style_u.k[1].x; // %3
+  let v4 = style_u.k[2].x; // %4
+  let v5 = (clamp((v0 - min(v3, v4)) / abs(v4 - v3), 0.0, 1.0) * clamp((v0 - min(v3, v4)) / abs(v4 - v3), 0.0, 1.0) * (3.0 - 2.0 * clamp((v0 - min(v3, v4)) / abs(v4 - v3), 0.0, 1.0))); // %5
+  let v6 = style_u.k[3].xyz; // %6
+  let v7 = style_u.k[4].xyz; // %7
+  let v8 = vec3f(v5, v5, v5); // %8
+  let v9 = ((vec3f(1.0) - v8) * v6 + v8 * v7); // %9
+  let v10 = style_u.k[5].x; // %10
+  let v11 = (v2 * v10); // %11
+  let v12 = (v1 + v11); // %12
+  let v13 = fract(v12); // %13
+  let v14 = style_u.k[6].x; // %14
+  let v15 = (v13 - v14); // %15
+  let v16 = style_u.k[7].x; // %16
+  let v17 = (v15 * v16); // %17
+  let v18 = sin(v17); // %18
+  let v19 = (v14 * v18); // %19
+  let v20 = (v14 + v19); // %20
+  let v21 = style_u.k[8].x; // %21
+  let v22 = 1.0; // %22
+  let v23 = ((1.0 - v20) * v21 + v20 * v22); // %23
+  let v24 = v9.x; // %24
+  let v25 = v9.y; // %25
+  let v26 = v9.z; // %26
+  let v27 = vec4f(v24, v25, v26, v23); // %27
+  return v27;
+}
+fn style_out_show(style_feature: u32) -> bool {
+  let v0 = style_t_height[min(style_feature, arrayLength(&style_t_height) - 1u)]; // %0
+  let v28 = style_u.k[9].x; // %28
+  let v29 = (v0 >= v28); // %29
+  return v29;
+}
+fn style_out_size(style_feature: u32) -> f32 {
+  let v0 = style_t_height[min(style_feature, arrayLength(&style_t_height) - 1u)]; // %0
+  let v1 = style_t_phase[min(style_feature, arrayLength(&style_t_phase) - 1u)]; // %1
+  let v2 = style_u.k[0].x; // %2
+  let v3 = style_u.k[1].x; // %3
+  let v4 = style_u.k[2].x; // %4
+  let v5 = (clamp((v0 - min(v3, v4)) / abs(v4 - v3), 0.0, 1.0) * clamp((v0 - min(v3, v4)) / abs(v4 - v3), 0.0, 1.0) * (3.0 - 2.0 * clamp((v0 - min(v3, v4)) / abs(v4 - v3), 0.0, 1.0))); // %5
+  let v10 = style_u.k[5].x; // %10
+  let v11 = (v2 * v10); // %11
+  let v12 = (v1 + v11); // %12
+  let v13 = fract(v12); // %13
+  let v14 = style_u.k[6].x; // %14
+  let v15 = (v13 - v14); // %15
+  let v16 = style_u.k[7].x; // %16
+  let v17 = (v15 * v16); // %17
+  let v18 = sin(v17); // %18
+  let v19 = (v14 * v18); // %19
+  let v20 = (v14 + v19); // %20
+  let v30 = select(log((1.0 + v5)), ((2.0 * (v5 / (2.0 + v5))) * (1.0 + (((v5 / (2.0 + v5)) * (v5 / (2.0 + v5))) * (0.33333334 + (((v5 / (2.0 + v5)) * (v5 / (2.0 + v5))) * (0.2 + (((v5 / (2.0 + v5)) * (v5 / (2.0 + v5))) * (0.14285715 + (((v5 / (2.0 + v5)) * (v5 / (2.0 + v5))) * (0.11111111 + (((v5 / (2.0 + v5)) * (v5 / (2.0 + v5))) * (0.09090909 + (((v5 / (2.0 + v5)) * (v5 / (2.0 + v5))) * (0.07692308 + (((v5 / (2.0 + v5)) * (v5 / (2.0 + v5))) * 0.06666667))))))))))))))), (abs((v5 - 0.25)) < 0.75)); // %30
+  let v31 = 2.0; // %31
+  let v32 = (v30 * v31); // %32
+  let v33 = (v14 * v20); // %33
+  let v34 = (v32 + v33); // %34
+  return v34;
+}
+@group(0) @binding(3) var<storage, read_write> style_k_out: array<f32>;
+@compute @workgroup_size(64) fn style_k_main(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (i >= arrayLength(&style_k_out) / 6u) { return; }
+  let r0 = style_out_color(i);
+  style_k_out[min(i * 6u + 0u, arrayLength(&style_k_out) - 1u)] = r0.x;
+  style_k_out[min(i * 6u + 1u, arrayLength(&style_k_out) - 1u)] = r0.y;
+  style_k_out[min(i * 6u + 2u, arrayLength(&style_k_out) - 1u)] = r0.z;
+  style_k_out[min(i * 6u + 3u, arrayLength(&style_k_out) - 1u)] = r0.w;
+  let r1 = style_out_show(i);
+  style_k_out[min(i * 6u + 4u, arrayLength(&style_k_out) - 1u)] = select(0.0, 1.0, r1);
+  let r2 = style_out_size(i);
+  style_k_out[min(i * 6u + 5u, arrayLength(&style_k_out) - 1u)] = r2;
+}
+
 // ==== writer output: a fragment input
 struct style_Uniforms { k: array<vec4f, 1> }
 @group(0) @binding(0) var<uniform> style_u: style_Uniforms;
