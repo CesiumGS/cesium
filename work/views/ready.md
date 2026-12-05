@@ -18,7 +18,6 @@ CS-8 Engine profiles
   CS-1645  After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
 
 CS-9 The WebGL 2 renderer
-  CS-32  The shader route spike: Slang → WGSL → naga → GLSL ES at build time for the engine's WebGL 2 entry points, with CS-57's pinned naga built natively
   CS-47  Probe runs on the test devices
   CS-1310  The handbook's engine-profiles text catches up: CS-35's probe and WebGL 2 device, and the overview's status row
 
@@ -576,5 +575,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-497 ready
+496 ready
 ```

@@ -68,7 +68,7 @@ No milestone
 
 ### The WebGL 2 renderer
 
-CS-9, Planned, led by owner: 8 of 30 done, 3 ready, 18 blocked, 1 proposed. Plan: [2026-11-13-webgl2-renderer.md](docs/superpowers/plans/2026-11-13-webgl2-renderer.md).
+CS-9, Planned, led by owner: 9 of 30 done, 2 ready, 18 blocked, 1 proposed. Plan: [2026-11-13-webgl2-renderer.md](docs/superpowers/plans/2026-11-13-webgl2-renderer.md).
 
 Milestone: Renderers plug in behind one seam (CS-414, Planned)
 
@@ -93,7 +93,7 @@ Milestone: WebGL 2 reaches parity with WebGPU (CS-416, Planned)
 
 No milestone
 
-- [ ] CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build time for the engine's WebGL 2 entry points, with CS-57's pinned naga built natively. Needs nothing.
+- [x] CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build time for the engine's WebGL 2 entry points, with CS-57's pinned naga built natively. Done.
 - [ ] CS-36 First draws, unlit (glTF and 3D Tiles meshes). Needs CS-32, CS-34, CS-35, CS-1258 (Engine profiles) and CS-983 (Dyno hardening, packaging and CI).
 - [ ] CS-37 The globe, terrain and imagery. Needs CS-36, CS-1258 (Engine profiles) and CS-555 (Content sources and formats).
 - [ ] CS-38 Lighting and instancing. Needs CS-36.

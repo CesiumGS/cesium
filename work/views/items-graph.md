@@ -49,7 +49,7 @@ graph LR
     CS_1673["CS-1673 Merge CS-29, the Viewer's defaults migrated (its snapshot foll"]:::done
   end
   subgraph CS_9["WebGL 2 renderer"]
-    CS_32["CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build t"]:::open
+    CS_32["CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build t"]:::done
     CS_33["CS-33 The seam extracted, WebGPU only ('WorldDraws', 'RenderDevice', '"]:::done
     CS_34["CS-34 Renderer-neutral content resources (texture sources, 'MeshData',"]:::done
     CS_35["CS-35 The probe, the 'renderer' option and an empty WebGL 2 device"]:::done

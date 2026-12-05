@@ -17,8 +17,7 @@ CS-8 Engine profiles
 
 CS-9 The WebGL 2 renderer
   CS-36  First draws, unlit (glTF and 3D Tiles meshes)
-      ← CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build time for the engine's WebGL 2 entry points, with CS-57's pinned naga built natively
-        CS-983 Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C)
+      ← CS-983 Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C)
   CS-37  The globe, terrain and imagery
       ← CS-36 First draws, unlit (glTF and 3D Tiles meshes)
         CS-555 The globe's terrain and imagery load through the content-source seam

@@ -8,7 +8,7 @@ CS-8 Engine profiles [Planned], led by owner
   waits on: CS-12 The job system's ports (1); CS-15 Refinement and convergence (1); CS-437 The public API reviews (1)
   waited on by: CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1); CS-18 The work tracker (5)
 CS-9 The WebGL 2 renderer [Planned], led by owner
-  8 of 30 done, 3 ready, 18 blocked, 1 proposed
+  9 of 30 done, 2 ready, 18 blocked, 1 proposed
   waits on: CS-199 Dyno hardening, packaging and CI (1); CS-191 Content sources and formats (3); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (4); CS-13 The worker-mode façade (1); CS-196 Infrastructure and geoscience capabilities (2); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1); CS-193 B-reps and geometry queries (1); CS-190 Vector drawing and the styling language (4); CS-647 Conditional content and motion (1)
   waited on by: CS-11 Live MaterialX graph editing (1); CS-191 Content sources and formats (5); CS-18 The work tracker (3); CS-190 Vector drawing and the styling language (1)
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering [Planned], led by owner

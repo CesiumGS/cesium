@@ -17,6 +17,7 @@ CS-8 Engine profiles
   CS-971  Every Slang loop is bounded by a constant, and a test enforces it
 
 CS-9 The WebGL 2 renderer
+  CS-32  The shader route spike: Slang → WGSL → naga → GLSL ES at build time for the engine's WebGL 2 entry points, with CS-57's pinned naga built natively
   CS-33  The seam extracted, WebGPU only (`WorldDraws`, `RenderDevice`, `WorldMirror`, `ViewRenderer`), as pure moves
   CS-34  Renderer-neutral content resources (texture sources, `MeshData`, `ImageryCompositor`)
   CS-35  The probe, the `renderer` option and an empty WebGL 2 device
@@ -328,5 +329,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-269 merged item(s) not in a release
+270 merged item(s) not in a release
 ```

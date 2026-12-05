@@ -5,7 +5,7 @@
 ```mermaid
 graph LR
   CS_8["Engine profiles<br/>24 of 41 done"]
-  CS_9["WebGL 2 renderer<br/>8 of 30 done"]
+  CS_9["WebGL 2 renderer<br/>9 of 30 done"]
   CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>88 of 124 done"]
   CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
   CS_12["job system's ports<br/>14 of 30 done"]

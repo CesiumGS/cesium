@@ -711,7 +711,7 @@ CS-1342 The styling runtime builds, ships and loads as job types [Planned], unde
 
 CS-1639 Every content kind draws on WebGPU and WebGL 2 [Planned], under CS-8 Engine profiles
   outcome: On WebGPU and on WebGL 2, the globe, terrain, imagery, meshes, vectors, B-rep tiles, point clouds, Gaussian splats, voxels and time-dynamic 3D Tiles draw, and view.support lists each as required content.
-  constraints: 4 of 41 done
+  constraints: 5 of 41 done
   unmet: c1 Meshes draw on both renderers, lit and instanced: glTF, and 3D Tiles content including b3dm, i3dm and cmpt. (open: CS-36, CS-38; check not passed)
   unmet: c2 The globe, terrain and imagery draw on both renderers, and terrain draws without cracks, the translucent globe included. (open: CS-37, CS-1640, CS-1735, CS-1664, CS-1665; check not passed)
   unmet: c3 Vectors draw on both renderers: wide lines, polygons, decals and labels, draped on terrain, from GeoJSON, KML and KMZ, CZML, MVT, Esri services and 3D Tiles 1.0 vector and geometry tiles, through the vector seam's paint contract. (open: CS-261, CS-1634, CS-1334, CS-1392, CS-1688, CS-557, CS-558, CS-658, CS-659, CS-661, CS-1337, CS-1689; check not passed)
@@ -721,7 +721,7 @@ CS-1639 Every content kind draws on WebGPU and WebGL 2 [Planned], under CS-8 Eng
   unmet: c7 B-rep tiles draw on both renderers, with USD's B-reps reaching them through the B-rep tiler. (open: CS-305, CS-304, CS-1633; check not passed)
   unmet: c8 Time-dynamic and conditional 3D Tiles content draws on both renderers. (open: CS-652, CS-1635; check not passed)
   unmet: c9 3D Tiles' format gaps are closed: implicit tiling, multiple contents, metadata, and S2 and cylinder bounding volumes. (open: CS-272; check not passed)
-  unmet: c10 view.support lists every kind in c1 to c9 as required content on WebGPU and on WebGL 2. Each kind has a Lab scene that runs on both renderers, and WebGL 2 matches WebGPU within that kind's stated tolerance. Where WebGL 2 can't match, the gap is named in view.support and the handbook, with its measured size. (open: CS-32, CS-1636, CS-370, CS-1855; check not passed)
+  unmet: c10 view.support lists every kind in c1 to c9 as required content on WebGPU and on WebGL 2. Each kind has a Lab scene that runs on both renderers, and WebGL 2 matches WebGPU within that kind's stated tolerance. Where WebGL 2 can't match, the gap is named in view.support and the handbook, with its measured size. (open: CS-1636, CS-370, CS-1855; check not passed)
   unmet: c11 The Dyno scene with 10 million vector features or more holds the targets CS-1683's note sets for memory on the CPU and the GPU, load time and tick time, measured on both renderers, with run IDs cited. (open: CS-1683, CS-1756; check not passed)
 
 CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 Dyno hardening, packaging and CI
