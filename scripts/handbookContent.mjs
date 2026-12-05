@@ -253,7 +253,7 @@ export const TAB_HEADERS = {
   },
   georeferencing: {
     status: "current",
-    checked: "2026-11-22",
+    checked: "2026-12-05",
     pathsMoved: "2026-11-23",
     files: ["georeference.tsx"],
   },
@@ -270,7 +270,7 @@ export const TAB_HEADERS = {
   },
   scene: {
     status: "current",
-    checked: "2026-11-29",
+    checked: "2026-12-05",
     pathsMoved: "2026-12-01",
     files: ["scene.tsx"],
   },

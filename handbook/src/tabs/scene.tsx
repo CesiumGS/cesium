@@ -12,6 +12,7 @@ import {
 } from "../parts.tsx";
 import { snippetText } from "../snippets.ts";
 import { docsHref } from "../nav.ts";
+import { Sec, useSectionLinks } from "../anchors.tsx";
 
 const OWNS = [
   {
@@ -351,7 +352,11 @@ function SceneMap() {
   );
 }
 
+/** The sections another tab links to (`scene/<id>`). */
+const LINKED = ["placement-graph"] as const;
+
 export function Scene() {
+  useSectionLinks("scene", LINKED);
   return (
     <Page
       tab="scene"
@@ -490,6 +495,105 @@ export function Scene() {
         </ul>
       </Section>
 
+      <Sec id="placement-graph" title="A host's placement graph">
+        <p>
+          A host application often has a placement graph of its own: sites, each
+          holding several contents placed relative to it, sometimes with a small
+          scale from geolocation. It maps onto the world's transform table, a
+          tree of nodes in float64. Here a node is the table's root, an anchor,
+          or a transform (<C>World.addTransform</C>), not a reference frame in
+          the <a href={docsHref("transform-graph")}>transform graph</a>. Moving
+          a node is one write, and everything under it follows. Draws, models
+          and lights already hang under any node. The design in
+          docs/design/placement-graph.md (CS-1518) extends that to every
+          content, and adds answers in any node's coordinates.
+        </p>
+        <h3>How a host places its sites</h3>
+        <ul>
+          <li>
+            <strong>Found each site on an anchor,</strong> placed in the body's
+            fixed reference frame (<C>World.placeAnchor</C>, or a reference
+            frame bound to it) with geolocation's rotation and translation. An
+            anchor's place is rigid. A world holds 31 anchors, so a host on the
+            Earth has 30 for its sites.
+          </li>
+          <li>
+            <strong>Keep a rigid site node under the anchor</strong> for the
+            site's own numbers. The host's camera numbers are there, and a rig
+            roots there (<C>World.frameOf</C>) or at the anchor itself.
+          </li>
+          <li>
+            <strong>
+              Put geolocation's small scale on a node under the site node,
+            </strong>{" "}
+            and place each content under that scale node: directly, or under a
+            node per content that moves within the site. Never root a rig at the
+            scale node or below it. A reference frame must be rigid, so the
+            camera layer refuses it and keeps the last good pose. Answers can
+            still be asked in the scale node, in the contents' own units.
+          </li>
+          <li>
+            <strong>Past 30 sites,</strong> or for sites that never move, hang
+            the same pair of nodes per site under the body's anchor. It is as
+            precise: every transform's origin is split against its anchor's eye
+            before anything rotates, so sites far apart under one anchor draw
+            with rounding of the same order (the{" "}
+            <a href={docsHref("precision")}>Precision and accuracy</a> tab has
+            the arithmetic).
+          </li>
+          <li>
+            <strong>Give the views a rig, or place every anchor</strong> with{" "}
+            <C>World.placeAnchor</C>: either way the camera layer places each
+            view's anchors from the world's resolver. A host that places anchors
+            per view itself (<C>View.setAnchorPlacement</C>) places none with{" "}
+            <C>placeAnchor</C>, since the camera layer then replaces the host's
+            placements.
+          </li>
+        </ul>
+        <p>
+          An anchor earns its slot by what a transform can't do: a place of its
+          own per view (a site in its design space in one view and on the globe
+          in another), a move that composes nothing below it, a reference frame
+          of its own (bound to the catalog, or drawn through a curvilinear map
+          its neighbors aren't), and reach: a view hides an anchor's draws when
+          its eye is more than about 2.1 million km from the anchor.
+        </p>
+        <h3>Designed, not built yet</h3>
+        <ul>
+          <li>
+            <strong>Tilesets under any node.</strong> A tileset hangs only under
+            an anchor today (<C>TilesetOptions.anchor</C>, fixed at load). It
+            will take a parent node, and its world, anchor and node will be
+            readable at creation.
+          </li>
+          <li>
+            <strong>Answers in any node's coordinates.</strong> Picks,{" "}
+            <C>toPixel</C> and a content's bounds take a node, carried in
+            float64, and a pick names the content and node it hit. Today{" "}
+            <C>pickPosition</C> answers in the view's body anchor.
+          </li>
+          <li>
+            <strong>A scale set at run time reaches selection,</strong> once
+            tile selection runs in cesium-runtime: a content's placement crosses
+            to it when it changes, and selection measures in the content's own
+            coordinates. Today a tileset's geometric errors keep the scale its{" "}
+            <C>modelMatrix</C> had at load.
+          </li>
+          <li>
+            <strong>Body-fixed content under a site.</strong> Content can say
+            its coordinates are body-fixed, and the engine keeps it where it is
+            on its body, whatever node it hangs from, from where the views place
+            its anchor. Today the host passes the site's inverse as a{" "}
+            <C>modelMatrix</C> and rewrites it when the site moves.
+          </li>
+        </ul>
+        <p>
+          The names are working names until the public API review, and the
+          defaults (where answers land without a node, and the body of content
+          under a node with none) wait on the project's owner.
+        </p>
+      </Sec>
+
       <Section title="Beyond tilesets">
         <p>
           A world also draws content that isn't a tileset, through the same draw
@@ -528,7 +632,8 @@ export function Scene() {
           </li>
           <li>
             <strong>No place of its own.</strong> A tileset's anchor is set when
-            it loads, so its items all sit in one place. Content's items do too.
+            it loads, so its items all sit in one place, and it hangs under an
+            anchor, not under a transform node. Content's items do too.
           </li>
           <li>
             <strong>Models and the globe aren't items.</strong> A placed model
@@ -546,7 +651,7 @@ export function Scene() {
               <C>packages/core/src/streaming/Tileset3D.ts</C>
             </>
           }
-          on="2026-11-29"
+          on="2026-12-04"
         />
       </Section>
 

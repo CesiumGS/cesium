@@ -553,6 +553,17 @@ export function Georeferencing() {
           Jakarta, in UTM 48S under the exaggeration, and reads grid, ground and
           drawn distances through <C>measureIn</C>.
         </p>
+        <p>
+          A node here is a reference frame in the graph of frames. A
+          world&apos;s transform table has nodes too: its root, its anchors and
+          its transforms, where a host hangs its sites and contents. Tilesets
+          under those nodes are designed in the{" "}
+          <a href={docsHref("scene/placement-graph")}>
+            Scene representation tab&apos;s &quot;A host&apos;s placement
+            graph&quot;
+          </a>
+          .
+        </p>
         <Written
           from={
             <>

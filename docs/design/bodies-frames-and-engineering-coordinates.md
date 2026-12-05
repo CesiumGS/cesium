@@ -66,6 +66,17 @@ body's fixed frame to a model's engineering frame), rigid transforms in
 float64 along it, with the nonlinear ones (map projections) at the edges,
 resolved when tiles are made or when a point is measured.
 
+**A host's placement graph (CS-1518, 2026-12-04).** A host's sites and the
+contents placed in them map onto the world's transform table, with anchors as
+rigid roots: [placement-graph.md](placement-graph.md). It says when a site
+needs an anchor of its own (a place per view, a move that composes nothing, a
+reference frame of its own, or an eye more than 2.1 million km from the
+anchor) and when a transform under the body's anchor is as precise; that a
+site's geolocation is a similarity, its rotation and translation in a rigid
+site node a rig can root at and its scale on a node under it, exact at its
+origin and off the curved ground by d²/2R away from it; and that a node's
+body is its anchor's, so a body-less anchor's subtree has none.
+
 **Typed frames in the API (noted r53, with the model ownership API).** Today
 every matrix and position is a bare `Float64Array`. Precision is safe:
 float64 throughout, hi/lo and camera-relative on the GPU ([gpu-limits-and-capacities.md](gpu-limits-and-capacities.md)). What the
