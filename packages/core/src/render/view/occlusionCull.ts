@@ -31,7 +31,6 @@
 // changed) costs time, never an image. Only opaque triangles in the engine's
 // pipelines are culled (bundles.ts `occludable`): translucent draws never,
 // and they are no occluders (the pyramid is built from the opaque depth).
-import { lensMeetsAtEye } from "../../scene/projection.ts";
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import { OCCLUSION_COUNTERS } from "../drawArguments.ts";
@@ -44,7 +43,11 @@ import {
   cullCamera,
   type DepthPyramid,
 } from "./occlusionPass.ts";
-import { OCCLUSION_BIAS } from "./occlusionMath.ts";
+import {
+  PYRAMID_LENS_FLOATS,
+  writePyramidLens,
+  type PyramidLens,
+} from "./occlusionMath.ts";
 import type { PassBody, ViewFrame } from "./viewFrameData.ts";
 
 /** The switch in force for a view: its own, else the engine's. */
@@ -84,25 +87,23 @@ export interface CullCamera {
   readonly right: ArrayLike<number>;
   readonly up: ArrayLike<number>;
   readonly direction: ArrayLike<number>;
-  /** Tangents of half the field of view, across and up. */
-  readonly tanX: number;
-  readonly tanY: number;
-  /** The principal point, NDC (`Camera.lens`): 0 (the default) while centered. */
-  readonly shiftX?: number;
-  readonly shiftY?: number;
-  readonly near: number;
+  /** Its projection's lens: any projection, its rays meeting at one eye point or not. */
+  readonly lens: PyramidLens;
 }
 
 /** Bytes of cull.slang's `OcclusionCull`. */
-export const OCCLUSION_CULL_BYTES = 176;
+export const OCCLUSION_CULL_BYTES = 256;
+/** Where the uniforms' words start, bytes: after six axes and two lenses. */
+const WORDS_AT = (6 * 4 + 2 * PYRAMID_LENS_FLOATS) * 4;
 
 /**
  * cull.slang's `OcclusionCull` for a tick: `last`, the camera the pyramid
  * was built for (undefined: none, the first phase tests nothing), as seen
- * from `current`'s eye (each axis's w is the offset of `current`'s eye from
- * `last`'s along it, in float64 before it is rounded); `current`'s axes and
- * lens; the frame; where the second phase's arguments, slices, list and
- * counters are (`DrawArguments.occlusionLayout`).
+ * from `current`'s position (each axis's w is the offset of `current`'s
+ * position from `last`'s along it, in float64 before it is rounded);
+ * `current`'s axes; both lenses; the frame; where the second phase's
+ * arguments, slices, list and counters are
+ * (`DrawArguments.occlusionLayout`).
  */
 export function occlusionCullParams(
   out: ArrayBuffer,
@@ -111,8 +112,8 @@ export function occlusionCullParams(
   frame: { width: number; height: number; levels: number },
   layout: { argumentRows: number; itemRows: number; counterWord: number },
 ): void {
-  const f = new Float32Array(out, 0, 36);
-  const u = new Uint32Array(out, 144, 8);
+  const f = new Float32Array(out, 0, WORDS_AT / 4);
+  const u = new Uint32Array(out, WORDS_AT, 8);
   const axes = (camera: CullCamera, offset: ArrayLike<number>, at: number) => {
     const rows = [camera.right, camera.up, camera.direction];
     for (let r = 0; r < 3; r++) {
@@ -123,11 +124,8 @@ export function occlusionCullParams(
       f[at + r * 4 + 3] =
         axis[0]! * offset[0]! + axis[1]! * offset[1]! + axis[2]! * offset[2]!;
     }
-    f[at + 12] = camera.tanX;
-    f[at + 13] = camera.tanY;
-    f[at + 14] = camera.near;
-    f[at + 15] = OCCLUSION_BIAS;
   };
+  const lenses = 24;
   if (last) {
     axes(
       last,
@@ -138,14 +136,13 @@ export function occlusionCullParams(
       ],
       0,
     );
+    writePyramidLens(f, lenses, last.lens);
   } else {
-    f.fill(0, 0, 16);
+    f.fill(0, 0, 12);
+    f.fill(0, lenses, lenses + PYRAMID_LENS_FLOATS);
   }
-  axes(current, [0, 0, 0], 16);
-  f[32] = last?.shiftX ?? 0;
-  f[33] = last?.shiftY ?? 0;
-  f[34] = current.shiftX ?? 0;
-  f[35] = current.shiftY ?? 0;
+  axes(current, [0, 0, 0], 12);
+  writePyramidLens(f, lenses + PYRAMID_LENS_FLOATS, current.lens);
   u[0] = frame.width;
   u[1] = frame.height;
   u[2] = frame.levels;
@@ -317,11 +314,9 @@ export function prepareOcclusionCull(
 ): GPUBindGroup | undefined {
   const { device, pipelines } = engine.ctx;
   const active = cullsByOcclusion({
-    // The pyramid test sees from one eye point (hzbTest.slang): views whose
-    // rays don't meet there (an orthographic's) aren't culled by it.
-    on:
-      occlusionCullingOn(engine, view) &&
-      lensMeetsAtEye(engine.bodyCamera(view).lens(frame.width / frame.height)),
+    // The pyramid test reads the view's lens (hzbTest.slang): any projection,
+    // its rays meeting at one eye point or not (CS-1297).
+    on: occlusionCullingOn(engine, view),
     depthPrepass: pipelines.depthPrepass,
     indirect: view.world.submission === "indirect",
     clipped: frame.clipBytes > 0,

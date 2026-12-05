@@ -1,17 +1,25 @@
 // A box against a view's depth pyramid (hzb.slang): the test the tile queries
 // (occlusionQuery.slang) and the draws' occlusion cull (cull.slang) share. A
 // box is a center and three half-axes in the pyramid's camera space (x right,
-// y up, z forward), relative to its eye. The test is conservative at every
-// step: any corner at or behind the near plane, or a rectangle off the screen,
-// leaves the box visible, and so does anything that doesn't add up (a NaN
-// fails every comparison that would hide).
+// y up, z forward), relative to the camera's position. The test is
+// conservative at every step: any corner at or behind the near plane, or a
+// rectangle off the screen, leaves the box visible, and so does anything that
+// doesn't add up (a NaN fails every comparison that would hide).
 //
-// Reverse-Z with an infinite far plane: a point at distance z along the view
-// has depth near / z, larger being nearer. The box's nearest depth is its
-// nearest corner's; the pyramid's texels hold the farthest depth of the pixels
-// they cover. The box is hidden if even that farthest depth is nearer than the
-// box's nearest, by a relative margin (`bias`) for the depth's own rounding: a
-// surface often lies on its box's near face.
+// The corners go through the view's lens (scene/projection.ts `CameraLens`),
+// so a perspective, an orthographic and an off-axis view are tested with the
+// same arithmetic (CS-1297): a ray through NDC (x, y) starts at
+// (x · span + offset) across the camera's plane and leans (x − shift) · tan
+// per meter along the view.
+//
+// Reverse-Z: a point at distance z along the view has depth (zw − zz · z) /
+// (ww − wz · z), larger being nearer (near / z for a perspective with an
+// infinite far plane). The box's nearest depth is its nearest corner's; the
+// pyramid's texels hold the farthest depth of the pixels they cover. The box
+// is hidden if even that farthest depth is nearer than the box's nearest, by
+// a relative margin (`bias`) for the depth's own rounding, plus the rounding
+// where the depth's terms cancel (`DEPTH_ROUNDING`, by an orthographic's far
+// plane): a surface often lies on its box's near face.
 //
 // The screen rectangle's pixels map to the level where they span at most
 // `window` x `window` texels (`min(p >> (level + 1), size - 1)`, hzb.slang),
@@ -21,18 +29,25 @@
 // the same test on the CPU.
 module hzbTest;
 
+// The lens of the camera a pyramid was built for (render/view/occlusionMath.ts
+// `writePyramidLens`).
+public struct PyramidLens {
+  public float4 slopes;   // tanX, tanY, shiftX, shiftY
+  public float4 origins;  // spanX, spanY, offsetX, offsetY: where rays start, meters
+  public float4 depth;    // zz, zw, wz, ww: the depth's terms
+  public float4 near;     // the near plane (m), the depth bias; zw unused
+};
+
 // The camera a pyramid was built for, and the frame it was built from.
 public struct PyramidCamera {
   public uint width;    // the frame's, pixels
   public uint height;
   public uint levels;   // the pyramid's
-  public float tanX;    // tangent of half the field of view, across and up
-  public float tanY;
-  public float near;
-  public float bias;
-  public float shiftX;  // the principal point, NDC (`Camera.lens`): 0 while centered
-  public float shiftY;
+  public PyramidLens lens;
 };
+
+// occlusionMath.ts DEPTH_ROUNDING: 2^-20.
+static const float DEPTH_ROUNDING = 9.5367431640625e-7;
 
 static const uint MAX_LEVELS = 16u;
 // The widest window, texels across (a power of 2).
@@ -41,9 +56,15 @@ public static const uint MAX_WINDOW = 8u;
 // Whether the box is certainly hidden by `pyramid`, reading at most
 // `window` x `window` texels (2, 4 or 8).
 public bool boxHidden(Texture2D<float> pyramid, PyramidCamera camera, float3 center, float3 a, float3 b, float3 c, uint window) {
+  float4 slopes = camera.lens.slopes;
+  float4 origins = camera.lens.origins;
+  float4 terms = camera.lens.depth;
+  float near = camera.lens.near.x;
+  float bias = camera.lens.near.y;
   float frameWidth = float(camera.width);
   float frameHeight = float(camera.height);
   float nearestZ = 3.4e38;
+  float reach = 0.0;
   float2 low = float2(3.4e38, 3.4e38);
   float2 high = float2(-3.4e38, -3.4e38);
   for (uint k = 0u; k < 8u; k++) {
@@ -51,16 +72,20 @@ public bool boxHidden(Texture2D<float> pyramid, PyramidCamera camera, float3 cen
                ((k & 1u) == 0u ? -a : a) +
                ((k & 2u) == 0u ? -b : b) +
                ((k & 4u) == 0u ? -c : c);
-    if (!(p.z > camera.near)) {
+    if (!(p.z > near)) {
       return false;
     }
-    float inverse = 1.0 / p.z;
+    // NDC through the lens: the view's half size at z, and the ray's start
+    // and lean there (projection.ts `lensProject`).
+    float2 halfSize = origins.xy + slopes.xy * p.z;
+    float2 ndc = (p.xy - origins.zw + slopes.zw * slopes.xy * p.z) / halfSize;
     float2 screen = float2(
-      ((p.x * inverse / camera.tanX + camera.shiftX) * 0.5 + 0.5) * frameWidth,
-      (0.5 - (p.y * inverse / camera.tanY + camera.shiftY) * 0.5) * frameHeight);
+      (ndc.x * 0.5 + 0.5) * frameWidth,
+      (0.5 - ndc.y * 0.5) * frameHeight);
     low = min(low, screen);
     high = max(high, screen);
     nearestZ = min(nearestZ, p.z);
+    reach = max(reach, max(abs(p.x), max(abs(p.y), abs(p.z))));
   }
   // Off the screen: the frustum's planes deal with it.
   if (!(high.x >= 0.0) || !(high.y >= 0.0) || !(low.x < frameWidth) ||
@@ -105,6 +130,7 @@ public bool boxHidden(Texture2D<float> pyramid, PyramidCamera camera, float3 cen
       farthest = min(farthest, pyramid.Load(int3(x, y, level)));
     }
   }
-  float nearest = camera.near / nearestZ;
-  return farthest > nearest * (1.0 + camera.bias);
+  float w = terms.w - terms.z * nearestZ;
+  float nearest = (terms.y - terms.x * nearestZ) / w;
+  return farthest > nearest * (1.0 + bias) + DEPTH_ROUNDING * abs(terms.x) * reach / w;
 }

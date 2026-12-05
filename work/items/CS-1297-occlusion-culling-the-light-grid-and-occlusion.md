@@ -2,10 +2,11 @@
 id: CS-1297
 title: Occlusion culling, the light grid and occlusion feedback for views whose rays don't meet at one eye point
 kind: work
-state: planned
+state: done
 created: 2026-11-24
 project: CS-191
 needs: [CS-1117]
+claimed_by: orch-11-CS-1297
 ---
 
 > **Proposal.** Source: CS-1117's report (a general projective camera), relayed by orch-11's report audit (2026-11-24). Why now: CS-1117 derives level of detail, culling, picking and depth from the matrix, but occlusion culling, the light grid and occlusion feedback still assume rays that meet at one eye point; CS-218 would ship an orthographic view on top of them. Size: medium. Decider: owner. Filed 2026-11-24.

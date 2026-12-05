@@ -166,6 +166,8 @@ struct LightHeader_std430_0
     @align(16) forward_0 : vec4<f32>,
     @align(16) right_0 : vec4<f32>,
     @align(16) up_0 : vec4<f32>,
+    @align(16) origins_0 : vec4<f32>,
+    @align(16) slices_0 : vec4<f32>,
 };
 
 @binding(6) @group(0) var<storage, read> lightHeaders_0 : array<LightHeader_std430_0>;

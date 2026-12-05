@@ -1,7 +1,7 @@
 // Tile boxes against the depth pyramid (hzb.slang; plan Task 12, fix 7).
 // One thread a query, 32 queries a group, one result bit a query: set when the
 // box is certainly hidden. A box is a center and three half-axes in camera
-// space (x right, y up, z forward), relative to the eye, made on the CPU in
+// space (x right, y up, z forward), relative to the camera's position, made on the CPU in
 // float64 and rounded here (selection's own camera, in the tileset's
 // coordinates). The test is conservative at every step: any corner at or
 // behind the near plane, or a rectangle off the screen, leaves the box
@@ -16,13 +16,7 @@ struct QueryParams {
   uint width;    // the frame's, pixels
   uint height;
   uint levels;   // the pyramid's
-  float tanX;    // tangent of half the field of view, across and up
-  float tanY;
-  float near;
-  float bias;
-  float shiftX;  // the principal point, NDC (`Camera.lens`): 0 while centered
-  float shiftY;
-  float2 pad;
+  PyramidLens lens; // the camera's (occlusionMath.ts `writePyramidLens`)
 };
 
 [[vk::binding(0, 0)]] ConstantBuffer<QueryParams> params;
@@ -46,12 +40,7 @@ bool isHidden(uint q) {
   camera.width = params.width;
   camera.height = params.height;
   camera.levels = params.levels;
-  camera.tanX = params.tanX;
-  camera.tanY = params.tanY;
-  camera.near = params.near;
-  camera.bias = params.bias;
-  camera.shiftX = params.shiftX;
-  camera.shiftY = params.shiftY;
+  camera.lens = params.lens;
   return boxHidden(pyramid, camera, vec(at), vec(at + 3u), vec(at + 6u), vec(at + 9u), 2u);
 }
 

@@ -632,14 +632,14 @@ describe("every reader of the field of view follows the lens", () => {
       view.camera.setIntrinsics(SHIFTED);
       // The lens the engine culls with (occlusionPass `cullCamera`).
       const built = cullCamera(engine, view, { width: W, height: H });
-      expect(built.shiftX).toBeCloseTo(0.5, 12);
+      expect(built.lens.shiftX).toBeCloseTo(0.5, 12);
       const near = view.camera.near;
       // The off-center image: a wall 10 m away over x in [70, 110), the sky
       // (reverse-Z 0) elsewhere.
       const levels = buildPyramid(W, H, (x) =>
         x >= 70 && x < 110 ? near / 10 : 0,
       );
-      const camera = { frameWidth: W, frameHeight: H, ...built };
+      const camera = { frameWidth: W, frameHeight: H, ...built.lens };
       // Items 50 m away, drawn beside the wall at the right edge (columns
       // 112 to 127), in the middle and at the corners: none hidden.
       for (const [u, v] of [
@@ -668,7 +668,8 @@ describe("every reader of the field of view follows the lens", () => {
       }
       // And behind the wall, it is hidden.
       expect(sphereHidden(levels, camera, [0.125 * 50, 0, 50], 0.5)).toBe(true);
-      // The GPU cull's uniform carries both cameras' principal points.
+      // The GPU cull's uniform carries both cameras' principal points (in
+      // each lens: occlusionMath.ts `writePyramidLens`).
       const out = new ArrayBuffer(OCCLUSION_CULL_BYTES);
       occlusionCullParams(
         out,
@@ -677,9 +678,8 @@ describe("every reader of the field of view follows the lens", () => {
         { width: W, height: H, levels: 7 },
         { argumentRows: 1, itemRows: 1, counterWord: 0 },
       );
-      expect(Array.from(new Float32Array(out, 128, 4))).toEqual([
-        0.5, 0, 0.5, 0,
-      ]);
+      const f = new Float32Array(out);
+      expect([f[26], f[27], f[42], f[43]]).toEqual([0.5, 0, 0.5, 0]);
     } finally {
       engine.destroy();
     }

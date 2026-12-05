@@ -233,13 +233,18 @@ public bool materialHasTexture(Material m, uint slot) {
 // --- lights beyond the sun (scene/lights.ts) ---------------------------------
 
 // A view's point and spot lights, culled to it and camera-relative, and
-// its froxel grid: tiles across and down, slices in depth from `near` (log).
+// its froxel grid: tiles across and down, slices in depth from `near` (log,
+// counted from `slices.x`: scene/lights.ts `froxelDepth`). The tiles follow
+// the view's lens (scene/projection.ts `CameraLens`), so a view whose rays
+// don't meet at one eye point has them too (CS-1297).
 public struct LightHeader {
   public float4 grid;            // tiles across, down, slices; the lights' count
-  public float4 depth;           // near (m), slices per unit of ln(z / near), tan(half fov) x, y
+  public float4 depth;           // near (m), slices per unit of ln((z − o) / (near − o)), slopes x, y
   public float4 forward;         // the camera's axes; .w of forward: the grid's far end (m)
   public float4 right;           // .w of right and up: the principal point, NDC (0: centered)
   public float4 up;
+  public float4 origins;         // where rays start: spanX, spanY, offsetX, offsetY (m; 0 through one eye point)
+  public float4 slices;          // .x: o, where the slices are counted from (m along the view)
 };
 
 public struct Light {

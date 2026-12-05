@@ -53,8 +53,10 @@ export interface OcclusionCamera {
 
 /**
  * One tick's boxes for a view: each a center and three half-axes in camera
- * space (x right, y up, z forward), relative to the eye (made in float64,
- * stored in float32), with the tile its result is for.
+ * space (x right, y up, z forward), relative to the camera's position (made
+ * in float64, stored in float32), with the tile its result is for. The
+ * pyramid test reads them through the view's lens, so any projection's
+ * view asks (CS-1297).
  */
 export class OcclusionQueries {
   /** `QUERY_FLOATS` a query. */

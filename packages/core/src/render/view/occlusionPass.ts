@@ -15,7 +15,7 @@
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import type { ViewFrame } from "./viewFrameData.ts";
-import { lensMeetsAtEye, newLens } from "../../scene/projection.ts";
+import { newLens } from "../../scene/projection.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import {
@@ -26,8 +26,11 @@ import {
   type OcclusionQueries,
 } from "../../scene/occlusionFeedback.ts";
 import {
-  OCCLUSION_BIAS,
+  PYRAMID_LENS_FLOATS,
+  pyramidLens,
   pyramidShape,
+  writePyramidLens,
+  type PyramidLens,
   type PyramidShape,
 } from "./occlusionMath.ts";
 import type { EngineRaster } from "./engineRaster.ts";
@@ -46,7 +49,8 @@ export interface OcclusionPassEngine extends Pick<
 
 /** Words of results: one bit a query. */
 const RESULT_WORDS = MAX_QUERIES / 32;
-const PARAMS_BYTES = 48;
+/** occlusionQuery.slang's `QueryParams`: four words, then the lens. */
+const PARAMS_BYTES = 16 + PYRAMID_LENS_FLOATS * 4;
 const scratchLens = newLens();
 
 /** A view's pyramid: its texture, bind groups and the camera it was built for. */
@@ -86,12 +90,8 @@ export class DepthPyramid {
    */
   built:
     | {
-        tanX: number;
-        tanY: number;
-        /** The principal point, NDC (`Camera.lens`): 0 (the default) while centered. */
-        shiftX?: number;
-        shiftY?: number;
-        near: number;
+        /** Its projection's lens (any projection: CS-1297). */
+        lens: PyramidLens;
         position: Float64Array;
         direction: Float64Array;
         up: Float64Array;
@@ -303,14 +303,11 @@ export class FrameOcclusion {
       pyramid.height,
       pyramid.shape.levels,
     ]);
-    new Float32Array(params, 16, 6).set([
-      camera.tanX,
-      camera.tanY,
-      camera.near,
-      OCCLUSION_BIAS,
-      camera.shiftX ?? 0,
-      camera.shiftY ?? 0,
-    ]);
+    writePyramidLens(
+      new Float32Array(params, 16, PYRAMID_LENS_FLOATS),
+      0,
+      camera.lens,
+    );
     this.device.queue.writeBuffer(slot.params, 0, params);
     this.device.queue.writeBuffer(
       slot.queries,
@@ -350,16 +347,8 @@ export function cullCamera(
   frame: { width: number; height: number },
 ): NonNullable<DepthPyramid["built"]> {
   const camera = engine.bodyCamera(view);
-  const { tanX, tanY, shiftX, shiftY } = camera.lens(
-    frame.width / frame.height,
-    scratchLens,
-  );
   return {
-    tanX,
-    tanY,
-    shiftX,
-    shiftY,
-    near: camera.near,
+    lens: pyramidLens(camera.lens(frame.width / frame.height, scratchLens)),
     position: Float64Array.from(camera.position),
     direction: Float64Array.from(camera.direction),
     up: Float64Array.from(camera.up),
@@ -407,8 +396,6 @@ export function occlusionPass(
       // made, no query, and a tile no query answered is visible, so the
       // pixels are the same; nothing asks for them ahead of the round.
       !pipelines.kernelsMade("tileOcclusion") ||
-      // The queries see from one eye point (hzbTest.slang).
-      !lensMeetsAtEye(camera.lens(frame.width / frame.height, scratchLens)) ||
       !list ||
       list.count === 0 ||
       (frame.splatted && !built) ||

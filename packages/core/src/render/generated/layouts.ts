@@ -135,13 +135,15 @@ export const MaterialLayout = {
 
 /** `LightHeader` as `lightHeaders` holds it: byte offsets. */
 export const LightHeaderLayout = {
-  size: 80,
+  size: 112,
   align: 16,
   grid: 0,
   depth: 16,
   forward: 32,
   right: 48,
   up: 64,
+  origins: 80,
+  slices: 96,
 } as const;
 
 /** `Light` as `lights` holds it: byte offsets. */

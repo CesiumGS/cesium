@@ -46,8 +46,12 @@ export const CLUSTERS = [32, 18, 32] as const;
 export const CLUSTER_LIGHTS = 16;
 /** Lights a view shades, the nearest first when more are in sight. */
 export const MAX_VIEW_LIGHTS = 1024;
-/** The header: the grid's parameters and the camera's axes (5 vec4). */
-export const LIGHT_HEADER_FLOATS = 20;
+/**
+ * The header: the grid's parameters, the camera's axes, where its rays
+ * start and where its slices are counted from (7 vec4, common.slang
+ * `LightHeader`).
+ */
+export const LIGHT_HEADER_FLOATS = 28;
 /** A light: 4 vec4 (lights.slang `Light`). */
 export const LIGHT_FLOATS = 16;
 export const LIGHTS_SIZE =
@@ -80,14 +84,23 @@ export function lightReach(
   return Math.min(range ?? Infinity, cutoff, MAX_REACH);
 }
 
-/** A view's camera, as the lights need it. */
+/**
+ * A view's camera, as the lights need it: its axes and its projection's lens
+ * (`Camera.lens`, scene/projection.ts). A ray through NDC (x, y) starts at
+ * `right · (x · spanX + offsetX) + up · (y · spanY + offsetY)` from
+ * `position` and leans `(x − shiftX) · tanX` across and `(y − shiftY) ·
+ * tanY` up per meter along `direction`: through one eye point (a
+ * perspective) the spans and offsets are 0, and for parallel rays (an
+ * orthographic) the tangents are.
+ */
 export interface LightCamera {
   position: ArrayLike<number>;
   direction: ArrayLike<number>;
   up: ArrayLike<number>;
   right: ArrayLike<number>;
+  /** The near plane, meters along the view (an orthographic's may be behind the camera). */
   near: number;
-  /** Tangents of the half fields of view. */
+  /** The rays' slopes per NDC unit, across and up. */
   tanX: number;
   tanY: number;
   /**
@@ -96,6 +109,43 @@ export interface LightCamera {
    */
   shiftX?: number;
   shiftY?: number;
+  /** Where the rays start across the camera's plane, meters per NDC unit (default 0). */
+  spanX?: number;
+  spanY?: number;
+  /** Where the center ray starts, meters across and up from `position` (default 0). */
+  offsetX?: number;
+  offsetY?: number;
+}
+
+/**
+ * The froxel grid's depth (meters along the view): where it starts
+ * (`start`, the near plane), where it ends (`far`), and where its
+ * logarithmic slices are counted from (`origin`): slice k of n begins at
+ * `origin + (start − origin) · ((far − origin) / (start − origin))^(k / n)`.
+ *
+ * For a view whose rays meet at one eye point the origin is that point (0
+ * at the camera's position, so the slices are `near · (far / near)^(k /
+ * n)`, as they always were). Rays that never meet (an orthographic's) give
+ * none; the origin is then as far before the start as the grid is deep, so
+ * each slice is at most twice as deep as the one before. `far` is the
+ * farthest light's reach, and at least the start plus its distance from
+ * the eye point (a perspective's twice its near plane), or 1 m or the
+ * start's own distance from the camera where there is none.
+ */
+export function froxelDepth(
+  camera: Pick<LightCamera, "near" | "tanY" | "spanY">,
+  reach: number,
+): { start: number; far: number; origin: number } {
+  const start = camera.near;
+  // Where the view's height is 0: −0 for a perspective with its eye at the
+  // camera's position, −∞ for parallel rays (their slope is 0 or −0, so its
+  // size is what divides).
+  const eye = -(camera.spanY ?? 0) / Math.abs(camera.tanY);
+  const far = Math.max(
+    reach,
+    start + Math.min(start - eye, Math.max(Math.abs(start), 1)),
+  );
+  return { start, far, origin: Math.max(eye, start - (far - start)) };
 }
 
 const candidates: Array<{ distance: number; at: number }> = [];
@@ -132,6 +182,10 @@ export function packViewLights(
   const { tanX, tanY, near } = camera;
   const shiftX = camera.shiftX ?? 0;
   const shiftY = camera.shiftY ?? 0;
+  const spanX = camera.spanX ?? 0;
+  const spanY = camera.spanY ?? 0;
+  const offsetX = camera.offsetX ?? 0;
+  const offsetY = camera.offsetY ?? 0;
   // Each side plane's tangent: the principal point's offset moves the edges
   // (centered, each is tanX or tanY exactly).
   const left = (1 + shiftX) * tanX,
@@ -186,13 +240,15 @@ export function packViewLights(
     const z = cx * f[0]! + cy * f[1]! + cz * f[2]!;
     const x = cx * r[0]! + cy * r[1]! + cz * r[2]!;
     const y = cx * u[0]! + cy * u[1]! + cz * u[2]!;
-    // Outside the frustum's near or side planes by more than its reach.
+    // Outside the frustum's near or side planes by more than its reach. The
+    // side planes pass through the edge rays, which start the spans and
+    // offsets from the camera's position (0 through one eye point).
     if (
       z + reach < near ||
-      (x - z * right) / sideR > reach ||
-      (-x - z * left) / sideL > reach ||
-      (y - z * top) / sideT > reach ||
-      (-y - z * bottom) / sideB > reach
+      (x - z * right - spanX - offsetX) / sideR > reach ||
+      (-x - z * left + offsetX - spanX) / sideL > reach ||
+      (y - z * top - spanY - offsetY) / sideT > reach ||
+      (-y - z * bottom + offsetY - spanY) / sideB > reach
     ) {
       return;
     }
@@ -228,20 +284,21 @@ export function packViewLights(
     candidates.push({ distance: Math.hypot(cx, cy, cz), at });
   });
   // The grid's depth: from the near plane to the farthest light's reach.
-  let far = near * 2;
+  let reachEnd = -Infinity;
   for (let i = 0; i < scratchCount; i++) {
     const o = i * LIGHT_FLOATS;
     const z =
       scratch[o]! * f[0]! + scratch[o + 1]! * f[1]! + scratch[o + 2]! * f[2]!;
-    far = Math.max(far, z + scratch[o + 3]!);
+    reachEnd = Math.max(reachEnd, z + scratch[o + 3]!);
   }
+  const { far, origin } = froxelDepth(camera, reachEnd);
   const h = offset;
   out[h] = CLUSTERS[0];
   out[h + 1] = CLUSTERS[1];
   out[h + 2] = CLUSTERS[2];
   out[h + 3] = scratchCount;
   out[h + 4] = near;
-  out[h + 5] = CLUSTERS[2] / Math.log(far / near);
+  out[h + 5] = CLUSTERS[2] / Math.log((far - origin) / (near - origin));
   out[h + 6] = tanX;
   out[h + 7] = tanY;
   // The axes' w: the principal point's offset (lights.slang's tiles).
@@ -262,6 +319,9 @@ export function packViewLights(
     ],
     h + 8,
   );
+  // Where the rays start (lights.slang's tiles), and where the slices are
+  // counted from.
+  out.set([spanX, spanY, offsetX, offsetY, origin, 0, 0, 0], h + 20);
   out.set(
     scratch.subarray(0, scratchCount * LIGHT_FLOATS),
     h + LIGHT_HEADER_FLOATS,

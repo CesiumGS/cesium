@@ -30,20 +30,20 @@ import hzbTest;
 // Group 2 of the occlusion kernels (render/view/occlusionCull.ts writes it).
 struct OcclusionCull {
   // The camera the last pyramid was built for, seen from this tick's render
-  // space: its axes (xyz) and the offset along each of this tick's eye from
-  // its eye (w). Camera space: x right, y up, z forward.
+  // space: its axes (xyz) and the offset along each of this tick's camera
+  // position from its own (w). Camera space: x right, y up, z forward,
+  // relative to the camera's position.
   float4 lastRight;
   float4 lastUp;
   float4 lastForward;
-  float4 lastLens;   // its tanX, tanY, near, and the depth bias
   // This tick's camera (w: 0).
   float4 right;
   float4 up;
   float4 forward;
-  float4 lens;
-  // The principal points, NDC (`Camera.lens`; 0 while centered): the last
-  // camera's (xy) and this tick's (zw).
-  float4 shifts;
+  // Their lenses (occlusionMath.ts `writePyramidLens`): the last camera's
+  // and this tick's.
+  PyramidLens lastLens;
+  PyramidLens lens;
   uint width;        // the frame's, pixels
   uint height;
   uint levels;       // the pyramid's
@@ -103,9 +103,9 @@ float4x4 instanceMatrix(Instance inst, DrawRecord r, Transform t, out float4x4 l
 
 // Whether a sphere (`center` camera-relative, in render space) is certainly
 // hidden by the pyramid seen from a camera's axes (w: the offset of this
-// tick's eye along each) and lens. A sphere with no bound (a radius past
-// float32's reach, `routes.ts`) never is.
-bool sphereHidden(float3 center, float radius, float4 right, float4 up, float4 forward, float4 lens, float2 shift) {
+// tick's camera position along each) and lens. A sphere with no bound (a
+// radius past float32's reach, `routes.ts`) never is.
+bool sphereHidden(float3 center, float radius, float4 right, float4 up, float4 forward, PyramidLens lens) {
   if (!(radius < 1.0e30)) {
     return false;
   }
@@ -113,12 +113,7 @@ bool sphereHidden(float3 center, float radius, float4 right, float4 up, float4 f
   camera.width = occlusion.width;
   camera.height = occlusion.height;
   camera.levels = occlusion.levels;
-  camera.tanX = lens.x;
-  camera.tanY = lens.y;
-  camera.near = lens.z;
-  camera.bias = lens.w;
-  camera.shiftX = shift.x;
-  camera.shiftY = shift.y;
+  camera.lens = lens;
   float3 c = float3(dot(right.xyz, center) + right.w,
                     dot(up.xyz, center) + up.w,
                     dot(forward.xyz, center) + forward.w);
@@ -143,7 +138,7 @@ uint trianglesOf(uint batch) {
 void place(uint batch, uint item, float3 center, float radius) {
   if (occlusion.test != 0u && occludable(batch) &&
       sphereHidden(center, radius, occlusion.lastRight, occlusion.lastUp,
-                   occlusion.lastForward, occlusion.lastLens, occlusion.shifts.xy)) {
+                   occlusion.lastForward, occlusion.lastLens)) {
     uint k = addToCounter(occlusion.counters + LISTED, 1u);
     addToCounter(occlusion.counters + LISTED_TRIANGLES, trianglesOf(batch));
     itemList[2u * occlusion.itemRows + min(k, occlusion.itemRows - 1u)] = item;
@@ -306,7 +301,7 @@ void retestOccluded(uint3 gid : SV_DispatchThreadID) {
   }
   uint batch = r.batch;
   if (sphereHidden(mul(m, float4(r.center, 1.0)).xyz, radius, occlusion.right,
-                   occlusion.up, occlusion.forward, occlusion.lens, occlusion.shifts.zw)) {
+                   occlusion.up, occlusion.forward, occlusion.lens)) {
     return;
   }
   addToCounter(occlusion.counters + SHOWN_AGAIN, 1u);

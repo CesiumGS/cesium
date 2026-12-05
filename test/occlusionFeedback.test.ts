@@ -17,6 +17,7 @@ import {
   levelSize,
   pyramidShape,
   type PyramidCamera,
+  type PyramidLens,
 } from "../packages/core/src/render/view/occlusionMath.ts";
 import { BudgetedSelection } from "../packages/core/src/streaming/Budgeted.ts";
 import {
@@ -107,13 +108,39 @@ describe("the depth pyramid", () => {
   });
 });
 
+/**
+ * The lens `Camera.lens` gives a field of view: rays from one eye point at
+ * the camera's position, and an infinite far plane (depth `near / z`).
+ */
+function eyeLens(
+  tanX: number,
+  tanY: number,
+  near: number,
+  shiftX = 0,
+  shiftY = 0,
+): PyramidLens {
+  return {
+    tanX,
+    tanY,
+    shiftX,
+    shiftY,
+    spanX: 0,
+    spanY: 0,
+    offsetX: 0,
+    offsetY: 0,
+    zz: 0,
+    zw: near,
+    wz: -1,
+    ww: 0,
+    near,
+  };
+}
+
 /** A 640 × 360 frame, 90° across, with a wall: depth 0.5 (2 m away at near 1) over its middle, a floor 100 m back, sky above. */
 const FRAME: PyramidCamera = {
   frameWidth: 640,
   frameHeight: 360,
-  tanX: 1,
-  tanY: 360 / 640,
-  near: 1,
+  ...eyeLens(1, 360 / 640, 1),
 };
 function wallPyramid() {
   return buildPyramid(640, 360, (x, y) => {

@@ -117,7 +117,7 @@ struct Shadows {
 // lists (lights.slang): a struct ending in a runtime-sized array, read as
 // bytes at its offsets.
 [[vk::binding(18, 0)]] ByteAddressBuffer lightTable;
-static const uint LIGHT_HEADER_BYTES = 80u;  // sizeof(LightHeader)
+static const uint LIGHT_HEADER_BYTES = 112u; // sizeof(LightHeader)
 static const uint LIGHT_BYTES = 64u;         // sizeof(Light)
 static const uint CLUSTERS_BYTES = LIGHT_HEADER_BYTES + MAX_VIEW_LIGHTS * LIGHT_BYTES;
 // The view's clips (scene/world/clips.ts `packClipTable`: its layout, and the
@@ -2318,7 +2318,9 @@ float3 punctualLight(float2 pixel, float3 relPosition, float3 n, float3 v, float
   float2 uv = pixel * view.viewport.zw;
   uint i = min(uint(uv.x * float(dims.x)), dims.x - 1u);
   uint j = min(uint(uv.y * float(dims.y)), dims.y - 1u);
-  uint k = min(uint(log(z / h.depth.x) * h.depth.y), dims.z - 1u);
+  // Slices counted from o (lights.slang): 0 through one eye point.
+  float o = h.slices.x;
+  uint k = min(uint(log((z - o) / (h.depth.x - o)) * h.depth.y), dims.z - 1u);
   uint base = ((k * dims.y + j) * dims.x + i) * (1u + CLUSTER_LIGHTS);
   uint count = min(lightTable.Load(CLUSTERS_BYTES + base * 4u), CLUSTER_LIGHTS);
   for (uint t = 0u; t < CLUSTER_LIGHTS; t++) {

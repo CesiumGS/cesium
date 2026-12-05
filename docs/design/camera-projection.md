@@ -46,7 +46,8 @@ Each site, and what it does now:
 | `projectToPixel` with a record, `View.toPixel` | intrinsics | the matrix |
 | Tile selection's screen-space error (`Stepwise`, `GlobeStepwise`, `tileSelection`) | 2 tan(fovy ÷ 2) | `selectionLens`: `sseDenominator` and `sseOffset` |
 | Motion benefit (`Budgeted.worthLoading`) | the field of view's angle | the view's angular size at the tile |
-| Horizon culling, occluders, the occlusion feedback (`Budgeted`, `GlobeStepwise`, `tileSelection`) | seen from the camera's position | only where the rays meet there (`noEyePoint` otherwise: nothing culled) |
+| Horizon culling and occluders (`Budgeted`, `GlobeStepwise`, `tileSelection`) | seen from the camera's position | only where the rays meet there (`noEyePoint` otherwise: nothing culled) |
+| The occlusion feedback (`tileSelection`, `occlusionPass.ts`) | asked only where the rays meet at the eye | any view: its boxes go through the pyramid test below (CS-1297) |
 | Core picks, `pickPosition`, translucent terrain picks (`pick.ts`, `picks.ts`) | `near / depth` along rays from the eye | `depthDistance` and `alongRay` through the lens; the terrain ray from `lensStart` |
 | The pick variant's window (`render/view/pickDomain.ts` `windowPlanes`) | side planes through the eye | `lensPlanes` of the window as a view of its own (`lensWindow`) |
 | A pick's footprint and depth accuracy (`@cesium/frames`, `@cesium/crs` picks) | 2 tan(fovy ÷ 2) and `near / z` | `pixelSizeAt`, and the depth's slope through the matrix |
@@ -62,15 +63,15 @@ Each site, and what it does now:
 | Ambient occlusion (`ao.slang`) | `near / depth` along rays from the eye | the depth map and the rays' origins |
 | The depth range for the cascades (`depthRange.slang`) | `near / depth` | the depth map |
 | Stars and glare (`sky.slang`, `glare.slang`) | a direction's pixel through the eye | the same where the rays meet at the eye; none for parallel rays |
-| Occlusion culling (`hzbTest.slang` and its CPU twin `occlusionMath.ts`) | boxes projected from the eye | unchanged: it runs only where the rays meet at the eye |
-| Point and spot lights (`lights.ts`, `lights.slang`, the froxels in `surface.slang`) | froxels sliced from the eye | unchanged: a view whose rays don't meet at the eye gets none yet |
+| Occlusion culling (`hzbTest.slang` and its CPU twin `occlusionMath.ts`) | boxes projected from the eye, depth `near / z` | corners projected through the lens (`lensProject`'s arithmetic: slopes, spans, offsets) and depth through the matrix's depth terms, with a margin for those terms' rounding where they cancel (CS-1297) |
+| Point and spot lights (`lights.ts`, `lights.slang`, the froxels in `surface.slang`) | froxels sliced from the eye | froxels whose side planes pass through their edge rays (where those start and how they lean), sliced logarithmically from the eye point where the rays meet, or from as far before the near plane as the grid is deep where they don't (`froxelDepth`, CS-1297) |
 
 Still assumed, and left to their own items:
 
 - The orbit, globe and inspect controllers turn a pixel into an angle with `fovy` and cast rays from the camera's position. They move to `@cesium/navigation` (CS-1124); the orthographic camera's controller is CS-218.
 - The sky's rays all start at the camera's position. For an orthographic view the rays' origins differ by its extent, kilometers at most, which the atmosphere's scale doesn't show.
 - `@cesium/measure`'s screen-space curve sampling and the Viewer's screen-space error probe take a field of view.
-- Occlusion culling and the light grid need a general form before an orthographic view gets them.
+- Horizon culling, the body occluders and globe fog still see from the camera's position, so a view whose rays don't meet there has none of them (`noEyePoint`). Occlusion culling, the occlusion feedback and the light grid have the general form (CS-1297).
 - Translucency's moments order layers by distance from the camera's position (`surface.slang` `momentDepth`, on a logarithmic scale from the near plane). Along an orthographic ray, layers the same distance either side of the camera's position tie, and layers behind it order wrongly. The general order is the distance along the pixel's ray from its start (`lensStart`), which through one eye point is `length(relPosition)` itself, so a perspective image needn't change; it waits on its own item, after CS-1117.
 
 `test/projectiveCamera.test.ts` checks that no package's sources or shaders branch on a projection kind. It is a lexical guard only: it catches names and strings for a kind and tests of the matrix's w row, not a branch written another way.

@@ -4,10 +4,12 @@
 // the passes a tick encodes on the fake engine.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
+  OCCLUSION_BIAS,
   boxHidden,
   buildPyramid,
   sphereHidden,
   type PyramidCamera,
+  type PyramidLens,
   type PyramidLevel,
 } from "../packages/core/src/render/view/occlusionMath.ts";
 import {
@@ -26,6 +28,34 @@ import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import { OffscreenTarget } from "../packages/core/src/scene/renderTarget.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { fakeEngine } from "./fakeGpu.ts";
+
+/**
+ * The lens `Camera.lens` gives a field of view: rays from one eye point at
+ * the camera's position, and an infinite far plane (depth `near / z`).
+ */
+function eyeLens(
+  tanX: number,
+  tanY: number,
+  near: number,
+  shiftX = 0,
+  shiftY = 0,
+): PyramidLens {
+  return {
+    tanX,
+    tanY,
+    shiftX,
+    shiftY,
+    spanX: 0,
+    spanY: 0,
+    offsetX: 0,
+    offsetY: 0,
+    zz: 0,
+    zw: near,
+    wz: -1,
+    ww: 0,
+    near,
+  };
+}
 
 describe("the switch", () => {
   it("is the view's own, else the engine's", () => {
@@ -136,9 +166,7 @@ describe("the uniforms and the counters", () => {
     right: [1, 0, 0],
     up: [0, 1, 0],
     direction: [0, 0, 1],
-    tanX: 0.5,
-    tanY: 0.25,
-    near: 0.5,
+    lens: eyeLens(0.5, 0.25, 0.5),
   };
   const layout = { argumentRows: 64, itemRows: 300, counterWord: 640 };
 
@@ -147,7 +175,7 @@ describe("the uniforms and the counters", () => {
     const last = {
       ...camera,
       position: Float64Array.of(1e7 - 1.25, 2e6 + 0.5, -3e6),
-      tanX: 0.6,
+      lens: eyeLens(0.6, 0.25, 0.5),
     };
     occlusionCullParams(
       out,
@@ -162,13 +190,20 @@ describe("the uniforms and the counters", () => {
     expect([...f.subarray(0, 4)]).toEqual([1, 0, 0, 1.25]);
     expect([...f.subarray(4, 8)]).toEqual([0, 1, 0, -0.5]);
     expect([...f.subarray(8, 12)]).toEqual([0, 0, 1, 0]);
-    expect(f[12]).toBeCloseTo(0.6, 6);
     // This tick's: no offset.
-    expect([...f.subarray(16, 20)]).toEqual([1, 0, 0, 0]);
-    expect(f[28]).toBeCloseTo(0.5, 6);
-    // Both principal points centered (CS-814), then the image size, levels and layout.
-    expect([...f.subarray(32, 36)]).toEqual([0, 0, 0, 0]);
-    expect([...u.subarray(36, 44)]).toEqual([64, 48, 6, 1, 64, 300, 640, 0]);
+    expect([...f.subarray(12, 16)]).toEqual([1, 0, 0, 0]);
+    // The last lens, then this tick's (occlusionMath.ts `writePyramidLens`):
+    // slopes and principal points (centered, CS-814), where rays start
+    // (through one eye point), the depth's terms, the near plane and bias.
+    expect(f[24]).toBeCloseTo(0.6, 6);
+    expect(f[40]).toBeCloseTo(0.5, 6);
+    for (const at of [24, 40]) {
+      expect([...f.subarray(at + 2, at + 8)]).toEqual([0, 0, 0, 0, 0, 0]);
+      expect([...f.subarray(at + 8, at + 13)]).toEqual([0, 0.5, -1, 0, 0.5]);
+      expect(f[at + 13]).toBeCloseTo(OCCLUSION_BIAS, 9);
+    }
+    // Then the image size, levels and layout.
+    expect([...u.subarray(56, 64)]).toEqual([64, 48, 6, 1, 64, 300, 640, 0]);
   });
 
   it("tests nothing in the first phase without a last pyramid", () => {
@@ -180,7 +215,7 @@ describe("the uniforms and the counters", () => {
       { width: 64, height: 48, levels: 6 },
       layout,
     );
-    expect(new Uint32Array(out)[39]).toBe(0);
+    expect(new Uint32Array(out)[59]).toBe(0);
   });
 
   it("counts what was listed less what the second phase showed again", () => {
@@ -200,9 +235,7 @@ const H = 48;
 const FRAME: PyramidCamera = {
   frameWidth: W,
   frameHeight: H,
-  tanX: 0.5,
-  tanY: 0.375,
-  near: 0.5,
+  ...eyeLens(0.5, 0.375, 0.5),
 };
 
 interface Rect {

@@ -7,7 +7,7 @@ import { CityLight } from "../../globe/cityLight.ts";
 import type { Cartographic } from "../../math/ellipsoid.ts";
 import * as m4 from "../../math/mat4.ts";
 import * as v3 from "../../math/vec3.ts";
-import { lensMeetsAtEye, newLens } from "../../scene/projection.ts";
+import { newLens } from "../../scene/projection.ts";
 import {
   writeViewBlock,
   VIEW_STRIDE,
@@ -168,30 +168,29 @@ function writeLights(
   const frame = engine.raster.viewFrames.get(view)!;
   const camera = engine.bodyCamera(view);
   const lens = camera.lens(aspect, scratchLens);
-  const { tanX, tanY, shiftX, shiftY } = lens;
+  const { tanX, tanY, shiftX, shiftY, spanX, spanY, offsetX, offsetY } = lens;
   frame.tanY = tanY;
-  // The light grid's froxels are slices of the frustum from one eye point
-  // (lights.slang): a view whose rays don't meet there (an orthographic's)
-  // gets no point or spot lights yet.
-  const eye = lensMeetsAtEye(lens);
+  // The light grid's froxels follow the lens (lights.slang): its tiles'
+  // rays start where the view's do, so a view whose rays don't meet at one
+  // eye point (an orthographic's) gets its lights too (CS-1297).
   const count = packViewLights(
     engine.raster.lightData,
     0,
-    (visit) => {
-      if (eye) {
-        view.world.forEachLight(visit);
-      }
-    },
+    (visit) => view.world.forEachLight(visit),
     {
       position: camera.position,
       direction: camera.direction,
       up: camera.up,
       right: camera.right,
-      near: camera.near,
+      near: lens.near,
       tanX,
       tanY,
       shiftX,
       shiftY,
+      spanX,
+      spanY,
+      offsetX,
+      offsetY,
     },
     view.exposureScale,
     engine.scene.anchorEyes,

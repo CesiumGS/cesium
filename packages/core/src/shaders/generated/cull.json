@@ -56,7 +56,7 @@
                             "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
                         },
                         {
-                            "name": "lastLens",
+                            "name": "right",
                             "type": {
                                 "kind": "vector",
                                 "elementCount": 4,
@@ -71,7 +71,7 @@
                             "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
                         },
                         {
-                            "name": "right",
+                            "name": "up",
                             "type": {
                                 "kind": "vector",
                                 "elementCount": 4,
@@ -86,7 +86,7 @@
                             "binding": {"kind": "uniform", "offset": 64, "size": 16, "elementStride": 4}
                         },
                         {
-                            "name": "up",
+                            "name": "forward",
                             "type": {
                                 "kind": "vector",
                                 "elementCount": 4,
@@ -101,49 +101,150 @@
                             "binding": {"kind": "uniform", "offset": 80, "size": 16, "elementStride": 4}
                         },
                         {
-                            "name": "forward",
+                            "name": "lastLens",
                             "type": {
-                                "kind": "vector",
-                                "elementCount": 4,
-                                "elementType": {
-                                    "kind": "scalar",
-                                    "scalarType": "float32"
-                                },
+                                "kind": "struct",
+                                "name": "PyramidLens",
+                                "fields": [
+                                    {
+                                        "name": "slopes",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                    },
+                                    {
+                                        "name": "origins",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                    },
+                                    {
+                                        "name": "depth",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                    },
+                                    {
+                                        "name": "near",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                    }
+                                ],
                                 "sizes": [
-                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                    {"kind": "uniform", "value": 64, "alignment": 16}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 96, "size": 16, "elementStride": 4}
+                            "binding": {"kind": "uniform", "offset": 96, "size": 64, "elementStride": 0}
                         },
                         {
                             "name": "lens",
                             "type": {
-                                "kind": "vector",
-                                "elementCount": 4,
-                                "elementType": {
-                                    "kind": "scalar",
-                                    "scalarType": "float32"
-                                },
+                                "kind": "struct",
+                                "name": "PyramidLens",
+                                "fields": [
+                                    {
+                                        "name": "slopes",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                    },
+                                    {
+                                        "name": "origins",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                    },
+                                    {
+                                        "name": "depth",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                    },
+                                    {
+                                        "name": "near",
+                                        "type": {
+                                            "kind": "vector",
+                                            "elementCount": 4,
+                                            "elementType": {
+                                                "kind": "scalar",
+                                                "scalarType": "float32"
+                                            },
+                                            "sizes": [
+                                                {"kind": "uniform", "value": 16, "alignment": 16}
+                                            ]
+                                        },
+                                        "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                    }
+                                ],
                                 "sizes": [
-                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                    {"kind": "uniform", "value": 64, "alignment": 16}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 112, "size": 16, "elementStride": 4}
-                        },
-                        {
-                            "name": "shifts",
-                            "type": {
-                                "kind": "vector",
-                                "elementCount": 4,
-                                "elementType": {
-                                    "kind": "scalar",
-                                    "scalarType": "float32"
-                                },
-                                "sizes": [
-                                    {"kind": "uniform", "value": 16, "alignment": 16}
-                                ]
-                            },
-                            "binding": {"kind": "uniform", "offset": 128, "size": 16, "elementStride": 4}
+                            "binding": {"kind": "uniform", "offset": 160, "size": 64, "elementStride": 0}
                         },
                         {
                             "name": "width",
@@ -154,7 +255,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 144, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 224, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "height",
@@ -165,7 +266,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 148, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 228, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "levels",
@@ -176,7 +277,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 152, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 232, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "test",
@@ -187,7 +288,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 156, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 236, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "argumentRows",
@@ -198,7 +299,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 160, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 240, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "itemRows",
@@ -209,7 +310,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 164, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 244, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "counters",
@@ -220,7 +321,7 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 168, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 248, "size": 4, "elementStride": 0}
                         },
                         {
                             "name": "pad",
@@ -231,11 +332,11 @@
                                     {"kind": "uniform", "value": 4, "alignment": 4}
                                 ]
                             },
-                            "binding": {"kind": "uniform", "offset": 172, "size": 4, "elementStride": 0}
+                            "binding": {"kind": "uniform", "offset": 252, "size": 4, "elementStride": 0}
                         }
                     ],
                     "sizes": [
-                        {"kind": "uniform", "value": 176, "alignment": 16}
+                        {"kind": "uniform", "value": 256, "alignment": 16}
                     ]
                 },
                 "containerVarLayout": {
@@ -292,7 +393,7 @@
                                 "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "lastLens",
+                                "name": "right",
                                 "type": {
                                     "kind": "vector",
                                     "elementCount": 4,
@@ -307,7 +408,7 @@
                                 "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "right",
+                                "name": "up",
                                 "type": {
                                     "kind": "vector",
                                     "elementCount": 4,
@@ -322,7 +423,7 @@
                                 "binding": {"kind": "uniform", "offset": 64, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "up",
+                                "name": "forward",
                                 "type": {
                                     "kind": "vector",
                                     "elementCount": 4,
@@ -337,49 +438,150 @@
                                 "binding": {"kind": "uniform", "offset": 80, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "forward",
+                                "name": "lastLens",
                                 "type": {
-                                    "kind": "vector",
-                                    "elementCount": 4,
-                                    "elementType": {
-                                        "kind": "scalar",
-                                        "scalarType": "float32"
-                                    },
+                                    "kind": "struct",
+                                    "name": "PyramidLens",
+                                    "fields": [
+                                        {
+                                            "name": "slopes",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "origins",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "depth",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "near",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                        }
+                                    ],
                                     "sizes": [
-                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                        {"kind": "uniform", "value": 64, "alignment": 16}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 96, "size": 16, "elementStride": 4}
+                                "binding": {"kind": "uniform", "offset": 96, "size": 64, "elementStride": 0}
                             },
                             {
                                 "name": "lens",
                                 "type": {
-                                    "kind": "vector",
-                                    "elementCount": 4,
-                                    "elementType": {
-                                        "kind": "scalar",
-                                        "scalarType": "float32"
-                                    },
+                                    "kind": "struct",
+                                    "name": "PyramidLens",
+                                    "fields": [
+                                        {
+                                            "name": "slopes",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "origins",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "depth",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "near",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                        }
+                                    ],
                                     "sizes": [
-                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                        {"kind": "uniform", "value": 64, "alignment": 16}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 112, "size": 16, "elementStride": 4}
-                            },
-                            {
-                                "name": "shifts",
-                                "type": {
-                                    "kind": "vector",
-                                    "elementCount": 4,
-                                    "elementType": {
-                                        "kind": "scalar",
-                                        "scalarType": "float32"
-                                    },
-                                    "sizes": [
-                                        {"kind": "uniform", "value": 16, "alignment": 16}
-                                    ]
-                                },
-                                "binding": {"kind": "uniform", "offset": 128, "size": 16, "elementStride": 4}
+                                "binding": {"kind": "uniform", "offset": 160, "size": 64, "elementStride": 0}
                             },
                             {
                                 "name": "width",
@@ -390,7 +592,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 144, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 224, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "height",
@@ -401,7 +603,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 148, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 228, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "levels",
@@ -412,7 +614,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 152, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 232, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "test",
@@ -423,7 +625,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 156, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 236, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "argumentRows",
@@ -434,7 +636,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 160, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 240, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "itemRows",
@@ -445,7 +647,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 164, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 244, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "counters",
@@ -456,7 +658,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 168, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 248, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "pad",
@@ -467,14 +669,14 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 172, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 252, "size": 4, "elementStride": 0}
                             }
                         ],
                         "sizes": [
-                            {"kind": "uniform", "value": 176, "alignment": 16}
+                            {"kind": "uniform", "value": 256, "alignment": 16}
                         ]
                     },
-                    "binding": {"kind": "uniform", "offset": 0, "size": 176, "elementStride": 0}
+                    "binding": {"kind": "uniform", "offset": 0, "size": 256, "elementStride": 0}
                 },
                 "sizes": [
                     {"kind": "descriptorTableSlot", "value": 1}
@@ -2469,7 +2671,7 @@
                                 "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "lastLens",
+                                "name": "right",
                                 "type": {
                                     "kind": "vector",
                                     "elementCount": 4,
@@ -2484,7 +2686,7 @@
                                 "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "right",
+                                "name": "up",
                                 "type": {
                                     "kind": "vector",
                                     "elementCount": 4,
@@ -2499,7 +2701,7 @@
                                 "binding": {"kind": "uniform", "offset": 64, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "up",
+                                "name": "forward",
                                 "type": {
                                     "kind": "vector",
                                     "elementCount": 4,
@@ -2514,49 +2716,150 @@
                                 "binding": {"kind": "uniform", "offset": 80, "size": 16, "elementStride": 4}
                             },
                             {
-                                "name": "forward",
+                                "name": "lastLens",
                                 "type": {
-                                    "kind": "vector",
-                                    "elementCount": 4,
-                                    "elementType": {
-                                        "kind": "scalar",
-                                        "scalarType": "float32"
-                                    },
+                                    "kind": "struct",
+                                    "name": "PyramidLens",
+                                    "fields": [
+                                        {
+                                            "name": "slopes",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "origins",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "depth",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "near",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                        }
+                                    ],
                                     "sizes": [
-                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                        {"kind": "uniform", "value": 64, "alignment": 16}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 96, "size": 16, "elementStride": 4}
+                                "binding": {"kind": "uniform", "offset": 96, "size": 64, "elementStride": 0}
                             },
                             {
                                 "name": "lens",
                                 "type": {
-                                    "kind": "vector",
-                                    "elementCount": 4,
-                                    "elementType": {
-                                        "kind": "scalar",
-                                        "scalarType": "float32"
-                                    },
+                                    "kind": "struct",
+                                    "name": "PyramidLens",
+                                    "fields": [
+                                        {
+                                            "name": "slopes",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "origins",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "depth",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                        },
+                                        {
+                                            "name": "near",
+                                            "type": {
+                                                "kind": "vector",
+                                                "elementCount": 4,
+                                                "elementType": {
+                                                    "kind": "scalar",
+                                                    "scalarType": "float32"
+                                                },
+                                                "sizes": [
+                                                    {"kind": "uniform", "value": 16, "alignment": 16}
+                                                ]
+                                            },
+                                            "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                        }
+                                    ],
                                     "sizes": [
-                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                        {"kind": "uniform", "value": 64, "alignment": 16}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 112, "size": 16, "elementStride": 4}
-                            },
-                            {
-                                "name": "shifts",
-                                "type": {
-                                    "kind": "vector",
-                                    "elementCount": 4,
-                                    "elementType": {
-                                        "kind": "scalar",
-                                        "scalarType": "float32"
-                                    },
-                                    "sizes": [
-                                        {"kind": "uniform", "value": 16, "alignment": 16}
-                                    ]
-                                },
-                                "binding": {"kind": "uniform", "offset": 128, "size": 16, "elementStride": 4}
+                                "binding": {"kind": "uniform", "offset": 160, "size": 64, "elementStride": 0}
                             },
                             {
                                 "name": "width",
@@ -2567,7 +2870,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 144, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 224, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "height",
@@ -2578,7 +2881,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 148, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 228, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "levels",
@@ -2589,7 +2892,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 152, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 232, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "test",
@@ -2600,7 +2903,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 156, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 236, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "argumentRows",
@@ -2611,7 +2914,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 160, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 240, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "itemRows",
@@ -2622,7 +2925,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 164, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 244, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "counters",
@@ -2633,7 +2936,7 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 168, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 248, "size": 4, "elementStride": 0}
                             },
                             {
                                 "name": "pad",
@@ -2644,11 +2947,11 @@
                                         {"kind": "uniform", "value": 4, "alignment": 4}
                                     ]
                                 },
-                                "binding": {"kind": "uniform", "offset": 172, "size": 4, "elementStride": 0}
+                                "binding": {"kind": "uniform", "offset": 252, "size": 4, "elementStride": 0}
                             }
                         ],
                         "sizes": [
-                            {"kind": "uniform", "value": 176, "alignment": 16}
+                            {"kind": "uniform", "value": 256, "alignment": 16}
                         ]
                     },
                     "containerVarLayout": {
@@ -2705,7 +3008,7 @@
                                     "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
                                 },
                                 {
-                                    "name": "lastLens",
+                                    "name": "right",
                                     "type": {
                                         "kind": "vector",
                                         "elementCount": 4,
@@ -2720,7 +3023,7 @@
                                     "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
                                 },
                                 {
-                                    "name": "right",
+                                    "name": "up",
                                     "type": {
                                         "kind": "vector",
                                         "elementCount": 4,
@@ -2735,7 +3038,7 @@
                                     "binding": {"kind": "uniform", "offset": 64, "size": 16, "elementStride": 4}
                                 },
                                 {
-                                    "name": "up",
+                                    "name": "forward",
                                     "type": {
                                         "kind": "vector",
                                         "elementCount": 4,
@@ -2750,49 +3053,150 @@
                                     "binding": {"kind": "uniform", "offset": 80, "size": 16, "elementStride": 4}
                                 },
                                 {
-                                    "name": "forward",
+                                    "name": "lastLens",
                                     "type": {
-                                        "kind": "vector",
-                                        "elementCount": 4,
-                                        "elementType": {
-                                            "kind": "scalar",
-                                            "scalarType": "float32"
-                                        },
+                                        "kind": "struct",
+                                        "name": "PyramidLens",
+                                        "fields": [
+                                            {
+                                                "name": "slopes",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                            },
+                                            {
+                                                "name": "origins",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                            },
+                                            {
+                                                "name": "depth",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                            },
+                                            {
+                                                "name": "near",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                            }
+                                        ],
                                         "sizes": [
-                                            {"kind": "uniform", "value": 16, "alignment": 16}
+                                            {"kind": "uniform", "value": 64, "alignment": 16}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 96, "size": 16, "elementStride": 4}
+                                    "binding": {"kind": "uniform", "offset": 96, "size": 64, "elementStride": 0}
                                 },
                                 {
                                     "name": "lens",
                                     "type": {
-                                        "kind": "vector",
-                                        "elementCount": 4,
-                                        "elementType": {
-                                            "kind": "scalar",
-                                            "scalarType": "float32"
-                                        },
+                                        "kind": "struct",
+                                        "name": "PyramidLens",
+                                        "fields": [
+                                            {
+                                                "name": "slopes",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 0, "size": 16, "elementStride": 4}
+                                            },
+                                            {
+                                                "name": "origins",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 16, "size": 16, "elementStride": 4}
+                                            },
+                                            {
+                                                "name": "depth",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 32, "size": 16, "elementStride": 4}
+                                            },
+                                            {
+                                                "name": "near",
+                                                "type": {
+                                                    "kind": "vector",
+                                                    "elementCount": 4,
+                                                    "elementType": {
+                                                        "kind": "scalar",
+                                                        "scalarType": "float32"
+                                                    },
+                                                    "sizes": [
+                                                        {"kind": "uniform", "value": 16, "alignment": 16}
+                                                    ]
+                                                },
+                                                "binding": {"kind": "uniform", "offset": 48, "size": 16, "elementStride": 4}
+                                            }
+                                        ],
                                         "sizes": [
-                                            {"kind": "uniform", "value": 16, "alignment": 16}
+                                            {"kind": "uniform", "value": 64, "alignment": 16}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 112, "size": 16, "elementStride": 4}
-                                },
-                                {
-                                    "name": "shifts",
-                                    "type": {
-                                        "kind": "vector",
-                                        "elementCount": 4,
-                                        "elementType": {
-                                            "kind": "scalar",
-                                            "scalarType": "float32"
-                                        },
-                                        "sizes": [
-                                            {"kind": "uniform", "value": 16, "alignment": 16}
-                                        ]
-                                    },
-                                    "binding": {"kind": "uniform", "offset": 128, "size": 16, "elementStride": 4}
+                                    "binding": {"kind": "uniform", "offset": 160, "size": 64, "elementStride": 0}
                                 },
                                 {
                                     "name": "width",
@@ -2803,7 +3207,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 144, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 224, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "height",
@@ -2814,7 +3218,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 148, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 228, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "levels",
@@ -2825,7 +3229,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 152, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 232, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "test",
@@ -2836,7 +3240,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 156, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 236, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "argumentRows",
@@ -2847,7 +3251,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 160, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 240, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "itemRows",
@@ -2858,7 +3262,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 164, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 244, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "counters",
@@ -2869,7 +3273,7 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 168, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 248, "size": 4, "elementStride": 0}
                                 },
                                 {
                                     "name": "pad",
@@ -2880,14 +3284,14 @@
                                             {"kind": "uniform", "value": 4, "alignment": 4}
                                         ]
                                     },
-                                    "binding": {"kind": "uniform", "offset": 172, "size": 4, "elementStride": 0}
+                                    "binding": {"kind": "uniform", "offset": 252, "size": 4, "elementStride": 0}
                                 }
                             ],
                             "sizes": [
-                                {"kind": "uniform", "value": 176, "alignment": 16}
+                                {"kind": "uniform", "value": 256, "alignment": 16}
                             ]
                         },
-                        "binding": {"kind": "uniform", "offset": 0, "size": 176, "elementStride": 0}
+                        "binding": {"kind": "uniform", "offset": 0, "size": 256, "elementStride": 0}
                     },
                     "sizes": [
                         {"kind": "descriptorTableSlot", "value": 1}

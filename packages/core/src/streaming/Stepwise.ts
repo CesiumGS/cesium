@@ -110,8 +110,9 @@ export interface SelectionView {
   sseOffset?: number;
   /**
    * The view's rays don't all meet at `position` (an orthographic's are
-   * parallel): nothing is horizon-culled, nor culled by occluders or the
-   * occlusion feedback, which see from one point.
+   * parallel): nothing is horizon-culled, nor culled by occluders, which see
+   * from one point. The occlusion feedback reads the view's lens, and runs
+   * for any view (CS-1297).
    */
   noEyePoint?: boolean;
   /** Drawing-buffer height divided by the pixel ratio (1.x `pixelRatio`). */

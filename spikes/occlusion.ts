@@ -23,6 +23,7 @@ import {
   buildPyramid,
   pyramidShape,
   type PyramidCamera,
+  type PyramidLens,
 } from "../packages/core/src/render/view/occlusionMath.ts";
 import { OcclusionQueries } from "../packages/core/src/scene/occlusionFeedback.ts";
 import {
@@ -168,6 +169,25 @@ function random(seed: number): () => number {
   };
 }
 
+/** The lens a field of view gives (`Camera.lens`): rays from the camera's position, depth `near / z`. */
+function eyeLens(tanX: number, tanY: number, near: number): PyramidLens {
+  return {
+    tanX,
+    tanY,
+    shiftX: 0,
+    shiftY: 0,
+    spanX: 0,
+    spanY: 0,
+    offsetX: 0,
+    offsetY: 0,
+    zz: 0,
+    zw: near,
+    wz: -1,
+    ww: 0,
+    near,
+  };
+}
+
 function boxes(
   count: number,
   camera: PyramidCamera,
@@ -267,15 +287,11 @@ async function runOcclusion() {
     const camera: PyramidCamera = {
       frameWidth: width,
       frameHeight: height,
-      tanX: 1,
-      tanY: height / width,
-      near: 1,
+      ...eyeLens(1, height / width, 1),
     };
     const list = boxes(MAX_QUERIES, camera, 12345);
     const built = {
-      tanX: camera.tanX,
-      tanY: camera.tanY,
-      near: camera.near,
+      lens: eyeLens(camera.tanX, camera.tanY, camera.near),
       position: new Float64Array(3),
       direction: Float64Array.of(0, 0, 1),
       up: Float64Array.of(0, 1, 0),
@@ -416,15 +432,11 @@ async function runOcclusion() {
     const camera: PyramidCamera = {
       frameWidth: width,
       frameHeight: height,
-      tanX: (16 / 9) * 0.6,
-      tanY: 0.6,
-      near: 1,
+      ...eyeLens((16 / 9) * 0.6, 0.6, 1),
     };
     const list = boxes(MAX_QUERIES, camera, 99);
     const built = {
-      tanX: camera.tanX,
-      tanY: camera.tanY,
-      near: 1,
+      lens: eyeLens(camera.tanX, camera.tanY, 1),
       position: new Float64Array(3),
       direction: Float64Array.of(0, 0, 1),
       up: Float64Array.of(0, 1, 0),

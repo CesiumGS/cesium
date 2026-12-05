@@ -197,10 +197,9 @@ export function selectionViews(
     };
     const planes = worldPlanes(camera, 1);
     // What the projection says of sizes on screen, and whether its rays
-    // meet at the camera's position (what horizon and occlusion tests see
-    // from).
+    // meet at the camera's position (what horizon tests see from). The
+    // occlusion feedback reads the lens itself, so any view asks (CS-1297).
     const lens = camera.lens(aspect);
-    const eye = lensMeetsAtEye(lens);
     const casters = selectionCasters(engine, view, anchor, camera, aspect);
     // Prefetch: the view the camera will have shortly at its current
     // velocity, so only content it is about to reveal loads ahead. None
@@ -237,7 +236,7 @@ export function selectionViews(
       ...(ellipsoid ? { ellipsoid } : { noBody: true }),
       planes,
       ...(casters ? { casterPlanes: casters } : {}),
-      ...(eye && occlusionOn(engine, view)
+      ...(occlusionOn(engine, view)
         ? { occlusion: view.occlusionState.forCamera(camera) }
         : {}),
       ...selectionLens(lens),
@@ -263,7 +262,7 @@ export function selectionViews(
  * @internal What a view's projection gives selection (`SelectionView`): the
  * view's height in meters at a distance (`sseDenominator` per meter, plus
  * `sseOffset`), for its screen-space error, and whether its rays meet at the
- * camera's position, which horizon and occlusion tests see from.
+ * camera's position, which horizon tests and occluders see from.
  */
 export function selectionLens(
   lens: CameraLens,

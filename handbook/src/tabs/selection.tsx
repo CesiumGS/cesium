@@ -1013,6 +1013,13 @@ export function Selection() {
             off, bit for bit.
           </li>
           <li>
+            <strong>Which views:</strong> any projection. The pyramid test, the
+            tile queries and the light grid read the view's rays from its
+            projection matrix, where they start as well as where they lean, so
+            an orthographic view, whose rays never meet, is culled, asks about
+            tiles and gets its point and spot lights as a perspective one does.
+          </li>
+          <li>
             <strong>Switch:</strong> <C>View.occlusionCulling</C>, beside{" "}
             <C>View.occlusionFeedback</C>, on by default. An <C>"auto"</C> mode
             was weighed and deferred.
@@ -1037,8 +1044,8 @@ export function Selection() {
           which may explain verdicts flipping in a still view.
         </p>
         <Written
-          from="the transform-graph plan, fix 7 and its notes on occlusion unified, and the commits that built them"
-          on="2026-11-13"
+          from="the transform-graph plan, fix 7 and its notes on occlusion unified, CS-1297, and the commits that built them"
+          on="2026-12-05"
         />
       </Section>
 

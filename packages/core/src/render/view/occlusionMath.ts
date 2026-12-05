@@ -2,6 +2,10 @@
 // (hzb.slang, occlusionQuery.slang) are written to, and the reference the
 // tests hold them to. Reverse-Z: larger depth is nearer, so a texel's
 // farthest depth is the minimum of its block, and the sky (0) hides nothing.
+// The box test reads the view's projection through its lens (`PyramidLens`),
+// so a view whose rays don't meet at one eye point (an orthographic, CS-1297)
+// is tested as a perspective is.
+import type { CameraLens } from "../../scene/projection.ts";
 
 /** The pyramid's size for a frame: level 0 is half of it, rounded down. */
 export interface PyramidShape {
@@ -125,20 +129,93 @@ export function buildPyramid(
   return out;
 }
 
-/** What the box test needs of the camera the pyramid was built for. */
-export interface PyramidCamera {
-  readonly frameWidth: number;
-  readonly frameHeight: number;
-  /** Tangents of half the field of view, across and up. */
-  readonly tanX: number;
-  readonly tanY: number;
-  readonly near: number;
-  /** The principal point, NDC (`Camera.lens`): 0 (the default) while centered. */
-  readonly shiftX?: number;
-  readonly shiftY?: number;
+/**
+ * What the box test needs of a view's projection (`CameraLens`, scene/
+ * projection.ts): its rays' slopes and where they start, its depth's terms
+ * and its near plane. Camera space: x along `right`, y along `up`, z along
+ * the view direction, relative to the camera's position. A perspective, an
+ * orthographic and an off-axis view all go through the same arithmetic.
+ */
+export type PyramidLens = Pick<
+  CameraLens,
+  | "tanX"
+  | "tanY"
+  | "shiftX"
+  | "shiftY"
+  | "spanX"
+  | "spanY"
+  | "offsetX"
+  | "offsetY"
+  | "zz"
+  | "zw"
+  | "wz"
+  | "ww"
+  | "near"
+>;
+
+/** A copy of what the box test needs of `lens` (a scratch lens may change after). */
+export function pyramidLens(lens: PyramidLens): PyramidLens {
+  const { tanX, tanY, shiftX, shiftY, spanX, spanY, offsetX, offsetY } = lens;
+  const { zz, zw, wz, ww, near } = lens;
+  return {
+    tanX,
+    tanY,
+    shiftX,
+    shiftY,
+    spanX,
+    spanY,
+    offsetX,
+    offsetY,
+    zz,
+    zw,
+    wz,
+    ww,
+    near,
+  };
 }
 
-/** A box in camera space (x right, y up, z forward), relative to the eye. */
+/** Floats of hzbTest.slang's `PyramidLens`: four vec4. */
+export const PYRAMID_LENS_FLOATS = 16;
+
+/**
+ * hzbTest.slang's `PyramidLens` into `out` at `at`: the slopes (tanX, tanY,
+ * shiftX, shiftY), the rays' starts (spanX, spanY, offsetX, offsetY), the
+ * depth's terms (zz, zw, wz, ww), and the near plane and the depth bias.
+ */
+export function writePyramidLens(
+  out: Float32Array,
+  at: number,
+  lens: PyramidLens,
+  bias = OCCLUSION_BIAS,
+): void {
+  out[at] = lens.tanX;
+  out[at + 1] = lens.tanY;
+  out[at + 2] = lens.shiftX;
+  out[at + 3] = lens.shiftY;
+  out[at + 4] = lens.spanX;
+  out[at + 5] = lens.spanY;
+  out[at + 6] = lens.offsetX;
+  out[at + 7] = lens.offsetY;
+  out[at + 8] = lens.zz;
+  out[at + 9] = lens.zw;
+  out[at + 10] = lens.wz;
+  out[at + 11] = lens.ww;
+  out[at + 12] = lens.near;
+  out[at + 13] = bias;
+  out[at + 14] = 0;
+  out[at + 15] = 0;
+}
+
+/** What the box test needs of the camera the pyramid was built for. */
+export interface PyramidCamera extends PyramidLens {
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+}
+
+/**
+ * A box in camera space (x right, y up, z forward), relative to the camera's
+ * position.
+ */
 export interface CameraBox {
   readonly center: ArrayLike<number>;
   /** Three half-axes, 9 numbers. */
@@ -152,8 +229,21 @@ export const MAX_WINDOW = 8;
 export const OCCLUSION_BIAS = 1e-3;
 
 /**
+ * The depth's rounding where its terms cancel (`zw − zz · z`, float32: some
+ * 8 units in the last place of 1): the depth is near 0 by a finite far
+ * plane, where a relative margin alone would be too small. The terms are
+ * formed from the point's coordinates, so the error follows the box's
+ * distance from the camera, the largest absolute coordinate `m` of any
+ * corner (not the nearest depth). Its share of the margin is this times
+ * `|zz| · m / w`, which is 0 for a perspective with an infinite far plane
+ * (`zz` is 0).
+ */
+export const DEPTH_ROUNDING = 2 ** -20;
+
+/**
  * Whether the box is certainly hidden by the pyramid: `hzbTest.slang`'s test
- * (the tile queries', `window` 2). Any corner at or behind the near plane, a
+ * (the tile queries', `window` 2). `rounding` is the depth-rounding share of
+ * the margin's scale (see `DEPTH_ROUNDING`). Any corner at or behind the near plane, a
  * rectangle off the screen, or a rectangle that isn't covered by `window` ×
  * `window` texels of its level leaves it visible. A wider window reads a
  * finer level (the draws' occlusion cull reads 8).
@@ -164,13 +254,14 @@ export function boxHidden(
   box: CameraBox,
   bias = OCCLUSION_BIAS,
   window = 2,
+  rounding = DEPTH_ROUNDING,
 ): boolean {
   const { frameWidth, frameHeight } = camera;
-  const shiftX = camera.shiftX ?? 0;
-  const shiftY = camera.shiftY ?? 0;
+  const { tanX, tanY, shiftX, shiftY, spanX, spanY, offsetX, offsetY } = camera;
   const c = box.center;
   const a = box.axes;
   let nearestZ = Infinity;
+  let reach = 0;
   let lowX = Infinity;
   let lowY = Infinity;
   let highX = -Infinity;
@@ -185,13 +276,20 @@ export function boxHidden(
     if (!(z > camera.near)) {
       return false;
     }
-    const sx = ((x / z / camera.tanX + shiftX) * 0.5 + 0.5) * frameWidth;
-    const sy = (0.5 - (y / z / camera.tanY + shiftY) * 0.5) * frameHeight;
+    // NDC through the lens (projection.ts `lensProject`): the view's half
+    // size at z, and the ray's start and lean there.
+    const halfX = spanX + tanX * z;
+    const halfY = spanY + tanY * z;
+    const ndcX = (x - offsetX + shiftX * tanX * z) / halfX;
+    const ndcY = (y - offsetY + shiftY * tanY * z) / halfY;
+    const sx = (ndcX * 0.5 + 0.5) * frameWidth;
+    const sy = (0.5 - ndcY * 0.5) * frameHeight;
     lowX = Math.min(lowX, sx);
     highX = Math.max(highX, sx);
     lowY = Math.min(lowY, sy);
     highY = Math.max(highY, sy);
     nearestZ = Math.min(nearestZ, z);
+    reach = Math.max(reach, Math.abs(x), Math.abs(y), Math.abs(z));
   }
   if (
     !(highX >= 0) ||
@@ -212,13 +310,13 @@ export function boxHidden(
     height: levels[0]!.height,
     levels: levels.length,
   };
-  const spanX =
+  const texelsX =
     Math.min(lastX >> 1, shape.width - 1) -
     Math.min(firstX >> 1, shape.width - 1);
-  const spanY =
+  const texelsY =
     Math.min(lastY >> 1, shape.height - 1) -
     Math.min(firstY >> 1, shape.height - 1);
-  const extent = Math.max(spanX, spanY) + 1;
+  const extent = Math.max(texelsX, texelsY) + 1;
   const wide = Math.min(Math.max(window, 2), MAX_WINDOW);
   let level = 0;
   while (((extent - 1) >> level) + 2 > wide && level + 1 < shape.levels) {
@@ -238,16 +336,22 @@ export function boxHidden(
       farthest = Math.min(farthest, levels[level]!.texels[y * width + x]!);
     }
   }
-  const nearest = camera.near / nearestZ;
-  return farthest > nearest * (1 + bias);
+  // The depth at the nearest corner's distance (projection.ts `lensDepth`):
+  // `near / z` for a perspective with an infinite far plane.
+  const w = camera.ww - camera.wz * nearestZ;
+  const nearest = (camera.zw - camera.zz * nearestZ) / w;
+  return (
+    farthest >
+    nearest * (1 + bias) + (rounding * Math.abs(camera.zz) * reach) / w
+  );
 }
 
 /**
  * Whether a draw's culling sphere is certainly hidden by the pyramid: the
  * occlusion cull's test (cull.slang `sphereHidden`), the box around the
- * sphere along the camera's axes, through the widest window. `center` is in camera space (x right, y
- * up, z forward), relative to the eye. A sphere with no bound (a radius of
- * 10³⁰ or more) never is.
+ * sphere along the camera's axes, through the widest window. `center` is in
+ * camera space (x right, y up, z forward), relative to the camera's
+ * position. A sphere with no bound (a radius of 10³⁰ or more) never is.
  */
 export function sphereHidden(
   levels: readonly PyramidLevel[],
