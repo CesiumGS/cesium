@@ -2,10 +2,11 @@
 id: CS-1568
 title: The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-12
 needs: [CS-90]
+claimed_by: orch-11-CS-1568
 ---
 
 > **Proposal** (CS-686). Source: CS-90's sixth round's scoped check, relayed by orch-11 on 2026-11-29. CS-90's floor follows CS-1532 A (a sound floor), and the owner kept Earth's floor at −11 km. Why now: the floor claims to be sound by construction. Size: small. Decider: the executor.

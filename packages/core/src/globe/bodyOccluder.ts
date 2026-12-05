@@ -51,10 +51,11 @@
 // (`chordKeep`: a drawn triangle dips below its vertices). It needs no walk
 // and no bound of a tile's descendants, and it culls the far side from the
 // first tick. The stated surfaces come from `scene/Body.ts`: Earth's
-// terrainBand.min is -11,000 m (the Challenger Deep at 10,935 m below mean
-// sea level, with EGM2008's geoid height there of +35.55 m, about 10,899 m
-// below the ellipsoid: a margin of about 100 m, a kilometer as drawn under a
-// ×10 map; GeographicLib's GeoidEval, read 2026-11-29),
+// terrainBand.min is -11,000 m (the Challenger Deep: Gardner et al. 2014's deepest
+// sounding, not the deepest published figure (see `scene/Body.ts`), 10,984 ± 25 m at 95%, lies about 10,950 m below the ellipsoid
+// if measured from mean sea level: a margin of about 50 m, 25 m at the 95%
+// limit, ten times that as drawn under a ×10 map; the sources and the
+// second one compared are in `scene/Body.ts`),
 // the Moon's -9,200 m below the 1,737.4 km lunar datum (the South
 // Pole-Aitken basin's floor, rounded out), and Mars's -11,000 m (MOLA's
 // -8,200 m at Hellas Planitia, above the areoid, with a margin for the
@@ -120,7 +121,7 @@ const BUDGET_MS = 1;
 const TOLERANCE = 1e-4;
 /** Vertices a bound reads between looks at the clock. */
 const CHUNK = 256;
-/** A triangle's chord dips by up to this times the standard dip under the drawn (stretched) surface: margin for the curvilinear map's stretch along the surface. */
+/** The chord term's angle (`keepOfEdge`) is padded by this factor: margin for the curvilinear map's stretch along the surface and the body's flattening (the scaled arc exceeds the longitude-latitude edge by up to about 0.34%, a/b − 1, about 0.6% of the angle near the clamp). */
 const CHORD_MARGIN = 1.1;
 /** The camera's cell for a kept cap, rad. */
 const CELL = 0.02;
@@ -875,20 +876,33 @@ function sameCount(a: Count, b: Count): boolean {
 }
 
 /**
- * How far a flat triangle stays out, as a factor of its vertices' radius,
- * given its longest edge `edge` as an angle at the body's center. The
- * triangle's lowest point is where its plane comes nearest the center: the
- * circumcenter's direction when that lies inside it, and then at angle
- * `circumradius` from the vertices, which for an acute triangle is at most
- * edge / sqrt(3) (an equilateral triangle's); else on its longest edge, at
- * edge / 2. So its keep is cos(edge / sqrt(3)), with `CHORD_MARGIN` for the
- * stretch along the surface, never past a quarter turn.
+ * How far a flat triangle stays out, as a factor of its vertices' least
+ * radius, given its longest edge `edge` as an angle at the body's center, rad
+ * (`chordKeep` measures it in longitude and latitude, which an edge's arc
+ * never exceeds on a sphere; on the ellipsoid the scaled arc can exceed it by
+ * up to a/b − 1, about 0.34%, which the margin covers). Derived on a sphere (CS-1568): an edge of angle
+ * θ has a chord of 2·sin(θ/2), and a triangle with that longest chord fits
+ * in a circle of its plane of radius at most 2·sin(θ/2) / √3 (its
+ * circumcircle when it is acute, whose radius is the longest side over
+ * 2·sin of the largest angle, at least 60°; the circle on its longest side
+ * when it is right or obtuse, of half that side: the third vertex then lies in
+ * the ball whose diameter is the longest side, which meets the sphere in a
+ * cap of half the longest arc, inside the same angle). So the three vertices'
+ * directions lie in a cap of angle asin(2·sin(θ/2) / √3) about a direction n, so every point p of the triangle has
+ * |p| ≥ p·n ≥ r·cos(that angle), r its vertices' least radius, at any heights
+ * above r. An equilateral triangle meets it exactly. The angle is padded by
+ * `CHORD_MARGIN` and clamped at a quarter turn: past that the triangle may
+ * reach the center, and it keeps nothing (exactly 0, so a floor on it gives
+ * no occluder). The flat circumradius, edge / √3, falls below the sphere's
+ * angle as edges grow, and past about 1.85 rad even its padded value did.
  */
-function keepOfEdge(edge: number): number {
-  return Math.max(
-    0,
-    Math.cos(Math.min(Math.PI / 2, (edge * CHORD_MARGIN) / Math.sqrt(3))),
-  );
+export function keepOfEdge(edge: number): number {
+  // An arc is at most half a turn, however long the edge in longitude and
+  // latitude; and a bound past the unit circle is a cap of a quarter turn.
+  const chord = 2 * Math.sin(Math.min(Math.PI, edge) / 2);
+  const angle = Math.asin(Math.min(1, chord / Math.sqrt(3))) * CHORD_MARGIN;
+  // cos(angle), clamped at a quarter turn: sin(π/2 - angle), never below 0.
+  return Math.sin(Math.max(0, Math.PI / 2 - angle));
 }
 
 /** How far a mesh's triangles stay out (`keepOfEdge` of its longest edge). */

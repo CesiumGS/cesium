@@ -3,6 +3,7 @@ import { LoadingStages } from "../flows.tsx";
 import { LoadStories, ModuleRules, ModuleStack } from "../modules.tsx";
 import {
   C,
+  Cite,
   DataTable,
   Figure,
   Generated,
@@ -572,26 +573,43 @@ export function Architecture() {
             one. Parsing a tileset's JSON in a job is planned (CS-1437). The
             horizon occluder's walk runs on it too, in slices of the apply
             phase's budget, with a share kept for it while tiles stream. The
-            occluder always has a floor: the body's lowest stated terrain (11 km
-            below Earth's ellipsoid, about 100 m below the Challenger Deep),
-            drawn as the map exaggerates it, less how far a drawn triangle dips
-            below its vertices, so it culls the far side from the first tick
-            with no tile loaded. A walk over the loaded terrain only tightens
-            it, and only once the walk completes over tiles that held still
-            under its cap; a tile loading there drops it back to the floor.
-            Until then, culling near the horizon is looser by the floor's depth,
-            11 km at 1× and 110 km under a ×10 exaggeration; a Dyno scenario is
-            planned to measure that. A camera move, a map change or an unload
-            drops it back to the floor too. Nothing pops. Moving the rest of the
-            engine's background work onto it, app jobs and the inspector's Jobs
-            section are planned. On its before-and-after runs the tick spacing
-            differed between runs of one build by more than between builds, so
-            the slice is not shown to change smoothness. What it changes is
-            where work runs, and that it is bounded and visible.{" "}
-            <C>WorkerPool</C> stays as the transport. The scheduler orders work
-            by visible screen-space error, with dependencies, cancellation and
-            one main-thread apply phase with a millisecond budget. Shared memory
-            is used when the page is cross-origin isolated and never required.
+            occluder always has a floor: the body's lowest stated terrain, 11 km
+            below Earth's ellipsoid, drawn as the map exaggerates it, less how
+            far a drawn triangle dips below its vertices, so it culls the far
+            side from the first tick with no tile loaded. Gardner et al.&apos;s
+            2014 deepest sounding of the Challenger Deep is 10,984 ± 25 m at 95%
+            confidence, though deeper figures are published (NOAA&apos;s
+            accepted maximum is 10,995 ± 10 m, CCOM&apos;s 2011 preliminary
+            figure 10,994 ± 40 m, and Vityaz 1957 has 11,033 ± 49 m, an outlier;
+            these three are from Wikipedia&apos;s Challenger Deep article, read
+            2026-12-05, a secondary source) (
+            <Cite id="gardner2014" />
+            ). Measured from mean sea level, taken as EGM2008&apos;s geoid 34.36
+            m above the ellipsoid there (
+            <Cite id="geoidEval" />
+            ), it lies about 10,950 m below the ellipsoid: the floor is about 50
+            m below it, and 25 m below its 95% limit. A second source has 10,925
+            m (<Cite id="fiveDeeps" />
+            ), about 110 m above the floor. Neither abstract names the surface
+            its depth is measured from; if it were the ellipsoid, the first
+            figure&apos;s 95% limit would lie 9 m below the floor. A
+            triangle&apos;s dip is bounded on a sphere, exact for an equilateral
+            triangle. A walk over the loaded terrain only tightens it, and only
+            once the walk completes over tiles that held still under its cap; a
+            tile loading there drops it back to the floor. Until then, culling
+            near the horizon is looser by the floor's depth, 11 km at 1× and 110
+            km under a ×10 exaggeration; a Dyno scenario is planned to measure
+            that. A camera move, a map change or an unload drops it back to the
+            floor too. Nothing pops. Moving the rest of the engine's background
+            work onto it, app jobs and the inspector's Jobs section are planned.
+            On its before-and-after runs the tick spacing differed between runs
+            of one build by more than between builds, so the slice is not shown
+            to change smoothness. What it changes is where work runs, and that
+            it is bounded and visible. <C>WorkerPool</C> stays as the transport.
+            The scheduler orders work by visible screen-space error, with
+            dependencies, cancellation and one main-thread apply phase with a
+            millisecond budget. Shared memory is used when the page is
+            cross-origin isolated and never required.
           </li>
           <li>
             <strong>Worker groups. Built.</strong> A worker group is a set of
@@ -798,8 +816,8 @@ export function Architecture() {
           ]}
         />
         <Written
-          from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts, packages/core/src/io/requestPath.ts and packages/core/src/profile, the design note docs/design/request-path.md; the support notices from packages/core/src/profile/rules.ts, packages/core/src/profile/limits.ts and packages/core/src/scene/engineLimits.ts"
-          on="2026-11-29"
+          from="the overall plan, sections 13.41 and 13.43, the plans for engine profiles, the worker-mode façade, refinement and streaming robustness, and the code under packages/core/src/webgl2, packages/core/src/io/fetchProvider.ts, packages/core/src/io/requestPath.ts and packages/core/src/profile, the design note docs/design/request-path.md; the support notices from packages/core/src/profile/rules.ts, packages/core/src/profile/limits.ts and packages/core/src/scene/engineLimits.ts; the occluder's floor from packages/core/src/globe/bodyOccluder.ts and packages/core/src/scene/Body.ts"
+          on="2026-12-05"
         />
       </Section>
 

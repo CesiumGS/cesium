@@ -45,14 +45,29 @@ export const EARTH: Body = {
   naifId: 399,
   atmosphere: EARTH_ATMOSPHERE,
   // The Challenger Deep (Mariana Trench) to Everest's summit, rounded out.
-  // The Deep is 10,935 m below mean sea level, and EGM2008's geoid height
-  // there is +35.55 m (11.373° N, 142.591° E; GeographicLib's GeoidEval,
-  // https://geographiclib.sourceforge.io/cgi-bin/GeoidEval, read 2026-11-29),
-  // so it lies about 10,899 m below the ellipsoid. The -11,000 m minimum
-  // leaves about 100 m of margin (about 1 km as drawn under a ×10
-  // exaggeration). The horizon occluder's floor stands on this number
-  // (`globe/bodyOccluder.ts`), and takes the chord dip of the drawn meshes
-  // off separately.
+  // Gardner et al. 2014's deepest sounding of the Deep is 10,984 ± 25 m (95%)
+  // at 11.3299° N, 142.1993° E (Marine Geodesy 37(1), abstract at
+  // https://scholars.unh.edu/ccom/1142, read 2026-12-05). It is not the
+  // deepest figure published: NOAA's accepted maximum is 10,995 ± 10 m,
+  // CCOM's preliminary 2011 figure 10,994 ± 40 m (2σ), and Vityaz 1957
+  // 11,033 ± 49 m, an outlier (all from Wikipedia's Challenger Deep article,
+  // read 2026-12-05: a secondary source, the primaries unread). The floor
+  // must also hold against the heights a terrain source serves, which can
+  // lie below any one sounding. The Gardner figures below are the ones
+  // worked through.
+  // EGM2008's geoid height there is +34.36 m (GeographicLib's GeoidEval,
+  // https://geographiclib.sourceforge.io/cgi-bin/GeoidEval, read
+  // 2026-12-05), so measured from mean sea level, taken as the geoid, it
+  // lies about 10,950 m below the ellipsoid: the -11,000 m minimum leaves
+  // about 50 m, and 25 m at the 95% limit (about 500 m and 250 m as drawn
+  // under a ×10 exaggeration). A second source, Stewart and Jamieson 2019
+  // (Earth-Science Reviews 197, https://doi.org/10.1016/j.earscirev.2019.102896,
+  // abstract read 2026-12-05), has 10,925 m at 11.332° N, 142.202° E,
+  // about 110 m above the minimum. Neither abstract names the surface its
+  // depth is measured from: from the ellipsoid, the first figure's 95% limit
+  // would lie 9 m below the minimum. The horizon occluder's floor stands on
+  // this number (`globe/bodyOccluder.ts`), and takes the chord dip of the
+  // drawn meshes off separately.
   terrainBand: { min: -11_000, max: 9_000 },
 };
 

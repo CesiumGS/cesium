@@ -663,6 +663,30 @@ export const SOURCES = {
     checked: "2026-11-11",
     note: "The page describes the test cases and the CAD models and STEP files made from them. The page states no date, and its license page wasn't re-read: the terms are as scripts/stepSamples.mjs records them.",
   },
+  gardner2014: {
+    short: "Gardner et al. 2014",
+    title:
+      "Gardner, Armstrong, Calder and Beaudoin (2014), So, How Deep Is the Mariana Trench? Marine Geodesy 37(1)",
+    url: "https://scholars.unh.edu/ccom/1142",
+    checked: "2026-12-05",
+    note: "Read the abstract on the University of New Hampshire's repository page: the deepest sounding of the 2010 EM122 survey, 10,984 ± 25 m (95%), at 11.329903° N, 142.199305° E. The abstract doesn't name the surface the depth is measured from, and the full text (Taylor & Francis) refused the fetch, so that stays unread.",
+  },
+  fiveDeeps: {
+    short: "Stewart and Jamieson 2019",
+    title:
+      "Stewart and Jamieson (2019), The five deeps: the location and depth of the deepest place in each of the world's oceans, Earth-Science Reviews 197",
+    url: "https://doi.org/10.1016/j.earscirev.2019.102896",
+    checked: "2026-12-05",
+    note: "Read the abstract through Semantic Scholar's API (the publisher's page refused the fetch): the Challenger Deep at 10,925 m, 11.332° N, 142.202° E, from public bathymetric datasets. The abstract states no uncertainty and no reference surface.",
+  },
+  geoidEval: {
+    short: "GeographicLib GeoidEval",
+    title: "GeographicLib: GeoidEval, the geoid height at a point",
+    url: "https://geographiclib.sourceforge.io/cgi-bin/GeoidEval?input=11.329903+142.199305",
+    pageDate: "GeographicLib 2.5.2",
+    checked: "2026-12-05",
+    note: "EGM2008's geoid height at Gardner et al.'s deepest sounding (11.32990° N, 142.19930° E) is +34.3627 m above WGS84's ellipsoid (EGM96's, +34.7249 m). At 11.3733° N, 142.5917° E, the point an earlier note used, it is +35.5566 m.",
+  },
 } as const satisfies Record<string, Source>;
 
 export type SourceId = keyof typeof SOURCES;

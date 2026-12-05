@@ -3,7 +3,10 @@
 // carry points.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Jobs } from "../packages/core/src/io/Jobs.ts";
-import { BodyOccluder } from "../packages/core/src/globe/bodyOccluder.ts";
+import {
+  BodyOccluder,
+  keepOfEdge,
+} from "../packages/core/src/globe/bodyOccluder.ts";
 import { flatTerrainHeights } from "../packages/core/src/globe/quantizedMesh.ts";
 import { Ellipsoid } from "../packages/core/src/math/ellipsoid.ts";
 import type { SelectionView } from "../packages/core/src/streaming/Stepwise.ts";
@@ -758,18 +761,28 @@ describe("the body as an occluder", () => {
         return { occluder, view, root };
       };
 
-      it("takes off an equilateral triangle's dip, which is edge / sqrt(3) at the center, not edge / 2", () => {
+      it("takes off an equilateral triangle's dip, at its center's angle on the sphere, not edge / 2", () => {
         // Every vertex at the stated lowest, 0.6 rad apart: the triangle's
-        // middle lies 0.6 / sqrt(3) rad from each, so it dips by cos of that.
+        // middle lies asin(2·sin(0.3) / sqrt(3)) rad from each, so it dips
+        // by cos of that.
         const edge = 0.6;
         const { occluder, view } = floorOver(equilateral(edge, -11_000));
         const lowest = 1 - 11_000 / R_MIN;
-        const dip = Math.cos(edge / Math.sqrt(3));
-        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(lowest * dip);
+        const angle = Math.asin((2 * Math.sin(edge / 2)) / Math.sqrt(3));
+        expect(occluder.scaleFor(view)!).toBeLessThanOrEqual(
+          lowest * Math.cos(angle),
+        );
         // And no looser than the margin makes it.
         expect(occluder.scaleFor(view)!).toBeGreaterThan(
-          lowest * Math.cos((edge * 1.1) / Math.sqrt(3)) - 1e-5,
+          lowest * Math.cos(angle * 1.1) - 1e-5,
         );
+      });
+
+      it("gives no floor over a triangle past the clamp: it may reach the center", () => {
+        // 2.5 rad edges: the padded angle is past a quarter turn, so the
+        // keep is exactly 0, and so is the floor.
+        const { occluder, view } = floorOver(equilateral(2.5, -11_000));
+        expect(occluder.scaleFor(view)).toBeUndefined();
       });
 
       it("recomputes the floor after an eviction that a load leaves unseen in the signature", () => {
@@ -1057,5 +1070,175 @@ describe("the body as an occluder", () => {
       occluder.dispose(); // the globe is destroyed
       expect(jobs.stats.slicing).toBe(0);
     });
+  });
+});
+
+/** A direction on the unit sphere from longitude and latitude, rad. */
+function direction(lon: number, lat: number): number[] {
+  return [
+    Math.cos(lat) * Math.cos(lon),
+    Math.cos(lat) * Math.sin(lon),
+    Math.sin(lat),
+  ];
+}
+
+/** Points on the circle where a cap of angle `cap` about the north pole meets the sphere, at these angles around it, rad. */
+function onCircle(cap: number, ...around: number[]): number[][] {
+  return around.map((a) => direction(a, Math.PI / 2 - cap));
+}
+
+const sub = (a: number[], b: number[]) => a.map((x, i) => x - b[i]!);
+const dot = (a: number[], b: number[]) =>
+  a.reduce((s, x, i) => s + x * b[i]!, 0);
+const scale = (a: number[], k: number) => a.map((x) => x * k);
+
+/** The angle between two directions at the center, rad. */
+function arc(a: number[], b: number[]): number {
+  return 2 * Math.asin(Math.hypot(...sub(a, b)) / 2);
+}
+
+/** The flat triangle's point nearest the origin (Ericson, Real-Time Collision Detection, 5.1.5), and its distance. */
+function nearest(a: number[], b: number[], c: number[]): number {
+  const p = [0, 0, 0];
+  const ab = sub(b, a);
+  const ac = sub(c, a);
+  const ap = sub(p, a);
+  const d1 = dot(ab, ap);
+  const d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) {
+    return Math.hypot(...a);
+  }
+  const bp = sub(p, b);
+  const d3 = dot(ab, bp);
+  const d4 = dot(ac, bp);
+  if (d3 >= 0 && d4 <= d3) {
+    return Math.hypot(...b);
+  }
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+    return Math.hypot(...a.map((x, i) => x + (d1 / (d1 - d3)) * ab[i]!));
+  }
+  const cp = sub(p, c);
+  const d5 = dot(ab, cp);
+  const d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) {
+    return Math.hypot(...c);
+  }
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    return Math.hypot(...a.map((x, i) => x + (d2 / (d2 - d6)) * ac[i]!));
+  }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    const w = (d4 - d3) / (d4 - d3 + (d5 - d6));
+    return Math.hypot(...b.map((x, i) => x + w * (c[i]! - x)));
+  }
+  const denom = 1 / (va + vb + vc);
+  const v = vb * denom;
+  const w = vc * denom;
+  return Math.hypot(...a.map((x, i) => x + ab[i]! * v + ac[i]! * w));
+}
+
+/** The largest angle at the triangle's corners, in its plane, rad. */
+function largestAngle(a: number[], b: number[], c: number[]): number {
+  const at = (p: number[], q: number[], r: number[]) => {
+    const u = sub(q, p);
+    const v = sub(r, p);
+    return Math.acos(dot(u, v) / (Math.hypot(...u) * Math.hypot(...v)));
+  };
+  return Math.max(at(a, b, c), at(b, c, a), at(c, a, b));
+}
+
+describe("the chord term on a sphere (CS-1568)", () => {
+  // Triangles inscribed in a circle of the sphere: a side is a diameter of
+  // the circle for a right triangle, and an arc of more than half the circle
+  // away from the third vertex makes the angle there obtuse.
+  const CASES = {
+    acute: onCircle(0.5, 0, 2.0, 4.1),
+    equilateral: onCircle(0.9, 0, (2 * Math.PI) / 3, (4 * Math.PI) / 3),
+    right: onCircle(0.7, 0, Math.PI, 1.2),
+    obtuse: onCircle(0.8, 0, 2.6, 1.0),
+    "obtuse, thin": onCircle(0.6, 0, 2.0, 0.2),
+  };
+
+  it("builds the triangles the cases name", () => {
+    const angle = (name: keyof typeof CASES) =>
+      largestAngle(...(CASES[name] as [number[], number[], number[]]));
+    expect(angle("acute")).toBeLessThan(Math.PI / 2 - 0.1);
+    expect(angle("equilateral")).toBeCloseTo(Math.PI / 3, 12);
+    expect(angle("right")).toBeCloseTo(Math.PI / 2, 12);
+    expect(angle("obtuse")).toBeGreaterThan(Math.PI / 2 + 0.1);
+    expect(angle("obtuse, thin")).toBeGreaterThan(Math.PI / 2 + 0.5);
+  });
+
+  for (const [name, [a, b, c]] of Object.entries(CASES)) {
+    it(`never stays out further than the ${name} triangle does, at any heights above its lowest vertex`, () => {
+      const edge = Math.max(arc(a!, b!), arc(b!, c!), arc(c!, a!));
+      const keep = keepOfEdge(edge);
+      expect(keep).toBeGreaterThan(0);
+      // On the sphere.
+      expect(keep).toBeLessThanOrEqual(nearest(a!, b!, c!));
+      // Vertices raised, the lowest at radius 1.
+      for (const [ra, rb, rc] of [
+        [1, 1.05, 1.2],
+        [1.3, 1, 1.1],
+        [1.02, 1.4, 1],
+      ]) {
+        expect(keep).toBeLessThanOrEqual(
+          nearest(scale(a!, ra!), scale(b!, rb!), scale(c!, rc!)),
+        );
+      }
+      // Any edge at least as long keeps no more.
+      expect(keepOfEdge(edge * 1.01)).toBeLessThanOrEqual(keep);
+    });
+  }
+
+  it("is the margin times the exact angle of an equilateral triangle, for edges up to the clamp", () => {
+    // The flat circumradius, edge / sqrt(3), with the 1.1 margin, put the
+    // keep above these triangles' nearest points from about 1.85 rad.
+    for (let edge = 0.01; edge < 2.05; edge += 0.01) {
+      const cap = Math.asin((2 * Math.sin(edge / 2)) / Math.sqrt(3));
+      const [a, b, c] = onCircle(cap, 0, (2 * Math.PI) / 3, (4 * Math.PI) / 3);
+      const truth = nearest(a!, b!, c!);
+      expect(arc(a!, b!)).toBeCloseTo(edge, 12);
+      expect(keepOfEdge(edge)).toBeLessThanOrEqual(truth);
+      expect(keepOfEdge(edge)).toBeCloseTo(
+        Math.cos(Math.acos(truth) * 1.1),
+        12,
+      );
+    }
+  });
+
+  it("keeps exactly nothing past the clamp, however long the edge in longitude and latitude", () => {
+    // The padded angle reaches a quarter turn at about 2.06 rad; the
+    // bound's own angle reaches it at 2π / 3; an arc is at most π, though
+    // an edge measured in longitude and latitude can be longer.
+    expect(keepOfEdge(2.0)).toBeGreaterThan(0);
+    for (const edge of [
+      2.07,
+      2.2,
+      2.5,
+      Math.PI,
+      4,
+      Math.hypot(Math.PI, Math.PI),
+      2 * Math.PI,
+      7,
+    ]) {
+      expect(keepOfEdge(edge)).toBe(0);
+    }
+    expect(keepOfEdge(0)).toBe(1);
+  });
+
+  it("keeps nothing of a triangle on a great circle, which holds the center", () => {
+    // Three points on a great circle: the flat triangle holds the center.
+    const [a, b, c] = onCircle(
+      Math.PI / 2,
+      0,
+      (2 * Math.PI) / 3,
+      (4 * Math.PI) / 3,
+    );
+    expect(nearest(a!, b!, c!)).toBeLessThan(1e-12);
+    const edge = Math.max(arc(a!, b!), arc(b!, c!), arc(c!, a!));
+    expect(keepOfEdge(edge)).toBe(0);
   });
 });
