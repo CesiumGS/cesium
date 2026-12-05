@@ -2,10 +2,14 @@
 id: CS-1890
 title: "Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-199
 decider: owner
+answer: "A: merge it (Recommended): browser hosts resolve cesium to its browser build, and two-copy setups get a console warning"
+answered_at: 2026-12-05T16:36:40Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-07T12:00:00Z: C. Hold it.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.

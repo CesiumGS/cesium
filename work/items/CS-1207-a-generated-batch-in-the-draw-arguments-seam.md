@@ -20,3 +20,7 @@ touches: [packages/core/src/**, test/seams.test.ts, packages/core/DESIGN.md]
 ## Note (2026-12-05, committed)
 
 Committed into CS-1650 on the owner's word ("Apply that plan"), triaging waiting proposals. It waits on CS-1793 (renderer-agnostic output with viewer hooks), which decides whether GPU-generated batches reach the draw-arguments seam.
+
+## Note (2026-12-05, CS-1853)
+
+CS-1853's design answers the question this item waited on: the runtime's GPU executor (CS-1910) writes the shape buffers and their counts, and 2.0 draws them through the draw-arguments seam (CS-1913, which needs this item). The kernel that writes the count is the runtime's, not 2.0's.

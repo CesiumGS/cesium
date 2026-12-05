@@ -2,10 +2,14 @@
 id: CS-1889
 title: "Merge CS-1563: the public shape of a placed model's parts and animations"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-191
 decider: owner
+answer: "C: merge with a time offset: as A (parts and animations on ModelPlacement as @experimental, moving unchanged onto the one item kind with CS-102), but a round replaces the settable time with scene-model.md's time offset on the scene clock"
+answered_at: 2026-12-05T16:35:20Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-07T12:00:00Z: B. Merge as @internal.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner asked what the time offset is, and answered: "if that's part of a future design we can start building towards, then C is right". It is: `docs/design/scene-model.md` (the scene model CS-102 builds) gives each item's animation controller "play, pause, a rate and a time offset on the world's scene clock" (its "Animation plays through the item" and API item 8). So C is recorded, on 2026-12-05 through the question tool. CS-1563 takes a round before its merge: an animation's time is derived from the scene clock and its offset rather than set directly.

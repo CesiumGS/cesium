@@ -2,10 +2,14 @@
 id: CS-1891
 title: "CS-597: which evidence tools and data sets go to CS-1792's dependency review first"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-596
 decider: owner
+answer: "A: Karney, PROJ gie, FPTaylor (Recommended): Karney's geodesic test set, PROJ's gie tests and FPTaylor go to CS-1792's review first; the rest follow as the suite grows"
+answered_at: 2026-12-05T16:48:04Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-08T12:00:00Z: C. None until the 1.x team answers.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.

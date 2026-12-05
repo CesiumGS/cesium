@@ -2,10 +2,14 @@
 id: CS-1888
 title: "CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-191
 decider: owner
+answer: "A: confirm as is (Recommended): release frees only the source's own memory; rows a source put are the engine's, evicted under the budget or removed by an explicit delete; a put over the shared budget throws"
+answered_at: 2026-12-05T16:34:04Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -27,4 +31,4 @@ If unanswered by 2026-12-07T12:00:00Z: A. Confirm as is.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner first asked whether B was the correct thing to do. Told that A gives each byte one owner (release frees the source's own memory, delete removes content, the engine evicts the rest under the budget) while B gives release two meanings, the owner chose A through the question tool on 2026-12-05.

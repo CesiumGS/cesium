@@ -2,10 +2,14 @@
 id: CS-1887
 title: "CS-1784: what settle(key) with no size charges as a source's own memory"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-191
 decider: owner
+answer: "A: count 0 (Recommended): settle(key) with no size counts 0; what a source put is counted once, as the engine measures it"
+answered_at: 2026-12-05T16:31:59Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-07T12:00:00Z: B. Keep counting the want's bytes.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05: CS-1784 takes a small round before its merge.
