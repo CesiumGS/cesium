@@ -7,6 +7,9 @@
 # no dependency's install script runs and the lockfile is installed as it is,
 # and every action pinned to a full commit SHA (its version in a comment;
 # Dependabot keeps the pins current, .github/dependabot.yml).
+# The runtime job fetches the crates its two Cargo.lock files pin, from
+# crates.io, each checked against its checksum. Their build scripts and proc
+# macros run in that job, with read-only contents and no secrets.
 name: ci
 
 on:
@@ -288,17 +291,34 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: npm run shaders:check
 
-  # The runtime's Rust workspace (CS-1324, cesium-runtime/): its tests, and
-  # its WebAssembly module built with the pinned toolchain and compared with
-  # the committed one, which 2.0's tests and builds use, so they need no
-  # Rust. rustup, on the runner image, reads cesium-runtime/rust-toolchain.toml
-  # and installs exactly that release with the WebAssembly target. Cargo
-  # fetches nothing else: the workspace has no third-party crates, and both
-  # commands run with --offline --locked.
+  # The runtime's Rust workspace (CS-1324, cesium-runtime/): its tests, its
+  # math checks and its C interface, and its WebAssembly module built with the
+  # pinned toolchain and compared with the committed one, which 2.0's tests
+  # and builds use, so they need no Rust. rustup, on the runner image, reads
+  # cesium-runtime/rust-toolchain.toml and installs exactly that release with
+  # the WebAssembly target. The workspace's third-party crates (naga, pxfm and
+  # theirs, each pinned by checksum in Cargo.lock) and the header generator's
+  # (cbindgen, with a lockfile of its own) are fetched in one step, with
+  # --locked, before any build. Every build and test after that runs with
+  # --offline --locked, so a crate that isn't in a lockfile fails the job
+  # instead of being fetched.
+  # What the job checks:
+  #   - the workspace's tests, among them the seeded math record of the
+  #     committed arm64 digests (CS-1812);
+  #   - the math crate as WebAssembly against the native tests' vector records
+  #     (scripts/math-vectors.mjs);
+  #   - the seeded cross-build check (CS-1812): native x86_64 and wasm32 agree
+  #     bit for bit on 81,920 seeded results, and --require-avx-fma fails the
+  #     job when pxfm's run-time AVX and FMA paths weren't exercised, which
+  #     Rosetta on a Mac can't do. GitHub's x86_64 runners report both. The
+  #     flag fails for good if runs-on moves to an arm64 runner;
+  #   - the C interface (CS-1781): the committed header is what cbindgen
+  #     generates, the C test program links and runs against the static
+  #     library, and the header compiles as C++ (ubuntu-24.04 has cc and c++).
   runtime:
     if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -309,15 +329,32 @@ jobs:
           rustup toolchain install
           rustc --version
           cargo --version
+      - name: The crates, fetched as the two Cargo.lock files pin them
+        working-directory: cesium-runtime
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path tools/cbindgen/Cargo.toml
       - name: The workspace's tests
         working-directory: cesium-runtime
         run: cargo test --workspace --offline --locked
-      # The build script is plain Node, with no dependency to install.
+      # The scripts are plain Node, with no dependency to install.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: The committed WebAssembly module matches the sources
         run: node cesium-runtime/scripts/build.mjs --check
+      - name: The math crate as WebAssembly agrees with the native vector records
+        run: node cesium-runtime/scripts/math-vectors.mjs
+      - name: The seeded cross-build check, with pxfm's AVX and FMA paths required
+        run: |
+          lscpu | grep -E '^(Architecture|Model name)'
+          for f in avx fma; do grep -qw "$f" /proc/cpuinfo || echo "::error::this runner's CPU doesn't report $f, so --require-avx-fma fails: a runner problem, not the math; rerun the job"; done
+          node cesium-runtime/scripts/math-cross-build.mjs --require-avx-fma
+      # CS-1781's checks.
+      - name: The C interface's header matches the sources
+        run: node cesium-runtime/scripts/header.mjs --check
+      - name: The C test program runs against the static library
+        run: node cesium-runtime/scripts/ctest.mjs
 
   # The data tier: nightly, and on a change under packages/{time,frames,crs}.
   # `npm run setup` fills the store outside the repository (~/.cesium-bench,
