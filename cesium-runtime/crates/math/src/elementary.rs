@@ -15,7 +15,13 @@
 //! only where both paths round the same way. What has been checked: a native
 //! arm64 build and a wasm32 build agree bit for bit on the 4,473 recorded
 //! vectors (about 186 per function), with the recorded differences from
-//! CORE-MATH below. A native x86_64 build hasn't been checked.
+//! CORE-MATH below; and, on the seeded cross-build check (`src/seeded.rs`,
+//! CS-1812, 2,048 inputs for each of 40 groups), native arm64, native x86_64
+//! under Rosetta (with and without SSE4.1) and wasm32 agree on all 81,920
+//! results, after the `pow` guard below. Rosetta shows no AVX or FMA, so
+//! x86_64's run-time AVX and FMA paths run only where CI's runner or another
+//! x86_64 CPU runs `cargo test` (`tests/seeded_record.rs`) and
+//! `scripts/math-cross-build.mjs`.
 //!
 //! What isn't here, because IEEE 754 already gives one answer on every target:
 //! `sqrt`, `floor`, `ceil`, `trunc`, `abs`, `min`, `max`, and `+ - * /`.
@@ -117,12 +123,40 @@ pub fn cbrt(x: f64) -> f64 {
 /// pxfm 0.1.30 returns NaN for `pow(1, NaN)` and `pow(NaN, 0)` (its issue
 /// 98); IEEE 754 and CORE-MATH give 1 for any `y` when `x` is 1, and for any
 /// `x` when `y` is ±0.
+///
+/// It also decides "is `y` an odd integer" differently by target, which
+/// changes `pow(±0, y)` and `pow(±infinity, y)` (found by the seeded
+/// cross-build check, CS-1812): on aarch64, and on x86 built with SSE4.1
+/// (every Apple x86_64 build), it is `y as i64 & 1`, true for 709.78 and for
+/// 1e300 (whose cast saturates to an odd number); elsewhere, wasm32 and the
+/// default Linux and Windows x86_64 builds included, it reads the bits, which
+/// is right. So `pow(-0, 709.78)` gave -0 on arm64 and +0 on wasm32, and
+/// `pow(-0, -3.2)` gave -inf and +inf. Those two cases are decided here, by
+/// the bits, before pxfm sees them.
 pub fn pow(x: f64, y: f64) -> f64 {
     if x == 1.0 || y == 0.0 {
         return 1.0;
     }
+    if (x == 0.0 || x.is_infinite()) && !y.is_nan() {
+        let negative = x.is_sign_negative() && is_odd_integer(y);
+        let small = if x == 0.0 { y > 0.0 } else { y < 0.0 };
+        return match (small, negative) {
+            (true, true) => -0.0,
+            (true, false) => 0.0,
+            (false, true) => f64::NEG_INFINITY,
+            (false, false) => f64::INFINITY,
+        };
+    }
     pxfm::f_pow(x, y)
 }
+
+/// Whether `y` is an odd integer, by value: a finite number below 2⁵³ in
+/// magnitude (above it every double is an even integer) that a cast to a
+/// 64-bit integer keeps whole, with its low bit set.
+fn is_odd_integer(y: f64) -> bool {
+    y.abs() < 9_007_199_254_740_992.0 && (y as i64) as f64 == y && (y as i64) & 1 == 1
+}
+
 /// sqrt(x² + y²) with no overflow or underflow of the squares.
 ///
 /// pxfm 0.1.30 rounds one unit the wrong way on about 16 % of ordinary
@@ -192,5 +226,77 @@ mod tests {
         assert!(tiny.is_sign_negative());
         assert_eq!(atan2(-0.0, -1.0), -std::f64::consts::PI);
         assert!(sinh(-0.0).is_sign_negative() && sinh(0.0).is_sign_positive());
+    }
+
+    /// The cases the seeded cross-build check found (CS-1812): pxfm's own
+    /// answer depends on the target for each.
+    #[test]
+    fn pow_of_zero_and_infinity_follows_ieee_on_every_target() {
+        let bits = f64::to_bits;
+        // y not an integer: never odd, so the sign is +.
+        assert_eq!(bits(pow(-0.0, 709.78)), bits(0.0));
+        assert_eq!(bits(pow(-0.0, -3.2)), bits(f64::INFINITY));
+        assert_eq!(bits(pow(f64::NEG_INFINITY, 0.5)), bits(f64::INFINITY));
+        assert_eq!(bits(pow(f64::NEG_INFINITY, -0.5)), bits(0.0));
+        // y an even integer too large for a 64-bit integer: still even.
+        assert_eq!(bits(pow(-0.0, 1e300)), bits(0.0));
+        assert_eq!(bits(pow(f64::NEG_INFINITY, 1e300)), bits(f64::INFINITY));
+        assert_eq!(bits(pow(f64::NEG_INFINITY, -1e300)), bits(0.0));
+        // y an odd integer: the sign of x survives.
+        assert_eq!(bits(pow(-0.0, 3.0)), bits(-0.0));
+        assert_eq!(bits(pow(-0.0, -3.0)), bits(f64::NEG_INFINITY));
+        assert_eq!(bits(pow(f64::NEG_INFINITY, 3.0)), bits(f64::NEG_INFINITY));
+        assert_eq!(bits(pow(f64::NEG_INFINITY, -3.0)), bits(-0.0));
+        assert_eq!(bits(pow(-0.0, 9_007_199_254_740_991.0)), bits(-0.0));
+        // y even, or x positive.
+        assert_eq!(bits(pow(-0.0, 2.0)), bits(0.0));
+        assert_eq!(bits(pow(0.0, 3.0)), bits(0.0));
+        assert_eq!(bits(pow(0.0, -3.0)), bits(f64::INFINITY));
+        assert_eq!(bits(pow(f64::INFINITY, -3.0)), bits(0.0));
+        assert_eq!(bits(pow(f64::INFINITY, 3.0)), bits(f64::INFINITY));
+        // y infinite.
+        assert_eq!(bits(pow(-0.0, f64::INFINITY)), bits(0.0));
+        assert_eq!(bits(pow(-0.0, f64::NEG_INFINITY)), bits(f64::INFINITY));
+        assert_eq!(
+            bits(pow(f64::NEG_INFINITY, f64::INFINITY)),
+            bits(f64::INFINITY)
+        );
+        assert_eq!(bits(pow(f64::NEG_INFINITY, f64::NEG_INFINITY)), bits(0.0));
+        // y NaN: NaN.
+        assert!(pow(0.0, f64::NAN).is_nan());
+        // IEEE 754: pow(-1, ±infinity) is 1.
+        assert_eq!(bits(pow(-1.0, f64::INFINITY)), bits(1.0));
+        assert_eq!(bits(pow(-1.0, f64::NEG_INFINITY)), bits(1.0));
+        assert!(pow(f64::NEG_INFINITY, f64::NAN).is_nan());
+    }
+
+    #[test]
+    fn odd_integers_by_value() {
+        for y in [
+            1.0,
+            -1.0,
+            3.0,
+            -3.0,
+            9_007_199_254_740_991.0,
+            -9_007_199_254_740_991.0,
+        ] {
+            assert!(is_odd_integer(y), "{y}");
+        }
+        for y in [
+            0.0,
+            2.0,
+            -2.0,
+            0.5,
+            709.78,
+            -3.2,
+            1e300,
+            9_007_199_254_740_992.0,
+            9.3e18,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NAN,
+        ] {
+            assert!(!is_odd_integer(y), "{y}");
+        }
     }
 }

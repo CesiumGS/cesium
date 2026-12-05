@@ -451,12 +451,17 @@ export function Shading() {
             one pinned library, pxfm, checked against CORE-MATH&apos;s correctly
             rounded results. On those test values, about 4,500 of them, the
             runtime&apos;s native build on Apple silicon and its WebAssembly
-            build give the same bits. That is a sample, not a guarantee: pxfm
-            takes different arithmetic on different processors, and a native
-            build on x86-64 hasn&apos;t been checked. Slang is the expressive
-            styling language: a style is a type that implements an interface
-            (show, color, size and so on), and its yes-or-no answers reach the
-            CPU through a small interpreter, which a spike measures first.
+            build give the same bits. A second run, of about 82,000 results from
+            seeded inputs, adds a native x86-64 build (on an Apple silicon Mac,
+            without a fused multiply-add) and found one difference, in powers of
+            zero and infinity, which the module now decides itself. That is a
+            sample, not a guarantee: pxfm takes different arithmetic on
+            different processors, and the paths an x86-64 chip with fused
+            multiply-add takes are checked only where a continuous-integration
+            runner has run them. Slang is the expressive styling language: a
+            style is a type that implements an interface (show, color, size and
+            so on), and its yes-or-no answers reach the CPU through a small
+            interpreter, which a spike measures first.
           </li>
           <li>
             <strong>What stays.</strong> Literals in a style are uniforms, so

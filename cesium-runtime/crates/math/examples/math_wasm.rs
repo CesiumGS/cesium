@@ -4,7 +4,8 @@
 //! for bit at the recorded vectors. A test tool, never shipped.
 
 use cesium_math::elementary as math;
-use cesium_math::{Ellipsoid, Refusal, record};
+use cesium_math::{Ellipsoid, Refusal, record, seeded};
+use std::sync::Mutex;
 
 /// `math::NAMES[id]` at (x, y), or NaN for an id past the list.
 #[unsafe(no_mangle)]
@@ -68,6 +69,31 @@ pub extern "C" fn geo_eval(
         Some(Ok(values)) => values.get(k as usize).copied().unwrap_or(f64::NAN),
         _ => f64::NAN,
     }
+}
+
+/// The last `seeded_run`'s text, which `seeded_ptr` points at.
+static SEEDED: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+/// Runs the seeded cross-build check (`src/seeded.rs`, CS-1812) for `seed`
+/// and `count` inputs per group, keeps its text (the lines when `digests` is
+/// 0, the digests otherwise) and returns the text's length in bytes.
+#[unsafe(no_mangle)]
+pub extern "C" fn seeded_run(seed: u64, count: u32, digests: u32) -> u32 {
+    let text = if digests == 0 {
+        seeded::render(seed, count as usize)
+    } else {
+        seeded::digests(seed, count as usize)
+    };
+    let mut kept = SEEDED.lock().expect("one thread");
+    *kept = text.into_bytes();
+    kept.len() as u32
+}
+
+/// Where the last `seeded_run`'s text starts in the module's memory. Read it
+/// before the next call: memory may move when it grows.
+#[unsafe(no_mangle)]
+pub extern "C" fn seeded_ptr() -> *const u8 {
+    SEEDED.lock().expect("one thread").as_ptr()
 }
 
 // A cdylib example still needs a main for native `cargo test` builds.

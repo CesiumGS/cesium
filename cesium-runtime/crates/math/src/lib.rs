@@ -18,6 +18,9 @@
 //!   (written and checked by `tests/geodetic_vectors.rs`, checked for
 //!   WebAssembly by `scripts/math-vectors.mjs` and for 2.0's TypeScript by
 //!   2.0's `test/runtimeMathRecord.test.ts`).
+//! - [`seeded`]: a seeded cross-build check (CS-1812): one generator's inputs
+//!   through all of it, compared bit for bit between the arm64, wasm32 and
+//!   x86_64 builds. A test tool; nothing in the runtime calls it.
 //!
 //! Plain `[f64; 3]` arrays cross between modules; no vector type is exported,
 //! since each viewer keeps its own (CS-1779: payloads stay plain arrays).
@@ -28,5 +31,6 @@ pub mod elementary;
 pub mod ellipsoid;
 pub mod local_frames;
 pub mod record;
+pub mod seeded;
 
 pub use ellipsoid::{Cartographic, Ellipsoid, Refusal};

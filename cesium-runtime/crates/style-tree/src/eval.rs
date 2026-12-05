@@ -10,8 +10,9 @@
 //! The meanings are `ops`'s, the transcendentals `math`'s (pxfm), so a
 //! folded constant and an evaluated column in one build agree bit for bit.
 //! Between builds, what has been checked is `math`'s: native arm64 and wasm32
-//! agree bit for bit on its recorded vectors; native x86_64 hasn't been
-//! checked, and there pxfm picks some paths by the CPU at run time.
+//! agree bit for bit on its recorded vectors, and a seeded run of 81,920
+//! results (CS-1812) adds native x86_64 under Rosetta; on a CPU with AVX and
+//! FMA pxfm picks some paths at run time, which only CI's runner has checked.
 //!
 //! A string compares as its id in the table's dictionary, on the CPU as on the
 //! GPU: a string literal is the id of that string in this table, or

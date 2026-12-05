@@ -11,7 +11,13 @@
 //   frames: the native build's outputs, as `cargo test -p cesium-math --test
 //   geodetic_vectors` writes and checks them.
 //
-// So the native build that ran those tests (arm64 so far) and wasm32 agree at
+// - crates/math/vectors/seeded.txt (CS-1812), a digest for each block of a
+//   much larger seeded run (src/seeded.rs): the same inputs through every
+//   function, 2,048 per group. The native half is `cargo test -p cesium-math
+//   --test seeded_record`, on each architecture; scripts/math-cross-build.mjs
+//   compares the builds line by line when a digest differs.
+//
+// So the native build that wrote those records (arm64) and wasm32 agree at
 // these vectors, and only there: pxfm's arithmetic differs between targets
 // (crates/math/src/elementary.rs).
 //
@@ -59,6 +65,9 @@ const {
   geo_eval: geoEvaluate,
   geo_status: geoStatus,
   geo_count: geoCount,
+  seeded_run: seededRun,
+  seeded_ptr: seededPointer,
+  memory,
 } = instance.exports;
 
 /** A `NAMES` list in one of the crate's sources, checked against the module's count. */
@@ -160,6 +169,45 @@ for (const line of geodetic.split("\n")) {
   });
 }
 
+// The seeded record: this module's digests against the committed ones.
+const seededRecord = readFileSync(
+  join(workspace, "crates", "math", "vectors", "seeded.txt"),
+  "utf8",
+);
+const seededHeader = /^# seed ([0-9a-f]+) count (\d+) block \d+$/m.exec(seededRecord);
+if (!seededHeader) {
+  console.error("math-vectors: no seed line in vectors/seeded.txt");
+  process.exit(1);
+}
+const seededLength = seededRun(
+  BigInt(`0x${seededHeader[1]}`),
+  Number(seededHeader[2]),
+  1,
+);
+const seededOurs = new TextDecoder()
+  .decode(new Uint8Array(memory.buffer, seededPointer(), seededLength))
+  .split("\n");
+const seededTheirs = seededRecord.split("\n");
+let seededBlocks = 0;
+if (seededOurs.length !== seededTheirs.length) {
+  problems.push(
+    `vectors/seeded.txt has ${seededTheirs.length} lines, WebAssembly writes ${seededOurs.length}`,
+  );
+} else {
+  seededTheirs.forEach((line, i) => {
+    if (line.startsWith("#") || line === "") {
+      return;
+    }
+    seededBlocks++;
+    if (line !== seededOurs[i]) {
+      const [group, from] = line.split(" ");
+      problems.push(
+        `${group} from input ${from}: record ${line.split(" ")[2]}, WebAssembly ${seededOurs[i].split(" ")[2]}`,
+      );
+    }
+  });
+}
+
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   console.error(
@@ -168,5 +216,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `math-vectors: ${elementaryChecked} elementary and ${checked - elementaryChecked} geodetic vectors, WebAssembly agrees with the records bit for bit`,
+  `math-vectors: ${elementaryChecked} elementary and ${checked - elementaryChecked} geodetic vectors and ${seededBlocks} seeded blocks, WebAssembly agrees with the records bit for bit`,
 );

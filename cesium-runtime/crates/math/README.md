@@ -6,4 +6,6 @@ It depends on no other crate here, and on one third-party crate, pxfm, pinned to
 
 - `vectors/math.txt`: the elementary functions against CORE-MATH (`tests/elementary_vectors.rs`).
 - `vectors/geodetic.txt`: the ellipsoid and local frames, written by `tests/geodetic_vectors.rs` (`CESIUM_RUNTIME_WRITE_FIXTURES=1` rewrites it), and read by 2.0's `test/runtimeMathRecord.test.ts`.
-- `scripts/math-vectors.mjs` (`npm run runtime:math`) runs both records through a WebAssembly build.
+- `vectors/seeded.txt` (CS-1812): a digest for each block of 128 lines of a seeded run, 2,048 inputs for each of 40 groups (`src/seeded.rs`), written on arm64 by `tests/seeded_record.rs` (`CESIUM_RUNTIME_WRITE_FIXTURES=1` rewrites it). That test is the one command for any architecture: `cargo test -p cesium-math --test seeded_record` on an x86_64 machine (the Windows laptop, a Linux runner) checks its native build against the arm64 record, and a difference names the group and the block's first input.
+- `scripts/math-vectors.mjs` (`npm run runtime:math`) runs all three records through a WebAssembly build.
+- `scripts/math-cross-build.mjs` builds the seeded run for the host, for x86_64 under Rosetta on an Apple silicon Mac (with and without SSE4.1) and for wasm32, and compares every result line by line, printing each input a build gets differently.

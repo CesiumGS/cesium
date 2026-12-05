@@ -7,8 +7,9 @@
 //! against that record; `scripts/math-vectors.mjs` checks a WebAssembly build
 //! against the same record, so the two builds agree bit for bit at these
 //! vectors, and only there: pxfm's arithmetic differs between targets
-//! (`src/elementary.rs`). Run natively on arm64, so far, never on x86_64. A NaN
-//! matches any NaN (WebAssembly doesn't fix NaN bits).
+//! (`src/elementary.rs`). The seeded cross-build record
+//! (`tests/seeded_record.rs`) covers x86_64. A NaN matches any NaN
+//! (WebAssembly doesn't fix NaN bits).
 //!
 //! Where the module differs from CORE-MATH, the function must be one whose
 //! difference is known and written down (`KNOWN`), so a new pxfm release or a
