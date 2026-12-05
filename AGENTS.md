@@ -98,6 +98,7 @@ A load-sensitive test file, one that fails under load or in another order and pa
 - `test/terrainRefit.test.ts`: asserts a hostile input finishes within 200 ms of wall-clock time (CS-1614).
 - `test/dynoWorkAgents.test.ts`: a real 200 ms cache age: two reads must land inside it, and a loaded machine outlasts it (CS-1614).
 - `test/dynoRunLock.test.ts`: waits a fixed 150 ms for a polling lock's wait notice, and times real processes by the wall clock (CS-1614).
+- `test/routeTableCost.test.ts`: "two lattices of one degree share the route's modules and pipelines" fails under load and passes alone, in train LLLL and CS-737's full run (CS-1785).
 
 The nightly stress lane runs the whole suite, quarantine included, shuffled, under a CPU load generator: `node scripts/stressLane.mjs`, under the `cpu-heavy` lock. It waits first while `dyno status` says `busy` or `waiting-for-quiet`. Its records go to `~/.cesium-bench/stress`, outside the repository. It leaves out the data tests (`test/data`, which need `FRAMES_DATA`); a train that changes frames, time or crs runs those, and CS-1395 owns their load failures. A new failure in the lane gets an item and goes in the quarantine. A quarantined file leaves when its fix passes the stress lane.
 

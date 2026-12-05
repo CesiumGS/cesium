@@ -106,6 +106,11 @@ export const QUARANTINE: readonly Quarantined[] = [
     why: "waits a fixed 150 ms for a polling lock's wait notice, and times real processes by the wall clock",
     item: "CS-1614",
   },
+  {
+    file: "test/routeTableCost.test.ts",
+    why: "two lattices of one degree sharing the route's modules and pipelines fails under load and passes alone, in train LLLL and CS-737's full run",
+    item: "CS-1785",
+  },
 ];
 
 /** The quarantined files, from the repository root. */
