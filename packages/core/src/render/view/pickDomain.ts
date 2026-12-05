@@ -367,6 +367,8 @@ export function readDomain(
 /**
  * Whether a sample is a hit on terrain the pass stood in for the CPU on:
  * a hit, on a draw with terrain regions, nearer than what the image holds.
+ * `imageDepth` is the depth at the pixel's center (`pickedDepth`), where the
+ * sample's is taken too; a near tie can go either way.
  */
 export function standsInForTerrain(
   domain: PendingDomain,

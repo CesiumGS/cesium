@@ -68,7 +68,41 @@ export interface PickPoint {
  */
 export interface CorePick {
   readonly view: View;
-  /** Render space: the view's render root (`root`) at that tick, m. */
+  /**
+   * Render space: the view's render root (`root`) at that tick, m. Read from
+   * the depth buffer: the depth at the pixel's center, fitted from the
+   * samples that hold the hit feature (`pixelCenterDepth`), placed on the
+   * ray through the center.
+   * - Three or four of the pixel's four samples on one triangle of the
+   *   feature: the drawn surface's point on that ray, to within the fit's
+   *   precision from float32 depths: 4 × 2⁻²⁴ of the distance under a
+   *   perspective (12 µm at 50 m), of the far plane's distance less the
+   *   point's under an orthographic. That bounds the reconstruction from what
+   *   the depth buffer holds, not the point's accuracy against the content,
+   *   and leaves out the GPU's own float32 rounding of the drawn geometry,
+   *   which no CPU test measures. Where that rounding puts four samples off
+   *   one plane (possible on a triangle spanning much of the view), the pick
+   *   falls back to sample 0's depth: the next case's bound.
+   * - The feature's edge (one or two of its samples), a crease inside the
+   *   pixel (several triangles of one feature), or a surface turned past
+   *   about 83° from the view (a perspective with the default field of
+   *   view, at 1080 rows; 80° at 720, and 70° at about 360, as the limit
+   *   shrinks with the view's size): off by up to the surface's change in
+   *   distance over 0.4 px.
+   * - A depth step inside one feature (a ridge over a valley in one terrain
+   *   tile, a wall over a street): at the depth of the surface sample 0
+   *   saw, nearer or farther, on the center's ray. That is off the surface
+   *   by its change in distance over 0.4 px, or by the whole step where the
+   *   center's ray meets the other surface. A step the samples can't tell
+   *   from a steep surface (a straight edge splitting them two and two, or
+   *   one across two or three of them) may leave the point between the two
+   *   surfaces, at most 2⁻⁹ of sample 0's distance from it along the view,
+   *   under a perspective or an orthographic projection: about 2⁻⁹ of the
+   *   distance (0.1 m at 50 m) off the surface sample 0 saw.
+   *
+   * For snapping and measurement, use `truePosition` where it is set; this
+   * is the point where it isn't.
+   */
   readonly position: Float64Array;
   /** The view's render root at that tick: the rig's position reference frame. */
   readonly root: FrameKey;
@@ -92,6 +126,7 @@ export interface CorePick {
    * content's own point, when `domain` is set) or `truePick(pick).position`
    * (which also inverts the route where there is no domain point) for the
    * point in the anchor's true coordinates. With no curvilinear map the two agree.
+   * Its accuracy is `position`'s.
    */
   readonly anchorPosition: Float64Array;
   /**
@@ -138,7 +173,9 @@ export interface CorePick {
    * by the draw's matrix. A placement that bends the draw (a curvilinear map), or a
    * custom shader's vertex stage that moves it, changed where it is drawn,
    * not where it is: this is where the content is, never inverted from the
-   * drawn position.
+   * drawn position. Evaluated on the content at the domain point the pick
+   * variant found, not read from a depth: how well it is known is
+   * `accuracy`. Use it for snapping and measurement when it is set.
    */
   readonly truePosition?: PickPoint;
   /** Where it is drawn: `position`, in render space (the frame is `root`). */

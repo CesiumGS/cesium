@@ -30,6 +30,8 @@ import {
   standsInForTerrain,
 } from "./pickDomain.ts";
 import type { EngineRaster } from "./engineRaster.ts";
+import { pickedDepth } from "./pickDepth.ts";
+import { PICK_PASS_BYTES } from "../layout.ts";
 import type { EngineScene } from "../../scene/engineScene.ts";
 
 /** @internal Rasterizer side, reading the scene's view ids: encoding picks and reading their answers. */
@@ -150,6 +152,11 @@ export interface PendingPick {
   answer: QueuedPick["answer"];
   /** The camera record the pick used (`PickResult.camera`). */
   cameraRecord: CameraRecord;
+  /**
+   * The projection the picked image was drawn with: the fit's guard reads
+   * its depths as distances (`pickedDepth`).
+   */
+  lens: CameraLens;
   readback: GPUBuffer;
   /** What a `View.pickPoint` keeps of its tick. */
   tick: PickTick | undefined;
@@ -304,13 +311,19 @@ export function encodePick(
   const readback =
     engine.raster.pickReadback.pop() ??
     device.createBuffer({
-      size: 16,
+      size: PICK_PASS_BYTES,
       usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
     });
   // What the rest of the encode takes and never hands on (the window pass's
   // buffers, this readback) ends if it throws, and isn't leaked.
   try {
-    enc.copyBufferToBuffer(engine.raster.pickResult, 0, readback, 0, 16);
+    enc.copyBufferToBuffer(
+      engine.raster.pickResult,
+      0,
+      readback,
+      0,
+      PICK_PASS_BYTES,
+    );
     // The pixel's center in NDC, and what the view sees through there (its
     // projection's rays and depth, `Camera.lens`).
     const lens = view.camera.lens(width / height);
@@ -332,6 +345,7 @@ export function encodePick(
       request: take,
       answer: queued.answer,
       cameraRecord,
+      lens,
       readback,
       tick: point
         ? pickTick(engine, view, frame, cameraRecord, lens, ndcX, ndcY)
@@ -518,14 +532,21 @@ export function resolvePicks(
     const read = (): RawPickWords => {
       const words = new Uint32Array(readback.getMappedRange());
       let word = words[0]!;
-      let depth = new Float32Array(words.buffer, 4, 1)[0]!;
+      // The depth at the pixel's center, where the position is placed
+      // (`corePick`): sample 0's is 0.4 px from it.
+      let depth = pickedDepth(words, pick.lens);
       readback.unmap();
       // What the pick variant's pass read, if it ran (the content's own
       // point at the hit; terrain drawn across a curvilinear map).
       const sample = pick.domain && readDomain(engine, pick.domain);
       domainRead = true;
       // Translucent terrain nearer than what the opaque pass holds
-      // (reverse-Z: nearer is greater) stands in for it.
+      // (reverse-Z: nearer is greater) stands in for it. Its depth, traced
+      // along the center's ray, and the variant's (single-sampled, at the
+      // window's middle pixel's center) are at the pixel's center too, so
+      // the fitted depth, not sample 0's, is the one to compare. A near tie
+      // (the same ground both ways, or a fit that fell back to sample 0's
+      // depth, 0.4 px off) can go either way, as with sample 0's before.
       const translucent = pick.translucent;
       if (translucent && translucent.depth > depth) {
         word = translucent.featureId;

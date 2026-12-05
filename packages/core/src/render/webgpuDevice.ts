@@ -36,7 +36,7 @@ import { SHADOW_CASCADES, SHADOWS_STRIDE } from "../scene/shadows.ts";
 import type { View } from "../scene/View.ts";
 import type { World } from "../scene/World.ts";
 import { TexturePool } from "./FrameGraph.ts";
-import { VIEW_STRIDE } from "./layout.ts";
+import { PICK_PASS_BYTES, VIEW_STRIDE } from "./layout.ts";
 import { GlareKernels } from "./post/glare.ts";
 import { EngineRaster } from "./view/engineRaster.ts";
 import { scratchFrame } from "./view/environment.ts";
@@ -259,7 +259,7 @@ export class WebGpuDevice implements RenderDevice {
       transitionSeconds: engine.scene.transitionSeconds,
     };
     raster.pickResult = device.createBuffer({
-      size: 16,
+      size: PICK_PASS_BYTES,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
     });
   }

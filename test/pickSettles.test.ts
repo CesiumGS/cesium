@@ -16,6 +16,7 @@ import {
   PICKS_PER_TICK,
   type PickOutcome,
 } from "../packages/core/src/scene/query/picks/pickService.ts";
+import { PICK_PASS_BYTES } from "../packages/core/src/render/layout.ts";
 import { fakeEngine } from "./fakeGpu.ts";
 
 const R = 6_378_137;
@@ -521,7 +522,9 @@ describe("a pick through the pick query service", () => {
     expect((await pick).reason).toBe("failed");
     expect(pickErrors()[0]!.message).toBe("A pick failed: the cull threw");
     const block = made.filter((b) => b.label === "pick.domain.block");
-    const readback = made.filter((b) => b.size === 16 && b.label === "");
+    const readback = made.filter(
+      (b) => b.size === PICK_PASS_BYTES && b.label === "",
+    );
     expect(block).toHaveLength(1);
     expect(readback).toHaveLength(1);
     expect(block[0]!.destroyed).toBe(1);

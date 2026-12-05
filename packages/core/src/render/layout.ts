@@ -462,6 +462,11 @@ export const PICK_FORMATS = ["rgba32uint", "rgba32float"] as const;
 /** The section caps' two parity targets (`View.clipCaps`): a toggle blends into them. */
 export const CAP_PARITY_FORMAT: GPUTextureFormat = "rgba8unorm";
 export const PICK_DEPTH_FORMAT = "depth32float";
+/**
+ * The pick pass's result (shaders/pick.slang): the feature ID, its samples
+ * and their depths, 4-byte words, padded to 8.
+ */
+export const PICK_PASS_BYTES = 32;
 /** A pick's result: words of `shaders/pickDomain.slang`'s buffer, 4 bytes each. */
 export const PICK_RESULT_WORDS = 20;
 /** `struct Material` — 64 bytes. */

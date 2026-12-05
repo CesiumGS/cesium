@@ -1402,6 +1402,34 @@ export function Selection() {
           Items drawn below full opacity are not picked.
         </p>
         <p>
+          The image has four samples a pixel, and none of them is at the
+          pixel&apos;s center, where a pick&apos;s ray runs. Reading the first
+          sample&apos;s depth alone put a picked position on a sloped surface
+          tens of millimeters along the ray at 50 m. Since CS-1464, the pick
+          reads every sample&apos;s depth and fits the depth at the center from
+          the samples on the feature hit. Where three or four samples lie on one
+          triangle of the feature, the fit recovers the drawn surface&apos;s
+          point on the ray to within 4 × 2⁻²⁴ of the distance, about 12 µm at 50
+          m, under a perspective projection. That is the precision of the
+          reconstruction from float32 depths, not the point&apos;s accuracy
+          against the content, and it comes before the GPU&apos;s own rounding
+          of the geometry. At a feature&apos;s edge, at a crease inside the
+          pixel, or on a surface seen nearly edge-on (past about 83° at 1080
+          rows with the default field of view, and less in smaller views), the
+          position can be off by the surface&apos;s change in distance over 0.4
+          px, as before. One feature can also hide part of itself: a terrain
+          tile&apos;s ridge in front of its valley, a photogrammetry wall in
+          front of the street. Where the samples show such a step, the pick
+          keeps the first sample&apos;s depth, the depth of the surface that
+          sample saw, placed on the center&apos;s ray, rather than a point in
+          the air between them. A step too small to tell from a steep surface
+          can leave the point between the two, at most 2⁻⁹ of the first
+          sample&apos;s distance from it: about 2⁻⁹ of the distance, 0.1 m at 50
+          m, under a perspective or an orthographic projection. For snapping and
+          measurement, <C>truePosition</C>, the content&apos;s own point, is the
+          one to use where a pick has it.
+        </p>
+        <p>
           Since the plan&apos;s first step (CS-1606), the world owns one ID
           space. The ID the GPU writes is turned into the draw&apos;s slot and
           the feature within the draw in one place, and a pick or a ray hit
