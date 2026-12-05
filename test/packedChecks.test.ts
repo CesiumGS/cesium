@@ -155,16 +155,39 @@ describe("missingFilesVerdict", () => {
 });
 
 /** Every non-test TypeScript file under `dir` (`.ts` and `.tsx`), recursively. */
-function sources(dir: string): string[] {
+function walkSources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      return sources(path);
+      return walkSources(path);
     }
     return /\.tsx?$/.test(entry.name) && !/\.(test|d)\.tsx?$/.test(entry.name)
       ? [path]
       : [];
   });
+}
+
+// Each package's source list, each file's text and its effects, read once
+// for the file (CS-1615): the sideEffects tests of one package read the same
+// sources, and the test of effects asks for a file's effects twice.
+const walked = new Map<string, string[]>();
+function sources(dir: string): string[] {
+  let files = walked.get(dir);
+  if (!files) {
+    files = walkSources(dir);
+    walked.set(dir, files);
+  }
+  return files;
+}
+
+const texts = new Map<string, string>();
+function textOf(file: string): string {
+  let text = texts.get(file);
+  if (text === undefined) {
+    text = readFileSync(file, "utf8");
+    texts.set(file, text);
+  }
+  return text;
 }
 
 /** A side-effect-only import: `import "./x.ts";`, with no bindings. */
@@ -210,10 +233,16 @@ function effectLines(fileName: string, text: string): number[] {
 }
 
 /** A source file's effects, as `path:line`. */
+const effectsOf = new Map<string, string[]>();
 function effects(file: string): string[] {
-  return effectLines(file, readFileSync(file, "utf8")).map(
-    (line) => `${relative(repo, file).split("\\").join("/")}:${line}`,
-  );
+  let found = effectsOf.get(file);
+  if (!found) {
+    found = effectLines(file, textOf(file)).map(
+      (line) => `${relative(repo, file).split("\\").join("/")}:${line}`,
+    );
+    effectsOf.set(file, found);
+  }
+  return found;
 }
 
 /**
@@ -224,7 +253,7 @@ function effects(file: string): string[] {
 function workerEntries(files: readonly string[]): Set<string> {
   const entries = new Set<string>();
   for (const file of files) {
-    const text = readFileSync(file, "utf8");
+    const text = textOf(file);
     for (const [, specifier] of text.matchAll(
       /from\s+["'](\.{1,2}\/[^"'?]+)\?worker/g,
     )) {
@@ -248,9 +277,7 @@ describe("each package's sideEffects", () => {
       const dir = join(packages, folder);
       const wanted = new Set<string>();
       for (const file of sources(join(dir, "src"))) {
-        for (const [, specifier] of readFileSync(file, "utf8").matchAll(
-          BARE_IMPORT,
-        )) {
+        for (const [, specifier] of textOf(file).matchAll(BARE_IMPORT)) {
           if (/\.css$/.test(specifier!)) {
             continue; // covered by a "*.css" pattern where a package has CSS
           }

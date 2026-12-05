@@ -43,6 +43,7 @@ import { UrlTemplateImagery } from "../packages/core/src/globe/ImageryProvider.t
 import { TilingScheme } from "../packages/core/src/globe/TilingScheme.ts";
 import { API_ROWS } from "../handbook/src/apiMap.ts";
 import { highlight } from "../handbook/src/highlight.ts";
+import { once } from "./sourceFileCache.ts";
 
 // A hang guard, not a budget (CS-1605). Its snippet compile and tab walk
 // hit their 120 s and 30 s limits at a load average near 100 on 2026-11-29.
@@ -51,8 +52,15 @@ import { highlight } from "../handbook/src/highlight.ts";
 const HANG_GUARD_MS = 600_000;
 vi.setConfig({ testTimeout: HANG_GUARD_MS, hookTimeout: HANG_GUARD_MS });
 
+// What several tests read, each read once for the file (CS-1615): the API
+// surface, 1.x's source and the tab headers (a git call per tab). The tests
+// only read what these return.
+const readSurfaceOnce = once(() => readSurface());
+const readOneXOnce = once(() => readOneX());
+const readTabHeadersOnce = once(() => readTabHeaders());
+
 it("reads the API map per entry point", () => {
-  const surface = readSurface();
+  const surface = readSurfaceOnce();
   const entries = surface.entries.map((e) => e.entry);
   expect(entries).toEqual(
     expect.arrayContaining([".", "time", "frames", "crs", "measure", "ui"]),
@@ -226,7 +234,7 @@ node bench/run.mjs baseline --tier full --note "RTX"`;
 
 /** The comparison's names, as api/surface.txt writes them. */
 const surfaceNames = () =>
-  readSurface().entries.flatMap((e) =>
+  readSurfaceOnce().entries.flatMap((e) =>
     e.names.map((n) => (e.entry === "." ? n.name : `${e.entry}:${n.name}`)),
   );
 
@@ -236,7 +244,7 @@ const rowNext = (row: (typeof API_ROWS)[number]) => [
 ];
 
 it("reads 1.x's public names from its source", () => {
-  const { names, total, version } = readOneX();
+  const { names, total, version } = readOneXOnce();
   expect(version).toMatch(/^1\.\d+\.\d+$/);
   expect(total).toBe(names.length);
   // Moved to packages/core, public, private and a widget.
@@ -259,7 +267,7 @@ it("gives every exported 2.0 name a row", () => {
 });
 
 it("maps only 1.x names and members that exist", () => {
-  const { names, files } = readOneX();
+  const { names, files } = readOneXOnce();
   const known = new Set(names);
   const wrong = API_ROWS.flatMap((row) => row.old ?? []).filter((old) => {
     const [name, member] = old.split(".");
@@ -318,7 +326,7 @@ it("compiles the 2.0 snippets against the real types", () => {
 }, 600_000);
 
 it("checks the 1.x snippets' names against 1.x's source", () => {
-  const { names, files } = readOneX();
+  const { names, files } = readOneXOnce();
   const known = new Set(names);
   const wrong: string[] = [];
   for (const file of readdirSync(SNIPPETS).filter((f) =>
@@ -534,7 +542,7 @@ it("gives every tab a header, and warns when a tab's files changed after its che
     (m) => m[1]!,
   );
   expect(ids.length).toBeGreaterThan(20);
-  const tabs = readTabHeaders();
+  const tabs = readTabHeadersOnce();
   expect(Object.keys(tabs).sort()).toEqual([...ids].sort());
   for (const id of ids) {
     expect(tabs[id]!.checked, id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -618,7 +626,7 @@ it("keeps the figures that have no run ID off the tabs", () => {
   // The nine tabs that held spike and note timings carry words now (the
   // owner's "Words now, re-measure later"), so none says "figures without a
   // run ID": only the Dyno tab's noise observations do.
-  const tabs = readTabHeaders();
+  const tabs = readTabHeadersOnce();
   for (const id of [
     "breps",
     "tessellation",

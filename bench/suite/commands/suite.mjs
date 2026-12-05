@@ -1080,8 +1080,7 @@ async function testSuiteRunLocked({
         commit,
         subject,
       })),
-      method:
-        "Vitest's wall time from its start to its exit (startup and config load included), at nice and a worker cap, no build; configurations alternate within each repetition, their order swapping every other one",
+      method: `Vitest's wall time from its start to its exit (startup and config load included), at nice and a worker cap, ${opts.build ? "each snapshot built first (not timed)" : "no build"}; configurations alternate within each repetition, their order swapping every other one`,
     },
     environment: {
       os: `${osVersion()} (${platform()} ${release()}, ${arch()})`,

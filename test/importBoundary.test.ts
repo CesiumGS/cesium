@@ -19,6 +19,7 @@ import {
   resolveSpecifier,
   type PackageInfo,
 } from "./packageGraph.ts";
+import { parseOnce } from "./sourceFileCache.ts";
 
 // A hang guard, not a budget (CS-1605). Its walks and declaration checks
 // hit 240 s and 30 s at a load average near 100 on 2026-11-29. The limit is
@@ -137,7 +138,7 @@ function packageEdgesOf(
   text: string,
   all: readonly PackageInfo[] = packages,
 ): PackageEdge[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const source = parseOnce(file, text);
   const out: PackageEdge[] = [];
   const add = (
     node: ts.Node,
@@ -411,12 +412,7 @@ function umbrellaViolations(
     if (packageOf(file, all) !== umbrella) {
       continue;
     }
-    const source = ts.createSourceFile(
-      file,
-      text,
-      ts.ScriptTarget.Latest,
-      true,
-    );
+    const source = parseOnce(file, text);
     for (const statement of source.statements) {
       const where = `${file}:${source.getLineAndCharacterOfPosition(statement.getStart(source)).line + 1}`;
       if (
@@ -570,12 +566,7 @@ function ionInCore(sources: ReadonlyMap<string, string>): string[] {
     if (!file.startsWith("packages/core/")) {
       continue;
     }
-    const source = ts.createSourceFile(
-      file,
-      text,
-      ts.ScriptTarget.Latest,
-      true,
-    );
+    const source = parseOnce(file, text);
     const visit = (node: ts.Node, inKeyHome: boolean): void => {
       const home =
         inKeyHome ||

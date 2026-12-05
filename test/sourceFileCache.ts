@@ -56,3 +56,32 @@ export function withSourceFileCache(host: ts.CompilerHost): ts.CompilerHost {
   };
   return host;
 }
+
+const parsedTexts = new Map<string, Map<string, ts.SourceFile>>();
+
+/**
+ * `text` parsed as `file` (the latest language version, parents set), once
+ * per file name and text. A test file that walks every package's sources in
+ * several tests parses each one once. The key is the text itself, so a
+ * planted edit is a parse of its own, never a stale one; and the result is
+ * only read, never changed.
+ */
+export function parseOnce(file: string, text: string): ts.SourceFile {
+  let byText = parsedTexts.get(file);
+  if (!byText) {
+    byText = new Map();
+    parsedTexts.set(file, byText);
+  }
+  let source = byText.get(text);
+  if (!source) {
+    source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+    byText.set(text, source);
+  }
+  return source;
+}
+
+/** `read`'s result, made on the first call and handed out after it. */
+export function once<T>(read: () => T): () => T {
+  let made: { value: T } | undefined;
+  return () => (made ??= { value: read() }).value;
+}

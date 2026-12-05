@@ -63,6 +63,12 @@ beforeEach(() => {
     DYNO_SERVERS: servers,
     DYNO_FAKE: undefined,
     DYNO_FAKE_STALE: undefined,
+    // Never the measurement this suite may run inside (a `dyno measure start
+    // tests` run sets these for Vitest, and a command that reads them would
+    // act as that measurement, CS-1615).
+    DYNO_MEASUREMENT: undefined,
+    DYNO_VIA: undefined,
+    DYNO_CALLER: undefined,
   };
 });
 

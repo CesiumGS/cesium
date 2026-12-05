@@ -19,10 +19,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { expect, it, vi } from "vitest";
-import {
-  declarationConfig,
-  emitDeclarations as emitPackages,
-} from "../scripts/build/declarations.mjs";
+import { declarationConfig } from "../scripts/build/declarations.mjs";
+import { emittedDeclarations } from "./emittedDeclarations.ts";
 
 // A hang guard, not a budget: the declaration emit takes minutes on a
 // loaded machine (test/internalMembers.test.ts, CS-1605). Nothing here
@@ -178,13 +176,13 @@ function repoSources(): Map<string, string> {
   return files;
 }
 
-/** Every package's declarations, emitted in memory as the build does. */
-function emitted(): Map<string, string> {
-  const out = new Map<string, string>();
-  emitPackages({
-    write: (folder, path, text) => out.set(`${folder}/${path}`, text),
-  });
-  return out;
+/**
+ * Every package's declarations, emitted in memory as the build does: once per
+ * run and set of sources, shared with the other tests that read them
+ * (test/emittedDeclarations.ts, CS-1615).
+ */
+function emitted(): ReadonlyMap<string, string> {
+  return emittedDeclarations().files;
 }
 
 /**
