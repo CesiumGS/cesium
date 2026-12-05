@@ -31,3 +31,16 @@ Not decided here:
 ## Note (2026-12-05, one pipeline)
 
 The owner chose "Yes, one pipeline" (2026-12-05), after CS-1787's decoded tile: the decoded tile is cesium-runtime's one tile output for every source, 3D Tiles included (a glb decodes into the same structure). Transcoded sources (MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML, CZML) plug into the same tile tree, selection, cache, memory budget and request queue. A viewer has one interface: select tiles, receive decoded tiles. Drawing and the view-dependent pieces (geomorphs, curved-map warps) stay with each renderer, as CS-1649 decides. Measured in Dyno against today's TypeScript path before anything gives way. Writing tiles to files is a non-goal (the owner, 2026-12-05).
+
+## Note (2026-12-05, what the design starts from)
+
+The owner, 2026-12-05: "i assume that the selection and decoding design will be informed by our 2.0 implementations and ideas (handling all of the prediction stuff, sharing caches across worlds, selection based on multiple viewports, selection for physics and ray queries, etc.)". So the design starts from 2.0's own selection, as built and as designed, and says where each piece goes in the runtime, or why it stays in the engine:
+
+- **Today's selection:** `docs/design/tile-selection-and-memory.md` and the tile-tree kit as built (budgeted selection, stepwise traversal, touch-order eviction, deadlines, occlusion feedback, casters, level-of-detail transitions and geomorphs, curved-map warps).
+- **Prediction:** prefetch along camera velocity and at flight destinations, deadlines for tiles the camera's motion will reveal, and CS-320's prefetch band sized by hit rate.
+- **Caches shared across worlds:** one cache and one memory budget across every world and view in an engine (the host-owned budget, CS-321 and CS-322; scene items across worlds, CS-572).
+- **Several viewports:** selection over many views at once, with view weights and fair queueing of an origin across tilesets (CS-318).
+- **Selection for physics and ray queries:** a non-view client asks for full detail where it needs it (bodies, rays, picks, heights and clamping), not where the camera looks (CS-672's physics region of interest, from CS-1741).
+- **The one pipeline** (the owner, 2026-12-05): 3D Tiles and every transcoded source go through the same selection, cache, budget and request queue, producing CS-1787's decoded tiles.
+
+Each piece is measured or cited in Dyno against today's TypeScript path before anything moves.
