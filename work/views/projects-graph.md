@@ -18,7 +18,7 @@ graph LR
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
   CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>10 of 33 done"]
-  CS_190["Vector drawing and the styling language<br/>12 of 59 done"]
+  CS_190["Vector drawing and the styling language<br/>13 of 59 done"]
   CS_191["Content sources and formats<br/>144 of 273 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>15 of 38 done"]
@@ -154,7 +154,7 @@ graph LR
   CS_193 -->|1| CS_628
   CS_1648 -->|1| CS_9
   CS_193 -->|1| CS_9
-  CS_190 -->|4| CS_9
+  CS_190 -->|3| CS_9
   CS_647 -->|1| CS_9
   CS_9 -->|1| CS_190
   CS_190 -->|4| CS_1648

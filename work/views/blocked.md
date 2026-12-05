@@ -67,7 +67,6 @@ CS-9 The WebGL 2 renderer
         CS-36 First draws, unlit (glTF and 3D Tiles meshes)
         CS-1392 Surface projection on WebGL 2: draped marks in texture space, shapes from a CPU list, meshes by the stencil
         CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
-        CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1635  Time-dynamic 3D Tiles on WebGL 2, matching WebGPU
       ← CS-652 Time-dynamic and conditional 3D Tiles content
         CS-36 First draws, unlit (glTF and 3D Tiles meshes)
@@ -400,7 +399,6 @@ CS-190 Vector drawing and the styling language
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-1326 Text shaping and label candidates as runtime jobs
         CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
-        CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-260  CAD display extensions: planar fill, line and point styles, edge visibility
       ← CS-1329 Dashes and casing on the stroke path, in ground and pixel units
         CS-1118 Draw layers replace DrawOptions.underlay: layer, depth mode and order, sharing names with render features' slots

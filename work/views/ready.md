@@ -198,7 +198,6 @@ CS-190 Vector drawing and the styling language
   CS-1171  MapLibre style documents as a styling front end
   CS-1325  cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs
   CS-1326  Text shaping and label candidates as runtime jobs
-  CS-1333  Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1644  cesium-runtime's 1.x styling front end replaces `styleExpression.ts` for `FeatureStyle` and `VectorStyle`
   CS-1672  Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
   CS-1683  Design: vectors at 10 million features and more, with memory, culling and GPU use measured in Dyno
@@ -576,5 +575,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-497 ready
+496 ready
 ```

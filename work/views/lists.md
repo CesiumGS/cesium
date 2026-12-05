@@ -850,7 +850,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 12 of 59 done, 19 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 13 of 59 done, 18 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -908,7 +908,7 @@ No milestone
 - [ ] CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor. Needs CS-1328, CS-1326, CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1907 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1910 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors. Needs CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1326, CS-1325 and CS-1907 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [-] CS-1331 3D Tiles vector content through the vector path. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): may be overtaken by the 2026-12-04/05 cesium-runtime decisions. Tile decoding moves into cesium-runtime (CS-1651), and 3D Tiles and transcoded sources share one pipeline into the decoded tile (CS-1787, CS-1754). The done-when's TypeScript decode path may no longer be where this belongs.
-- [ ] CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas. Needs CS-258.
+- [x] CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas. Done.
 - [ ] CS-1334 Vector strokes and fills draped on terrain, through CS-654's chosen mechanism. Needs CS-654 and CS-261.
 - [ ] CS-1337 Legacy 3D Tiles 1.0 vector and geometry tiles (vctr, geom) through the vector path. Needs CS-261 and CS-554 (Content sources and formats).
 - [x] CS-1353 decision: Merge CS-258, the vector drawing design and its plan. Done.

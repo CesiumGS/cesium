@@ -644,7 +644,7 @@ graph LR
     CS_1330["CS-1330 Image marks: pins, sprites and picture markers on the point pa"]:::open
     CS_1331["CS-1331 3D Tiles vector content through the vector path"]:::dropped
     CS_1332["CS-1332 The vector path as a render feature in CS-848's slots"]:::open
-    CS_1333["CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas"]:::open
+    CS_1333["CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas"]:::done
     CS_1334["CS-1334 Vector strokes and fills draped on terrain, through CS-654's c"]:::open
     CS_1336["CS-1336 B-rep edges and sections on the stroke path"]:::open
     CS_1337["CS-1337 Legacy 3D Tiles 1.0 vector and geometry tiles (vctr, geom) thr"]:::open

@@ -118,6 +118,7 @@ CS-190 Vector drawing and the styling language
   CS-258  The vector drawing design: lines, polygons, labels and CAD styles on one path
   CS-654  The surface-projection design: classification, draping and decals
   CS-1324  The styling runtime's Rust workspace and its WebAssembly package, loaded as job types
+  CS-1333  Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1461  Design: an algorithm-neutral vector seam, so the engine can draw marks with different algorithms while the styling language stays the same
 
 CS-191 Content sources and formats
@@ -335,5 +336,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-276 merged item(s) not in a release
+277 merged item(s) not in a release
 ```
