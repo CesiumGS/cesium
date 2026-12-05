@@ -33,7 +33,7 @@ graph LR
   CS_579["Editing<br/>10 of 23 done"]
   CS_584["widgets library<br/>0 of 9 done"]
   CS_596["Trust and evals<br/>3 of 11 done"]
-  CS_609["A clean 2.0 branch and a modern build<br/>46 of 58 done"]
+  CS_609["A clean 2.0 branch and a modern build<br/>47 of 58 done"]
   CS_615["Packaging and package names<br/>13 of 17 done"]
   CS_622["agent-first migration kit<br/>0 of 4 done"]
   CS_628["Sandcastle as 2.0's gallery<br/>0 of 20 done"]

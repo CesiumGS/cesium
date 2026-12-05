@@ -309,6 +309,7 @@ CS-609 A clean 2.0 branch and a modern build
   CS-613  CI/CD on the new build, with the release pipeline
   CS-911  The move's fix-ups after CS-611: an https lockfile entry, stale 1.x references, Sandcastle's dev data, notices, the lod suite
   CS-931  The handbook builds again on main: its data step builds dist first, and workerPool.ts type-checks
+  CS-932  A user README for the cesium umbrella package, apart from the repository's developer guide
   CS-938  Packed pre-release builds a host application can install, at a named commit
   CS-951  A pnpm spike: install time and disk across worktrees, strict dependencies, and publishing, against npm
   CS-1027  The handbook catches up with 2026-11-22: generated project states, the packages, WebGPU first, and pinned runs for its figures
@@ -351,5 +352,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-292 merged item(s) not in a release
+293 merged item(s) not in a release
 ```

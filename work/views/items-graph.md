@@ -1625,7 +1625,7 @@ graph LR
     CS_918["CS-918 Merge CS-911, the move's fix-ups after CS-611"]:::done
     CS_927["CS-927 Merge CS-612, the new build system"]:::done
     CS_931["CS-931 The handbook builds again on main: its data step builds dist fi"]:::done
-    CS_932["CS-932 A user README for the cesium umbrella package, apart from the r"]:::open
+    CS_932["CS-932 A user README for the cesium umbrella package, apart from the r"]:::done
     CS_937["CS-937 Merge CS-931, the handbook builds again"]:::done
     CS_938["CS-938 Packed pre-release builds a host application can install, at a "]:::done
     CS_942["CS-942 Merge CS-938, packed pre-release sets for a host application"]:::done

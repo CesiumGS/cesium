@@ -120,7 +120,7 @@ CS-596 Trust and evals [Planned], led by owner
   waits on: CS-195 Benchmarks, parity and image regression (1)
   waited on by: CS-18 The work tracker (3)
 CS-609 A clean 2.0 branch and a modern build [Planned], led by owner
-  46 of 58 done, 7 ready, 2 blocked, 3 proposed, 6 dropped
+  47 of 58 done, 6 ready, 2 blocked, 3 proposed, 6 dropped
   waits on: CS-437 The public API reviews (1); CS-188 Earth to Moon (frames 5c to 5h) (1)
   waited on by: CS-18 The work tracker (1); CS-628 Sandcastle as 2.0's gallery (1); CS-199 Dyno hardening, packaging and CI (1)
 CS-615 Packaging and package names [Planned], led by owner

@@ -520,9 +520,9 @@ CS-614 The branch is a clean, modern 2.0 build [Planned], under CS-609 A clean 2
 
 CS-621 The core installs alone, and the whole engine installs from one umbrella package [Planned], under CS-615 Packaging and package names
   outcome: A host installs only the core, or the whole engine through `cesium@2`, with every package at one version.
-  constraints: 13 of 36 done
+  constraints: 14 of 36 done
   unmet: c1 An embedding app installs @cesium/core alone and builds, checked by an install and bundle test, using the package names and map 2.0 settled. (open: CS-618; check not passed)
-  unmet: c2 The whole engine installs from cesium@2, with every package at one version, and pages without a build step load its browser ES modules. (open: CS-932, CS-1229, CS-1819; check not passed)
+  unmet: c2 The whole engine installs from cesium@2, with every package at one version, and pages without a build step load its browser ES modules. (open: CS-1229, CS-1819; check not passed)
   unmet: c3 Core's public entry holds only public API: adapters and internals sit in the packages the map gives them, shared utilities in their own internal package, PROJ behind its own seam, and Open CASCADE outside every published package. (open: CS-977, CS-1001, CS-882, CS-1775, CS-1053, CS-1379; check not passed)
   unmet: c4 Engine, World and View end their children through dispose(), every disposable has Symbol.dispose, and no table outlives what it's keyed by. (open: CS-978, CS-1511; check not passed)
   unmet: c5 Packed sets install without per-package overrides and list their licenses, and worker assets survive Vite's pre-bundling, or hosts get a tested recipe. (open: CS-1446, CS-1445, CS-1471, CS-949, CS-1308, CS-1074, CS-1869, CS-1870, CS-1871, CS-1872, CS-1873; check not passed)

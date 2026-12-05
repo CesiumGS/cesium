@@ -2141,7 +2141,7 @@ No milestone
 
 ### A clean 2.0 branch and a modern build
 
-[CS-609](./projects/CS-609-a-clean-2-0-branch-and-a-modern-build.md), Planned, led by owner: 46 of 58 done, 7 ready, 2 blocked, 3 proposed, 6 dropped.
+[CS-609](./projects/CS-609-a-clean-2-0-branch-and-a-modern-build.md), Planned, led by owner: 47 of 58 done, 6 ready, 2 blocked, 3 proposed, 6 dropped.
 
 Milestone: The branch is a clean, modern 2.0 build ([CS-614](./milestones/CS-614-the-branch-is-a-clean-modern-2-0-build.md), Planned)
 
@@ -2170,7 +2170,7 @@ No milestone
 - [x] [CS-918](./items/CS-918-merge-cs-911-the-move-s-fix-ups-after-cs-611.md) decision: Merge CS-911, the move's fix-ups after CS-611. Done.
 - [x] [CS-927](./items/CS-927-merge-cs-612-the-new-build-system.md) decision: Merge CS-612, the new build system. Done.
 - [x] [CS-931](./items/CS-931-the-handbook-builds-again-on-main-its-data-step.md) The handbook builds again on main: its data step builds dist first, and workerPool.ts type-checks. Done.
-- [ ] [CS-932](./items/CS-932-a-user-readme-for-the-cesium-umbrella-package.md) A user README for the cesium umbrella package, apart from the repository's developer guide. Needs CS-616 (Packaging and package names).
+- [x] [CS-932](./items/CS-932-a-user-readme-for-the-cesium-umbrella-package.md) A user README for the cesium umbrella package, apart from the repository's developer guide. Done.
 - [x] [CS-937](./items/CS-937-merge-cs-931-the-handbook-builds-again.md) decision: Merge CS-931, the handbook builds again. Done.
 - [x] [CS-938](./items/CS-938-packed-pre-release-builds-a-host-application.md) Packed pre-release builds a host application can install, at a named commit. Done.
 - [x] [CS-942](./items/CS-942-merge-cs-938-packed-pre-release-sets-for-a-host.md) decision: Merge CS-938, packed pre-release sets for a host application. Done.

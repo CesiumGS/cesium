@@ -542,7 +542,6 @@ CS-579 Editing
 
 CS-609 A clean 2.0 branch and a modern build
   CS-897  A software-WebGPU smoke job in CI
-  CS-932  A user README for the cesium umbrella package, apart from the repository's developer guide
   CS-949  The packed-builds guide: scope each override to the 2.0 packages, and say how pnpm hosts set them
   CS-1074  Each package's license file is 1.x's notice list
   CS-1309  test/dynoWork.test.ts's live-run case works in a clone of any branch
@@ -569,5 +568,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-490 ready
+489 ready
 ```

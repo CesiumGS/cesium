@@ -2084,7 +2084,7 @@ No milestone
 
 ### A clean 2.0 branch and a modern build
 
-CS-609, Planned, led by owner: 46 of 58 done, 7 ready, 2 blocked, 3 proposed, 6 dropped.
+CS-609, Planned, led by owner: 47 of 58 done, 6 ready, 2 blocked, 3 proposed, 6 dropped.
 
 Milestone: The branch is a clean, modern 2.0 build (CS-614, Planned)
 
@@ -2113,7 +2113,7 @@ No milestone
 - [x] CS-918 decision: Merge CS-911, the move's fix-ups after CS-611. Done.
 - [x] CS-927 decision: Merge CS-612, the new build system. Done.
 - [x] CS-931 The handbook builds again on main: its data step builds dist first, and workerPool.ts type-checks. Done.
-- [ ] CS-932 A user README for the cesium umbrella package, apart from the repository's developer guide. Needs CS-616 (Packaging and package names).
+- [x] CS-932 A user README for the cesium umbrella package, apart from the repository's developer guide. Done.
 - [x] CS-937 decision: Merge CS-931, the handbook builds again. Done.
 - [x] CS-938 Packed pre-release builds a host application can install, at a named commit. Done.
 - [x] CS-942 decision: Merge CS-938, packed pre-release sets for a host application. Done.
