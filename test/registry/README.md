@@ -12,21 +12,22 @@ only (`import type`), so it loads from any folder. Name it for your item (for
 example `CS-1500.ts`). Files load in name order, and a row two fragments both
 list fails the registry's check by name.
 
-| You added or changed                          | Add a fragment to                                              | Its default export                                                |
-| --------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| An export of a package                        | `threadProtocol/names/`                                        | `{ "<entry>": { <thread kind>: "Name Name" } }`                   |
-| A public member of an engine type             | `threadProtocol/members/`                                      | `{ "<entry>": { Owner: { <member kind>: "name name" } } }`        |
-| A folder of `packages/core/src`               | `layerKnowledge/outside/` (or a layer, in `layerKnowledge.ts`) | `{ folder, why }`                                                 |
-| A breach of a layer's blind side              | `layerKnowledge/breaches/`                                     | a `Breach`: layer, leaks by file, the move, what it breaks        |
-| A promotion, demotion or open question        | `apiMoves/moves/`                                              | `{ list, move }`, with an ID that names your item (`P-CS-1500`)   |
-| An example import past the public API         | `apiMoves/reaches/`                                            | `{ "<file>": { names, move } }`                                   |
-| A public name an example imports by path      | `apiMoves/pathPairs/`                                          | `{ "<area>": <count> }` (a count lives in one area's file)        |
-| A module a bench file reaches                 | `apiMoves/bench/`                                              | `{ "<file>": ["<package>/<module>"] }`                            |
-| A row of the handbook's 1.x to 2.0 comparison | `handbook/src/apiMap/`                                         | a list of `ApiRow`s, in any groups                                |
-| A test that walks the repository's sources    | `affected/scans/`                                              | a list of `Listed`: `{ file, why }`                               |
-| A test that reads files it doesn't import     | `affected/inputs/`                                             | a list of `Inputs`: `{ file, why, inputs }`                       |
-| A test that reads only files it also imports  | `affected/ownFiles/`                                           | a list of `Listed`: `{ file, why }`                               |
-| A rule or an override of the API reference    | `scripts/apiGroups/rules/` (an `.mjs` file)                    | `{ rules: [{ entry, from, group }], overrides: { Name: group } }` |
+| You added or changed                          | Add a fragment to                                              | Its default export                                                  |
+| --------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| An export of a package                        | `threadProtocol/names/`                                        | `{ "<entry>": { <thread kind>: "Name Name" } }`                     |
+| A public member of an engine type             | `threadProtocol/members/`                                      | `{ "<entry>": { Owner: { <member kind>: "name name" } } }`          |
+| A folder of `packages/core/src`               | `layerKnowledge/outside/` (or a layer, in `layerKnowledge.ts`) | `{ folder, why }`                                                   |
+| A breach of a layer's blind side              | `layerKnowledge/breaches/`                                     | a `Breach`: layer, leaks by file, the move, what it breaks          |
+| A promotion, demotion or open question        | `apiMoves/moves/`                                              | `{ list, move }`, with an ID that names your item (`P-CS-1500`)     |
+| An example import past the public API         | `apiMoves/reaches/`                                            | `{ "<file>": { names, move } }`                                     |
+| A public name an example imports by path      | `apiMoves/pathPairs/`                                          | `{ "<area>": <count> }` (a count lives in one area's file)          |
+| A module a bench file reaches                 | `apiMoves/bench/`                                              | `{ "<file>": ["<package>/<module>"] }`                              |
+| A row of the handbook's 1.x to 2.0 comparison | `handbook/src/apiMap/`                                         | a list of `ApiRow`s, in any groups                                  |
+| A test that walks the repository's sources    | `affected/scans/`                                              | a list of `Listed`: `{ file, why }`                                 |
+| A test that reads files it doesn't import     | `affected/inputs/`                                             | a list of `Inputs`: `{ file, why, inputs }`                         |
+| A test that reads only files it also imports  | `affected/ownFiles/`                                           | a list of `Listed`: `{ file, why }`                                 |
+| A rule or an override of the API reference    | `scripts/apiGroups/rules/` (an `.mjs` file)                    | `{ rules: [{ entry, from, group }], overrides: { Name: group } }`   |
+| An accuracy or correctness claim              | `evidence/claims/`                                             | a list of `Claim`s (`evidence/types.ts`; `test/evidence/README.md`) |
 
 The affected-tests lists (CS-1602) say what `node scripts/affectedTests.mjs`
 runs for a test that reads the repository from disk; `test/affected.ts` says

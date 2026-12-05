@@ -2,9 +2,10 @@
 id: CS-597
 title: "The evals design: what evidence the 1.x team needs, and how each piece is checked"
 kind: work
-state: planned
+state: done
 created: 2026-11-17
 project: CS-596
+claimed_by: orch-11-CS-597
 ---
 
 ## Done when
@@ -30,3 +31,9 @@ It starts from what the 1.x team and community would find convincing, asked and 
 ## Note (2026-12-05, start now)
 
 The owner, 2026-12-05: "for this trust stuff, let's start that design now, since it would be helpful to have that suite available for testing and extending as we continue development instead of trying to attach it all at the end". So it runs next, and its design ends with a first runnable evidence suite that later work extends as it lands, rather than evidence attached at the end.
+
+## Result (2026-12-05)
+
+The design is `docs/design/evidence-suite.md`, with the first runnable evidence suite in `test/evidence/` (its README says how to extend it) and its claims in `test/registry/evidence/claims/`. `node scripts/evidenceReport.mjs` writes the report. The second done-when, that the design start from what the 1.x team says would convince them, "asked and recorded, not assumed", is not met here and is deferred to F11: the executor can't ask them, so the questions are drafted in the note's section 3 for the owner to send, and until they answer, the suite works from the assumptions stated there. F11 records their answers.
+
+After review: each sampled bound is fitted on one sample and checked on another, disjoint one (2.0's on seeds 597 and 5970, the runtime's on its record's odd- and even-numbered lines); each sampled statement says where it was checked; the report counts the kinds apart (4 exact, 2 on the reference, 19 sampled); WGS 84's radii and the polar axis's frame have claims of their own; and the report's output guard compares real paths and refuses every git working tree.
