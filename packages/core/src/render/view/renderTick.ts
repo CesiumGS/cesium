@@ -61,6 +61,7 @@ export interface RenderTickEngine extends Pick<
   | "occlusionCulling"
   | "occlusionFeedback"
   | "reportError"
+  | "reportDeepLighting"
   | "reportFarAnchors"
   | "stats"
   | "skyInputs"

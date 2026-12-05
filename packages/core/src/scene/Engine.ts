@@ -54,6 +54,7 @@ export const JOB_BUDGET_MS = 4;
 import { type AnchorHandle, type WorldOptions } from "./world/types.ts";
 import { CameraLayer } from "../camera/CameraLayer.ts";
 import { ANCHOR_EYE_REACH } from "./anchorEyes.ts";
+import { reportDeepLighting } from "./lightingDepth.ts";
 import { HeightClamping } from "./HeightClamping.ts";
 import type { GlobeImageryOptions } from "../globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../globe/ImageryProvider.ts";
@@ -2001,6 +2002,17 @@ export class Engine {
       frame: options.frame ?? view.bodyAnchor ?? view.world.root,
       seconds: this.cameras.clock(view.world)?.seconds ?? 0,
     });
+  }
+
+  /**
+   * @internal Reports, once each time it happens, a view whose eye is far
+   * below its body's surface under atmosphere lighting (`lightingDepth.ts`).
+   * Not the warm-up view, whose camera is at the origin.
+   */
+  reportDeepLighting(view: View, eye: Vec3): void {
+    if (!this.warming) {
+      reportDeepLighting(this.errors_, this.scene.viewIds.get(view), view, eye);
+    }
   }
 
   /**

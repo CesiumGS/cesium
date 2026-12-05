@@ -40,6 +40,7 @@ export interface ViewBlockEngine extends Pick<
   Engine,
   | "bodyCamera"
   | "ctx"
+  | "reportDeepLighting"
   | "reportFarAnchors"
   | "skyInputs"
   | "tilesets"
@@ -215,6 +216,7 @@ export function writeView(
   const camera = engine.bodyCamera(view);
   computeAnchorEyes(camera, view, engine.scene.anchorEyes);
   engine.reportFarAnchors(view);
+  engine.reportDeepLighting(view, camera.position);
   camera.viewRotation(scratchView);
   camera.projection(scratchProj, aspect);
   m4.multiply(scratchViewProj, scratchProj, scratchView);

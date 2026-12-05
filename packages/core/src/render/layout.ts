@@ -145,6 +145,16 @@ export interface ViewLighting {
    * sets). A number: a white sun of that illuminance everywhere, lux
    * (`DAYLIGHT_SUN_ILLUMINANCE`) or unitless (2 matches CesiumJS 1.x's
    * `SunLight` with the unitless sky and an exposure scale of 1).
+   *
+   * "atmosphere" reads the light by the point's height above the ellipsoid
+   * and the sun's angle to the local up, so content deep under the surface
+   * is lit by the planet's own shadow: black where the sun is below the
+   * local horizon. When a view's eye is more than 12,000 m below the Earth's
+   * ellipsoid (its deepest terrain, about 10,900 m, plus 1,000 m), the engine
+   * reports it once in `Engine.errors`, naming the likely cause: content
+   * placed in raw engineering coordinates, not on the body. The check reads
+   * the eye, so a camera above the surface looking at lit content far below
+   * it isn't caught.
    */
   sunIlluminance: number | "atmosphere";
   /**
