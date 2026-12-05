@@ -8,7 +8,7 @@ project: CS-196
 needs: [CS-1019]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-1019 A, before alpha.1.** Source: the Fable accuracy review (`fable-review-accuracy.md`).
+> **Committed by the owner (2026-11-22), through CS-1019 A, before alpha.1.** Source: an outside review of accuracy (2026-11-22).
 
 ## Done when
 

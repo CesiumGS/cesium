@@ -7,12 +7,12 @@ created: 2026-11-22
 project: CS-199
 ---
 
-> **Proposal.** Source: the Fable evidence review (`fable-review-evidence.md`, finding 8), 2026-11-22. Severity: Important. Land before: alpha.1. **Items:** CS-199. Decider: owner.
+> **Proposal.** Source: an outside review of the evidence (2026-11-22), finding 8. Severity: Important. Land before: alpha.1. **Items:** CS-199. Decider: owner.
 
 ## Done when
 
 - With `--changed`, an empty selection exits 1 unless `--allow-none` is given, and prints the files that fell in no area. Default the ref to the merge base with main when HEAD has no local changes. Add a test that every renderer-tier folder falls in some area.
-- The finding's evidence in the review is rechecked first, since the code may have moved.
+- The problem is rechecked in the code first, since the code may have moved.
 
 ## Note (2026-12-05, committed)
 

@@ -8,7 +8,7 @@ project: CS-10
 needs: [CS-987]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-987 A.** Source: the Fable accuracy review (`fable-review-accuracy.md`, F6).
+> **Committed by the owner (2026-11-22), through CS-987 A.** Source: an outside review of accuracy (2026-11-22), finding F6.
 
 ## Done when
 

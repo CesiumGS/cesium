@@ -8,7 +8,7 @@ project: CS-191
 needs: [CS-1012]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-1012 A, before beta.1.** Source: the Fable security review (`fable-review-security.md`). It builds on CS-969's limits.
+> **Committed by the owner (2026-11-22), through CS-1012 A, before beta.1.** Source: an outside review of security (2026-11-22). It builds on CS-969's limits.
 
 ## Done when
 

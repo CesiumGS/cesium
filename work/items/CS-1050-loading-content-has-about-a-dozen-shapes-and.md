@@ -8,12 +8,12 @@ project: CS-437
 needs: [CS-102]
 ---
 
-> **Proposal.** Source: the Fable api review (`fable-review-api.md`, finding F4), 2026-11-22. Severity: Important. Land before: beta.1. Decider: owner.
+> **Proposal.** Source: an outside review of the public API (2026-11-22), finding F4. Severity: Important. Land before: beta.1. Decider: owner.
 
 ## Done when
 
-- The review settles one loading story once CS-847's types exist, and marks the calls it replaces for removal before beta.1, not deprecation after.
-- The finding's evidence in the review is rechecked first, since the code may have moved.
+- The API review (CS-102) settles one loading story once CS-847's types exist, and marks the calls it replaces for removal before beta.1, not deprecation after.
+- The problem is rechecked in the code first, since the code may have moved.
 
 ## Note (2026-12-05, committed)
 

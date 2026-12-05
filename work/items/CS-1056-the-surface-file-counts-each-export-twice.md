@@ -7,12 +7,12 @@ created: 2026-11-22
 project: CS-437
 ---
 
-> **Proposal.** Source: the Fable api review (`fable-review-api.md`, finding F14), 2026-11-22. Severity: Minor. Land before: any time. Decider: owner.
+> **Proposal.** Source: an outside review of the public API (2026-11-22), finding F14. Severity: Minor. Land before: any time. Decider: owner.
 
 ## Done when
 
-- Have the umbrella's section list only what differs from the packages, or a count line per entry. The review should quote 901.
-- The finding's evidence in the review is rechecked first, since the code may have moved.
+- Have the umbrella's section list only what differs from the packages, or a count line per entry. A review that quotes the export count should quote 901 (2026-11-22).
+- The problem is rechecked in the code first, since the code may have moved.
 
 ## Note (2026-12-05, committed)
 

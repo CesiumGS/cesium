@@ -13,3 +13,7 @@ needs: [CS-269]
 ## Done when
 
 - Once ion exposes an asset version, `IonResolver` declares a versioned name for each asset, so a new version of the data is a new content name (tested with a fake ion response).
+
+## Note (2026-12-05, held)
+
+Kept as a proposal on the owner's word ("Apply that plan"): it waits on the ion team exposing asset versions.

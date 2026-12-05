@@ -7,12 +7,12 @@ created: 2026-11-22
 project: CS-195
 ---
 
-> **Proposal.** Source: the Fable performance review (`fable-review-performance.md`, finding F10), 2026-11-22. Severity: Minor. Land before: 2.0.0. **Items:** CS-463, CS-329. Decider: owner.
+> **Proposal.** Source: an outside review of performance (2026-11-22), finding F10. Severity: Minor. Land before: 2.0.0. **Items:** CS-463, CS-329. Decider: owner.
 
 ## Done when
 
-- Pool these per view frame, as `pickReadback` already is. Put bytes allocated per steady tick in the suite's alert metrics.
-- The finding's evidence in the review is rechecked first, since the code may have moved.
+- Pool the GPU objects and arrays the per-view passes create every tick, per view frame, as `pickReadback` already is. Put bytes allocated per steady tick in the suite's alert metrics.
+- The problem is rechecked in the code first, since the code may have moved.
 
 ## Note (2026-12-05, committed)
 

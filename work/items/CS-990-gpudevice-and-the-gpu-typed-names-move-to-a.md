@@ -8,7 +8,7 @@ project: CS-437
 needs: [CS-988]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-988 B, before beta.1.** Source: the Fable API review (`fable-review-api.md`, F2).
+> **Committed by the owner (2026-11-22), through CS-988 B, before beta.1.** Source: an outside review of the public API (2026-11-22), finding F2.
 
 ## Done when
 

@@ -6,7 +6,7 @@ state: planned
 created: 2026-12-04
 project: CS-190
 outcome: The vector drawing spikes and the real-time tracks' polish are built or set aside, as the owner orders them.
-constraints: [CS-263 c?, CS-1690 c?, CS-1691 c?, CS-1692 c?]
+constraints: [CS-263 c?, CS-1690 c?, CS-1691 c?, CS-1692 c?, CS-1171 c?, CS-1391 c?]
 ---
 
 ## Done when

@@ -7,12 +7,12 @@ created: 2026-11-22
 project: CS-191
 ---
 
-> **Proposal.** Source: the Fable security review (`fable-review-security.md`, finding 7), 2026-11-22. Severity: Important. Land before: the release that first ships the loader. Decider: owner.
+> **Proposal.** Source: an outside review of security (2026-11-22), finding 7. Severity: Important. Land before: the release that first ships the loader. Decider: owner.
 
 ## Done when
 
 - a `need(n, width)` check before every allocation, a visited bitmap in the path tree, a namespace-depth cap and an ancestor-arc refusal in `composePrim`, and a parser depth counter, as a "done when" of the item that promotes the reader.
-- The finding's evidence in the review is rechecked first, since the code may have moved.
+- The problem is rechecked in the code first, since the code may have moved.
 
 ## Note (2026-12-05, committed)
 

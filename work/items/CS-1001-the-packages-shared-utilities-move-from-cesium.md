@@ -7,7 +7,7 @@ created: 2026-11-22
 project: CS-437
 ---
 
-> **Committed by the owner (2026-11-22), through CS-1000's answer: a separate shared package.** Source: the Fable API review (`fable-review-api.md`, F12). The package's name follows CS-616's naming and may change until beta.1 (CS-973 C).
+> **Committed by the owner (2026-11-22), through CS-1000's answer: a separate shared package.** Source: an outside review of the public API (2026-11-22), finding F12. The package's name follows CS-616's naming and may change until beta.1 (CS-973 C).
 
 ## Done when
 

@@ -8,7 +8,7 @@ project: CS-191
 needs: [CS-952]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-952 A.** Source: the Fable seams review (`fable-review-seams.md` in the shared notes). Before alpha.1: the change-set format is a one-way door.
+> **Committed by the owner (2026-11-22), through CS-952 A.** Source: an outside review of the seams (2026-11-22). Before alpha.1: the change-set format is a one-way door.
 
 ## Done when
 

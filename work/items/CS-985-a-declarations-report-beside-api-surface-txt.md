@@ -8,7 +8,7 @@ project: CS-437
 needs: [CS-981]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-981 A, before beta.1.** Source: the Fable evidence review (`fable-review-evidence.md`).
+> **Committed by the owner (2026-11-22), through CS-981 A, before beta.1.** Source: an outside review of the evidence (2026-11-22).
 
 ## Done when
 

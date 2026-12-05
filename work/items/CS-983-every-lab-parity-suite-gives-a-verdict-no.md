@@ -8,7 +8,7 @@ project: CS-199
 needs: [CS-979]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-979 C.** Source: the Fable evidence review (`fable-review-evidence.md`). It extends CS-926, which covers only the two pages that already have pass fields.
+> **Committed by the owner (2026-11-22), through CS-979 C.** Source: an outside review of the evidence (2026-11-22). It extends CS-926, which covers only the two pages that already have pass fields.
 
 ## Done when
 

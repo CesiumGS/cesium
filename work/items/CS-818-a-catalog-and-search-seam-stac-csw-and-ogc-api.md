@@ -24,3 +24,7 @@ CS-1755, the design for cesium-runtime reading outside sources on the client, no
 ## Note (2026-12-05, CS-1755's answers)
 
 Stays a proposal. Under the owner's answer on CS-1790, whether its catalog query joins cesium-runtime follows the imagery and terrain move's second stage (CS-1809).
+
+## Note (2026-12-05, held)
+
+Kept as a proposal on the owner's word ("Apply that plan"): whether its catalog query joins cesium-runtime follows CS-1809.

@@ -7,7 +7,7 @@ created: 2026-11-22
 project: CS-191
 ---
 
-> **Committed by the owner (2026-11-22), for alpha.1.** Source: the Fable security review (`fable-review-security.md`).
+> **Committed by the owner (2026-11-22), for alpha.1.** Source: an outside review of security (2026-11-22).
 
 ## Done when
 

@@ -2,7 +2,8 @@
 id: CS-1077
 title: What alpha.1 must not foreclose for beta.1
 kind: work
-state: proposed
+state: dropped
+reason: "Folded into CS-932 on the owner's word (Fold into CS-932): its user-facing contents are in CS-932's widened README."
 created: 2026-11-22
 project: CS-609
 ---

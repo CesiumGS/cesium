@@ -20,7 +20,7 @@ The public API review, with CS-101's map and the façade's constraints. It also 
 
 ## Notes (2026-11-22)
 
-- A first pass of this review, by a Fable reviewer, is in `fable-review-api.md` in the chief of staff's shared notes. It covers the surface map, the systemic problems and a proposed order for this review.
+- An outside reviewer made a first pass of this review on 2026-11-22. It covered the surface map, the systemic problems and a proposed order for this review. The pass isn't in the repository; its findings are filed as their own items, whose source lines name it.
 - The owner's answers: tiers and names in one review (CS-975 B); `dispose()` everywhere (CS-976 A); alpha.1's packages may be renamed until this review (CS-973 C).
 
 ## Questions from CS-848 (2026-11-24)

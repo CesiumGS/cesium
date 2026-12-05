@@ -8,7 +8,7 @@ project: CS-195
 needs: [CS-1002]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-1002: before beta.1's freeze if the plan allows, otherwise `Tile` ships experimental.** Source: the Fable performance review (`fable-review-performance.md`).
+> **Committed by the owner (2026-11-22), through CS-1002: before beta.1's freeze if the plan allows, otherwise `Tile` ships experimental.** Source: an outside review of performance (2026-11-22).
 
 ## Done when
 

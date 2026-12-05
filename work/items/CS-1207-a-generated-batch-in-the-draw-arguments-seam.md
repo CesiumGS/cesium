@@ -2,9 +2,10 @@
 id: CS-1207
 title: A generated batch in the draw-arguments seam
 kind: work
-state: proposed
+state: planned
 created: 2026-11-23
 project: CS-10
+needs: [CS-1793]
 touches: [packages/core/src/**, test/seams.test.ts, packages/core/DESIGN.md]
 ---
 
@@ -15,3 +16,7 @@ touches: [packages/core/src/**, test/seams.test.ts, packages/core/DESIGN.md]
 - The draw-arguments seam admits a generated batch: sized from a declared constant bound, with its item count written by a GPU kernel, not only by the cull.
 - Generated geometry enters only through `DrawArguments`; `test/seams.test.ts` still fails on any bypass.
 - The kernel that writes the count follows the GPU safety rules: loops bounded by a constant, indices clamped.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1650 on the owner's word ("Apply that plan"), triaging waiting proposals. It waits on CS-1793 (renderer-agnostic output with viewer hooks), which decides whether GPU-generated batches reach the draw-arguments seam.

@@ -8,7 +8,7 @@ project: CS-195
 needs: [CS-1005]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-1005 B.** Source: the Fable performance review (`fable-review-performance.md`). It reshapes CS-484, which beta.1 now needs (CS-967).
+> **Committed by the owner (2026-11-22), through CS-1005 B.** Source: an outside review of performance (2026-11-22). It reshapes CS-484, which beta.1 now needs (CS-967).
 
 ## Done when
 

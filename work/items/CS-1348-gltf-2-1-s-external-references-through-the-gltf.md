@@ -14,3 +14,7 @@ needs: [CS-556]
 
 - The gltf kind follows a file's external references, each through the source's fetch with its credentials, bounded by the content budget and refused past a depth limit, with cycles refused by name.
 - A referenced file becomes part of the same content item, and its features keep their own declared identity.
+
+## Note (2026-12-05, held)
+
+Kept as a proposal on the owner's word ("Apply that plan"): it waits on Khronos publishing glTF 2.1's schema.

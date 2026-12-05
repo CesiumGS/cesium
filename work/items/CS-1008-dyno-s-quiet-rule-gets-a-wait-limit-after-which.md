@@ -8,7 +8,7 @@ project: CS-389
 needs: [CS-1004]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-1004's stopgap C.** Source: the Fable performance review (`fable-review-performance.md`).
+> **Committed by the owner (2026-11-22), through CS-1004's stopgap C.** Source: an outside review of performance (2026-11-22).
 
 ## Done when
 

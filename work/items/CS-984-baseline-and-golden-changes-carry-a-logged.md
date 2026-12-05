@@ -8,7 +8,7 @@ project: CS-199
 needs: [CS-980]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-980 A.** Source: the Fable evidence review (`fable-review-evidence.md`).
+> **Committed by the owner (2026-11-22), through CS-980 A.** Source: an outside review of the evidence (2026-11-22).
 
 ## Done when
 

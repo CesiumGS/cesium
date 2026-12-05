@@ -2,10 +2,14 @@
 id: CS-1817
 title: "Merge CS-1521: per-package type checks for executors, whole-repository checks behind a gate in trains (AGENTS.md's Testing cadence changes)"
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-199
 decider: owner
+answer: "A: Merge it (Recommended): it merges; briefs name scripts/typecheck.mjs, trains gate the whole-repository checks, and the tooling lane starts again."
+answered_at: 2026-12-05T04:38:38Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -27,4 +31,4 @@ If unanswered by 2026-12-07T12:00:00Z: B. Hold it.
 
 ## Answer
 
-Recorded in the front matter once answered.
+A, in the front matter.

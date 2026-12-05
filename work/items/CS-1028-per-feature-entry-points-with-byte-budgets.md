@@ -8,7 +8,7 @@ project: CS-195
 needs: [CS-1026]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-1026 A, before beta.1.** Source: the Fable performance review (`fable-review-performance.md`, F7).
+> **Committed by the owner (2026-11-22), through CS-1026 A, before beta.1.** Source: an outside review of performance (2026-11-22), finding F7.
 
 ## Done when
 

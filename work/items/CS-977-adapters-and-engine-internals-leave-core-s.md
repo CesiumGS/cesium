@@ -8,7 +8,7 @@ project: CS-437
 needs: [CS-974]
 ---
 
-> **Committed by the owner (2026-11-22), through CS-974 C: alpha.1 waits for this.** Source: the Fable API review (`fable-review-api.md`, finding F3).
+> **Committed by the owner (2026-11-22), through CS-974 C: alpha.1 waits for this.** Source: an outside review of the public API (2026-11-22), finding F3.
 
 ## Done when
 
