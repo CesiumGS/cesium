@@ -2,9 +2,10 @@
 id: CS-705
 title: A test fails when a class used on the Work page has no CSS rule
 kind: work
-state: planned
+state: done
 created: 2026-11-19
 project: CS-18
+claimed_by: orch-11-CS-705
 touches: [test/**, bench/suite/views/**]
 ---
 
