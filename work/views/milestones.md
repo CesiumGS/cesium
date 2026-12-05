@@ -450,10 +450,10 @@ CS-511 Scene benchmarks run faster than real time [Planned], under CS-195 Benchm
 
 CS-519 Dyno switches between the engine and the work [Planned], under CS-389 Dyno as the development harness
   outcome: Dyno's rail switches between two spaces, the engine and the work, each with its own pages, so the agent system's pages can grow without crowding the engine's.
-  constraints: 2 of 5 done
+  constraints: 3 of 5 done
   unmet: c1 A switch at the top of Dyno's rail chooses the engine or the work, each with its own pages, groups, counts and landing page. (open: CS-518; check not passed)
   unmet: c2 The work space shows the agent system's pages: the merge queue, quotas, the controllers' latest steps, and tokens spent per item and milestone. (check not passed)
-  unmet: c3 The handbook is Dyno's Docs page with an export on demand, and a branch updates it in its own fragment, without editing a file another branch edits. (open: CS-1411, CS-1774; check not passed)
+  unmet: c3 The handbook is Dyno's Docs page with an export on demand, and a branch updates it in its own fragment, without editing a file another branch edits. (open: CS-1411; check not passed)
 
 CS-534 Infrastructure and geoscience data shows in 2.0 [Planned], under CS-196 Infrastructure and geoscience capabilities
   outcome: Scalar fields, volumes and per-element overrides draw at scale, models print to scale and align with their site in WebXR, and gallery examples show each.

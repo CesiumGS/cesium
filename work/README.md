@@ -1759,7 +1759,7 @@ No milestone
 
 ### Dyno as the development harness
 
-[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 104 of 165 done, 51 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 105 of 165 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-run-says-what-it-was-for.md), Planned)
 
@@ -1808,7 +1808,7 @@ Milestone: Dyno switches between the engine and the work ([CS-519](./milestones/
 - [ ] [CS-518](./items/CS-518-a-space-switch-in-dyno-s-rail-the-engine-and.md) A space switch in Dyno's rail: the engine and the work. Needs CS-517.
 - [x] [CS-1145](./items/CS-1145-the-handbook-becomes-dyno-s-docs-page-with-an.md) The handbook becomes Dyno's Docs page, with an export to one self-contained page on demand. Done.
 - [ ] [CS-1411](./items/CS-1411-handbook-updates-that-don-t-conflict-each-item.md) Handbook updates that don't conflict: each item's update in its own fragment, assembled at build time. Needs CS-1145.
-- [ ] [CS-1774](./items/CS-1774-the-docs-page-s-stale-figures-note-is-clipped.md) The Docs page's stale-figures note is clipped above the page and never clears: it becomes a clear notice that rebuilds when the measurement ends. Needs nothing.
+- [x] [CS-1774](./items/CS-1774-the-docs-page-s-stale-figures-note-is-clipped.md) The Docs page's stale-figures note is clipped above the page and never clears: it becomes a clear notice that rebuilds when the measurement ends. Done.
 
 Milestone: Benchmark results are shared across machines, and dyno is one command ([CS-722](./milestones/CS-722-benchmark-results-are-shared-across-machines.md), Planned)
 

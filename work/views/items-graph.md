@@ -1461,7 +1461,7 @@ graph LR
     CS_1747["CS-1747 Dyno runs a configured command when a measurement ends, and co"]:::open
     CS_1748["CS-1748 Dyno's results name their controller and target machines, stat"]:::open
     CS_1757["CS-1757 A suite measurement started from a worktree can't mark itself "]:::done
-    CS_1774["CS-1774 The Docs page's stale-figures note is clipped above the page a"]:::open
+    CS_1774["CS-1774 The Docs page's stale-figures note is clipped above the page a"]:::done
     CS_1829["CS-1829 A sweep's verdict covers each of its points"]:::open
     CS_1856["CS-1856 A judged before-and-after verdict for example scenes (group D)"]:::done
     CS_1860["CS-1860 Dyno judges an example scene as a before-and-after pair in one"]:::open

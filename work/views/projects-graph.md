@@ -28,7 +28,7 @@ graph LR
   CS_197["Ray queries and path tracing<br/>0 of 12 done"]
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
   CS_199["Dyno hardening, packaging and CI<br/>68 of 133 done"]
-  CS_389["Dyno as the development harness<br/>104 of 165 done"]
+  CS_389["Dyno as the development harness<br/>105 of 165 done"]
   CS_437["public API reviews<br/>56 of 79 done"]
   CS_579["Editing<br/>10 of 22 done"]
   CS_584["widgets library<br/>0 of 9 done"]
