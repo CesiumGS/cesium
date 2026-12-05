@@ -253,6 +253,7 @@ CS-437 The public API reviews
   CS-939  PickPositionResult and CorePick say camera, not cameraRecord (CS-935)
   CS-940  stableIdToHex and parseStableId: a bigint StableId to and from 16 hex digits (CS-936)
   CS-943  Route, RouteStep and Recordable are exported, so the library build's declaration check passes
+  CS-1487  Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews
 
 CS-189 Frames and engineering coordinates follow-ups
   CS-443  Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error
@@ -314,5 +315,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
   CS-1853  Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer
 
-259 merged item(s) not in a release
+260 merged item(s) not in a release
 ```

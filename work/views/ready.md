@@ -278,6 +278,7 @@ CS-191 Content sources and formats
   CS-1618  ion's credential adapter on the request path's hook
   CS-1784  What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A)
   CS-1807  TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights
+  CS-1864  Engine.viewId(view); viewBit() throws for a removed or never-added view; Engine.create throws for maxViews above 32 (CS-1861)
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
 
@@ -525,7 +526,6 @@ CS-437 The public API reviews
   CS-1001  The packages' shared utilities move from @cesium/core/internal into their own package, documented as internal
   CS-1051  Public signatures name types the entries don't export, and nothing checks for it
   CS-1056  The surface file counts each export twice
-  CS-1487  Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews
 
 CS-18 The work tracker
   CS-677  Release notes and a security review for 2.0.0

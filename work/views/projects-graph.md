@@ -29,7 +29,7 @@ graph LR
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
   CS_199["Dyno hardening, packaging and CI<br/>62 of 130 done"]
   CS_389["Dyno as the development harness<br/>103 of 163 done"]
-  CS_437["public API reviews<br/>55 of 79 done"]
+  CS_437["public API reviews<br/>56 of 79 done"]
   CS_579["Editing<br/>10 of 22 done"]
   CS_584["widgets library<br/>0 of 9 done"]
   CS_596["Trust and evals<br/>0 of 9 done"]
@@ -123,7 +123,7 @@ graph LR
   CS_628 -->|1| CS_579
   CS_193 -->|1| CS_579
   CS_437 -->|1| CS_609
-  CS_437 -->|7| CS_191
+  CS_437 -->|6| CS_191
   CS_194 -->|1| CS_195
   CS_188 -->|1| CS_609
   CS_13 -->|4| CS_18

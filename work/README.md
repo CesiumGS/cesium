@@ -986,7 +986,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 138 of 264 done, 75 ready, 47 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 138 of 264 done, 76 ready, 46 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1929,7 +1929,7 @@ No milestone
 
 ### The public API reviews
 
-[CS-437](./projects/CS-437-the-public-api-reviews.md), Planned, led by owner: 55 of 79 done, 11 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+[CS-437](./projects/CS-437-the-public-api-reviews.md), Planned, led by owner: 56 of 79 done, 10 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The public API shape is approved ([CS-420](./milestones/CS-420-the-public-api-shape-is-approved.md), Planned)
 
@@ -2020,7 +2020,7 @@ No milestone
 - [x] [CS-1378](./items/CS-1378-does-the-umbrella-s-root-re-export-cesium-ion.md) decision: Does the umbrella's root re-export @cesium/ion, or only ./ion?. Done.
 - [ ] [CS-1398](./items/CS-1398-examples-import-the-public-api-by-package-name.md) Examples import the public API by package name, not by path into package sources. Needs CS-977.
 - [x] [CS-1404](./items/CS-1404-merge-cs-431-the-camera-chain-s-layers-checked.md) decision: Merge CS-431, the camera chain's layers checked against what each may know. Done.
-- [ ] [CS-1487](./items/CS-1487-doc-gaps-a-host-found-removetileset-viewbit-s.md) Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews. Needs nothing.
+- [x] [CS-1487](./items/CS-1487-doc-gaps-a-host-found-removetileset-viewbit-s.md) Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews. Done.
 - [x] [CS-1493](./items/CS-1493-merge-cs-433-promotions-and-demotions-proposed.md) decision: Merge CS-433, promotions and demotions proposed for the API review. Done.
 - [x] [CS-1551](./items/CS-1551-merge-cs-572-s-design-the-full-version-of-scene.md) decision: Merge CS-572's design, the full version of scene items, as partial. Done.
 - [x] [CS-1552](./items/CS-1552-do-scene-items-have-groups.md) decision: Do scene items have groups?. Done.

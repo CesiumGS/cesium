@@ -1514,7 +1514,7 @@ graph LR
     CS_1378["CS-1378 Does the umbrella's root re-export @cesium/ion, or only ./ion?"]:::done
     CS_1398["CS-1398 Examples import the public API by package name, not by path in"]:::open
     CS_1404["CS-1404 Merge CS-431, the camera chain's layers checked against what e"]:::done
-    CS_1487["CS-1487 Doc gaps a host found: removeTileset, viewBit's mask, a view's"]:::open
+    CS_1487["CS-1487 Doc gaps a host found: removeTileset, viewBit's mask, a view's"]:::done
     CS_1493["CS-1493 Merge CS-433, promotions and demotions proposed for the API re"]:::done
     CS_1551["CS-1551 Merge CS-572's design, the full version of scene items, as par"]:::done
     CS_1552["CS-1552 Do scene items have groups?"]:::done
