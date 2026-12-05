@@ -1336,7 +1336,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-[CS-193](./projects/CS-193-b-reps-and-geometry-queries.md), Planned, led by owner: 11 of 35 done, 12 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](../../../docs/design/breps-and-geometry-queries.md).
+[CS-193](./projects/CS-193-b-reps-and-geometry-queries.md), Planned, led by owner: 12 of 35 done, 11 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](../../../docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly ([CS-494](./milestones/CS-494-b-reps-snap-and-measure-exactly.md), Planned)
 
@@ -1389,7 +1389,7 @@ No milestone
 - [x] [CS-1219](./items/CS-1219-merge-cs-577-the-subdivision-spike.md) decision: Merge CS-577, the subdivision spike. Done.
 - [ ] [CS-1281](./items/CS-1281-every-pick-names-the-content-and-scene-item-it.md) Every pick names the content and scene item it came from, the globe and terrain included. Needs CS-102 (public API reviews).
 - [ ] [CS-1282](./items/CS-1282-a-pick-at-a-pixel-lists-the-imagery-layers.md) The imagery provider seam's tiling-scheme math is public: a position to a layer's tile and pixel. Needs CS-810 (Content sources and formats) and CS-102 (public API reviews).
-- [ ] [CS-1464](./items/CS-1464-picked-positions-from-the-depth-buffer-come-out.md) Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m. Needs nothing.
+- [x] [CS-1464](./items/CS-1464-picked-positions-from-the-depth-buffer-come-out.md) Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m. Done.
 - [ ] [CS-1465](./items/CS-1465-view-pickposition-can-answer-in-a-given-anchor.md) View.pickPosition can answer in a given anchor's coordinates, as toPixel already does. Needs nothing.
 - [x] [CS-1674](./items/CS-1674-the-open-cascade-adapter-leaves-cesium-core-for.md) The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module. Done.
 - [x] [CS-1736](./items/CS-1736-do-b-rep-tiles-store-nurbs-split-on-the-client.md) decision: Do B-rep tiles store NURBS split on the client, or pre-split Bézier patches? (CS-576). Done.

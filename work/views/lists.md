@@ -1279,7 +1279,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-CS-193, Planned, led by owner: 11 of 35 done, 12 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
+CS-193, Planned, led by owner: 12 of 35 done, 11 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly (CS-494, Planned)
 
@@ -1332,7 +1332,7 @@ No milestone
 - [x] CS-1219 decision: Merge CS-577, the subdivision spike. Done.
 - [ ] CS-1281 Every pick names the content and scene item it came from, the globe and terrain included. Needs CS-102 (public API reviews).
 - [ ] CS-1282 The imagery provider seam's tiling-scheme math is public: a position to a layer's tile and pixel. Needs CS-810 (Content sources and formats) and CS-102 (public API reviews).
-- [ ] CS-1464 Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m. Needs nothing.
+- [x] CS-1464 Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m. Done.
 - [ ] CS-1465 View.pickPosition can answer in a given anchor's coordinates, as toPixel already does. Needs nothing.
 - [x] CS-1674 The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module. Done.
 - [x] CS-1736 decision: Do B-rep tiles store NURBS split on the client, or pre-split Bézier patches? (CS-576). Done.

@@ -1012,7 +1012,7 @@ graph LR
     CS_1284["CS-1284 Content gives a feature's source geometry by ID, with how exac"]:::open
     CS_1306["CS-1306 Subdivision patches drawn without one B-rep face per patch: a "]:::open
     CS_1307["CS-1307 No cracks between subdivision patches of different depths on t"]:::open
-    CS_1464["CS-1464 Picked positions from the depth buffer come out tens of millim"]:::open
+    CS_1464["CS-1464 Picked positions from the depth buffer come out tens of millim"]:::done
     CS_1465["CS-1465 View.pickPosition can answer in a given anchor's coordinates, "]:::open
     CS_1674["CS-1674 The Open CASCADE adapter leaves @cesium/core for the examples,"]:::done
     CS_1736["CS-1736 Do B-rep tiles store NURBS split on the client, or pre-split B"]:::done

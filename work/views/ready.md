@@ -307,7 +307,6 @@ CS-193 B-reps and geometry queries
   CS-669  drillPick: every hit along a pixel's ray, or every layer drawn at it
   CS-672  Physics representations across the geometry kinds: the design
   CS-1306  Subdivision patches drawn without one B-rep face per patch: a patch list per coarse face
-  CS-1464  Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m
   CS-1465  View.pickPosition can answer in a given anchor's coordinates, as toPixel already does
 
 CS-194 Budgeted selection and memory
@@ -566,5 +565,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
   CS-1880  Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer
 
-487 ready
+486 ready
 ```

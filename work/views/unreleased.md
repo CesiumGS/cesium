@@ -259,6 +259,7 @@ CS-189 Frames and engineering coordinates follow-ups
 CS-193 B-reps and geometry queries
   CS-576  Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps
   CS-577  Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured
+  CS-1464  Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m
   CS-1674  The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module
 
 CS-579 Editing
@@ -309,5 +310,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1794  Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno
   CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
 
-254 merged item(s) not in a release
+255 merged item(s) not in a release
 ```
