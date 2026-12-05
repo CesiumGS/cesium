@@ -2,10 +2,9 @@
 id: CS-1775
 title: "2.0 drops requestRender(): every change that shows wakes the engine through a dirty flag"
 kind: work
-state: in-progress
+state: planned
 created: 2026-12-04
 project: CS-13
-claimed_by: orch-11-CS-1775
 touches: [packages/core/src, packages/ui/src, packages/frames/src, examples, api/surface.txt, test, handbook/src/tabs]
 ---
 
