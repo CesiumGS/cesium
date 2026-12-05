@@ -1,0 +1,44 @@
+# CS-1794's throwaway reader: MVT tiles and GeoJSON files into a decoded tile
+# (CS-1787) in WebAssembly memory, and a minimal glb writer over the same
+# buffers. A spike, never shipped: it is a Cargo workspace of its own, outside
+# cesium-runtime's, and nothing here is in cesium-runtime/Cargo.toml, its
+# Cargo.lock or any package.json. Every crate is pinned exactly; the report on
+# CS-1794 records each one's version, license, maintenance and unsafe code
+# (CS-1792).
+#
+#   CARGO_TARGET_DIR=~/.cesium-bench/tile-decode-spike/target \
+#     cargo build --release --target wasm32-unknown-unknown --locked
+#
+# spikes/tile-decode/build.mjs runs that and copies the module into the
+# spike's store, outside the repository.
+[package]
+name = "cs1794-tile-reader"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# MVT: the protobuf decode (prost, generated code checked into the crate, so
+# no protoc) and the command-stream geometry reader.
+geozero = { version = "=0.15.1", default-features = false, features = ["with-mvt"] }
+# GeoJSON (RFC 7946) on serde_json.
+geojson = { version = "=1.0.0", default-features = false }
+# float_roundtrip: coordinates parse to the nearest double, as JSON.parse does,
+# so the three ways see the same numbers.
+serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
+# Polygon triangulation, a port of mapbox/earcut.
+earcut = "=0.4.12"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

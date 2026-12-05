@@ -84,6 +84,11 @@ export function labSuites(env = process.env) {
     // CS-576: b-rep tiles as NURBS or pre-split Bézier patches, and USD's
     // B-reps read without OpenUSD (needs setup's /occt/, /step-samples/, /smlib/).
     brepStorage: ["/spikes/brepStorage.html?bench", "runBrepStorage"],
+    // CS-1794: MVT and GeoJSON as decoded tiles read in place, a glb round
+    // trip into 2.0's parse, and a TypeScript decoder. Needs
+    // spikes/tile-decode/serve.mjs as the server (--url): its store's inputs
+    // and reader.
+    tileDecode: ["/spikes/tileDecode.html?bench", "runTileDecode"],
     "slang-kernels": ["/spikes/slang-kernels.html?bench", "runSlangKernels"],
     baseline: ["/bench/baseline.html?bench", "runBaseline"],
     // Content in and out of a live world (needs VITE_ION_TOKEN).

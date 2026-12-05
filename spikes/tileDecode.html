@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Decoded Tiles: Three Ways In</title>
+  </head>
+  <body>
+    <!-- CS-1794: MVT and GeoJSON as decoded tiles read in place, a glb round trip, or a TypeScript decoder; served by spikes/tile-decode/serve.mjs; open with ?bench and call runTileDecode(). -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./tileDecode.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runTileDecode");
+    </script>
+  </body>
+</html>
