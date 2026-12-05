@@ -47,6 +47,7 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1642  Measure WESL's JavaScript linker against the shader module, in Dyno
   CS-1687  Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
   CS-1813  The CI runtime job fetches cesium-runtime's crates and runs its math check
+  CS-1901  decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps
 
 CS-11 Live MaterialX graph editing
   CS-70  The document layer (reader, writer, generated definitions, flattening; assets through `npm run setup`)
@@ -201,6 +202,10 @@ CS-190 Vector drawing and the styling language
   CS-1644  cesium-runtime's 1.x styling front end replaces `styleExpression.ts` for `FeatureStyle` and `VectorStyle`
   CS-1672  Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
   CS-1683  Design: vectors at 10 million features and more, with memory, culling and GPU use measured in Dyno
+  CS-1897  decision: Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts
+  CS-1898  decision: CS-1326: the runtime module grows to about 1 MB with the text jobs
+  CS-1899  decision: CS-1326: a default font, and the committed Noto Sans subset
+  CS-1900  decision: CS-1326: an advisory check for cesium-runtime's crates in CI
 
 CS-191 Content sources and formats
   CS-273  glTF extension gaps: texture transforms, primitive outlines, WebP, node visibility, specular-glossiness
@@ -312,6 +317,9 @@ CS-193 B-reps and geometry queries
   CS-672  Physics representations across the geometry kinds: the design
   CS-1306  Subdivision patches drawn without one B-rep face per patch: a patch list per coarse face
   CS-1465  View.pickPosition can answer in a given anchor's coordinates, as toPixel already does
+  CS-1894  decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API
+  CS-1895  decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit
+  CS-1896  decision: CS-304: how far toleranceHealer may widen a tolerance
 
 CS-194 Budgeted selection and memory
   CS-322  One engine-wide GPU and cache budget, with GPU texture transcoding
@@ -478,7 +486,6 @@ CS-389 Dyno as the development harness
   CS-1360  BENCH_MACHINE's alias check refuses an alias that holds the host or user name, as enroll's does
   CS-1361  dyno device enroll, show and list read result files' heads or summaries instead of whole files
   CS-1411  Handbook updates that don't conflict: each item's update in its own fragment, assembled at build time
-  CS-1571  Dyno's store: case-insensitive blob exclusion, a handler-level test, and a comment fix
   CS-1747  Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement
   CS-1748  Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost
   CS-1774  The Docs page's stale-figures note is clipped above the page and never clears: it becomes a clear notice that rebuilds when the measurement ends
@@ -575,5 +582,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-496 ready
+503 ready
 ```

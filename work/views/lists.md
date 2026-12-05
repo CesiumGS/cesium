@@ -114,7 +114,7 @@ No milestone
 
 ### Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
 
-CS-10, Planned, led by owner: 88 of 124 done, 25 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
+CS-10, Planned, led by owner: 88 of 125 done, 26 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
 
 Milestone: Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL (CS-417, Planned)
 
@@ -275,6 +275,7 @@ No milestone
 - [x] CS-1812 A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64. Done.
 - [ ] CS-1813 The CI runtime job fetches cesium-runtime's crates and runs its math check. Needs CS-1643.
 - [x] CS-1814 decision: Merge CS-1643: cesium-runtime's private style tree, column evaluator and WGSL writer, with the pxfm 0.1.30 math crate and an npm script. Done.
+- [ ] CS-1901 decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps. Needs nothing. Decided by owner.
 
 ### Live MaterialX graph editing
 
@@ -848,7 +849,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 12 of 55 done, 16 ready, 27 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 12 of 59 done, 20 ready, 27 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -926,6 +927,10 @@ No milestone
 - [ ] CS-1688 The paint contract in the vector cover stage: VectorInput 0.1 reserved as experimental public API, PaintDeclaration, and the built-in solid paint for strokes and points. Needs CS-261 and CS-1461.
 - [x] CS-1693 decision: How do curve-typed paths reach the engine from feature sources: a curve column in FeatureBatch, or rows from cesium-runtime?. Done.
 - [ ] CS-1756 Vectors at 10 million features meet CS-1683's targets on WebGPU and WebGL 2, measured in Dyno. Needs CS-1683, CS-261 and CS-1634 (WebGL 2 renderer).
+- [ ] CS-1897 decision: Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts. Needs nothing. Decided by owner.
+- [ ] CS-1898 decision: CS-1326: the runtime module grows to about 1 MB with the text jobs. Needs nothing. Decided by owner.
+- [ ] CS-1899 decision: CS-1326: a default font, and the committed Noto Sans subset. Needs nothing. Decided by owner.
+- [ ] CS-1900 decision: CS-1326: an advisory check for cesium-runtime's crates in CI. Needs nothing. Decided by owner.
 
 ### Content sources and formats
 
@@ -1283,7 +1288,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-CS-193, Planned, led by owner: 12 of 35 done, 11 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
+CS-193, Planned, led by owner: 12 of 38 done, 14 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly (CS-494, Planned)
 
@@ -1341,6 +1346,9 @@ No milestone
 - [x] CS-1674 The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module. Done.
 - [x] CS-1736 decision: Do B-rep tiles store NURBS split on the client, or pre-split Bézier patches? (CS-576). Done.
 - [x] CS-1737 decision: How does the browser read USD's BrepArray? (CS-576). Done.
+- [ ] CS-1894 decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API. Needs nothing. Decided by owner.
+- [ ] CS-1895 decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit. Needs nothing. Decided by owner.
+- [ ] CS-1896 decision: CS-304: how far toleranceHealer may widen a tolerance. Needs nothing. Decided by owner.
 
 ### Budgeted selection and memory
 
@@ -1682,7 +1690,7 @@ No milestone
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 103 of 163 done, 51 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 104 of 163 done, 50 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1847,7 +1855,7 @@ No milestone
 - [?] CS-1429 A keystore in Dyno: swap secrets such as the ion token from its UI, stored in the OS keystore. Proposed. Needs CS-413 (Dyno hardening, packaging and CI).
 - [x] CS-1482 decision: Merge CS-1410, Dyno marks measurements made on a busy machine. Done.
 - [x] CS-1525 decision: Merge CS-517, the agent system's pages in Dyno: the merge queue, quotas, the controllers' steps and token ledgers. Done.
-- [ ] CS-1571 Dyno's store: case-insensitive blob exclusion, a handler-level test, and a comment fix. Needs nothing.
+- [x] CS-1571 Dyno's store: case-insensitive blob exclusion, a handler-level test, and a comment fix. Done.
 - [x] CS-1573 decision: Merge CS-734, Dyno's sealed, content-addressed results store, local first. Done.
 - [x] CS-1622 decision: Merge CS-413, where Dyno's headless runner gets the ion token (the dev server's fallback dropped). Done.
 - [x] CS-1695 decision: Merge CS-1145, the handbook as Dyno's Docs page. Done.

@@ -229,6 +229,7 @@ graph LR
     CS_1812["CS-1812 A seeded cross-build math check: cesium-runtime's math gives b"]:::done
     CS_1813["CS-1813 The CI runtime job fetches cesium-runtime's crates and runs it"]:::open
     CS_1814["CS-1814 Merge CS-1643: cesium-runtime's private style tree, column eva"]:::done
+    CS_1901["CS-1901 Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader"]:::decision
   end
   subgraph CS_11["Live MaterialX graph editing"]
     CS_70["CS-70 The document layer (reader, writer, generated definitions, flatt"]:::open
@@ -676,6 +677,10 @@ graph LR
     CS_1692["CS-1692 Spike: compute binning and sparse strips for overlay and drape"]:::open
     CS_1693["CS-1693 How do curve-typed paths reach the engine from feature sources"]:::done
     CS_1756["CS-1756 Vectors at 10 million features meet CS-1683's targets on WebGP"]:::open
+    CS_1897["CS-1897 Merge CS-1326: text shaping in cesium-runtime with harfrust an"]:::decision
+    CS_1898["CS-1898 CS-1326: the runtime module grows to about 1 MB with the text "]:::decision
+    CS_1899["CS-1899 CS-1326: a default font, and the committed Noto Sans subset"]:::decision
+    CS_1900["CS-1900 CS-1326: an advisory check for cesium-runtime's crates in CI"]:::decision
   end
   subgraph CS_191["Content sources and formats"]
     CS_269["CS-269 Cesium ion as a swappable module: a content-source interface an"]:::done
@@ -1022,6 +1027,9 @@ graph LR
     CS_1736["CS-1736 Do B-rep tiles store NURBS split on the client, or pre-split B"]:::done
     CS_1737["CS-1737 How does the browser read USD's BrepArray? (CS-576)"]:::done
     CS_1741["CS-1741 A physics example: a WebAssembly physics engine drives scene i"]:::open
+    CS_1894["CS-1894 Merge CS-304: BrepSource.fromUsd and the healing seam, as expe"]:::decision
+    CS_1895["CS-1895 CS-304: what fromUsd assumes when the caller gives no metersPe"]:::decision
+    CS_1896["CS-1896 CS-304: how far toleranceHealer may widen a tolerance"]:::decision
   end
   subgraph CS_194["Budgeted selection and memory"]
     CS_317["CS-317 Budget-driven refinement: benefit per byte"]:::open
@@ -1414,7 +1422,7 @@ graph LR
     CS_1429["CS-1429 A keystore in Dyno: swap secrets such as the ion token from it"]:::proposed
     CS_1482["CS-1482 Merge CS-1410, Dyno marks measurements made on a busy machine"]:::done
     CS_1525["CS-1525 Merge CS-517, the agent system's pages in Dyno: the merge queu"]:::done
-    CS_1571["CS-1571 Dyno's store: case-insensitive blob exclusion, a handler-level"]:::open
+    CS_1571["CS-1571 Dyno's store: case-insensitive blob exclusion, a handler-level"]:::done
     CS_1573["CS-1573 Merge CS-734, Dyno's sealed, content-addressed results store, "]:::done
     CS_1622["CS-1622 Merge CS-413, where Dyno's headless runner gets the ion token "]:::done
     CS_1695["CS-1695 Merge CS-1145, the handbook as Dyno's Docs page"]:::done

@@ -42,5 +42,19 @@ CS-596 Trust and evals
   CS-1891  CS-597: which evidence tools and data sets go to CS-1792's dependency review first (owner)
   CS-1892  CS-597: may a sampled bound be published as a stated accuracy (owner)
 
-13 open decision(s) for owner
+CS-193 B-reps and geometry queries
+  CS-1894  Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API (owner)
+  CS-1895  CS-304: what fromUsd assumes when the caller gives no metersPerUnit (owner)
+  CS-1896  CS-304: how far toleranceHealer may widen a tolerance (owner)
+
+CS-190 Vector drawing and the styling language
+  CS-1897  Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts (owner)
+  CS-1898  CS-1326: the runtime module grows to about 1 MB with the text jobs (owner)
+  CS-1899  CS-1326: a default font, and the committed Noto Sans subset (owner)
+  CS-1900  CS-1326: an advisory check for cesium-runtime's crates in CI (owner)
+
+CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
+  CS-1901  Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps (owner)
+
+21 open decision(s) for owner
 ```

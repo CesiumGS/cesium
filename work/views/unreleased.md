@@ -230,6 +230,7 @@ CS-389 Dyno as the development harness
   CS-1179  Dyno's quiet rule ignores background-priority load and checks the GPU, once a noise test shows that is safe
   CS-1218  Dyno's own first frame is over its 1,400 ms cold-start budget
   CS-1410  Dyno records the quiet bars a measurement waited for, and its verdict says when it was measured on a busy machine
+  CS-1571  Dyno's store: case-insensitive blob exclusion, a handler-level test, and a comment fix
   CS-1705  Dyno's Docs page opens on a fresh clone and on Windows: its generated data builds on demand, and the export's privacy check runs on Windows
   CS-1711  Engine.create compiles what the first frame draws first, and the rest after, so the first frame doesn't wait on every pipeline
   CS-1712  Engine.create asks for the adapter and device while its modules load, not after
@@ -329,5 +330,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-270 merged item(s) not in a release
+271 merged item(s) not in a release
 ```
