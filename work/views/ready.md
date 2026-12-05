@@ -205,6 +205,7 @@ CS-190 Vector drawing and the styling language
   CS-1898  decision: CS-1326: the runtime module grows to about 1 MB with the text jobs
   CS-1899  decision: CS-1326: a default font, and the committed Noto Sans subset
   CS-1900  decision: CS-1326: an advisory check for cesium-runtime's crates in CI
+  CS-1934  decision: CS-1333: which glyph algorithm draws labels, at which sizes
 
 CS-191 Content sources and formats
   CS-273  glTF extension gaps: texture transforms, primitive outlines, WebP, node visibility, specular-glossiness
@@ -394,7 +395,6 @@ CS-199 Dyno hardening, packaging and CI
   CS-1372  A skipped scenario shows as not run in the run table, beside CS-1152's rows
   CS-1373  A paced-orbit assertion for milk-truck-fleet
   CS-1397  dyno lab exits and cleans up when a harness's run rejects
-  CS-1444  A browser export condition for @cesium/next, and the @cesium/core name clash documented
   CS-1445  Worker assets survive Vite's pre-bundling, or a tested recipe for hosts
   CS-1471  A host-shaped fixture: 2.0 installed into a small host app under common bundlers, and a host-scale feature corpus in Dyno
   CS-1489  The stress lane runs three nights, and its results are kept

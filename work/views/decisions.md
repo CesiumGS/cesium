@@ -30,6 +30,7 @@ CS-190 Vector drawing and the styling language
   CS-1898  CS-1326: the runtime module grows to about 1 MB with the text jobs (owner)
   CS-1899  CS-1326: a default font, and the committed Noto Sans subset (owner)
   CS-1900  CS-1326: an advisory check for cesium-runtime's crates in CI (owner)
+  CS-1934  CS-1333: which glyph algorithm draws labels, at which sizes (owner)
 
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-1901  Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps (owner)
@@ -41,5 +42,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1926  Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far? (owner)
       waited on by CS-1932
 
-13 open decision(s) for owner
+14 open decision(s) for owner
 ```

@@ -850,7 +850,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 13 of 59 done, 18 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 13 of 60 done, 19 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -932,6 +932,7 @@ No milestone
 - [ ] CS-1898 decision: CS-1326: the runtime module grows to about 1 MB with the text jobs. Needs nothing. Decided by owner.
 - [ ] CS-1899 decision: CS-1326: a default font, and the committed Noto Sans subset. Needs nothing. Decided by owner.
 - [ ] CS-1900 decision: CS-1326: an advisory check for cesium-runtime's crates in CI. Needs nothing. Decided by owner.
+- [ ] CS-1934 decision: CS-1333: which glyph algorithm draws labels, at which sizes. Needs nothing. Decided by owner.
 
 ### Content sources and formats
 
@@ -1537,7 +1538,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-CS-199, Planned, led by owner: 67 of 133 done, 57 ready, 9 blocked, 9 dropped.
+CS-199, Planned, led by owner: 68 of 133 done, 56 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 
@@ -1657,7 +1658,7 @@ No milestone
 - [ ] CS-1372 A skipped scenario shows as not run in the run table, beside CS-1152's rows. Needs CS-1174 and CS-1152.
 - [ ] CS-1373 A paced-orbit assertion for milk-truck-fleet. Needs CS-1174 and CS-1152.
 - [x] CS-1381 decision: Merge CS-1174, Dyno skips milk-truck-fleet in the uncapped orbit. Done.
-- [ ] CS-1444 A browser export condition for @cesium/next, and the @cesium/core name clash documented. Needs nothing.
+- [x] CS-1444 A browser export condition for @cesium/next, and the @cesium/core name clash documented. Done.
 - [ ] CS-1445 Worker assets survive Vite's pre-bundling, or a tested recipe for hosts. Needs nothing.
 - [ ] CS-1471 A host-shaped fixture: 2.0 installed into a small host app under common bundlers, and a host-scale feature corpus in Dyno. Needs nothing.
 - [x] CS-1477 decision: Does testing go in tiers: affected tests per commit and gate, the full suite once per merge batch and nightly?. Done.

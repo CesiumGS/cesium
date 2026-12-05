@@ -682,6 +682,7 @@ graph LR
     CS_1898["CS-1898 CS-1326: the runtime module grows to about 1 MB with the text "]:::decision
     CS_1899["CS-1899 CS-1326: a default font, and the committed Noto Sans subset"]:::decision
     CS_1900["CS-1900 CS-1326: an advisory check for cesium-runtime's crates in CI"]:::decision
+    CS_1934["CS-1934 CS-1333: which glyph algorithm draws labels, at which sizes"]:::decision
   end
   subgraph CS_191["Content sources and formats"]
     CS_269["CS-269 Cesium ion as a swappable module: a content-source interface an"]:::done
@@ -1213,7 +1214,7 @@ graph LR
     CS_1373["CS-1373 A paced-orbit assertion for milk-truck-fleet"]:::open
     CS_1381["CS-1381 Merge CS-1174, Dyno skips milk-truck-fleet in the uncapped orb"]:::done
     CS_1397["CS-1397 dyno lab exits and cleans up when a harness's run rejects"]:::open
-    CS_1444["CS-1444 A browser export condition for @cesium/next, and the @cesium/c"]:::open
+    CS_1444["CS-1444 A browser export condition for @cesium/next, and the @cesium/c"]:::done
     CS_1445["CS-1445 Worker assets survive Vite's pre-bundling, or a tested recipe "]:::open
     CS_1447["CS-1447 Dyno's ion token field: a text input masked with CSS, not type"]:::done
     CS_1471["CS-1471 A host-shaped fixture: 2.0 installed into a small host app und"]:::open

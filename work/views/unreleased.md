@@ -180,6 +180,7 @@ CS-199 Dyno hardening, packaging and CI
   CS-1152  Dyno's overview compares like with like: GPU and CPU time per frame for both engines, and frame time labeled for what it is
   CS-1174  Dyno skips milk-truck-fleet in the uncapped orbit
   CS-1194  Executors take the machine-wide locks for their own heavy steps: AGENTS.md and the dyno skill say how
+  CS-1444  A browser export condition for @cesium/next, and the @cesium/core name clash documented
   CS-1447  Dyno's ion token field: a text input masked with CSS, not type=password
   CS-1478  The suite is deterministic under load: load-sensitive tests quarantined and fixed, and a nightly stress lane
   CS-1479  The heavy integration and data tests become their own Vitest project, and unit tests run without per-file isolation
@@ -338,5 +339,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-279 merged item(s) not in a release
+280 merged item(s) not in a release
 ```
