@@ -19,9 +19,6 @@ import {
   describe,
 } from "./dispatch.mjs";
 
-/** A planned command no item builds yet. */
-const NO_ITEM = "no item yet; today, dyno suite compare and dyno suite alerts";
-
 const o = (help, value, extra = {}) => ({
   help,
   ...(value ? { value } : {}),
@@ -1367,14 +1364,121 @@ export const TABLE = {
   },
   analysis: {
     summary:
-      "comparisons across commits with noise estimates (today: dyno suite compare and suite alerts)",
+      "verdicts over stored runs, each with its noise estimate: compare two runs, a metric's trend, the commit a regression came in",
     children: {
       compare: {
-        summary: "two commits, with noise estimates",
-        planned: NO_ITEM,
+        summary:
+          "two runs on one device: faster, slower or can't tell per metric, with noise",
+        usage:
+          "dyno analysis compare <first> <second> [--metric a,b] [--scene s] [--config candidate|baseline] [--min-change f] [--values]",
+        args: [
+          { name: "first", required: true },
+          { name: "second", required: true },
+        ],
+        options: {
+          metric: o(
+            "metrics to judge, comma-separated (default: every metric with a trend)",
+            "a,b",
+          ),
+          scene: o("only this scene", "scene"),
+          config: o(
+            "which configuration of each run to compare: candidate (default) or baseline",
+            "which",
+          ),
+          "min-change": o(
+            "the smallest change called, as a fraction (0.03)",
+            "fraction",
+          ),
+          values: o(
+            "include each cell's medians and the devices' raw hardware strings (they carry machine details)",
+          ),
+        },
+        details: [
+          "Judges the second run against the first, scene by scene, from each run's own",
+          "repetitions (a 95 percent bootstrap interval of the ratio of medians). A cell is",
+          "'faster' or 'slower' only when the interval excludes 1 and the change is at least",
+          "--min-change; with fewer than 3 repetitions, a zero baseline or an interval that",
+          "spans 1 it is 'cant-tell', with its reason. Every metric is lower-is-better, so",
+          "'faster' is a lower value. A metric's verdict adds 'mixed' (some scenes faster,",
+          "some slower). The noise is the repetition-to-repetition spread inside each run:",
+          "precision, not accuracy; agreement between two runs can share the same error.",
+          "Runs from different devices are refused (exit 4). A run without a device ID is",
+          "matched on its alias, class and hardware, and the output says so.",
+          "--json prints { first, second, device, configuration, min_change, metrics: [{",
+          "metric, verdict, scenes: { faster, slower, cant_tell }, geomean, noise, cells: [{",
+          "scene, scenario, verdict, ratio, interval, noise: { first, second }, reason }] }],",
+          "notes, trust: { loosened_bars, by_run: { first, second } }, caveat,",
+          "values_included }. Medians and the raw hardware string (in device, and in the",
+          "refusal's payload) appear only with --values. A run measured under loosened",
+          "quiet bars is flagged in trust and in the text verdict ('busy machine'), not refused.",
+        ],
+        async run({ args, opts, fake, env }) {
+          const { compareRuns } = await import("./analysis.mjs");
+          return compareRuns({
+            first: args[0],
+            second: args[1],
+            opts,
+            env,
+            fake,
+          });
+        },
       },
-      trend: { summary: "a metric across commits", planned: NO_ITEM },
-      bisect: { summary: "the commit a regression came in", planned: NO_ITEM },
+      trend: {
+        summary:
+          "a metric across baseline runs, per device, with change points and noise",
+        usage:
+          "dyno analysis trend <metric> [--scene s] [--config setup] [--device d] [--purpose baseline|dev|all] [--limit n] [--min-change f] [--values]",
+        args: [{ name: "metric", required: true }],
+        options: {
+          scene: o("only this scene (or scene|scenario)", "scene"),
+          config: o("only this setup, such as 2.0 or 1.147.0", "setup"),
+          device: o("only this device (its alias, or the start of its ID)", "d"),
+          purpose: o("baseline (default), dev or all", "purpose"),
+          limit: o("the newest n runs of each series (100)", "n"),
+          "min-change": o(
+            "the smallest change point reported, as a fraction (0.03)",
+            "fraction",
+          ),
+          values: o("include each series' medians (they carry machine details)"),
+        },
+        details: [
+          "One series per device, scene and scenario, setup and configuration family: a",
+          "trend never mixes devices. Each lists its runs (id, date, commit, noise) and its",
+          "change points (E-Divisive means, changepoints.mjs, as `dyno suite alerts` uses):",
+          "the runs on either side, the ratio and its interval, and p. The permutation p",
+          "decides a change point, with --min-change; the interval is reported, and 'separated'",
+          "says whether it excludes 1, but it does not decide (alerts use the same rule).",
+          "Runs with warnings or loosened quiet bars stay in their series and are counted in",
+          "each series' trust. A series with fewer than 6 runs says 'too-few-runs': can't",
+          "tell. Every metric is lower-is-better.",
+          "--json prints { metric, series: [{ device, scene, setup, runs, noise, status,",
+          "change_points: [{ verdict, change, interval, p, separated, before, after, from,",
+          "to }], below_threshold, trust: { runs_with_warnings, runs_on_busy_machine } }],",
+          "change_points, runs_considered, skipped_runs, caveat }.",
+        ],
+        async run({ args, opts, fake, env }) {
+          const { trendOf } = await import("./analysis.mjs");
+          return trendOf({ metric: args[0], opts, env, fake });
+        },
+      },
+      bisect: {
+        summary: "the commit a regression came in",
+        usage: "dyno analysis bisect",
+        planned: "CS-325",
+        needs: [
+          "an alert (from `dyno suite alerts`) or a metric, a scene, and a good and a bad commit",
+          "the commit range between them, in order, from the runs' commits",
+          "a snapshot of each commit to measure (`dyno lab --commit <rev>` shows how a snapshot runs)",
+          "a measurement of the affected scenes on a commit inside the range, through `dyno measure start`, on the device that saw the change",
+          "a verdict per step from `dyno analysis compare`, so a step counts only when it is not \"can't tell\"",
+          "a rule for a range that never separates: name the last good and first bad commit and say it can't tell",
+        ],
+        details: [
+          "Automatic bisection is CS-325. Until it lands, this prints what CS-325 needs and",
+          "exits 3. `dyno suite alerts` gives the commit range of a change point, and",
+          "`dyno analysis compare` judges two runs.",
+        ],
+      },
     },
   },
   study: {

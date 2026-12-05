@@ -339,13 +339,25 @@ export async function dispatch(argv, io) {
     );
   }
   if (node.planned) {
+    // A planned command may say what its item will need (`needs`), so a
+    // caller learns what to prepare: in the message for a person, as a list
+    // under `needs` for a program.
+    const needs = node.needs ?? [];
     return failure(
       new DynoError(
         "not-built",
-        node.planned.startsWith("CS-")
-          ? `not built yet: ${node.planned} builds \`dyno ${command}\``
-          : `not built yet: ${node.planned}`,
-        { item: node.planned.startsWith("CS-") ? node.planned : null },
+        [
+          node.planned.startsWith("CS-")
+            ? `not built yet: ${node.planned} builds \`dyno ${command}\``
+            : `not built yet: ${node.planned}`,
+          ...(needs.length
+            ? [`${node.planned} will need:`, ...needs.map((n) => `  - ${n}`)]
+            : []),
+        ].join("\n"),
+        {
+          item: node.planned.startsWith("CS-") ? node.planned : null,
+          ...(needs.length ? { needs } : {}),
+        },
       ),
     );
   }

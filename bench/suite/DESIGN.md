@@ -2108,3 +2108,62 @@ no such daemons, so they stay as they are.
 waits and 0 when none does, so a script can gate heavy work on the exit
 code alone. A waiting measurement starts as soon as the rule says quiet,
 so the gates unblock when the measurement ends.
+
+## Analysis commands (CS-773)
+
+`dyno analysis compare`, `trend` and `bisect` give a program the verdicts
+that Dyno's Compare and Trends pages give a person. They read run summaries
+only (`bench/suite/commands/analysis.mjs`), need no GPU, and print one JSON
+object each with `--json` (`api_version`, `command`, `ok`, as CS-721 sets).
+Measured values stay in the store: a verdict carries a ratio, an interval
+and a noise share, and the medians appear only with `--values`.
+
+**What a verdict says.** Every metric the alerts watch is lower-is-better, so
+"faster" is a lower value and "slower" a higher one. A cell (one scene and
+scenario) is called only when a 95 percent bootstrap interval of the ratio of
+medians, taken over each run's own repetitions, excludes 1 and the change is
+at least 3 percent (`--min-change`, the alerts' threshold). Otherwise it is
+"can't tell", with its reason: fewer than 3 repetitions, a zero baseline, an
+interval that spans 1, or a change under the threshold. A metric's verdict
+adds "mixed" when some scenes are faster and others slower. That interval is
+noise inside one run: precision. Agreement between two runs is not accuracy,
+two runs can share the same error, and drift between sessions is not in the
+interval. "Can't tell" never means "the same", and the output's `caveat` says
+so.
+
+**Devices.** `compare` refuses runs from different devices (exit 4, naming
+both), the rule CS-738 sets for the Compare page. Runs with device IDs are
+the same device when the IDs agree. A run with no ID (a machine that isn't
+enrolled, or a run from before devices) is matched on alias, class and
+hardware, and the output says "same device by alias", since two identical
+machines can't be told apart that way. A run that records no device can't be
+placed and is refused. `trend` keeps a series per device, scene and scenario,
+setup and configuration family, and never mixes devices. `compare` notes, and
+does not refuse, runs with warnings, runs measured under loosened quiet bars
+and runs whose configurations differ. A loosened bar also shows in
+`trust.loosened_bars` (with `by_run`) and as "(busy machine)" in each text
+verdict. The owner ruled on 2026-12-05 that the GPU quiet bar counts for
+measurements; until CS-1917 lands nobody loosens it, so the flag is for older
+runs. The raw `hardware` string prints only with `--values`, as in `trend`.
+
+**Trend.** The series are baseline runs by default (`--purpose dev|all` adds
+the rest), oldest first, the newest 100 each. A series with fewer than 6 runs
+reports `too-few-runs` and no change points. Otherwise it uses
+`changepoints.mjs`, the code `dyno suite alerts` uses, and reports each
+change point of at least 3 percent with the runs on either side, the ratio of
+the two sides' medians with its interval, and the permutation p. The p decides
+a change point, with the 3 percent floor. The interval is reported with a
+`separated` flag but does not decide: `suite alerts` uses the same rule, and an
+interval over a few per-run medians on each side is wide enough to drop real
+shifts. Runs with warnings or loosened quiet bars stay in the series; each
+series counts them in `trust` and says so in its text.
+
+**Bisect.** `dyno analysis bisect` is automatic bisection, which is CS-325.
+Until that lands, it prints what CS-325 needs (an alert or a metric, scene and
+commit range; snapshots; measurements through `dyno measure start`; a verdict
+per step from `compare`; a rule for a range that never separates) and exits 3,
+naming CS-325.
+
+**The fake target.** With `--fake`, the commands read the fake target's
+finished measurements as one-metric runs on one device, so a program can test
+its calls without a store.

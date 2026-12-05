@@ -2,10 +2,11 @@
 id: CS-773
 title: dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325
 kind: work
-state: planned
+state: done
 created: 2026-11-20
 project: CS-389
 needs: [CS-721]
+claimed_by: orch-11-CS-773
 touches: [bench/dyno.mjs, bench/suite/commands/**, bench/suite/changepoints.mjs, test/dyno*.test.ts]
 ---
 
