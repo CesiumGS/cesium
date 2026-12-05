@@ -669,7 +669,7 @@ No milestone
 
 ### The work tracker
 
-[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 51 of 66 done, 6 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
+[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 52 of 66 done, 5 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled ([CS-506](./milestones/CS-506-initiatives-and-release-gates-are-settled.md), Planned)
 
@@ -740,7 +740,7 @@ No milestone
 - [x] [CS-700](./items/CS-700-merge-cs-693-the-projects-view.md) decision: Merge CS-693, the Projects view. Done.
 - [x] [CS-701](./items/CS-701-merge-cs-696-the-shared-hover-card.md) decision: Merge CS-696, the shared hover card. Done.
 - [x] [CS-702](./items/CS-702-merge-cs-698-the-flow-chart-s-hover-card.md) decision: Merge CS-698, the Flow chart's hover card. Done.
-- [ ] [CS-703](./items/CS-703-dyno-s-work-page-drops-the-old-map-s-helpers.md) Dyno's Work page drops the old map's helpers that nothing uses. Needs nothing.
+- [x] [CS-703](./items/CS-703-dyno-s-work-page-drops-the-old-map-s-helpers.md) Dyno's Work page drops the old map's helpers that nothing uses. Done.
 - [x] [CS-704](./items/CS-704-dyno-s-board-reads-hitld-s-ledger-incrementally.md) The Work board reads in under a second: incremental ledger reads, cached git scans, and a light count for the rail. Done.
 - [x] [CS-705](./items/CS-705-a-test-fails-when-a-class-used-on-the-work-page.md) A test fails when a class used on the Work page has no CSS rule. Done.
 - [x] [CS-710](./items/CS-710-merge-cs-704-the-work-board-read-in-under-a.md) decision: Merge CS-704, the Work board read in under a second. Done.
@@ -2341,7 +2341,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 44 of 88 done, 10 ready, 32 blocked, 2 proposed.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 44 of 89 done, 11 ready, 32 blocked, 2 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 
@@ -2448,5 +2448,6 @@ No milestone
 - [x] [CS-1790](./items/CS-1790-which-imagery-and-terrain-services-does-cesium.md) decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
 - [x] [CS-1820](./items/CS-1820-merge-cs-1781-cesium-runtime-s-native-c.md) decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.
 - [?] [CS-1932](./items/CS-1932-built-in-curvilinear-kinds-as-non-rigid-edges.md) Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Proposed. Needs CS-1929, CS-1827 and CS-1926.
+- [ ] [CS-1943](./items/CS-1943-reference-frame-answers-outside-the-leap-second.md) decision: Reference-frame answers outside the leap-second table's range (CS-1927). Needs nothing. Decided by owner.
 
 <!-- work:lists:end -->

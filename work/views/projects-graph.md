@@ -14,7 +14,7 @@ graph LR
   CS_15["Refinement and convergence<br/>0 of 14 done"]
   CS_16["Streaming robustness<br/>6 of 28 done"]
   CS_17["transform graph<br/>16 of 59 done"]
-  CS_18["work tracker<br/>51 of 66 done"]
+  CS_18["work tracker<br/>52 of 66 done"]
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
   CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>10 of 33 done"]
@@ -42,7 +42,7 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>44 of 88 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>44 of 89 done"]
   CS_12 -->|1| CS_8
   CS_199 -->|1| CS_9
   CS_191 -->|3| CS_9

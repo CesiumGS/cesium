@@ -500,7 +500,7 @@ graph LR
     CS_700["CS-700 Merge CS-693, the Projects view"]:::done
     CS_701["CS-701 Merge CS-696, the shared hover card"]:::done
     CS_702["CS-702 Merge CS-698, the Flow chart's hover card"]:::done
-    CS_703["CS-703 Dyno's Work page drops the old map's helpers that nothing uses"]:::open
+    CS_703["CS-703 Dyno's Work page drops the old map's helpers that nothing uses"]:::done
     CS_704["CS-704 The Work board reads in under a second: incremental ledger read"]:::done
     CS_705["CS-705 A test fails when a class used on the Work page has no CSS rule"]:::done
     CS_710["CS-710 Merge CS-704, the Work board read in under a second"]:::done
@@ -1833,6 +1833,7 @@ graph LR
     CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::open
     CS_1940["CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK ex"]:::decision
     CS_1941["CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesiu"]:::open
+    CS_1943["CS-1943 Reference-frame answers outside the leap-second table's range "]:::decision
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open

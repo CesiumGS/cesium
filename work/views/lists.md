@@ -612,7 +612,7 @@ No milestone
 
 ### The work tracker
 
-CS-18, Planned, led by owner: 51 of 66 done, 6 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
+CS-18, Planned, led by owner: 52 of 66 done, 5 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled (CS-506, Planned)
 
@@ -683,7 +683,7 @@ No milestone
 - [x] CS-700 decision: Merge CS-693, the Projects view. Done.
 - [x] CS-701 decision: Merge CS-696, the shared hover card. Done.
 - [x] CS-702 decision: Merge CS-698, the Flow chart's hover card. Done.
-- [ ] CS-703 Dyno's Work page drops the old map's helpers that nothing uses. Needs nothing.
+- [x] CS-703 Dyno's Work page drops the old map's helpers that nothing uses. Done.
 - [x] CS-704 The Work board reads in under a second: incremental ledger reads, cached git scans, and a light count for the rail. Done.
 - [x] CS-705 A test fails when a class used on the Work page has no CSS rule. Done.
 - [x] CS-710 decision: Merge CS-704, the Work board read in under a second. Done.
@@ -2284,7 +2284,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 44 of 88 done, 10 ready, 32 blocked, 2 proposed.
+CS-1648, Planned, led by owner: 44 of 89 done, 11 ready, 32 blocked, 2 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2391,3 +2391,4 @@ No milestone
 - [x] CS-1790 decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
 - [x] CS-1820 decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.
 - [?] CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Proposed. Needs CS-1929, CS-1827 and CS-1926.
+- [ ] CS-1943 decision: Reference-frame answers outside the leap-second table's range (CS-1927). Needs nothing. Decided by owner.

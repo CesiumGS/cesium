@@ -44,6 +44,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       waited on by CS-1932
   CS-1940  Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files? (owner)
       waited on by CS-1928
+  CS-1943  Reference-frame answers outside the leap-second table's range (CS-1927) (owner)
 
 CS-8 Engine profiles
   CS-1937  CS-1645: what draws after a lost device, and whether CS-58 waits for it (owner)
@@ -54,5 +55,5 @@ CS-389 Dyno as the development harness
 CS-579 Editing
   CS-1942  Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope? (owner)
 
-17 open decision(s) for owner
+18 open decision(s) for owner
 ```

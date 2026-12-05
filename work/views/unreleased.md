@@ -101,6 +101,7 @@ CS-18 The work tracker
   CS-694  Dyno's Dependencies view: what a chosen milestone or item waits on and unblocks, with the global structure behind a toggle
   CS-696  One hover card for the Work page's views: state, progress with labeled colors, open blockers, room to slip, next step
   CS-698  The Flow page's cumulative flow chart reads a day in a hover card, with each stage's count and its change from the day before
+  CS-703  Dyno's Work page drops the old map's helpers that nothing uses
   CS-704  The Work board reads in under a second: incremental ledger reads, cached git scans, and a light count for the rail
   CS-705  A test fails when a class used on the Work page has no CSS rule
   CS-1654  Shape alpha.1's milestones, batch 1: CS-466, CS-614, CS-857, CS-858, CS-561
@@ -348,5 +349,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-289 merged item(s) not in a release
+290 merged item(s) not in a release
 ```
