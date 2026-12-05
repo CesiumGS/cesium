@@ -105,6 +105,9 @@ export function labSuites(env = process.env) {
       "runImageDecode",
     ],
     "slang-kernels": ["/spikes/slang-kernels.html?bench", "runSlangKernels"],
+    // CS-1333: labels by the coverage kernel or a distance-field atlas:
+    // quality against a float64 reference, halos' distance, GPU time, memory.
+    glyphs: ["/spikes/glyphs.html?bench", "runGlyphs"],
     baseline: ["/bench/baseline.html?bench", "runBaseline"],
     // Content in and out of a live world (needs VITE_ION_TOKEN).
     hitch: ["/bench/hitch.html?bench", "runHitch"],

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glyphs: coverage kernel or distance field</title>
+  </head>
+  <body>
+    <!-- CS-1333: the same labels by the coverage kernel and by a distance-field atlas; open with ?bench and call runGlyphs(). -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./glyphs.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runGlyphs");
+    </script>
+  </body>
+</html>
