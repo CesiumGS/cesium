@@ -2,10 +2,9 @@
 id: CS-1471
 title: "A host-shaped fixture: 2.0 installed into a small host app under common bundlers, and a host-scale feature corpus in Dyno"
 kind: work
-state: in-progress
+state: planned
 created: 2026-11-27
 project: CS-199
-claimed_by: orch-11-CS-1471
 ---
 
 > **Proposal** (CS-686). Source: the chief of staff's review of a host application's findings, asked for by the owner on 2026-11-28 ("do they point to architectural shortcomings we should address?"). Why now: the rest of the findings are integration and scale problems a host hit first:
