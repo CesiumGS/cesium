@@ -1824,7 +1824,7 @@ graph LR
     CS_1924["CS-1924 Does the reference-frame graph itself move into cesium-runtime"]:::done
     CS_1925["CS-1925 Where do cesium-runtime's ephemerides come from: embedded, a s"]:::done
     CS_1926["CS-1926 Does cesium-runtime's reference-frame graph carry non-rigid ed"]:::decision
-    CS_1927["CS-1927 cesium-runtime's frames crate: time scales and the leap-second"]:::open
+    CS_1927["CS-1927 cesium-runtime's frames crate: time scales and the leap-second"]:::done
     CS_1928["CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's fra"]:::open
     CS_1929["CS-1929 The reference-frame graph in cesium-runtime: catalog, host ref"]:::open
     CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::open

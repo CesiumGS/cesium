@@ -875,11 +875,11 @@ CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, 
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
-  constraints: 14 of 29 done
+  constraints: 15 of 29 done
   unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
   unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1877; check not passed)
   unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1926, CS-1935, CS-1941; check not passed)
-  unmet: c4 cesium-runtime holds the reference-frame graph for every viewer, through WebAssembly and C, with ephemerides in a separate optional data package (CS-1925 B), and @cesium/frames is a thin layer over it (CS-1924 A). (open: CS-1927, CS-1928, CS-1929, CS-1930, CS-1931, CS-1940; check not passed)
+  unmet: c4 cesium-runtime holds the reference-frame graph for every viewer, through WebAssembly and C, with ephemerides in a separate optional data package (CS-1925 B), and @cesium/frames is a thin layer over it (CS-1924 A). (open: CS-1928, CS-1929, CS-1930, CS-1931, CS-1940; check not passed)
 
 CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing
   outcome: Edits made in 2.0 become sessions with undo, redo and merge, and write back to their sources (OGC API Features, WFS-T, Esri feature services, GeoJSON, USD, iTwin through a host backend, 3D Tiles upstream), with presence for collaboration, as the owner orders them.

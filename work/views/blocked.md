@@ -1075,7 +1075,6 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-882 PROJ sits behind a coordinate-operations seam: @cesium/crs-proj splits from @cesium/crs
   CS-1828  Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
-        CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against
   CS-1841  Dyno records the tile pipeline: selection time per tick, decode time per tile on the worker, the apply phase's time and bytes copied across the boundary as suite metrics; a tileset.policy axis with its options; and the runtime module's size and start in each run
       ← CS-568 The lod parity page reads the tileset's selection policy where it lives now
   CS-1842  Spike: 3D Tiles payloads (glb with plain accessors, Draco, meshopt and KTX2; b3dm; i3dm) decoded into decoded tiles in the runtime against today's worker: decode time per tile, bytes copied, module size and start, measured in Dyno
@@ -1123,11 +1122,9 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1926  Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?
       ← CS-1935 Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs
   CS-1928  Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
-      ← CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against
-        CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?
+      ← CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?
   CS-1929  The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
-      ← CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against
-        CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
+      ← CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
         CS-1828 Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release
   CS-1930  The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames
       ← CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames

@@ -2284,7 +2284,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 43 of 88 done, 11 ready, 32 blocked, 2 proposed.
+CS-1648, Planned, led by owner: 44 of 88 done, 10 ready, 32 blocked, 2 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2377,7 +2377,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] CS-1924 decision: Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it?. Done.
 - [x] CS-1925 decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
 - [ ] CS-1926 decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs CS-1935. Decided by owner.
-- [ ] CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Needs CS-1825.
+- [x] CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Done.
 - [ ] CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927, CS-1925 and CS-1940.
 - [ ] CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
 - [ ] CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
