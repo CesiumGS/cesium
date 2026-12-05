@@ -737,10 +737,10 @@ CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 
 
 CS-1650 cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Labels are shaped, placed and collided by cesium-runtime, on the GPU where it can run and on the CPU for WebGL 2, and the engine draws what it hands over.
-  constraints: 5 of 13 done
+  constraints: 6 of 13 done
   unmet: c1 cesium-runtime's private tree has constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL, each with readback tests. (open: CS-1325; check not passed)
   unmet: c2 Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate. (open: CS-1326; check not passed)
-  unmet: c3 Label collision and fading run as a compute kernel cesium-runtime writes as WGSL, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1853, CS-1854, CS-1328; check not passed)
+  unmet: c3 Label collision and fading run as a compute kernel cesium-runtime writes as WGSL, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1854, CS-1328; check not passed)
   unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (open: CS-1333; check not passed)
 
 CS-1651 Tile selection and decoding run in cesium-runtime [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native

@@ -848,7 +848,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 12 of 55 done, 14 ready, 29 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 12 of 55 done, 16 ready, 27 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -2250,7 +2250,7 @@ CS-1456, Planned, led by owner: 3 of 5 done, 2 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 33 of 63 done, 7 ready, 23 blocked.
+CS-1648, Planned, led by owner: 34 of 63 done, 6 ready, 23 blocked.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2258,7 +2258,7 @@ Milestone: cesium-runtime prepares vector content: text shaping, label candidate
 - [x] CS-1850 decision: How does cesium-runtime hand style evaluation's GPU work to viewers without writing their shader code?. Done.
 - [x] CS-1851 decision: Is label collision defined once by cesium-runtime rather than written by each viewer?. Done.
 - [x] CS-1852 decision: Where does 2.0's GPU side of the styling pipeline live once it leaves cesium-runtime?. Done.
-- [ ] CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer. Needs nothing.
+- [x] CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer. Done.
 - [ ] CS-1854 A Lab suite for style evaluation and label collision on a large scene. Needs nothing.
 - [x] CS-1857 decision: Does a fixed kernel library that ships with cesium-runtime fit the rule that no custom shaders go through it?. Done.
 

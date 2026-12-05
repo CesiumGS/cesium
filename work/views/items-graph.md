@@ -1772,7 +1772,7 @@ graph LR
     CS_1850["CS-1850 How does cesium-runtime hand style evaluation's GPU work to vi"]:::done
     CS_1851["CS-1851 Is label collision defined once by cesium-runtime rather than "]:::done
     CS_1852["CS-1852 Where does 2.0's GPU side of the styling pipeline live once it"]:::done
-    CS_1853["CS-1853 Design: the styling pipeline's interface: frontends to one IR,"]:::open
+    CS_1853["CS-1853 Design: the styling pipeline's interface: frontends to one IR,"]:::done
     CS_1854["CS-1854 A Lab suite for style evaluation and label collision on a larg"]:::open
     CS_1857["CS-1857 Does a fixed kernel library that ships with cesium-runtime fit"]:::done
     CS_1863["CS-1863 Does cesium-runtime export its ellipsoid conversions as a job "]:::done

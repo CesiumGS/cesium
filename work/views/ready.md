@@ -196,7 +196,9 @@ CS-190 Vector drawing and the styling language
   CS-656  Imagery draped on 3D Tiles and models
   CS-1170  A MapLibre expressions front end lowers to cesium-runtime's private expression tree
   CS-1171  MapLibre style documents as a styling front end
+  CS-1325  cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL
   CS-1326  Text shaping and label candidates as runtime jobs
+  CS-1328  The WebGL 2 CPU form of label collision, as runtime jobs
   CS-1333  Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1644  cesium-runtime's 1.x styling front end replaces `styleExpression.ts` for `FeatureStyle` and `VectorStyle`
   CS-1672  Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
@@ -560,9 +562,8 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1815  Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC) on Windows
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
   CS-1836  Spike: a WebAssembly image decoder against the platform's decoder for PNG, JPEG and WebP tiles, the GPU upload included, measured in Dyno
-  CS-1853  Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
   CS-1880  Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer
 
-485 ready
+486 ready
 ```

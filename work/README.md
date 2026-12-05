@@ -905,7 +905,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-[CS-190](./projects/CS-190-vector-drawing-and-the-styling-language.md), Planned, led by owner: 12 of 55 done, 14 ready, 29 blocked, 4 dropped. Plan: [styling-language.md](../../../docs/design/styling-language.md).
+[CS-190](./projects/CS-190-vector-drawing-and-the-styling-language.md), Planned, led by owner: 12 of 55 done, 16 ready, 27 blocked, 4 dropped. Plan: [styling-language.md](../../../docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path ([CS-499](./milestones/CS-499-lines-polygons-labels-and-cad-styles-draw-on.md), Planned)
 
@@ -2307,7 +2307,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 33 of 63 done, 7 ready, 23 blocked.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 34 of 63 done, 6 ready, 23 blocked.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 
@@ -2315,7 +2315,7 @@ Milestone: cesium-runtime prepares vector content: text shaping, label candidate
 - [x] [CS-1850](./items/CS-1850-how-does-cesium-runtime-hand-style-evaluation-s.md) decision: How does cesium-runtime hand style evaluation's GPU work to viewers without writing their shader code?. Done.
 - [x] [CS-1851](./items/CS-1851-is-label-collision-defined-once-by-cesium.md) decision: Is label collision defined once by cesium-runtime rather than written by each viewer?. Done.
 - [x] [CS-1852](./items/CS-1852-where-does-2-0-s-gpu-side-of-the-styling.md) decision: Where does 2.0's GPU side of the styling pipeline live once it leaves cesium-runtime?. Done.
-- [ ] [CS-1853](./items/CS-1853-design-the-styling-pipeline-s-interface.md) Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer. Needs nothing.
+- [x] [CS-1853](./items/CS-1853-design-the-styling-pipeline-s-interface.md) Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer. Done.
 - [ ] [CS-1854](./items/CS-1854-a-lab-suite-for-style-evaluation-and-label.md) A Lab suite for style evaluation and label collision on a large scene. Needs nothing.
 - [x] [CS-1857](./items/CS-1857-does-a-fixed-kernel-library-that-ships-with.md) decision: Does a fixed kernel library that ships with cesium-runtime fit the rule that no custom shaders go through it?. Done.
 

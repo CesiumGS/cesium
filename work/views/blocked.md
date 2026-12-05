@@ -407,15 +407,10 @@ CS-190 Vector drawing and the styling language
         CS-1118 Draw layers replace DrawOptions.underlay: layer, depth mode and order, sharing names with render features' slots
   CS-267  The styling language in cesium-runtime, over points, lines, polygons and B-rep faces
       ← CS-1672 Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
-  CS-1325  cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL
-      ← CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer
   CS-1327  Label collision and fading as the runtime's GPU kernel
       ← CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL
         CS-1326 Text shaping and label candidates as runtime jobs
         CS-1328 The WebGL 2 CPU form of label collision, as runtime jobs
-        CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer
-  CS-1328  The WebGL 2 CPU form of label collision, as runtime jobs
-      ← CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer
   CS-1329  Dashes and casing on the stroke path, in ground and pixel units
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
   CS-1330  Image marks: pins, sprites and picture markers on the point path
@@ -1132,5 +1127,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
 
-375 blocked
+373 blocked
 ```
