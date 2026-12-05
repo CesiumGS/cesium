@@ -552,10 +552,6 @@ CS-13 The worker-mode façade
   CS-1775  2.0 drops requestRender(): every change that shows wakes the engine through a dirty flag
   CS-1858  View.overlays is removed once apps draw their lines and points as vector content in the overlay slot
 
-CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
-  CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
-  CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
-
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   CS-1796  The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
   CS-1798  MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive
@@ -566,5 +562,8 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
   CS-1880  Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer
 
-487 ready
+CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
+  CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
+
+486 ready
 ```

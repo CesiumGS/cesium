@@ -2297,9 +2297,9 @@ No milestone
 
 ### Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
 
-[CS-1456](./projects/CS-1456-native-viewers-cesium-runtime-with-cesium.md), Planned, led by owner: 3 of 5 done, 2 ready, 0 blocked.
+[CS-1456](./projects/CS-1456-native-viewers-cesium-runtime-with-cesium.md), Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
-- [ ] [CS-1782](./items/CS-1782-spike-2-0-s-engine-on-a-native-webgpu-deno-on.md) Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser. Needs CS-1778 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [x] [CS-1782](./items/CS-1782-spike-2-0-s-engine-on-a-native-webgpu-deno-on.md) Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser. Done.
 - [x] [CS-1832](./items/CS-1832-may-cs-1782-s-spike-install-deno-dawn-s-webgpu.md) decision: May CS-1782's spike install Deno, Dawn's webgpu package and Electron in its own folder?. Done.
 - [x] [CS-1875](./items/CS-1875-which-deno-does-cs-1782-s-spike-install-since-2.md) decision: Which Deno does CS-1782's spike install, since 2.9.8 isn't on npm?. Done.
 - [x] [CS-1876](./items/CS-1876-which-native-host-carries-2-0-first-node-on.md) decision: Which native host carries 2.0 first: Node on Dawn for tests, Electron for desktop, or another?. Done.

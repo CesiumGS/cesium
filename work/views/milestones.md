@@ -873,9 +873,9 @@ CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, 
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
-  constraints: 10 of 18 done
+  constraints: 11 of 18 done
   unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
-  unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1782, CS-1877; check not passed)
+  unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1877; check not passed)
   unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1880; check not passed)
 
 CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing

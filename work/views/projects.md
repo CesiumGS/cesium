@@ -152,7 +152,7 @@ CS-1270 A 1.x compatibility layer: 1.x's public API over 2.0 [Proposed], led by 
   waits on: nothing open
   waited on by: nothing open
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations [Planned], led by owner
-  3 of 5 done, 2 ready, 0 blocked
+  4 of 5 done, 1 ready, 0 blocked
   waits on: nothing open
   waited on by: nothing open
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native [Planned], led by owner

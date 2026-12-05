@@ -1707,7 +1707,7 @@ graph LR
     CS_1271["CS-1271 How does the 1.x compatibility layer relate to the migration k"]:::done
   end
   subgraph CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations"]
-    CS_1782["CS-1782 Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on "]:::open
+    CS_1782["CS-1782 Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on "]:::done
     CS_1832["CS-1832 May CS-1782's spike install Deno, Dawn's webgpu package and El"]:::done
     CS_1875["CS-1875 Which Deno does CS-1782's spike install, since 2.9.8 isn't on "]:::done
     CS_1876["CS-1876 Which native host carries 2.0 first: Node on Dawn for tests, E"]:::done
