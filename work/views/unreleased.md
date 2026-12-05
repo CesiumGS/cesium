@@ -198,6 +198,7 @@ CS-199 Dyno hardening, packaging and CI
   CS-1714  Dyno opens a tileset sample where it draws: a named place when the sample has one, else framed where its tiles pass the screen-space error
   CS-1740  Gallery examples that load ion assets themselves warn when it fails, and Dyno retries public ones with the evaluation token
   CS-1750  ExampleContext gains a host-supplied ion loader: Dyno's retries account-first and warns, and no token passes through the context
+  CS-1785  test/routeTableCost.test.ts's lattice-sharing case passes under load
 
 CS-389 Dyno as the development harness
   CS-390  Run identity and the machine-wide run lock
@@ -336,5 +337,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-277 merged item(s) not in a release
+278 merged item(s) not in a release
 ```

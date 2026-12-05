@@ -425,7 +425,6 @@ CS-199 Dyno hardening, packaging and CI
   CS-1647  test/dynoCli.test.ts passes in a snapshot without a build, or says what it needs
   CS-1660  handbookData.mjs writes the API reference from packages/cesium, not the repository root, so it isn't empty
   CS-1666  Dyno's tests verdict leaves out a failed repetition and reports it, instead of dropping the whole run
-  CS-1785  test/routeTableCost.test.ts's lattice-sharing case passes under load
   CS-1830  test/gridSource.test.ts's PROJ pin check leaves an unhandled rejection under load
   CS-1859  test/loadFrameData.test.ts: 'loads the four files, and the span matches the packs' passes under load
   CS-1879  customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks
@@ -575,5 +574,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-496 ready
+495 ready
 ```

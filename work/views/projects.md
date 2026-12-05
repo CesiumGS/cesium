@@ -96,7 +96,7 @@ CS-198 GPU-driven rendering and capacities [Planned], led by owner
   waits on: nothing open
   waited on by: CS-18 The work tracker (4)
 CS-199 Dyno hardening, packaging and CI [Planned], led by owner
-  66 of 133 done, 58 ready, 9 blocked, 9 dropped
+  67 of 133 done, 57 ready, 9 blocked, 9 dropped
   waits on: CS-437 The public API reviews (2); CS-389 Dyno as the development harness (1); CS-609 A clean 2.0 branch and a modern build (1)
   waited on by: CS-9 The WebGL 2 renderer (1); CS-18 The work tracker (4)
 CS-389 Dyno as the development harness [Planned], led by owner

@@ -1537,7 +1537,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-CS-199, Planned, led by owner: 66 of 133 done, 58 ready, 9 blocked, 9 dropped.
+CS-199, Planned, led by owner: 67 of 133 done, 57 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 
@@ -1612,7 +1612,7 @@ Milestone: Tests are fast, hermetic and trusted under load (CS-1646, Planned)
 - [ ] CS-1647 test/dynoCli.test.ts passes in a snapshot without a build, or says what it needs. Needs nothing.
 - [ ] CS-1666 Dyno's tests verdict leaves out a failed repetition and reports it, instead of dropping the whole run. Needs nothing.
 - [ ] CS-1758 dynoWork's and designGlobeLadder's cost: the board's hitld and git processes and the model rebuilt per test. Needs CS-1615 and CS-1492.
-- [ ] CS-1785 test/routeTableCost.test.ts's lattice-sharing case passes under load. Needs nothing.
+- [x] CS-1785 test/routeTableCost.test.ts's lattice-sharing case passes under load. Done.
 - [ ] CS-1830 test/gridSource.test.ts's PROJ pin check leaves an unhandled rejection under load. Needs nothing.
 - [ ] CS-1859 test/loadFrameData.test.ts: 'loads the four files, and the span matches the packs' passes under load. Needs nothing.
 - [ ] CS-1879 customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks. Needs nothing.

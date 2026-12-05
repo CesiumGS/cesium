@@ -727,9 +727,9 @@ CS-1639 Every content kind draws on WebGPU and WebGL 2 [Planned], under CS-8 Eng
 
 CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: The full suite runs fast and gives the same verdict under load and in any order: no wall-clock limits, nothing quarantined for long, and merging is written down.
-  constraints: 4 of 44 done
+  constraints: 5 of 44 done
   unmet: c1 No test asserts a wall-clock time limit. A test that bounds cost counts operations or steps, and a time budget that matters is a Dyno measurement. A test's own time limit is only a hang guard. (open: CS-1490, CS-1507, CS-1508, CS-1488, CS-1365, CS-1879; check not passed)
-  unmet: c2 The quarantine holds only files kept there on purpose (today, dynoWorkLive): every other file in it passes under load and has left it, and the flake sweep found no new hazard that isn't fixed. (open: CS-1605, CS-1614, CS-1506, CS-1509, CS-1510, CS-1515, CS-1528, CS-1533, CS-1570, CS-1588, CS-1589, CS-1203, CS-1491, CS-1785, CS-1830, CS-1859, CS-1902, CS-1903; check not passed)
+  unmet: c2 The quarantine holds only files kept there on purpose (today, dynoWorkLive): every other file in it passes under load and has left it, and the flake sweep found no new hazard that isn't fixed. (open: CS-1605, CS-1614, CS-1506, CS-1509, CS-1510, CS-1515, CS-1528, CS-1533, CS-1570, CS-1588, CS-1589, CS-1203, CS-1491, CS-1830, CS-1859, CS-1902, CS-1903; check not passed)
   unmet: c3 The suite passes in any order (Vitest's shuffled sequence), and no test reads the live repository's git or tracker state: each reads a fixture. (open: CS-1495, CS-1492, CS-1647, CS-1751, CS-1041, CS-1038, CS-1309; check not passed)
   unmet: c4 The stress lane (the whole suite, shuffled, under CPU load) runs on three nights with no failure, and its results are kept. (open: CS-1489, CS-1529, CS-1666; check not passed)
   unmet: c5 The full suite, measured in Dyno on the Mac at a train's worker cap, takes at most half of CS-1615's starting measurement. (open: CS-1758; check not passed)

@@ -1281,7 +1281,7 @@ graph LR
     CS_1750["CS-1750 ExampleContext gains a host-supplied ion loader: Dyno's retrie"]:::done
     CS_1758["CS-1758 dynoWork's and designGlobeLadder's cost: the board's hitld and"]:::open
     CS_1780["CS-1780 Merge CS-1740: the Viewer warns once per failed tileset, with "]:::done
-    CS_1785["CS-1785 test/routeTableCost.test.ts's lattice-sharing case passes unde"]:::open
+    CS_1785["CS-1785 test/routeTableCost.test.ts's lattice-sharing case passes unde"]:::done
     CS_1817["CS-1817 Merge CS-1521: per-package type checks for executors, whole-re"]:::done
     CS_1830["CS-1830 test/gridSource.test.ts's PROJ pin check leaves an unhandled r"]:::open
     CS_1859["CS-1859 test/loadFrameData.test.ts: 'loads the four files, and the spa"]:::open
