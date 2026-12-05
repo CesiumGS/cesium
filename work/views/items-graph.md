@@ -47,6 +47,8 @@ graph LR
     CS_1636["CS-1636 view.support requires every alpha.1 content kind on WebGPU and"]:::open
     CS_1645["CS-1645 After a lost device, the engine rebuilds its render context on"]:::open
     CS_1673["CS-1673 Merge CS-29, the Viewer's defaults migrated (its snapshot foll"]:::done
+    CS_1936["CS-1936 CS-1645: the public API for a lost device"]:::decision
+    CS_1937["CS-1937 CS-1645: what draws after a lost device, and whether CS-58 wai"]:::decision
   end
   subgraph CS_9["WebGL 2 renderer"]
     CS_32["CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build t"]:::done
@@ -929,7 +931,7 @@ graph LR
     CS_1606["CS-1606 Picking: one ID space on the CPU, and identity for the one hit"]:::done
     CS_1607["CS-1607 Picking: the pick query service, the only place that settles a"]:::done
     CS_1608["CS-1608 Picking: the encode-only renderer seam, RenderDevice.encodePic"]:::done
-    CS_1609["CS-1609 Picking: the pick window behind a switch, measured in Dyno"]:::open
+    CS_1609["CS-1609 Picking: the pick window behind a switch, measured in Dyno"]:::done
     CS_1610["CS-1610 Picking: the window as the only ID pass, the pair product and "]:::open
     CS_1611["CS-1611 Picking: the host API under one rule for what an answer holds"]:::open
     CS_1612["CS-1612 Picking: rectangle and drill picks"]:::open
@@ -1820,10 +1822,10 @@ graph LR
     CS_1925["CS-1925 Where do cesium-runtime's ephemerides come from: embedded, a s"]:::done
     CS_1926["CS-1926 Does cesium-runtime's reference-frame graph carry non-rigid ed"]:::decision
     CS_1927["CS-1927 cesium-runtime's frames crate: time scales and the leap-second"]:::open
-    CS_1928["CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's fra"]:::proposed
-    CS_1929["CS-1929 The reference-frame graph in cesium-runtime: catalog, host ref"]:::proposed
-    CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::proposed
-    CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::proposed
+    CS_1928["CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's fra"]:::open
+    CS_1929["CS-1929 The reference-frame graph in cesium-runtime: catalog, host ref"]:::open
+    CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::open
+    CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::open
     CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
     CS_1935["CS-1935 Design: application curvilinear functions in cesium-runtime's "]:::open
   end

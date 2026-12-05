@@ -153,6 +153,7 @@ CS-191 Content sources and formats
   CS-1606  Picking: one ID space on the CPU, and identity for the one hit
   CS-1607  Picking: the pick query service, the only place that settles a pick
   CS-1608  Picking: the encode-only renderer seam, RenderDevice.encodePicks
+  CS-1609  Picking: the pick window behind a switch, measured in Dyno
   CS-1617  One request path: the design
   CS-1626  One request path: every engine fetch goes through one function that applies the owner's credential choices
   CS-1667  Picking: the window pass's own view block
@@ -340,5 +341,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-281 merged item(s) not in a release
+282 merged item(s) not in a release
 ```

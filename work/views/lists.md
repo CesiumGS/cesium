@@ -4,7 +4,7 @@
 
 ### Engine profiles
 
-CS-8, Planned, led by owner: 24 of 41 done, 12 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
+CS-8, Planned, led by owner: 24 of 43 done, 14 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
 
 Milestone: Each view knows what the device supports and why (CS-466, Planned)
 
@@ -65,6 +65,8 @@ No milestone
 - [x] CS-1523 decision: Merge CS-28, the GPU entry point. Done.
 - [ ] CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [x] CS-1673 decision: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B). Done.
+- [ ] CS-1936 decision: CS-1645: the public API for a lost device. Needs nothing. Decided by owner.
+- [ ] CS-1937 decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it. Needs nothing. Decided by owner.
 
 ### The WebGL 2 renderer
 
@@ -936,7 +938,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 146 of 273 done, 76 ready, 47 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 147 of 273 done, 75 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1220,7 +1222,7 @@ No milestone
 - [x] CS-1606 Picking: one ID space on the CPU, and identity for the one hit. Done.
 - [x] CS-1607 Picking: the pick query service, the only place that settles a pick. Done.
 - [x] CS-1608 Picking: the encode-only renderer seam, RenderDevice.encodePicks. Done.
-- [ ] CS-1609 Picking: the pick window behind a switch, measured in Dyno. Needs CS-1608 and CS-1667.
+- [x] CS-1609 Picking: the pick window behind a switch, measured in Dyno. Done.
 - [ ] CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1923.
 - [ ] CS-1611 Picking: the host API under one rule for what an answer holds. Needs CS-1607, CS-1610 and CS-1518 (Frames and engineering coordinates follow-ups).
 - [ ] CS-1612 Picking: rectangle and drill picks. Needs CS-1610 and CS-1611.
@@ -2279,7 +2281,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 43 of 86 done, 9 ready, 28 blocked, 6 proposed.
+CS-1648, Planned, led by owner: 43 of 86 done, 9 ready, 32 blocked, 2 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2373,14 +2375,14 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] CS-1925 decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
 - [ ] CS-1926 decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs CS-1935. Decided by owner.
 - [ ] CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Needs CS-1825.
+- [ ] CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927 and CS-1925.
+- [ ] CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
+- [ ] CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
+- [ ] CS-1931 @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
 - [ ] CS-1935 Design: application curvilinear functions in cesium-runtime's one IR, a neutral front end beside restricted JS, autodiff on the tree, and which warps the GPU executor runs. Needs nothing.
 
 No milestone
 
 - [x] CS-1790 decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
 - [x] CS-1820 decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.
-- [?] CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Proposed. Needs CS-1927 and CS-1925.
-- [?] CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Proposed. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
-- [?] CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Proposed. Needs CS-1929 and CS-1781.
-- [?] CS-1931 @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Proposed. Needs CS-1930 and CS-1924.
 - [?] CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Proposed. Needs CS-1929, CS-1827 and CS-1926.

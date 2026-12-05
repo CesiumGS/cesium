@@ -43,5 +43,9 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       first needs CS-1935
       waited on by CS-1932
 
-14 open decision(s) for owner
+CS-8 Engine profiles
+  CS-1936  CS-1645: the public API for a lost device (owner)
+  CS-1937  CS-1645: what draws after a lost device, and whether CS-58 waits for it (owner)
+
+16 open decision(s) for owner
 ```

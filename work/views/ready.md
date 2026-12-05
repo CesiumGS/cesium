@@ -16,6 +16,8 @@ CS-8 Engine profiles
   CS-1430  CS-569's placeholder-sun notice moves to SupportNotices.limit
   CS-1636  view.support requires every alpha.1 content kind on WebGPU and WebGL 2 (CS-1258)
   CS-1645  After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
+  CS-1936  decision: CS-1645: the public API for a lost device
+  CS-1937  decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it
 
 CS-9 The WebGL 2 renderer
   CS-47  Probe runs on the test devices
@@ -275,7 +277,6 @@ CS-191 Content sources and formats
   CS-1565  A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input
   CS-1586  The Credential origins refusal quotes only the normalized origin, never the raw entry
   CS-1591  Content built in memory loads with relative URIs, through an in-memory content provider with its own base
-  CS-1609  Picking: the pick window behind a switch, measured in Dyno
   CS-1618  ion's credential adapter on the request path's hook
   CS-1807  TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights
   CS-1864  Engine.viewId(view); viewBit() throws for a removed or never-added view; Engine.create throws for maxViews above 32 (CS-1861)
@@ -573,5 +574,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-494 ready
+495 ready
 ```
