@@ -646,7 +646,7 @@ describe("the render context's later kernels (CS-1720)", () => {
     }
   });
 
-  it("settles a ray cast whose world is destroyed while it waits for the kernels", async () => {
+  it("rejects a ray cast whose world is destroyed while it waits for the kernels", async () => {
     const held = heldDevice();
     const engine = await create(held);
     const world = squareWorld(engine);
@@ -658,7 +658,9 @@ describe("the render context's later kernels (CS-1720)", () => {
     world.destroy();
     held.releaseAll();
     const outcome = await cast;
-    // Resolved with no hits; the doc also allows a rejection.
-    expect("hits" in outcome ? outcome.hits : []).toEqual([undefined]);
+    // It rejects with an AbortError (CS-1469, CS-1865), not no hits.
+    expect("error" in outcome ? (outcome.error as Error).name : "").toBe(
+      "AbortError",
+    );
   });
 });

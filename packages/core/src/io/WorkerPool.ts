@@ -54,7 +54,10 @@ export type WorkerPoolWatchdog = Pick<
  *
  * A watchdog (`workerWatchdog.ts`) pings each busy worker; one that gives
  * no answer for `WORKER_HANG_MS` is terminated, its jobs fail with
- * `WorkerHangError`, and a fresh worker takes its slot.
+ * `WorkerHangError`, and a fresh worker takes its slot. A worker that
+ * fails (its script doesn't load, an error escapes it, or a reply can't be
+ * read) is ended at once the same way, its jobs failing with what it said
+ * (CS-1469): no job waits for the watchdog on a worker that is gone.
  */
 export class WorkerPool {
   private readonly workers: Array<Worker | undefined> = [];
@@ -357,16 +360,20 @@ export class WorkerPool {
   }
 
   /**
-   * Ends worker `index`, which stopped answering: its requests stop, its
-   * jobs fail, and the next job posted to its slot starts a fresh one.
+   * Ends worker `index`, which stopped answering (or failed: `error`): its
+   * requests stop, its jobs fail, and the next job posted to its slot
+   * starts a fresh one.
    */
-  private replace(index: number): void {
+  private replace(
+    index: number,
+    error: Error = new WorkerHangError(this.watchdog.hangMs),
+  ): void {
     this.workers[index]?.terminate();
     this.servers[index]?.closeAll();
     this.dataServers[index]?.closeAll();
     this.workers[index] = undefined;
     this.watchdog.forget(index);
-    this.jobs.workerLost(index, new WorkerHangError(this.watchdog.hangMs));
+    this.jobs.workerLost(index, error);
   }
 
   private worker(index: number): Worker {
@@ -380,6 +387,34 @@ export class WorkerPool {
         () => this.network,
       );
       const data = new WorkerDataServer(worker);
+      // A worker that fails ends now, and its jobs fail with it (CS-1469),
+      // as the other groups' (`WorkerGroupPort`). A late event from a worker
+      // already replaced is moot.
+      worker.onerror = (event: Event) => {
+        if (this.workers[index] === worker) {
+          // preventDefault() hides the console's report of the error until
+          // CS-1440's `Engine.errors` report lands; the job's rejection and
+          // this pool's replacement carry the message meanwhile.
+          event.preventDefault?.();
+          const message = (event as ErrorEvent).message;
+          this.replace(
+            index,
+            new Error(
+              message
+                ? `a content worker failed: ${message}`
+                : "a content worker failed: its script didn't load, or it stopped as it started",
+            ),
+          );
+        }
+      };
+      worker.onmessageerror = () => {
+        if (this.workers[index] === worker) {
+          this.replace(
+            index,
+            new Error("a content worker's reply couldn't be read"),
+          );
+        }
+      };
       worker.onmessage = (event: MessageEvent<JobReply>) => {
         this.answer();
         if (isWatchdogPong(event.data)) {

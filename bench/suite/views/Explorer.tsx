@@ -775,7 +775,9 @@ function PaneInspector({
       const rect = view.getBoundingClientRect();
       void session
         .pick(index, e.clientX - rect.left, e.clientY - rect.top)
-        .then((pick) => handle.showPick(pick));
+        .then((pick) => handle.showPick(pick))
+        // A pick rejects with an AbortError when its engine is destroyed first.
+        .catch(() => {});
     };
     view.addEventListener("pointerdown", down);
     view.addEventListener("pointerup", up);

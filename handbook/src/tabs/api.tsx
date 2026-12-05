@@ -198,6 +198,61 @@ export function Api() {
         />
       </Section>
 
+      <Section title="Every asynchronous call settles">
+        <p>
+          Every promise the engine and its views, worlds and tilesets give
+          resolves or rejects: <C>Engine.create</C>, loads, picks, readbacks,
+          ray casts and height samples, waits, and the jobs its workers run.
+          That holds on success, on failure, on cancellation and on teardown, so
+          a page never waits on a promise that can&apos;t end. The contract is
+          stated once, in <C>Engine</C>&apos;s reference, and each call says how
+          it settles on failure.
+        </p>
+        <ul>
+          <li>
+            A failure rejects with what failed, or resolves to undefined with a
+            report in <C>engine.errors</C> where the call says so, as a pick
+            does.
+          </li>
+          <li>
+            A cancellation or a teardown (the engine, or the view, world,
+            tileset or clamp the call waits on, destroyed or removed first)
+            rejects with an <C>AbortError</C>, with no exception: a pick, a ray
+            cast and a clamp&apos;s <C>whenSettled</C> included. A pick that
+            simply finds nothing still resolves to undefined.
+          </li>
+          <li>
+            A lost device fails what it held, <C>Engine.create</C> included. A
+            content worker that fails, or gives no answer for 30 s, is ended,
+            and the jobs it held reject.
+          </li>
+          <li>
+            A load whose request is in flight when the engine is destroyed
+            settles by the request&apos;s own limits: no first byte (the default
+            policy rearms that timer, from 15 s up to 60 s, while the origin
+            answers other requests; CS-146 sets limits per origin), no further
+            byte in 10 s, or 180 s in all.
+          </li>
+        </ul>
+        <p>
+          The engine holds what waits on it in one kind of registry of pending
+          operations, which its teardown settles. Tests inject each fault (a
+          worker that fails to start or dies mid-request, a readback that
+          throws, a lost device, a teardown during a load) and check that every
+          call settles within a stated bound.
+        </p>
+        <Written
+          from={
+            <>
+              <C>packages/core/src/scene/Engine.ts</C>,{" "}
+              <C>packages/core/src/scene/pendingOperations.ts</C> and{" "}
+              <C>test/settles.test.ts</C>
+            </>
+          }
+          on="2026-12-04"
+        />
+      </Section>
+
       <Section title="The GPU entry">
         <p>
           The GPU layer is in <C>cesium/gpu</C>: <C>GpuDevice</C>, the{" "}

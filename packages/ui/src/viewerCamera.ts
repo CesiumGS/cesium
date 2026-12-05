@@ -75,22 +75,31 @@ export function zoomTo(
     frameCamera(viewer, Float64Array.from(center), radius, heading, pitch);
     const inputs = viewer.controller.inputs;
     if (model.clamp && !model.clamp.settled) {
-      void model.clamp.whenSettled().then(() => {
-        if (
-          token === viewer.state.zoomToken &&
-          inputs === viewer.controller.inputs &&
-          !viewer.state.destroyed
-        ) {
-          const { center, radius } = model.bounds();
-          frameCamera(
-            viewer,
-            Float64Array.from(center),
-            radius,
-            heading,
-            pitch,
-          );
-        }
-      });
+      // `whenSettled` rejects with an AbortError when the clamp is removed
+      // or the engine destroyed first: nothing is left to frame then.
+      void model.clamp.whenSettled().then(
+        () => {
+          if (
+            token === viewer.state.zoomToken &&
+            inputs === viewer.controller.inputs &&
+            !viewer.state.destroyed
+          ) {
+            const { center, radius } = model.bounds();
+            frameCamera(
+              viewer,
+              Float64Array.from(center),
+              radius,
+              heading,
+              pitch,
+            );
+          }
+        },
+        (error: unknown) => {
+          if ((error as { name?: unknown }).name !== "AbortError") {
+            throw error;
+          }
+        },
+      );
     }
     return;
   }

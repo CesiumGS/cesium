@@ -293,6 +293,8 @@ export class Jobs {
   /** Worker groups by name; the content group is first. */
   private readonly groups = new Map<string, Group>();
   private nextId = 1;
+  /** `destroy` ran: a job submitted after it is canceled at once. */
+  private destroyed = false;
   /** The apply step's cost per job type, ms (smoothed): what the budget expects. */
   private readonly costs = new Map<string, number>();
   /** How kept data reaches the workers, fixed for the page (`JobStats.memory`). */
@@ -459,7 +461,9 @@ export class Jobs {
     };
     this.entries.set(id, entry);
     this.byJob.set(entry.job, entry);
-    if (spec.signal?.aborted) {
+    // After `destroy` no worker takes it (CS-1469): canceled now, never
+    // posted to a group whose workers are gone.
+    if (spec.signal?.aborted || this.destroyed) {
       this.cancel(entry);
       return entry.job as Job<A>;
     }
@@ -525,7 +529,7 @@ export class Jobs {
         cancel: () => this.cancelSlice(slice),
       },
     };
-    if (spec.signal?.aborted) {
+    if (spec.signal?.aborted || this.destroyed) {
       this.cancelSlice(slice);
       return slice.job as Job<P | undefined>;
     }
@@ -737,8 +741,9 @@ export class Jobs {
     this.pump();
   }
 
-  /** Cancels every job (AbortError). */
+  /** Cancels every job (AbortError), and every job submitted after. */
   destroy(): void {
+    this.destroyed = true;
     for (const entry of [...this.entries.values()]) {
       this.cancel(entry);
     }

@@ -398,6 +398,23 @@ const REASON_LOADING = bit("loading");
 const REASON_TRANSITION = bit("transition");
 const REASON_JOBS = bit("jobs");
 
+/** Whether `view` has `readHdr`s waiting for its next render. */
+function hdrReadsWaiting(view: View): boolean {
+  return view.pendingHdrReads.length > 0 || view.pendingGlareReads.length > 0;
+}
+
+/** Ends a view's `readHdr`s (CS-1469): those waiting reject, and so does every one after. */
+function endHdrReads(view: View, error: () => unknown): void {
+  view.pendingHdrReads.length = 0;
+  view.pendingGlareReads.length = 0;
+  view.hdrReads.close(error);
+}
+
+/** What a wait a removal or a destroy ends rejects with: an `AbortError`, as an aborted `fetch`'s. */
+function ended(message: string): DOMException {
+  return new DOMException(message, "AbortError");
+}
+
 /** Values in one view's on-demand fingerprint (see `viewChanged`). */
 const VIEW_KEY_LENGTH = 57;
 /** Values in the engine's fingerprint (see `globalChanged`). */
@@ -587,6 +604,39 @@ export interface GlobeOptions extends TilesetOptions {
  *   `OffscreenTarget` makes its texture again on the new device.
  * - `Engine.create` alone, destroyed and made again, makes a second device:
  *   to keep one, share the engine (`ViewerOptions.engine`, several views).
+ *
+ * Every asynchronous call settles: each promise the engine and its views,
+ * worlds and tilesets give (`Engine.create`, loads, picks, readbacks, ray
+ * casts and height samples, waits, and the jobs its workers run) resolves
+ * or rejects, on success, on failure, on cancellation and on teardown.
+ * None is left pending. Each call's own documentation says how it settles
+ * on failure; across them:
+ *
+ * - A failure rejects with what failed (a request's `FetchError`, a
+ *   worker's or a readback's error, a compiler's messages), or resolves to
+ *   undefined with a report in `errors` where the call says so (a pick that
+ *   fails reports kind "pick"; a refused sky pack warns).
+ * - Cancellation (its `signal` aborted) and teardown (the engine, or the
+ *   view, world, tileset or clamp the call waits on, destroyed or removed
+ *   first, or already) reject with an `AbortError`, as above, with no
+ *   exception: a pick, a ray cast and a clamp's `whenSettled` included. A
+ *   pick that simply finds nothing still resolves to undefined.
+ * - A lost device fails what it held: a readback rejects, a pick resolves
+ *   to undefined with a report, and `Engine.create` and `pipelinesReady`
+ *   reject, naming the loss.
+ * - A content worker that fails (its script doesn't load, an error escapes
+ *   it, or its reply can't be read) is ended at once, and so is one that
+ *   gives no answer for 30 s; the jobs it held reject, and the next job
+ *   starts a fresh worker.
+ * - What waits for a render (picks, `View.readHdr`, `whenReady`, a
+ *   tileset's ray queries) needs the loop running (`start`) or
+ *   `renderFrame`, and wakes an on-demand loop itself. A disabled view
+ *   isn't rendered: what waits on it waits until it is enabled or removed.
+ * - A load whose request is in flight at a destroy settles by the
+ *   request's own limits: it rejects with a timeout error when the origin
+ *   gives no first byte (the default policy rearms that timer, from 15 s up
+ *   to 60 s, while the origin answers other requests; CS-146 sets limits per
+ *   origin), none more in 10 s, or the whole request passes 180 s.
  */
 export class Engine {
   /**
@@ -1252,8 +1302,9 @@ export class Engine {
    *   world's draws should, those that waited for a pipeline included. For
    *   a loading indicator, this is the one to wait for.
    *
-   * It rejects if the device can't be opened or a first frame's pipeline
-   * fails to compile.
+   * It rejects if the device can't be opened, a first frame's pipeline
+   * fails to compile, or the device is lost before it resolves, naming the
+   * loss.
    */
   static async create(options: EngineOptions = {}): Promise<Engine> {
     // Checked first, so a bad URL never leaves a device open.
@@ -1470,7 +1521,9 @@ export class Engine {
    * comes through a provider), checked in a worker, then uploaded a slice
    * a tick while the stars drawn now stay. Resolves with the manifest, or with undefined if the
    * pack was refused or replaced: it warns once, naming the file and the
-   * field, and what is drawn stays. A pack that isn't marked distributable
+   * field, and what is drawn stays. A load replaced by a later call, or cut
+   * off by a destroy, resolves with undefined and no warning; it never
+   * rejects. A pack that isn't marked distributable
    * loads here with one warning; builds refuse it. Null goes back to what
    * `setStarMap` last set.
    */
@@ -1711,7 +1764,10 @@ export class Engine {
   /**
    * Compiles a custom shader's pipelines ahead of use (content using it
    * otherwise draws with the default until they are ready). Rejects with
-   * the compiler's messages.
+   * the compiler's messages, or with the first failing pipeline's error
+   * (both are also reported through `errors`). A destroy doesn't settle it
+   * by itself: it settles when the pipelines it waits on do, which a
+   * destroyed or lost device rejects.
    */
   async compileShader(shader: CustomShader): Promise<void> {
     return compileShader(this, shader);
@@ -1806,7 +1862,10 @@ export class Engine {
    * places it, with its features' stable IDs (CS-556). Its
    * source data is released once uploaded unless `releaseSourceData` is
    * false. Placements hang under the Earth's anchor unless they name
-   * another (`PlacementOptions.anchor`) or a parent.
+   * another (`PlacementOptions.anchor`) or a parent. It rejects if the
+   * request or the decode fails (a content worker that fails included),
+   * and with an `AbortError` if `signal` aborts or the engine is destroyed
+   * first.
    */
   async loadModel(
     world: World,
@@ -1838,7 +1897,9 @@ export class Engine {
   /**
    * Loads a 3D Tiles tileset's tree, drawing nothing yet: `World.add` draws
    * it, as often as asked, and streams its tiles. It belongs to the first
-   * world it is added to, and until then does no work.
+   * world it is added to, and until then does no work. It rejects if its
+   * tileset JSON can't be fetched or read; in flight at a destroy, it
+   * settles by its request's limits (`Engine`).
    */
   async loadTileset(
     url: string | URL,
@@ -1878,7 +1939,10 @@ export class Engine {
   /**
    * Resolves `ref` (a plain URL through the URL resolver, or a resolver
    * the host added), picks its kind, opens the source and returns its
-   * content, drawing nothing yet: `World.add` places it.
+   * content, drawing nothing yet: `World.add` places it. It rejects if
+   * the reference can't be resolved, no kind accepts it or its source
+   * fails to open; in flight at a destroy, it settles by its request's
+   * limits (`Engine`).
    * @experimental
    */
   open(ref: AssetRef, options?: OpenOptions): Promise<SourceContent> {
@@ -1895,7 +1959,8 @@ export class Engine {
    * with the default item, which is `tileset.items[0]`: selection runs per
    * view each tick, and content is drawn only in the views that selected it.
    * Its content hangs under the Earth's anchor (`TilesetOptions.anchor` names
-   * another), and selection reads each view's camera there.
+   * another), and selection reads each view's camera there. It rejects as
+   * `loadTileset` does, and if `world` is destroyed while it loads.
    */
   async addTileset(
     world: World,
@@ -1912,6 +1977,8 @@ export class Engine {
    * endpoint, with `options.headers`), or any `TerrainProvider`'s tiles
    * (with its own headers). Selection defaults to 1.x's globe threshold,
    * SSE 2. Under the Earth's anchor unless `options.anchor` names another.
+   * It rejects if `layer.json` can't be fetched or read, and if `world` is
+   * destroyed while it loads.
    */
   async addTerrain(
     world: World,
@@ -2065,6 +2132,8 @@ export class Engine {
    * naming it. Undefined where nothing
    * is hit (a globe given here has none inside its terrain regions
    * that aren't ground, `Globe.terrain.addRegion`). Needs the frame loop running (`start`).
+   * It rejects with an `AbortError` if a tileset it samples or the engine
+   * is destroyed while their tiles load, and as `World.castRays` does.
    */
   async sampleHeightMostDetailed(
     world: World,
@@ -2183,6 +2252,15 @@ export class Engine {
     const id = this.freeViewIds.pop()!;
     this.views.push(view);
     this.pickService.attach(view);
+    if (!this.webgpu_) {
+      // The WebGL 2 renderer reads no HDR image back (CS-1469): said at once.
+      view.hdrReads.close(
+        () =>
+          new Error(
+            "View.readHdr: the WebGL 2 renderer has no HDR readback; it reads on WebGPU",
+          ),
+      );
+    }
     this.renderers.set(view, this.device.createRenderer(view));
     this.scene.viewIds.set(view, id);
     view.renderRoot = () => this.cameras.root(view);
@@ -2232,6 +2310,10 @@ export class Engine {
     }
     // Its picks settle now, and every pick on it after (CS-1501).
     this.pickService.detach(view);
+    // Its HDR reads too (CS-1469): `close` rejects them with an AbortError
+    // at removal or destroy, those already copied included; their later
+    // settle, when the mapping ends, does nothing.
+    endHdrReads(view, () => ended("View.readHdr: the view was removed"));
     view.releaseParameters();
     this.viewWatches.get(view)?.();
     this.viewWatches.delete(view);
@@ -2778,6 +2860,11 @@ export class Engine {
         this.reasons |= REASON_PICK;
         return true;
       }
+      if (view.enabled && hdrReadsWaiting(view)) {
+        // Like a pick: a waiting read renders the view's next frame.
+        this.reasons |= REASON_PICK;
+        return true;
+      }
     }
     const tilesets = this.tilesets;
     for (let i = 0; i < tilesets.length; i++) {
@@ -2853,9 +2940,12 @@ export class Engine {
       const picks =
         this.pickService.wants(view) && !this.renderers.get(view)?.rendered;
       why.tickReasons |= picks ? REASON_PICK : 0;
+      // A `readHdr` reads the view's next render: it renders one (CS-1469).
+      const reads = hdrReadsWaiting(view);
+      why.tickReasons |= reads ? REASON_PICK : 0;
       // A pick renders a frame only when the view has no last frame to
       // read it from (`RenderDevice.encodePicks`, then `render`).
-      if (all || changed || picks) {
+      if (all || changed || picks || reads) {
         dirty.add(view.target);
         dirtyViews.add(view);
       }
@@ -3133,6 +3223,16 @@ export class Engine {
     this.scene.loads.abort();
     // Every pick still waiting settles now, and every pick after.
     this.pickService.end();
+    // Every view's HDR reads, and every clamp's wait (CS-1469).
+    for (const view of this.views) {
+      endHdrReads(view, () => ended("View.readHdr: the engine was destroyed"));
+    }
+    this.clamping.end();
+    // The tilesets' ray queries (`sampleHeightMostDetailed`): no loop loads
+    // their tiles now. The tilesets themselves stay the host's to destroy.
+    for (const tileset of this.tilesets) {
+      tileset.endQueries("the engine was destroyed");
+    }
     this.sourcesClosed = true;
     this.sources_?.destroy();
     this.scene.workers.jobs.destroy();

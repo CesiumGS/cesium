@@ -75,6 +75,7 @@ import { undrawnTile } from "./tilesetLoad.ts";
 import { countTiles, update } from "./tilesetUpdate.ts";
 import { removeSeams } from "./tileSeams.ts";
 import { TilesetState } from "./tilesetState.ts";
+import { displayUrl } from "../io/displayUrl.ts";
 const DEGREES_TO_RADIANS = Math.PI / 180;
 /**
  * A 3D Tiles 1.0 tileset's `asset.gltfUpAxis` as its content's axes, read
@@ -406,12 +407,18 @@ export class Tileset3D implements TileTree {
    * to the leaves (and every tile on the way under ADD refinement),
    * requested ahead of what the views need, external tilesets included.
    * Resolves with those tiles' draws, kept loaded until `release`. The
-   * engine's frame loop must be running.
+   * engine's frame loop must be running. Rejects with an `AbortError`
+   * (`DOMException`) if the tileset or its engine is destroyed first, or
+   * already was (CS-1469).
    */
   queryRays(
     rays: readonly CastRay[],
   ): Promise<{ draws: DrawHandle[]; release(): void }> {
     return new Promise((resolve, reject) => {
+      if (this.queriesEnded !== undefined) {
+        reject(queryEnded(this.url, this.queriesEnded));
+        return;
+      }
       this.state.queries.push({ rays, resolve, reject, pinned: [] });
       this.changed();
     });
@@ -846,6 +853,14 @@ export class Tileset3D implements TileTree {
     this.movesVertices = moves;
   }
 
+  /**
+   * @internal Fetches a tileset's JSON and builds its tree (`loadTileset`,
+   * `addTileset`). Rejects with the request's error (a timeout, a failed
+   * status, bad JSON) or when `headers` is combined with a `requestScope`;
+   * either way it releases the scope it made, stopping its pending
+   * requests. A destroy of the engine in flight doesn't cancel the
+   * request: it settles by the request's own limits, with a timeout error.
+   */
   static async load(
     engine: Engine,
     world: World | undefined,
@@ -1242,7 +1257,33 @@ export class Tileset3D implements TileTree {
     }
     this.world_?.removeTransform(this.state.transform);
     this.state.destroyed = true;
+    this.endQueries("the tileset was destroyed");
   }
+
+  /**
+   * @internal Its ray queries still loading reject with an `AbortError`
+   * (CS-1469): the tileset was destroyed, or its engine was (which doesn't
+   * destroy the tilesets it streams). Those resolved keep their draws.
+   */
+  endQueries(why: string): void {
+    for (const query of [...this.state.queries]) {
+      if (!query.done) {
+        this.state.queries.splice(this.state.queries.indexOf(query), 1);
+        query.reject(queryEnded(this.url, why));
+      }
+    }
+    this.queriesEnded = why;
+  }
+  /** Why `endQueries` ran: every query after it rejects at once. */
+  private queriesEnded: string | undefined;
+}
+
+/** What a ray query rejects with once its tileset or engine has ended. */
+function queryEnded(url: string, why: string): DOMException {
+  return new DOMException(
+    `Tileset3D.queryRays: ${why} before the tiles of ${displayUrl(url)} loaded`,
+    "AbortError",
+  );
 }
 
 function retarget(tile: Tile, tree: TileTree): void {

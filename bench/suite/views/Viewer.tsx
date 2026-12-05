@@ -508,7 +508,9 @@ export function Viewer() {
       const rect = element.getBoundingClientRect();
       void host
         .pick(e.clientX - rect.left, e.clientY - rect.top)
-        .then((pick) => handle.showPick(pick));
+        .then((pick) => handle.showPick(pick))
+        // A pick rejects with an AbortError when its engine is destroyed first.
+        .catch(() => {});
     };
     element.addEventListener("pointerdown", down);
     element.addEventListener("pointerup", up);

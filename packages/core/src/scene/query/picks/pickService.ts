@@ -71,6 +71,35 @@ export interface PickOutcome<T> {
   readonly bound: PickBound | undefined;
 }
 
+/**
+ * @internal A public pick's answer (CS-1469, CS-1865): the value (undefined
+ * when nothing is there, the view is disabled, the device can't pick, the
+ * queue is full or the pick failed), or an `AbortError` rejection when the
+ * view was removed, its world ended or the engine ended: teardown, as every
+ * other call settles it.
+ */
+export function pickValue<T>(outcome: PickOutcome<T>): T | undefined {
+  switch (outcome.reason) {
+    case "view-removed":
+      throw new DOMException(
+        "pick: the view was removed before the pick was read",
+        "AbortError",
+      );
+    case "no-world":
+      throw new DOMException(
+        "pick: the view's world was destroyed before the pick was read",
+        "AbortError",
+      );
+    case "engine-ended":
+      throw new DOMException(
+        "pick: the engine was destroyed before the pick was read",
+        "AbortError",
+      );
+    default:
+      return outcome.value;
+  }
+}
+
 /** @internal The body anchor's camera of a pick's tick, to turn its depth into a position. */
 export interface PositionCamera {
   /** The record the pick used, in the body anchor's coordinates. */

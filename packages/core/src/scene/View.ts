@@ -19,7 +19,11 @@ import {
 } from "../streaming/debugViews.ts";
 import { EARTH, bodyKey, type Body } from "./Body.ts";
 import type { CorePick } from "./pick.ts";
-import { type ViewPicks, requestPick } from "./query/picks/pickService.ts";
+import {
+  type ViewPicks,
+  pickValue,
+  requestPick,
+} from "./query/picks/pickService.ts";
 import type { SceneItem } from "./SceneItem.ts";
 import { MAX_CLIP_SETS, type ClipSet, type WorldClip } from "./world/clips.ts";
 import type { ClipCaps } from "./world/capFaces.ts";
@@ -63,6 +67,7 @@ import type {
   SupportReport,
 } from "../profile/types.ts";
 import type { ViewProfile } from "../profile/viewProfile.ts";
+import { PendingOperations } from "./pendingOperations.ts";
 import {
   OcclusionFeedback,
   type OcclusionSwitch,
@@ -902,10 +907,16 @@ export class View {
     readonly resolver: ViewProfile;
     support(): SupportReport | undefined;
   };
-  /** @internal Waiting for the view's next render (`readHdr`). */
-  pendingHdrReads: Array<(image: HdrImage) => void> = [];
+  /**
+   * @internal Every `readHdr` (CS-1469): each settles once, through this
+   * registry, with its image, its readback's failure, or an `AbortError`
+   * when the view is removed or the engine destroyed (`close`).
+   */
+  readonly hdrReads = new PendingOperations<HdrImage>();
+  /** @internal The reads waiting for the view's next render (`readHdr`), by number. */
+  pendingHdrReads: number[] = [];
   /** @internal The same, after glare. */
-  pendingGlareReads: Array<(image: HdrImage) => void> = [];
+  pendingGlareReads: number[] = [];
 
   constructor(options: ViewOptions) {
     this.target = options.target;
@@ -1316,13 +1327,16 @@ export class View {
    * Feature under a pixel of this view (pixels relative to the view's
    * top-left). Resolves a few frames later; no extra render is needed.
    *
-   * Every pick settles, here and in `pickPosition` and `pickPoint`. It
-   * resolves undefined at once on a disabled or removed view, a view whose
-   * world ended, an ended engine, a device that can't answer picks (WebGL 2
-   * for now), or a view with 64 picks already waiting; a view disabled,
-   * removed or left without its world while a pick waits resolves it
-   * undefined then, and a pick that fails resolves undefined and is
-   * reported in `Engine.errors` with the kind `"pick"`.
+   * Every pick settles, here and in `pickPosition` and `pickPoint`. A pick
+   * that finds nothing resolves undefined, and so does one that can't be
+   * answered without the view or the engine ending: on a disabled view, a
+   * device that can't answer picks (WebGL 2 for now), a view with 64 picks
+   * already waiting, or one that fails (reported in `Engine.errors` with
+   * the kind `"pick"`). Teardown rejects with an `AbortError`
+   * (`DOMException`), as every other call does: the view removed
+   * (`removeView`), its world destroyed or the engine destroyed, before the
+   * pick is read or already. Test `error.name === "AbortError"`, never the
+   * message. A pick on a view disabled while it waits resolves undefined.
    *
    * The pick kernels compile after `Engine.create` (CS-1720). A pick asked
    * before they are made starts them, waits in its queue and is served by
@@ -1340,21 +1354,33 @@ export class View {
    * on to what shows through it (a tunnel under the ground).
    */
   pick(x: number, y: number): Promise<PickResult | undefined> {
-    return requestPick(this.pickSlot, "pick", x, y).then((o) => o.value);
+    return requestPick(this.pickSlot, "pick", x, y).then(pickValue);
   }
 
   /**
    * This view's scene-referred image (before exposure and tonemapping),
    * from its next render: for measurements and references, not display.
-   * `Engine.renderFrame` renders now. `after: "glare"` reads after the view's glare,
-   * for checks; it's the same image in a view with none.
+   * `Engine.renderFrame` renders now; the running loop renders for it,
+   * also on demand. `after: "glare"` reads after the view's glare, for
+   * checks; it's the same image in a view with none.
+   *
+   * It settles (`Engine`, "Every asynchronous call settles"): it rejects
+   * if its readback fails (the device lost, say), with an `AbortError`
+   * (`DOMException`) if the view is removed or the engine destroyed
+   * before it is read, or already was, and at once on a WebGL 2 engine,
+   * which has no HDR readback. A disabled view isn't rendered, so its
+   * read waits until it is enabled.
    */
   readHdr(options?: { after?: "glare" }): Promise<HdrImage> {
-    const pending =
-      options?.after === "glare"
+    const op = this.hdrReads.open();
+    if (!this.hdrReads.isClosed) {
+      (options?.after === "glare"
         ? this.pendingGlareReads
-        : this.pendingHdrReads;
-    return new Promise((resolve) => pending.push(resolve));
+        : this.pendingHdrReads
+      ).push(op.id);
+      this.wake?.();
+    }
+    return op.promise;
   }
 
   /**
@@ -1369,7 +1395,7 @@ export class View {
    * `.position` (`const hit = await view.pickPosition(x, y); hit?.position`).
    */
   pickPosition(x: number, y: number): Promise<PickPositionResult | undefined> {
-    return requestPick(this.pickSlot, "position", x, y).then((o) => o.value);
+    return requestPick(this.pickSlot, "position", x, y).then(pickValue);
   }
 
   /**
@@ -1384,6 +1410,6 @@ export class View {
    * Translucent terrain stops it unless made with `pickThrough` (`pick`).
    */
   pickPoint(x: number, y: number): Promise<CorePick | undefined> {
-    return requestPick(this.pickSlot, "point", x, y).then((o) => o.value);
+    return requestPick(this.pickSlot, "point", x, y).then(pickValue);
   }
 }

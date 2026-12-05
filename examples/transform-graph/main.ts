@@ -127,7 +127,9 @@ export async function run({
         for (const callback of [...pickCallbacks]) {
           callback({ pick, view: target, frame });
         }
-      });
+      })
+      // A pick rejects with an AbortError when its engine is destroyed first.
+      .catch(() => {});
   };
   viewer.canvas.addEventListener("pointerdown", onDown);
   viewer.canvas.addEventListener("pointerup", onUp);

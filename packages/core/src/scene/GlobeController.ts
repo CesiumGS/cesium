@@ -1006,6 +1006,30 @@ export class GlobeController {
   // ------------------------------------------------------------- picking
 
   /**
+   * A pick rejects with an `AbortError` when its view is removed or its
+   * engine destroyed first (CS-1469, CS-1865): nothing is left to anchor
+   * then, so it is dropped. Anything else is a failure and keeps its route
+   * (an unhandled rejection).
+   */
+  private readonly onPickFailed = (error: unknown): void => {
+    if ((error as { name?: unknown } | null)?.name !== "AbortError") {
+      throw error;
+    }
+  };
+
+  /** A zoom-target pick a teardown ended: it frees the one-at-a-time latch. */
+  private readonly onZoomPickFailed = (error: unknown): void => {
+    this.zoomPickPending = false;
+    this.onPickFailed(error);
+  };
+
+  /** A hover pick a teardown ended: it frees the one-at-a-time latch. */
+  private readonly onHoverPickFailed = (error: unknown): void => {
+    this.hoverPending = false;
+    this.onPickFailed(error);
+  };
+
+  /**
    * Sets the anchor to what is under (x, y): the ellipsoid at once, then
    * the drawn surface when the depth pick arrives.
    */
@@ -1026,7 +1050,7 @@ export class GlobeController {
           this.mode = "grab";
         }
       }
-    });
+    }, this.onPickFailed);
   }
 
   /**
@@ -1063,7 +1087,7 @@ export class GlobeController {
         this.zoomPixel = center;
         this.hoverPixel = [center[0], center[1]];
       }
-    });
+    }, this.onZoomPickFailed);
   }
 
   /** Keeps a pick under the hovering cursor (for the wheel), one at a time. */
@@ -1083,7 +1107,7 @@ export class GlobeController {
       } else {
         this.hoverPixel = undefined;
       }
-    });
+    }, this.onHoverPickFailed);
   }
 
   private ellipsoidAt(x: number, y: number, out: Vec3): Vec3 | undefined {

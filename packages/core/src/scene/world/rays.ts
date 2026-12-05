@@ -1,5 +1,6 @@
 // Rays against a world's draws: `World.castRays` and the jobs it dispatches.
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
+import { destroyedError } from "../../gpu/destroyedError.ts";
 import type { WorldDraws } from "./worldDraws.ts";
 import { splitHigh } from "../../math/transforms.ts";
 import {
@@ -280,9 +281,12 @@ async function castOnce(
   const kernels = kernelsReady(world.ctx.pipelines, "rays");
   if (kernels) {
     await kernels;
-    // Destroyed while it waited: nothing to cast against.
+    // Destroyed while it waited: nothing to cast against, and the cast
+    // ends like any wait a destroy ends (CS-1469, CS-1865).
     if (world.destroyed) {
-      return out;
+      throw destroyedError(
+        "castRays: the world was destroyed before the cast ran",
+      );
     }
   }
   world.flushUploads();

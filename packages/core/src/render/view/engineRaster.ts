@@ -24,6 +24,7 @@ import type { OcclusionQueries } from "../../scene/occlusionFeedback.ts";
 import type { PickDomainResources } from "./pickDomain.ts";
 import type { ViewBlock } from "../layout.ts";
 import type { HeightCapture } from "../../scene/heightCaptures.ts";
+import type { PendingOperations } from "../../scene/pendingOperations.ts";
 
 /** One per engine, made once with it, and filled by its constructor. */
 export class EngineRaster {
@@ -124,7 +125,9 @@ export class EngineRaster {
     height: number;
     /** The pre-exposure of the image read: divided out. */
     exposure: number;
-    resolvers: Array<(image: HdrImage) => void>;
+    /** The view's reads (`View.hdrReads`), and the ones this copy answers. */
+    ops: PendingOperations<HdrImage>;
+    ids: number[];
   }> = [];
   /**
    * Translucency's per-pixel lists ("exact", translucent.wgsl), shared by

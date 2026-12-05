@@ -122,7 +122,14 @@ export class WebGpuDevice implements RenderDevice {
       moments: momentsStep(gpu.facts),
       paths: probed.then(() => deviceChoices(gpu.facts).paths),
     };
-    const [sky, ctx] = await Promise.all([
+    // A device lost while the round runs ends `create` (CS-1469), whether
+    // or not the browser settles the round's compiles and reads on it.
+    const lost = gpu.device.lost.then((info): never => {
+      throw new Error(
+        `Engine.create: the GPU device was lost while the engine started (${info.message})`,
+      );
+    });
+    const round = Promise.all([
       skyMade,
       createRenderContext(
         gpu.device,
@@ -143,6 +150,7 @@ export class WebGpuDevice implements RenderDevice {
         options.shaders,
       ),
     ]);
+    const [sky, ctx] = await Promise.race([round, lost]);
     return { gpu, ctx, sky };
   }
 

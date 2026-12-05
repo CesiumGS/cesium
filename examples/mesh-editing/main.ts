@@ -783,12 +783,16 @@ export async function run({
     if (next && picked) {
       enginePick = "asking…";
       refreshSelection();
-      void viewer.pick(picked.x, picked.y).then((hit) => {
-        if (same(selected, next)) {
-          enginePick = enginePickText(hit, next);
-          refreshSelection();
-        }
-      });
+      void viewer
+        .pick(picked.x, picked.y)
+        .then((hit) => {
+          if (same(selected, next)) {
+            enginePick = enginePickText(hit, next);
+            refreshSelection();
+          }
+        })
+        // A pick rejects with an AbortError when its engine is destroyed first.
+        .catch(() => {});
     }
   };
 

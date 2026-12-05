@@ -544,25 +544,49 @@ function recordAndSubmit(
       );
     });
   }
+  // Each `readHdr` settles here (CS-1469): with its image, or with why its
+  // readback failed (a lost device's aborted map, a read that throws).
   for (const read of engine.raster.hdrReads.splice(0)) {
-    whenMapped(read.buffer, () => {
-      const halves = new Uint16Array(read.buffer.getMappedRange());
-      const data = new Float32Array(read.width * read.height * 4);
-      const rowHalves = read.bytesPerRow / 2;
-      const unexpose = 1 / read.exposure;
-      for (let y = 0; y < read.height; y++) {
-        for (let i = 0; i < read.width * 4; i++) {
-          const value = halfToFloat(halves[y * rowHalves + i]!);
-          data[y * read.width * 4 + i] = i % 4 === 3 ? value : value * unexpose;
-        }
-      }
-      read.buffer.unmap();
+    const fail = (error: unknown) => {
       destroyGpu(read.buffer);
-      const image = { width: read.width, height: read.height, data };
-      for (const resolve of read.resolvers) {
-        resolve(image);
+      for (const id of read.ids) {
+        read.ops.fail(
+          id,
+          new Error(
+            `View.readHdr: its readback failed (${error instanceof Error ? error.message : String(error)})`,
+            { cause: error },
+          ),
+        );
       }
-    });
+    };
+    let mapped: Promise<undefined>;
+    try {
+      mapped = read.buffer.mapAsync(GPUMapMode.READ);
+    } catch (error) {
+      fail(error);
+      continue;
+    }
+    mapped
+      .then(() => {
+        const halves = new Uint16Array(read.buffer.getMappedRange());
+        const data = new Float32Array(read.width * read.height * 4);
+        const rowHalves = read.bytesPerRow / 2;
+        const unexpose = 1 / read.exposure;
+        for (let y = 0; y < read.height; y++) {
+          for (let i = 0; i < read.width * 4; i++) {
+            const value = halfToFloat(halves[y * rowHalves + i]!);
+            data[y * read.width * 4 + i] =
+              i % 4 === 3 ? value : value * unexpose;
+          }
+        }
+        read.buffer.unmap();
+        destroyGpu(read.buffer);
+        const image = { width: read.width, height: read.height, data };
+        for (const id of read.ids) {
+          read.ops.settle(id, image);
+        }
+      })
+      .catch(fail);
   }
 
   const elapsed = performance.now() - start;

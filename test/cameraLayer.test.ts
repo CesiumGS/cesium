@@ -1060,6 +1060,51 @@ describe("the camera layer", () => {
       c.dispose();
     }
   });
+  it("a globe pick pending when its view is removed ends quietly, and frees its latch", async () => {
+    setup();
+    const target = new EventTarget() as EventTarget & Record<string, unknown>;
+    target.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 640,
+      height: 360,
+    });
+    target.setPointerCapture = () => {};
+    target.hasPointerCapture = () => false;
+    const fire = (type: string, init: object = {}) =>
+      target.dispatchEvent(
+        Object.assign(new Event(type, { cancelable: true }), {
+          clientX: 320,
+          clientY: 180,
+          button: 0,
+          pointerId: 1,
+          deltaY: 100,
+          ...init,
+        }),
+      );
+    view.camera.lookAt(Float64Array.of(6_378_137, 0, 0), 0, -0.5, 1_000);
+    const globe = new GlobeController(
+      view,
+      target as unknown as HTMLElement,
+      engine,
+    );
+    const rejected: unknown[] = [];
+    const onRejected = (reason: unknown) => rejected.push(reason);
+    process.on("unhandledRejection", onRejected);
+    try {
+      // An anchor pick (press), a hover pick and a zoom-target pick.
+      fire("pointerdown");
+      fire("pointermove", { clientX: 330 });
+      fire("wheel");
+      // The pick service settles them all with an AbortError.
+      engine.removeView(view);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(rejected).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onRejected);
+      globe.dispose();
+    }
+  });
 });
 
 function normalize(v: number[]): number[] {

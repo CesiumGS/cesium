@@ -253,7 +253,11 @@ export class OffscreenTarget implements RenderTarget {
     return this.view!;
   }
 
-  /** Reads the last rendered image as tightly packed RGBA8. */
+  /**
+   * Reads the last rendered image as tightly packed RGBA8. Rejects if
+   * nothing has been rendered to it yet, or if its readback fails (the
+   * device lost, say).
+   */
   async read(): Promise<Uint8ClampedArray<ArrayBuffer>> {
     if (!this.texture || !this.device) {
       throw new Error("Nothing has been rendered to this target yet.");

@@ -111,6 +111,19 @@ describe('emulate: "webgl2-basic"', () => {
     }
   });
 
+  it("rejects View.readHdr at once: the WebGL 2 renderer has no HDR readback (CS-1469)", async () => {
+    const engine = await create({ emulate: "webgl2-basic" });
+    const { target } = canvasTarget(64, 32);
+    const view = engine.addView({ target, world: engine.createWorld() });
+    await expect(view.readHdr()).rejects.toThrow(
+      /WebGL 2 renderer has no HDR readback/,
+    );
+    engine.renderFrame();
+    await expect(view.readHdr({ after: "glare" })).rejects.toThrow(
+      /WebGL 2 renderer has no HDR readback/,
+    );
+  });
+
   it("clears each view to its background color", async () => {
     const engine = await create({ emulate: "webgl2-basic" });
     const { canvas, target } = canvasTarget(64, 32);

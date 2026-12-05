@@ -562,7 +562,11 @@ export function createSpatialQueries(
         },
         (error) => {
           busy = false;
-          if (!disposed) {
+          // A cast a destroy ended (an AbortError) is no failure to report.
+          if (
+            !disposed &&
+            (error as { name?: unknown })?.name !== "AbortError"
+          ) {
             report(error);
           }
         },

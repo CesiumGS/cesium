@@ -60,7 +60,12 @@ export interface Clamp {
    * settles on changed surfaces (another globe).
    */
   readonly settled: boolean;
-  /** Resolves once `settled`. */
+  /**
+   * Resolves once `settled`. Rejects with an `AbortError` (`DOMException`)
+   * if the clamp is removed (`remove`) or the engine is destroyed before it
+   * settles, or already was: it will never settle then (CS-1469, CS-1865).
+   * Test `error.name === "AbortError"`, never the message.
+   */
   whenSettled(): Promise<void>;
   remove(): void;
 }
@@ -91,7 +96,8 @@ interface Entry extends Clamp {
   sampled?: number;
   /** The highest exactly known surface under it (the ellipsoid), if any. */
   exact?: number;
-  waiters: Array<() => void>;
+  /** Who waits for it to settle (`whenSettled`). */
+  waiters: Array<{ resolve: () => void; reject: (error: unknown) => void }>;
   /** Highest 3D Tiles surface under the anchor (ray cast), if any. */
   tilesHeight?: number;
   up: Float64Array;
@@ -153,6 +159,8 @@ export class HeightClamping {
   private casting = false;
   private frame = 0;
   private lastCast = -CAST_INTERVAL;
+  /** `end` ran (the engine was destroyed): no wait settles by clamping again. */
+  private ended = false;
 
   constructor(
     private readonly tilesets: () => readonly Tileset3D[],
@@ -203,6 +211,21 @@ export class HeightClamping {
     return false;
   }
 
+  /**
+   * The engine was destroyed (CS-1469): every clamp's wait that hasn't
+   * settled rejects with an `AbortError`, and so does every one after.
+   */
+  end(): void {
+    this.ended = true;
+    for (const e of this.entries) {
+      if (e.phase !== "settled") {
+        for (const { reject } of e.waiters.splice(0)) {
+          reject(clampingEnded("the engine was destroyed"));
+        }
+      }
+    }
+  }
+
   /** Clamps what `transform` places (e.g. a model) per `options`. */
   add(world: World, transform: TransformHandle, options: ClampOptions): Clamp {
     const carto = {
@@ -242,14 +265,31 @@ export class HeightClamping {
       get settled() {
         return this.phase === "settled";
       },
-      whenSettled() {
-        return this.phase === "settled"
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => this.waiters.push(resolve));
+      whenSettled: () => {
+        if (entry.phase === "settled") {
+          return Promise.resolve();
+        }
+        // Removed, or the engine ended: it won't settle.
+        if (this.ended || !this.entries.has(entry)) {
+          return Promise.reject(
+            clampingEnded(
+              this.ended ? "the engine was destroyed" : "the clamp was removed",
+            ),
+          );
+        }
+        return new Promise<void>((resolve, reject) =>
+          entry.waiters.push({ resolve, reject }),
+        );
       },
       remove: () => {
         this.entries.delete(entry);
-        settle(entry);
+        if (entry.phase === "settled") {
+          settle(entry);
+        } else {
+          for (const { reject } of entry.waiters.splice(0)) {
+            reject(clampingEnded("the clamp was removed"));
+          }
+        }
       },
     };
     this.entries.add(entry);
@@ -559,9 +599,17 @@ export class HeightClamping {
 
 /** Resolves whoever waits for the entry to settle. */
 function settle(e: Entry): void {
-  for (const resolve of e.waiters.splice(0)) {
+  for (const { resolve } of e.waiters.splice(0)) {
     resolve();
   }
+}
+
+/** What a clamp's wait rejects with once the clamp is removed or the engine destroyed. */
+function clampingEnded(why: string): DOMException {
+  return new DOMException(
+    `Clamp.whenSettled: ${why} before the clamp settled`,
+    "AbortError",
+  );
 }
 
 /**

@@ -255,7 +255,9 @@ describe("a pick through the pick query service", () => {
     engine.removeView(view);
     expect(await settled(pick)).toBe(true);
     expect((await pick).reason).toBe("view-removed");
-    expect(await view.pick(1, 1)).toBeUndefined();
+    await expect(view.pick(1, 1)).rejects.toMatchObject({
+      name: "AbortError",
+    });
     expect((await view.pickSlot!.request("pick", 1, 1)).reason).toBe(
       "view-removed",
     );
@@ -530,5 +532,53 @@ describe("a pick through the pick query service", () => {
     expect(block[0]!.destroyed).toBe(1);
     expect(readback[0]!.destroyed).toBe(1);
     expect(world.scene.slotHold.inFlight).toBe(0);
+  });
+});
+
+describe("a public pick on teardown (CS-1469, CS-1865)", () => {
+  const aborted = { name: "AbortError" };
+
+  it("resolves undefined when nothing is under the pixel", async () => {
+    word = 0; // the sky
+    const pick = view.pick(2, 2);
+    engine.renderFrame();
+    expect(await pick).toBeUndefined();
+  });
+
+  it("resolves undefined on a disabled view, which isn't teardown", async () => {
+    view.enabled = false;
+    expect(await view.pick(32, 24)).toBeUndefined();
+  });
+
+  it("rejects with an AbortError when its view is removed mid-flight, and for every pick after", async () => {
+    behavior = { kind: "wait" };
+    const pick = view.pick(32, 24);
+    const position = view.pickPosition(32, 24);
+    engine.renderFrame();
+    const queued = view.pickPoint(30, 24);
+    engine.removeView(view);
+    await expect(pick).rejects.toMatchObject(aborted);
+    await expect(position).rejects.toMatchObject(aborted);
+    await expect(queued).rejects.toMatchObject(aborted);
+    await expect(view.pick(1, 1)).rejects.toMatchObject(aborted);
+  });
+
+  it("rejects with an AbortError when its view's world is destroyed while it waits, and after", async () => {
+    behavior = { kind: "wait" };
+    const pick = view.pick(32, 24);
+    world.destroy();
+    await expect(pick).rejects.toMatchObject(aborted);
+    await expect(view.pick(1, 1)).rejects.toMatchObject(aborted);
+  });
+
+  it("rejects with an AbortError when the engine is destroyed, in flight, queued and after", async () => {
+    behavior = { kind: "wait" };
+    const flying = view.pick(32, 24);
+    engine.renderFrame();
+    const queued = view.pick(30, 24);
+    engine.destroy();
+    await expect(flying).rejects.toMatchObject(aborted);
+    await expect(queued).rejects.toMatchObject(aborted);
+    await expect(view.pick(1, 1)).rejects.toMatchObject(aborted);
   });
 });

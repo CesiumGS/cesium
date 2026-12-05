@@ -340,7 +340,8 @@ export function hdrReadbackPass(
       width,
       height,
       exposure: view.exposureScale,
-      resolvers: reads.splice(0),
+      ops: view.hdrReads,
+      ids: reads.splice(0),
     });
   };
 }
