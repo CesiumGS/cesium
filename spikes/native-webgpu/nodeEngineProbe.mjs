@@ -4,14 +4,20 @@
 // probe tries `Engine.create()` with an `OffscreenTarget` and one box: with no
 // `navigator.gpu` it stops at the device, and says so.
 //
-// With Dawn's `webgpu` package (not installed: README.md, "What stops each"),
-// `--dawn` puts its `navigator.gpu` and WebGPU globals in place first, and
-// the probe renders the box and reads it back.
+// With Dawn's `webgpu` package (this folder's package.json: `pnpm install
+// --ignore-workspace` here), `--dawn` puts its `navigator.gpu` and WebGPU
+// globals in place first, and the probe renders the box and reads it back.
+// Before `engine.destroy()` it lets submitted work finish, as a host should;
+// `--race` destroys at once instead, which shows the GPU timer's destroy race
+// (README.md).
 //
-//   node spikes/native-webgpu/nodeEngineProbe.mjs [--dawn | --fake]
+//   node spikes/native-webgpu/nodeEngineProbe.mjs [--dawn | --fake] [--race]
 
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+// Vite is the repository root's, not this folder's (package.json here holds
+// only the spike's native hosts).
+// eslint-disable-next-line n/no-extraneous-import
 import { createServer, createServerModuleRunner } from "vite";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -19,6 +25,13 @@ const steps = [];
 const step = (name, ok, detail) => {
   steps.push({ name, ok, ...(detail ? { detail } : {}) });
 };
+// Node ends the process on an unhandled rejection, where a page only logs
+// it: record it as a failed step instead, and print the steps again.
+process.on("unhandledRejection", (reason) => {
+  step("no unhandled rejection", false, String(reason).split("\n")[0]);
+  console.log(JSON.stringify({ steps }, null, 2));
+  process.exitCode = 1;
+});
 
 if (process.argv.includes("--dawn")) {
   try {
@@ -39,7 +52,7 @@ if (process.argv.includes("--dawn")) {
 const server = await createServer({
   root,
   configFile: join(root, "vite.config.ts"),
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   appType: "custom",
   logLevel: "error",
 });
@@ -108,6 +121,11 @@ try {
         step("render a box and read it back", lit > 0, `${lit} of 4096 pixels lit`);
       } catch (error) {
         step("render a box and read it back", false, String(error).split("\n")[0]);
+      }
+      if (!process.argv.includes("--race")) {
+        // The GPU timer's readbacks map after their tick's work is done.
+        await engine.gpu.device.queue.onSubmittedWorkDone();
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
       engine.destroy?.();
     }

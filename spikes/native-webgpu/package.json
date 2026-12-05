@@ -1,0 +1,11 @@
+{
+  "name": "native-webgpu-spike",
+  "private": true,
+  "type": "module",
+  "description": "Spike-only dependencies for CS-1782 (2.0's engine on a native WebGPU). Not part of cesium; installed with pnpm install --ignore-workspace in this folder only.",
+  "dependencies": {
+    "deno": "2.9.6",
+    "electron": "45.6.1",
+    "webgpu": "0.6.2"
+  }
+}

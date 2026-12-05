@@ -8,8 +8,7 @@
 
 "use strict";
 
-// Electron provides this module itself; it is no dependency of the repository.
-// eslint-disable-next-line n/no-missing-require -- resolved by Electron
+// Electron provides this module itself (this folder's package.json pins it).
 const { app, BrowserWindow } = require("electron");
 
 // The Lab's browser flags (bench/suite/commands/lab.mjs), so the two runs

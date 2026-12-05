@@ -1,10 +1,11 @@
 // CS-1782: 2.0's engine in Electron, through its own Chromium, driven by
-// Playwright's Electron support. Electron isn't a dependency of this
-// repository: ELECTRON_PATH names an Electron binary already on the machine.
-// Pages come from a dev server of your own (`dyno serve start dyno`).
+// Playwright's Electron support. Electron is this folder's dependency only
+// (package.json, `pnpm install --ignore-workspace` here); ELECTRON_PATH names
+// another binary instead. Pages come from a dev server of your own
+// (`dyno serve start dyno`).
 //
-//   ELECTRON_PATH=… node spikes/native-webgpu/electronRun.mjs gallery --url <origin> --out <dir> [--path <page>]
-//   ELECTRON_PATH=… node spikes/native-webgpu/electronRun.mjs lab --url <origin> --out <dir> <suite> …
+//   node spikes/native-webgpu/electronRun.mjs gallery --url <origin> --out <dir> [--path <page>]
+//   node spikes/native-webgpu/electronRun.mjs lab --url <origin> --out <dir> <suite> …
 //   node spikes/native-webgpu/electronRun.mjs compare <browser.json> <electron.json>
 //
 // `gallery` shows a window on a gallery example, probes the page's host
@@ -17,6 +18,7 @@
 // never into a commit.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -43,11 +45,15 @@ if (mode === "compare") {
 }
 
 async function launch(show) {
-  const executablePath = process.env.ELECTRON_PATH;
-  if (!executablePath || !values.url || !values.out) {
-    console.error("ELECTRON_PATH, --url and --out are required");
+  // This folder's pinned Electron: its package's main export is the binary.
+  const executablePath =
+    process.env.ELECTRON_PATH ?? createRequire(import.meta.url)("electron");
+  if (!values.url || !values.out) {
+    console.error("--url and --out are required");
     process.exit(2);
   }
+  // Playwright is the repository root's, not this folder's.
+  // eslint-disable-next-line n/no-extraneous-import
   const { _electron } = await import("@playwright/test");
   const app = await _electron.launch({
     executablePath,
