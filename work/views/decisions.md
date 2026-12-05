@@ -27,8 +27,11 @@ CS-17 The transform graph
 
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   CS-1837  Who decodes PNG, JPEG and WebP images in decoded tiles? (owner)
-      first needs CS-1836
       waited on by CS-1844
 
-6 open decision(s) for owner
+CS-191 Content sources and formats
+  CS-1887  CS-1784: what settle(key) with no size charges as a source's own memory (owner)
+  CS-1888  CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget (owner)
+
+8 open decision(s) for owner
 ```

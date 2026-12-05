@@ -1087,8 +1087,6 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-882 PROJ sits behind a coordinate-operations seam: @cesium/crs-proj splits from @cesium/crs
   CS-1828  Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
-  CS-1837  Who decodes PNG, JPEG and WebP images in decoded tiles?
-      ← CS-1836 Spike: a WebAssembly image decoder against the platform's decoder for PNG, JPEG and WebP tiles, the GPU upload included, measured in Dyno
   CS-1841  Dyno records the tile pipeline: selection time per tick, decode time per tile on the worker, the apply phase's time and bytes copied across the boundary as suite metrics; a tileset.policy axis with its options; and the runtime module's size and start in each run
       ← CS-568 The lod parity page reads the tileset's selection policy where it lives now
   CS-1842  Spike: 3D Tiles payloads (glb with plain accessors, Draco, meshopt and KTX2; b3dm; i3dm) decoded into decoded tiles in the runtime against today's worker: decode time per tile, bytes copied, module size and start, measured in Dyno
@@ -1111,5 +1109,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
 
-369 blocked
+368 blocked
 ```

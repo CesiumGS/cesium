@@ -952,6 +952,8 @@ graph LR
     CS_1866["CS-1866 The settles contract audited for @cesium/ui, @cesium/measure a"]:::open
     CS_1867["CS-1867 Engine.create destroys the device when a startup compile fails"]:::open
     CS_1878["CS-1878 GpuTimer reads a buffer engine.destroy() destroyed: its onMapp"]:::open
+    CS_1887["CS-1887 CS-1784: what settle(key) with no size charges as a source's o"]:::decision
+    CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::decision
   end
   subgraph CS_192["Sky, light and atmosphere"]
     CS_281["CS-281 Runs on an Intel integrated GPU: the observer cost page, the gl"]:::external
@@ -1756,7 +1758,7 @@ graph LR
     CS_1833["CS-1833 Where does the tile pipeline's state live?"]:::done
     CS_1834["CS-1834 Where does the engine-wide byte budget's arbitration live?"]:::done
     CS_1835["CS-1835 Where does the per-origin request window live?"]:::done
-    CS_1836["CS-1836 Spike: a WebAssembly image decoder against the platform's deco"]:::open
+    CS_1836["CS-1836 Spike: a WebAssembly image decoder against the platform's deco"]:::done
     CS_1837["CS-1837 Who decodes PNG, JPEG and WebP images in decoded tiles?"]:::decision
     CS_1838["CS-1838 How do clients that aren't views ask for tiles?"]:::done
     CS_1839["CS-1839 In what order does selection move, and when does the TypeScrip"]:::done

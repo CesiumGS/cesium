@@ -929,7 +929,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 138 of 264 done, 76 ready, 46 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 138 of 266 done, 78 ready, 46 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1231,6 +1231,8 @@ No milestone
 - [x] CS-1715 decision: Merge CS-1704, the Viewer's content warning says why a piece didn't load and what to do. Done.
 - [x] CS-1810 decision: Merge CS-1709: the world's b-rep draw path goes behind a seam, with packages/core/package.json's sideEffects list. Done.
 - [x] CS-1811 decision: Merge CS-1512: outcomes as annotations on the schema, one byte unit, and the capability walk (trust-boundary.md changes). Done.
+- [ ] CS-1887 decision: CS-1784: what settle(key) with no size charges as a source's own memory. Needs nothing. Decided by owner.
+- [ ] CS-1888 decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Needs nothing. Decided by owner.
 
 ### Sky, light and atmosphere
 
@@ -2250,7 +2252,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 35 of 63 done, 8 ready, 20 blocked.
+CS-1648, Planned, led by owner: 36 of 63 done, 8 ready, 19 blocked.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2269,7 +2271,7 @@ Milestone: Tile selection and decoding run in cesium-runtime (CS-1651, Planned)
 - [x] CS-1833 decision: Where does the tile pipeline's state live?. Done.
 - [x] CS-1834 decision: Where does the engine-wide byte budget's arbitration live?. Done.
 - [x] CS-1835 decision: Where does the per-origin request window live?. Done.
-- [ ] CS-1836 Spike: a WebAssembly image decoder against the platform's decoder for PNG, JPEG and WebP tiles, the GPU upload included, measured in Dyno. Needs nothing.
+- [x] CS-1836 Spike: a WebAssembly image decoder against the platform's decoder for PNG, JPEG and WebP tiles, the GPU upload included, measured in Dyno. Done.
 - [ ] CS-1837 decision: Who decodes PNG, JPEG and WebP images in decoded tiles?. Needs CS-1836. Decided by owner.
 - [x] CS-1838 decision: How do clients that aren't views ask for tiles?. Done.
 - [x] CS-1839 decision: In what order does selection move, and when does the TypeScript path give way?. Done.
