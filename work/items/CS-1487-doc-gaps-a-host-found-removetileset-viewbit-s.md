@@ -2,7 +2,7 @@
 id: CS-1487
 title: "Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-28
 project: CS-437
 ---
@@ -21,3 +21,7 @@ The public declarations say:
 - `EngineOptions.maxViews`'s default.
 
 A test pins each behavior the docs now state, where it isn't already tested.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-621 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all four (Recommended)".

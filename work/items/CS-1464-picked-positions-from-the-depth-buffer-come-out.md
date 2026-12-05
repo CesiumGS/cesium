@@ -2,7 +2,7 @@
 id: CS-1464
 title: Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m
 kind: work
-state: proposed
+state: planned
 created: 2026-11-27
 project: CS-193
 ---
@@ -16,3 +16,7 @@ project: CS-193
 - The cause is found: the depth target's format, the pick pass's readback, or the reconstruction from depth to position. The fix brings `position` to within a stated bound of `truePosition`, set by the depth format's precision at that distance and the reversed-Z mapping.
 - A test with a known surface at 50 m checks the bound, and fails on today's code.
 - The pick result's documentation states each field's accuracy, and says which to use for snapping and measurement.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-819 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all four (Recommended)".

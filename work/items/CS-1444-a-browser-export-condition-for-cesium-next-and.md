@@ -2,7 +2,7 @@
 id: CS-1444
 title: A browser export condition for @cesium/next, and the @cesium/core name clash documented
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-199
 ---
@@ -18,3 +18,7 @@ project: CS-199
 ## Note (2026-11-25)
 
 A second report from the same host, on set bf1eaf1192: the clash arrives transitively. Any 1.x tooling brings 1.x's `@cesium/core` in, for example through a tiles validator, then `cesium` 1.147, then `@cesium/engine` 26.5, then `@cesium/core` 0.1.1. The six content-source seam types are declared only in `@cesium/core`, and `@cesium/next` reaches them through `export * from "@cesium/core"`, so a host's type paths must resolve `@cesium/core` even when it depends on `@cesium/next` alone. The owner's naming decision is CS-616.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-621 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all three (Recommended)". Rescoped before it starts: it was written before @cesium/next became `cesium` (CS-1697), so it covers the `cesium` package and whatever of the @cesium/core name clash is still open.

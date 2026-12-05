@@ -2,7 +2,7 @@
 id: CS-1471
 title: "A host-shaped fixture: 2.0 installed into a small host app under common bundlers, and a host-scale feature corpus in Dyno"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-27
 project: CS-199
 ---
@@ -20,3 +20,7 @@ Our tests install nothing into a real app and use small feature tables. Related:
 - **A host fixture:** a small app outside the workspace installs the packed set (through CS-1446's local registry, once it lands), builds with Vite and with webpack, and runs a smoke test in a browser: create, load a tileset, pick, destroy. It runs in CI and before a release.
 - **A host-scale corpus in Dyno:** synthetic content shaped like hosts' content. That means tiles of thousands of one-feature primitives that each declare the full table, tables of tens of thousands of rows, and millions of features across a tileset. Picks, styles and loads are measured on it, with budgets.
 - CS-1442's shape is the corpus's first case.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-621 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all three (Recommended)".

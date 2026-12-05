@@ -2,7 +2,7 @@
 id: CS-1469
 title: "Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-27
 project: CS-191
 ---
@@ -15,3 +15,7 @@ project: CS-191
 - **One mechanism enforces it:** a wrapper or a registry of pending operations, so a throw inside a callback, a worker that dies or a device lost settles everything it held. `Engine.destroy` settles what's still pending.
 - **Fault injection in tests:** a worker that fails to start or dies mid-request, a readback that throws, a device lost, and teardown during a load. Each test checks that every pending call settles within a bound.
 - The API reference states the contract once, and each asynchronous call says how it settles on failure.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-560 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all four (Recommended)".

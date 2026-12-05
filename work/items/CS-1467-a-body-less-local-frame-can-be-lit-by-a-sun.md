@@ -2,7 +2,7 @@
 id: CS-1467
 title: A body-less local frame can be lit by a sun direction given in that frame
 kind: work
-state: proposed
+state: planned
 created: 2026-11-27
 project: CS-192
 ---
@@ -17,3 +17,7 @@ The atmosphere's sun needs the content to sit somewhere on the Earth, and `Engin
 - `Engine.sunDirection`'s placeholder is replaced, or its frame is stated.
 - A test lights a body-less frame from a given direction and checks the shading, with no Earth placement.
 - Decisions for the owner come back as decision items.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1752 (alpha.1) on the owner's word, triaging host-found proposals: "Commit into CS-1752 (Recommended)". CS-1518's design takes it as an input; a changed default or public API still comes back to the owner in that design's decisions.

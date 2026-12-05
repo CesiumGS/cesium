@@ -2,7 +2,7 @@
 id: CS-1485
 title: Tileset3D.destroy leaves the tileset in Engine.tilesets, so removing its anchor breaks every later tick
 kind: work
-state: proposed
+state: planned
 created: 2026-11-28
 project: CS-191
 ---
@@ -21,3 +21,7 @@ project: CS-191
 ## Note (2026-11-29)
 
 The host still calls `Engine.removeTileset` before `destroy`. CS-1511 (the ownership tree) has tilesets contained by their world, which settles the order.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-560 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all four (Recommended)".

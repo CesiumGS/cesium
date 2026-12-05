@@ -2,7 +2,7 @@
 id: CS-1443
 title: Atmosphere lighting warns when lit content sits far below the surface
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-192
 ---
@@ -13,3 +13,7 @@ project: CS-192
 
 - The finding is checked first against current main (bf1eaf1192 or later), since later merges may have changed it. If it no longer reproduces, the item closes with the evidence.
 - `ViewLighting`'s "atmosphere" docs say so, and the engine reports it once through `Engine.errors` (or a support notice) when lit content sits far below the surface, naming the likely cause: unplaced coordinates.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-466 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all three (Recommended)".

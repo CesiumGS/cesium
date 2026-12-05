@@ -13,7 +13,7 @@ done_when:
   - "c4: A tileset's selection follows a scale changed at run time, on its transform or its modelMatrix: its geometric errors scale at run time, not only at load."
   - "c5: Content can say its coordinates are Earth-fixed, and the engine re-expresses them under the node it hangs from, so a host no longer passes an anchor's inverse as a modelMatrix and rewrites it when the anchor moves."
   - "c6: The handbook tab on frames and placement carries a host guide: one anchor per site, and a transform for each content in it."
-constraints: [CS-1518 c1]
+constraints: [CS-1518 c1, CS-1465 c3, CS-1486 c2, CS-1470 c2, CS-1466 c2, CS-1467 c2]
 check: "demo a gallery page with one site anchor and several contents (an Earth-fixed tileset and models) under transforms: moving the site's node moves them all, a pick names its content and node with node coordinates, and a run-time scale changes the tileset's selection"
 ---
 

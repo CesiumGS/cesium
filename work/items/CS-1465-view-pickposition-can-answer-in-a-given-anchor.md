@@ -2,7 +2,7 @@
 id: CS-1465
 title: View.pickPosition can answer in a given anchor's coordinates, as toPixel already does
 kind: work
-state: proposed
+state: planned
 created: 2026-11-27
 project: CS-193
 ---
@@ -20,3 +20,7 @@ project: CS-193
 ## Note (2026-11-29)
 
 CS-1518 (a host's placement graph) generalizes this item: picks and positions answer in any transform node's coordinates, not only an anchor's. This item folds into it.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1752 (alpha.1) on the owner's word, triaging host-found proposals: "Commit into CS-1752 (Recommended)". It folds into CS-1752's c3 (answers in any node's coordinates); CS-1518's design takes it as an input.

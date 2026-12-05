@@ -2,7 +2,7 @@
 id: CS-1466
 title: A tileset under an anchor with no body defaults to no body, so horizon culling stays off in local coordinates
 kind: work
-state: proposed
+state: planned
 created: 2026-11-27
 project: CS-189
 ---
@@ -16,3 +16,7 @@ A tileset placed under an anchor with no body still gets the Earth as its defaul
 - A tileset under a body-less anchor defaults to no body, and so to no horizon culling. Under a body's anchor, the default stays that body.
 - Tests cover both defaults, and an explicit `body: null`.
 - The `TilesetOptions` documentation states the rule.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1752 (alpha.1) on the owner's word, triaging host-found proposals: "Commit into CS-1752 (Recommended)". CS-1518's design takes it as an input; a changed default or public API still comes back to the owner in that design's decisions.
