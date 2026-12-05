@@ -392,7 +392,7 @@ export class RequestScope {
  * and `AssetResolver.onAuthFailure`), with the asset's URL as its root.
  */
 export function requestScope(
-  asset: Pick<ResolvedAsset, "url" | "credentials">,
+  asset: Pick<ResolvedAsset, "url" | "credentials" | "fetch">,
   resolver?: Pick<AssetResolver, "onAuthFailure">,
   signal?: AbortSignal,
 ): RequestScope {
@@ -400,6 +400,7 @@ export function requestScope(
   return new RequestScope({
     root: asset.url,
     headers: asset.credentials?.headers,
+    ...(asset.fetch ? { provider: asset.fetch } : {}),
     ...(hook
       ? {
           onAuthFailure: (failure, init) => hook.call(resolver, failure, init),

@@ -11,6 +11,7 @@ import {
   type ContentEntry,
   type ContentProfile,
   type Engine,
+  type FetchProvider,
   type ResolvedAsset,
 } from "@cesium/core";
 import { failureOf } from "@cesium/core/internal";
@@ -124,12 +125,14 @@ export function contentFailedMessage(
  * A resolved asset as today's loaders take it, until 3D Tiles and the globe
  * load through the seam (CS-554, CS-555): its URL, its credential's
  * `headers` record (updated in place, so renewals reach the loader), its
- * credits and its declared name.
+ * credits and its declared name, and the fetch provider its content uses
+ * when its resolver gave one (`ResolvedAsset.fetch`, CS-1545 A).
  */
 export interface LoaderAsset {
   readonly url: string;
   readonly kind?: string;
   readonly headers?: Record<string, string>;
+  readonly fetch?: FetchProvider;
   readonly attributions: Attribution[];
   readonly name?: string;
 }
@@ -139,6 +142,7 @@ function loaderAsset(asset: ResolvedAsset): LoaderAsset {
     url: asset.url.href,
     ...(asset.kind !== undefined ? { kind: asset.kind } : {}),
     ...(asset.credentials ? { headers: asset.credentials.headers } : {}),
+    ...(asset.fetch ? { fetch: asset.fetch } : {}),
     attributions: asset.credits.map((c) => ({
       html: c.html,
       collapsible: c.collapsible === true,

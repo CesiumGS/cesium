@@ -247,6 +247,16 @@ export interface ResolvedAsset {
   readonly url: URL;
   /** Renewable, refreshed on a 401 (CS-809's `Credential`). */
   readonly credentials?: Credential;
+  /**
+   * The fetch provider this content's requests use (CS-1545 A), for content
+   * the engine's own provider can't serve, such as a folder the user picked:
+   * every request of the content goes through it, a worker's included, and
+   * no other content's does. So a provider's files are reachable only from
+   * content opened with it. A worker's request names its own job, so this
+   * holds while the code in workers is trusted: the engine's, and the
+   * decoders kinds register. Absent, the content uses the engine's provider.
+   */
+  readonly fetch?: FetchProvider;
   readonly credits: CreditList;
   /**
    * The content's name for itself, as its resolver knows it (CS-1087 A):

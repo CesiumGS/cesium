@@ -4,7 +4,7 @@
  * tested and listed. Nothing here names a seam; each seam brings its own
  * table, and `copyIn` reads a value by it.
  */
-import { isCredential } from "../io/fetchProvider.ts";
+import { isCredential, isFetchProvider } from "../io/fetchProvider.ts";
 
 /** The element types a typed array may have. */
 export type TypedArrayType =
@@ -449,4 +449,20 @@ export const URL_OBJECT: Schema = s.brand("URL", (value) => {
  */
 export const CREDENTIAL: Schema = s.brand("Credential", (value) =>
   isCredential(value),
+);
+
+/**
+ * A `FetchProvider` its own constructor made (`ResolvedAsset.fetch`,
+ * CS-1545 A): membership in the module-private map the constructor fills,
+ * never `instanceof`. Kept by reference, like a credential, since a provider
+ * is live (its hooks, its rules and its transport answer each request).
+ * Unlike a credential's brand, it accepts a subclass's instance (the base
+ * constructor made it too) and the instance isn't frozen: a provider is
+ * behavior, and its transport sees every request of its content, credentials
+ * included, so it is trusted as its resolver is. A forged prototype, a
+ * record with a `fetch` method and a proxy of a real provider fail it
+ * (docs/design/trust-boundary.md, "Reading a value once").
+ */
+export const FETCH_PROVIDER: Schema = s.brand("FetchProvider", (value) =>
+  isFetchProvider(value),
 );

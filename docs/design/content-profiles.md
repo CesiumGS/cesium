@@ -223,7 +223,7 @@ CS-1377 A (lockstep) and CS-1378 A (only `./ion` on the umbrella) stand as answe
 
 **Then**, for steps 1 to 6, the scoped check, the cold start on its replay (`dyno suite coldstart`, owner OK), and the train, as the structural note planned.
 
-**Not in round 2.** `ResolvedAsset.fetch` (CS-1545 A) and the folder provider, the file-system reader and the worker relay's per-content provider. A field the engine accepted but didn't honor in a worker would be a false promise on a security boundary, so the field lands with the relay and the folder provider's first user, in the items listed at the end. The note's `defineResolver` and `init.fetch` (the engine's provider, for the resolver's own endpoint requests) don't depend on it. Round 2 leaves `ResolvedAsset` without the field, and its schema refuses an unknown one.
+**Not in round 2.** `ResolvedAsset.fetch` (CS-1545 A) and the folder provider, the file-system reader and the worker relay's per-content provider. A field the engine accepted but didn't honor in a worker would be a false promise on a security boundary, so the field lands with the relay and the folder provider's first user, in the items listed at the end. The note's `defineResolver` and `init.fetch` (the engine's provider, for the resolver's own endpoint requests) don't depend on it. Round 2 leaves `ResolvedAsset` without the field, and its schema refuses an unknown one. The field landed afterward (CS-1564): `ResolvedAsset.fetch` comes in through the trust boundary by a brand (a `FetchProvider` its own constructor made, kept by reference), the content's request scope takes it as its provider, and the worker relay serves each job's requests under that scope, so a worker's request goes through the provider of the content it belongs to and no other. The profile's pieces with no source kind (imagery, the night lights, the Moon map) take no reference, so they have no resolved asset and no provider of their own: they use the engine's until CS-555 gives them kinds.
 
 ## Settled here
 
@@ -273,7 +273,7 @@ The owner answered these on 2026-11-29, each as recommended. The options not tak
 
 ## Risks and what later items need
 
-- **Worker requests and per-content providers.** Today a worker's request goes to the page's `FetchProvider.default` with a URL. How the worker bridge picks the content's provider (`ResolvedAsset.fetch`, CS-1545 A) is the request-path design's; the folder item adds the field and its first user.
+- **Worker requests and per-content providers.** _Settled by CS-1564._ A worker's request names its job, and the page sends it under that job's resource, whose scope holds the content's provider (`ResolvedAsset.fetch`, CS-1545 A) when its resolver gave one; the folder item adds the field's first user.
 - **The request scheduler's windows** are per origin. Every picked folder has an origin of its own, so its window adapts as a server's would; disk reads are much faster than a link, and the adaptive window should open wide. The folder item checks it with a Dyno run over a local tileset, against the same tileset served.
 - **Imagery and the Moon map are loaders until CS-555.** A `ContentEntry` that is a function is a bridge with a public type. It is experimental (CS-1546 A), and it goes when imagery has a kind.
 - **Browser support for the directory picker differs.** The design depends only on drag and drop and the directory input being everywhere, with the picker used where it exists; the folder item reads each browser's current support and records it with its date in `handbook/src/sources.ts`.
@@ -287,7 +287,7 @@ New items for the main session to file, each under CS-191 unless it says otherwi
 
 CS-269 needs no request-path item: every step of its round 2 needs only this design.
 
-- work: "A local folder as a content provider: `localFolder` over a directory handle, a dropped directory and a directory input, the parent rule (`ProviderRequestInit.parent`) with a planted remote child, and the conformance kit against it" (needs CS-269 and the request-path implementation; it adds `ResolvedAsset.fetch` and its first user).
+- work: "A local folder as a content provider: `localFolder` over a directory handle, a dropped directory and a directory input, the parent rule (`ProviderRequestInit.parent`) with a planted remote child, and the conformance kit against it" (needs CS-269 and the request-path implementation; it is the first user of `ResolvedAsset.fetch`, which CS-1564 added).
 - work: "A file-system reader for Node and Electron hosts, in its own entry" (needs the folder item; its `@cesium/core/node` entry is CS-1546 A).
 - No item for the resolver's trust boundary: round 2's step 2 builds the `ResolvedAsset` schema with `defineResolver`, and CS-1189 lists the inlet as adopted.
 

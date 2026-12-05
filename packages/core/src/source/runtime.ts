@@ -449,7 +449,8 @@ export class SourceRuntime {
       scope: new RequestScope({
         root: asset.url,
         headers: asset.credentials?.headers,
-        provider: this.options.fetch,
+        // The asset's own provider (CS-1545 A), else the engine's, read per request.
+        provider: asset.fetch ?? this.options.fetch,
         // The URL resolver has no hook: a plain URL's refusal stands.
         ...("onAuthFailure" in resolver && resolver.onAuthFailure
           ? {

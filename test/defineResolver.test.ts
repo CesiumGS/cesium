@@ -237,7 +237,7 @@ describe("defineResolver", () => {
         /asset\.url has the wrong type/,
       ],
       [
-        good({ fetch: new FetchProvider() }),
+        good({ transport: new FetchProvider() }),
         /asset has a field it doesn't take/,
       ],
       [

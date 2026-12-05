@@ -454,6 +454,102 @@ describe("a Viewer's content profile", () => {
     b.destroy();
   });
 
+  it("loads a tileset through the fetch provider its resolver's asset carries, and no request reaches the page's", async () => {
+    const { Viewer } = await import("../packages/ui/src/Viewer.ts");
+    const { FetchProvider } =
+      await import("../packages/core/src/io/fetchProvider.ts");
+    const own: string[] = [];
+    const provider = new FetchProvider({
+      transport: async (url) => {
+        own.push(url);
+        return new Response(JSON.stringify(TILESET), {
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    });
+    const folder = defineResolver({
+      id: "files",
+      accepts: "files",
+      resolve: () =>
+        Promise.resolve({
+          kind: "3d-tiles",
+          url: new URL("https://folder-a1b2.folder.invalid/city/tileset.json"),
+          credits: [],
+          fetch: provider,
+        } satisfies ResolvedAsset),
+    });
+    const viewer = await Viewer.create(element() as HTMLElement, {
+      ...quiet,
+      engine,
+      globe: false,
+      content: { id: "folder", resolvers: [folder] },
+    });
+    await viewer.addTileset({ resolver: "files", id: "city" });
+    await settle(viewer);
+    expect(own).toContain(
+      "https://folder-a1b2.folder.invalid/city/tileset.json",
+    );
+    expect(requests.filter((url) => url.includes("folder.invalid"))).toEqual(
+      [],
+    );
+    viewer.destroy();
+  });
+
+  it("loads terrain through the fetch provider its resolver's asset carries, and no request reaches the page's", async () => {
+    const { Viewer } = await import("../packages/ui/src/Viewer.ts");
+    const { FetchProvider } =
+      await import("../packages/core/src/io/fetchProvider.ts");
+    const LAYER = "https://folder-c3d4.folder.invalid/world/layer.json";
+    const own: string[] = [];
+    const provider = new FetchProvider({
+      transport: async (url) => {
+        own.push(url);
+        return url === LAYER
+          ? new Response(
+              JSON.stringify({
+                tilejson: "2.1.0",
+                format: "quantized-mesh-1.0",
+                version: "1.0.0",
+                scheme: "tms",
+                tiles: ["{z}/{x}/{y}.terrain"],
+                projection: "EPSG:4326",
+                available: [[{ startX: 0, startY: 0, endX: 1, endY: 0 }]],
+              }),
+              { headers: { "Content-Type": "application/json" } },
+            )
+          : new Response("no", { status: 404 });
+      },
+    });
+    const folder = defineResolver({
+      id: "files",
+      accepts: "files",
+      resolve: () =>
+        Promise.resolve({
+          kind: "quantized-mesh",
+          url: new URL(LAYER),
+          credits: [],
+          fetch: provider,
+        } satisfies ResolvedAsset),
+    });
+    const viewer = await Viewer.create(element() as HTMLElement, {
+      ...quiet,
+      engine,
+      globe: "terrain",
+      content: {
+        id: "folder",
+        resolvers: [folder],
+        globe: { terrain: { resolver: "files", id: "world" } },
+      },
+    });
+    await settle(viewer);
+    expect(own[0]).toBe(LAYER);
+    expect(requests.filter((url) => url.includes("folder.invalid"))).toEqual(
+      [],
+    );
+    expect(viewer.warnings.filter((w) => w.role === "terrain")).toEqual([]);
+    viewer.destroy();
+  });
+
   it("refuses a reference that isn't 3D Tiles", async () => {
     const { Viewer } = await import("../packages/ui/src/Viewer.ts");
     const terrain = defineResolver({

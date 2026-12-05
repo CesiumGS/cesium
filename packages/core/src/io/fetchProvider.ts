@@ -604,6 +604,26 @@ export async function sendBounded<P extends RequestPlan>(
 }
 
 /**
+ * @internal Whether `value` is a `FetchProvider` its own constructor made
+ * (a subclass's instance included, since the base constructor makes it
+ * too): membership in the module-private map the constructor fills, never
+ * `instanceof`, so `Object.create(FetchProvider.prototype)`, a record with
+ * a `fetch` method and a proxy of a real provider fail it. The trust
+ * boundary's brand for a provider (`FETCH_PROVIDER` in boundary/schema.ts),
+ * which `ResolvedAsset.fetch` (CS-1545 A) comes in by. Unlike `Credential`,
+ * a subclass is accepted and the instance isn't frozen, on purpose: a
+ * provider is behavior, and its transport sees every request of its
+ * content, credentials included, so it is trusted as its resolver is.
+ */
+export function isFetchProvider(value: unknown): value is FetchProvider {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    sends.has(value as FetchProvider)
+  );
+}
+
+/**
  * Makes the engine's requests (see the module's header). One provider
  * serves every engine on the page: set `FetchProvider.default` before
  * loading content.

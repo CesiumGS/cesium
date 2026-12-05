@@ -231,12 +231,82 @@ describe("viewer.addTileset's headers (CS-1626)", () => {
       await expect(
         other.addTileset({ url: URL_ }, { headers: { "X-Test": "1" } }),
       ).rejects.toThrow(
-        /^Viewer\.addTileset: the reference resolved to another origin or brings its own credentials; headers can't be given with it$/,
+        /^Viewer\.addTileset: the reference resolved to another origin or brings its own credentials or fetch provider; headers can't be given with it$/,
       );
       // Without headers it loads where the resolver says.
       const moved = await other.addTileset({ url: URL_ });
       expect(moved.url).toBe("https://elsewhere.test/tileset.json");
       other.remove(moved);
+    } finally {
+      other.destroy();
+    }
+  });
+
+  it("a URL reference's headers never reach a resolver's own fetch provider: one that answers with `fetch` is refused (CS-1564)", async () => {
+    const { defineResolver } =
+      await import("../packages/core/src/source/resolvers.ts");
+    const { FetchProvider } =
+      await import("../packages/core/src/io/fetchProvider.ts");
+    const { Viewer } = await import("../packages/ui/src/Viewer.ts");
+    const seen: { url: string; headers: string }[] = [];
+    const provider = new FetchProvider({
+      transport: async (url, init) => {
+        seen.push({
+          url,
+          headers: JSON.stringify([...new Headers(init?.headers).entries()]),
+        });
+        return new Response(
+          JSON.stringify({
+            asset: { version: "1.1" },
+            geometricError: 1,
+            root: {
+              geometricError: 0,
+              refine: "REPLACE",
+              boundingVolume: { sphere: [6_378_137, 0, 0, 10] },
+            },
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      },
+    });
+    // The same origin as the reference, and no credential: only its
+    // provider would carry the caller's headers away.
+    const providing = defineResolver({
+      id: "providing",
+      accepts: (ref) => "url" in ref,
+      resolve: async () => ({
+        url: new URL(URL_),
+        credits: [],
+        fetch: provider,
+      }),
+    });
+    const other = await Viewer.create(element() as HTMLElement, {
+      engine,
+      globe: false,
+      imagery: false,
+      credits: false,
+      timeControls: false,
+      warningNotice: false,
+      stars: false,
+      moon: false,
+      cityLights: false,
+      content: { id: "providing", resolvers: [providing] },
+    });
+    try {
+      await expect(
+        other.addTileset(
+          { url: URL_ },
+          { headers: { "X-Test": "canary-header-7c2e" } },
+        ),
+      ).rejects.toThrow(
+        /^Viewer\.addTileset: the reference resolved to another origin or brings its own credentials or fetch provider; headers can't be given with it$/,
+      );
+      expect(seen).toEqual([]);
+      // Without headers it loads through the resolver's provider.
+      const loaded = await other.addTileset({ url: URL_ });
+      expect(seen.map((s) => s.url)).toContain(URL_);
+      expect(seen.some((s) => s.headers.includes("canary"))).toBe(false);
+      other.remove(loaded);
     } finally {
       other.destroy();
     }

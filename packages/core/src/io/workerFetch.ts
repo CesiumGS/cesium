@@ -19,6 +19,16 @@
  * for a 2xx), or `{ fetchReply: n, error, abort?, failure? }`. Worker to
  * page `{ fetchCancel: n }` stops one.
  *
+ * The page opens a scope for every job it posts (`WorkerPool`): under the
+ * job's resource, whose scope holds the content's provider
+ * (`ResolvedAsset.fetch`, CS-1564), or engine-scoped for a job with none.
+ * It refuses a request that names a scope it didn't open or already
+ * closed, rather than send it as the engine's. A worker names its scope
+ * itself, so "no other content's request goes through a content's
+ * provider" holds while the worker's code is trusted (the engine's, and
+ * the decoders kinds register): code in a worker could name another open
+ * job's scope.
+ *
  * The page makes each request with `fetchResource` (CS-145): its three
  * timers run here, and a timeout or a network failure reaches the worker as a
  * `FetchError` with its `FetchFailure`, never as a cancel.
@@ -237,11 +247,14 @@ export class WorkerFetchServer {
   private readonly inFlight = new Map<number, AbortController>();
   /** Requests by the job they serve, to stop them with it. */
   private readonly byScope = new Map<number, Set<number>>();
-  /** Each job's resource, and the resources it served, by own address. */
+  /**
+   * Each open job's resource (none for an engine-scoped job), and the
+   * resources it served, by own address.
+   */
   private readonly jobs = new Map<
     number,
     {
-      readonly resource: ResourceRef;
+      readonly resource: ResourceRef | undefined;
       readonly served: Map<string, ResourceRef>;
     }
   >();
@@ -264,16 +277,21 @@ export class WorkerFetchServer {
   ) {}
 
   /**
-   * Keeps `resource` for scope `scope` (a job id): requests the worker
-   * makes while it runs are sent under it.
+   * Opens scope `scope` (a job id) with its `resource`: requests the worker
+   * makes while it runs are sent under it. A job with no resource is
+   * engine-scoped: its requests take the server's provider, as a request
+   * that names no scope does. A request that names a scope no job opened
+   * (or one already closed) is refused, never sent as the engine's: so a
+   * content's request goes through its own provider (`ResolvedAsset.fetch`,
+   * CS-1564) or none.
    */
   open(scope: number, resource: ResourceRef | undefined) {
-    if (resource) {
-      this.jobs.set(scope, {
-        resource,
-        served: new Map([[resource.address, resource]]),
-      });
-    }
+    this.jobs.set(scope, {
+      resource,
+      served: resource
+        ? new Map([[resource.address, resource]])
+        : new Map<string, ResourceRef>(),
+    });
   }
 
   /** Stops a scope's requests and forgets its resource. */
@@ -297,7 +315,9 @@ export class WorkerFetchServer {
   /**
    * The resource a worker's request names: the job's own, or one under the
    * parent it names if the page served that address in this job, else
-   * under the job's resource. A request with no job resource is scope-less.
+   * under the job's resource. A request that names no scope, or an
+   * engine-scoped job's, is scope-less. The caller has refused a scope that
+   * isn't open.
    */
   private resourceOf(request: WorkerFetchRequest): {
     resource: ResourceRef;
@@ -305,7 +325,7 @@ export class WorkerFetchServer {
   } {
     const job =
       request.scope !== undefined ? this.jobs.get(request.scope) : undefined;
-    if (!job) {
+    if (!job?.resource) {
       return { resource: scopeless(request.url, undefined, this.provider()) };
     }
     if (request.url === job.resource.address && request.parent === undefined) {
@@ -332,6 +352,20 @@ export class WorkerFetchServer {
 
   private async run(request: WorkerFetchRequest) {
     const scope = request.scope;
+    if (scope !== undefined && !this.jobs.has(scope)) {
+      // A scope no job opened, or one already closed: never downgraded to
+      // the engine's provider, which would send a content's request past
+      // its own. Refused before any request, so no origin's health hears of
+      // it.
+      this.port.postMessage(
+        {
+          fetchReply: request.fetch,
+          error: "request refused: its job's scope isn't open",
+        },
+        [],
+      );
+      return;
+    }
     const controller = new AbortController();
     this.inFlight.set(request.fetch, controller);
     if (scope !== undefined) {

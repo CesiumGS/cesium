@@ -167,7 +167,8 @@ describe("a registered decoder's job on the content pool", () => {
     expect(canaries(sent[1])).toEqual([]);
     await vi.waitFor(() => expect(worker.messages.length).toBeGreaterThan(2));
     expect(canaries(worker.messages)).toEqual([]);
-    // The job's end forgets its resource: a late request is the page's, with none.
+    // The job's end closes its scope: a late request naming it is refused
+    // and never sent, not sent as the page's (CS-1564).
     worker.post({ id: job.id, ok: true, result: 1 });
     await expect(job.promise).resolves.toBe(1);
     worker.post({
@@ -176,8 +177,12 @@ describe("a registered decoder's job on the content pool", () => {
       kind: "content",
       scope: job.id,
     });
-    await vi.waitFor(() => expect(sent).toHaveLength(3));
-    expect(canaries(sent[2])).toEqual([]);
+    expect(
+      worker.messages.find(
+        (m) => (m as { fetchReply?: number }).fetchReply === 3,
+      ),
+    ).toMatchObject({ error: "request refused: its job's scope isn't open" });
+    expect(sent).toHaveLength(2);
     pool.destroy();
   });
 });

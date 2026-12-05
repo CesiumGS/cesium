@@ -10,6 +10,7 @@
 import { BoundaryRefusal, copyIn } from "../boundary/copyIn.ts";
 import {
   CREDENTIAL,
+  FETCH_PROVIDER,
   URL_OBJECT,
   s,
   type InletSpec,
@@ -41,9 +42,9 @@ const OPTIONS_DEPTH = 16;
 /**
  * What `resolve` may return, read once (CS-1188): a URL (an object, kept
  * by its brand and copied before use; its checks follow), credits as plain
- * data, a name in at most 128 characters (`open` checks its grammar), and a
- * credential by its brand. Any other field is refused, `fetch` included
- * (CS-1545 A lands it with its relay).
+ * data, a name in at most 128 characters (`open` checks its grammar), a
+ * credential by its brand, and a fetch provider by its brand
+ * (`ResolvedAsset.fetch`, CS-1545 A). Any other field is refused.
  */
 export const RESOLVED_ASSET: Schema = s.record(
   {
@@ -56,6 +57,7 @@ export const RESOLVED_ASSET: Schema = s.record(
   {
     kind: s.string({ nonEmpty: true, max: 64 }),
     credentials: CREDENTIAL,
+    fetch: FETCH_PROVIDER,
     name: s.string({ nonEmpty: true, max: 128 }),
     version: s.string({ max: MAX_TEXT }),
     options: s.plain(OPTIONS_DEPTH),
@@ -75,7 +77,7 @@ export const RESOLVE: InletSpec = Object.freeze({
     refusal: "throw",
     afterEnd: "never",
     apply:
-      "the asset its content opens, read once: its URL copied and checked (absolute, hierarchical, no user information), its credential kept by reference; a refusal fails the open",
+      "the asset its content opens, read once: its URL copied and checked (absolute, hierarchical, no user information), its credential and its fetch provider kept by reference, each by its brand; a refusal fails the open",
   }),
 });
 

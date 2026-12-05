@@ -399,8 +399,70 @@ describe("the request path (CS-1626)", () => {
       "const j = await (provider || other).fetch(u);", // 13
       "const k = await this.options.fetch().fetch(u);", // 14
       "const l = await scoped(u);", // 15: a scope's fetch: fine
+      "const m = await asset.fetch.fetch(u);", // 16: a resolved asset's provider
     ].join("\n");
-    expect(loaderFetches(planted)).toEqual([2, 4, 5, 7, 10, 11, 12, 13, 14]);
+    expect(loaderFetches(planted)).toEqual([
+      2, 4, 5, 7, 10, 11, 12, 13, 14, 16,
+    ]);
+  });
+
+  it("a resolved asset's provider (ResolvedAsset.fetch, CS-1545 A) reaches a request only by its scope", () => {
+    // Where a resolved asset's `fetch` may be read: the runtime and the
+    // request path hand it to the content's scope, and the Viewer's bridge
+    // hands it to the scope it builds. Every request, a worker's included,
+    // then takes the scope's provider (`RequestScope.provider`), so no loader
+    // picks a provider of its own for content.
+    const READERS: Record<string, string> = {
+      "packages/core/src/source/runtime.ts": "the content's scope's provider",
+      "packages/core/src/io/requestPath.ts": "a scope for a resolved asset",
+      "packages/ui/src/viewerContent.ts": "carries it to the bridge",
+      "packages/ui/src/viewerGlobe.ts": "the bridge's scope",
+    };
+    // A read is `asset.fetch`, `asset?.fetch`, `asset["fetch"]` or a
+    // one-line destructuring of `fetch` from `asset` (`const { fetch } =
+    // asset`). The scan knows a resolved asset by the name `asset` only, line
+    // by line: one under another name, or destructured across lines, passes
+    // it unseen, and is left to review.
+    const READ = [
+      /\basset\??\.fetch\b/,
+      /\basset(\?\.)?\[\s*["'`]fetch["'`]\s*\]/,
+      /\{[^}]*\bfetch\b[^}]*\}\s*=\s*asset\b/,
+    ];
+    const reads = (source: string) =>
+      source.split("\n").filter((line) => READ.some((re) => re.test(line)));
+    expect(
+      reads(
+        [
+          "const p = asset.fetch ?? engine;",
+          "const q = asset?.fetch;",
+          'const r = asset["fetch"];',
+          "const { fetch } = asset;",
+          "const { url, fetch: own } = asset;",
+          "plain();",
+          "const { fetch } = other;",
+          "const s = assets.fetch;",
+        ].join("\n"),
+      ),
+    ).toHaveLength(5);
+    const found: string[] = [];
+    for (const path of srcs.flatMap(files)) {
+      const file = relative(root, path).split("\\").join("/");
+      if (file in READERS) {
+        continue;
+      }
+      if (reads(readFileSync(path, "utf8")).length > 0) {
+        found.push(file);
+      }
+    }
+    // Each entry picks a provider for content past its scope: give the
+    // provider to the content's `RequestScope` instead.
+    expect(found).toEqual([]);
+    for (const file of Object.keys(READERS)) {
+      expect(
+        reads(readFileSync(join(root, file), "utf8")).length,
+        `${file} no longer reads asset.fetch: remove it from READERS`,
+      ).toBeGreaterThan(0);
+    }
   });
 
   it("no source requests a URL outside the request path but the scope-less sites", () => {

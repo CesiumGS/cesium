@@ -5,6 +5,7 @@ import type {
   ImageryProvider,
   Globe,
   Attribution,
+  FetchProvider,
   TilesetOptions,
   Tileset3D,
 } from "@cesium/core";
@@ -269,17 +270,19 @@ async function loadTileset(
       );
     }
     // A URL reference's headers are the caller's for that URL's origin
-    // only: a resolver that answered with a credential, or with another
+    // only: a resolver that answered with a credential, with its own fetch
+    // provider (whose transport would see them, CS-1564), or with another
     // origin, gets none of them (CS-1626).
     if (
       given &&
       "url" in source &&
       (asset.headers !== undefined ||
+        asset.fetch !== undefined ||
         originOf(asset.url) === undefined ||
         originOf(asset.url) !== originOf(source.url))
     ) {
       throw new Error(
-        "Viewer.addTileset: the reference resolved to another origin or brings its own credentials; headers can't be given with it",
+        "Viewer.addTileset: the reference resolved to another origin or brings its own credentials or fetch provider; headers can't be given with it",
       );
     }
     // The bridge's scope (CS-1626): the resolved root and its credential
@@ -289,6 +292,7 @@ async function loadTileset(
     requestScope = bridgeScope({
       url: asset.url,
       headers: asset.headers ?? given,
+      ...(asset.fetch ? { fetch: asset.fetch } : {}),
     });
     attributions = asset.attributions;
     name = asset.name;
@@ -318,11 +322,17 @@ function originOf(url: string | URL): string | undefined {
 /**
  * The Viewer's bridge's request scope for a resolved asset (CS-1626): its
  * root, keys as given, and its credential, with no hook until CS-1618 gives
- * the resolver's one to the bridge. Released with the content it opens.
+ * the resolver's one to the bridge, and the asset's own fetch provider when
+ * its resolver gave one (CS-1545 A). Released with the content it opens.
  */
 function bridgeScope(asset: {
   readonly url: string;
   readonly headers?: Record<string, string> | undefined;
+  readonly fetch?: FetchProvider | undefined;
 }): RequestScope {
-  return new RequestScope({ root: asset.url, headers: asset.headers });
+  return new RequestScope({
+    root: asset.url,
+    headers: asset.headers,
+    ...(asset.fetch ? { provider: asset.fetch } : {}),
+  });
 }

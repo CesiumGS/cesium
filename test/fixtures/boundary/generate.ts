@@ -8,7 +8,10 @@
 import vm from "node:vm";
 import type { Schema } from "../../../packages/core/src/boundary/schema.ts";
 import { markDecoded } from "../../../packages/core/src/source/models.ts";
-import { Credential } from "../../../packages/core/src/io/fetchProvider.ts";
+import {
+  Credential,
+  FetchProvider,
+} from "../../../packages/core/src/io/fetchProvider.ts";
 
 /**
  * Model assets this generator made for the model sink's brand (CS-556): kept
@@ -18,9 +21,10 @@ const madeAssets = new WeakSet<object>();
 
 /**
  * A benign value of brand `name`: a signal, a credential the engine's class
- * made and a URL (the resolver's inlet, CS-269), or an asset the engine's
- * decoder would mark. All but the signal are kept by reference as assets
- * are (`madeAssets`).
+ * made and a URL (the resolver's inlet, CS-269), a fetch provider the
+ * engine's class made (`ResolvedAsset.fetch`, CS-1564), or an asset the
+ * engine's decoder would mark. All but the signal are kept by reference as
+ * assets are (`madeAssets`).
  */
 function brandValue(name: string): object {
   if (name === "AbortSignal") {
@@ -33,6 +37,11 @@ function brandValue(name: string): object {
         : new URL("https://brand.test/tileset.json");
     madeAssets.add(value);
     return value;
+  }
+  if (name === "FetchProvider") {
+    const provider = new FetchProvider();
+    madeAssets.add(provider);
+    return provider;
   }
   const asset = {};
   markDecoded(asset);

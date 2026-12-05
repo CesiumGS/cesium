@@ -461,6 +461,8 @@ describe("the worker bridge", () => {
     const server = new WorkerFetchServer({
       postMessage: (r) => replies.push(r),
     });
+    // An engine-scoped job: one with no resource (CS-1564).
+    server.open(3, undefined);
     server.serve({
       fetch: 1,
       url: "https://a.test/x",

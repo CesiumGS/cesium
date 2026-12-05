@@ -126,29 +126,28 @@ export class WorkerPool {
         if (message.type === "cancel") {
           server.close(message.id);
           this.dataServers[worker]!.close(message.id);
-        } else if ("dataProvider" in message) {
-          // A job's data provider stays on the page: the worker's reads
-          // name the job, and the page serves them (`workerData.ts`).
-          const { dataProvider, ...rest } = message;
+          target.postMessage(message, transfer);
+          this.watchdog.arm();
+          return;
+        }
+        // Every job opens its scope on the page, so the page refuses a
+        // request that names a scope no job opened (`workerFetch.ts`). A
+        // job's resource stays on the page (its scope holds the content's
+        // keys, headers and provider): the worker's requests name the job,
+        // and the page sends them under it. A job with none is
+        // engine-scoped. A job's data provider stays on the page too: the
+        // worker's reads name the job, and the page serves them
+        // (`workerData.ts`).
+        const { resource, dataProvider, ...rest } = message;
+        server.open(message.id, resource as ResourceRef | undefined);
+        if ("dataProvider" in message) {
           this.dataServers[worker]!.open(
             message.id,
             dataProvider as DataResourceProvider,
           );
-          target.postMessage(rest, transfer);
-          // A job posted is a job the watchdog watches (as every post).
-          this.watchdog.arm();
-          return;
-        } else if ("resource" in message) {
-          // A job's resource stays on the page (its scope holds the
-          // content's keys and headers): the worker's requests name the
-          // job, and the page sends them under it (`workerFetch.ts`).
-          const { resource, ...rest } = message;
-          server.open(message.id, resource as ResourceRef | undefined);
-          target.postMessage(rest, transfer);
-          this.watchdog.arm();
-          return;
         }
-        target.postMessage(message, transfer);
+        target.postMessage(rest, transfer);
+        // A job posted is a job the watchdog watches (as every post).
         this.watchdog.arm();
       },
     });
@@ -185,13 +184,13 @@ export class WorkerPool {
         const server = servers[index]!;
         if (message.type === "cancel") {
           server.close(message.id);
-        } else if ("resource" in message) {
-          // As the content workers': a job's resource stays on the page.
-          const { resource, ...rest } = message;
-          server.open(message.id, resource as ResourceRef | undefined);
-          return rest;
+          return message;
         }
-        return message;
+        // As the content workers': every job opens its scope, and a job's
+        // resource stays on the page.
+        const { resource, ...rest } = message;
+        server.open(message.id, resource as ResourceRef | undefined);
+        return rest;
       },
       onPost: () => watchdog.arm(),
       reply: (data, index) => {
