@@ -947,7 +947,7 @@ graph LR
     CS_1704["CS-1704 The Viewer's content warning says why a piece didn't load and "]:::done
     CS_1709["CS-1709 The world's b-rep draw path goes behind a seam, so a page with"]:::done
     CS_1715["CS-1715 Merge CS-1704, the Viewer's content warning says why a piece d"]:::done
-    CS_1784["CS-1784 What a source's put retains is charged to the shared memory bu"]:::open
+    CS_1784["CS-1784 What a source's put retains is charged to the shared memory bu"]:::done
     CS_1807["CS-1807 TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and "]:::open
     CS_1808["CS-1808 LERC decoding in cesium-runtime, for ArcGIS ImageServer and el"]:::open
     CS_1809["CS-1809 Imagery and terrain protocols in cesium-runtime: service descr"]:::open

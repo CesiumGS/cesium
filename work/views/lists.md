@@ -935,7 +935,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 144 of 273 done, 78 ready, 47 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 145 of 273 done, 77 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1000,7 +1000,7 @@ Milestone: Content from any source loads through one module seam (CS-560, Planne
 - [ ] CS-1563 glTF nodes as named parts with overrides, and animation per item on the scene clock. Needs nothing.
 - [ ] CS-1586 The Credential origins refusal quotes only the normalized origin, never the raw entry. Needs nothing.
 - [ ] CS-1591 Content built in memory loads with relative URIs, through an in-memory content provider with its own base. Needs CS-1517.
-- [ ] CS-1784 What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A). Needs CS-1512 and CS-1406.
+- [x] CS-1784 What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A). Done.
 - [ ] CS-1864 Engine.viewId(view); viewBit() throws for a removed or never-added view; Engine.create throws for maxViews above 32 (CS-1861). Needs CS-1487 (public API reviews) and CS-1861 (public API reviews).
 - [x] CS-1865 decision: CS-1469: do calls cut short by teardown reject with an AbortError, and do calls that used to hang now reject?. Done.
 - [ ] CS-1866 The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls. Needs CS-1469.

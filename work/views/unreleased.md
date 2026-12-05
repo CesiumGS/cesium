@@ -158,6 +158,7 @@ CS-191 Content sources and formats
   CS-1696  @cesium/next's browser build gets an ion entry that shares core's chunks, so a host's ion asset tokens and their renewal reach the engine's own fetches
   CS-1704  The Viewer's content warning says why a piece didn't load and what to do: refused, not in the account, or unreachable, with the role and never the URL or token
   CS-1709  The world's b-rep draw path goes behind a seam, so a page without b-reps loads none of it
+  CS-1784  What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A)
 
 CS-192 Sky, light and atmosphere
   CS-284  Re-check East Antarctica drawn as ocean from far out
@@ -337,5 +338,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-278 merged item(s) not in a release
+279 merged item(s) not in a release
 ```

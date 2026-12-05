@@ -469,12 +469,12 @@ CS-535 Rays query the scene on the GPU [Planned], under CS-197 Ray queries and p
 
 CS-560 Content from any source loads through one module seam [Planned], under CS-191 Content sources and formats
   outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files and USD through one content-source interface, importing only the source modules it uses. MVT and Esri services load through the same interface in CS-1639.
-  constraints: 17 of 54 done
+  constraints: 18 of 54 done
   unmet: c1 3D Tiles, the globe's terrain and imagery, glTF files and USD each load through a source module that implements the content-source interface, with no special case for any of them in core. Content can be another content's child, content built in memory loads with relative URIs, and a tileset that draws nothing says why. (open: CS-554, CS-555, CS-559, CS-902, CS-903, CS-904, CS-906, CS-1560, CS-1590, CS-1591, CS-1563, CS-1562, CS-1303, CS-1441, CS-1305, CS-1364, CS-1044, CS-1050; check not passed)
   unmet: c2 An application that imports no 3D Tiles source module carries none of its code: the bundle check shows it, against CS-553's measured baseline. (check not passed)
   unmet: c3 Every request goes through the fetch and credential provider, outside data through the data-resource provider, and imagery and terrain through the provider seam with any tiling scheme. Push sources connect as streams on the same provider. (open: CS-849, CS-1586, CS-1366, CS-1396, CS-1045, CS-1282; check not passed)
   unmet: c4 Content modules extend drawing through render features in named slots, declared for picks, rays and shadows. (open: CS-848, CS-1314, CS-1315; check not passed)
-  unmet: c5 Every seam hands out capability objects within one ownership tree: outcomes are annotations on the schema, a decoded model is an opaque handle, the decode cache is a pool in the source runtime, and a removed view's bit is cleared before its ID is reused. (open: CS-1513, CS-1558, CS-1399, CS-1784, CS-1192, CS-1864, CS-1866, CS-1867, CS-1878; check not passed)
+  unmet: c5 Every seam hands out capability objects within one ownership tree: outcomes are annotations on the schema, a decoded model is an opaque handle, the decode cache is a pool in the source runtime, and a removed view's bit is cleared before its ID is reused. (open: CS-1513, CS-1558, CS-1399, CS-1192, CS-1864, CS-1866, CS-1867, CS-1878; check not passed)
   unmet: c6 Style expressions written in MapLibre's form lower to cesium-runtime's expression tree. (open: CS-1170; check not passed)
   unmet: c7 Editing back through the seams is designed: write capabilities, an edit layer, change sets and conflicts. (check not passed)
 

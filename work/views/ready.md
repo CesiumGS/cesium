@@ -277,7 +277,6 @@ CS-191 Content sources and formats
   CS-1591  Content built in memory loads with relative URIs, through an in-memory content provider with its own base
   CS-1609  Picking: the pick window behind a switch, measured in Dyno
   CS-1618  ion's credential adapter on the request path's hook
-  CS-1784  What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A)
   CS-1807  TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights
   CS-1864  Engine.viewId(view); viewBit() throws for a removed or never-added view; Engine.create throws for maxViews above 32 (CS-1861)
   CS-1866  The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls
@@ -574,5 +573,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-495 ready
+494 ready
 ```
