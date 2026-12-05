@@ -131,7 +131,7 @@ type Copied =
  * for a kind it doesn't know.
  */
 export function admit(change: unknown): Admitted | undefined {
-  const { name, parameters } = INLETS.changed;
+  const { name, parameters, outcome } = INLETS.changed;
   let copied: Copied | typeof UNKNOWN;
   try {
     copied = copyIn(
@@ -139,7 +139,7 @@ export function admit(change: unknown): Admitted | undefined {
       change,
       name,
       parameters[0].name,
-      parameters[0].bytes,
+      outcome.bytes,
     );
   } catch (error) {
     if (error instanceof BoundaryRefusal) {

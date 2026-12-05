@@ -266,6 +266,20 @@ export interface RenderFeatureGrant {
   drawOf(draw: DrawHandle): DrawHandle | undefined;
 }
 
+/**
+ * Every draw handle a feature's context handed out: the brand a pass's
+ * draws are kept by at the registrar's inlet (render/features/inlets.ts),
+ * by reference, as the engine finds its own draw by the handle it gave.
+ * Which feature's, and whether it's still in the world, the pass's check
+ * reads from its grant (`drawOf`).
+ */
+const FEATURE_DRAWS = new WeakSet<object>();
+
+/** Whether `value` is a draw handle a render feature's context made. */
+export function isFeatureDraw(value: object): boolean {
+  return FEATURE_DRAWS.has(value);
+}
+
 /** A deep copy of a handle's plain data, frozen all the way down. */
 function frozenCopy<T>(value: T): T {
   if (typeof value !== "object" || value === null) {
@@ -463,6 +477,7 @@ export function renderFeatureContext(
       }
       const copy = frozenCopy(handle);
       draws.set(copy, { handle, mesh, material, shader: checked });
+      FEATURE_DRAWS.add(copy);
       return copy;
     },
     removeDraw(draw: DrawHandle): void {

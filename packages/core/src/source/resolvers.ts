@@ -8,7 +8,13 @@
  * cancellation checked before and after.
  */
 import { BoundaryRefusal, copyIn } from "../boundary/copyIn.ts";
-import { CREDENTIAL, URL_OBJECT, s, type Schema } from "../boundary/schema.ts";
+import {
+  CREDENTIAL,
+  URL_OBJECT,
+  s,
+  type InletSpec,
+  type Schema,
+} from "../boundary/schema.ts";
 import { FetchProvider } from "../io/fetchProvider.ts";
 import { MAX_CREDITS } from "./inlets.ts";
 import type {
@@ -56,6 +62,22 @@ export const RESOLVED_ASSET: Schema = s.record(
     mediaType: s.string({ nonEmpty: true, max: MAX_TEXT }),
   },
 );
+
+/** Most bytes a resolved asset copies: its credits, name, options and other text. */
+export const MAX_RESOLVED_BYTES = 1024 * 1024;
+
+/** A resolver's result as an inlet (CS-1512): what `resolvedIn` copies it in by. */
+export const RESOLVE: InletSpec = Object.freeze({
+  name: RESOLVE_INLET,
+  parameters: Object.freeze([{ name: "asset", schema: RESOLVED_ASSET }]),
+  outcome: Object.freeze({
+    bytes: MAX_RESOLVED_BYTES,
+    refusal: "throw",
+    afterEnd: "never",
+    apply:
+      "the asset its content opens, read once: its URL copied and checked (absolute, hierarchical, no user information), its credential kept by reference; a refusal fails the open",
+  }),
+});
 
 /**
  * What a provider writes: its ID, what it accepts (a string accepts
@@ -185,6 +207,7 @@ export function resolvedIn(result: unknown): ResolvedAsset {
     result,
     RESOLVE_INLET,
     "asset",
+    RESOLVE.outcome.bytes,
   );
   const url = new URL((copy.url as URL).href);
   if (

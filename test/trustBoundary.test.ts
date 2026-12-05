@@ -17,14 +17,17 @@ import {
 } from "../packages/core/src/boundary/copyIn.ts";
 import {
   UNKNOWN,
+  annotate,
   s,
+  type InletSpec,
   type Parameter,
 } from "../packages/core/src/boundary/schema.ts";
-import { INLETS } from "../packages/core/src/source/inlets.ts";
 import {
-  RESOLVE_INLET,
-  RESOLVED_ASSET,
-} from "../packages/core/src/source/resolvers.ts";
+  INLETS,
+  MAX_BATCH_BYTES,
+  MAX_PUSH_BYTES,
+} from "../packages/core/src/source/inlets.ts";
+import { RESOLVE } from "../packages/core/src/source/resolvers.ts";
 import {
   ALIAS_BYTES,
   FORMS as FIRST_FORMS,
@@ -52,14 +55,22 @@ const FORMS = [...FIRST_FORMS, ...MORE_FORMS];
  * the resolver's (`defineResolver`'s result, CS-269), whose brands are a
  * credential and a URL.
  */
-const RESOLVER_INLET = {
-  name: RESOLVE_INLET,
-  parameters: [{ name: "asset", schema: RESOLVED_ASSET }] as Parameter[],
-};
-const TABLE = [...Object.values(INLETS), RESOLVER_INLET].flatMap(
-  ({ name, parameters }) =>
-    parameters.map((parameter: Parameter) => ({ name, parameters, parameter })),
+const TABLE = [...Object.values(INLETS), RESOLVE].flatMap((spec: InletSpec) =>
+  spec.parameters.map((parameter: Parameter) => ({
+    name: spec.name,
+    spec,
+    parameter,
+    bytes: spec.outcome.bytes,
+  })),
 );
+
+/** A test inlet's outcome: a throw, with a small budget. */
+const TEST_OUTCOME = {
+  bytes: 1024,
+  refusal: "throw",
+  afterEnd: "throw",
+  apply: "the test's",
+} as const;
 
 /** `run`'s refusal, or undefined when it returned. */
 function refusalOf(run: () => unknown): BoundaryRefusal | undefined {
@@ -108,7 +119,7 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
     let cases = 0;
     const benign = FORMS.filter((form) => form.expect === "accepted");
     speciesCalls.count = 0;
-    for (const { name, parameter } of TABLE) {
+    for (const { name, parameter, bytes } of TABLE) {
       for (let seed = 0; seed < 60; seed++) {
         const r = random(
           seed * 7919 + name.length * 31 + parameter.name.length,
@@ -129,7 +140,7 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
           wrapped,
           name,
           parameter.name,
-          parameter.bytes,
+          bytes,
         );
         log.revoked = true;
         scramble(targets);
@@ -148,8 +159,8 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
     const seen = new Map<string, number>();
     const wrong: string[] = [];
     speciesCalls.count = 0;
-    for (const { name, parameters, parameter } of TABLE) {
-      const closed = messagesOf(name, parameters);
+    for (const { name, spec, parameter, bytes } of TABLE) {
+      const closed = messagesOf(spec);
       for (let seed = 0; seed < 120; seed++) {
         const r = random(
           seed * 104_729 + name.length * 17 + parameter.name.length,
@@ -180,7 +191,7 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
             box.value,
             name,
             parameter.name,
-            parameter.bytes,
+            bytes,
           );
         });
         const where = `${name} ${parameter.name}, seed ${seed}: ${form.name}`;
@@ -222,7 +233,7 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
     const start = heldBytes();
     let cases = 0;
     const accepted: string[] = [];
-    for (const { name, parameter } of TABLE) {
+    for (const { name, parameter, bytes } of TABLE) {
       for (let seed = 0; seed < 80; seed++) {
         const r = random(seed * 15_485_863 + name.length);
         const { box, nodes } = generate(parameter.schema, r);
@@ -237,13 +248,7 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
         const [node, form] = pick(r, candidates);
         form.apply(node, r, "forged");
         const refusal = refusalOf(() =>
-          copyIn(
-            parameter.schema,
-            box.value,
-            name,
-            parameter.name,
-            parameter.bytes,
-          ),
+          copyIn(parameter.schema, box.value, name, parameter.name, bytes),
         );
         if (
           !refusal ||
@@ -259,7 +264,7 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
         const { box } = generate(schema, random(count % 997));
         (box.value as Record<string, unknown>)[field] = count;
         const refusal = refusalOf(() =>
-          copyIn(schema, box.value, "a sink", "batch"),
+          copyIn(schema, box.value, "a sink", "batch", MAX_BATCH_BYTES),
         );
         expect(refusal?.rule).toBe("range");
         cases++;
@@ -279,8 +284,8 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
     const perInlet = new Map<string, number>();
     const wrong: string[] = [];
     const start = heldBytes();
-    for (const { name, parameter } of TABLE) {
-      const form = aliasing(parameter.bytes ?? 0);
+    for (const { name, parameter, bytes } of TABLE) {
+      const form = aliasing(bytes);
       for (let seed = 0; seed < 60 && (perInlet.get(name) ?? 0) < 3; seed++) {
         const r = random(seed * 2_147_483 + name.length * 13);
         const { box, nodes } = generate(parameter.schema, r);
@@ -290,13 +295,7 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
         }
         form.apply(pick(r, candidates), r, "alias");
         const refusal = refusalOf(() =>
-          copyIn(
-            parameter.schema,
-            box.value,
-            name,
-            parameter.name,
-            parameter.bytes,
-          ),
+          copyIn(parameter.schema, box.value, name, parameter.name, bytes),
         );
         if (refusal?.rule !== "bound") {
           wrong.push(`${name}, seed ${seed}: ${refusal?.message ?? "copied"}`);
@@ -377,8 +376,16 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
       },
     );
     const put = inlet(
-      "a test's put",
-      [{ name: "batch", schema: s.record({ names: s.array(s.string(), 4) }) }],
+      {
+        name: "a test's put",
+        parameters: [
+          {
+            name: "batch",
+            schema: s.record({ names: s.array(s.string(), 4) }),
+          },
+        ],
+        outcome: TEST_OUTCOME,
+      },
       (batch: { names: string[] }) => {
         seen.push(batch);
         return batch.names.length;
@@ -395,10 +402,13 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
     expect(isInlet(() => {})).toBe(false);
     // A refusal goes to `refused` when given, else throws.
     const quiet = inlet(
-      "a test's push",
-      [{ name: "push", schema: s.record({ n: s.number() }) }],
+      {
+        name: "a test's push",
+        parameters: [{ name: "push", schema: s.record({ n: s.number() }) }],
+        outcome: TEST_OUTCOME,
+      },
       () => "copied",
-      (refusal) => refusal.message,
+      { refused: (refusal) => refusal.message },
     );
     expect(quiet({ n: "x" })).toBe("a test's push: push.n has the wrong type.");
     expect(() => put({ names: "x" })).toThrow(BoundaryRefusal);
@@ -415,13 +425,54 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
       { kind: 5 },
       { kind: "presence" },
     ]) {
-      expect(copyIn(push, value, "p", "change")).toBe(UNKNOWN);
+      expect(copyIn(push, value, "p", "change", MAX_PUSH_BYTES)).toBe(UNKNOWN);
     }
     expect(
       refusalOf(() =>
-        copyIn(push, { kind: "invalidate", keys: "t1" }, "p", "change"),
+        copyIn(
+          push,
+          { kind: "invalidate", keys: "t1" },
+          "p",
+          "change",
+          MAX_PUSH_BYTES,
+        ),
       )?.message,
     ).toBe("p: change.keys has the wrong type.");
+  });
+
+  it("a tagged case's byte share is the lesser of it and what the call has left, and what the case spends comes off the call: a case past its share is refused, one at its edge admitted, and what follows is charged against the rest", () => {
+    // A root budget of 1000 bytes; the case's share is 100 (50 code units).
+    const schema = s.record({
+      part: s.tagged("kind", {
+        small: annotate(
+          s.record({ kind: s.literal("small"), text: s.string() }),
+          { ...TEST_OUTCOME, bytes: 100 },
+        ),
+      }),
+      after: s.string(),
+    });
+    const take = (part: number, after: number) =>
+      refusalOf(() =>
+        copyIn(
+          schema,
+          {
+            part: { kind: "small", text: "x".repeat(part) },
+            after: "y".repeat(after),
+          },
+          "t",
+          "v",
+          1000,
+        ),
+      )?.message;
+    // The share's edge is admitted, a code unit past it is refused (the root's 1000 would take it).
+    expect(take(50, 0)).toBeUndefined();
+    expect(take(51, 0)).toBe("t: v.part.text is longer than its bound.");
+    // What the case spent (100) is gone from the call: 450 units (900 bytes) fit after it, 451 don't.
+    expect(take(50, 450)).toBeUndefined();
+    expect(take(50, 451)).toBe("t: v.after is longer than its bound.");
+    // A case that spends less gives the rest back.
+    expect(take(10, 490)).toBeUndefined();
+    expect(take(10, 491)).toBe("t: v.after is longer than its bound.");
   });
 
   it("messagesOf lists a closed set: every message an inlet makes is in it, each one an inlet, a schema path and a rule", () => {
@@ -430,8 +481,8 @@ describe("the trust boundary (CS-1188): its invariants over generated values", (
       String.raw`^[A-Za-z.]+: [A-Za-z]+(?:\.[A-Za-z]+|\[\*\])* (?:${rules})\.$`,
     );
     let total = 0;
-    for (const { name, parameters } of Object.values(INLETS)) {
-      const closed = messagesOf(name, parameters);
+    for (const spec of Object.values(INLETS)) {
+      const closed = messagesOf(spec);
       total += closed.size;
       for (const message of closed) {
         expect(message).toMatch(pattern);

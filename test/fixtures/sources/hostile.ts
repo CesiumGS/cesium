@@ -16,7 +16,8 @@ export const HOSTILE_KEYS: readonly string[] = [
   "",
   "0",
   "\ud800",
-  "x".repeat(100_000),
+  // The longest key a source can put and remove: 32 768 code units (`MAX_KEY_BYTES` / 2).
+  "x".repeat(32_768),
 ];
 
 /** A huge array of one plain key: more than any queue's bound between ticks. */

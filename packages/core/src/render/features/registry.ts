@@ -11,6 +11,7 @@
  * does, newest feature first. Nothing here is keyed by an engine, a world
  * or a view (rule 5).
  */
+import { inlet } from "../../boundary/copyIn.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import { PostStage } from "../../scene/postStage.ts";
 import type { CustomRows } from "../../scene/rows.ts";
@@ -23,7 +24,6 @@ import {
 } from "./context.ts";
 import {
   MAX_FEATURE_PASSES,
-  MAX_UNIFORM_NUMBERS,
   RENDER_FEATURE_SCENE_SLOTS,
   checkDeclarations,
   checkPass,
@@ -38,6 +38,7 @@ import {
   type RenderFeatureStageHandle,
   type RenderFeatureViewInfo,
 } from "./feature.ts";
+import { FEATURE_INLETS } from "./inlets.ts";
 
 /**
  * A feature registered over a world: the host's hold on it.
@@ -398,42 +399,30 @@ function stageFor(
   });
   had?.stage.unwatch(entry.wake);
   stage.watch(entry.wake);
-  const live = (what: string): void => {
-    if (entry.ended) {
-      throw new Error(
-        `Render feature "${entry.id}": its stage's ${what} after the feature ended.`,
-      );
-    }
+  // Its container is the feature's registration (FEATURE_INLETS).
+  const ended = {
+    ended: () => (entry.ended ? "its feature has ended" : undefined),
   };
   const handle: RenderFeatureStageHandle = Object.freeze({
-    setUniform(name: string, value: number | readonly number[]): void {
-      live("setUniform");
-      // Read once and bounded (RENDER_FEATURE_INLETS): a name, and a
-      // number or at most a mat4x4f's numbers.
-      if (typeof name !== "string") {
-        throw new TypeError(
-          `Render feature "${entry.id}": a uniform's name is a string.`,
+    // Read once by the boundary: a name, and a number or at most a
+    // mat4x4f's numbers, copied.
+    setUniform: inlet(
+      FEATURE_INLETS.setUniform,
+      (name: string, value: number | ArrayLike<number>): void => {
+        stage.setUniform(
+          name,
+          typeof value === "number" ? value : Array.from(value),
         );
-      }
-      let copy: number | readonly number[];
-      if (typeof value === "number") {
-        copy = value;
-      } else if (
-        (Array.isArray(value) || ArrayBuffer.isView(value)) &&
-        (value as ArrayLike<number>).length <= MAX_UNIFORM_NUMBERS
-      ) {
-        copy = Array.from(value as ArrayLike<number>, Number);
-      } else {
-        throw new TypeError(
-          `Render feature "${entry.id}": a uniform's value is a number or at most ${MAX_UNIFORM_NUMBERS} numbers.`,
-        );
-      }
-      stage.setUniform(name, copy);
-    },
-    setEnabled(enabled: boolean): void {
-      live("setEnabled");
-      stage.enabled = enabled === true;
-    },
+      },
+      ended,
+    ),
+    setEnabled: inlet(
+      FEATURE_INLETS.setEnabled,
+      (enabled: boolean): void => {
+        stage.enabled = enabled;
+      },
+      ended,
+    ),
   });
   const built = { key, stage, handle };
   entry.stages.set(pass.name, built);
@@ -477,39 +466,45 @@ export function featurePassesFor(
     const passes: CheckedPass[] = [];
     const built: PostStage[] = [];
     let open = true;
+    // Its container is this `register` call (FEATURE_INLETS): each pass is
+    // read once by the boundary, then checked on the copy.
     const registrar: RenderFeaturePassRegistrar = Object.freeze({
-      add(pass: RenderFeaturePass): RenderFeatureStageHandle | undefined {
-        if (!open) {
-          throw new Error(
-            `Render feature "${id}": its registrar is for its register call, which returned.`,
-          );
-        }
-        if (passes.length >= MAX_FEATURE_PASSES) {
-          throw new Error(
-            `Render feature "${id}": it adds over ${MAX_FEATURE_PASSES} passes in one view.`,
-          );
-        }
-        const checked = checkPass(id, declares, pass, {
-          own: (draw) => grant.drawOf(draw) !== undefined,
-          blendedOnly: (draw) =>
-            isBlendedOnly(world, world.drawMaterial(grant.drawOf(draw)!) ?? 0),
-          lines: (draw) =>
-            world.draws.drawBatches[grant.drawOf(draw)!.index]?.mesh
-              .topology === "line-list",
-        });
-        if (passes.some((p) => p.name === checked.name)) {
-          throw new Error(
-            `Render feature "${id}": it has a pass of that name in this view.`,
-          );
-        }
-        passes.push(checked);
-        if ("stage" in checked) {
-          const stage = stageFor(entry, checked);
-          built.push(stage.stage);
-          return stage.handle;
-        }
-        return undefined;
-      },
+      add: inlet(
+        FEATURE_INLETS.add,
+        (pass: RenderFeaturePass): RenderFeatureStageHandle | undefined => {
+          if (passes.length >= MAX_FEATURE_PASSES) {
+            throw new Error(
+              `Render feature "${id}": it adds over ${MAX_FEATURE_PASSES} passes in one view.`,
+            );
+          }
+          const checked = checkPass(id, declares, pass, {
+            own: (draw) => grant.drawOf(draw) !== undefined,
+            blendedOnly: (draw) =>
+              isBlendedOnly(
+                world,
+                world.drawMaterial(grant.drawOf(draw)!) ?? 0,
+              ),
+            lines: (draw) =>
+              world.draws.drawBatches[grant.drawOf(draw)!.index]?.mesh
+                .topology === "line-list",
+          });
+          if (passes.some((p) => p.name === checked.name)) {
+            throw new Error(
+              `Render feature "${id}": it has a pass of that name in this view.`,
+            );
+          }
+          passes.push(checked);
+          if ("stage" in checked) {
+            const stage = stageFor(entry, checked);
+            built.push(stage.stage);
+            return stage.handle;
+          }
+          return undefined;
+        },
+        {
+          ended: () => (open ? undefined : "its register call returned"),
+        },
+      ) as RenderFeaturePassRegistrar["add"],
     });
     try {
       entry.instance.register(registrar, info);

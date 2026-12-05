@@ -312,12 +312,13 @@ export class SourceContent {
   attach(source: ContentSource): void {
     // Read once, through the trust boundary: the engine reads this copy
     // from then on, never the source's object.
-    const { name, parameters } = INLETS.capabilities;
+    const { name, parameters, outcome } = INLETS.capabilities;
     const capabilities = copyIn<SourceCapabilities>(
       parameters[0].schema,
       source.capabilities,
       name,
       parameters[0].name,
+      outcome.bytes,
     );
     const writable = !isReadOnly(capabilities.write);
     if (writable && !source.writer) {

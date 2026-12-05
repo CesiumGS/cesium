@@ -507,7 +507,9 @@ export function Architecture() {
             it refuses a value, and what it does once its owner is gone are
             written on its schema, and the reference table is generated from
             them. Memory is counted in bytes everywhere: a typed array by its
-            size, a string at two bytes per UTF-16 code unit.
+            size, a string at two bytes per UTF-16 code unit. This is built for
+            the entry points of content sources and for a render feature's pass
+            registration; the other entry points follow.
           </li>
           <li>
             <strong>Declarations are checked where they take effect.</strong>{" "}
@@ -517,8 +519,8 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/lifetime-and-boundary.md, proposed, checked against the engine's code and the branches in flight"
-          on="2026-11-25"
+          from="the design note docs/design/lifetime-and-boundary.md, proposed, checked against the engine's code and the branches in flight; the entry points' outcomes against the engine's code, where they are built"
+          on="2026-12-04"
         />
       </Section>
 

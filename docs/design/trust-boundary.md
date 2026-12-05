@@ -1,6 +1,6 @@
 # The trust boundary: one way in for values from registered code (design, 2026-11-24)
 
-**What this holds:** the contract of `packages/core/src/boundary/`, the module every seam inlet that takes a value from host-registered code goes through (CS-1188), and the trust model it serves (CS-1187 A). The content-source seam ([content-source-seam.md](content-source-seam.md)) is its first user; CS-1189 has the other seams adopt it. The module holds no seam's names: each seam brings its own schema table.
+**What this holds:** the contract of `packages/core/src/boundary/`, the module every seam inlet that takes a value from host-registered code goes through (CS-1188), and the trust model it serves (CS-1187 A). The content-source seam ([content-source-seam.md](content-source-seam.md)) is its first user, and the render feature seam's registrar and stage handle its second (CS-1512); CS-1189 has the other seams adopt it. The module holds no seam's names: each seam brings its own schema table. Each inlet's outcome is an annotation on its schema, in one byte unit, and the table of them below is generated (CS-1049's rule 9, [lifetime-and-boundary.md](lifetime-and-boundary.md), row 5: CS-1512).
 
 **Why it exists.** CS-847's reviews found the content-source boundary trusting what a source handed it, one inlet and one check at a time, so each fix round moved the bug (the step back on CS-847, cause C3). Getters read twice, a forged `Float64Array` allocating without bound, `slice` running a subclass's `Symbol.species`, and messages carrying a pushed value were all the same mistake at different inlets. This module makes the right way the only way: an inlet gets a copy the boundary made, never the caller's value.
 
@@ -22,9 +22,9 @@ Server data reaches a source through `JSON.parse` or structured clone, which can
 
 `packages/core/src/boundary/schema.ts` holds the schema language; `packages/core/src/boundary/copyIn.ts` holds the copy and the inlet wrapper. Nothing outside the module reads a caller's value at an inlet.
 
-- `copyIn(schema, value, inlet, root)` returns a copy of `value` that the engine owns, or throws a `BoundaryRefusal` (a `TypeError`) whose message is `<inlet>: <path> <rule>.`
-- `inlet(name, parameters, body, refused?)` wraps `body`: each argument is copied in by its parameter's schema before `body` runs, so `body` only ever sees copies. A refusal throws to the caller, or goes to `refused` when the inlet turns a refusal into something else (a push becomes an invalidation of everything). Every function an inlet makes is recorded, so a test can tell an inlet from a bare function (`isInlet`).
-- `messagesOf(name, parameters)` lists every message an inlet's schemas can produce: the closed set the tests check text against.
+- `copyIn(schema, value, inlet, root, bytes)` returns a copy of `value` that the engine owns, or throws a `BoundaryRefusal` (a `TypeError`) whose message is `<inlet>: <path> <rule>.` `bytes` is the call's budget.
+- `inlet(spec, body, options?)` wraps `body` by an inlet's spec (`InletSpec`: its name, its parameters and its root's outcome). Each argument is copied in by its parameter's schema before `body` runs, every parameter against the one budget of the outcome's `bytes`, so `body` only ever sees copies; it gets them, then the bytes the call was charged. A refusal throws to the caller, or goes to `options.refused` when the outcome turns a refusal into something else (a push becomes an invalidation of everything). Once `options.ended` says its container has ended, a call does what the outcome's `afterEnd` says before any argument is read: it returns nothing (`drop`), or throws `<inlet>: <why>.` Every function an inlet makes is recorded, so a test can tell an inlet from a bare function (`isInlet`).
+- `messagesOf(spec)` lists every message an inlet's schemas can produce: the closed set the tests check text against.
 
 ### Reading a value once
 
@@ -32,7 +32,7 @@ Server data reaches a source through `JSON.parse` or structured clone, which can
 - **An array:** `Array.isArray` (true across realms and through a proxy, with no trap), then one descriptor read of `length`, checked against the bound, then one descriptor read per index. A hole, an accessor or an index past the bound is refused. `ownKeys` is never called on an array, since it allocates by the array's length.
 - **A typed array:** the intrinsic `%TypedArray%.prototype[Symbol.toStringTag]` getter names its element type, and returns nothing for a proxy or for an object posing as one (`Object.create(Float64Array.prototype)`). Its length is the intrinsic `length` getter's, checked against the bound. The copy is `new Float64Array(n)` (the element type's own constructor, from this realm) filled by the intrinsic `%TypedArray%.prototype.set`. Never `slice`, `map` or `from`: those consult `Symbol.species` and run a subclass's code. A detached array is refused. A subclass, an array from another realm and one over a resizable or shared buffer are accepted and copied as they are at the call. Each is charged its bytes against the call's budget as it is read, and none is allocated until the whole value was read and charged: one buffer handed over twice, or two views over one buffer, is charged twice, and a call past its budget is refused before any copy exists. One whose length or buffer changed between its read and its copy (a trap ran in between) is refused.
 - **An `ArrayBuffer`:** the intrinsic `byteLength` getter brands it, and it is copied through two `Uint8Array` views. A detached one is refused.
-- **Strings, numbers, booleans and bigints** are immutable: checked, not copied. Functions are code: kept as they are and called later by contract, never read as data. Three other values are kept by reference, each a stated exception to reading once, as a function is, and each refused unless its brand check accepts it:
+- **Strings, numbers, booleans and bigints** are immutable: checked, not copied. A string is charged 2 bytes per UTF-16 code unit against the call's byte budget as it is read, and so is a dictionary's key (CS-1512). Functions are code: kept as they are and called later by contract, never read as data. Three other values are kept by reference, each a stated exception to reading once, as a function is, and each refused unless its brand check accepts it:
   - An `AbortSignal`: a platform object the engine reads later (its `aborted`, its events). Its brand is the intrinsic `aborted` getter, which a proxy or a look-alike fails (`ABORT_SIGNAL`, `packages/core/src/boundary/schema.ts`).
   - A decoded model asset at the model sink's `put` (CS-556, `packages/core/src/source/models.ts`): one an engine kind's own decode job made and no put has taken yet. Its brand is membership in a module-private `WeakSet` that `markDecoded` fills from each job's result (`isDecoded`), so no source can build one by hand.
   - A `Credential` in a resolver's result (CS-809's class, `packages/core/src/io/fetchProvider.ts`), designed in [content-profiles.md](content-profiles.md) and not built yet. A credential is headers, the origins they go to, and a renew function; it carries no query parameters, since a content URL goes out as given and authority rides in headers (content-profiles.md, "Credentials and requests"). It must stay live: a 401's renewal and `rotate` change its headers in place, and every request reads them when it is made, so a copy would freeze a token that is meant to renew. `instanceof` is no brand, since a forged prototype passes it, so the brand is the decoded asset's kind: `Credential`'s constructor, which has checked its values and origins, adds the instance to a module-private `WeakSet`, and the check is membership in it. It adds only when `new.target === Credential`, so a subclass's instance, whose overrides the constructor never checked, is never branded; and it freezes the instance, its generation and pending renewal kept in module-private state, so no own property can replace a method once the brand is given. An object posing as one (`Object.create(Credential.prototype)`, a record with a `headers` field, or a subclass's instance) is refused, never read as a record.
@@ -60,7 +60,7 @@ A schema is plain data, so a seam's table can be read, tested and listed. The ki
 | `plain` | JSON-shaped data: strings, numbers, booleans, null, arrays and records of them | a deep copy | `depth` and, per call, nodes |
 | `structured` | `plain` plus typed arrays and `ArrayBuffer`s (a decoder's payload) | a deep copy, buffers copied | the same |
 
-Every call also has a node budget (`MAX_NODES`, 4 194 304 entries): each array entry, record field and dictionary key counts. And it has a byte budget for typed arrays and `ArrayBuffer`s together (its parameter's `bytes`, none unless given): each is charged its bytes as it is read, aliases each time. Per-array bounds alone don't bound a call: 4 096 columns of one 32 MiB array pass each column's bound and add up to 128 GiB (CS-1188's fix round 1). Together the two budgets bound a call's work and memory whatever its nesting or aliasing.
+Every call also has a node budget (`MAX_NODES`, 4 194 304 entries): each array entry, record field and dictionary key counts. And it has a byte budget, its inlet's outcome's `bytes`, in one unit: typed arrays and `ArrayBuffer`s their bytes, strings and dictionary keys 2 bytes per UTF-16 code unit, each charged as it is read, aliases each time. A tagged case with an outcome of its own charges against the lesser of its own `bytes` and what the call has left. Per-array bounds alone don't bound a call: 4 096 columns of one 32 MiB array pass each column's bound and add up to 128 GiB (CS-1188's fix round 1), and a key with no `max` let one push of 1 048 576 keys of 200 characters (400 MiB) pass every count (CS-1338 A). Together the two budgets bound a call's work and memory whatever its nesting or aliasing; counts of entries stay as CPU bounds only.
 
 What a schema can't say (that two lengths agree, that offsets increase) the seam checks after the copy, on its own data, with fixed messages of its own.
 
@@ -74,7 +74,7 @@ A message is `<inlet>: <path> <rule>.` The path starts at the parameter's name a
 | has a field it doesn't take | a symbol key, a non-enumerable field or a name the schema doesn't list |
 | lacks a field it needs | a required field is absent |
 | is an accessor, not data | a getter or setter, never called |
-| is longer than its bound | a length, count or size past its bound, or past the call's node budget |
+| is longer than its bound | a length, count or size past its bound, or past the call's node or byte budget |
 | is out of range | a number or bigint outside its range, not finite or not whole |
 | isn't one of the values it takes | a string or literal outside its list, or a tag no case has |
 | has a hole | an array index with no field |
@@ -94,29 +94,83 @@ Each is tested over generated values, not hand-picked ones (`test/trustBoundary.
 
 T1 (test/sourceSeam.test.ts) becomes a heap-growth oracle. It runs rounds of puts, pushes, edits, labels, wants and forged inputs over fresh 64-character keys, each round undone: two to warm up, then one of N steps (1 500) and one of 4N. After full collections it sums the JavaScript data a heap snapshot retains (objects, arrays, strings, closures, numbers, and array buffers) and checks it stays within 128 KiB of its baseline after each. V8's own nodes are left out: its compiled code and system lists grow with what a long round optimizes (a snapshot diff showed them as the only growth, about 100 KiB), and they are no table of the engine's. Retained data, not canaries: it sees a `#` field, a closure or module state, and a string kept in pieces, which review 9 found a canary search misses. Measured clean: 11 to 76 KiB; with a module-level set of the budget's want keys planted, 327 KiB.
 
+## Outcomes as annotations (CS-1049's rule 9, CS-1512)
+
+An inlet's outcome is data on its schema (`Outcome`, `packages/core/src/boundary/schema.ts`), not prose beside it. An inlet's root carries one, and so does each case of each tagged schema, however nested: a push's `kind`, a change set's `op`, an image's pixel `format`, a render feature's pass `slot`. Any other node may carry one; a node with none takes its nearest annotated ancestor's (`outcomesOf`). An outcome says:
+
+- **`bytes`:** the most one call copies in through the node, in one unit: typed arrays and `ArrayBuffer`s their bytes, strings 2 bytes per UTF-16 code unit, charged at copy-in. The root's is the call's budget. Every inlet has one.
+- **`refusal`:** what a refusal does: `throw` to the caller; `invalidate`, an invalidation of everything, reported, so the source loads committed state again; or `drop`, reported, with nothing applied.
+- **`afterEnd`:** what a call after its container ends does: `throw`, or `drop` without a word; `never` for a value the engine reads while its container lives (a source's capabilities at open, a resolver's result) and asks for no more after it. `inlet` does it, before reading any argument.
+- **`apply`:** what applies, and from when, in words. A pushed value keeps the two-outcome rule: it applies to what is resident, or is dropped or invalidated so the source's reload brings it. The one stated loss is a push of samples past the sample buffer.
+
+Budgets are checked against each other by the constants themselves, when `packages/core/src/source/inlets.ts` loads: a source's queue budget (`MAX_QUEUED_BYTES`) is at least its push budget (`MAX_PUSH_BYTES`), and the sample buffer's (`MAX_BUFFERED_SAMPLE_BYTES`) at least a push of samples' (`MAX_SAMPLE_PUSH_BYTES`), so a push the inlet takes always fits an empty queue or buffer. The queue holds at most `MAX_QUEUED_CHANGES` ops and `MAX_QUEUED_BYTES` bytes of a source's changes between apply phases, as the boundary charged them; past either, its whole queue collapses into one invalidation of everything. Samples are counted in bytes, as charged: a push's bytes are held until its last sample applies. Op and node counts stay only as CPU bounds. For the queue and the sample buffer, the bytes held are what the boundary charged, not what a source declares. What a sink's `put` keeps is not charged to the engine's own meter (CS-1406's) here: that is CS-1406's to do.
+
+### The inlet table
+
+Generated from the annotations by `inletTable` (`packages/core/src/boundary/schema.ts`); `test/inletTable.test.ts` fails when it's stale, and `INLET_TABLE=write npx vitest run test/inletTable.test.ts` writes it. A row marked "inherited" takes its nearest annotated ancestor's outcome.
+
+<!-- inlet table: generated from the annotations (test/inletTable.test.ts); edit the schemas, not this -->
+
+**The content-source seam** (`packages/core/src/source/inlets.ts`):
+
+| Inlet | Node | Bytes | On refusal | After its container ends | Applies |
+| --- | --- | --- | --- | --- | --- |
+| `SourceHost.changed` | `change` | 256 MiB | invalidate | drop | queued for the next apply phase, in arrival order, samples aside; past its queue's bounds between apply phases (`MAX_QUEUED_CHANGES` ops, or 256 MiB as charged here) its whole queue collapses into one invalidation of everything, reported, and its source loads committed state again; a kind it doesn't know is ignored (CS-831's S5) |
+| `SourceHost.changed` | `change`, `kind: invalidate` | 256 MiB | invalidate | drop | in the next apply phase: what its keys or region name (everything, when it names neither) is invalidated, and its source selects and loads it again |
+| `SourceHost.changed` | `change`, `kind: features` | 256 MiB | invalidate | drop | in the next apply phase, resolved against what is resident: each op applies to resident rows, or isn't held and the reload brings it (CS-1102 A); a change set that fails its check or its resolve becomes an invalidation of everything, reported |
+| `SourceHost.changed` | `change.changes.ops[*]`, `op: insert` | 256 MiB | invalidate | drop | patches the rows of its key in place where they are resident; one for a key nothing resident holds isn't held: its source invalidates the content that holds it, and the reload shows it |
+| `SourceHost.changed` | `change.changes.ops[*]`, `op: update` | 256 MiB | invalidate | drop | patches the rows of its key in place where they are resident; for a key nothing resident holds, nothing is held, and the reload brings it |
+| `SourceHost.changed` | `change.changes.ops[*]`, `op: delete` | 256 MiB | invalidate | drop | removes the resident rows of its key; for a key nothing resident holds, nothing is held |
+| `SourceHost.changed` | `change`, `kind: samples` | 16 MiB | invalidate | drop | buffered by time, each applied when its time is due; at most 16 MiB of samples wait, every source together, and a push past that is dropped, reported once per run of drops: the one stated loss, since a reload doesn't bring a sample back and the next one heals a position |
+| `FeatureSink.put` | `batch` | 256 MiB | throw | throw | replaces what its key held, from the next tick; the source may reuse what it handed over |
+| `PointSink.put` | `batch` | 256 MiB | throw | throw | replaces what its key held, from the next tick; the source may reuse what it handed over |
+| `CustomSink.put` | `batch` | 256 MiB | throw | throw | replaces what its key held in the render feature's rows, which the feature reads at its next render; the source may reuse what it handed over |
+| `ModelSink.put` | `batch` | 256 MiB | throw | throw | places its decoded asset, kept by reference, under its key from the next tick; an asset is taken by one put only |
+| `RasterSink.put` | `image` | 256 MiB | throw | throw | replaces what its key held, from the next tick; the source may reuse what it handed over |
+| `RasterSink.put` | `image.pixels`, `format: rgba8` | 256 MiB | throw | throw | its pixels as given, 4 bytes a pixel, row by row; their length is checked against its size on the copy |
+| `RasterSink.put` | `image.pixels`, `format: encoded` | 256 MiB | throw | throw | its encoded bytes, decoded by the engine before the image shows |
+| `RowSink.remove` | `key` | 64 KiB | throw | drop | removes what its key held, from the next tick; a key it doesn't hold does nothing |
+| `ContentSinks.custom` | `feature` | 64 KiB | throw | throw | the row sink of the render feature of that ID (`CustomSink`): its rows are routed to that feature |
+| `BudgetClient.want` | `want` | 72 KiB | throw | drop | one of this tick's wants, which the budget's arbitration grants or not at the tick's end; a key loading or held already is ignored |
+| `BudgetClient.settle` | `key, bytes` | 64 KiB | throw | drop | its key is held at its bytes from now, and its slot frees; a size that isn't a finite number from 0 is reported and counted at its want's bytes, and a key not in flight is reported and ignored |
+| `BudgetClient.release` | `key` | 64 KiB | throw | drop | its key's grant or holding goes back to the budget at once |
+| `SourceJobs.submit` | `spec` | 256 MiB | throw | throw | the job runs on the worker pool under its content's request scope, and its apply on the main thread; canceled when its content is destroyed |
+| `open` | `capabilities` | 1 MiB | throw | never | read once, when its source opens: the engine reads this copy from then on, and a refusal fails the open |
+
+**A resolver's result** (`packages/core/src/source/resolvers.ts`):
+
+| Inlet | Node | Bytes | On refusal | After its container ends | Applies |
+| --- | --- | --- | --- | --- | --- |
+| `AssetResolver.resolve` | `asset` | 1 MiB | throw | never | the asset its content opens, read once: its URL copied and checked (absolute, hierarchical, no user information), its credential kept by reference; a refusal fails the open |
+
+**The render feature seam: the registrar and the stage handle** (`packages/core/src/render/features/inlets.ts`):
+
+| Inlet | Node | Bytes | On refusal | After its container ends | Applies |
+| --- | --- | --- | --- | --- | --- |
+| `RenderFeaturePassRegistrar.add` | `pass` | 320 KiB | throw | throw | the pass is the view's from this tick, until the feature is asked for its passes again; a refusal leaves the feature no passes in that view |
+| `RenderFeaturePassRegistrar.add` | `pass`, `slot: opaque` | 320 KiB | throw | throw | its draws are drawn with the surfaces in this view from this tick, writing color, depth and the ID target and casting shadows, until the feature is asked for its passes again |
+| `RenderFeaturePassRegistrar.add` | `pass`, `slot: translucent` | 320 KiB | throw | throw | its draws are sorted with the blended surfaces in this view from this tick, depth-tested against the opaque ones, until the feature is asked for its passes again |
+| `RenderFeaturePassRegistrar.add` | `pass`, `slot: ground` | 320 KiB | throw | throw | refused by name: the engine has no pass that draws onto receivers yet (the globe's imagery compositing, CS-555, brings it) |
+| `RenderFeaturePassRegistrar.add` | `pass`, `slot: overlay` | 320 KiB | throw | throw | refused by name: the engine has no pass that draws over the scene, after tone mapping, yet |
+| `RenderFeaturePassRegistrar.add` | `pass`, `slot: scene` | 320 KiB | throw | throw | the engine builds a post stage from its options (or keeps the one it built for the same options) and runs it in this view's chain, after the view's own stages of the scene slot, from this tick; `add` returns its handle |
+| `RenderFeaturePassRegistrar.add` | `pass`, `slot: exposed` | 320 KiB | throw | throw | the engine builds a post stage from its options (or keeps the one it built for the same options) and runs it in this view's chain, after the view's own stages of the exposed slot, from this tick; `add` returns its handle |
+| `RenderFeaturePassRegistrar.add` | `pass`, `slot: display` | 320 KiB | throw | throw | the engine builds a post stage from its options (or keeps the one it built for the same options) and runs it in this view's chain, after the view's own stages of the display slot, from this tick; `add` returns its handle |
+| `RenderFeatureStageHandle.setUniform` | `name, value` | 4224 bytes | throw | throw | the stage's value in every view it's in, from the next tick |
+| `RenderFeatureStageHandle.setEnabled` | `enabled` | 0 bytes | throw | throw | whether the stage runs in every view it's in, from the next tick |
+
+<!-- end of the inlet table -->
+
 ## The content-source seam's inlets
 
-Every function a `SourceHost` gives a source is made by `inlet`, with its schema in `packages/core/src/source/inlets.ts`:
-
-| Inlet | Parameters | On refusal |
-| --- | --- | --- |
-| `SourceHost.changed` | a push: `invalidate`, `features` (a change set) or `samples`, tagged by `kind`, open | an invalidation of everything, reported (CS-1102 A); a kind it doesn't know is ignored (CS-831's S5) |
-| `FeatureSink.put`, `PointSink.put`, `CustomSink.put`, `RasterSink.put` | a batch | throws to the source |
-| `…Sink.remove`, `ContentSinks.custom` | a content key, a render feature's ID | throws to the source |
-| `BudgetClient.want` | a want | throws to the source |
-| `BudgetClient.settle` | a key, and bytes or nothing | a bad size is reported and counted at its want's bytes, as before |
-| `BudgetClient.release` | a key | throws to the source |
-| `SourceJobs.submit` | a job spec: its payload `structured`, its callbacks functions, its signal an `AbortSignal` (kept by reference) | throws to the source |
-
-`attach` copies a source's `capabilities` in once, at open, by the same table: the engine reads its snapshot from then on.
-
-The byte budgets per call, in `inlets.ts` beside the other bounds: 256 MiB for a batch at a sink's `put` (`MAX_BATCH_BYTES`: `MAX_ROWS` rows' positions are 96 MiB), 256 MiB for an image's pixels (`MAX_IMAGE_BYTES`), 256 MiB for a push's samples (`MAX_PUSH_BYTES`) and 256 MiB for a job's payload (`MAX_JOB_BYTES`). The other inlets take no typed arrays, and their budget is none.
+Every function a `SourceHost` gives a source is made by `inlet`, with its schema and its outcome in `packages/core/src/source/inlets.ts`; the table above lists them. `attach` copies a source's `capabilities` in once, at open, by the same table: the engine reads its snapshot from then on.
 
 A seam test (test/seams.test.ts) reads `SourceRuntime.host` and names the line of any function it hands a source that isn't an `inlet(...)`; a runtime test walks a real host and checks every function on it with `isInlet`.
 
 **Outside this item, for CS-1189.** `ContentSinks.draws` is the streaming seam's `DrawSink`, and `SourceHost.fetch` is CS-809's `FetchProvider`: both are other seams' inlets, listed in the seam test as its two exceptions, each with its reason.
 
-**What changed for sources.** A sink copies a batch at `put`, so a source may reuse its arrays afterward; `RowSink.put` no longer holds a batch by reference. A push, a batch, a want or a job spec with a getter, a symbol or a non-enumerable field is refused, where CS-847 read a getter once. A job's payload is copied, its buffers included, so a transfer list moves the engine's copies. A custom batch with rows has a column or names that back its count. An invalidation names at most 10 000 keys (past that, one of everything does the same). `settle` and `release` throw on a key that isn't a string, and `settle` on a size that isn't a number; a size that is a number but not finite and from 0 is still reported and counted at its want's bytes. A push that isn't an object, or has no `kind` it knows, is still ignored.
+**What changed for sources with CS-1512.** Every string a source hands over is charged 2 bytes per UTF-16 code unit against the call's budget, so a batch's names and text, a push's keys and a job's payload's strings count with its arrays. A put, a want and a change-set op refuse a key over 32 768 code units, and so does a row name, so a source can't store a key or name it can never remove or patch. A call that takes a key has a budget of 64 KiB, a want 72 KiB, a source's capabilities 1 MiB and a resolver's result 1 MiB. A push of samples has a budget of 16 MiB, and at most 16 MiB of samples wait for their times, every source together, where 100 000 samples did. A push that would take a source's queue past 256 MiB collapses it, as one past `MAX_QUEUED_CHANGES` ops does. A want, `settle` or `release` after its content is destroyed is dropped, a row sink's `remove` too, and `ContentSinks.custom` throws.
+
+**What changed for sources with CS-1188.** A sink copies a batch at `put`, so a source may reuse its arrays afterward; `RowSink.put` no longer holds a batch by reference. A push, a batch, a want or a job spec with a getter, a symbol or a non-enumerable field is refused, where CS-847 read a getter once. A job's payload is copied, its buffers included, so a transfer list moves the engine's copies. A custom batch with rows has a column or names that back its count. An invalidation names at most 10 000 keys (past that, one of everything does the same). `settle` and `release` throw on a key that isn't a string, and `settle` on a size that isn't a number; a size that is a number but not finite and from 0 is still reported and counted at its want's bytes. A push that isn't an object, or has no `kind` it knows, is still ignored.
 
 ## CS-847's findings, by invariant
 

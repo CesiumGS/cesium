@@ -37,16 +37,22 @@
  *   resolve against its content, becomes an invalidation of everything,
  *   reported.
  * - **Bounds:** between ticks a source may queue at most `MAX_QUEUED_CHANGES`
- *   ops (a change set counts its ops, an invalidation its keys). Past that,
- *   its whole queue, change sets included, collapses into one invalidation
- *   of everything, reported: its source loads committed state again, which
- *   is at or past what it pushed (CS-1085 A), so nothing is lost; what it
- *   pushes until that applies is covered by it. At most
- *   `MAX_BUFFERED_SAMPLES` samples wait for their times; a push past that is
- *   dropped, reported once per run of drops. That is a stated loss: a reload
- *   doesn't bring a sample back, and the next one heals a position.
- * - **Close:** destroying content cancels its source's jobs, and its sinks
- *   and `jobs.submit` throw from then on; its pushes are dropped.
+ *   ops (a change set counts its ops, an invalidation its keys), a CPU
+ *   bound, and `MAX_QUEUED_BYTES` bytes, as the boundary charged its pushes
+ *   (CS-1512). Past either, its whole queue, change sets included,
+ *   collapses into one invalidation of everything, reported: its source
+ *   loads committed state again, which is at or past what it pushed
+ *   (CS-1085 A), so nothing is lost; what it pushes until that applies is
+ *   covered by it. At most `MAX_BUFFERED_SAMPLE_BYTES` bytes of samples
+ *   wait for their times; a push past that is dropped, reported once per
+ *   run of drops. That is a stated loss: a reload doesn't bring a sample
+ *   back, and the next one heals a position.
+ * - **Outcomes as data:** every inlet's refusal, after-end and apply rule
+ *   is its annotation (`inlets.ts`), and the inlet does what it says.
+ * - **Close:** destroying content cancels its source's jobs. After that its
+ *   sinks' `put`, `ContentSinks.custom` and `jobs.submit` throw; a row
+ *   sink's `remove`, the budget's `want`, `settle` and `release`, and its
+ *   pushes are dropped.
  */
 import type { FetchProvider } from "../io/fetchProvider.ts";
 import { RequestScope, scopedFetch } from "../io/requestPath.ts";
@@ -54,7 +60,7 @@ import type { TextureTranscodePath } from "../profile/paths.ts";
 import { ContentName } from "../scene/identity.ts";
 import type { Job, Jobs, JobSpec } from "../io/Jobs.ts";
 import { inlet } from "../boundary/copyIn.ts";
-import type { Parameter } from "../boundary/schema.ts";
+import type { InletSpec } from "../boundary/schema.ts";
 import {
   admitCopy,
   admitRefused,
@@ -66,7 +72,11 @@ import {
 } from "./admit.ts";
 import { BudgetArbiter, type BudgetOptions } from "./budget.ts";
 import { SourceContent } from "./content.ts";
-import { INLETS } from "./inlets.ts";
+import {
+  INLETS,
+  MAX_BUFFERED_SAMPLE_BYTES,
+  MAX_QUEUED_BYTES,
+} from "./inlets.ts";
 import {
   ContentModels,
   markDecoded,
@@ -104,9 +114,6 @@ import type {
  * its ops, an invalidation its keys, any other change one (CS-1102 A).
  */
 export const MAX_QUEUED_CHANGES = 10_000;
-
-/** Most samples that may wait for their times, every source together. */
-export const MAX_BUFFERED_SAMPLES = 100_000;
 
 /** The worker pool, as the runtime uses it (`WorkerPool`). */
 export interface DecoderPool {
@@ -217,6 +224,8 @@ interface Opened {
   readonly engineKind: boolean;
   /** The ops of its changes in the queue now (`MAX_QUEUED_CHANGES`). */
   queued: number;
+  /** The bytes of its changes in the queue now, as charged (`MAX_QUEUED_BYTES`). */
+  queuedBytes: number;
   /**
    * Its queue collapsed into one invalidation of everything that hasn't
    * applied yet: what it pushes until then is covered by it.
@@ -230,6 +239,8 @@ interface Queued {
   readonly change: CheckedInvalidation | CheckedFeatures;
   /** Its ops, as counted against `MAX_QUEUED_CHANGES`. */
   readonly ops: number;
+  /** Its bytes, as the boundary charged them (`MAX_QUEUED_BYTES`). */
+  readonly bytes: number;
   /** The invalidation of everything an overflow collapsed its queue into. */
   readonly collapse?: true;
 }
@@ -240,6 +251,14 @@ interface BufferedSample {
   readonly index: number;
   readonly time: number;
   readonly seq: number;
+  /** Its push's bytes, held until the last of its samples applies. */
+  readonly push: BufferedPush;
+}
+
+/** A push of samples in the buffer: its bytes as charged, and how many of its samples still wait. */
+interface BufferedPush {
+  readonly bytes: number;
+  left: number;
 }
 
 /**
@@ -268,6 +287,8 @@ export class SourceRuntime {
   private samples: BufferedSample[] = [];
   private samplesHead = 0;
   private samplesSorted = true;
+  /** Bytes of the samples waiting, as charged (`MAX_BUFFERED_SAMPLE_BYTES`). */
+  private sampleBytes = 0;
   /** A push of samples was dropped at the bound; cleared by one that fits. */
   private samplesDropping = false;
   private seq = 0;
@@ -444,6 +465,7 @@ export class SourceRuntime {
       models: undefined,
       engineKind: this.kinds.isEngineKind(kind.id),
       queued: 0,
+      queuedBytes: 0,
       collapsed: false,
     };
     if (opened.engineKind) {
@@ -529,6 +551,11 @@ export class SourceRuntime {
     return this.samples.length - this.samplesHead;
   }
 
+  /** How many bytes of samples wait for their times, as the boundary charged them. */
+  get bufferedSampleBytes(): number {
+    return this.sampleBytes;
+  }
+
   /**
    * Closes every source. One whose `destroy` throws is reported, and the
    * others close all the same.
@@ -546,13 +573,15 @@ export class SourceRuntime {
     this.queueHead = 0;
     this.samples = [];
     this.samplesHead = 0;
+    this.sampleBytes = 0;
   }
 
   /**
    * What `opened`'s source gets. Every function on it is an inlet
    * (`../boundary/`, CS-1188): each argument is copied in by its schema
    * (`inlets.ts`) before the engine reads it, so the engine never reads a
-   * source's value but through the boundary. `sinks.models` is one too, for
+   * source's value but through the boundary, and once its content is
+   * destroyed each does what its annotation's `afterEnd` says (CS-1512). `sinks.models` is one too, for
    * an engine kind's source (`INLETS.modelsPut`); any other kind's refuses
    * every put (`refusingModels`, CS-556). Two exceptions, other seams' own
    * (CS-1189): `sinks.draws`, the streaming seam's `DrawSink`, and `fetch`,
@@ -562,14 +591,17 @@ export class SourceRuntime {
   private host(opened: Opened, types: ReadonlySet<string>): SourceHost {
     const { pool, clock, textureTarget } = this.options;
     const label = opened.content.label;
+    // Its container: the content, and the runtime that opened it.
+    const ended = {
+      ended: () =>
+        opened.content.destroyed || this.destroyed
+          ? "the content is destroyed"
+          : undefined,
+    };
     const jobs: SourceJobs = {
       submit: inlet(
-        INLETS.submit.name,
-        INLETS.submit.parameters,
+        INLETS.submit,
         <R, A>(spec: SourceJobSpec<R, A>): Job<A> => {
-          if (opened.content.destroyed) {
-            throw new Error("SourceJobs.submit: the content is destroyed.");
-          }
           if (!types.has(spec.type)) {
             throw new Error(
               `SourceJobs.submit: a job's type isn't one of ${label}'s kind's decoders.`,
@@ -598,25 +630,24 @@ export class SourceRuntime {
           job.promise.finally(() => opened.jobs.delete(job)).catch(() => {}); // the source's own promise reports its failure
           return job;
         },
+        ended,
       ) as SourceJobs["submit"],
     };
     const client = opened.client;
     const budget: BudgetClient = {
-      want: inlet(INLETS.want.name, INLETS.want.parameters, (want: Want) =>
-        client.want(want),
-      ),
+      want: inlet(INLETS.want, (want: Want) => client.want(want), ended),
       settle: inlet(
-        INLETS.settle.name,
-        INLETS.settle.parameters,
+        INLETS.settle,
         (key: ContentKey, bytes: number | undefined) => {
           client.settle(key, bytes);
           this.options.wake?.(); // a slot freed: waiting wants may go
         },
+        ended,
       ),
       release: inlet(
-        INLETS.release.name,
-        INLETS.release.parameters,
+        INLETS.release,
         (key: ContentKey) => client.release(key),
+        ended,
       ),
       get resident() {
         return client.resident;
@@ -628,16 +659,16 @@ export class SourceRuntime {
       // The model sink is an inlet for an engine kind's source; any other
       // kind's refuses every put (CS-556).
       models: opened.models
-        ? rowSinkInlets(INLETS.modelsPut, opened.models)
+        ? rowSinkInlets(INLETS.modelsPut, opened.models, ended)
         : refusingModels,
-      images: rowSinkInlets(INLETS.imagesPut, rows.images),
-      features: rowSinkInlets(INLETS.featuresPut, rows.features),
-      points: rowSinkInlets(INLETS.pointsPut, rows.points),
+      images: rowSinkInlets(INLETS.imagesPut, rows.images, ended),
+      features: rowSinkInlets(INLETS.featuresPut, rows.features, ended),
+      points: rowSinkInlets(INLETS.pointsPut, rows.points, ended),
       custom: inlet(
-        INLETS.custom.name,
-        INLETS.custom.parameters,
+        INLETS.custom,
         (feature: string) =>
-          rowSinkInlets(INLETS.customPut, rows.custom(feature)),
+          rowSinkInlets(INLETS.customPut, rows.custom(feature), ended),
+        ended,
       ),
     };
     const scoped = scopedFetch(opened.scope, "content");
@@ -653,11 +684,14 @@ export class SourceRuntime {
         return textureTarget?.() ?? "rgba8";
       },
       changed: inlet(
-        INLETS.changed.name,
-        INLETS.changed.parameters,
-        (change: Parameters<typeof admitCopy>[0]) =>
-          this.push(opened, admitCopy(change)),
-        (refusal) => this.push(opened, admitRefused(refusal)),
+        INLETS.changed,
+        (change: Parameters<typeof admitCopy>[0], charged: number) =>
+          this.push(opened, admitCopy(change), charged),
+        {
+          ...ended,
+          // Its annotation: a refusal is an invalidation of everything.
+          refused: (refusal) => this.push(opened, admitRefused(refusal), 0),
+        },
       ),
     };
   }
@@ -667,7 +701,11 @@ export class SourceRuntime {
    * and the engine wakes. A kind it doesn't know is ignored; a known kind
    * malformed in any way becomes an invalidation of everything, reported.
    */
-  private push(opened: Opened, admitted: Admitted | undefined): void {
+  private push(
+    opened: Opened,
+    admitted: Admitted | undefined,
+    bytes: number,
+  ): void {
     if (this.destroyed || opened.content.destroyed) {
       return;
     }
@@ -688,28 +726,31 @@ export class SourceRuntime {
       );
     }
     if (change.kind === "samples") {
-      if (!this.bufferSamples(opened, change)) {
+      if (!this.bufferSamples(opened, change, bytes)) {
         return;
       }
     } else if (opened.collapsed) {
       return; // the invalidation of everything it queued covers it
     } else if (opened.queued + ops > MAX_QUEUED_CHANGES) {
-      this.collapse(opened);
+      this.collapse(opened, "ops");
+    } else if (opened.queuedBytes + bytes > MAX_QUEUED_BYTES) {
+      this.collapse(opened, "bytes");
     } else {
-      this.queue.push({ opened, change, ops });
+      this.queue.push({ opened, change, ops, bytes });
       opened.queued += ops;
+      opened.queuedBytes += bytes;
     }
     this.scheduleApply();
     this.options.wake?.();
   }
 
   /**
-   * A push past `MAX_QUEUED_CHANGES`: its whole queue, change sets
-   * included, collapses into one invalidation of everything, reported. Its
-   * source then loads committed state, at or past every change it pushed,
-   * so nothing is lost (CS-1102 A).
+   * A push past `MAX_QUEUED_CHANGES` or `MAX_QUEUED_BYTES` (`over` says
+   * which): its whole queue, change sets included, collapses into one
+   * invalidation of everything, reported. Its source then loads committed
+   * state, at or past every change it pushed, so nothing is lost (CS-1102 A).
    */
-  private collapse(opened: Opened): void {
+  private collapse(opened: Opened, over: "ops" | "bytes"): void {
     this.queue = this.queue
       .slice(this.queueHead)
       .filter((q) => q.opened !== opened);
@@ -718,41 +759,49 @@ export class SourceRuntime {
       opened,
       change: invalidation(),
       ops: 1,
+      bytes: 0,
       collapse: true,
     });
     opened.queued = 1;
+    opened.queuedBytes = 0;
     opened.collapsed = true;
     this.report(
       `${opened.content.label}'s push`,
       new Error(
-        `more than ${MAX_QUEUED_CHANGES} ops queued between ticks: its queue, change sets included, collapses into one invalidation of everything, and its source loads committed state again.`,
+        `more than ${over === "ops" ? MAX_QUEUED_CHANGES : MAX_QUEUED_BYTES} ${over} queued between ticks: its queue, change sets included, collapses into one invalidation of everything, and its source loads committed state again.`,
       ),
     );
   }
 
   /**
    * Buffers checked samples (`admit`: their arrays agree in length) for
-   * the apply phase. Drops the push when it would pass
-   * `MAX_BUFFERED_SAMPLES`, and each sample whose time isn't finite;
-   * reports each (a run of pushes dropped at the bound, once). Returns
-   * whether any sample was buffered.
+   * the apply phase, `bytes` the push's charge at the boundary. Drops the
+   * push when it would pass `MAX_BUFFERED_SAMPLE_BYTES`, and each sample
+   * whose time isn't finite; reports each (a run of pushes dropped at the
+   * bound, once). Returns whether any sample was buffered.
    */
-  private bufferSamples(opened: Opened, change: CheckedSamples): boolean {
+  private bufferSamples(
+    opened: Opened,
+    change: CheckedSamples,
+    bytes: number,
+  ): boolean {
     const where = `${opened.content.label}'s samples`;
     const { samples } = change;
     const count = samples.times.length;
-    if (this.bufferedSamples + count > MAX_BUFFERED_SAMPLES) {
+    if (this.sampleBytes + bytes > MAX_BUFFERED_SAMPLE_BYTES) {
       if (!this.samplesDropping) {
         this.samplesDropping = true;
         this.report(
           where,
           new Error(
-            `more than ${MAX_BUFFERED_SAMPLES} samples would wait for their times; dropped, and so is each push after it until one fits.`,
+            `more than ${MAX_BUFFERED_SAMPLE_BYTES} bytes of samples would wait for their times; dropped, and so is each push after it until one fits.`,
           ),
         );
       }
       return false;
     }
+    // Its bytes are held until its last sample applies: they hold its arrays.
+    const push: BufferedPush = { bytes, left: 0 };
     this.samplesDropping = false;
     let dropped = 0;
     for (let i = 0; i < count; i++) {
@@ -765,7 +814,18 @@ export class SourceRuntime {
       if (last && this.samples.length > this.samplesHead && time < last.time) {
         this.samplesSorted = false; // sorted when next read
       }
-      this.samples.push({ opened, samples, index: i, time, seq: this.seq++ });
+      this.samples.push({
+        opened,
+        samples,
+        index: i,
+        time,
+        seq: this.seq++,
+        push,
+      });
+      push.left++;
+    }
+    if (push.left > 0) {
+      this.sampleBytes += bytes;
     }
     if (dropped > 0) {
       this.report(
@@ -818,6 +878,7 @@ export class SourceRuntime {
       const { opened, change } = queued;
       this.queue[this.queueHead++] = undefined!; // let it go
       opened.queued -= queued.ops;
+      opened.queuedBytes -= queued.bytes;
       if (queued.collapse) {
         opened.collapsed = false;
       }
@@ -849,6 +910,9 @@ export class SourceRuntime {
       }
       const s = this.samples[this.samplesHead]!;
       this.samples[this.samplesHead++] = undefined!; // let it go
+      if (--s.push.left === 0) {
+        this.sampleBytes -= s.push.bytes;
+      }
       applied++;
       if (s.opened.content.destroyed) {
         continue;
@@ -1041,15 +1105,14 @@ export class SourceRuntime {
  * schema, and `remove` its key, before `sink` reads either.
  */
 function rowSinkInlets<B>(
-  put: { readonly name: string; readonly parameters: readonly Parameter[] },
+  put: InletSpec,
   sink: RowSink<B>,
+  ended: { readonly ended: () => string | undefined },
 ): RowSink<B> {
-  return {
-    put: inlet(put.name, put.parameters, (batch: B) => sink.put(batch)),
-    remove: inlet(INLETS.remove.name, INLETS.remove.parameters, (key: string) =>
-      sink.remove(key),
-    ),
-  };
+  return Object.freeze({
+    put: inlet(put, (batch: B) => sink.put(batch), ended),
+    remove: inlet(INLETS.remove, (key: string) => sink.remove(key), ended),
+  });
 }
 
 /**

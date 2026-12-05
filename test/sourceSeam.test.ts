@@ -63,7 +63,6 @@ import {
 } from "../packages/core/src/source/editing.ts";
 import { EditLayer } from "../packages/core/src/source/editLayer.ts";
 import {
-  MAX_BUFFERED_SAMPLES,
   MAX_QUEUED_CHANGES,
   SourceRuntime,
   type SourceRuntimeOptions,
@@ -79,10 +78,23 @@ import type {
 } from "../packages/core/src/source/types.ts";
 import {
   BoundaryRefusal,
+  copyIn,
+  inletSpecOf,
   isInlet,
   messagesOf,
 } from "../packages/core/src/boundary/copyIn.ts";
-import { INLETS, MAX_ROWS } from "../packages/core/src/source/inlets.ts";
+import {
+  INLETS,
+  MAX_BATCH_BYTES,
+  MAX_BUFFERED_SAMPLE_BYTES,
+  MODEL_BATCH,
+  MAX_KEY_BYTES,
+  MAX_PUSH_BYTES,
+  MAX_QUEUED_BYTES,
+  MAX_ROWS,
+  MAX_SAMPLE_PUSH_BYTES,
+  checkQueueBudgets,
+} from "../packages/core/src/source/inlets.ts";
 import {
   canary as boundaryCanary,
   leaked,
@@ -1171,6 +1183,257 @@ describe("destroyed worlds and destroyed content", () => {
   });
 });
 
+describe("each inlet does what its annotation says (CS-1512, CS-1049's rule 9)", () => {
+  /** Every inlet a host hands its source, by its spec's name. */
+  const inletsOf = (host: SourceHost) => {
+    const found = new Map<string, (...args: unknown[]) => unknown>();
+    const visit = (value: unknown) => {
+      if (typeof value === "function" && isInlet(value)) {
+        found.set(inletSpecOf(value)!.name, value as never);
+      } else if (typeof value === "object" && value !== null) {
+        for (const key of Object.keys(value)) {
+          if (key !== "draws" && key !== "fetch") {
+            visit((value as Record<string, unknown>)[key]);
+          }
+        }
+      }
+    };
+    visit(host);
+    visit(host.sinks.custom("probe:rows"));
+    return found;
+  };
+
+  it("a refusal throws where it says throw, and a push's becomes an invalidation of everything, reported", async () => {
+    const { rt, place, reports } = runtime({ phased: true });
+    const content = await rt.open({ url: "https://feed.test/cars.sample" });
+    place(content);
+    const host = sourceOf(content).host;
+    const inlets = inletsOf(host);
+    expect([...inlets.keys()].sort()).toEqual(
+      Object.values(INLETS)
+        .map((spec) => spec.name)
+        .filter((name) => name !== "open" && name !== "ModelSink.put")
+        .sort(),
+    );
+    for (const [name, fn] of inlets) {
+      const { refusal } = inletSpecOf(fn)!.outcome;
+      if (name === "SourceHost.changed") {
+        expect(refusal).toBe("invalidate");
+        fn({ kind: "invalidate", keys: "t1" });
+        expect(reports.at(-1)).toMatch(
+          / is refused, and becomes an invalidation of everything.*SourceHost\.changed: change\.keys has the wrong type\./,
+        );
+      } else {
+        expect(refusal, name).toBe("throw");
+        expect(() => fn(Symbol("not data")), name).toThrow(BoundaryRefusal);
+      }
+    }
+  });
+
+  it("strings are charged at copy-in, 2 bytes a UTF-16 code unit, against each inlet's byte budget", async () => {
+    const { rt, place, reports } = runtime({ phased: true });
+    const content = await rt.open({ url: "https://feed.test/cars.sample" });
+    place(content);
+    const host = sourceOf(content).host;
+    // A key past a key's budget, and one at it.
+    expect(() =>
+      host.budget.release("k".repeat(MAX_KEY_BYTES / 2 + 1)),
+    ).toThrow("BudgetClient.release: key is longer than its bound.");
+    host.budget.release("k".repeat(MAX_KEY_BYTES / 2));
+    // CS-1338 A's push: keys that pass every count and add up past the
+    // push's budget, one 2 MiB string named each time.
+    const long = "k".repeat(1 << 20);
+    const many = MAX_PUSH_BYTES / (2 << 20) + 1;
+    expect(many).toBeLessThanOrEqual(10_000);
+    sourceOf(content).push({
+      kind: "invalidate",
+      keys: new Array<string>(many).fill(long),
+    });
+    expect(reports.at(-1)).toMatch(
+      / is refused, and becomes an invalidation of everything.*change\.keys\[\*\] is longer than its bound\./,
+    );
+    // A push of samples has its own share: its names past it.
+    const names = new Array<string>(MAX_SAMPLE_PUSH_BYTES / (2 << 20) + 1).fill(
+      long,
+    );
+    sourceOf(content).push({
+      kind: "samples",
+      samples: { times: new Float64Array(names.length), names },
+    });
+    expect(reports.at(-1)).toMatch(
+      / is refused, and becomes an invalidation of everything.*change\.samples\.names\[\*\] is longer than its bound\./,
+    );
+    expect(rt.bufferedSampleBytes).toBe(0);
+  });
+
+  it("one key bound for put, want, remove, release and settle: a key put can take, remove can take, and one a code unit past it is refused by all", async () => {
+    const { rt, place, reports } = runtime({ phased: true });
+    const content = await rt.open({ url: "https://feed.test/cars.sample" });
+    place(content);
+    const host = sourceOf(content).host;
+    const edge = "k".repeat(MAX_KEY_BYTES / 2);
+    const past = `${edge}k`;
+    const point = (key: string) => ({
+      key,
+      crs: "EPSG:4979",
+      count: 1,
+      positions: Float64Array.of(0, 0, 0),
+    });
+    const want = (key: string) => ({
+      key,
+      class: "prefetch" as const,
+      benefit: 1,
+      cost: { bytes: 1 },
+      origin: "https://data.test",
+    });
+    expect(() => host.sinks.points.put(point(past))).toThrow(
+      /key is longer than its bound/,
+    );
+    expect(() => host.budget.want(want(past))).toThrow(
+      /key is longer than its bound/,
+    );
+    host.sinks.points.put(point(edge));
+    host.budget.want(want(edge));
+    host.sinks.points.remove(edge);
+    host.budget.release(edge);
+    expect(() => host.sinks.points.remove(past)).toThrow(
+      /key is longer than its bound/,
+    );
+    // The rest of the sites: settle, a name, an image, a custom and a model put.
+    const refused = /is longer than its bound/;
+    expect(() => host.budget.settle(past)).toThrow(refused);
+    expect(() =>
+      host.sinks.points.put({ ...point("n"), names: [past] }),
+    ).toThrow(refused);
+    expect(() =>
+      host.sinks.images.put({
+        key: past,
+        footprint: { scheme: "wgs84", level: 1, x: 0, y: 0 },
+        width: 1,
+        height: 1,
+        pixels: { format: "rgba8", data: new Uint8Array(4) },
+      }),
+    ).toThrow(refused);
+    expect(() =>
+      host.sinks.custom("test:splats").put({
+        key: past,
+        count: 1,
+        columns: { scale: Float32Array.of(1) },
+      }),
+    ).toThrow(refused);
+    // A model put: this host's kind has no model sink, so its schema is read directly.
+    expect(() =>
+      copyIn(
+        MODEL_BATCH,
+        { key: past, asset: {} },
+        "ModelSink.put",
+        "batch",
+        MAX_BATCH_BYTES,
+      ),
+    ).toThrow(refused);
+    // A change-set op's key, past the bound: the push is refused whole.
+    for (const op of ["insert", "update", "delete"] as const) {
+      sourceOf(content).push({
+        kind: "features",
+        changes: {
+          id: `cs-${op}`,
+          source: "city",
+          ops: [
+            op === "insert"
+              ? { op, key: past, feature: { properties: {} } }
+              : op === "update"
+                ? { op, key: past, patch: { properties: {} } }
+                : { op, key: past },
+          ],
+        } as ChangeSet,
+      });
+      expect(reports.at(-1), op).toMatch(
+        /is refused, and becomes an invalidation of everything.*is longer than its bound/,
+      );
+    }
+  });
+
+  it("a source's queue holds its pushes' bytes as charged, and past its budget collapses into one invalidation of everything", async () => {
+    const { rt, jobs, place, reports } = runtime({ phased: true });
+    const content = await rt.open({ url: "https://feed.test/cars.sample" });
+    place(content);
+    rt.tick();
+    jobs.apply(Infinity);
+    const long = "k".repeat(1 << 20); // 2 MiB charged, held once
+    // Each push 100 keys, 200 MiB as charged: the second passes the queue's 256 MiB.
+    const push = () =>
+      sourceOf(content).push({
+        kind: "invalidate",
+        keys: new Array<string>(100).fill(long),
+      });
+    push();
+    expect(reports).toEqual([]);
+    push();
+    expect(reports).toEqual([
+      expect.stringContaining(
+        `more than ${MAX_QUEUED_BYTES} bytes queued between ticks: its queue, change sets included, collapses into one invalidation of everything`,
+      ),
+    ]);
+    jobs.apply(Infinity);
+    // Applied: its bytes went with it, and a push fits again.
+    push();
+    expect(reports).toHaveLength(1);
+  });
+
+  it("the queue's and the sample buffer's budgets take any push the inlet takes, checked as the module loads", () => {
+    expect(() =>
+      checkQueueBudgets({
+        queued: MAX_QUEUED_BYTES,
+        push: INLETS.changed.outcome.bytes,
+        buffered: MAX_BUFFERED_SAMPLE_BYTES,
+        samplePush: MAX_SAMPLE_PUSH_BYTES,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      checkQueueBudgets({
+        queued: MAX_PUSH_BYTES - 1,
+        push: MAX_PUSH_BYTES,
+        buffered: 1,
+        samplePush: 1,
+      }),
+    ).toThrow(/queue budget is less than its push budget/);
+    expect(() =>
+      checkQueueBudgets({ queued: 2, push: 1, buffered: 1, samplePush: 2 }),
+    ).toThrow(/sample buffer's budget is less than a push of samples'/);
+  });
+
+  it("once its content is destroyed, each inlet drops or throws as its annotation says, reading no argument", async () => {
+    const { rt, place, reports } = runtime();
+    const content = await rt.open({ url: "https://feed.test/cars.sample" });
+    place(content);
+    const inlets = inletsOf(sourceOf(content).host);
+    content.destroy();
+    let read = false;
+    const watched = new Proxy(
+      {},
+      {
+        ownKeys: () => {
+          read = true;
+          return [];
+        },
+      },
+    );
+    for (const [name, fn] of inlets) {
+      const { afterEnd } = inletSpecOf(fn)!.outcome;
+      if (afterEnd === "drop") {
+        expect(fn(watched), name).toBeUndefined();
+      } else {
+        expect(afterEnd, name).toBe("throw");
+        expect(() => fn(watched), name).toThrow(
+          `${name}: the content is destroyed.`,
+        );
+      }
+    }
+    expect(read).toBe(false);
+    expect(reports).toEqual([]);
+  });
+});
+
 describe("once its content is destroyed, a source's sinks, jobs and pushes go nowhere", () => {
   it("cancels a decode job still running, so its apply never draws; and the sinks throw", async () => {
     const { rt, jobs, posted, place, reports } = runtime();
@@ -1363,15 +1626,23 @@ describe("pushes under bounds and the apply phase's budget", () => {
     ]);
     jobs.apply(Infinity);
     expect(content.rows.points.has("a")).toBe(false); // everything reloads
-    const many = MAX_BUFFERED_SAMPLES + 1;
-    source.push({
-      kind: "samples",
-      samples: {
-        times: new Float64Array(many).fill(1e9),
-        names: Array.from({ length: many }, () => "car-0"),
-      },
-    });
-    expect(rt.bufferedSamples).toBe(0);
+    // Two pushes the inlet takes, which together pass the buffer's bytes:
+    // the second is dropped. Each sample is charged 2 048 bytes, its time
+    // and a name of 1 020 UTF-16 code units (one string, named each time:
+    // charged each time, held once); its tag is the schema's own text.
+    const name = "n".repeat(1020);
+    const many = MAX_BUFFERED_SAMPLE_BYTES / 2048 / 2 + 1;
+    for (let i = 0; i < 2; i++) {
+      source.push({
+        kind: "samples",
+        samples: {
+          times: new Float64Array(many).fill(1e9),
+          names: new Array<string>(many).fill(name),
+        },
+      });
+    }
+    expect(rt.bufferedSamples).toBe(many);
+    expect(rt.bufferedSampleBytes).toBe(2048 * many);
     expect(reports.at(-1)).toMatch(
       /samples would wait for their times; dropped/,
     );
@@ -2079,18 +2350,24 @@ describe("the bounds turn what doesn't fit into an invalidation, and say what th
         kind: "samples",
         samples: {
           times: new Float64Array(count).fill(10),
-          names: Array.from({ length: count }, () => "car-0"),
+          names: new Array<string>(count).fill(name),
         },
       });
-    push(MAX_BUFFERED_SAMPLES - 1);
-    push(2);
+    // Each sample is charged 2 048 bytes: its time, and a name of 1 020
+    // UTF-16 code units (its tag is the schema's own text). Fill the buffer
+    // to one sample short of its bound.
+    const name = "n".repeat(1020);
+    const fill = MAX_BUFFERED_SAMPLE_BYTES / 2048 - 1;
+    push(fill);
+    push(2); // over
     push(2);
     push(2);
     expect(reports).toHaveLength(1);
-    push(1); // fits: the run ends
+    push(1); // fits exactly, and the run ends
     push(2);
     expect(reports).toHaveLength(2);
-    expect(rt.bufferedSamples).toBe(MAX_BUFFERED_SAMPLES);
+    expect(rt.bufferedSamples).toBe(fill + 1);
+    expect(rt.bufferedSampleBytes).toBe(MAX_BUFFERED_SAMPLE_BYTES);
   });
 });
 
@@ -5488,10 +5765,7 @@ describe("the trust boundary at every inlet (CS-1188, docs/design/trust-boundary
       return out;
     };
     const closed = new Map<string, Set<string>>(
-      Object.values(INLETS).map(({ name, parameters }) => [
-        name,
-        messagesOf(name, parameters),
-      ]),
+      Object.values(INLETS).map((spec) => [spec.name, messagesOf(spec)]),
     );
     const outside: string[] = [];
     const attempt = (run: () => unknown) => {

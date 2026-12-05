@@ -18,10 +18,14 @@
  * - **Bounded work.** Every length is checked against its bound before
  *   anything is allocated by it, and a call reads at most `MAX_NODES`
  *   entries, fields and keys in all. Every typed array and `ArrayBuffer`
- *   is charged against the call's byte budget (its parameter's `bytes`),
- *   and none is allocated until the whole value was read and charged: one
+ *   is charged its bytes against the call's byte budget (its inlet's
+ *   outcome's `bytes`), and every string and dictionary key 2 bytes per
+ *   UTF-16 code unit, in one unit (CS-1049's rule 9). No typed array or
+ *   buffer is allocated until the whole value was read and charged: one
  *   buffer handed over many times, or many views over one, is charged each
  *   time, so aliasing can't multiply a bound, and a refusal costs no copy.
+ *   A tagged case with an outcome of its own charges against the lesser of
+ *   its own `bytes` and what the call has left.
  * - **Plain objects only.** A record, a dictionary or plain data is an
  *   object whose prototype is `Object.prototype` or null, or one no
  *   intrinsic brand claims; a `Date`, a `Map`, a `Set`, a `DataView`, a
@@ -35,7 +39,7 @@
  */
 import {
   UNKNOWN,
-  type Parameter,
+  type InletSpec,
   type RecordSchema,
   type Schema,
   type TypedArrayType,
@@ -206,7 +210,7 @@ export const MAX_STRUCTURED_ELEMENTS = 1 << 28;
 
 interface Context {
   nodes: number;
-  /** Bytes of typed arrays and buffers it may still copy. */
+  /** Bytes it may still copy: typed arrays and buffers, and strings at 2 bytes per UTF-16 code unit. */
   bytes: number;
   /** What it copies once the walk is done. */
   readonly pending: Pending[];
@@ -237,6 +241,9 @@ class Pending {
     Pending.made.add(this);
   }
 }
+
+/** Bytes a string is charged: 2 per UTF-16 code unit. */
+export const STRING_UNIT_BYTES = 2;
 
 /** Charges `bytes` against the call's budget, before anything is allocated. */
 function charge(context: Context, path: string, bytes: number): void {
@@ -371,6 +378,7 @@ function copy(
       if (schema.max !== undefined && value.length > schema.max) {
         throw new Refused(path, "bound");
       }
+      charge(context, path, value.length * STRING_UNIT_BYTES);
       if (
         (schema.nonEmpty && value.length === 0) ||
         (schema.values !== undefined && !schema.values.includes(value))
@@ -708,10 +716,20 @@ function copyTagged(
     }
     throw new Refused(where, "value");
   }
-  return copyRecord(schema.cases[tag]!, value, keys, path, context, {
-    key: schema.tag,
-    value: tag,
-  });
+  const record = schema.cases[tag]!;
+  const known = { key: schema.tag, value: tag };
+  const share = record.outcome?.bytes;
+  if (share === undefined || share >= context.bytes) {
+    return copyRecord(record, value, keys, path, context, known);
+  }
+  // Its own share of the call's budget: what it spends comes off both.
+  const left = context.bytes;
+  context.bytes = share;
+  try {
+    return copyRecord(record, value, keys, path, context, known);
+  } finally {
+    context.bytes = left - (share - context.bytes);
+  }
 }
 
 function copyDictionary(
@@ -736,6 +754,7 @@ function copyDictionary(
   const out = {};
   for (const key of keys as string[]) {
     count(context, path);
+    charge(context, `${path}[*]`, key.length * STRING_UNIT_BYTES);
     place(out, key, entry(dataOf(value, key, `${path}[*]`, "unreadable")));
   }
   return out;
@@ -756,6 +775,8 @@ function copyData(
 ): unknown {
   switch (typeof value) {
     case "string":
+      charge(context, path, value.length * STRING_UNIT_BYTES);
+      return value;
     case "number":
     case "boolean":
       return value;
@@ -806,22 +827,37 @@ function copyData(
  * A copy of `value` the engine owns, read once by `schema`, or a
  * `BoundaryRefusal` naming `inlet` and a path from `root`. An open
  * `tagged` schema gives `UNKNOWN` for a value with no tag it knows.
- * `bytes` is the most it copies of typed arrays and `ArrayBuffer`s
- * together (default none): each is charged as it is read, and all are
- * allocated only once the whole value was read and charged.
+ * `bytes` is the most it copies (its inlet's outcome's `bytes`): typed
+ * arrays and `ArrayBuffer`s their bytes, strings and dictionary keys 2
+ * bytes per UTF-16 code unit, each charged as it is read; typed arrays and
+ * buffers are allocated only once the whole value was read and charged.
  */
 export function copyIn<T = unknown>(
   schema: Schema,
   value: unknown,
   inlet: string,
   root: string,
-  bytes: number = 0,
+  bytes: number,
 ): T {
+  return copyInCharged<T>(schema, value, inlet, root, bytes).value;
+}
+
+/** `copyIn`, with the bytes the copy was charged. */
+export function copyInCharged<T = unknown>(
+  schema: Schema,
+  value: unknown,
+  inlet: string,
+  root: string,
+  bytes: number,
+): { readonly value: T; readonly charged: number } {
   try {
     const context: Context = { nodes: 0, bytes, pending: [] };
     const copied = copy(schema, value, root, context);
     fill(context);
-    return (Pending.is(copied) ? copied.out : copied) as T;
+    return {
+      value: (Pending.is(copied) ? copied.out : copied) as T,
+      charged: bytes - context.bytes,
+    };
   } catch (error) {
     if (error instanceof Refused) {
       throw new BoundaryRefusal(inlet, error.path, error.rule);
@@ -830,38 +866,68 @@ export function copyIn<T = unknown>(
   }
 }
 
-/** Every function `inlet` made. */
-const INLETS = new WeakSet<object>();
+/** Every function `inlet` made, with the spec it was made from. */
+const INLETS = new WeakMap<object, InletSpec>();
+
+/** What `inlet` does besides copying in. */
+export interface InletOptions<R> {
+  /**
+   * Where a refusal goes when its outcome isn't a throw to the caller (a
+   * push becomes an invalidation of everything); default: thrown.
+   */
+  readonly refused?: (refusal: BoundaryRefusal) => R;
+  /**
+   * Why its container has ended (`"the content is destroyed"`), or
+   * undefined while it lives. Once it has, a call does what the root's
+   * `afterEnd` says, before any argument is read: `drop` returns
+   * undefined, `throw` and `never` throw `<inlet>: <why>.`
+   */
+  readonly ended?: () => string | undefined;
+}
 
 /**
- * `body` behind the boundary: each argument is copied in by its
- * parameter's schema (`copyIn`) before `body` runs, so `body` sees copies
- * only, and arguments past `parameters` are never read. A refusal throws
- * to the caller, or goes to `refused` when given.
+ * `body` behind the boundary, by `spec`: each argument is copied in by its
+ * parameter's schema (`copyIn`) before `body` runs, every parameter
+ * against the one budget of `spec.outcome.bytes`, so `body` sees copies
+ * only, and arguments past the parameters are never read. `body` gets the
+ * copies, then the bytes the call was charged. A refusal throws to the
+ * caller, or goes to `options.refused`; a call after its container ends
+ * does what `spec.outcome.afterEnd` says (`options.ended`).
  */
 export function inlet<A extends unknown[], R>(
-  name: string,
-  parameters: readonly Parameter[],
+  spec: InletSpec,
   body: (...args: A) => R,
-  refused?: (refusal: BoundaryRefusal) => R,
+  options: InletOptions<R> = {},
 ): (...args: unknown[]) => R {
+  const { name, parameters, outcome } = spec;
+  const { refused, ended } = options;
   const wrapped = (...args: unknown[]): R => {
+    const why = ended?.();
+    if (why !== undefined) {
+      if (outcome.afterEnd === "drop") {
+        return undefined as R;
+      }
+      throw new Error(`${name}: ${why}.`);
+    }
     const copies: unknown[] = [];
+    let left = outcome.bytes;
     try {
       for (let i = 0; i < parameters.length; i++) {
         const parameter = parameters[i]!;
         const value = args[i];
-        copies.push(
-          value === undefined && parameter.optional
-            ? undefined
-            : copyIn(
-                parameter.schema,
-                value,
-                name,
-                parameter.name,
-                parameter.bytes,
-              ),
+        if (value === undefined && parameter.optional) {
+          copies.push(undefined);
+          continue;
+        }
+        const copied = copyInCharged(
+          parameter.schema,
+          value,
+          name,
+          parameter.name,
+          left,
         );
+        left -= copied.charged;
+        copies.push(copied.value);
       }
     } catch (error) {
       if (refused !== undefined && error instanceof BoundaryRefusal) {
@@ -869,9 +935,9 @@ export function inlet<A extends unknown[], R>(
       }
       throw error;
     }
-    return body(...(copies as A));
+    return body(...([...copies, outcome.bytes - left] as unknown as A));
   };
-  INLETS.add(wrapped);
+  INLETS.set(wrapped, spec);
   return wrapped;
 }
 
@@ -881,13 +947,18 @@ export function isInlet(fn: unknown): boolean {
 }
 
 /**
+ * The spec `fn` was made from, if `inlet` made it: what a test checks a
+ * member against once its container ends (test/capabilityWalk.test.ts).
+ */
+export function inletSpecOf(fn: unknown): InletSpec | undefined {
+  return typeof fn === "function" ? INLETS.get(fn) : undefined;
+}
+
+/**
  * Every message an inlet named `name` over `parameters` can refuse with:
  * the closed set its text comes from.
  */
-export function messagesOf(
-  name: string,
-  parameters: readonly Parameter[],
-): Set<string> {
+export function messagesOf({ name, parameters }: InletSpec): Set<string> {
   const out = new Set<string>();
   const add = (path: string, ...rules: Rule[]) => {
     for (const rule of rules) {
@@ -935,7 +1006,7 @@ export function messagesOf(
         return;
       case "dictionary":
         add(path, "bound", "unknown");
-        add(`${path}[*]`, "accessor", "unknown", "unreadable");
+        add(`${path}[*]`, "accessor", "unknown", "unreadable", "bound");
         walk(schema.of, `${path}[*]`);
         return;
       case "tagged":
@@ -953,7 +1024,7 @@ export function messagesOf(
       case "plain":
       case "structured":
         add(path, "depth", "bound", "hole", "accessor", "unknown", "detached");
-        add(`${path}[*]`, "hole", "accessor", "unknown", "unreadable");
+        add(`${path}[*]`, "hole", "accessor", "unknown", "unreadable", "bound");
         return;
       default:
         return;

@@ -205,9 +205,9 @@ export type RenderFeaturePass = RenderFeatureScenePass | RenderFeaturePostPass;
 
 /**
  * A feature's hold on a post stage the engine built for it: its uniforms
- * and whether it runs, in every view it's in. Each call's outcome is
- * `RENDER_FEATURE_INLETS`'s: refused with a throw, and a call after the
- * feature ends throws.
+ * and whether it runs, in every view it's in. Each call is an inlet, its
+ * outcome an annotation on its schema (render/features/inlets.ts): a
+ * refusal throws, and so does a call after the feature ends.
  * @experimental
  */
 export interface RenderFeatureStageHandle {
@@ -218,7 +218,8 @@ export interface RenderFeatureStageHandle {
 /**
  * What a feature adds its passes with, for one view, while its `register`
  * runs. Each pass is copied and checked as it's added, and refused with a
- * throw; a call after `register` returns throws (`RENDER_FEATURE_INLETS`).
+ * throw; a call after `register` returns throws. `add` is an inlet, its
+ * outcome an annotation on its schema (render/features/inlets.ts).
  * A post pass gives back its stage's handle.
  * @experimental
  */
@@ -235,48 +236,6 @@ export const MAX_UNIFORM_NUMBERS = 16;
 /** The most draws one scene pass lists, and the most passes a feature adds in one view. */
 export const MAX_PASS_DRAWS = 65_536;
 export const MAX_FEATURE_PASSES = 64;
-
-/** What an inlet does with what it is handed (CS-1049, rule 9). */
-export interface InletOutcome {
-  /** The most it takes in one call, bytes: strings at 2 bytes per UTF-16 code unit, numbers at 8. */
-  readonly bytes: number;
-  /** What a refusal does: throws to the feature. */
-  readonly refusal: "throw" | "invalidate" | "drop";
-  /** What a call after its container ends does. */
-  readonly afterEnd: "throw" | "drop";
-  /** What applies, and from when. */
-  readonly apply: string;
-}
-
-/**
- * The outcomes of the inlets the engine hands a render feature beyond its
- * context, as data, in the form row 5 (CS-1512) gives every inlet: it moves
- * them into CS-1188's schema module (`boundary/schema.ts`) and generates the
- * table from them. The registrar's container is the `register` call it was
- * handed to; a stage handle's is the feature's registration.
- */
-export const RENDER_FEATURE_INLETS: Readonly<Record<string, InletOutcome>> =
-  Object.freeze({
-    "RenderFeaturePassRegistrar.add": Object.freeze({
-      bytes: MAX_STAGE_BYTES + MAX_STAGE_UNIFORMS * MAX_UNIFORM_NUMBERS * 8,
-      refusal: "throw",
-      afterEnd: "throw",
-      apply:
-        "the pass is the view's from this tick, until the feature is asked for its passes again; a refusal leaves the feature no passes in that view",
-    }),
-    "RenderFeatureStageHandle.setUniform": Object.freeze({
-      bytes: MAX_UNIFORM_NUMBERS * 8,
-      refusal: "throw",
-      afterEnd: "throw",
-      apply: "the stage's value in every view it's in, from the next tick",
-    }),
-    "RenderFeatureStageHandle.setEnabled": Object.freeze({
-      bytes: 0,
-      refusal: "throw",
-      afterEnd: "throw",
-      apply: "whether the stage runs in every view it's in, from the next tick",
-    }),
-  });
 
 /**
  * What a feature knows of the view it registers passes for: plain numbers.
@@ -557,15 +516,12 @@ const STAGE_KEYS = new Set(["kind", "label", "shader", "uniforms"]);
 
 /**
  * A post pass's stage options, copied into the engine's own plain data:
- * refused if they aren't plain options, or hold anything past the slot.
+ * refused if they hold anything past the slot. `given` is the boundary's
+ * copy (the `STAGE` record in `render/features/inlets.ts`: a plain object made by the
+ * engine, whatever the feature handed over, a `PostStage` with a planted
+ * prototype included), so it needs no check of its own.
  */
-function copyStage(id: string, given: unknown): CopiedStageOptions {
-  if (!plain(given)) {
-    return fail(
-      id,
-      "a post pass's stage is plain options (`RenderFeatureStageOptions`), not a `PostStage`: the engine builds the stage.",
-    );
-  }
+function copyStage(id: string, given: object): CopiedStageOptions {
   for (const key of Reflect.ownKeys(given)) {
     if (typeof key !== "string" || !STAGE_KEYS.has(key)) {
       fail(
@@ -704,7 +660,10 @@ export function checkPass(
     );
   }
   if ((RENDER_FEATURE_POST_SLOTS as readonly string[]).includes(slot)) {
-    const stage = copyStage(id, (pass as RenderFeaturePostPass).stage);
+    const stage = copyStage(
+      id,
+      (pass as RenderFeaturePostPass).stage as object,
+    );
     return Object.freeze({
       slot: slot as RenderFeaturePostSlot,
       name,

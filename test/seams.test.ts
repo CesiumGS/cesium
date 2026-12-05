@@ -1617,9 +1617,9 @@ export function inletBypasses(text: string, file = "runtime.ts"): string[] {
     n.expression.text === "inlet";
   const visit = (n: ts.Node) => {
     if (isInletCall(n)) {
-      // Its name and parameters are the engine's; its body and refusal
-      // handler take copies.
-      n.arguments.slice(0, 2).forEach(visit);
+      // Its spec is the engine's; its body and its options' refusal
+      // handler take copies (CS-1512's `inlet(spec, body, options)`).
+      n.arguments.slice(0, 1).forEach(visit);
       return;
     }
     if (
@@ -1716,7 +1716,7 @@ describe("the trust boundary's seam: what SourceRuntime.host hands a source (CS-
       "  images: rowSinkInlets(P, rows.images),",
       "  points: opened.models ? rowSinkInlets(P, x) : refusingModels,",
       "  features: rows.features,",
-      "  custom: inlet(N, P, (f: string) => rowSinkInlets(P, rows.custom(f))),",
+      "  custom: inlet(S, (f: string) => rowSinkInlets(P, rows.custom(f))),",
       "  other: cond ? rowSinkInlets(P, x) : elsewhere,",
       "};",
     ].join("\n");
@@ -1741,10 +1741,10 @@ describe("the trust boundary's seam: what SourceRuntime.host hands a source (CS-
       "  private host(opened: unknown) {",
       "    return {",
       "      want: (want: unknown) => client.want(want),",
-      "      settle: inlet(N, P, (key: string) => client.settle(key)),",
+      "      settle: inlet(S, (key: string) => client.settle(key), { refused: (r: unknown) => r }),",
       "      changed(change: unknown) { push(change); },",
       "      get resident() { return 0; },",
-      "      sinks: { custom: inlet(N, P, (f: string) => [f].map((x) => x)) },",
+      "      sinks: { custom: inlet(S, (f: string) => [f].map((x) => x)) },",
       "    };",
       "  }",
       "}",

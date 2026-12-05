@@ -33,8 +33,9 @@ import {
   MAX_STAGE_BYTES,
   MAX_STAGE_UNIFORMS,
   MAX_UNIFORM_NUMBERS,
-  RENDER_FEATURE_INLETS,
 } from "../packages/core/src/render/features/feature.ts";
+import { FEATURE_INLETS } from "../packages/core/src/render/features/inlets.ts";
+import { isInlet } from "../packages/core/src/boundary/copyIn.ts";
 import { viewFeaturePasses } from "../packages/core/src/render/view/viewFrame.ts";
 import { fakeEngine } from "./fakeGpu.ts";
 import { rowsFeature, type RowsState } from "./renderFeatures/rowsFeature.ts";
@@ -395,8 +396,18 @@ describe("the registrar's and the stage handle's inlets", () => {
       ...Object.keys(registrar!).map((m) => `RenderFeaturePassRegistrar.${m}`),
       ...Object.keys(handle!).map((m) => `RenderFeatureStageHandle.${m}`),
     ].sort();
-    expect(Object.keys(RENDER_FEATURE_INLETS).sort()).toEqual(members);
-    for (const outcome of Object.values(RENDER_FEATURE_INLETS)) {
+    expect(
+      Object.values(FEATURE_INLETS)
+        .map((spec) => spec.name)
+        .sort(),
+    ).toEqual(members);
+    for (const member of [
+      ...Object.values(registrar!),
+      ...Object.values(handle!),
+    ]) {
+      expect(isInlet(member)).toBe(true);
+    }
+    for (const { outcome } of Object.values(FEATURE_INLETS)) {
       expect(outcome.bytes).toBeGreaterThanOrEqual(0);
       expect(outcome.refusal).toBe("throw");
       expect(outcome.afterEnd).toBe("throw");
@@ -418,15 +429,15 @@ describe("the registrar's and the stage handle's inlets", () => {
     });
     engine.renderFrame();
     expect(() => registrar!.add(post("late", TINT))).toThrow(
-      /its registrar is for its register call, which returned/,
+      "RenderFeaturePassRegistrar.add: its register call returned.",
     );
     handle!.setEnabled(true);
     registration.dispose();
     expect(() => handle!.setUniform("x", 1)).toThrow(
-      /its stage's setUniform after the feature ended/,
+      "RenderFeatureStageHandle.setUniform: its feature has ended.",
     );
     expect(() => handle!.setEnabled(false)).toThrow(
-      /its stage's setEnabled after the feature ended/,
+      "RenderFeatureStageHandle.setEnabled: its feature has ended.",
     );
   });
 
@@ -462,12 +473,13 @@ describe("the registrar's and the stage handle's inlets", () => {
           () => [
             post("x", { ...TINT, kind: "k".repeat(MAX_STAGE_BYTES) as never }),
           ],
-          /text \(kind, label, WGSL and uniform names\) is over \d+ bytes/,
+          // Past the call's budget: refused by the boundary as it's read.
+          /RenderFeaturePassRegistrar\.add: pass\.stage\.kind is longer than its bound/,
         ],
         [
           "uniforms",
           () => [post("x", { ...TINT, uniforms: many })],
-          new RegExp(`declares over ${MAX_STAGE_UNIFORMS} uniforms`),
+          /pass\.stage\.uniforms is longer than its bound/,
         ],
         [
           "numbers",
@@ -482,7 +494,7 @@ describe("the registrar's and the stage handle's inlets", () => {
               },
             }),
           ],
-          new RegExp(`has over ${MAX_UNIFORM_NUMBERS} numbers`),
+          /pass\.stage\.uniforms\[\*\]\.value is longer than its bound/,
         ],
         [
           "draws",
@@ -495,7 +507,7 @@ describe("the registrar's and the stage handle's inlets", () => {
               draws: new Array(MAX_PASS_DRAWS + 1).fill(blended),
             },
           ],
-          new RegExp(`lists over ${MAX_PASS_DRAWS} draws`),
+          /pass\.draws is longer than its bound/,
         ],
         [
           "passes",
@@ -538,7 +550,9 @@ describe("the registrar's and the stage handle's inlets", () => {
     engine.renderFrame();
     expect(() =>
       handle!.setUniform("gain", new Array(MAX_UNIFORM_NUMBERS + 1).fill(0)),
-    ).toThrow(new RegExp(`at most ${MAX_UNIFORM_NUMBERS} numbers`));
+    ).toThrow(
+      "RenderFeatureStageHandle.setUniform: value is longer than its bound.",
+    );
   });
 });
 
@@ -913,7 +927,12 @@ describe("render features' passes in named slots", () => {
     });
     const cases: Array<[string, (made: Made) => RenderFeaturePass[], RegExp]> =
       [
-        ["borrower", () => [glass(other)], /a pass's draws are its own/],
+        // Not a draw a feature's context made: the boundary's brand refuses it.
+        [
+          "borrower",
+          () => [glass(other)],
+          /pass\.draws\[\*\] has the wrong type/,
+        ],
         [
           "nowhere",
           ({ blended }) => [
@@ -925,7 +944,7 @@ describe("render features' passes in named slots", () => {
               draws: [blended],
             },
           ],
-          /a pass's slot is one of opaque, translucent, ground, overlay, scene, exposed, display/,
+          /pass\.slot isn't one of the values it takes/,
         ],
         [
           "twice",
@@ -1339,28 +1358,22 @@ describe("a post slot's pass is plain options the engine copies, checks and buil
   });
 
   it.each<[string, () => unknown, RegExp]>([
+    // The boundary reads a stage as a record of its own fields, and refuses
+    // any field a feature's stage doesn't take: it would reach past its slot.
     [
       "a PostStage",
       () => createPostStage({ name: "s", slot: "scene", ...TINT }),
-      /is plain options .*not a `PostStage`/,
-    ],
-    [
-      "a forged PostStage",
-      () =>
-        Object.assign(Object.create(PostStage.prototype) as object, {
-          ...TINT,
-        }),
-      /is plain options .*not a `PostStage`/,
+      /pass\.stage has a field it doesn't take/,
     ],
     [
       "a perView",
       () => ({ ...TINT, perView: () => {} }),
-      /its stage's `perView` isn't one a feature's stage takes/,
+      /pass\.stage has a field it doesn't take/,
     ],
     [
       "allowUnboundedLoops",
       () => ({ ...TINT, allowUnboundedLoops: true }),
-      /its stage's `allowUnboundedLoops` isn't one/,
+      /pass\.stage has a field it doesn't take/,
     ],
     [
       "passes with storage",
@@ -1375,12 +1388,12 @@ describe("a post slot's pass is plain options the engine copies, checks and buil
           },
         ],
       }),
-      /its stage's `passes` isn't one/,
+      /pass\.stage has a field it doesn't take/,
     ],
     [
       "reads of depth or IDs",
       () => ({ ...TINT, reads: ["depth", "ids"] }),
-      /its stage's `reads` isn't one/,
+      /pass\.stage has a field it doesn't take/,
     ],
     [
       "a getter",
@@ -1389,7 +1402,7 @@ describe("a post slot's pass is plain options the engine copies, checks and buil
           get: () => PASS_THROUGH,
           enumerable: true,
         }),
-      /`shader` is a getter/,
+      /pass\.stage\.shader is an accessor, not data/,
     ],
     [
       "a shader that binds its own",
@@ -1417,6 +1430,40 @@ describe("a post slot's pass is plain options the engine copies, checks and buil
     engine.renderFrame();
     expect(refusals()).toEqual([expect.stringMatching(error)]);
     expect(viewFeaturePasses(engine, view).stages).toEqual([]);
+  });
+
+  it("copies a forged PostStage's own fields as plain options: the engine builds its own stage from the copy, and never reads what is planted on its prototype", () => {
+    const planted: string[] = [];
+    const proto = Object.create(PostStage.prototype) as object;
+    for (const name of ["kind", "label", "shader", "uniforms", "extra"]) {
+      Object.defineProperty(proto, name, {
+        get() {
+          planted.push(name);
+          return "from the prototype";
+        },
+        configurable: true,
+      });
+    }
+    const forged = Object.create(proto) as object;
+    for (const [name, value] of Object.entries(TINT)) {
+      Object.defineProperty(forged, name, {
+        value,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    }
+    registerRenderFeature(
+      engine,
+      world,
+      feature("forged", NO_QUERIES, () => [post("x", forged as never)]),
+    );
+    engine.renderFrame();
+    expect(refusals()).toEqual([]);
+    const [stage] = viewFeaturePasses(engine, view).stages;
+    expect(stage).toBeInstanceOf(PostStage);
+    expect(stage).not.toBe(forged);
+    expect(planted).toEqual([]);
   });
 
   it("checks a feature's stage names again when the view's own stages change", () => {

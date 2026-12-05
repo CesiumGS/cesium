@@ -3,7 +3,9 @@
 // writes against `@cesium/core`, compiled over the declarations the build
 // emits with `@internal` stripped. A public signature that names an internal
 // member, or a capability a consumer can't satisfy, fails its probe. Row 5
-// (CS-1512) adds the content seam's probes here.
+// (CS-1512) adds the content seam's probes: a source kind written outside
+// the engine that calls every inlet its host gives it, and what the
+// declarations must not hold.
 import { join, relative, sep } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
@@ -215,4 +217,141 @@ it("a render feature registered from outside the engine compiles against the pub
     /Property 'follow' does not exist on type 'RenderFeatureRegistration'/,
   );
   expect(refused).toMatch(/Property 'device' does not exist on type 'Engine'/);
+}, 480_000);
+
+/**
+ * A content source written outside the engine (CS-1512): a kind module's
+ * default export, whose source calls every inlet its host gives it, each
+ * with the value its annotation's schema takes.
+ */
+const CONTENT_SOURCE = `
+import {
+  READ_ONLY,
+  type ContentSource,
+  type InvalidateChange,
+  type SourceHost,
+  type SourceKind,
+  type SourceTick,
+} from "@cesium/core";
+
+class FeedSource implements ContentSource {
+  readonly kind = "probe:feed";
+  readonly capabilities = {
+    selection: "push",
+    outputs: ["features", "points", "raster", "probe:rows"],
+    settles: false,
+    pushes: true,
+    write: READ_ONLY,
+  } as const;
+  readonly ready = Promise.resolve();
+  readonly credits = [];
+  constructor(private readonly host: SourceHost) {}
+
+  update(tick: SourceTick): void {
+    const { budget, sinks, jobs } = this.host;
+    for (const change of tick.invalidated) {
+      const again: InvalidateChange = change;
+      void again.keys;
+    }
+    budget.want({
+      key: "tile-0",
+      class: "now",
+      benefit: 1,
+      cost: { bytes: 1024, decodeMs: 2 },
+      origin: "https://feed.example",
+    });
+    for (const key of tick.grant.keys) {
+      const job = jobs.submit<{ sum: number }>({
+        type: "probe:sum",
+        payload: { values: new Float64Array(3) },
+        priority: () => 1,
+        apply: (result) => {
+          sinks.features.put({
+            key,
+            geometry: "point",
+            crs: "EPSG:4978",
+            count: 1,
+            positions: new Float64Array(3),
+            properties: { sum: new Float64Array([result.sum]) },
+            names: ["one"],
+          });
+          sinks.points.put({
+            key,
+            crs: "EPSG:4978",
+            count: 1,
+            positions: new Float64Array(3),
+          });
+          sinks.images.put({
+            key,
+            footprint: { scheme: "web-mercator", level: 0, x: 0, y: 0 },
+            width: 1,
+            height: 1,
+            pixels: { format: "rgba8", data: new Uint8Array(4) },
+          });
+          sinks.custom("probe:rows").put({
+            key,
+            count: 1,
+            columns: { opacity: new Float32Array([0.5]) },
+          });
+          budget.settle(key, 1024);
+          return result;
+        },
+      });
+      void job.promise;
+    }
+    this.host.changed({ kind: "invalidate", keys: ["tile-0"], version: "v2" });
+    this.host.changed({
+      kind: "samples",
+      samples: {
+        times: new Float64Array([tick.clock.seconds]),
+        names: ["car-1"],
+        positions: new Float64Array(3),
+        values: { speed: new Float64Array([12]) },
+      },
+    });
+  }
+
+  destroy(): void {
+    this.host.sinks.features.remove("tile-0");
+    this.host.sinks.custom("probe:rows").remove("tile-0");
+    this.host.budget.release("tile-0");
+  }
+}
+
+const kind: SourceKind = {
+  id: "probe:feed",
+  accepts: (asset) => asset.url.protocol === "https:",
+  open: (_asset, host) => new FeedSource(host),
+};
+export default kind;
+`;
+
+/** What the content seam's declarations must not hold: the engine's side, internal or private. */
+const CONTENT_REFUSED = `
+import type { SourceContent, SourceHost, SourceRuntime } from "@cesium/core";
+declare const host: SourceHost;
+declare const content: SourceContent;
+declare const runtime: SourceRuntime;
+// The draw sink is the streaming seam's: no world's writers through it.
+host.sinks.draws.addPatchMesh(undefined as never);
+// Internal: the engine attaches a source to its content.
+content.attach(undefined as never);
+// Private: the runtime builds the host itself.
+void runtime.host;
+`;
+
+it("a content source written outside the engine compiles against the published declarations, calling every inlet its host gives it, and what they don't hold fails (CS-1512)", () => {
+  const found = compileProbes({
+    contentSource: CONTENT_SOURCE,
+    contentRefused: CONTENT_REFUSED,
+  });
+  expect(found.contentSource).toEqual([]);
+  const refused = found.contentRefused!.join("\n");
+  expect(refused).toMatch(
+    /Property 'addPatchMesh' does not exist on type 'DrawSink'/,
+  );
+  expect(refused).toMatch(
+    /Property 'attach' does not exist on type 'SourceContent'/,
+  );
+  expect(refused).toMatch(/'host'/);
 }, 480_000);
