@@ -1798,7 +1798,7 @@ graph LR
     CS_1851["CS-1851 Is label collision defined once by cesium-runtime rather than "]:::done
     CS_1852["CS-1852 Where does 2.0's GPU side of the styling pipeline live once it"]:::done
     CS_1853["CS-1853 Design: the styling pipeline's interface: frontends to one IR,"]:::done
-    CS_1854["CS-1854 A Lab suite for style evaluation and label collision on a larg"]:::open
+    CS_1854["CS-1854 A Lab suite for style evaluation and label collision on a larg"]:::done
     CS_1857["CS-1857 Does a fixed kernel library that ships with cesium-runtime fit"]:::done
     CS_1863["CS-1863 Does cesium-runtime export its ellipsoid conversions as a job "]:::done
     CS_1880["CS-1880 Design: the reference-frame and transform graph moves into ces"]:::done
@@ -1815,8 +1815,8 @@ graph LR
     CS_1914["CS-1914 Spike: the runtime's GPU executor in Node over Dawn's navigato"]:::open
     CS_1915["CS-1915 CS-1854's later arms: the interpreter on the executor, the exe"]:::open
     CS_1916["CS-1916 Contingent: the wgpu addition that wraps a host's GPUDevice, p"]:::open
-    CS_1924["CS-1924 Does the reference-frame graph itself move into cesium-runtime"]:::decision
-    CS_1925["CS-1925 Where do cesium-runtime's ephemerides come from: embedded, a s"]:::decision
+    CS_1924["CS-1924 Does the reference-frame graph itself move into cesium-runtime"]:::done
+    CS_1925["CS-1925 Where do cesium-runtime's ephemerides come from: embedded, a s"]:::done
     CS_1926["CS-1926 Does cesium-runtime's reference-frame graph carry non-rigid ed"]:::decision
     CS_1927["CS-1927 cesium-runtime's frames crate: time scales and the leap-second"]:::open
     CS_1928["CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's fra"]:::proposed

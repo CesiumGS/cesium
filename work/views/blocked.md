@@ -1122,7 +1122,6 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
         CS-1911 The GPU interpreter kernel in WGSL, in three size classes, conformant with the CPU evaluator
         CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
-        CS-1854 A Lab suite for style evaluation and label collision on a large scene
   CS-1916  Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin
       ← CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
 

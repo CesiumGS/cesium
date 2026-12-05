@@ -738,10 +738,10 @@ CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 
 
 CS-1650 cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Labels are shaped, placed and collided by cesium-runtime, on the GPU where it can run and on the CPU for WebGL 2, and the engine draws what it hands over.
-  constraints: 8 of 26 done
+  constraints: 9 of 26 done
   unmet: c1 cesium-runtime's private tree has constant-bounded loops and the item rate, with readback tests, and styles lower to its checked program format. (open: CS-1325, CS-1908; check not passed)
   unmet: c2 Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate. (open: CS-1326; check not passed)
-  unmet: c3 Label collision and fading run as cesium-runtime's fixed collide kernel on its GPU executor, and as runtime jobs on the CPU for WebGL 2, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1854, CS-1328, CS-1907; check not passed)
+  unmet: c3 Label collision and fading run as cesium-runtime's fixed collide kernel on its GPU executor, and as runtime jobs on the CPU for WebGL 2, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1328, CS-1907; check not passed)
   unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (open: CS-1333; check not passed)
   unmet: c5 Styles run on the GPU through cesium-runtime's executor and interpreter on a device shared with 2.0, billboards and decals from the styling pipeline draw in 2.0, and the GPU path is measured toward a billion points. (open: CS-1909, CS-1910, CS-1911, CS-1912, CS-1913, CS-1914, CS-1915, CS-1916, CS-1906; check not passed)
 
@@ -875,10 +875,10 @@ CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, 
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
-  constraints: 12 of 22 done
+  constraints: 14 of 22 done
   unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
   unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1877; check not passed)
-  unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1924, CS-1925, CS-1926, CS-1927; check not passed)
+  unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1926, CS-1927; check not passed)
 
 CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing
   outcome: Edits made in 2.0 become sessions with undo, redo and merge, and write back to their sources (OGC API Features, WFS-T, Esri feature services, GeoJSON, USD, iTwin through a host backend, 3D Tiles upstream), with presence for collaboration, as the owner orders them.

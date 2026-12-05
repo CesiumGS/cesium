@@ -2278,7 +2278,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 40 of 85 done, 12 ready, 27 blocked, 6 proposed.
+CS-1648, Planned, led by owner: 43 of 85 done, 9 ready, 27 blocked, 6 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2287,7 +2287,7 @@ Milestone: cesium-runtime prepares vector content: text shaping, label candidate
 - [x] CS-1851 decision: Is label collision defined once by cesium-runtime rather than written by each viewer?. Done.
 - [x] CS-1852 decision: Where does 2.0's GPU side of the styling pipeline live once it leaves cesium-runtime?. Done.
 - [x] CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer. Done.
-- [ ] CS-1854 A Lab suite for style evaluation and label collision on a large scene. Needs nothing.
+- [x] CS-1854 A Lab suite for style evaluation and label collision on a large scene. Done.
 - [x] CS-1857 decision: Does a fixed kernel library that ships with cesium-runtime fit the rule that no custom shaders go through it?. Done.
 - [x] CS-1904 decision: In browsers, does cesium-runtime's GPU executor run on the engine's thread, outside the session's worker?. Done.
 - [x] CS-1905 decision: In browsers, who creates the GPU device the runtime's executor shares: the host, or the executor?. Done.
@@ -2368,8 +2368,8 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [ ] CS-1848 The session and the decode jobs through the C interface, with CS-1781's C test program ticking one tileset and decoding its tiles. Needs CS-1843, CS-1844, CS-1781 and CS-1833.
 - [x] CS-1863 decision: Does cesium-runtime export its ellipsoid conversions as a job type now, or with the first job that needs them?. Done.
 - [x] CS-1880 Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer. Done.
-- [ ] CS-1924 decision: Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it?. Needs nothing. Decided by owner.
-- [ ] CS-1925 decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Needs nothing. Decided by owner.
+- [x] CS-1924 decision: Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it?. Done.
+- [x] CS-1925 decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
 - [ ] CS-1926 decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs nothing. Decided by owner.
 - [ ] CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Needs CS-1825.
 

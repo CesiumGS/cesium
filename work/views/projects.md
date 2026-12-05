@@ -156,7 +156,7 @@ CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unr
   waits on: nothing open
   waited on by: nothing open
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native [Planned], led by owner
-  40 of 85 done, 12 ready, 27 blocked, 6 proposed
+  43 of 85 done, 9 ready, 27 blocked, 6 proposed
   waits on: CS-190 Vector drawing and the styling language (4); CS-191 Content sources and formats (2); CS-615 Packaging and package names (1); CS-195 Benchmarks, parity and image regression (1); CS-12 The job system's ports (1); CS-193 B-reps and geometry queries (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1)
   waited on by: CS-12 The job system's ports (1); CS-191 Content sources and formats (9); CS-194 Budgeted selection and memory (5); CS-18 The work tracker (8); CS-190 Vector drawing and the styling language (4); CS-9 The WebGL 2 renderer (1)
 ```
