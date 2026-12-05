@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
 import { checkDeclarations } from "../checkDeclarations.mjs";
+import { BROWSER_ENTRIES } from "./browser.mjs";
 import { binCommand, npmCommand } from "../release/nodeTools.mjs";
 import {
   OCCT_RULE,
@@ -106,6 +107,70 @@ export function bundledProblems(manifest, files, readPacked, readSource) {
           `${manifest.name}: ${found[0]} isn't ${dep}'s ${source} byte for byte`,
         );
       }
+    }
+  }
+  return problems;
+}
+
+/** The package whose entry points have a browser build (scripts/build/browser.mjs). */
+export const BROWSER_PACKAGE = "cesium";
+
+/**
+ * The problems with the umbrella's `browser` export condition (CS-1444):
+ * a bundler targeting browsers then gets the browser build, which holds
+ * every package, instead of the umbrella's `dist/` entry and its bare
+ * `@cesium/core` import. Each entry point of the package (every export
+ * but `./package.json`) names its browser build file by its entry name
+ * (`.` is `cesium`, `./time` is `cesium-time`), the condition sits after
+ * `types` and before `default`, each browser entry has an export, and each
+ * file is in the tarball (`files`, relative to the package folder).
+ * @param {{ name: string, exports?: Record<string, unknown> }} manifest the packed package.json
+ * @param {readonly string[]} entryNames the browser build's output names (BROWSER_ENTRIES' keys)
+ * @param {readonly string[]} files the tarball's files, relative to its package folder
+ */
+export function browserExportProblems(manifest, entryNames, files) {
+  if (manifest.name !== BROWSER_PACKAGE) {
+    return [];
+  }
+  const problems = [];
+  const named = new Set();
+  for (const [key, target] of Object.entries(manifest.exports ?? {})) {
+    if (key === "./package.json") {
+      continue;
+    }
+    const name = key === "." ? "cesium" : `cesium-${key.replace(/^\.\//, "")}`;
+    named.add(name);
+    const conditions = typeof target === "object" && target !== null ? target : {};
+    const order = Object.keys(conditions);
+    const expected = `./dist/browser/${name}.mjs`;
+    if (conditions.browser !== expected) {
+      problems.push(
+        `${manifest.name}: exports "${key}" has the browser condition ${JSON.stringify(conditions.browser)}, not ${JSON.stringify(expected)}`,
+      );
+      continue;
+    }
+    if (
+      order.indexOf("browser") < order.indexOf("types") ||
+      order.indexOf("browser") > order.indexOf("default")
+    ) {
+      problems.push(
+        `${manifest.name}: exports "${key}" must list "browser" after "types" and before "default"`,
+      );
+    }
+    if (!entryNames.includes(name)) {
+      problems.push(
+        `${manifest.name}: exports "${key}" names ${name}.mjs, which the browser build doesn't write`,
+      );
+    }
+    if (!files.includes(expected.replace(/^\.\//, ""))) {
+      problems.push(`${manifest.name}: the tarball lacks ${expected}`);
+    }
+  }
+  for (const name of entryNames) {
+    if (!named.has(name)) {
+      problems.push(
+        `${manifest.name}: the browser build writes ${name}.mjs, and no export names it`,
+      );
     }
   }
   return problems;
@@ -251,6 +316,7 @@ export async function checkPacked(packageDirs, options = {}) {
         files,
       );
       problems.push(
+        ...browserExportProblems(manifest, Object.keys(BROWSER_ENTRIES), files),
         ...bundledProblems(
           manifest,
           files,

@@ -121,15 +121,29 @@ describe("a host application with the packed set installed", () => {
     });
     const files = filesUnder(outDir);
     expect(files).toContain("index.html");
-    // The workers' scripts are emitted and the engine's wasm too.
-    expect(files.some((f) => /^assets\/worker-.*\.js$/.test(f))).toBe(true);
-    expect(files.some((f) => f.endsWith(".wasm"))).toBe(true);
+    // The workers' scripts are emitted: the browser build's content worker is
+    // `worker-<version>-<hash>.mjs` (`.js` in the node-style build).
+    expect(files.some((f) => /^assets\/worker-.*\.m?js$/.test(f))).toBe(true);
+    // The bundler doesn't emit the wasm a worker fetches beside itself, so the
+    // host serves `cesium`'s own `dist/browser/assets`: it holds the wasm and
+    // the versioned worker (docs/hosts/core-name-clash.md).
+    const cesiumAssets = join(
+      host.project,
+      "node_modules",
+      "cesium",
+      "dist",
+      "browser",
+      "assets",
+    );
+    const shipped = filesUnder(cesiumAssets);
+    expect(shipped.some((f) => f.endsWith(".wasm"))).toBe(true);
+    expect(shipped.some((f) => /^worker-.*\.mjs$/.test(f))).toBe(true);
     // Every `new URL("...", import.meta.url)` of a worker names a file that was emitted.
-    const scripts = files.filter((f) => f.endsWith(".js"));
+    const scripts = files.filter((f) => /\.m?js$/.test(f));
     let referenced = 0;
     for (const file of scripts) {
       const text = readFileSync(join(outDir, file), "utf8");
-      for (const [, name] of text.matchAll(/assets\/(worker-[\w.-]+\.js)/g)) {
+      for (const [, name] of text.matchAll(/assets\/(worker-[\w.-]+\.m?js)/g)) {
         referenced++;
         expect(files).toContain(`assets/${name}`);
       }

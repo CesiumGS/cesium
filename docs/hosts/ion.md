@@ -4,10 +4,10 @@ A host that shows Cesium ion assets imports ion from one place: the same build o
 
 | The host loads the engine… | It imports ion from… |
 | --- | --- |
-| From the npm packages, with its own bundler (Vite, for example) | `cesium/ion`, or `@cesium/ion`: both name the same code |
+| From the npm packages, with its own bundler (Vite, for example) | `cesium/ion` |
 | From the browser build, as files a page loads with no build step | `cesium-ion.mjs`, beside `cesium.mjs` |
 
-`cesium/ion` is `@cesium/ion` re-exported. A host that already depends on `cesium` uses `cesium/ion`, so the two packages come from one install. A host that uses the engine through `@cesium/core` alone uses `@cesium/ion`, which depends on that same `@cesium/core`.
+A host that depends on `cesium` imports ion as `cesium/ion`, so everything comes from one install. A bundler that builds for browsers resolves every entry point of `cesium` to the browser build's files (the `browser` export condition, `core-name-clash.md`), which share their chunks, so `cesium` and `cesium/ion` are one copy of the engine. `@cesium/ion` is a different file: it imports the engine's `@cesium/core` from that package's own `dist/`, which is a second copy next to the browser build. A host that uses the engine through `@cesium/core` alone, with no `cesium`, imports ion from `@cesium/ion`, which depends on that same `@cesium/core`; it doesn't import `cesium` at all.
 
 ## Why one import
 
@@ -47,7 +47,7 @@ The build fails if any entry carries its own copy of the request path, credentia
 
 ## What never to do
 
-- Never import ion from a second build of the engine. Examples: `cesium/ion` from the packages next to `cesium.mjs` from the browser build, an ion bundle a host built apart, or two versions of `@cesium/core` in one `node_modules` (for instance, `@cesium/ion` resolving a `@cesium/core` the engine's import doesn't).
+- Never import ion from a second build of the engine. Examples: `@cesium/ion` next to `cesium` in a bundler's build (the second is the browser build, the first a copy from `dist/`), `cesium/ion` from the packages next to `cesium.mjs` from the browser build served as a file, an ion bundle a host built apart, or two versions of `@cesium/core` in one `node_modules` (for instance, `@cesium/ion` resolving a `@cesium/core` the engine's import doesn't).
 - Never load two builds of the engine on one page, such as `cesium.mjs` from the browser build next to a copy a bundler built: each carries its own copy of everything.
 - Never copy the token out of `asset.headers` into a header of your own. A copy doesn't renew. Pass `asset.headers` itself as the content's `headers`.
 

@@ -833,7 +833,18 @@ classic script. Browsers start workers only from the page's origin, so from anot
 the worker starts through a same-origin `blob:` module that imports the
 real one (`WorkerPool`). Nothing generates code at runtime: under a
 Content Security Policy only the workers need `'wasm-unsafe-eval'`, the
-page nothing (`scripts/build/basisTranscoderEsm.ts`). `standalone/index.html` loads two compressed
+page nothing (`scripts/build/basisTranscoderEsm.ts`).
+
+The package's `exports` also name these files, under a `browser` condition
+on each entry point (`cesium` is `dist/browser/cesium.mjs`, `cesium/time` is
+`cesium-time.mjs`, and so on), so a bundler that builds for browsers gets the
+build with every package inside, and never resolves a bare `@cesium/core`
+(CS-1444). There a host imports only `cesium` and `cesium/*`: an
+`@cesium/*` package next to them is a second copy of the engine, which
+warns once in the console. The packed checks (`browserExportProblems`,
+`scripts/build/pack.mjs`) fail when an entry point lacks one. Where two
+packages named `@cesium/core` meet, and what a host does about the types,
+is in `docs/hosts/core-name-clash.md`. `standalone/index.html` loads two compressed
 models (Draco, Basis) that way; serve the folder (e.g. `python -m
 http.server` at the repository root; pages opened as `file://` load no modules
 or workers) and open `/standalone/`, with `?lib=<url of

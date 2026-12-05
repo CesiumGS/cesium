@@ -55,6 +55,15 @@
 // modules there name relative to themselves (a chunk they import, a wasm they
 // fetch) beside them.
 //
+// It last checks the umbrella's `browser` export condition (CS-1444): each
+// entry point of `cesium` resolves, with the condition set, to its existing file
+// of the browser build, and without it to `dist/`. A page built by Vite through
+// that condition, from `cesium` by name (an Engine, and only `readBrepExtension`
+// from `cesium/brep`), keeps the b-rep draw path's installer and the dispose
+// polyfill with the page (the browser build's files are in `cesium`'s
+// `sideEffects`), emits the content worker, and loads one copy of the engine:
+// every module from the browser build, none from an `@cesium/*` package's dist/.
+//
 // Every page is built against the packages as they publish (CS-612): their
 // `exports` without the `@cesium/source` condition, so the packages' dist/,
 // which `npm run build` writes first. A wrong `sideEffects` shows here, as
@@ -70,11 +79,13 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build, parseAst } from "vite";
 import { basisTranscoderEsm } from "./build/basisTranscoderEsm.ts";
@@ -87,6 +98,52 @@ import { xyp } from "../packages/frames/src/time/erfa/xy06Table.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const keep = process.argv.includes("--keep");
+
+/**
+ * Resolves each entry point of `cesium` by its own `exports`, with and
+ * without the `browser` condition, and reports what isn't the browser
+ * build's file (with) or `dist/`'s (without). Needs `npm run build` first.
+ */
+function browserResolutionProblems() {
+  const dir = join(root, "packages", "cesium");
+  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const subpaths = Object.keys(manifest.exports).filter(
+    (key) => key !== "./package.json",
+  );
+  const script = `const out = {}; for (const k of ${JSON.stringify(subpaths)}) { out[k] = import.meta.resolve(k === "." ? "cesium" : "cesium/" + k.slice(2)); } console.log(JSON.stringify(out));`;
+  // Only the flags given here set conditions: an inherited NODE_OPTIONS
+  // (`--conditions=@cesium/source`, say) would move both resolutions.
+  const env = { ...process.env };
+  delete env.NODE_OPTIONS;
+  const resolveAll = (flags) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [...flags, "--input-type=module", "-e", script],
+        { cwd: dir, encoding: "utf8", env },
+      ),
+    );
+  const here = (path) => pathToFileURL(join(dir, path)).href;
+  const problems = [];
+  const withBrowser = resolveAll(["--conditions=browser"]);
+  const without = resolveAll([]);
+  for (const key of subpaths) {
+    const name = key === "." ? "cesium" : `cesium-${key.slice(2)}`;
+    const want = here(`dist/browser/${name}.mjs`);
+    if (withBrowser[key] !== want || !existsSync(new URL(want))) {
+      problems.push(
+        `cesium${key === "." ? "" : key.slice(1)} with the browser condition resolves to ${withBrowser[key]}, not the existing file ${want}`,
+      );
+    }
+    const target = pathToFileURL(join(dir, manifest.exports[key].default)).href;
+    if (without[key] !== target) {
+      problems.push(
+        `cesium${key === "." ? "" : key.slice(1)} without it resolves to ${without[key]}, not ${target}`,
+      );
+    }
+  }
+  return problems;
+}
 
 /**
  * The built file a package's entry publishes (its `exports` `default`), as
@@ -762,6 +819,81 @@ try {
       `checkBundle: core's dist/assets has ${workerName} and ${wasmIn.join(", ")}, and every file the modules there name beside themselves exists; an app's own build emits the worker (${rebundled.assets.filter((a) => /worker/.test(a)).join(", ")}) but not its wasm, so it serves that folder itself`,
     );
   }
+  // The browser build as a host's bundler takes it (CS-1444): `cesium` by
+  // name, through Vite's default client conditions, which set `browser`. The
+  // page uses no binding of the chunk that installs the b-rep draw path (only
+  // `cesium-brep.mjs` and `cesium-caps.mjs` import it, for other names), so
+  // only `cesium`'s `sideEffects` keeps that installer; without it,
+  // `World.addBrep` throws "the b-rep draw path isn't loaded".
+  const hostModules = join(work, "node_modules");
+  mkdirSync(hostModules, { recursive: true });
+  symlinkSync(
+    join(root, "packages", "cesium"),
+    join(hostModules, "cesium"),
+    "junction",
+  );
+  const browserPage = await buildPage(
+    work,
+    "browserCondition",
+    `import { Engine } from "cesium";\n` +
+      `import { readBrepExtension } from "cesium/brep";\n` +
+      `console.log(readBrepExtension);\n` +
+      `void Engine.create();\n`,
+  );
+  const browserIds = [...browserPage.eager, ...browserPage.lazy].flatMap((c) =>
+    Object.keys(c.modules),
+  );
+  const fromBrowserBuild = /[\\/]packages[\\/]cesium[\\/]dist[\\/]browser[\\/]/;
+  const otherCopies = browserIds.filter(
+    (id) => /[\\/]packages[\\/]/.test(id) && !fromBrowserBuild.test(id),
+  );
+  const browserEager = browserPage.eager.map((c) => c.code).join("\n");
+  const browserProblems = [];
+  if (!browserIds.some((id) => fromBrowserBuild.test(id))) {
+    browserProblems.push(
+      "the browser-condition page has no module from cesium's dist/browser: the bundler didn't take the `browser` condition",
+    );
+  }
+  if (otherCopies.length > 0) {
+    browserProblems.push(
+      `a second copy of the engine in the browser-condition page (${otherCopies
+        .slice(0, 3)
+        .map((id) => id.replace(/^.*[\\/]packages[\\/]/, "packages/"))
+        .join(", ")}${otherCopies.length > 3 ? `, and ${otherCopies.length - 3} more` : ""})`,
+    );
+  }
+  if (!BREP_INSTALLER.test(browserEager)) {
+    browserProblems.push(
+      "no b-rep draw path installer (installBrepDrawPath({ addBrep, removeBrep }), in the browser build's section chunk) in what loads with the browser-condition page, which imports readBrepExtension from cesium/brep: cesium's `sideEffects` must cover dist/browser",
+    );
+  }
+  const noShim = DISPOSE_MARKERS.filter((m) => !browserEager.includes(m));
+  if (noShim.length > 0) {
+    browserProblems.push(
+      `no dispose polyfill (${noShim.map((m) => JSON.stringify(m)).join(", ")} missing) in what loads with the browser-condition page`,
+    );
+  }
+  const browserWorkers = browserPage.assets.filter((a) =>
+    /^assets\/worker-.+\.m?js$/.test(a),
+  );
+  if (browserWorkers.length === 0) {
+    browserProblems.push(
+      `the browser-condition page's output has no content worker (${browserPage.assets.join(", ")})`,
+    );
+  }
+  if (browserProblems.length > 0) {
+    found.push(...browserProblems);
+  } else {
+    console.log(
+      `checkBundle: a page built through the browser condition loads one copy of the engine (cesium's dist/browser), keeps the b-rep draw path's installer and the dispose polyfill with the page, and emits the content worker (${browserWorkers.join(", ")})`,
+    );
+  }
+  // The umbrella's `browser` export condition (CS-1444): with it set, as a
+  // bundler building for browsers sets it, every entry point of `cesium`
+  // resolves to its file of the browser build, an existing file that names no
+  // package; without it, to `dist/`. Node resolves `cesium` from inside the
+  // package, by its own `exports`, as a bundler does.
+  found.push(...browserResolutionProblems());
   if (found.length > 0) {
     console.error(
       `checkBundle: ${found.length} problem(s), each in the named page's build (the precise providers, the Slang compiler, Cesium IR and the WebGL 2 tier load by dynamic import(); core's side-effect modules stay in its \`sideEffects\`):\n  - ${found.join("\n  - ")}`,

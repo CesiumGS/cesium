@@ -37,7 +37,9 @@ export function readManifest(packageDir) {
  * The package's entry points, from its `exports`: each subpath's source
  * file (the `@cesium/source` condition), the module it builds to and its
  * declarations. Throws when an entry's published files don't follow
- * `dist/<name>.js` and `dist/types/<name>.d.ts`, the shape the build writes.
+ * `dist/<name>.js` and `dist/types/<name>.d.ts`, the shape the build writes
+ * (`cesium`'s entries, and only theirs, have a `browser` condition between
+ * `types` and `default`).
  * @returns {{ subpath: string, name: string, source: string, module: string, types: string }[]}
  */
 export function entriesOf(packageDir) {
@@ -57,13 +59,20 @@ export function entriesOf(packageDir) {
     const module = `./dist/${name}.js`;
     const types = `./dist/types/${name}.d.ts`;
     const keys = Object.keys(target);
+    // A `browser` condition (CS-1444) is the umbrella's alone: it points at
+    // the browser build's file, which browserExportProblems (pack.mjs)
+    // checks only for `cesium`.
+    const browser = packageName === "cesium";
+    const shape = browser
+      ? "@cesium/source,types,browser,default"
+      : "@cesium/source,types,default";
     if (
       target.default !== module ||
       target.types !== types ||
-      keys.join(",") !== "@cesium/source,types,default"
+      keys.join(",") !== shape
     ) {
       throw new Error(
-        `${packageName}: export "${subpath}" must be { "@cesium/source": "${source}", "types": "${types}", "default": "${module}" }, in that order`,
+        `${packageName}: export "${subpath}" must be { "@cesium/source": "${source}", "types": "${types}", ${browser ? `"browser": the browser build's file, ` : ""}"default": "${module}" }, in that order`,
       );
     }
     entries.push({ subpath, name, source, module, types });
@@ -168,6 +177,10 @@ export async function buildLibrary(packageDir, options = {}) {
     publicDir: false,
     mode: "production",
     logLevel: options.logLevel ?? "warn",
+    // The package and version, which core's copy check names (engineCopy.ts).
+    define: {
+      __CESIUM_BUILD__: JSON.stringify(`${manifest.name} ${manifest.version}`),
+    },
     plugins: [basisTranscoderEsm(), skyPackGuard(), occtGuard(), plainDynamicImports()],
     build: {
       outDir,

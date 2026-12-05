@@ -13,6 +13,7 @@ import * as v3 from "../math/vec3.ts";
 import type { Vec3 } from "../math/vec3.ts";
 import type { RenderContext, ShaderOverrides } from "./RenderContext.ts";
 import { startAfter, type LaterTrigger } from "./laterRound.ts";
+import { claimEngineCopy } from "../core/engineCopy.ts";
 import { createBox } from "./meshes.ts";
 import { View, type Overlay, type ViewOptions } from "./View.ts";
 import { SupportNotices, noticeMessage } from "../profile/notices.ts";
@@ -1316,6 +1317,8 @@ export class Engine {
         `Engine.create: workerUrl ${JSON.stringify(String(options.workerUrl))} is not a URL or a path`,
       );
     }
+    // A second copy of the engine on the page warns, naming both (CS-1444).
+    claimEngineCopy();
     // The probe runs where the engine will; the real device is made once.
     const probes: Probes = {
       webgpu: probeWebgpu,

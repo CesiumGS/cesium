@@ -9,7 +9,9 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
+import { BROWSER_ENTRIES } from "../scripts/build/browser.mjs";
 import {
+  browserExportProblems,
   bundledProblems,
   missingFiles,
   missingFilesVerdict,
@@ -119,6 +121,121 @@ describe("bundledProblems: the runtime's package in core's tarball (CS-1324)", (
     ).toEqual([
       "@cesium/core: dist/assets/cesium_runtime-AbC12_-x.wasm isn't @cesium/runtime-wasm's cesium_runtime.wasm byte for byte",
     ]);
+  });
+});
+
+describe("browserExportProblems: the umbrella's browser export condition (CS-1444)", () => {
+  const entries = ["cesium", "cesium-time", "cesium-ion"];
+  const files = entries.map((name) => `dist/browser/${name}.mjs`);
+  const manifest = (exports: Record<string, unknown>) => ({
+    name: "cesium",
+    exports,
+  });
+  const good = {
+    ".": {
+      types: "./dist/types/index.d.ts",
+      browser: "./dist/browser/cesium.mjs",
+      default: "./dist/index.js",
+    },
+    "./time": {
+      types: "./dist/types/time.d.ts",
+      browser: "./dist/browser/cesium-time.mjs",
+      default: "./dist/time.js",
+    },
+    "./ion": {
+      types: "./dist/types/ion.d.ts",
+      browser: "./dist/browser/cesium-ion.mjs",
+      default: "./dist/ion.js",
+    },
+    "./package.json": "./package.json",
+  };
+
+  it("passes entry points that each name their browser build file", () => {
+    expect(browserExportProblems(manifest(good), entries, files)).toEqual([]);
+  });
+  it("checks only the umbrella", () => {
+    expect(
+      browserExportProblems({ name: "@cesium/time", exports: {} }, entries, []),
+    ).toEqual([]);
+  });
+  it("fails an entry point with no browser condition, or another file's", () => {
+    const bare = { ...good["./time"], browser: undefined };
+    delete bare.browser;
+    expect(
+      browserExportProblems(
+        manifest({ ...good, "./time": bare }),
+        entries,
+        files,
+      ),
+    ).toEqual([
+      'cesium: exports "./time" has the browser condition undefined, not "./dist/browser/cesium-time.mjs"',
+    ]);
+    expect(
+      browserExportProblems(
+        manifest({
+          ...good,
+          "./time": { ...good["./time"], browser: "./dist/browser/cesium.mjs" },
+        }),
+        entries,
+        files,
+      ),
+    ).toEqual([
+      'cesium: exports "./time" has the browser condition "./dist/browser/cesium.mjs", not "./dist/browser/cesium-time.mjs"',
+    ]);
+  });
+  it("fails a condition out of order", () => {
+    expect(
+      browserExportProblems(
+        manifest({
+          ...good,
+          ".": {
+            types: "./dist/types/index.d.ts",
+            default: "./dist/index.js",
+            browser: "./dist/browser/cesium.mjs",
+          },
+        }),
+        entries,
+        files,
+      ),
+    ).toEqual([
+      'cesium: exports "." must list "browser" after "types" and before "default"',
+    ]);
+  });
+  it("fails a file the tarball lacks, and an entry the build doesn't write or no export names", () => {
+    expect(
+      browserExportProblems(manifest(good), entries, files.slice(1)),
+    ).toEqual(["cesium: the tarball lacks ./dist/browser/cesium.mjs"]);
+    expect(
+      browserExportProblems(manifest(good), ["cesium", "cesium-time"], files),
+    ).toEqual([
+      'cesium: exports "./ion" names cesium-ion.mjs, which the browser build doesn\'t write',
+    ]);
+    const fewer: Record<string, unknown> = { ...good };
+    delete fewer["./ion"];
+    expect(browserExportProblems(manifest(fewer), entries, files)).toEqual([
+      "cesium: the browser build writes cesium-ion.mjs, and no export names it",
+    ]);
+  });
+  it("holds for the real manifest: all thirteen entry points, each once", () => {
+    const real = JSON.parse(
+      readFileSync(join(packages, "cesium", "package.json"), "utf8"),
+    );
+    const names = Object.keys(BROWSER_ENTRIES);
+    expect(names).toHaveLength(13);
+    expect(
+      browserExportProblems(
+        real,
+        names,
+        names.map((name) => `dist/browser/${name}.mjs`),
+      ),
+    ).toEqual([]);
+    // `@cesium/source` stays first, so the repository's own tools keep
+    // resolving to sources, and the browser build never shadows them.
+    for (const [key, target] of Object.entries(real.exports)) {
+      if (key !== "./package.json") {
+        expect(Object.keys(target as object)[0]).toBe("@cesium/source");
+      }
+    }
   });
 });
 

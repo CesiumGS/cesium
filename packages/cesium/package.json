@@ -11,7 +11,8 @@
   },
   "type": "module",
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./dist/browser/**/*.mjs"
   ],
   "engines": {
     "node": ">=24"
@@ -20,66 +21,79 @@
     ".": {
       "@cesium/source": "./src/index.ts",
       "types": "./dist/types/index.d.ts",
+      "browser": "./dist/browser/cesium.mjs",
       "default": "./dist/index.js"
     },
     "./time": {
       "@cesium/source": "./src/time.ts",
       "types": "./dist/types/time.d.ts",
+      "browser": "./dist/browser/cesium-time.mjs",
       "default": "./dist/time.js"
     },
     "./frames": {
       "@cesium/source": "./src/frames.ts",
       "types": "./dist/types/frames.d.ts",
+      "browser": "./dist/browser/cesium-frames.mjs",
       "default": "./dist/frames.js"
     },
     "./crs": {
       "@cesium/source": "./src/crs.ts",
       "types": "./dist/types/crs.d.ts",
+      "browser": "./dist/browser/cesium-crs.mjs",
       "default": "./dist/crs.js"
     },
     "./measure": {
       "@cesium/source": "./src/measure.ts",
       "types": "./dist/types/measure.d.ts",
+      "browser": "./dist/browser/cesium-measure.mjs",
       "default": "./dist/measure.js"
     },
     "./ui": {
       "@cesium/source": "./src/ui.ts",
       "types": "./dist/types/ui.d.ts",
+      "browser": "./dist/browser/cesium-ui.mjs",
       "default": "./dist/ui.js"
     },
     "./gpu": {
       "@cesium/source": "./src/gpu.ts",
       "types": "./dist/types/gpu.d.ts",
+      "browser": "./dist/browser/cesium-gpu.mjs",
       "default": "./dist/gpu.js"
     },
     "./brep": {
       "@cesium/source": "./src/brep.ts",
       "types": "./dist/types/brep.d.ts",
+      "browser": "./dist/browser/cesium-brep.mjs",
       "default": "./dist/brep.js"
     },
     "./caps": {
       "@cesium/source": "./src/caps.ts",
       "types": "./dist/types/caps.d.ts",
+      "browser": "./dist/browser/cesium-caps.mjs",
       "default": "./dist/caps.js"
     },
     "./georeference": {
       "@cesium/source": "./src/georeference.ts",
       "types": "./dist/types/georeference.d.ts",
+      "browser": "./dist/browser/cesium-georeference.mjs",
       "default": "./dist/georeference.js"
     },
     "./geometry": {
       "@cesium/source": "./src/geometry.ts",
       "types": "./dist/types/geometry.d.ts",
+      "browser": "./dist/browser/cesium-geometry.mjs",
       "default": "./dist/geometry.js"
     },
     "./transforms": {
       "@cesium/source": "./src/transforms.ts",
       "types": "./dist/types/transforms.d.ts",
+      "browser": "./dist/browser/cesium-transforms.mjs",
       "default": "./dist/transforms.js"
     },
     "./ion": {
       "@cesium/source": "./src/ion.ts",
       "types": "./dist/types/ion.d.ts",
+      "browser": "./dist/browser/cesium-ion.mjs",
       "default": "./dist/ion.js"
     },
     "./package.json": "./package.json"

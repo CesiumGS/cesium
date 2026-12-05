@@ -101,6 +101,7 @@
  */
 
 import { followRedirects, type Hop } from "./redirects.ts";
+import { claimEngineCopy } from "../core/engineCopy.ts";
 
 /** What a request is for: hooks and diagnostics can tell requests apart. */
 export type RequestKind =
@@ -222,6 +223,9 @@ export class Credential {
     value: CredentialValue,
     private readonly options: CredentialOptions = {},
   ) {
+    // A Credential from a second copy of the engine is unknown to the one
+    // that runs, and its token never renews there: that copy warns (CS-1444).
+    claimEngineCopy();
     this.origins = options.origins
       ? new Set(options.origins.map(normalizeOrigin))
       : undefined;

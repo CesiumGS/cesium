@@ -37,7 +37,7 @@ While it runs, the command keeps scratch files in a `.work` folder inside the ou
 
 ## Install a set in the host
 
-Install the whole set together. The packages depend on each other by exact version. `@cesium/core` and `cesium` are also the names of 1.x's packages on the public registry.
+Install the whole set together. The packages depend on each other by exact version. `@cesium/core` and `cesium` are also the names of 1.x's packages on the public registry; `core-name-clash.md` says what to do when a 1.x package of either name is in the host's tree, and how a bundler gets the browser build through the `browser` export condition. A host's bundler emits the engine's worker but not its wasm, so the host serves `cesium`'s `dist/browser/assets` folder itself.
 
 **The `overrides` are mandatory, for `cesium` too.** They point every package of the set, `cesium` and each `@cesium/*` package, at its tarball, so each sibling comes from the set. Without them, `npm install` can silently install 1.x's `@cesium/core` or 1.x's `cesium` from the public registry, or fail on a version that doesn't exist there. The `install` fragment already holds an override for `cesium`; don't drop it when you merge, even though the host imports only `cesium`. This holds even when `dependencies` names only the packages the host imports, which is the usual case. A leftover `package-lock.json` or `node_modules` from an earlier install can hide a missing override, because npm reuses what it finds. When the host moves to a new set, delete both and run `npm install`, or run `npm ci` against a lockfile that already names the new set.
 
@@ -48,7 +48,7 @@ Install the whole set together. The packages depend on each other by exact versi
    node -p 'JSON.stringify(require("/path/to/set/manifest.json").install, null, 2)'
    ```
 
-   Keep the `overrides` for every package. In `dependencies`, keep the packages the host imports. The others still install, as dependencies of those.
+   Keep the `overrides` for every package. In `dependencies`, keep the packages the host imports. The others still install, as dependencies of those. A host that bundles for browsers imports only `cesium` and its `cesium/*` entry points (`cesium/ion`, `cesium/time` and the others), never an `@cesium/*` package next to them: in a browser bundle, `cesium` is the browser build, and an `@cesium/*` package is a second copy of the engine whose objects the first doesn't know. An ion token from the second copy never renews. A second copy warns once in the console (`core-name-clash.md`).
 
 3. Run `npm install`. The host's lockfile now records each package as `file:cesium-packs/<tarball>`, with its integrity.
 

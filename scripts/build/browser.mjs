@@ -114,6 +114,12 @@ export async function buildBrowser(options = {}) {
     publicDir: false,
     mode: "production",
     logLevel: options.logLevel ?? "warn",
+    // The build and version, which core's copy check names (engineCopy.ts).
+    define: {
+      __CESIUM_BUILD__: JSON.stringify(
+        `cesium ${umbrellaVersion()} (browser build)`,
+      ),
+    },
     // 2.0's packages resolve to their sources (the @cesium/source export
     // condition, which a release strips), so nothing needs a build first.
     resolve: { conditions: ["@cesium/source", ...defaultClientConditions] },

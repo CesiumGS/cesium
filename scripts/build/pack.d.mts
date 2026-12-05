@@ -4,6 +4,21 @@ export const AUDITED: readonly string[];
 /** `manifest` as a release publishes it: no `@cesium/source` condition. */
 export function publishedManifest<T extends { exports?: unknown }>(manifest: T): T;
 
+/** The package whose entry points have a browser build. */
+export const BROWSER_PACKAGE: string;
+
+/**
+ * The problems with the umbrella's `browser` export condition: each entry
+ * point names its browser build file, the condition sits between `types`
+ * and `default`, every browser entry has an export, and each file is in the
+ * tarball. Other packages have none to check.
+ */
+export function browserExportProblems(
+  manifest: { name: string; exports?: Record<string, unknown> },
+  entryNames: readonly string[],
+  files: readonly string[],
+): string[];
+
 /**
  * Packages whose files a package copies into its dist/ as assets and pins
  * as a devDependency: the package's folder in the repository, and each
