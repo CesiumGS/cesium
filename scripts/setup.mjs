@@ -1,4 +1,4 @@
-// One-time setup of a machine for cesium (README "Setup"):
+// One-time setup of a machine for cesium (tools/dyno/README.md, "Setup"):
 //  - a check that the pinned 1.x (cesium-1x, installed by `pnpm install` at the
 //    repository root) is there: the parity harness and Dyno load it;
 //  - the CesiumJS releases the benchmark catalog runs by default, fetched

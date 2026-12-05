@@ -1,4 +1,4 @@
-// The sky and observer plan's docs (Task 19): what the README names, the handbook's
+// The sky and observer plan's docs (Task 19): what the module notes name, the handbook's
 // date and its rule about sky data, and the paper it cites.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -30,8 +30,11 @@ const NAMES = [
   "attachObserverPanel",
 ];
 
-describe("the README", () => {
-  const readme = read("packages/cesium/README.md");
+describe("the module notes and Dyno's README", () => {
+  // The observer's notes moved out of the package README (CS-932); the
+  // sky pack's rule is with the sky pack in Dyno's README.
+  const notes = read("docs/modules/observer-and-post-stages.md");
+  const setupReadme = read("tools/dyno/README.md");
   const surface = read("api/surface.txt");
 
   it("names each value export of the observer, stages and pack that the surface lists", () => {
@@ -39,14 +42,14 @@ describe("the README", () => {
       expect(surface, `${name} is in the surface`).toMatch(
         new RegExp(`\\t${name}\\t(const|function|class)\\t`),
       );
-      expect(readme, name).toContain(name);
+      expect(notes, name).toContain(name);
     }
   });
 
   it("says a pack isn't shipped, and names the commands", () => {
-    expect(readme).toMatch(/never shipped/);
-    expect(readme).toContain("npm run sky");
-    expect(readme).toContain("setSkyPack");
+    expect(setupReadme).toMatch(/never shipped/);
+    expect(setupReadme).toContain("npm run sky");
+    expect(setupReadme).toContain("setSkyPack");
   });
 });
 

@@ -113,7 +113,7 @@ export default [
   },
   {
     file: "test/observerDocs.test.ts",
-    why: "walks the handbook and reads the umbrella's README and api/surface.txt",
+    why: "walks the handbook and reads the observer's module notes, Dyno's README and api/surface.txt",
   },
   {
     file: "test/packedChecks.test.ts",

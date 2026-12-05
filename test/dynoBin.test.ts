@@ -103,6 +103,7 @@ describe("npx @cesium/dyno is the only form", () => {
     "docs/design/benchmark-devices-and-sharing.md",
     ".claude/skills/dyno/SKILL.md",
     "packages/cesium/README.md",
+    "tools/dyno/README.md",
     "bench/dyno.mjs",
     "bench/suite/commands/dispatch.mjs",
     "bench/suite/commands/suite.mjs",

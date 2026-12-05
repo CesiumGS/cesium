@@ -1748,7 +1748,7 @@ pinned PROJ-data catalog. The library work is in `src/engineering/` (grids,
 `src/measure/` (the `pick` and `geoidFallback` terms and two warnings) and
 `src/streaming/` (`Tileset3D`'s declaration, placement and retained geometry).
 The §8.1 example is the new gallery page `examples/design-globe/`, with a
-generator in `scripts/designTiles*` that setup runs. The README documents the
+generator in `scripts/designTiles*` that setup runs. The module notes ([engineering-frames.md](../modules/engineering-frames.md)) document the
 API.
 
 - **Round trips** (design to displayed to design):

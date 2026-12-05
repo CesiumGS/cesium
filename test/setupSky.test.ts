@@ -184,7 +184,7 @@ describe("setup's wiring and words", () => {
     "utf8",
   );
   const readme = readFileSync(
-    new URL("../packages/cesium/README.md", import.meta.url),
+    new URL("../tools/dyno/README.md", import.meta.url),
     "utf8",
   );
 
@@ -195,7 +195,7 @@ describe("setup's wiring and words", () => {
     expect(setup).toContain("setupSummary(sky)");
   });
 
-  it("names --no-sky in setup's usage line and in the README's Setup section", () => {
+  it("names --no-sky in setup's usage line and in Dyno's README's Setup section", () => {
     expect(setup).toMatch(/^\/\/ Usage: npm run setup .*\[--no-sky\]$/m);
     expect(readme).toContain("npm run setup -- --no-sky");
   });

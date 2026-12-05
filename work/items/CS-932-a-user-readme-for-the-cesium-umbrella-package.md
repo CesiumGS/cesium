@@ -2,11 +2,12 @@
 id: CS-932
 title: A user README for the cesium umbrella package, apart from the repository's developer guide
 kind: work
-state: planned
-touches: [packages/cesium/README.md, tools/dyno/README.md, docs, handbook/src/tabs, test]
+state: done
 created: 2026-11-22
 project: CS-609
 needs: [CS-616]
+claimed_by: orch-11-CS-932
+touches: [packages/cesium/README.md, tools/dyno/README.md, docs, handbook/src/tabs, test]
 ---
 
 > **Committed by the owner (2026-12-04),** as a three-way split. CS-1674's review found that the umbrella's README, which ships in the npm package, names Open CASCADE in its setup notes. Asked what should happen to it, the owner answered: "yeah, that's really a dyno setup step, how can we make that split more explicit so the library README is separate from the dyno README?". Offered a three-way split (the library README for package users, Dyno's README for setup and data, the module notes in docs and the handbook, and a test that keeps setup text out of packed READMEs), the owner chose it.
