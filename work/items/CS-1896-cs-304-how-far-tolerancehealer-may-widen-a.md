@@ -2,10 +2,14 @@
 id: CS-1896
 title: "CS-304: how far toleranceHealer may widen a tolerance"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-193
 decider: owner
+answer: "A: keep these limits (Recommended): the factor and the extent's share bound the widening; callers can add maxGap"
+answered_at: 2026-12-05T16:54:41Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -27,4 +31,4 @@ If unanswered by 2026-12-08T12:00:00Z: A. Keep these limits.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.

@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-29
 project: CS-191
-needs: [CS-1609]
+needs: [CS-1923]
 ---
 
 > **Planned** from CS-1503's design (merged 2026-11-29, CS-1603 A), its plan's step 4b, filed one item per step as the owner chose (CS-1578). The design is `docs/design/pick-query-service.md`, "The plan". File and line references are from main at the design's merge.
@@ -26,3 +26,7 @@ needs: [CS-1609]
 - GPU-bound pairs for a host's stable-ID set (the "set" step) are built here.
 - `pickable`'s default.
 - Surface, changeset and Lab parity.
+
+## Note (2026-12-05, CS-1893)
+
+The owner split step 4a into five pieces (CS-1893, "1: five pieces"): CS-1919 to CS-1923. This item now needs CS-1923 (4a-5, the A/B verdict), which needs every earlier piece, in place of CS-1609, which closes as the design-check item. If the gate fails, it also needs the decision item CS-1923 files.

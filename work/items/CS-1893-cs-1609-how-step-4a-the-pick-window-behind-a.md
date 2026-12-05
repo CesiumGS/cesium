@@ -2,10 +2,14 @@
 id: CS-1893
 title: "CS-1609: how step 4a (the pick window behind a switch) is carried out"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-191
 decider: owner
+answer: "1: five pieces (Recommended): five items under CS-191, 4a-1 to 4a-3 in a chain, 4a-4 at once, 4a-5 needing all four; CS-1610 needs 4a-5; CS-1609 closes as the design-check item"
+answered_at: 2026-12-05T16:50:52Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-08T12:00:00Z: 1. Five pieces.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner first asked: "should this have a needs relationship with the window can be the only id?" Told that under option 1 CS-1610 (the window as the only ID pass) needs 4a-5, which needs every earlier piece, including 4a-1's window variants for every draw kind, the owner chose 1 through the question tool on 2026-12-05.

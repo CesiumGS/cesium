@@ -2,10 +2,14 @@
 id: CS-1894
 title: "Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-193
 decider: owner
+answer: "A: experimental names (Recommended): the 13 names ship tagged @experimental"
+answered_at: 2026-12-05T16:54:40Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-08T12:00:00Z: C. Merge as internal.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.

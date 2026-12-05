@@ -34,3 +34,7 @@ Kept by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12), reworded
 ## Note (2026-12-05, no shader code)
 
 The owner, asked whether CS-1778's answer (no shader code goes through cesium-runtime to the renderers) covers 1.x too: "Yes, 1.x too". So this item drops the GLSL writer for 1.x. 1.x takes declarative styling results as data (per-feature columns) and the decoded tiles (CS-1787), and does its own shading, like every other viewer. It is now also the prerequisite for 1.x loading the decoded tiles (CS-1791). Rescope its done-when to that before it starts.
+
+## Note (2026-12-05, the reference-frame graph)
+
+- 2026-12-05, from CS-1880's design (section 12.2 and section 9): once CS-1930 lands, 1.x can take its inertial-to-fixed matrices and leap seconds from cesium-runtime's graph. Offered, not asked.

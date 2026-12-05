@@ -2,10 +2,14 @@
 id: CS-1895
 title: "CS-304: what fromUsd assumes when the caller gives no metersPerUnit"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-193
 decider: owner
+answer: "B: require metersPerUnit (Recommended): the caller passes metersPerUnit (applying USD's fallback when the file omits it), and the result reports the value used"
+answered_at: 2026-12-05T16:54:40Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -27,4 +31,4 @@ If unanswered by 2026-12-08T12:00:00Z: A. Keep the 0.01 default.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose B through the question tool on 2026-12-05: CS-304 takes a round before its merge.

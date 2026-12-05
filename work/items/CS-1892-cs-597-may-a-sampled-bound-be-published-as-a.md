@@ -2,10 +2,14 @@
 id: CS-1892
 title: "CS-597: may a sampled bound be published as a stated accuracy"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-596
 decider: owner
+answer: "A: yes, labeled sampled (Recommended): a sampled bound may be published as a stated accuracy, with its sample and measured maximum, labeled sampled, and moved to proved as proofs land"
+answered_at: 2026-12-05T16:48:51Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-08T12:00:00Z: B. Only derived and proved bounds.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.
