@@ -669,7 +669,7 @@ No milestone
 
 ### The work tracker
 
-[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 50 of 66 done, 7 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
+[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 51 of 66 done, 6 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled ([CS-506](./milestones/CS-506-initiatives-and-release-gates-are-settled.md), Planned)
 
@@ -742,7 +742,7 @@ No milestone
 - [x] [CS-702](./items/CS-702-merge-cs-698-the-flow-chart-s-hover-card.md) decision: Merge CS-698, the Flow chart's hover card. Done.
 - [ ] [CS-703](./items/CS-703-dyno-s-work-page-drops-the-old-map-s-helpers.md) Dyno's Work page drops the old map's helpers that nothing uses. Needs nothing.
 - [x] [CS-704](./items/CS-704-dyno-s-board-reads-hitld-s-ledger-incrementally.md) The Work board reads in under a second: incremental ledger reads, cached git scans, and a light count for the rail. Done.
-- [ ] [CS-705](./items/CS-705-a-test-fails-when-a-class-used-on-the-work-page.md) A test fails when a class used on the Work page has no CSS rule. Needs nothing.
+- [x] [CS-705](./items/CS-705-a-test-fails-when-a-class-used-on-the-work-page.md) A test fails when a class used on the Work page has no CSS rule. Done.
 - [x] [CS-710](./items/CS-710-merge-cs-704-the-work-board-read-in-under-a.md) decision: Merge CS-704, the Work board read in under a second. Done.
 - [x] [CS-885](./items/CS-885-merge-cs-680-s-proposal-headers-now-before-the.md) decision: Merge CS-680's proposal headers now, before the owner's batch review. Done.
 - [x] [CS-1157](./items/CS-1157-do-features-land-in-one-alpha-1-or-in-a-series.md) decision: Do features land in one alpha.1, or in a series of alphas before beta.1?. Done.

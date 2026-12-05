@@ -14,7 +14,7 @@ graph LR
   CS_15["Refinement and convergence<br/>0 of 14 done"]
   CS_16["Streaming robustness<br/>6 of 28 done"]
   CS_17["transform graph<br/>16 of 59 done"]
-  CS_18["work tracker<br/>50 of 66 done"]
+  CS_18["work tracker<br/>51 of 66 done"]
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
   CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>10 of 33 done"]

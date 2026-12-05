@@ -502,7 +502,7 @@ graph LR
     CS_702["CS-702 Merge CS-698, the Flow chart's hover card"]:::done
     CS_703["CS-703 Dyno's Work page drops the old map's helpers that nothing uses"]:::open
     CS_704["CS-704 The Work board reads in under a second: incremental ledger read"]:::done
-    CS_705["CS-705 A test fails when a class used on the Work page has no CSS rule"]:::open
+    CS_705["CS-705 A test fails when a class used on the Work page has no CSS rule"]:::done
     CS_710["CS-710 Merge CS-704, the Work board read in under a second"]:::done
     CS_885["CS-885 Merge CS-680's proposal headers now, before the owner's batch r"]:::done
     CS_1157["CS-1157 Do features land in one alpha.1, or in a series of alphas befo"]:::done

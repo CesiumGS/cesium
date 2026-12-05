@@ -623,8 +623,8 @@ CS-722 Benchmark results are shared across machines, and dyno is one command [Pl
 
 CS-751 The owner's views answer what needs me, what's on track and what's wrong [Planned], under CS-389 Dyno as the development harness
   outcome: The Work page opens on a release's remaining milestones and the gates holding it, shows only the graph's exceptions, draws the path to any target, says what changed, shows projects as bets, orders work without a slot setting, makes each proposal a clear call, shows how well the system and the owner work together, and keeps Your move calm.
-  constraints: 11 of 20 done
-  unmet: c1 The Work page answers what needs the owner, what's on track and what's wrong, one view each: Release, Health, Path, Since you last looked, Projects as bets, Order, Proposals, Flow, and a calm Your move. (open: CS-703, CS-705, CS-786; check not passed)
+  constraints: 12 of 20 done
+  unmet: c1 The Work page answers what needs the owner, what's on track and what's wrong, one view each: Release, Health, Path, Since you last looked, Projects as bets, Order, Proposals, Flow, and a calm Your move. (open: CS-703, CS-786; check not passed)
   unmet: c2 Your move and In progress show only what's running and which step each finished item is at: in review, fixing, waiting for a measurement, checking, waiting for the owner's yes, or stalled. (open: CS-1156, CS-1154, CS-799; check not passed)
   unmet: c3 The board reads live sources cheaply, pauses for measurements, and shows each executor's item, stage, context and running cost. (open: CS-1172, CS-1178, CS-1193; check not passed)
 
