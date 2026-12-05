@@ -2,6 +2,12 @@
 
 ## 1.149 - 2027-01-04
 
+### @cesium/core
+
+#### Fixes :wrench:
+
+- Fixed `AttributeCompression.octEncodeInRange` returning (0, 0) for unit vectors just off (0, 0, -1), which `czm_octDecode` decodes as a zero vector. [#14017](https://github.com/CesiumGS/cesium/issues/14017)
+
 ### @cesium/engine
 
 #### Additions :tada:
