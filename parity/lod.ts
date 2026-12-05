@@ -2,6 +2,7 @@ import {
   Ellipsoid,
   Engine,
   OffscreenTarget,
+  type Tileset3D,
   fromDegrees,
   resolveITwinIModel,
   type TilesetOptions,
@@ -113,6 +114,35 @@ const POLICIES: Policy[] = [
 /** 1.x's public default ion token (Sandcastle's sample assets). */
 
 type Place = (view: View) => void;
+
+/** The policy the page measures: where `Tileset3D` keeps it. */
+type TilesetPolicy = Tileset3D["state"]["policy"];
+
+/**
+ * The page can't measure without the tileset's selection policy, so a missing
+ * one stops the whole run with this error, instead of failing one row at a
+ * time partway through (CS-568).
+ */
+class PolicyNotFound extends Error {
+  constructor() {
+    super(
+      "lod: the tileset has no selection policy at tileset.state.policy; " +
+        "the page reads it where Tileset3D keeps it, so it needs updating",
+    );
+    this.name = "PolicyNotFound";
+  }
+}
+
+/** `tileset.state.policy`, or a `PolicyNotFound` when it isn't there. */
+function selectionPolicy(tileset: Tileset3D): TilesetPolicy {
+  // Widened on purpose: the type promises both, and this checks the object.
+  const state: { policy?: TilesetPolicy } | undefined = tileset.state;
+  const policy = state?.policy;
+  if (policy === undefined || policy === null) {
+    throw new PolicyNotFound();
+  }
+  return policy;
+}
 
 interface Scenario {
   name: string;
@@ -384,7 +414,7 @@ async function measure(
     walkMs.push(walked);
   };
   // The tileset's own: `selection` is a proxy that counts any write as a change.
-  const { policy } = tileset.state;
+  const policy = selectionPolicy(tileset);
   if (policy.selectCasters) {
     const walk = policy.selectCasters.bind(policy);
     policy.selectCasters = (...args) => {
@@ -603,6 +633,9 @@ async function runLod(): Promise<Row[]> {
               }),
         });
       } catch (error) {
+        if (error instanceof PolicyNotFound) {
+          throw error;
+        }
         rows.push({
           scenario: scenario.name,
           policy: policy.label,
