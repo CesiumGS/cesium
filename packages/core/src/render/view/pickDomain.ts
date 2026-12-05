@@ -8,8 +8,10 @@
 // the content's own point (scene/pickDomain.ts).
 //
 // The pass is the world's cull and a bundle (`World.pickBundle`) over a view
-// block made for the window: the view's block as last written, with the
-// planes of the window's frustum and the window itself (`writePickBlock`).
+// block of its own (`RenderContext.pickViewBuffer`), made for the window: the
+// view's block as last written, with the planes of the window's frustum and
+// the window itself (`writePickBlock`). It is never copied over the view's
+// block, so nothing is put back after it (CS-1667).
 import {
   type CameraLens,
   lensPlanes,
@@ -25,7 +27,6 @@ import {
   PICK_SIZE,
   RECORD_WORDS,
   TERRAIN_CLIP_WORD,
-  VIEW_STRIDE,
   writePickBlock,
 } from "../layout.ts";
 import {
@@ -148,9 +149,9 @@ const scratchWindow = newLens();
 /**
  * Encodes the pick variant for the pixel (`x`, `y`) of the view's frame, and
  * its readback. Undefined when the world has nothing to draw it with (no
- * frame prepared). `inTick`: the pass is one of a view's, after which the
- * view's block is put back for the passes that follow. `terrain`: the
- * terrain regions the pass stops at and goes through (picks.ts `terrainStops`).
+ * frame prepared). The window's block is its own (`pickViewBuffer`), so the
+ * view's isn't touched, in a tick or out of one. `terrain`: the terrain
+ * regions the pass stops at and goes through (picks.ts `terrainStops`).
  */
 export function encodeDomainPick(
   engine: PickEngine,
@@ -159,7 +160,6 @@ export function encodeDomainPick(
   frame: ViewFrame,
   x: number,
   y: number,
-  inTick: boolean,
   terrain: { stops: number; through: number },
 ): PendingDomain | undefined {
   const world = view.world;
@@ -212,11 +212,19 @@ export function encodeDomainPick(
     enc.copyBufferToBuffer(
       staging,
       0,
-      engine.ctx.currentViewBuffer,
+      engine.ctx.pickViewBuffer,
       0,
       block.byteLength,
     );
-    world.encodeCull(enc, undefined, false);
+    world.encodeCull(
+      enc,
+      undefined,
+      false,
+      0,
+      undefined,
+      undefined,
+      engine.ctx.pickViewBindGroup,
+    );
     if (clipped) {
       enc.copyBufferToBuffer(
         frame.clipBuffer!,
@@ -320,16 +328,6 @@ export function encodeDomainPick(
         usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
       });
     enc.copyBufferToBuffer(resources.result, 0, readback, 0, RESULT_BYTES);
-    if (inTick) {
-      // The passes after this one read the view's own block.
-      enc.copyBufferToBuffer(
-        engine.raster.viewStaging,
-        frame.slot * VIEW_STRIDE,
-        engine.ctx.currentViewBuffer,
-        0,
-        frame.viewBytes,
-      );
-    }
     return {
       readback,
       disposables,

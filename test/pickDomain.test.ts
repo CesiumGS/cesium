@@ -647,6 +647,217 @@ describe("the pick's window", () => {
   });
 });
 
+/** What the device was asked, in order, around a pick's window pass (CS-1667). */
+interface Recorded {
+  /** Each copy's destination, and each write's target label with its data. */
+  readonly ops: (
+    | { op: "copy"; to: unknown; bytes: number }
+    | { op: "write"; label: string; data: Float32Array }
+    | { op: "bind"; where: "cull" | "pickBundle" | "other"; group: unknown }
+  )[];
+}
+
+/** Records the copies, writes and view bind groups of the engine's device, from now on. */
+function recordDevice(): Recorded {
+  const ops: Recorded["ops"] = [];
+  const device = engine.ctx.device as unknown as Record<string, unknown>;
+  type Make = (...a: unknown[]) => Record<PropertyKey, unknown>;
+  const queue = device.queue as Record<PropertyKey, unknown>;
+  const writeBuffer = queue.writeBuffer as (...a: unknown[]) => void;
+  device.queue = new Proxy(queue, {
+    get: (t, key) =>
+      key === "writeBuffer"
+        ? (buffer: { label?: string }, _at: number, data: unknown) => {
+            if (data instanceof Float32Array) {
+              ops.push({
+                op: "write",
+                label: String(buffer.label),
+                data: data.slice(),
+              });
+            }
+            return writeBuffer.call(t, buffer, _at, data);
+          }
+        : t[key],
+  });
+  const bundleEncoder = device.createRenderBundleEncoder as Make;
+  device.createRenderBundleEncoder = (d: { label?: string }) => {
+    const encoder = bundleEncoder(d);
+    const setBindGroup = encoder.setBindGroup as (...a: unknown[]) => void;
+    encoder.setBindGroup = (index: number, group: unknown) => {
+      if (index === 0) {
+        ops.push({
+          op: "bind",
+          where: d.label === "world.pickBundle" ? "pickBundle" : "other",
+          group,
+        });
+      }
+      return setBindGroup.call(encoder, index, group);
+    };
+    return encoder;
+  };
+  const commandEncoder = device.createCommandEncoder as Make;
+  device.createCommandEncoder = (d?: unknown) => {
+    const encoder = commandEncoder(d);
+    const copy = encoder.copyBufferToBuffer as (...a: unknown[]) => void;
+    encoder.copyBufferToBuffer = (
+      from: unknown,
+      at: number,
+      to: unknown,
+      toAt: number,
+      bytes: number,
+    ) => {
+      ops.push({ op: "copy", to, bytes });
+      return copy.call(encoder, from, at, to, toAt, bytes);
+    };
+    const begin = encoder.beginComputePass as (d?: {
+      label?: string;
+    }) => Record<PropertyKey, unknown>;
+    encoder.beginComputePass = (desc?: { label?: string }) => {
+      const pass = begin.call(encoder, desc);
+      const setBindGroup = pass.setBindGroup as (...a: unknown[]) => void;
+      pass.setBindGroup = (index: number, group: unknown) => {
+        if (index === 0 && desc?.label === "cull") {
+          ops.push({ op: "bind", where: "cull", group });
+        }
+        return setBindGroup.call(pass, index, group);
+      };
+      return pass;
+    };
+    return encoder;
+  };
+  return { ops };
+}
+
+describe("the window pass's own view block", () => {
+  const above = () => {
+    const camera = new Camera();
+    camera.position.set([R + 1000, 0, 0]);
+    camera.direction.set([-1, 0, 0]);
+    camera.orient(Float64Array.of(0, 0, 1));
+    return camera;
+  };
+  const windowAt = (data: Float32Array) =>
+    Array.from(
+      data.subarray(ViewLayout.iblFrame / 4, ViewLayout.iblFrame / 4 + 4),
+    );
+
+  async function run(target: View, x: number, y: number): Promise<void> {
+    void target.pickPoint(x, y).catch(() => undefined);
+    for (let i = 0; i < 3; i++) {
+      engine.renderFrame();
+      await settle();
+    }
+  }
+
+  function setUp() {
+    const draw = world.addDraw({
+      mesh: world.addMesh(createBox()),
+      origin: Float64Array.of(R, 0, 0),
+      parent: earth,
+      name: "box",
+    });
+    view.setCameraFromAnchor(earth, above());
+    return draw;
+  }
+
+  it("is written from the pick's window, over a group and buffer of its own: the cull and the pick bundle bind it", async () => {
+    setUp();
+    // One tick first, so the world's bundles exist; recorded from the next.
+    engine.renderFrame();
+    await settle();
+    const recorded = recordDevice();
+    await run(view, 10, 40);
+    const { ops } = recorded;
+    const { pickViewBuffer, pickViewBindGroup, currentViewBindGroup } =
+      engine.ctx;
+    // The window's block is staged and copied to its own buffer.
+    const staged = ops.find(
+      (o) => o.op === "write" && o.label.endsWith("pick.domain.block"),
+    ) as Extract<Recorded["ops"][number], { op: "write" }> | undefined;
+    expect(staged, "the window's block was written").toBeDefined();
+    const cx = ((10 + 0.5) / WIDTH) * 2 - 1;
+    const cy = 1 - ((40 + 0.5) / HEIGHT) * 2;
+    expect(windowAt(staged!.data)).toEqual(
+      [cx, cy, PICK_SIZE / WIDTH, PICK_SIZE / HEIGHT].map(Math.fround),
+    );
+    const copies = ops.filter(
+      (o): o is Extract<Recorded["ops"][number], { op: "copy" }> =>
+        o.op === "copy" && o.bytes === staged!.data.byteLength,
+    );
+    expect(copies.some((c) => c.to === pickViewBuffer)).toBe(true);
+    // Nothing of the pick goes over the view's block, or puts it back: from
+    // the window's block to the next tick's writes, no copy lands in it.
+    const after = ops.slice(ops.indexOf(staged!) + 1);
+    const next = after.findIndex(
+      (o) => o.op === "write" && o.label.endsWith("viewStaging"),
+    );
+    const rest = next < 0 ? after : after.slice(0, next);
+    expect(rest.some((o) => o.op === "copy")).toBe(true);
+    expect(
+      rest.some(
+        (o) => o.op === "copy" && o.to === engine.ctx.currentViewBuffer,
+      ),
+    ).toBe(false);
+    // The pick's cull and its bundle read the window's group, not the view's.
+    const binds = ops.filter(
+      (o): o is Extract<Recorded["ops"][number], { op: "bind" }> =>
+        o.op === "bind" && o.where === "pickBundle",
+    );
+    expect(binds.length).toBeGreaterThan(0);
+    expect(binds.every((b) => b.group === pickViewBindGroup)).toBe(true);
+    expect(pickViewBindGroup).not.toBe(currentViewBindGroup);
+  });
+
+  it("differs from the view's block, and leaves it as it was: two picks of one tick, in views of other sizes, each with its own window", async () => {
+    setUp();
+    const small = engine.addView({
+      target: new OffscreenTarget(32, 24),
+      world,
+    });
+    small.setCameraFromAnchor(earth, above());
+    engine.renderFrame();
+    await settle();
+    const own = engine.raster.viewFrames.get(view)!.block!;
+    const before = Array.from(own);
+    const recorded = recordDevice();
+    void view.pickPoint(5, 6).catch(() => undefined);
+    void small.pickPoint(20, 3).catch(() => undefined);
+    for (let i = 0; i < 3; i++) {
+      engine.renderFrame();
+      await settle();
+    }
+    const windows = recorded.ops
+      .filter(
+        (o): o is Extract<Recorded["ops"][number], { op: "write" }> =>
+          o.op === "write" && o.label.endsWith("pick.domain.block"),
+      )
+      .map((o) => windowAt(o.data));
+    expect(windows).toHaveLength(2);
+    expect(windows).toContainEqual(
+      [
+        ((5 + 0.5) / WIDTH) * 2 - 1,
+        1 - ((6 + 0.5) / HEIGHT) * 2,
+        PICK_SIZE / WIDTH,
+        PICK_SIZE / HEIGHT,
+      ].map(Math.fround),
+    );
+    expect(windows).toContainEqual(
+      [
+        ((20 + 0.5) / 32) * 2 - 1,
+        1 - ((3 + 0.5) / 24) * 2,
+        PICK_SIZE / 32,
+        PICK_SIZE / 24,
+      ].map(Math.fround),
+    );
+    // Neither window is what a view's own block holds there.
+    expect(windows).not.toContainEqual(windowAt(own));
+    // The view's own block, as the picks found it, is what it was.
+    expect(Array.from(engine.raster.viewFrames.get(view)!.block!)).toEqual(
+      before,
+    );
+  });
+});
+
 describe("terrain placed across a curvilinear map", () => {
   const domain = (stopsTerrain: boolean) => ({
     readback: {} as GPUBuffer,

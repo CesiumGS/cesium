@@ -49,7 +49,6 @@ export interface PickEngine extends Pick<
     | "queuedPicks"
     | "timer"
     | "viewFrames"
-    | "viewStaging"
   >;
   readonly scene: Pick<EngineScene, "viewIds">;
 }
@@ -257,10 +256,9 @@ export function encodeQueued(
   enc: GPUCommandEncoder,
   frame: ViewFrame,
   queued: QueuedPick,
-  inTick = true,
 ): void {
   try {
-    encodePick(engine, enc, queued, frame, inTick);
+    encodePick(engine, enc, queued, frame);
   } catch (error) {
     queued.answer.reject(error);
   }
@@ -272,7 +270,6 @@ export function encodePick(
   enc: GPUCommandEncoder,
   queued: QueuedPick,
   frame: ViewFrame,
-  inTick = true,
 ): void {
   const { view, request: take } = queued;
   const { device, pipelines } = engine.ctx;
@@ -353,7 +350,6 @@ export function encodePick(
               frame,
               engine.raster.pickParamsData[0]!,
               engine.raster.pickParamsData[1]!,
-              inTick,
               terrainStops(engine, view),
             )
           : undefined,
@@ -630,7 +626,7 @@ export function encodeIdlePicks(
         queued.answer.reject(new Error("the view has no image to pick from"));
         continue;
       }
-      encodeQueued(engine, enc, frame, queued, false);
+      encodeQueued(engine, enc, frame, queued);
       encoded = true;
     }
   }

@@ -730,6 +730,14 @@ export interface RenderContext {
   currentViewBuffer: GPUBuffer;
   currentViewBindGroup: GPUBindGroup;
   /**
+   * The pick window pass's own view block and the view group over it (the
+   * same group as `currentViewBindGroup`, with this buffer at 0): the window's
+   * camera and window are written here from the pick request, so a pick never
+   * copies over `currentViewBuffer` and nothing needs putting back (CS-1667).
+   */
+  pickViewBuffer: GPUBuffer;
+  pickViewBindGroup: GPUBindGroup;
+  /**
    * The sun's cascaded shadow maps (scene/shadows.ts): one depth layer per
    * cascade, rewritten for each view before its opaque pass reads them,
    * and the view's `Shadows` uniform, copied in like its block.
@@ -832,6 +840,11 @@ export async function createRenderContext(
     size: VIEW_SIZE,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const pickViewBuffer = device.createBuffer({
+    label: "pickView",
+    size: VIEW_SIZE,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
   environment.setSky();
   const shadowMap = device.createTexture({
     label: "shadowMap",
@@ -875,8 +888,11 @@ export async function createRenderContext(
     minFilter: "linear",
     compare: "greater-equal",
   });
-  const viewEntries = (shadows: GPUTextureView): GPUBindGroupEntry[] => [
-    { binding: 0, resource: { buffer: currentViewBuffer } },
+  const viewEntries = (
+    shadows: GPUTextureView,
+    block: GPUBuffer = currentViewBuffer,
+  ): GPUBindGroupEntry[] => [
+    { binding: 0, resource: { buffer: block } },
     { binding: 1, resource: environment.specularView },
     { binding: 2, resource: environment.sampler },
     { binding: 3, resource: environment.brdfView },
@@ -906,6 +922,14 @@ export async function createRenderContext(
     label: "currentView",
     layout: pipelines.viewLayout,
     entries: viewEntries(shadowMap.createView({ dimension: "2d-array" })),
+  });
+  const pickViewBindGroup = device.createBindGroup({
+    label: "pickView",
+    layout: pipelines.viewLayout,
+    entries: viewEntries(
+      shadowMap.createView({ dimension: "2d-array" }),
+      pickViewBuffer,
+    ),
   });
   const white = device.createTexture({
     label: "default.white",
@@ -962,6 +986,8 @@ export async function createRenderContext(
     outputFormat,
     currentViewBuffer,
     currentViewBindGroup,
+    pickViewBuffer,
+    pickViewBindGroup,
     shadowMap,
     shadowLayers: Array.from({ length: SHADOW_CASCADES }, (_, layer) =>
       shadowMap.createView({

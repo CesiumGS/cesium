@@ -439,8 +439,10 @@ export function encodeCull(
   pixels = 0,
   diceWrites?: () => GPUComputePassTimestampWrites | undefined,
   occlusion?: GPUBindGroup,
+  viewGroup?: GPUBindGroup,
 ): void {
-  const { pipelines, currentViewBindGroup } = world.ctx;
+  const { pipelines } = world.ctx;
+  const currentViewBindGroup = viewGroup ?? world.ctx.currentViewBindGroup;
   // The batches' instance counts start at zero (cull.slang `append`
   // counts into them); the rest of the arguments `writeDrawArgs` writes.
   world.raster.drawArguments.clear(
@@ -706,9 +708,14 @@ export function recordBundle(
               sampleCount: targets.sampleCount,
             },
   );
+  // The pick variant draws over the window's own view block.
   encoder.setBindGroup(
     0,
-    shadow ? world.ctx.shadowViewBindGroup : currentViewBindGroup,
+    shadow
+      ? world.ctx.shadowViewBindGroup
+      : pick
+        ? world.ctx.pickViewBindGroup
+        : currentViewBindGroup,
   );
   // Group 1 and the index buffer are the batch's slab's (set below).
   // Casters: depth, the fragment stage clipping placeholders, and where

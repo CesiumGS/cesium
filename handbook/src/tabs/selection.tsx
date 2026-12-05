@@ -1464,10 +1464,11 @@ export function Selection() {
         <p>
           Committed by the owner, with its four open questions answered. Its
           first three steps, one ID space on the CPU, the pick query service and
-          the encode-only renderer seam, are built; the rest is not. The window
-          pass still has no view block of its own: it copies its block over the
-          view&apos;s and puts it back. The plan, in steps, is in the design
-          note <C>docs/design/pick-query-service.md</C>.
+          the encode-only renderer seam, are built, and so is the window
+          pass&apos;s own view block (a separate buffer and bind group, so it
+          never copies over the view&apos;s block and nothing is put back); the
+          rest is not. The plan, in steps, is in the design note{" "}
+          <C>docs/design/pick-query-service.md</C>.
         </p>
         <ul>
           <li>

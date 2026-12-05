@@ -2050,7 +2050,8 @@ export class World {
   /**
    * One view's cull. `points`: also its point draws' (pointCull.slang),
    * for views that draw them (not shadow cascades or height captures),
-   * `pixels` the view's (their splats' buffers).
+   * `pixels` the view's (their splats' buffers). `viewGroup`: the view group
+   * to cull against, the current view's unless given (the pick window's).
    */
   encodeCull(
     encoder: GPUCommandEncoder,
@@ -2059,6 +2060,7 @@ export class World {
     pixels = 0,
     diceWrites?: () => GPUComputePassTimestampWrites | undefined,
     occlusion?: GPUBindGroup,
+    viewGroup?: GPUBindGroup,
   ): void {
     this.mirror.encodeCull(
       encoder,
@@ -2067,6 +2069,7 @@ export class World {
       pixels,
       diceWrites,
       occlusion,
+      viewGroup,
     );
   }
 

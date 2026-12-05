@@ -2,10 +2,11 @@
 id: CS-1667
 title: "Picking: the window pass's own view block"
 kind: work
-state: planned
+state: done
 created: 2026-11-30
 project: CS-191
 needs: [CS-1608]
+claimed_by: orch-11-CS-1667
 ---
 
 ## Done when
