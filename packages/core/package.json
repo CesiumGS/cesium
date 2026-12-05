@@ -11,9 +11,13 @@
   },
   "type": "module",
   "sideEffects": [
+    "./dist/brep.js",
     "./dist/core/disposeShim.js",
+    "./dist/scene/world/brep.js",
     "./dist/transform/irPasses.js",
+    "./src/brep.ts",
     "./src/core/disposeShim.ts",
+    "./src/scene/world/brep.ts",
     "./src/transform/irPasses.ts"
   ],
   "engines": {

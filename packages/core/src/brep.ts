@@ -5,6 +5,15 @@
  */
 // B-reps (docs/design/breps-and-geometry-queries.md, a draft before the API review): the render form,
 // exact evaluation, a builder and a validator, and the glTF extension draft.
+//
+// A page that imports this entry has forms to draw: this installs the world's
+// b-rep draw path (`World.addBrep`) in its seam (CS-1709). The entry imports
+// it itself, not only through `brep/index.ts`, because the library build
+// folds that re-export module into this one and drops its bare imports; and
+// it is in core's `sideEffects`, or an application's bundler would go past
+// it to the modules it re-exports and drop this import too
+// (scripts/checkBundle.mjs checks that the installer stays).
+import "./scene/world/brep.ts";
 export {
   BrepBuilder,
   validateBrep,

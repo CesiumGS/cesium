@@ -245,9 +245,18 @@ function hasIrInstaller(code) {
 }
 
 /**
+ * The world's b-rep draw path's installer (core's src/scene/world/brep.ts,
+ * CS-1709): the `installBrepDrawPath({ addBrep, removeBrep })` call, as a
+ * call whose argument is an object with those keys, which a minifier keeps.
+ */
+const BREP_INSTALLER =
+  /[\w$.]+\(\s*\{\s*addBrep\b[^}]*\bremoveBrep\b[^}]*\}\s*\)/;
+
+/**
  * What the side-effect page is missing (an empty list when nothing): the
- * dispose polyfill in what loads with the page, and the IR passes' installer
- * in a chunk of its own or with the page.
+ * dispose polyfill in what loads with the page, the IR passes' installer
+ * in a chunk of its own or with the page, and the b-rep draw path's
+ * installer with the page, which imports the b-rep entry.
  */
 function sideEffectsMissing(page) {
   const missing = [];
@@ -261,6 +270,11 @@ function sideEffectsMissing(page) {
   const holders = [...page.eager, ...page.lazy].filter((c) =>
     Object.keys(c.modules).some((id) => IR_PASSES_MODULE.test(id)),
   );
+  if (!BREP_INSTALLER.test(eagerCode)) {
+    missing.push(
+      "no b-rep draw path installer (core's scene/world/brep.js, installBrepDrawPath({ addBrep, removeBrep })) in what loads with the side-effect page, which imports the b-rep entry and the world",
+    );
+  }
   if (!holders.some((c) => hasIrInstaller(c.code))) {
     missing.push(
       `no IR passes' installer (core's transform/irPasses.js, installIrPasses(passes)) in ${holders.length > 0 ? holders.map((c) => c.fileName).join(", ") : "any chunk"} of the side-effect page`,
@@ -268,7 +282,7 @@ function sideEffectsMissing(page) {
   }
   if (missing.length === 0) {
     console.log(
-      `checkBundle: the side-effect page keeps the dispose polyfill with the page and the IR passes' installer in ${holders.map((c) => c.fileName).join(", ")}`,
+      `checkBundle: the side-effect page keeps the dispose polyfill and the b-rep draw path's installer with the page, and the IR passes' installer in ${holders.map((c) => c.fileName).join(", ")}`,
     );
   }
   return missing;
@@ -681,14 +695,18 @@ try {
   // uses the GPU device, a model and a function map must keep the dispose
   // polyfill in what loads with the page, since the classes' `[Symbol.dispose]`
   // keys need it first, and the IR passes' installer in some chunk, since
-  // `loadIr()` imports it only for what it installs.
+  // `loadIr()` imports it only for what it installs. A page that imports the
+  // b-rep entry and has a world must keep the draw path's installer with it,
+  // since `World.addBrep` reaches the draw path only through it (CS-1709).
+  // (A page with no world drops it rightly: nothing reads what it installs.)
   const effects = await buildPage(
     work,
     "sideEffectModules",
     `import { GpuDevice } from ${JSON.stringify(published("@cesium/core", "gpu.js"))};\n` +
-      `import { ModelResource } from ${JSON.stringify(published("@cesium/core"))};\n` +
+      `import { ModelResource, World } from ${JSON.stringify(published("@cesium/core"))};\n` +
       `import { fromFunction } from ${JSON.stringify(published("@cesium/core", "transforms.js"))};\n` +
-      `console.log(GpuDevice, ModelResource, fromFunction);\n`,
+      `import { BrepBuilder } from ${JSON.stringify(published("@cesium/core", "brep.js"))};\n` +
+      `console.log(GpuDevice, ModelResource, World, fromFunction, BrepBuilder);\n`,
   );
   found.push(...sideEffectsMissing(effects));
   // The library as an application re-bundles it (CS-363). Its Vite build

@@ -13,9 +13,12 @@
 // - The optional subsystems have entries of their own since CS-765
 //   (`@cesium/core/brep`, `/caps`, `/georeference`, `/geometry`,
 //   `/transforms`), so the core entry reaches none of their public
-//   modules. What of them it still loads is the world's own b-rep draw
-//   path (`scene/world/brep.ts`, which `World.addBrep` calls), listed in
-//   `WORLD_DRAW_PATH` until CS-1709 puts it behind a seam. A new optional
+//   modules. The world's b-rep draw path (`scene/world/brep.ts`, which
+//   `World.addBrep` calls) is behind a seam since CS-1709
+//   (`scene/world/brepSeam.ts`): the entry loads none of it nor what it
+//   imports, and what gives a page b-rep forms (the b-rep and caps entries,
+//   the kernel client) installs it. What of the subsystems the entry still
+//   loads is listed in `STILL_LOADED`, each with its reason. A new optional
 //   module joining the entry fails the walk; one leaving it fails too, so
 //   the list shrinks with the work.
 //
@@ -26,7 +29,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { packages, repo, resolveSpecifier } from "./packageGraph.ts";
+import { listTs, packages, repo, resolveSpecifier } from "./packageGraph.ts";
 
 const CORE_ENTRY = "packages/core/src/index.ts";
 const SRC = "packages/core/src/";
@@ -87,6 +90,17 @@ function importsOf(
   return out;
 }
 
+/** `importsOf` the file on disk, read once for every walk of the file. */
+const onDisk = new Map<string, ReturnType<typeof importsOf>>();
+const importsOnDisk = (file: string) => {
+  let found = onDisk.get(file);
+  if (!found) {
+    found = importsOf(file, readFromDisk);
+    onDisk.set(file, found);
+  }
+  return found;
+};
+
 /** The modules `entry` loads: static imports, plus dynamic ones with `throughDynamic`. */
 function walk(
   entry: string,
@@ -96,7 +110,9 @@ function walk(
   const via = new Map<string, string | undefined>([[entry, undefined]]);
   const queue = [entry];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-    for (const { to, line, dynamic } of importsOf(file, read)) {
+    for (const { to, line, dynamic } of read === readFromDisk
+      ? importsOnDisk(file)
+      : importsOf(file, read)) {
       if ((dynamic && !throughDynamic) || via.has(to)) {
         continue;
       }
@@ -134,11 +150,15 @@ const ON_DEMAND = [
   },
   { name: "the center pass", prefix: `${SRC}transform/centerPass.ts` },
   { name: "the WebGL 2 backend", prefix: `${SRC}webgl2/` },
+  {
+    name: "the world's b-rep draw path",
+    prefix: `${SRC}scene/world/brep.ts`,
+  },
 ];
 
 /**
  * The optional subsystems, each a folder or a file of core's sources. The
- * entry loads none of a subsystem's modules but the ones `WORLD_DRAW_PATH`
+ * entry loads none of a subsystem's modules but the ones `STILL_LOADED`
  * lists for it.
  */
 const OPTIONAL = [
@@ -154,29 +174,22 @@ const OPTIONAL = [
 ];
 
 /**
- * The optional modules the entry still loads, each because the world draws
- * b-reps (`World.addBrep`, `scene/world/brep.ts`) and the geometry backend
- * reads meshes. CS-1709 puts that path behind a seam, and these leave.
+ * The optional modules the entry still loads, and why. Neither is the
+ * world's b-rep draw path, which loads through its seam (CS-1709).
+ *
+ * - `brep/gltf.ts`: the glTF reader (`io/gltfParse.ts`) reads the draft
+ *   `BENTLEY_brep` extension. It imports only types and the content limits.
+ * - `geometry/mesh.ts`: the queries' geometry backend
+ *   (`query/geometryBackend.ts`) reads meshes with it.
  */
-const WORLD_DRAW_PATH: Readonly<Record<string, readonly string[]>> = {
-  "brep/": [
-    "brep/analyticQueries.ts",
-    "brep/bezier.ts",
-    "brep/bounds.ts",
-    "brep/bvh.ts",
-    "brep/curveQueries.ts",
-    "brep/evaluate.ts",
-    "brep/faceDigest.ts",
-    "brep/form.ts",
-    "brep/formBounds.ts",
-    "brep/gltf.ts",
-    "brep/gpuPatches.ts",
-    "brep/gpuTrims.ts",
-    "brep/patchQueries.ts",
-    "brep/tessellate.ts",
-  ],
-  "geometry/": ["geometry/brep.ts", "geometry/mesh.ts"],
+const STILL_LOADED: Readonly<Record<string, readonly string[]>> = {
+  "brep/": ["brep/gltf.ts"],
+  "geometry/": ["geometry/mesh.ts"],
 };
+
+/** The world's b-rep draw path, and its seam (CS-1709). */
+const DRAW_PATH = `${SRC}scene/world/brep.ts`;
+const DRAW_PATH_SEAM = `${SRC}scene/world/brepSeam.ts`;
 
 /** The optional modules `walked` loads, by subsystem, from the sources' root. */
 const loadedOptional = (walked: Walk): Record<string, string[]> => {
@@ -220,11 +233,57 @@ describe("the core entry's start", () => {
     expect(hits.map((f) => chainTo(eager, f))).toEqual([]);
   });
 
-  it("loads no module of an optional subsystem but the world's draw path", () => {
+  it("loads no module of an optional subsystem but the ones it still reads", () => {
     const expected = Object.fromEntries(
-      Object.entries(WORLD_DRAW_PATH).map(([k, v]) => [k, [...v].sort()]),
+      Object.entries(STILL_LOADED).map(([k, v]) => [k, [...v].sort()]),
     );
     expect(loadedOptional(eager)).toEqual(expected);
+  });
+
+  it("loads none of the world's b-rep draw path nor what it imports, but its seam (CS-1709)", () => {
+    // Every module the draw path imports, less what the entry reaches
+    // anyway (the seam it installs in, and anything shared).
+    const drawPath = walk(DRAW_PATH);
+    const ownModules = [...drawPath.via.keys()].filter(
+      (f) =>
+        f === DRAW_PATH ||
+        f.startsWith(`${SRC}brep/`) ||
+        f.startsWith(`${SRC}geometry/`),
+    );
+    expect(ownModules.length).toBeGreaterThan(10);
+    expect(
+      ownModules.filter((f) => eager.via.has(f)).map((f) => chainTo(eager, f)),
+    ).toEqual([]);
+    expect(eager.via.has(DRAW_PATH_SEAM)).toBe(true);
+    // The seam reaches the draw path only by a dynamic import.
+    expect(walk(DRAW_PATH_SEAM).via.has(DRAW_PATH)).toBe(false);
+    expect(walk(DRAW_PATH_SEAM, true).via.has(DRAW_PATH)).toBe(true);
+  });
+
+  it("loads the draw path with what gives a page b-rep forms: the b-rep and caps entries and the kernel client", () => {
+    for (const from of ["brep.ts", "caps.ts", "brep/kernelClient.ts"]) {
+      expect({ from, loads: walk(`${SRC}${from}`).via.has(DRAW_PATH) }).toEqual(
+        { from, loads: true },
+      );
+    }
+  });
+
+  it("loads the draw path in every example and spike that calls World.addBrep", () => {
+    const callers = [...listTs("examples"), ...listTs("spikes")].filter((f) =>
+      /\.addBrep\(/.test(readFromDisk(f)),
+    );
+    expect(callers.length).toBeGreaterThan(5);
+    const missing = callers.filter((f) => !walk(f).via.has(DRAW_PATH));
+    expect(missing).toEqual([]);
+  });
+
+  it("keeps the draw path out of the workers that make forms and draw nothing", () => {
+    for (const worker of ["brep/kernelWorker.ts", "brep/sectionWorker.ts"]) {
+      expect({
+        worker,
+        loads: walk(`${SRC}${worker}`).via.has(DRAW_PATH),
+      }).toEqual({ worker, loads: false });
+    }
   });
 
   it("names the public module of each optional subsystem as not loaded", () => {
@@ -263,11 +322,23 @@ describe("the core entry's start", () => {
     const loaded = loadedOptional(walked);
     // It brings Cesium IR with it, which the styling inputs import.
     expect(Object.keys(loaded).sort()).toEqual(
-      [...Object.keys(WORLD_DRAW_PATH), "ir/", "styling/"].sort(),
+      [...Object.keys(STILL_LOADED), "ir/", "styling/"].sort(),
     );
     expect(chainTo(walked, `${SRC}styling/viewerInputs.ts`)).toMatch(
       /packages\/core\/src\/scene\/World\.ts:1 → packages\/core\/src\/styling\/viewerInputs\.ts$/,
     );
+  });
+
+  it("fails when the world imports the draw path statically again, naming the line", () => {
+    const planted: Read = (file) =>
+      file === `${SRC}scene/World.ts`
+        ? `import "./world/brep.ts";\n${readFromDisk(file)}`
+        : readFromDisk(file);
+    const walked = walk(CORE_ENTRY, false, planted);
+    expect(chainTo(walked, DRAW_PATH)).toMatch(
+      /packages\/core\/src\/scene\/World\.ts:1 → packages\/core\/src\/scene\/world\/brep\.ts$/,
+    );
+    expect(loadedOptional(walked)["brep/"]).toContain("brep/tessellate.ts");
   });
 
   it("fails when the entry re-exports an optional subsystem's names again", () => {

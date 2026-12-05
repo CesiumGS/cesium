@@ -16,6 +16,9 @@
 // that `Jobs`, or with `dispose`.
 import { Jobs, type Job, type JobReply } from "../io/Jobs.ts";
 import { WorkerGroupPort } from "../io/workerGroupPort.ts";
+// The page draws the forms it gets: this installs the world's b-rep draw
+// path (`World.addBrep`) in its seam (CS-1709).
+import "../scene/world/brep.ts";
 import type {
   BooleanOperation,
   KernelForm,

@@ -120,12 +120,8 @@ import {
   type PatchMeshOptions,
 } from "./world/patches.ts";
 import { drawsReady } from "./world/ready.ts";
-import {
-  addBrep,
-  removeBrep,
-  type BrepHandle,
-  type BrepOptions,
-} from "./world/brep.ts";
+import type { BrepHandle, BrepOptions } from "./world/brep.ts";
+import { requireBrepDrawPath } from "./world/brepSeam.ts";
 import {
   addMaterial,
   removeMaterial,
@@ -692,15 +688,18 @@ export class World {
    * `cpuTolerance` instead, to compare. The form's coordinates are placed as
    * `addDraw` places a mesh (`parent`, `origin`, `model`), or by a shared
    * `transform`. Faces are features, as the form's face indices.
-   * `removeBrep` takes it away.
+   * `removeBrep` takes it away. The draw path loads with whatever made the
+   * form (the b-rep entry or the caps), through a seam (`world/brepSeam.ts`,
+   * CS-1709); this throws while it isn't loaded. The glTF reader runs in
+   * workers and doesn't load it.
    */
   addBrep(form: BrepForm, options?: BrepOptions): BrepHandle {
-    return addBrep(this, form, options);
+    return requireBrepDrawPath("World.addBrep").addBrep(this, form, options);
   }
 
   /** @internal Provisional. Removes what `addBrep` made. */
   removeBrep(handle: BrepHandle): void {
-    removeBrep(this, handle);
+    requireBrepDrawPath("World.removeBrep").removeBrep(this, handle);
   }
 
   /** Writes points' properties (`addPointMesh` streams) from `first` on. */

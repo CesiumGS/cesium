@@ -4,7 +4,7 @@
 //
 // - **B-rep caps are exact** (`BrepCaps`): the section of the solid by each
 //   plane of the set (src/brep/section.ts) gives planar faces with trimmed
-//   loops, drawn as a b-rep of their own through `addBrep`, so they are diced
+//   loops, drawn as a b-rep of their own through `World.addBrep`, so they are diced
 //   per view with per-pixel trims, and queried and picked as any form.
 // - **Mesh caps are geometry** (`MeshCaps`): tiles' triangles are cut, and
 //   segments are joined per element across every tile and triangulated
@@ -28,7 +28,10 @@ import type { SectionOutcome, SectionRunner } from "../../brep/sectionHost.ts";
 import type { BrepForm } from "../../brep/form.ts";
 import type { Mat4 } from "../../math/mat4.ts";
 import type { World } from "../World.ts";
-import { addBrep, removeBrep, type BrepHandle } from "./brep.ts";
+// The caps draw b-reps of their own, through the world's seam
+// (`brepSeam.ts`, CS-1709): importing the draw path installs it there.
+import "./brep.ts";
+import type { BrepHandle } from "./brepSeam.ts";
 import { capPlanes, type CapPlane, type ClipSet } from "./clips.ts";
 import {
   assembleMeshCaps,
@@ -642,7 +645,7 @@ export class BrepCaps implements Rebuildable {
       const drawStart = performance.now();
       const styled = options.style?.({ kind: "brep", feature: undefined });
       const color = styled ?? options.color ?? DEFAULT_CAP_COLOR;
-      handle = addBrep(this.world, result.form, {
+      handle = this.world.addBrep(result.form, {
         ...options.draw,
         name: options.draw?.name ?? BREP_CAP_NAME,
         color,
@@ -675,7 +678,7 @@ export class BrepCaps implements Rebuildable {
   /** Swaps in the new draws before the old ones go, so no frame is without the caps. */
   private replace(handle: BrepHandle | undefined, form?: BrepForm): void {
     if (this.handle) {
-      removeBrep(this.world, this.handle);
+      this.world.removeBrep(this.handle);
     }
     this.handle = handle;
     this.form = form;

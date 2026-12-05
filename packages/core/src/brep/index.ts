@@ -2,6 +2,11 @@
 // exact evaluation, the exact NURBS split, a builder and a validator, and the
 // draft glTF extension BENTLEY_brep, and a small CPU tessellator. A draft before
 // the API review.
+//
+// A page that has forms draws them: importing this installs the world's
+// b-rep draw path (`World.addBrep`) in its seam (CS-1709). Workers import
+// the modules they need directly, not this, and draw nothing.
+import "../scene/world/brep.ts";
 export {
   SurfaceKind,
   faceCount,

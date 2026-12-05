@@ -7,6 +7,10 @@
 // `unsupported`; the CPU mesh is a diagnostic (`cpuFaces: "trimmed"`), and
 // draws a face whose trim is past what the fragment's test reads.
 // Provisional.
+//
+// The world reaches this module through a seam (`brepSeam.ts`, CS-1709): it
+// installs itself there when it is evaluated, so a page that draws no b-rep
+// loads none of it. Whatever makes a form imports it for that effect.
 import type { BrepForm } from "../../brep/form.ts";
 import {
   packGpuPatches,
@@ -19,6 +23,7 @@ import { brepGeometry, type BrepGeometry } from "../../geometry/brep.ts";
 import type { Mat4 } from "../../math/mat4.ts";
 import type { Vec3 } from "../../math/vec3.ts";
 import type { World } from "../World.ts";
+import { installBrepDrawPath } from "./brepSeam.ts";
 import type { PatchPickSource } from "./domains.ts";
 import type {
   DrawHandle,
@@ -28,18 +33,12 @@ import type {
   TransformHandle,
 } from "./types.ts";
 
-/** What `World.addBrep` needs of a world. */
-export type BrepWorld = Pick<
-  World,
-  | "addDraw"
-  | "addMesh"
-  | "addPatchMesh"
-  | "addTransform"
-  | "removeDraw"
-  | "removeMesh"
-  | "removeTransform"
-  | "setPickSource"
->;
+/**
+ * What `World.addBrep` draws in: a `World`. Not a `Pick` of its members,
+ * which are internal and leave the published declarations, where this
+ * module is reached by the entries that install it (CS-1709).
+ */
+export type BrepWorld = World;
 
 /**
  * Where the form is, as `DrawOptions` places a draw (`parent`, `origin`
@@ -340,3 +339,6 @@ export function removeBrep(world: BrepWorld, handle: BrepHandle): void {
     world.removeTransform(transform);
   }
 }
+
+// The world reaches the draw path through the seam (CS-1709).
+installBrepDrawPath({ addBrep, removeBrep });

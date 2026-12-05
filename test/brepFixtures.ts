@@ -1,5 +1,10 @@
 // Fixtures for the b-rep tests: a box, a capped cylinder and a trimmed NURBS
 // face (Spike B's surface). Lengths are meters.
+//
+// The tests draw these forms, as a page draws the forms it has: importing the
+// draw path installs it in the world's seam (CS-1709), whichever file of the
+// shared worker runs first.
+import "../packages/core/src/scene/world/brep.ts";
 import { BrepBuilder } from "../packages/core/src/brep/build.ts";
 import { SurfaceKind, type BrepForm } from "../packages/core/src/brep/form.ts";
 import {

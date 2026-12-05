@@ -240,17 +240,23 @@ export function Api() {
           <C>BrepBuilder</C>, now comes from its entry. The names are the same.
           A dev server serves each module of an import as its own request, so
           the split takes about a tenth of the core entry's modules off a page
-          that uses none of them. The world's own b-rep draw path stays in the
-          main entry for now (CS-1709).
+          that uses none of them. The world's own b-rep draw path, what{" "}
+          <C>World.addBrep</C> runs, sits behind a seam (CS-1709): the main
+          entry loads none of it, and it loads with whatever gives a page a
+          form, such as <C>cesium/brep</C> or <C>cesium/caps</C>. That takes 14
+          modules off a page with no b-rep. <C>World.addBrep</C> stays
+          synchronous, and says what to import if it is called before the draw
+          path has loaded.
         </p>
         <Written
           from={
             <>
               <C>packages/core/package.json</C>,{" "}
+              <C>packages/core/src/scene/world/brepSeam.ts</C>,{" "}
               <C>test/coreEntryModules.test.ts</C> and <C>api/surface.txt</C>
             </>
           }
-          on="2026-12-01"
+          on="2026-12-04"
         />
       </Section>
 
