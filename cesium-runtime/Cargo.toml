@@ -8,6 +8,8 @@
 resolver = "3"
 members = [
   "crates/math",
+  "crates/decoded-tile",
+  "crates/source",
   "crates/style-tree",
   "crates/front-3d-tiles-style",
   "crates/front-maplibre",

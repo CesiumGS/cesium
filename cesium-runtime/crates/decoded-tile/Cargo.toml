@@ -1,0 +1,12 @@
+[package]
+name = "cesium-decoded-tile"
+description = "The decoded tile (CS-1787 D, CS-1795): one glTF-shaped tile in one buffer, with a float64 origin, every viewer's one tile output. A versioned payload format (CS-1779)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The origin's ellipsoid math (CS-1825): the decoded tile writes none of its own.
+cesium-math = { path = "../math" }

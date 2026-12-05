@@ -12,3 +12,5 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 cesium-styling = { path = "../styling" }
+cesium-decoded-tile = { path = "../decoded-tile" }
+cesium-source = { path = "../source" }

@@ -873,6 +873,25 @@ export function Architecture() {
             projections and inertial reference frames come later.
           </li>
           <li>
+            The runtime defines the decoded tile, the one tile output every
+            viewer is to read for every source: meshes, accessors, feature IDs
+            and property tables in one buffer, shaped as glTF and its feature
+            metadata extensions are, with a float64 origin per tile, positions
+            as float32 offsets from it, and the source&apos;s own float64
+            coordinates beside them where a source has them. It is a versioned
+            payload format, and a viewer reads it in place: its parts are
+            offsets in the buffer, never addresses, and the buffer stays where
+            it is until the viewer releases it. Sources are read by the host:
+            the runtime says which bytes it needs, and the host fetches them
+            with its own credentials and feeds them in. Every count a source
+            states is checked against a named limit before anything is allocated
+            for it. No reader of a real format exists yet; each comes after a
+            security review of the crates it uses. A test archive reads through
+            every step, and the engine&apos;s tests read its decoded tiles back
+            field for field, in the module&apos;s memory with no copy and on
+            worker threads. No engine source uses it yet.
+          </li>
+          <li>
             The workspace is designed to move to its own repository. Until then
             it ships only inside <C>@cesium/core</C>, with no public name or
             version of its own, and a test keeps it free of imports from the
@@ -892,8 +911,8 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design notes docs/design/styling-runtime.md and docs/design/cesium-runtime-shared-math.md, cesium-runtime/README.md and cesium-runtime/crates/c"
-          on="2026-12-04"
+          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile and cesium-runtime/crates/source"
+          on="2026-12-05"
         />
       </Section>
 

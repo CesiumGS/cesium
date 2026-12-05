@@ -40,6 +40,14 @@ export const EXPORTS = [
   "cesium_runtime_alloc",
   "cesium_runtime_free",
   "cesium_runtime_scale_f32",
+  "cesium_runtime_source_open",
+  "cesium_runtime_source_feed",
+  "cesium_runtime_source_tile",
+  "cesium_runtime_source_decode",
+  "cesium_runtime_result_status",
+  "cesium_runtime_result_data",
+  "cesium_runtime_result_bytes",
+  "cesium_runtime_result_release",
 ];
 
 /** The workspace's version, from Cargo.toml's `[workspace.package]`. */

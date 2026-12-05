@@ -5,9 +5,11 @@
 //
 //   layer 0  math            the one math crate (CS-1825): pxfm, ellipsoids, local frames
 //   layer 1  style-tree      the private tree
+//            decoded-tile    the decoded tile, every viewer's one tile output (CS-1795)
 //   layer 2  front-*         one language each, over the tree, and nothing else
 //            shader          the shader module, standalone (naga and no crate here)
-//            tiles           the 3D Tiles decoder, standalone
+//            tiles           the 3D Tiles decoder, over the decoded tile
+//            source          the source framework and its readers, over the decoded tile
 //   layer 3  styling         the runtime: plans and evaluates over the tree
 //   layer 4  wasm            the WebAssembly module over the runtime
 //            c               the C interface over the runtime, for native hosts
@@ -28,12 +30,14 @@ const RUNTIME = resolve(import.meta.dirname, "..", "cesium-runtime");
 const LAYERS: Readonly<Record<string, number>> = {
   math: 0,
   "style-tree": 1,
+  "decoded-tile": 1,
   "front-3d-tiles-style": 2,
   "front-maplibre": 2,
   "front-shapefile": 2,
   "front-mvt": 2,
   shader: 2,
   tiles: 2,
+  source: 2,
   styling: 3,
   wasm: 4,
   c: 4,
@@ -45,13 +49,18 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // owner's answer to CS-1821: one math crate, used inside the jobs).
   math: [],
   "style-tree": ["math"],
+  // The decoded tile takes its origin's ellipsoid math from the math crate.
+  "decoded-tile": ["math"],
   "front-3d-tiles-style": ["style-tree"],
   "front-maplibre": ["style-tree"],
   "front-shapefile": ["style-tree"],
   "front-mvt": ["style-tree"],
   // The shader module is for trusted engine and host shaders and stands apart.
   shader: [],
-  tiles: ["math"],
+  // The 3D Tiles decoder and every source reader write decoded tiles, and
+  // depend on nothing else here but the math crate.
+  tiles: ["math", "decoded-tile"],
+  source: ["math", "decoded-tile"],
   styling: [
     "math",
     "style-tree",
@@ -62,8 +71,8 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     "shader",
     "tiles",
   ],
-  wasm: ["math", "styling", "style-tree", "tiles"],
-  c: ["styling", "style-tree", "tiles"],
+  wasm: ["math", "styling", "style-tree", "tiles", "decoded-tile", "source"],
+  c: ["styling", "style-tree", "tiles", "decoded-tile", "source"],
 };
 
 /** A crate's folder, and the folders of the workspace crates it depends on. */

@@ -11,6 +11,10 @@
       "types": "./cesium_runtime_jobs.d.ts",
       "default": "./cesium_runtime_jobs.js"
     },
+    "./cesium_runtime_tile.js": {
+      "types": "./cesium_runtime_tile.d.ts",
+      "default": "./cesium_runtime_tile.js"
+    },
     "./cesium_runtime.wasm": "./cesium_runtime.wasm",
     "./package.json": "./package.json"
   },
@@ -18,6 +22,8 @@
     "cesium_runtime.wasm",
     "cesium_runtime_jobs.js",
     "cesium_runtime_jobs.d.ts",
+    "cesium_runtime_tile.js",
+    "cesium_runtime_tile.d.ts",
     "README.md"
   ]
 }

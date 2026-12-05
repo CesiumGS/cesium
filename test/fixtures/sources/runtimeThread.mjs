@@ -1,4 +1,5 @@
-// A worker thread for test/stylingRuntime.test.ts: the content worker's
+// A worker thread for test/stylingRuntime.test.ts and
+// test/runtimeSourceFramework.test.ts: the content worker's
 // decoder host (packages/core/src/io/workerDecoders.ts), as worker.ts builds
 // it, with a host `fetch` for each job (`DecoderContext.fetch`) and no
 // usable global one. A job that reaches for the global `fetch` fails here,

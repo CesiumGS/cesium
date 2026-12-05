@@ -1,5 +1,9 @@
 //! The runtime's WebAssembly module for browsers (CS-1324).
 //!
+//! Its job types: the trivial `scale` job, and the source framework's open,
+//! feed, tile and decode (CS-1795, `source.rs`), whose results are decoded
+//! tiles a viewer reads in place.
+//!
 //! A plain C interface, with no bindings generator: a caller reserves
 //! memory in the module (`cesium_runtime_alloc`), copies a column in, runs a
 //! job on it, copies the answer out and frees the memory. The same interface
@@ -17,6 +21,14 @@
 //! `wasm/cesium_runtime_jobs.js`) is what keeps it in range.
 
 use std::alloc::{Layout, alloc, dealloc};
+
+mod source;
+
+pub use source::{
+    JobResult, STATUS_REFUSED, cesium_runtime_result_bytes, cesium_runtime_result_data,
+    cesium_runtime_result_release, cesium_runtime_result_status, cesium_runtime_source_decode,
+    cesium_runtime_source_feed, cesium_runtime_source_open, cesium_runtime_source_tile,
+};
 
 /// The alignment of every block `cesium_runtime_alloc` returns: enough for
 /// any column type a job takes (`f64`, `u64`).
@@ -55,7 +67,11 @@ const fn version_part(text: &str) -> Option<u32> {
 /// `major << 16 | minor << 8 | patch`, or `None` when a part is refused
 /// (`version_part`).
 const fn pack_version(major: &str, minor: &str, patch: &str) -> Option<u32> {
-    match (version_part(major), version_part(minor), version_part(patch)) {
+    match (
+        version_part(major),
+        version_part(minor),
+        version_part(patch),
+    ) {
         (Some(major), Some(minor), Some(patch)) => Some((major << 16) | (minor << 8) | patch),
         _ => None,
     }
@@ -139,12 +155,15 @@ mod tests {
         let major: u32 = env!("CARGO_PKG_VERSION_MAJOR").parse().unwrap();
         let minor: u32 = env!("CARGO_PKG_VERSION_MINOR").parse().unwrap();
         let patch: u32 = env!("CARGO_PKG_VERSION_PATCH").parse().unwrap();
-        assert_eq!(cesium_runtime_version(), (major << 16) | (minor << 8) | patch);
+        assert_eq!(
+            cesium_runtime_version(),
+            (major << 16) | (minor << 8) | patch
+        );
     }
 
     #[test]
     fn packs_each_part_in_its_own_byte_and_refuses_a_part_of_256_or_more() {
-        assert_eq!(pack_version("0", "1", "0"), Some(0x0001_00));
+        assert_eq!(pack_version("0", "1", "0"), Some(0x00_01_00));
         assert_eq!(pack_version("1", "2", "3"), Some(0x01_02_03));
         assert_eq!(pack_version("255", "255", "255"), Some(0xFF_FF_FF));
         for refused in [
@@ -178,11 +197,20 @@ mod tests {
     fn refuses_a_null_or_misaligned_column_and_allows_an_empty_one() {
         assert!(cesium_runtime_alloc(0).is_null());
         unsafe {
-            assert_eq!(cesium_runtime_scale_f32(std::ptr::null_mut(), 0, 2.0), STATUS_OK);
-            assert_eq!(cesium_runtime_scale_f32(std::ptr::null_mut(), 3, 2.0), STATUS_BAD_POINTER);
+            assert_eq!(
+                cesium_runtime_scale_f32(std::ptr::null_mut(), 0, 2.0),
+                STATUS_OK
+            );
+            assert_eq!(
+                cesium_runtime_scale_f32(std::ptr::null_mut(), 3, 2.0),
+                STATUS_BAD_POINTER
+            );
             let block = cesium_runtime_alloc(16);
             let misaligned = block.add(1) as *mut f32;
-            assert_eq!(cesium_runtime_scale_f32(misaligned, 2, 2.0), STATUS_BAD_POINTER);
+            assert_eq!(
+                cesium_runtime_scale_f32(misaligned, 2, 2.0),
+                STATUS_BAD_POINTER
+            );
             cesium_runtime_free(block, 16);
             cesium_runtime_free(std::ptr::null_mut(), 16);
         }

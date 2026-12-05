@@ -40,6 +40,13 @@ name = "cesium-3d-tiles"
 version = "0.1.0"
 
 [[package]]
+name = "cesium-decoded-tile"
+version = "0.1.0"
+dependencies = [
+ "cesium-math",
+]
+
+[[package]]
 name = "cesium-front-3d-tiles-style"
 version = "0.1.0"
 dependencies = [
@@ -85,6 +92,8 @@ dependencies = [
 name = "cesium-runtime-wasm"
 version = "0.1.0"
 dependencies = [
+ "cesium-decoded-tile",
+ "cesium-source",
  "cesium-styling",
 ]
 
@@ -93,6 +102,14 @@ name = "cesium-shader"
 version = "0.1.0"
 dependencies = [
  "naga",
+]
+
+[[package]]
+name = "cesium-source"
+version = "0.1.0"
+dependencies = [
+ "cesium-decoded-tile",
+ "cesium-math",
 ]
 
 [[package]]
