@@ -37,3 +37,7 @@ The owner's reads (2026-11-23), to check first:
 - For each of the three scenes, the gap is explained, cited by Dyno run IDs: the part of 2.0's frame that 1.x doesn't pay (passes, resolution, MSAA, HDR, presentation, waiting), and whether the two engines draw the same work at the same settings.
 - Each cause is either fixed with a before-and-after GPU-paced run, or filed as its own item.
 - The ion scenes get the same comparison once CS-1127 has merged.
+
+## Note (2026-12-04, alpha.1)
+
+Moved to alpha.1, in CS-1776, on the owner's word ("Move CS-1177 to alpha.1"). The starting point is CS-1152's ion run, 2026-12-04T23-16-15-224Z-mac-apple (84 of 84 runs valid). There, 2.0's CPU time per tick is about a third below 1.x's in the geometric mean, but its GPU-paced frame interval is above 1.x's in terrain-rainier, google-manhattan and osm-philadelphia, and equal in aec-design-site and nyc-buildings. The two GPU timers cover different work, so the GPU-paced frame interval is the like-for-like measure. A default found to be a cause (MSAA, HDR, resolution) comes back to the owner as a decision with its measured cost.
