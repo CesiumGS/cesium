@@ -24,7 +24,7 @@ const snapshot = () =>
 
 /** Dyno's ion token, kept current as it is pasted or cleared anywhere. */
 export function useIonToken(): IonTokenState {
-  const key = useSyncExternalStore(onTokenChange, snapshot);
+  const key = useSyncExternalStore(onTokenChange, snapshot, snapshot);
   return useMemo(() => {
     const [source, remembered, saved, token] = key.split("\u0000");
     return {

@@ -28,6 +28,7 @@ import {
   saveToken,
   type TokenSource,
 } from "./ionToken.ts";
+import { textSecurity } from "./textSecurity.ts";
 import { toast } from "./toast.ts";
 import { useIonToken } from "./useIonToken.ts";
 
@@ -110,10 +111,11 @@ export function IonTokenRailItem({ expanded }: { expanded: boolean }) {
   );
 }
 
-function TokenSettings({ onDone }: { onDone: () => void }) {
+export function TokenSettings({ onDone }: { onDone: () => void }) {
   const { source, remembered, saved } = useIonToken();
   const [draft, setDraft] = useState("");
   const [shown, setShown] = useState(false);
+  const [masked] = useState(textSecurity);
   const [remember, setRemember] = useState(remembered);
   const titleId = useId();
   // The field, once the popover is open: Modal's focus trap takes focus
@@ -222,7 +224,7 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
         size="small"
         fullWidth
         inputRef={field}
-        type={shown ? "text" : "password"}
+        type="text"
         label={pasted ? "Replace the token" : "Paste a token"}
         placeholder={pasted ? "Saved. Paste another to replace it" : ""}
         value={draft}
@@ -233,11 +235,24 @@ function TokenSettings({ onDone }: { onDone: () => void }) {
             use();
           }
         }}
+        helperText={
+          !masked && !shown && draft
+            ? `${draft.length} characters pasted, hidden`
+            : undefined
+        }
         slotProps={{
           htmlInput: {
             autoComplete: "off",
             spellCheck: false,
             autoCapitalize: "off",
+            // dyno.css masks it: -webkit-text-security, or transparent
+            // text. A text input, never a password field, so the browser
+            // doesn't offer to save the token.
+            "data-masked": shown
+              ? "shown"
+              : masked
+                ? "text-security"
+                : "transparent",
           },
           input: {
             endAdornment: (

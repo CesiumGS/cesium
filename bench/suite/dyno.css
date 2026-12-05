@@ -293,6 +293,15 @@ kbd {
   flex-direction: column;
   gap: var(--stratakit-space-300);
 }
+/* The token field is a text input, masked here, so the browser never treats
+   it as a password field (CS-1447). */
+.token-popover input[data-masked="text-security"] {
+  -webkit-text-security: disc;
+}
+.token-popover input[data-masked="transparent"] {
+  color: transparent;
+  caret-color: var(--stratakit-color-text-neutral-primary, currentcolor);
+}
 .token-popover-header {
   display: flex;
   align-items: center;

@@ -1,15 +1,6 @@
 import { Button, TextField } from "@mui/material";
 import { useState } from "react";
-
-/**
- * Whether this browser masks a text input's characters with
- * `-webkit-text-security` (Chromium and Safari do). Without it the field
- * hides its text another way (below).
- */
-const textSecurity = (): boolean =>
-  typeof CSS !== "undefined" &&
-  typeof CSS.supports === "function" &&
-  CSS.supports("-webkit-text-security", "disc");
+import { textSecurity } from "../textSecurity.ts";
 
 /**
  * A field to paste a share key into (CS-359). It is a text input masked
