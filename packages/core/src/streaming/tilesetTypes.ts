@@ -254,7 +254,14 @@ export interface TilesetStats {
    * them, so the tileset can settle. Why: `Tileset3D.undrawnReasons`.
    */
   undrawn: number;
-  /** Tiles selected per view id in the last update. */
+  /**
+   * Tiles selected in the last update, by view number: the `n` of the view's
+   * mask bit `1 << n` (`Engine.viewBit`; `View` declares no id of its own, and
+   * the number is `31 - Math.clz32(engine.viewBit(view))`). Only enabled
+   * views of the tileset's world have an entry; a view that is disabled
+   * (`View.enabled`), removed or of another world has none, so read a missing
+   * entry as 0. A removed view's number goes to the next view added.
+   */
   selected: Map<number, number>;
   /** Cumulative requests by what they were for (`RequestPurpose`). */
   purposes: Record<RequestPurpose, PurposeStats>;

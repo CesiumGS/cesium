@@ -828,7 +828,17 @@ export class View {
     this.state.lodTransitions = value;
     this.wake?.();
   }
-  /** Disabled views are skipped (e.g. an offscreen view between captures). */
+  /**
+   * Whether the view takes part (default true). A disabled view isn't drawn,
+   * and tileset selection skips it: at the next update it selects no tiles
+   * and asks for no content (its `TilesetStats.selected` entry goes), and
+   * the tiles it drew lose its mask bit. Content already loaded stays in the
+   * tileset's cache until the cache needs the room. The view keeps its
+   * number and its bit (`Engine.viewBit`), so it still counts toward
+   * `EngineOptions.maxViews`. Turning it back on selects again from its
+   * camera.
+   * Its pending picks settle at once. Use it for an offscreen view between captures.
+   */
   get enabled(): boolean {
     return this.state.enabled;
   }

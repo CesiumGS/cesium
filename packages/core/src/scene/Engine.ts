@@ -189,6 +189,15 @@ export interface EngineOptions {
   recoverFromLoss?: boolean;
   /** Which limits the WebGPU device gets (default `base`). */
   limits?: LimitsOption;
+  /**
+   * How many views the engine holds at once (default 16). `addView` throws
+   * at the limit. A view's draw-record mask is one bit of a 32-bit word
+   * (`Engine.viewBit`), so the most that can work is 32: a larger value
+   * makes `addView` throw "At most 32 views can have view masks." at the
+   * 33rd. A removed view frees its place (and its bit) for the next one.
+   * The limit sizes the engine-wide per-view GPU buffers when the engine is
+   * made, so it can't change after.
+   */
   maxViews?: number;
   /** What the curvilinear map fits may cost a frame, ms (default 4): `WorldCurvilinearMaps.frame`'s budget. */
   curvilinearBudgetMs?: number;
@@ -2109,6 +2118,11 @@ export class Engine {
     this.wake();
   }
 
+  /**
+   * Adds a view of a world. Throws at `EngineOptions.maxViews` views (default
+   * 16, and never more than 32). Each view gets a number from 0 to 31: the
+   * one a removed view freed last, else the lowest never used (see `viewBit`).
+   */
   addView(options: ViewOptions): View {
     if (this.views.length >= this.maxViews) {
       throw new Error(`At most ${this.maxViews} views are supported.`);
@@ -2166,8 +2180,15 @@ export class Engine {
   }
 
   /**
-   * The view's bit in draw-record view masks (`World.setViewMask`), stable
-   * for the view's lifetime.
+   * The view's bit in draw-record view masks (`World.setViewMask`): the mask
+   * value `1 << n` (an unsigned 32-bit integer, so 1, 2, 4, 8, and 2 ** 31
+   * for n = 31), not the view's number `n`. Combine views with `|`, and test
+   * with `(mask & bit) !== 0`. Stable for the view's lifetime; a removed
+   * view's number (and so its bit) goes to a view added later, so don't
+   * keep a bit across `removeView`. The number `n` is also the key of
+   * `TilesetStats.selected`: `31 - Math.clz32(bit)`. Ask only for a view
+   * that is in this engine: for one that was never added, or was removed, it
+   * answers 1 (view 0's bit) and doesn't throw.
    */
   viewBit(view: View): number {
     return (1 << this.scene.viewIds.get(view)!) >>> 0;

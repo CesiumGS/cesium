@@ -1297,7 +1297,13 @@ export class World {
    * forever, and whose placement in render space each view sets
    * (`View.setAnchorPlacement`). Content hangs under it (`addTransform`'s
    * parent, `DrawOptions.parent`). With `body`, it is that body's anchor
-   * (`bodyAnchor`). A world holds `MAX_ANCHORS` - 1 (31); one more throws
+   * (`bodyAnchor`). `name` is a label for messages and tools, and it need
+   * not be unique: two anchors may share one, nothing looks an anchor up by
+   * name, and each call makes its own anchor. Keep the returned handle, which
+   * is what names the anchor to everything else (`removeAnchor`,
+   * `TilesetOptions.anchor`, `View.setAnchorPlacement`). With `body`, a second
+   * anchor for the same body throws; `bodyAnchor` returns the one it has. A
+   * world holds `MAX_ANCHORS` - 1 (31); one more throws
    * `CapacityError("anchor table")`.
    */
   addAnchor(name: string, options: { body?: Body } = {}): AnchorHandle {
