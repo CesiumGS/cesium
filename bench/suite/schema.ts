@@ -133,7 +133,11 @@ export interface Scene {
   skip?: Record<string, string>;
   /** Catalog group (docs/design/benchmark-suite.md, "Catalog (initial)"): A classic Cesium, B large public, C 2.0's architecture. */
   group: "A" | "B" | "C";
+  /** Runs only in the tier of this id: left out of the default set, every other tier and the area picks (`--scenes` still names it). */
+  tierOnly?: string;
   description?: string;
+  /** The catalog's areas the scene measures (`--changed` picks scenes by them). */
+  areas?: string[];
   /** The globe: none, the ellipsoid, or terrain from a dataset. */
   globe: "none" | "ellipsoid" | { terrain: string };
   /** Imagery on the globe (a dataset id), if any. */
@@ -210,6 +214,12 @@ export interface Scenario {
    * cost, measured the same way for both engines (FRAME_TIMING.md).
    */
   pace?: "gpu";
+  /**
+   * Picks to make once the start view has settled, before the motion
+   * (pickPlan.ts): single picks on an idle view, single picks while the
+   * view renders, and a hover sequence. Sets `pickMs` and `pickMsP95`.
+   */
+  picks?: { idle: number; rendering: number; hover: number };
 }
 
 /**
@@ -256,7 +266,8 @@ export interface EngineConfig {
   /**
    * Development-only engine knobs from `tune.` variants
    * (2.0+tune.shadow.normalOffsetTexels=4 → { shadow: { normalOffsetTexels: 4 } }).
-   * Example scenes only.
+   * The shadow knobs are example scenes'; `pick.window` is the catalog's
+   * pick scenes'.
    */
   tune?: TuneSettings;
 }
@@ -275,6 +286,18 @@ export interface TuneSettings {
     depthBias?: number;
     /** `ShadowCasterBias.slopeBias`. */
     slopeBias?: number;
+  };
+  /**
+   * Picking (docs/design/pick-query-service.md, step 4a). Read before
+   * `Engine.create`.
+   */
+  pick?: {
+    /**
+     * The pick window as every pick's path (arm B), instead of the
+     * full-screen ID target (arm A, the default). The switch is CS-1919's:
+     * until it lands the setting is accepted, recorded and has no effect.
+     */
+    window?: boolean;
   };
 }
 
@@ -425,7 +448,7 @@ export interface RunMetrics {
   view?: Record<string, unknown>;
   /**
    * What the page held for every `tune.` setting after settling, by id
-   * (example runs with `tune.` settings only): checked as `view` is.
+   * (runs with `tune.` settings only): checked as `view` is.
    */
   tune?: Record<string, unknown>;
   /** Every motion frame interval, ms (percentile curves). */
@@ -521,6 +544,17 @@ export interface RunMetrics {
   bytes?: number;
   /** Time to settle again after motion stops, ms. */
   resettleMs?: number;
+  /**
+   * Pick scenes (`Scenario.picks`; pickPlan.ts): a pick's time from its
+   * request to its answer over every sequence, 50th and 95th percentile,
+   * ms. Each sequence's own are in `dev` as `pickMs.<sequence>` and
+   * `pickMsP95.<sequence>`.
+   */
+  pickMs?: number;
+  pickMsP95?: number;
+  /** Picks made, and how many found a feature. */
+  picks?: number;
+  pickHits?: number;
   /**
    * Per-frame series for charts (downsampled to at most 1,000 points,
    * keeping each bucket's worst frame): seconds since the phase began,

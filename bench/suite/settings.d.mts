@@ -14,6 +14,8 @@ export interface Setting {
   aliases?: string[];
   /** `tune.` settings read when an engine is made (`applyTuneSettings` phase "caster"). */
   caster?: boolean;
+  /** The same for a setting that isn't a shadow caster's (phase "create", or "caster"). */
+  create?: boolean;
   /** `param.` settings: the examples that declare it. */
   examples?: string[];
 }
@@ -128,14 +130,19 @@ export interface TuneTarget {
     skirtCasters: boolean;
   };
   caster: { depthBias: number; slopeBias: number };
+  /** The pick switch (`tune.pick.window`; CS-1919's, none yet). */
+  pick: { window: boolean | undefined };
 }
 /** Each phase sets only its half: "caster" needs no `shadow`, "view" no `caster`. */
 export function applyTuneSettings(
   target: Partial<TuneTarget>,
   tune?: object,
-  phase?: "caster" | "view",
+  phase?: "caster" | "create" | "view",
 ): string[];
-export function readTuneSettings(target: TuneTarget): Record<string, unknown>;
+export function readTuneSettings(
+  target: Partial<TuneTarget>,
+  kind?: string,
+): Record<string, unknown>;
 export function unappliedTuneSettings(
   asked?: object,
   held?: Record<string, unknown>,

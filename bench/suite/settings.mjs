@@ -264,6 +264,23 @@ export const SETTINGS = [
     apply: ({ caster }, v) => (caster.slopeBias = v),
     read: ({ caster }) => caster.slopeBias,
   },
+  // Picking (docs/design/pick-query-service.md, step 4a; CS-1922). The
+  // switch is CS-1919's: until it lands, the page records the setting
+  // (`metrics.tune`) and the engine has no switch to set, so both arms of a
+  // run draw the same. The catalog's pick scenes take it ("bench" runs);
+  // the host sets it before it creates the engine.
+  {
+    id: "tune.pick.window",
+    label: "pick window",
+    description:
+      "the pick window as every pick's path (arm B) instead of the full-screen ID target (arm A, default false); has no effect until CS-1919's switch lands",
+    type: "boolean",
+    engines: ["2.0"],
+    kinds: ["bench"],
+    create: true,
+    apply: ({ pick }, v) => (pick.window = v),
+    read: ({ pick }) => pick?.window,
+  },
 ];
 
 const BY_NAME = new Map();
@@ -763,17 +780,21 @@ const tuneValue = (tune, s) =>
     .split(".")
     .reduce((at, key) => at?.[key], tune);
 
+/** Whether a `tune.` setting is read when an engine is made. */
+const readAtCreate = (s) => !!(s.caster || s.create);
+
 /**
  * Sets a configuration's `tune` settings ({ shadow: { slopeBias: -3 } }) on
- * `target` ({ shadow, caster }: packages/core/src/scene/shadowTuning.ts's
- * view tuning and caster bias). `phase` "caster" sets only those read when
- * an engine is made (before `Engine.create`), "view" only the rest (after
- * the view is made). Returns the ids it set.
+ * `target` ({ shadow, caster, pick }: packages/core/src/scene/shadowTuning.ts's
+ * view tuning and caster bias, and the pick switch). `phase` "caster" (or
+ * "create") sets only those read when an engine is made (before
+ * `Engine.create`), "view" only the rest (after the view is made). Returns
+ * the ids it set.
  */
 export function applyTuneSettings(target, tune = {}, phase) {
   const set = [];
   for (const s of TUNE_SETTINGS) {
-    if (!!s.caster !== (phase === "caster")) {
+    if (readAtCreate(s) !== (phase === "caster" || phase === "create")) {
       continue;
     }
     const value = tuneValue(tune, s);
@@ -785,9 +806,18 @@ export function applyTuneSettings(target, tune = {}, phase) {
   return set;
 }
 
-/** What `target` holds for every `tune.` setting, by id. */
-export function readTuneSettings(target) {
-  return Object.fromEntries(TUNE_SETTINGS.map((s) => [s.id, s.read(target)]));
+/**
+ * What `target` holds for every `tune.` setting, by id; with a run `kind`,
+ * only the settings that kind takes (a bench run's target has no shadow
+ * tuning, an example's no pick switch).
+ */
+export function readTuneSettings(target, kind) {
+  return Object.fromEntries(
+    TUNE_SETTINGS.filter((s) => !kind || s.kinds.includes(kind)).map((s) => [
+      s.id,
+      s.read(target),
+    ]),
+  );
 }
 
 /**

@@ -888,6 +888,59 @@ export function Dyno() {
         />
       </Section>
 
+      <Section title="The pick scenes">
+        <p>
+          Picking has its own instrument. Two catalog scenes, <C>pick-table</C>{" "}
+          and <C>pick-city</C>, are synthetic tilesets made in the page from a
+          seed, so they need no download and no token: a large feature table of
+          60,000 small plates, each its own feature with a name and a kind, and
+          a dense city of towers on podiums with about 18,000 features. The
+          scenario <C>pick-orbit</C> settles the start view, then makes three
+          sequences of picks before the usual orbit: 30 single picks on an idle
+          view, 30 while the view renders every tick, and a hover of 60 picks
+          along a path, one at a time as a picker follows a pointer. The orbit
+          has no picks in it, so its GPU time is that of ticks without a pick.
+        </p>
+        <p>
+          The metric is <C>pickMs</C>: a pick's time from its request to its
+          answer, as the 50th percentile (<C>pickMs</C>) and the 95th (
+          <C>pickMsP95</C>) over all three sequences. Each sequence's own are
+          kept as <C>pickMs.idle</C>, <C>pickMs.rendering</C> and{" "}
+          <C>pickMs.hover</C> (and the same with <C>P95</C>). A pick is answered
+          by a tick, and the page asks for ticks at the display's rate, so the
+          figures move in steps of about one tick: read a difference smaller
+          than a tick with care. A run whose picks all found nothing fails
+          instead of timing an empty view. The scorecard takes <C>pickMs</C> and{" "}
+          <C>pickMsP95</C> as guardrails like any other metric, and Trends has a
+          Picking section.
+        </p>
+        <CodeBlock
+          language="shell"
+          code={`# the pick tier runs the two scenes' pick-orbit scenario
+npx @cesium/dyno measure start suite --tier pick --engines 2.0 \\
+  --primary gpuP50 --guardrails pickMs,pickMsP95,cpuP50,settleMs \\
+  --hypothesis "…"`}
+        />
+        <p>
+          An engine variant sets the pick path before the engine is created:{" "}
+          <C>2.0+tune.pick.window=true</C>. The setting is the switch of the
+          pick window design (<C>docs/design/pick-query-service.md</C>, step
+          4a). Until that switch exists in the engine the setting is accepted
+          and recorded with the run, and changes nothing: both arms draw the
+          full-screen ID target, today's path. The design note says what the
+          arms are and what the comparison decides.
+        </p>
+        <Written
+          from={
+            <>
+              <C>bench/suite/pickScene.ts</C>, <C>bench/suite/pickPlan.ts</C>{" "}
+              and the catalog's pick scenes
+            </>
+          }
+          on="2026-12-05"
+        />
+      </Section>
+
       <Section title="The space results live in">
         <p>
           A result is one point in a space. Dyno keeps its axes apart, so unlike

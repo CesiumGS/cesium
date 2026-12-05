@@ -313,7 +313,7 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
     dev.draws = engine.stats.draws;
     metrics.view = readViewSettings({ engine, view: v.view });
     if (config.tune) {
-      metrics.tune = readTuneSettings(tuneTarget());
+      metrics.tune = readTuneSettings(tuneTarget(), "example");
     }
 
     // GPU time per pass: continuous ticks, each new timed sample.

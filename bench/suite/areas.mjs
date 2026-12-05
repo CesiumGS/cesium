@@ -59,3 +59,16 @@ export function scenesFor(catalog, areaIds) {
     (s.areas ?? []).some((a) => areaIds.includes(a)),
   );
 }
+
+/**
+ * The scenes a run takes when `--scenes` and the tier name none: the areas'
+ * (or the whole catalog's), without those whose `tierOnly` is another tier
+ * (the pick tier's two run in that tier alone, and in no default set).
+ */
+export function defaultScenes(catalog, tier, areaIds) {
+  const list =
+    areaIds && !tier?.allScenes
+      ? scenesFor(catalog, areaIds)
+      : catalog.scenes;
+  return list.filter((s) => !s.tierOnly || s.tierOnly === tier?.id);
+}

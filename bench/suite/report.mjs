@@ -72,6 +72,12 @@ const METRICS = [
   // GPU-paced: the frame call's return to the GPU done.
   ["gpuWaitP50", "GPU wait / frame p50, GPU-paced", "ms", 1],
   ["longFrames", "long frames", "", 1],
+  // A pick's time from its request to its answer, over the pick scenario's
+  // three sequences (pickPlan.ts; CS-1922).
+  ["pickMs", "pick, request to answer p50", "ms", 1],
+  ["pickMsP95", "pick, request to answer p95", "ms", 1],
+  ["picks", "picks made", "", 1],
+  ["pickHits", "picks that found a feature", "", 1],
   ["resettleMs", "re-settled after motion", "s", 1000],
   ["requests", "requests", "", 1],
   ["bytes", "bytes", "MB", 1e6],
@@ -125,6 +131,9 @@ const DEV_FAMILIES = [
   ["bytes.", "bytes", "MB", 1e6],
   ["gpuPass.", "GPU per pass, median", "ms", 1],
   ["gpuPassP90.", "GPU per pass, p90", "ms", 1],
+  // The pick scenario's sequences (idle, rendering, hover).
+  ["pickMs.", "pick time, p50", "ms", 1],
+  ["pickMsP95.", "pick time, p95", "ms", 1],
   ["pixelDiffShare.", "pixels changed from the reference", "%", 0.01],
   ["pixelDiffMean.", "mean luminance change from the reference", "", 1],
   ["flipRefP95.", "image difference from the reference (FLIP p95)", "", 1],

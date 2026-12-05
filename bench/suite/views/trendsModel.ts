@@ -59,6 +59,12 @@ export const SECTIONS: readonly SectionSpec[] = [
     help: "Frame intervals and hitches while the camera moves. One line per configuration.",
   },
   {
+    id: "picking",
+    title: "Picking",
+    keys: ["pickMs", "pickMsP95"],
+    help: "How long a pick takes from its request to its answer, over the pick scenes' idle, rendering and hovering picks (Dyno's pick tier). One line per configuration.",
+  },
+  {
     id: "network",
     title: "Network and memory",
     keys: ["requests", "bytes", "heapBytes", "bufferBytes"],
@@ -94,6 +100,8 @@ const PLAIN: Record<string, readonly [string, string?]> = {
   over33: ["Frames longer than two vsyncs", "slow frames"],
   over100: ["Hitches longer than 100 ms", "hitches"],
   longFrames: ["Long frames", "long frames"],
+  pickMs: ["Pick time, median"],
+  pickMsP95: ["Pick time, 95th percentile"],
   requests: ["Network requests", "requests"],
   bytes: ["Data downloaded", "data"],
   heapBytes: ["JavaScript heap at the end", "memory"],

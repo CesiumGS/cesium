@@ -282,8 +282,17 @@ Planned here and run in step 4a, through Dyno only, with its run IDs cited in th
 
 - **Arms.** A: today's path (the always-on target and its pick pass). B: the window path, behind the internal switch, on the same commit. Then B's costlier shapes, each its own arm: B with the hidden second draw, B with a drill of 16 peels, and B with a 256-pixel rectangle.
 - **A new instrument.** Dyno's suite gains a pick scene and a metric, `pickMs`: from the request to its settling, at the 50th and 95th percentiles. The scene runs single picks on an idle view, single picks while the view renders, and a hover sequence of 60 picks through a picker, on a tileset with a large feature table (synthetic) and on a dense city scene.
-- **What it says.** The primary metric is `gpuP50` on ticks without a pick (B is expected lower, since with its switch on the opaque pass stops writing the full-screen ID target). Guardrails are `pickMs` p95, `cpuP50` and `settleMs`. Run as `dyno measure start suite --tier standard --primary gpuP50 --guardrails pickMs,cpuP50,settleMs --hypothesis "…"` on a quiet machine, with the Lab's parity suites for the rendering change.
-- **The gate.** Step 4b goes ahead if B's `pickMs` p95 is within one tick of A's, and its per-tick cost is no higher. If not, 4a still merges (its switch stays off), and the result goes to the owner as a decision item that 4b then `needs`, with CS-1500's options B (a 64-bit always-on target) and C (the 32-bit target with reused slots) beside it. The arms for hidden, drill and rectangle set whether a picker skips the hidden draw, and confirm the bounds; they don't gate 4b.
+- **What it says.** The primary metric is `gpuP50` on ticks without a pick (B is expected lower, since with its switch on the opaque pass stops writing the full-screen ID target). Guardrails are `pickMsP95`, `cpuP50` and `settleMs`. Run it on a quiet machine, with the Lab's parity suites for the rendering change:
+
+  ```text
+  dyno measure start suite --tier pick --engines 2.0 --primary gpuP50 --guardrails pickMsP95,cpuP50,settleMs --hypothesis "…"
+  ```
+
+  - The pick tier runs pick-table and pick-city with the pick-orbit scenario.
+  - The orbit itself makes no picks, so `gpuP50` is the cost of ticks without a pick.
+  - `pickMs` is the p50 over all three sequences, and `pickMsP95` the p95.
+  - Arm B is `2.0+tune.pick.window=true`, which has no effect until CS-1919.
+- **The gate.** Step 4b goes ahead if B's `pickMsP95` is within one tick of A's, and its per-tick cost is no higher. If not, 4a still merges (its switch stays off), and the result goes to the owner as a decision item that 4b then `needs`, with CS-1500's options B (a 64-bit always-on target) and C (the 32-bit target with reused slots) beside it. The arms for hidden, drill and rectangle set whether a picker skips the hidden draw, and confirm the bounds; they don't gate 4b.
 
 ## The plan
 

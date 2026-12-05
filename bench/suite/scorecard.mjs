@@ -119,6 +119,8 @@ const LABELS = {
   cpuP50: ["CPU per frame", "ms", 1],
   cpuP95: ["CPU per frame p95", "ms", 1],
   gpuP50: ["GPU per frame", "ms", 1],
+  pickMs: ["pick time p50", "ms", 1],
+  pickMsP95: ["pick time p95", "ms", 1],
   longFrames: ["long frames", "", 1],
   requests: ["requests", "", 1],
   bytes: ["bytes", "MB", 1e6],

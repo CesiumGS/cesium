@@ -192,7 +192,7 @@ import {
   refuseTaken,
   whileLocked,
 } from "../testSuite.mjs";
-import { areasFor, changedFiles, scenesFor } from "../areas.mjs";
+import { areasFor, changedFiles, defaultScenes, scenesFor } from "../areas.mjs";
 import {
   checkSeedOrigins,
   headlessDevServer,
@@ -1297,11 +1297,19 @@ async function run() {
     }
   }
   // Example scenes (group D) run only when --scenes names them.
+  // A tier may name its scenes (the pick tier's two), where the areas and
+  // the rest of the catalog don't apply.
+  const tierScenes = tier?.scenes?.map((id) => {
+    const found = catalog.scenes.find((s) => s.id === id);
+    if (!found) {
+      throw new Error(`tier "${tier.id}" names an unknown scene "${id}"`);
+    }
+    return found;
+  });
   const scenes =
     pick(allScenes(catalog), "scenes") ??
-    (areaIds && !tier?.allScenes
-      ? scenesFor(catalog, areaIds)
-      : catalog.scenes);
+    tierScenes ??
+    defaultScenes(catalog, tier, areaIds);
   // An example run (every scene an example's) takes the examples' own
   // param. settings (examples/index.ts), registered here before any
   // engine or sweep is checked.

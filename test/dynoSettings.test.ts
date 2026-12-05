@@ -629,7 +629,9 @@ describe("tune settings (CS-166)", () => {
       ),
     ];
     expect(views).toHaveLength(2);
-    expect(source).toContain("metrics.tune = readTuneSettings(tuneTarget());");
+    expect(source).toContain(
+      'metrics.tune = readTuneSettings(tuneTarget(), "example");',
+    );
   });
 });
 

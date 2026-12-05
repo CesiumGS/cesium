@@ -305,6 +305,44 @@
       }
     },
     {
+      "id": "pick-table",
+      "title": "Synthetic large feature table (60,000 plates, seeded)",
+      "kind": "3dtiles",
+      "source": {
+        "kind": "generator",
+        "generator": "pick-table",
+        "params": {
+          "features": 60000,
+          "spacing": 4,
+          "seed": 11
+        }
+      },
+      "formats": ["synthetic-picks"],
+      "license": {
+        "name": "Generated in the page from a seed (bench/suite/pickScene.ts); no outside data",
+        "status": "redistributable"
+      }
+    },
+    {
+      "id": "pick-city",
+      "title": "Synthetic dense city (110 × 110 lots of towers and podiums, seeded)",
+      "kind": "3dtiles",
+      "source": {
+        "kind": "generator",
+        "generator": "pick-city",
+        "params": {
+          "blocks": 110,
+          "spacing": 24,
+          "seed": 7
+        }
+      },
+      "formats": ["synthetic-picks"],
+      "license": {
+        "name": "Generated in the page from a seed (bench/suite/pickScene.ts); no outside data",
+        "status": "redistributable"
+      }
+    },
+    {
       "id": "milk-truck-fleet",
       "title": "Cesium milk truck × 100,000 (instanced)",
       "kind": "gltf",
@@ -705,6 +743,58 @@
         "heading": 0,
         "sweep": 180
       }
+    },
+    {
+      "id": "pick-table",
+      "title": "Picking: a large feature table (60,000 features)",
+      "description": "The pick instrument's scene for a big feature table: a synthetic tileset of 60,000 small plates, each its own feature with a name and a kind, made in the page from a seed. No download, no token. Run it with the pick tier: dyno measure start suite --tier pick.",
+      "group": "C",
+      "tierOnly": "pick",
+      "areas": ["picking"],
+      "globe": "ellipsoid",
+      "layers": [
+        {
+          "dataset": "pick-table",
+          "at": [-75.1652, 39.9526, 0]
+        }
+      ],
+      "camera": {
+        "kind": "orbit",
+        "target": [-75.1652, 39.9526, 0],
+        "range": 700,
+        "pitch": -40,
+        "heading": 0,
+        "sweep": 180
+      },
+      "render": {
+        "hdr": false
+      }
+    },
+    {
+      "id": "pick-city",
+      "title": "Picking: a dense city (about 18,000 features)",
+      "description": "The pick instrument's scene for depth complexity: a synthetic city of towers on podiums, 110 × 110 lots, made in the page from a seed. No download, no token. Run it with the pick tier: dyno measure start suite --tier pick.",
+      "group": "C",
+      "tierOnly": "pick",
+      "areas": ["picking"],
+      "globe": "ellipsoid",
+      "layers": [
+        {
+          "dataset": "pick-city",
+          "at": [-75.1652, 39.9526, 0]
+        }
+      ],
+      "camera": {
+        "kind": "orbit",
+        "target": [-75.1652, 39.9526, 0],
+        "range": 1200,
+        "pitch": -35,
+        "heading": 20,
+        "sweep": 180
+      },
+      "render": {
+        "hdr": false
+      }
     }
   ],
   "scenarios": [
@@ -745,6 +835,14 @@
       "motionSeconds": 15,
       "settleTimeoutSeconds": 90,
       "cache": "warm"
+    },
+    {
+      "id": "pick-orbit",
+      "title": "Picking: load, settle, 30 picks on an idle view, 30 while it renders, 60 hovering, then orbit",
+      "motionSeconds": 15,
+      "settleTimeoutSeconds": 90,
+      "cache": "cold",
+      "picks": { "idle": 30, "rendering": 30, "hover": 60 }
     }
   ],
   "areas": [
@@ -801,6 +899,19 @@
       ]
     },
     {
+      "id": "picking",
+      "title": "Picking: the pick query service, the ID target and the pick window",
+      "paths": [
+        "packages/core/src/query/**",
+        "packages/core/src/render/features/picks.ts",
+        "packages/core/src/scene/pick.ts",
+        "packages/core/src/scene/pickDomain.ts",
+        "packages/core/src/scene/query/**",
+        "bench/suite/pickPlan.ts",
+        "bench/suite/pickScene.ts"
+      ]
+    },
+    {
       "id": "core",
       "title": "Engine core and the measuring harness (a cross-section)",
       "paths": [
@@ -838,6 +949,14 @@
       "id": "standard",
       "title": "Before a commit that changes performance: the orbit",
       "scenarios": ["cold-orbit"],
+      "reps": 3,
+      "motionQuality": false
+    },
+    {
+      "id": "pick",
+      "title": "Picking: the pick scenes, their picks and an orbit (pickMs)",
+      "scenes": ["pick-table", "pick-city"],
+      "scenarios": ["pick-orbit"],
       "reps": 3,
       "motionQuality": false
     },

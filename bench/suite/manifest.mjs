@@ -153,6 +153,31 @@ function validate(catalog) {
     }
   }
   const ids = new Set(catalog.scenes.map((s) => s.id));
+  for (const scenario of catalog.scenarios) {
+    const picks = scenario.picks;
+    if (
+      picks !== undefined &&
+      !["idle", "rendering", "hover"].every(
+        (k) => Number.isInteger(picks[k]) && picks[k] >= 0,
+      )
+    ) {
+      problems.push(
+        `scenario ${scenario.id}: picks needs idle, rendering and hover counts (integers, 0 or more)`,
+      );
+    }
+  }
+  for (const tier of catalog.tiers ?? []) {
+    for (const id of tier.scenes ?? []) {
+      if (!ids.has(id)) {
+        problems.push(`tier ${tier.id}: names unknown scene "${id}"`);
+      }
+    }
+    for (const id of tier.scenarios ?? []) {
+      if (!catalog.scenarios.some((s) => s.id === id)) {
+        problems.push(`tier ${tier.id}: names unknown scenario "${id}"`);
+      }
+    }
+  }
   for (const scene of catalog.exampleScenes) {
     if (ids.has(scene.id)) {
       problems.push(`example scene ${scene.id}: also a catalog scene's id`);
@@ -283,7 +308,16 @@ export const ENGINE_FORMATS = {
     "splats",
     "vector",
   ],
-  "2.0": ["quantized-mesh", "b3dm", "i3dm", "glb", "gltf", "instancing"],
+  // "synthetic-picks": the pick scenes' tilesets, made in the page (pickScene.ts).
+  "2.0": [
+    "quantized-mesh",
+    "b3dm",
+    "i3dm",
+    "glb",
+    "gltf",
+    "instancing",
+    "synthetic-picks",
+  ],
 };
 
 /** Why an engine can't run a scene, or undefined. */

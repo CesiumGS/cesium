@@ -49,7 +49,26 @@ import type {
 } from "./schema.ts";
 import { limitsTier } from "./limitsTier.ts";
 import { personaOption } from "./persona.ts";
-import { applyViewSettings, readViewSettings } from "./settings.mjs";
+import {
+  applyTuneSettings,
+  applyViewSettings,
+  readTuneSettings,
+  readViewSettings,
+} from "./settings.mjs";
+import {
+  isPickGenerator,
+  makePickTileset,
+  pickTilesetJson,
+} from "./pickScene.ts";
+import {
+  hoverPoints,
+  pickMetrics,
+  pickPoints,
+  type PickPlan,
+  type PickPoint,
+  type PickSample,
+  type PickSequence,
+} from "./pickPlan.ts";
 import {
   DEFAULT_ION_TOKEN,
   EVALUATION_TOKEN_MISSING,
@@ -439,6 +458,8 @@ export interface Adapter {
    * it out.
    */
   startOnDemand?(): void;
+  /** Stops what `startOnDemand` started: frames are the caller's again. */
+  stopOnDemand?(): void;
   /** With `startOnDemand`: its main-thread ms per frame and frames so far. */
   onDemandStats?(): { cpuMs: number; frames: number };
   /** Smoothed GPU time per frame, ms, for looking (the explorer, the charts). */
@@ -519,6 +540,12 @@ export interface Adapter {
    * aren't there. 2.0 only.
    */
   viewSettings?(): Record<string, unknown>;
+  /**
+   * What the page holds for every `tune.` setting a catalog run takes
+   * (settings.mjs), read back after the scene settles; the CLI fails a
+   * run whose asked settings aren't there. 2.0 only.
+   */
+  tuneSettings?(): Record<string, unknown>;
   /** Each content request so far: its URL and what it was for (2.0). */
   requestPurposes?(): Array<[string, string]>;
   /** Lights the scene from this direction (unit vector toward the sun). */
@@ -591,6 +618,12 @@ export class NextAdapter implements Adapter {
   private controller: GlobeController | undefined;
   private loadStartedAt = 0;
   private readonly purposes: Array<[string, string]> = [];
+  /** The `tune.` settings the page holds (settings.mjs `tune.pick.window`). */
+  private readonly tune: { pick: { window: boolean | undefined } } = {
+    pick: { window: undefined },
+  };
+  /** Object URLs of a pick scene's generated tileset, revoked on destroy. */
+  private readonly objectUrls: string[] = [];
   /** Attributions the scene's providers require (ion's HTML). */
   private readonly attributions: Array<{ html: string }> = [];
 
@@ -640,6 +673,11 @@ export class NextAdapter implements Adapter {
     ]) {
       p?.catch(() => {});
     }
+    // The configuration's `tune.` settings read when an engine is made
+    // (`tune.pick.window`): CS-1919's switch reads `this.tune.pick.window`
+    // here. Until it lands the value is held and recorded, and the engine
+    // has nothing to set.
+    applyTuneSettings(this.tune, config.tune, "create");
     const engine = (this.engine = await Engine.create({
       limits: limitsTier(),
       ...personaOption(),
@@ -727,7 +765,10 @@ export class NextAdapter implements Adapter {
                 enableCollision: layer.collision ?? false,
               }),
             )
-          : this.generate(world, dataset, layer.at ?? [0, 0, 0]);
+          : dataset.source.kind === "generator" &&
+              isPickGenerator(dataset.source.generator)
+            ? this.generateTileset(world, dataset, layer.at ?? [0, 0, 0])
+            : this.generate(world, dataset, layer.at ?? [0, 0, 0]);
       }),
     ]);
     const [terrain, ...endpoints] = await Promise.all([
@@ -761,6 +802,49 @@ export class NextAdapter implements Adapter {
 
   requestPurposes(): Array<[string, string]> {
     return this.purposes;
+  }
+
+  /**
+   * A pick scene's synthetic tileset (pickScene.ts), served from object
+   * URLs of this page: no download, no token.
+   */
+  private async generateTileset(
+    world: ReturnType<Engine["createWorld"]>,
+    dataset: Dataset,
+    at: [number, number, number],
+  ): Promise<Tileset3D> {
+    if (dataset.source.kind !== "generator") {
+      throw new Error(`${dataset.title}: not a generator`);
+    }
+    const made = makePickTileset(
+      dataset.source.generator as Parameters<typeof makePickTileset>[0],
+      dataset.source.params,
+    );
+    const url = (bytes: BlobPart, type: string) => {
+      const u = URL.createObjectURL(new Blob([bytes], { type }));
+      this.objectUrls.push(u);
+      return u;
+    };
+    const uris = new Map(
+      made.tiles.map((tile) => [
+        tile.id,
+        url(tile.glb as BlobPart, "model/gltf-binary"),
+      ]),
+    );
+    const site = Ellipsoid.WGS84.cartographicToCartesian(
+      fromDegrees(...at),
+      new Float64Array(3),
+    );
+    const json = pickTilesetJson(
+      made,
+      (tile) => uris.get(tile.id)!,
+      eastNorthUpToFixedFrame(site, Ellipsoid.WGS84, new Float64Array(16)),
+    );
+    return this.engine.addTileset(
+      world,
+      url(JSON.stringify(json), "application/json"),
+      { enableCollision: false },
+    );
   }
 
   /** `instanced-grid`: the milk truck on a grid, one draw per primitive. */
@@ -838,6 +922,10 @@ export class NextAdapter implements Adapter {
       return false;
     });
     this.engine.start();
+  }
+
+  stopOnDemand(): void {
+    this.engine.stop();
   }
 
   onDemandStats(): { cpuMs: number; frames: number } {
@@ -1050,6 +1138,10 @@ export class NextAdapter implements Adapter {
     return readViewSettings({ engine: this.engine, view: this.view });
   }
 
+  tuneSettings(): Record<string, unknown> {
+    return readTuneSettings(this.tune, "bench");
+  }
+
   effectiveRender(): EffectiveRender {
     const target = this.view.target as CanvasTarget;
     return {
@@ -1067,6 +1159,9 @@ export class NextAdapter implements Adapter {
   destroy(): void {
     this.controller?.dispose();
     this.engine.destroy();
+    for (const url of this.objectUrls) {
+      URL.revokeObjectURL(url);
+    }
   }
 }
 
@@ -1658,6 +1753,113 @@ async function settle(
   return undefined;
 }
 
+/** The longest one pick may wait for its answer, in milliseconds. */
+const PICK_DEADLINE_MS = 20_000;
+
+/**
+ * The pick scenario's picks (`Scenario.picks`; pickPlan.ts), on the settled
+ * start view and before the motion, so the motion's ticks carry none. Each
+ * pick's time runs from its request to its answer, read from the page's
+ * own clock. Between picks the view gets two ticks to quiet down.
+ *
+ * - idle: a pick, then nothing renders until it settles (the engine makes a
+ *   tick of its own for it);
+ * - rendering: the view renders every animation frame while a pick waits;
+ * - hover: the view renders every animation frame, and a pick is asked
+ *   for the next point of a path whenever none is waiting, as a picker
+ *   follows a pointer.
+ *
+ * Throws when no pick found a feature: that run measured an empty view.
+ */
+async function measurePicks(
+  adapter: Adapter,
+  plan: PickPlan,
+  width: number,
+  height: number,
+  sceneId: string,
+): Promise<ReturnType<typeof pickMetrics>> {
+  // Every pick has a bound: a pick that never answers fails the run, naming
+  // the scene and the pick, instead of hanging the page.
+  let index = 0;
+  const bound = (where: string) =>
+    new Error(
+      `scene ${sceneId}: pick ${index} (${where}) got no answer within ${PICK_DEADLINE_MS} ms`,
+    );
+  const guarded = <T>(pending: Promise<T>, where: string): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(bound(where)), PICK_DEADLINE_MS);
+    });
+    return Promise.race([pending, deadline]).finally(() => clearTimeout(timer));
+  };
+  const timed = async (point: PickPoint): Promise<PickSample> => {
+    const from = performance.now();
+    const found = await adapter.pick(point[0], point[1]);
+    return { ms: performance.now() - from, hit: found !== undefined };
+  };
+  const quiet = async () => {
+    for (let i = 0; i < 2; i++) {
+      await animationFrame();
+    }
+  };
+  // Renders every animation frame until `pending` settles.
+  const rendering = async <T>(pending: Promise<T>): Promise<T> => {
+    let done = false;
+    const settled = pending.finally(() => {
+      done = true;
+    });
+    const from = performance.now();
+    while (!done) {
+      if (performance.now() - from > PICK_DEADLINE_MS) {
+        throw bound("rendering");
+      }
+      await animationFrame();
+      adapter.frame();
+    }
+    return settled;
+  };
+  const samples: Partial<Record<PickSequence, PickSample[]>> = {
+    idle: [],
+    rendering: [],
+    hover: [],
+  };
+  // The engine's own loop, which sleeps when nothing changes and wakes for
+  // a pick: an idle view's pick makes a tick of its own. An engine without
+  // such a loop renders for the pick instead.
+  adapter.startOnDemand?.();
+  try {
+    for (const point of pickPoints(plan.idle, width, height)) {
+      await quiet();
+      samples.idle!.push(
+        await (adapter.startOnDemand
+          ? guarded(timed(point), "idle")
+          : rendering(timed(point))),
+      );
+      index++;
+    }
+  } finally {
+    adapter.stopOnDemand?.();
+  }
+  for (const point of pickPoints(plan.rendering, width, height, 3)) {
+    await quiet();
+    samples.rendering!.push(await rendering(timed(point)));
+    index++;
+  }
+  for (const point of hoverPoints(plan.hover, width, height)) {
+    // One pick at a time, one per tick: the next point is asked for once
+    // the last answer is in.
+    samples.hover!.push(await rendering(timed(point)));
+    index++;
+  }
+  const metrics = pickMetrics(samples);
+  if (metrics && metrics.pickHits === 0) {
+    throw new Error(
+      `none of ${metrics.picks} picks found a feature: the view is empty at its pick points`,
+    );
+  }
+  return metrics;
+}
+
 /** Flights cross the globe: the sun stays over the camera (orbits keep the start's). */
 const followsSun = (spec: RunSpec) => spec.scene.camera.kind === "flight";
 
@@ -1867,6 +2069,27 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
     if (metrics.settleMs === undefined) {
       metrics.status = "timeout";
       metrics.message = "initial view did not settle";
+    }
+    // The configuration's `tune.` settings as the page holds them
+    // (metrics.tune): the CLI fails a run whose asked ones aren't there.
+    const tune = adapter.tuneSettings?.();
+    if (tune && spec.config.tune) {
+      metrics.tune = tune;
+    }
+    // The pick scenario's picks, on the settled start view.
+    if (spec.scenario.picks && metrics.settleMs !== undefined) {
+      const picked = await measurePicks(
+        adapter,
+        spec.scenario.picks,
+        width,
+        height,
+        spec.scene.id,
+      );
+      if (picked) {
+        const { dev, ...top } = picked;
+        Object.assign(metrics, top);
+        metrics.dev = { ...metrics.dev, ...dev };
+      }
     }
 
     // Motion: the camera script, one pose per frame, timed by progress.
