@@ -111,6 +111,11 @@ export const QUARANTINE: readonly Quarantined[] = [
     why: "two lattices of one degree sharing the route's modules and pipelines fails under load and passes alone, in train LLLL and CS-737's full run",
     item: "CS-1785",
   },
+  {
+    file: "test/loadFrameData.test.ts",
+    why: "loads the four files, and the span matches the packs fails under load and passes alone, in train VVVV",
+    item: "CS-1859",
+  },
 ];
 
 /** The quarantined files, from the repository root. */
