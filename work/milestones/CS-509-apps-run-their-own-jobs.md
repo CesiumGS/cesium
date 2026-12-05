@@ -8,7 +8,7 @@ project: CS-12
 outcome: "An app runs its own work from a module on the engine's job system, below visible content, with the engine on either thread."
 done_when:
   - "c1: An app runs its own job from a module URL with `engine.jobs.run`, in its own worker group, below visible content by default; a slow or failing app job doesn't delay content, and the same call works in both thread modes."
-constraints: [CS-100 c1, CS-463 c1, CS-464 c1]
+constraints: [CS-100 c1, CS-463 c1, CS-1843 c1]
 check: "integration-test test/engineJobs.test.ts"
 ---
 
@@ -23,3 +23,7 @@ Drafted on 2026-11-15 for the owner's review: the clause, the check and each con
 ## Check
 
 `test/engineJobs.test.ts`: an app job runs in the app group below visible content, its failure leaves content loading, and the same call passes with the engine in a worker.
+
+## Note (2026-12-05, CS-1649's design)
+
+CS-464 (tile selection runs off the main thread) was dropped as overtaken by cesium-runtime's session, on the owner's answer to CS-1840 (CS-1649 10.7, "A: retire it"). This milestone's constraint moves to CS-1843, the session, which takes selection off the engine's thread.

@@ -9,7 +9,7 @@ outcome: The evals design is reviewed and mutation scores run in CI, so trust ev
 done_when:
   - "c1: The evals design is reviewed: each kind of evidence the 1.x team needs, how it's measured, where it runs and how it's shown."
   - "c2: A mutation-testing run reports a score per module beside coverage, in CI on a schedule, and the trust report shows both."
-constraints: [CS-597 c1, CS-598 c2]
+constraints: [CS-597 c1, CS-598 c2, CS-1874 c1]
 check: "integration-test the scheduled CI mutation run, with its per-module scores in the trust report"
 ---
 

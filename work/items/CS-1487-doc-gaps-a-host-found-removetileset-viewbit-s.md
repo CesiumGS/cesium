@@ -25,3 +25,7 @@ A test pins each behavior the docs now state, where it isn't already tested.
 ## Note (2026-12-05, committed)
 
 Committed into CS-621 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all four (Recommended)".
+
+## Note (2026-12-05, the owner's answers)
+
+CS-1861 answers this item's four questions: add `Engine.viewId(view)`; a removed view's `viewBit()` throws; `Engine.create` throws for `maxViews` above 32; view numbers are reused for now. The design for more views is CS-1862.

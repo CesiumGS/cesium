@@ -14,3 +14,7 @@ needs: [CS-1002]
 
 - Tiles are held in a table that a worker can read and selection can run over off the main thread (CS-98). `Tile` is no longer an exported object tree, or it's marked experimental if the freeze comes first.
 - `api/surface.txt` shows the change, and a test runs selection over the table in a worker.
+
+## Note (2026-12-05, after CS-464)
+
+CS-464 was dropped under CS-1840 (10.7 A). This item now sits in CS-1651, where the tile pipeline moves into cesium-runtime.

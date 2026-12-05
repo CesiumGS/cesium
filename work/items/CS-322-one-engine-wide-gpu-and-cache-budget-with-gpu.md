@@ -27,3 +27,7 @@ The owner (2026-11-23, CS-1115): the ledger's kinds, bytes by owner and kind, CP
 ## CS-321's answer (2026-11-30)
 
 The budget is host-owned. One documented, conservative default in bytes, picked here by measuring typical scenes in Dyno, with no device guessing. The host sets the bytes, and the engine never resizes them. At the budget the engine stops refining and draws coarser tiles, and `view.support` says so. An out-of-memory error is reported as a notice and changes nothing. Today's `BudgetArbiter` default (1 GiB) is replaced by the measured one.
+
+## Note (2026-12-05, CS-1649's design)
+
+It stays the engine's one budget under CS-1834's answer ("A: engine's arbiter"), with cesium-runtime's session (CS-1843) as one client that receives one grant. Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.3.

@@ -33,3 +33,7 @@ The owner, 2026-11-30, chose "Split it" for CS-554: cesium-runtime is Rust, so a
 
 - Where the `3d-tiles` kind lives: "new package now, should be moved to rust/cesium-runtime afterwards". It goes in a new package, `@cesium/source-3d-tiles`, and moves into cesium-runtime later.
 - Timing: "Wait for CS-1662". The rest of this item waits for CS-1662's tile-tree kit, so it needs CS-1662. Its branch so far moves only `addTerrain` off `Engine`, held unmerged.
+
+## Note (2026-12-05, CS-1649's design)
+
+Its remaining done-whens (`Jobs.submit` with the want's priority, the budget arbiter) are met through cesium-runtime's session (CS-1843), with the engine's arbiter as the one ledger (CS-1834, answered A) and the host's request path pacing requests per origin (CS-1835, answered A). Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.3.

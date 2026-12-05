@@ -26,3 +26,7 @@ Source: the owner's review of 2.0's seams with the chief of staff, 2026-11-21. A
 - KTX2 and Draco fixtures decode with the same results as today (parity unchanged).
 
 Needs CS-1649 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: CS-811's options (Basis and Draco as upstream wasm, or Rust) are the same decision CS-1649 makes for Draco, Basis and meshopt decoding inside cesium-runtime; building a decoder first risks throwing it away.
+
+## Note (2026-12-05, CS-1649's design)
+
+Its options are for decoders inside cesium-runtime's payload job (the design's section 5.3): CS-1844 decodes Draco, meshopt and KTX2 with Basis in the same job as the payload, each heavy decoder its own module on first use, and needs this item. Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.3.

@@ -2,10 +2,14 @@
 id: CS-1820
 title: "Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool"
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-1648
 decider: owner
+answer: "A: Merge with cbindgen (Recommended): it merges; the header is generated and checked; CS-1813 (CI) and CS-1815 (the Windows run) follow."
+answered_at: 2026-12-05T07:45:09Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-07T12:00:00Z: C. Hold it.
 
 ## Answer
 
-Recorded in the front matter once answered.
+A, in the front matter.

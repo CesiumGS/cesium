@@ -19,3 +19,7 @@ needs: [CS-1436, CS-87, CS-1324]
 - Dyno measures a large external tileset's load against the commit before, cited by run ID: main-thread time per tick and time to first tiles.
 
 Overlap noted on 2026-11-30 (the owner's overlap pass (2026-11-30: "Resolve, show me after")): Its tile-table format and CS-272's implicit tiling must agree; CS-1649 decides whether the table is built in cesium-runtime.
+
+## Note (2026-12-05, CS-1649's design)
+
+Under the one pipeline and CS-1833's answer (a session in a worker), the tile table carries terrain's and transcoded sources' trees too, not only 3D Tiles (the design's section 4.1), and cesium-runtime's session (CS-1843) walks it. CS-272's tree parts (implicit tiling, subtrees, S2 and cylinder volumes) go in it. CS-97 merged into this item (CS-1840, "A: retire it"). Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.3.

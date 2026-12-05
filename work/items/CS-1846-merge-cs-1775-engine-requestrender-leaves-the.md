@@ -2,10 +2,14 @@
 id: CS-1846
 title: "Merge CS-1775: Engine.requestRender() leaves the public API; every change that shows wakes the render-on-demand loop by itself, except an overlay's fields"
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-13
 decider: owner
+answer: "Retire overlays (Recommended in session): merge CS-1775 as a partial after one round that drops the overlay fingerprint contract; View.overlays is marked for removal and keeps today's behavior, with engine.wake() after a change outside a tick, until CS-1858 moves apps to vector content in the overlay slot."
+answered_at: 2026-12-05T08:11:12Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -26,6 +30,6 @@ Recommended: A. Merge it as a partial. It removes a call every host had to remem
 
 If unanswered by 2026-12-07T12:00:00Z: C. Hold it.
 
-## Answer
+## Answer (the owner, 2026-12-05)
 
-Recorded in the front matter once answered.
+Asked about A, the owner said: "i don't quite understand the overlay thing. what's the elegant architectural design here? anything we can learn from other engines? that seems like an abstraction break to me as you've stated it". Offered engine-owned handles with setters (the pattern of 1.x's Entity setters, three.js's needsUpdate and MapLibre's setData, and of CS-104), the owner said: "handles with setters sounds right, but why do we need overlays at all?". Reminded that View.overlays already becomes strokes in the vector path's overlay slot (the owner, 2026-11-13; vector-drawing.md section 9), the owner chose "Retire overlays". So CS-1775 drops the overlay fingerprint in one more round, View.overlays is marked for removal, and CS-1858 removes it.

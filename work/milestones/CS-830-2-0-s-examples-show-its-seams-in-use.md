@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-21
 project: CS-628
 outcome: Eleven gallery examples show any data loading through its seams and machines reading the engine, each built on the public API alone.
-constraints: [CS-820 c?, CS-821 c?, CS-822 c?, CS-823 c?, CS-824 c?, CS-825 c?, CS-826 c?, CS-827 c?, CS-828 c?, CS-829 c?, CS-1340 c?, CS-1621 c?]
+constraints: [CS-820 c?, CS-821 c?, CS-822 c?, CS-823 c?, CS-824 c?, CS-825 c?, CS-826 c?, CS-827 c?, CS-828 c?, CS-829 c?, CS-1340 c?, CS-1621 c?, CS-1885 c?, CS-1886 c?]
 ---
 
 ## Done when

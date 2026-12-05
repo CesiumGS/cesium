@@ -1,0 +1,39 @@
+---
+id: CS-1837
+title: Who decodes PNG, JPEG and WebP images in decoded tiles?
+kind: decision
+state: planned
+created: 2026-12-04
+project: CS-1648
+decider: owner
+needs: [CS-1836]
+---
+
+> **Source:** CS-1649's design, `docs/design/tile-pipeline-in-cesium-runtime.md`, section 10.4 (and section 5.4).
+
+## Question
+
+Who decodes PNG, JPEG and WebP images in decoded tiles: each viewer with its platform's decoder, or cesium-runtime?
+
+## Options
+
+- **A. Each viewer, with its platform's decoder** (the note's recommendation): the decoded tile carries the bytes and the media type.
+- **B. The runtime,** with an image crate under CS-1792's review, so every viewer gets pixels.
+- **C. Both:** the runtime decodes only for a host that asks.
+
+Recommended: A (section 5.4). The browser's decoder is already off the page's thread and needs no code shipped; an image crate in the runtime would be a new parser of untrusted input to review and ship; a native engine has its own. The decoded tile's format is a versioned payload (CS-1779), so this is a public commitment.
+
+## Status
+
+Open. Not decided. The owner asked first: "any reason (like tile transcoding) where we'd actually want to create the pixels in the runtime instead of letting the host do it?" Then: "are you sure that the platform decoders are faster? can't rust access gpu acceleration for these? or is the problem the transfer of bytes to the hosts' gpu contexts then?"
+
+Offered "split by purpose, and measure", the owner chose "Measure first". This decision stays open until CS-1836's Dyno comparison lands.
+
+The proposal on the table, split by purpose:
+
+- Display images (PNG, JPEG, WebP) stay bytes plus media type, for the viewer's platform decoder.
+- The runtime decodes formats with no platform decoder (TIFF and COG, LERC, Basis and KTX2), and images whose pixels it computes on (height-encoded terrain, masks).
+
+## Answer
+
+Open.

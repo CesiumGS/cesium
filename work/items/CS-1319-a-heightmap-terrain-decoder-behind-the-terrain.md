@@ -28,3 +28,7 @@ Under the owner's answer on CS-1790 (C, staged), this becomes the height-grid jo
 ## Note (2026-12-05, committed)
 
 Committed into CS-668 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.
+
+## Note (2026-12-05, CS-1649's design)
+
+Already the height-grid job in cesium-runtime under CS-1790's answer. CS-1662's terrain part (the design's build item 7) takes its output into the tile pipeline. Its needs are unchanged. Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.2.

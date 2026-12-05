@@ -30,3 +30,7 @@ Committed into CS-1786 in alpha.1 on the owner's word ("yes", asked whether to c
 ## Note (2026-12-05, sandboxing)
 
 CS-1792 (the owner): source readers use battle-tested crates, reviewed for security, and run sandboxed because they parse untrusted input. In the browser the WebAssembly worker is the sandbox. This item says how a native host runs them sandboxed when they come in-process through the C interface (for example a WebAssembly runtime inside the host, or a separate process), with options and a recommendation for the owner.
+
+## Note (2026-12-05, CS-1649's design)
+
+Under CS-1833's answer ("A: session in a worker"), CS-1779's answer takes a stateful session type beside the job types, and CS-1457's note, section 4.3, takes a stateful handle. This item builds the C interface over the job types as filed; CS-1848 adds the session type to it after this item, with this item's C test program ticking one tileset. Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.3.

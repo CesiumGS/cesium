@@ -18,3 +18,7 @@ created: 2026-11-29
 The owner, 2026-11-29: "we need a cesium-runtime project if we don't have that already, and the milestones should be things related to its vector rendering runtime, tile selection and decoding moving to it, integration with cesium-native, etc. those milestones probably all go in alpha.1".
 
 Related: CS-10 (shading and styling input), CS-190 (vector drawing), CS-1456 (native viewers, which builds on CS-1652's answer).
+
+## Note (2026-12-05, pre-release)
+
+The owner, 2026-12-05: "also the cesium-runtime stuff is all pre-release, so we can fiddle with the API and contracts as much as we want until we decide to stabilize it for a release". So cesium-runtime's interfaces, job types, payload formats and C exports aren't one-way doors yet: they can change freely until the owner decides to stabilize them for a release. Decisions about them are architecture choices, reversible until then.

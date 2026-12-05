@@ -11,7 +11,7 @@ done_when:
   - "c2: A tileset's JSON is parsed and flattened in the runtime's decoder into a defined tile table."
   - "c3: Tile selection, eviction, level-of-detail transitions and occlusion for 3D Tiles and the globe run in cesium-runtime, as the design decides, on both renderers."
   - "c4: 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree."
-constraints: [CS-1649 c1, CS-1437 c2, CS-1662 c3, CS-811 c4]
+constraints: [CS-1649 c1, CS-1437 c2, CS-1662 c3, CS-811 c4, CS-1833 c1, CS-1834 c1, CS-1835 c1, CS-1836 c1, CS-1837 c1, CS-1838 c1, CS-1839 c1, CS-1840 c1, CS-1841 c?, CS-1842 c?, CS-1843 c3, CS-1844 c?, CS-1845 c3, CS-1847 c3, CS-1849 c?, CS-1007 c?, CS-96 c?, CS-1862 c?]
 check: "demo a tileset and the globe selected and decoded by cesium-runtime on WebGPU and WebGL 2, with a Dyno run against the TypeScript path"
 ---
 

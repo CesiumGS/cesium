@@ -16,3 +16,7 @@ The `lod` browser parity suite fails on the main branch, before it measures anyt
 - A check fails if the page can't find the policy, rather than throwing partway through.
 - The `lod` results match what CS-200's patched runs recorded for the base commit (run 2026-11-17T02-17-54-440Z-apple-metal-3), or the difference is explained.
 - Run on a server of the executor's own, never the owner's 5190 or 5199.
+
+## Note (2026-12-05, CS-1649's design)
+
+CS-1841 (Dyno records the tile pipeline, with a `tileset.policy` axis) needs this item: the policy axis needs L1′ to run. Its scope is unchanged. Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.2.

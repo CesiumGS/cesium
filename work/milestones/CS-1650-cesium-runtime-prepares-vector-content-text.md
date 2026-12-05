@@ -11,7 +11,7 @@ done_when:
   - "c2: Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate."
   - "c3: Label collision and fading run as a compute kernel cesium-runtime writes as WGSL, and the engine draws what it hands over."
   - "c4: A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas."
-constraints: [CS-1325 c1, CS-1326 c2, CS-1327 c3, CS-1333 c4, CS-1793 c3, CS-1207 c3]
+constraints: [CS-1325 c1, CS-1326 c2, CS-1327 c3, CS-1333 c4, CS-1793 c3, CS-1207 c3, CS-1850 c3, CS-1851 c3, CS-1852 c3, CS-1853 c3, CS-1854 c3, CS-1328 c3, CS-1857 c3]
 check: "demo a gallery page of labels shaped, placed and collided by cesium-runtime, fading as the camera moves"
 ---
 

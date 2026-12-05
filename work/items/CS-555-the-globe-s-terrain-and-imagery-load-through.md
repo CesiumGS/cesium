@@ -9,7 +9,6 @@ needs: [CS-552, CS-554, CS-810, CS-848, CS-842]
 touches: [packages/core/src/globe/**]
 ---
 
-
 The globe's terrain and imagery load through the same content-source seam as other sources, not as a special case or with the 3D Tiles module (the owner, 2026-11-16). Related: CS-454 (scene items, and the globe as an item), CS-279 (more terrain and imagery providers).
 
 ## Done when
@@ -21,3 +20,7 @@ The globe's terrain and imagery load through the same content-source seam as oth
 - The Viewer still gets its defaults, from the ion module once CS-269 lands.
 - The globe and imagery parity suites give the same results as the previous commit, and a Dyno measurement of terrain loading shows no regression, with run IDs cited.
 - `npm run surface` is run, `api/surface.txt` is committed, and the handbook's globe pages say how a terrain or imagery source plugs in.
+
+## Note (2026-12-05, CS-1649's design)
+
+Its terrain "on the kit" means cesium-runtime's kit, through CS-1662's terrain part (the design's build item 7), under CS-1833's answer (a session in a worker). Source: `docs/design/tile-pipeline-in-cesium-runtime.md`, section 11.3.
