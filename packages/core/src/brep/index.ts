@@ -30,7 +30,12 @@ export {
   type NurbsSurface,
 } from "./nurbs.ts";
 export { BrepBuilder, type BrepUse, type SurfaceIdentity } from "./build.ts";
-export { validateBrep, type BrepProblem } from "./validate.ts";
+export {
+  measureGaps,
+  validateBrep,
+  type BrepGaps,
+  type BrepProblem,
+} from "./validate.ts";
 export {
   sectionBrep,
   SectionJob,
@@ -54,6 +59,24 @@ export {
   type SectionWorkerLike,
 } from "./sectionClient.ts";
 export { readBrepExtension, writeBrepExtension } from "./gltf.ts";
+export {
+  BrepSource,
+  MAX_USD_PRIM_DEPTH,
+  type FromUsdOptions,
+  type UsdBrepRead,
+  type UsdBrepRefusal,
+  type UsdBrepResult,
+  type UsdPrimLike,
+} from "./usd.ts";
+export {
+  toleranceHealer,
+  type BrepHealChange,
+  type BrepHealContext,
+  type BrepHealReport,
+  type BrepHealResult,
+  type BrepHealer,
+  type ToleranceHealerOptions,
+} from "./heal.ts";
 export {
   tessellateBrep,
   faceTrim,

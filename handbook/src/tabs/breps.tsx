@@ -500,9 +500,15 @@ const STATUS: { piece: string; state: State; where: string }[] = [
       "examples/csg: the core is built; the four-view layout and fillets are not",
   },
   {
-    piece: "BrepSource.fromUsd, the tiler, and editing overrides",
+    piece: "USD's B-reps in the browser, and healing as a module",
+    state: "Provisional",
+    where:
+      "BrepSource.fromUsd reads USD's BrepArray from a composed stage, bounded by a content budget; toleranceHealer behind the healing seam. The USD reader itself is still a spike, and a kernel's healer isn't built",
+  },
+  {
+    piece: "The tiler, and editing overrides",
     state: "Planned",
-    where: "Nothing reads USD in the browser yet",
+    where: "Nothing writes B-rep tiles from USD yet",
   },
   {
     piece: "Drawing, with trims per pixel",
@@ -1272,12 +1278,36 @@ export function Breps() {
           </li>
           <li>
             <strong>From the host, batteries included.</strong> SMLib or Open
-            CASCADE in a worker converts what an application exports. A planned{" "}
-            <C>BrepSource.fromUsd</C> would convert USD BRep or NURBS the same
-            way. SMLib's other jobs are healing, and surface intersection for
-            sections and clashes. None of it is in the core.
+            CASCADE in a worker converts what an application exports.{" "}
+            <C>BrepSource.fromUsd</C> reads USD&apos;s B-reps (NVIDIA&apos;s
+            usd-brep schema) with no kernel at all: it walks the arrays of a
+            stage that a USD reader composed, projects each edge onto its faces
+            when the file has no trim curves, and refuses, with a reason, what
+            it can&apos;t read. Every loop and allocation a file drives is
+            charged to a work budget first: reading, validating each form (its
+            edges&apos; polylines and every scan of them) and healing it. A read
+            at the budget&apos;s limit is several seconds of work, so files from
+            outside are read in a worker. The caller passes the stage&apos;s
+            meters per unit, or USD&apos;s fallback of 0.01 when the stage sets
+            none, and the result reports the value used. Each form comes with
+            the validator&apos;s findings. Healing is an optional module behind
+            a seam: <C>toleranceHealer</C> widens tolerances to cover a
+            file&apos;s small gaps, never past 1% of the part&apos;s size, and
+            says what it changed, and a kernel&apos;s healer can take its place,
+            working on a copy of the form. SMLib&apos;s other jobs are healing
+            that changes geometry, and surface intersection for sections and
+            clashes. None of the kernels is in the core.
           </li>
         </ul>
+        <Written
+          from={
+            <>
+              the design note docs/design/breps-and-geometry-queries.md and{" "}
+              <C>packages/core/src/brep/usd.ts</C>
+            </>
+          }
+          on="2026-12-05"
+        />
       </Section>
 
       <Section title="Drawing them">
@@ -1507,8 +1537,7 @@ export function Breps() {
           loader work); how B-rep edges meet the vector design's exact circles
           and clothoids; both kernels on real trimmed models, in speed,
           correctness and memory; Open CASCADE's license before anything is
-          distributed; the USD input path; and F-rep drawing by ray marching
-          with a step count.
+          distributed; and F-rep drawing by ray marching with a step count.
         </p>
       </Section>
 

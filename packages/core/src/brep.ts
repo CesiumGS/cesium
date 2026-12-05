@@ -1,5 +1,5 @@
 /**
- * @cesium/core/brep: B-reps: the render form, exact evaluation, a builder and a validator, sectioning, and the glTF extension draft (docs/design/breps-and-geometry-queries.md). An entry of its own since CS-765, so a page that draws no b-rep loads none of this.
+ * @cesium/core/brep: B-reps: the render form, exact evaluation, a builder and a validator, sectioning, the glTF extension draft, USD's B-reps (`BrepSource.fromUsd`) and healing as a module (docs/design/breps-and-geometry-queries.md). An entry of its own since CS-765, so a page that draws no b-rep loads none of this.
  *
  * @packageDocumentation
  */
@@ -33,6 +33,19 @@ export {
   faceTrim,
   sectionBrep,
   SectionClient,
+  BrepSource,
+  toleranceHealer,
+  type FromUsdOptions,
+  type UsdBrepRead,
+  type UsdBrepRefusal,
+  type UsdBrepResult,
+  type UsdPrimLike,
+  type BrepHealer,
+  type BrepHealContext,
+  type BrepHealChange,
+  type BrepHealReport,
+  type BrepHealResult,
+  type ToleranceHealerOptions,
   type SectionClientOptions,
   type SectionWorkerLike,
   type BrepMesh,

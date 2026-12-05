@@ -3,6 +3,7 @@
 // not write. Lengths are meters.
 import { evaluateCurve2, evaluateCurve3, evaluateSurface } from "./evaluate.ts";
 import { SurfaceKind, type BezierCurves, type BrepForm } from "./form.ts";
+import { ContentLimitError, type ContentBudget } from "../io/contentLimits.ts";
 
 /** One thing wrong with a form, naming the entity and its index. */
 export interface BrepProblem {
@@ -28,6 +29,10 @@ const NEWTON_STEPS = 6;
 const USE_CHECKS = [0, 0.25, 0.5, 0.75, 1];
 /** How far a surface's axes may stray from unit length and orthogonal. */
 const FRAME_TOLERANCE = 1e-6;
+/** Budget units (about 50 ns each) for one evaluation of a curve or surface. */
+const EVALUATE_COST = 4;
+/** Budget units for one use's or edge's own checks, beyond its scans: a few evaluations. */
+const USE_COST = 8 * EVALUATE_COST;
 
 /**
  * Never throws. Checks index ranges and degrees; that each loop closes (each
@@ -37,15 +42,26 @@ const FRAME_TOLERANCE = 1e-6;
  * the exact curve: the nearest of 64 samples per segment, refined by Newton);
  * and that each edge has 1 or 2 uses. Geometry is checked only when every
  * index is in range.
+ *
+ * With a `budget` (a form read from a file), the work the form drives is
+ * charged to it: each edge's polyline (its bytes and its samples), each scan
+ * of one, and each use's checks. Past the budget it throws the budget's
+ * `ContentLimitError`, the one thing it throws.
  */
-export function validateBrep(form: BrepForm): BrepProblem[] {
+export function validateBrep(
+  form: BrepForm,
+  budget?: ContentBudget,
+): BrepProblem[] {
   const problems: BrepProblem[] = [];
   try {
     checkIndices(form, problems);
     if (problems.length === 0) {
-      checkGeometry(form, problems);
+      checkGeometry(form, problems, budget);
     }
   } catch (error) {
+    if (error instanceof ContentLimitError) {
+      throw error;
+    }
     problems.push({
       kind: "malformed",
       entity: "face",
@@ -385,13 +401,17 @@ function checkSegments(
 }
 
 /** Surface axes, loop closure, pcurve images and edge use counts. */
-function checkGeometry(form: BrepForm, out: BrepProblem[]): void {
+function checkGeometry(
+  form: BrepForm,
+  out: BrepProblem[],
+  budget: ContentBudget | undefined,
+): void {
   const edges = form.edgeVertices.length / 2;
   const polylines = new Map<number, Float64Array>();
   const polyline = (edge: number): Float64Array => {
     let line = polylines.get(edge);
     if (!line) {
-      line = edgePolyline(form, edge);
+      line = edgePolyline(form, edge, budget);
       polylines.set(edge, line);
     }
     return line;
@@ -423,6 +443,7 @@ function checkGeometry(form: BrepForm, out: BrepProblem[]): void {
         const next = firstUse + ((k + 1) % useCount);
         const edge = form.useEdge[use]!;
         const tolerance = form.edgeTolerance[edge]! + SLACK;
+        budget?.steps(USE_COST);
 
         // The loop closes: this use's end meets the next use's start.
         const end = image(form, surface, use, 1);
@@ -442,7 +463,7 @@ function checkGeometry(form: BrepForm, out: BrepProblem[]): void {
         const line = polyline(edge);
         for (const s of USE_CHECKS) {
           const p = image(form, surface, use, s);
-          const off = distanceToEdge(form, edge, line, p);
+          const off = distanceToEdge(form, edge, line, p, budget);
           if (!(off <= tolerance)) {
             add(
               out,
@@ -500,6 +521,132 @@ function checkGeometry(form: BrepForm, out: BrepProblem[]): void {
   }
 }
 
+/** The largest gap the validator's checks measure at each edge and vertex, m. */
+export interface BrepGaps {
+  /**
+   * Per edge: the largest of its uses' loop-closing gaps (charged to both
+   * uses' edges), its uses' images' distance from its curve, and its uses'
+   * ends' distance from its vertices.
+   */
+  readonly edge: Float64Array;
+  /** Per vertex: the largest distance from it to an end of an edge or a use that names it. */
+  readonly vertex: Float64Array;
+}
+
+/**
+ * What `validateBrep`'s geometry checks measure, as numbers rather than
+ * problems: the gap each edge's and vertex's tolerance would have to cover
+ * for the form to validate (CS-304's healing reads it). Undefined when the
+ * form's indices don't check, since then nothing can be measured. Never
+ * throws for a form whose indices check, but for the budget: with one, its
+ * work is charged as `validateBrep`'s is, and past it the budget's
+ * `ContentLimitError` is thrown.
+ */
+export function measureGaps(
+  form: BrepForm,
+  budget?: ContentBudget,
+): BrepGaps | undefined {
+  const problems: BrepProblem[] = [];
+  try {
+    checkIndices(form, problems);
+  } catch {
+    return undefined;
+  }
+  if (problems.length > 0) {
+    return undefined;
+  }
+  const edges = form.edgeVertices.length / 2;
+  budget?.bytes(edges * 8);
+  budget?.bytes(form.vertexPosition.length * 8);
+  const edgeGap = new Float64Array(edges);
+  const vertexGap = new Float64Array(form.vertexPosition.length / 3);
+  const widen = (into: Float64Array, i: number, gap: number): void => {
+    // A NaN gap (geometry that doesn't evaluate) is as wide as can be.
+    into[i] = Number.isNaN(gap) ? Infinity : Math.max(into[i]!, gap);
+  };
+  const polylines = new Map<number, Float64Array>();
+  const polyline = (edge: number): Float64Array => {
+    let line = polylines.get(edge);
+    if (!line) {
+      line = edgePolyline(form, edge, budget);
+      polylines.set(edge, line);
+    }
+    return line;
+  };
+  for (let e = 0; e < edges; e++) {
+    budget?.steps(USE_COST);
+    const first = form.edgeCurve[e * 2]!;
+    const count = form.edgeCurve[e * 2 + 1]!;
+    const start = form.edgeVertices[e * 2]!;
+    const end = form.edgeVertices[e * 2 + 1]!;
+    widen(
+      vertexGap,
+      start,
+      distance(evaluateCurve3(form, first, 0).position, vertexAt(form, start)),
+    );
+    widen(
+      vertexGap,
+      end,
+      distance(
+        evaluateCurve3(form, first + count - 1, 1).position,
+        vertexAt(form, end),
+      ),
+    );
+  }
+  const faces = form.faceSurface.length;
+  for (let f = 0; f < faces; f++) {
+    const surface = form.faceSurface[f]!;
+    const firstLoop = form.faceLoops[f * 2]!;
+    const loopCount = form.faceLoops[f * 2 + 1]!;
+    for (let l = firstLoop; l < firstLoop + loopCount; l++) {
+      const firstUse = form.loopUses[l * 2]!;
+      const useCount = form.loopUses[l * 2 + 1]!;
+      for (let k = 0; k < useCount; k++) {
+        const use = firstUse + k;
+        const next = firstUse + ((k + 1) % useCount);
+        const edge = form.useEdge[use]!;
+        const nextEdge = form.useEdge[next]!;
+        budget?.steps(USE_COST);
+        const closing = distance(
+          image(form, surface, use, 1),
+          image(form, surface, next, 0),
+        );
+        widen(edgeGap, edge, closing);
+        widen(edgeGap, nextEdge, closing);
+        const line = polyline(edge);
+        for (const s of USE_CHECKS) {
+          widen(
+            edgeGap,
+            edge,
+            distanceToEdge(
+              form,
+              edge,
+              line,
+              image(form, surface, use, s),
+              budget,
+            ),
+          );
+        }
+        const reversed = form.useReversed[use] === 1;
+        const from = form.edgeVertices[edge * 2 + (reversed ? 1 : 0)]!;
+        const to = form.edgeVertices[edge * 2 + (reversed ? 0 : 1)]!;
+        const startOff = distance(
+          image(form, surface, use, 0),
+          vertexAt(form, from),
+        );
+        const endOff = distance(
+          image(form, surface, use, 1),
+          vertexAt(form, to),
+        );
+        widen(edgeGap, edge, Math.max(startOff, endOff));
+        widen(vertexGap, from, startOff);
+        widen(vertexGap, to, endOff);
+      }
+    }
+  }
+  return { edge: edgeGap, vertex: vertexGap };
+}
+
 /** A problem with a plane's or a quadric's axes or radii, or undefined. */
 function analyticProblem(form: BrepForm, s: number): string | undefined {
   const f = form.surfaceFrame;
@@ -553,11 +700,18 @@ function vertexAt(form: BrepForm, vertex: number): Float64Array {
   return form.vertexPosition.subarray(vertex * 3, vertex * 3 + 3);
 }
 
-/** An edge's curve as a polyline: 64 samples per segment, 3 floats each. */
-function edgePolyline(form: BrepForm, edge: number): Float64Array {
+/** An edge's curve as a polyline: 64 samples per segment, 3 floats each. Charged by its bytes and its samples. */
+function edgePolyline(
+  form: BrepForm,
+  edge: number,
+  budget: ContentBudget | undefined,
+): Float64Array {
   const first = form.edgeCurve[edge * 2]!;
   const count = form.edgeCurve[edge * 2 + 1]!;
-  const line = new Float64Array((count * EDGE_SAMPLES + 1) * 3);
+  const length = (count * EDGE_SAMPLES + 1) * 3;
+  budget?.bytes(length * 8);
+  budget?.steps((count * EDGE_SAMPLES + 1) * EVALUATE_COST);
+  const line = new Float64Array(length);
   let n = 0;
   for (let s = 0; s < count; s++) {
     // Each segment but the first skips its first sample, shared with the last one's end.
@@ -626,7 +780,10 @@ function distanceToEdge(
   edge: number,
   line: Float64Array,
   p: Float64Array,
+  budget: ContentBudget | undefined,
 ): number {
+  // The scan visits every piece of the polyline, then Newton refines.
+  budget?.steps(line.length / 3 + NEWTON_STEPS * EVALUATE_COST);
   const near = nearestOnPolyline(p, line);
   const first = form.edgeCurve[edge * 2]!;
   const count = form.edgeCurve[edge * 2 + 1]!;
