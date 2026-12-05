@@ -68,6 +68,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cesium-runtime-c"
+version = "0.1.0"
+dependencies = [
+ "cesium-styling",
+]
+
+[[package]]
 name = "cesium-runtime-wasm"
 version = "0.1.0"
 dependencies = [

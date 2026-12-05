@@ -9,6 +9,7 @@
 //            tiles           the 3D Tiles decoder, standalone
 //   layer 2  styling         the runtime: plans and evaluates over the tree
 //   layer 3  wasm            the WebAssembly module over the runtime
+//            c               the C interface over the runtime, for native hosts
 import {
   mkdirSync,
   mkdtempSync,
@@ -33,6 +34,7 @@ const LAYERS: Readonly<Record<string, number>> = {
   tiles: 1,
   styling: 2,
   wasm: 3,
+  c: 3,
 };
 
 /** What a crate may depend on among this workspace's crates, by folder. */
@@ -55,6 +57,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     "tiles",
   ],
   wasm: ["styling", "style-tree", "tiles"],
+  c: ["styling", "style-tree", "tiles"],
 };
 
 /** A crate's folder, and the folders of the workspace crates it depends on. */
@@ -98,7 +101,7 @@ function layeringProblems(crates: Crates): string[] {
         );
       } else if (
         crate.startsWith("front-") &&
-        ["styling", "wasm"].includes(dep)
+        ["styling", "wasm", "c"].includes(dep)
       ) {
         problems.push(
           `${crate} is a front end and depends on the runtime (${dep})`,

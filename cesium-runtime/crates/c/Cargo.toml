@@ -1,0 +1,19 @@
+[package]
+name = "cesium-runtime-c"
+description = "The runtime's C interface for native hosts: the WebAssembly module's job types and payloads, with a generated header (c/cesium_runtime.h)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# The static library native hosts link is libcesium_runtime.a
+# (cesium_runtime.lib with MSVC). Build it with the `native` profile, which
+# unwinds (Cargo.toml at the workspace root); the rlib is for this crate's
+# own tests.
+name = "cesium_runtime"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+cesium-styling = { path = "../styling" }

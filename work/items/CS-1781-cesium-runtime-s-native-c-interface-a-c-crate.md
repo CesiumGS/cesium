@@ -2,10 +2,11 @@
 id: CS-1781
 title: "cesium-runtime's native C interface: a C crate over the job types and payloads, a cbindgen header checked in CI, unwinding caught at every export"
 kind: work
-state: planned
+state: done
 created: 2026-12-04
 project: CS-1648
 needs: [CS-1779]
+claimed_by: orch-11-CS-1781
 ---
 
 > **Proposal.** Source: CS-1457's design note and CS-1779's answer (the owner, 2026-12-04: a C interface with a cbindgen header, separate versions with exact pins). Why: native hosts, 2.0 on a native WebGPU (CS-1782) first and the parallel Native project later, call the runtime through it. Size: medium. Decider: owner. Filed 2026-12-04.
@@ -17,6 +18,10 @@ needs: [CS-1779]
 - No Rust panic crosses the boundary: unwinding is caught at every export and returned as an error code with a message.
 - The interface, the payload formats and the styling languages each carry their own version (CS-1779): minor versions only add, and an unknown version is refused by name.
 - A C test program links the library and runs one job of each type, on macOS and Windows.
+
+## Note (2026-12-05, review follow-ups)
+
+Two Done-when checks aren't automatic yet. The header check (`node cesium-runtime/scripts/header.mjs --check`) and the C test (`node cesium-runtime/scripts/ctest.mjs`) run in CI through CS-1813, an owner-path item (it changes `.github`), filed. Until it lands, `npm run runtime:check` runs the header check locally (it does: `build.mjs --check && header.mjs --check`). No Vitest test runs it: that would start cargo and build cbindgen inside the test suite, which the hermetic-tests rule and the `cpu-heavy` lock rule out. The C test has run on macOS only; the Windows run is CS-1815 (run cesium-runtime's C test on Windows with MSVC), filed.
 
 ## Note (2026-12-05, committed)
 

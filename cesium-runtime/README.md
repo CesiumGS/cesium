@@ -12,34 +12,38 @@ It lives in Cesium 2.0's repository for now and moves out to its own repository,
 
 ## What is here
 
-| Folder                        | What it is                                                                                                                                                                                                                                                          |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crates/style-tree`           | `cesium-style-tree`: the style tree, which is private (see below): its expression tree, a column evaluator over feature tables, and its WGSL writer.                                                                                                                |
-| `crates/front-3d-tiles-style` | `cesium-front-3d-tiles-style`: the front end for 3D Tiles 1.x styling. Empty.                                                                                                                                                                                       |
-| `crates/front-maplibre`       | `cesium-front-maplibre`: the front end for MapLibre expressions. Empty.                                                                                                                                                                                             |
-| `crates/front-shapefile`      | `cesium-front-shapefile`: the front end for shapefile layers. Empty.                                                                                                                                                                                                |
-| `crates/front-mvt`            | `cesium-front-mvt`: the front end for MVT styles. Empty.                                                                                                                                                                                                            |
-| `crates/shader`               | `cesium-shader`: the shader module, with naga's WGSL front end, validator and GLSL writer. **Trusted engine and host shaders only** (see below).                                                                                                                    |
-| `crates/styling`              | `cesium-styling`: the styling runtime. Today one trivial job, `scale_column`, which proves the path into a viewer's job system.                                                                                                                                     |
-| `crates/tiles`                | `cesium-3d-tiles`: the new 3D Tiles decoder. Empty.                                                                                                                                                                                                                 |
-| `crates/wasm`                 | `cesium-runtime-wasm`: the WebAssembly module, a plain C interface over the crates, with no bindings generator.                                                                                                                                                     |
-| `wasm/`                       | The package for browsers: the built module, and its job types for a worker pool (`cesium_runtime_jobs.js`).                                                                                                                                                         |
-| `scripts/`                    | `build.mjs`: builds the module and writes it into `wasm/`; `--check` fails unless the committed module is what the sources build. `math-vectors.mjs`: builds the style tree's math module as WebAssembly and checks it against the same vectors as the native test. |
+| Folder                        | What it is                                                                                                                                                                                                                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crates/style-tree`           | `cesium-style-tree`: the style tree, which is private (see below): its expression tree, a column evaluator over feature tables, and its WGSL writer.                                                                                                                                |
+| `crates/front-3d-tiles-style` | `cesium-front-3d-tiles-style`: the front end for 3D Tiles 1.x styling. Empty.                                                                                                                                                                                                       |
+| `crates/front-maplibre`       | `cesium-front-maplibre`: the front end for MapLibre expressions. Empty.                                                                                                                                                                                                             |
+| `crates/front-shapefile`      | `cesium-front-shapefile`: the front end for shapefile layers. Empty.                                                                                                                                                                                                                |
+| `crates/front-mvt`            | `cesium-front-mvt`: the front end for MVT styles. Empty.                                                                                                                                                                                                                            |
+| `crates/shader`               | `cesium-shader`: the shader module, with naga's WGSL front end, validator and GLSL writer. **Trusted engine and host shaders only** (see below).                                                                                                                                    |
+| `crates/styling`              | `cesium-styling`: the styling runtime. Today one trivial job, `scale_column`, which proves the path into a viewer's job system.                                                                                                                                                     |
+| `crates/tiles`                | `cesium-3d-tiles`: the new 3D Tiles decoder. Empty.                                                                                                                                                                                                                                 |
+| `crates/wasm`                 | `cesium-runtime-wasm`: the WebAssembly module, a plain C interface over the crates, with no bindings generator.                                                                                                                                                                     |
+| `crates/c`                    | `cesium-runtime-c`: the C interface for native hosts, over the same job types and payloads as the module (see below).                                                                                                                                                               |
+| `wasm/`                       | The package for browsers: the built module, and its job types for a worker pool (`cesium_runtime_jobs.js`).                                                                                                                                                                         |
+| `c/`                          | The C interface's generated header, `cesium_runtime.h` (committed), and its C test program, `test/jobs.c`.                                                                                                                                                                          |
+| `tools/cbindgen`              | The header generator: cbindgen pinned to one exact version, with its own `Cargo.lock`, outside the workspace.                                                                                                                                                                       |
+| `scripts/`                    | `build.mjs` builds the module into `wasm/` (`--check` compares); `header.mjs` writes the header (`--check` compares); `ctest.mjs` runs the C test; `math-vectors.mjs` builds the style tree's math module as WebAssembly and checks it against the same vectors as the native test. |
 
-There are two third-party crates, each pinned to one version:
+There are three third-party crates or tools, each pinned to one version:
 
-- naga (MIT OR Apache-2.0), the shader module's, at `=30.0.2` with the features `wgsl-in` and `glsl-out`. The runtime's own module doesn't link it.
+- naga (MIT OR Apache-2.0), the shader module's, at `=30.0.2` with the features `wgsl-in` and `glsl-out`. The runtime's own module and its C library don't link it.
 - pxfm (BSD-3-Clause OR Apache-2.0), the style tree's transcendentals, at `=0.1.30`. Pure Rust with no dependencies of its own; only `crates/style-tree/src/math.rs` calls it (CS-1643).
+- The header generator, `tools/cbindgen`, is a build tool outside the workspace: cbindgen (MPL-2.0) at exactly `=0.29.4`, with its crates pinned in that folder's own `Cargo.lock`. None of its code is in the library or the header.
 
 ## The layers
 
 ```text
 style-tree  <-  front-*                      (a front end depends on the tree and nothing else)
-style-tree  <-  styling  <-  wasm            (the runtime, then the module over it)
+style-tree  <-  styling  <-  wasm, c         (the runtime, then the module and the C interface over it)
 shader, tiles                                (stand alone)
 ```
 
-No crate depends upward, and no front end depends on the runtime (`styling` or `wasm`). `test/runtimeLayering.test.ts` reads each crate's `Cargo.toml` and fails, naming the crate, on a dependency that points the wrong way or a crate it doesn't know. A new crate goes in its table.
+No crate depends upward, and no front end depends on the runtime (`styling`, `wasm` or `c`). `test/runtimeLayering.test.ts` reads each crate's `Cargo.toml` and fails, naming the crate, on a dependency that points the wrong way or a crate it doesn't know. A new crate goes in its table.
 
 ## The style tree is private
 
@@ -67,8 +71,10 @@ The toolchain is pinned in `rust-toolchain.toml` (the approved Rust toolchain, w
 ```sh
 cargo fetch --locked                        # once: naga and its crates, and pxfm
 cargo test --workspace --offline --locked   # in this folder
-npm run runtime                             # at 2.0's root: build, and write wasm/cesium_runtime.wasm
-npm run runtime:check                       # the committed module matches the sources (CI runs it)
+cargo fetch --locked --manifest-path tools/cbindgen/Cargo.toml   # once: the header generator's crates
+npm run runtime                             # at 2.0's root: build, and write wasm/cesium_runtime.wasm and c/cesium_runtime.h
+npm run runtime:check                       # the committed module and header match the sources
+npm run runtime:c                           # build the C library and run the C test program against it
 npm run runtime:math                        # the math module as WebAssembly, against the native test's vectors
 ```
 
@@ -79,6 +85,20 @@ The built module is committed, as 2.0's generated shaders are, so 2.0's tests an
 The runtime plans and compiles; the viewer executes (CS-1131). Its CPU work runs as jobs on the viewer's job system: `wasm/cesium_runtime_jobs.js` is a module a viewer loads by URL into each worker, whose default export runs one job, a pure function of its payload, with its columns transferred in and out. Shared memory is never required. The WebAssembly module's URL is pinned in the job types' own URL when they load (`jobTypesUrl`), so a payload can't name another module. The module is fetched through the job context's `fetch`, which the host provides, never the global one (`test/fetchSeam.test.ts` scans the file), and each worker instantiates it once, on its first job.
 
 One job type exists, `cesium-runtime:scale`: a single-precision column times a factor. 2.0 loads it into its worker pool (`WorkerPool.stylingRuntime()`) and runs it end to end in `test/stylingRuntime.test.ts`.
+
+## The C interface
+
+Native hosts (C, C++, and through C, C# and Python) call the runtime through `cesium-runtime-c` (CS-1781; CS-1457's note, `docs/design/cesium-runtime-and-cesium-native.md`, section 5). It runs the same job types on the same plain-data payloads as the WebAssembly module. One job type exists, `cesium-runtime:scale`, as `cr_scale`.
+
+- **The header** is `c/cesium_runtime.h`, generated by cbindgen from `crates/c/src/lib.rs` and committed. `npm run runtime:check` fails when it isn't what the sources generate, so a change to the exports is a visible diff.
+- **The library** is one static library, `libcesium_runtime.a` (`cesium_runtime.lib` with MSVC): `cargo build --profile native -p cesium-runtime-c`, in `target/native/`. rustc names the system libraries a host links with it (`--print native-static-libs`; `scripts/ctest.mjs` asks).
+- **Ownership:** inputs are borrowed for the call only; a result is the runtime's until `cr_result_release`, immutable, and any thread may read it or release it, once. A release must come after every read of the result and of its column views; nothing waits for a reader.
+- **Errors are values:** a status, and a message written into room the host provides (`cr_message`).
+- **No panic crosses the interface.** Every export runs inside a guard that catches an unwind and returns `CR_STATUS_PANIC` with the panic's message; a test reads the source and fails on an export that doesn't. Catching needs unwinding, so the library builds with the `native` profile (`panic = "unwind"`), and the crate refuses to compile with the release profile's `panic = "abort"`, which stays right for the WebAssembly module. Rust's default panic hook still prints a caught panic's message to standard error.
+- **Versions** (CS-1779): the C interface (`cr_interface_version`), each payload format (by job type) and each styling language (by name) carry their own `major.minor`. A minor version may add functions, constants, job types, and fields at the end of a payload struct the host passes in (an older host passes a shorter struct, so the runtime reads `version` first, and each field through the raw pointer, never through a reference to the whole struct, a later field only when the host's `version.minor` has it); it never changes an existing function's signature or the layout of `cr_version`, `cr_column` and `cr_message` (those are a major version). `cr_require` refuses another major version, a newer minor version, or an unknown name, naming it. The runtime has no styling language yet (its front ends are empty), so it refuses every language name. Until 1.0, a host also pins one exact runtime release (`cr_runtime_version`).
+- **Memory and alignment:** only the reservation for a result's column can fail softly (`CR_STATUS_NO_MEMORY`); any other allocation failure aborts the process, as Rust's allocator does, and no panic crosses. Every pointer the host builds and the runtime reads or writes through (`error`, `out`, `payload`, `values`) is checked for alignment; a name is read for at most `CR_NAME_MAX` (256) bytes, and a longer one is refused.
+- **Release builds:** `cargo build --release --workspace` is refused by design: the release profile aborts on a panic, which the C crate can't allow (it stops at compile time). Build the WebAssembly module with `npm run runtime` (`-p cesium-runtime-wasm`), the C library with `--profile native -p cesium-runtime-c`, and use `cargo test --workspace` for tests.
+- **The C test program** (`c/test/jobs.c`) links the static library and runs the scale job, then the version and error checks: `npm run runtime:c`. It has run on macOS. The MSVC path in `scripts/ctest.mjs` has been written and read, not run (it passes `/MD` for rustc's dynamic C runtime, also untested).
 
 ## Versions
 

@@ -1,0 +1,22 @@
+# The header generator for the runtime's C interface (CS-1781): cbindgen,
+# pinned to one exact version, with every crate it needs pinned in this
+# folder's own Cargo.lock. It is a build tool, not part of the runtime: it
+# stays out of the workspace (the empty [workspace] below), so the runtime's
+# Cargo.lock and its builds never see cbindgen or its dependencies.
+# scripts/header.mjs runs it; nothing else does.
+[package]
+name = "cesium-runtime-cbindgen"
+description = "Writes the C interface's header (c/cesium_runtime.h) from crates/c with cbindgen."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+# MPL-2.0. A build tool only: none of its code is in the runtime's library
+# or its header. Without the default `clap` feature, which only its own
+# command line uses.
+cbindgen = { version = "=0.29.4", default-features = false }

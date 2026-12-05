@@ -16,7 +16,11 @@ members = [
   "crates/styling",
   "crates/tiles",
   "crates/wasm",
+  "crates/c",
 ]
+# The header generator (tools/cbindgen) is a build tool with its own
+# Cargo.lock, outside the workspace.
+exclude = ["tools/cbindgen"]
 
 [workspace.package]
 # The WebAssembly package's version (wasm/package.json) is this one; a test
@@ -33,3 +37,15 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The C interface's static library for native hosts (crates/c, CS-1781):
+# `cargo build --profile native -p cesium-runtime-c`. It unwinds, so each
+# export can catch a panic and return it as a status; the release profile
+# aborts on a panic, which is right in a browser's worker and wrong in an
+# editor or a game, and the C crate refuses to build with it. Speed over
+# size here, and the symbols stay for the host's linker.
+[profile.native]
+inherits = "release"
+opt-level = 3
+panic = "unwind"
+strip = false
