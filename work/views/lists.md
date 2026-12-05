@@ -934,7 +934,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 143 of 268 done, 77 ready, 44 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 144 of 273 done, 78 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1219,7 +1219,7 @@ No milestone
 - [x] CS-1607 Picking: the pick query service, the only place that settles a pick. Done.
 - [x] CS-1608 Picking: the encode-only renderer seam, RenderDevice.encodePicks. Done.
 - [ ] CS-1609 Picking: the pick window behind a switch, measured in Dyno. Needs CS-1608 and CS-1667.
-- [ ] CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1609.
+- [ ] CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1923.
 - [ ] CS-1611 Picking: the host API under one rule for what an answer holds. Needs CS-1607, CS-1610 and CS-1518 (Frames and engineering coordinates follow-ups).
 - [ ] CS-1612 Picking: rectangle and drill picks. Needs CS-1610 and CS-1611.
 - [ ] CS-1613 Picking: one rule for which hit wins, with a CPU geometry backend. Needs CS-1606 and CS-1611.
@@ -1239,7 +1239,12 @@ No milestone
 - [x] CS-1887 decision: CS-1784: what settle(key) with no size charges as a source's own memory. Done.
 - [x] CS-1888 decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Done.
 - [x] CS-1889 decision: Merge CS-1563: the public shape of a placed model's parts and animations. Done.
-- [ ] CS-1893 decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Needs nothing. Decided by owner.
+- [x] CS-1893 decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Done.
+- [ ] CS-1919 Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind. Needs nothing.
+- [ ] CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw. Needs CS-1919.
+- [ ] CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows. Needs CS-1920.
+- [ ] CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Needs nothing.
+- [ ] CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default. Needs CS-1919, CS-1920, CS-1921 and CS-1922.
 
 ### Sky, light and atmosphere
 
@@ -1288,7 +1293,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-CS-193, Planned, led by owner: 12 of 38 done, 14 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
+CS-193, Planned, led by owner: 15 of 38 done, 11 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly (CS-494, Planned)
 
@@ -1346,9 +1351,9 @@ No milestone
 - [x] CS-1674 The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module. Done.
 - [x] CS-1736 decision: Do B-rep tiles store NURBS split on the client, or pre-split Bézier patches? (CS-576). Done.
 - [x] CS-1737 decision: How does the browser read USD's BrepArray? (CS-576). Done.
-- [ ] CS-1894 decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API. Needs nothing. Decided by owner.
-- [ ] CS-1895 decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit. Needs nothing. Decided by owner.
-- [ ] CS-1896 decision: CS-304: how far toleranceHealer may widen a tolerance. Needs nothing. Decided by owner.
+- [x] CS-1894 decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API. Done.
+- [x] CS-1895 decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit. Done.
+- [x] CS-1896 decision: CS-304: how far toleranceHealer may widen a tolerance. Done.
 
 ### Budgeted selection and memory
 
@@ -1531,7 +1536,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-CS-199, Planned, led by owner: 64 of 133 done, 60 ready, 9 blocked, 9 dropped.
+CS-199, Planned, led by owner: 65 of 133 done, 59 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 
@@ -1544,7 +1549,7 @@ Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 - [x] CS-1127 Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log. Done.
 - [ ] CS-1371 Dyno's reuse key includes a scene's skip field. Needs CS-1174.
 - [ ] CS-1397 dyno lab exits and cleans up when a harness's run rejects. Needs nothing.
-- [ ] CS-1447 Dyno's ion token field: a text input masked with CSS, not type=password. Needs CS-359.
+- [x] CS-1447 Dyno's ion token field: a text input masked with CSS, not type=password. Done.
 - [x] CS-1599 A test helper fails any test whose output or failure message contains a VITE_ value from the environment. Done.
 - [ ] CS-1624 An empty VITE_ION_TOKEN means no token: the headless runner then skips the remembered token and the Keychain too. Needs CS-413.
 - [x] CS-1701 Dyno's evaluation-token fallback works again: 1.x's public token is read so Vite can't pre-bundle it, and a missing token fails loudly. Done.
@@ -2045,7 +2050,7 @@ Milestone: Every 1.x widget's job has a StrataKit widget (CS-595, Planned)
 
 ### Trust and evals
 
-CS-596, Planned, led by owner: 2 of 11 done, 7 ready, 2 blocked.
+CS-596, Planned, led by owner: 3 of 11 done, 6 ready, 2 blocked.
 
 Milestone: The evals are designed and running in CI (CS-606, Planned)
 
@@ -2068,7 +2073,7 @@ Milestone: Extension users have validated 2.0 with their own data (CS-608, Plann
 No milestone
 
 - [x] CS-1891 decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first. Done.
-- [ ] CS-1892 decision: CS-597: may a sampled bound be published as a stated accuracy. Needs nothing. Decided by owner.
+- [x] CS-1892 decision: CS-597: may a sampled bound be published as a stated accuracy. Done.
 
 ### A clean 2.0 branch and a modern build
 

@@ -575,7 +575,7 @@ CS-191 Content sources and formats
         CS-38 Lighting and instancing
         CS-39 Styles and warps on WebGL 2: styles' GLSL from naga translating the runtime's WGSL, warps' from the route compiler
   CS-1610  Picking: the window as the only ID pass, the pair product and the stable-ID image
-      ← CS-1609 Picking: the pick window behind a switch, measured in Dyno
+      ← CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default
   CS-1611  Picking: the host API under one rule for what an answer holds
       ← CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image
   CS-1612  Picking: rectangle and drill picks
@@ -590,6 +590,15 @@ CS-191 Content sources and formats
   CS-1809  Imagery and terrain protocols in cesium-runtime: service descriptions, tile matrix arithmetic, request URLs and which imagery tiles cover a terrain tile, as plain-data jobs, measured in Dyno against 2.0's TypeScript providers
       ← CS-1807 TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights
         CS-1808 LERC decoding in cesium-runtime, for ArcGIS ImageServer and elevation
+  CS-1920  Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
+      ← CS-1919 Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
+  CS-1921  Picking 4a-3: drill peels past the gate, and rectangle windows
+      ← CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
+  CS-1923  Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default
+      ← CS-1919 Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
+        CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
+        CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows
+        CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path)
 
 CS-192 Sky, light and atmosphere
   CS-282  Intel figures into `glareTier` and the Intel tables
@@ -1116,5 +1125,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1916  Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin
       ← CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
 
-368 blocked
+371 blocked
 ```

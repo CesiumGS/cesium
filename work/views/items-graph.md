@@ -960,7 +960,12 @@ graph LR
     CS_1887["CS-1887 CS-1784: what settle(key) with no size charges as a source's o"]:::done
     CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::done
     CS_1889["CS-1889 Merge CS-1563: the public shape of a placed model's parts and "]:::done
-    CS_1893["CS-1893 CS-1609: how step 4a (the pick window behind a switch) is carr"]:::decision
+    CS_1893["CS-1893 CS-1609: how step 4a (the pick window behind a switch) is carr"]:::done
+    CS_1919["CS-1919 Picking 4a-1: the pick window behind a switch, with window pip"]:::open
+    CS_1920["CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate l"]:::open
+    CS_1921["CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows"]:::open
+    CS_1922["CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune set"]:::open
+    CS_1923["CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and re"]:::open
   end
   subgraph CS_192["Sky, light and atmosphere"]
     CS_281["CS-281 Runs on an Intel integrated GPU: the observer cost page, the gl"]:::external
@@ -1027,9 +1032,9 @@ graph LR
     CS_1736["CS-1736 Do B-rep tiles store NURBS split on the client, or pre-split B"]:::done
     CS_1737["CS-1737 How does the browser read USD's BrepArray? (CS-576)"]:::done
     CS_1741["CS-1741 A physics example: a WebAssembly physics engine drives scene i"]:::open
-    CS_1894["CS-1894 Merge CS-304: BrepSource.fromUsd and the healing seam, as expe"]:::decision
-    CS_1895["CS-1895 CS-304: what fromUsd assumes when the caller gives no metersPe"]:::decision
-    CS_1896["CS-1896 CS-304: how far toleranceHealer may widen a tolerance"]:::decision
+    CS_1894["CS-1894 Merge CS-304: BrepSource.fromUsd and the healing seam, as expe"]:::done
+    CS_1895["CS-1895 CS-304: what fromUsd assumes when the caller gives no metersPe"]:::done
+    CS_1896["CS-1896 CS-304: how far toleranceHealer may widen a tolerance"]:::done
   end
   subgraph CS_194["Budgeted selection and memory"]
     CS_317["CS-317 Budget-driven refinement: benefit per byte"]:::open
@@ -1209,7 +1214,7 @@ graph LR
     CS_1397["CS-1397 dyno lab exits and cleans up when a harness's run rejects"]:::open
     CS_1444["CS-1444 A browser export condition for @cesium/next, and the @cesium/c"]:::open
     CS_1445["CS-1445 Worker assets survive Vite's pre-bundling, or a tested recipe "]:::open
-    CS_1447["CS-1447 Dyno's ion token field: a text input masked with CSS, not type"]:::open
+    CS_1447["CS-1447 Dyno's ion token field: a text input masked with CSS, not type"]:::done
     CS_1471["CS-1471 A host-shaped fixture: 2.0 installed into a small host app und"]:::open
     CS_1477["CS-1477 Does testing go in tiers: affected tests per commit and gate, "]:::done
     CS_1478["CS-1478 The suite is deterministic under load: load-sensitive tests qu"]:::done
@@ -1589,7 +1594,7 @@ graph LR
     CS_604["CS-604 Cesium engineers review a random sample of merged changes"]:::open
     CS_605["CS-605 Extension users validate 2.0 with their own data"]:::external
     CS_1891["CS-1891 CS-597: which evidence tools and data sets go to CS-1792's dep"]:::done
-    CS_1892["CS-1892 CS-597: may a sampled bound be published as a stated accuracy"]:::decision
+    CS_1892["CS-1892 CS-597: may a sampled bound be published as a stated accuracy"]:::done
   end
   subgraph CS_609["A clean 2.0 branch and a modern build"]
     CS_610["CS-610 The 2.0 repository's design: build system, CI/CD and release pi"]:::done
@@ -3244,7 +3249,7 @@ graph LR
   CS_1607 --> CS_1608
   CS_1608 --> CS_1609
   CS_1667 --> CS_1609
-  CS_1609 --> CS_1610
+  CS_1923 --> CS_1610
   CS_1607 --> CS_1611
   CS_1610 --> CS_1611
   CS_1518 --> CS_1611
@@ -3470,6 +3475,12 @@ graph LR
   CS_1909 --> CS_1916
   CS_1905 --> CS_1916
   CS_1300 --> CS_1917
+  CS_1919 --> CS_1920
+  CS_1920 --> CS_1921
+  CS_1919 --> CS_1923
+  CS_1920 --> CS_1923
+  CS_1921 --> CS_1923
+  CS_1922 --> CS_1923
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

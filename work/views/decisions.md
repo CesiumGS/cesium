@@ -25,17 +25,6 @@ CS-17 The transform graph
   CS-1262  Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing? (owner)
       first needs CS-1743
 
-CS-596 Trust and evals
-  CS-1892  CS-597: may a sampled bound be published as a stated accuracy (owner)
-
-CS-191 Content sources and formats
-  CS-1893  CS-1609: how step 4a (the pick window behind a switch) is carried out (owner)
-
-CS-193 B-reps and geometry queries
-  CS-1894  Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API (owner)
-  CS-1895  CS-304: what fromUsd assumes when the caller gives no metersPerUnit (owner)
-  CS-1896  CS-304: how far toleranceHealer may widen a tolerance (owner)
-
 CS-190 Vector drawing and the styling language
   CS-1897  Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts (owner)
   CS-1898  CS-1326: the runtime module grows to about 1 MB with the text jobs (owner)
@@ -49,5 +38,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
       first needs CS-1915
 
-16 open decision(s) for owner
+11 open decision(s) for owner
 ```

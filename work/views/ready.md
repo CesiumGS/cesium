@@ -283,7 +283,8 @@ CS-191 Content sources and formats
   CS-1866  The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
-  CS-1893  decision: CS-1609: how step 4a (the pick window behind a switch) is carried out
+  CS-1919  Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
+  CS-1922  Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path)
 
 CS-192 Sky, light and atmosphere
   CS-281  external: Runs on an Intel integrated GPU: the observer cost page, the glare check and indirect draws
@@ -313,9 +314,6 @@ CS-193 B-reps and geometry queries
   CS-672  Physics representations across the geometry kinds: the design
   CS-1306  Subdivision patches drawn without one B-rep face per patch: a patch list per coarse face
   CS-1465  View.pickPosition can answer in a given anchor's coordinates, as toPixel already does
-  CS-1894  decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API
-  CS-1895  decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit
-  CS-1896  decision: CS-304: how far toleranceHealer may widen a tolerance
 
 CS-194 Budgeted selection and memory
   CS-322  One engine-wide GPU and cache budget, with GPU texture transcoding
@@ -399,7 +397,6 @@ CS-199 Dyno hardening, packaging and CI
   CS-1397  dyno lab exits and cleans up when a harness's run rejects
   CS-1444  A browser export condition for @cesium/next, and the @cesium/core name clash documented
   CS-1445  Worker assets survive Vite's pre-bundling, or a tested recipe for hosts
-  CS-1447  Dyno's ion token field: a text input masked with CSS, not type=password
   CS-1471  A host-shaped fixture: 2.0 installed into a small host app under common bundlers, and a host-scale feature corpus in Dyno
   CS-1489  The stress lane runs three nights, and its results are kept
   CS-1490  The remaining wall-clock limits in tests become counted bounds
@@ -499,7 +496,6 @@ CS-596 Trust and evals
   CS-601  Every stated accuracy is checked against measured error
   CS-603  A trust report per module and per release, from each merge's provenance
   CS-605  external: Extension users validate 2.0 with their own data
-  CS-1892  decision: CS-597: may a sampled bound be published as a stated accuracy
 
 CS-615 Packaging and package names
   CS-618  An embedding app installs the core alone, checked by an install and bundle test
@@ -579,5 +575,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-500 ready
+496 ready
 ```

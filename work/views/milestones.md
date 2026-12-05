@@ -297,9 +297,9 @@ CS-484 The performance targets are met or the gaps explained [Planned], under CS
 
 CS-485 Dyno and the gallery are safe to build and host [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: The dev server and bench suite have no open Snyk findings, share keys and ion tokens stay out of builds, the built gallery runs from static hosting, and Dyno's measurements and fallbacks hold on any machine and serve an outside controller.
-  constraints: 15 of 25 done
+  constraints: 16 of 25 done
   unmet: c1 No open Snyk findings in the dev server or the bench suite. (open: CS-358; check not passed)
-  unmet: c2 Share keys and ion tokens never reach a build, a URL or a log: the headless runner seeds the token at run time, and an empty token setting means no token, with no fallback to a remembered one. (open: CS-1624, CS-1447; check not passed)
+  unmet: c2 Share keys and ion tokens never reach a build, a URL or a log: the headless runner seeds the token at run time, and an empty token setting means no token, with no fallback to a remembered one. (open: CS-1624; check not passed)
   unmet: c3 The built gallery runs from static hosting: its data paths, error alert and favicon work with no dev server. (open: CS-360; check not passed)
   unmet: c4 Default content and gallery examples fall back to the evaluation token where an account's token can't reach them, and say what didn't load and why, one warning per failed tileset. (check not passed)
   unmet: c5 Dyno works on a fresh clone and on Windows, and its quiet rule and measurement states hold on a loaded Mac: preemptible system work isn't counted, and a run says waiting-for-lock until it measures. (open: CS-1397, CS-1371, CS-912, CS-1036; check not passed)
@@ -629,12 +629,12 @@ CS-751 The owner's views answer what needs me, what's on track and what's wrong 
 
 CS-819 Machines can read the engine: render products, camera records, stable identity and explicit stepping [Planned], under CS-437 The public API reviews
   outcome: A simulator, a synthetic-data pipeline or a world model drives the engine step by step and reads back depth, normals, motion and IDs, with each frame's camera record and stable, labeled identity.
-  constraints: 12 of 27 done
+  constraints: 12 of 32 done
   unmet: c1 A view hands out render products beside color: depth, normals, motion vectors, and instance and semantic IDs, and a host can set its own light rig and read the products it needs for its own looks. (open: CS-813, CS-1120; check not passed)
   unmet: c2 Each rendered tick has a camera record with intrinsics, an off-center principal point and a named distortion model. (check not passed)
   unmet: c3 Scene content has stable identity and semantic labels that don't depend on load order. A saved feature ID has one persisted format, and change sets name a feature by the source's own key with the engine's stable ID beside it. (open: CS-962, CS-924, CS-1047; check not passed)
   unmet: c4 The host steps the engine: it advances to a time, waits until the scene is settled, renders and reads back, with no wall-clock dependence. (open: CS-816; check not passed)
-  unmet: c5 Picks settle in one place under one rule for what an answer holds and which hit wins: single, rectangle and drill picks, through one ID pass, with a CPU geometry backend. Pick IDs are reused as draws unload, so long sessions don't wrap, and a pick over empty space resolves while the loop is idle. The pick window's cost and draw removal's cost are measured in Dyno. (open: CS-1609, CS-1610, CS-1611, CS-1612, CS-1613, CS-1472, CS-1625, CS-1281, CS-1285; check not passed)
+  unmet: c5 Picks settle in one place under one rule for what an answer holds and which hit wins: single, rectangle and drill picks, through one ID pass, with a CPU geometry backend. Pick IDs are reused as draws unload, so long sessions don't wrap, and a pick over empty space resolves while the loop is idle. The pick window's cost and draw removal's cost are measured in Dyno. (open: CS-1609, CS-1919, CS-1920, CS-1921, CS-1922, CS-1923, CS-1610, CS-1611, CS-1612, CS-1613, CS-1472, CS-1625, CS-1281, CS-1285; check not passed)
 
 CS-830 2.0's examples show its seams in use [Planned], under CS-628 Sandcastle as 2.0's gallery
   outcome: Eleven gallery examples show any data loading through its seams and machines reading the engine, each built on the public API alone.

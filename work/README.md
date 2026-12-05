@@ -991,7 +991,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 143 of 268 done, 77 ready, 44 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 144 of 273 done, 78 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1276,7 +1276,7 @@ No milestone
 - [x] [CS-1607](./items/CS-1607-picking-the-pick-query-service-the-only-place.md) Picking: the pick query service, the only place that settles a pick. Done.
 - [x] [CS-1608](./items/CS-1608-picking-the-encode-only-renderer-seam.md) Picking: the encode-only renderer seam, RenderDevice.encodePicks. Done.
 - [ ] [CS-1609](./items/CS-1609-picking-the-pick-window-behind-a-switch.md) Picking: the pick window behind a switch, measured in Dyno. Needs CS-1608 and CS-1667.
-- [ ] [CS-1610](./items/CS-1610-picking-the-window-as-the-only-id-pass-the-pair.md) Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1609.
+- [ ] [CS-1610](./items/CS-1610-picking-the-window-as-the-only-id-pass-the-pair.md) Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1923.
 - [ ] [CS-1611](./items/CS-1611-picking-the-host-api-under-one-rule-for-what-an.md) Picking: the host API under one rule for what an answer holds. Needs CS-1607, CS-1610 and CS-1518 (Frames and engineering coordinates follow-ups).
 - [ ] [CS-1612](./items/CS-1612-picking-rectangle-and-drill-picks.md) Picking: rectangle and drill picks. Needs CS-1610 and CS-1611.
 - [ ] [CS-1613](./items/CS-1613-picking-one-rule-for-which-hit-wins-with-a-cpu.md) Picking: one rule for which hit wins, with a CPU geometry backend. Needs CS-1606 and CS-1611.
@@ -1296,7 +1296,12 @@ No milestone
 - [x] [CS-1887](./items/CS-1887-cs-1784-what-settle-key-with-no-size-charges-as.md) decision: CS-1784: what settle(key) with no size charges as a source's own memory. Done.
 - [x] [CS-1888](./items/CS-1888-cs-1784-release-keeps-what-a-source-s-sinks.md) decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Done.
 - [x] [CS-1889](./items/CS-1889-merge-cs-1563-the-public-shape-of-a-placed.md) decision: Merge CS-1563: the public shape of a placed model's parts and animations. Done.
-- [ ] [CS-1893](./items/CS-1893-cs-1609-how-step-4a-the-pick-window-behind-a.md) decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Needs nothing. Decided by owner.
+- [x] [CS-1893](./items/CS-1893-cs-1609-how-step-4a-the-pick-window-behind-a.md) decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Done.
+- [ ] [CS-1919](./items/CS-1919-picking-4a-1-the-pick-window-behind-a-switch.md) Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind. Needs nothing.
+- [ ] [CS-1920](./items/CS-1920-picking-4a-2-the-depth-space-gate-the-one.md) Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw. Needs CS-1919.
+- [ ] [CS-1921](./items/CS-1921-picking-4a-3-drill-peels-past-the-gate-and.md) Picking 4a-3: drill peels past the gate, and rectangle windows. Needs CS-1920.
+- [ ] [CS-1922](./items/CS-1922-picking-4a-4-dyno-s-pick-scene-pickms-the.md) Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Needs nothing.
+- [ ] [CS-1923](./items/CS-1923-picking-4a-5-the-window-s-a-b-arms-the-gate-s.md) Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default. Needs CS-1919, CS-1920, CS-1921 and CS-1922.
 
 ### Sky, light and atmosphere
 
@@ -1345,7 +1350,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-[CS-193](./projects/CS-193-b-reps-and-geometry-queries.md), Planned, led by owner: 12 of 38 done, 14 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](../../../docs/design/breps-and-geometry-queries.md).
+[CS-193](./projects/CS-193-b-reps-and-geometry-queries.md), Planned, led by owner: 15 of 38 done, 11 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](../../../docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly ([CS-494](./milestones/CS-494-b-reps-snap-and-measure-exactly.md), Planned)
 
@@ -1403,9 +1408,9 @@ No milestone
 - [x] [CS-1674](./items/CS-1674-the-open-cascade-adapter-leaves-cesium-core-for.md) The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module. Done.
 - [x] [CS-1736](./items/CS-1736-do-b-rep-tiles-store-nurbs-split-on-the-client.md) decision: Do B-rep tiles store NURBS split on the client, or pre-split Bézier patches? (CS-576). Done.
 - [x] [CS-1737](./items/CS-1737-how-does-the-browser-read-usd-s-breparray-cs-576.md) decision: How does the browser read USD's BrepArray? (CS-576). Done.
-- [ ] [CS-1894](./items/CS-1894-merge-cs-304-brepsource-fromusd-and-the-healing.md) decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API. Needs nothing. Decided by owner.
-- [ ] [CS-1895](./items/CS-1895-cs-304-what-fromusd-assumes-when-the-caller.md) decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit. Needs nothing. Decided by owner.
-- [ ] [CS-1896](./items/CS-1896-cs-304-how-far-tolerancehealer-may-widen-a.md) decision: CS-304: how far toleranceHealer may widen a tolerance. Needs nothing. Decided by owner.
+- [x] [CS-1894](./items/CS-1894-merge-cs-304-brepsource-fromusd-and-the-healing.md) decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API. Done.
+- [x] [CS-1895](./items/CS-1895-cs-304-what-fromusd-assumes-when-the-caller.md) decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit. Done.
+- [x] [CS-1896](./items/CS-1896-cs-304-how-far-tolerancehealer-may-widen-a.md) decision: CS-304: how far toleranceHealer may widen a tolerance. Done.
 
 ### Budgeted selection and memory
 
@@ -1588,7 +1593,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 64 of 133 done, 60 ready, 9 blocked, 9 dropped.
+[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 65 of 133 done, 59 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host ([CS-485](./milestones/CS-485-dyno-and-the-gallery-are-safe-to-build-and-host.md), Planned)
 
@@ -1601,7 +1606,7 @@ Milestone: Dyno and the gallery are safe to build and host ([CS-485](./milestone
 - [x] [CS-1127](./items/CS-1127-dyno-s-headless-runner-seeds-the-ion-token-into.md) Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log. Done.
 - [ ] [CS-1371](./items/CS-1371-dyno-s-reuse-key-includes-a-scene-s-skip-field.md) Dyno's reuse key includes a scene's skip field. Needs CS-1174.
 - [ ] [CS-1397](./items/CS-1397-dyno-lab-exits-and-cleans-up-when-a-harness-s.md) dyno lab exits and cleans up when a harness's run rejects. Needs nothing.
-- [ ] [CS-1447](./items/CS-1447-dyno-s-ion-token-field-a-text-input-masked-with.md) Dyno's ion token field: a text input masked with CSS, not type=password. Needs CS-359.
+- [x] [CS-1447](./items/CS-1447-dyno-s-ion-token-field-a-text-input-masked-with.md) Dyno's ion token field: a text input masked with CSS, not type=password. Done.
 - [x] [CS-1599](./items/CS-1599-a-test-helper-fails-any-test-whose-output-or.md) A test helper fails any test whose output or failure message contains a VITE_ value from the environment. Done.
 - [ ] [CS-1624](./items/CS-1624-an-empty-vite-ion-token-means-no-token-the.md) An empty VITE_ION_TOKEN means no token: the headless runner then skips the remembered token and the Keychain too. Needs CS-413.
 - [x] [CS-1701](./items/CS-1701-dyno-s-evaluation-token-fallback-works-again-1.md) Dyno's evaluation-token fallback works again: 1.x's public token is read so Vite can't pre-bundle it, and a missing token fails loudly. Done.
@@ -2102,7 +2107,7 @@ Milestone: Every 1.x widget's job has a StrataKit widget ([CS-595](./milestones/
 
 ### Trust and evals
 
-[CS-596](./projects/CS-596-trust-and-evals.md), Planned, led by owner: 2 of 11 done, 7 ready, 2 blocked.
+[CS-596](./projects/CS-596-trust-and-evals.md), Planned, led by owner: 3 of 11 done, 6 ready, 2 blocked.
 
 Milestone: The evals are designed and running in CI ([CS-606](./milestones/CS-606-the-evals-are-designed-and-running-in-ci.md), Planned)
 
@@ -2125,7 +2130,7 @@ Milestone: Extension users have validated 2.0 with their own data ([CS-608](./mi
 No milestone
 
 - [x] [CS-1891](./items/CS-1891-cs-597-which-evidence-tools-and-data-sets-go-to.md) decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first. Done.
-- [ ] [CS-1892](./items/CS-1892-cs-597-may-a-sampled-bound-be-published-as-a.md) decision: CS-597: may a sampled bound be published as a stated accuracy. Needs nothing. Decided by owner.
+- [x] [CS-1892](./items/CS-1892-cs-597-may-a-sampled-bound-be-published-as-a.md) decision: CS-597: may a sampled bound be published as a stated accuracy. Done.
 
 ### A clean 2.0 branch and a modern build
 
