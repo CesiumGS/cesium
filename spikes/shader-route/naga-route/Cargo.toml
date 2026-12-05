@@ -1,0 +1,33 @@
+# CS-32's throwaway translator: naga, pinned, built natively for the
+# build-time route (Slang -> WGSL -> naga -> GLSL ES 3.00), and the same code
+# built for wasm32-unknown-unknown only to record its size against the
+# published naga-wasm. A Cargo workspace of its own, outside cesium-runtime's:
+# CS-57 pins naga there. Nothing built is committed.
+#
+#   node spikes/shader-route/build.mjs --naga   (builds it into the spike's store)
+[package]
+name = "cs32-naga-route"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "naga-route"
+path = "src/main.rs"
+
+[dependencies]
+# The WGSL reader, the validator and the GLSL writer: what the route needs.
+naga = { version = "=30.0.2", features = ["wgsl-in", "glsl-out"] }
+
+[workspace]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

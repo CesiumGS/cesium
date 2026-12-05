@@ -1,0 +1,57 @@
+{
+  "name": "selectInt",
+  "source": "spikes/shader-route/slang/probes/selectInt.slang",
+  "probe": true,
+  "slangc": "2026.22",
+  "naga": "30.0.2",
+  "entries": [
+    {
+      "entry": "vs",
+      "stage": "vertex",
+      "wgsl": "selectInt.vs.wgsl",
+      "clipControl": {
+        "file": "selectInt.vs.vert",
+        "textures": [],
+        "uniforms": []
+      },
+      "adjusted": {
+        "file": "selectInt.vs.adjusted.vert",
+        "textures": [],
+        "uniforms": []
+      }
+    },
+    {
+      "entry": "fs",
+      "stage": "fragment",
+      "wgsl": "selectInt.fs.wgsl",
+      "clipControl": {
+        "file": "selectInt.fs.frag",
+        "textures": [],
+        "uniforms": [
+          {
+            "glsl": "Params_std140_0_block_0Fragment",
+            "global": {
+              "name": "params_0",
+              "group": 0,
+              "binding": 0
+            }
+          }
+        ]
+      },
+      "adjusted": {
+        "file": "selectInt.fs.frag",
+        "textures": [],
+        "uniforms": [
+          {
+            "glsl": "Params_std140_0_block_0Fragment",
+            "global": {
+              "name": "params_0",
+              "group": 0,
+              "binding": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

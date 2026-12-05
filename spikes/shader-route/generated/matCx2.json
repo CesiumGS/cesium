@@ -1,0 +1,57 @@
+{
+  "name": "matCx2",
+  "source": "spikes/shader-route/slang/probes/matCx2.wgsl",
+  "probe": true,
+  "slangc": null,
+  "naga": "30.0.2",
+  "entries": [
+    {
+      "entry": "vs",
+      "stage": "vertex",
+      "wgsl": "matCx2.vs.wgsl",
+      "clipControl": {
+        "file": "matCx2.vs.vert",
+        "textures": [],
+        "uniforms": []
+      },
+      "adjusted": {
+        "file": "matCx2.vs.adjusted.vert",
+        "textures": [],
+        "uniforms": []
+      }
+    },
+    {
+      "entry": "fs",
+      "stage": "fragment",
+      "wgsl": "matCx2.fs.wgsl",
+      "clipControl": {
+        "file": "matCx2.fs.frag",
+        "textures": [],
+        "uniforms": [
+          {
+            "glsl": "Params_block_0Fragment",
+            "global": {
+              "name": "params",
+              "group": 0,
+              "binding": 0
+            }
+          }
+        ]
+      },
+      "adjusted": {
+        "file": "matCx2.fs.frag",
+        "textures": [],
+        "uniforms": [
+          {
+            "glsl": "Params_block_0Fragment",
+            "global": {
+              "name": "params",
+              "group": 0,
+              "binding": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

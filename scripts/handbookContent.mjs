@@ -341,7 +341,7 @@ export const TAB_HEADERS = {
   },
   browsers: {
     status: "current",
-    checked: "2026-11-23",
+    checked: "2026-12-05",
     files: ["compatibility.tsx", "../reach.tsx"],
   },
   specs: {

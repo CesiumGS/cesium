@@ -1,0 +1,127 @@
+{
+  "name": "skyView",
+  "source": "packages/core/src/atmosphere/sky.slang",
+  "probe": false,
+  "slangc": "2026.22",
+  "naga": "30.0.2",
+  "entries": [
+    {
+      "entry": "skyVertex",
+      "stage": "vertex",
+      "wgsl": "skyView.skyVertex.wgsl",
+      "clipControl": {
+        "file": "skyView.skyVertex.vert",
+        "textures": [],
+        "uniforms": []
+      },
+      "adjusted": {
+        "file": "skyView.skyVertex.adjusted.vert",
+        "textures": [],
+        "uniforms": []
+      }
+    },
+    {
+      "entry": "skyViewFragment",
+      "stage": "fragment",
+      "wgsl": "skyView.skyViewFragment.wgsl",
+      "clipControl": {
+        "file": "skyView.skyViewFragment.frag",
+        "textures": [
+          {
+            "glsl": "_group_1_binding_1_fs",
+            "texture": {
+              "name": "transmittanceTable_0",
+              "group": 1,
+              "binding": 1
+            },
+            "sampler": {
+              "name": "tableSampler_0",
+              "group": 1,
+              "binding": 2
+            }
+          },
+          {
+            "glsl": "_group_1_binding_3_fs",
+            "texture": {
+              "name": "multipleScatteringTable_0",
+              "group": 1,
+              "binding": 3
+            },
+            "sampler": {
+              "name": "tableSampler_0",
+              "group": 1,
+              "binding": 2
+            }
+          }
+        ],
+        "uniforms": [
+          {
+            "glsl": "Atmosphere_std140_0_block_1Fragment",
+            "global": {
+              "name": "atmosphere_0",
+              "group": 0,
+              "binding": 0
+            }
+          },
+          {
+            "glsl": "Sky_std140_0_block_0Fragment",
+            "global": {
+              "name": "sky_0",
+              "group": 2,
+              "binding": 0
+            }
+          }
+        ]
+      },
+      "adjusted": {
+        "file": "skyView.skyViewFragment.frag",
+        "textures": [
+          {
+            "glsl": "_group_1_binding_1_fs",
+            "texture": {
+              "name": "transmittanceTable_0",
+              "group": 1,
+              "binding": 1
+            },
+            "sampler": {
+              "name": "tableSampler_0",
+              "group": 1,
+              "binding": 2
+            }
+          },
+          {
+            "glsl": "_group_1_binding_3_fs",
+            "texture": {
+              "name": "multipleScatteringTable_0",
+              "group": 1,
+              "binding": 3
+            },
+            "sampler": {
+              "name": "tableSampler_0",
+              "group": 1,
+              "binding": 2
+            }
+          }
+        ],
+        "uniforms": [
+          {
+            "glsl": "Atmosphere_std140_0_block_1Fragment",
+            "global": {
+              "name": "atmosphere_0",
+              "group": 0,
+              "binding": 0
+            }
+          },
+          {
+            "glsl": "Sky_std140_0_block_0Fragment",
+            "global": {
+              "name": "sky_0",
+              "group": 2,
+              "binding": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

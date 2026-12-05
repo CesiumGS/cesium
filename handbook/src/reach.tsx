@@ -27,7 +27,8 @@ const OPTIONS: {
     oneX: "Documentation, and a clear message when no adapter is offered.",
     compat:
       "12 pieces, listed below. Nothing is built, and none has been tried.",
-    webgl: "11 pieces, listed below. Its largest unknown has had no spike.",
+    webgl:
+      "11 pieces, listed below. A spike has tried its shader route, on one GPU.",
   },
   {
     row: "What stays as it is",
@@ -260,7 +261,7 @@ const WEBGL_PIECES: { piece: string; today: ReactNode; change: ReactNode }[] = [
       </>
     ),
     change:
-      "Slang to GLSL ES 3.00 is untested, and a spike decides it. The linker and surfaceVertex.wgsl need a GLSL form.",
+      "Slang to WGSL, then naga to GLSL ES 3.00 at build time: a spike (CS-32) drew a surface, the present pass and the sky-view table this way on Apple Metal, with no change to their Slang. The surface and present passes matched WebGPU; the sky-view table missed its preset tolerance, with the cause not shown. naga can still write GLSL that doesn't compile, so the engine's build would have to compile-check it. The linker and surfaceVertex.wgsl need a GLSL form.",
   },
   {
     piece: "Culling and draw work: 18 kernels",
@@ -460,8 +461,8 @@ export function ReachOptions() {
         rows={WEBGL_PIECES}
       />
       <Written
-        from="the overall plan, sections 3.1, 13.15 and 13.17, and the engine's shaders, layouts and passes"
-        on="2026-11-08"
+        from="the overall plan, sections 3.1, 13.15 and 13.17, the engine's shaders, layouts and passes, and the shader route spike (CS-32)"
+        on="2026-12-05"
       />
     </Section>
   );
@@ -953,11 +954,13 @@ export function ReachFacts() {
             uses them.
           </li>
           <li>
-            <strong>The WebGL 2 spike.</strong> Slang to GLSL ES on two kernels
-            and one material, as the design note
-            docs/design/layers-engine-renderer-backend.md says. The WebGL 2 plan
-            lists it as CS-32, which is planned: the spike is not built, and the
-            renderer&apos;s seam and probe are (CS-33 to CS-35).
+            <strong>The WebGL 2 shader route on other GPUs.</strong> The route
+            spike (CS-32, spikes/shader-route) compiled and drew its GLSL ES
+            3.00 on Apple Metal only, through ANGLE. In one run, on one GPU,
+            with the quiet bar for the GPU loosened to 45 percent, its programs
+            took about twice as long to compile and link as WebGPU&apos;s
+            pipelines. The renderer&apos;s seam and probe are built (CS-33 to
+            CS-35).
           </li>
           <li>
             <strong>Virtual desktops.</strong> In each of Citrix, Omnissa

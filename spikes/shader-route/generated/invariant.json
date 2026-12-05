@@ -1,0 +1,39 @@
+{
+  "name": "invariant",
+  "source": "spikes/shader-route/slang/probes/invariant.wgsl",
+  "probe": true,
+  "slangc": null,
+  "naga": "30.0.2",
+  "entries": [
+    {
+      "entry": "vs",
+      "stage": "vertex",
+      "wgsl": "invariant.vs.wgsl",
+      "clipControl": {
+        "file": "invariant.vs.vert",
+        "textures": [],
+        "uniforms": []
+      },
+      "adjusted": {
+        "file": "invariant.vs.adjusted.vert",
+        "textures": [],
+        "uniforms": []
+      }
+    },
+    {
+      "entry": "fs",
+      "stage": "fragment",
+      "wgsl": "invariant.fs.wgsl",
+      "clipControl": {
+        "file": "invariant.fs.frag",
+        "textures": [],
+        "uniforms": []
+      },
+      "adjusted": {
+        "file": "invariant.fs.frag",
+        "textures": [],
+        "uniforms": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "name": "present",
+  "source": "packages/core/src/shaders/present.slang",
+  "probe": false,
+  "slangc": "2026.22",
+  "naga": "30.0.2",
+  "entries": [
+    {
+      "entry": "vs",
+      "stage": "vertex",
+      "wgsl": "present.vs.wgsl",
+      "clipControl": {
+        "file": "present.vs.vert",
+        "textures": [],
+        "uniforms": []
+      },
+      "adjusted": {
+        "file": "present.vs.adjusted.vert",
+        "textures": [],
+        "uniforms": []
+      }
+    },
+    {
+      "entry": "fs",
+      "stage": "fragment",
+      "wgsl": "present.fs.wgsl",
+      "clipControl": {
+        "file": "present.fs.frag",
+        "textures": [
+          {
+            "glsl": "_group_0_binding_0_fs",
+            "texture": {
+              "name": "hdr_0",
+              "group": 0,
+              "binding": 0
+            },
+            "sampler": null
+          },
+          {
+            "glsl": "_group_0_binding_2_fs",
+            "texture": {
+              "name": "display_0",
+              "group": 0,
+              "binding": 2
+            },
+            "sampler": null
+          },
+          {
+            "glsl": "_group_0_binding_3_fs",
+            "texture": {
+              "name": "adaptation_0",
+              "group": 0,
+              "binding": 3
+            },
+            "sampler": {
+              "name": "adaptationSampler_0",
+              "group": 0,
+              "binding": 4
+            }
+          }
+        ],
+        "uniforms": [
+          {
+            "glsl": "PresentParams_std140_0_block_0Fragment",
+            "global": {
+              "name": "params_0",
+              "group": 0,
+              "binding": 1
+            }
+          }
+        ]
+      },
+      "adjusted": {
+        "file": "present.fs.frag",
+        "textures": [
+          {
+            "glsl": "_group_0_binding_0_fs",
+            "texture": {
+              "name": "hdr_0",
+              "group": 0,
+              "binding": 0
+            },
+            "sampler": null
+          },
+          {
+            "glsl": "_group_0_binding_2_fs",
+            "texture": {
+              "name": "display_0",
+              "group": 0,
+              "binding": 2
+            },
+            "sampler": null
+          },
+          {
+            "glsl": "_group_0_binding_3_fs",
+            "texture": {
+              "name": "adaptation_0",
+              "group": 0,
+              "binding": 3
+            },
+            "sampler": {
+              "name": "adaptationSampler_0",
+              "group": 0,
+              "binding": 4
+            }
+          }
+        ],
+        "uniforms": [
+          {
+            "glsl": "PresentParams_std140_0_block_0Fragment",
+            "global": {
+              "name": "params_0",
+              "group": 0,
+              "binding": 1
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

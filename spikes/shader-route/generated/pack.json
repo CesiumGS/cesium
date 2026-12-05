@@ -1,0 +1,35 @@
+{
+  "name": "pack",
+  "source": "spikes/shader-route/slang/probes/pack.slang",
+  "probe": true,
+  "slangc": "2026.22",
+  "naga": "30.0.2",
+  "entries": [
+    {
+      "entry": "vs",
+      "stage": "vertex",
+      "wgsl": "pack.vs.wgsl",
+      "clipControl": {
+        "file": "pack.vs.vert",
+        "textures": [],
+        "uniforms": []
+      },
+      "adjusted": {
+        "file": "pack.vs.adjusted.vert",
+        "textures": [],
+        "uniforms": []
+      }
+    },
+    {
+      "entry": "fs",
+      "stage": "fragment",
+      "wgsl": "pack.fs.wgsl",
+      "clipControl": {
+        "error": "fs (fragment): A call was made to an unsupported external: packUnorm4x8"
+      },
+      "adjusted": {
+        "error": "fs (fragment): A call was made to an unsupported external: packUnorm4x8"
+      }
+    }
+  ]
+}

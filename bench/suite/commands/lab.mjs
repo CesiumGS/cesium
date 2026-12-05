@@ -89,6 +89,13 @@ export function labSuites(env = process.env) {
     // spikes/tile-decode/serve.mjs as the server (--url): its store's inputs
     // and reader.
     tileDecode: ["/spikes/tileDecode.html?bench", "runTileDecode"],
+    // CS-32: the build-time route's GLSL ES 3.00 (Slang → WGSL → naga) drawn
+    // on WebGL 2 beside the same WGSL on WebGPU, and each program's compile
+    // cost. Reads spikes/shader-route/generated/ (build.mjs).
+    shaderRoute: [
+      "/spikes/shader-route/shaderRoute.html?bench",
+      "runShaderRoute",
+    ],
     // CS-1836: PNG, JPEG and WebP through createImageBitmap and
     // copyExternalImageToTexture, or a WebAssembly decoder and writeTexture.
     // Needs spikes/image-decode/serve.mjs as the server (--url): its store's
