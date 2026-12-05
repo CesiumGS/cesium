@@ -32,6 +32,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-191 Content sources and formats
   CS-1887  CS-1784: what settle(key) with no size charges as a source's own memory (owner)
   CS-1888  CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget (owner)
+  CS-1889  Merge CS-1563: the public shape of a placed model's parts and animations (owner)
 
-8 open decision(s) for owner
+9 open decision(s) for owner
 ```

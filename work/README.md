@@ -986,7 +986,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 138 of 266 done, 78 ready, 46 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 138 of 267 done, 79 ready, 46 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1290,10 +1290,11 @@ No milestone
 - [x] [CS-1811](./items/CS-1811-merge-cs-1512-outcomes-as-annotations-on-the.md) decision: Merge CS-1512: outcomes as annotations on the schema, one byte unit, and the capability walk (trust-boundary.md changes). Done.
 - [ ] [CS-1887](./items/CS-1887-cs-1784-what-settle-key-with-no-size-charges-as.md) decision: CS-1784: what settle(key) with no size charges as a source's own memory. Needs nothing. Decided by owner.
 - [ ] [CS-1888](./items/CS-1888-cs-1784-release-keeps-what-a-source-s-sinks.md) decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Needs nothing. Decided by owner.
+- [ ] [CS-1889](./items/CS-1889-merge-cs-1563-the-public-shape-of-a-placed.md) decision: Merge CS-1563: the public shape of a placed model's parts and animations. Needs nothing. Decided by owner.
 
 ### Sky, light and atmosphere
 
-[CS-192](./projects/CS-192-sky-light-and-atmosphere.md), Planned, led by owner: 5 of 26 done, 15 ready, 6 blocked. Plan: [lighting-and-shading.md](../../../docs/design/lighting-and-shading.md).
+[CS-192](./projects/CS-192-sky-light-and-atmosphere.md), Planned, led by owner: 6 of 26 done, 14 ready, 6 blocked. Plan: [lighting-and-shading.md](../../../docs/design/lighting-and-shading.md).
 
 Milestone: Glare and the sky are checked on Intel integrated GPUs ([CS-491](./milestones/CS-491-glare-and-the-sky-are-checked-on-intel.md), Planned)
 
@@ -1333,7 +1334,7 @@ No milestone
 - [x] [CS-724](./items/CS-724-a-sky-pack-built-before-the-spelling-change.md) Setup notices when the sky pack, or other data it built, is out of date, and asks to be run again. Done.
 - [x] [CS-742](./items/CS-742-merge-cs-724-out-of-date-data-says-what-to-run.md) decision: Merge CS-724, out-of-date data says what to run. Done.
 - [x] [CS-1355](./items/CS-1355-merge-cs-284-east-antarctica-no-longer-drawn-as.md) decision: Merge CS-284, East Antarctica no longer drawn as ocean from far out. Done.
-- [ ] [CS-1443](./items/CS-1443-atmosphere-lighting-warns-when-lit-content-sits.md) Atmosphere lighting warns when lit content sits far below the surface. Needs nothing.
+- [x] [CS-1443](./items/CS-1443-atmosphere-lighting-warns-when-lit-content-sits.md) Atmosphere lighting warns when lit content sits far below the surface. Done.
 - [ ] [CS-1467](./items/CS-1467-a-body-less-local-frame-can-be-lit-by-a-sun.md) A body-less local frame can be lit by a sun direction given in that frame. Needs nothing.
 
 ### B-reps and geometry queries

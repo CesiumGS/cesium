@@ -929,7 +929,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 138 of 266 done, 78 ready, 46 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 138 of 267 done, 79 ready, 46 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1233,10 +1233,11 @@ No milestone
 - [x] CS-1811 decision: Merge CS-1512: outcomes as annotations on the schema, one byte unit, and the capability walk (trust-boundary.md changes). Done.
 - [ ] CS-1887 decision: CS-1784: what settle(key) with no size charges as a source's own memory. Needs nothing. Decided by owner.
 - [ ] CS-1888 decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Needs nothing. Decided by owner.
+- [ ] CS-1889 decision: Merge CS-1563: the public shape of a placed model's parts and animations. Needs nothing. Decided by owner.
 
 ### Sky, light and atmosphere
 
-CS-192, Planned, led by owner: 5 of 26 done, 15 ready, 6 blocked. Plan: [lighting-and-shading.md](docs/design/lighting-and-shading.md).
+CS-192, Planned, led by owner: 6 of 26 done, 14 ready, 6 blocked. Plan: [lighting-and-shading.md](docs/design/lighting-and-shading.md).
 
 Milestone: Glare and the sky are checked on Intel integrated GPUs (CS-491, Planned)
 
@@ -1276,7 +1277,7 @@ No milestone
 - [x] CS-724 Setup notices when the sky pack, or other data it built, is out of date, and asks to be run again. Done.
 - [x] CS-742 decision: Merge CS-724, out-of-date data says what to run. Done.
 - [x] CS-1355 decision: Merge CS-284, East Antarctica no longer drawn as ocean from far out. Done.
-- [ ] CS-1443 Atmosphere lighting warns when lit content sits far below the surface. Needs nothing.
+- [x] CS-1443 Atmosphere lighting warns when lit content sits far below the surface. Done.
 - [ ] CS-1467 A body-less local frame can be lit by a sun direction given in that frame. Needs nothing.
 
 ### B-reps and geometry queries

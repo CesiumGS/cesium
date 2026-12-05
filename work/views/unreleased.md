@@ -158,6 +158,7 @@ CS-191 Content sources and formats
 CS-192 Sky, light and atmosphere
   CS-284  Re-check East Antarctica drawn as ocean from far out
   CS-724  Setup notices when the sky pack, or other data it built, is out of date, and asks to be run again
+  CS-1443  Atmosphere lighting warns when lit content sits far below the surface
 
 CS-199 Dyno hardening, packaging and CI
   CS-359  Keep the Google Maps and iTwin share keys out of builds
@@ -322,5 +323,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-265 merged item(s) not in a release
+266 merged item(s) not in a release
 ```

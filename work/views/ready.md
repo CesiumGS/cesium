@@ -282,6 +282,7 @@ CS-191 Content sources and formats
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
   CS-1887  decision: CS-1784: what settle(key) with no size charges as a source's own memory
   CS-1888  decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget
+  CS-1889  decision: Merge CS-1563: the public shape of a placed model's parts and animations
 
 CS-192 Sky, light and atmosphere
   CS-281  external: Runs on an Intel integrated GPU: the observer cost page, the glare check and indirect draws
@@ -297,7 +298,6 @@ CS-192 Sky, light and atmosphere
   CS-297  Gallery: a black hole beside the Moon
   CS-442  Exact lists and the meter: emission layers against the 32-node cap, and a Node port for the moments branch
   CS-1321  An image check of the lit far-out globe with level-0 terrain tiles only
-  CS-1443  Atmosphere lighting warns when lit content sits far below the surface
   CS-1467  A body-less local frame can be lit by a sun direction given in that frame
 
 CS-193 B-reps and geometry queries

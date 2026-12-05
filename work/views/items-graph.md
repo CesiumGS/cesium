@@ -954,6 +954,7 @@ graph LR
     CS_1878["CS-1878 GpuTimer reads a buffer engine.destroy() destroyed: its onMapp"]:::open
     CS_1887["CS-1887 CS-1784: what settle(key) with no size charges as a source's o"]:::decision
     CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::decision
+    CS_1889["CS-1889 Merge CS-1563: the public shape of a placed model's parts and "]:::decision
   end
   subgraph CS_192["Sky, light and atmosphere"]
     CS_281["CS-281 Runs on an Intel integrated GPU: the observer cost page, the gl"]:::external
@@ -980,7 +981,7 @@ graph LR
     CS_742["CS-742 Merge CS-724, out-of-date data says what to run"]:::done
     CS_1321["CS-1321 An image check of the lit far-out globe with level-0 terrain t"]:::open
     CS_1355["CS-1355 Merge CS-284, East Antarctica no longer drawn as ocean from fa"]:::done
-    CS_1443["CS-1443 Atmosphere lighting warns when lit content sits far below the "]:::open
+    CS_1443["CS-1443 Atmosphere lighting warns when lit content sits far below the "]:::done
     CS_1467["CS-1467 A body-less local frame can be lit by a sun direction given in"]:::open
   end
   subgraph CS_193["B-reps and geometry queries"]
