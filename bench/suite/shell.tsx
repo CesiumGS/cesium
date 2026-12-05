@@ -44,6 +44,7 @@ import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EXAMPLES } from "../../examples/index.ts";
 import { HARNESSES } from "../../lab/pages.ts";
+import { loadImageRuns, loadTriage, onTriageChange } from "./attentionFiles.ts";
 import { ALERT_METRICS, detectAlerts } from "./changepoints.mjs";
 import {
   catalog,
@@ -155,27 +156,23 @@ function useAttention(summaries: Summary[]): {
   images: number;
 } {
   const [counts, setCounts] = useState({ alerts: 0, images: 0 });
+  // Alerts updates the triage cache after a save: count again.
+  const [triageTick, setTriageTick] = useState(0);
+  useEffect(() => onTriageChange(() => setTriageTick((n) => n + 1)), []);
   useEffect(() => {
     let canceled = false;
     void (async () => {
-      let triage: Record<string, { status: string }> = {};
-      try {
-        triage = await (await fetch("/bench-results/triage.json")).json();
-      } catch {
-        // Nothing triaged yet.
-      }
+      const triage = await loadTriage();
       const alerts = detectAlerts(summaries, ALERT_METRICS).filter(
         (a) =>
           a.kind === "regression" && (triage[a.id]?.status ?? "new") === "new",
       );
       let images = 0;
       try {
-        const list = await (
-          await fetch("/bench-results/images/index.json")
-        ).json();
-        if (list.runs[0]) {
+        const [latest] = await loadImageRuns();
+        if (latest) {
           const run = await (
-            await fetch(`/bench-results/images/${list.runs[0]}`)
+            await fetch(`/bench-results/images/${latest}`)
           ).json();
           images = run.checks.filter(
             (c: { status: string; approved?: boolean; review?: unknown }) =>
@@ -201,7 +198,7 @@ function useAttention(summaries: Summary[]): {
     return () => {
       canceled = true;
     };
-  }, [summaries]);
+  }, [summaries, triageTick]);
   return counts;
 }
 

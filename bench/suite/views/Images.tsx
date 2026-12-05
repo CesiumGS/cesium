@@ -18,6 +18,7 @@ import { Icon } from "@stratakit/mui";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { Json } from "../data.ts";
+import { resetImageRuns } from "../attentionFiles.ts";
 import { engineLabel } from "../engines.mjs";
 import { Chips, Choice, Empty, Page, toast } from "./common.tsx";
 import "./images.css";
@@ -115,6 +116,8 @@ export function Images() {
 
   useEffect(() => {
     let canceled = false;
+    // New checks land while the page is open: the Overview reads fresh next.
+    resetImageRuns();
     json("/bench-results/images/index.json").then(
       (i: { runs: string[] }) => {
         if (!canceled) {

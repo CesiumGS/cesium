@@ -2,9 +2,10 @@
 id: CS-716
 title: Dyno's shell asks for triage.json and images/index.json once per page load, not three times
 kind: work
-state: planned
+state: done
 created: 2026-11-19
 project: CS-389
+claimed_by: orch-11-CS-716
 touches: [bench/suite/shell.tsx]
 ---
 

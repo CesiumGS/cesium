@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import { Link as RouterLink, useLocation } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { loadImageRuns, loadTriage } from "../attentionFiles.ts";
 import { ALERT_METRICS, detectAlerts } from "../changepoints.mjs";
 import { engineLabel, isRelease, setupOf } from "../engines.mjs";
 import { headlineSummary, METRICS } from "../report.mjs";
@@ -178,13 +179,7 @@ function useAttention(summaries: Summary[]) {
   useEffect(() => {
     let canceled = false;
     void (async () => {
-      let triage: Record<string, { status?: string }> = {};
-      try {
-        const r = await fetch("/bench-results/triage.json");
-        triage = r.ok ? await r.json() : {};
-      } catch {
-        // Nothing triaged yet.
-      }
+      const triage = await loadTriage();
       // Change-point detection takes a moment: after the first paint.
       await new Promise((resolve) => setTimeout(resolve, 0));
       if (canceled) {
@@ -228,10 +223,7 @@ function useAttention(summaries: Summary[]) {
     })();
     void (async () => {
       try {
-        const list = await (
-          await fetch("/bench-results/images/index.json")
-        ).json();
-        const run = list.runs?.[0] as string | undefined;
+        const run = (await loadImageRuns())[0];
         if (!run) {
           throw new Error("no image checks");
         }

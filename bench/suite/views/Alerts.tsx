@@ -38,6 +38,7 @@ import {
 } from "../changepoints.mjs";
 import { lineChart } from "../charts.mjs";
 import { CONDITION_METRICS, METRICS } from "../report.mjs";
+import { resetTriage, setTriage as shareTriage } from "../attentionFiles.ts";
 import { catalog, cellKey, type Summary } from "../data.ts";
 import type { AlertsSearch } from "../routes.tsx";
 import { engineLabel } from "../engines.mjs";
@@ -346,6 +347,7 @@ export function Alerts() {
         body: JSON.stringify({ changes }),
       });
       if (!res.ok) {
+        resetTriage();
         return { outcome: "failed" } as const;
       }
       // 200 names the alerts the server kept newer triage for: show the
@@ -355,6 +357,8 @@ export function Alerts() {
           ? (((await res.json()) as { skipped?: string[] }).skipped ?? [])
           : [];
       if (!skipped.length) {
+        // The shell and the Overview read what was saved.
+        shareTriage(next);
         return { outcome: "saved" } as const;
       }
       try {
@@ -363,12 +367,17 @@ export function Alerts() {
           const loaded = (await fresh.json()) as TriageFile;
           latest.current = loaded;
           setTriage(loaded);
+          shareTriage(loaded);
+        } else {
+          resetTriage();
         }
       } catch {
         // The next load shows it.
+        resetTriage();
       }
       return { outcome: "stale", skipped: skipped.length } as const;
     } catch {
+      resetTriage();
       return { outcome: "failed" } as const;
     }
   }, []);
