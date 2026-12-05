@@ -272,7 +272,6 @@ CS-191 Content sources and formats
   CS-1441  SceneItem exposes the id given to World.add, read-only
   CS-1472  Pick slots are reused when draws unload, so long sessions with large feature tables don't wrap the 32-bit ID
   CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
-  CS-1563  glTF nodes as named parts with overrides, and animation per item on the scene clock
   CS-1565  A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input
   CS-1586  The Credential origins refusal quotes only the normalized origin, never the raw entry
   CS-1591  Content built in memory loads with relative URIs, through an in-memory content provider with its own base
@@ -508,6 +507,7 @@ CS-628 Sandcastle as 2.0's gallery
   CS-823  Example: offline coordinates, with PROJ grids from a local bundle, HTTP or ion giving the same answer
   CS-827  Example: a calibrated camera from an OpenCV calibration, overlaid on its reference photo
   CS-828  Example: what is this? Stable IDs and semantic labels on a city, with a segmentation view
+  CS-1885  An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate
 
 CS-637 The particle system
   CS-638  The particle system's design
@@ -567,8 +567,8 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
   CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
-  CS-1926  decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?
   CS-1927  cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against
+  CS-1935  Design: application curvilinear functions in cesium-runtime's one IR, a neutral front end beside restricted JS, autodiff on the tree, and which warps the GPU executor runs
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter

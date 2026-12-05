@@ -469,8 +469,8 @@ CS-535 Rays query the scene on the GPU [Planned], under CS-197 Ray queries and p
 
 CS-560 Content from any source loads through one module seam [Planned], under CS-191 Content sources and formats
   outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files and USD through one content-source interface, importing only the source modules it uses. MVT and Esri services load through the same interface in CS-1639.
-  constraints: 18 of 54 done
-  unmet: c1 3D Tiles, the globe's terrain and imagery, glTF files and USD each load through a source module that implements the content-source interface, with no special case for any of them in core. Content can be another content's child, content built in memory loads with relative URIs, and a tileset that draws nothing says why. (open: CS-554, CS-555, CS-559, CS-902, CS-903, CS-904, CS-906, CS-1560, CS-1590, CS-1591, CS-1563, CS-1562, CS-1303, CS-1441, CS-1305, CS-1364, CS-1044, CS-1050; check not passed)
+  constraints: 19 of 54 done
+  unmet: c1 3D Tiles, the globe's terrain and imagery, glTF files and USD each load through a source module that implements the content-source interface, with no special case for any of them in core. Content can be another content's child, content built in memory loads with relative URIs, and a tileset that draws nothing says why. (open: CS-554, CS-555, CS-559, CS-902, CS-903, CS-904, CS-906, CS-1560, CS-1590, CS-1591, CS-1562, CS-1303, CS-1441, CS-1305, CS-1364, CS-1044, CS-1050; check not passed)
   unmet: c2 An application that imports no 3D Tiles source module carries none of its code: the bundle check shows it, against CS-553's measured baseline. (check not passed)
   unmet: c3 Every request goes through the fetch and credential provider, outside data through the data-resource provider, and imagery and terrain through the provider seam with any tiling scheme. Push sources connect as streams on the same provider. (open: CS-849, CS-1586, CS-1366, CS-1396, CS-1045, CS-1282; check not passed)
   unmet: c4 Content modules extend drawing through render features in named slots, declared for picks, rays and shadows. (open: CS-848, CS-1314, CS-1315; check not passed)
@@ -875,10 +875,10 @@ CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, 
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
-  constraints: 14 of 22 done
+  constraints: 14 of 23 done
   unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
   unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1877; check not passed)
-  unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1926, CS-1927; check not passed)
+  unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1926, CS-1927, CS-1935; check not passed)
 
 CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing
   outcome: Edits made in 2.0 become sessions with undo, redo and merge, and write back to their sources (OGC API Features, WFS-T, Esri feature services, GeoJSON, USD, iTwin through a host backend, 3D Tiles upstream), with presence for collaboration, as the owner orders them.

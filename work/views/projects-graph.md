@@ -19,7 +19,7 @@ graph LR
   CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>10 of 33 done"]
   CS_190["Vector drawing and the styling language<br/>13 of 60 done"]
-  CS_191["Content sources and formats<br/>145 of 273 done"]
+  CS_191["Content sources and formats<br/>146 of 273 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>15 of 38 done"]
   CS_194["Budgeted selection and memory<br/>1 of 6 done"]
@@ -42,7 +42,7 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>43 of 85 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>43 of 86 done"]
   CS_12 -->|1| CS_8
   CS_199 -->|1| CS_9
   CS_191 -->|3| CS_9
@@ -115,7 +115,7 @@ graph LR
   CS_191 -->|1| CS_647
   CS_16 -->|1| CS_437
   CS_195 -->|1| CS_437
-  CS_191 -->|8| CS_628
+  CS_191 -->|7| CS_628
   CS_584 -->|2| CS_628
   CS_191 -->|1| CS_197
   CS_191 -->|3| CS_579

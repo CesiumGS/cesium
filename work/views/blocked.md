@@ -972,8 +972,6 @@ CS-628 Sandcastle as 2.0's gallery
         CS-340 Printing to scale
   CS-1621  A subdivision gallery example: public subdivision models, a level slider, and the cage against the limit surface
       ← CS-312 Subdivision surfaces through the query interface and the GPU path
-  CS-1885  An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate
-      ← CS-1563 glTF nodes as named parts with overrides, and animation per item on the scene clock
   CS-1886  The animation gallery example adds skinned and morphing glTF models
       ← CS-1885 An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate
         CS-278 glTF animation playback: skins, morph targets and animated nodes
@@ -1122,6 +1120,8 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
         CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
   CS-1916  Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin
       ← CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
+  CS-1926  Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?
+      ← CS-1935 Design: application curvilinear functions in cesium-runtime's one IR, a neutral front end beside restricted JS, autodiff on the tree, and which warps the GPU executor runs
 
 371 blocked
 ```

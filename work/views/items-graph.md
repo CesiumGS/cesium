@@ -912,7 +912,7 @@ graph LR
     CS_1559["CS-1559 Groups, applied to records at write time"]:::open
     CS_1560["CS-1560 Content as content's child, with cross-kind references through"]:::open
     CS_1562["CS-1562 HostContent: an in-memory content kind for application geometr"]:::open
-    CS_1563["CS-1563 glTF nodes as named parts with overrides, and animation per it"]:::open
+    CS_1563["CS-1563 glTF nodes as named parts with overrides, and animation per it"]:::done
     CS_1564["CS-1564 Worker requests go through the content's own fetch provider, a"]:::done
     CS_1565["CS-1565 A local folder as a content provider: localFolder over a direc"]:::open
     CS_1566["CS-1566 A file-system reader for Node and Electron hosts, in @cesium/c"]:::open
@@ -1825,6 +1825,7 @@ graph LR
     CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::proposed
     CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::proposed
     CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
+    CS_1935["CS-1935 Design: application curvilinear functions in cesium-runtime's "]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3493,6 +3494,7 @@ graph LR
   CS_1920 --> CS_1923
   CS_1921 --> CS_1923
   CS_1922 --> CS_1923
+  CS_1935 --> CS_1926
   CS_1825 --> CS_1927
   CS_1927 --> CS_1928
   CS_1925 --> CS_1928

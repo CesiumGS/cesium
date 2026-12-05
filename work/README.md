@@ -993,7 +993,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 145 of 273 done, 77 ready, 47 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 146 of 273 done, 76 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1055,7 +1055,7 @@ Milestone: Content from any source loads through one module seam ([CS-560](./mil
 - [ ] [CS-1558](./items/CS-1558-the-decode-cache-as-a-pool-in-the-source-runtime.md) The decode cache as a pool in the source runtime. Needs CS-1511, CS-1512 and CS-1554 (public API reviews).
 - [ ] [CS-1560](./items/CS-1560-content-as-content-s-child-with-cross-kind.md) Content as content's child, with cross-kind references through SourceHost.reference. Needs CS-1511, CS-1512 and CS-1553 (public API reviews).
 - [ ] [CS-1562](./items/CS-1562-hostcontent-an-in-memory-content-kind-for.md) HostContent: an in-memory content kind for application geometry. Needs CS-554 and CS-102 (public API reviews).
-- [ ] [CS-1563](./items/CS-1563-gltf-nodes-as-named-parts-with-overrides-and.md) glTF nodes as named parts with overrides, and animation per item on the scene clock. Needs nothing.
+- [x] [CS-1563](./items/CS-1563-gltf-nodes-as-named-parts-with-overrides-and.md) glTF nodes as named parts with overrides, and animation per item on the scene clock. Done.
 - [ ] [CS-1586](./items/CS-1586-the-credential-origins-refusal-quotes-only-the.md) The Credential origins refusal quotes only the normalized origin, never the raw entry. Needs nothing.
 - [ ] [CS-1591](./items/CS-1591-content-built-in-memory-loads-with-relative.md) Content built in memory loads with relative URIs, through an in-memory content provider with its own base. Needs CS-1517.
 - [x] [CS-1784](./items/CS-1784-what-a-source-s-put-retains-is-charged-to-the.md) What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A). Done.
@@ -2251,7 +2251,7 @@ Milestone: A 1.x app moves to 2.0 with the kit and is shown to match ([CS-627](.
 
 ### Sandcastle as 2.0's gallery
 
-[CS-628](./projects/CS-628-sandcastle-as-2-0-s-gallery.md), Planned, led by owner: 0 of 20 done, 4 ready, 16 blocked.
+[CS-628](./projects/CS-628-sandcastle-as-2-0-s-gallery.md), Planned, led by owner: 0 of 20 done, 5 ready, 15 blocked.
 
 Milestone: Sandcastle hosts 2.0's examples ([CS-635](./milestones/CS-635-sandcastle-hosts-2-0-s-examples.md), Planned)
 
@@ -2336,7 +2336,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 43 of 85 done, 9 ready, 27 blocked, 6 proposed.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 43 of 86 done, 9 ready, 28 blocked, 6 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 
@@ -2428,8 +2428,9 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] [CS-1880](./items/CS-1880-design-the-reference-frame-and-transform-graph.md) Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer. Done.
 - [x] [CS-1924](./items/CS-1924-does-the-reference-frame-graph-itself-move-into.md) decision: Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it?. Done.
 - [x] [CS-1925](./items/CS-1925-where-do-cesium-runtime-s-ephemerides-come-from.md) decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
-- [ ] [CS-1926](./items/CS-1926-does-cesium-runtime-s-reference-frame-graph.md) decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs nothing. Decided by owner.
+- [ ] [CS-1926](./items/CS-1926-does-cesium-runtime-s-reference-frame-graph.md) decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs CS-1935. Decided by owner.
 - [ ] [CS-1927](./items/CS-1927-cesium-runtime-s-frames-crate-time-scales-and.md) cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Needs CS-1825.
+- [ ] [CS-1935](./items/CS-1935-design-application-curvilinear-functions-in.md) Design: application curvilinear functions in cesium-runtime's one IR, a neutral front end beside restricted JS, autodiff on the tree, and which warps the GPU executor runs. Needs nothing.
 
 No milestone
 

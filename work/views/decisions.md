@@ -40,6 +40,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
       first needs CS-1915
   CS-1926  Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far? (owner)
+      first needs CS-1935
       waited on by CS-1932
 
 14 open decision(s) for owner
