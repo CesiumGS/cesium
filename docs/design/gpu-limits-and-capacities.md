@@ -164,6 +164,13 @@ already are one).
   supported.
 - Photogrammetry and Google tiles use a few standard sizes, so arrays by
   class let their tiles batch together.
+- Globe imagery outgrows one array's layers first (CS-1262: about 2,330
+  slices at valley ×4, α 1, against 2,048 layers on the Mac). A pooled
+  texture-reference allocator behind the same seam is designed, not built,
+  in [texture-reference-pool.md](texture-reference-pool.md) (CS-1743): a
+  pool of arrays by class, a bounded switch over fixed bindings (its cost
+  per sample measured), the bindless path, memory inside the host's budget,
+  eviction without churn, and WebGL 2, with decisions for the owner.
 
 **Increments.**
 

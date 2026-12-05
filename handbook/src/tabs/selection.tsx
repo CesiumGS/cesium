@@ -1331,12 +1331,20 @@ export function Selection() {
             tiles again: at ×4, once terrain had stopped, requests rose by more
             than 5,000 in 41 s with no new imagery tile among them. What should
             give at that limit is for the owner to decide. The default of 0.3
-            stays well under it in these views.
+            stays well under it in these views. A design, not built, would raise
+            the layer limit: a pool of two arrays behind the one function that
+            samples imagery, so tiles keep a reference and only the pool knows
+            arrays. That holds 4,095 slices on a 2,048-layer device and 512 on a
+            256-layer one. On the Mac that is more than a 1 GiB budget holds at
+            about 341 KiB a slice with its mips, so the byte budget, not the
+            layers, would decide what gives: ×4 fits in about 780 MiB, and ×10
+            needs about 3.7 GiB, where tiles past the budget would draw an
+            ancestor&apos;s imagery.
           </li>
         </ul>
         <Written
-          from="the transform-graph plan, task 12 and its notes on the ×10 views (the α 1 item from CS-165's probes), docs/design/terrain-cracks-spike.md, docs/design/terrain-seams-spike.md, and CS-1734's streaming/tileSeams.ts"
-          on="2026-12-04"
+          from="the transform-graph plan, task 12 and its notes on the ×10 views (the α 1 item from CS-165's probes), docs/design/terrain-cracks-spike.md, docs/design/terrain-seams-spike.md, CS-1734's streaming/tileSeams.ts, and docs/design/texture-reference-pool.md (CS-1743)"
+          on="2026-12-05"
         />
       </Section>
 

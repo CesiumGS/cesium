@@ -84,6 +84,9 @@ export function labSuites(env = process.env) {
     // CS-576: b-rep tiles as NURBS or pre-split Bézier patches, and USD's
     // B-reps read without OpenUSD (needs setup's /occt/, /step-samples/, /smlib/).
     brepStorage: ["/spikes/brepStorage.html?bench", "runBrepStorage"],
+    // CS-1743: a pooled texture-reference allocator's cost per sample (one
+    // array, arrays behind a switch, an atlas), on synthetic slices.
+    texturePool: ["/spikes/texturePool.html?bench", "runTexturePool"],
     // CS-1794: MVT and GeoJSON as decoded tiles read in place, a glb round
     // trip into 2.0's parse, and a TypeScript decoder. Needs
     // spikes/tile-decode/serve.mjs as the server (--url): its store's inputs

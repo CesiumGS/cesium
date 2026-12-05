@@ -18,6 +18,7 @@
   - `World.textureRefs` makes them: today a reference is the slot in the batch's texture set.
   - Shaders read material textures only through opaque.wgsl `materialTexture(material, slot, uv)` and `materialHasTexture` (common.wgsl). `test/bindless.test.ts` fails on any other read of the group-2 material textures.
   - For bindless, three things change: `materialTexture` (to `textureSample(table[ref], …)`), `World.textureRefs` (to return table indices) and group 2 (one group for the world). Callers, the record's layout, material sharing and custom shaders don't.
+- **Before bindless, a pool behind the seam (designed, CS-1743)**: imagery slices and, later, material textures in several arrays reached by a bounded switch, so they aren't capped at one array's layers. [texture-reference-pool.md](texture-reference-pool.md).
 - **Reassess at 2.0 GA.** If bindless is broadly available by then, the visibility buffer becomes a 2.x option.
 
 ## Platform and WebGPU risks
