@@ -2,11 +2,10 @@
 id: CS-1782
 title: "Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser"
 kind: work
-state: in-progress
+state: planned
 created: 2026-12-04
 project: CS-1456
 needs: [CS-1778]
-claimed_by: orch-11-CS-1782
 ---
 
 > **Proposal.** Source: CS-1457's design note and CS-1778's answer (the owner, 2026-12-04: our native viewer is 2.0 on a native WebGPU). Why: it lets native apps and OS binaries use the 2.0 renderer without a browser. Size: medium. Decider: owner. Filed 2026-12-04.
