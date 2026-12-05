@@ -16,6 +16,8 @@ export interface Measurement {
   lock_wait_s?: number;
   /** Set when marking it running failed twice: its state is not to be trusted. */
   mark_running_error?: string;
+  /** Why it failed, when the worker knows (a stalled command; CS-1757). */
+  error?: string;
   started?: string;
   finished?: string;
   exit_code?: number;
@@ -31,6 +33,30 @@ export function storeDirectory(options?: {
   env?: Record<string, string | undefined>;
   fake?: boolean;
 }): string;
+/** The env variable that names the store a measurement's command reads its record from (CS-1757). */
+export const MEASUREMENT_STORE_ENV: string;
+/** The store a measurement's command reads its record from: the worker's, whatever the command's DYNO_STATE. */
+export function measurementStore(options?: {
+  env?: Record<string, string | undefined>;
+}): string;
+/** The environment a measurement's command runs in. */
+export function commandEnv(
+  record: { handle: string; requested_by: { via: string; caller?: string } },
+  env: Record<string, string | undefined>,
+): Record<string, string | undefined>;
+/** Seconds a command may print nothing before it is called stalled. */
+export const DEFAULT_STALL_S: number;
+/** The stall bound in milliseconds from DYNO_MEASURE_STALL_S, or 0 for none. */
+export function stallBoundMs(env?: Record<string, string | undefined>): number;
+/** Collects a command's stdout, logs its stderr, and stops it if it prints nothing for stallMs. */
+export function superviseCommand(
+  child: import("node:events").EventEmitter & {
+    stdout: import("node:events").EventEmitter;
+    stderr: import("node:events").EventEmitter;
+    kill(signal?: NodeJS.Signals): unknown;
+  },
+  options: { log: (text: string) => void; stallMs?: number; graceMs?: number },
+): Promise<{ code: number; out: string; stalled?: string }>;
 export function readMeasurement(dir: string, handle: string): Measurement;
 export function listMeasurements(dir: string): Measurement[];
 /** Called once a measurement's command holds the run lock: waiting-for-lock becomes running. */
@@ -78,7 +104,12 @@ export function work(options: {
     record: Measurement,
     env: Record<string, string | undefined>,
     log: (text: string) => void,
-  ) => Promise<{ code: number; answer: Record<string, unknown> }>;
+  ) => Promise<{
+    code: number;
+    answer: Record<string, unknown>;
+    /** Why the command was stopped as stalled, if it was. */
+    stalled?: string;
+  }>;
   status?: () => GateStatus;
   quiet?: () => {
     quiet: boolean;

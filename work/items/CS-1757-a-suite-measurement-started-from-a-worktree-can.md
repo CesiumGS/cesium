@@ -2,10 +2,11 @@
 id: CS-1757
 title: A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock
 kind: work
-state: planned
-touches: [bench/suite, test]
+state: done
 created: 2026-12-04
 project: CS-389
+claimed_by: orch-11-CS-1757
+touches: [bench/suite, test]
 ---
 
 > **Source:** CS-1734's executor, relayed by orch-11 (2026-12-04). It blocks CS-1734's measurement round. Filed planned, since it's a bug in alpha.1's Dyno (CS-485's c5: Dyno's measurement states hold).

@@ -1722,6 +1722,30 @@ record still reads `running`, which is the lock's last holder whose
 worker hasn't written its end yet, so two measurements never read
 `running` together.
 
+Where the command finds its record, and what ends a stalled one (CS-1757).
+A run isolates its own `DYNO_STATE` (an empty temporary folder, so the
+servers it starts find no saved ion token) before it takes the run lock,
+so the command can't find its record by `DYNO_STATE`. The worker passes the
+folder it wrote the record in as `DYNO_MEASUREMENT_STORE`, and
+`markMeasurementRunning` and `recordMarkRunningError` read that first, from
+any worktree. The command also ends when its command does:
+`bench/dyno.mjs` exits as soon as `cli()` returns when `DYNO_MEASUREMENT` is
+set. A run that failed after its servers were listening used to stay up
+holding the run lock, with its error unread: the worker reads the command's
+JSON answer from a pipe only once the process ends. Last, the worker
+(`superviseCommand`) stops a command that prints nothing, on stdout or
+stderr, for 2 hours (`DYNO_MEASURE_STALL_S` sets the seconds; 0 turns it off). The
+bound outlasts the longest silent phase a kind allows: a snapshot build
+(30 minutes, output piped) followed by a Vitest repetition (60 minutes, no
+output), 90 minutes, plus a 30-minute margin, so a run under load is never
+killed. A stall stops the command's whole process group, which the command
+leads (it is spawned `detached`, and a cancel of the worker is passed on to
+it), so a browser, the servers or Vitest's workers aren't left holding the
+GPU or a port: SIGTERM, which frees the run lock, then SIGKILL ten seconds
+later.
+The measurement ends `failed`, with `error` in its record and a `failed:`
+line in its log.
+
 `dyno status` keeps its three top-level states (`busy`, `waiting-for-quiet`,
 `quiet`). The new state shows in each `waiting` entry's `state`, in the
 text view, in `dyno measure status`, in `capabilities`

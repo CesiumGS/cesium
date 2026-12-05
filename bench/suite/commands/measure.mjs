@@ -84,6 +84,21 @@ export function storeDirectory({ env = process.env, fake = false } = {}) {
   return fake ? join(base, "fake") : base;
 }
 
+/**
+ * The env variable that carries the measurement store's folder from the
+ * worker to its command (CS-1757). A run isolates its own `DYNO_STATE`
+ * (headlessToken.mjs's isolateTokenStore) before it takes the run lock, so
+ * the command can't find its record by `DYNO_STATE`: this names the store
+ * the worker wrote it in, whatever the command's own `DYNO_STATE` or
+ * working tree (a worktree's) is.
+ */
+export const MEASUREMENT_STORE_ENV = "DYNO_MEASUREMENT_STORE";
+
+/** The store a measurement's command reads its record from. */
+export function measurementStore({ env = process.env } = {}) {
+  return env[MEASUREMENT_STORE_ENV] || storeDirectory({ env });
+}
+
 const recordPath = (dir, handle) => join(dir, "measurements", `${handle}.json`);
 
 /** One measurement's record, or a problem if there is none. */
@@ -597,37 +612,156 @@ export function parseAnswer(text) {
   }
 }
 
-/** Runs the measurement's dyno command, reading its JSON answer. */
-function runDynoCommand(record, env, log) {
+/**
+ * How long a measurement's command may print nothing before the worker
+ * calls it stalled (CS-1757): 2 hours (7200 s). It has to outlast the
+ * longest silent phase any kind allows. That is `suite tests`: a snapshot
+ * build (BUILD_TIMEOUT_MS, 30 minutes, its output piped to the suite, not
+ * through) and then one Vitest repetition (REPETITION_TIMEOUT_MS, 60
+ * minutes, `stdio: ignore`) can follow each other with nothing printed in
+ * between, 90 minutes in all; the 30 minutes on top are margin. The other
+ * kinds print more often: `coldstart` waits 45 s per page by default and
+ * prints per repetition, `images` and `lab` print per case, and `suite`'s
+ * other steps are bounded by 60 s or less. `DYNO_MEASURE_STALL_S` sets it
+ * in seconds; 0 turns it off.
+ */
+export const DEFAULT_STALL_S = 7200;
+
+/** How long a stalled command has to end after SIGTERM before SIGKILL. */
+const KILL_GRACE_MS = 10000;
+
+/**
+ * Sends `signal` to the command's whole process group, so a browser, a dev
+ * server or Vitest's workers it started don't outlive it holding the GPU
+ * or a port. The command leads its own group (`runDynoCommand` spawns it
+ * `detached`). A child with no group of its own (a fake) gets it alone.
+ */
+function signalGroup(child, signal) {
+  if (child.pid) {
+    try {
+      process.kill(-child.pid, signal);
+      return;
+    } catch {
+      // No such group: fall through to the process itself.
+    }
+  }
+  try {
+    child.kill(signal);
+  } catch {
+    // Already gone.
+  }
+}
+
+/** The stall bound in milliseconds from `env`, or 0 for none. */
+export function stallBoundMs(env = process.env) {
+  const raw = env.DYNO_MEASURE_STALL_S;
+  const seconds = raw === undefined || raw === "" ? DEFAULT_STALL_S : Number(raw);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
+}
+
+/**
+ * Watches a measurement's command: collects what it prints to stdout and
+ * passes stderr to `log`. A command that prints nothing for `stallMs` is
+ * stalled: it is sent SIGTERM (which releases the benchmark run lock, as
+ * a process's exit does, runLock.mjs) and SIGKILL after `graceMs`, each to
+ * the command's whole process group (`signalGroup`), and
+ * the result says why. Resolves when the command has ended.
+ */
+export function superviseCommand(
+  child,
+  { log, stallMs = 0, graceMs = KILL_GRACE_MS },
+) {
   return new Promise((resolve) => {
-    const child = spawn(
-      process.execPath,
-      [DYNO, ...KINDS[record.kind], ...record.args, "--json"],
-      {
-        stdio: ["ignore", "pipe", "pipe"],
-        env: {
-          ...env,
-          DYNO_VIA: record.requested_by.via,
-          ...(record.requested_by.caller
-            ? { DYNO_CALLER: record.requested_by.caller }
-            : {}),
-          DYNO_MEASUREMENT: record.handle,
-        },
-      },
-    );
     let out = "";
+    let stalled;
+    let quiet;
+    let hardKill;
+    const watch = () => {
+      clearTimeout(quiet);
+      if (stallMs > 0 && stalled === undefined) {
+        quiet = setTimeout(() => {
+          stalled = `its command printed nothing for ${Math.round(stallMs / 1000)} s and is stalled; it was stopped and the benchmark run lock released`;
+          log(`failed: ${stalled}\n`);
+          signalGroup(child, "SIGTERM");
+          hardKill = setTimeout(() => signalGroup(child, "SIGKILL"), graceMs);
+        }, stallMs);
+      }
+    };
+    watch();
     child.stdout.on("data", (chunk) => {
       out += chunk;
+      watch();
     });
-    child.stderr.on("data", (chunk) => log(String(chunk)));
+    child.stderr.on("data", (chunk) => {
+      log(String(chunk));
+      watch();
+    });
     child.on("exit", (code) => {
-      const answer = parseAnswer(out);
-      if (answer === undefined) {
-        log(out);
+      clearTimeout(quiet);
+      clearTimeout(hardKill);
+      if (stalled !== undefined) {
+        // The leader is gone; whatever of its group ignored SIGTERM goes too.
+        signalGroup(child, "SIGKILL");
       }
-      resolve({ code: code ?? 1, answer: answer ?? {} });
+      resolve({ code: code ?? 1, out, stalled });
     });
   });
+}
+
+/**
+ * The environment a measurement's command runs in: the worker's, naming the
+ * measurement and the store its record is in.
+ */
+export function commandEnv(record, env) {
+  return {
+    ...env,
+    DYNO_VIA: record.requested_by.via,
+    ...(record.requested_by.caller
+      ? { DYNO_CALLER: record.requested_by.caller }
+      : {}),
+    DYNO_MEASUREMENT: record.handle,
+    [MEASUREMENT_STORE_ENV]: storeDirectory({ env }),
+  };
+}
+
+/** Runs the measurement's dyno command, reading its JSON answer. */
+async function runDynoCommand(record, env, log) {
+  const child = spawn(
+    process.execPath,
+    [DYNO, ...KINDS[record.kind], ...record.args, "--json"],
+    {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: commandEnv(record, env),
+      // Its own process group, so a stall stops all of it (superviseCommand).
+      detached: true,
+    },
+  );
+  // A cancel signals the worker's group, which no longer holds the command:
+  // pass it on to the command's group, then end as the signal would.
+  const onTerm = () => {
+    signalGroup(child, "SIGTERM");
+    process.exit(143);
+  };
+  process.once("SIGTERM", onTerm);
+  let supervised;
+  try {
+    supervised = await superviseCommand(child, {
+      log,
+      stallMs: stallBoundMs(env),
+    });
+  } finally {
+    process.off("SIGTERM", onTerm);
+  }
+  const { code, out, stalled } = supervised;
+  const answer = parseAnswer(out);
+  if (answer === undefined) {
+    log(out);
+  } else if (code !== 0 && typeof answer.message === "string") {
+    // The command's own reason, in the log. It printed this as JSON on
+    // stdout, which is read only once it ends (CS-1757).
+    log(`failed: ${answer.message}\n`);
+  }
+  return { code, answer: answer ?? {}, ...(stalled ? { stalled } : {}) };
 }
 
 /**
@@ -668,7 +802,7 @@ export async function markMeasurementRunning({
   pollMs = 100,
   now = () => new Date().toISOString(),
 }) {
-  const dir = storeDirectory({ env });
+  const dir = measurementStore({ env });
   const deadline = Date.now() + waitMs;
   const another = () =>
     listMeasurements(dir).some(
@@ -697,7 +831,7 @@ export function recordMarkRunningError({
   message,
   env = process.env,
 }) {
-  const dir = storeDirectory({ env });
+  const dir = measurementStore({ env });
   const record = readMeasurement(dir, handle);
   record.mark_running_error = String(message);
   save(dir, record);
@@ -761,7 +895,7 @@ export async function work({
     record.machine_at_start = gate.machine;
   }
   save(dir, record);
-  const { code, answer } = await runCommand(record, env, log);
+  const { code, answer, stalled } = await runCommand(record, env, log);
   const latest = readMeasurement(dir, handle);
   if (TERMINAL.has(latest.state)) {
     // Canceled while it ran.
@@ -770,10 +904,11 @@ export async function work({
   return finish(
     dir,
     latest,
-    code === 0 ? "done" : "failed",
+    code === 0 && !stalled ? "done" : "failed",
     new Date().toISOString(),
     {
       exit_code: code,
+      ...(stalled ? { error: stalled } : {}),
       result: {
         run_id: answer.run_id ?? null,
         verdict: answer.ok === undefined ? null : answer.ok ? "ran" : "failed",
