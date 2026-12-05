@@ -2,9 +2,10 @@
 id: CS-1853
 title: "Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer"
 kind: work
-state: planned
+state: done
 created: 2026-12-04
 project: CS-1648
+claimed_by: orch-11-CS-1853
 ---
 
 > **Source:** the owner's answers on CS-1793's decisions (CS-1850, CS-1851, CS-1852), 2026-12-05. CS-1793's note, `docs/design/renderer-agnostic-output.md`, is the starting point: its options A and D, its hooks (section 5), costs (section 7) and security boundaries (section 8).
@@ -43,3 +44,17 @@ Offered two ways to share a GPU executor without viewers writing kernels, the ow
 ## Note (2026-12-05, kernels only through wgpu)
 
 CS-1857 (the owner, "Only via wgpu"): the runtime's fixed kernels run only when the runtime runs them itself, through wgpu, on a device the host shares. It never hands shader source to a host, so the portable-source adapter for hosts that won't share a device is dropped; such a host uses the CPU path.
+
+## Note (2026-12-05, the design)
+
+The design is `docs/design/styling-pipeline.md`. Front ends write the private tree, the one IR. The session compiles each style to programs, checks them, and runs every stage's CPU form as the reference and the fallback. The runtime's GPU executor runs fixed WGSL kernels through wgpu on the shared device: an interpreter in three size classes, plus `generate`, `aggregate`, `collide` and `emit`. Out come attribute columns, and billboards and decals with versioned layouts, for every content type.
+
+WebGPU devices can't move to a worker, so in browsers the executor is a second runtime module on the engine's thread, with no parser in it. The executor owns its outputs and scratch inside the host's byte grant, submits once per tick before the viewer's cull, and recovers from a lost device.
+
+## Note (2026-12-05, review fixes)
+
+The review found that the first version moved the ownership of 2.0's GPU device as a call. wgpu 31.0.1 can't wrap a host's `GPUDevice` or `GPUBuffer`, its `Adapter` has no `as_webgpu`, and its adapter facts on the WebGPU backend carry no vendor or architecture. So a device the executor makes costs 2.0 its adapter facts, its own recovery and a wgpu load on every page. Who creates the device is now an owner decision (decision 2). The note recommends that the host keeps creating it and hands it in, through a small wgpu addition carried as a patched pin until upstream takes it.
+
+The note now also states three things as they are. 2.0 draws from shared slabs, so the columns a stage reads are a second GPU copy unless wgpu can wrap host buffers. The WebAssembly build aborts on a panic, so the browser's executor installs no panicking error handler, and a trap moves every GPU-styled output to the CPU path until a new instance recovers. CS-1876 chose Node on Dawn for tests, so tests in Node cover the GPU executor only if a spike shows it running over Dawn's `navigator.gpu`. The program format stays private, as a call. CS-1854's interpreter, executor and GPU collision arms will be reported not built, and move to a new item.
+
+Costs are "can't tell" until the measurements run. Three decisions go to the owner: the executor on the engine's thread; who creates the browser's device; and, only if a measurement shows a gap, generated kernels run by the runtime itself, which would reopen "No shader is ever made from a style". Ten build items follow, with rescopes of CS-1325, CS-1327, CS-1328, CS-1854 and CS-1793's items 2 to 6 (item 4 dropped).
