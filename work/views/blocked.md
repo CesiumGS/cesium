@@ -589,8 +589,6 @@ CS-191 Content sources and formats
   CS-1809  Imagery and terrain protocols in cesium-runtime: service descriptions, tile matrix arithmetic, request URLs and which imagery tiles cover a terrain tile, as plain-data jobs, measured in Dyno against 2.0's TypeScript providers
       ← CS-1807 TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights
         CS-1808 LERC decoding in cesium-runtime, for ArcGIS ImageServer and elevation
-  CS-1866  The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls
-      ← CS-1469 Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads
 
 CS-192 Sky, light and atmosphere
   CS-282  Intel figures into `glareTier` and the Intel tables
@@ -1109,5 +1107,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
 
-368 blocked
+367 blocked
 ```

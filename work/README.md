@@ -986,7 +986,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 138 of 267 done, 79 ready, 46 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 139 of 267 done, 79 ready, 45 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1041,7 +1041,7 @@ Milestone: Content from any source loads through one module seam ([CS-560](./mil
 - [ ] [CS-1396](./items/CS-1396-the-viewer-takes-a-data-resource-provider-for.md) The Viewer takes a data-resource provider for its sky pack and frames data. Needs CS-808.
 - [ ] [CS-1399](./items/CS-1399-a-removed-view-s-bit-is-cleared-from-every-view.md) A removed view's bit is cleared from every view mask before its ID is reused. Needs nothing.
 - [ ] [CS-1441](./items/CS-1441-sceneitem-exposes-the-id-given-to-world-add.md) SceneItem exposes the id given to World.add, read-only. Needs nothing.
-- [ ] [CS-1469](./items/CS-1469-every-public-asynchronous-call-settles-a.md) Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads. Needs nothing.
+- [x] [CS-1469](./items/CS-1469-every-public-asynchronous-call-settles-a.md) Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads. Done.
 - [x] [CS-1485](./items/CS-1485-tileset3d-destroy-leaves-the-tileset-in-engine.md) Tileset3D.destroy leaves the tileset in Engine.tilesets, so removing its anchor breaks every later tick. Done.
 - [x] [CS-1512](./items/CS-1512-outcomes-as-annotations-on-the-schema-one-byte.md) Outcomes as annotations on the schema, one byte unit, and the capability walk. Done.
 - [ ] [CS-1513](./items/CS-1513-the-model-sink-as-a-capability-an-opaque.md) The model sink as a capability: an opaque decoded-asset handle, annotated. Needs CS-556 and CS-1189.

@@ -266,7 +266,6 @@ CS-191 Content sources and formats
   CS-1399  A removed view's bit is cleared from every view mask before its ID is reused
   CS-1440  A content worker that fails to load fails its requests and reports in Engine.errors
   CS-1441  SceneItem exposes the id given to World.add, read-only
-  CS-1469  Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads
   CS-1472  Pick slots are reused when draws unload, so long sessions with large feature tables don't wrap the 32-bit ID
   CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
   CS-1563  glTF nodes as named parts with overrides, and animation per item on the scene clock
@@ -278,6 +277,7 @@ CS-191 Content sources and formats
   CS-1784  What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A)
   CS-1807  TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights
   CS-1864  Engine.viewId(view); viewBit() throws for a removed or never-added view; Engine.create throws for maxViews above 32 (CS-1861)
+  CS-1866  The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
   CS-1887  decision: CS-1784: what settle(key) with no size charges as a source's own memory

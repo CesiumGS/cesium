@@ -873,7 +873,7 @@ graph LR
     CS_1440["CS-1440 A content worker that fails to load fails its requests and rep"]:::open
     CS_1441["CS-1441 SceneItem exposes the id given to World.add, read-only"]:::open
     CS_1442["CS-1442 A pick with nothing under the pixel resolves while the on-dema"]:::done
-    CS_1469["CS-1469 Every public asynchronous call settles: a contract, with fault"]:::open
+    CS_1469["CS-1469 Every public asynchronous call settles: a contract, with fault"]:::done
     CS_1472["CS-1472 Pick slots are reused when draws unload, so long sessions with"]:::open
     CS_1475["CS-1475 Unregistering a name that many draws draw costs linear time, n"]:::dropped
     CS_1481["CS-1481 Merge CS-1049, one lifetime and boundary design, as proposed"]:::done

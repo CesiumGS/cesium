@@ -929,7 +929,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 138 of 267 done, 79 ready, 46 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 139 of 267 done, 79 ready, 45 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -984,7 +984,7 @@ Milestone: Content from any source loads through one module seam (CS-560, Planne
 - [ ] CS-1396 The Viewer takes a data-resource provider for its sky pack and frames data. Needs CS-808.
 - [ ] CS-1399 A removed view's bit is cleared from every view mask before its ID is reused. Needs nothing.
 - [ ] CS-1441 SceneItem exposes the id given to World.add, read-only. Needs nothing.
-- [ ] CS-1469 Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads. Needs nothing.
+- [x] CS-1469 Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads. Done.
 - [x] CS-1485 Tileset3D.destroy leaves the tileset in Engine.tilesets, so removing its anchor breaks every later tick. Done.
 - [x] CS-1512 Outcomes as annotations on the schema, one byte unit, and the capability walk. Done.
 - [ ] CS-1513 The model sink as a capability: an opaque decoded-asset handle, annotated. Needs CS-556 and CS-1189.
