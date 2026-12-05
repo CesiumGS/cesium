@@ -4,7 +4,7 @@
 
 ### Engine profiles
 
-CS-8, Planned, led by owner: 9 of 25 done, 9 ready, 3 blocked, 4 proposed. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
+CS-8, Planned, led by owner: 24 of 41 done, 12 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
 
 Milestone: Each view knows what the device supports and why (CS-466, Planned)
 
@@ -12,40 +12,63 @@ Milestone: Each view knows what the device supports and why (CS-466, Planned)
 - [x] CS-21 The catalog, rules and resolver. Done.
 - [x] CS-22 Paths in one place, with the seam test. Done.
 - [x] CS-23 Support reports on `Engine` and `View` (`view.support`, `view.effective`, `view.explain`, `strict`). Done.
-- [ ] CS-507 Silent fallbacks become support notices. Needs CS-23.
+- [x] CS-507 Silent fallbacks become support notices. Done.
+- [ ] CS-1272 The 16-bit moments fallback builds: translucent.moments fails validation without float32-blendable. Needs nothing.
+- [ ] CS-1431 A support-report entry for imagery capacity. Needs CS-507 and CS-102 (public API reviews).
 
 Milestone: Fidelity adapts without silent fallbacks (CS-467, Planned)
 
 - [ ] CS-24 `resolution` and `msaa` as features. Needs CS-23.
 - [ ] CS-25 Aerial perspective steps. Needs CS-23.
 - [ ] CS-26 The opt-in resolution governor. Needs CS-24.
-- [ ] CS-27 The inspector's Profile section and emulation. Needs CS-23.
-- [ ] CS-365 Limit-forced accuracy changes carried into query results. Needs CS-23.
+- [x] CS-27 The inspector's Profile section and emulation. Done.
+- [x] CS-365 Limit-forced accuracy changes carried into query results. Done.
 - [ ] CS-366 The remaining silent fallbacks: translucency layers, the slice pool's capacity, the normals choice. Needs CS-23 and CS-134 (Refinement and convergence).
+- [ ] CS-1239 Query accuracy across a curvilinear route isn't scaled by the route's stretch at the hit. Needs CS-365.
+- [ ] CS-1430 CS-569's placeholder-sun notice moves to SupportNotices.limit. Needs CS-507 and CS-569 (Earth to Moon (frames 5c to 5h)).
 
 Milestone: Every entry point and renderer reads the profile (CS-468, Planned)
 
-- [ ] CS-28 The `@cesium/next/gpu` entry point. Needs CS-23.
-- [ ] CS-29 The Viewer's defaults migrated. Needs CS-23.
+- [x] CS-28 The `@cesium/next/gpu` entry point. Done.
+- [x] CS-29 The Viewer's defaults migrated. Done.
 - [ ] CS-368 `Engine.queries` takes the application's backends. Needs nothing.
+
+Milestone: Every content kind draws on WebGPU and WebGL 2 (CS-1639, Planned)
+
+- [ ] CS-1636 view.support requires every alpha.1 content kind on WebGPU and WebGL 2 (CS-1258). Needs CS-1258.
+
+Milestone: Engine profiles: the later roadmap (CS-1759, Planned)
+
+- [ ] CS-367 Profiles later: measured step costs, a wider governor, a fidelity bias, host facts and storage. Needs CS-26.
+- [ ] CS-369 Importing an outside renderer's colour and depth. Needs CS-23.
+- [ ] CS-1252 View.clearColor is tonemapped, so a background color can't be shown as given. Needs nothing.
 
 No milestone
 
-- [ ] CS-30 The WebGL 2 renderer's facts and support rules. Needs CS-21 and CS-35 (WebGL 2 renderer).
+- [x] CS-30 The WebGL 2 renderer's facts and support rules. Done.
 - [ ] CS-31 The worker mode's snapshots. Needs CS-23 and CS-99 (job system's ports).
-- [?] CS-367 Profiles later: measured step costs, a wider governor, a fidelity bias, host facts and storage. Proposed. Needs CS-26.
-- [?] CS-369 Importing an outside renderer's colour and depth. Proposed. Needs CS-23.
 - [x] CS-539 decision: How CS-20 reaches main while the merge queue cannot verify it. Done.
 - [x] CS-755 decision: Merge CS-22, paths in one place with the seam test. Done.
 - [x] CS-779 decision: Merge CS-23, support reports on Engine and View (view.support, view.effective, view.explain, strict). Done.
 - [x] CS-971 Every Slang loop is bounded by a constant, and a test enforces it. Done.
-- [?] CS-1029 User custom shaders (CustomShader WGSL and Slang, and CustomShader.fromSlang) pass the loop guard before they reach the GPU. Proposed. Needs nothing.
-- [?] CS-1082 Clamp every data-derived buffer index outside loops, and extend unclampedIndices to every entry point. Proposed. Needs CS-971.
+- [ ] CS-1029 User custom shaders (CustomShader WGSL and Slang, and CustomShader.fromSlang) pass the loop guard before they reach the GPU. Needs nothing.
+- [ ] CS-1082 Clamp every data-derived buffer index outside loops, and extend unclampedIndices to every entry point. Needs CS-971.
 - [x] CS-1185 decision: Merge CS-971, every Slang loop bounded by a constant. Done.
+- [x] CS-1246 decision: Should the bare engine's default look turn shadows and ambient occlusion on?. Done.
+- [-] CS-1248 The engine's default look turns shadows and ambient occlusion on, with parity, bench and tests pinning their looks. Dropped: The owner answered B on CS-1246 (2026-11-30, "Off by default"): the bare engine keeps shadows and ambient occlusion off, so they are not turned on.
+- [x] CS-1258 decision: Should WebGL 2's `view.support` require all four content kinds before it draws them?. Done.
+- [x] CS-1268 decision: Merge CS-365, limit-forced accuracy changes carried into query results. Done.
+- [x] CS-1269 decision: Merge CS-27, the inspector's Profile section and emulation. Done.
+- [x] CS-1280 decision: Merge CS-30, the WebGL 2 renderer's facts and support rules. Done.
+- [x] CS-1291 decision: Merge CS-29 as partial, the Viewer's capacities from the engine. Done.
+- [x] CS-1473 decision: Merge CS-507, silent fallbacks become support notices. Done.
+- [x] CS-1523 decision: Merge CS-28, the GPU entry point. Done.
+- [ ] CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [x] CS-1673 decision: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B). Done.
 
 ### The WebGL 2 renderer
 
-CS-9, Planned, led by owner: 8 of 21 done, 2 ready, 9 blocked, 2 proposed. Plan: [2026-11-13-webgl2-renderer.md](docs/superpowers/plans/2026-11-13-webgl2-renderer.md).
+CS-9, Planned, led by owner: 8 of 30 done, 3 ready, 18 blocked, 1 proposed. Plan: [2026-11-13-webgl2-renderer.md](docs/superpowers/plans/2026-11-13-webgl2-renderer.md).
 
 Milestone: Renderers plug in behind one seam (CS-414, Planned)
 
@@ -56,15 +79,12 @@ Milestone: Renderers plug in behind one seam (CS-414, Planned)
 
 Milestone: WebGL 2 draws models, tiles and the globe (CS-415, Planned)
 
-- [ ] CS-32 The shader route spike: our own naga crate measured against the published one; Slang → WGSL → naga → GLSL ES for engine entry points. Needs nothing.
-- [ ] CS-36 First draws, unlit (glTF and 3D Tiles meshes). Needs CS-32, CS-34 and CS-35.
-- [ ] CS-37 The globe, terrain and imagery. Needs CS-36.
-- [ ] CS-38 Lighting and instancing. Needs CS-36.
+- [ ] CS-1310 The handbook's engine-profiles text catches up: CS-35's probe and WebGL 2 device, and the overview's status row. Needs nothing.
 
 Milestone: WebGL 2 reaches parity with WebGPU (CS-416, Planned)
 
 - [ ] CS-40 Picks and outputs. Needs CS-36.
-- [ ] CS-41 User code on the WebGL 2 renderer. Needs CS-40, CS-58 (Cesium IR) and CS-61 (Cesium IR).
+- [ ] CS-41 User code on the WebGL 2 renderer. Needs CS-40, CS-58 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-61 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [ ] CS-42 The atmosphere. Needs CS-38.
 - [ ] CS-44 Further steps, in the browser research's order (FXAA, clips, the depth-range readback, shadows, ambient occlusion, `moments16`, `moments32`). Needs CS-42 and CS-43.
 - [ ] CS-45 The runner suite, the gallery's renderer switch, the handbook. Needs CS-36.
@@ -73,18 +93,30 @@ Milestone: WebGL 2 reaches parity with WebGPU (CS-416, Planned)
 
 No milestone
 
-- [ ] CS-39 Styles and warps through Cesium IR. Needs CS-38, CS-52 (Cesium IR), CS-54 (Cesium IR) and CS-55 (Cesium IR).
-- [?] CS-370 Scene rebuild after a WebGL 2 context loss. Proposed. Needs CS-113 (worker-mode façade) and CS-36.
+- [ ] CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build time for the engine's WebGL 2 entry points, with CS-57's pinned naga built natively. Needs nothing.
+- [ ] CS-36 First draws, unlit (glTF and 3D Tiles meshes). Needs CS-32, CS-34, CS-35, CS-1258 (Engine profiles) and CS-983 (Dyno hardening, packaging and CI).
+- [ ] CS-37 The globe, terrain and imagery. Needs CS-36, CS-1258 (Engine profiles) and CS-555 (Content sources and formats).
+- [ ] CS-38 Lighting and instancing. Needs CS-36.
+- [ ] CS-39 Styles and warps on WebGL 2: styles' GLSL from naga translating the runtime's WGSL, warps' from the route compiler. Needs CS-38, CS-54 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-57 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1641 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-370 Scene rebuild after a WebGL 2 context loss. Needs CS-113 (worker-mode façade) and CS-36.
 - [x] CS-761 decision: Merge CS-33, the renderer seam extracted (WebGPU only, pure moves). Done.
 - [x] CS-783 decision: Merge CS-34, renderer-neutral content resources (texture images, queued uploads, ImageryCompositor). Done.
 - [x] CS-789 decision: Merge CS-35, the probe, the renderer option and an empty WebGL 2 device. Done.
 - [?] CS-792 The WebGL 2 probe runs on a cloud device service, so the phone personas come from real reports. Proposed. Needs CS-35.
+- [ ] CS-1423 Per-feature columns on WebGL 2, read by feature ID through a texture. Needs CS-338 (Infrastructure and geoscience capabilities).
+- [ ] CS-1580 The WebGL 2 renderer benchmarked against CesiumJS 1.147 by content type, with each performance gap found and fixed. Needs CS-36, CS-37, CS-38, CS-39 and CS-1152 (Dyno hardening, packaging and CI).
+- [ ] CS-1630 Point clouds on WebGL 2: glTF points and pnts with eye-dome lighting, matching WebGPU. Needs CS-276 (Content sources and formats), CS-36 and CS-1844 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1631 Gaussian splats on WebGL 2: a sort without compute shaders, matching WebGPU. Needs CS-277 (Content sources and formats) and CS-36.
+- [ ] CS-1632 Voxels on WebGL 2: the same grids as WebGPU, ray-marched or as isosurfaces. Needs CS-339 (Infrastructure and geoscience capabilities) and CS-36.
+- [ ] CS-1633 B-reps on WebGL 2: trimmed faces and B-rep tiles without compute shaders, matching WebGPU. Needs CS-305 (B-reps and geometry queries) and CS-36.
+- [ ] CS-1634 Vectors on WebGL 2: lines, polygons, decals and labels, matching WebGPU. Needs CS-261 (Vector drawing and the styling language), CS-36, CS-1392 (Vector drawing and the styling language), CS-1328 (Vector drawing and the styling language) and CS-1333 (Vector drawing and the styling language).
+- [ ] CS-1635 Time-dynamic 3D Tiles on WebGL 2, matching WebGPU. Needs CS-652 (Conditional content and motion) and CS-36.
 
-### Cesium IR
+### Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
 
-CS-10, Planned, led by owner: 50 of 94 done, 14 ready, 10 blocked, 20 proposed. Plan: [2026-11-13-cesium-ir.md](docs/superpowers/plans/2026-11-13-cesium-ir.md).
+CS-10, Planned, led by owner: 87 of 124 done, 26 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
 
-Milestone: Transforms and styles compile through Cesium IR (CS-417, Planned)
+Milestone: Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL (CS-417, Planned)
 
 - [x] CS-48 The core (types, rates, equations, literal slots, the builder). Done.
 - [x] CS-49 The versioned JSON format. Done.
@@ -93,42 +125,62 @@ Milestone: Transforms and styles compile through Cesium IR (CS-417, Planned)
 - [x] CS-52 The GLSL ES 3.00 emitter. Done.
 - [x] CS-53 Transforms move onto Cesium IR, as pure moves. Done.
 - [x] CS-54 Routes on both emitters, with the residual and df64 forms. Done.
-- [ ] CS-55 Styles move onto Cesium IR, literals as uniforms. Needs CS-50, CS-51 and CS-52.
-- [ ] CS-56 Tables and the bounded search, the first extensions, with the residual's row window. Needs CS-53 and CS-54.
-- [ ] CS-371 Math ops the transform graph needs: `atanh`, `asinh`, `acosh`, `expm1`, `log1p`, `%`, `hypot`. Needs CS-48.
+- [x] CS-371 Math ops the transform graph needs: `atanh`, `asinh`, `acosh`, `expm1`, `log1p`, `%`, `hypot`. Done.
 - [x] CS-794 The transform passes load Cesium IR lazily, so a default view starts without it. Done.
-- [x] CS-837 Cesium IR's JSON format is experimental at cesium-ir/0.x until it graduates. Done.
 - [ ] CS-989 Accuracy statements gain a drawing term for the GPU's arithmetic, and the docs say statements cover the float64 math until then (CS-987 A). Needs CS-987.
+- [ ] CS-1202 The handbook's precision tab gets CS-955's Apple GPU numbers and the CPU fallback. Needs CS-955 and CS-1027 (A clean 2.0 branch and a modern build).
+- [ ] CS-1230 Tileset3D.setStyle swaps a style's runtime output: a literal-only change writes uniforms, a structural change rebuilds. Needs CS-1459 and CS-1644 (Vector drawing and the styling language).
+- [ ] CS-1394 Terrain sampling's tile index is cached by a tree version. Needs CS-1206.
+- [ ] CS-1641 Spike: a hook function through naga's GLSL writer by a stub entry point, drawn on WebGL 2. Needs CS-1459.
 
-Milestone: Any shader language reaches both renderers (CS-418, Planned)
+Milestone: Validated WGSL from any source reaches both renderers, with diagnostics and the inspector (CS-418, Planned)
 
-- [ ] CS-57 Our naga crate (Rust in development and CI only). Needs nothing.
-- [ ] CS-58 The WGSL front end, through naga and SPIR-V, with diagnostics. Needs CS-48 and CS-57.
-- [ ] CS-59 The writer and reader for `KHR_interactivity`'s graph JSON (vendor extension `BENTLEY_interactivity_ir`). Needs CS-49.
-- [ ] CS-60 Tables in the `KHR_interactivity` graph JSON. Needs CS-59 and CS-56.
-- [ ] CS-61 The API surface (a program is the normative input; languages as entry points loaded on demand; `CustomShader` hooks take programs or WGSL functions). Needs CS-49, CS-55, CS-56 and CS-58.
-- [ ] CS-62 The inspector and debugging. Needs CS-51 and CS-55.
-- [ ] CS-63 The MaterialX front end, including the lowering the MaterialX plan's task 9 had (no pre-IR emitter). Needs CS-50, CS-51 and CS-55.
+- [ ] CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module. Needs CS-1459.
+- [ ] CS-58 The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option. Needs CS-48, CS-57, CS-1459, CS-1645 (Engine profiles) and CS-1687.
+- [ ] CS-61 The API surface: `CustomShader` takes WGSL with its declarations (per-feature tables, output rates, viewer inputs, uniform arrays). Needs CS-58 and CS-1459.
+- [ ] CS-62 The inspector and debugging. Needs CS-51 and CS-1459.
+- [ ] CS-63 The MaterialX front end lowers to WGSL, with literals as uniforms, at the edge. Needs CS-50, CS-51 and CS-1459.
+- [ ] CS-64 Noise as a WGSL library module, imported with WESL's syntax and linked at build time. Needs CS-50, CS-51, CS-52 and CS-1459.
+- [ ] CS-1057 The precision seam's test guards four field names; everything else that needs ordered float math is outside it. Needs nothing.
+- [ ] CS-1255 Say why a feature style is refused when show and color together run out of vertex-stage slots. Needs nothing.
+- [ ] CS-1402 A corpus of real user shaders, compiled to WGSL, ratchets through the validation, linking and naga's GLSL. Needs CS-1459 and CS-58.
+- [ ] CS-1403 CustomShader keeps WGSL as its validated input, and fromSlang takes a compiler the page makes. Needs CS-58 and CS-1459.
+- [x] CS-1454 decision: Does naga become Cesium IR's only shader back end in production?. Done.
+- [ ] CS-1455 The engine's back-end seam: linked WGSL and a target in, each renderer's code out, with naga in the shader module. Needs CS-1454, CS-1435, CS-57 and CS-1459.
+- [ ] CS-1587 Design: shader trust for fetched content, carried from the fetch provider to the sink. Needs CS-1585 (Content sources and formats) and CS-1459.
+- [ ] CS-1642 Measure WESL's JavaScript linker against the shader module, in Dyno. Needs CS-1459.
+- [ ] CS-1687 Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness. Needs nothing.
 
-Milestone: Cesium IR covers what materials need (CS-419, Planned)
+Milestone: The private lowering covers what styles need: cesium-runtime's tree, its writers and evaluator, and CS-1463's subset (CS-419, Planned)
 
-- [ ] CS-64 Noise, first among the gaps. Needs CS-50, CS-51 and CS-52.
-- [ ] CS-65 Textures and samplers. Needs CS-56 and CS-64.
-- [ ] CS-66 Matrices. Needs CS-65.
-- [ ] CS-67 Screen-space derivatives. Needs CS-66.
-- [ ] CS-68 General bounded loops. Needs CS-67.
-- [ ] CS-69 Structs. Needs CS-68.
-- [ ] CS-548 The IR's math/eq covers floatN and bool, as KHR_interactivity defines it. Needs CS-48.
-- [ ] CS-549 The IR models math/normalize's isValid output. Needs CS-48.
-- [ ] CS-550 The core IR spike's evaluator gets dot and intToFloat's signed zero right. Needs CS-48 and CS-543.
-- [ ] CS-571 The IR builder rewrites x + c to x only when c is -0, as the spec's math/add requires. Needs CS-546.
+- [ ] CS-1254 A long conditions list in a feature style may exceed the WGSL parser's nesting depth. Needs nothing.
+- [x] CS-1414 decision: Must cesium-runtime's CPU evaluators agree bit for bit on transcendental functions?. Done.
+- [x] CS-1415 decision: Which clock feeds Cesium IR's time inputs?. Done.
+- [ ] CS-1416 Abstract rates and declared output rates in a stage's declarations. Needs CS-1459.
+- [ ] CS-1417 The split pass on cesium-runtime's tree: baked and live parts by input availability. Needs CS-1416 and CS-1206.
+- [ ] CS-1419 time.phase and time.elapsed in the viewer-input declaration, each naming its clock. Needs CS-1206 and CS-1415.
+- [ ] CS-1420 The bake-provenance record: cesium-runtime's version, the style's hash, input versions, the evaluator's build and the math contract. Needs CS-1414 and CS-1459.
+- [x] CS-1449 decision: May Cesium IR's CI run Z3, Kani and cargo-fuzz?. Done.
+- [ ] CS-1451 Z3 proves the rewrite and folding rules of cesium-runtime's private tree exact in binary64, in CI. Needs CS-1449, CS-1459 and CS-1643.
+- [ ] CS-1452 Fuzz cesium-runtime's style parsers and the shader module's checks with cargo-fuzz, and model-check the interpreter with Kani, in CI. Needs CS-1449 and CS-1459.
 
 No milestone
 
-- [?] CS-372 Custom shading and styling leftovers. Proposed. Needs CS-61.
-- [?] CS-373 Slang ahead of time for apps: a CLI and a bundler plugin. Proposed. Needs CS-61.
+- [-] CS-55 Styles move onto Cesium IR, literals as uniforms. Dropped: Closed on the owner's word (2026-11-28, closing the branches the styling decisions made obsolete): under CS-1458, styles lower in cesium-runtime's Rust tree, not onto the TypeScript Cesium IR. This supersedes CS-1424's merge answer. Branch hitld/CS-55-styles-on-ir stays as a reference for the port.
+- [ ] CS-59 A `KHR_interactivity` reader as a cesium-runtime front end: a glTF's math and type nodes lower to the private tree. Needs CS-1459 and CS-1643.
+- [-] CS-60 Tables in the `KHR_interactivity` graph JSON. Dropped: Merged into CS-59 (docs/design/wgsl-input.md §12).
+- [-] CS-65 Textures and samplers. Dropped: Merged into CS-372 (docs/design/wgsl-input.md §12). WGSL has textures; more texture kinds are CS-372's, and the notes on explicit level of detail go to CS-1426.
+- [-] CS-66 Matrices. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): WGSL has matrices; matrix uniforms are CS-372's.
+- [-] CS-67 Screen-space derivatives. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): WGSL has derivatives, and naga's validator checks uniformity.
+- [-] CS-68 General bounded loops. Dropped: Merged into CS-58 (docs/design/wgsl-input.md §12). Bounded loops are a validation rule now (section 4.2, check 4).
+- [-] CS-69 Structs. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): WGSL has structs.
+- [ ] CS-372 Custom shading and styling leftovers. Needs CS-61.
+- [ ] CS-373 Slang ahead of time for apps: a CLI and a bundler plugin. Needs CS-61.
 - [x] CS-543 CS-48's formula cases checked against the whole KHR_interactivity spec. Done.
 - [x] CS-546 decision: The builder's x + 0 rewrite and the spec's signed zero. Done.
+- [-] CS-548 The IR's math/eq covers floatN and bool, as KHR_interactivity defines it. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): `KHR_interactivity` conformance of `math/eq` isn't a goal, and the route compiler needs no vector `eq`.
+- [-] CS-549 The IR models math/normalize's isValid output. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): as CS-548, for `normalize`'s `isValid`: `KHR_interactivity` conformance isn't a goal.
+- [-] CS-550 The core IR spike's evaluator gets dot and intToFloat's signed zero right. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): the spike retires (CS-1236).
 - [x] CS-570 decision: Executors blocked by the Bash guard's match on the word hitld. Done.
 - [x] CS-574 decision: How CI gets naga-wasm for CS-51's WGSL validation. Done.
 - [x] CS-575 decision: Adding CS-51's irWgsl browser suite to the browser-suite gate. Done.
@@ -136,28 +188,22 @@ No milestone
 - [x] CS-776 decision: Merge CS-52, the GLSL ES 3.00 emitter, with its naga cross-check left open. Done.
 - [x] CS-777 The GLSL ES emitter's output is cross-checked against naga's, as CS-52 planned. Done.
 - [x] CS-788 decision: Merge CS-53, transforms move onto Cesium IR, with its browser parity bullet not showable today. Done.
-- [?] CS-790 A Lab parity page draws through a compiled curvilinear route, so IR changes are checked in pixels. Proposed. Needs CS-53.
-- [?] CS-791 Per-draw center constants on Cesium IR's generic evaluator are measured against the old Float64Array loop. Proposed. Needs CS-53.
 - [x] CS-800 decision: Merge CS-777, the GLSL ES emitter's output is cross-checked against naga's. Done.
 - [x] CS-807 decision: Merge CS-794, the transform passes load Cesium IR lazily, once a quiet plain cold start passes. Done.
 - [x] CS-836 decision: Merge CS-49, Cesium IR's versioned JSON format, cesium-ir/1.0. Done.
+- [x] CS-837 Cesium IR's JSON format is experimental at cesium-ir/0.x until it graduates. Done.
 - [x] CS-838 decision: Merge CS-809, one fetch and credential provider for every request. Done.
 - [x] CS-839 decision: Merge CS-814, camera records with intrinsics, an off-center principal point and a named distortion. Done.
 - [x] CS-860 decision: Merge CS-837, Cesium IR's JSON format is experimental at cesium-ir/0.1. Done.
 - [x] CS-920 decision: Do a route's residual statements go through Cesium IR's emitters now, or with CS-56?. Done.
 - [x] CS-921 A compiled route's center term subtracts its highs as integers on both emitters. Done.
 - [x] CS-925 decision: Merge CS-54, routes on both emitters. Done.
-- [ ] CS-941 A compiled route's residual statements go through Cesium IR's emitters (CS-920 B). Needs CS-54.
 - [x] CS-954 decision: Does alpha.1 wait for a measurement of the df64 route-center pass on Apple GPUs?. Done.
-- [ ] CS-955 The df64 route-center pass is measured on an Apple GPU, with a CPU fallback where a self-test fails. Needs nothing.
+- [x] CS-955 The df64 route-center pass is measured on an Apple GPU, with a CPU fallback where a self-test fails. Done.
 - [x] CS-986 decision: What does CS-921 state when done: a bound, or the measured sample?. Done.
 - [x] CS-987 decision: Do accuracy statements get a drawing term for the GPU's arithmetic?. Done.
-- [?] CS-1057 The precision seam's test guards four field names; everything else that needs ordered float math is outside it. Proposed. Needs nothing.
-- [?] CS-1058 Fitted draws lose their "exact" center on Apple GPUs too. Proposed. Needs nothing.
-- [?] CS-1078 A compiled route's center term wraps when F(c) minus the eye passes 2³¹ units with both values under it. Proposed. Needs CS-921.
 - [x] CS-1096 decision: How does CS-921's center term handle values past 2³⁰ units?. Done.
 - [x] CS-1104 decision: Merge CS-921, the center term as integers with a derived bound. Done.
-- [?] CS-1128 CS-921's remaining minors: the rounding assumption, overflow wording, the wide floor, the tie note and the corridor budget. Proposed. Needs CS-921.
 - [x] CS-1129 decision: Where does the shared styling runtime's code live?. Done.
 - [x] CS-1130 decision: Where does Cesium IR's spec live?. Done.
 - [x] CS-1131 decision: Is the styling runtime's boundary: it plans and compiles, the viewer executes?. Done.
@@ -176,23 +222,63 @@ No milestone
 - [x] CS-1146 docs/design/styling-runtime.md lands: the shared styling runtime's contracts, from the owner's decisions of 2026-11-23. Done.
 - [x] CS-1169 decision: Does 2.0 accept MapLibre style JSON as a styling front end?. Done.
 - [x] CS-1180 decision: Merge CS-1146, the styling runtime's design note. Done.
-- [ ] CS-1196 decision: Merge CS-955, the df64 route-center pass measured, with a CPU fallback. Needs nothing. Decided by owner.
-- [?] CS-1197 The route-center self-test checks each route kind on its first GPU use, not one fixed case. Proposed. Needs CS-955.
-- [?] CS-1198 Can a correct df64 route-center pass meet the 1e-7 m bound on any GPU? Settle it before CS-161. Proposed. Needs CS-955.
-- [?] CS-1199 Find why flatten's df64 route-center pass is off by up to 184 m on Apple GPUs. Proposed. Needs CS-955.
-- [?] CS-1200 Route-center pass upkeep: two index clamps in the emitter, a failed self-test recorded, the device-loss wording. Proposed. Needs CS-955.
-- [?] CS-1201 The route-center pass and its self-test measured on a second GPU vendor. Proposed. Needs CS-955.
-- [?] CS-1202 The handbook's precision tab gets CS-955's Apple GPU numbers and the CPU fallback. Proposed. Needs CS-955 and CS-1027 (A clean 2.0 branch and a modern build).
-- [?] CS-1203 test/curvilinearRoutes.test.ts settles until no route is pending. Proposed. Needs nothing.
-- [?] CS-1205 Reserve StyleOutputs and the composition order of the style stage. Proposed. Needs nothing.
-- [?] CS-1206 The viewer-input interface the styling runtime reads. Proposed. Needs nothing.
-- [?] CS-1207 A generated batch in the draw-arguments seam. Proposed. Needs nothing.
-- [?] CS-1208 FORMAT.md and the conformance vectors move to the IR crate, and 2.0 pins them. Proposed. Needs nothing.
-- [?] CS-1209 Amend core-ir.md decision 4 in place for CS-1133. Proposed. Needs nothing.
+- [x] CS-1196 decision: Merge CS-955, the df64 route-center pass measured, with a CPU fallback. Done.
+- [ ] CS-1203 test/curvilinearRoutes.test.ts settles until no route is pending. Needs nothing.
+- [x] CS-1205 Reserve StyleOutputs and the composition order of the style stage. Done.
+- [x] CS-1206 The viewer-input interface the styling runtime reads. Done.
+- [ ] CS-1207 A generated batch in the draw-arguments seam. Needs CS-1793 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [x] CS-1208 The old public format's files leave @cesium/core, and 2.0 pins cesium-runtime's package. Done.
+- [-] CS-1209 Amend core-ir.md decision 4 in place for CS-1133. Dropped: Merged into CS-1459 (docs/design/wgsl-input.md §12). Its change amends core-ir.md's decision 4 (section 11).
+- [-] CS-1231 Tiles are culled by a style's show over their property ranges. Dropped: Merged into CS-268 (docs/design/wgsl-input.md §12). Interval culling of tiles by `show` runs on the tree, with CS-268's other features.
+- [-] CS-1232 VectorStyle on Cesium IR. Dropped: Merged into CS-1644 (F4), cesium-runtime's 1.x styling front end (docs/design/wgsl-input.md §12 and §13): VectorStyle moves to it with FeatureStyle.
+- [-] CS-1234 Lattice control points and flatten's polygon vertices as tables. Dropped: Done in CS-56's round (2026-11-29): lattice control points and flatten's polygon vertices now live in tables there.
+- [x] CS-1243 decision: Should uniform literals become FeatureStyle's default, with the frozen style tests rewritten?. Done.
+- [-] CS-1244 decision: Export FeatureStyleValues, FeatureStyleEdit and StyledFeature from @cesium/core as types?. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): its types came from CS-55's `FeatureStyle` and were never merged. Out of CS-420's constraints.
+- [-] CS-1245 decision: Cesium IR format 0.2: the column type and the cesium/search and cesium/tableGet extensions. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): no public format 0.2; CS-56's ops are internal ops of the route compiler's builder. Out of CS-421's constraints.
+- [x] CS-1267 decision: Merge CS-56 as partial, tables and the bounded search in Cesium IR. Done.
+- [x] CS-1316 decision: Cesium IR: do CS-371's seven new math ops go into the 0.1 schema, a new 0.2, or cesium/ extensions?. Done.
+- [ ] CS-1345 Data stages and sandboxed modules above cesium-runtime's private tree and validated WGSL, on the GPU where they can run. Needs CS-1459.
+- [x] CS-1384 decision: Merge CS-371, math ops the transform graph needs. Done.
+- [-] CS-1386 decision: Merge CS-1205, reserve StyleOutputs and the composition order of the style stage. Dropped: Superseded by CS-1616, the same merge restated against CS-1205's tip after its merge round (2026-11-29); the owner answered there.
+- [x] CS-1400 decision: Does user Slang reach the engine only through Cesium IR?. Done.
+- [-] CS-1401 A Slang front end into Cesium IR. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): superseded by CS-1458 and CS-1460: Slang reaches the engine as WGSL. The CPU half of Slang styles is CS-1463.
+- [ ] CS-1412 Uniform literals become FeatureStyle's default, written by cesium-runtime's WGSL writer, with styleParity on the tree's evaluator. Needs CS-1243, CS-1459 and CS-1644 (Vector drawing and the styling language).
+- [-] CS-1413 Spike: what bit-for-bit transcendentals cost across Cesium IR's evaluators, and how others do it. Dropped: Closed on the owner's word (2026-11-28) without merging: under CS-1458 and CS-1462, discrete results go from the CPU to the GPU as tables. Its findings (Dyno runs 2026-11-26T01-12-13-855Z-apple-metal-3 and 2026-11-26T01-23-16-343Z-apple-metal-3) are recorded in CS-1414. Branch hitld/CS-1413-bitforbit-spike stays.
+- [-] CS-1418 Instances as a rate in Cesium IR. Dropped: Merged into CS-1416 (docs/design/wgsl-input.md §12). Instances are a declared rate.
+- [ ] CS-1422 Custom stages compose after the style stage by linking names. Needs CS-1403, CS-1421 (Vector drawing and the styling language) and CS-1459.
+- [x] CS-1424 decision: Merge CS-55, styles move onto Cesium IR, literals as uniforms. Done.
+- [x] CS-1432 decision: How does FeatureStyle get Cesium IR: a load step, async members, or IR built in?. Done.
+- [ ] CS-1433 cesium-runtime loads during Engine.create, measured in time-to-first-frame. Needs CS-1432, CS-1324 (Vector drawing and the styling language), CS-1459, CS-1208, CS-1643 and CS-764 (Dyno as the development harness).
+- [x] CS-1434 decision: How are Cesium IR, the styling runtime and the front ends laid out?. Done.
+- [x] CS-1435 The workspace has the private tree's crate (cesium-style-tree), each front end its own crate over it, the shader module's crate, and a layering check. Done.
+- [-] CS-1438 Build or reuse across the Cesium IR stack: naga as the only shader backend, egglog, Z3, KHR_interactivity, MLIR for native. Dropped: Closed on the owner's word (2026-11-28): CS-1454, CS-1458 and CS-1460 settled its build-or-reuse questions. CS-1459 reads its checked naga figures from branch hitld/CS-1438-ir-reuse.
+- [-] CS-1450 Front ends lift naga's IR into Cesium IR: WGSL through naga's reader, Slang through SPIR-V. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): no lift into Cesium IR; naga's IR is read only by CS-1463's interpreter.
+- [-] CS-1453 One grammar file generates Cesium IR's op tables, schema lists and Rust enum. Dropped: Dropped by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12): no public schema; a small private enum needs no generator.
+- [x] CS-1458 decision: Does the engine take WGSL as its input for styling and shading, with Slang for authoring and no public Cesium IR?. Done.
+- [x] CS-1459 Design: restructure the Cesium IR plans around WGSL as the engine's input, Slang for authoring, and a private lowering inside cesium-runtime. Done.
+- [x] CS-1460 decision: May pages hand the engine WGSL they wrote by hand, or only WGSL that cesium-runtime and slangc produce?. Done.
+- [x] CS-1462 decision: Is Slang the expressive styling language, and how do its discrete results reach the CPU?. Done.
+- [-] CS-1463 Spike: a CPU interpreter for Slang styles' discrete functions, by columns, against GPU readback. Dropped: Superseded by CS-1671 (the owner, 2026-11-30): styling is declarative, so no Slang style needs a CPU interpreter.
+- [x] CS-1476 decision: Merge CS-1206, the viewer-input interface the styling runtime reads. Done.
+- [x] CS-1535 decision: Does the route compiler (compile.ts, residual.ts, df64Wgsl.ts) stay a private TypeScript compiler or port into cesium-runtime's tree?. Done.
+- [x] CS-1536 decision: Does CS-1170 (the MapLibre expressions front end) stay in alpha.1 now that it needs cesium-runtime's private tree?. Done.
+- [x] CS-1537 decision: Who may use unbounded shader loops (allowUnboundedLoops)?. Done.
+- [x] CS-1538 decision: Are the KHR_interactivity graph writer and reader (CS-59, CS-60) dropped now that Cesium IR isn't public?. Done.
+- [x] CS-1539 decision: Does "Cesium IR" stay a public name?. Done.
+- [x] CS-1575 decision: How is a shader stage's origin decided for trustedShaders?. Done.
+- [x] CS-1594 decision: How does shader trust reach fetched content in CS-1459's design?. Done.
+- [x] CS-1597 decision: Merge CS-1459, the design that takes shader input as produced or validated WGSL, with content trust deferred. Done.
+- [x] CS-1616 decision: Merge CS-1205, StyleOutputs reserved by name and order, with room only for the outputs a draw uses (restated at its tip). Done.
+- [x] CS-1643 cesium-runtime's private tree, its column evaluator, and its WGSL and 1.x GLSL writers, with readback tests. Done.
+- [x] CS-1678 decision: Merge CS-1435, cesium-runtime's crates, which add naga 30.0.2. Done.
+- [x] CS-1686 decision: Is WGSL that cesium-runtime generates from content styles validated again at run time?. Done.
+- [ ] CS-1812 A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64. Needs CS-1643.
+- [ ] CS-1813 The CI runtime job fetches cesium-runtime's crates and runs its math check. Needs CS-1643.
+- [x] CS-1814 decision: Merge CS-1643: cesium-runtime's private style tree, column evaluator and WGSL writer, with the pxfm 0.1.30 math crate and an npm script. Done.
 
 ### Live MaterialX graph editing
 
-CS-11, Planned, led by owner: 0 of 18 done, 6 ready, 11 blocked, 1 proposed. Plan: [2026-11-13-materialx-live-graph.md](docs/superpowers/plans/2026-11-13-materialx-live-graph.md).
+CS-11, Planned, led by owner: 2 of 20 done, 6 ready, 12 blocked. Plan: [2026-11-13-materialx-live-graph.md](docs/superpowers/plans/2026-11-13-materialx-live-graph.md).
 
 Milestone: The engine material speaks OpenPBR and glTF (CS-475, Planned)
 
@@ -203,30 +289,35 @@ Milestone: The engine material speaks OpenPBR and glTF (CS-475, Planned)
 
 Milestone: Shaders swap live on models, tilesets and the globe (CS-476, Planned)
 
-- [ ] CS-71 `setShader(…, { swap: "whenReady" })` on models, so the last good material stays on screen. Needs nothing.
+- [x] CS-71 `setShader(…, { swap: "whenReady" })` on models, so the last good material stays on screen. Done.
 - [ ] CS-72 `Tileset3D.setShader`. Needs nothing.
 - [ ] CS-73 The globe surface's fragment hook (height, slope, aspect, water, latitude, camera distance). Needs nothing.
 - [ ] CS-74 The quantized-mesh water mask. Needs nothing.
 - [ ] CS-84 The WebGL 2 renderer's path. Needs CS-39 (WebGL 2 renderer).
+- [ ] CS-1256 `whenReady` shader swaps ask for the waited pipelines first and wait only on what the content draws. Needs CS-71.
 
 Milestone: A MaterialX graph is edited live on the stage (CS-477, Planned)
 
 - [ ] CS-70 The document layer (reader, writer, generated definitions, flattening; assets through `npm run setup`). Needs nothing.
-- [ ] CS-79 Presets with live parameters on the stage. Needs CS-70, CS-71, CS-63 (Cesium IR) and CS-64 (Cesium IR).
+- [ ] CS-79 Presets with live parameters on the stage. Needs CS-70, CS-71, CS-63 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-64 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [ ] CS-80 The node editor (React Flow) and rewiring, with compiles as cancellable jobs. Needs CS-79.
-- [ ] CS-81 Thumbnails (a cancellable job on Cesium IR's evaluator) and picks. Needs CS-80.
+- [ ] CS-81 Thumbnails (a cancelable job that draws each node's WGSL preview on the GPU) and picks. Needs CS-80 and CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [ ] CS-82 The city and terrain places. Needs CS-80, CS-72, CS-73 and CS-74.
 - [ ] CS-83 Night windows and zinc roofs in the city places. Needs CS-82 and CS-75.
 - [ ] CS-85 The comparison against MaterialX's own renderer. Needs CS-80 and CS-75.
 
+Milestone: Materials: the later roadmap (CS-1760, Planned)
+
+- [ ] CS-374 OpenPBR tier 3: transmission, volume and subsurface. Needs CS-76.
+
 No milestone
 
-- [?] CS-374 OpenPBR tier 3: transmission, volume and subsurface. Proposed. Needs CS-76.
 - [ ] CS-905 What a source's material resolved to: UsdPreviewSurface first, then MaterialX, MDL refused by name. Needs CS-475.
+- [x] CS-1261 decision: Merge CS-71, setShader swaps a model's shader when it's ready. Done.
 
 ### The job system's ports
 
-CS-12, Planned, led by owner: 1 of 20 done, 10 ready, 6 blocked, 3 proposed. Plan: [job-system.md](docs/design/job-system.md).
+CS-12, Planned, led by owner: 13 of 30 done, 12 ready, 5 blocked, 3 dropped. Plan: [job-system.md](docs/design/job-system.md).
 
 Milestone: A headed run shows whether worker mode ticks smoother (CS-461, Planned)
 
@@ -234,31 +325,32 @@ Milestone: A headed run shows whether worker mode ticks smoother (CS-461, Planne
 
 Milestone: Loads and decodes run on Jobs (CS-462, Planned)
 
-- [ ] CS-87 Content decode with priorities and cancellation, onto `Jobs`. Needs CS-86.
-- [ ] CS-89 Dedicated worker groups onto `Jobs`. Needs CS-86.
+- [x] CS-87 Content decode with priorities and cancellation, onto `Jobs`. Done.
+- [x] CS-89 Dedicated worker groups onto `Jobs`. Done.
 - [ ] CS-95 The inspector's Jobs section. Needs CS-87, CS-88 and CS-89.
+- [x] CS-1436 decision: Where is a tileset's JSON parsed off the main thread?. Done.
 
 Milestone: Main-thread work fits the tick's slices (CS-463, Planned)
 
-- [ ] CS-90 The horizon occluder's walk onto the apply phase's slices. Needs CS-86.
+- [x] CS-90 The horizon occluder's walk onto the apply phase's slices. Done.
 - [ ] CS-91 Warp fits onto the apply phase's slices. Needs CS-86.
 - [ ] CS-92 B-rep sections' main-thread steps onto the apply phase's slices. Needs CS-86.
 - [ ] CS-93 The public slicers onto the apply phase's slices. Needs CS-86.
 - [ ] CS-94 The refit fallback's own budget. Needs CS-86.
-- [ ] CS-510 Program-form warp fits run off the main thread. Needs CS-91 and CS-105 (worker-mode façade).
+- [ ] CS-510 Warp fits for module and self-contained forms run off the main thread. Needs CS-91 and CS-105 (worker-mode façade).
 
-Milestone: Tile selection runs off the main thread (CS-464, Planned)
+Milestone: Tile selection runs off the main thread (CS-464, Dropped)
 
-- [ ] CS-96 A fresh main-thread profile of tile selection. Needs nothing.
-- [ ] CS-97 The transferable tile table. Needs CS-96.
-- [ ] CS-98 Tile selection off the main thread. Needs CS-96, CS-97 and CS-449.
-- [ ] CS-449 Main-thread selection made cheaper before it moves: display and updateVisibility cut. Needs CS-96.
+- [ ] CS-96 A fresh main-thread profile of tile selection. Needs CS-1841 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [-] CS-97 The transferable tile table. Dropped: Merged into CS-1437 on the owner's answer to CS-1840 (CS-1649 10.7, "A: retire it"): the tile table is cesium-runtime's.
+- [-] CS-98 Tile selection off the main thread. Dropped: overtaken by the session (CS-1649 10.7 A)
+- [-] CS-449 Main-thread selection made cheaper before it moves: display and updateVisibility cut. Dropped: Dropped on the owner's answer to CS-1840 (CS-1649 10.7, "A: retire it"): it cuts main-thread selection code that gives way when selection moves into cesium-runtime's session.
 
 Milestone: Jobs share one tick budget and decode can't hang (CS-465, Planned)
 
-- [?] CS-375 One tick budget, and more progressive jobs. Proposed. Needs CS-90, CS-91 and CS-93.
-- [?] CS-376 Shared-memory rings and decode-only jobs. Proposed. Needs CS-87.
-- [?] CS-377 A decode watchdog. Proposed. Needs CS-87.
+- [ ] CS-375 One tick budget, and more progressive jobs. Needs CS-90, CS-91 and CS-93.
+- [ ] CS-376 Shared-memory rings and decode-only jobs. Needs CS-87.
+- [ ] CS-377 A decode watchdog. Needs CS-87.
 
 Milestone: Apps run their own jobs (CS-509, Planned)
 
@@ -267,18 +359,30 @@ Milestone: Apps run their own jobs (CS-509, Planned)
 No milestone
 
 - [x] CS-86 The first slice: `Jobs` behind `WorkerPool`. Done.
-- [ ] CS-88 One-off engine loads onto `Jobs`. Needs CS-86.
+- [x] CS-88 One-off engine loads onto `Jobs`. Done.
+- [x] CS-1428 decision: Merge CS-88, one-off engine loads onto Jobs. Done.
+- [ ] CS-1437 A tileset's JSON parsed and flattened in the runtime's decoder, as a defined tile-table format. Needs CS-1436, CS-87 and CS-1324 (Vector drawing and the styling language).
+- [x] CS-1474 decision: Merge CS-90, the horizon occluder's walk on the apply phase's slices. Done.
+- [x] CS-1502 decision: What bound do CS-90's partial horizon-occluder scales rest on?. Done.
+- [x] CS-1526 decision: Merge CS-87, content decode with priorities and cancellation, onto Jobs. Done.
+- [ ] CS-1527 A Dyno scenario measures the body occluder's culling under a curvilinear map. Needs CS-90.
+- [x] CS-1530 decision: Merge CS-89, dedicated worker groups onto Jobs. Done.
+- [x] CS-1532 decision: What sound bound does the horizon occluder cull from while terrain streams?. Done.
+- [ ] CS-1568 The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source. Needs CS-90.
+- [ ] CS-1577 workerGroupPort's message handler validates what it receives (Snyk CWE-20, low). Needs nothing.
+- [x] CS-1883 decision: Earth's terrainBand.min against Gardner et al. 2014's deepest sounding: keep −11,000 m, or deepen?. Done.
+- [ ] CS-1884 Find the reference surface of Gardner et al. 2014's Challenger Deep depth, and check Earth's −11,000 m floor against it. Needs CS-1568.
 
 ### The worker-mode façade
 
-CS-13, Planned, led by owner: 3 of 22 done, 0 ready, 18 blocked, 1 proposed. Plan: [2026-11-13-worker-facade.md](docs/superpowers/plans/2026-11-13-worker-facade.md).
+CS-13, Planned, led by owner: 4 of 26 done, 2 ready, 20 blocked. Plan: [2026-11-13-worker-facade.md](docs/superpowers/plans/2026-11-13-worker-facade.md).
 
 Milestone: Every public call can cross a thread (CS-421, Planned)
 
 - [ ] CS-103 Reads reshaped, on the main thread. Needs CS-438 (public API reviews).
 - [ ] CS-104 Writes reshaped, on the main thread. Needs CS-438 (public API reviews).
 - [ ] CS-105 Functions reshaped, on the main thread. Needs CS-438 (public API reviews).
-- [ ] CS-106 Functions as Cesium IR programs; closures refused. Needs CS-105, CS-53 (Cesium IR), CS-55 (Cesium IR), CS-56 (Cesium IR) and CS-61 (Cesium IR).
+- [ ] CS-106 Self-contained functions cross by their source text; closures refused. Needs CS-105 and CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [ ] CS-107 Internals out of the main entry. Needs CS-438 (public API reviews) and CS-28 (Engine profiles).
 - [ ] CS-378 No placement modes: route by the declared CRS, and read the 3D Tiles 2.0 draft's CRS extensions. Needs CS-438 (public API reviews).
 
@@ -298,7 +402,7 @@ Milestone: Measurements set the default thread (CS-423, Planned)
 
 - [ ] CS-117 Measurements and the default. Needs CS-111, CS-116 and CS-99 (job system's ports).
 - [ ] CS-118 decision: Do the façade's measurements ask for a shared snapshot?. Needs CS-117. Decided by owner.
-- [?] CS-119 A shared snapshot. Proposed. Needs CS-118.
+- [ ] CS-119 A shared snapshot. Needs CS-118.
 
 Milestone: Refinement, profiles and streaming work in worker mode (CS-456, Planned)
 
@@ -309,14 +413,18 @@ No milestone
 - [x] CS-101 The protocol table: every public member classified, checked against `api/surface.txt`. Done.
 - [x] CS-567 The protocol table classifies every member of api/surface.txt, not only the exported names. Done.
 - [x] CS-758 decision: Merge CS-567, the protocol table covers every member of the engine types. Done.
+- [ ] CS-1775 2.0 drops requestRender(): every change that shows wakes the engine through a dirty flag. Needs nothing.
+- [x] CS-1846 decision: Merge CS-1775: Engine.requestRender() leaves the public API; every change that shows wakes the render-on-demand loop by itself, except an overlay's fields. Done.
+- [ ] CS-1855 The Lab's parity harnesses run on demand as well as continuously, to compare the two for the gallery's interactive pages. Needs CS-1775.
+- [ ] CS-1858 View.overlays is removed once apps draw their lines and points as vector content in the overlay slot. Needs nothing.
 
 ### Level-of-detail transitions
 
-CS-14, Planned, led by owner: 0 of 14 done, 2 ready, 9 blocked, 3 proposed. Plan: [2026-11-13-lod-transitions.md](docs/superpowers/plans/2026-11-13-lod-transitions.md).
+CS-14, Planned, led by owner: 6 of 19 done, 3 ready, 10 blocked. Plan: [2026-11-13-lod-transitions.md](docs/superpowers/plans/2026-11-13-lod-transitions.md).
 
 Milestone: Nothing pops when level of detail changes (CS-471, Planned)
 
-- [ ] CS-121 The signed `transition` word, the dither flag, `View.lodTransitions: "smooth" | "pop"`, the clock's epoch rebase. Needs nothing.
+- [x] CS-121 The signed `transition` word, the dither flag, `View.lodTransitions: "smooth" | "pop"`, the clock's epoch rebase. Done.
 - [ ] CS-122 The leaving set, terrain morph-back for the common case, skip rules, chaining, the memory rule, `stats.transitions`. Needs CS-121.
 - [ ] CS-123 Imagery coarsening, including the two suspected slice bugs (shown by tests first). Needs CS-122.
 - [ ] CS-124 Retargeting as a `Jobs` job, and the dither fallback for terrain without morph data. Needs CS-122 and CS-86 (job system's ports).
@@ -326,20 +434,28 @@ Milestone: Nothing pops when level of detail changes (CS-471, Planned)
 
 Milestone: Transition costs are measured and the options decided (CS-472, Planned)
 
-- [ ] CS-127 The frame-jump script (`scripts/frameJumps.mjs`, reading recorder dumps). Needs nothing.
+- [x] CS-127 The frame-jump script (`scripts/frameJumps.mjs`, reading recorder dumps). Done.
 - [ ] CS-128 Measure the transitions: the protocols and the report. Needs CS-127, CS-123, CS-124 and CS-126.
 - [ ] CS-129 decision: Which measured options to adopt: the plain prepass pipeline, the per-sample MSAA mask?. Needs CS-128. Decided by owner.
 - [ ] CS-132 decision: Do the transition measurements ask for distance-driven morph factors?. Needs CS-128. Decided by owner.
+- [ ] CS-1240 Dyno runs that record every tick use the frame-jump script. Needs CS-127.
+
+Milestone: Level-of-detail transitions: the later roadmap (CS-1761, Planned)
+
+- [ ] CS-130 A plain prepass pipeline for records that neither clip, cut out nor fade. Needs CS-129.
+- [ ] CS-131 A per-sample MSAA coverage mask for the dither. Needs CS-129.
+- [ ] CS-133 Distance-driven morph factors for terrain. Needs CS-132.
 
 No milestone
 
-- [?] CS-130 A plain prepass pipeline for records that neither clip, cut out nor fade. Proposed. Needs CS-129.
-- [?] CS-131 A per-sample MSAA coverage mask for the dither. Proposed. Needs CS-129.
-- [?] CS-133 Distance-driven morph factors for terrain. Proposed. Needs CS-132.
+- [x] CS-1247 decision: What time should user shaders see: the rebased shader clock, or a monotonic engine time?. Done.
+- [x] CS-1251 decision: Merge CS-127, the frame-jump script. Done.
+- [x] CS-1257 decision: How should CS-121 finish: one last small round, merge as is, or hold?. Done.
+- [x] CS-1425 decision: Merge CS-121, the LOD transition word and View.lodTransitions. Done.
 
 ### Refinement and convergence
 
-CS-15, Planned, led by owner: 0 of 13 done, 2 ready, 9 blocked, 2 proposed. Plan: [2026-11-13-refinement-and-convergence.md](docs/superpowers/plans/2026-11-13-refinement-and-convergence.md).
+CS-15, Planned, led by owner: 0 of 14 done, 3 ready, 11 blocked. Plan: [2026-11-13-refinement-and-convergence.md](docs/superpowers/plans/2026-11-13-refinement-and-convergence.md).
 
 Milestone: Apps can tell when the image has stopped improving (CS-469, Planned)
 
@@ -358,85 +474,141 @@ Milestone: Every wait in the repository uses convergence (CS-470, Planned)
 - [ ] CS-142 Migrate the waits (bench, parity, scripts, examples, widgets, spikes). Needs CS-136 and CS-137.
 - [ ] CS-143 The handbook page "Loading is refinement". Needs CS-136.
 
+Milestone: Refinement and convergence: the later roadmap (CS-1762, Planned)
+
+- [ ] CS-380 A loading cover for the Viewer. Needs CS-136.
+- [ ] CS-381 Accumulation sources and `view.capture`. Needs CS-136 and CS-137.
+
 No milestone
 
-- [?] CS-380 A loading cover for the Viewer. Proposed. Needs CS-136.
-- [?] CS-381 Accumulation sources and `view.capture`. Proposed. Needs CS-136 and CS-137.
+- [ ] CS-1590 A tileset whose root has content always draws, or says why it draws nothing. Needs nothing.
 
 ### Streaming robustness
 
-CS-16, Planned, led by owner: 2 of 23 done, 6 ready, 14 blocked, 1 proposed. Plan: [2026-11-13-streaming-robustness.md](docs/superpowers/plans/2026-11-13-streaming-robustness.md).
+CS-16, Planned, led by owner: 6 of 28 done, 12 ready, 10 blocked, 3 dropped. Plan: [2026-11-13-streaming-robustness.md](docs/superpowers/plans/2026-11-13-streaming-robustness.md).
 
 Milestone: Every fetch has a deadline and retries within its origin's budget (CS-458, Planned)
 
 - [x] CS-144 The fault-injection harness. Done.
-- [ ] CS-145 The fetch layer (three timers, structured failures, `isCancel`). Needs CS-144 and CS-847 (Content sources and formats).
-- [ ] CS-146 Origin health (latency samples, derived timeouts, the retry bucket, throttling, `Retry-After` pauses). Needs CS-145 and CS-847 (Content sources and formats).
+- [x] CS-145 The fetch layer (three timers, structured failures, `isCancel`). Done.
+- [x] CS-146 Origin health (latency samples, derived timeouts, the retry bucket, throttling, `Retry-After` pauses). Done.
 - [ ] CS-147 Retries for 3D Tiles content (episodes owned by the tile). Needs CS-146 and CS-554 (Content sources and formats).
-- [ ] CS-156 Request options at 1.x parity: proxies, inherited query parameters and headers, credentials for trusted origins. Needs CS-145.
-- [ ] CS-383 Timeouts and failure kinds for one-off worker loads. Needs CS-145.
+- [ ] CS-156 Request options at 1.x parity: proxies, inherited query parameters and headers, credentials for trusted origins. Needs CS-145 and CS-1626 (Content sources and formats).
+- [ ] CS-383 Timeouts and failure kinds for one-off worker loads. Needs CS-145 and CS-1626 (Content sources and formats).
 - [ ] CS-508 Retries for the one-off worker loads. Needs CS-383, CS-88 (job system's ports) and CS-147.
+- [ ] CS-1367 Provider fetchTile requests get an overall deadline. Needs CS-145 and CS-810 (Content sources and formats).
+- [ ] CS-1368 Registered decoders' replies carry a structured failure. Needs CS-145.
+- [ ] CS-1520 The request scheduler starts with a queue-aware window, so a high-latency link doesn't get dozens of requests in flight at once. Needs CS-146.
 
 Milestone: Failed content recovers on its own (CS-459, Planned)
 
 - [ ] CS-148 Missing content and recovery (the parent stays, cool-downs, `retryFailed()`). Needs CS-147.
 - [ ] CS-149 The globe (terrain upsampled on 404, imagery recovery). Needs CS-147, CS-148, CS-847 (Content sources and formats), CS-555 (Content sources and formats) and CS-810 (Content sources and formats).
-- [ ] CS-150 ion tokens. Needs CS-147 and CS-847 (Content sources and formats).
 - [ ] CS-151 Online, hidden and offline. Needs CS-147.
-- [ ] CS-157 The app's auth-refresh hook. Needs CS-156 and CS-150.
 
 Milestone: Network health is visible and guarded (CS-460, Planned)
 
-- [ ] CS-152 The inspector's Network section and the recorder. Needs CS-149, CS-150 and CS-151.
+- [ ] CS-152 The inspector's Network section and the recorder. Needs CS-149, CS-151 and CS-1618 (Content sources and formats).
 - [ ] CS-153 The refinement entries. Needs CS-149 and CS-134 (Refinement and convergence).
-- [ ] CS-154 The headless fault check and the zero-fault parity guard. Needs CS-149, CS-150 and CS-151.
+- [ ] CS-154 The headless fault check and the zero-fault parity guard. Needs CS-149, CS-151 and CS-1618 (Content sources and formats).
 - [ ] CS-155 Handbook and plan updates. Needs CS-152 and CS-153.
+- [ ] CS-1576 The app worker group's requests feed and read origin health. Needs CS-146.
 
 No milestone
 
+- [-] CS-150 ion tokens. Dropped: Merged into CS-1618 (ion's credential adapter on CS-1626's request-path hook), which takes its renewal, no-leak and 403 checks.
+- [-] CS-157 The app's auth-refresh hook. Dropped: Done by CS-1626's request path: onAuthFailure is its hook, once per origin, with the answers CS-1617 allows; ion's use of it is CS-1618.
 - [ ] CS-158 external: Cesium ion's answers on status codes and token lifetimes. Needs nothing. Waiting on Cesium ion.
 - [ ] CS-177 external: `Timing-Allow-Origin` on the ion tile CDN. Needs nothing. Waiting on Cesium ion.
 - [ ] CS-178 external: `Timing-Allow-Origin` on the iTwin mesh-export CDN. Needs nothing. Waiting on iTwin Platform.
 - [ ] CS-179 external: Real users' bandwidth and latency distribution. Needs nothing. Waiting on Cesium ion / product.
-- [?] CS-384 Re-rooting Google's Photorealistic 3D Tiles after its session window. Proposed. Needs CS-150.
+- [ ] CS-384 Re-rooting Google's Photorealistic 3D Tiles after its session window. Needs CS-1618 (Content sources and formats).
 - [ ] CS-441 Upsampling follow-ups: a local imagery stop, child refetches inside the terrain request window, imagery slices in the byte budget. Needs nothing.
 - [x] CS-1032 decision: Merge CS-144, the fault-injection harness. Done.
+- [-] CS-1369 Main-thread one-off fetches go through the fetch layer. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): likely done by CS-1626 (one request path, done), which put every engine fetch site, fullDetail and the decoder WebAssembly among them, through fetchResource with its timers, under a seam test that fails on any fetch outside io/requestPath.ts; only the CS-146 note (feeding origin health) might remain. Recommend checking that and closing or narrowing it.
+- [x] CS-1382 decision: Merge CS-145, the fetch layer: three timers, structured failures, isCancel. Done.
+- [x] CS-1550 decision: When does origin health abort a request?. Done.
+- [ ] CS-1592 The CS-146 follow-ups: the hard cap's date in the ion tab, and CS-145's changeset on the body deadline. Needs nothing.
 
 ### The transform graph
 
-CS-17, Planned, led by owner: 6 of 19 done, 9 ready, 2 blocked, 2 proposed. Plan: [2026-11-12-transform-graph.md](docs/superpowers/plans/2026-11-12-transform-graph.md).
+CS-17, Planned, led by owner: 16 of 59 done, 37 ready, 5 blocked, 1 proposed, 1 dropped. Plan: [2026-11-12-transform-graph.md](docs/superpowers/plans/2026-11-12-transform-graph.md).
 
 Milestone: Warped views draw without twins or stalls (CS-473, Planned)
 
 - [ ] CS-159 Per-view routes without twins. Needs nothing.
 - [ ] CS-160 The camera branch: eye steps. Needs nothing.
-- [ ] CS-161 Centre constants on the GPU for every draw. Needs nothing.
+- [ ] CS-161 Centre constants on the GPU for every draw. Needs CS-1197 and CS-1198.
 - [ ] CS-162 A non-blocking fit fallback. Needs nothing.
 - [ ] CS-164 Level of detail through a warp: the remaining increments. Needs nothing.
-- [ ] CS-168 The per-family warp fixes: flatten, corridor, bend, the TM Jacobian. Needs CS-53 (Cesium IR) and CS-56 (Cesium IR).
+- [ ] CS-168 The per-family warp fixes: flatten, corridor, bend, the TM Jacobian. Needs CS-53 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-56.
 - [ ] CS-450 The inspector counts warped draws: exact, compiled and fitted. Needs nothing.
+- [ ] CS-791 Per-draw center constants on the route compiler's generic evaluator are measured against the old Float64Array loop. Needs CS-53 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1058 Fitted draws lose their "exact" center on Apple GPUs too. Needs nothing.
+- [ ] CS-1078 A compiled route's center term wraps when F(c) minus the eye passes 2³¹ units with both values under it. Needs CS-921 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1197 The route-center self-test checks each route kind on its first GPU use, not one fixed case. Needs CS-955 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1198 Can a correct df64 route-center pass meet the 1e-7 m bound on any GPU? Settle it before CS-161. Needs CS-955 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1199.
+- [ ] CS-1200 Route-center pass upkeep: two index clamps in the emitter, a failed self-test recorded, the device-loss wording. Needs CS-955 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1233 The engine chooses a table's row window from its draws. Needs CS-56.
+- [ ] CS-1238 Arc fillets on a corridor's polyline. Needs CS-56.
+- [ ] CS-1262 decision: Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing?. Needs CS-1743. Decided by owner.
+- [ ] CS-1263 Imagery past its slice ceiling stops fetching the same tiles again. Needs nothing.
+- [ ] CS-1273 RowContinuity checks its affine-lanes premise, or says it only samples. Needs CS-56.
+- [ ] CS-1743 Design: a pooled texture-reference allocator behind the bindless seam, so imagery and materials outgrow one texture array's layer cap. Needs nothing.
 
 Milestone: Steep warps draw without artifacts (CS-474, Planned)
 
-- [ ] CS-165 Track down the runaway at α 1 under a steep warp. Needs nothing.
-- [ ] CS-166 The ×10 cliff bands: confirm shadow acne under the warp and fix it. Needs nothing.
+- [x] CS-165 Track down the runaway at α 1 under a steep warp. Done.
+- [ ] CS-166 The ×10 cliff bands: confirm shadow acne under the warp and fix it. Needs CS-1293.
 - [ ] CS-385 Spike: height-keyed tint and haze under exaggeration, drawn against true height. Needs nothing.
-- [ ] CS-386 decision: Under exaggeration, do shading and haze read the drawn or the true height?. Needs CS-385. Decided by owner.
+- [x] CS-386 decision: Under exaggeration, do shading and haze read the drawn or the true height?. Done.
+- [ ] CS-1264 Decoded imagery sources stay within MAX_SOURCES while jobs wait. Needs nothing.
+- [x] CS-1292 Spike: gap-sized skirts against zipper strips for terrain cracks, measured. Done.
+- [ ] CS-1374 Terrain cracks: measure a fast flight's peak, level changes in motion, picks along cracks and the translucent globe. Needs CS-1293, CS-1734 and CS-1735.
+- [ ] CS-1561 A curvilinear map that folds where content sits is caught: its Jacobian determinant is checked over each draw's bounds. Needs nothing.
+
+Milestone: The transform graph: the later roadmap (CS-1763, Planned)
+
+- [ ] CS-163 No compile before first draw: the interpreter pipeline. Needs nothing.
+- [ ] CS-167 Imagery levels chosen by drawn footprint. Needs nothing.
+- [ ] CS-1199 Find why flatten's df64 route-center pass is off by up to 184 m on Apple GPUs. Needs CS-955 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1201 The route-center pass and its self-test measured on a second GPU vendor. Needs CS-955 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1197.
+- [ ] CS-1236 Remove spikes/core-ir. Needs CS-56.
+- [ ] CS-1237 A profile table for a corridor's elevation. Needs CS-56.
 
 No milestone
 
-- [?] CS-163 No compile before first draw: the interpreter pipeline. Proposed. Needs nothing.
-- [?] CS-167 Imagery levels chosen by drawn footprint. Proposed. Needs nothing.
+- [x] CS-56 Tables and the bounded search, the first extensions, with the residual's row window. Done.
+- [ ] CS-571 The route compiler's IR builder rewrites x + c to x only when c is -0, as IEEE 754 and the spec's math/add require. Needs CS-546 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [x] CS-671 decision: What do smooth nodes get called instead?. Done.
 - [x] CS-712 One word per idea in the transform graph: CS-671's name for smooth, warp and curved, and affine for rigid steps. Done.
 - [x] CS-719 decision: Affine route steps: invert them in general, or keep rigid-only. Done.
 - [x] CS-720 Route inverses invert general affine steps, not only rigid ones. Done.
 - [x] CS-723 decision: Merge CS-712, the affine and curvilinear rename. Done.
 - [x] CS-725 decision: Merge CS-720, route inverses for general affine steps. Done.
+- [ ] CS-790 A Lab parity page draws through a compiled curvilinear route, so the route compiler's changes are checked in pixels. Needs CS-53 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-941 A compiled route's residual statements go through the route compiler's emitters (CS-920 B). Needs CS-54 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1128 CS-921's remaining minors: the rounding assumption, overflow wording, the wide floor, the tie note and the corridor budget. Needs CS-921 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1235 The route compiler's WGSL and GLSL emitters bind table columns and emit a bounded search. Needs CS-56.
+- [x] CS-1265 decision: Merge CS-165, the runaway at α 1 under a steep warp, diagnosed. Done.
+- [ ] CS-1274 The mean-value bound adds the declared join tolerance, and GLSL's `d<n>` declarations are checked. Needs CS-56.
+- [x] CS-1293 decision: Terrain cracks: gap-sized skirts or zipper strips?. Done.
+- [ ] CS-1341 df64 log, mul and div above 4.5 × 10³⁴: the Veltkamp split's 4097·x overflows float32. Needs nothing.
+- [ ] CS-1365 curvilinearViewVariants' two tests wait on real 5 ms timers and fail under load: drive them by the engine's clock or fake timers. Needs nothing.
+- [-] CS-1375 Build CS-1293's crack fix within the 176-byte draw record, or measure the growth first. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): duplicate: CS-1293 chose watertight seams (C), and CS-1734 (planned, in CS-1639) already has 'the record goes back to 176 bytes, or its growth is measured in Dyno' in its done-when. Drop.
+- [x] CS-1385 decision: Merge CS-1292, the terrain-crack spike's report and CS-1293's options. Done.
+- [x] CS-1387 decision: Merge CS-166 as partial, the ×10 cliff bands found to be skirt shadows. Done.
+- [x] CS-1620 decision: Merge CS-56, the route compiler's tables (flatten's polygon as tables), which changes the flatten golden. Done.
+- [ ] CS-1640 Spike: watertight terrain seams with no skirts, bit-identical edge vertices and stitched level changes, measured against gap-sized skirts. Needs nothing.
+- [ ] CS-1664 Dyno: a setting for the globe's opacity in the example host, so crack runs cover a translucent globe. Needs nothing.
+- [ ] CS-1665 Dyno: a probe of picks along terrain seams. Needs nothing.
+- [x] CS-1734 Watertight terrain seams land: exact vertex placement, stitches built per seam in a worker, and no skirts inside the drawn set. Done.
+- [ ] CS-1735 Watertight seams' follow-ups: picks on stitches, morphs across a seam, and the drawn set's border edges without skirts. Needs CS-1734.
+- [?] CS-1831 Batch stitch draws with their holder. Proposed. Needs nothing.
 
 ### The work tracker
 
-CS-18, Planned, led by owner: 44 of 57 done, 3 ready, 8 blocked, 2 proposed, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
+CS-18, Planned, led by owner: 50 of 66 done, 6 ready, 10 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled (CS-506, Planned)
 
@@ -444,6 +616,13 @@ Milestone: Initiatives and release gates are settled (CS-506, Planned)
 - [x] CS-455 decision: Which release items should the tracker have: alphas, betas, release candidates, 2.0.0?. Done.
 - [ ] CS-679 Stale records: the API map's Entity and labels rows, costs.tsx's M6 count, and globe translucency as a non-goal. Needs nothing.
 - [ ] CS-680 Triage the open items that fit no release. Needs CS-686.
+- [x] CS-1654 Shape alpha.1's milestones, batch 1: CS-466, CS-614, CS-857, CS-858, CS-561. Done.
+- [x] CS-1655 Shape alpha.1's milestones, batch 3: CS-458, CS-485, CS-486, CS-497, CS-506. Done.
+- [x] CS-1656 Shape alpha.1's milestones, batch 5: CS-751, CS-859, CS-1158, CS-1159, CS-1160. Done.
+- [x] CS-1657 Shape alpha.1's milestones, batch 2: CS-1639, CS-560, CS-819, CS-621, CS-1646. Done.
+- [x] CS-1658 Shape alpha.1's milestones, batch 4: CS-519, CS-606, CS-635, CS-657, CS-722. Done.
+- [x] CS-1659 Shape alpha.1's milestones, batch 6: CS-1342, CS-1650, CS-1651, CS-1652. Done.
+- [ ] CS-1773 The handbook's gaps table names the item that plans each gap, and reads each row's status from the tracker. Needs CS-679.
 
 Milestone: The tracker runs on human-in-the-lead (CS-524, Done)
 
@@ -484,10 +663,10 @@ No milestone
 - [x] CS-527 decision: Which milestones does 2.0.0-beta.1 need?. Done.
 - [x] CS-528 decision: Which milestones does 2.0.0-rc.1 need?. Done.
 - [x] CS-529 decision: Which milestones does 2.0.0 need?. Done.
-- [ ] CS-530 Release 2.0.0-alpha.1. Needs CS-526, CS-414 (WebGL 2 renderer), CS-560 (Content sources and formats), CS-458 (Streaming robustness), CS-459 (Streaming robustness), CS-466 (Engine profiles), CS-468 (Engine profiles), CS-485 (Dyno hardening, packaging and CI), CS-486 (Dyno hardening, packaging and CI), CS-497 (Content sources and formats), CS-621 (Packaging and package names), CS-635 (Sandcastle as 2.0's gallery), CS-606 (Trust and evals), CS-722 (Dyno as the development harness), CS-506, CS-519 (Dyno as the development harness), CS-561, CS-751 (Dyno as the development harness), CS-819 (public API reviews), CS-657 (Vector drawing and the styling language), CS-857 (B-reps and geometry queries), CS-858 (Editing), CS-859 (Dyno as the development harness), CS-614 (A clean 2.0 branch and a modern build), CS-1158 (Content sources and formats), CS-1159 (Infrastructure and geoscience capabilities) and CS-1160 (Earth to Moon (frames 5c to 5h)).
+- [ ] CS-530 Release 2.0.0-alpha.1. Needs CS-526, CS-414 (WebGL 2 renderer), CS-560 (Content sources and formats), CS-458 (Streaming robustness), CS-459 (Streaming robustness), CS-466 (Engine profiles), CS-468 (Engine profiles), CS-485 (Dyno hardening, packaging and CI), CS-486 (Dyno hardening, packaging and CI), CS-497 (Content sources and formats), CS-621 (Packaging and package names), CS-635 (Sandcastle as 2.0's gallery), CS-606 (Trust and evals), CS-722 (Dyno as the development harness), CS-506, CS-519 (Dyno as the development harness), CS-561, CS-751 (Dyno as the development harness), CS-819 (public API reviews), CS-657 (Vector drawing and the styling language), CS-857 (B-reps and geometry queries), CS-858 (Editing), CS-859 (Dyno as the development harness), CS-614 (A clean 2.0 branch and a modern build), CS-1158 (Content sources and formats), CS-1159 (Infrastructure and geoscience capabilities), CS-1160 (Earth to Moon (frames 5c to 5h)), CS-1342 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1639 (Engine profiles), CS-1646 (Dyno hardening, packaging and CI), CS-1650 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1651 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1652 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1752 (Frames and engineering coordinates follow-ups), CS-1754 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1771 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1776 (GPU-driven rendering and capacities) and CS-1786 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] CS-531 Release 2.0.0-beta.1. Needs CS-527, CS-1166, CS-1167 (public API reviews), CS-505 (Follow-ups for other teams) and CS-1162.
-- [ ] CS-532 Release 2.0.0-rc.1. Needs CS-528, CS-531, CS-416 (WebGL 2 renderer), CS-423 (worker-mode façade), CS-461 (job system's ports), CS-463 (job system's ports), CS-465 (job system's ports), CS-467 (Engine profiles), CS-471 (Level-of-detail transitions), CS-472 (Level-of-detail transitions), CS-474 (transform graph), CS-503 (GPU-driven rendering and capacities), CS-504 (Budgeted selection and memory), CS-511 (Benchmarks, parity and image regression), CS-491 (Sky, light and atmosphere), CS-502 (GPU-driven rendering and capacities), CS-481 (Dyno as the development harness), CS-482 (Benchmarks, parity and image regression), CS-478 (Dyno as the development harness), CS-479 (Dyno as the development harness), CS-480 (Dyno as the development harness), CS-483 (Benchmarks, parity and image regression), CS-470 (Refinement and convergence), CS-607 (Trust and evals), CS-627 (agent-first migration kit), CS-636 (Sandcastle as 2.0's gallery) and CS-695 (Packaging and package names).
-- [ ] CS-533 Release 2.0.0. Needs CS-529, CS-532, CS-608 (Trust and evals), CS-678, CS-428 (Earth to Moon (frames 5c to 5h)), CS-429 (Earth to Moon (frames 5c to 5h)), CS-477 (Live MaterialX graph editing), CS-496 (B-reps and geometry queries), CS-674 (Content sources and formats), CS-676 (B-reps and geometry queries) and CS-535 (Ray queries and path tracing).
+- [ ] CS-532 Release 2.0.0-rc.1. Needs CS-528, CS-531, CS-472 (Level-of-detail transitions), CS-503 (GPU-driven rendering and capacities), CS-511 (Benchmarks, parity and image regression), CS-491 (Sky, light and atmosphere), CS-502 (GPU-driven rendering and capacities), CS-481 (Dyno as the development harness), CS-482 (Benchmarks, parity and image regression), CS-478 (Dyno as the development harness), CS-479 (Dyno as the development harness), CS-480 (Dyno as the development harness), CS-483 (Benchmarks, parity and image regression), CS-470 (Refinement and convergence), CS-607 (Trust and evals), CS-627 (agent-first migration kit), CS-636 (Sandcastle as 2.0's gallery), CS-695 (Packaging and package names), CS-1759 (Engine profiles), CS-1760 (Live MaterialX graph editing), CS-1761 (Level-of-detail transitions), CS-1762 (Refinement and convergence), CS-1763 (transform graph), CS-1764 (Frames and engineering coordinates follow-ups), CS-1765 (Vector drawing and the styling language), CS-1766 (Content sources and formats), CS-1767 (Sky, light and atmosphere), CS-1768 (B-reps and geometry queries), CS-1769 (Benchmarks, parity and image regression), CS-1770 (GPU-driven rendering and capacities), CS-1772 (Dyno hardening, packaging and CI), CS-1816 (Editing) and CS-1818 (public API reviews).
+- [ ] CS-533 Release 2.0.0. Needs CS-529, CS-532, CS-608 (Trust and evals), CS-678, CS-428 (Earth to Moon (frames 5c to 5h)), CS-429 (Earth to Moon (frames 5c to 5h)), CS-477 (Live MaterialX graph editing) and CS-496 (B-reps and geometry queries).
 - [x] CS-536 decision: Approve a store device. Done.
 - [x] CS-564 decision: How CS-545's branch reaches main without a hitld dispatch. Done.
 - [x] CS-565 decision: Fast-forward main to CS-545's checked branch. Done.
@@ -500,20 +679,22 @@ No milestone
 - [x] CS-700 decision: Merge CS-693, the Projects view. Done.
 - [x] CS-701 decision: Merge CS-696, the shared hover card. Done.
 - [x] CS-702 decision: Merge CS-698, the Flow chart's hover card. Done.
-- [?] CS-703 Dyno's Work page drops the old map's helpers that nothing uses. Proposed. Needs nothing.
+- [ ] CS-703 Dyno's Work page drops the old map's helpers that nothing uses. Needs nothing.
 - [x] CS-704 The Work board reads in under a second: incremental ledger reads, cached git scans, and a light count for the rail. Done.
-- [?] CS-705 A test fails when a class used on the Work page has no CSS rule. Proposed. Needs nothing.
+- [ ] CS-705 A test fails when a class used on the Work page has no CSS rule. Needs nothing.
 - [x] CS-710 decision: Merge CS-704, the Work board read in under a second. Done.
 - [x] CS-885 decision: Merge CS-680's proposal headers now, before the owner's batch review. Done.
 - [x] CS-1157 decision: Do features land in one alpha.1, or in a series of alphas before beta.1?. Done.
-- [ ] CS-1163 Release 2.0.0-alpha.2. Needs CS-530, CS-420 (public API reviews), CS-457 (public API reviews), CS-424 (Earth to Moon (frames 5c to 5h)), CS-425 (Earth to Moon (frames 5c to 5h)), CS-426 (Earth to Moon (frames 5c to 5h)), CS-427 (Earth to Moon (frames 5c to 5h)), CS-493 (Sky, light and atmosphere), CS-487 (Frames and engineering coordinates follow-ups), CS-489 (Frames and engineering coordinates follow-ups), CS-490 (Frames and engineering coordinates follow-ups), CS-492 (Sky, light and atmosphere), CS-488 (Frames and engineering coordinates follow-ups), CS-494 (B-reps and geometry queries), CS-495 (B-reps and geometry queries) and CS-653 (Conditional content and motion).
-- [ ] CS-1164 Release 2.0.0-alpha.3. Needs CS-1163, CS-415 (WebGL 2 renderer), CS-417 (Cesium IR), CS-418 (Cesium IR), CS-419 (Cesium IR), CS-475 (Live MaterialX graph editing), CS-476 (Live MaterialX graph editing), CS-498 (Content sources and formats), CS-499 (Vector drawing and the styling language), CS-500 (Vector drawing and the styling language), CS-501 (Vector drawing and the styling language), CS-641 (particle system), CS-646 (Geometry generators), CS-1161 (Content sources and formats), CS-473 (transform graph), CS-474 (transform graph) and CS-668 (Content sources and formats).
-- [ ] CS-1165 Release 2.0.0-alpha.4. Needs CS-1164, CS-421 (worker-mode façade), CS-422 (worker-mode façade), CS-456 (worker-mode façade), CS-509 (job system's ports), CS-462 (job system's ports), CS-464 (job system's ports), CS-463 (job system's ports), CS-461 (job system's ports), CS-465 (job system's ports) and CS-423 (worker-mode façade).
-- [ ] CS-1166 Release 2.0.0-alpha.5. Needs CS-1165, CS-460 (Streaming robustness), CS-469 (Refinement and convergence), CS-467 (Engine profiles), CS-471 (Level-of-detail transitions), CS-504 (Budgeted selection and memory), CS-484 (Benchmarks, parity and image regression), CS-534 (Infrastructure and geoscience capabilities), CS-595 (widgets library), CS-675 (public API reviews) and CS-830 (Sandcastle as 2.0's gallery).
+- [ ] CS-1163 Release 2.0.0-alpha.2. Needs CS-530, CS-420 (public API reviews), CS-457 (public API reviews), CS-421 (worker-mode façade), CS-422 (worker-mode façade), CS-456 (worker-mode façade), CS-509 (job system's ports), CS-462 (job system's ports), CS-1651 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-463 (job system's ports), CS-461 (job system's ports), CS-465 (job system's ports) and CS-423 (worker-mode façade).
+- [ ] CS-1164 Release 2.0.0-alpha.3. Needs CS-1163, CS-424 (Earth to Moon (frames 5c to 5h)), CS-425 (Earth to Moon (frames 5c to 5h)), CS-426 (Earth to Moon (frames 5c to 5h)), CS-427 (Earth to Moon (frames 5c to 5h)), CS-493 (Sky, light and atmosphere), CS-487 (Frames and engineering coordinates follow-ups), CS-489 (Frames and engineering coordinates follow-ups), CS-490 (Frames and engineering coordinates follow-ups), CS-492 (Sky, light and atmosphere), CS-488 (Frames and engineering coordinates follow-ups), CS-494 (B-reps and geometry queries), CS-495 (B-reps and geometry queries), CS-653 (Conditional content and motion), CS-499 (Vector drawing and the styling language), CS-500 (Vector drawing and the styling language), CS-501 (Vector drawing and the styling language) and CS-1161 (Content sources and formats).
+- [ ] CS-1165 Release 2.0.0-alpha.4. Needs CS-1164, CS-415 (WebGL 2 renderer), CS-417 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-418 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-419 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-475 (Live MaterialX graph editing), CS-476 (Live MaterialX graph editing), CS-498 (Content sources and formats), CS-641 (particle system), CS-646 (Geometry generators), CS-668 (Content sources and formats), CS-473 (transform graph), CS-474 (transform graph) and CS-416 (WebGL 2 renderer).
+- [ ] CS-1166 Release 2.0.0-alpha.5. Needs CS-1165, CS-460 (Streaming robustness), CS-469 (Refinement and convergence), CS-467 (Engine profiles), CS-471 (Level-of-detail transitions), CS-504 (Budgeted selection and memory), CS-484 (Benchmarks, parity and image regression), CS-534 (Infrastructure and geoscience capabilities), CS-595 (widgets library), CS-675 (public API reviews), CS-830 (Sandcastle as 2.0's gallery), CS-674 (Content sources and formats), CS-676 (B-reps and geometry queries) and CS-535 (Ray queries and path tracing).
+- [ ] CS-1661 AGENTS.md takes the project rules that so far live only in the chief of staff's notes. Needs nothing.
+- [ ] CS-1874 The handbook's "How we know it's right" tab, generated from the evidence: each claim, its method, its test and its run. Needs CS-597 (Trust and evals).
 
 ### Follow-ups for other teams
 
-CS-19, Planned, led by owner: 0 of 12 done, 12 ready, 0 blocked.
+CS-19, Planned, led by owner: 0 of 13 done, 13 ready, 0 blocked.
 
 Milestone: Issues found for other teams are filed and answered (CS-505, Planned)
 
@@ -529,16 +710,17 @@ Milestone: Issues found for other teams are filed and answered (CS-505, Planned)
 - [ ] CS-186 external: Backport 2.0's worker and asset loading to 1.x for 1.148.0. Needs nothing. Waiting on CesiumJS 1.x.
 - [ ] CS-187 external: Ship 2.0's Basis transcoder patch in 1.x for strict CSP. Needs nothing. Waiting on CesiumJS 1.x.
 - [ ] CS-387 external: Slang and Tint: counted loops pay Tint's loop guard. Needs nothing. Waiting on Slang and Tint.
+- [ ] CS-1448 external: 1.x's @cesium/core 0.x typings drop the ambient declare module. Needs nothing. Waiting on CesiumJS 1.x.
 
 ### Earth to Moon (frames 5c to 5h)
 
-CS-188, Planned, led by owner: 3 of 44 done, 11 ready, 29 blocked, 1 proposed. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+CS-188, Planned, led by owner: 8 of 48 done, 11 ready, 29 blocked. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The Earth and the Moon render together (CS-424, Planned)
 
 - [x] CS-200 Volumes, horizon culling and selection on the content's body. Done.
 - [x] CS-201 Clamping, heights, models, point sources and picks per body. Done.
-- [ ] CS-202 A view on another body. Needs CS-201.
+- [x] CS-202 A view on another body. Done.
 - [ ] CS-203 Depth across bodies. Needs CS-202.
 - [ ] CS-204 The impostor's level of detail and surface tilesets. Needs CS-203.
 - [ ] CS-205 Declared tilesets, ion failures by kind, and header refresh. Needs CS-204.
@@ -546,7 +728,7 @@ Milestone: The Earth and the Moon render together (CS-424, Planned)
 - [ ] CS-207 One material for the impostor and its surface tiles. Needs CS-206.
 - [ ] CS-208 View links and the Viewer per body; the Viewer's Moon. Needs CS-207.
 - [ ] CS-209 Earth and Moon together: 5c's done-when checks. Needs CS-208.
-- [ ] CS-210 decision: Should a world clip cut the Moon's impostor?. Needs nothing. Decided by owner.
+- [x] CS-210 decision: Should a world clip cut the Moon's impostor?. Done.
 
 Milestone: Cameras move freely on any body (CS-425, Planned)
 
@@ -559,7 +741,8 @@ Milestone: Cameras move freely on any body (CS-425, Planned)
 - [ ] CS-217 Free flight. Needs CS-216.
 - [ ] CS-219 The CAD-style controller. Needs CS-218.
 - [ ] CS-220 The Viewer and the frames explorer on rigs and controllers; 5d's done-when checks. Needs CS-217 and CS-219.
-- [ ] CS-569 Mars is a known body, so a Mars tileset loads on its own ellipsoid instead of refusing. Needs nothing.
+- [x] CS-569 Mars is a known body, so a Mars tileset loads on its own ellipsoid instead of refusing. Done.
+- [ ] CS-1370 A Mars geographic CRS, so a 3D Tiles 2.0 georeference on Mars can place. Needs CS-569.
 
 Milestone: Each body has its own sky and light (CS-426, Planned)
 
@@ -567,6 +750,7 @@ Milestone: Each body has its own sky and light (CS-426, Planned)
 - [ ] CS-222 Light per body: sunlight per draw, body shadows, earthshine and the Moon's reflectance. Needs CS-207.
 - [ ] CS-439 The sky's fallback per route edge or for the whole sky, and exposure tuning, settled as the sky goes per body. Needs CS-221.
 - [ ] CS-444 Ray artifacts in the lunar terrain's shadows. Needs nothing.
+- [ ] CS-1339 A view on another body is lit at its own distance from the sun. Needs CS-569 and CS-202.
 
 Milestone: Engineering models open in their design space (CS-427, Planned)
 
@@ -595,24 +779,29 @@ Milestone: Launch and re-entry fill in the replay (CS-429, Planned)
 
 Milestone: Hosts drive orthographic and projective cameras, with navigation (CS-1160, Planned)
 
-- [ ] CS-218 The orthographic camera, `fitBounds` and the dolly between projections. Needs CS-1117 (Content sources and formats).
-- [?] CS-1176 Translucency's moments order layers by distance along each pixel's ray from its start. Proposed. Needs CS-1117 (Content sources and formats).
+- [ ] CS-218 The orthographic camera, `fitBounds` and the dolly between projections. Needs CS-1117 (Content sources and formats) and CS-1297 (Content sources and formats).
+- [ ] CS-1176 Translucency's moments order layers by distance along each pixel's ray from its start. Needs CS-1117 (Content sources and formats) and CS-218.
 
 No milestone
 
 - [x] CS-566 decision: CS-200: the globe and lod parity suites need the ion token in executor worktrees. Done.
+- [x] CS-1249 decision: Merge CS-202, a view on another body. Done.
+- [x] CS-1376 decision: Merge CS-569, Mars is a known body, so a Mars tileset loads on its own ellipsoid. Done.
 
 ### Frames and engineering coordinates follow-ups
 
-CS-189, Planned, led by owner: 1 of 22 done, 13 ready, 1 blocked, 7 proposed. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
+CS-189, Planned, led by owner: 9 of 33 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 
 - [ ] CS-239 `accuracyOf` and the explorer's walk composed on `separationAccuracy`. Needs nothing.
 - [ ] CS-240 Frames 5b's carried-forward fixes: angular velocity, the ORION_NADIR fixture, ray targets and standing queries. Needs nothing.
 - [ ] CS-241 Frames 4b's carried-forward fixes: deformation models, stale store files, Mercator (Spherical), vertical datums by code. Needs nothing.
-- [ ] CS-257 decision: Should a frame with `geoidFallback` and `allowBallpark` take the ballpark?. Needs nothing. Decided by owner.
-- [ ] CS-443 Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error. Needs nothing.
+- [x] CS-257 decision: Should a frame with `geoidFallback` and `allowBallpark` take the ballpark?. Done.
+- [x] CS-443 Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error. Done.
+- [ ] CS-1744 An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark. Needs nothing.
+- [ ] CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them. Needs nothing.
+- [ ] CS-1746 The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement. Needs nothing.
 
 Milestone: Measurement tools ship as a module on standing queries (CS-488, Planned)
 
@@ -627,107 +816,205 @@ Milestone: Reference data's hosting and shipping are settled (CS-490, Planned)
 
 - [x] CS-244 decision: Should Cesium ion host PROJ grids, with CORS and cropped tiles?. Done.
 - [ ] CS-250 external: Legal review of how reference data and sky data may ship. Needs nothing. Waiting on legal review.
-- [ ] CS-255 decision: Should the engine's setup host NOAA's VDatum surfaces (MLLW, MHW)?. Needs nothing. Decided by owner.
+- [x] CS-255 decision: Should the engine's setup host NOAA's VDatum surfaces (MLLW, MHW)?. Done.
+
+Milestone: A host's placement graph maps onto 2.0 (CS-1752, Planned)
+
+- [ ] CS-1466 A tileset under an anchor with no body defaults to no body, so horizon culling stays off in local coordinates. Needs nothing.
+- [ ] CS-1470 Body-less anchors are first-class: every API and subsystem states its body dependence, with a body-less test profile. Needs nothing.
+- [ ] CS-1486 CameraLayer.setRig can keep the camera's numbers as given in the new root, instead of re-expressing them. Needs nothing.
+- [ ] CS-1518 Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform. Needs nothing.
+
+Milestone: Frames and engineering coordinates: the later roadmap (CS-1764, Planned)
+
+- [ ] CS-245 Engineering references: rail alignments, MGRS and US National Grid, CE90 and LE90. Needs nothing.
+- [ ] CS-246 Cropped regional grid tiles for large grids. Needs CS-244.
+- [ ] CS-247 iModel and IFC inputs: real alignments, an iModel's frame from the iTwin Platform, an ion snap adapter. Needs nothing.
+- [ ] CS-248 Terrain clipping's later design: vector-tile boundaries, holes, and the 0.1 ms budget. Needs nothing.
+- [ ] CS-249 Time follow-ups: the sun at 1.x's exact algorithms, a zone boundary table, clocks per view, data bands. Needs nothing.
+- [ ] CS-251 Reference data as an optional bundled package. Needs CS-250.
+- [ ] CS-252 Frames explorer and design globe polish. Needs nothing.
 
 No milestone
 
-- [?] CS-245 Engineering references: rail alignments, MGRS and US National Grid, CE90 and LE90. Proposed. Needs nothing.
-- [?] CS-246 Cropped regional grid tiles for large grids. Proposed. Needs CS-244.
-- [?] CS-247 iModel and IFC inputs: real alignments, an iModel's frame from the iTwin Platform, an ion snap adapter. Proposed. Needs nothing.
-- [?] CS-248 Terrain clipping's later design: vector-tile boundaries, holes, and the 0.1 ms budget. Proposed. Needs nothing.
-- [?] CS-249 Time follow-ups: the sun at 1.x's exact algorithms, a zone boundary table, clocks per view, data bands. Proposed. Needs nothing.
-- [?] CS-251 Reference data as an optional bundled package. Proposed. Needs CS-250.
-- [?] CS-252 Frames explorer and design globe polish. Proposed. Needs nothing.
 - [ ] CS-253 2D, Columbus view and the 2D/3D morph through a world-spanning CRS root. Needs nothing.
-- [ ] CS-254 decision: Which long models fill the design globe's ion slots?. Needs nothing. Decided by owner.
-- [ ] CS-256 decision: When do the upstream proposals go to the 3D Tiles and glTF groups, and who takes them?. Needs nothing. Decided by owner.
+- [x] CS-254 decision: Which long models fill the design globe's ion slots?. Done.
+- [x] CS-256 decision: When do the upstream proposals go to the 3D Tiles and glTF groups, and who takes them?. Done.
 - [ ] CS-643 Edge types shared across the engine: geodesic, rhumb and straight in a CRS. Needs nothing.
+- [x] CS-1362 decision: Merge CS-443, small engine fixes. Done.
+- [ ] CS-1395 frameCatalog's daily stand-in and framesExplorerScenarios' dish-tracks finish under full-suite load. Needs nothing.
+- [x] CS-1706 pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command. Done.
+- [x] CS-1727 decision: Merge CS-1706, setup builds the sky pack too. Done.
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 0 of 14 done, 4 ready, 6 blocked, 4 proposed, 2 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 12 of 55 done, 14 ready, 29 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
-- [ ] CS-259 Labels with GPU decluttering, and labels and pins drawn in the engine. Needs CS-258.
-- [ ] CS-260 CAD display extensions: planar fill, line and point styles, edge visibility. Needs CS-258.
+- [ ] CS-259 Labels with GPU decluttering, and labels and pins drawn in the engine. Needs CS-258, CS-261, CS-1326, CS-1327 and CS-1333.
+- [ ] CS-260 CAD display extensions: planar fill, line and point styles, edge visibility. Needs CS-258, CS-1329 and CS-1118 (Content sources and formats).
+- [ ] CS-264 Overlay draw options: a no-depth-test flag, per-layer imagery saturation, tints above 1. Needs nothing.
+- [ ] CS-1329 Dashes and casing on the stroke path, in ground and pixel units. Needs CS-261.
+- [ ] CS-1330 Image marks: pins, sprites and picture markers on the point path. Needs CS-261.
+- [ ] CS-1332 The vector path as a render feature in CS-848's slots. Needs CS-261, CS-848 (Content sources and formats) and CS-972 (Content sources and formats).
+- [ ] CS-1336 B-rep edges and sections on the stroke path. Needs CS-260 and CS-309 (B-reps and geometry queries).
+- [ ] CS-1393 Draped dashes, casing and joins through CS-1329's stroke functions. Needs CS-1334 and CS-1329.
+- [x] CS-1461 Design: an algorithm-neutral vector seam, so the engine can draw marks with different algorithms while the styling language stays the same. Done.
+- [ ] CS-1668 Measure the stencil form of blending a stroke draw once, on devices with depth32float-stencil8. Needs CS-261.
+- [ ] CS-1669 Translucent strokes sorted with translucent surfaces: the layer enters the translucent slot (CS-1332's slots). Needs CS-261 and CS-848 (Content sources and formats).
+- [ ] CS-1670 Translucent stroke draws that share a style share a layer, once a layer's cost per draw is measured. Needs CS-261.
+- [ ] CS-1689 The Lab's vector-algorithms parity suite: a float64 reference coverage twin and each algorithm's declared bounds. Needs CS-261 and CS-1461.
+- [ ] CS-1690 Spike: rational quadratic pieces in the coverage kernel's words, for exact conics and arcs. Needs CS-1461 and CS-1689.
+- [ ] CS-1691 Spike: a Euclidean signed distance from the coverage kernel, by closest point per quadratic piece in a band. Needs CS-1689.
+- [ ] CS-1692 Spike: compute binning and sparse strips for overlay and draped vector marks, against expanded geometry. Needs CS-1689 and CS-1334.
 
 Milestone: Real-time tracks stay cheap at scale (CS-500, Planned)
 
 - [ ] CS-262 Real-time tracks: cull small shadow casters, and one glTF asset in several worlds. Needs nothing.
 
+Milestone: The styling language's form and semantics are decided (CS-501, Planned)
+
+- [ ] CS-1439 CesiumJS 1.x as a viewer of cesium-runtime, styling first: loading, per-feature results, shader stages, generators. Needs CS-1342 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [x] CS-1671 decision: Is content and third-party styling declarative only, with Slang and WGSL kept for trusted code?. Done.
+- [ ] CS-1672 Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU. Needs CS-1671.
+
 Milestone: Content projects onto any surface (CS-657, Planned)
 
-- [ ] CS-258 The vector drawing design: lines, polygons, labels and CAD styles on one path. Needs nothing.
-- [ ] CS-261 Wide lines, polygons and decals, with vector sources and vector tiles. Needs CS-258.
-- [ ] CS-654 The surface-projection design: classification, draping and decals. Needs CS-258.
+- [x] CS-258 The vector drawing design: lines, polygons, labels and CAD styles on one path. Done.
+- [x] CS-654 The surface-projection design: classification, draping and decals. Done.
 - [ ] CS-655 Classification of terrain, tilesets and models. Needs CS-654.
 - [ ] CS-656 Imagery draped on 3D Tiles and models. Needs CS-654.
 
+Milestone: Vector drawing and tracks: the later roadmap (CS-1765, Planned)
+
+- [ ] CS-263 Real-time tracks polish: model and symbol crossfade, MIL-STD-2525 symbols, wide-area clamping. Needs nothing.
+- [ ] CS-1171 MapLibre style documents as a styling front end. Needs CS-1137 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1146 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1391 Decals and projected images: planar and perspective images, and depth maps at a point. Needs CS-1334.
+
 No milestone
 
-- [?] CS-263 Real-time tracks polish: model and symbol crossfade, MIL-STD-2525 symbols, wide-area clamping. Proposed. Needs nothing.
-- [ ] CS-264 Overlay draw options: a no-depth-test flag, per-layer imagery saturation, tints above 1. Needs nothing.
+- [ ] CS-261 Wide lines, polygons and decals, with vector sources and vector tiles. Needs CS-258.
 - [-] CS-265 decision: The styling language: its form, where its spec lives, and when it goes to the 3D Tiles group?. Dropped: Superseded by the owner's piecewise answers of 2026-11-23: any language lowers to Cesium IR, whose JSON and conformance vectors live in the Rust workspace's IR crate (CS-1130); an experimental language of our own plus a 1.x front end ship with 2.0 (CS-1140); a proposal goes to the 3D Tiles group after the plan settles (CS-1143). Closed as superseded on the owner's word.
 - [-] CS-266 decision: Styling semantics: element-wise overrides, strings and 64-bit IDs, the colour model, labels, porting order?. Dropped: Superseded by the owner's piecewise answers of 2026-11-23: per-feature state (CS-1108), strings and an item rate in the IR (CS-1136), the color model (CS-1141), missing values (CS-1142), label placement (CS-1137), units (CS-1139); 64-bit IDs are CS-898 and CS-936. The key's width on the GPU moves to CS-1081. Closed as superseded on the owner's word.
-- [?] CS-267 The styling language on Cesium IR, over points, lines, polygons and B-rep faces. Proposed. Needs CS-1140 (Cesium IR) and CS-55 (Cesium IR).
-- [?] CS-268 Style features through the IR: tiles culled by interval `show`, legends, explicit colour spaces. Proposed. Needs CS-50 (Cesium IR) and CS-55 (Cesium IR).
-- [ ] CS-1170 A MapLibre expressions front end lowers to Cesium IR. Needs CS-1169 (Cesium IR).
-- [?] CS-1171 MapLibre style documents as a styling front end. Proposed. Needs CS-1137 (Cesium IR) and CS-1146 (Cesium IR).
+- [ ] CS-267 The styling language in cesium-runtime, over points, lines, polygons and B-rep faces. Needs CS-1140 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1672.
+- [ ] CS-268 Style features on cesium-runtime's tree: tiles culled by interval `show`, legends, explicit color spaces. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1170 A MapLibre expressions front end lowers to cesium-runtime's private expression tree. Needs CS-1169 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [x] CS-1324 The styling runtime's Rust workspace and its WebAssembly package, loaded as job types. Done.
+- [ ] CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL. Needs CS-1324, CS-1435 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1793 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1326 Text shaping and label candidates as runtime jobs. Needs CS-1324 and CS-1435 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1327 Label collision and fading as the runtime's GPU kernel. Needs CS-1325, CS-1326, CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1793 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1328 and CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1328 The WebGL 2 CPU form of label collision, as runtime jobs. Needs CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [-] CS-1331 3D Tiles vector content through the vector path. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): may be overtaken by the 2026-12-04/05 cesium-runtime decisions. Tile decoding moves into cesium-runtime (CS-1651), and 3D Tiles and transcoded sources share one pipeline into the decoded tile (CS-1787, CS-1754). The done-when's TypeScript decode path may no longer be where this belongs.
+- [ ] CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas. Needs CS-258.
+- [ ] CS-1334 Vector strokes and fills draped on terrain, through CS-654's chosen mechanism. Needs CS-654 and CS-261.
+- [ ] CS-1337 Legacy 3D Tiles 1.0 vector and geometry tiles (vctr, geom) through the vector path. Needs CS-261 and CS-554 (Content sources and formats).
+- [x] CS-1353 decision: Merge CS-258, the vector drawing design and its plan. Done.
+- [x] CS-1383 decision: Merge CS-654, the surface projection design: draping, classification and decals, with its spike and plan. Done.
+- [ ] CS-1388 Point clouds and Gaussian splats take surface projections. Needs CS-1334, CS-655, CS-276 (Content sources and formats) and CS-277 (Content sources and formats).
+- [ ] CS-1389 Translucent receivers take surface projections, measured first. Needs CS-1334.
+- [ ] CS-1390 Clamp all: draped marks on tilesets and models. Needs CS-1334.
+- [ ] CS-1392 Surface projection on WebGL 2: draped marks in texture space, shapes from a CPU list, meshes by the stencil. Needs CS-1334.
+- [-] CS-1407 Design: IR composition across viewers and a tiling pipeline: abstract rates, baked and live parts, named outputs, one budget per draw. Dropped: Closed on the owner's word (2026-11-28): CS-1458 makes Cesium IR a private lowering, so this design for a public IR's composition doesn't merge. CS-1459 carries forward its rates, baked and live parts, named outputs and per-draw budget, reading branch hitld/CS-1407-ir-composition.
+- [ ] CS-1421 The per-draw between-stage allocator, with three transports. Needs CS-1205 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1416 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-338 (Infrastructure and geoscience capabilities).
+- [x] CS-1468 decision: Merge CS-1324, the styling runtime's Rust workspace and its WebAssembly package, loaded as job types. Done.
+- [ ] CS-1644 cesium-runtime's 1.x styling front end replaces `styleExpression.ts` for `FeatureStyle` and `VectorStyle`. Needs CS-1205 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [x] CS-1677 decision: Merge CS-261's fills, which add earcut 3.0.2 to @cesium/core. Done.
+- [x] CS-1681 decision: Where are vector records built from feature rows: in the engine or in cesium-runtime?. Done.
+- [x] CS-1682 decision: Is the vector paint input (VectorInput, cesium-vector-inputs/0.1) reserved as experimental public API before beta.1, for a host's own paint?. Done.
+- [ ] CS-1683 Design: vectors at 10 million features and more, with memory, culling and GPU use measured in Dyno. Needs CS-1461.
+- [ ] CS-1688 The paint contract in the vector cover stage: VectorInput 0.1 reserved as experimental public API, PaintDeclaration, and the built-in solid paint for strokes and points. Needs CS-261 and CS-1461.
+- [x] CS-1693 decision: How do curve-typed paths reach the engine from feature sources: a curve column in FeatureBatch, or rows from cesium-runtime?. Done.
+- [ ] CS-1756 Vectors at 10 million features meet CS-1683's targets on WebGPU and WebGL 2, measured in Dyno. Needs CS-1683, CS-261 and CS-1634 (WebGL 2 renderer).
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 66 of 143 done, 42 ready, 12 blocked, 23 proposed.
+CS-191, Planned, led by owner: 138 of 264 done, 74 ready, 48 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
-- [ ] CS-269 Cesium ion as a swappable module: a content-source interface and `@cesium/next/ion`. Needs CS-552, CS-847 and CS-846.
-- [ ] CS-270 decision: Where does 2.0's default evaluation token come from?. Needs nothing. Decided by owner.
-- [ ] CS-271 A default evaluation token, with the on-screen notice. Needs CS-269, CS-270 and CS-150 (Streaming robustness).
+- [x] CS-269 Cesium ion as a swappable module: a content-source interface and `@cesium/next/ion`. Done.
+- [x] CS-270 decision: Where does 2.0's default evaluation token come from?. Done.
+- [ ] CS-271 A default evaluation token, with the on-screen notice. Needs CS-269, CS-270, CS-1343 and CS-1618.
+- [ ] CS-1564 Worker requests go through the content's own fetch provider, and ResolvedAsset.fetch. Needs CS-269.
+- [ ] CS-1565 A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input. Needs CS-1564, CS-269 and CS-1626.
+- [ ] CS-1566 A file-system reader for Node and Electron hosts, in @cesium/core/node. Needs CS-1565.
+- [ ] CS-1618 ion's credential adapter on the request path's hook. Needs CS-269, CS-1617 and CS-1626.
+- [x] CS-1696 @cesium/next's browser build gets an ion entry that shares core's chunks, so a host's ion asset tokens and their renewal reach the engine's own fetches. Done.
+- [x] CS-1704 The Viewer's content warning says why a piece didn't load and what to do: refused, not in the account, or unreachable, with the role and never the URL or token. Done.
 
 Milestone: glTF and 3D Tiles load at 1.x's coverage (CS-498, Planned)
 
-- [ ] CS-272 3D Tiles format gaps: implicit tiling, multiple contents, metadata, S2 and cylinder volumes. Needs nothing.
 - [ ] CS-273 glTF extension gaps: texture transforms, primitive outlines, WebP, node visibility, specular-glossiness. Needs nothing.
 - [x] CS-274 decision: glTF 1.0 and deprecated extensions: upgrade on load, or drop?. Done.
 - [ ] CS-682 Audit every extension 1.x 1.147 reads against 2.0, and refresh the parity table. Needs nothing.
 - [ ] CS-1014 The engine's format limits are named public constants a host can read and raise (CS-1012 A). Needs CS-1012.
+- [ ] CS-1346 The gltf source places KHR_lights_punctual lights per content item. Needs CS-556.
 
 Milestone: Content from any source loads through one module seam (CS-560, Planned)
 
 - [x] CS-552 The content-source seam: one interface every source module implements, designed and planned. Done.
-- [ ] CS-553 What 3D Tiles costs an application that doesn't use them, measured as the seam's baseline. Needs nothing.
-- [ ] CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point. Needs CS-552, CS-847 and CS-553.
+- [x] CS-553 What 3D Tiles costs an application that doesn't use them, measured as the seam's baseline. Done.
+- [ ] CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point. Needs CS-552, CS-847, CS-553 and CS-1662 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] CS-555 The globe's terrain and imagery load through the content-source seam. Needs CS-552, CS-554, CS-810, CS-848 and CS-842.
-- [ ] CS-556 glTF files load through the content-source seam. Needs CS-552 and CS-847.
-- [ ] CS-557 MVT vector tiles load through the content-source seam. Needs CS-552, CS-554 and CS-261 (Vector drawing and the styling language).
-- [ ] CS-558 Esri services load through the content-source seam. Needs CS-552, CS-555 and CS-557.
-- [ ] CS-559 USD loads through the content-source seam. Needs CS-552, CS-556 and CS-843.
-- [ ] CS-808 Outside data comes through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders, from any host. Needs CS-809.
+- [x] CS-556 glTF files load through the content-source seam. Done.
+- [ ] CS-559 USD loads through the content-source seam. Needs CS-552, CS-556, CS-843 and CS-1068.
+- [x] CS-808 Outside data comes through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders, from any host. Done.
 - [x] CS-809 Every request goes through one fetch and credential provider: renewable auth, retry after a 401, proxies and enterprise headers. Done.
-- [ ] CS-810 The imagery and terrain provider seam carries any tiling scheme, renewable credentials and per-tile credits. Needs CS-809.
-- [ ] CS-811 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree. Needs CS-808.
+- [x] CS-810 The imagery and terrain provider seam carries any tiling scheme, renewable credentials and per-tile credits. Done.
 - [x] CS-847 The content-source seam's core: types, kind registry, host, shared budget, sinks and push. Done.
-- [ ] CS-848 Render features: content modules register passes in named slots, declared for picks, rays and shadows. Needs CS-847 and CS-841.
+- [ ] CS-848 Render features: content modules register passes in named slots, declared for picks, rays and shadows. Needs CS-847, CS-841, CS-1049, CS-1511 and CS-1512.
 - [ ] CS-849 Streams for push sources: connect on the fetch and credential provider. Needs CS-847, CS-809 and CS-844.
 - [x] CS-898 64-bit integer properties keep their exact value. Done.
-- [ ] CS-903 Label precedence: the bound material, taxonomy aliases and GeomSubset IDs. Needs CS-835 (Packaging and package names) and CS-847.
+- [ ] CS-902 CS-559's scope, from the chosen reader and CS-833's study. Needs CS-901.
+- [ ] CS-903 Label precedence: the bound material, taxonomy aliases and GeomSubset IDs. Needs CS-835 (Packaging and package names), CS-847 and CS-1044.
 - [ ] CS-904 Source-declared axis and scale, corrected through placement. Needs CS-835 (Packaging and package names) and CS-847.
 - [ ] CS-906 Variant selections and payload policy as open options, and their change as invalidation. Needs CS-835 (Packaging and package names) and CS-847.
+- [x] CS-914 OpenUSD in WebAssembly as a test oracle for the USD source. Done.
+- [ ] CS-1044 CS-832's metadata path isn't in the seam that was built. Needs nothing.
+- [ ] CS-1045 Errors have three channels, and Engine.errors can't say which source failed. Needs CS-102 (public API reviews).
+- [x] CS-1049 One lifetime and boundary design: an ownership tree, and capability objects at every seam. Done.
+- [ ] CS-1192 Seam tests: a forced collision in T3, and a samples variant T2 can fail. Needs CS-847.
+- [ ] CS-1303 The USD subset reader refuses a list op that names the same item twice, as OpenUSD does. Needs CS-914.
+- [ ] CS-1305 CS-913's named composition fixtures checked by the OpenUSD oracle. Needs CS-914.
+- [ ] CS-1314 Per-draw no-pick and no-shadow flags, so unpickable or shadowless features can use the opaque slot. Needs CS-848.
+- [ ] CS-1315 View.pickDetail and View.pick answer through pickRenderFeatures. Needs CS-121 (Level-of-detail transitions) and CS-202 (Earth to Moon (frames 5c to 5h)).
+- [ ] CS-1364 The gltf kind's loose ends: an exact engine-kind allowlist, settle wakes the engine, puts outside a load, and IDs no pick names. Needs CS-556.
+- [ ] CS-1366 The shipped Viewer shows the globe's attributions from every provider. Needs CS-810.
+- [ ] CS-1396 The Viewer takes a data-resource provider for its sky pack and frames data. Needs CS-808.
+- [ ] CS-1399 A removed view's bit is cleared from every view mask before its ID is reused. Needs nothing.
+- [ ] CS-1441 SceneItem exposes the id given to World.add, read-only. Needs nothing.
+- [ ] CS-1469 Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads. Needs nothing.
+- [x] CS-1485 Tileset3D.destroy leaves the tileset in Engine.tilesets, so removing its anchor breaks every later tick. Done.
+- [x] CS-1512 Outcomes as annotations on the schema, one byte unit, and the capability walk. Done.
+- [ ] CS-1513 The model sink as a capability: an opaque decoded-asset handle, annotated. Needs CS-556 and CS-1189.
+- [ ] CS-1558 The decode cache as a pool in the source runtime. Needs CS-1511, CS-1512 and CS-1554 (public API reviews).
+- [ ] CS-1560 Content as content's child, with cross-kind references through SourceHost.reference. Needs CS-1511, CS-1512 and CS-1553 (public API reviews).
+- [ ] CS-1562 HostContent: an in-memory content kind for application geometry. Needs CS-554 and CS-102 (public API reviews).
+- [ ] CS-1563 glTF nodes as named parts with overrides, and animation per item on the scene clock. Needs nothing.
+- [ ] CS-1586 The Credential origins refusal quotes only the normalized origin, never the raw entry. Needs nothing.
+- [ ] CS-1591 Content built in memory loads with relative URIs, through an in-memory content provider with its own base. Needs CS-1517.
+- [ ] CS-1784 What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A). Needs CS-1512 and CS-1406.
+- [ ] CS-1864 Engine.viewId(view); viewBit() throws for a removed or never-added view; Engine.create throws for maxViews above 32 (CS-1861). Needs CS-1487 (public API reviews) and CS-1861 (public API reviews).
+- [x] CS-1865 decision: CS-1469: do calls cut short by teardown reject with an AbortError, and do calls that used to hang now reject?. Done.
+- [ ] CS-1866 The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls. Needs CS-1469.
+- [ ] CS-1867 Engine.create destroys the device when a startup compile fails. Needs nothing.
+- [ ] CS-1878 GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection. Needs nothing.
 
 Milestone: 1.x's data formats load as modules (CS-668, Planned)
 
-- [ ] CS-276 Point clouds: glTF points and `pnts`, compute rendering with eye-dome lighting. Needs CS-275 and CS-552.
-- [ ] CS-277 Gaussian splats with a GPU sort. Needs CS-275 and CS-552.
-- [ ] CS-279 More terrain and imagery providers, and several imagery layers on one globe. Needs nothing.
-- [ ] CS-658 CZML loads through the content-source seam. Needs CS-552 and CS-648 (Conditional content and motion).
-- [ ] CS-659 KML and KMZ load through the content-source seam. Needs CS-552.
+- [ ] CS-279 More terrain and imagery providers, and several imagery layers on one globe. Needs CS-810, CS-1626, CS-1755 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1809.
 - [ ] CS-660 GPX loads through the content-source seam. Needs CS-552.
-- [ ] CS-661 GeoJSON loads through the content-source seam. Needs CS-552.
 - [ ] CS-662 3D Tiles from servers other than Cesium ion load through the seam. Needs CS-554.
 - [ ] CS-663 PostGIS loads through the content-source seam. Needs CS-552.
 - [ ] CS-664 GeoParquet loads through the content-source seam. Needs CS-552.
 - [ ] CS-666 GPM metadata feeds measurement accuracy. Needs nothing.
+- [ ] CS-991 A module in another package registers its own content-source kind by package name, documented, on the experimental tier. Needs CS-847.
+- [ ] CS-1319 A heightmap terrain decoder behind the terrain seam, so OGC API Coverages and other grid-of-heights providers draw. Needs CS-810.
+- [ ] CS-1335 GeoJSON draped on terrain. Needs CS-661 and CS-1334 (Vector drawing and the styling language).
+- [ ] CS-1807 TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights. Needs CS-1790 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1792 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1808 LERC decoding in cesium-runtime, for ArcGIS ImageServer and elevation. Needs CS-1790 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-811.
+- [ ] CS-1809 Imagery and terrain protocols in cesium-runtime: service descriptions, tile matrix arithmetic, request URLs and which imagery tiles cover a terrain tile, as plain-data jobs, measured in Dyno against 2.0's TypeScript providers. Needs CS-1790 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1792 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1649 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1807 and CS-1808.
 
 Milestone: Panoramas, sensors and legacy glTF ship as experimental modules (CS-674, Planned)
 
@@ -737,25 +1024,58 @@ Milestone: Panoramas, sensors and legacy glTF ship as experimental modules (CS-6
 Milestone: Hostile content can't hang the GPU, exhaust a worker or reach past its tile (CS-1158, Planned)
 
 - [x] CS-966 resolveUri stops copying the base URL's query to other origins, and credentials go only to their own origins. Done.
-- [ ] CS-969 Content workers bound what a file states: allocation, recursion and graph limits, and a watchdog that ends a hung worker. Needs nothing.
+- [x] CS-969 Content workers bound what a file states: allocation, recursion and graph limits, and a watchdog that ends a hung worker. Done.
 - [ ] CS-970 Feature IDs and feature counts from content are checked, so one tile can't name another item's features. Needs nothing.
-- [ ] CS-972 A render feature's context reaches the GPU only through the seams, under the seams' bypass tests (CS-968 A). Needs CS-968.
+- [x] CS-972 A render feature's context reaches the GPU only through the seams, under the seams' bypass tests (CS-968 A). Done.
+- [ ] CS-1068 The USD subset reader is not ready for hostile files (a spike today). Needs nothing.
+- [ ] CS-1069 Mesh indices are never checked against the vertex count. Needs nothing.
+- [ ] CS-1098 CS-966's remaining minors: off-list hook query tokens through a proxy, a proxy's fixed secret header, two tests, and a behavior note. Needs CS-966.
+- [x] CS-1188 One trust boundary for every content-source inlet, as a shared module, tested by snapshot, bounded-work and closed-text invariants. Done.
+- [ ] CS-1189 Other seams adopt the shared trust boundary. Needs CS-1188 and CS-1512.
+- [ ] CS-1191 Mutation testing for the seam boundaries with StrykerJS and fast-check. Needs CS-1188.
+- [ ] CS-1220 The content boundary's exotic-object check costs about 100 times the old copy per class instance. Needs CS-1188.
+- [ ] CS-1221 State the content boundary's effective byte limits, and give budget refusals their own wording. Needs CS-1188.
+- [ ] CS-1222 Two overclaims in the trust boundary's docs, and a null-prototype Date copied as {}. Needs CS-1188.
+- [ ] CS-1223 Tests for a change between read and copy, and for an honest maximal batch, at the content boundary. Needs CS-1188.
+- [ ] CS-1224 Feature IDs at or above featureCount become NULL_FEATURE, and the shader clamps the row. Needs CS-969.
+- [ ] CS-1225 Content limits charge KTX2 at RGBA8 and flat shading at 56 bytes per index. Needs CS-969.
+- [ ] CS-1226 Draco's and meshopt's WebAssembly heaps grow before any check and never shrink. Needs CS-969 and CS-811.
+- [ ] CS-1227 Jobs that share a hung content worker fail with it, and failed imagery and terrain tiles never retry. Needs CS-969.
+- [ ] CS-1289 The custom shader linker enforces a boundary's provides for every custom shader, not only a render feature's. Needs CS-972.
+- [ ] CS-1295 An AVIF header reader, so AVIF images pass the content workers' size check. Needs CS-969.
+- [ ] CS-1304 The USD subset reader reports a crate layer whose sections don't decompress. Needs CS-914.
+- [ ] CS-1317 The GPU destroy bypass test matches the resolved method, not the receiver's type name. Needs CS-972.
 
 Milestone: Hosts mask, layer and clip content through general primitives (CS-1161, Planned)
 
 - [ ] CS-1116 A feature mask that post stages read, with one reference outline stage outside core. Needs CS-1109.
 - [ ] CS-1118 Draw layers replace DrawOptions.underlay: layer, depth mode and order, sharing names with render features' slots. Needs CS-1110.
 - [ ] CS-1119 One clip primitive: a region, its targets and its effect, shared by clip sets, cut tints, planar masks and classification. Needs CS-1112.
+- [ ] CS-1312 Render features: the overlay slot. Needs nothing.
+
+Milestone: Content sources: the later roadmap (CS-1766, Planned)
+
+- [ ] CS-280 Thin wrappers for ion's REST API, including element metadata. Needs CS-269.
+- [ ] CS-908 Gaussian splats from USD's ParticleField into the splat render feature. Needs CS-277, CS-901 and CS-559.
+- [ ] CS-1320 Recognize a tile matrix set equal to WebMercatorQuad or WorldCRS84Quad as the built-in quadtree. Needs CS-810.
 
 No milestone
 
+- [ ] CS-272 3D Tiles format gaps: implicit tiling, multiple contents, metadata, S2 and cylinder volumes. Needs CS-554, CS-36 (WebGL 2 renderer), CS-1662 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1844 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [x] CS-275 decision: Which of M6's remaining showcases to build: splats, compute point clouds, WebXR, headless Dawn?. Done.
+- [ ] CS-276 Point clouds: glTF points and `pnts`, compute rendering with eye-dome lighting. Needs CS-275, CS-552, CS-848 and CS-1844 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-277 Gaussian splats with a GPU sort. Needs CS-275, CS-552 and CS-848.
 - [ ] CS-278 glTF animation playback: skins, morph targets and animated nodes. Needs CS-212 (Earth to Moon (frames 5c to 5h)).
-- [?] CS-280 Thin wrappers for ion's REST API, including element metadata. Proposed. Needs CS-269.
 - [x] CS-452 decision: How should semantic metadata reach the engine, and what does picking mean in splats and point clouds?. Done.
 - [x] CS-551 decision: Does content from every kind of source, the globe included, load through one module seam built now?. Done.
+- [ ] CS-557 MVT vector tiles load through the content-source seam. Needs CS-552, CS-554, CS-261 (Vector drawing and the styling language), CS-1334 (Vector drawing and the styling language), CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1755 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1796 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1798 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-558 Esri services load through the content-source seam. Needs CS-552, CS-555, CS-261 (Vector drawing and the styling language) and CS-1334 (Vector drawing and the styling language).
+- [ ] CS-658 CZML loads through the content-source seam. Needs CS-552, CS-648 (Conditional content and motion), CS-1755 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1803 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-659 KML and KMZ load through the content-source seam. Needs CS-552, CS-261 (Vector drawing and the styling language), CS-1755 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1802 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-661 GeoJSON loads through the content-source seam. Needs CS-552, CS-261 (Vector drawing and the styling language), CS-1755 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1799 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [x] CS-802 decision: Is NVIDIA SimReady a target for 2.0, at which profile and release, and how does USD come in?. Done.
-- [?] CS-806 A design and size spike: Cesium Native in WebAssembly as an optional tiling-engine host behind the streaming-source seam. Proposed. Needs CS-552.
+- [-] CS-806 A design and size spike: Cesium Native in WebAssembly as an optional tiling-engine host behind the streaming-source seam. Dropped: Superseded by CS-1777 (the owner, 2026-12-04): Cesium Native becomes a thin shell over cesium-runtime, and 2.0 takes its tiling from the runtime, not from Native in WebAssembly. Dropped on the owner's word.
+- [ ] CS-811 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree. Needs CS-808 and CS-1649 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [?] CS-818 A catalog and search seam: STAC, CSW and OGC API Records return asset references that sources resolve. Proposed. Needs CS-552.
 - [x] CS-840 decision: Merge CS-552, the content-source seam's design (ContentSource) and its plan for CS-554 to CS-559. Done.
 - [x] CS-841 decision: D1: do content modules register their own render passes?. Done.
@@ -767,44 +1087,35 @@ No milestone
 - [x] CS-853 decision: Merge CS-832, the design for semantic metadata and picking. Done.
 - [x] CS-900 Three USD readers compared in Dyno: the subset reader, LightUSD and full OpenUSD. Done.
 - [x] CS-901 decision: Which USD reader does CS-559 use, from CS-900's comparison?. Done.
-- [ ] CS-902 CS-559's scope, from the chosen reader and CS-833's study. Needs CS-901.
-- [?] CS-908 Gaussian splats from USD's ParticleField into the splat render feature. Proposed. Needs CS-277 and CS-901.
 - [x] CS-909 decision: Merge CS-898, 64-bit integer properties keep their exact value. Done.
 - [x] CS-913 The subset reader's composition faults on broken assets, tested against OpenUSD. Done.
-- [ ] CS-914 OpenUSD in WebAssembly as a test oracle for the USD source. Needs CS-901.
 - [x] CS-917 decision: Merge CS-900, three USD readers compared in Dyno. Done.
-- [?] CS-945 A per-feature visibility bit, so the edit layer can hide one feature in a batched tile draw, and draw replaced or inserted features. Proposed. Needs CS-847.
-- [?] CS-946 One content can have several items, and World.items lists content items. Proposed. Needs CS-847.
+- [ ] CS-945 A per-feature visibility bit, so the edit layer can hide one feature in a batched tile draw, and draw replaced or inserted features. Needs CS-847.
+- [ ] CS-946 One content can have several items, and World.items lists content items. Needs CS-847 and CS-102 (public API reviews).
 - [x] CS-952 decision: What addresses a feature in a change set?. Done.
 - [x] CS-956 decision: Merge CS-847, the content-source seam's core. Done.
 - [x] CS-957 decision: Is the scene item part of a stable ID?. Done.
 - [x] CS-958 decision: Is the fetch and credential provider per page or per engine?. Done.
 - [x] CS-959 decision: Where does the coordinate contract the source seam uses live?. Done.
 - [x] CS-960 decision: Which clock do content sources see?. Done.
-- [ ] CS-961 Stable IDs come in two parts: a feature ID per content and an instance ID per placement (CS-957 A). Needs CS-957.
+- [-] CS-961 Stable IDs come in two parts: a feature ID per content and an instance ID per placement (CS-957 A). Dropped: Folded into the picking restructure by CS-1497 A: the slot and feature pair and the stable-ID image are CS-1610's, and the two-part identity is CS-1503's design.
 - [ ] CS-962 Change sets name a feature by the source's own key, with the engine's stable ID beside it (CS-952 A). Needs CS-952.
 - [ ] CS-963 Each engine takes its own fetch and credential provider, defaulting to the page's (CS-958 A). Needs CS-958.
 - [ ] CS-964 A small coordinate contract in core, implemented by crs-proj or the host and registered per engine (CS-959 A). Needs CS-959.
 - [ ] CS-965 Content sources see the scene clock, with its epoch and time scale named, and wall time apart (CS-960 A). Needs CS-960.
 - [x] CS-968 decision: Render features at alpha.1: public with a seams-only context, the 0.x line, or raw device access?. Done.
-- [ ] CS-991 A module in another package registers its own content-source kind by package name, documented, on the experimental tier. Needs CS-847.
 - [x] CS-1011 decision: What's the default scope of a source's request headers?. Done.
 - [x] CS-1012 decision: Do the format limits become public constants?. Done.
 - [x] CS-1031 decision: What does a feature ID derive from?. Done.
 - [x] CS-1033 decision: How are cross-origin redirects handled when a source attaches its own headers?. Done.
 - [x] CS-1034 decision: Does a host's request hook decide what is sent after it rewrites the origin?. Done.
-- [?] CS-1042 Request windows, retries and bytes each have two owners. Proposed. Needs nothing.
-- [?] CS-1043 A host's tile loader can't texture or place what it writes. Proposed. Needs nothing.
-- [?] CS-1044 CS-832's metadata path isn't in the seam that was built. Proposed. Needs nothing.
-- [?] CS-1045 Errors have three channels, and Engine.errors can't say which source failed. Proposed. Needs nothing.
-- [?] CS-1046 "queries see the edit" is on the alpha.1 checklist, and its work isn't planned. Proposed. Needs nothing.
-- [?] CS-1047 A stable ID has two text forms. Proposed. Needs nothing.
-- [?] CS-1048 The physics seam has no design to reserve room in. Proposed. Needs nothing.
-- [?] CS-1049 Lifetimes that nothing states. Proposed. Needs nothing.
-- [?] CS-1068 The USD subset reader is not ready for hostile files (a spike today). Proposed. Needs nothing.
-- [?] CS-1069 Mesh indices are never checked against the vertex count. Proposed. Needs nothing.
-- [?] CS-1070 Tileset and terrain structure is trusted on the main thread. Proposed. Needs nothing.
-- [?] CS-1071 Small robustness gaps in the decoders. Proposed. Needs nothing.
+- [ ] CS-1042 Request windows, retries and bytes each have two owners. Needs nothing.
+- [-] CS-1043 A host's tile loader can't texture or place what it writes. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): It changes the public content seam (DrawSink, World.add placement). It may also be overtaken by CS-1787's decoded tile, the glTF-shaped interface in buffers that every viewer reads from cesium-runtime (CS-1754, CS-1651). Decide the seam's shape against that first.
+- [-] CS-1046 "queries see the edit" is on the alpha.1 checklist, and its work isn't planned. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): largely settled elsewhere: CS-865 A fixed alpha.1's edit scope (types plus hide, replace and insert in CS-847, done), and CS-1503's committed picking design already gives view.pick an options argument (PickOptions). What remains is whether to commit CS-866 and CS-945, the Editing chain's own call.
+- [ ] CS-1047 A stable ID has two text forms. Needs CS-102 (public API reviews).
+- [-] CS-1048 The physics seam has no design to reserve room in. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): it restates CS-672, which is already planned under CS-676 (alpha.5, before beta.1); recommend folding its two constraints (key by feature ID, decide the collision name) into CS-672's notes and dropping this item.
+- [-] CS-1070 Tileset and terrain structure is trusted on the main thread. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): superseded in large part by the owner's cesium-runtime decisions: tile selection and decoding move into cesium-runtime (milestone CS-1651, alpha.1) and readers of untrusted input run sandboxed on reviewed crates (CS-1792); the limits should be done there, so recommend folding it into CS-1651's work rather than the main-thread tree.
+- [-] CS-1071 Small robustness gaps in the decoders. Dropped: Dropped on the owner's word, triaging waiting proposals ('drop all 23'): Its done-when points at a review file that isn't in the repository. The owner, 2026-12-05: 'they're probably on my windows machine if we need them'; refile its findings as concrete items from that file if they're needed.
 - [x] CS-1080 decision: What does a feature ID's canonical source keep of a URL's query when its kind declares nothing?. Done.
 - [x] CS-1084 decision: Does a new version of the data change feature IDs?. Done.
 - [x] CS-1085 decision: Who holds a feed change for a feature that isn't loaded?. Done.
@@ -813,7 +1124,6 @@ No milestone
 - [x] CS-1089 decision: Do tilesets' own IDs take the declared name too?. Done.
 - [x] CS-1093 decision: Merge CS-966, credentials and queries kept to their own origins. Done.
 - [x] CS-1097 decision: Does CS-913's USD reader get one structural round, a narrower scope, or another site-by-site round?. Done.
-- [?] CS-1098 CS-966's remaining minors: off-list hook query tokens through a proxy, a proxy's fixed secret header, two tests, and a behavior note. Proposed. Needs CS-966.
 - [x] CS-1100 decision: What does content with no declared name digest? (revisits CS-1080). Done.
 - [x] CS-1101 decision: What may a declared content name look like, and what leaves the engine?. Done.
 - [x] CS-1102 decision: How does a peer's insert of a new feature appear?. Done.
@@ -825,7 +1135,7 @@ No milestone
 - [x] CS-1112 decision: Does the surface-projection design adopt the shared clip vocabulary?. Done.
 - [x] CS-1113 decision: Is CAD lighting the host's, with 2.0 adding product reads for looks and a host-set light rig?. Done.
 - [x] CS-1114 decision: What does 2.0 keep from CS-340?. Done.
-- [ ] CS-1117 The camera record carries a general projective transform, and the engine derives level of detail, culling, picking and depth from it. Needs CS-1122.
+- [x] CS-1117 The camera record carries a general projective transform, and the engine derives level of detail, culling, picking and depth from it. Done.
 - [ ] CS-1120 A host-set light rig and render-product reads for looks, so a host builds its own CAD lighting. Needs CS-1113.
 - [x] CS-1122 decision: Does the camera record carry a general projective transform, with physical cameras as an optional ray model?. Done.
 - [x] CS-1123 decision: Where do camera utilities and controllers live?. Done.
@@ -839,16 +1149,92 @@ No milestone
 - [x] CS-1181 decision: Merge CS-913, the USD subset reader's composition faults. Done.
 - [x] CS-1186 decision: Merge CS-847 round 9 as experimental, with one boundary for all inlets next. Done.
 - [x] CS-1187 decision: Which trust model do 2.0's seams assume about code a host registers?. Done.
-- [ ] CS-1188 One trust boundary for every content-source inlet, as a shared module, tested by snapshot, bounded-work and closed-text invariants. Needs CS-847 and CS-1187.
-- [?] CS-1189 Other seams adopt the shared trust boundary. Proposed. Needs CS-1188.
 - [?] CS-1190 Explore untrusted plugins: a worker-hosted source host the engine can terminate. Proposed. Needs CS-1188.
-- [?] CS-1191 Mutation testing for the seam boundaries with StrykerJS and fast-check. Proposed. Needs CS-1188.
-- [?] CS-1192 Seam tests: a forced collision in T3, and a samples variant T2 can fail. Proposed. Needs CS-847.
-- [ ] CS-1210 decision: Merge CS-1117, the camera record carries a general projective transform. Needs nothing. Decided by owner.
+- [x] CS-1210 decision: Merge CS-1117, the camera record carries a general projective transform. Done.
+- [x] CS-1214 decision: Merge CS-553, what 3D Tiles costs an application that doesn't use them. Done.
+- [x] CS-1217 decision: Merge CS-1188, one trust boundary for every content-source inlet. Done.
+- [x] CS-1266 decision: Merge CS-969, content workers bound what a file states. Done.
+- [ ] CS-1283 Vector features answer picks with their own stable IDs and properties, lines within a pixel tolerance. Needs CS-557, CS-661 and CS-1787 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1285 Each content declares, per kind of query (picks, rays, snaps), whether it answers. Needs CS-848 and CS-102 (public API reviews).
+- [x] CS-1294 decision: Content workers refuse images whose header doesn't state their size (AVIF, ICO): keep the refusal?. Done.
+- [ ] CS-1297 Occlusion culling, the light grid and occlusion feedback for views whose rays don't meet at one eye point. Needs CS-1117.
+- [ ] CS-1298 @cesium/measure's screen-space curve sampling and the Viewer's screen-space error probe go through the projection matrix. Needs CS-1117.
+- [ ] CS-1311 Render features: the ground slot draws onto receivers. Needs CS-555.
+- [ ] CS-1313 Rays consult a render feature's ray adapter, and skip a feature that declares rays skipped. Needs CS-848.
+- [-] CS-1318 World.destroy while a view still shows that world: detach the views, or refuse. Dropped: Folded into CS-1049 on the owner's word (2026-11-25, "Yes, one note"): the ownership tree detaches the views that show a world when it ends.
+- [x] CS-1338 Design: content as keyed components, and every answer at a declared accuracy that can be refined. Done.
+- [ ] CS-1343 external: ion issues 2.0 its own evaluation token, rotated with 2.0's releases. Needs nothing. Waiting on the ion team issues 2.0's evaluation token and its rotation.
+- [ ] CS-1344 Render features' loose ends after alpha.1's review. Needs CS-848.
+- [-] CS-1347 Decoder jobs carry a resolved asset's credentials, so an ion glTF loads through the gltf kind. Dropped: Dropped on the owner's word (Drop it): under CS-1626 every fetch goes through the one request path with the owner's credential choices, and under CS-1790 the host does the requests, so workers get bytes and credentials never cross to them.
+- [?] CS-1348 glTF 2.1's external references through the gltf kind. Proposed. Needs CS-556.
+- [x] CS-1356 decision: Merge CS-810, the imagery and terrain provider seam. Done.
+- [x] CS-1358 decision: Merge CS-556, glTF files load through the content-source seam. Done.
+- [x] CS-1359 decision: Merge CS-972, a render feature's context reaches the GPU only through the seams. Done.
+- [x] CS-1363 decision: What text does an integer feature key become?. Done.
+- [ ] CS-1379 @cesium/itwin: ITwinResolver and resolveITwinIModel leave core. Needs CS-269.
+- [?] CS-1380 IonResolver declares a versioned name once ion exposes an asset version. Proposed. Needs CS-269.
+- [x] CS-1405 decision: When a view's world ends, does the view stay or end with it?. Done.
+- [x] CS-1406 decision: Are retained bytes charged from the engine's measurement or the source's settle?. Done.
+- [ ] CS-1440 A content worker that fails to load fails its requests and reports in Engine.errors. Needs nothing.
+- [x] CS-1442 A pick with nothing under the pixel resolves while the on-demand loop is idle. Done.
+- [ ] CS-1472 Pick slots are reused when draws unload, so long sessions with large feature tables don't wrap the 32-bit ID. Needs nothing.
+- [-] CS-1475 Unregistering a name that many draws draw costs linear time, not quadratic, in IdentityTable. Dropped: Done in CS-1606 (picking step 1, E-299, 2026-11-29): identityAt replaces the identity table's rebuild.
+- [x] CS-1481 decision: Merge CS-1049, one lifetime and boundary design, as proposed. Done.
+- [x] CS-1483 decision: Merge CS-1442, a pick on many primitives with large feature tables resolves, and every pick settles. Done.
+- [x] CS-1484 decision: Merge CS-914, OpenUSD in WebAssembly as a test oracle for the USD source. Done.
+- [x] CS-1497 decision: Does picking restructure around one pick query service, one ID space and an encode-only renderer seam?. Done.
+- [x] CS-1498 decision: Does CS-1442's hang fix land before the picking restructure?. Done.
+- [x] CS-1499 decision: What host API do picks have?. Done.
+- [x] CS-1500 decision: How is a pick's ID drawn?. Done.
+- [x] CS-1501 decision: What happens to a pick on a disabled or removed view?. Done.
+- [x] CS-1503 Design: the pick query service, one draw-slot ID space and an encode-only renderer seam, on both backends. Done.
+- [ ] CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node. Needs CS-1049, CS-972, CS-1405 and CS-1518 (Frames and engineering coordinates follow-ups).
+- [x] CS-1516 decision: How does ion reach the Viewer without a privileged Viewer class?. Done.
+- [x] CS-1517 Design: content profiles and resolvers for every provider (ion, a host application's own content service, local disk), so the Viewer has one class and ion is one line away. Done.
+- [x] CS-1534 decision: Merge CS-808, outside data through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders. Done.
+- [x] CS-1540 decision: Does a pick that can't complete reject or resolve?. Done.
+- [x] CS-1541 decision: What per-pixel ID render product do host shaders and post stages read?. Done.
+- [x] CS-1542 decision: Does EngineErrorKind gain a "pick" kind?. Done.
+- [x] CS-1543 decision: Are translucent scene items pickable by default?. Done.
+- [x] CS-1544 decision: What makes ion one line away for the Viewer?. Done.
+- [x] CS-1545 decision: Does each resolved asset carry its own fetch provider?. Done.
+- [x] CS-1546 decision: Where do content profiles, resolvers, the conformance kit and the local-disk providers live?. Done.
+- [x] CS-1547 decision: What does the Viewer show when an app passes no content profile?. Done.
+- [ ] CS-1557 The parent handle: one item class with a place of its own. Needs CS-554, CS-102 (public API reviews) and CS-1511.
+- [ ] CS-1559 Groups, applied to records at write time. Needs CS-1511, CS-1552 (public API reviews) and CS-1557.
+- [x] CS-1569 decision: Merge CS-848 as partial: render features in named slots, contained by their world, with no user Slang on the public registration. Done.
+- [x] CS-1572 The scene-model design records the owner's answers (CS-1552 to CS-1556). Done.
+- [x] CS-1574 decision: Does CS-1503's picking plan include WebGL 2?. Done.
+- [x] CS-1578 decision: Is CS-1503's picking design merged with each plan step as its own item, or started over?. Done.
+- [x] CS-1579 decision: Merge CS-1338, the design of content as keyed components, with every answer at a declared accuracy that can be refined. Done.
+- [ ] CS-1581 Design: picking on WebGL 2, giving the same answers as WebGPU through the pick query service. Needs CS-36 (WebGL 2 renderer), CS-37 (WebGL 2 renderer), CS-38 (WebGL 2 renderer), CS-39 (WebGL 2 renderer) and CS-1503.
+- [x] CS-1585 decision: How should content credentials work, after CS-1517's step back?. Done.
+- [x] CS-1603 decision: Merge CS-1503, the design of the pick query service, as a plan of eight steps each with its own design check. Done.
+- [x] CS-1606 Picking: one ID space on the CPU, and identity for the one hit. Done.
+- [x] CS-1607 Picking: the pick query service, the only place that settles a pick. Done.
+- [x] CS-1608 Picking: the encode-only renderer seam, RenderDevice.encodePicks. Done.
+- [ ] CS-1609 Picking: the pick window behind a switch, measured in Dyno. Needs CS-1608 and CS-1667.
+- [ ] CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1609.
+- [ ] CS-1611 Picking: the host API under one rule for what an answer holds. Needs CS-1607, CS-1610 and CS-1518 (Frames and engineering coordinates follow-ups).
+- [ ] CS-1612 Picking: rectangle and drill picks. Needs CS-1610 and CS-1611.
+- [ ] CS-1613 Picking: one rule for which hit wins, with a CPU geometry backend. Needs CS-1606 and CS-1611.
+- [x] CS-1617 One request path: the design. Done.
+- [x] CS-1619 decision: Merge CS-1517, the design of content profiles and resolvers, with request handling left to its own design item. Done.
+- [x] CS-1623 decision: Merge CS-1606, picking step 1: one ID space on the CPU and identity for the one hit, with four shader guards. Done.
+- [ ] CS-1625 Dyno measures draw-removal cost with a load-and-unload run, after picking step 1. Needs CS-1472.
+- [x] CS-1626 One request path: every engine fetch goes through one function that applies the owner's credential choices. Done.
+- [x] CS-1627 decision: Merge CS-1617, the design of one request path for every engine fetch. Done.
+- [x] CS-1663 decision: Merge CS-269, Cesium ion as a swappable module (@cesium/ion, content profiles and resolvers). Done.
+- [x] CS-1667 Picking: the window pass's own view block. Done.
+- [x] CS-1676 decision: Merge CS-1626, the one request path for every engine fetch. Done.
+- [x] CS-1709 The world's b-rep draw path goes behind a seam, so a page without b-reps loads none of it. Done.
+- [x] CS-1715 decision: Merge CS-1704, the Viewer's content warning says why a piece didn't load and what to do. Done.
+- [x] CS-1810 decision: Merge CS-1709: the world's b-rep draw path goes behind a seam, with packages/core/package.json's sideEffects list. Done.
+- [x] CS-1811 decision: Merge CS-1512: outcomes as annotations on the schema, one byte unit, and the capability walk (trust-boundary.md changes). Done.
 
 ### Sky, light and atmosphere
 
-CS-192, Planned, led by owner: 2 of 22 done, 5 ready, 2 blocked, 13 proposed. Plan: [lighting-and-shading.md](docs/design/lighting-and-shading.md).
+CS-192, Planned, led by owner: 5 of 26 done, 15 ready, 6 blocked. Plan: [lighting-and-shading.md](docs/design/lighting-and-shading.md).
 
 Milestone: Glare and the sky are checked on Intel integrated GPUs (CS-491, Planned)
 
@@ -858,49 +1244,54 @@ Milestone: Glare and the sky are checked on Intel integrated GPUs (CS-491, Plann
 Milestone: The sky plan's carry-forward is closed (CS-492, Planned)
 
 - [ ] CS-283 The sky and observer plan's carry-forward. Needs nothing.
-- [ ] CS-284 Re-check East Antarctica drawn as ocean from far out. Needs nothing.
+- [x] CS-284 Re-check East Antarctica drawn as ocean from far out. Done.
 - [ ] CS-442 Exact lists and the meter: emission layers against the 32-node cap, and a Node port for the moments branch. Needs nothing.
+- [ ] CS-1321 An image check of the lit far-out globe with level-0 terrain tiles only. Needs CS-284.
 
 Milestone: Planets show as points, then disks (CS-493, Planned)
 
 - [ ] CS-446 Planets as points, then disks. Needs CS-206 (Earth to Moon (frames 5c to 5h)) and CS-222 (Earth to Moon (frames 5c to 5h)).
 
+Milestone: Sky, light and atmosphere: the later roadmap (CS-1767, Planned)
+
+- [ ] CS-285 Post stages: FXAA and ambient occlusion as stages, and a slot before the opaque pass. Needs nothing.
+- [ ] CS-286 Participating media: haze, fog, clouds, light shafts and aurora as one description. Needs nothing.
+- [ ] CS-287 Eclipses: the sky in totality, light refracted into the Earth's shadow, the corona. Needs nothing.
+- [ ] CS-288 Lights beyond the sun: IES profiles, a shadow atlas, area lights, many lights. Needs nothing.
+- [ ] CS-289 Global illumination: bent normals, terrain sky visibility, one bounce, probes. Needs nothing.
+- [ ] CS-290 Shadow follow-ups: cascades fitted to what the sun sees, cached far cascades, virtual shadow maps. Needs nothing.
+- [ ] CS-291 Daylighting and output: CIE and Perez skies, illuminance readouts, false colour, HDR displays. Needs nothing.
+- [ ] CS-292 Stars and the Moon, part two: twinkle, a bright-star catalog, a Moon albedo without baked shading. Needs CS-250 (Frames and engineering coordinates follow-ups).
+- [ ] CS-293 Translucency pass costs: blended-draw rectangles, empty pixels, the frustum. Needs nothing.
+- [ ] CS-294 Water: reflections from orbit, waves up close, sun glint as a light source. Needs CS-74 (Live MaterialX graph editing).
+- [ ] CS-295 Gallery: sun and sky presets. Needs CS-221 (Earth to Moon (frames 5c to 5h)) and CS-222 (Earth to Moon (frames 5c to 5h)).
+- [ ] CS-297 Gallery: a black hole beside the Moon. Needs CS-296.
+- [ ] CS-298 Gallery: orbits, with satellites from TLEs and near-Earth objects. Needs CS-242 (Frames and engineering coordinates follow-ups).
+
 No milestone
 
-- [?] CS-285 Post stages: FXAA and ambient occlusion as stages, and a slot before the opaque pass. Proposed. Needs nothing.
-- [?] CS-286 Participating media: haze, fog, clouds, light shafts and aurora as one description. Proposed. Needs nothing.
-- [?] CS-287 Eclipses: the sky in totality, light refracted into the Earth's shadow, the corona. Proposed. Needs nothing.
-- [?] CS-288 Lights beyond the sun: IES profiles, a shadow atlas, area lights, many lights. Proposed. Needs nothing.
-- [?] CS-289 Global illumination: bent normals, terrain sky visibility, one bounce, probes. Proposed. Needs nothing.
-- [?] CS-290 Shadow follow-ups: cascades fitted to what the sun sees, cached far cascades, virtual shadow maps. Proposed. Needs nothing.
-- [?] CS-291 Daylighting and output: CIE and Perez skies, illuminance readouts, false colour, HDR displays. Proposed. Needs nothing.
-- [?] CS-292 Stars and the Moon, part two: twinkle, a bright-star catalog, a Moon albedo without baked shading. Proposed. Needs CS-250 (Frames and engineering coordinates follow-ups).
-- [?] CS-293 Translucency pass costs: blended-draw rectangles, empty pixels, the frustum. Proposed. Needs nothing.
-- [?] CS-294 Water: reflections from orbit, waves up close, sun glint as a light source. Proposed. Needs CS-74 (Live MaterialX graph editing).
-- [?] CS-295 Gallery: sun and sky presets. Proposed. Needs CS-221 (Earth to Moon (frames 5c to 5h)) and CS-222 (Earth to Moon (frames 5c to 5h)).
-- [ ] CS-296 decision: Black hole visualization: how much physics, and an engine feature or a gallery example?. Needs nothing. Decided by owner.
-- [?] CS-297 Gallery: a black hole beside the Moon. Proposed. Needs CS-296.
-- [?] CS-298 Gallery: orbits, with satellites from TLEs and near-Earth objects. Proposed. Needs CS-242 (Frames and engineering coordinates follow-ups).
+- [x] CS-296 decision: Black hole visualization: how much physics, and an engine feature or a gallery example?. Done.
 - [x] CS-724 Setup notices when the sky pack, or other data it built, is out of date, and asks to be run again. Done.
 - [x] CS-742 decision: Merge CS-724, out-of-date data says what to run. Done.
+- [x] CS-1355 decision: Merge CS-284, East Antarctica no longer drawn as ocean from far out. Done.
+- [ ] CS-1443 Atmosphere lighting warns when lit content sits far below the surface. Needs nothing.
+- [ ] CS-1467 A body-less local frame can be lit by a sun direction given in that frame. Needs nothing.
 
 ### B-reps and geometry queries
 
-CS-193, Planned, led by owner: 3 of 22 done, 7 ready, 7 blocked, 5 proposed, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
+CS-193, Planned, led by owner: 11 of 35 done, 12 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly (CS-494, Planned)
 
 - [ ] CS-302 Exact snapping and measurement on B-reps. Needs nothing.
 - [ ] CS-303 Queries answered by a host's server, with staged answers. Needs CS-438 (public API reviews).
+- [ ] CS-1284 Content gives a feature's source geometry by ID, with how exact it is. Needs CS-1283 (Content sources and formats), CS-1338 (Content sources and formats) and CS-1285 (Content sources and formats).
 
 Milestone: USD B-reps stream as 3D Tiles (CS-495, Planned)
 
 - [x] CS-299 decision: B-rep tiles: the extension's name and schema, NURBS or Bézier storage, and the USD input path?. Done.
-- [ ] CS-304 `BrepSource.fromUsd`, and healing as a module. Needs CS-299 and CS-576.
-- [ ] CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes. Needs CS-304.
 - [ ] CS-306 Editing overrides on B-rep tiles. Needs CS-305.
-- [ ] CS-309 B-rep trims and edges on the vector design's shared kernels. Needs CS-258 (Vector drawing and the styling language).
-- [ ] CS-576 Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps. Needs CS-299.
+- [ ] CS-309 B-rep trims and edges on the vector design's shared kernels. Needs CS-258 (Vector drawing and the styling language) and CS-261 (Vector drawing and the styling language).
 
 Milestone: The CSG sample edits with local operations (CS-496, Planned)
 
@@ -911,43 +1302,61 @@ Milestone: The CSG sample edits with local operations (CS-496, Planned)
 Milestone: Geometry has physics representations (CS-676, Planned)
 
 - [ ] CS-672 Physics representations across the geometry kinds: the design. Needs nothing.
+- [ ] CS-907 UsdPhysics read into CS-672's physics seam. Needs CS-672 and CS-901 (Content sources and formats).
+- [ ] CS-1741 A physics example: a WebAssembly physics engine drives scene items through CS-672's physics seam. Needs CS-672.
 
 Milestone: Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion (CS-857, Planned)
 
-- [ ] CS-577 Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured. Needs CS-300.
+- [x] CS-577 Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured. Done.
+- [x] CS-1242 decision: Subdivision surfaces: the TypeScript patch conversion, OpenSubdiv in WebAssembly, or both?. Done.
+
+Milestone: B-reps and geometry queries: the later roadmap (CS-1768, Planned)
+
+- [ ] CS-311 Distance between two geometries across representations and frames. Needs nothing.
+- [ ] CS-312 Subdivision surfaces through the query interface and the GPU path. Needs CS-300, CS-577, CS-1242 and CS-1306.
+- [ ] CS-313 F-reps drawn by ray marching. Needs nothing.
+- [ ] CS-314 One GPU tessellation engine for reprojected models, B-reps and meshes under smooth routes. Needs nothing.
+- [ ] CS-315 Kernel robustness: SMLib and OCCT on real trimmed models. Needs nothing.
+- [ ] CS-1306 Subdivision patches drawn without one B-rep face per patch: a patch list per coarse face. Needs CS-1242.
+- [ ] CS-1307 No cracks between subdivision patches of different depths on the GPU. Needs CS-1242 and CS-312.
 
 No milestone
 
 - [x] CS-300 decision: Subdivision surfaces: OpenSubdiv, or a TypeScript patch conversion?. Done.
-- [ ] CS-310 external: Licence check for Open Cascade (LGPL 2.1) before distribution. Needs nothing. Waiting on legal review.
-- [?] CS-311 Distance between two geometries across representations and frames. Proposed. Needs nothing.
-- [?] CS-312 Subdivision surfaces through the query interface and the GPU path. Proposed. Needs CS-300 and CS-577.
-- [?] CS-313 F-reps drawn by ray marching. Proposed. Needs nothing.
-- [?] CS-314 One GPU tessellation engine for reprojected models, B-reps and meshes under smooth routes. Proposed. Needs nothing.
-- [?] CS-315 Kernel robustness: SMLib and OCCT on real trimmed models. Proposed. Needs nothing.
+- [ ] CS-304 `BrepSource.fromUsd`, and healing as a module. Needs CS-299 and CS-576.
+- [ ] CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes. Needs CS-304.
+- [x] CS-310 external: Licence check for Open Cascade (LGPL 2.1) before distribution. Done.
 - [-] CS-316 The CSG sample, phases 4 and 5: sketches and parametric history. Dropped: The owner answered CS-301 on 2026-11-18: the CSG sample stops at phase 3.
+- [x] CS-576 Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps. Done.
 - [ ] CS-669 drillPick: every hit along a pixel's ray, or every layer drawn at it. Needs nothing.
-- [ ] CS-907 UsdPhysics read into CS-672's physics seam. Needs CS-672 and CS-901 (Content sources and formats).
+- [x] CS-1219 decision: Merge CS-577, the subdivision spike. Done.
+- [ ] CS-1281 Every pick names the content and scene item it came from, the globe and terrain included. Needs CS-102 (public API reviews).
+- [ ] CS-1282 The imagery provider seam's tiling-scheme math is public: a position to a layer's tile and pixel. Needs CS-810 (Content sources and formats) and CS-102 (public API reviews).
+- [ ] CS-1464 Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m. Needs nothing.
+- [ ] CS-1465 View.pickPosition can answer in a given anchor's coordinates, as toPixel already does. Needs nothing.
+- [x] CS-1674 The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module. Done.
+- [x] CS-1736 decision: Do B-rep tiles store NURBS split on the client, or pre-split Bézier patches? (CS-576). Done.
+- [x] CS-1737 decision: How does the browser read USD's BrepArray? (CS-576). Done.
 
 ### Budgeted selection and memory
 
-CS-194, Planned, led by owner: 0 of 6 done, 5 ready, 1 blocked. Plan: [tile-selection-and-memory.md](docs/design/tile-selection-and-memory.md).
+CS-194, Planned, led by owner: 1 of 6 done, 1 ready, 4 blocked. Plan: [tile-selection-and-memory.md](docs/design/tile-selection-and-memory.md).
 
 Milestone: Tiles are chosen by benefit per byte across views (CS-504, Planned)
 
-- [ ] CS-317 Budget-driven refinement: benefit per byte. Needs nothing.
-- [ ] CS-318 Multi-view priority, view weights, and fair queueing of an origin across tilesets. Needs nothing.
-- [ ] CS-319 Silhouette weighting for design models, and pixel coverage as tile importance. Needs nothing.
-- [ ] CS-320 Paging: a thrash-rate metric, working-set eviction, a prefetch band sized by hit rate. Needs nothing.
+- [ ] CS-317 Budget-driven refinement: benefit per byte. Needs CS-1662 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1834 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-318 Multi-view priority, view weights, and fair queueing of an origin across tilesets. Needs CS-1662 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1834 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1835 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-319 Silhouette weighting for design models, and pixel coverage as tile importance. Needs CS-1662 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-320 Paging: a thrash-rate metric, working-set eviction, a prefetch band sized by hit rate. Needs CS-1662 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1841 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] CS-322 One engine-wide GPU and cache budget, with GPU texture transcoding. Needs CS-321.
 
 No milestone
 
-- [ ] CS-321 decision: How should an engine-wide memory budget be sized without a VRAM query?. Needs nothing. Decided by owner.
+- [x] CS-321 decision: How should an engine-wide memory budget be sized without a VRAM query?. Done.
 
 ### Benchmarks, parity and image regression
 
-CS-195, Planned, led by owner: 7 of 43 done, 18 ready, 7 blocked, 11 proposed. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
+CS-195, Planned, led by owner: 15 of 52 done, 25 ready, 12 blocked, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
 
 Milestone: Benchmarks run per merge on dedicated machines (CS-482, Planned)
 
@@ -957,6 +1366,7 @@ Milestone: Benchmarks run per merge on dedicated machines (CS-482, Planned)
 - [ ] CS-326 Pull-request comments and traces from the benchmark report. Needs CS-324.
 - [ ] CS-331 Engines at git refs from Dyno's engine picker. Needs nothing.
 - [ ] CS-336 external: Clearance to publish benchmark results. Needs nothing. Waiting on legal review.
+- [ ] CS-1009 external: A dedicated machine for Dyno's measurements. Needs nothing. Waiting on the owner: a dedicated measurement machine (CS-1004 A).
 
 Milestone: Image regression and parity are checked in CI (CS-483, Planned)
 
@@ -967,9 +1377,10 @@ Milestone: Image regression and parity are checked in CI (CS-483, Planned)
 - [ ] CS-541 The parity tests compare against CesiumJS 1.147.0, pinned. Needs nothing.
 - [ ] CS-542 Every parity result names its oracle. Needs CS-541.
 - [ ] CS-568 The lod parity page reads the tileset's selection policy where it lives now. Needs nothing.
-- [ ] CS-581 The irWgsl browser suite joins the browser-suite gate for changes under src/ir. Needs CS-575 (Cesium IR).
-- [ ] CS-582 The tracks parity suite's billboards draw on the first run after a cold server start. Needs nothing.
+- [x] CS-581 The irWgsl browser suite joins the browser-suite gate for changes under src/ir. Done.
+- [x] CS-582 The tracks parity suite's billboards draw on the first run after a cold server start. Done.
 - [ ] CS-762 The instances parity suite runs to the end: releasing a model no longer throws "World: no slab 0". Needs nothing.
+- [ ] CS-1253 `dyno lab --changed` sees both sides of a rename, and never reads a suite name as its base. Needs CS-581.
 
 Milestone: The performance targets are met or the gaps explained (CS-484, Planned)
 
@@ -978,52 +1389,65 @@ Milestone: The performance targets are met or the gaps explained (CS-484, Planne
 - [ ] CS-451 Dyno's guardrails and their tolerances per scene, revisited now Budgeted has settled. Needs nothing.
 - [ ] CS-1010 The performance targets restated as budgets per tick on named devices, with a like-for-like study against 1.x (CS-1005 B). Needs CS-1005.
 - [ ] CS-1028 Per-feature entry points with byte budgets: three budgeted pages in the bundle check (CS-1026 A). Needs CS-1026.
+- [ ] CS-1061 One render bundle per world is recorded again on every draw change. Needs nothing.
+- [ ] CS-1062 No stored result shows how cost grows with the scene. Needs nothing.
+- [ ] CS-1065 Per-view passes create GPU objects and arrays every tick; the zero-allocation target isn't measured. Needs nothing.
+- [ ] CS-1601 Dyno scenes for the Moon and Mars from ion, so second-body content is measured and checked like Earth's. Needs nothing.
 
 Milestone: Scene benchmarks run faster than real time (CS-511, Planned)
 
-- [?] CS-512 Scene runs on a virtual clock. Proposed. Needs CS-328.
-- [ ] CS-513 The simulated network runs on the virtual clock. Needs CS-328.
-- [?] CS-514 Run modes: faster than real time, or real time on a simulated or real network. Proposed. Needs CS-512 and CS-513.
-- [?] CS-515 Faster-than-real-time runs against real-time runs: which metrics agree. Proposed. Needs CS-514.
+- [ ] CS-512 Scene runs on a virtual clock. Needs CS-328 and CS-1679.
+- [ ] CS-513 Replayed networks in virtual time: a transport behind fetchResource serves a recording over a modeled link, and the Lab suites move to it. Needs CS-1679 and CS-1680.
+- [ ] CS-514 Run modes: faster than real time, or real time on a simulated or real network. Needs CS-512 and CS-513.
+- [ ] CS-515 Faster-than-real-time runs against real-time runs: which metrics agree. Needs CS-514.
+- [ ] CS-1680 Recorded networks: capture, store and name a recording of the responses a scene needs, with no token in it. Needs CS-1626 (Content sources and formats).
+- [ ] CS-1694 The six 1.x parity suites in virtual time: 1.x's settled answers cached per recording, version, camera and size, and only 2.0 replayed. Needs CS-513.
+
+Milestone: Benchmarks: the later roadmap (CS-1769, Planned)
+
+- [ ] CS-332 Benchmark catalog growth. Needs nothing.
+- [ ] CS-333 Dyno's analysis and results features: notes, saved views, authoring in the Explorer, deeper analysis. Needs nothing.
+- [ ] CS-334 Benchmarks across OS, browser and GPU vendor, with power and thermals. Needs CS-324.
 
 No milestone
 
-- [?] CS-332 Benchmark catalog growth. Proposed. Needs nothing.
-- [?] CS-333 Dyno's analysis and results features: notes, saved views, authoring in the Explorer, deeper analysis. Proposed. Needs nothing.
-- [?] CS-334 Benchmarks across OS, browser and GPU vendor, with power and thermals. Proposed. Needs CS-324.
 - [x] CS-967 decision: When are the performance targets judged: rc.1, or before beta.1's freeze?. Done.
 - [x] CS-1002 decision: Does beta.1's freeze wait for the worker façade and the Tile change?. Done.
 - [x] CS-1003 decision: Is one engine-wide memory budget part of 2.0?. Done.
 - [x] CS-1004 decision: Where does measurement run?. Done.
 - [x] CS-1005 decision: Are the performance targets restated as budgets per tick?. Done.
 - [ ] CS-1007 Tile becomes a table a worker can read, not an exported object tree (CS-1002). Needs CS-1002.
-- [ ] CS-1009 external: A dedicated machine for Dyno's measurements. Needs nothing. Waiting on the owner: a dedicated measurement machine (CS-1004 A).
 - [x] CS-1026 decision: Does the package get per-feature entry points with byte budgets before beta.1?. Done.
-- [?] CS-1061 One render bundle per world is recorded again on every draw change. Proposed. Needs nothing.
-- [?] CS-1062 No stored result shows how cost grows with the scene. Proposed. Needs nothing.
-- [?] CS-1063 Tile content skips the job queue's priorities, and every byte crosses the main thread. Proposed. Needs nothing.
-- [?] CS-1064 Picks are served one a tick for the whole engine, from unbounded queues. Proposed. Needs nothing.
-- [?] CS-1065 Per-view passes create GPU objects and arrays every tick; the zero-allocation target isn't measured. Proposed. Needs nothing.
+- [-] CS-1063 Tile content skips the job queue's priorities, and every byte crosses the main thread. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): its first part is done (CS-87 and CS-88 landed), and decoding and selection are moving into cesium-runtime (CS-1649, CS-1651, CS-1437), which decides threads and memory; the pool-size option would be new public API (1).
+- [-] CS-1064 Picks are served one a tick for the whole engine, from unbounded queues. Dropped: Done in CS-1607 (picking step 2, E-303, 2026-11-30): PICKS_PER_TICK per view, MAX_PENDING_PICKS, and the picker's latest wins settling superseded picks at once (docs/design/pick-query-service.md).
 - [x] CS-1115 decision: Is the memory ledger part of CS-322?. Done.
 - [ ] CS-1121 The memory ledger's report call: bytes by owner and kind, on the engine-wide budget. Needs CS-322 (Budgeted selection and memory) and CS-1115.
+- [x] CS-1259 decision: Where does `dyno lab --changed <base>` run as a gate?. Done.
+- [x] CS-1260 decision: Merge CS-582, the tracks parity suite waits for the world's pipelines. Done.
+- [x] CS-1279 decision: Merge CS-581 as partial, dyno lab runs irWgsl for changes under src/ir. Done.
+- [x] CS-1629 Design: virtual-time runs, a recorded network on the request path and a stepped engine clock, for every test and Lab check that doesn't need real wall time. Done.
+- [ ] CS-1679 The engine clock: the loop, its timers and the request path's timers read one injected clock, and a stepped run ticks back to back. Needs nothing.
+- [x] CS-1684 decision: Which streamed content may a local recording hold? (virtual-time runs, CS-1629). Done.
+- [x] CS-1685 decision: Lab parity against 1.x in virtual time (CS-1629). Done.
 
 ### Infrastructure and geoscience capabilities
 
-CS-196, Planned, led by owner: 4 of 16 done, 5 ready, 2 blocked, 5 proposed. Plan: [infrastructure-and-geoscience-capabilities.md](docs/design/infrastructure-and-geoscience-capabilities.md).
+CS-196, Planned, led by owner: 8 of 19 done, 7 ready, 4 blocked, 2 dropped. Plan: [infrastructure-and-geoscience-capabilities.md](docs/design/infrastructure-and-geoscience-capabilities.md).
 
 Milestone: Infrastructure and geoscience data shows in 2.0 (CS-534, Planned)
 
-- [?] CS-337 Scalar fields on any geometry: values, color ramps, legends and picks. Proposed. Needs CS-1146 (Cesium IR).
+- [ ] CS-337 Scalar fields on any geometry: values, color ramps, legends and picks. Needs CS-1146 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [ ] CS-338 Per-element overrides at scale, through the styling language. Needs CS-1108 (Content sources and formats).
 - [ ] CS-340 Printing to scale. Needs CS-218 (Earth to Moon (frames 5c to 5h)).
-- [?] CS-342 The infrastructure and geoscience gallery examples. Proposed. Needs nothing.
-- [?] CS-343 Gallery: a vehicle's lidar over the design. Proposed. Needs CS-276 (Content sources and formats).
-- [ ] CS-1022 A missing accuracy reads as unstated, and a time-dependent operation with no epoch reports undefined accuracy (CS-1016, CS-1017). Needs CS-1016 and CS-1017.
+- [ ] CS-342 The infrastructure and geoscience gallery examples. Needs nothing.
+- [ ] CS-343 Gallery: a vehicle's lidar over the design. Needs CS-276 (Content sources and formats).
+- [x] CS-1022 A missing accuracy reads as unstated, and a time-dependent operation with no epoch reports undefined accuracy (CS-1016, CS-1017). Done.
 
 Milestone: Time and reference frames say what they are (CS-1159, Planned)
 
 - [ ] CS-1020 The ITRF frame becomes its named realization, confirmed from the EOP series in use, and other realizations are refused (CS-1018 A). Needs CS-1018.
 - [ ] CS-1021 Instant hides its storage behind methods and states its resolution (CS-1019 A). Needs CS-1019.
+- [ ] CS-1753 Each measurement's accuracy statement names the ITRF realization it rests on and carries Instant's time resolution as a term. Needs CS-1020 and CS-1021.
 
 No milestone
 
@@ -1033,32 +1457,38 @@ No milestone
 - [x] CS-1017 decision: What accuracy does a time-dependent operation report with no epoch?. Done.
 - [x] CS-1018 decision: Which realization is the ITRF frame?. Done.
 - [x] CS-1019 decision: Is Instant made opaque now and split into two parts later?. Done.
-- [?] CS-1059 Smaller overclaims in the frames and measurement figures. Proposed. Needs nothing.
-- [?] CS-1060 Minor accuracy findings in the frames, time and measurement code. Proposed. Needs nothing.
+- [ ] CS-1059 Smaller overclaims in the frames and measurement figures. Needs nothing.
+- [-] CS-1060 Minor accuracy findings in the frames, time and measurement code. Dropped: Dropped on the owner's word, triaging waiting proposals ('drop all 23'): Its done-when points at a review file that isn't in the repository. The owner, 2026-12-05: 'they're probably on my windows machine if we need them'; refile its findings as concrete items from that file if they're needed.
+- [-] CS-1286 Bulk feature-state writes for a host's own keys, about a million at a time, with no loop per key. Dropped: Folded into CS-338 (per-element overrides at scale) on the owner's yes, 2026-11-24: its bulk writes and Dyno measurement are now in CS-338's done-when.
+- [x] CS-1322 decision: Frames: does a host's affine transform table with no stated accuracy read as exact or unstated?. Done.
+- [x] CS-1323 decision: Frames: which built-in curvilinear maps state exact accuracy?. Done.
+- [x] CS-1409 decision: Merge CS-1022, a missing accuracy reads as unstated, and a time-dependent operation with no epoch says so. Done.
 
 ### Ray queries and path tracing
 
-CS-197, Planned, led by owner: 0 of 10 done, 1 ready, 2 blocked, 7 proposed. Plan: [ray-queries-where-they-run.md](docs/design/ray-queries-where-they-run.md).
+CS-197, Planned, led by owner: 0 of 12 done, 4 ready, 8 blocked. Plan: [ray-queries-where-they-run.md](docs/design/ray-queries-where-they-run.md).
 
 Milestone: Rays query the scene on the GPU (CS-535, Planned)
 
-- [?] CS-344 The ray-query design: when acceleration structures are built, which level of detail a ray sees. Proposed. Needs nothing.
-- [?] CS-345 Acceleration structures behind `acceleration.ts`. Proposed. Needs CS-344.
-- [?] CS-346 GPU ray queries for user code, and a user compute slot. Proposed. Needs CS-345.
-- [?] CS-347 A progressive path-tracer view, sharing the device's tables. Proposed. Needs CS-346.
+- [ ] CS-344 The ray-query design: when acceleration structures are built, which level of detail a ray sees. Needs nothing.
+- [ ] CS-345 Acceleration structures behind `acceleration.ts`. Needs CS-344.
+- [ ] CS-346 GPU ray queries for user code, and a user compute slot. Needs CS-345.
+- [ ] CS-347 A progressive path-tracer view, sharing the device's tables. Needs CS-346.
 - [ ] CS-348 A GPU viewshed. Needs CS-344.
-- [?] CS-349 A near-field bounded terrain trace, and terrain error over open water. Proposed. Needs CS-344.
+- [ ] CS-349 A near-field bounded terrain trace, and terrain error over open water. Needs CS-344.
+- [ ] CS-854 GPU rays hit Gaussian splats through an acceleration structure over ellipsoids. Needs CS-346 and CS-277 (Content sources and formats).
+- [ ] CS-933 Ray casts are watertight at the shared edge of two draws. Needs nothing.
+- [ ] CS-1125 An optional ray model for physical cameras: sensor area, thin lens, distortion and fisheye, used by ray-traced products. Needs CS-1122 (Content sources and formats).
+- [ ] CS-1426 Plan the path tracer from its approved design. Needs nothing.
+- [ ] CS-1427 Offline frame sequences from any renderer at fixed scene-time steps. Needs CS-813 (public API reviews) and CS-1415 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 
 No milestone
 
 - [ ] CS-673 A sensor module. Needs CS-654 (Vector drawing and the styling language) and CS-348.
-- [?] CS-854 GPU rays hit Gaussian splats through an acceleration structure over ellipsoids. Proposed. Needs nothing.
-- [?] CS-933 Ray casts are watertight at the shared edge of two draws. Proposed. Needs nothing.
-- [ ] CS-1125 An optional ray model for physical cameras: sensor area, thin lens, distortion and fisheye, used by ray-traced products. Needs CS-1122 (Content sources and formats).
 
 ### GPU-driven rendering and capacities
 
-CS-198, Planned, led by owner: 0 of 11 done, 3 ready, 1 blocked, 7 proposed. Plan: [gpu-limits-and-capacities.md](docs/design/gpu-limits-and-capacities.md).
+CS-198, Planned, led by owner: 0 of 12 done, 10 ready, 2 blocked. Plan: [gpu-limits-and-capacities.md](docs/design/gpu-limits-and-capacities.md).
 
 Milestone: Slang shaders pass the gate on Windows (CS-502, Planned)
 
@@ -1068,82 +1498,186 @@ Milestone: Antialiased translucency's cost is known (CS-503, Planned)
 
 - [ ] CS-447 The cost of antialiased translucency lists, measured, then shading once and covering separately. Needs nothing.
 
+Milestone: GPU-driven rendering: the later roadmap (CS-1770, Planned)
+
+- [ ] CS-352 Cluster culling against the depth pyramid. Needs nothing.
+- [ ] CS-353 Software rasterization in compute with 64-bit atomics. Needs CS-351.
+- [ ] CS-354 Bindless textures and a visibility buffer. Needs CS-351.
+- [ ] CS-355 Immediates and transient MSAA attachments, where measured to win. Needs nothing.
+- [ ] CS-356 Capacity follow-ups: a size-class allocator, material texture arrays, one packed record buffer. Needs nothing.
+- [ ] CS-357 Quantized vertex storage and automatic per-instance levels of detail. Needs nothing.
+
+Milestone: 2.0's GPU cost per tick against 1.x's is explained (CS-1776, Planned)
+
+- [ ] CS-1177 Why 2.0's GPU-paced frames cost more than 1.x's on melbourne, nyc-buildings and bim-design-model. Needs CS-1152 (Dyno hardening, packaging and CI).
+
 No milestone
 
 - [ ] CS-351 external: WebGPU features after V1: resource tables, 64-bit atomics, subgroups everywhere, ray queries, view instancing. Needs nothing. Waiting on WebGPU working group and browsers.
-- [?] CS-352 Cluster culling against the depth pyramid. Proposed. Needs nothing.
-- [?] CS-353 Software rasterization in compute with 64-bit atomics. Proposed. Needs CS-351.
-- [?] CS-354 Bindless textures and a visibility buffer. Proposed. Needs CS-351.
-- [?] CS-355 Immediates and transient MSAA attachments, where measured to win. Proposed. Needs nothing.
-- [?] CS-356 Capacity follow-ups: a size-class allocator, material texture arrays, one packed record buffer. Proposed. Needs nothing.
-- [?] CS-357 Quantized vertex storage and automatic per-instance levels of detail. Proposed. Needs nothing.
-- [?] CS-1175 milk-truck-fleet's GPU time per frame: where 600 ms goes in 100,000 instanced trucks. Proposed. Needs nothing.
-- [ ] CS-1177 Why 2.0's GPU-paced frames cost more than 1.x's on melbourne, nyc-buildings and bim-design-model. Needs CS-1152 (Dyno hardening, packaging and CI).
+- [ ] CS-1175 milk-truck-fleet's GPU time per frame: where 600 ms goes in 100,000 instanced trucks. Needs nothing.
+- [ ] CS-1862 Design: views beyond 32, by per-view draw lists or a wider view mask, measured in Dyno. Needs CS-1861 (public API reviews).
 
 ### Dyno hardening, packaging and CI
 
-CS-199, Planned, led by owner: 13 of 48 done, 21 ready, 1 blocked, 13 proposed.
+CS-199, Planned, led by owner: 62 of 130 done, 59 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 
 - [ ] CS-358 Snyk findings in the dev server and the bench suite. Needs nothing.
-- [ ] CS-359 Keep the Google Maps and iTwin share keys out of builds. Needs CS-1127.
+- [x] CS-359 Keep the Google Maps and iTwin share keys out of builds. Done.
 - [ ] CS-360 Static hosting of the built gallery: data paths, the error alert, the favicon. Needs nothing.
-- [ ] CS-413 The ion token for CLI runs and worktrees, without writing it into a build. Needs nothing.
-- [ ] CS-544 The handbook's reel runs in the served handbook as well as the static file. Needs nothing.
+- [x] CS-413 The ion token for CLI runs and worktrees, without writing it into a build. Done.
+- [ ] CS-912 Dyno's rough edges found by CS-611: a hang after a throwing suite, baseline IDs in studies, a port for suite run. Needs nothing.
+- [ ] CS-1036 Dyno suite run --changed measures nothing after a commit, and for most packages, and exits 0. Needs nothing.
+- [x] CS-1127 Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log. Done.
+- [ ] CS-1371 Dyno's reuse key includes a scene's skip field. Needs CS-1174.
+- [ ] CS-1397 dyno lab exits and cleans up when a harness's run rejects. Needs nothing.
+- [ ] CS-1447 Dyno's ion token field: a text input masked with CSS, not type=password. Needs CS-359.
+- [ ] CS-1599 A test helper fails any test whose output or failure message contains a VITE_ value from the environment. Needs nothing.
+- [ ] CS-1624 An empty VITE_ION_TOKEN means no token: the headless runner then skips the remembered token and the Keychain too. Needs CS-413.
+- [x] CS-1701 Dyno's evaluation-token fallback works again: 1.x's public token is read so Vite can't pre-bundle it, and a missing token fails loudly. Done.
+- [x] CS-1703 Dyno's gallery falls back to the evaluation token for the default content an account's token can't reach, as the viewer does. Done.
+- [x] CS-1740 Gallery examples that load ion assets themselves warn when it fails, and Dyno retries public ones with the evaluation token. Done.
+- [x] CS-1750 ExampleContext gains a host-supplied ion loader: Dyno's retries account-first and warns, and no token passes through the context. Done.
 
-Milestone: CI keeps packages/next clean (CS-486, Planned)
+Milestone: CI keeps the repository clean (CS-486, Planned)
 
-- [ ] CS-361 CI runs `packages/next`'s tests on Node 24. Needs nothing.
-- [ ] CS-362 Prettier clean across `packages/next`. Needs nothing.
+- [ ] CS-361 CI runs the repository's tests on Node 24. Needs nothing.
+- [ ] CS-362 Prettier clean across the repository. Needs nothing.
 - [ ] CS-412 A fresh worktree runs npm test clean: build 1.x's generated shader modules, or skip volumes.test.ts with its precondition. Needs nothing.
 - [ ] CS-445 The example runner's loose ends: the search-parameter rollback, and dispose after viewer.destroy. Needs nothing.
 - [x] CS-537 The tickSlices budget test holds under full-suite load. Done.
-- [ ] CS-538 The no-scene-gains glare test holds under full-suite load. Needs nothing.
-- [ ] CS-540 The hitld work check test finishes under full-suite load. Needs nothing.
+- [x] CS-538 The no-scene-gains glare test holds under full-suite load. Done.
+- [x] CS-540 The hitld work check test finishes under full-suite load. Done.
 - [x] CS-580 naga-wasm is a dev dependency of @cesium/next, so CI validates the WGSL emitter's output. Done.
-- [ ] CS-583 The casterLoop slow-orbit test holds under full-suite load. Needs nothing.
+- [x] CS-583 The casterLoop slow-orbit test holds under full-suite load. Done.
 - [x] CS-850 eslint passes on main again: the unused PostStageKind import in src/render/post/chain.ts goes. Done.
 - [ ] CS-851 npm run handbook type-checks again: handbook/viewer/workerPool.ts and src/io/decoders.ts agree on TextureFormatSupport. Needs nothing.
+- [x] CS-982 decision: Where does the merge bar live: one gate script, or policy.json's lists?. Done.
+- [ ] CS-983 Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C). Needs CS-979.
+- [ ] CS-984 Baseline and golden changes carry a logged reason, and every merge decision lists them (CS-980 A). Needs CS-980.
+- [ ] CS-1035 The bundle check passes on any dist/ that exists, and its "absent" checks have no control. Needs nothing.
+- [ ] CS-1039 The gates' own definitions aren't owner paths. Needs nothing.
+- [ ] CS-1583 vite.config.ts stops treating FRAMES_DATA as an include switch. Needs CS-1480.
+- [ ] CS-1660 handbookData.mjs writes the API reference from packages/cesium, not the repository root, so it isn't empty. Needs nothing.
+
+Milestone: Tests are fast, hermetic and trusted under load (CS-1646, Planned)
+
+- [ ] CS-1038 Skips read as passes in the quoted evidence. Needs nothing.
+- [ ] CS-1041 Source scans that pass when they find no files. Needs nothing.
+- [ ] CS-1488 The work board's read budgets become a Dyno measurement, and dynoWorkBudget leaves the quarantine. Needs CS-1478 and CS-1172 (Dyno as the development harness).
+- [ ] CS-1489 The stress lane runs three nights, and its results are kept. Needs CS-1478.
+- [ ] CS-1490 The remaining wall-clock limits in tests become counted bounds. Needs CS-1478.
+- [ ] CS-1491 sourceSeam T1's heap check runs under the stress lane. Needs CS-1478.
+- [ ] CS-1492 dynoWork's remaining tests that read the live tracker move to the fixture. Needs CS-1478.
+- [x] CS-1494 Dyno measures a test suite's wall time (a Vitest project or the full suite) at a commit. Done.
+- [ ] CS-1495 Tests that depend on their order within a file pass under the stress lane's --sequence.shuffle. Needs CS-1478.
+- [ ] CS-1506 release.test.ts's batch-judging and stale-record tests pass under load. Needs CS-1478.
+- [ ] CS-1507 brepGeometry CTC-05's query cost check becomes a counted bound. Needs CS-1478.
+- [ ] CS-1508 framesExplorerProtocol's streaming test drops its wall-clock timing. Needs CS-1478.
+- [ ] CS-1509 measure's Moon visibility test passes under load. Needs CS-1478.
+- [ ] CS-1510 internalMembers' declaration compile passes under load. Needs CS-1478.
+- [ ] CS-1515 casterLoop's continuous-mode test passes under load. Needs CS-1478.
+- [ ] CS-1519 importBoundary's shared tables take per-branch fragments too. Needs CS-1496.
+- [x] CS-1521 Executors type-check per package, and whole-repository type checks and builds don't overlap. Done.
+- [ ] CS-1528 casterLoop's full-cache flight test and the ray seam's bypass detector pass under load. Needs CS-1478.
+- [ ] CS-1529 dyno lab on a fresh worktree never hangs holding the gpu lock after a page load times out. Needs nothing.
+- [ ] CS-1533 Tests that compile TypeScript programs or walk the source pass under load: seams, handbookData, importBoundary and packedChecks. Needs CS-1478.
+- [ ] CS-1570 test/bulk.test.ts's abort-after-10-steps test passes under load. Needs CS-1478.
+- [ ] CS-1582 The merge process written down: trains, replays, approvals and merge on green. Needs CS-1480.
+- [ ] CS-1588 test/packedSet.test.ts's tarball-replacement test passes under load. Needs nothing.
+- [ ] CS-1589 test/usdSubsetComposition.test.ts's hostile-input ceiling holds under load. Needs nothing.
+- [ ] CS-1605 A flake sweep: every test file read for load hazards, the stress lane run twice, and everything flagged quarantined until its item fixes it. Needs nothing.
+- [ ] CS-1614 Flake fixes from the sweep: the newly quarantined files pass under load and leave the quarantine. Needs nothing.
+- [x] CS-1615 A faster full suite: its run time measured per project in Dyno, and the heavy walks, programs and fixtures cut or shared. Done.
+- [ ] CS-1628 CS-1602's follow-ups: duplicate fragments fail --strict, one test that can fail, and rule files per item where siblings would share a group. Needs CS-1602.
+- [ ] CS-1647 test/dynoCli.test.ts passes in a snapshot without a build, or says what it needs. Needs nothing.
+- [ ] CS-1666 Dyno's tests verdict leaves out a failed repetition and reports it, instead of dropping the whole run. Needs nothing.
+- [ ] CS-1758 dynoWork's and designGlobeLadder's cost: the board's hitld and git processes and the model rebuilt per test. Needs CS-1615 and CS-1492.
+- [ ] CS-1785 test/routeTableCost.test.ts's lattice-sharing case passes under load. Needs nothing.
+- [ ] CS-1830 test/gridSource.test.ts's PROJ pin check leaves an unhandled rejection under load. Needs nothing.
+- [ ] CS-1859 test/loadFrameData.test.ts: 'loads the four files, and the span matches the packs' passes under load. Needs nothing.
+- [ ] CS-1879 customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks. Needs nothing.
+
+Milestone: Dyno's gallery: the later roadmap (CS-1772, Planned)
+
+- [ ] CS-364 The gallery shell: filters, editable source, checked-in thumbnails, the playground's later list. Needs nothing.
 
 No milestone
 
-- [ ] CS-363 Packaging for pages without a build step. Needs nothing.
-- [?] CS-364 The gallery shell: filters, editable source, checked-in thumbnails, the playground's later list. Proposed. Needs nothing.
+- [x] CS-363 Packaging for pages without a build step. Done.
+- [-] CS-544 The handbook's reel runs in the served handbook as well as the static file. Dropped: The owner ditched the reel concept (2026-11-30): Dyno shows a live viewer, and the export shows a screenshot and how to run Dyno; CS-1145 removes the reel.
 - [x] CS-796 decision: Merge CS-580, naga-wasm 30.2.0 is a dev dependency of @cesium/next. Done.
 - [x] CS-852 decision: Merge CS-850, eslint passes on main again (the unused PostStageKind import goes). Done.
-- [?] CS-912 Dyno's rough edges found by CS-611: a hang after a throwing suite, baseline IDs in studies, a port for suite run. Proposed. Needs nothing.
 - [x] CS-919 dyno lab --commit runs the worktree's packages, not the commit's, and writes generated shaders into it. Done.
-- [?] CS-926 dyno lab exits nonzero when a row fails, not only on console errors. Proposed. Needs nothing.
-- [?] CS-928 importBoundary's globe-only Viewer bundle test fails in full runs under load, and passes alone. Proposed. Needs nothing.
+- [-] CS-926 dyno lab exits nonzero when a row fails, not only on console errors. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): covered by CS-983 (planned, in CS-486), which extends it to every parity suite and has 'dyno lab exits nonzero on any failing suite' in its done-when; the irWgsl gate already exits 1 (CS-581, lab.mjs gateOutcome). Drop or fold into CS-983.
+- [-] CS-928 importBoundary's globe-only Viewer bundle test fails in full runs under load, and passes alone. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): mostly done. The cause is known (no built dist/), the merge gates and CI now build first, and scripts/checkBundle.mjs already exits 2 with 'run npm run build first', which the test's failure shows. What's left, a stale or missing dist/, is CS-1035's build stamp. Close it, or fold it into CS-1035.
 - [x] CS-947 decision: Merge CS-919, dyno lab --commit serves the commit's own packages. Done.
-- [?] CS-948 test:data's dish-tracks fails in full runs under load and passes alone. Proposed. Needs nothing.
+- [-] CS-948 test:data's dish-tracks fails in full runs under load and passes alone. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): a duplicate of CS-1395 (planned, in CS-486), which covers framesExplorerScenarios' dish-tracks timing out under full-suite load and was confirmed again in train LLLL. Drop this one as a duplicate of CS-1395.
 - [x] CS-979 decision: What decides a parity suite's pass?. Done.
 - [x] CS-980 decision: Who may approve an image baseline or regenerate a golden?. Done.
-- [ ] CS-982 decision: Where does the merge bar live: one gate script, or policy.json's lists?. Needs nothing. Decided by owner.
-- [ ] CS-983 Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C). Needs CS-979.
-- [ ] CS-984 Baseline and golden changes carry a logged reason, and every merge decision lists them (CS-980 A). Needs CS-980.
 - [x] CS-999 decision: Do Lab runs count as evidence when the machine isn't quiet?. Done.
-- [?] CS-1035 The bundle check passes on any dist/ that exists, and its "absent" checks have no control. Proposed. Needs nothing.
-- [?] CS-1036 Dyno suite run --changed measures nothing after a commit, and for most packages, and exits 0. Proposed. Needs nothing.
-- [?] CS-1037 A run counts as valid when its conditions weren't recorded. Proposed. Needs nothing.
-- [?] CS-1038 Skips read as passes in the quoted evidence. Proposed. Needs nothing.
-- [?] CS-1039 The gates' own definitions aren't owner paths. Proposed. Needs nothing.
-- [?] CS-1040 Wall-clock assertions in the unit suite fail under load and train reruns. Proposed. Needs nothing.
-- [?] CS-1041 Source scans that pass when they find no files. Proposed. Needs nothing.
-- [?] CS-1106 Dyno refuses to start a run whose scenes need an ion token when it has none, instead of recording invalid runs. Proposed. Needs nothing.
+- [ ] CS-1037 A run counts as valid when its conditions weren't recorded. Needs nothing.
+- [-] CS-1040 Wall-clock assertions in the unit suite fail under load and train reruns. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): a duplicate of CS-1490 (the remaining wall-clock limits in tests become counted bounds, planned under CS-1646), with the specific files already covered by CS-1507, CS-1508, CS-1509, CS-1570 and others; recommend dropping it in favor of CS-1490.
+- [-] CS-1106 Dyno refuses to start a run whose scenes need an ion token when it has none, instead of recording invalid runs. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): mostly done: suite run and suite images already refuse scenes that need a token, by name, before the lock (bench/suite/commands/suite.mjs, scenesNeedingToken and needsTokenMessage, CS-1127); only the second bullet (invalid runs grouped by reason in status and the summary) may remain, so recommend narrowing it to that or closing it.
 - [x] CS-1126 decision: How do headless Dyno runs get the ion token?. Done.
-- [ ] CS-1127 Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log. Needs CS-1126.
-- [ ] CS-1152 Dyno's overview compares like with like: GPU and CPU time per frame for both engines, and frame time labeled for what it is. Needs nothing.
+- [x] CS-1152 Dyno's overview compares like with like: GPU and CPU time per frame for both engines, and frame time labeled for what it is. Done.
 - [x] CS-1173 decision: Does milk-truck-fleet stay in Dyno's uncapped orbit?. Done.
-- [ ] CS-1174 Dyno skips milk-truck-fleet in the uncapped orbit. Needs CS-1173.
+- [x] CS-1174 Dyno skips milk-truck-fleet in the uncapped orbit. Done.
 - [x] CS-1194 Executors take the machine-wide locks for their own heavy steps: AGENTS.md and the dyno skill say how. Done.
-- [ ] CS-1195 decision: Merge CS-1127, Dyno's headless runs get the ion token. Needs nothing. Decided by owner.
-- [ ] CS-1204 decision: Merge CS-538, the no-scene-gains test holds under load. Needs nothing. Decided by owner.
+- [x] CS-1195 decision: Merge CS-1127, Dyno's headless runs get the ion token. Done.
+- [x] CS-1204 decision: Merge CS-538, the no-scene-gains test holds under load. Done.
+- [x] CS-1211 decision: Merge CS-540, the hitld work check test states its margin. Done.
+- [x] CS-1216 decision: Merge CS-1152 as partial, Dyno's overview compares like with like. Done.
+- [ ] CS-1228 A build-ID handshake between content workers and their pool. Needs CS-969 (Content sources and formats).
+- [ ] CS-1229 The Moon map's worker takes a workerUrl-style URL too. Needs CS-363 and CS-102 (public API reviews).
+- [x] CS-1275 decision: Merge CS-583, the casterLoop slow-orbit test holds under full-suite load. Done.
+- [x] CS-1276 decision: Merge CS-363, packaging for pages without a build step. Done.
+- [ ] CS-1308 A plain re-bundle of core works without the app serving core's dist/assets. Needs CS-969 (Content sources and formats) and CS-102 (public API reviews).
+- [ ] CS-1372 A skipped scenario shows as not run in the run table, beside CS-1152's rows. Needs CS-1174 and CS-1152.
+- [ ] CS-1373 A paced-orbit assertion for milk-truck-fleet. Needs CS-1174 and CS-1152.
+- [x] CS-1381 decision: Merge CS-1174, Dyno skips milk-truck-fleet in the uncapped orbit. Done.
+- [ ] CS-1444 A browser export condition for @cesium/next, and the @cesium/core name clash documented. Needs nothing.
+- [ ] CS-1445 Worker assets survive Vite's pre-bundling, or a tested recipe for hosts. Needs nothing.
+- [ ] CS-1471 A host-shaped fixture: 2.0 installed into a small host app under common bundlers, and a host-scale feature corpus in Dyno. Needs nothing.
+- [x] CS-1477 decision: Does testing go in tiers: affected tests per commit and gate, the full suite once per merge batch and nightly?. Done.
+- [x] CS-1478 The suite is deterministic under load: load-sensitive tests quarantined and fixed, and a nightly stress lane. Done.
+- [x] CS-1479 The heavy integration and data tests become their own Vitest project, and unit tests run without per-file isolation. Done.
+- [x] CS-1480 An affected-tests gate: the tests changed files reach, for executors' commits and branches' cheap gates. Done.
+- [x] CS-1496 Registry tests take each branch's rows from a file of its own, so sibling merges stop breaking threadProtocol, handbookData, layerKnowledge and apiMoves. Done.
+- [x] CS-1504 decision: How do testing and machine locks work so merges drain: tests once per branch and once per train, no cpu lock, the full suite nightly?. Done.
+- [x] CS-1505 The work board's merge-queue count leaves out items whose tracker state is dropped. Done.
+- [x] CS-1514 decision: Merge CS-1478, the suite runs the same under load: a quarantine, hermetic fixes and a stress lane. Done.
+- [x] CS-1522 decision: Merge CS-1505, the work board's merge queue leaves out dropped items. Done.
+- [x] CS-1524 decision: Merge CS-359, keeping map and host share keys out of builds, results, logs and URLs. Done.
+- [x] CS-1531 decision: Merge CS-1479, unit and integration test projects, with unit tests run without per-file isolation. Done.
+- [x] CS-1548 decision: Merge CS-1496, registry tests that read each branch's rows from a fragment of its own. Done.
+- [x] CS-1549 decision: How does the affected-tests gate choose what to run, and do trains run the full suite?. Done.
+- [x] CS-1567 decision: Do low-risk branches merge on green, without a merge decision each?. Done.
+- [-] CS-1584 test/release.test.ts's release-record test failed once under load. Dropped: Folded into CS-1506, which covers the same file (release.test.ts) under load; its three failing tests are a note there (2026-11-29).
+- [x] CS-1595 decision: How does CS-1480's gate choose data tests?. Done.
+- [x] CS-1596 decision: Merge CS-1480, the affected-tests gate that picks a commit's tests, with trains running the full suite. Done.
+- [x] CS-1598 decision: CS-413: what happens after a test draft printed real keys, and where the dev server gets its token. Done.
+- [-] CS-1600 test/internalMembers.test.ts's declaration scan finishes within its time limit under load. Dropped: A duplicate of CS-1510 (internalMembers under load), filed by mistake on 2026-11-29; its finding is a note on CS-1510.
+- [x] CS-1602 scripts' apiGroups table and the affected-tests lists take fragments, as CS-1496 made for the registries, so sibling branches don't edit one shared table. Done.
+- [-] CS-1604 test/curvilinearRoutes.test.ts waits for its route pipelines instead of three fixed ticks. Dropped: A duplicate of CS-1203, which proposed the same fix on 2026-11-23 and is planned now (2026-11-29).
+- [ ] CS-1653 The Work page's Health exceptions leave out old proposals, which Proposals for you already lists, and claims an orchestrator's own executors hold. Needs nothing.
+- [x] CS-1702 Dyno's viewer measures time to first pixel for an ion tileset, stage by stage, and shows the sky and its progress instead of black while content loads. Done.
+- [x] CS-1713 Dyno asks ion with the evaluation token first for its public samples, so they load in one round trip. Done.
+- [x] CS-1714 Dyno opens a tileset sample where it draws: a named place when the sample has one, else framed where its tiles pass the screen-space error. Done.
+- [x] CS-1749 decision: How do gallery examples get ion loads that retry and warn? (clip-effects, from CS-1740). Done.
+- [x] CS-1780 decision: Merge CS-1740: the Viewer warns once per failed tileset, with a new "tileset" content role. Done.
+- [x] CS-1817 decision: Merge CS-1521: per-package type checks for executors, whole-repository checks behind a gate in trains (AGENTS.md's Testing cadence changes). Done.
+- [x] CS-1868 decision: Does the host-shaped fixture add webpack as a dev dependency?. Done.
+- [ ] CS-1869 The host-shaped fixture builds with webpack too, pinned as a dev dependency. Needs CS-1868 and CS-1471.
+- [ ] CS-1870 A browser smoke of the host-shaped fixture's page, under the gpu lock, in CI and before a release. Needs CS-1471.
+- [ ] CS-1871 The host-shaped fixture installs through CS-1446's local registry. Needs CS-1471 and CS-1446 (A clean 2.0 branch and a modern build).
+- [ ] CS-1872 Dyno's feature corpus at host scale. Needs CS-1471.
+- [ ] CS-1873 Does esbuild rewrite the engine's worker asset URLs, or must an esbuild host copy the assets?. Needs CS-1471.
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 62 of 110 done, 21 ready, 14 blocked, 13 proposed. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 103 of 163 done, 51 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1152,12 +1686,19 @@ Milestone: Every run says what it was for (CS-478, Planned)
 - [ ] CS-398 Recordings as runs. Needs CS-390.
 - [ ] CS-399 Test results in Dyno: the vitest reporter and the Tests view. Needs CS-390.
 - [ ] CS-400 Archives: export and import (the manual fallback). Needs CS-390.
+- [ ] CS-1300 Find what holds the GPU's busy share near 37 percent with no measurement running. Needs CS-1179.
 
 Milestone: Sweeps measure development cases (CS-479, Planned)
 
 - [x] CS-395 Reference images and the sweep view. Done.
 - [ ] CS-397 Image checks for development scenes and sweeps. Needs CS-394 and CS-395.
 - [ ] CS-401 Lab pages and their results in the store. Needs CS-390 and CS-394.
+- [ ] CS-804 The Scenes view lists group D's example scenes beside the catalog. Needs CS-394.
+- [ ] CS-805 Catalog scenes record the development metrics that example scenes now do. Needs CS-394.
+- [ ] CS-1099 Example captures without the host's warning banner. Needs CS-394.
+- [ ] CS-1107 The sweep view reads at a glance: a UX pass on CS-395's small multiples, image grid and noise wording. Needs CS-395.
+- [ ] CS-1277 Dyno: a sweep's crop metric for an artifact, measured against a shadowed setting, not against shadows off. Needs nothing.
+- [ ] CS-1278 Re-run CS-395's example-scene runs after CS-166's settle fix. Needs CS-166 (transform graph).
 
 Milestone: Studies turn runs into verdicts (CS-480, Planned)
 
@@ -1166,6 +1707,7 @@ Milestone: Studies turn runs into verdicts (CS-480, Planned)
 - [ ] CS-405 The Studies page. Needs CS-395, CS-403 and CS-404.
 - [x] CS-409 decision: Who records a study's verdict, and does a verdict close a decision?. Done.
 - [x] CS-410 decision: Does `--hypothesis` on a run without `--study` open a study?. Done.
+- [ ] CS-1183 Dyno's verdict pairs 2.0@ref engines by their config, so two builds of 2.0 compare. Needs nothing.
 
 Milestone: Other machines and devices run Dyno's scenes (CS-481, Planned)
 
@@ -1173,11 +1715,16 @@ Milestone: Other machines and devices run Dyno's scenes (CS-481, Planned)
 - [ ] CS-407 The runner and remote runs. Needs CS-390 and CS-406.
 - [ ] CS-408 The device lab. Needs CS-394, CS-404 and CS-407.
 - [x] CS-411 decision: May the Mac make baseline runs in the laptop's browser?. Done.
+- [ ] CS-1350 dyno device show and Trends say on which date the hardware changed. Needs CS-733.
+- [ ] CS-1361 dyno device enroll, show and list read result files' heads or summaries instead of whole files. Needs CS-733.
 
 Milestone: Dyno switches between the engine and the work (CS-519, Planned)
 
-- [ ] CS-517 The agent system's pages: the merge queue, quotas, the controllers' steps and token ledgers. Needs CS-523 (work tracker).
+- [x] CS-517 The agent system's pages: the merge queue, quotas, the controllers' steps and token ledgers. Done.
 - [ ] CS-518 A space switch in Dyno's rail: the engine and the work. Needs CS-517.
+- [x] CS-1145 The handbook becomes Dyno's Docs page, with an export to one self-contained page on demand. Done.
+- [ ] CS-1411 Handbook updates that don't conflict: each item's update in its own fragment, assembled at build time. Needs CS-1145.
+- [ ] CS-1774 The Docs page's stale-figures note is clipped above the page and never clears: it becomes a clear notice that rebuilds when the measurement ends. Needs nothing.
 
 Milestone: Benchmark results are shared across machines, and dyno is one command (CS-722, Planned)
 
@@ -1185,16 +1732,28 @@ Milestone: Benchmark results are shared across machines, and dyno is one command
 - [x] CS-393 The settings registry and multi-axis sweeps. Done.
 - [x] CS-394 Example scenes and the development metrics. Done.
 - [x] CS-404 Studies: the model, the files and the commands. Done.
+- [ ] CS-716 Dyno's shell asks for triage.json and images/index.json once per page load, not three times. Needs nothing.
 - [x] CS-717 Design: one benchmark database across machines, with device fingerprints, multi-device views and transportability. Done.
+- [ ] CS-718 external: hitld cites dyno's benchmark results by reference, reading them through dyno's commands. Needs nothing. Waiting on human-in-the-lead: the measurement-tool design (HITLD-609), per arobison/human-in-the-lead#363.
 - [x] CS-721 A dyno command: one CLI for Dyno's runs, Lab pages, servers, studies and devices. Done.
-- [ ] CS-733 Each run records its device, configuration and state. Needs CS-390 and CS-721.
-- [ ] CS-734 A sealed, content-addressed layout for benchmark results, local first. Needs CS-733 and CS-721.
+- [x] CS-733 Each run records its device, configuration and state. Done.
+- [x] CS-734 A sealed, content-addressed layout for benchmark results, local first. Done.
 - [ ] CS-735 Dyno syncs results with shared storage, with keys per device and role. Needs CS-734, CS-726, CS-727 and CS-730.
 - [ ] CS-736 Retention, pins and the size budget for benchmark storage. Needs CS-734 and CS-721.
-- [ ] CS-737 A classification label on every benchmark result. Needs CS-734, CS-728 and CS-721.
+- [x] CS-737 A classification label on every benchmark result. Done.
 - [ ] CS-738 Trends, charts, baselines and alerts keep devices apart. Needs CS-733 and CS-734.
 - [ ] CS-739 Studies across devices: noise floors per hardware class, pooling, and the health bar. Needs CS-404, CS-733, CS-738 and CS-732.
 - [ ] CS-740 A verdict says whether it carries to another hardware class. Needs CS-739, CS-394 and CS-732.
+- [ ] CS-772 Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port. Needs CS-721.
+- [ ] CS-773 dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325. Needs CS-721.
+- [ ] CS-1349 dyno device edits the label and class after enrollment. Needs CS-733.
+- [ ] CS-1351 Dyno's browser views and summaries read legacy runs through the device claim. Needs CS-733.
+- [ ] CS-1352 Runs record the display's refresh rate and the driver's prefer-maximum-performance setting. Needs CS-733.
+- [ ] CS-1360 BENCH_MACHINE's alias check refuses an alias that holds the host or user name, as enroll's does. Needs CS-733.
+- [x] CS-1410 Dyno records the quiet bars a measurement waited for, and its verdict says when it was measured on a busy machine. Done.
+- [ ] CS-1829 A sweep's verdict covers each of its points. Needs nothing.
+- [x] CS-1856 decision: A judged before-and-after verdict for example scenes (group D). Done.
+- [ ] CS-1860 Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan. Needs CS-1856.
 
 Milestone: The owner's views answer what needs me, what's on track and what's wrong (CS-751, Planned)
 
@@ -1207,13 +1766,19 @@ Milestone: The owner's views answer what needs me, what's on track and what's wr
 - [x] CS-750 The Proposals view says why each item is proposed, and offers commit, hold or drop. Done.
 - [x] CS-752 Flow answers how well the system and the owner work together: cost, throughput, latencies, quality and the feedback between them. Done.
 - [x] CS-753 "Your move" gets a calmer layout: fewer, larger, ranked entries. Done.
+- [ ] CS-781 What changed takes a since= URL field, so a chosen point can be shared as a link. Needs CS-747.
+- [ ] CS-786 Order's concurrency history reads when work really started, not commit dates. Needs CS-749.
+- [ ] CS-799 The Health view brings a chosen row into view, so a link from Your move lands on it. Needs nothing.
+- [ ] CS-1154 Dyno's In progress lists only work that is running: no branch main has moved past, and a slow hitld read shown as slow. Needs nothing.
 - [ ] CS-1156 Merges on Your move say which step each finished item is at: in review, fixing, waiting for a measurement, checking, waiting for your yes, or stalled. Needs nothing.
-- [ ] CS-1172 Dyno's Work board reads live sources cheaply and pauses for measurements. Needs nothing.
+- [ ] CS-1172 Dyno's Work board reads live sources cheaply and pauses for measurements. Needs CS-1193.
+- [ ] CS-1178 Dyno's Work board shows each executor's item, stage, context and running cost, and the orchestrator's. Needs CS-1172.
+- [ ] CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like the others. Needs nothing.
 
 Milestone: The engine starts fast: pipelines compile in one round and optional subsystems load lazily (CS-859, Planned)
 
-- [ ] CS-764 Engine.create compiles its pipelines in one concurrent round instead of three. Needs nothing.
-- [ ] CS-765 Optional subsystems load lazily instead of through the @cesium/next barrel. Needs nothing.
+- [x] CS-764 Engine.create compiles its pipelines in one concurrent round instead of three. Done.
+- [x] CS-765 Optional subsystems load lazily instead of through the @cesium/next barrel. Done.
 
 No milestone
 
@@ -1225,8 +1790,6 @@ No milestone
 - [x] CS-709 decision: Merge CS-707, Dyno's scrollable tabs on StrataKit's supported API. Done.
 - [x] CS-714 decision: Reaching a 500 ms cold start: which engine-side work. Done.
 - [x] CS-715 decision: How the cold-start check runs from here on. Done.
-- [?] CS-716 Dyno's shell asks for triage.json and images/index.json once per page load, not three times. Proposed. Needs nothing.
-- [ ] CS-718 external: hitld cites dyno's benchmark results by reference, reading them through dyno's commands. Needs nothing. Waiting on human-in-the-lead: the measurement-tool design (HITLD-609), per arobison/human-in-the-lead#363.
 - [x] CS-726 decision: Where does dyno store shared benchmark results, and what may it spend?. Done.
 - [x] CS-727 decision: Who holds dyno's storage keys, and may remote and cloud sessions read results?. Done.
 - [x] CS-728 decision: What classification does a benchmark result get by default?. Done.
@@ -1244,26 +1807,19 @@ No milestone
 - [x] CS-767 decision: Merge CS-748, the Projects view shows each project as a bet. Done.
 - [x] CS-768 decision: Merge CS-750, the Proposals view says why each item is proposed. Done.
 - [x] CS-770 decision: Merge CS-721, one dyno command for Dyno's runs, Lab pages, servers and measurements. Done.
-- [?] CS-772 Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port. Proposed. Needs CS-721.
-- [?] CS-773 dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325. Proposed. Needs CS-721.
 - [x] CS-774 npx dyno works: the dyno bin lives in a private workspace package, packages/next/tools/dyno. Done.
 - [x] CS-775 The Work page's older views retire: the Older views menu, the Dependencies view and the old Projects matrix go. Done.
 - [x] CS-778 decision: Merge CS-747, the What changed view (since you last looked). Done.
-- [?] CS-781 What changed takes a since= URL field, so a chosen point can be shared as a link. Proposed. Needs CS-747.
 - [x] CS-782 decision: Merge CS-774, npx dyno works through a private workspace package, run as npx --no-install dyno. Done.
 - [x] CS-784 The dyno tool is @cesium/dyno, so npx can never reach an outside package by its name. Done.
 - [x] CS-785 decision: Merge CS-749, the Plan view becomes Order. Done.
-- [?] CS-786 Order's concurrency history reads when work really started, not commit dates. Proposed. Needs CS-749.
 - [x] CS-787 The Work page's code says Order where it still says Plan view, and its dead Plan-view and proposal-stage code goes. Done.
 - [x] CS-793 decision: Merge CS-784, the dyno tool is @cesium/dyno. Done.
 - [x] CS-795 decision: Merge CS-752, Flow answers how well the system and the owner work together. Done.
 - [x] CS-797 decision: Merge CS-753, Your move gets a calmer layout: fewer, larger, ranked entries. Done.
 - [x] CS-798 decision: Merge CS-393, the settings registry and multi-axis sweeps. Done.
-- [?] CS-799 The Health view brings a chosen row into view, so a link from Your move lands on it. Proposed. Needs nothing.
 - [x] CS-801 decision: Merge CS-775, the Work page's older views retire. Done.
 - [x] CS-803 decision: Merge CS-394, example scenes and the development metrics. Done.
-- [?] CS-804 The Scenes view lists group D's example scenes beside the catalog. Proposed. Needs CS-394.
-- [?] CS-805 Catalog scenes record the development metrics that example scenes now do. Proposed. Needs CS-394.
 - [x] CS-812 decision: Merge CS-787, the Work page's code says Order where it still said Plan view, and its dead code goes. Done.
 - [ ] CS-856 Dyno measures what each merge touched: targeted A/B runs after merges, a quiet full run overnight, and regressions filed as items. Needs CS-721.
 - [x] CS-884 decision: Merge CS-404, studies: the model, the files and the commands. Done.
@@ -1271,32 +1827,67 @@ No milestone
 - [ ] CS-992 Dyno loads an outside module and benchmarks it as it does the built-in sources. Needs nothing.
 - [ ] CS-1008 Dyno's quiet rule gets a wait limit, after which the orchestrator holds executors until the measurement runs (CS-1004 C). Needs CS-1004 (Benchmarks, parity and image regression).
 - [x] CS-1095 decision: Merge CS-395, reference images and the sweep view. Done.
-- [?] CS-1099 Example captures without the host's warning banner. Proposed. Needs CS-394.
-- [?] CS-1107 The sweep view reads at a glance: a UX pass on CS-395's small multiples, image grid and noise wording. Proposed. Needs CS-395.
-- [ ] CS-1145 The handbook becomes Dyno's Docs page, with an export to one self-contained page on demand. Needs CS-1027 (A clean 2.0 branch and a modern build) and CS-1144 (A clean 2.0 branch and a modern build).
-- [ ] CS-1154 Dyno's In progress lists only work that is running: no branch main has moved past, and a slow hitld read shown as slow. Needs nothing.
-- [ ] CS-1178 Dyno's Work board shows each executor's item, stage, context and running cost, and the orchestrator's. Needs CS-1172.
-- [ ] CS-1179 Dyno's quiet rule ignores background-priority load and checks the GPU, once a noise test shows that is safe. Needs nothing.
+- [x] CS-1179 Dyno's quiet rule ignores background-priority load and checks the GPU, once a noise test shows that is safe. Done.
 - [ ] CS-1182 Dyno benchmarks both engines at matched visuals: a matched profile, a feature ladder and geometry-only scenes, apart from each engine's defaults. Needs CS-1152 (Dyno hardening, packaging and CI).
-- [?] CS-1183 Dyno's verdict pairs 2.0@ref engines by their config, so two builds of 2.0 compare. Proposed. Needs nothing.
-- [?] CS-1184 A measurement's completion record carries its run ID when the suite prints it after install output. Proposed. Needs nothing.
-- [?] CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like the others. Proposed. Needs nothing.
+- [-] CS-1184 A measurement's completion record carries its run ID when the suite prints it after install output. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): mostly done. parseAnswer in bench/suite/commands/measure.mjs (added with CS-1494) already reads the JSON answer after install output. Only done-when 2 may remain: say plainly when there's no run ID instead of reporting done with null. Close it, or shrink it to that.
+- [x] CS-1212 decision: Merge CS-1179, Dyno's quiet rule reads foreground, background and GPU load. Done.
+- [x] CS-1218 Dyno's own first frame is over its 1,400 ms cold-start budget. Done.
+- [ ] CS-1241 Re-measure the handbook's timings that CS-1027 turned into words. Needs CS-1027 (A clean 2.0 branch and a modern build).
+- [x] CS-1250 decision: Merge CS-1172 as partial, Dyno's Work board reads cheaply and pauses for measurements. Done.
+- [ ] CS-1299 Dyno's quiet rule and system work at utility priority: a noise test for that band, then the rule. Needs CS-1179.
+- [ ] CS-1301 A wider noise test places DYNO_QUIET_BACKGROUND and DYNO_QUIET_GPU: more background levels and cold-start runs. Needs CS-1179.
+- [ ] CS-1302 dyno suite coldstart's quiet wait during a run reads foreground CPU, not all CPU. Needs CS-1179 and CS-1127 (Dyno hardening, packaging and CI).
+- [x] CS-1357 decision: Merge CS-733, each run records its device, configuration and state. Done.
+- [x] CS-1408 decision: How do cold-start measurements get a quiet machine while executors run?. Done.
+- [?] CS-1429 A keystore in Dyno: swap secrets such as the ion token from its UI, stored in the OS keystore. Proposed. Needs CS-413 (Dyno hardening, packaging and CI).
+- [x] CS-1482 decision: Merge CS-1410, Dyno marks measurements made on a busy machine. Done.
+- [x] CS-1525 decision: Merge CS-517, the agent system's pages in Dyno: the merge queue, quotas, the controllers' steps and token ledgers. Done.
+- [ ] CS-1571 Dyno's store: case-insensitive blob exclusion, a handler-level test, and a comment fix. Needs nothing.
+- [x] CS-1573 decision: Merge CS-734, Dyno's sealed, content-addressed results store, local first. Done.
+- [x] CS-1622 decision: Merge CS-413, where Dyno's headless runner gets the ion token (the dev server's fallback dropped). Done.
+- [x] CS-1695 decision: Merge CS-1145, the handbook as Dyno's Docs page. Done.
+- [x] CS-1705 Dyno's Docs page opens on a fresh clone and on Windows: its generated data builds on demand, and the export's privacy check runs on Windows. Done.
+- [x] CS-1708 decision: Move core's optional subsystems to entries of their own, so a page that doesn't use them doesn't load them?. Done.
+- [x] CS-1710 decision: Merge CS-765, core's optional subsystems in entries of their own. Done.
+- [x] CS-1711 Engine.create compiles what the first frame draws first, and the rest after, so the first frame doesn't wait on every pipeline. Done.
+- [x] CS-1712 Engine.create asks for the adapter and device while its modules load, not after. Done.
+- [x] CS-1716 decision: Add a small public entry that starts the GPU adapter and device request before the engine's modules load?. Done.
+- [x] CS-1717 decision: Does the engine expose a public signal when every pipeline is made, beside Engine.create?. Done.
+- [x] CS-1718 decision: Is it acceptable that a batch changing kind right after startup waits for its later pipeline before drawing?. Done.
+- [x] CS-1719 The engine exposes a public promise that settles when every pipeline is made, beside Engine.create. Done.
+- [x] CS-1720 Defer the render context kernels of features off at the first frame, each behind a wait in its pass. Done.
+- [x] CS-1721 Dyno's quiet rule doesn't count macOS's preemptible system work (Photos and Spotlight analysis) as foreground load. Done.
+- [x] CS-1722 decision: Merge CS-1721, Dyno's quiet rule leaves out macOS's preemptible system work. Done.
+- [x] CS-1723 whenReady settles when the engine or world is destroyed, instead of staying pending. Done.
+- [x] CS-1724 Dyno's quiet rule caps the preemptible daemons it leaves out, so an indexer at several cores still blocks a measurement. Done.
+- [x] CS-1725 decision: Merge CS-1719, engine.pipelinesReady. Done.
+- [x] CS-1730 decision: Merge CS-1724, Dyno's quiet rule caps the daemons it leaves out. Done.
+- [x] CS-1731 decision: How high is the cap on the macOS daemons Dyno's quiet rule leaves out? (CS-1724). Done.
+- [x] CS-1732 Dyno's measure status says waiting-for-lock until a run holds the benchmark lock, and running only once it measures. Done.
+- [x] CS-1733 decision: Merge CS-1732, Dyno says waiting-for-lock until a run holds the lock. Done.
+- [x] CS-1742 Dyno's per-load busy check leaves out macOS's preemptible daemons, the same rule as the queue. Done.
+- [ ] CS-1747 Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement. Needs nothing.
+- [ ] CS-1748 Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost. Needs nothing.
+- [x] CS-1757 A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock. Done.
 
 ### The public API reviews
 
-CS-437, Planned, led by owner: 36 of 64 done, 14 ready, 4 blocked, 10 proposed, 1 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+CS-437, Planned, led by owner: 54 of 79 done, 12 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The public API shape is approved (CS-420, Planned)
 
-- [ ] CS-102 The public API review, with the protocol table and the façade's constraints. Needs CS-101 (worker-mode façade), CS-430, CS-431, CS-432, CS-433, CS-454, CS-567 (worker-mode façade), CS-572 and CS-834 (Packaging and package names).
+- [ ] CS-102 The public API review, with the protocol table and the façade's constraints. Needs CS-101 (worker-mode façade), CS-430, CS-431, CS-432, CS-433, CS-454, CS-567 (worker-mode façade), CS-572, CS-834 (Packaging and package names), CS-1205 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1344 (Content sources and formats).
 - [x] CS-430 The WebGPU seams audited: each seam, its bypass test, and the seams still missing. Done.
-- [ ] CS-431 The camera chain's layers checked against what each may know. Needs CS-101 (worker-mode façade).
+- [x] CS-431 The camera chain's layers checked against what each may know. Done.
 - [ ] CS-432 The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors. Needs CS-101 (worker-mode façade).
-- [ ] CS-433 Promotions and demotions proposed: what every app needs, and what is exported only for examples. Needs CS-101 (worker-mode façade).
+- [x] CS-433 Promotions and demotions proposed: what every app needs, and what is exported only for examples. Done.
 - [ ] CS-438 decision: Which of the first public API review's proposed changes do you approve?. Needs CS-102. Decided by owner.
 - [x] CS-454 decision: What is the full version of scene items: references, groups, the globe as an item, and how close to USD?. Done.
-- [ ] CS-572 The full version of scene items, designed before the first public API review. Needs CS-454.
+- [x] CS-572 The full version of scene items, designed before the first public API review. Done.
 - [ ] CS-985 A declarations report beside api/surface.txt records signatures, as an owner path (CS-981 A). Needs CS-981.
+- [ ] CS-1051 Public signatures name types the entries don't export, and nothing checks for it. Needs nothing.
+- [ ] CS-1055 In-place writes are 139 public members, and the review hasn't yet designed them. Needs CS-102.
+- [ ] CS-1056 The surface file counts each export twice. Needs nothing.
 
 Milestone: The approved API changes are made (CS-457, Planned)
 
@@ -1306,6 +1897,7 @@ Milestone: The approved API changes are made (CS-457, Planned)
 - [ ] CS-763 Engine.create takes a signal: an aborted create releases its device and pipelines. Needs nothing.
 - [x] CS-780 Engine.errors becomes an emitter: errors.on("support", …) reaches notice listeners, as the engine-profiles plan names it. Done.
 - [ ] CS-990 GpuDevice and the GPU-typed names move to a main-thread-only entry, and World stays on the main entry (CS-988 B). Needs CS-988.
+- [ ] CS-1290 The raw WebGPU routes move to internal once CS-848's slots cover the sprites example. Needs CS-848 (Content sources and formats) and CS-1288.
 
 Milestone: 1.x's smaller tools have 2.0 homes (CS-675, Planned)
 
@@ -1313,14 +1905,20 @@ Milestone: 1.x's smaller tools have 2.0 homes (CS-675, Planned)
 
 Milestone: Machines can read the engine: render products, camera records, stable identity and explicit stepping (CS-819, Planned)
 
-- [ ] CS-813 A view hands out render products: depth, normals, motion vectors, and instance and semantic IDs beside color. Needs nothing.
+- [ ] CS-813 A view hands out render products: depth, normals, motion vectors, and instance and semantic IDs beside color. Needs CS-1610 (Content sources and formats).
 - [x] CS-814 A camera record carries intrinsics, an off-center principal point and a named distortion model. Done.
 - [x] CS-815 Scene content has stable identity and semantic labels that don't depend on load order. Done.
-- [ ] CS-816 The host steps the engine: advance to a time, wait until settled, render, read back. Needs nothing.
+- [ ] CS-816 The host steps the engine: advance to a time, wait until settled, render, read back. Needs CS-148 (Streaming robustness) and CS-1679 (Benchmarks, parity and image regression).
 - [x] CS-832 A design for semantic metadata and picking: how metadata reaches the engine, and what a pick means in splats and point clouds. Done.
 - [x] CS-833 A SimReady scoping study: which profile, how USD comes in, and what alpha.1 must reserve, answering CS-802. Done.
+- [ ] CS-924 Engine-made draws get content keys, so their stable IDs don't follow the order they were added. Needs CS-815.
 - [x] CS-939 PickPositionResult and CorePick say camera, not cameraRecord (CS-935). Done.
 - [x] CS-940 stableIdToHex and parseStableId: a bigint StableId to and from 16 hex digits (CS-936). Done.
+- [x] CS-1081 decision: Is StableKey's feature encoding, ["feature", source, key(, row)], the persisted format for saved feature IDs?. Done.
+
+Milestone: Physical-AI modules: the later roadmap (CS-1818, Planned)
+
+- [ ] CS-817 Physical-AI modules on the four seams: ROS 2 and MCAP, randomizers, lidar returns, world-model exporters and an agent interface. Needs CS-813, CS-814, CS-815 and CS-816.
 
 No milestone
 
@@ -1328,12 +1926,10 @@ No milestone
 - [x] CS-711 decision: Add a signal option to cancel an engine create in flight. Done.
 - [x] CS-713 decision: Merge CS-708, 2.0 strict-mode safe. Done.
 - [x] CS-769 decision: Merge CS-430, the WebGPU seams audited. Done.
-- [?] CS-771 The seam bypass tests catch the five plants CS-430's audit found passing. Proposed. Needs CS-430.
-- [?] CS-817 Physical-AI modules on the four seams: ROS 2 and MCAP, randomizers, lidar returns, world-model exporters and an agent interface. Proposed. Needs CS-813, CS-814, CS-815 and CS-816.
+- [ ] CS-771 The seam bypass tests catch the five plants CS-430's audit found passing. Needs CS-430.
 - [x] CS-899 decision: Merge CS-833, the SimReady scoping study and its USD subset reader spike. Done.
 - [x] CS-922 decision: CS-815 Q1: keep the public names CS-815 added beyond CS-832's checklist?. Done.
 - [x] CS-923 decision: CS-815 Q2: USD's union of inherited labels, or CS-832's nearest-level rule?. Done.
-- [?] CS-924 Engine-made draws get content keys, so their stable IDs don't follow the order they were added. Proposed. Needs CS-815.
 - [x] CS-930 decision: Merge CS-780, Engine.errors as an emitter. Done.
 - [x] CS-934 decision: Merge CS-815, stable identity and semantic labels. Done.
 - [x] CS-935 decision: CS-815 Q3: rename cameraRecord to camera in PickPositionResult and CorePick before alpha.1?. Done.
@@ -1345,7 +1941,7 @@ No milestone
 - [x] CS-975 decision: Is the stability-tier sort its own pass before the name review?. Done.
 - [x] CS-976 decision: One word for end of life: dispose or destroy?. Done.
 - [ ] CS-977 Adapters and engine internals leave core's public entry for the packages the map gives them, before alpha.1 (CS-974 C). Needs CS-974.
-- [ ] CS-978 dispose() everywhere, with Symbol.dispose on every disposable (CS-976 A). Needs CS-976.
+- [ ] CS-978 dispose() everywhere, with Symbol.dispose on every disposable (CS-976 A). Needs CS-976 and CS-1511 (Content sources and formats).
 - [x] CS-981 decision: Does the surface file record signatures before beta.1?. Done.
 - [x] CS-988 decision: Do GpuDevice and World stay on core's main entry?. Done.
 - [x] CS-997 decision: Is StableId a branded type?. Done.
@@ -1353,26 +1949,53 @@ No milestone
 - [x] CS-1000 decision: How is @cesium/core/internal, the packages' shared utilities, marked as not public?. Done.
 - [ ] CS-1001 The packages' shared utilities move from @cesium/core/internal into their own package, documented as internal. Needs nothing.
 - [x] CS-1015 decision: Merge CS-943, export Route, RouteStep and Recordable. Done.
-- [?] CS-1050 Loading content has about a dozen shapes, and the content-source seam replaces most of them. Proposed. Needs nothing.
-- [?] CS-1051 Public signatures name types the entries don't export, and nothing checks for it. Proposed. Needs nothing.
-- [?] CS-1052 The examples go around the package names, so they don't show what the API lacks. Proposed. Needs nothing.
-- [?] CS-1053 Errors have no shared shape, and some thrown classes aren't exported. Proposed. Needs nothing.
-- [?] CS-1054 Cancellation, progress and argument shapes differ between like calls. Proposed. Needs nothing.
-- [?] CS-1055 In-place writes are 139 public members, and the review hasn't yet designed them. Proposed. Needs nothing.
-- [?] CS-1056 The surface file counts each export twice. Proposed. Needs nothing.
+- [ ] CS-1050 Loading content has about a dozen shapes, and the content-source seam replaces most of them. Needs CS-102.
+- [-] CS-1052 The examples go around the package names, so they don't show what the API lacks. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): already done. test/apiMoves.test.ts already checks examples' imports, both by path and through internal entry points, against KNOWN_REACHES and PATH_REACH_PAIRS fragments in test/registry/apiMoves/, and a new reach fails. Close it as done.
+- [ ] CS-1053 Errors have no shared shape, and some thrown classes aren't exported. Needs CS-102.
+- [-] CS-1054 Cancellation, progress and argument shapes differ between like calls. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): its done-when is CS-432 (the API's shape checked: cancelling, async and errors) done as a table, so it overlaps CS-432 and could fold into it; the fixes change public signatures.
 - [x] CS-1079 decision: Merge CS-939, the camera rename on pick results. Done.
-- [ ] CS-1081 decision: Is StableKey's feature encoding, ["feature", source, key(, row)], the persisted format for saved feature IDs?. Needs nothing. Decided by owner.
 - [x] CS-1083 decision: Merge CS-940, the StableId hex helpers with a branded StableId. Done.
 - [x] CS-1088 decision: May hosts save feature IDs before the API review settles StableKey's encoding?. Done.
 - [x] CS-1094 decision: Merge CS-977's first part: engine internals leave core's public entry. Done.
+- [x] CS-1288 decision: Do the three raw WebGPU routes stay public at alpha.1, beside the seams-only context?. Done.
+- [x] CS-1296 decision: If the adapters' seams aren't done, does alpha.1 keep waiting for CS-977?. Done.
+- [x] CS-1377 decision: Does @cesium/ion version in lockstep with the other @cesium packages?. Done.
+- [x] CS-1378 decision: Does the umbrella's root re-export @cesium/ion, or only ./ion?. Done.
+- [ ] CS-1398 Examples import the public API by package name, not by path into package sources. Needs CS-977.
+- [x] CS-1404 decision: Merge CS-431, the camera chain's layers checked against what each may know. Done.
+- [ ] CS-1487 Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews. Needs nothing.
+- [x] CS-1493 decision: Merge CS-433, promotions and demotions proposed for the API review. Done.
+- [x] CS-1551 decision: Merge CS-572's design, the full version of scene items, as partial. Done.
+- [x] CS-1552 decision: Do scene items have groups?. Done.
+- [x] CS-1553 decision: May a content source open other content as its children (cross-kind references)?. Done.
+- [x] CS-1554 decision: Can one loaded content be shared by several worlds?. Done.
+- [x] CS-1555 decision: Does the engine save scenes?. Done.
+- [x] CS-1556 decision: Do CS-1049's rules 3 and 4 change for references and pools?. Done.
+- [x] CS-1593 decision: What does the GPU's ID pass write: the slot and feature pair, or stable IDs?. Done.
+- [x] CS-1861 decision: CS-1487's four view questions: viewId, a removed view's viewBit, maxViews above 32, and view-number reuse. Done.
 
 ### Editing
 
-CS-579, Planned, led by owner: 8 of 22 done, 1 ready, 0 blocked, 13 proposed.
+CS-579, Planned, led by owner: 10 of 22 done, 3 ready, 9 blocked, 1 dropped.
 
 Milestone: Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer (CS-858, Planned)
 
-- [ ] CS-578 A mesh editing sample: drag a mesh's vertices, edges and faces, beside the CSG sample. Needs CS-831.
+- [x] CS-578 A mesh editing sample: drag a mesh's vertices, edges and faces, beside the CSG sample. Done.
+
+Milestone: Editing: sessions, writers and collaboration (CS-1816, Planned)
+
+- [ ] CS-868 Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed. Needs CS-847 (Content sources and formats).
+- [ ] CS-869 The fetch and credential provider makes writes: method, body, a write kind and no write retries. Needs CS-809 (Content sources and formats).
+- [ ] CS-870 An OGC API Features source and its Part 4 writer, checked against the standard's status and two servers. Needs CS-868, CS-869 and CS-663 (Content sources and formats).
+- [ ] CS-871 Example (CS-830): collaborative PostGIS editing in two views, with a conflict shown. Needs CS-870 and CS-825 (Sandcastle as 2.0's gallery).
+- [ ] CS-872 3D Tiles edits: an upstream writer and version invalidation, with overrides dropped on reload. Needs CS-868 and CS-306 (B-reps and geometry queries).
+- [ ] CS-873 A writable data-resource provider, with GeoJSON written back through it. Needs CS-808 (Content sources and formats) and CS-868.
+- [ ] CS-874 Presence hooks on the edit layer. Needs CS-847 (Content sources and formats).
+- [ ] CS-875 Example (CS-830): an application layer edited together through a CRDT, behind the change-set interface. Needs CS-868.
+- [ ] CS-876 A WFS-T writer. Needs CS-870.
+- [ ] CS-877 An Esri applyEdits writer. Needs CS-558 (Content sources and formats).
+- [ ] CS-878 An iTwin writer through a host backend: what iTwin's libraries do, and what the writer adds. Needs CS-868.
+- [ ] CS-879 A USD layer writer. Needs CS-559 (Content sources and formats).
 
 No milestone
 
@@ -1384,19 +2007,8 @@ No milestone
 - [x] CS-863 decision: CS-831 D3: may a source turn polling of its own server into pushes?. Done.
 - [x] CS-864 decision: CS-831 D4: does CS-831's note answer CS-453's vector and GIS half?. Done.
 - [x] CS-865 decision: CS-831 D5: how much of the edit layer is in alpha.1?. Done.
-- [?] CS-866 The edit layer: hide, replace and insert by stable ID, re-applied on reload, seen by queries. Proposed. Needs CS-847 (Content sources and formats) and CS-815 (public API reviews).
-- [?] CS-868 Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed. Proposed. Needs CS-866.
-- [?] CS-869 The fetch and credential provider makes writes: method, body, a write kind and no write retries. Proposed. Needs CS-809 (Content sources and formats).
-- [?] CS-870 An OGC API Features source and its Part 4 writer, checked against the standard's status and two servers. Proposed. Needs CS-868, CS-869 and CS-663 (Content sources and formats).
-- [?] CS-871 Example (CS-830): collaborative PostGIS editing in two views, with a conflict shown. Proposed. Needs CS-870 and CS-825 (Sandcastle as 2.0's gallery).
-- [?] CS-872 3D Tiles edits: an upstream writer and version invalidation, with overrides dropped on reload. Proposed. Needs CS-868 and CS-306 (B-reps and geometry queries).
-- [?] CS-873 A writable data-resource provider, with GeoJSON written back through it. Proposed. Needs CS-808 (Content sources and formats) and CS-868.
-- [?] CS-874 Presence hooks on the edit layer. Proposed. Needs CS-866.
-- [?] CS-875 Example (CS-830): an application layer edited together through a CRDT, behind the change-set interface. Proposed. Needs CS-868.
-- [?] CS-876 A WFS-T writer. Proposed. Needs CS-870.
-- [?] CS-877 An Esri applyEdits writer. Proposed. Needs CS-558 (Content sources and formats).
-- [?] CS-878 An iTwin writer through a host backend: what iTwin's libraries do, and what the writer adds. Proposed. Needs CS-868.
-- [?] CS-879 A USD layer writer. Proposed. Needs CS-559 (Content sources and formats).
+- [-] CS-866 The edit layer: hide, replace and insert by stable ID, re-applied on reload, seen by queries. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): already done. CS-865 A put this in CS-847, and packages/core/src/source/editLayer.ts says it was built there (hide, replace, insert, overrides kept through reloads, seen by SourceContent.feature). The one gap it names, per-feature visibility inside batched draws, belongs to CS-554. Close it as done, and CS-868's need on it is then met.
+- [x] CS-1215 decision: Merge CS-578, a mesh editing sample beside the CSG sample. Done.
 
 ### The widgets library
 
@@ -1438,7 +2050,7 @@ Milestone: Extension users have validated 2.0 with their own data (CS-608, Plann
 
 ### A clean 2.0 branch and a modern build
 
-CS-609, Planned, led by owner: 38 of 54 done, 2 ready, 0 blocked, 14 proposed.
+CS-609, Planned, led by owner: 46 of 58 done, 7 ready, 2 blocked, 3 proposed, 6 dropped.
 
 Milestone: The branch is a clean, modern 2.0 build (CS-614, Planned)
 
@@ -1446,7 +2058,7 @@ Milestone: The branch is a clean, modern 2.0 build (CS-614, Planned)
 - [x] CS-611 The 1.x code is replaced in the branch. Done.
 - [x] CS-612 The new build system. Done.
 - [x] CS-613 CI/CD on the new build, with the release pipeline. Done.
-- [ ] CS-1027 The handbook catches up with 2026-11-22: generated project states, the packages, WebGPU first, and pinned runs for its figures. Needs CS-1023, CS-1024 and CS-1025.
+- [x] CS-1027 The handbook catches up with 2026-11-22: generated project states, the packages, WebGPU first, and pinned runs for its figures. Done.
 
 No milestone
 
@@ -1459,19 +2071,19 @@ No milestone
 - [x] CS-892 decision: CS-610 D6: do publint and @arethetypeswrong/cli join as pinned dev dependencies?. Done.
 - [x] CS-893 decision: CS-610 D7: does CI run anything on a GPU for alpha.1?. Done.
 - [x] CS-894 decision: CS-610 D8: does the 2.0 branch commit a lockfile?. Done.
-- [?] CS-895 isolatedDeclarations across 2.0's packages. Proposed. Needs CS-612.
+- [ ] CS-895 isolatedDeclarations across 2.0's packages. Needs CS-612 and CS-102 (public API reviews).
 - [?] CS-896 Docs and site deploys for 2.0. Proposed. Needs CS-613.
-- [?] CS-897 A software-WebGPU smoke job in CI. Proposed. Needs CS-613 and CS-893.
+- [ ] CS-897 A software-WebGPU smoke job in CI. Needs CS-613 and CS-893.
 - [x] CS-910 decision: Merge CS-611, 1.x leaves the 2.0 branch. Done.
 - [x] CS-911 The move's fix-ups after CS-611: an https lockfile entry, stale 1.x references, Sandcastle's dev data, notices, the lod suite. Done.
 - [x] CS-918 decision: Merge CS-911, the move's fix-ups after CS-611. Done.
 - [x] CS-927 decision: Merge CS-612, the new build system. Done.
 - [x] CS-931 The handbook builds again on main: its data step builds dist first, and workerPool.ts type-checks. Done.
-- [?] CS-932 A user README for the cesium umbrella package, apart from the repository's developer guide. Proposed. Needs CS-616 (Packaging and package names).
+- [ ] CS-932 A user README for the cesium umbrella package, apart from the repository's developer guide. Needs CS-616 (Packaging and package names).
 - [x] CS-937 decision: Merge CS-931, the handbook builds again. Done.
 - [x] CS-938 Packed pre-release builds a host application can install, at a named commit. Done.
 - [x] CS-942 decision: Merge CS-938, packed pre-release sets for a host application. Done.
-- [?] CS-949 The packed-builds guide: scope each override to the 2.0 packages, and say how pnpm hosts set them. Proposed. Needs nothing.
+- [ ] CS-949 The packed-builds guide: scope each override to the 2.0 packages, and say how pnpm hosts set them. Needs nothing.
 - [x] CS-951 A pnpm spike: install time and disk across worktrees, strict dependencies, and publishing, against npm. Done.
 - [x] CS-953 decision: Do the harness milestones, the spike and the sample stay alpha.1 gates?. Done.
 - [x] CS-973 decision: Which packages publish at alpha.1, and are their names final then?. Done.
@@ -1485,32 +2097,45 @@ No milestone
 - [x] CS-1024 decision: How does the handbook describe the graphics API?. Done.
 - [x] CS-1025 decision: Where do the handbook's performance figures come from?. Done.
 - [?] CS-1030 CS-613's remaining fail-closed cases: a re-run attempt, a dispatched ci.yml run on a branch, Snyk's path findings, and the 35-day window. Proposed. Needs CS-613.
-- [?] CS-1066 The release pipeline: what remains after five security rounds. Proposed. Needs nothing.
-- [?] CS-1067 Tools and binaries with no pin of their own. Proposed. Needs nothing.
+- [-] CS-1066 The release pipeline: what remains after five security rounds. Dropped: Dropped on the owner's word, triaging waiting proposals ('drop all 23'): Its done-when points at a review file that isn't in the repository. The owner, 2026-12-05: 'they're probably on my windows machine if we need them'; refile its findings as concrete items from that file if they're needed.
+- [-] CS-1067 Tools and binaries with no pin of their own. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): partly stale: pnpm-workspace.yaml's allowBuilds already blocks dependency build scripts, and scripts/slangTools.mjs already checks slangc against the release's published SHA-256, so the .npmrc part no longer fits a pnpm install. What remains is supply-chain policy (pins in the repository) and CS-609 has no milestone past alpha.1.
 - [?] CS-1072 The owner's publishing steps outside the repository are tracked by no item. Proposed. Needs nothing.
-- [?] CS-1073 The alpha has no user-facing front door. Proposed. Needs nothing.
-- [?] CS-1074 Each package's license file is 1.x's notice list. Proposed. Needs nothing.
-- [?] CS-1075 Stale items and gates inside the alpha.1 set. Proposed. Needs nothing.
-- [?] CS-1076 api/surface.txt and Engine.ts are shared by many ready items. Proposed. Needs nothing.
-- [?] CS-1077 What alpha.1 must not foreclose for beta.1. Proposed. Needs nothing.
+- [-] CS-1073 The alpha has no user-facing front door. Dropped: Folded into CS-932 on the owner's word (Fold into CS-932): its user-facing contents are in CS-932's widened README.
+- [ ] CS-1074 Each package's license file is 1.x's notice list. Needs nothing.
+- [-] CS-1075 Stale items and gates inside the alpha.1 set. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): partly stale: CS-270 is done and alpha.1's milestones were shaped with clauses on 2026-12-04; what's left overlaps CS-679 (stale records) and CS-680 (triage), and it is main-session tracker work rather than an executor item.
+- [-] CS-1076 api/surface.txt and Engine.ts are shared by many ready items. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): stale: CS-939, CS-940, CS-943 and CS-765 are all done, and per-branch fragments (CS-1496) and the trains now handle shared tables. Drop.
+- [-] CS-1077 What alpha.1 must not foreclose for beta.1. Dropped: Folded into CS-932 on the owner's word (Fold into CS-932): its user-facing contents are in CS-932's widened README.
 - [x] CS-1090 decision: The pnpm spike's decision: move 2.0 from npm to pnpm, stay on npm, or take a middle option?. Done.
 - [x] CS-1091 2.0 installs with pnpm: pnpm-lock.yaml, pnpm in worktree setup and CI, npm kept for packing and staging (CS-1090 A). Done.
 - [x] CS-1092 decision: Merge CS-951, the pnpm spike's write-up. Done.
 - [x] CS-1105 decision: Merge CS-1091, 2.0 installs with pnpm. Done.
-- [ ] CS-1124 @cesium/navigation: camera utilities, transitions and flights, and orbit, globe and inspect controllers, on core's public API. Needs CS-1123 (Content sources and formats).
+- [ ] CS-1124 @cesium/navigation: camera utilities, transitions and flights, and orbit, globe and inspect controllers, on core's public API. Needs CS-1123 (Content sources and formats) and CS-218 (Earth to Moon (frames 5c to 5h)).
 - [x] CS-1144 decision: Who reads the handbook once it moves into Dyno?. Done.
+- [x] CS-1213 decision: Merge CS-1027, the handbook catches up with 2026-11-22. Done.
+- [ ] CS-1309 test/dynoWork.test.ts's live-run case works in a clone of any branch. Needs nothing.
+- [ ] CS-1446 Packed sets install without per-package overrides, and list their license. Needs CS-938 and CS-617 (Packaging and package names).
+- [x] CS-1700 The root package.json states the toolchain: engines.node for Node 24 and engines.pnpm for 11.12.0 or later, checked at install. Done.
+- [x] CS-1726 decision: Does an old Node stop the install, or only an old pnpm? (CS-1700, pnpm's engineStrict). Done.
+- [x] CS-1728 Setup runs on a fresh clone: the design tiles' module runner resolves package dependencies, and every store follows BENCH_STORE. Done.
+- [x] CS-1729 decision: Merge CS-1700, the root package.json states the toolchain. Done.
+- [x] CS-1738 decision: Pin LF line endings for every checkout in .gitattributes?. Done.
+- [x] CS-1739 Every checkout gets LF line endings: .gitattributes pins * text=auto eol=lf. Done.
+- [ ] CS-1819 A top-level CHANGES.md for 2.0, gathered from the changesets at each release, as 1.x keeps one. Needs nothing.
 
 ### Packaging and package names
 
-CS-615, Planned, led by owner: 7 of 12 done, 1 ready, 4 blocked.
+CS-615, Planned, led by owner: 13 of 17 done, 4 ready, 0 blocked.
 
 Milestone: The core installs alone, and the whole engine installs from one umbrella package (CS-621, Planned)
 
-- [ ] CS-616 decision: Which scoped package names does 2.0 publish under, beside cesium@2.0.0?. Needs nothing. Decided by owner.
-- [ ] CS-617 2.0 splits into scoped packages, released in lockstep, with cesium@2 as the umbrella. Needs CS-616, CS-310 (B-reps and geometry queries), CS-834 and CS-835.
+- [x] CS-616 decision: Which scoped package names does 2.0 publish under, beside cesium@2.0.0?. Done.
+- [x] CS-617 2.0 splits into scoped packages, released in lockstep, with cesium@2 as the umbrella. Done.
 - [ ] CS-618 An embedding app installs the core alone, checked by an install and bundle test. Needs CS-617.
 - [x] CS-834 A map of 2.0's packages and seams: capability packages, seam-prefixed adapters, the umbrella, and the directory layout. Done.
 - [ ] CS-882 PROJ sits behind a coordinate-operations seam: @cesium/crs-proj splits from @cesium/crs. Needs CS-835 and CS-808 (Content sources and formats).
+- [x] CS-1697 The umbrella package takes its final name: @cesium/next becomes cesium (2.0.0), with its subpaths and browser files renamed to match. Done.
+- [x] CS-1699 2.0 drops its classic-script build: no cesium-next.js and no global; pages without a build step use the browser ES modules. Done.
+- [x] CS-1707 The release scripts and packSet run on Windows: npm and pnpm spawned without a shell. Done.
 
 Milestone: Every package has its API reference (CS-695, Planned)
 
@@ -1524,6 +2149,8 @@ No milestone
 - [x] CS-881 decision: CS-834 D3: what prefix do catalog adapters use?. Done.
 - [x] CS-883 decision: CS-834 D1: where do the shared utilities live?. Done.
 - [x] CS-916 decision: Merge CS-835, 2.0's folders become its packages in the final layout. Done.
+- [x] CS-1698 decision: Merge CS-1697, the umbrella package becomes cesium. Done.
+- [ ] CS-1751 affectedTests.mjs starts npm without a shell on Windows, so its data-test step fails there. Needs CS-1707.
 
 ### The agent-first migration kit
 
@@ -1538,13 +2165,13 @@ Milestone: A 1.x app moves to 2.0 with the kit and is shown to match (CS-627, Pl
 
 ### Sandcastle as 2.0's gallery
 
-CS-628, Planned, led by owner: 0 of 16 done, 3 ready, 13 blocked.
+CS-628, Planned, led by owner: 0 of 20 done, 4 ready, 16 blocked.
 
 Milestone: Sandcastle hosts 2.0's examples (CS-635, Planned)
 
 - [ ] CS-629 external: The 1.x team agrees on Sandcastle and on the @cesium/core and @cesium/gltf names. Needs nothing. Waiting on The 1.x team.
-- [ ] CS-630 Sandcastle hosts 2.0's examples. Needs CS-629 and CS-363 (Dyno hardening, packaging and CI).
-- [ ] CS-631 2.0's examples move into Sandcastle's format. Needs CS-630.
+- [ ] CS-630 Sandcastle hosts 2.0's examples. Needs CS-629, CS-363 (Dyno hardening, packaging and CI) and CS-617 (Packaging and package names).
+- [ ] CS-631 2.0's examples move into Sandcastle's format. Needs CS-630, CS-977 (public API reviews) and CS-1398 (public API reviews).
 
 Milestone: 1.x's Sandcastle examples run on the new engine (CS-636, Planned)
 
@@ -1564,6 +2191,10 @@ Milestone: 2.0's examples show its seams in use (CS-830, Planned)
 - [ ] CS-827 Example: a calibrated camera from an OpenCV calibration, overlaid on its reference photo. Needs CS-814 (public API reviews).
 - [ ] CS-828 Example: what is this? Stable IDs and semantic labels on a city, with a segmentation view. Needs CS-815 (public API reviews).
 - [ ] CS-829 Example: simulator in the loop, a small rigid-body sim writing timed poses and replaying identically. Needs CS-816 (public API reviews).
+- [ ] CS-1340 Example: 2D, a web map from MVT tiles, the Mercator warp, and plan drawings of a design model. Needs CS-557 (Content sources and formats), CS-1170 (Vector drawing and the styling language), CS-1329 (Vector drawing and the styling language), CS-259 (Vector drawing and the styling language), CS-1124 (A clean 2.0 branch and a modern build), CS-253 (Frames and engineering coordinates follow-ups), CS-591 (widgets library), CS-218 (Earth to Moon (frames 5c to 5h)), CS-1336 (Vector drawing and the styling language) and CS-340 (Infrastructure and geoscience capabilities).
+- [ ] CS-1621 A subdivision gallery example: public subdivision models, a level slider, and the cage against the limit surface. Needs CS-312 (B-reps and geometry queries).
+- [ ] CS-1885 An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate. Needs CS-1563 (Content sources and formats).
+- [ ] CS-1886 The animation gallery example adds skinned and morphing glTF models. Needs CS-1885 and CS-278 (Content sources and formats).
 
 ### The particle system
 
@@ -1573,11 +2204,11 @@ Milestone: Particles run on the GPU for 1.x's uses and beyond (CS-641, Planned)
 
 - [ ] CS-638 The particle system's design. Needs nothing.
 - [ ] CS-639 Particles simulate on the GPU and draw through the point-source seam. Needs CS-638.
-- [ ] CS-640 Forces and emitters as Slang or Cesium IR functions, with emitters in the transform graph. Needs CS-639.
+- [ ] CS-640 Forces and emitters as Slang or validated WGSL functions, with emitters in the transform graph. Needs CS-639, CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-58 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 
 ### Geometry generators
 
-CS-642, Planned, led by owner: 0 of 2 done, 0 ready, 2 blocked.
+CS-642, Planned, led by owner: 0 of 2 done, 1 ready, 1 blocked.
 
 Milestone: Geometry generators make 1.x's shapes on the ellipsoid (CS-646, Planned)
 
@@ -1586,12 +2217,118 @@ Milestone: Geometry generators make 1.x's shapes on the ellipsoid (CS-646, Plann
 
 ### Conditional content and motion
 
-CS-647, Planned, led by owner: 0 of 5 done, 2 ready, 3 blocked.
+CS-647, Planned, led by owner: 2 of 7 done, 2 ready, 3 blocked.
 
 Milestone: Content and motion follow one time model (CS-653, Planned)
 
-- [ ] CS-648 The conditional content and motion design. Needs CS-552 (Content sources and formats).
-- [ ] CS-649 Intervals and interval sets in /time. Needs nothing.
+- [x] CS-649 Intervals and interval sets in /time. Done.
 - [ ] CS-650 Public interpolation: one module for trajectories, glTF samplers, CZML and camera paths. Needs CS-648.
 - [ ] CS-651 Articulations as transform-graph nodes. Needs CS-648.
+- [ ] CS-1287 Interval and IntervalSet's loose ends before the API review. Needs CS-649.
+
+No milestone
+
+- [ ] CS-648 The conditional content and motion design. Needs CS-552 (Content sources and formats).
 - [ ] CS-652 Time-dynamic and conditional 3D Tiles content. Needs CS-648 and CS-554 (Content sources and formats).
+- [x] CS-1354 decision: Merge CS-649, intervals and interval sets in /time. Done.
+
+### A 1.x compatibility layer: 1.x's public API over 2.0
+
+CS-1270, Proposed, led by owner: 1 of 1 done, 0 ready, 0 blocked.
+
+- [x] CS-1271 decision: How does the 1.x compatibility layer relate to the migration kit, how is it packaged, and which release does it target?. Done.
+
+### Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
+
+CS-1456, Planned, led by owner: 3 of 5 done, 2 ready, 0 blocked.
+
+- [ ] CS-1782 Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser. Needs CS-1778 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [x] CS-1832 decision: May CS-1782's spike install Deno, Dawn's webgpu package and Electron in its own folder?. Done.
+- [x] CS-1875 decision: Which Deno does CS-1782's spike install, since 2.9.8 isn't on npm?. Done.
+- [x] CS-1876 decision: Which native host carries 2.0 first: Node on Dawn for tests, Electron for desktop, or another?. Done.
+- [ ] CS-1877 Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter. Needs CS-1876.
+
+### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+
+CS-1648, Planned, led by owner: 33 of 63 done, 7 ready, 23 blocked.
+
+Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
+
+- [x] CS-1793 Design: cesium-runtime's output stays renderer-agnostic, with style evaluation and label collision needing no viewer-specific shader code in the runtime. Done.
+- [x] CS-1850 decision: How does cesium-runtime hand style evaluation's GPU work to viewers without writing their shader code?. Done.
+- [x] CS-1851 decision: Is label collision defined once by cesium-runtime rather than written by each viewer?. Done.
+- [x] CS-1852 decision: Where does 2.0's GPU side of the styling pipeline live once it leaves cesium-runtime?. Done.
+- [ ] CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer. Needs nothing.
+- [ ] CS-1854 A Lab suite for style evaluation and label collision on a large scene. Needs nothing.
+- [x] CS-1857 decision: Does a fixed kernel library that ships with cesium-runtime fit the rule that no custom shaders go through it?. Done.
+
+Milestone: Tile selection and decoding run in cesium-runtime (CS-1651, Planned)
+
+- [x] CS-1649 Design: tile selection and content decoding move into cesium-runtime: what moves, the engine's seam to it, threads and memory, and what stays in TypeScript. Done.
+- [ ] CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D. Needs CS-1649, CS-1843, CS-1833 and CS-1839.
+- [x] CS-1833 decision: Where does the tile pipeline's state live?. Done.
+- [x] CS-1834 decision: Where does the engine-wide byte budget's arbitration live?. Done.
+- [x] CS-1835 decision: Where does the per-origin request window live?. Done.
+- [ ] CS-1836 Spike: a WebAssembly image decoder against the platform's decoder for PNG, JPEG and WebP tiles, the GPU upload included, measured in Dyno. Needs nothing.
+- [ ] CS-1837 decision: Who decodes PNG, JPEG and WebP images in decoded tiles?. Needs CS-1836. Decided by owner.
+- [x] CS-1838 decision: How do clients that aren't views ask for tiles?. Done.
+- [x] CS-1839 decision: In what order does selection move, and when does the TypeScript path give way?. Done.
+- [x] CS-1840 decision: What happens to CS-98, CS-464, CS-97, CS-449 and CS-96?. Done.
+- [ ] CS-1841 Dyno records the tile pipeline: selection time per tick, decode time per tile on the worker, the apply phase's time and bytes copied across the boundary as suite metrics; a tileset.policy axis with its options; and the runtime module's size and start in each run. Needs CS-568 (Benchmarks, parity and image regression).
+- [ ] CS-1842 Spike: 3D Tiles payloads (glb with plain accessors, Draco, meshopt and KTX2; b3dm; i3dm) decoded into decoded tiles in the runtime against today's worker: decode time per tile, bytes copied, module size and start, measured in Dyno. Needs CS-1841.
+- [ ] CS-1843 The tile pipeline's session in cesium-runtime: a stateful handle, the tick's inputs and outputs as versioned payload formats, the browser binding in a dedicated pool worker, and the engine's adapter in a tree source, with the tile table from CS-1437. Needs CS-1833, CS-1437 (job system's ports) and CS-1795.
+- [ ] CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides. Needs CS-1842, CS-1795, CS-811 (Content sources and formats) and CS-1837.
+- [ ] CS-1845 Budgeted completed, prediction: flight destinations as view inputs, deadlines in earliest-deadline-first order, and a velocity prior, measured on a flight with a destination (flight-philadelphia-tokyo). Needs CS-1662.
+- [ ] CS-1847 Interest regions: non-view clients ask the session for tiles by volume and an error in meters; today's ray queries move onto them; CS-672's physics region of interest uses them. Needs CS-1662, CS-1838 and CS-672 (B-reps and geometry queries).
+- [ ] CS-1849 Today's TypeScript decoders give way, per format, once the runtime's decoders show no regression in Dyno, and io/gltfParse.ts's payload paths go. Needs CS-1662 and CS-1844.
+
+Milestone: cesium-runtime and Cesium Native have one settled relationship (CS-1652, Planned)
+
+- [x] CS-1457 How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime. Done.
+- [x] CS-1777 decision: How do cesium-runtime and Cesium Native relate?. Done.
+- [x] CS-1778 decision: How do Cesium for Unreal, Unity and Omniverse consume cesium-runtime, what reaches their shaders, and where does our own native viewer sit?. Done.
+- [x] CS-1779 decision: How do cesium-runtime and Cesium Native build and release together?. Done.
+
+Milestone: cesium-runtime transcodes vector sources and documents into 3D Tiles, shared across viewers (CS-1754, Planned)
+
+- [x] CS-1755 Design: cesium-runtime reads outside sources on the client, shared across viewers: vector sources and documents transcoded into 3D Tiles, and imagery and terrain services. Done.
+- [x] CS-1787 decision: How does 2.0 read MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML through cesium-runtime, with one interface for every viewer?. Done.
+- [x] CS-1788 decision: Where do CZML's and KML's time-bound values go in cesium-runtime's decoded tiles?. Done.
+- [x] CS-1789 decision: Which glTF extensions describe vector content in cesium-runtime's decoded tiles?. Done.
+- [x] CS-1791 decision: Which viewer other than 2.0 first loads cesium-runtime's decoded tiles through the same interface?. Done.
+- [x] CS-1792 decision: Which third-party code may cesium-runtime's source readers use?. Done.
+- [x] CS-1794 Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno. Done.
+- [ ] CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-shaped structure in buffers with a float64 origin), feature columns, host-driven reads, and the job types every viewer calls. Needs CS-1787, CS-1649 and CS-1794.
+- [ ] CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level. Needs CS-1795.
+- [ ] CS-1797 The decoded tile's test serializer: glb with the chosen vector extensions, the 3D Tiles validator in 2.0's tests, and a round trip back to a decoded tile. Needs CS-1795, CS-1796, CS-1789 and CS-1792.
+- [ ] CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive. Needs CS-1795 and CS-1792.
+- [ ] CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime. Needs CS-1795 and CS-1796.
+- [ ] CS-1800 PostGIS through a server the app names, as decoded tiles: tests against recorded responses of an MVT tile server and an OGC API Features server. Needs CS-1798 and CS-1799.
+- [ ] CS-1801 The GeoParquet reader in cesium-runtime: the footer, row-group boxes as the tile index, WKB and native encodings, in its own WebAssembly module. Needs CS-1795, CS-1796 and CS-1792.
+- [ ] CS-1802 The KML and KMZ reader in cesium-runtime: placemarks, folders, resolved styles and extended data as properties, time values to the time side channel, and network links, models and overlays reported to the host. Needs CS-1795, CS-1796, CS-1788 and CS-1792.
+- [ ] CS-1803 The CZML reader in cesium-runtime: packets, intervals and references, static graphics as features, every time-bound value to the time side channel, streaming updates. Needs CS-1795, CS-1796 and CS-1788.
+- [ ] CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time. Needs CS-1795 and CS-1788.
+- [ ] CS-1805 CesiumJS 1.x loads cesium-runtime's decoded tiles through a content codec in its existing hook. Needs CS-1795, CS-1791 and CS-1439 (Vector drawing and the styling language).
+- [ ] CS-1806 The gallery page CS-1754's check names: MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML as decoded tiles, the validator passing on their serialization, and 1.x loading the same tiles. Needs CS-1797, CS-557 (Content sources and formats), CS-1799, CS-1800, CS-1801, CS-1802, CS-1803, CS-1804 and CS-1805.
+
+Milestone: cesium-runtime serves hosts outside the browser, and what it shares is set (CS-1786, Planned)
+
+- [x] CS-1781 cesium-runtime's native C interface: a C crate over the job types and payloads, a cbindgen header checked in CI, unwinding caught at every export. Done.
+- [x] CS-1783 Design: what else cesium-runtime shares across viewers, math libraries first. Done.
+- [ ] CS-1815 Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC) on Windows. Needs CS-1781.
+- [x] CS-1821 decision: Does cesium-runtime hold one geospatial math crate of its own, and how do viewers' own math and it agree?. Done.
+- [x] CS-1822 decision: Which geodesic does cesium-runtime compute?. Done.
+- [x] CS-1823 decision: How much reprojection goes into cesium-runtime?. Done.
+- [x] CS-1824 decision: Does cesium-runtime convert CZML's inertial positions?. Done.
+- [x] CS-1825 cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against. Done.
+- [ ] CS-1826 Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate. Needs CS-1822 and CS-1825.
+- [ ] CS-1827 Reprojection in cesium-runtime, one engine for every viewer: proj4rs plus closed forms for the 3D cases, called in batches by 2.0's @cesium/crs, tested against PROJ. Needs CS-1823, CS-1825 and CS-882 (Packaging and package names).
+- [ ] CS-1828 Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release. Needs CS-1824, CS-1804 and CS-1825.
+- [ ] CS-1848 The session and the decode jobs through the C interface, with CS-1781's C test program ticking one tileset and decoding its tiles. Needs CS-1843, CS-1844, CS-1781 and CS-1833.
+- [x] CS-1863 decision: Does cesium-runtime export its ellipsoid conversions as a job type now, or with the first job that needs them?. Done.
+- [ ] CS-1880 Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer. Needs CS-1821 and CS-1824.
+
+No milestone
+
+- [x] CS-1790 decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
+- [x] CS-1820 decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.

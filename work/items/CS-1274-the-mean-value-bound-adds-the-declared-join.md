@@ -1,6 +1,6 @@
 ---
 id: CS-1274
-title: The mean-value bound adds the declared join tolerance, and GLSL's d<n> declarations are checked
+title: The mean-value bound adds the declared join tolerance, and GLSL's `d<n>` declarations are checked
 kind: work
 state: planned
 created: 2026-11-24

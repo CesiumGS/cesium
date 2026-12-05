@@ -4,131 +4,166 @@
 
 ```mermaid
 graph LR
-  CS_8["Engine profiles<br/>9 of 25 done"]
-  CS_9["WebGL 2 renderer<br/>8 of 21 done"]
-  CS_10["Cesium IR<br/>50 of 94 done"]
-  CS_11["Live MaterialX graph editing<br/>0 of 18 done"]
-  CS_12["job system's ports<br/>1 of 20 done"]
-  CS_13["worker-mode façade<br/>3 of 22 done"]
-  CS_14["Level-of-detail transitions<br/>0 of 14 done"]
-  CS_15["Refinement and convergence<br/>0 of 13 done"]
-  CS_16["Streaming robustness<br/>2 of 23 done"]
-  CS_17["transform graph<br/>6 of 19 done"]
-  CS_18["work tracker<br/>44 of 57 done"]
-  CS_19["Follow-ups for other teams<br/>0 of 12 done"]
-  CS_188["Earth to Moon (frames 5c to 5h)<br/>3 of 44 done"]
-  CS_189["Frames and engineering coordinates follow-ups<br/>1 of 22 done"]
-  CS_190["Vector drawing and the styling language<br/>0 of 14 done"]
-  CS_191["Content sources and formats<br/>66 of 143 done"]
-  CS_192["Sky, light and atmosphere<br/>2 of 22 done"]
-  CS_193["B-reps and geometry queries<br/>3 of 22 done"]
-  CS_194["Budgeted selection and memory<br/>0 of 6 done"]
-  CS_195["Benchmarks, parity and image regression<br/>7 of 43 done"]
-  CS_196["Infrastructure and geoscience capabilities<br/>4 of 16 done"]
-  CS_197["Ray queries and path tracing<br/>0 of 10 done"]
-  CS_198["GPU-driven rendering and capacities<br/>0 of 11 done"]
-  CS_199["Dyno hardening, packaging and CI<br/>13 of 48 done"]
-  CS_389["Dyno as the development harness<br/>62 of 110 done"]
-  CS_437["public API reviews<br/>36 of 64 done"]
-  CS_579["Editing<br/>8 of 22 done"]
+  CS_8["Engine profiles<br/>24 of 41 done"]
+  CS_9["WebGL 2 renderer<br/>8 of 30 done"]
+  CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>87 of 124 done"]
+  CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
+  CS_12["job system's ports<br/>13 of 30 done"]
+  CS_13["worker-mode façade<br/>4 of 26 done"]
+  CS_14["Level-of-detail transitions<br/>6 of 19 done"]
+  CS_15["Refinement and convergence<br/>0 of 14 done"]
+  CS_16["Streaming robustness<br/>6 of 28 done"]
+  CS_17["transform graph<br/>16 of 59 done"]
+  CS_18["work tracker<br/>50 of 66 done"]
+  CS_19["Follow-ups for other teams<br/>0 of 13 done"]
+  CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
+  CS_189["Frames and engineering coordinates follow-ups<br/>9 of 33 done"]
+  CS_190["Vector drawing and the styling language<br/>12 of 55 done"]
+  CS_191["Content sources and formats<br/>138 of 264 done"]
+  CS_192["Sky, light and atmosphere<br/>5 of 26 done"]
+  CS_193["B-reps and geometry queries<br/>11 of 35 done"]
+  CS_194["Budgeted selection and memory<br/>1 of 6 done"]
+  CS_195["Benchmarks, parity and image regression<br/>15 of 52 done"]
+  CS_196["Infrastructure and geoscience capabilities<br/>8 of 19 done"]
+  CS_197["Ray queries and path tracing<br/>0 of 12 done"]
+  CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
+  CS_199["Dyno hardening, packaging and CI<br/>62 of 130 done"]
+  CS_389["Dyno as the development harness<br/>103 of 163 done"]
+  CS_437["public API reviews<br/>54 of 79 done"]
+  CS_579["Editing<br/>10 of 22 done"]
   CS_584["widgets library<br/>0 of 9 done"]
   CS_596["Trust and evals<br/>0 of 9 done"]
-  CS_609["A clean 2.0 branch and a modern build<br/>38 of 54 done"]
-  CS_615["Packaging and package names<br/>7 of 12 done"]
+  CS_609["A clean 2.0 branch and a modern build<br/>46 of 58 done"]
+  CS_615["Packaging and package names<br/>13 of 17 done"]
   CS_622["agent-first migration kit<br/>0 of 4 done"]
-  CS_628["Sandcastle as 2.0's gallery<br/>0 of 16 done"]
+  CS_628["Sandcastle as 2.0's gallery<br/>0 of 20 done"]
   CS_637["particle system<br/>0 of 3 done"]
   CS_642["Geometry generators<br/>0 of 2 done"]
-  CS_647["Conditional content and motion<br/>0 of 5 done"]
+  CS_647["Conditional content and motion<br/>2 of 7 done"]
+  CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
+  CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>3 of 5 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>33 of 63 done"]
   CS_12 -->|1| CS_8
-  CS_10 -->|3| CS_9
+  CS_199 -->|1| CS_9
+  CS_191 -->|3| CS_9
+  CS_10 -->|4| CS_9
+  CS_8 -->|1| CS_10
   CS_10 -->|2| CS_11
   CS_9 -->|1| CS_11
+  CS_1648 -->|1| CS_12
   CS_13 -->|2| CS_12
+  CS_191 -->|4| CS_437
   CS_437 -->|5| CS_13
-  CS_10 -->|3| CS_13
-  CS_8 -->|1| CS_13
   CS_12 -->|1| CS_13
-  CS_191 -->|3| CS_16
+  CS_191 -->|5| CS_16
   CS_15 -->|1| CS_16
-  CS_10 -->|1| CS_17
-  CS_191 -->|2| CS_188
+  CS_191 -->|1| CS_188
   CS_437 -->|1| CS_189
-  CS_10 -->|2| CS_190
-  CS_16 -->|1| CS_191
+  CS_191 -->|6| CS_190
+  CS_9 -->|5| CS_191
+  CS_1648 -->|9| CS_191
   CS_188 -->|1| CS_191
   CS_189 -->|2| CS_192
   CS_11 -->|1| CS_192
   CS_188 -->|4| CS_192
-  CS_437 -->|1| CS_193
+  CS_437 -->|3| CS_193
   CS_188 -->|1| CS_193
   CS_190 -->|1| CS_193
+  CS_1648 -->|5| CS_194
   CS_389 -->|2| CS_195
   CS_188 -->|2| CS_196
   CS_191 -->|1| CS_196
   CS_15 -->|1| CS_8
   CS_13 -->|1| CS_9
-  CS_12 -->|1| CS_16
   CS_9 -->|3| CS_18
-  CS_191 -->|7| CS_18
+  CS_191 -->|8| CS_18
   CS_16 -->|3| CS_18
-  CS_8 -->|4| CS_18
-  CS_199 -->|2| CS_18
+  CS_8 -->|5| CS_18
+  CS_199 -->|4| CS_18
   CS_615 -->|2| CS_18
   CS_628 -->|3| CS_18
-  CS_596 -->|3| CS_18
+  CS_596 -->|4| CS_18
   CS_389 -->|8| CS_18
-  CS_437 -->|5| CS_18
-  CS_190 -->|4| CS_18
-  CS_193 -->|5| CS_18
-  CS_579 -->|1| CS_18
+  CS_437 -->|6| CS_18
+  CS_190 -->|5| CS_18
+  CS_193 -->|6| CS_18
+  CS_579 -->|2| CS_18
   CS_609 -->|1| CS_18
   CS_196 -->|2| CS_18
   CS_188 -->|7| CS_18
+  CS_1648 -->|8| CS_18
+  CS_189 -->|6| CS_18
+  CS_198 -->|4| CS_18
   CS_19 -->|1| CS_18
-  CS_13 -->|5| CS_18
-  CS_12 -->|9| CS_18
   CS_14 -->|3| CS_18
-  CS_17 -->|3| CS_18
-  CS_198 -->|2| CS_18
-  CS_194 -->|2| CS_18
-  CS_195 -->|4| CS_18
-  CS_192 -->|3| CS_18
-  CS_15 -->|2| CS_18
+  CS_195 -->|5| CS_18
+  CS_192 -->|4| CS_18
+  CS_15 -->|3| CS_18
   CS_622 -->|1| CS_18
-  CS_11 -->|3| CS_18
-  CS_197 -->|1| CS_18
-  CS_190 -->|2| CS_191
+  CS_11 -->|4| CS_18
+  CS_17 -->|3| CS_18
+  CS_190 -->|7| CS_191
   CS_191 -->|1| CS_584
   CS_189 -->|1| CS_584
   CS_188 -->|1| CS_584
   CS_196 -->|1| CS_584
   CS_195 -->|1| CS_596
-  CS_193 -->|1| CS_615
-  CS_199 -->|1| CS_628
+  CS_437 -->|5| CS_628
   CS_622 -->|1| CS_628
-  CS_190 -->|1| CS_642
+  CS_10 -->|1| CS_637
   CS_189 -->|1| CS_642
   CS_191 -->|1| CS_647
   CS_647 -->|1| CS_191
-  CS_190 -->|1| CS_197
-  CS_191 -->|7| CS_628
-  CS_584 -->|1| CS_628
-  CS_437 -->|3| CS_628
-  CS_191 -->|4| CS_579
+  CS_16 -->|1| CS_437
+  CS_195 -->|1| CS_437
+  CS_191 -->|8| CS_628
+  CS_584 -->|2| CS_628
+  CS_191 -->|1| CS_197
+  CS_191 -->|3| CS_579
   CS_628 -->|1| CS_579
   CS_193 -->|1| CS_579
-  CS_191 -->|1| CS_615
-  CS_615 -->|1| CS_609
+  CS_437 -->|1| CS_609
+  CS_437 -->|7| CS_191
   CS_194 -->|1| CS_195
-  CS_609 -->|1| CS_389
-  CS_189 -->|4| CS_18
+  CS_188 -->|1| CS_609
+  CS_13 -->|4| CS_18
+  CS_12 -->|5| CS_18
   CS_647 -->|1| CS_18
   CS_10 -->|3| CS_18
   CS_637 -->|1| CS_18
   CS_642 -->|1| CS_18
+  CS_194 -->|1| CS_18
   CS_584 -->|1| CS_18
-  CS_199 -->|1| CS_198
-  CS_199 -->|1| CS_389
-  CS_609 -->|1| CS_10
+  CS_197 -->|1| CS_18
+  CS_437 -->|2| CS_199
+  CS_190 -->|3| CS_10
+  CS_17 -->|1| CS_389
+  CS_191 -->|2| CS_193
+  CS_1648 -->|4| CS_190
+  CS_193 -->|1| CS_190
+  CS_190 -->|4| CS_628
+  CS_609 -->|1| CS_628
+  CS_189 -->|1| CS_628
+  CS_188 -->|1| CS_628
+  CS_196 -->|1| CS_628
+  CS_10 -->|1| CS_190
+  CS_196 -->|1| CS_190
+  CS_196 -->|2| CS_9
+  CS_437 -->|1| CS_197
+  CS_437 -->|1| CS_8
+  CS_389 -->|1| CS_199
+  CS_189 -->|2| CS_191
+  CS_193 -->|1| CS_628
+  CS_1648 -->|1| CS_9
+  CS_193 -->|1| CS_9
+  CS_190 -->|4| CS_9
+  CS_647 -->|1| CS_9
+  CS_9 -->|1| CS_190
+  CS_190 -->|1| CS_1648
+  CS_191 -->|2| CS_1648
+  CS_615 -->|1| CS_1648
+  CS_195 -->|1| CS_1648
+  CS_12 -->|1| CS_1648
+  CS_193 -->|1| CS_1648
+  CS_609 -->|1| CS_199
 ```

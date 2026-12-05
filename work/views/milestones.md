@@ -13,48 +13,50 @@ CS-414 Renderers plug in behind one seam [Planned], under CS-9 The WebGL 2 rende
 
 CS-415 WebGL 2 draws models, tiles and the globe [Planned], under CS-9 The WebGL 2 renderer
   outcome: On a browser without WebGPU, glTF models, 3D Tiles and the globe with terrain and imagery draw lit, within tolerance of WebGPU.
-  constraints: 0 of 5 done
-  unmet: not linked to a clause yet (open: CS-36, CS-37, CS-38, CS-30, CS-32; check not passed)
-  to shape: done_when; check; link CS-36, CS-37, CS-38, CS-30, CS-32 to a clause
+  constraints: 1 of 2 done
+  unmet: not linked to a clause yet (open: CS-1310; check not passed)
+  to shape: done_when; check; link CS-30, CS-1310 to a clause
 
 CS-416 WebGL 2 reaches parity with WebGPU [Planned], under CS-9 The WebGL 2 renderer
   outcome: On WebGL 2, styles, warps, picks, outputs, user code, the atmosphere and the further effects match WebGPU within the agreed tolerances, shown on the test devices.
-  constraints: 1 of 7 done
-  unmet: not linked to a clause yet (open: CS-40, CS-41, CS-42, CS-44, CS-45, CS-47; check not passed)
-  to shape: done_when; check; link CS-40, CS-41, CS-42, CS-44, CS-45, CS-47, CS-46 to a clause
+  constraints: 1 of 8 done
+  unmet: not linked to a clause yet (open: CS-40, CS-41, CS-42, CS-44, CS-45, CS-47, CS-1581; check not passed)
+  to shape: done_when; check; link CS-40, CS-41, CS-42, CS-44, CS-45, CS-47, CS-46, CS-1581 to a clause
 
-CS-417 Transforms and styles compile through Cesium IR [Planned], under CS-10 Cesium IR
-  outcome: Styles, transforms and routes are Cesium IR programs that evaluate in float64 on the CPU and emit both WGSL and GLSL ES, with the same results as today.
-  constraints: 9 of 14 done
-  unmet: not linked to a clause yet (open: CS-55, CS-56, CS-371, CS-39, CS-989; check not passed)
-  to shape: done_when; check; link CS-48, CS-49, CS-50, CS-51, CS-52, CS-53, CS-54, CS-55, CS-56, CS-371, CS-39, CS-837, CS-794, CS-989 to a clause
+CS-417 Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
+  outcome: Transforms and routes compile through the route compiler, with float64 on the CPU and both writers; styles reach both renderers as the runtime's WGSL.
+  constraints: 9 of 22 done
+  unmet: not linked to a clause yet (open: CS-39, CS-989, CS-941, CS-571, CS-1641, CS-790, CS-1128, CS-1202, CS-1230, CS-1394, CS-1235, CS-1274, CS-1341; check not passed)
+  to shape: done_when; check; link CS-48, CS-49, CS-50, CS-51, CS-52, CS-53, CS-54, CS-371, CS-39, CS-794, CS-989, CS-941, CS-571, CS-1641, CS-790, CS-1128, CS-1202, CS-1230, CS-1394, CS-1235, CS-1274, CS-1341 to a clause
 
-CS-418 Any shader language reaches both renderers [Planned], under CS-10 Cesium IR
-  outcome: WGSL, MaterialX and `KHR_interactivity` graphs come into Cesium IR through one public API, with diagnostics and an inspector, so one program runs on both renderers and the CPU.
-  constraints: 0 of 7 done
-  unmet: not linked to a clause yet (open: CS-57, CS-58, CS-59, CS-60, CS-61, CS-62, CS-63; check not passed)
-  to shape: done_when; check; link CS-57, CS-58, CS-59, CS-60, CS-61, CS-62, CS-63 to a clause
+CS-418 Validated WGSL from any source reaches both renderers, with diagnostics and the inspector [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
+  outcome: Validated WGSL from any source reaches both renderers, with diagnostics and the inspector.
+  constraints: 1 of 17 done
+  unmet: not linked to a clause yet (open: CS-62, CS-63, CS-1403, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1645, CS-1587, CS-1687, CS-1255, CS-1057; check not passed)
+  to shape: done_when; check; link CS-62, CS-63, CS-1403, CS-1454, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1645, CS-1587, CS-1687, CS-1255, CS-1057 to a clause
 
-CS-419 Cesium IR covers what materials need [Planned], under CS-10 Cesium IR
-  outcome: Cesium IR has noise, textures and samplers, matrices, screen-space derivatives, bounded loops and structs, so the MaterialX and user programs that use them compile.
-  constraints: 0 of 10 done
-  unmet: not linked to a clause yet (open: CS-64, CS-65, CS-66, CS-67, CS-68, CS-69, CS-548, CS-549, CS-550, CS-571; check not passed)
-  to shape: done_when; check; link CS-64, CS-65, CS-66, CS-67, CS-68, CS-69, CS-548, CS-549, CS-550, CS-571 to a clause
+CS-419 The private lowering covers what styles need: cesium-runtime's tree, its writers and evaluator, and CS-1463's subset [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
+  outcome: cesium-runtime's private tree, its column evaluator and its WGSL and 1.x GLSL writers cover what styles need, and CS-1463's interpreter covers its subset of Slang styles.
+  constraints: 3 of 10 done
+  unmet: not linked to a clause yet (open: CS-1416, CS-1417, CS-1419, CS-1420, CS-1451, CS-1452, CS-1254; check not passed)
+  to shape: done_when; check; link CS-1414, CS-1415, CS-1416, CS-1417, CS-1419, CS-1420, CS-1449, CS-1451, CS-1452, CS-1254 to a clause
 
 CS-420 The public API shape is approved [Planned], under CS-437 The public API reviews
   outcome: Every public member is mapped and reviewed against the façade's constraints and other engines' idioms, and the owner has approved which changes to make.
-  constraints: 4 of 11 done
-  unmet: not linked to a clause yet (open: CS-102, CS-431, CS-432, CS-433, CS-438, CS-572, CS-985; check not passed)
-  to shape: done_when; check; link CS-101, CS-102, CS-430, CS-431, CS-432, CS-433, CS-438, CS-454, CS-572, CS-567, CS-985 to a clause
+  constraints: 11 of 23 done
+  unmet: not linked to a clause yet (open: CS-102, CS-432, CS-438, CS-985, CS-1557, CS-1559, CS-1344, CS-1051, CS-1056, CS-1055, CS-946, CS-895; check not passed)
+  to shape: done_when; check; link CS-101, CS-102, CS-430, CS-431, CS-432, CS-433, CS-438, CS-454, CS-572, CS-567, CS-985, CS-1205, CS-1206, CS-1338, CS-1246, CS-1557, CS-1559, CS-1344, CS-1051, CS-1056, CS-1055, CS-946, CS-895 to a clause
 
 CS-421 Every public call can cross a thread [Planned], under CS-13 The worker-mode façade
-  outcome: On the main thread, reads are promises, per-tick snapshots or tracked points, writes are commands, functions the engine runs are modules or programs, and engine internals are out of the main entry, and content is placed by its declared CRS, with no placement mode.
-  constraints: 0 of 6 done
+  outcome: On the main thread, reads are promises, per-tick snapshots or tracked points, writes are commands, functions the engine runs are modules or self-contained functions, and engine internals are out of the main entry, and content is placed by its declared CRS, with no placement mode.
+  constraints: 1 of 9 done
   unmet: c1 An app reads engine-computed state only from the per-tick snapshot, tracked points or promises; the only synchronous reads that take arbitrary arguments are `toPixel` and `fromPixel`, and the examples render at their parity baselines. (open: CS-103; check not passed)
   unmet: c2 Every public write takes effect without `requestRender()`, and the engine never reads an object after the app has changed it in place. (open: CS-104; check not passed)
-  unmet: c3 Every function the engine runs on its own thread (warps, smooth edges, frame resolvers, standing queries, tick compute) is passed as a module by URL or as a Cesium IR program; a closure passed there is refused in both modes with a diagnostic naming the captured variable, while callbacks that run on the page still take closures. (open: CS-105, CS-106; check not passed)
+  unmet: c3 Every function the engine runs on its own thread (warps, smooth edges, frame resolvers, standing queries, tick compute) is passed as a module by URL or as a self-contained function; a closure passed there is refused in both modes with a diagnostic naming the captured variable, while callbacks that run on the page still take closures. (open: CS-105, CS-106, CS-1412; check not passed)
   unmet: c4 The main entry exports nothing that can't cross a thread; GPU internals are reachable only through `@cesium/next/gpu`, and the night-sky and translucency examples still run. (open: CS-107; check not passed)
   unmet: c5 Content is placed by its declared CRS's type, with no placement mode: the 3D Tiles draft's `EXT_geospatial_crs` and node `EXT_georeference` are read, and the design globe draws on the warp path. (open: CS-378; check not passed)
+  unmet: not linked to a clause yet (open: CS-1644; check not passed)
+  to shape: link CS-1243, CS-1644 to a clause
 
 CS-422 The engine runs in a worker behind the same API [Planned], under CS-13 The worker-mode façade
   outcome: The same app code runs with the engine on the main thread or in a worker, chosen by the host or by a probe, and errors, loss, modules, widgets and the inspector work in both.
@@ -73,27 +75,27 @@ CS-423 Measurements set the default thread [Planned], under CS-13 The worker-mod
 
 CS-424 The Earth and the Moon render together [Planned], under CS-188 Earth to Moon (frames 5c to 5h)
   outcome: One world draws the Earth and the Moon from either body or between. The Moon's impostor hands over to its tileset without a jump, and picks report each body's coordinates.
-  constraints: 2 of 11 done
-  unmet: not linked to a clause yet (open: CS-202, CS-203, CS-204, CS-205, CS-206, CS-207, CS-208, CS-209, CS-210; check not passed)
+  constraints: 4 of 11 done
+  unmet: not linked to a clause yet (open: CS-203, CS-204, CS-205, CS-206, CS-207, CS-208, CS-209; check not passed)
   to shape: done_when; check; link CS-200, CS-201, CS-202, CS-203, CS-204, CS-205, CS-206, CS-207, CS-208, CS-209, CS-210 to a clause
 
 CS-425 Cameras move freely on any body [Planned], under CS-188 Earth to Moon (frames 5c to 5h)
   outcome: Every camera controller works on any body or reference frame, gestures are bindings, and moving between rigs is an animated transition, not a jump.
-  constraints: 0 of 10 done
-  unmet: not linked to a clause yet (open: CS-211, CS-212, CS-213, CS-214, CS-215, CS-216, CS-217, CS-219, CS-220, CS-569; check not passed)
-  to shape: done_when; check; link CS-211, CS-212, CS-213, CS-214, CS-215, CS-216, CS-217, CS-219, CS-220, CS-569 to a clause
+  constraints: 1 of 11 done
+  unmet: not linked to a clause yet (open: CS-211, CS-212, CS-213, CS-214, CS-215, CS-216, CS-217, CS-219, CS-220, CS-1370; check not passed)
+  to shape: done_when; check; link CS-211, CS-212, CS-213, CS-214, CS-215, CS-216, CS-217, CS-219, CS-220, CS-569, CS-1370 to a clause
 
 CS-426 Each body has its own sky and light [Planned], under CS-188 Earth to Moon (frames 5c to 5h)
   outcome: The sky follows what the camera is attached to: each body's atmosphere is evaluated physically from where the camera really is, with sunlight, body shadows and earthshine per body.
-  constraints: 0 of 4 done
-  unmet: not linked to a clause yet (open: CS-221, CS-222, CS-439, CS-444; check not passed)
-  to shape: done_when; check; link CS-221, CS-222, CS-439, CS-444 to a clause
+  constraints: 0 of 5 done
+  unmet: not linked to a clause yet (open: CS-221, CS-222, CS-439, CS-444, CS-1339; check not passed)
+  to shape: done_when; check; link CS-221, CS-222, CS-439, CS-444, CS-1339 to a clause
 
 CS-427 Engineering models open in their design space [Planned], under CS-188 Earth to Moon (frames 5c to 5h)
   outcome: An engineering model opens in its design space, in engineering Cartesian coordinates (east, north and up as straight axes, in design units). It morphs to the global view and back, and its routes, picks and snaps agree with the published references.
-  constraints: 0 of 4 done
+  constraints: 1 of 5 done
   unmet: not linked to a clause yet (open: CS-223, CS-224, CS-225, CS-226; check not passed)
-  to shape: done_when; check; link CS-223, CS-224, CS-225, CS-226 to a clause
+  to shape: done_when; check; link CS-223, CS-224, CS-225, CS-226, CS-254 to a clause
 
 CS-428 Artemis II replays from pad to splashdown [Planned], under CS-188 Earth to Moon (frames 5c to 5h)
   outcome: A hands-off replay of the whole mission plays every event on the mission clock, with reference frames, the communications overlay and accuracy readouts on toggles.
@@ -115,38 +117,38 @@ CS-456 Refinement, profiles and streaming work in worker mode [Planned], under C
 
 CS-457 The approved API changes are made [Planned], under CS-437 The public API reviews
   outcome: The stability tiers the review approved are TSDoc tags, with internal members stripped from the published types, and measurement has its own module seam and entry point.
-  constraints: 2 of 6 done
-  unmet: not linked to a clause yet (open: CS-434, CS-435, CS-763, CS-990; check not passed)
-  to shape: done_when; check; link CS-434, CS-435, CS-708, CS-763, CS-780, CS-990 to a clause
+  constraints: 2 of 7 done
+  unmet: not linked to a clause yet (open: CS-434, CS-435, CS-763, CS-990, CS-1290; check not passed)
+  to shape: done_when; check; link CS-434, CS-435, CS-708, CS-763, CS-780, CS-990, CS-1290 to a clause
 
 CS-458 Every fetch has a deadline and retries within its origin's budget [Planned], under CS-16 Streaming robustness
   outcome: Every request the engine makes has a deadline set from what its origin has delivered and fails with a kind an app can read; transient failures retry with backoff inside per-origin budgets, and apps can route requests with 1.x's proxies, query parameters, headers and credentials.
-  constraints: 1 of 8 done
-  unmet: c1 A request that gets no headers, stops between body chunks, or runs past its whole-body deadline fails within that deadline, frees its request slot, and fails with a kind (timeout and its phase, network, a status class, decode), while a cancel stays a cancel; this holds for content, terrain, imagery, tileset JSON and the one-off loads, and no failure message carries a URL, a query string or a header value. (open: CS-145, CS-383; check not passed)
-  unmet: c2 A slow but healthy origin is not timed out (on the recorded full profile and the 20 Mbit/s, 80 ms profile, no request times out); a 429, a 503 or a timeout halves an adaptive request window and leaves a pinned one alone, and a Retry-After of up to 60 s pauses every request to that origin. (open: CS-146; check not passed)
-  unmet: c3 A transient failure on 3D Tiles content retries with jittered backoff and loads, and with 200 tiles wanted from a dead origin the attempts stay bounded: retries hold at most a quarter of the window, an empty retry bucket stops them, and a tile's first request is never refused. (open: CS-147, CS-508, CS-88; check not passed)
+  constraints: 5 of 13 done
+  unmet: c1 A request that gets no headers, stops between body chunks, or runs past its whole-body deadline fails within that deadline, frees its request slot, and fails with a kind (timeout and its phase, network, a status class, decode), while a cancel stays a cancel; this holds for content, terrain, imagery, tileset JSON and the one-off loads, and no failure message carries a URL, a query string or a header value. (open: CS-383, CS-1367, CS-1368; check not passed)
+  unmet: c2 A slow but healthy origin is not timed out (on the recorded full profile and the 20 Mbit/s, 80 ms profile, no request times out); a 429, a 503 or a timeout halves an adaptive request window and leaves a pinned one alone, and a Retry-After of up to 60 s pauses every request to that origin. (open: CS-1520, CS-1042; check not passed)
+  unmet: c3 A transient failure on 3D Tiles content retries with jittered backoff and loads, and with 200 tiles wanted from a dead origin the attempts stay bounded: retries hold at most a quarter of the window, an empty retry bucket stops them, and a tile's first request is never refused. (open: CS-147, CS-508; check not passed)
   unmet: c4 An app can give a tileset, terrain or imagery source a proxy (a prefix or a function), query parameters, headers and trusted-origin credentials, and every request that source makes carries them; cookies go only to trusted origins, and no option value appears in any diagnostic. (open: CS-156; check not passed)
 
 CS-459 Failed content recovers on its own [Planned], under CS-16 Streaming robustness
   outcome: Tiles, terrain and imagery that fail keep their parent on screen and recover after cool-downs, ion tokens renew, the engine resumes cleanly after being offline or hidden, and an app can refresh its own auth.
-  constraints: 0 of 5 done
+  constraints: 0 of 3 done
   unmet: c1 A 3D Tiles child whose content answers 404 or 204 leaves its REPLACE parent drawn, with no hole, and the tileset settles; a tile that fails three times cools down (30 s, then 2 minutes, then 10 minutes) and loads again if the view still wants it, and `retryFailed()` brings every failed and cooling tile back at once. (open: CS-148; check not passed)
   unmet: c2 On the globe, a transient terrain or imagery failure retries and loads; a terrain tile that answers 404 is drawn upsampled from its nearest ancestor with heights, and a failed imagery source shows its parent's imagery and recovers after its cool-down. (open: CS-149; check not passed)
-  unmet: c3 When an ion token is rejected mid-session, 50 tiles failing with 401 at once cause one endpoint fetch and load with the new token; a token rejected again after its refresh cools those tiles instead of refreshing in a loop, the app gets one engine error per origin and kind, and no token or query string appears in any output. (open: CS-150; check not passed)
+  unmet: c3 When an ion token is rejected mid-session, 50 tiles failing with 401 at once cause one endpoint fetch and load with the new token; a token rejected again after its refresh cools those tiles instead of refreshing in a loop, the app gets one engine error per origin and kind, and no token or query string appears in any output. (check not passed)
   unmet: c4 While the page is offline, no new request starts and wanted tiles stay pending; on coming back online, tiles cooled by network failures or timeouts load again with no app call, and a request that overlapped a hidden tab or a sleep of more than 1 s isn't counted as a failure. (open: CS-151; check not passed)
-  unmet: c5 When a source's server answers 401 or 403, the app's `onAuthFailure` runs once per generation, concurrent failures sharing one call; the source's requests continue with the headers or query parameters it returns, and fail if it returns nothing. (open: CS-157; check not passed)
+  unmet: c5 When a source's server answers 401 or 403, the app's `onAuthFailure` runs once per generation, concurrent failures sharing one call; the source's requests continue with the headers or query parameters it returns, and fail if it returns nothing. (check not passed)
   scope: appetite not set; constraints 0 tokens; in scope: none; not sized: CS-158
 
 CS-460 Network health is visible and guarded [Planned], under CS-16 Streaming robustness
   outcome: The inspector and the recorder show each origin's health, refinement names network waits, a headless fault check and a zero-fault parity guard run with the tests, and the handbook explains it.
-  constraints: 0 of 5 done
+  constraints: 0 of 6 done
   unmet: c1 For each origin (host only), the inspector's Network section shows the protocol, window, requests in flight, time to first byte at p50 and p95 and the derived timeouts; a state chip (ok, backing off with seconds left, offline, token refreshing); counters for timeouts, retries and failures by class; each tileset's failed list with a Retry failed button; and failures and retries on the shared time axis, with a layout that doesn't move between states. A recorder CSV carries `net_timeouts`, `net_retries`, `net_failed` and `net_paused`, and Dyno's report and diagnose scripts read them. (open: CS-152; check not passed)
   unmet: c2 While tiles wait out a backoff, the streaming refinement entry is pending with the reason; a tile that has failed counts as failed until its cool-down ends, `converged({ timeoutMs })` against a flaky origin ends with the failure counted, and a request that never answers is never reported as a stall. (open: CS-153; check not passed)
   unmet: c3 A headless fault check passes on its own port with the real worker and no ion token (transient faults retry and load, a stall times out and recovers, a 404 child leaves its parent drawn, a rejected token refreshes once, and the tileset converges), and every 2.0 parity and benchmark page fails if a healthy run at the full or the 20 Mbit/s, 80 ms profile shows any timeout, retry or failure. (open: CS-154; check not passed)
   unmet: c4 An app developer finds in the handbook what the engine does when the network misbehaves (deadlines, retries, cool-downs, missing content, tokens, offline, `engine.network`, `retryFailed()` and the failed event), on a page with a checked date whose numbers match the shipped defaults. (open: CS-155; check not passed)
-  unmet: not linked to a clause yet (open: CS-963; check not passed)
+  unmet: not linked to a clause yet (open: CS-963, CS-1576; check not passed)
   scope: appetite not set; constraints 0 tokens; in scope: none; not sized: CS-177, CS-178, CS-179
-  to shape: link CS-963 to a clause
+  to shape: link CS-963, CS-1576 to a clause
 
 CS-461 A headed run shows whether worker mode ticks smoother [Planned], under CS-12 The job system's ports
   outcome: The worker-mode spike has run headed on an otherwise idle GPU, and its recorded ticks say whether worker mode is smoother.
@@ -156,23 +158,19 @@ CS-461 A headed run shows whether worker mode ticks smoother [Planned], under CS
 
 CS-462 Loads and decodes run on Jobs [Planned], under CS-12 The job system's ports
   outcome: Content decode, one-off engine loads and dedicated worker groups run on Jobs with priorities and cancellation and the inspector shows them.
-  constraints: 0 of 3 done
-  unmet: c1 glTF, 3D Tiles and terrain content decode at their tile's request priority; a tile that is deselected or evicted cancels its decode wherever it is, and upload preparation runs in the budgeted apply phase. (open: CS-87; check not passed)
+  constraints: 3 of 6 done
+  unmet: c1 glTF, 3D Tiles and terrain content decode at their tile's request priority; a tile that is deselected or evicted cancels its decode wherever it is, and upload preparation runs in the budgeted apply phase. (open: CS-1228; check not passed)
   unmet: c2 The glare kernel, the star field and the sky pack load below visible content, and are cancelled when the engine is disposed. (check not passed)
-  unmet: c3 The Moon map, the Slang compiler and the B-rep kernels and sections keep their own workers but are scheduled through `Jobs` as dedicated groups, sharing its priorities and budget accounting. (open: CS-89; check not passed)
+  unmet: c3 The Moon map, the Slang compiler and the B-rep kernels and sections keep their own workers but are scheduled through `Jobs` as dedicated groups, sharing its priorities and budget accounting. (check not passed)
   unmet: c4 The inspector's Jobs section shows, per job kind, running, queued, submit-to-applied latency, worker time and cancelled counts, and each worker's busy time by group (engine, dedicated, app); every value has a recorder column. (open: CS-95; check not passed)
+  unmet: not linked to a clause yet (open: CS-1440; check not passed)
+  to shape: link CS-1436, CS-1440 to a clause
 
 CS-463 Main-thread work fits the tick's slices [Planned], under CS-12 The job system's ports
   outcome: The horizon walk, warp fits, B-rep sections' main-thread steps and the public slicers run in the apply phase's slices, and the refit fallback has its own budget.
-  constraints: 0 of 6 done
-  unmet: not linked to a clause yet (open: CS-90, CS-91, CS-92, CS-93, CS-94, CS-510; check not passed)
+  constraints: 1 of 6 done
+  unmet: not linked to a clause yet (open: CS-91, CS-92, CS-93, CS-94, CS-510; check not passed)
   to shape: done_when; check; link CS-90, CS-91, CS-92, CS-93, CS-94, CS-510 to a clause
-
-CS-464 Tile selection runs off the main thread [Planned], under CS-12 The job system's ports
-  outcome: A fresh profile guides cuts to main-thread selection, then traversal runs in a worker over a transferable tile table.
-  constraints: 0 of 5 done
-  unmet: not linked to a clause yet (open: CS-96, CS-449, CS-97, CS-98, CS-1007; check not passed)
-  to shape: done_when; check; link CS-96, CS-449, CS-97, CS-98, CS-1007 to a clause
 
 CS-465 Jobs share one tick budget and decode can't hang [Planned], under CS-12 The job system's ports
   outcome: Jobs and slices share one tick budget, decode-only jobs use shared-memory rings, and a watchdog ends a hung decode.
@@ -182,25 +180,23 @@ CS-465 Jobs share one tick budget and decode can't hang [Planned], under CS-12 T
 
 CS-466 Each view knows what the device supports and why [Planned], under CS-8 Engine profiles
   outcome: An app can ask any view what the device supports, what each feature was given and why, and no fallback happens without being reported.
-  constraints: 5 of 7 done
+  constraints: 7 of 10 done
   unmet: c1 On every named persona, from `m2-chrome` down to `swiftshader`, `minimum-limits` and `no-optional-features`, every feature in the catalog resolves to a step the device can run or to its documented fallback; the step given is never better than the step asked, and unknown hardware gets the best supported step with the reason that no rule matched. (check not passed)
-  unmet: c2 The path `view.support.paths` names is the path that runs (star submission, the moments format, the KTX2 transcode target, the sample-rate path and GPU timing), and no code outside the profile and device layers reads device features, adapter info or limits to choose behaviour; a test names any line that does. (check not passed)
-  unmet: c3 On a live view, an app reads `view.support`, `view.effective` and `view.explain(feature)` and gets, for each feature, what it asked for, what it was given, and the rule and reason behind it; the values stay right after a resize and after device loss. (check not passed)
-  unmet: c4 Each fallback that is silent today raises a support notice on `Engine.errors` (glare's auto, moments without `float32-blendable`, the ambient occlusion pixel cap, World capacity clamps, the imagery slice ceiling, and screen-space error raised over budget), warns once in the console where the notice table says to, and throws under `strict`. (open: CS-507; check not passed)
-  unmet: not linked to a clause yet (open: CS-955; check not passed)
-  to shape: link CS-921, CS-955 to a clause
+  unmet: c2 The path `view.support.paths` names is the path that runs (star submission, the moments format, the KTX2 transcode target, the sample-rate path and GPU timing), and no code outside the profile and device layers reads device features, adapter info or limits to choose behaviour; a test names any line that does. (open: CS-1272; check not passed)
+  unmet: c3 On a live view, an app reads `view.support`, `view.effective` and `view.explain(feature)` and gets, for each feature, what it asked for, what it was given, and the rule and reason behind it; the values stay right after a resize and after device loss. (open: CS-1431; check not passed)
+  unmet: c4 Each fallback that is silent today raises a support notice on `Engine.errors` (glare's auto, moments without `float32-blendable`, the ambient occlusion pixel cap, World capacity clamps, the imagery slice ceiling, and screen-space error raised over budget), warns once in the console where the notice table says to, and throws under `strict`. (open: CS-1443; check not passed)
 
 CS-467 Fidelity adapts without silent fallbacks [Planned], under CS-8 Engine profiles
   outcome: Resolution, MSAA and aerial perspective are steps the opt-in governor can take, limit-forced accuracy changes reach query results, no fallback is silent, and the inspector shows and emulates profiles.
-  constraints: 0 of 6 done
-  unmet: not linked to a clause yet (open: CS-24, CS-25, CS-26, CS-27, CS-365, CS-366; check not passed)
-  to shape: done_when; check; link CS-24, CS-25, CS-26, CS-27, CS-365, CS-366 to a clause
+  constraints: 2 of 8 done
+  unmet: not linked to a clause yet (open: CS-24, CS-25, CS-26, CS-366, CS-1239, CS-1430; check not passed)
+  to shape: done_when; check; link CS-24, CS-25, CS-26, CS-27, CS-365, CS-366, CS-1239, CS-1430 to a clause
 
 CS-468 Every entry point and renderer reads the profile [Planned], under CS-8 Engine profiles
   outcome: Whichever way an app reaches the engine (the main entry, the advanced GPU entry, the Viewer or worker mode), it gets support reports and defaults from the same profile, the main API names no GPU type, and an app or a second renderer can give the engine's queries its own ray backends.
-  constraints: 0 of 3 done
-  unmet: c1 An app that imports only `@cesium/next` sees no GPU type; hosts that share a device, tools and tests get `GpuDevice`, `DeviceFacts`, `LimitsTier` and the personas from `@cesium/next/gpu`, where `engine.facts` replaces `Engine.capabilities`. (open: CS-28; check not passed)
-  unmet: c2 A Viewer and a bare `Engine` give the same default look from one defaults table (shadows on as preferred, ambient occlusion on as extra); the Viewer's World capacities come from device limits, and any clamp is reported. (open: CS-29; check not passed)
+  constraints: 2 of 3 done
+  unmet: c1 An app that imports only `@cesium/next` sees no GPU type; hosts that share a device, tools and tests get `GpuDevice`, `DeviceFacts`, `LimitsTier` and the personas from `@cesium/next/gpu`, where `engine.facts` replaces `Engine.capabilities`. (check not passed)
+  unmet: c2 A Viewer and a bare `Engine` give the same default look from one defaults table (shadows on as preferred, ambient occlusion on as extra); the Viewer's World capacities come from device limits, and any clamp is reported. (check not passed)
   unmet: c4 An app, or a second renderer, can give `Engine.queries` its own ray backends, and `castRays` and standing queries answer through them. (open: CS-368; check not passed)
 
 CS-469 Apps can tell when the image has stopped improving [Planned], under CS-15 Refinement and convergence
@@ -217,27 +213,27 @@ CS-470 Every wait in the repository uses convergence [Planned], under CS-15 Refi
 
 CS-471 Nothing pops when level of detail changes [Planned], under CS-14 Level-of-detail transitions
   outcome: Terrain morphs back when it coarsens, imagery fades to the destination's texels, 3D Tiles dither both ways in every pass while picks and heights see the destination, and the handbook shows it.
-  constraints: 0 of 7 done
-  unmet: not linked to a clause yet (open: CS-121, CS-122, CS-123, CS-124, CS-125, CS-126, CS-379; check not passed)
+  constraints: 1 of 7 done
+  unmet: not linked to a clause yet (open: CS-122, CS-123, CS-124, CS-125, CS-126, CS-379; check not passed)
   to shape: done_when; check; link CS-121, CS-122, CS-123, CS-124, CS-125, CS-126, CS-379 to a clause
 
 CS-472 Transition costs are measured and the options decided [Planned], under CS-14 Level-of-detail transitions
   outcome: The frame-jump script and the measurement protocols report what transitions cost, and the owner decides from them on the prepass pipeline, the MSAA mask and distance-driven morphs.
-  constraints: 0 of 4 done
-  unmet: not linked to a clause yet (open: CS-127, CS-128, CS-129, CS-132; check not passed)
-  to shape: done_when; check; link CS-127, CS-128, CS-129, CS-132 to a clause
+  constraints: 1 of 5 done
+  unmet: not linked to a clause yet (open: CS-128, CS-129, CS-132, CS-1240; check not passed)
+  to shape: done_when; check; link CS-127, CS-128, CS-129, CS-132, CS-1240 to a clause
 
 CS-473 Warped views draw without twins or stalls [Planned], under CS-17 The transform graph
   outcome: Each view routes without twins, the camera branch takes eye steps, centre constants live on the GPU, a refused draw shows a stand-in at once, level of detail works through a warp, each warp family's fixes are in, and the inspector counts warped draws by how they are drawn.
-  constraints: 0 of 8 done
-  unmet: not linked to a clause yet (open: CS-159, CS-160, CS-161, CS-162, CS-164, CS-168, CS-450, CS-253; check not passed)
-  to shape: done_when; check; link CS-159, CS-160, CS-161, CS-162, CS-164, CS-168, CS-450, CS-253 to a clause
+  constraints: 0 of 21 done
+  unmet: not linked to a clause yet (open: CS-159, CS-160, CS-161, CS-162, CS-164, CS-168, CS-450, CS-253, CS-1262, CS-1527, CS-1743, CS-1058, CS-1197, CS-1198, CS-791, CS-1233, CS-1238, CS-1273, CS-1078, CS-1200, CS-1263; check not passed)
+  to shape: done_when; check; link CS-159, CS-160, CS-161, CS-162, CS-164, CS-168, CS-450, CS-253, CS-1262, CS-1527, CS-1743, CS-1058, CS-1197, CS-1198, CS-791, CS-1233, CS-1238, CS-1273, CS-1078, CS-1200, CS-1263 to a clause
 
 CS-474 Steep warps draw without artifacts [Planned], under CS-17 The transform graph
   outcome: The runaway at α 1 and the cliff bands under the ×10 warp are explained and fixed, and the owner decides whether shading and haze read the drawn or the true height.
-  constraints: 0 of 4 done
-  unmet: not linked to a clause yet (open: CS-165, CS-166, CS-385, CS-386; check not passed)
-  to shape: done_when; check; link CS-165, CS-166, CS-385, CS-386 to a clause
+  constraints: 3 of 8 done
+  unmet: not linked to a clause yet (open: CS-166, CS-385, CS-1561, CS-1264, CS-1374; check not passed)
+  to shape: done_when; check; link CS-165, CS-166, CS-385, CS-386, CS-1292, CS-1561, CS-1264, CS-1374 to a clause
 
 CS-475 The engine material speaks OpenPBR and glTF [Planned], under CS-11 Live MaterialX graph editing
   outcome: The engine material carries OpenPBR's first two tiers, emission in nits, and glTF's `KHR_materials_*` (sheen and anisotropy among them) on the same lobes.
@@ -247,9 +243,9 @@ CS-475 The engine material speaks OpenPBR and glTF [Planned], under CS-11 Live M
 
 CS-476 Shaders swap live on models, tilesets and the globe [Planned], under CS-11 Live MaterialX graph editing
   outcome: Models and tilesets take a new shader while the last good one stays on screen, the globe exposes a fragment hook with a water mask, and the WebGL 2 renderer takes the same path.
-  constraints: 0 of 5 done
-  unmet: not linked to a clause yet (open: CS-71, CS-72, CS-73, CS-74, CS-84; check not passed)
-  to shape: done_when; check; link CS-71, CS-72, CS-73, CS-74, CS-84 to a clause
+  constraints: 1 of 6 done
+  unmet: not linked to a clause yet (open: CS-72, CS-73, CS-74, CS-84, CS-1256; check not passed)
+  to shape: done_when; check; link CS-71, CS-72, CS-73, CS-74, CS-84, CS-1256 to a clause
 
 CS-477 A MaterialX graph is edited live on the stage [Planned], under CS-11 Live MaterialX graph editing
   outcome: A MaterialX document loads into presets with live parameters, a node editor rewires it with cancellable compiles and thumbnails, the city and terrain places show it, and it compares with MaterialX's own renderer.
@@ -259,63 +255,70 @@ CS-477 A MaterialX graph is edited live on the stage [Planned], under CS-11 Live
 
 CS-478 Every run says what it was for [Planned], under CS-389 Dyno as the development harness
   outcome: Each run carries its identity, purpose, branch, item and study under a machine-wide lock; runs are found from the terminal; recordings and test results are runs; and archives export and import them.
-  constraints: 1 of 5 done
-  unmet: not linked to a clause yet (open: CS-391, CS-398, CS-399, CS-400; check not passed)
-  to shape: done_when; check; link CS-391, CS-392, CS-398, CS-399, CS-400 to a clause
+  constraints: 1 of 6 done
+  unmet: not linked to a clause yet (open: CS-391, CS-398, CS-399, CS-400, CS-1300; check not passed)
+  to shape: done_when; check; link CS-391, CS-392, CS-398, CS-399, CS-400, CS-1300 to a clause
 
 CS-479 Sweeps measure development cases [Planned], under CS-389 Dyno as the development harness
   outcome: Example scenes with parameters and a pose are development cases, the settings registry sweeps them on several axes with reference images and image checks, and Lab pages keep their results in the store.
-  constraints: 1 of 3 done
-  unmet: not linked to a clause yet (open: CS-397, CS-401; check not passed)
-  to shape: done_when; check; link CS-395, CS-397, CS-401 to a clause
+  constraints: 1 of 9 done
+  unmet: not linked to a clause yet (open: CS-397, CS-401, CS-1107, CS-1277, CS-804, CS-1278, CS-805, CS-1099; check not passed)
+  to shape: done_when; check; link CS-395, CS-397, CS-401, CS-1107, CS-1277, CS-804, CS-1278, CS-805, CS-1099 to a clause
 
 CS-480 Studies turn runs into verdicts [Planned], under CS-389 Dyno as the development harness
   outcome: Studies have a model, files, commands and a page, the α study runs through Dyno end to end, and AGENTS.md and its skill teach measuring with Dyno.
-  constraints: 2 of 5 done
-  unmet: not linked to a clause yet (open: CS-405, CS-396, CS-402; check not passed)
-  to shape: done_when; check; link CS-405, CS-396, CS-402, CS-409, CS-410 to a clause
+  constraints: 2 of 6 done
+  unmet: not linked to a clause yet (open: CS-405, CS-396, CS-402, CS-1183; check not passed)
+  to shape: done_when; check; link CS-405, CS-396, CS-402, CS-409, CS-410, CS-1183 to a clause
 
 CS-481 Other machines and devices run Dyno's scenes [Planned], under CS-389 Dyno as the development harness
   outcome: A local certificate authority pairs machines with the hub, runners take remote runs, and the device lab runs scenes on phones and other machines.
-  constraints: 1 of 4 done
-  unmet: not linked to a clause yet (open: CS-406, CS-407, CS-408; check not passed)
-  to shape: done_when; check; link CS-406, CS-407, CS-408, CS-411 to a clause
+  constraints: 1 of 6 done
+  unmet: not linked to a clause yet (open: CS-406, CS-407, CS-408, CS-1350, CS-1361; check not passed)
+  to shape: done_when; check; link CS-406, CS-407, CS-408, CS-411, CS-1350, CS-1361 to a clause
 
 CS-482 Benchmarks run per merge on dedicated machines [Planned], under CS-195 Benchmarks, parity and image regression
   outcome: Dedicated GPU runners run the suite nightly and per merge into a results store, alerts bisect themselves, pull requests get the report, Dyno builds engines at git refs, and publishing results is cleared.
-  constraints: 0 of 7 done
-  unmet: not linked to a clause yet (open: CS-323, CS-324, CS-325, CS-326, CS-331, CS-336, CS-856; check not passed)
-  to shape: done_when; check; link CS-323, CS-324, CS-325, CS-326, CS-331, CS-336, CS-856 to a clause
+  constraints: 0 of 8 done
+  unmet: not linked to a clause yet (open: CS-323, CS-324, CS-325, CS-326, CS-331, CS-336, CS-856, CS-1009; check not passed)
+  to shape: done_when; check; link CS-323, CS-324, CS-325, CS-326, CS-331, CS-336, CS-856, CS-1009 to a clause
 
 CS-483 Image regression and parity are checked in CI [Planned], under CS-195 Benchmarks, parity and image regression
   outcome: SwiftShader runs image checks and the parity pages in CI, custom shaders and feature styles match 1.x, and coloured metals match a multiple-scattering reference.
-  constraints: 0 of 10 done
-  unmet: not linked to a clause yet (open: CS-327, CS-330, CS-448, CS-541, CS-542, CS-568, CS-762, CS-581, CS-582, CS-335; check not passed)
-  to shape: done_when; check; link CS-327, CS-330, CS-448, CS-541, CS-542, CS-568, CS-762, CS-581, CS-582, CS-335 to a clause
+  constraints: 2 of 12 done
+  unmet: not linked to a clause yet (open: CS-327, CS-330, CS-448, CS-541, CS-542, CS-568, CS-762, CS-335, CS-897, CS-1253; check not passed)
+  to shape: done_when; check; link CS-327, CS-330, CS-448, CS-541, CS-542, CS-568, CS-762, CS-581, CS-582, CS-335, CS-897, CS-1253 to a clause
 
 CS-484 The performance targets are met or the gaps explained [Planned], under CS-195 Benchmarks, parity and image regression
   outcome: Throttled network scenarios run against a link-shaping server, Dyno's guardrails are revisited per scene, and every performance target, multi-view included, is met or its gap explained.
-  constraints: 0 of 5 done
-  unmet: not linked to a clause yet (open: CS-328, CS-329, CS-451, CS-1010, CS-1028; check not passed)
-  to shape: done_when; check; link CS-328, CS-329, CS-451, CS-1010, CS-1028 to a clause
+  constraints: 10 of 30 done
+  unmet: not linked to a clause yet (open: CS-328, CS-329, CS-451, CS-1010, CS-1028, CS-1182, CS-1008, CS-1601, CS-1580, CS-1037, CS-1062, CS-1299, CS-1241, CS-1065, CS-1301, CS-1372, CS-1061, CS-1175, CS-1302, CS-1373; check not passed)
+  to shape: done_when; check; link CS-328, CS-329, CS-451, CS-1010, CS-1028, CS-1152, CS-1182, CS-1008, CS-1179, CS-1601, CS-1580, CS-1702, CS-1711, CS-1712, CS-1713, CS-1714, CS-1719, CS-1720, CS-1723, CS-1037, CS-1062, CS-1299, CS-1241, CS-1065, CS-1301, CS-1372, CS-1061, CS-1175, CS-1302, CS-1373 to a clause
 
 CS-485 Dyno and the gallery are safe to build and host [Planned], under CS-199 Dyno hardening, packaging and CI
-  outcome: The dev server and bench suite have no open Snyk findings, share keys and ion tokens stay out of builds, and the built gallery runs from static hosting.
-  constraints: 0 of 5 done
-  unmet: not linked to a clause yet (open: CS-358, CS-359, CS-360, CS-413, CS-544; check not passed)
-  to shape: done_when; check; link CS-358, CS-359, CS-360, CS-413, CS-544 to a clause
+  outcome: The dev server and bench suite have no open Snyk findings, share keys and ion tokens stay out of builds, the built gallery runs from static hosting, and Dyno's measurements and fallbacks hold on any machine and serve an outside controller.
+  constraints: 13 of 25 done
+  unmet: c1 No open Snyk findings in the dev server or the bench suite. (open: CS-358; check not passed)
+  unmet: c2 Share keys and ion tokens never reach a build, a URL or a log: the headless runner seeds the token at run time, and an empty token setting means no token, with no fallback to a remembered one. (open: CS-1624, CS-1599, CS-1447; check not passed)
+  unmet: c3 The built gallery runs from static hosting: its data paths, error alert and favicon work with no dev server. (open: CS-360; check not passed)
+  unmet: c4 Default content and gallery examples fall back to the evaluation token where an account's token can't reach them, and say what didn't load and why, one warning per failed tileset. (check not passed)
+  unmet: c5 Dyno works on a fresh clone and on Windows, and its quiet rule and measurement states hold on a loaded Mac: preemptible system work isn't counted, and a run says waiting-for-lock until it measures. (open: CS-1571, CS-1397, CS-1371, CS-912, CS-1036; check not passed)
+  unmet: c6 An outside controller drives Dyno's measurements: configured commands run on completion and around each local run, and results name their machines, state their retention and keep what a study cites. (open: CS-1747, CS-1748; check not passed)
 
-CS-486 CI keeps packages/next clean [Planned], under CS-199 Dyno hardening, packaging and CI
+CS-486 CI keeps the repository clean [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: CI runs the package's tests on Node 24, the package is Prettier-clean, a fresh worktree passes `npm test`, and the example runner's loose ends are closed.
-  constraints: 3 of 11 done
-  unmet: not linked to a clause yet (open: CS-361, CS-362, CS-412, CS-445, CS-538, CS-540, CS-583, CS-851; check not passed)
-  to shape: done_when; check; link CS-361, CS-362, CS-412, CS-445, CS-537, CS-538, CS-540, CS-580, CS-583, CS-850, CS-851 to a clause
+  constraints: 8 of 20 done
+  unmet: c1 CI runs the repository's tests on Node 24, and validates the WGSL emitter's output with naga. (open: CS-361; check not passed)
+  unmet: c2 The repository is Prettier- and eslint-clean, and the handbook and its API reference type-check and build from packages/cesium. (open: CS-362, CS-851, CS-1660; check not passed)
+  unmet: c3 A fresh worktree runs npm test clean, and the tests that once failed under full-suite load hold, with FRAMES_DATA no longer an include switch. (open: CS-412, CS-1395, CS-1583, CS-1035; check not passed)
+  unmet: c4 The example runner's loose ends are closed: the search-parameter rollback, and dispose after viewer.destroy. (open: CS-445; check not passed)
+  unmet: c5 Every Lab parity suite gives a verdict against the last accepted run and the design's thresholds, at the gate the owner chose, and every baseline or golden change carries a logged reason that merge decisions list. (open: CS-983, CS-984, CS-1039; check not passed)
 
 CS-487 The frames plans' carried-forward fixes are closed [Planned], under CS-189 Frames and engineering coordinates follow-ups
   outcome: The fixes the frames plans carried forward are made, `accuracyOf` composes on `separationAccuracy`, and the owner decides whether a frame with both fallbacks takes the ballpark.
-  constraints: 0 of 7 done
-  unmet: not linked to a clause yet (open: CS-239, CS-240, CS-241, CS-443, CS-257, CS-441, CS-964; check not passed)
-  to shape: done_when; check; link CS-239, CS-240, CS-241, CS-443, CS-257, CS-441, CS-964 to a clause
+  constraints: 2 of 11 done
+  unmet: not linked to a clause yet (open: CS-239, CS-240, CS-241, CS-441, CS-964, CS-1744, CS-1745, CS-1746, CS-1059; check not passed)
+  to shape: done_when; check; link CS-239, CS-240, CS-241, CS-443, CS-257, CS-441, CS-964, CS-1744, CS-1745, CS-1746, CS-1059 to a clause
 
 CS-488 Measurement tools ship as a module on standing queries [Planned], under CS-189 Frames and engineering coordinates follow-ups
   outcome: Standing queries reach `measure`, and the measurement tools and their UI are a module on the seam the API review approved.
@@ -331,8 +334,8 @@ CS-489 Satellite frames plug in as an add-on [Planned], under CS-189 Frames and 
 
 CS-490 Reference data's hosting and shipping are settled [Planned], under CS-189 Frames and engineering coordinates follow-ups
   outcome: Legal has reviewed how reference and sky data may ship, and the owner has decided whether ion hosts PROJ grids and whether setup hosts NOAA's VDatum surfaces.
-  constraints: 1 of 3 done
-  unmet: not linked to a clause yet (open: CS-250, CS-255; check not passed)
+  constraints: 2 of 3 done
+  unmet: not linked to a clause yet (open: CS-250; check not passed)
   to shape: done_when; check; link CS-244, CS-250, CS-255 to a clause
 
 CS-491 Glare and the sky are checked on Intel integrated GPUs [Planned], under CS-192 Sky, light and atmosphere
@@ -343,9 +346,9 @@ CS-491 Glare and the sky are checked on Intel integrated GPUs [Planned], under C
 
 CS-492 The sky plan's carry-forward is closed [Planned], under CS-192 Sky, light and atmosphere
   outcome: The sky and observer plan's carried-forward items are done, East Antarctica draws as land from far out, and emission layers no longer halve what the exact lists hold.
-  constraints: 0 of 3 done
-  unmet: not linked to a clause yet (open: CS-283, CS-284, CS-442; check not passed)
-  to shape: done_when; check; link CS-283, CS-284, CS-442 to a clause
+  constraints: 1 of 4 done
+  unmet: not linked to a clause yet (open: CS-283, CS-442, CS-1321; check not passed)
+  to shape: done_when; check; link CS-283, CS-284, CS-442, CS-1321 to a clause
 
 CS-493 Planets show as points, then disks [Planned], under CS-192 Sky, light and atmosphere
   outcome: The planets appear in the sky as points at their positions, and as disks when close enough to resolve.
@@ -355,15 +358,15 @@ CS-493 Planets show as points, then disks [Planned], under CS-192 Sky, light and
 
 CS-494 B-reps snap and measure exactly [Planned], under CS-193 B-reps and geometry queries
   outcome: Snapping and measurement on B-reps are exact, and a host's server can answer queries with staged answers.
-  constraints: 0 of 2 done
-  unmet: not linked to a clause yet (open: CS-302, CS-303; check not passed)
-  to shape: done_when; check; link CS-302, CS-303 to a clause
+  constraints: 0 of 3 done
+  unmet: not linked to a clause yet (open: CS-302, CS-303, CS-1284; check not passed)
+  to shape: done_when; check; link CS-302, CS-303, CS-1284 to a clause
 
 CS-495 USD B-reps stream as 3D Tiles [Planned], under CS-193 B-reps and geometry queries
-  outcome: The B-rep tile extension's schema is decided, Open Cascade's licence is checked, USD B-reps load and heal, a tiler writes them as 3D Tiles 2.0 with editing overrides, and trims and edges share the vector kernels.
-  constraints: 1 of 6 done
-  unmet: not linked to a clause yet (open: CS-304, CS-305, CS-306, CS-309, CS-576; check not passed)
-  to shape: done_when; check; link CS-299, CS-304, CS-305, CS-306, CS-309, CS-576 to a clause
+  outcome: The B-rep tile extension's schema is decided, Open CASCADE stays out of what 2.0 ships (setup only, for examples), USD B-reps load and heal, a tiler writes them as 3D Tiles 2.0 with editing overrides, and trims and edges share the vector kernels.
+  constraints: 1 of 3 done
+  unmet: not linked to a clause yet (open: CS-306, CS-309; check not passed)
+  to shape: done_when; check; link CS-299, CS-306, CS-309 to a clause
 
 CS-496 The CSG sample edits with local operations [Planned], under CS-193 B-reps and geometry queries
   outcome: The CSG sample's local operations are feature nodes, it has a four-view layout, and the owner decides whether it stops there.
@@ -372,22 +375,24 @@ CS-496 The CSG sample edits with local operations [Planned], under CS-193 B-reps
   to shape: done_when; check; link CS-301, CS-307, CS-308 to a clause
 
 CS-497 Cesium ion is a swappable module with a default token [Planned], under CS-191 Content sources and formats
-  outcome: ion sits behind a content-source interface in `@cesium/next/ion`, and a default evaluation token works with an on-screen notice.
-  constraints: 0 of 3 done
-  unmet: not linked to a clause yet (open: CS-269, CS-270, CS-271; check not passed)
-  to shape: done_when; check; link CS-269, CS-270, CS-271 to a clause
+  outcome: ion sits behind a content-source interface in `cesium/ion`, a default evaluation token works with an on-screen notice, and requests and local content go through the same providers.
+  constraints: 4 of 10 done
+  unmet: c1 ion is a swappable module behind the content-source interface, in cesium/ion, and the browser build's ion entry shares core's chunks. (check not passed)
+  unmet: c2 A default evaluation token works with an on-screen notice, and the Viewer's warning says why a piece didn't load and what to do. (open: CS-271, CS-1592; check not passed)
+  unmet: c3 ion's credentials go through the request path's hook, and worker requests go through the content's own fetch provider. (open: CS-1618, CS-1564; check not passed)
+  unmet: c4 Content loads from a local folder in the browser and from the file system in Node and Electron hosts, as content providers. (open: CS-1565, CS-1566; check not passed)
 
 CS-498 glTF and 3D Tiles load at 1.x's coverage [Planned], under CS-191 Content sources and formats
   outcome: The 3D Tiles and glTF extension gaps against 1.x are closed, and glTF 1.0 and deprecated extensions are upgraded on load or dropped, as the owner decides.
-  constraints: 1 of 5 done
-  unmet: not linked to a clause yet (open: CS-272, CS-273, CS-682, CS-1014; check not passed)
-  to shape: done_when; check; link CS-272, CS-273, CS-274, CS-682, CS-1014 to a clause
+  constraints: 1 of 7 done
+  unmet: not linked to a clause yet (open: CS-273, CS-682, CS-1014, CS-1389, CS-1390, CS-1346; check not passed)
+  to shape: done_when; check; link CS-273, CS-274, CS-682, CS-1014, CS-1389, CS-1390, CS-1346 to a clause
 
 CS-499 Lines, polygons, labels and CAD styles draw on one path [Planned], under CS-190 Vector drawing and the styling language
   outcome: One drawing path carries lines, polygons and CAD display styles, and labels and pins are drawn in the engine with GPU decluttering.
-  constraints: 0 of 2 done
-  unmet: not linked to a clause yet (open: CS-259, CS-260; check not passed)
-  to shape: done_when; check; link CS-259, CS-260 to a clause
+  constraints: 1 of 16 done
+  unmet: not linked to a clause yet (open: CS-259, CS-260, CS-264, CS-1668, CS-1669, CS-1670, CS-1689, CS-1690, CS-1691, CS-1692, CS-1329, CS-1330, CS-1336, CS-1393, CS-1332; check not passed)
+  to shape: done_when; check; link CS-259, CS-260, CS-264, CS-1461, CS-1668, CS-1669, CS-1670, CS-1689, CS-1690, CS-1691, CS-1692, CS-1329, CS-1330, CS-1336, CS-1393, CS-1332 to a clause
 
 CS-500 Real-time tracks stay cheap at scale [Planned], under CS-190 Vector drawing and the styling language
   outcome: Shadow cascades skip casters too small to matter, and one glTF asset can be placed in several worlds.
@@ -397,9 +402,9 @@ CS-500 Real-time tracks stay cheap at scale [Planned], under CS-190 Vector drawi
 
 CS-501 The styling language's form and semantics are decided [Planned], under CS-190 Vector drawing and the styling language
   outcome: The owner has decided the styling language's form, where its spec lives, its semantics, and what editing the engine supports.
-  constraints: 3 of 3 done
-  check due: every constraint is done; the check has not passed
-  to shape: done_when; check; link CS-1140, CS-1108, CS-453 to a clause
+  constraints: 5 of 8 done
+  unmet: not linked to a clause yet (open: CS-1345, CS-1439, CS-1672; check not passed)
+  to shape: done_when; check; link CS-1140, CS-1108, CS-453, CS-1345, CS-1434, CS-1439, CS-1672, CS-1671 to a clause
 
 CS-502 Slang shaders pass the gate on Windows [Planned], under CS-198 GPU-driven rendering and capacities
   outcome: The Slang kernels gate and the probes pass on Windows with two GPU vendors, which completes the Slang migration.
@@ -415,62 +420,70 @@ CS-503 Antialiased translucency's cost is known [Planned], under CS-198 GPU-driv
 
 CS-504 Tiles are chosen by benefit per byte across views [Planned], under CS-194 Budgeted selection and memory
   outcome: Refinement spends a byte budget by benefit, views share an origin fairly by weight, silhouettes and pixel coverage set importance, and paging evicts by working set with a prefetch band sized by hit rate.
-  constraints: 0 of 5 done
-  unmet: not linked to a clause yet (open: CS-317, CS-318, CS-319, CS-320, CS-322; check not passed)
-  to shape: done_when; check; link CS-317, CS-318, CS-319, CS-320, CS-322 to a clause
+  constraints: 0 of 6 done
+  unmet: not linked to a clause yet (open: CS-317, CS-318, CS-319, CS-320, CS-322, CS-1121; check not passed)
+  to shape: done_when; check; link CS-317, CS-318, CS-319, CS-320, CS-322, CS-1121 to a clause
 
 CS-505 Issues found for other teams are filed and answered [Planned], under CS-19 Follow-ups for other teams
   outcome: Each issue 2.0 found in 1.x, the iTwin exports and Slang and Tint is filed with the team that owns it, and each has an answer or a fix.
-  constraints: 0 of 12 done
-  unmet: not linked to a clause yet (open: CS-174, CS-175, CS-176, CS-180, CS-181, CS-182, CS-183, CS-184, CS-185, CS-186, CS-187, CS-387; check not passed)
-  to shape: done_when; check; link CS-174, CS-175, CS-176, CS-180, CS-181, CS-182, CS-183, CS-184, CS-185, CS-186, CS-187, CS-387 to a clause
+  constraints: 1 of 14 done
+  unmet: not linked to a clause yet (open: CS-174, CS-175, CS-176, CS-180, CS-181, CS-182, CS-183, CS-184, CS-185, CS-186, CS-187, CS-387, CS-1448; check not passed)
+  to shape: done_when; check; link CS-174, CS-175, CS-176, CS-180, CS-181, CS-182, CS-183, CS-184, CS-185, CS-186, CS-187, CS-387, CS-256, CS-1448 to a clause
 
-CS-506 Initiatives and release gates are settled [Planned], under CS-18 The work tracker
+CS-506 Initiatives and release gates are settled [Planned], learning, under CS-18 The work tracker
   outcome: The owner has decided which projects get initiatives of their own and which release gates the tracker has.
-  constraints: 2 of 4 done
-  unmet: not linked to a clause yet (open: CS-679, CS-680; check not passed)
-  to shape: done_when; check; link CS-388, CS-455, CS-679, CS-680 to a clause
+  constraints: 8 of 11 done
+  unmet: c1 The owner has decided which projects get initiatives of their own, and which release items the tracker has. (check not passed)
+  unmet: c2 Every milestone alpha.1 needs is shaped: clauses, a check, and each item tied to a clause. (check not passed)
+  unmet: c3 No planned item sits outside every release, and the stale records are fixed. (open: CS-680, CS-679, CS-1773; check not passed)
 
 CS-509 Apps run their own jobs [Planned], under CS-12 The job system's ports
   outcome: An app runs its own work from a module on the engine's job system, below visible content, with the engine on either thread.
   constraints: 0 of 3 done
-  unmet: c1 An app runs its own job from a module URL with `engine.jobs.run`, in its own worker group, below visible content by default; a slow or failing app job doesn't delay content, and the same call works in both thread modes. (open: CS-100, CS-463, CS-464; check not passed)
+  unmet: c1 An app runs its own job from a module URL with `engine.jobs.run`, in its own worker group, below visible content by default; a slow or failing app job doesn't delay content, and the same call works in both thread modes. (open: CS-100, CS-463, CS-1843; check not passed)
 
 CS-511 Scene benchmarks run faster than real time [Planned], under CS-195 Benchmarks, parity and image regression
   outcome: The scene suite can run faster than real time on a simulated network, its results agree with real-time runs for every metric it reports, and any run can still choose real time on a simulated or a real network.
-  constraints: 0 of 4 done
-  unmet: not linked to a clause yet (open: CS-512, CS-513, CS-514, CS-515; check not passed)
-  to shape: done_when; check; link CS-512, CS-513, CS-514, CS-515 to a clause
+  constraints: 0 of 6 done
+  unmet: not linked to a clause yet (open: CS-512, CS-513, CS-514, CS-515, CS-1680, CS-1694; check not passed)
+  to shape: done_when; check; link CS-512, CS-513, CS-514, CS-515, CS-1680, CS-1694 to a clause
 
 CS-519 Dyno switches between the engine and the work [Planned], under CS-389 Dyno as the development harness
   outcome: Dyno's rail switches between two spaces, the engine and the work, each with its own pages, so the agent system's pages can grow without crowding the engine's.
-  constraints: 0 of 2 done
-  unmet: not linked to a clause yet (open: CS-517, CS-518; check not passed)
-  to shape: done_when; check; link CS-517, CS-518 to a clause
+  constraints: 2 of 5 done
+  unmet: c1 A switch at the top of Dyno's rail chooses the engine or the work, each with its own pages, groups, counts and landing page. (open: CS-518; check not passed)
+  unmet: c2 The work space shows the agent system's pages: the merge queue, quotas, the controllers' latest steps, and tokens spent per item and milestone. (check not passed)
+  unmet: c3 The handbook is Dyno's Docs page with an export on demand, and a branch updates it in its own fragment, without editing a file another branch edits. (open: CS-1411, CS-1774; check not passed)
 
 CS-534 Infrastructure and geoscience data shows in 2.0 [Planned], under CS-196 Infrastructure and geoscience capabilities
   outcome: Scalar fields, volumes and per-element overrides draw at scale, models print to scale and align with their site in WebXR, and gallery examples show each.
-  constraints: 0 of 6 done
-  unmet: not linked to a clause yet (open: CS-337, CS-338, CS-340, CS-342, CS-343, CS-1022; check not passed)
-  to shape: done_when; check; link CS-337, CS-338, CS-340, CS-342, CS-343, CS-1022 to a clause
+  constraints: 1 of 9 done
+  unmet: not linked to a clause yet (open: CS-337, CS-338, CS-340, CS-342, CS-343, CS-1421, CS-1422, CS-1423; check not passed)
+  to shape: done_when; check; link CS-337, CS-338, CS-340, CS-342, CS-343, CS-1022, CS-1421, CS-1422, CS-1423 to a clause
 
 CS-535 Rays query the scene on the GPU [Planned], under CS-197 Ray queries and path tracing
   outcome: Rays query the scene on the GPU, from user code too, for a viewshed, a near-field terrain trace and a progressive path-traced view.
-  constraints: 0 of 6 done
-  unmet: not linked to a clause yet (open: CS-344, CS-345, CS-346, CS-347, CS-348, CS-349; check not passed)
-  to shape: done_when; check; link CS-344, CS-345, CS-346, CS-347, CS-348, CS-349 to a clause
+  constraints: 1 of 14 done
+  unmet: not linked to a clause yet (open: CS-344, CS-345, CS-346, CS-347, CS-348, CS-349, CS-1125, CS-351, CS-1426, CS-1427, CS-854, CS-1313, CS-933; check not passed)
+  to shape: done_when; check; link CS-344, CS-345, CS-346, CS-347, CS-348, CS-349, CS-1125, CS-351, CS-296, CS-1426, CS-1427, CS-854, CS-1313, CS-933 to a clause
 
 CS-560 Content from any source loads through one module seam [Planned], under CS-191 Content sources and formats
-  outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files, MVT, Esri services and USD through one content-source interface, importing only the source modules it uses.
-  constraints: 5 of 21 done
-  unmet: not linked to a clause yet (open: CS-554, CS-555, CS-556, CS-557, CS-1170, CS-558, CS-559, CS-553, CS-808, CS-810, CS-811, CS-848, CS-849, CS-903, CS-904, CS-906; check not passed)
-  to shape: done_when; check; link CS-552, CS-554, CS-555, CS-556, CS-557, CS-1170, CS-558, CS-559, CS-553, CS-808, CS-809, CS-810, CS-811, CS-831, CS-847, CS-848, CS-849, CS-903, CS-904, CS-906, CS-898 to a clause
+  outcome: An application loads 3D Tiles, the globe's terrain and imagery, glTF files and USD through one content-source interface, importing only the source modules it uses. MVT and Esri services load through the same interface in CS-1639.
+  constraints: 16 of 54 done
+  unmet: c1 3D Tiles, the globe's terrain and imagery, glTF files and USD each load through a source module that implements the content-source interface, with no special case for any of them in core. Content can be another content's child, content built in memory loads with relative URIs, and a tileset that draws nothing says why. (open: CS-554, CS-555, CS-559, CS-902, CS-903, CS-904, CS-906, CS-1560, CS-1590, CS-1591, CS-1563, CS-1562, CS-1303, CS-1441, CS-1305, CS-1364, CS-1044, CS-1050; check not passed)
+  unmet: c2 An application that imports no 3D Tiles source module carries none of its code: the bundle check shows it, against CS-553's measured baseline. (check not passed)
+  unmet: c3 Every request goes through the fetch and credential provider, outside data through the data-resource provider, and imagery and terrain through the provider seam with any tiling scheme. Push sources connect as streams on the same provider. (open: CS-849, CS-1586, CS-1366, CS-1396, CS-1045, CS-1282; check not passed)
+  unmet: c4 Content modules extend drawing through render features in named slots, declared for picks, rays and shadows. (open: CS-848, CS-1314, CS-1315; check not passed)
+  unmet: c5 Every seam hands out capability objects within one ownership tree: outcomes are annotations on the schema, a decoded model is an opaque handle, the decode cache is a pool in the source runtime, and a removed view's bit is cleared before its ID is reused. (open: CS-1513, CS-1558, CS-1399, CS-1469, CS-1784, CS-1192, CS-1864, CS-1866, CS-1867, CS-1878; check not passed)
+  unmet: c6 Style expressions written in MapLibre's form lower to cesium-runtime's expression tree. (open: CS-1170; check not passed)
+  unmet: c7 Editing back through the seams is designed: write capabilities, an edit layer, change sets and conflicts. (check not passed)
 
 CS-561 Dyno's Work page shows the live system and the release plan [Planned], under CS-18 The work tracker
   outcome: A reader of Dyno's Work page sees what's moving now (dispatches, branches waiting to merge, the active run) and where each release falls among the milestones that feed it.
-  constraints: 14 of 14 done
-  check due: every constraint is done; the check has not passed
-  to shape: done_when; check; link CS-545, CS-547, CS-562, CS-563, CS-573, CS-683, CS-684, CS-685, CS-688, CS-692, CS-693, CS-694, CS-696, CS-698 to a clause
+  constraints: 14 of 15 done
+  unmet: c1 The Work page shows what's moving now: dispatches in flight, branches finished but not merged, and the active run, with Health leaving out what other views already list. (open: CS-1653; check not passed)
+  unmet: c2 The roadmap shows each release among the milestones that feed it: release flags after their milestones, proposed milestones dashed, a Plan, Projects and Dependencies view, zoom and a legend. (check not passed)
+  unmet: c3 Every kind of entity looks the same everywhere, with one hover card, items in no milestone listed and filterable, the proposal flow followed, retired outcomes gone, and the flow chart read by day. (check not passed)
 
 CS-595 Every 1.x widget's job has a StrataKit widget [Planned], under CS-584 The widgets library
   outcome: An app drops in StrataKit widgets for every job 1.x's widgets did, as React components or through DOM wrappers, and the Viewer is built from them.
@@ -480,9 +493,9 @@ CS-595 Every 1.x widget's job has a StrataKit widget [Planned], under CS-584 The
 
 CS-606 The evals are designed and running in CI [Planned], under CS-596 Trust and evals
   outcome: The evals design is reviewed and mutation scores run in CI, so trust evidence accumulates from alpha.1 on.
-  constraints: 0 of 2 done
-  unmet: not linked to a clause yet (open: CS-597, CS-598; check not passed)
-  to shape: done_when; check; link CS-597, CS-598 to a clause
+  constraints: 0 of 3 done
+  unmet: c1 The evals design is reviewed: each kind of evidence the 1.x team needs, how it's measured, where it runs and how it's shown. (open: CS-597, CS-1874; check not passed)
+  unmet: c2 A mutation-testing run reports a score per module beside coverage, in CI on a schedule, and the trust report shows both. (open: CS-598; check not passed)
 
 CS-607 Every module has a trust report the 1.x team can check [Planned], under CS-596 Trust and evals
   outcome: Each module's trust report shows conformance, accuracy against independent references, adversarial checks, provenance and audited defect rates.
@@ -498,15 +511,20 @@ CS-608 Extension users have validated 2.0 with their own data [Planned], under C
 
 CS-614 The branch is a clean, modern 2.0 build [Planned], under CS-609 A clean 2.0 branch and a modern build
   outcome: The branch holds 2.0 alone, built, tested and released by a modern pipeline.
-  constraints: 5 of 6 done
-  unmet: not linked to a clause yet (open: CS-1027; check not passed)
-  to shape: done_when; check; link CS-611, CS-612, CS-613, CS-610, CS-835, CS-1027 to a clause
+  constraints: 6 of 6 done
+  check due: every constraint is done; the check has not passed
+  unmet: c1 The branch holds 2.0 alone, its folders are its packages, and the layer rule is read from package.json. (check not passed)
+  unmet: c2 2.0 builds, tests and releases on its own build system, CI/CD and release pipeline, as its design says. (check not passed)
+  unmet: c3 The handbook describes the branch as it is: generated project states, the packages, WebGPU first, and pinned runs. (check not passed)
 
 CS-621 The core installs alone, and the whole engine installs from one umbrella package [Planned], under CS-615 Packaging and package names
   outcome: A host installs only the core, or the whole engine through `cesium@2`, with every package at one version.
-  constraints: 2 of 11 done
-  unmet: not linked to a clause yet (open: CS-616, CS-617, CS-618, CS-363, CS-310, CS-882, CS-977, CS-978, CS-1001; check not passed)
-  to shape: done_when; check; link CS-616, CS-617, CS-618, CS-363, CS-310, CS-834, CS-882, CS-943, CS-977, CS-978, CS-1001 to a clause
+  constraints: 11 of 36 done
+  unmet: c1 An embedding app installs @cesium/core alone and builds, checked by an install and bundle test, using the package names and map 2.0 settled. (open: CS-618; check not passed)
+  unmet: c2 The whole engine installs from cesium@2, with every package at one version, and pages without a build step load its browser ES modules. (open: CS-932, CS-1444, CS-1229, CS-1819; check not passed)
+  unmet: c3 Core's public entry holds only public API: adapters and internals sit in the packages the map gives them, shared utilities in their own internal package, PROJ behind its own seam, and Open CASCADE outside every published package. (open: CS-977, CS-1001, CS-882, CS-1775, CS-1487, CS-1053, CS-1379; check not passed)
+  unmet: c4 Engine, World and View end their children through dispose(), every disposable has Symbol.dispose, and no table outlives what it's keyed by. (open: CS-978, CS-1511; check not passed)
+  unmet: c5 Packed sets install without per-package overrides and list their licenses, and worker assets survive Vite's pre-bundling, or hosts get a tested recipe. (open: CS-1446, CS-1445, CS-1471, CS-949, CS-1308, CS-1074, CS-1869, CS-1870, CS-1871, CS-1872, CS-1873; check not passed)
 
 CS-627 A 1.x app moves to 2.0 with the kit and is shown to match [Planned], under CS-622 The agent-first migration kit
   outcome: An agent moves a 1.x app with the kit, and the parity harness shows the result matches.
@@ -516,9 +534,10 @@ CS-627 A 1.x app moves to 2.0 with the kit and is shown to match [Planned], unde
 
 CS-635 Sandcastle hosts 2.0's examples [Planned], under CS-628 Sandcastle as 2.0's gallery
   outcome: 2.0's examples run in Sandcastle, editable and shareable, for hosts building on alpha.1.
-  constraints: 0 of 3 done
-  unmet: not linked to a clause yet (open: CS-629, CS-630, CS-631; check not passed)
-  to shape: done_when; check; link CS-629, CS-630, CS-631 to a clause
+  constraints: 0 of 4 done
+  unmet: c1 The 1.x team agrees how Sandcastle hosts 2.0's examples, and whether 2.0 may use the @cesium/core and @cesium/gltf names. (open: CS-629; check not passed)
+  unmet: c2 Sandcastle runs examples that import cesium@2 as module scripts, with editable source, sharing and gallery metadata. (open: CS-630, CS-1398; check not passed)
+  unmet: c3 Each 2.0 gallery example is a Sandcastle folder and runs there. (open: CS-631; check not passed)
 
 CS-636 1.x's Sandcastle examples run on the new engine [Planned], under CS-628 Sandcastle as 2.0's gallery
   outcome: 1.x's Sandcastle examples run on 2.0, each shown to match or recorded as using a dropped feature.
@@ -540,39 +559,40 @@ CS-646 Geometry generators make 1.x's shapes on the ellipsoid [Planned], under C
 
 CS-653 Content and motion follow one time model [Planned], under CS-647 Conditional content and motion
   outcome: Features, tiles, imagery and models change with time through one conditional-content model, and everything that moves shares one motion model.
-  constraints: 0 of 7 done
-  unmet: not linked to a clause yet (open: CS-648, CS-649, CS-650, CS-651, CS-652, CS-278, CS-965; check not passed)
-  to shape: done_when; check; link CS-648, CS-649, CS-650, CS-651, CS-652, CS-278, CS-965 to a clause
+  constraints: 2 of 7 done
+  unmet: not linked to a clause yet (open: CS-650, CS-651, CS-278, CS-965, CS-1287; check not passed)
+  to shape: done_when; check; link CS-649, CS-650, CS-651, CS-278, CS-965, CS-1247, CS-1287 to a clause
 
 CS-657 Content projects onto any surface [Planned], under CS-190 Vector drawing and the styling language
   outcome: Vector features, imagery and classification volumes project onto terrain, tilesets and models through one design.
-  constraints: 0 of 5 done
-  unmet: not linked to a clause yet (open: CS-654, CS-655, CS-656, CS-261, CS-258; check not passed)
-  to shape: done_when; check; link CS-654, CS-655, CS-656, CS-261, CS-258 to a clause
+  constraints: 2 of 5 done
+  unmet: c1 One reviewed design projects vector features, imagery and volumes onto terrain, tilesets and models, and puts lines, polygons, labels and CAD styles on one path. (check not passed)
+  unmet: c2 Volumes classify what they enclose on terrain, tilesets and models, so reality meshes are picked and highlighted without feature IDs. (open: CS-655, CS-1311; check not passed)
+  unmet: c3 Imagery layers drape onto tilesets and models as well as terrain, sharp up close. (open: CS-656; check not passed)
 
 CS-668 1.x's data formats load as modules [Planned], under CS-191 Content sources and formats
   outcome: CZML, KML, GPX, GeoJSON, other 3D Tiles servers, PostGIS, GeoParquet, voxels, point clouds and splats load through the content-source seam, and providers plug in through one interface.
-  constraints: 0 of 12 done
-  unmet: not linked to a clause yet (open: CS-658, CS-659, CS-660, CS-661, CS-662, CS-663, CS-664, CS-666, CS-279, CS-339, CS-276, CS-277; check not passed)
-  to shape: done_when; check; link CS-658, CS-659, CS-660, CS-661, CS-662, CS-663, CS-664, CS-666, CS-279, CS-339, CS-276, CS-277 to a clause
+  constraints: 1 of 15 done
+  unmet: not linked to a clause yet (open: CS-660, CS-662, CS-663, CS-664, CS-666, CS-279, CS-991, CS-992, CS-1388, CS-1807, CS-1808, CS-1809, CS-1335, CS-1319; check not passed)
+  to shape: done_when; check; link CS-660, CS-662, CS-663, CS-664, CS-666, CS-279, CS-991, CS-992, CS-1388, CS-1807, CS-1808, CS-1809, CS-1790, CS-1335, CS-1319 to a clause
 
 CS-674 Panoramas, sensors and legacy glTF ship as experimental modules [Planned], under CS-191 Content sources and formats
-  outcome: The modules that may arrive after beta.1 ship in the experimental tier and graduate through an API review.
+  outcome: The modules ship in the experimental tier by the last alpha and graduate through an API review.
   constraints: 0 of 3 done
   unmet: not linked to a clause yet (open: CS-665, CS-667, CS-673; check not passed)
   to shape: done_when; check; link CS-665, CS-667, CS-673 to a clause
 
 CS-675 1.x's smaller tools have 2.0 homes [Planned], under CS-437 The public API reviews
   outcome: drillPick, intervals, bounding volumes, interpolation and edge types are public and reviewed.
-  constraints: 0 of 2 done
+  constraints: 1 of 3 done
   unmet: not linked to a clause yet (open: CS-669, CS-670; check not passed)
-  to shape: done_when; check; link CS-669, CS-670 to a clause
+  to shape: done_when; check; link CS-669, CS-670, CS-1271 to a clause
 
 CS-676 Geometry has physics representations [Planned], under CS-193 B-reps and geometry queries
   outcome: Meshes, B-reps, SDFs, tiles and terrain offer physics representations to simulators through one seam.
-  constraints: 0 of 1 done
-  unmet: not linked to a clause yet (open: CS-672; check not passed)
-  to shape: done_when; check; link CS-672 to a clause
+  constraints: 0 of 3 done
+  unmet: not linked to a clause yet (open: CS-672, CS-907, CS-1741; check not passed)
+  to shape: done_when; check; link CS-672, CS-907, CS-1741 to a clause
 
 CS-678 The final release is ready to publish [Planned], under CS-18 The work tracker
   outcome: 2.0.0's notes are written and its security review is done.
@@ -588,77 +608,86 @@ CS-695 Every package has its API reference [Planned], under CS-615 Packaging and
 
 CS-722 Benchmark results are shared across machines, and dyno is one command [Planned], under CS-389 Dyno as the development harness
   outcome: Every run records its device, configuration and machine state; results from every machine sit in storage dyno manages, and Trends, charts and studies compare devices; and dyno is one non-interactive command that people and hitld call.
-  constraints: 7 of 15 done
-  unmet: c1 a dev run from a worktree records purpose, item, study, worktree, base, machine, servedFrom and ID. `--purpose baseline` is refused from a dirty tree or a feature branch. Two runs started together run one after the other. (check not passed)
-  unmet: c2 `npx dyno` covers what `cli.mjs` and `bench/run.mjs` do. Every command prints JSON with `api_version` under `--json`. `dyno status --json` reports busy, waiting-for-quiet or quiet. The old entry points still work, and `dyno data status` names any out-of-date dataset and its fix, and dyno won't measure on one. (check not passed)
-  unmet: c3 a run on any device records its device, configuration and state. A power-source switch changes neither the device nor its Trends series (tested). No identity field holds a host name, user name, serial number or network address (tested). (open: CS-733; check not passed)
-  unmet: c4 runs made on two devices appear in each other's Dyno after one sync, with screenshots fetched when opened. No object is ever rewritten. Uploads never run during a measurement (tested; the owner checks once on two real devices). (open: CS-734; check not passed)
+  constraints: 12 of 27 done
+  unmet: c1 a dev run from a worktree records purpose, item, study, worktree, base, machine, servedFrom and ID. `--purpose baseline` is refused from a dirty tree or a feature branch. Two runs started together run one after the other. (open: CS-1360; check not passed)
+  unmet: c2 `npx dyno` covers what `cli.mjs` and `bench/run.mjs` do. Every command prints JSON with `api_version` under `--json`. `dyno status --json` reports busy, waiting-for-quiet or quiet. The old entry points still work, and `dyno data status` names any out-of-date dataset and its fix, and dyno won't measure on one. (open: CS-718, CS-716, CS-772; check not passed)
+  unmet: c3 a run on any device records its device, configuration and state. A power-source switch changes neither the device nor its Trends series (tested). No identity field holds a host name, user name, serial number or network address (tested). (open: CS-1349, CS-1352; check not passed)
+  unmet: c4 runs made on two devices appear in each other's Dyno after one sync, with screenshots fetched when opened. No object is ever rewritten. Uploads never run during a measurement (tested; the owner checks once on two real devices). (check not passed)
   unmet: c5 no credential, endpoint or bucket name appears in any output, log, result or repository file (a canary test). A removed device's later objects are ignored, and its keys are revoked by the checklist. (open: CS-735; check not passed)
-  unmet: c6 every result carries a label, confidential by default. `storage status` reports use against the budget per namespace. Nothing is deleted without `--apply`, nothing pinned is deleted, and every deletion leaves a tombstone. (open: CS-736, CS-737; check not passed)
-  unmet: c7 Trends, Compare, Alerts and Overview keep devices apart and facet by device and hardware class. Overview names the devices when they disagree. Compare refuses a timing verdict across devices. (open: CS-738; check not passed)
+  unmet: c6 every result carries a label, confidential by default. `storage status` reports use against the budget per namespace. Nothing is deleted without `--apply`, nothing pinned is deleted, and every deletion leaves a tombstone. (open: CS-736; check not passed)
+  unmet: c7 Trends, Compare, Alerts and Overview keep devices apart and facet by device and hardware class. Overview names the devices when they disagree. Compare refuses a timing verdict across devices. (open: CS-738, CS-773, CS-1351, CS-1860; check not passed)
   unmet: c8 the design `docs/design/benchmark-devices-and-sharing.md` is merged, and the filed items and clauses match it. (check not passed)
   unmet: c9 a study made with a kind and its instruments reads back with its verdict (CS-404). A study run on several devices pools them by hardware class, and each verdict lists, per class, measured or can't tell, never "measured" for a class without runs (CS-739). (open: CS-739; check not passed)
-  unmet: c10 a sweep runs over several settings at once (CS-393), and `run --scenes` measures an example scene with the development metrics (CS-394). A verdict on one hardware class carries to another only when their work counters match within spread, the other class has a calibration study for that work, and both share a bottleneck; otherwise it says can't tell, naming the failed check and what to measure (CS-740). (open: CS-740; check not passed)
+  unmet: c10 a sweep runs over several settings at once (CS-393), and `run --scenes` measures an example scene with the development metrics (CS-394). A verdict on one hardware class carries to another only when their work counters match within spread, the other class has a calibration study for that work, and both share a bottleneck; otherwise it says can't tell, naming the failed check and what to measure (CS-740). (open: CS-740, CS-1829; check not passed)
 
 CS-751 The owner's views answer what needs me, what's on track and what's wrong [Planned], under CS-389 Dyno as the development harness
   outcome: The Work page opens on a release's remaining milestones and the gates holding it, shows only the graph's exceptions, draws the path to any target, says what changed, shows projects as bets, orders work without a slot setting, makes each proposal a clear call, shows how well the system and the owner work together, and keeps Your move calm.
-  constraints: 9 of 12 done
-  unmet: not linked to a clause yet (open: CS-1156, CS-1172, CS-1174; check not passed)
-  to shape: done_when; check; link CS-744, CS-745, CS-746, CS-747, CS-748, CS-749, CS-750, CS-752, CS-753, CS-1156, CS-1172, CS-1174 to a clause
+  constraints: 10 of 20 done
+  unmet: c1 The Work page answers what needs the owner, what's on track and what's wrong, one view each: Release, Health, Path, Since you last looked, Projects as bets, Order, Proposals, Flow, and a calm Your move. (open: CS-703, CS-705, CS-781, CS-786; check not passed)
+  unmet: c2 Your move and In progress show only what's running and which step each finished item is at: in review, fixing, waiting for a measurement, checking, waiting for the owner's yes, or stalled. (open: CS-1156, CS-1154, CS-799; check not passed)
+  unmet: c3 The board reads live sources cheaply, pauses for measurements, and shows each executor's item, stage, context and running cost. (open: CS-1172, CS-1178, CS-1193; check not passed)
 
 CS-819 Machines can read the engine: render products, camera records, stable identity and explicit stepping [Planned], under CS-437 The public API reviews
   outcome: A simulator, a synthetic-data pipeline or a world model drives the engine step by step and reads back depth, normals, motion and IDs, with each frame's camera record and stable, labeled identity.
-  constraints: 6 of 10 done
-  unmet: not linked to a clause yet (open: CS-813, CS-816, CS-961, CS-962; check not passed)
-  to shape: done_when; check; link CS-813, CS-814, CS-815, CS-816, CS-832, CS-833, CS-961, CS-962, CS-939, CS-940 to a clause
+  constraints: 11 of 27 done
+  unmet: c1 A view hands out render products beside color: depth, normals, motion vectors, and instance and semantic IDs, and a host can set its own light rig and read the products it needs for its own looks. (open: CS-813, CS-1120; check not passed)
+  unmet: c2 Each rendered tick has a camera record with intrinsics, an off-center principal point and a named distortion model. (check not passed)
+  unmet: c3 Scene content has stable identity and semantic labels that don't depend on load order. A saved feature ID has one persisted format, and change sets name a feature by the source's own key with the engine's stable ID beside it. (open: CS-962, CS-924, CS-1047; check not passed)
+  unmet: c4 The host steps the engine: it advances to a time, waits until the scene is settled, renders and reads back, with no wall-clock dependence. (open: CS-816; check not passed)
+  unmet: c5 Picks settle in one place under one rule for what an answer holds and which hit wins: single, rectangle and drill picks, through one ID pass, with a CPU geometry backend. Pick IDs are reused as draws unload, so long sessions don't wrap, and a pick over empty space resolves while the loop is idle. The pick window's cost and draw removal's cost are measured in Dyno. (open: CS-1609, CS-1610, CS-1611, CS-1612, CS-1613, CS-1472, CS-1625, CS-1464, CS-1281, CS-1285; check not passed)
 
 CS-830 2.0's examples show its seams in use [Planned], under CS-628 Sandcastle as 2.0's gallery
-  outcome: Ten gallery examples show any data loading through its seams and machines reading the engine, each built on the public API alone.
-  constraints: 0 of 10 done
-  unmet: not linked to a clause yet (open: CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829; check not passed)
-  to shape: done_when; check; link CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829 to a clause
+  outcome: Eleven gallery examples show any data loading through its seams and machines reading the engine, each built on the public API alone.
+  constraints: 0 of 14 done
+  unmet: not linked to a clause yet (open: CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829, CS-1340, CS-1621, CS-1885, CS-1886; check not passed)
+  to shape: done_when; check; link CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829, CS-1340, CS-1621, CS-1885, CS-1886 to a clause
 
-CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion [Planned], under CS-193 B-reps and geometry queries
+CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion [Planned], learning, under CS-193 B-reps and geometry queries
   outcome: A measured comparison settles how 2.0 draws subdivision surfaces, by size, start time and fidelity, so the B-rep and mesh work builds on one path.
-  constraints: 0 of 1 done
-  unmet: not linked to a clause yet (open: CS-577; check not passed)
-  to shape: done_when; check; link CS-577 to a clause
+  constraints: 2 of 2 done
+  check due: every constraint is done; the check has not passed
+  unmet: c1 Both routes for subdivision surfaces are measured on the same models (conversion time, patch counts, memory, draw cost, download size), and the owner has chosen the path 2.0 takes. (check not passed)
 
 CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer [Planned], under CS-579 Editing
   outcome: A sample edits a mesh's vertices, edges and faces beside the CSG sample, through the edit layer that CS-831 designs.
-  constraints: 0 of 1 done
-  unmet: not linked to a clause yet (open: CS-578; check not passed)
-  to shape: done_when; check; link CS-578 to a clause
+  constraints: 1 of 1 done
+  check due: every constraint is done; the check has not passed
+  unmet: c1 A gallery example picks and drags a mesh's vertices, edges and faces, with a mode for each, hover and selection highlights, undo, and live updates, beside the CSG sample. (check not passed)
 
 CS-859 The engine starts fast: pipelines compile in one round and optional subsystems load lazily [Planned], under CS-389 Dyno as the development harness
   outcome: A default view starts without waiting on three compile rounds or loading optional subsystems it doesn't use, measured by Dyno's cold-start run.
-  constraints: 0 of 2 done
-  unmet: not linked to a clause yet (open: CS-764, CS-765; check not passed)
-  to shape: done_when; check; link CS-764, CS-765 to a clause
+  constraints: 3 of 4 done
+  unmet: c1 The pipelines Engine.create needs compile in one concurrent round. (check not passed)
+  unmet: c2 A page that uses no optional subsystem loads none of their modules. (check not passed)
+  unmet: c3 cesium-runtime's WebAssembly loads during Engine.create, alongside device creation and pipeline compilation, and its cost is shown in time to first frame. (open: CS-1433; check not passed)
 
 CS-1158 Hostile content can't hang the GPU, exhaust a worker or reach past its tile [Planned], under CS-191 Content sources and formats
   outcome: A tileset, model or file from an untrusted source can't run a shader loop without bound, make a worker allocate or recurse past stated limits, name a feature in another tile, or send credentials to another origin; each limit has a test.
-  constraints: 2 of 5 done
-  unmet: not linked to a clause yet (open: CS-969, CS-970, CS-972; check not passed)
-  to shape: done_when; check; link CS-966, CS-969, CS-970, CS-971, CS-972 to a clause
+  constraints: 5 of 29 done
+  unmet: c1 No shader loop runs without a constant bound, and a render feature reaches the GPU only through the seams, each enforced by a test. (open: CS-771, CS-1029, CS-1082, CS-1289, CS-1317; check not passed)
+  unmet: c2 A content worker can't be made to allocate, recurse or build a graph past stated limits, a hung worker ends, every inlet passes one trust boundary, AVIF headers are read for the size check, and worker messages are validated. (open: CS-1295, CS-1577, CS-1568, CS-1884, CS-1221, CS-1225, CS-1068, CS-1222, CS-1226, CS-1304, CS-1069, CS-1223, CS-1227, CS-1189, CS-1220, CS-1191; check not passed)
+  unmet: c3 A tile can't name a feature in another item: feature IDs and counts from content are checked. (open: CS-970, CS-1224; check not passed)
+  unmet: c4 Credentials go only to their own origins, and a base URL's query is never copied to another origin. (open: CS-1098; check not passed)
 
 CS-1159 Time and reference frames say what they are [Planned], under CS-196 Infrastructure and geoscience capabilities
   outcome: The ITRF frame in use names its realization, confirmed from the EOP series, and Instant states its resolution behind methods, so an accuracy figure can name what it rests on.
-  constraints: 0 of 2 done
-  unmet: not linked to a clause yet (open: CS-1020, CS-1021; check not passed)
-  to shape: done_when; check; link CS-1020, CS-1021 to a clause
+  constraints: 0 of 3 done
+  unmet: c1 The frame now called ITRF is named by the realization its Earth orientation data give, confirmed against the EOP series the setup store holds and cited with that series' version. Every frame in the catalog names its realization, in its name or its accuracy note. A request for another ITRF realization is refused by name. The 0.26 m difference against SPICE is explained in the accuracy note, or reduced. (open: CS-1020; check not passed)
+  unmet: c2 Instant's storage is private: callers take time differences, convert between time scales and format through methods, never a raw field. Its doc states its resolution near the present as an accuracy term. (open: CS-1021; check not passed)
+  unmet: c3 Each measurement's accuracy statement names the ITRF realization its Earth-fixed positions are in, and carries Instant's time resolution as a term sized by the relative velocity. (open: CS-1753; check not passed)
 
 CS-1160 Hosts drive orthographic and projective cameras, with navigation [Planned], under CS-188 Earth to Moon (frames 5c to 5h)
   outcome: A host sets an orthographic or general projective camera, fits it to bounds, dollies between projections, and moves it with @cesium/navigation's orbit, globe and inspect controllers, with level of detail and picking right in each projection.
-  constraints: 0 of 4 done
-  unmet: not linked to a clause yet (open: CS-218, CS-1117, CS-1124, CS-1176; check not passed)
-  to shape: done_when; check; link CS-218, CS-1117, CS-1124, CS-1176 to a clause
+  constraints: 1 of 6 done
+  unmet: c1 A host sets an orthographic camera, fits it to bounds, and dollies between perspective and orthographic. (open: CS-218; check not passed)
+  unmet: c2 The camera record carries a general projective transform, and level of detail, culling, picking, depth and translucency's layer order are right in each projection. (open: CS-1176, CS-1297, CS-1298; check not passed)
+  unmet: c3 @cesium/navigation moves the camera with orbit, globe and inspect controllers, transitions and flights, on core's public API only. (open: CS-1124; check not passed)
 
 CS-1161 Hosts mask, layer and clip content through general primitives [Planned], under CS-191 Content sources and formats
   outcome: A host application outlines a feature set through one feature mask, orders draws through named layers, and clips content through one clip primitive, with no host-specific feature in core.
-  constraints: 0 of 3 done
-  unmet: not linked to a clause yet (open: CS-1116, CS-1118, CS-1119; check not passed)
-  to shape: done_when; check; link CS-1116, CS-1118, CS-1119 to a clause
+  constraints: 0 of 4 done
+  unmet: not linked to a clause yet (open: CS-1116, CS-1118, CS-1119, CS-1312; check not passed)
+  to shape: done_when; check; link CS-1116, CS-1118, CS-1119, CS-1312 to a clause
 
 CS-1162 Problems the alphas turn up are fixed, or deferred on the owner's word [Proposed], under CS-18 The work tracker
   outcome: Every problem reported against an alpha is fixed before beta.1, or deferred past it on the owner's word, with the reason recorded.
@@ -672,6 +701,195 @@ CS-1167 The public API is frozen after a final review [Planned], under CS-437 Th
   check due: every constraint is done; the check has not passed
   to shape: done_when; check
 
+CS-1342 The styling runtime builds, ships and loads as job types [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  outcome: The styling runtime's Rust workspace builds in CI, its WebAssembly package ships with the engine and loads as job types, and 2.0 pins cesium-runtime's package version.
+  constraints: 4 of 7 done
+  unmet: c1 The styling runtime's Rust workspace builds in CI, and its WebAssembly package ships with the engine and loads as job types. (open: CS-1813; check not passed)
+  unmet: c2 The old public format's files are gone from @cesium/core, and 2.0 pins cesium-runtime's package version. (check not passed)
+  unmet: c3 The workspace has the private tree's crate, each front end in its own crate over it, and the shader module's crate. (check not passed)
+  unmet: c4 cesium-runtime has its private expression tree, a column evaluator over feature tables, and WGSL and 1.x GLSL writers, each with readback tests. (open: CS-1812, CS-1451; check not passed)
+
+CS-1639 Every content kind draws on WebGPU and WebGL 2 [Planned], under CS-8 Engine profiles
+  outcome: On WebGPU and on WebGL 2, the globe, terrain, imagery, meshes, vectors, B-rep tiles, point clouds, Gaussian splats, voxels and time-dynamic 3D Tiles draw, and view.support lists each as required content.
+  constraints: 3 of 41 done
+  unmet: c1 Meshes draw on both renderers, lit and instanced: glTF, and 3D Tiles content including b3dm, i3dm and cmpt. (open: CS-36, CS-38; check not passed)
+  unmet: c2 The globe, terrain and imagery draw on both renderers, and terrain draws without cracks, the translucent globe included. (open: CS-37, CS-1640, CS-1735, CS-1664, CS-1665; check not passed)
+  unmet: c3 Vectors draw on both renderers: wide lines, polygons, decals and labels, draped on terrain, from GeoJSON, KML and KMZ, CZML, MVT, Esri services and 3D Tiles 1.0 vector and geometry tiles, through the vector seam's paint contract. (open: CS-261, CS-1634, CS-1334, CS-1392, CS-1688, CS-557, CS-558, CS-658, CS-659, CS-661, CS-1337, CS-1689; check not passed)
+  unmet: c4 Point clouds draw on both renderers: glTF points and pnts, with eye-dome lighting. (open: CS-276, CS-1630; check not passed)
+  unmet: c5 Gaussian splats draw on both renderers, sorted. (open: CS-277, CS-1631; check not passed)
+  unmet: c6 Voxel grids draw on both renderers, ray-marched or as isosurfaces. (open: CS-339, CS-1632; check not passed)
+  unmet: c7 B-rep tiles draw on both renderers, with USD's B-reps reaching them through the B-rep tiler. (open: CS-305, CS-304, CS-1633; check not passed)
+  unmet: c8 Time-dynamic and conditional 3D Tiles content draws on both renderers. (open: CS-652, CS-648, CS-1635; check not passed)
+  unmet: c9 3D Tiles' format gaps are closed: implicit tiling, multiple contents, metadata, and S2 and cylinder bounding volumes. (open: CS-272; check not passed)
+  unmet: c10 view.support lists every kind in c1 to c9 as required content on WebGPU and on WebGL 2. Each kind has a Lab scene that runs on both renderers, and WebGL 2 matches WebGPU within that kind's stated tolerance. Where WebGL 2 can't match, the gap is named in view.support and the handbook, with its measured size. (open: CS-32, CS-1636, CS-370, CS-1855; check not passed)
+  unmet: c11 The Dyno scene with 10 million vector features or more holds the targets CS-1683's note sets for memory on the CPU and the GPU, load time and tick time, measured on both renderers, with run IDs cited. (open: CS-1683, CS-1756; check not passed)
+
+CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 Dyno hardening, packaging and CI
+  outcome: The full suite runs fast and gives the same verdict under load and in any order: no wall-clock limits, nothing quarantined for long, and merging is written down.
+  constraints: 4 of 42 done
+  unmet: c1 No test asserts a wall-clock time limit. A test that bounds cost counts operations or steps, and a time budget that matters is a Dyno measurement. A test's own time limit is only a hang guard. (open: CS-1490, CS-1507, CS-1508, CS-1488, CS-1365, CS-1879; check not passed)
+  unmet: c2 The quarantine holds only files kept there on purpose (today, dynoWorkLive): every other file in it passes under load and has left it, and the flake sweep found no new hazard that isn't fixed. (open: CS-1605, CS-1614, CS-1506, CS-1509, CS-1510, CS-1515, CS-1528, CS-1533, CS-1570, CS-1588, CS-1589, CS-1203, CS-1491, CS-1785, CS-1830, CS-1859; check not passed)
+  unmet: c3 The suite passes in any order (Vitest's shuffled sequence), and no test reads the live repository's git or tracker state: each reads a fixture. (open: CS-1495, CS-1492, CS-1647, CS-1751, CS-1041, CS-1038, CS-1309; check not passed)
+  unmet: c4 The stress lane (the whole suite, shuffled, under CPU load) runs on three nights with no failure, and its results are kept. (open: CS-1489, CS-1529, CS-1666; check not passed)
+  unmet: c5 The full suite, measured in Dyno on the Mac at a train's worker cap, takes at most half of CS-1615's starting measurement. (open: CS-1758; check not passed)
+  unmet: c6 The engine loop, its timers and the request path's timers read one injected clock, so tests and Lab checks that don't need real time run on stepped time. (open: CS-1679; check not passed)
+  unmet: c7 The merge process (trains, replays, approvals, merge on green) and the project rules kept so far only in the chief of staff's notes are written down, and every shared test table takes per-branch fragments. (open: CS-1582, CS-1661, CS-1519, CS-1628; check not passed)
+
+CS-1650 cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  outcome: Labels are shaped, placed and collided by cesium-runtime, on the GPU where it can run and on the CPU for WebGL 2, and the engine draws what it hands over.
+  constraints: 5 of 13 done
+  unmet: c1 cesium-runtime's private tree has constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL, each with readback tests. (open: CS-1325; check not passed)
+  unmet: c2 Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate. (open: CS-1326; check not passed)
+  unmet: c3 Label collision and fading run as a compute kernel cesium-runtime writes as WGSL, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1853, CS-1854, CS-1328; check not passed)
+  unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (open: CS-1333; check not passed)
+
+CS-1651 Tile selection and decoding run in cesium-runtime [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  outcome: cesium-runtime selects tiles and decodes 3D Tiles and glTF content for the engine, behind the engine's content-source seam, on both renderers.
+  constraints: 7 of 22 done
+  unmet: c1 A design (CS-1649) says what of tile selection and decoding moves into cesium-runtime and the seam to it, and the owner has answered its decisions. (open: CS-1836, CS-1837; check not passed)
+  unmet: c2 A tileset's JSON is parsed and flattened in the runtime's decoder into a defined tile table. (open: CS-1437; check not passed)
+  unmet: c3 Tile selection, eviction, level-of-detail transitions and occlusion for 3D Tiles and the globe run in cesium-runtime, as the design decides, on both renderers. (open: CS-1662, CS-1843, CS-1845, CS-1847; check not passed)
+  unmet: c4 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree. (open: CS-811; check not passed)
+  unmet: not linked to a clause yet (open: CS-1841, CS-1842, CS-1844, CS-1849, CS-1007, CS-96, CS-1862; check not passed)
+  to shape: link CS-1841, CS-1842, CS-1844, CS-1849, CS-1007, CS-96, CS-1862 to a clause
+
+CS-1652 cesium-runtime and Cesium Native have one settled relationship [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  outcome: How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime, is designed and decided.
+  constraints: 4 of 4 done
+  check due: every constraint is done; the check has not passed
+  unmet: c1 A design note in docs/design/ maps Cesium Native's libraries against cesium-runtime's crates, and lays out the options for how they relate, with a recommendation. Each fact about Cesium Native and the integrations cites a public source with the date it was read, and says "can't tell" where the sources don't. (check not passed)
+  unmet: c2 The owner has decided how cesium-runtime and Cesium Native relate (cesium-runtime replaces Cesium Native, Cesium Native becomes a thin shell over it, they sit side by side, or another option the note turns up), on a decision item that carries the note's options and recommendation. (check not passed)
+  unmet: c3 The owner has decided, for each of Cesium for Unreal, Unity and Omniverse, how it consumes cesium-runtime (through Cesium Native or directly over the C interface) and what reaches its shader system, and where our own native viewer sits. (check not passed)
+  unmet: c4 The owner has decided how the two build and release together: Rust inside CMake builds, how the C interface is generated and versioned, versions across repositories, and where Cesium Native in WebAssembly (CS-806) fits. (check not passed)
+  unmet: c5 The work those decisions call for is filed as items under the projects that will do it, each needing the decision it follows from. (check not passed)
+
+CS-1752 A host's placement graph maps onto 2.0 [Planned], under CS-189 Frames and engineering coordinates follow-ups
+  outcome: A host mirrors its own placement graph into 2.0 once and it works in alpha.1: anchors stay rigid precision roots, every scene item hangs under any transform, answers come back in any node's coordinates, and scale and Earth-fixed content follow the node they hang from.
+  constraints: 0 of 6 done
+  unmet: c1 A design note (CS-1518) says how a host's placement graph maps onto 2.0, and the owner has answered the decision items it raises. The build items it calls for are filed and join this milestone. (open: CS-1518; check not passed)
+  unmet: c2 Every scene item, tilesets included, hangs under any transform node, not only under an anchor plus a matrix. Several items under one node follow it when the host moves that node once. (open: CS-1486, CS-1470, CS-1466, CS-1467; check not passed)
+  unmet: c3 Picks, positions and a content's bounds answer in any transform node's coordinates, and a pick says which content and which node it hit. (open: CS-1465; check not passed)
+  unmet: c4 A tileset's selection follows a scale changed at run time, on its transform or its modelMatrix: its geometric errors scale at run time, not only at load. (check not passed)
+  unmet: c5 Content can say its coordinates are Earth-fixed, and the engine re-expresses them under the node it hangs from, so a host no longer passes an anchor's inverse as a modelMatrix and rewrites it when the anchor moves. (check not passed)
+  unmet: c6 The handbook tab on frames and placement carries a host guide: one anchor per site, and a transform for each content in it. (check not passed)
+
+CS-1754 cesium-runtime transcodes vector sources and documents into 3D Tiles, shared across viewers [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  outcome: MVT and PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML become 3D Tiles content through cesium-runtime on the client, so 2.0 and other viewers draw them through one shared transcoder, as 1.x's MVT-to-3D Tiles case does today, without a backend tiling service.
+  constraints: 7 of 20 done
+  unmet: c1 A design note (CS-1755) says how cesium-runtime transcodes these sources into 3D Tiles and whether 2.0 reads them through it, and the owner has answered its decision items. The build items it calls for are filed and join this milestone. (check not passed)
+  unmet: c2 MVT tiles and PMTiles archives become decoded tiles in cesium-runtime, on the client: one glTF-shaped structure in buffers with a float64 origin per tile, through one interface every viewer uses. 2.0 draws them through that interface, styled and picked, and their serialized 3D Tiles pass the 3D Tiles validator. (open: CS-1795, CS-1796, CS-1797, CS-1798, CS-1283; check not passed)
+  unmet: c3 PostGIS (through a server the app names) and GeoParquet become decoded tiles the same way, with an untiled source tiled on the client. (open: CS-1800, CS-1801; check not passed)
+  unmet: c5 GeoJSON, KML and KMZ, and CZML become decoded tiles the same way, with KML's and CZML's time-bound values carried as the design decides. (open: CS-1799, CS-1802, CS-1803, CS-1804; check not passed)
+  unmet: c4 A viewer other than 2.0, named by the design, loads the transcoder's output through the same interface, so the transcoder is shared. (open: CS-1805, CS-1806; check not passed)
+
+CS-1759 Engine profiles: the later roadmap [Planned], under CS-8 Engine profiles
+  outcome: The engine-profile ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
+  constraints: 0 of 3 done
+  unmet: not linked to a clause yet (open: CS-367, CS-369, CS-1252; check not passed)
+  to shape: done_when; check; link CS-367, CS-369, CS-1252 to a clause
+
+CS-1760 Materials: the later roadmap [Planned], under CS-11 Live MaterialX graph editing
+  outcome: OpenPBR's remaining tier is built or set aside, as the owner orders it.
+  constraints: 0 of 1 done
+  unmet: not linked to a clause yet (open: CS-374; check not passed)
+  to shape: done_when; check; link CS-374 to a clause
+
+CS-1761 Level-of-detail transitions: the later roadmap [Planned], under CS-14 Level-of-detail transitions
+  outcome: The level-of-detail ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
+  constraints: 0 of 3 done
+  unmet: not linked to a clause yet (open: CS-130, CS-131, CS-133; check not passed)
+  to shape: done_when; check; link CS-130, CS-131, CS-133 to a clause
+
+CS-1762 Refinement and convergence: the later roadmap [Planned], under CS-15 Refinement and convergence
+  outcome: Accumulation sources and view.capture are built or set aside, as the owner orders them.
+  constraints: 0 of 2 done
+  unmet: not linked to a clause yet (open: CS-381, CS-380; check not passed)
+  to shape: done_when; check; link CS-381, CS-380 to a clause
+
+CS-1763 The transform graph: the later roadmap [Planned], under CS-17 The transform graph
+  outcome: The transform graph's later ideas are built or set aside, as the owner orders them.
+  constraints: 0 of 6 done
+  unmet: not linked to a clause yet (open: CS-163, CS-167, CS-1201, CS-1236, CS-1237, CS-1199; check not passed)
+  to shape: done_when; check; link CS-163, CS-167, CS-1201, CS-1236, CS-1237, CS-1199 to a clause
+
+CS-1764 Frames and engineering coordinates: the later roadmap [Planned], under CS-189 Frames and engineering coordinates follow-ups
+  outcome: The frames and engineering-coordinate ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
+  constraints: 0 of 7 done
+  unmet: not linked to a clause yet (open: CS-245, CS-246, CS-247, CS-248, CS-249, CS-251, CS-252; check not passed)
+  to shape: done_when; check; link CS-245, CS-246, CS-247, CS-248, CS-249, CS-251, CS-252 to a clause
+
+CS-1765 Vector drawing and tracks: the later roadmap [Planned], under CS-190 Vector drawing and the styling language
+  outcome: The vector drawing spikes and the real-time tracks' polish are built or set aside, as the owner orders them.
+  constraints: 0 of 6 done
+  unmet: not linked to a clause yet (open: CS-263, CS-1690, CS-1691, CS-1692, CS-1171, CS-1391; check not passed)
+  to shape: done_when; check; link CS-263, CS-1690, CS-1691, CS-1692, CS-1171, CS-1391 to a clause
+
+CS-1766 Content sources: the later roadmap [Planned], under CS-191 Content sources and formats
+  outcome: Thin wrappers for ion's REST API are built or set aside, as the owner orders them.
+  constraints: 0 of 4 done
+  unmet: not linked to a clause yet (open: CS-280, CS-384, CS-908, CS-1320; check not passed)
+  to shape: done_when; check; link CS-280, CS-384, CS-908, CS-1320 to a clause
+
+CS-1767 Sky, light and atmosphere: the later roadmap [Planned], under CS-192 Sky, light and atmosphere
+  outcome: The sky, light and atmosphere ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
+  constraints: 0 of 13 done
+  unmet: not linked to a clause yet (open: CS-285, CS-286, CS-287, CS-288, CS-289, CS-290, CS-291, CS-292, CS-293, CS-294, CS-295, CS-297, CS-298; check not passed)
+  to shape: done_when; check; link CS-285, CS-286, CS-287, CS-288, CS-289, CS-290, CS-291, CS-292, CS-293, CS-294, CS-295, CS-297, CS-298 to a clause
+
+CS-1768 B-reps and geometry queries: the later roadmap [Planned], under CS-193 B-reps and geometry queries
+  outcome: The B-rep and geometry-query ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
+  constraints: 0 of 7 done
+  unmet: not linked to a clause yet (open: CS-311, CS-312, CS-313, CS-314, CS-315, CS-1307, CS-1306; check not passed)
+  to shape: done_when; check; link CS-311, CS-312, CS-313, CS-314, CS-315, CS-1307, CS-1306 to a clause
+
+CS-1769 Benchmarks: the later roadmap [Planned], under CS-195 Benchmarks, parity and image regression
+  outcome: The benchmark ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
+  constraints: 0 of 3 done
+  unmet: not linked to a clause yet (open: CS-332, CS-333, CS-334; check not passed)
+  to shape: done_when; check; link CS-332, CS-333, CS-334 to a clause
+
+CS-1770 GPU-driven rendering: the later roadmap [Planned], under CS-198 GPU-driven rendering and capacities
+  outcome: The GPU-driven rendering and capacity ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
+  constraints: 0 of 6 done
+  unmet: not linked to a clause yet (open: CS-352, CS-353, CS-354, CS-355, CS-356, CS-357; check not passed)
+  to shape: done_when; check; link CS-352, CS-353, CS-354, CS-355, CS-356, CS-357 to a clause
+
+CS-1771 cesium-runtime styling and shading: the later work [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  outcome: The styling language runs in cesium-runtime over points, lines, polygons and B-rep faces, with tile culling by a style's show, legends, color spaces, the remaining custom-shading inputs, a KHR_interactivity reader, and an ahead-of-time Slang path for apps.
+  constraints: 0 of 5 done
+  unmet: not linked to a clause yet (open: CS-267, CS-268, CS-372, CS-59, CS-373; check not passed)
+  to shape: done_when; check; link CS-267, CS-268, CS-372, CS-59, CS-373 to a clause
+
+CS-1772 Dyno's gallery: the later roadmap [Planned], under CS-199 Dyno hardening, packaging and CI
+  outcome: The gallery shell's later work is built or set aside, as the owner orders it.
+  constraints: 0 of 1 done
+  unmet: not linked to a clause yet (open: CS-364; check not passed)
+  to shape: done_when; check; link CS-364 to a clause
+
+CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, under CS-198 GPU-driven rendering and capacities
+  outcome: Where 2.0's GPU-paced tick costs more than 1.x's on the same scene, the cause is known, measured in Dyno, and either fixed or filed.
+  constraints: 0 of 1 done
+  unmet: c1 For each scene where 2.0's GPU-paced tick costs more than 1.x's (terrain-rainier, google-manhattan and osm-philadelphia in run 2026-12-04T23-16-15-224Z-mac-apple; melbourne, nyc-buildings and bim-design-model before), the gap is explained with Dyno run IDs, and each cause is fixed with a before-and-after GPU-paced run or filed as its own item. (open: CS-1177; check not passed)
+
+CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
+  constraints: 10 of 18 done
+  unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
+  unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1782, CS-1877; check not passed)
+  unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1880; check not passed)
+
+CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing
+  outcome: Edits made in 2.0 become sessions with undo, redo and merge, and write back to their sources (OGC API Features, WFS-T, Esri feature services, GeoJSON, USD, iTwin through a host backend, 3D Tiles upstream), with presence for collaboration, as the owner orders them.
+  constraints: 0 of 13 done
+  unmet: not linked to a clause yet (open: CS-868, CS-869, CS-870, CS-871, CS-872, CS-873, CS-874, CS-875, CS-876, CS-877, CS-878, CS-879, CS-945; check not passed)
+  to shape: done_when; check; link CS-868, CS-869, CS-870, CS-871, CS-872, CS-873, CS-874, CS-875, CS-876, CS-877, CS-878, CS-879, CS-945 to a clause
+
+CS-1818 Physical-AI modules: the later roadmap [Planned], under CS-437 The public API reviews
+  outcome: The physical-AI modules on the engine's four machine-readable seams (a ROS 2 bridge and MCAP playback, domain randomizers, and the rest of CS-817) are built or set aside, as the owner orders them.
+  constraints: 0 of 1 done
+  unmet: not linked to a clause yet (open: CS-817; check not passed)
+  to shape: done_when; check; link CS-817 to a clause
+
 CS-1 Renderers and engine profiles [Dropped]
 CS-2 Cesium IR and materials [Dropped]
 CS-3 Threading [Dropped]
@@ -680,8 +898,9 @@ CS-5 Warps and the transform graph [Dropped]
 CS-6 Development harness [Dropped]
 CS-7 Upstream follow-ups [Dropped]
 CS-436 The public API [Dropped]
+CS-464 Tile selection runs off the main thread [Dropped]
 CS-524 The tracker runs on human-in-the-lead [Done]
 CS-525 Bodies, frames and engineering coordinates [Dropped]
 
-106 open milestone(s)
+131 open milestone(s)
 ```

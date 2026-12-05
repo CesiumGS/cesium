@@ -8,6 +8,12 @@ CS-8 Engine profiles
   CS-21  The catalog, rules and resolver
   CS-22  Paths in one place, with the seam test
   CS-23  Support reports on `Engine` and `View` (`view.support`, `view.effective`, `view.explain`, `strict`)
+  CS-27  The inspector's Profile section and emulation
+  CS-28  The `@cesium/next/gpu` entry point
+  CS-29  The Viewer's defaults migrated
+  CS-30  The WebGL 2 renderer's facts and support rules
+  CS-365  Limit-forced accuracy changes carried into query results
+  CS-507  Silent fallbacks become support notices
   CS-971  Every Slang loop is bounded by a constant, and a test enforces it
 
 CS-9 The WebGL 2 renderer
@@ -16,7 +22,7 @@ CS-9 The WebGL 2 renderer
   CS-35  The probe, the `renderer` option and an empty WebGL 2 device
   CS-43  Research: which browsers lack WebGPU, by share and platform, and which WebGL 2 extensions they have
 
-CS-10 Cesium IR
+CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-48  The core (types, rates, equations, literal slots, the builder)
   CS-49  The versioned JSON format
   CS-50  The passes (float64 evaluator, autodiff, intervals with breakpoint splitting, rates, literals to uniforms)
@@ -24,22 +30,51 @@ CS-10 Cesium IR
   CS-52  The GLSL ES 3.00 emitter
   CS-53  Transforms move onto Cesium IR, as pure moves
   CS-54  Routes on both emitters, with the residual and df64 forms
+  CS-371  Math ops the transform graph needs: `atanh`, `asinh`, `acosh`, `expm1`, `log1p`, `%`, `hypot`
   CS-543  CS-48's formula cases checked against the whole KHR_interactivity spec
   CS-777  The GLSL ES emitter's output is cross-checked against naga's, as CS-52 planned
   CS-794  The transform passes load Cesium IR lazily, so a default view starts without it
   CS-837  Cesium IR's JSON format is experimental at cesium-ir/0.x until it graduates
   CS-921  A compiled route's center term subtracts its highs as integers on both emitters
+  CS-955  The df64 route-center pass is measured on an Apple GPU, with a CPU fallback where a self-test fails
   CS-1146  docs/design/styling-runtime.md lands: the shared styling runtime's contracts, from the owner's decisions of 2026-11-23
+  CS-1205  Reserve StyleOutputs and the composition order of the style stage
+  CS-1206  The viewer-input interface the styling runtime reads
+  CS-1208  The old public format's files leave @cesium/core, and 2.0 pins cesium-runtime's package
+  CS-1435  The workspace has the private tree's crate (cesium-style-tree), each front end its own crate over it, the shader module's crate, and a layering check
+  CS-1459  Design: restructure the Cesium IR plans around WGSL as the engine's input, Slang for authoring, and a private lowering inside cesium-runtime
+  CS-1643  cesium-runtime's private tree, its column evaluator, and its WGSL and 1.x GLSL writers, with readback tests
+
+CS-17 The transform graph
+  CS-56  Tables and the bounded search, the first extensions, with the residual's row window
+  CS-165  Track down the runaway at α 1 under a steep warp
+  CS-712  One word per idea in the transform graph: CS-671's name for smooth, warp and curved, and affine for rigid steps
+  CS-720  Route inverses invert general affine steps, not only rigid ones
+  CS-1292  Spike: gap-sized skirts against zipper strips for terrain cracks, measured
+  CS-1734  Watertight terrain seams land: exact vertex placement, stitches built per seam in a worker, and no skirts inside the drawn set
+
+CS-11 Live MaterialX graph editing
+  CS-71  `setShader(…, { swap: "whenReady" })` on models, so the last good material stays on screen
 
 CS-12 The job system's ports
   CS-86  The first slice: `Jobs` behind `WorkerPool`
+  CS-87  Content decode with priorities and cancellation, onto `Jobs`
+  CS-88  One-off engine loads onto `Jobs`
+  CS-89  Dedicated worker groups onto `Jobs`
+  CS-90  The horizon occluder's walk onto the apply phase's slices
 
 CS-13 The worker-mode façade
   CS-101  The protocol table: every public member classified, checked against `api/surface.txt`
   CS-567  The protocol table classifies every member of api/surface.txt, not only the exported names
 
+CS-14 Level-of-detail transitions
+  CS-121  The signed `transition` word, the dither flag, `View.lodTransitions: "smooth" | "pop"`, the clock's epoch rebase
+  CS-127  The frame-jump script (`scripts/frameJumps.mjs`, reading recorder dumps)
+
 CS-16 Streaming robustness
   CS-144  The fault-injection harness
+  CS-145  The fetch layer (three timers, structured failures, `isCancel`)
+  CS-146  Origin health (latency samples, derived timeouts, the retry bucket, throttling, `Retry-After` pauses)
 
 CS-18 The work tracker
   CS-169  The tracker: format, scripts, items and the plan's split
@@ -63,10 +98,96 @@ CS-18 The work tracker
   CS-696  One hover card for the Work page's views: state, progress with labeled colors, open blockers, room to slip, next step
   CS-698  The Flow page's cumulative flow chart reads a day in a hover card, with each stage's count and its change from the day before
   CS-704  The Work board reads in under a second: incremental ledger reads, cached git scans, and a light count for the rail
+  CS-1654  Shape alpha.1's milestones, batch 1: CS-466, CS-614, CS-857, CS-858, CS-561
+  CS-1655  Shape alpha.1's milestones, batch 3: CS-458, CS-485, CS-486, CS-497, CS-506
+  CS-1656  Shape alpha.1's milestones, batch 5: CS-751, CS-859, CS-1158, CS-1159, CS-1160
+  CS-1657  Shape alpha.1's milestones, batch 2: CS-1639, CS-560, CS-819, CS-621, CS-1646
+  CS-1658  Shape alpha.1's milestones, batch 4: CS-519, CS-606, CS-635, CS-657, CS-722
+  CS-1659  Shape alpha.1's milestones, batch 6: CS-1342, CS-1650, CS-1651, CS-1652
 
 CS-188 Earth to Moon (frames 5c to 5h)
   CS-200  Volumes, horizon culling and selection on the content's body
   CS-201  Clamping, heights, models, point sources and picks per body
+  CS-202  A view on another body
+  CS-569  Mars is a known body, so a Mars tileset loads on its own ellipsoid instead of refusing
+
+CS-190 Vector drawing and the styling language
+  CS-258  The vector drawing design: lines, polygons, labels and CAD styles on one path
+  CS-654  The surface-projection design: classification, draping and decals
+  CS-1324  The styling runtime's Rust workspace and its WebAssembly package, loaded as job types
+  CS-1461  Design: an algorithm-neutral vector seam, so the engine can draw marks with different algorithms while the styling language stays the same
+
+CS-191 Content sources and formats
+  CS-269  Cesium ion as a swappable module: a content-source interface and `@cesium/next/ion`
+  CS-552  The content-source seam: one interface every source module implements, designed and planned
+  CS-553  What 3D Tiles costs an application that doesn't use them, measured as the seam's baseline
+  CS-556  glTF files load through the content-source seam
+  CS-808  Outside data comes through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders, from any host
+  CS-809  Every request goes through one fetch and credential provider: renewable auth, retry after a 401, proxies and enterprise headers
+  CS-810  The imagery and terrain provider seam carries any tiling scheme, renewable credentials and per-tile credits
+  CS-847  The content-source seam's core: types, kind registry, host, shared budget, sinks and push
+  CS-898  64-bit integer properties keep their exact value
+  CS-900  Three USD readers compared in Dyno: the subset reader, LightUSD and full OpenUSD
+  CS-913  The subset reader's composition faults on broken assets, tested against OpenUSD
+  CS-914  OpenUSD in WebAssembly as a test oracle for the USD source
+  CS-966  resolveUri stops copying the base URL's query to other origins, and credentials go only to their own origins
+  CS-969  Content workers bound what a file states: allocation, recursion and graph limits, and a watchdog that ends a hung worker
+  CS-972  A render feature's context reaches the GPU only through the seams, under the seams' bypass tests (CS-968 A)
+  CS-1049  One lifetime and boundary design: an ownership tree, and capability objects at every seam
+  CS-1117  The camera record carries a general projective transform, and the engine derives level of detail, culling, picking and depth from it
+  CS-1188  One trust boundary for every content-source inlet, as a shared module, tested by snapshot, bounded-work and closed-text invariants
+  CS-1338  Design: content as keyed components, and every answer at a declared accuracy that can be refined
+  CS-1442  A pick with nothing under the pixel resolves while the on-demand loop is idle
+  CS-1485  Tileset3D.destroy leaves the tileset in Engine.tilesets, so removing its anchor breaks every later tick
+  CS-1503  Design: the pick query service, one draw-slot ID space and an encode-only renderer seam, on both backends
+  CS-1512  Outcomes as annotations on the schema, one byte unit, and the capability walk
+  CS-1517  Design: content profiles and resolvers for every provider (ion, a host application's own content service, local disk), so the Viewer has one class and ion is one line away
+  CS-1572  The scene-model design records the owner's answers (CS-1552 to CS-1556)
+  CS-1606  Picking: one ID space on the CPU, and identity for the one hit
+  CS-1607  Picking: the pick query service, the only place that settles a pick
+  CS-1608  Picking: the encode-only renderer seam, RenderDevice.encodePicks
+  CS-1617  One request path: the design
+  CS-1626  One request path: every engine fetch goes through one function that applies the owner's credential choices
+  CS-1667  Picking: the window pass's own view block
+  CS-1696  @cesium/next's browser build gets an ion entry that shares core's chunks, so a host's ion asset tokens and their renewal reach the engine's own fetches
+  CS-1704  The Viewer's content warning says why a piece didn't load and what to do: refused, not in the account, or unreachable, with the role and never the URL or token
+  CS-1709  The world's b-rep draw path goes behind a seam, so a page without b-reps loads none of it
+
+CS-192 Sky, light and atmosphere
+  CS-284  Re-check East Antarctica drawn as ocean from far out
+  CS-724  Setup notices when the sky pack, or other data it built, is out of date, and asks to be run again
+
+CS-199 Dyno hardening, packaging and CI
+  CS-359  Keep the Google Maps and iTwin share keys out of builds
+  CS-363  Packaging for pages without a build step
+  CS-413  The ion token for CLI runs and worktrees, without writing it into a build
+  CS-537  The tickSlices budget test holds under full-suite load
+  CS-538  The no-scene-gains glare test holds under full-suite load
+  CS-540  The hitld work check test finishes under full-suite load
+  CS-580  naga-wasm is a dev dependency of @cesium/next, so CI validates the WGSL emitter's output
+  CS-583  The casterLoop slow-orbit test holds under full-suite load
+  CS-850  eslint passes on main again: the unused PostStageKind import in src/render/post/chain.ts goes
+  CS-919  dyno lab --commit runs the worktree's packages, not the commit's, and writes generated shaders into it
+  CS-1127  Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log
+  CS-1152  Dyno's overview compares like with like: GPU and CPU time per frame for both engines, and frame time labeled for what it is
+  CS-1174  Dyno skips milk-truck-fleet in the uncapped orbit
+  CS-1194  Executors take the machine-wide locks for their own heavy steps: AGENTS.md and the dyno skill say how
+  CS-1478  The suite is deterministic under load: load-sensitive tests quarantined and fixed, and a nightly stress lane
+  CS-1479  The heavy integration and data tests become their own Vitest project, and unit tests run without per-file isolation
+  CS-1480  An affected-tests gate: the tests changed files reach, for executors' commits and branches' cheap gates
+  CS-1494  Dyno measures a test suite's wall time (a Vitest project or the full suite) at a commit
+  CS-1496  Registry tests take each branch's rows from a file of its own, so sibling merges stop breaking threadProtocol, handbookData, layerKnowledge and apiMoves
+  CS-1505  The work board's merge-queue count leaves out items whose tracker state is dropped
+  CS-1521  Executors type-check per package, and whole-repository type checks and builds don't overlap
+  CS-1602  scripts' apiGroups table and the affected-tests lists take fragments, as CS-1496 made for the registries, so sibling branches don't edit one shared table
+  CS-1615  A faster full suite: its run time measured per project in Dyno, and the heavy walks, programs and fixtures cut or shared
+  CS-1701  Dyno's evaluation-token fallback works again: 1.x's public token is read so Vite can't pre-bundle it, and a missing token fails loudly
+  CS-1702  Dyno's viewer measures time to first pixel for an ion tileset, stage by stage, and shows the sky and its progress instead of black while content loads
+  CS-1703  Dyno's gallery falls back to the evaluation token for the default content an account's token can't reach, as the viewer does
+  CS-1713  Dyno asks ion with the evaluation token first for its public samples, so they load in one round trip
+  CS-1714  Dyno opens a tileset sample where it draws: a named place when the sample has one, else framed where its tiles pass the screen-space error
+  CS-1740  Gallery examples that load ion assets themselves warn when it fails, and Dyno retries public ones with the evaluation token
+  CS-1750  ExampleContext gains a host-supplied ion loader: Dyno's retries account-first and warns, and no token passes through the context
 
 CS-389 Dyno as the development harness
   CS-390  Run identity and the machine-wide run lock
@@ -76,10 +197,14 @@ CS-389 Dyno as the development harness
   CS-395  Reference images and the sweep view
   CS-403  Dyno's navigation rail, regrouped by what people come to do
   CS-404  Studies: the model, the files and the commands
+  CS-517  The agent system's pages: the merge queue, quotas, the controllers' steps and token ledgers
   CS-706  Dyno's viewer starts drawing within half a second on a cold browser again
   CS-707  Dyno's scrollable tabs use StrataKit's supported API, and the StrataKit feedback is corrected
   CS-717  Design: one benchmark database across machines, with device fingerprints, multi-device views and transportability
   CS-721  A dyno command: one CLI for Dyno's runs, Lab pages, servers, studies and devices
+  CS-733  Each run records its device, configuration and state
+  CS-734  A sealed, content-addressed layout for benchmark results, local first
+  CS-737  A classification label on every benchmark result
   CS-743  Main's npm test exits 0 again: the shared manifest load leaves no unhandled rejection when the signal is already aborted
   CS-744  The Work page's roadmap opens on a Release view: what's left in a release and what's holding it
   CS-745  A Health view lists the work graph's exceptions, each with a proposed fix
@@ -90,13 +215,33 @@ CS-389 Dyno as the development harness
   CS-750  The Proposals view says why each item is proposed, and offers commit, hold or drop
   CS-752  Flow answers how well the system and the owner work together: cost, throughput, latencies, quality and the feedback between them
   CS-753  "Your move" gets a calmer layout: fewer, larger, ranked entries
+  CS-764  Engine.create compiles its pipelines in one concurrent round instead of three
+  CS-765  Optional subsystems load lazily instead of through the @cesium/next barrel
   CS-774  npx dyno works: the dyno bin lives in a private workspace package, packages/next/tools/dyno
   CS-775  The Work page's older views retire: the Older views menu, the Dependencies view and the old Projects matrix go
   CS-784  The dyno tool is @cesium/dyno, so npx can never reach an outside package by its name
   CS-787  The Work page's code says Order where it still says Plan view, and its dead Plan-view and proposal-stage code goes
+  CS-1145  The handbook becomes Dyno's Docs page, with an export to one self-contained page on demand
+  CS-1179  Dyno's quiet rule ignores background-priority load and checks the GPU, once a noise test shows that is safe
+  CS-1218  Dyno's own first frame is over its 1,400 ms cold-start budget
+  CS-1410  Dyno records the quiet bars a measurement waited for, and its verdict says when it was measured on a busy machine
+  CS-1705  Dyno's Docs page opens on a fresh clone and on Windows: its generated data builds on demand, and the export's privacy check runs on Windows
+  CS-1711  Engine.create compiles what the first frame draws first, and the rest after, so the first frame doesn't wait on every pipeline
+  CS-1712  Engine.create asks for the adapter and device while its modules load, not after
+  CS-1719  The engine exposes a public promise that settles when every pipeline is made, beside Engine.create
+  CS-1720  Defer the render context kernels of features off at the first frame, each behind a wait in its pass
+  CS-1721  Dyno's quiet rule doesn't count macOS's preemptible system work (Photos and Spotlight analysis) as foreground load
+  CS-1723  whenReady settles when the engine or world is destroyed, instead of staying pending
+  CS-1724  Dyno's quiet rule caps the preemptible daemons it leaves out, so an indexer at several cores still blocks a measurement
+  CS-1732  Dyno's measure status says waiting-for-lock until a run holds the benchmark lock, and running only once it measures
+  CS-1742  Dyno's per-load busy check leaves out macOS's preemptible daemons, the same rule as the queue
+  CS-1757  A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock
 
 CS-437 The public API reviews
   CS-430  The WebGPU seams audited: each seam, its bypass test, and the seams still missing
+  CS-431  The camera chain's layers checked against what each may know
+  CS-433  Promotions and demotions proposed: what every app needs, and what is exported only for examples
+  CS-572  The full version of scene items, designed before the first public API review
   CS-708  2.0 is strict-mode safe: a canvas the engine draws survives create, dispose and create again without the caller doing anything
   CS-780  Engine.errors becomes an emitter: errors.on("support", …) reaches notice listeners, as the engine-profiles plan names it
   CS-814  A camera record carries intrinsics, an off-center principal point and a named distortion model
@@ -107,21 +252,23 @@ CS-437 The public API reviews
   CS-940  stableIdToHex and parseStableId: a bigint StableId to and from 16 hex digits (CS-936)
   CS-943  Route, RouteStep and Recordable are exported, so the library build's declaration check passes
 
-CS-199 Dyno hardening, packaging and CI
-  CS-537  The tickSlices budget test holds under full-suite load
-  CS-580  naga-wasm is a dev dependency of @cesium/next, so CI validates the WGSL emitter's output
-  CS-850  eslint passes on main again: the unused PostStageKind import in src/render/post/chain.ts goes
-  CS-919  dyno lab --commit runs the worktree's packages, not the commit's, and writes generated shaders into it
-  CS-1194  Executors take the machine-wide locks for their own heavy steps: AGENTS.md and the dyno skill say how
+CS-189 Frames and engineering coordinates follow-ups
+  CS-443  Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error
+  CS-1706  pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command
 
-CS-191 Content sources and formats
-  CS-552  The content-source seam: one interface every source module implements, designed and planned
-  CS-809  Every request goes through one fetch and credential provider: renewable auth, retry after a 401, proxies and enterprise headers
-  CS-847  The content-source seam's core: types, kind registry, host, shared budget, sinks and push
-  CS-898  64-bit integer properties keep their exact value
-  CS-900  Three USD readers compared in Dyno: the subset reader, LightUSD and full OpenUSD
-  CS-913  The subset reader's composition faults on broken assets, tested against OpenUSD
-  CS-966  resolveUri stops copying the base URL's query to other origins, and credentials go only to their own origins
+CS-193 B-reps and geometry queries
+  CS-576  Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps
+  CS-577  Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured
+  CS-1674  The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module
+
+CS-579 Editing
+  CS-578  A mesh editing sample: drag a mesh's vertices, edges and faces, beside the CSG sample
+  CS-831  A design for editing back through the seams: write capabilities, an edit layer, change sets, conflicts and collaboration
+
+CS-195 Benchmarks, parity and image regression
+  CS-581  The irWgsl browser suite joins the browser-suite gate for changes under src/ir
+  CS-582  The tracks parity suite's billboards draw on the first run after a cold server start
+  CS-1629  Design: virtual-time runs, a recorded network on the request path and a stepped engine clock, for every test and Lab check that doesn't need real wall time
 
 CS-609 A clean 2.0 branch and a modern build
   CS-610  The 2.0 repository's design: build system, CI/CD and release pipeline
@@ -132,21 +279,35 @@ CS-609 A clean 2.0 branch and a modern build
   CS-931  The handbook builds again on main: its data step builds dist first, and workerPool.ts type-checks
   CS-938  Packed pre-release builds a host application can install, at a named commit
   CS-951  A pnpm spike: install time and disk across worktrees, strict dependencies, and publishing, against npm
+  CS-1027  The handbook catches up with 2026-11-22: generated project states, the packages, WebGPU first, and pinned runs for its figures
   CS-1091  2.0 installs with pnpm: pnpm-lock.yaml, pnpm in worktree setup and CI, npm kept for packing and staging (CS-1090 A)
-
-CS-17 The transform graph
-  CS-712  One word per idea in the transform graph: CS-671's name for smooth, warp and curved, and affine for rigid steps
-  CS-720  Route inverses invert general affine steps, not only rigid ones
-
-CS-192 Sky, light and atmosphere
-  CS-724  Setup notices when the sky pack, or other data it built, is out of date, and asks to be run again
-
-CS-579 Editing
-  CS-831  A design for editing back through the seams: write capabilities, an edit layer, change sets, conflicts and collaboration
+  CS-1700  The root package.json states the toolchain: engines.node for Node 24 and engines.pnpm for 11.12.0 or later, checked at install
+  CS-1728  Setup runs on a fresh clone: the design tiles' module runner resolves package dependencies, and every store follows BENCH_STORE
+  CS-1739  Every checkout gets LF line endings: .gitattributes pins * text=auto eol=lf
 
 CS-615 Packaging and package names
+  CS-617  2.0 splits into scoped packages, released in lockstep, with cesium@2 as the umbrella
   CS-834  A map of 2.0's packages and seams: capability packages, seam-prefixed adapters, the umbrella, and the directory layout
   CS-835  2.0's folders become its packages: the move to the package map, with the layer rule read from package.json
+  CS-1697  The umbrella package takes its final name: @cesium/next becomes cesium (2.0.0), with its subpaths and browser files renamed to match
+  CS-1699  2.0 drops its classic-script build: no cesium-next.js and no global; pages without a build step use the browser ES modules
+  CS-1707  The release scripts and packSet run on Windows: npm and pnpm spawned without a shell
 
-111 merged item(s) not in a release
+CS-647 Conditional content and motion
+  CS-649  Intervals and interval sets in /time
+
+CS-196 Infrastructure and geoscience capabilities
+  CS-1022  A missing accuracy reads as unstated, and a time-dependent operation with no epoch reports undefined accuracy (CS-1016, CS-1017)
+
+CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  CS-1457  How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime
+  CS-1649  Design: tile selection and content decoding move into cesium-runtime: what moves, the engine's seam to it, threads and memory, and what stays in TypeScript
+  CS-1755  Design: cesium-runtime reads outside sources on the client, shared across viewers: vector sources and documents transcoded into 3D Tiles, and imagery and terrain services
+  CS-1781  cesium-runtime's native C interface: a C crate over the job types and payloads, a cbindgen header checked in CI, unwinding caught at every export
+  CS-1783  Design: what else cesium-runtime shares across viewers, math libraries first
+  CS-1793  Design: cesium-runtime's output stays renderer-agnostic, with style evaluation and label collision needing no viewer-specific shader code in the runtime
+  CS-1794  Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno
+  CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
+
+254 merged item(s) not in a release
 ```

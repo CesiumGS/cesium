@@ -16,49 +16,19 @@ CS-14 Level-of-detail transitions
       first needs CS-128
       waited on by CS-133
 
-CS-188 Earth to Moon (frames 5c to 5h)
-  CS-210  Should a world clip cut the Moon's impostor? (owner)
-
-CS-189 Frames and engineering coordinates follow-ups
-  CS-254  Which long models fill the design globe's ion slots? (owner)
-  CS-255  Should the engine's setup host NOAA's VDatum surfaces (MLLW, MHW)? (owner)
-  CS-256  When do the upstream proposals go to the 3D Tiles and glTF groups, and who takes them? (owner)
-  CS-257  Should a frame with `geoidFallback` and `allowBallpark` take the ballpark? (owner)
-
-CS-191 Content sources and formats
-  CS-270  Where does 2.0's default evaluation token come from? (owner)
-      waited on by CS-271
-  CS-1210  Merge CS-1117, the camera record carries a general projective transform (owner)
-
-CS-192 Sky, light and atmosphere
-  CS-296  Black hole visualization: how much physics, and an engine feature or a gallery example? (owner)
-      waited on by CS-297
-
-CS-194 Budgeted selection and memory
-  CS-321  How should an engine-wide memory budget be sized without a VRAM query? (owner)
-      waited on by CS-322
-
-CS-17 The transform graph
-  CS-386  Under exaggeration, do shading and haze read the drawn or the true height? (owner)
-      first needs CS-385
-
 CS-437 The public API reviews
   CS-438  Which of the first public API review's proposed changes do you approve? (owner)
       first needs CS-102
       waited on by CS-103, CS-104, CS-105, CS-107, CS-243, CS-303, CS-378, CS-434, CS-435
-  CS-1081  Is StableKey's feature encoding, ["feature", source, key(, row)], the persisted format for saved feature IDs? (owner)
 
-CS-615 Packaging and package names
-  CS-616  Which scoped package names does 2.0 publish under, beside cesium@2.0.0? (owner)
-      waited on by CS-617, CS-932
+CS-17 The transform graph
+  CS-1262  Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing? (owner)
+      first needs CS-1743
 
-CS-199 Dyno hardening, packaging and CI
-  CS-982  Where does the merge bar live: one gate script, or policy.json's lists? (owner)
-  CS-1195  Merge CS-1127, Dyno's headless runs get the ion token (owner)
-  CS-1204  Merge CS-538, the no-scene-gains test holds under load (owner)
+CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  CS-1837  Who decodes PNG, JPEG and WebP images in decoded tiles? (owner)
+      first needs CS-1836
+      waited on by CS-1844
 
-CS-10 Cesium IR
-  CS-1196  Merge CS-955, the df64 route-center pass measured, with a CPU fallback (owner)
-
-20 open decision(s) for owner
+6 open decision(s) for owner
 ```

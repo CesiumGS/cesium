@@ -3,8 +3,7 @@
 # Critical path
 
 ```text
-1. weight 18, 18 item(s)
-   CS-202  A view on another body [Planned]
+1. weight 17, 17 item(s)
    CS-203  Depth across bodies [Planned]
    CS-204  The impostor's level of detail and surface tilesets [Planned]
    CS-205  Declared tilesets, ion failures by kind, and header refresh [Planned]
@@ -22,8 +21,7 @@
    CS-235  The simulated ascent and each separated stage's path [Planned]
    CS-237  Plumes with ambient pressure, and re-entry heating and plasma, in Slang [Planned]
    CS-238  Approximations of launch smoke and the splashdown splash [Planned]
-2. weight 17, 17 item(s)
-   CS-202  A view on another body [Planned]
+2. weight 16, 16 item(s)
    CS-203  Depth across bodies [Planned]
    CS-204  The impostor's level of detail and surface tilesets [Planned]
    CS-205  Declared tilesets, ion failures by kind, and header refresh [Planned]
@@ -40,8 +38,22 @@
    CS-229  The earth-to-moon example: the pad, the mission clock, stage reference frames, cameras and the flight path [Planned]
    CS-230  The self-directing replay: the time director and the camera director [Planned]
    CS-233  The Artemis II replay's design pass and browser checks [Planned]
-3. weight 15, 15 item(s)
-   CS-202  A view on another body [Planned]
+3. weight 14, 14 item(s)
+   CS-1518  Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform [Planned]
+   CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node [Planned]
+   CS-848  Render features: content modules register passes in named slots, declared for picks, rays and shadows [Planned]
+   CS-1344  Render features' loose ends after alpha.1's review [Planned]
+   CS-102  The public API review, with the protocol table and the façade's constraints [Planned]
+   CS-438  Which of the first public API review's proposed changes do you approve? [Planned]
+   CS-103  Reads reshaped, on the main thread [Planned]
+   CS-108  The façade and the direct transport [Planned]
+   CS-109  The channel transport, and the API suite in both modes [Planned]
+   CS-110  The worker backend (canvas transfer, resize, input, built-in controllers) [Planned]
+   CS-111  The probe and `thread: "auto"` [Planned]
+   CS-117  Measurements and the default [Planned]
+   CS-118  Do the façade's measurements ask for a shared snapshot? [Planned]
+   CS-119  A shared snapshot [Planned]
+4. weight 14, 14 item(s)
    CS-203  Depth across bodies [Planned]
    CS-204  The impostor's level of detail and surface tilesets [Planned]
    CS-205  Declared tilesets, ion failures by kind, and header refresh [Planned]
@@ -56,28 +68,18 @@
    CS-217  Free flight [Planned]
    CS-220  The Viewer and the frames explorer on rigs and controllers; 5d's done-when checks [Planned]
    CS-224  Design view as a render root, and the morph as one transition [Planned]
-4. weight 11, 11 item(s)
-   CS-431  The camera chain's layers checked against what each may know [Planned]
+5. weight 13, 13 item(s)
+   CS-1518  Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform [Planned]
+   CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node [Planned]
+   CS-848  Render features: content modules register passes in named slots, declared for picks, rays and shadows [Planned]
+   CS-1344  Render features' loose ends after alpha.1's review [Planned]
    CS-102  The public API review, with the protocol table and the façade's constraints [Planned]
    CS-438  Which of the first public API review's proposed changes do you approve? [Planned]
    CS-103  Reads reshaped, on the main thread [Planned]
    CS-108  The façade and the direct transport [Planned]
    CS-109  The channel transport, and the API suite in both modes [Planned]
    CS-110  The worker backend (canvas transfer, resize, input, built-in controllers) [Planned]
-   CS-111  The probe and `thread: "auto"` [Planned]
-   CS-117  Measurements and the default [Planned]
-   CS-118  Do the façade's measurements ask for a shared snapshot? [Planned]
-   CS-119  A shared snapshot [Proposed]
-5. weight 11, 11 item(s)
-   CS-202  A view on another body [Planned]
-   CS-203  Depth across bodies [Planned]
-   CS-204  The impostor's level of detail and surface tilesets [Planned]
-   CS-205  Declared tilesets, ion failures by kind, and header refresh [Planned]
-   CS-206  The impostor pass on the GPU [Planned]
-   CS-207  One material for the impostor and its surface tiles [Planned]
-   CS-208  View links and the Viewer per body; the Viewer's Moon [Planned]
-   CS-209  Earth and Moon together: 5c's done-when checks [Planned]
-   CS-213  The rig and the controller seam [Planned]
-   CS-341  WebXR, including aligning a model with its site [Planned]
-   CS-592  The VR button widget [Planned]
+   CS-112  Errors and loss, `restart()` [Planned]
+   CS-113  The opt-in scene rebuild on loss [Planned]
+   CS-370  Scene rebuild after a WebGL 2 context loss [Planned]
 ```

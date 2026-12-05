@@ -12,34 +12,51 @@ graph LR
     CS_24["CS-24 'resolution' and 'msaa' as features"]:::open
     CS_25["CS-25 Aerial perspective steps"]:::open
     CS_26["CS-26 The opt-in resolution governor"]:::open
-    CS_27["CS-27 The inspector's Profile section and emulation"]:::open
-    CS_28["CS-28 The '@cesium/next/gpu' entry point"]:::open
-    CS_29["CS-29 The Viewer's defaults migrated"]:::open
-    CS_30["CS-30 The WebGL 2 renderer's facts and support rules"]:::open
+    CS_27["CS-27 The inspector's Profile section and emulation"]:::done
+    CS_28["CS-28 The '@cesium/next/gpu' entry point"]:::done
+    CS_29["CS-29 The Viewer's defaults migrated"]:::done
+    CS_30["CS-30 The WebGL 2 renderer's facts and support rules"]:::done
     CS_31["CS-31 The worker mode's snapshots"]:::open
-    CS_365["CS-365 Limit-forced accuracy changes carried into query results"]:::open
+    CS_365["CS-365 Limit-forced accuracy changes carried into query results"]:::done
     CS_366["CS-366 The remaining silent fallbacks: translucency layers, the slice "]:::open
-    CS_367["CS-367 Profiles later: measured step costs, a wider governor, a fideli"]:::proposed
+    CS_367["CS-367 Profiles later: measured step costs, a wider governor, a fideli"]:::open
     CS_368["CS-368 'Engine.queries' takes the application's backends"]:::open
-    CS_369["CS-369 Importing an outside renderer's colour and depth"]:::proposed
-    CS_507["CS-507 Silent fallbacks become support notices"]:::open
+    CS_369["CS-369 Importing an outside renderer's colour and depth"]:::open
+    CS_507["CS-507 Silent fallbacks become support notices"]:::done
     CS_539["CS-539 How CS-20 reaches main while the merge queue cannot verify it"]:::done
     CS_755["CS-755 Merge CS-22, paths in one place with the seam test"]:::done
     CS_779["CS-779 Merge CS-23, support reports on Engine and View (view.support, "]:::done
     CS_971["CS-971 Every Slang loop is bounded by a constant, and a test enforces "]:::done
-    CS_1029["CS-1029 User custom shaders (CustomShader WGSL and Slang, and CustomSh"]:::proposed
-    CS_1082["CS-1082 Clamp every data-derived buffer index outside loops, and exten"]:::proposed
+    CS_1029["CS-1029 User custom shaders (CustomShader WGSL and Slang, and CustomSh"]:::open
+    CS_1082["CS-1082 Clamp every data-derived buffer index outside loops, and exten"]:::open
     CS_1185["CS-1185 Merge CS-971, every Slang loop bounded by a constant"]:::done
+    CS_1239["CS-1239 Query accuracy across a curvilinear route isn't scaled by the "]:::open
+    CS_1246["CS-1246 Should the bare engine's default look turn shadows and ambient"]:::done
+    CS_1248["CS-1248 The engine's default look turns shadows and ambient occlusion "]:::dropped
+    CS_1252["CS-1252 View.clearColor is tonemapped, so a background color can't be "]:::open
+    CS_1258["CS-1258 Should WebGL 2's 'view.support' require all four content kinds"]:::done
+    CS_1268["CS-1268 Merge CS-365, limit-forced accuracy changes carried into query"]:::done
+    CS_1269["CS-1269 Merge CS-27, the inspector's Profile section and emulation"]:::done
+    CS_1272["CS-1272 The 16-bit moments fallback builds: translucent.moments fails "]:::open
+    CS_1280["CS-1280 Merge CS-30, the WebGL 2 renderer's facts and support rules"]:::done
+    CS_1291["CS-1291 Merge CS-29 as partial, the Viewer's capacities from the engin"]:::done
+    CS_1430["CS-1430 CS-569's placeholder-sun notice moves to SupportNotices.limit"]:::open
+    CS_1431["CS-1431 A support-report entry for imagery capacity"]:::open
+    CS_1473["CS-1473 Merge CS-507, silent fallbacks become support notices"]:::done
+    CS_1523["CS-1523 Merge CS-28, the GPU entry point"]:::done
+    CS_1636["CS-1636 view.support requires every alpha.1 content kind on WebGPU and"]:::open
+    CS_1645["CS-1645 After a lost device, the engine rebuilds its render context on"]:::open
+    CS_1673["CS-1673 Merge CS-29, the Viewer's defaults migrated (its snapshot foll"]:::done
   end
   subgraph CS_9["WebGL 2 renderer"]
-    CS_32["CS-32 The shader route spike: our own naga crate measured against the "]:::open
+    CS_32["CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build t"]:::open
     CS_33["CS-33 The seam extracted, WebGPU only ('WorldDraws', 'RenderDevice', '"]:::done
     CS_34["CS-34 Renderer-neutral content resources (texture sources, 'MeshData',"]:::done
     CS_35["CS-35 The probe, the 'renderer' option and an empty WebGL 2 device"]:::done
     CS_36["CS-36 First draws, unlit (glTF and 3D Tiles meshes)"]:::open
     CS_37["CS-37 The globe, terrain and imagery"]:::open
     CS_38["CS-38 Lighting and instancing"]:::open
-    CS_39["CS-39 Styles and warps through Cesium IR"]:::open
+    CS_39["CS-39 Styles and warps on WebGL 2: styles' GLSL from naga translating "]:::open
     CS_40["CS-40 Picks and outputs"]:::open
     CS_41["CS-41 User code on the WebGL 2 renderer"]:::open
     CS_42["CS-42 The atmosphere"]:::open
@@ -48,13 +65,22 @@ graph LR
     CS_45["CS-45 The runner suite, the gallery's renderer switch, the handbook"]:::open
     CS_46["CS-46 Which test devices are available for the WebGL 2 probe runs?"]:::done
     CS_47["CS-47 Probe runs on the test devices"]:::open
-    CS_370["CS-370 Scene rebuild after a WebGL 2 context loss"]:::proposed
+    CS_370["CS-370 Scene rebuild after a WebGL 2 context loss"]:::open
     CS_761["CS-761 Merge CS-33, the renderer seam extracted (WebGPU only, pure mov"]:::done
     CS_783["CS-783 Merge CS-34, renderer-neutral content resources (texture images"]:::done
     CS_789["CS-789 Merge CS-35, the probe, the renderer option and an empty WebGL "]:::done
     CS_792["CS-792 The WebGL 2 probe runs on a cloud device service, so the phone "]:::proposed
+    CS_1310["CS-1310 The handbook's engine-profiles text catches up: CS-35's probe "]:::open
+    CS_1423["CS-1423 Per-feature columns on WebGL 2, read by feature ID through a t"]:::open
+    CS_1580["CS-1580 The WebGL 2 renderer benchmarked against CesiumJS 1.147 by con"]:::open
+    CS_1630["CS-1630 Point clouds on WebGL 2: glTF points and pnts with eye-dome li"]:::open
+    CS_1631["CS-1631 Gaussian splats on WebGL 2: a sort without compute shaders, ma"]:::open
+    CS_1632["CS-1632 Voxels on WebGL 2: the same grids as WebGPU, ray-marched or as"]:::open
+    CS_1633["CS-1633 B-reps on WebGL 2: trimmed faces and B-rep tiles without compu"]:::open
+    CS_1634["CS-1634 Vectors on WebGL 2: lines, polygons, decals and labels, matchi"]:::open
+    CS_1635["CS-1635 Time-dynamic 3D Tiles on WebGL 2, matching WebGPU"]:::open
   end
-  subgraph CS_10["Cesium IR"]
+  subgraph CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering"]
     CS_48["CS-48 The core (types, rates, equations, literal slots, the builder)"]:::done
     CS_49["CS-49 The versioned JSON format"]:::done
     CS_50["CS-50 The passes (float64 evaluator, autodiff, intervals with breakpoi"]:::done
@@ -62,39 +88,35 @@ graph LR
     CS_52["CS-52 The GLSL ES 3.00 emitter"]:::done
     CS_53["CS-53 Transforms move onto Cesium IR, as pure moves"]:::done
     CS_54["CS-54 Routes on both emitters, with the residual and df64 forms"]:::done
-    CS_55["CS-55 Styles move onto Cesium IR, literals as uniforms"]:::open
-    CS_56["CS-56 Tables and the bounded search, the first extensions, with the re"]:::open
-    CS_57["CS-57 Our naga crate (Rust in development and CI only)"]:::open
-    CS_58["CS-58 The WGSL front end, through naga and SPIR-V, with diagnostics"]:::open
-    CS_59["CS-59 The writer and reader for 'KHR_interactivity''s graph JSON (vend"]:::open
-    CS_60["CS-60 Tables in the 'KHR_interactivity' graph JSON"]:::open
-    CS_61["CS-61 The API surface (a program is the normative input; languages as "]:::open
+    CS_55["CS-55 Styles move onto Cesium IR, literals as uniforms"]:::dropped
+    CS_57["CS-57 naga at one pinned version in cesium-runtime's workspace, built "]:::open
+    CS_58["CS-58 The validation of page and content WGSL: naga's checks in the sh"]:::open
+    CS_59["CS-59 A 'KHR_interactivity' reader as a cesium-runtime front end: a gl"]:::open
+    CS_60["CS-60 Tables in the 'KHR_interactivity' graph JSON"]:::dropped
+    CS_61["CS-61 The API surface: 'CustomShader' takes WGSL with its declarations"]:::open
     CS_62["CS-62 The inspector and debugging"]:::open
-    CS_63["CS-63 The MaterialX front end, including the lowering the MaterialX pl"]:::open
-    CS_64["CS-64 Noise, first among the gaps"]:::open
-    CS_65["CS-65 Textures and samplers"]:::open
-    CS_66["CS-66 Matrices"]:::open
-    CS_67["CS-67 Screen-space derivatives"]:::open
-    CS_68["CS-68 General bounded loops"]:::open
-    CS_69["CS-69 Structs"]:::open
-    CS_371["CS-371 Math ops the transform graph needs: 'atanh', 'asinh', 'acosh', "]:::open
-    CS_372["CS-372 Custom shading and styling leftovers"]:::proposed
-    CS_373["CS-373 Slang ahead of time for apps: a CLI and a bundler plugin"]:::proposed
+    CS_63["CS-63 The MaterialX front end lowers to WGSL, with literals as uniform"]:::open
+    CS_64["CS-64 Noise as a WGSL library module, imported with WESL's syntax and "]:::open
+    CS_65["CS-65 Textures and samplers"]:::dropped
+    CS_66["CS-66 Matrices"]:::dropped
+    CS_67["CS-67 Screen-space derivatives"]:::dropped
+    CS_68["CS-68 General bounded loops"]:::dropped
+    CS_69["CS-69 Structs"]:::dropped
+    CS_371["CS-371 Math ops the transform graph needs: 'atanh', 'asinh', 'acosh', "]:::done
+    CS_372["CS-372 Custom shading and styling leftovers"]:::open
+    CS_373["CS-373 Slang ahead of time for apps: a CLI and a bundler plugin"]:::open
     CS_543["CS-543 CS-48's formula cases checked against the whole KHR_interactivi"]:::done
     CS_546["CS-546 The builder's x + 0 rewrite and the spec's signed zero"]:::done
-    CS_548["CS-548 The IR's math/eq covers floatN and bool, as KHR_interactivity d"]:::open
-    CS_549["CS-549 The IR models math/normalize's isValid output"]:::open
-    CS_550["CS-550 The core IR spike's evaluator gets dot and intToFloat's signed "]:::open
+    CS_548["CS-548 The IR's math/eq covers floatN and bool, as KHR_interactivity d"]:::dropped
+    CS_549["CS-549 The IR models math/normalize's isValid output"]:::dropped
+    CS_550["CS-550 The core IR spike's evaluator gets dot and intToFloat's signed "]:::dropped
     CS_570["CS-570 Executors blocked by the Bash guard's match on the word hitld"]:::done
-    CS_571["CS-571 The IR builder rewrites x + c to x only when c is -0, as the sp"]:::open
     CS_574["CS-574 How CI gets naga-wasm for CS-51's WGSL validation"]:::done
     CS_575["CS-575 Adding CS-51's irWgsl browser suite to the browser-suite gate"]:::done
     CS_759["CS-759 Merge CS-50, Cesium IR's passes (AD, intervals with splitting, "]:::done
     CS_776["CS-776 Merge CS-52, the GLSL ES 3.00 emitter, with its naga cross-chec"]:::done
     CS_777["CS-777 The GLSL ES emitter's output is cross-checked against naga's, a"]:::done
     CS_788["CS-788 Merge CS-53, transforms move onto Cesium IR, with its browser p"]:::done
-    CS_790["CS-790 A Lab parity page draws through a compiled curvilinear route, s"]:::proposed
-    CS_791["CS-791 Per-draw center constants on Cesium IR's generic evaluator are "]:::proposed
     CS_794["CS-794 The transform passes load Cesium IR lazily, so a default view s"]:::done
     CS_800["CS-800 Merge CS-777, the GLSL ES emitter's output is cross-checked aga"]:::done
     CS_807["CS-807 Merge CS-794, the transform passes load Cesium IR lazily, once "]:::done
@@ -106,18 +128,14 @@ graph LR
     CS_920["CS-920 Do a route's residual statements go through Cesium IR's emitter"]:::done
     CS_921["CS-921 A compiled route's center term subtracts its highs as integers "]:::done
     CS_925["CS-925 Merge CS-54, routes on both emitters"]:::done
-    CS_941["CS-941 A compiled route's residual statements go through Cesium IR's e"]:::open
     CS_954["CS-954 Does alpha.1 wait for a measurement of the df64 route-center pa"]:::done
-    CS_955["CS-955 The df64 route-center pass is measured on an Apple GPU, with a "]:::open
+    CS_955["CS-955 The df64 route-center pass is measured on an Apple GPU, with a "]:::done
     CS_986["CS-986 What does CS-921 state when done: a bound, or the measured samp"]:::done
     CS_987["CS-987 Do accuracy statements get a drawing term for the GPU's arithme"]:::done
     CS_989["CS-989 Accuracy statements gain a drawing term for the GPU's arithmeti"]:::open
-    CS_1057["CS-1057 The precision seam's test guards four field names; everything "]:::proposed
-    CS_1058["CS-1058 Fitted draws lose their 'exact' center on Apple GPUs too"]:::proposed
-    CS_1078["CS-1078 A compiled route's center term wraps when F(c) minus the eye p"]:::proposed
+    CS_1057["CS-1057 The precision seam's test guards four field names; everything "]:::open
     CS_1096["CS-1096 How does CS-921's center term handle values past 2³⁰ units?"]:::done
     CS_1104["CS-1104 Merge CS-921, the center term as integers with a derived bound"]:::done
-    CS_1128["CS-1128 CS-921's remaining minors: the rounding assumption, overflow w"]:::proposed
     CS_1129["CS-1129 Where does the shared styling runtime's code live?"]:::done
     CS_1130["CS-1130 Where does Cesium IR's spec live?"]:::done
     CS_1131["CS-1131 Is the styling runtime's boundary: it plans and compiles, the "]:::done
@@ -136,23 +154,85 @@ graph LR
     CS_1146["CS-1146 docs/design/styling-runtime.md lands: the shared styling runti"]:::done
     CS_1169["CS-1169 Does 2.0 accept MapLibre style JSON as a styling front end?"]:::done
     CS_1180["CS-1180 Merge CS-1146, the styling runtime's design note"]:::done
-    CS_1196["CS-1196 Merge CS-955, the df64 route-center pass measured, with a CPU "]:::decision
-    CS_1197["CS-1197 The route-center self-test checks each route kind on its first"]:::proposed
-    CS_1198["CS-1198 Can a correct df64 route-center pass meet the 1e-7 m bound on "]:::proposed
-    CS_1199["CS-1199 Find why flatten's df64 route-center pass is off by up to 184 "]:::proposed
-    CS_1200["CS-1200 Route-center pass upkeep: two index clamps in the emitter, a f"]:::proposed
-    CS_1201["CS-1201 The route-center pass and its self-test measured on a second G"]:::proposed
-    CS_1202["CS-1202 The handbook's precision tab gets CS-955's Apple GPU numbers a"]:::proposed
-    CS_1203["CS-1203 test/curvilinearRoutes.test.ts settles until no route is pendi"]:::proposed
-    CS_1205["CS-1205 Reserve StyleOutputs and the composition order of the style st"]:::proposed
-    CS_1206["CS-1206 The viewer-input interface the styling runtime reads"]:::proposed
-    CS_1207["CS-1207 A generated batch in the draw-arguments seam"]:::proposed
-    CS_1208["CS-1208 FORMAT.md and the conformance vectors move to the IR crate, an"]:::proposed
-    CS_1209["CS-1209 Amend core-ir.md decision 4 in place for CS-1133"]:::proposed
+    CS_1196["CS-1196 Merge CS-955, the df64 route-center pass measured, with a CPU "]:::done
+    CS_1202["CS-1202 The handbook's precision tab gets CS-955's Apple GPU numbers a"]:::open
+    CS_1203["CS-1203 test/curvilinearRoutes.test.ts settles until no route is pendi"]:::open
+    CS_1205["CS-1205 Reserve StyleOutputs and the composition order of the style st"]:::done
+    CS_1206["CS-1206 The viewer-input interface the styling runtime reads"]:::done
+    CS_1207["CS-1207 A generated batch in the draw-arguments seam"]:::open
+    CS_1208["CS-1208 The old public format's files leave @cesium/core, and 2.0 pins"]:::done
+    CS_1209["CS-1209 Amend core-ir.md decision 4 in place for CS-1133"]:::dropped
+    CS_1230["CS-1230 Tileset3D.setStyle swaps a style's runtime output: a literal-o"]:::open
+    CS_1231["CS-1231 Tiles are culled by a style's show over their property ranges"]:::dropped
+    CS_1232["CS-1232 VectorStyle on Cesium IR"]:::dropped
+    CS_1234["CS-1234 Lattice control points and flatten's polygon vertices as table"]:::dropped
+    CS_1243["CS-1243 Should uniform literals become FeatureStyle's default, with th"]:::done
+    CS_1244["CS-1244 Export FeatureStyleValues, FeatureStyleEdit and StyledFeature "]:::dropped
+    CS_1245["CS-1245 Cesium IR format 0.2: the column type and the cesium/search an"]:::dropped
+    CS_1254["CS-1254 A long conditions list in a feature style may exceed the WGSL "]:::open
+    CS_1255["CS-1255 Say why a feature style is refused when show and color togethe"]:::open
+    CS_1267["CS-1267 Merge CS-56 as partial, tables and the bounded search in Cesiu"]:::done
+    CS_1316["CS-1316 Cesium IR: do CS-371's seven new math ops go into the 0.1 sche"]:::done
+    CS_1345["CS-1345 Data stages and sandboxed modules above cesium-runtime's priva"]:::open
+    CS_1384["CS-1384 Merge CS-371, math ops the transform graph needs"]:::done
+    CS_1386["CS-1386 Merge CS-1205, reserve StyleOutputs and the composition order "]:::dropped
+    CS_1394["CS-1394 Terrain sampling's tile index is cached by a tree version"]:::open
+    CS_1400["CS-1400 Does user Slang reach the engine only through Cesium IR?"]:::done
+    CS_1401["CS-1401 A Slang front end into Cesium IR"]:::dropped
+    CS_1402["CS-1402 A corpus of real user shaders, compiled to WGSL, ratchets thro"]:::open
+    CS_1403["CS-1403 CustomShader keeps WGSL as its validated input, and fromSlang "]:::open
+    CS_1412["CS-1412 Uniform literals become FeatureStyle's default, written by ces"]:::open
+    CS_1413["CS-1413 Spike: what bit-for-bit transcendentals cost across Cesium IR'"]:::dropped
+    CS_1414["CS-1414 Must cesium-runtime's CPU evaluators agree bit for bit on tran"]:::done
+    CS_1415["CS-1415 Which clock feeds Cesium IR's time inputs?"]:::done
+    CS_1416["CS-1416 Abstract rates and declared output rates in a stage's declarat"]:::open
+    CS_1417["CS-1417 The split pass on cesium-runtime's tree: baked and live parts "]:::open
+    CS_1418["CS-1418 Instances as a rate in Cesium IR"]:::dropped
+    CS_1419["CS-1419 time.phase and time.elapsed in the viewer-input declaration, e"]:::open
+    CS_1420["CS-1420 The bake-provenance record: cesium-runtime's version, the styl"]:::open
+    CS_1422["CS-1422 Custom stages compose after the style stage by linking names"]:::open
+    CS_1424["CS-1424 Merge CS-55, styles move onto Cesium IR, literals as uniforms"]:::done
+    CS_1432["CS-1432 How does FeatureStyle get Cesium IR: a load step, async member"]:::done
+    CS_1433["CS-1433 cesium-runtime loads during Engine.create, measured in time-to"]:::open
+    CS_1434["CS-1434 How are Cesium IR, the styling runtime and the front ends laid"]:::done
+    CS_1435["CS-1435 The workspace has the private tree's crate (cesium-style-tree)"]:::done
+    CS_1438["CS-1438 Build or reuse across the Cesium IR stack: naga as the only sh"]:::dropped
+    CS_1449["CS-1449 May Cesium IR's CI run Z3, Kani and cargo-fuzz?"]:::done
+    CS_1450["CS-1450 Front ends lift naga's IR into Cesium IR: WGSL through naga's "]:::dropped
+    CS_1451["CS-1451 Z3 proves the rewrite and folding rules of cesium-runtime's pr"]:::open
+    CS_1452["CS-1452 Fuzz cesium-runtime's style parsers and the shader module's ch"]:::open
+    CS_1453["CS-1453 One grammar file generates Cesium IR's op tables, schema lists"]:::dropped
+    CS_1454["CS-1454 Does naga become Cesium IR's only shader back end in productio"]:::done
+    CS_1455["CS-1455 The engine's back-end seam: linked WGSL and a target in, each "]:::open
+    CS_1458["CS-1458 Does the engine take WGSL as its input for styling and shading"]:::done
+    CS_1459["CS-1459 Design: restructure the Cesium IR plans around WGSL as the eng"]:::done
+    CS_1460["CS-1460 May pages hand the engine WGSL they wrote by hand, or only WGS"]:::done
+    CS_1462["CS-1462 Is Slang the expressive styling language, and how do its discr"]:::done
+    CS_1463["CS-1463 Spike: a CPU interpreter for Slang styles' discrete functions,"]:::dropped
+    CS_1476["CS-1476 Merge CS-1206, the viewer-input interface the styling runtime "]:::done
+    CS_1535["CS-1535 Does the route compiler (compile.ts, residual.ts, df64Wgsl.ts)"]:::done
+    CS_1536["CS-1536 Does CS-1170 (the MapLibre expressions front end) stay in alph"]:::done
+    CS_1537["CS-1537 Who may use unbounded shader loops (allowUnboundedLoops)?"]:::done
+    CS_1538["CS-1538 Are the KHR_interactivity graph writer and reader (CS-59, CS-6"]:::done
+    CS_1539["CS-1539 Does 'Cesium IR' stay a public name?"]:::done
+    CS_1575["CS-1575 How is a shader stage's origin decided for trustedShaders?"]:::done
+    CS_1587["CS-1587 Design: shader trust for fetched content, carried from the fet"]:::open
+    CS_1594["CS-1594 How does shader trust reach fetched content in CS-1459's desig"]:::done
+    CS_1597["CS-1597 Merge CS-1459, the design that takes shader input as produced "]:::done
+    CS_1616["CS-1616 Merge CS-1205, StyleOutputs reserved by name and order, with r"]:::done
+    CS_1641["CS-1641 Spike: a hook function through naga's GLSL writer by a stub en"]:::open
+    CS_1642["CS-1642 Measure WESL's JavaScript linker against the shader module, in"]:::open
+    CS_1643["CS-1643 cesium-runtime's private tree, its column evaluator, and its W"]:::done
+    CS_1678["CS-1678 Merge CS-1435, cesium-runtime's crates, which add naga 30.0.2"]:::done
+    CS_1686["CS-1686 Is WGSL that cesium-runtime generates from content styles vali"]:::done
+    CS_1687["CS-1687 Design: the trust model for shader code from the host and its "]:::open
+    CS_1812["CS-1812 A seeded cross-build math check: cesium-runtime's math gives b"]:::open
+    CS_1813["CS-1813 The CI runtime job fetches cesium-runtime's crates and runs it"]:::open
+    CS_1814["CS-1814 Merge CS-1643: cesium-runtime's private style tree, column eva"]:::done
   end
   subgraph CS_11["Live MaterialX graph editing"]
     CS_70["CS-70 The document layer (reader, writer, generated definitions, flatt"]:::open
-    CS_71["CS-71 'setShader(…, { swap: 'whenReady' })' on models, so the last goo"]:::open
+    CS_71["CS-71 'setShader(…, { swap: 'whenReady' })' on models, so the last goo"]:::done
     CS_72["CS-72 'Tileset3D.setShader'"]:::open
     CS_73["CS-73 The globe surface's fragment hook (height, slope, aspect, water,"]:::open
     CS_74["CS-74 The quantized-mesh water mask"]:::open
@@ -162,42 +242,57 @@ graph LR
     CS_78["CS-78 glTF sheen and anisotropy onto the tier 2 lobes"]:::open
     CS_79["CS-79 Presets with live parameters on the stage"]:::open
     CS_80["CS-80 The node editor (React Flow) and rewiring, with compiles as canc"]:::open
-    CS_81["CS-81 Thumbnails (a cancellable job on Cesium IR's evaluator) and pick"]:::open
+    CS_81["CS-81 Thumbnails (a cancelable job that draws each node's WGSL preview"]:::open
     CS_82["CS-82 The city and terrain places"]:::open
     CS_83["CS-83 Night windows and zinc roofs in the city places"]:::open
     CS_84["CS-84 The WebGL 2 renderer's path"]:::open
     CS_85["CS-85 The comparison against MaterialX's own renderer"]:::open
-    CS_374["CS-374 OpenPBR tier 3: transmission, volume and subsurface"]:::proposed
+    CS_374["CS-374 OpenPBR tier 3: transmission, volume and subsurface"]:::open
     CS_905["CS-905 What a source's material resolved to: UsdPreviewSurface first, "]:::open
+    CS_1256["CS-1256 'whenReady' shader swaps ask for the waited pipelines first an"]:::open
+    CS_1261["CS-1261 Merge CS-71, setShader swaps a model's shader when it's ready"]:::done
   end
   subgraph CS_12["job system's ports"]
     CS_86["CS-86 The first slice: 'Jobs' behind 'WorkerPool'"]:::done
-    CS_87["CS-87 Content decode with priorities and cancellation, onto 'Jobs'"]:::open
-    CS_88["CS-88 One-off engine loads onto 'Jobs'"]:::open
-    CS_89["CS-89 Dedicated worker groups onto 'Jobs'"]:::open
-    CS_90["CS-90 The horizon occluder's walk onto the apply phase's slices"]:::open
+    CS_87["CS-87 Content decode with priorities and cancellation, onto 'Jobs'"]:::done
+    CS_88["CS-88 One-off engine loads onto 'Jobs'"]:::done
+    CS_89["CS-89 Dedicated worker groups onto 'Jobs'"]:::done
+    CS_90["CS-90 The horizon occluder's walk onto the apply phase's slices"]:::done
     CS_91["CS-91 Warp fits onto the apply phase's slices"]:::open
     CS_92["CS-92 B-rep sections' main-thread steps onto the apply phase's slices"]:::open
     CS_93["CS-93 The public slicers onto the apply phase's slices"]:::open
     CS_94["CS-94 The refit fallback's own budget"]:::open
     CS_95["CS-95 The inspector's Jobs section"]:::open
     CS_96["CS-96 A fresh main-thread profile of tile selection"]:::open
-    CS_97["CS-97 The transferable tile table"]:::open
-    CS_98["CS-98 Tile selection off the main thread"]:::open
+    CS_97["CS-97 The transferable tile table"]:::dropped
+    CS_98["CS-98 Tile selection off the main thread"]:::dropped
     CS_99["CS-99 The worker-mode spike: a headed run on an otherwise idle GPU"]:::open
     CS_100["CS-100 App jobs ('engine.jobs.run')"]:::open
-    CS_375["CS-375 One tick budget, and more progressive jobs"]:::proposed
-    CS_376["CS-376 Shared-memory rings and decode-only jobs"]:::proposed
-    CS_377["CS-377 A decode watchdog"]:::proposed
-    CS_449["CS-449 Main-thread selection made cheaper before it moves: display and"]:::open
-    CS_510["CS-510 Program-form warp fits run off the main thread"]:::open
+    CS_375["CS-375 One tick budget, and more progressive jobs"]:::open
+    CS_376["CS-376 Shared-memory rings and decode-only jobs"]:::open
+    CS_377["CS-377 A decode watchdog"]:::open
+    CS_449["CS-449 Main-thread selection made cheaper before it moves: display and"]:::dropped
+    CS_510["CS-510 Warp fits for module and self-contained forms run off the main "]:::open
+    CS_1428["CS-1428 Merge CS-88, one-off engine loads onto Jobs"]:::done
+    CS_1436["CS-1436 Where is a tileset's JSON parsed off the main thread?"]:::done
+    CS_1437["CS-1437 A tileset's JSON parsed and flattened in the runtime's decoder"]:::open
+    CS_1474["CS-1474 Merge CS-90, the horizon occluder's walk on the apply phase's "]:::done
+    CS_1502["CS-1502 What bound do CS-90's partial horizon-occluder scales rest on?"]:::done
+    CS_1526["CS-1526 Merge CS-87, content decode with priorities and cancellation, "]:::done
+    CS_1527["CS-1527 A Dyno scenario measures the body occluder's culling under a c"]:::open
+    CS_1530["CS-1530 Merge CS-89, dedicated worker groups onto Jobs"]:::done
+    CS_1532["CS-1532 What sound bound does the horizon occluder cull from while ter"]:::done
+    CS_1568["CS-1568 The occluder floor's chord term on a sphere, with tests for ob"]:::open
+    CS_1577["CS-1577 workerGroupPort's message handler validates what it receives ("]:::open
+    CS_1883["CS-1883 Earth's terrainBand.min against Gardner et al. 2014's deepest "]:::done
+    CS_1884["CS-1884 Find the reference surface of Gardner et al. 2014's Challenger"]:::open
   end
   subgraph CS_13["worker-mode façade"]
     CS_101["CS-101 The protocol table: every public member classified, checked aga"]:::done
     CS_103["CS-103 Reads reshaped, on the main thread"]:::open
     CS_104["CS-104 Writes reshaped, on the main thread"]:::open
     CS_105["CS-105 Functions reshaped, on the main thread"]:::open
-    CS_106["CS-106 Functions as Cesium IR programs; closures refused"]:::open
+    CS_106["CS-106 Self-contained functions cross by their source text; closures r"]:::open
     CS_107["CS-107 Internals out of the main entry"]:::open
     CS_108["CS-108 The façade and the direct transport"]:::open
     CS_109["CS-109 The channel transport, and the API suite in both modes"]:::open
@@ -210,27 +305,36 @@ graph LR
     CS_116["CS-116 Widgets, the inspector, the recorder, '__cesium'"]:::open
     CS_117["CS-117 Measurements and the default"]:::open
     CS_118["CS-118 Do the façade's measurements ask for a shared snapshot?"]:::decision
-    CS_119["CS-119 A shared snapshot"]:::proposed
+    CS_119["CS-119 A shared snapshot"]:::open
     CS_120["CS-120 The other plans plug in"]:::open
     CS_378["CS-378 No placement modes: route by the declared CRS, and read the 3D "]:::open
     CS_567["CS-567 The protocol table classifies every member of api/surface.txt, "]:::done
     CS_758["CS-758 Merge CS-567, the protocol table covers every member of the eng"]:::done
+    CS_1775["CS-1775 2.0 drops requestRender(): every change that shows wakes the e"]:::open
+    CS_1846["CS-1846 Merge CS-1775: Engine.requestRender() leaves the public API; e"]:::done
+    CS_1855["CS-1855 The Lab's parity harnesses run on demand as well as continuous"]:::open
+    CS_1858["CS-1858 View.overlays is removed once apps draw their lines and points"]:::open
   end
   subgraph CS_14["Level-of-detail transitions"]
-    CS_121["CS-121 The signed 'transition' word, the dither flag, 'View.lodTransit"]:::open
+    CS_121["CS-121 The signed 'transition' word, the dither flag, 'View.lodTransit"]:::done
     CS_122["CS-122 The leaving set, terrain morph-back for the common case, skip r"]:::open
     CS_123["CS-123 Imagery coarsening, including the two suspected slice bugs (sho"]:::open
     CS_124["CS-124 Retargeting as a 'Jobs' job, and the dither fallback for terrai"]:::open
     CS_125["CS-125 The dither in every pass; picks and height queries see the dest"]:::open
     CS_126["CS-126 3D Tiles transitions (REPLACE both ways with mixed-LOD boxes, A"]:::open
-    CS_127["CS-127 The frame-jump script ('scripts/frameJumps.mjs', reading record"]:::open
+    CS_127["CS-127 The frame-jump script ('scripts/frameJumps.mjs', reading record"]:::done
     CS_128["CS-128 Measure the transitions: the protocols and the report"]:::open
     CS_129["CS-129 Which measured options to adopt: the plain prepass pipeline, th"]:::decision
-    CS_130["CS-130 A plain prepass pipeline for records that neither clip, cut out"]:::proposed
-    CS_131["CS-131 A per-sample MSAA coverage mask for the dither"]:::proposed
+    CS_130["CS-130 A plain prepass pipeline for records that neither clip, cut out"]:::open
+    CS_131["CS-131 A per-sample MSAA coverage mask for the dither"]:::open
     CS_132["CS-132 Do the transition measurements ask for distance-driven morph fa"]:::decision
-    CS_133["CS-133 Distance-driven morph factors for terrain"]:::proposed
+    CS_133["CS-133 Distance-driven morph factors for terrain"]:::open
     CS_379["CS-379 The handbook's streaming and globe tabs for the transitions"]:::open
+    CS_1240["CS-1240 Dyno runs that record every tick use the frame-jump script"]:::open
+    CS_1247["CS-1247 What time should user shaders see: the rebased shader clock, o"]:::done
+    CS_1251["CS-1251 Merge CS-127, the frame-jump script"]:::done
+    CS_1257["CS-1257 How should CS-121 finish: one last small round, merge as is, o"]:::done
+    CS_1425["CS-1425 Merge CS-121, the LOD transition word and View.lodTransitions"]:::done
   end
   subgraph CS_15["Refinement and convergence"]
     CS_134["CS-134 The source registry and snapshot, with adapters and a check aga"]:::open
@@ -243,55 +347,105 @@ graph LR
     CS_141["CS-141 The examples' indicator"]:::open
     CS_142["CS-142 Migrate the waits (bench, parity, scripts, examples, widgets, s"]:::open
     CS_143["CS-143 The handbook page 'Loading is refinement'"]:::open
-    CS_380["CS-380 A loading cover for the Viewer"]:::proposed
-    CS_381["CS-381 Accumulation sources and 'view.capture'"]:::proposed
+    CS_380["CS-380 A loading cover for the Viewer"]:::open
+    CS_381["CS-381 Accumulation sources and 'view.capture'"]:::open
     CS_382["CS-382 The sleeping loop's missed wakes, and the Viewer's clock listen"]:::open
+    CS_1590["CS-1590 A tileset whose root has content always draws, or says why it "]:::open
   end
   subgraph CS_16["Streaming robustness"]
     CS_144["CS-144 The fault-injection harness"]:::done
-    CS_145["CS-145 The fetch layer (three timers, structured failures, 'isCancel')"]:::open
-    CS_146["CS-146 Origin health (latency samples, derived timeouts, the retry buc"]:::open
+    CS_145["CS-145 The fetch layer (three timers, structured failures, 'isCancel')"]:::done
+    CS_146["CS-146 Origin health (latency samples, derived timeouts, the retry buc"]:::done
     CS_147["CS-147 Retries for 3D Tiles content (episodes owned by the tile)"]:::open
     CS_148["CS-148 Missing content and recovery (the parent stays, cool-downs, 're"]:::open
     CS_149["CS-149 The globe (terrain upsampled on 404, imagery recovery)"]:::open
-    CS_150["CS-150 ion tokens"]:::open
+    CS_150["CS-150 ion tokens"]:::dropped
     CS_151["CS-151 Online, hidden and offline"]:::open
     CS_152["CS-152 The inspector's Network section and the recorder"]:::open
     CS_153["CS-153 The refinement entries"]:::open
     CS_154["CS-154 The headless fault check and the zero-fault parity guard"]:::open
     CS_155["CS-155 Handbook and plan updates"]:::open
     CS_156["CS-156 Request options at 1.x parity: proxies, inherited query paramet"]:::open
-    CS_157["CS-157 The app's auth-refresh hook"]:::open
+    CS_157["CS-157 The app's auth-refresh hook"]:::dropped
     CS_158["CS-158 Cesium ion's answers on status codes and token lifetimes"]:::external
     CS_177["CS-177 'Timing-Allow-Origin' on the ion tile CDN"]:::external
     CS_178["CS-178 'Timing-Allow-Origin' on the iTwin mesh-export CDN"]:::external
     CS_179["CS-179 Real users' bandwidth and latency distribution"]:::external
     CS_383["CS-383 Timeouts and failure kinds for one-off worker loads"]:::open
-    CS_384["CS-384 Re-rooting Google's Photorealistic 3D Tiles after its session w"]:::proposed
+    CS_384["CS-384 Re-rooting Google's Photorealistic 3D Tiles after its session w"]:::open
     CS_441["CS-441 Upsampling follow-ups: a local imagery stop, child refetches in"]:::open
     CS_508["CS-508 Retries for the one-off worker loads"]:::open
     CS_1032["CS-1032 Merge CS-144, the fault-injection harness"]:::done
+    CS_1367["CS-1367 Provider fetchTile requests get an overall deadline"]:::open
+    CS_1368["CS-1368 Registered decoders' replies carry a structured failure"]:::open
+    CS_1369["CS-1369 Main-thread one-off fetches go through the fetch layer"]:::dropped
+    CS_1382["CS-1382 Merge CS-145, the fetch layer: three timers, structured failur"]:::done
+    CS_1520["CS-1520 The request scheduler starts with a queue-aware window, so a h"]:::open
+    CS_1550["CS-1550 When does origin health abort a request?"]:::done
+    CS_1576["CS-1576 The app worker group's requests feed and read origin health"]:::open
+    CS_1592["CS-1592 The CS-146 follow-ups: the hard cap's date in the ion tab, and"]:::open
   end
   subgraph CS_17["transform graph"]
+    CS_56["CS-56 Tables and the bounded search, the first extensions, with the re"]:::done
     CS_159["CS-159 Per-view routes without twins"]:::open
     CS_160["CS-160 The camera branch: eye steps"]:::open
     CS_161["CS-161 Centre constants on the GPU for every draw"]:::open
     CS_162["CS-162 A non-blocking fit fallback"]:::open
-    CS_163["CS-163 No compile before first draw: the interpreter pipeline"]:::proposed
+    CS_163["CS-163 No compile before first draw: the interpreter pipeline"]:::open
     CS_164["CS-164 Level of detail through a warp: the remaining increments"]:::open
-    CS_165["CS-165 Track down the runaway at α 1 under a steep warp"]:::open
+    CS_165["CS-165 Track down the runaway at α 1 under a steep warp"]:::done
     CS_166["CS-166 The ×10 cliff bands: confirm shadow acne under the warp and fix"]:::open
-    CS_167["CS-167 Imagery levels chosen by drawn footprint"]:::proposed
+    CS_167["CS-167 Imagery levels chosen by drawn footprint"]:::open
     CS_168["CS-168 The per-family warp fixes: flatten, corridor, bend, the TM Jaco"]:::open
     CS_385["CS-385 Spike: height-keyed tint and haze under exaggeration, drawn aga"]:::open
-    CS_386["CS-386 Under exaggeration, do shading and haze read the drawn or the t"]:::decision
+    CS_386["CS-386 Under exaggeration, do shading and haze read the drawn or the t"]:::done
     CS_450["CS-450 The inspector counts warped draws: exact, compiled and fitted"]:::open
+    CS_571["CS-571 The route compiler's IR builder rewrites x + c to x only when c"]:::open
     CS_671["CS-671 What do smooth nodes get called instead?"]:::done
     CS_712["CS-712 One word per idea in the transform graph: CS-671's name for smo"]:::done
     CS_719["CS-719 Affine route steps: invert them in general, or keep rigid-only"]:::done
     CS_720["CS-720 Route inverses invert general affine steps, not only rigid ones"]:::done
     CS_723["CS-723 Merge CS-712, the affine and curvilinear rename"]:::done
     CS_725["CS-725 Merge CS-720, route inverses for general affine steps"]:::done
+    CS_790["CS-790 A Lab parity page draws through a compiled curvilinear route, s"]:::open
+    CS_791["CS-791 Per-draw center constants on the route compiler's generic evalu"]:::open
+    CS_941["CS-941 A compiled route's residual statements go through the route com"]:::open
+    CS_1058["CS-1058 Fitted draws lose their 'exact' center on Apple GPUs too"]:::open
+    CS_1078["CS-1078 A compiled route's center term wraps when F(c) minus the eye p"]:::open
+    CS_1128["CS-1128 CS-921's remaining minors: the rounding assumption, overflow w"]:::open
+    CS_1197["CS-1197 The route-center self-test checks each route kind on its first"]:::open
+    CS_1198["CS-1198 Can a correct df64 route-center pass meet the 1e-7 m bound on "]:::open
+    CS_1199["CS-1199 Find why flatten's df64 route-center pass is off by up to 184 "]:::open
+    CS_1200["CS-1200 Route-center pass upkeep: two index clamps in the emitter, a f"]:::open
+    CS_1201["CS-1201 The route-center pass and its self-test measured on a second G"]:::open
+    CS_1233["CS-1233 The engine chooses a table's row window from its draws"]:::open
+    CS_1235["CS-1235 The route compiler's WGSL and GLSL emitters bind table columns"]:::open
+    CS_1236["CS-1236 Remove spikes/core-ir"]:::open
+    CS_1237["CS-1237 A profile table for a corridor's elevation"]:::open
+    CS_1238["CS-1238 Arc fillets on a corridor's polyline"]:::open
+    CS_1262["CS-1262 Past the imagery slice ceiling, what gives: terrain detail, im"]:::decision
+    CS_1263["CS-1263 Imagery past its slice ceiling stops fetching the same tiles a"]:::open
+    CS_1264["CS-1264 Decoded imagery sources stay within MAX_SOURCES while jobs wai"]:::open
+    CS_1265["CS-1265 Merge CS-165, the runaway at α 1 under a steep warp, diagnosed"]:::done
+    CS_1273["CS-1273 RowContinuity checks its affine-lanes premise, or says it only"]:::open
+    CS_1274["CS-1274 The mean-value bound adds the declared join tolerance, and GLS"]:::open
+    CS_1292["CS-1292 Spike: gap-sized skirts against zipper strips for terrain crac"]:::done
+    CS_1293["CS-1293 Terrain cracks: gap-sized skirts or zipper strips?"]:::done
+    CS_1341["CS-1341 df64 log, mul and div above 4.5 × 10³⁴: the Veltkamp split's 4"]:::open
+    CS_1365["CS-1365 curvilinearViewVariants' two tests wait on real 5 ms timers an"]:::open
+    CS_1374["CS-1374 Terrain cracks: measure a fast flight's peak, level changes in"]:::open
+    CS_1375["CS-1375 Build CS-1293's crack fix within the 176-byte draw record, or "]:::dropped
+    CS_1385["CS-1385 Merge CS-1292, the terrain-crack spike's report and CS-1293's "]:::done
+    CS_1387["CS-1387 Merge CS-166 as partial, the ×10 cliff bands found to be skirt"]:::done
+    CS_1561["CS-1561 A curvilinear map that folds where content sits is caught: its"]:::open
+    CS_1620["CS-1620 Merge CS-56, the route compiler's tables (flatten's polygon as"]:::done
+    CS_1640["CS-1640 Spike: watertight terrain seams with no skirts, bit-identical "]:::open
+    CS_1664["CS-1664 Dyno: a setting for the globe's opacity in the example host, s"]:::open
+    CS_1665["CS-1665 Dyno: a probe of picks along terrain seams"]:::open
+    CS_1734["CS-1734 Watertight terrain seams land: exact vertex placement, stitche"]:::done
+    CS_1735["CS-1735 Watertight seams' follow-ups: picks on stitches, morphs across"]:::open
+    CS_1743["CS-1743 Design: a pooled texture-reference allocator behind the bindle"]:::open
+    CS_1831["CS-1831 Batch stitch draws with their holder"]:::proposed
   end
   subgraph CS_18["work tracker"]
     CS_169["CS-169 The tracker: format, scripts, items and the plan's split"]:::done
@@ -342,9 +496,9 @@ graph LR
     CS_700["CS-700 Merge CS-693, the Projects view"]:::done
     CS_701["CS-701 Merge CS-696, the shared hover card"]:::done
     CS_702["CS-702 Merge CS-698, the Flow chart's hover card"]:::done
-    CS_703["CS-703 Dyno's Work page drops the old map's helpers that nothing uses"]:::proposed
+    CS_703["CS-703 Dyno's Work page drops the old map's helpers that nothing uses"]:::open
     CS_704["CS-704 The Work board reads in under a second: incremental ledger read"]:::done
-    CS_705["CS-705 A test fails when a class used on the Work page has no CSS rule"]:::proposed
+    CS_705["CS-705 A test fails when a class used on the Work page has no CSS rule"]:::open
     CS_710["CS-710 Merge CS-704, the Work board read in under a second"]:::done
     CS_885["CS-885 Merge CS-680's proposal headers now, before the owner's batch r"]:::done
     CS_1157["CS-1157 Do features land in one alpha.1, or in a series of alphas befo"]:::done
@@ -352,6 +506,15 @@ graph LR
     CS_1164["CS-1164 Release 2.0.0-alpha.3"]:::open
     CS_1165["CS-1165 Release 2.0.0-alpha.4"]:::open
     CS_1166["CS-1166 Release 2.0.0-alpha.5"]:::open
+    CS_1654["CS-1654 Shape alpha.1's milestones, batch 1: CS-466, CS-614, CS-857, C"]:::done
+    CS_1655["CS-1655 Shape alpha.1's milestones, batch 3: CS-458, CS-485, CS-486, C"]:::done
+    CS_1656["CS-1656 Shape alpha.1's milestones, batch 5: CS-751, CS-859, CS-1158, "]:::done
+    CS_1657["CS-1657 Shape alpha.1's milestones, batch 2: CS-1639, CS-560, CS-819, "]:::done
+    CS_1658["CS-1658 Shape alpha.1's milestones, batch 4: CS-519, CS-606, CS-635, C"]:::done
+    CS_1659["CS-1659 Shape alpha.1's milestones, batch 6: CS-1342, CS-1650, CS-1651"]:::done
+    CS_1661["CS-1661 AGENTS.md takes the project rules that so far live only in the"]:::open
+    CS_1773["CS-1773 The handbook's gaps table names the item that plans each gap, "]:::open
+    CS_1874["CS-1874 The handbook's 'How we know it's right' tab, generated from th"]:::open
   end
   subgraph CS_19["Follow-ups for other teams"]
     CS_174["CS-174 1.x computes NaN for a root without the top-level 'geometricErr"]:::external
@@ -366,11 +529,12 @@ graph LR
     CS_186["CS-186 Backport 2.0's worker and asset loading to 1.x for 1.148.0"]:::external
     CS_187["CS-187 Ship 2.0's Basis transcoder patch in 1.x for strict CSP"]:::external
     CS_387["CS-387 Slang and Tint: counted loops pay Tint's loop guard"]:::external
+    CS_1448["CS-1448 1.x's @cesium/core 0.x typings drop the ambient declare module"]:::external
   end
   subgraph CS_188["Earth to Moon (frames 5c to 5h)"]
     CS_200["CS-200 Volumes, horizon culling and selection on the content's body"]:::done
     CS_201["CS-201 Clamping, heights, models, point sources and picks per body"]:::done
-    CS_202["CS-202 A view on another body"]:::open
+    CS_202["CS-202 A view on another body"]:::done
     CS_203["CS-203 Depth across bodies"]:::open
     CS_204["CS-204 The impostor's level of detail and surface tilesets"]:::open
     CS_205["CS-205 Declared tilesets, ion failures by kind, and header refresh"]:::open
@@ -378,7 +542,7 @@ graph LR
     CS_207["CS-207 One material for the impostor and its surface tiles"]:::open
     CS_208["CS-208 View links and the Viewer per body; the Viewer's Moon"]:::open
     CS_209["CS-209 Earth and Moon together: 5c's done-when checks"]:::open
-    CS_210["CS-210 Should a world clip cut the Moon's impostor?"]:::decision
+    CS_210["CS-210 Should a world clip cut the Moon's impostor?"]:::done
     CS_211["CS-211 The animation core: easing, springs, keyframes, timelines and t"]:::open
     CS_212["CS-212 The core's setters, per-node transforms and tracks"]:::open
     CS_213["CS-213 The rig and the controller seam"]:::open
@@ -410,8 +574,12 @@ graph LR
     CS_439["CS-439 The sky's fallback per route edge or for the whole sky, and exp"]:::open
     CS_444["CS-444 Ray artifacts in the lunar terrain's shadows"]:::open
     CS_566["CS-566 CS-200: the globe and lod parity suites need the ion token in e"]:::done
-    CS_569["CS-569 Mars is a known body, so a Mars tileset loads on its own ellips"]:::open
-    CS_1176["CS-1176 Translucency's moments order layers by distance along each pix"]:::proposed
+    CS_569["CS-569 Mars is a known body, so a Mars tileset loads on its own ellips"]:::done
+    CS_1176["CS-1176 Translucency's moments order layers by distance along each pix"]:::open
+    CS_1249["CS-1249 Merge CS-202, a view on another body"]:::done
+    CS_1339["CS-1339 A view on another body is lit at its own distance from the sun"]:::open
+    CS_1370["CS-1370 A Mars geographic CRS, so a 3D Tiles 2.0 georeference on Mars "]:::open
+    CS_1376["CS-1376 Merge CS-569, Mars is a known body, so a Mars tileset loads on"]:::done
   end
   subgraph CS_189["Frames and engineering coordinates follow-ups"]
     CS_239["CS-239 'accuracyOf' and the explorer's walk composed on 'separationAcc"]:::open
@@ -420,44 +588,98 @@ graph LR
     CS_242["CS-242 TEME and SGP4 as the first frames add-on provider"]:::open
     CS_243["CS-243 Measurement tools and their UI as a module"]:::open
     CS_244["CS-244 Should Cesium ion host PROJ grids, with CORS and cropped tiles?"]:::done
-    CS_245["CS-245 Engineering references: rail alignments, MGRS and US National G"]:::proposed
-    CS_246["CS-246 Cropped regional grid tiles for large grids"]:::proposed
-    CS_247["CS-247 iModel and IFC inputs: real alignments, an iModel's frame from "]:::proposed
-    CS_248["CS-248 Terrain clipping's later design: vector-tile boundaries, holes,"]:::proposed
-    CS_249["CS-249 Time follow-ups: the sun at 1.x's exact algorithms, a zone boun"]:::proposed
+    CS_245["CS-245 Engineering references: rail alignments, MGRS and US National G"]:::open
+    CS_246["CS-246 Cropped regional grid tiles for large grids"]:::open
+    CS_247["CS-247 iModel and IFC inputs: real alignments, an iModel's frame from "]:::open
+    CS_248["CS-248 Terrain clipping's later design: vector-tile boundaries, holes,"]:::open
+    CS_249["CS-249 Time follow-ups: the sun at 1.x's exact algorithms, a zone boun"]:::open
     CS_250["CS-250 Legal review of how reference data and sky data may ship"]:::external
-    CS_251["CS-251 Reference data as an optional bundled package"]:::proposed
-    CS_252["CS-252 Frames explorer and design globe polish"]:::proposed
+    CS_251["CS-251 Reference data as an optional bundled package"]:::open
+    CS_252["CS-252 Frames explorer and design globe polish"]:::open
     CS_253["CS-253 2D, Columbus view and the 2D/3D morph through a world-spanning "]:::open
-    CS_254["CS-254 Which long models fill the design globe's ion slots?"]:::decision
-    CS_255["CS-255 Should the engine's setup host NOAA's VDatum surfaces (MLLW, MH"]:::decision
-    CS_256["CS-256 When do the upstream proposals go to the 3D Tiles and glTF grou"]:::decision
-    CS_257["CS-257 Should a frame with 'geoidFallback' and 'allowBallpark' take th"]:::decision
+    CS_254["CS-254 Which long models fill the design globe's ion slots?"]:::done
+    CS_255["CS-255 Should the engine's setup host NOAA's VDatum surfaces (MLLW, MH"]:::done
+    CS_256["CS-256 When do the upstream proposals go to the 3D Tiles and glTF grou"]:::done
+    CS_257["CS-257 Should a frame with 'geoidFallback' and 'allowBallpark' take th"]:::done
     CS_440["CS-440 Standing queries reach measure, and the explorer's re-trace sub"]:::open
-    CS_443["CS-443 Small engine fixes: height lost in cartesianToCartographic, cli"]:::open
+    CS_443["CS-443 Small engine fixes: height lost in cartesianToCartographic, cli"]:::done
     CS_643["CS-643 Edge types shared across the engine: geodesic, rhumb and straig"]:::open
+    CS_1362["CS-1362 Merge CS-443, small engine fixes"]:::done
+    CS_1395["CS-1395 frameCatalog's daily stand-in and framesExplorerScenarios' dis"]:::open
+    CS_1466["CS-1466 A tileset under an anchor with no body defaults to no body, so"]:::open
+    CS_1470["CS-1470 Body-less anchors are first-class: every API and subsystem sta"]:::open
+    CS_1486["CS-1486 CameraLayer.setRig can keep the camera's numbers as given in t"]:::open
+    CS_1518["CS-1518 Design: a host's placement graph maps onto 2.0, with anchors a"]:::open
+    CS_1706["CS-1706 pnpm run setup builds the sky pack too, when it's missing or o"]:::done
+    CS_1727["CS-1727 Merge CS-1706, setup builds the sky pack too"]:::done
+    CS_1744["CS-1744 An engineering frame with geoidFallback never takes a ballpark"]:::open
+    CS_1745["CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and othe"]:::open
+    CS_1746["CS-1746 The design globe's first ion slot shows the Metrostation model"]:::open
   end
   subgraph CS_190["Vector drawing and the styling language"]
-    CS_258["CS-258 The vector drawing design: lines, polygons, labels and CAD styl"]:::open
+    CS_258["CS-258 The vector drawing design: lines, polygons, labels and CAD styl"]:::done
     CS_259["CS-259 Labels with GPU decluttering, and labels and pins drawn in the "]:::open
     CS_260["CS-260 CAD display extensions: planar fill, line and point styles, edg"]:::open
     CS_261["CS-261 Wide lines, polygons and decals, with vector sources and vector"]:::open
     CS_262["CS-262 Real-time tracks: cull small shadow casters, and one glTF asset"]:::open
-    CS_263["CS-263 Real-time tracks polish: model and symbol crossfade, MIL-STD-25"]:::proposed
+    CS_263["CS-263 Real-time tracks polish: model and symbol crossfade, MIL-STD-25"]:::open
     CS_264["CS-264 Overlay draw options: a no-depth-test flag, per-layer imagery s"]:::open
     CS_265["CS-265 The styling language: its form, where its spec lives, and when "]:::dropped
     CS_266["CS-266 Styling semantics: element-wise overrides, strings and 64-bit I"]:::dropped
-    CS_267["CS-267 The styling language on Cesium IR, over points, lines, polygons"]:::proposed
-    CS_268["CS-268 Style features through the IR: tiles culled by interval 'show',"]:::proposed
-    CS_654["CS-654 The surface-projection design: classification, draping and deca"]:::open
+    CS_267["CS-267 The styling language in cesium-runtime, over points, lines, pol"]:::open
+    CS_268["CS-268 Style features on cesium-runtime's tree: tiles culled by interv"]:::open
+    CS_654["CS-654 The surface-projection design: classification, draping and deca"]:::done
     CS_655["CS-655 Classification of terrain, tilesets and models"]:::open
     CS_656["CS-656 Imagery draped on 3D Tiles and models"]:::open
-    CS_1170["CS-1170 A MapLibre expressions front end lowers to Cesium IR"]:::open
-    CS_1171["CS-1171 MapLibre style documents as a styling front end"]:::proposed
+    CS_1170["CS-1170 A MapLibre expressions front end lowers to cesium-runtime's pr"]:::open
+    CS_1171["CS-1171 MapLibre style documents as a styling front end"]:::open
+    CS_1324["CS-1324 The styling runtime's Rust workspace and its WebAssembly packa"]:::done
+    CS_1325["CS-1325 cesium-runtime's private tree grows constant-bounded loops, th"]:::open
+    CS_1326["CS-1326 Text shaping and label candidates as runtime jobs"]:::open
+    CS_1327["CS-1327 Label collision and fading as the runtime's GPU kernel"]:::open
+    CS_1328["CS-1328 The WebGL 2 CPU form of label collision, as runtime jobs"]:::open
+    CS_1329["CS-1329 Dashes and casing on the stroke path, in ground and pixel unit"]:::open
+    CS_1330["CS-1330 Image marks: pins, sprites and picture markers on the point pa"]:::open
+    CS_1331["CS-1331 3D Tiles vector content through the vector path"]:::dropped
+    CS_1332["CS-1332 The vector path as a render feature in CS-848's slots"]:::open
+    CS_1333["CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas"]:::open
+    CS_1334["CS-1334 Vector strokes and fills draped on terrain, through CS-654's c"]:::open
+    CS_1336["CS-1336 B-rep edges and sections on the stroke path"]:::open
+    CS_1337["CS-1337 Legacy 3D Tiles 1.0 vector and geometry tiles (vctr, geom) thr"]:::open
+    CS_1353["CS-1353 Merge CS-258, the vector drawing design and its plan"]:::done
+    CS_1383["CS-1383 Merge CS-654, the surface projection design: draping, classifi"]:::done
+    CS_1388["CS-1388 Point clouds and Gaussian splats take surface projections"]:::open
+    CS_1389["CS-1389 Translucent receivers take surface projections, measured first"]:::open
+    CS_1390["CS-1390 Clamp all: draped marks on tilesets and models"]:::open
+    CS_1391["CS-1391 Decals and projected images: planar and perspective images, an"]:::open
+    CS_1392["CS-1392 Surface projection on WebGL 2: draped marks in texture space, "]:::open
+    CS_1393["CS-1393 Draped dashes, casing and joins through CS-1329's stroke funct"]:::open
+    CS_1407["CS-1407 Design: IR composition across viewers and a tiling pipeline: a"]:::dropped
+    CS_1421["CS-1421 The per-draw between-stage allocator, with three transports"]:::open
+    CS_1439["CS-1439 CesiumJS 1.x as a viewer of cesium-runtime, styling first: loa"]:::open
+    CS_1461["CS-1461 Design: an algorithm-neutral vector seam, so the engine can dr"]:::done
+    CS_1468["CS-1468 Merge CS-1324, the styling runtime's Rust workspace and its We"]:::done
+    CS_1644["CS-1644 cesium-runtime's 1.x styling front end replaces 'styleExpressi"]:::open
+    CS_1668["CS-1668 Measure the stencil form of blending a stroke draw once, on de"]:::open
+    CS_1669["CS-1669 Translucent strokes sorted with translucent surfaces: the laye"]:::open
+    CS_1670["CS-1670 Translucent stroke draws that share a style share a layer, onc"]:::open
+    CS_1671["CS-1671 Is content and third-party styling declarative only, with Slan"]:::done
+    CS_1672["CS-1672 Design: the declarative expressive styling language, a cesium-"]:::open
+    CS_1677["CS-1677 Merge CS-261's fills, which add earcut 3.0.2 to @cesium/core"]:::done
+    CS_1681["CS-1681 Where are vector records built from feature rows: in the engin"]:::done
+    CS_1682["CS-1682 Is the vector paint input (VectorInput, cesium-vector-inputs/0"]:::done
+    CS_1683["CS-1683 Design: vectors at 10 million features and more, with memory, "]:::open
+    CS_1688["CS-1688 The paint contract in the vector cover stage: VectorInput 0.1 "]:::open
+    CS_1689["CS-1689 The Lab's vector-algorithms parity suite: a float64 reference "]:::open
+    CS_1690["CS-1690 Spike: rational quadratic pieces in the coverage kernel's word"]:::open
+    CS_1691["CS-1691 Spike: a Euclidean signed distance from the coverage kernel, b"]:::open
+    CS_1692["CS-1692 Spike: compute binning and sparse strips for overlay and drape"]:::open
+    CS_1693["CS-1693 How do curve-typed paths reach the engine from feature sources"]:::done
+    CS_1756["CS-1756 Vectors at 10 million features meet CS-1683's targets on WebGP"]:::open
   end
   subgraph CS_191["Content sources and formats"]
-    CS_269["CS-269 Cesium ion as a swappable module: a content-source interface an"]:::open
-    CS_270["CS-270 Where does 2.0's default evaluation token come from?"]:::decision
+    CS_269["CS-269 Cesium ion as a swappable module: a content-source interface an"]:::done
+    CS_270["CS-270 Where does 2.0's default evaluation token come from?"]:::done
     CS_271["CS-271 A default evaluation token, with the on-screen notice"]:::open
     CS_272["CS-272 3D Tiles format gaps: implicit tiling, multiple contents, metad"]:::open
     CS_273["CS-273 glTF extension gaps: texture transforms, primitive outlines, We"]:::open
@@ -467,14 +689,14 @@ graph LR
     CS_277["CS-277 Gaussian splats with a GPU sort"]:::open
     CS_278["CS-278 glTF animation playback: skins, morph targets and animated node"]:::open
     CS_279["CS-279 More terrain and imagery providers, and several imagery layers "]:::open
-    CS_280["CS-280 Thin wrappers for ion's REST API, including element metadata"]:::proposed
+    CS_280["CS-280 Thin wrappers for ion's REST API, including element metadata"]:::open
     CS_452["CS-452 How should semantic metadata reach the engine, and what does pi"]:::done
     CS_551["CS-551 Does content from every kind of source, the globe included, loa"]:::done
     CS_552["CS-552 The content-source seam: one interface every source module impl"]:::done
-    CS_553["CS-553 What 3D Tiles costs an application that doesn't use them, measu"]:::open
+    CS_553["CS-553 What 3D Tiles costs an application that doesn't use them, measu"]:::done
     CS_554["CS-554 3D Tiles loads through the content-source seam, with a @cesium/"]:::open
     CS_555["CS-555 The globe's terrain and imagery load through the content-source"]:::open
-    CS_556["CS-556 glTF files load through the content-source seam"]:::open
+    CS_556["CS-556 glTF files load through the content-source seam"]:::done
     CS_557["CS-557 MVT vector tiles load through the content-source seam"]:::open
     CS_558["CS-558 Esri services load through the content-source seam"]:::open
     CS_559["CS-559 USD loads through the content-source seam"]:::open
@@ -490,10 +712,10 @@ graph LR
     CS_667["CS-667 Panoramas as a module"]:::open
     CS_682["CS-682 Audit every extension 1.x 1.147 reads against 2.0, and refresh "]:::open
     CS_802["CS-802 Is NVIDIA SimReady a target for 2.0, at which profile and relea"]:::done
-    CS_806["CS-806 A design and size spike: Cesium Native in WebAssembly as an opt"]:::proposed
-    CS_808["CS-808 Outside data comes through a data-resource provider: PROJ grids"]:::open
+    CS_806["CS-806 A design and size spike: Cesium Native in WebAssembly as an opt"]:::dropped
+    CS_808["CS-808 Outside data comes through a data-resource provider: PROJ grids"]:::done
     CS_809["CS-809 Every request goes through one fetch and credential provider: r"]:::done
-    CS_810["CS-810 The imagery and terrain provider seam carries any tiling scheme"]:::open
+    CS_810["CS-810 The imagery and terrain provider seam carries any tiling scheme"]:::done
     CS_811["CS-811 2.0 owns its texture and mesh decoders: Basis and Draco built f"]:::open
     CS_818["CS-818 A catalog and search seam: STAC, CSW and OGC API Records return"]:::proposed
     CS_840["CS-840 Merge CS-552, the content-source seam's design (ContentSource) "]:::done
@@ -514,29 +736,29 @@ graph LR
     CS_903["CS-903 Label precedence: the bound material, taxonomy aliases and Geom"]:::open
     CS_904["CS-904 Source-declared axis and scale, corrected through placement"]:::open
     CS_906["CS-906 Variant selections and payload policy as open options, and thei"]:::open
-    CS_908["CS-908 Gaussian splats from USD's ParticleField into the splat render "]:::proposed
+    CS_908["CS-908 Gaussian splats from USD's ParticleField into the splat render "]:::open
     CS_909["CS-909 Merge CS-898, 64-bit integer properties keep their exact value"]:::done
     CS_913["CS-913 The subset reader's composition faults on broken assets, tested"]:::done
-    CS_914["CS-914 OpenUSD in WebAssembly as a test oracle for the USD source"]:::open
+    CS_914["CS-914 OpenUSD in WebAssembly as a test oracle for the USD source"]:::done
     CS_917["CS-917 Merge CS-900, three USD readers compared in Dyno"]:::done
-    CS_945["CS-945 A per-feature visibility bit, so the edit layer can hide one fe"]:::proposed
-    CS_946["CS-946 One content can have several items, and World.items lists conte"]:::proposed
+    CS_945["CS-945 A per-feature visibility bit, so the edit layer can hide one fe"]:::open
+    CS_946["CS-946 One content can have several items, and World.items lists conte"]:::open
     CS_952["CS-952 What addresses a feature in a change set?"]:::done
     CS_956["CS-956 Merge CS-847, the content-source seam's core"]:::done
     CS_957["CS-957 Is the scene item part of a stable ID?"]:::done
     CS_958["CS-958 Is the fetch and credential provider per page or per engine?"]:::done
     CS_959["CS-959 Where does the coordinate contract the source seam uses live?"]:::done
     CS_960["CS-960 Which clock do content sources see?"]:::done
-    CS_961["CS-961 Stable IDs come in two parts: a feature ID per content and an i"]:::open
+    CS_961["CS-961 Stable IDs come in two parts: a feature ID per content and an i"]:::dropped
     CS_962["CS-962 Change sets name a feature by the source's own key, with the en"]:::open
     CS_963["CS-963 Each engine takes its own fetch and credential provider, defaul"]:::open
     CS_964["CS-964 A small coordinate contract in core, implemented by crs-proj or"]:::open
     CS_965["CS-965 Content sources see the scene clock, with its epoch and time sc"]:::open
     CS_966["CS-966 resolveUri stops copying the base URL's query to other origins,"]:::done
     CS_968["CS-968 Render features at alpha.1: public with a seams-only context, t"]:::done
-    CS_969["CS-969 Content workers bound what a file states: allocation, recursion"]:::open
+    CS_969["CS-969 Content workers bound what a file states: allocation, recursion"]:::done
     CS_970["CS-970 Feature IDs and feature counts from content are checked, so one"]:::open
-    CS_972["CS-972 A render feature's context reaches the GPU only through the sea"]:::open
+    CS_972["CS-972 A render feature's context reaches the GPU only through the sea"]:::done
     CS_991["CS-991 A module in another package registers its own content-source ki"]:::open
     CS_1011["CS-1011 What's the default scope of a source's request headers?"]:::done
     CS_1012["CS-1012 Do the format limits become public constants?"]:::done
@@ -544,18 +766,18 @@ graph LR
     CS_1031["CS-1031 What does a feature ID derive from?"]:::done
     CS_1033["CS-1033 How are cross-origin redirects handled when a source attaches "]:::done
     CS_1034["CS-1034 Does a host's request hook decide what is sent after it rewrit"]:::done
-    CS_1042["CS-1042 Request windows, retries and bytes each have two owners"]:::proposed
-    CS_1043["CS-1043 A host's tile loader can't texture or place what it writes"]:::proposed
-    CS_1044["CS-1044 CS-832's metadata path isn't in the seam that was built"]:::proposed
-    CS_1045["CS-1045 Errors have three channels, and Engine.errors can't say which "]:::proposed
-    CS_1046["CS-1046 'queries see the edit' is on the alpha.1 checklist, and its wo"]:::proposed
-    CS_1047["CS-1047 A stable ID has two text forms"]:::proposed
-    CS_1048["CS-1048 The physics seam has no design to reserve room in"]:::proposed
-    CS_1049["CS-1049 Lifetimes that nothing states"]:::proposed
-    CS_1068["CS-1068 The USD subset reader is not ready for hostile files (a spike "]:::proposed
-    CS_1069["CS-1069 Mesh indices are never checked against the vertex count"]:::proposed
-    CS_1070["CS-1070 Tileset and terrain structure is trusted on the main thread"]:::proposed
-    CS_1071["CS-1071 Small robustness gaps in the decoders"]:::proposed
+    CS_1042["CS-1042 Request windows, retries and bytes each have two owners"]:::open
+    CS_1043["CS-1043 A host's tile loader can't texture or place what it writes"]:::dropped
+    CS_1044["CS-1044 CS-832's metadata path isn't in the seam that was built"]:::open
+    CS_1045["CS-1045 Errors have three channels, and Engine.errors can't say which "]:::open
+    CS_1046["CS-1046 'queries see the edit' is on the alpha.1 checklist, and its wo"]:::dropped
+    CS_1047["CS-1047 A stable ID has two text forms"]:::open
+    CS_1048["CS-1048 The physics seam has no design to reserve room in"]:::dropped
+    CS_1049["CS-1049 One lifetime and boundary design: an ownership tree, and capab"]:::done
+    CS_1068["CS-1068 The USD subset reader is not ready for hostile files (a spike "]:::open
+    CS_1069["CS-1069 Mesh indices are never checked against the vertex count"]:::open
+    CS_1070["CS-1070 Tileset and terrain structure is trusted on the main thread"]:::dropped
+    CS_1071["CS-1071 Small robustness gaps in the decoders"]:::dropped
     CS_1080["CS-1080 What does a feature ID's canonical source keep of a URL's quer"]:::done
     CS_1084["CS-1084 Does a new version of the data change feature IDs?"]:::done
     CS_1085["CS-1085 Who holds a feed change for a feature that isn't loaded?"]:::done
@@ -564,7 +786,7 @@ graph LR
     CS_1089["CS-1089 Do tilesets' own IDs take the declared name too?"]:::done
     CS_1093["CS-1093 Merge CS-966, credentials and queries kept to their own origin"]:::done
     CS_1097["CS-1097 Does CS-913's USD reader get one structural round, a narrower "]:::done
-    CS_1098["CS-1098 CS-966's remaining minors: off-list hook query tokens through "]:::proposed
+    CS_1098["CS-1098 CS-966's remaining minors: off-list hook query tokens through "]:::open
     CS_1100["CS-1100 What does content with no declared name digest? (revisits CS-1"]:::done
     CS_1101["CS-1101 What may a declared content name look like, and what leaves th"]:::done
     CS_1102["CS-1102 How does a peer's insert of a new feature appear?"]:::done
@@ -577,7 +799,7 @@ graph LR
     CS_1113["CS-1113 Is CAD lighting the host's, with 2.0 adding product reads for "]:::done
     CS_1114["CS-1114 What does 2.0 keep from CS-340?"]:::done
     CS_1116["CS-1116 A feature mask that post stages read, with one reference outli"]:::open
-    CS_1117["CS-1117 The camera record carries a general projective transform, and "]:::open
+    CS_1117["CS-1117 The camera record carries a general projective transform, and "]:::done
     CS_1118["CS-1118 Draw layers replace DrawOptions.underlay: layer, depth mode an"]:::open
     CS_1119["CS-1119 One clip primitive: a region, its targets and its effect, shar"]:::open
     CS_1120["CS-1120 A host-set light rig and render-product reads for looks, so a "]:::open
@@ -593,36 +815,171 @@ graph LR
     CS_1181["CS-1181 Merge CS-913, the USD subset reader's composition faults"]:::done
     CS_1186["CS-1186 Merge CS-847 round 9 as experimental, with one boundary for al"]:::done
     CS_1187["CS-1187 Which trust model do 2.0's seams assume about code a host regi"]:::done
-    CS_1188["CS-1188 One trust boundary for every content-source inlet, as a shared"]:::open
-    CS_1189["CS-1189 Other seams adopt the shared trust boundary"]:::proposed
+    CS_1188["CS-1188 One trust boundary for every content-source inlet, as a shared"]:::done
+    CS_1189["CS-1189 Other seams adopt the shared trust boundary"]:::open
     CS_1190["CS-1190 Explore untrusted plugins: a worker-hosted source host the eng"]:::proposed
-    CS_1191["CS-1191 Mutation testing for the seam boundaries with StrykerJS and fa"]:::proposed
-    CS_1192["CS-1192 Seam tests: a forced collision in T3, and a samples variant T2"]:::proposed
-    CS_1210["CS-1210 Merge CS-1117, the camera record carries a general projective "]:::decision
+    CS_1191["CS-1191 Mutation testing for the seam boundaries with StrykerJS and fa"]:::open
+    CS_1192["CS-1192 Seam tests: a forced collision in T3, and a samples variant T2"]:::open
+    CS_1210["CS-1210 Merge CS-1117, the camera record carries a general projective "]:::done
+    CS_1214["CS-1214 Merge CS-553, what 3D Tiles costs an application that doesn't "]:::done
+    CS_1217["CS-1217 Merge CS-1188, one trust boundary for every content-source inl"]:::done
+    CS_1220["CS-1220 The content boundary's exotic-object check costs about 100 tim"]:::open
+    CS_1221["CS-1221 State the content boundary's effective byte limits, and give b"]:::open
+    CS_1222["CS-1222 Two overclaims in the trust boundary's docs, and a null-protot"]:::open
+    CS_1223["CS-1223 Tests for a change between read and copy, and for an honest ma"]:::open
+    CS_1224["CS-1224 Feature IDs at or above featureCount become NULL_FEATURE, and "]:::open
+    CS_1225["CS-1225 Content limits charge KTX2 at RGBA8 and flat shading at 56 byt"]:::open
+    CS_1226["CS-1226 Draco's and meshopt's WebAssembly heaps grow before any check "]:::open
+    CS_1227["CS-1227 Jobs that share a hung content worker fail with it, and failed"]:::open
+    CS_1266["CS-1266 Merge CS-969, content workers bound what a file states"]:::done
+    CS_1283["CS-1283 Vector features answer picks with their own stable IDs and pro"]:::open
+    CS_1285["CS-1285 Each content declares, per kind of query (picks, rays, snaps),"]:::open
+    CS_1289["CS-1289 The custom shader linker enforces a boundary's provides for ev"]:::open
+    CS_1294["CS-1294 Content workers refuse images whose header doesn't state their"]:::done
+    CS_1295["CS-1295 An AVIF header reader, so AVIF images pass the content workers"]:::open
+    CS_1297["CS-1297 Occlusion culling, the light grid and occlusion feedback for v"]:::open
+    CS_1298["CS-1298 @cesium/measure's screen-space curve sampling and the Viewer's"]:::open
+    CS_1303["CS-1303 The USD subset reader refuses a list op that names the same it"]:::open
+    CS_1304["CS-1304 The USD subset reader reports a crate layer whose sections don"]:::open
+    CS_1305["CS-1305 CS-913's named composition fixtures checked by the OpenUSD ora"]:::open
+    CS_1311["CS-1311 Render features: the ground slot draws onto receivers"]:::open
+    CS_1312["CS-1312 Render features: the overlay slot"]:::open
+    CS_1313["CS-1313 Rays consult a render feature's ray adapter, and skip a featur"]:::open
+    CS_1314["CS-1314 Per-draw no-pick and no-shadow flags, so unpickable or shadowl"]:::open
+    CS_1315["CS-1315 View.pickDetail and View.pick answer through pickRenderFeature"]:::open
+    CS_1317["CS-1317 The GPU destroy bypass test matches the resolved method, not t"]:::open
+    CS_1318["CS-1318 World.destroy while a view still shows that world: detach the "]:::dropped
+    CS_1319["CS-1319 A heightmap terrain decoder behind the terrain seam, so OGC AP"]:::open
+    CS_1320["CS-1320 Recognize a tile matrix set equal to WebMercatorQuad or WorldC"]:::open
+    CS_1335["CS-1335 GeoJSON draped on terrain"]:::open
+    CS_1338["CS-1338 Design: content as keyed components, and every answer at a dec"]:::done
+    CS_1343["CS-1343 ion issues 2.0 its own evaluation token, rotated with 2.0's re"]:::external
+    CS_1344["CS-1344 Render features' loose ends after alpha.1's review"]:::open
+    CS_1346["CS-1346 The gltf source places KHR_lights_punctual lights per content "]:::open
+    CS_1347["CS-1347 Decoder jobs carry a resolved asset's credentials, so an ion g"]:::dropped
+    CS_1348["CS-1348 glTF 2.1's external references through the gltf kind"]:::proposed
+    CS_1356["CS-1356 Merge CS-810, the imagery and terrain provider seam"]:::done
+    CS_1358["CS-1358 Merge CS-556, glTF files load through the content-source seam"]:::done
+    CS_1359["CS-1359 Merge CS-972, a render feature's context reaches the GPU only "]:::done
+    CS_1363["CS-1363 What text does an integer feature key become?"]:::done
+    CS_1364["CS-1364 The gltf kind's loose ends: an exact engine-kind allowlist, se"]:::open
+    CS_1366["CS-1366 The shipped Viewer shows the globe's attributions from every p"]:::open
+    CS_1379["CS-1379 @cesium/itwin: ITwinResolver and resolveITwinIModel leave core"]:::open
+    CS_1380["CS-1380 IonResolver declares a versioned name once ion exposes an asse"]:::proposed
+    CS_1396["CS-1396 The Viewer takes a data-resource provider for its sky pack and"]:::open
+    CS_1399["CS-1399 A removed view's bit is cleared from every view mask before it"]:::open
+    CS_1405["CS-1405 When a view's world ends, does the view stay or end with it?"]:::done
+    CS_1406["CS-1406 Are retained bytes charged from the engine's measurement or th"]:::done
+    CS_1440["CS-1440 A content worker that fails to load fails its requests and rep"]:::open
+    CS_1441["CS-1441 SceneItem exposes the id given to World.add, read-only"]:::open
+    CS_1442["CS-1442 A pick with nothing under the pixel resolves while the on-dema"]:::done
+    CS_1469["CS-1469 Every public asynchronous call settles: a contract, with fault"]:::open
+    CS_1472["CS-1472 Pick slots are reused when draws unload, so long sessions with"]:::open
+    CS_1475["CS-1475 Unregistering a name that many draws draw costs linear time, n"]:::dropped
+    CS_1481["CS-1481 Merge CS-1049, one lifetime and boundary design, as proposed"]:::done
+    CS_1483["CS-1483 Merge CS-1442, a pick on many primitives with large feature ta"]:::done
+    CS_1484["CS-1484 Merge CS-914, OpenUSD in WebAssembly as a test oracle for the "]:::done
+    CS_1485["CS-1485 Tileset3D.destroy leaves the tileset in Engine.tilesets, so re"]:::done
+    CS_1497["CS-1497 Does picking restructure around one pick query service, one ID"]:::done
+    CS_1498["CS-1498 Does CS-1442's hang fix land before the picking restructure?"]:::done
+    CS_1499["CS-1499 What host API do picks have?"]:::done
+    CS_1500["CS-1500 How is a pick's ID drawn?"]:::done
+    CS_1501["CS-1501 What happens to a pick on a disabled or removed view?"]:::done
+    CS_1503["CS-1503 Design: the pick query service, one draw-slot ID space and an "]:::done
+    CS_1511["CS-1511 Containment, handles and counted use: Engine, World and View e"]:::open
+    CS_1512["CS-1512 Outcomes as annotations on the schema, one byte unit, and the "]:::done
+    CS_1513["CS-1513 The model sink as a capability: an opaque decoded-asset handle"]:::open
+    CS_1516["CS-1516 How does ion reach the Viewer without a privileged Viewer clas"]:::done
+    CS_1517["CS-1517 Design: content profiles and resolvers for every provider (ion"]:::done
+    CS_1534["CS-1534 Merge CS-808, outside data through a data-resource provider: P"]:::done
+    CS_1540["CS-1540 Does a pick that can't complete reject or resolve?"]:::done
+    CS_1541["CS-1541 What per-pixel ID render product do host shaders and post stag"]:::done
+    CS_1542["CS-1542 Does EngineErrorKind gain a 'pick' kind?"]:::done
+    CS_1543["CS-1543 Are translucent scene items pickable by default?"]:::done
+    CS_1544["CS-1544 What makes ion one line away for the Viewer?"]:::done
+    CS_1545["CS-1545 Does each resolved asset carry its own fetch provider?"]:::done
+    CS_1546["CS-1546 Where do content profiles, resolvers, the conformance kit and "]:::done
+    CS_1547["CS-1547 What does the Viewer show when an app passes no content profil"]:::done
+    CS_1557["CS-1557 The parent handle: one item class with a place of its own"]:::open
+    CS_1558["CS-1558 The decode cache as a pool in the source runtime"]:::open
+    CS_1559["CS-1559 Groups, applied to records at write time"]:::open
+    CS_1560["CS-1560 Content as content's child, with cross-kind references through"]:::open
+    CS_1562["CS-1562 HostContent: an in-memory content kind for application geometr"]:::open
+    CS_1563["CS-1563 glTF nodes as named parts with overrides, and animation per it"]:::open
+    CS_1564["CS-1564 Worker requests go through the content's own fetch provider, a"]:::open
+    CS_1565["CS-1565 A local folder as a content provider: localFolder over a direc"]:::open
+    CS_1566["CS-1566 A file-system reader for Node and Electron hosts, in @cesium/c"]:::open
+    CS_1569["CS-1569 Merge CS-848 as partial: render features in named slots, conta"]:::done
+    CS_1572["CS-1572 The scene-model design records the owner's answers (CS-1552 to"]:::done
+    CS_1574["CS-1574 Does CS-1503's picking plan include WebGL 2?"]:::done
+    CS_1578["CS-1578 Is CS-1503's picking design merged with each plan step as its "]:::done
+    CS_1579["CS-1579 Merge CS-1338, the design of content as keyed components, with"]:::done
+    CS_1581["CS-1581 Design: picking on WebGL 2, giving the same answers as WebGPU "]:::open
+    CS_1585["CS-1585 How should content credentials work, after CS-1517's step back"]:::done
+    CS_1586["CS-1586 The Credential origins refusal quotes only the normalized orig"]:::open
+    CS_1591["CS-1591 Content built in memory loads with relative URIs, through an i"]:::open
+    CS_1603["CS-1603 Merge CS-1503, the design of the pick query service, as a plan"]:::done
+    CS_1606["CS-1606 Picking: one ID space on the CPU, and identity for the one hit"]:::done
+    CS_1607["CS-1607 Picking: the pick query service, the only place that settles a"]:::done
+    CS_1608["CS-1608 Picking: the encode-only renderer seam, RenderDevice.encodePic"]:::done
+    CS_1609["CS-1609 Picking: the pick window behind a switch, measured in Dyno"]:::open
+    CS_1610["CS-1610 Picking: the window as the only ID pass, the pair product and "]:::open
+    CS_1611["CS-1611 Picking: the host API under one rule for what an answer holds"]:::open
+    CS_1612["CS-1612 Picking: rectangle and drill picks"]:::open
+    CS_1613["CS-1613 Picking: one rule for which hit wins, with a CPU geometry back"]:::open
+    CS_1617["CS-1617 One request path: the design"]:::done
+    CS_1618["CS-1618 ion's credential adapter on the request path's hook"]:::open
+    CS_1619["CS-1619 Merge CS-1517, the design of content profiles and resolvers, w"]:::done
+    CS_1623["CS-1623 Merge CS-1606, picking step 1: one ID space on the CPU and ide"]:::done
+    CS_1625["CS-1625 Dyno measures draw-removal cost with a load-and-unload run, af"]:::open
+    CS_1626["CS-1626 One request path: every engine fetch goes through one function"]:::done
+    CS_1627["CS-1627 Merge CS-1617, the design of one request path for every engine"]:::done
+    CS_1663["CS-1663 Merge CS-269, Cesium ion as a swappable module (@cesium/ion, c"]:::done
+    CS_1667["CS-1667 Picking: the window pass's own view block"]:::done
+    CS_1676["CS-1676 Merge CS-1626, the one request path for every engine fetch"]:::done
+    CS_1696["CS-1696 @cesium/next's browser build gets an ion entry that shares cor"]:::done
+    CS_1704["CS-1704 The Viewer's content warning says why a piece didn't load and "]:::done
+    CS_1709["CS-1709 The world's b-rep draw path goes behind a seam, so a page with"]:::done
+    CS_1715["CS-1715 Merge CS-1704, the Viewer's content warning says why a piece d"]:::done
+    CS_1784["CS-1784 What a source's put retains is charged to the shared memory bu"]:::open
+    CS_1807["CS-1807 TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and "]:::open
+    CS_1808["CS-1808 LERC decoding in cesium-runtime, for ArcGIS ImageServer and el"]:::open
+    CS_1809["CS-1809 Imagery and terrain protocols in cesium-runtime: service descr"]:::open
+    CS_1810["CS-1810 Merge CS-1709: the world's b-rep draw path goes behind a seam,"]:::done
+    CS_1811["CS-1811 Merge CS-1512: outcomes as annotations on the schema, one byte"]:::done
+    CS_1864["CS-1864 Engine.viewId(view); viewBit() throws for a removed or never-a"]:::open
+    CS_1865["CS-1865 CS-1469: do calls cut short by teardown reject with an AbortEr"]:::done
+    CS_1866["CS-1866 The settles contract audited for @cesium/ui, @cesium/measure a"]:::open
+    CS_1867["CS-1867 Engine.create destroys the device when a startup compile fails"]:::open
+    CS_1878["CS-1878 GpuTimer reads a buffer engine.destroy() destroyed: its onMapp"]:::open
   end
   subgraph CS_192["Sky, light and atmosphere"]
     CS_281["CS-281 Runs on an Intel integrated GPU: the observer cost page, the gl"]:::external
     CS_282["CS-282 Intel figures into 'glareTier' and the Intel tables"]:::open
     CS_283["CS-283 The sky and observer plan's carry-forward"]:::open
-    CS_284["CS-284 Re-check East Antarctica drawn as ocean from far out"]:::open
-    CS_285["CS-285 Post stages: FXAA and ambient occlusion as stages, and a slot b"]:::proposed
-    CS_286["CS-286 Participating media: haze, fog, clouds, light shafts and aurora"]:::proposed
-    CS_287["CS-287 Eclipses: the sky in totality, light refracted into the Earth's"]:::proposed
-    CS_288["CS-288 Lights beyond the sun: IES profiles, a shadow atlas, area light"]:::proposed
-    CS_289["CS-289 Global illumination: bent normals, terrain sky visibility, one "]:::proposed
-    CS_290["CS-290 Shadow follow-ups: cascades fitted to what the sun sees, cached"]:::proposed
-    CS_291["CS-291 Daylighting and output: CIE and Perez skies, illuminance readou"]:::proposed
-    CS_292["CS-292 Stars and the Moon, part two: twinkle, a bright-star catalog, a"]:::proposed
-    CS_293["CS-293 Translucency pass costs: blended-draw rectangles, empty pixels,"]:::proposed
-    CS_294["CS-294 Water: reflections from orbit, waves up close, sun glint as a l"]:::proposed
-    CS_295["CS-295 Gallery: sun and sky presets"]:::proposed
-    CS_296["CS-296 Black hole visualization: how much physics, and an engine featu"]:::decision
-    CS_297["CS-297 Gallery: a black hole beside the Moon"]:::proposed
-    CS_298["CS-298 Gallery: orbits, with satellites from TLEs and near-Earth objec"]:::proposed
+    CS_284["CS-284 Re-check East Antarctica drawn as ocean from far out"]:::done
+    CS_285["CS-285 Post stages: FXAA and ambient occlusion as stages, and a slot b"]:::open
+    CS_286["CS-286 Participating media: haze, fog, clouds, light shafts and aurora"]:::open
+    CS_287["CS-287 Eclipses: the sky in totality, light refracted into the Earth's"]:::open
+    CS_288["CS-288 Lights beyond the sun: IES profiles, a shadow atlas, area light"]:::open
+    CS_289["CS-289 Global illumination: bent normals, terrain sky visibility, one "]:::open
+    CS_290["CS-290 Shadow follow-ups: cascades fitted to what the sun sees, cached"]:::open
+    CS_291["CS-291 Daylighting and output: CIE and Perez skies, illuminance readou"]:::open
+    CS_292["CS-292 Stars and the Moon, part two: twinkle, a bright-star catalog, a"]:::open
+    CS_293["CS-293 Translucency pass costs: blended-draw rectangles, empty pixels,"]:::open
+    CS_294["CS-294 Water: reflections from orbit, waves up close, sun glint as a l"]:::open
+    CS_295["CS-295 Gallery: sun and sky presets"]:::open
+    CS_296["CS-296 Black hole visualization: how much physics, and an engine featu"]:::done
+    CS_297["CS-297 Gallery: a black hole beside the Moon"]:::open
+    CS_298["CS-298 Gallery: orbits, with satellites from TLEs and near-Earth objec"]:::open
     CS_442["CS-442 Exact lists and the meter: emission layers against the 32-node "]:::open
     CS_446["CS-446 Planets as points, then disks"]:::open
     CS_724["CS-724 Setup notices when the sky pack, or other data it built, is out"]:::done
     CS_742["CS-742 Merge CS-724, out-of-date data says what to run"]:::done
+    CS_1321["CS-1321 An image check of the lit far-out globe with level-0 terrain t"]:::open
+    CS_1355["CS-1355 Merge CS-284, East Antarctica no longer drawn as ocean from fa"]:::done
+    CS_1443["CS-1443 Atmosphere lighting warns when lit content sits far below the "]:::open
+    CS_1467["CS-1467 A body-less local frame can be lit by a sun direction given in"]:::open
   end
   subgraph CS_193["B-reps and geometry queries"]
     CS_299["CS-299 B-rep tiles: the extension's name and schema, NURBS or Bézier s"]:::done
@@ -636,25 +993,38 @@ graph LR
     CS_307["CS-307 The CSG sample, phase 3: local operations as feature nodes"]:::open
     CS_308["CS-308 The CSG sample's four-view layout"]:::open
     CS_309["CS-309 B-rep trims and edges on the vector design's shared kernels"]:::open
-    CS_310["CS-310 Licence check for Open Cascade (LGPL 2.1) before distribution"]:::external
-    CS_311["CS-311 Distance between two geometries across representations and fram"]:::proposed
-    CS_312["CS-312 Subdivision surfaces through the query interface and the GPU pa"]:::proposed
-    CS_313["CS-313 F-reps drawn by ray marching"]:::proposed
-    CS_314["CS-314 One GPU tessellation engine for reprojected models, B-reps and "]:::proposed
-    CS_315["CS-315 Kernel robustness: SMLib and OCCT on real trimmed models"]:::proposed
+    CS_310["CS-310 Licence check for Open Cascade (LGPL 2.1) before distribution"]:::done
+    CS_311["CS-311 Distance between two geometries across representations and fram"]:::open
+    CS_312["CS-312 Subdivision surfaces through the query interface and the GPU pa"]:::open
+    CS_313["CS-313 F-reps drawn by ray marching"]:::open
+    CS_314["CS-314 One GPU tessellation engine for reprojected models, B-reps and "]:::open
+    CS_315["CS-315 Kernel robustness: SMLib and OCCT on real trimmed models"]:::open
     CS_316["CS-316 The CSG sample, phases 4 and 5: sketches and parametric history"]:::dropped
-    CS_576["CS-576 Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a "]:::open
-    CS_577["CS-577 Spike: subdivision surfaces through OpenSubdiv in WebAssembly o"]:::open
+    CS_576["CS-576 Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a "]:::done
+    CS_577["CS-577 Spike: subdivision surfaces through OpenSubdiv in WebAssembly o"]:::done
     CS_669["CS-669 drillPick: every hit along a pixel's ray, or every layer drawn "]:::open
     CS_672["CS-672 Physics representations across the geometry kinds: the design"]:::open
     CS_907["CS-907 UsdPhysics read into CS-672's physics seam"]:::open
+    CS_1219["CS-1219 Merge CS-577, the subdivision spike"]:::done
+    CS_1242["CS-1242 Subdivision surfaces: the TypeScript patch conversion, OpenSub"]:::done
+    CS_1281["CS-1281 Every pick names the content and scene item it came from, the "]:::open
+    CS_1282["CS-1282 The imagery provider seam's tiling-scheme math is public: a po"]:::open
+    CS_1284["CS-1284 Content gives a feature's source geometry by ID, with how exac"]:::open
+    CS_1306["CS-1306 Subdivision patches drawn without one B-rep face per patch: a "]:::open
+    CS_1307["CS-1307 No cracks between subdivision patches of different depths on t"]:::open
+    CS_1464["CS-1464 Picked positions from the depth buffer come out tens of millim"]:::open
+    CS_1465["CS-1465 View.pickPosition can answer in a given anchor's coordinates, "]:::open
+    CS_1674["CS-1674 The Open CASCADE adapter leaves @cesium/core for the examples,"]:::done
+    CS_1736["CS-1736 Do B-rep tiles store NURBS split on the client, or pre-split B"]:::done
+    CS_1737["CS-1737 How does the browser read USD's BrepArray? (CS-576)"]:::done
+    CS_1741["CS-1741 A physics example: a WebAssembly physics engine drives scene i"]:::open
   end
   subgraph CS_194["Budgeted selection and memory"]
     CS_317["CS-317 Budget-driven refinement: benefit per byte"]:::open
     CS_318["CS-318 Multi-view priority, view weights, and fair queueing of an orig"]:::open
     CS_319["CS-319 Silhouette weighting for design models, and pixel coverage as t"]:::open
     CS_320["CS-320 Paging: a thrash-rate metric, working-set eviction, a prefetch "]:::open
-    CS_321["CS-321 How should an engine-wide memory budget be sized without a VRAM"]:::decision
+    CS_321["CS-321 How should an engine-wide memory budget be sized without a VRAM"]:::done
     CS_322["CS-322 One engine-wide GPU and cache budget, with GPU texture transcod"]:::open
   end
   subgraph CS_195["Benchmarks, parity and image regression"]
@@ -667,22 +1037,22 @@ graph LR
     CS_329["CS-329 M5's exit: the performance targets met or the gaps explained, i"]:::open
     CS_330["CS-330 Custom shaders and feature styles compared against 1.x"]:::open
     CS_331["CS-331 Engines at git refs from Dyno's engine picker"]:::open
-    CS_332["CS-332 Benchmark catalog growth"]:::proposed
-    CS_333["CS-333 Dyno's analysis and results features: notes, saved views, autho"]:::proposed
-    CS_334["CS-334 Benchmarks across OS, browser and GPU vendor, with power and th"]:::proposed
+    CS_332["CS-332 Benchmark catalog growth"]:::open
+    CS_333["CS-333 Dyno's analysis and results features: notes, saved views, autho"]:::open
+    CS_334["CS-334 Benchmarks across OS, browser and GPU vendor, with power and th"]:::open
     CS_335["CS-335 Headless rendering on Dawn's Node package"]:::open
     CS_336["CS-336 Clearance to publish benchmark results"]:::external
     CS_448["CS-448 Energy compensation for coloured metals, against a multiple-sca"]:::open
     CS_451["CS-451 Dyno's guardrails and their tolerances per scene, revisited now"]:::open
-    CS_512["CS-512 Scene runs on a virtual clock"]:::proposed
-    CS_513["CS-513 The simulated network runs on the virtual clock"]:::open
-    CS_514["CS-514 Run modes: faster than real time, or real time on a simulated o"]:::proposed
-    CS_515["CS-515 Faster-than-real-time runs against real-time runs: which metric"]:::proposed
+    CS_512["CS-512 Scene runs on a virtual clock"]:::open
+    CS_513["CS-513 Replayed networks in virtual time: a transport behind fetchReso"]:::open
+    CS_514["CS-514 Run modes: faster than real time, or real time on a simulated o"]:::open
+    CS_515["CS-515 Faster-than-real-time runs against real-time runs: which metric"]:::open
     CS_541["CS-541 The parity tests compare against CesiumJS 1.147.0, pinned"]:::open
     CS_542["CS-542 Every parity result names its oracle"]:::open
     CS_568["CS-568 The lod parity page reads the tileset's selection policy where "]:::open
-    CS_581["CS-581 The irWgsl browser suite joins the browser-suite gate for chang"]:::open
-    CS_582["CS-582 The tracks parity suite's billboards draw on the first run afte"]:::open
+    CS_581["CS-581 The irWgsl browser suite joins the browser-suite gate for chang"]:::done
+    CS_582["CS-582 The tracks parity suite's billboards draw on the first run afte"]:::done
     CS_762["CS-762 The instances parity suite runs to the end: releasing a model n"]:::open
     CS_967["CS-967 When are the performance targets judged: rc.1, or before beta.1"]:::done
     CS_1002["CS-1002 Does beta.1's freeze wait for the worker façade and the Tile c"]:::done
@@ -694,106 +1064,216 @@ graph LR
     CS_1010["CS-1010 The performance targets restated as budgets per tick on named "]:::open
     CS_1026["CS-1026 Does the package get per-feature entry points with byte budget"]:::done
     CS_1028["CS-1028 Per-feature entry points with byte budgets: three budgeted pag"]:::open
-    CS_1061["CS-1061 One render bundle per world is recorded again on every draw ch"]:::proposed
-    CS_1062["CS-1062 No stored result shows how cost grows with the scene"]:::proposed
-    CS_1063["CS-1063 Tile content skips the job queue's priorities, and every byte "]:::proposed
-    CS_1064["CS-1064 Picks are served one a tick for the whole engine, from unbound"]:::proposed
-    CS_1065["CS-1065 Per-view passes create GPU objects and arrays every tick; the "]:::proposed
+    CS_1061["CS-1061 One render bundle per world is recorded again on every draw ch"]:::open
+    CS_1062["CS-1062 No stored result shows how cost grows with the scene"]:::open
+    CS_1063["CS-1063 Tile content skips the job queue's priorities, and every byte "]:::dropped
+    CS_1064["CS-1064 Picks are served one a tick for the whole engine, from unbound"]:::dropped
+    CS_1065["CS-1065 Per-view passes create GPU objects and arrays every tick; the "]:::open
     CS_1115["CS-1115 Is the memory ledger part of CS-322?"]:::done
     CS_1121["CS-1121 The memory ledger's report call: bytes by owner and kind, on t"]:::open
+    CS_1253["CS-1253 'dyno lab --changed' sees both sides of a rename, and never re"]:::open
+    CS_1259["CS-1259 Where does 'dyno lab --changed <base>' run as a gate?"]:::done
+    CS_1260["CS-1260 Merge CS-582, the tracks parity suite waits for the world's pi"]:::done
+    CS_1279["CS-1279 Merge CS-581 as partial, dyno lab runs irWgsl for changes unde"]:::done
+    CS_1601["CS-1601 Dyno scenes for the Moon and Mars from ion, so second-body con"]:::open
+    CS_1629["CS-1629 Design: virtual-time runs, a recorded network on the request p"]:::done
+    CS_1679["CS-1679 The engine clock: the loop, its timers and the request path's "]:::open
+    CS_1680["CS-1680 Recorded networks: capture, store and name a recording of the "]:::open
+    CS_1684["CS-1684 Which streamed content may a local recording hold? (virtual-ti"]:::done
+    CS_1685["CS-1685 Lab parity against 1.x in virtual time (CS-1629)"]:::done
+    CS_1694["CS-1694 The six 1.x parity suites in virtual time: 1.x's settled answe"]:::open
   end
   subgraph CS_196["Infrastructure and geoscience capabilities"]
-    CS_337["CS-337 Scalar fields on any geometry: values, color ramps, legends and"]:::proposed
+    CS_337["CS-337 Scalar fields on any geometry: values, color ramps, legends and"]:::open
     CS_338["CS-338 Per-element overrides at scale, through the styling language"]:::open
     CS_339["CS-339 Volumes: voxel grids, ray-marched or as isosurfaces"]:::open
     CS_340["CS-340 Printing to scale"]:::open
     CS_341["CS-341 WebXR, including aligning a model with its site"]:::open
-    CS_342["CS-342 The infrastructure and geoscience gallery examples"]:::proposed
-    CS_343["CS-343 Gallery: a vehicle's lidar over the design"]:::proposed
+    CS_342["CS-342 The infrastructure and geoscience gallery examples"]:::open
+    CS_343["CS-343 Gallery: a vehicle's lidar over the design"]:::open
     CS_1016["CS-1016 What does a missing accuracy on a host's map mean?"]:::done
     CS_1017["CS-1017 What accuracy does a time-dependent operation report with no e"]:::done
     CS_1018["CS-1018 Which realization is the ITRF frame?"]:::done
     CS_1019["CS-1019 Is Instant made opaque now and split into two parts later?"]:::done
     CS_1020["CS-1020 The ITRF frame becomes its named realization, confirmed from t"]:::open
     CS_1021["CS-1021 Instant hides its storage behind methods and states its resolu"]:::open
-    CS_1022["CS-1022 A missing accuracy reads as unstated, and a time-dependent ope"]:::open
-    CS_1059["CS-1059 Smaller overclaims in the frames and measurement figures"]:::proposed
-    CS_1060["CS-1060 Minor accuracy findings in the frames, time and measurement co"]:::proposed
+    CS_1022["CS-1022 A missing accuracy reads as unstated, and a time-dependent ope"]:::done
+    CS_1059["CS-1059 Smaller overclaims in the frames and measurement figures"]:::open
+    CS_1060["CS-1060 Minor accuracy findings in the frames, time and measurement co"]:::dropped
+    CS_1286["CS-1286 Bulk feature-state writes for a host's own keys, about a milli"]:::dropped
+    CS_1322["CS-1322 Frames: does a host's affine transform table with no stated ac"]:::done
+    CS_1323["CS-1323 Frames: which built-in curvilinear maps state exact accuracy?"]:::done
+    CS_1409["CS-1409 Merge CS-1022, a missing accuracy reads as unstated, and a tim"]:::done
+    CS_1753["CS-1753 Each measurement's accuracy statement names the ITRF realizati"]:::open
   end
   subgraph CS_197["Ray queries and path tracing"]
-    CS_344["CS-344 The ray-query design: when acceleration structures are built, w"]:::proposed
-    CS_345["CS-345 Acceleration structures behind 'acceleration.ts'"]:::proposed
-    CS_346["CS-346 GPU ray queries for user code, and a user compute slot"]:::proposed
-    CS_347["CS-347 A progressive path-tracer view, sharing the device's tables"]:::proposed
+    CS_344["CS-344 The ray-query design: when acceleration structures are built, w"]:::open
+    CS_345["CS-345 Acceleration structures behind 'acceleration.ts'"]:::open
+    CS_346["CS-346 GPU ray queries for user code, and a user compute slot"]:::open
+    CS_347["CS-347 A progressive path-tracer view, sharing the device's tables"]:::open
     CS_348["CS-348 A GPU viewshed"]:::open
-    CS_349["CS-349 A near-field bounded terrain trace, and terrain error over open"]:::proposed
+    CS_349["CS-349 A near-field bounded terrain trace, and terrain error over open"]:::open
     CS_673["CS-673 A sensor module"]:::open
-    CS_854["CS-854 GPU rays hit Gaussian splats through an acceleration structure "]:::proposed
-    CS_933["CS-933 Ray casts are watertight at the shared edge of two draws"]:::proposed
+    CS_854["CS-854 GPU rays hit Gaussian splats through an acceleration structure "]:::open
+    CS_933["CS-933 Ray casts are watertight at the shared edge of two draws"]:::open
     CS_1125["CS-1125 An optional ray model for physical cameras: sensor area, thin "]:::open
+    CS_1426["CS-1426 Plan the path tracer from its approved design"]:::open
+    CS_1427["CS-1427 Offline frame sequences from any renderer at fixed scene-time "]:::open
   end
   subgraph CS_198["GPU-driven rendering and capacities"]
     CS_350["CS-350 The Slang gate and probes on Windows (D3D12)"]:::open
     CS_351["CS-351 WebGPU features after V1: resource tables, 64-bit atomics, subg"]:::external
-    CS_352["CS-352 Cluster culling against the depth pyramid"]:::proposed
-    CS_353["CS-353 Software rasterization in compute with 64-bit atomics"]:::proposed
-    CS_354["CS-354 Bindless textures and a visibility buffer"]:::proposed
-    CS_355["CS-355 Immediates and transient MSAA attachments, where measured to wi"]:::proposed
-    CS_356["CS-356 Capacity follow-ups: a size-class allocator, material texture a"]:::proposed
-    CS_357["CS-357 Quantized vertex storage and automatic per-instance levels of d"]:::proposed
+    CS_352["CS-352 Cluster culling against the depth pyramid"]:::open
+    CS_353["CS-353 Software rasterization in compute with 64-bit atomics"]:::open
+    CS_354["CS-354 Bindless textures and a visibility buffer"]:::open
+    CS_355["CS-355 Immediates and transient MSAA attachments, where measured to wi"]:::open
+    CS_356["CS-356 Capacity follow-ups: a size-class allocator, material texture a"]:::open
+    CS_357["CS-357 Quantized vertex storage and automatic per-instance levels of d"]:::open
     CS_447["CS-447 The cost of antialiased translucency lists, measured, then shad"]:::open
-    CS_1175["CS-1175 milk-truck-fleet's GPU time per frame: where 600 ms goes in 10"]:::proposed
+    CS_1175["CS-1175 milk-truck-fleet's GPU time per frame: where 600 ms goes in 10"]:::open
     CS_1177["CS-1177 Why 2.0's GPU-paced frames cost more than 1.x's on melbourne, "]:::open
+    CS_1862["CS-1862 Design: views beyond 32, by per-view draw lists or a wider vie"]:::open
   end
   subgraph CS_199["Dyno hardening, packaging and CI"]
     CS_358["CS-358 Snyk findings in the dev server and the bench suite"]:::open
-    CS_359["CS-359 Keep the Google Maps and iTwin share keys out of builds"]:::open
+    CS_359["CS-359 Keep the Google Maps and iTwin share keys out of builds"]:::done
     CS_360["CS-360 Static hosting of the built gallery: data paths, the error aler"]:::open
-    CS_361["CS-361 CI runs 'packages/next''s tests on Node 24"]:::open
-    CS_362["CS-362 Prettier clean across 'packages/next'"]:::open
-    CS_363["CS-363 Packaging for pages without a build step"]:::open
-    CS_364["CS-364 The gallery shell: filters, editable source, checked-in thumbna"]:::proposed
+    CS_361["CS-361 CI runs the repository's tests on Node 24"]:::open
+    CS_362["CS-362 Prettier clean across the repository"]:::open
+    CS_363["CS-363 Packaging for pages without a build step"]:::done
+    CS_364["CS-364 The gallery shell: filters, editable source, checked-in thumbna"]:::open
     CS_412["CS-412 A fresh worktree runs npm test clean: build 1.x's generated sha"]:::open
-    CS_413["CS-413 The ion token for CLI runs and worktrees, without writing it in"]:::open
+    CS_413["CS-413 The ion token for CLI runs and worktrees, without writing it in"]:::done
     CS_445["CS-445 The example runner's loose ends: the search-parameter rollback,"]:::open
     CS_537["CS-537 The tickSlices budget test holds under full-suite load"]:::done
-    CS_538["CS-538 The no-scene-gains glare test holds under full-suite load"]:::open
-    CS_540["CS-540 The hitld work check test finishes under full-suite load"]:::open
-    CS_544["CS-544 The handbook's reel runs in the served handbook as well as the "]:::open
+    CS_538["CS-538 The no-scene-gains glare test holds under full-suite load"]:::done
+    CS_540["CS-540 The hitld work check test finishes under full-suite load"]:::done
+    CS_544["CS-544 The handbook's reel runs in the served handbook as well as the "]:::dropped
     CS_580["CS-580 naga-wasm is a dev dependency of @cesium/next, so CI validates "]:::done
-    CS_583["CS-583 The casterLoop slow-orbit test holds under full-suite load"]:::open
+    CS_583["CS-583 The casterLoop slow-orbit test holds under full-suite load"]:::done
     CS_796["CS-796 Merge CS-580, naga-wasm 30.2.0 is a dev dependency of @cesium/n"]:::done
     CS_850["CS-850 eslint passes on main again: the unused PostStageKind import in"]:::done
     CS_851["CS-851 npm run handbook type-checks again: handbook/viewer/workerPool."]:::open
     CS_852["CS-852 Merge CS-850, eslint passes on main again (the unused PostStage"]:::done
-    CS_912["CS-912 Dyno's rough edges found by CS-611: a hang after a throwing sui"]:::proposed
+    CS_912["CS-912 Dyno's rough edges found by CS-611: a hang after a throwing sui"]:::open
     CS_919["CS-919 dyno lab --commit runs the worktree's packages, not the commit'"]:::done
-    CS_926["CS-926 dyno lab exits nonzero when a row fails, not only on console er"]:::proposed
-    CS_928["CS-928 importBoundary's globe-only Viewer bundle test fails in full ru"]:::proposed
+    CS_926["CS-926 dyno lab exits nonzero when a row fails, not only on console er"]:::dropped
+    CS_928["CS-928 importBoundary's globe-only Viewer bundle test fails in full ru"]:::dropped
     CS_947["CS-947 Merge CS-919, dyno lab --commit serves the commit's own package"]:::done
-    CS_948["CS-948 test:data's dish-tracks fails in full runs under load and passe"]:::proposed
+    CS_948["CS-948 test:data's dish-tracks fails in full runs under load and passe"]:::dropped
     CS_979["CS-979 What decides a parity suite's pass?"]:::done
     CS_980["CS-980 Who may approve an image baseline or regenerate a golden?"]:::done
-    CS_982["CS-982 Where does the merge bar live: one gate script, or policy.json'"]:::decision
+    CS_982["CS-982 Where does the merge bar live: one gate script, or policy.json'"]:::done
     CS_983["CS-983 Every Lab parity suite gives a verdict: no regression against t"]:::open
     CS_984["CS-984 Baseline and golden changes carry a logged reason, and every me"]:::open
     CS_999["CS-999 Do Lab runs count as evidence when the machine isn't quiet?"]:::done
-    CS_1035["CS-1035 The bundle check passes on any dist/ that exists, and its 'abs"]:::proposed
-    CS_1036["CS-1036 Dyno suite run --changed measures nothing after a commit, and "]:::proposed
-    CS_1037["CS-1037 A run counts as valid when its conditions weren't recorded"]:::proposed
-    CS_1038["CS-1038 Skips read as passes in the quoted evidence"]:::proposed
-    CS_1039["CS-1039 The gates' own definitions aren't owner paths"]:::proposed
-    CS_1040["CS-1040 Wall-clock assertions in the unit suite fail under load and tr"]:::proposed
-    CS_1041["CS-1041 Source scans that pass when they find no files"]:::proposed
-    CS_1106["CS-1106 Dyno refuses to start a run whose scenes need an ion token whe"]:::proposed
+    CS_1035["CS-1035 The bundle check passes on any dist/ that exists, and its 'abs"]:::open
+    CS_1036["CS-1036 Dyno suite run --changed measures nothing after a commit, and "]:::open
+    CS_1037["CS-1037 A run counts as valid when its conditions weren't recorded"]:::open
+    CS_1038["CS-1038 Skips read as passes in the quoted evidence"]:::open
+    CS_1039["CS-1039 The gates' own definitions aren't owner paths"]:::open
+    CS_1040["CS-1040 Wall-clock assertions in the unit suite fail under load and tr"]:::dropped
+    CS_1041["CS-1041 Source scans that pass when they find no files"]:::open
+    CS_1106["CS-1106 Dyno refuses to start a run whose scenes need an ion token whe"]:::dropped
     CS_1126["CS-1126 How do headless Dyno runs get the ion token?"]:::done
-    CS_1127["CS-1127 Dyno's headless runner seeds the ion token into the page at ru"]:::open
-    CS_1152["CS-1152 Dyno's overview compares like with like: GPU and CPU time per "]:::open
+    CS_1127["CS-1127 Dyno's headless runner seeds the ion token into the page at ru"]:::done
+    CS_1152["CS-1152 Dyno's overview compares like with like: GPU and CPU time per "]:::done
     CS_1173["CS-1173 Does milk-truck-fleet stay in Dyno's uncapped orbit?"]:::done
-    CS_1174["CS-1174 Dyno skips milk-truck-fleet in the uncapped orbit"]:::open
+    CS_1174["CS-1174 Dyno skips milk-truck-fleet in the uncapped orbit"]:::done
     CS_1194["CS-1194 Executors take the machine-wide locks for their own heavy step"]:::done
-    CS_1195["CS-1195 Merge CS-1127, Dyno's headless runs get the ion token"]:::decision
-    CS_1204["CS-1204 Merge CS-538, the no-scene-gains test holds under load"]:::decision
+    CS_1195["CS-1195 Merge CS-1127, Dyno's headless runs get the ion token"]:::done
+    CS_1204["CS-1204 Merge CS-538, the no-scene-gains test holds under load"]:::done
+    CS_1211["CS-1211 Merge CS-540, the hitld work check test states its margin"]:::done
+    CS_1216["CS-1216 Merge CS-1152 as partial, Dyno's overview compares like with l"]:::done
+    CS_1228["CS-1228 A build-ID handshake between content workers and their pool"]:::open
+    CS_1229["CS-1229 The Moon map's worker takes a workerUrl-style URL too"]:::open
+    CS_1275["CS-1275 Merge CS-583, the casterLoop slow-orbit test holds under full-"]:::done
+    CS_1276["CS-1276 Merge CS-363, packaging for pages without a build step"]:::done
+    CS_1308["CS-1308 A plain re-bundle of core works without the app serving core's"]:::open
+    CS_1371["CS-1371 Dyno's reuse key includes a scene's skip field"]:::open
+    CS_1372["CS-1372 A skipped scenario shows as not run in the run table, beside C"]:::open
+    CS_1373["CS-1373 A paced-orbit assertion for milk-truck-fleet"]:::open
+    CS_1381["CS-1381 Merge CS-1174, Dyno skips milk-truck-fleet in the uncapped orb"]:::done
+    CS_1397["CS-1397 dyno lab exits and cleans up when a harness's run rejects"]:::open
+    CS_1444["CS-1444 A browser export condition for @cesium/next, and the @cesium/c"]:::open
+    CS_1445["CS-1445 Worker assets survive Vite's pre-bundling, or a tested recipe "]:::open
+    CS_1447["CS-1447 Dyno's ion token field: a text input masked with CSS, not type"]:::open
+    CS_1471["CS-1471 A host-shaped fixture: 2.0 installed into a small host app und"]:::open
+    CS_1477["CS-1477 Does testing go in tiers: affected tests per commit and gate, "]:::done
+    CS_1478["CS-1478 The suite is deterministic under load: load-sensitive tests qu"]:::done
+    CS_1479["CS-1479 The heavy integration and data tests become their own Vitest p"]:::done
+    CS_1480["CS-1480 An affected-tests gate: the tests changed files reach, for exe"]:::done
+    CS_1488["CS-1488 The work board's read budgets become a Dyno measurement, and d"]:::open
+    CS_1489["CS-1489 The stress lane runs three nights, and its results are kept"]:::open
+    CS_1490["CS-1490 The remaining wall-clock limits in tests become counted bounds"]:::open
+    CS_1491["CS-1491 sourceSeam T1's heap check runs under the stress lane"]:::open
+    CS_1492["CS-1492 dynoWork's remaining tests that read the live tracker move to "]:::open
+    CS_1494["CS-1494 Dyno measures a test suite's wall time (a Vitest project or th"]:::done
+    CS_1495["CS-1495 Tests that depend on their order within a file pass under the "]:::open
+    CS_1496["CS-1496 Registry tests take each branch's rows from a file of its own,"]:::done
+    CS_1504["CS-1504 How do testing and machine locks work so merges drain: tests o"]:::done
+    CS_1505["CS-1505 The work board's merge-queue count leaves out items whose trac"]:::done
+    CS_1506["CS-1506 release.test.ts's batch-judging and stale-record tests pass un"]:::open
+    CS_1507["CS-1507 brepGeometry CTC-05's query cost check becomes a counted bound"]:::open
+    CS_1508["CS-1508 framesExplorerProtocol's streaming test drops its wall-clock t"]:::open
+    CS_1509["CS-1509 measure's Moon visibility test passes under load"]:::open
+    CS_1510["CS-1510 internalMembers' declaration compile passes under load"]:::open
+    CS_1514["CS-1514 Merge CS-1478, the suite runs the same under load: a quarantin"]:::done
+    CS_1515["CS-1515 casterLoop's continuous-mode test passes under load"]:::open
+    CS_1519["CS-1519 importBoundary's shared tables take per-branch fragments too"]:::open
+    CS_1521["CS-1521 Executors type-check per package, and whole-repository type ch"]:::done
+    CS_1522["CS-1522 Merge CS-1505, the work board's merge queue leaves out dropped"]:::done
+    CS_1524["CS-1524 Merge CS-359, keeping map and host share keys out of builds, r"]:::done
+    CS_1528["CS-1528 casterLoop's full-cache flight test and the ray seam's bypass "]:::open
+    CS_1529["CS-1529 dyno lab on a fresh worktree never hangs holding the gpu lock "]:::open
+    CS_1531["CS-1531 Merge CS-1479, unit and integration test projects, with unit t"]:::done
+    CS_1533["CS-1533 Tests that compile TypeScript programs or walk the source pass"]:::open
+    CS_1548["CS-1548 Merge CS-1496, registry tests that read each branch's rows fro"]:::done
+    CS_1549["CS-1549 How does the affected-tests gate choose what to run, and do tr"]:::done
+    CS_1567["CS-1567 Do low-risk branches merge on green, without a merge decision "]:::done
+    CS_1570["CS-1570 test/bulk.test.ts's abort-after-10-steps test passes under loa"]:::open
+    CS_1582["CS-1582 The merge process written down: trains, replays, approvals and"]:::open
+    CS_1583["CS-1583 vite.config.ts stops treating FRAMES_DATA as an include switch"]:::open
+    CS_1584["CS-1584 test/release.test.ts's release-record test failed once under l"]:::dropped
+    CS_1588["CS-1588 test/packedSet.test.ts's tarball-replacement test passes under"]:::open
+    CS_1589["CS-1589 test/usdSubsetComposition.test.ts's hostile-input ceiling hold"]:::open
+    CS_1595["CS-1595 How does CS-1480's gate choose data tests?"]:::done
+    CS_1596["CS-1596 Merge CS-1480, the affected-tests gate that picks a commit's t"]:::done
+    CS_1598["CS-1598 CS-413: what happens after a test draft printed real keys, and"]:::done
+    CS_1599["CS-1599 A test helper fails any test whose output or failure message c"]:::open
+    CS_1600["CS-1600 test/internalMembers.test.ts's declaration scan finishes withi"]:::dropped
+    CS_1602["CS-1602 scripts' apiGroups table and the affected-tests lists take fra"]:::done
+    CS_1604["CS-1604 test/curvilinearRoutes.test.ts waits for its route pipelines i"]:::dropped
+    CS_1605["CS-1605 A flake sweep: every test file read for load hazards, the stre"]:::open
+    CS_1614["CS-1614 Flake fixes from the sweep: the newly quarantined files pass u"]:::open
+    CS_1615["CS-1615 A faster full suite: its run time measured per project in Dyno"]:::done
+    CS_1624["CS-1624 An empty VITE_ION_TOKEN means no token: the headless runner th"]:::open
+    CS_1628["CS-1628 CS-1602's follow-ups: duplicate fragments fail --strict, one t"]:::open
+    CS_1647["CS-1647 test/dynoCli.test.ts passes in a snapshot without a build, or "]:::open
+    CS_1653["CS-1653 The Work page's Health exceptions leave out old proposals, whi"]:::open
+    CS_1660["CS-1660 handbookData.mjs writes the API reference from packages/cesium"]:::open
+    CS_1666["CS-1666 Dyno's tests verdict leaves out a failed repetition and report"]:::open
+    CS_1701["CS-1701 Dyno's evaluation-token fallback works again: 1.x's public tok"]:::done
+    CS_1702["CS-1702 Dyno's viewer measures time to first pixel for an ion tileset,"]:::done
+    CS_1703["CS-1703 Dyno's gallery falls back to the evaluation token for the defa"]:::done
+    CS_1713["CS-1713 Dyno asks ion with the evaluation token first for its public s"]:::done
+    CS_1714["CS-1714 Dyno opens a tileset sample where it draws: a named place when"]:::done
+    CS_1740["CS-1740 Gallery examples that load ion assets themselves warn when it "]:::done
+    CS_1749["CS-1749 How do gallery examples get ion loads that retry and warn? (cl"]:::done
+    CS_1750["CS-1750 ExampleContext gains a host-supplied ion loader: Dyno's retrie"]:::done
+    CS_1758["CS-1758 dynoWork's and designGlobeLadder's cost: the board's hitld and"]:::open
+    CS_1780["CS-1780 Merge CS-1740: the Viewer warns once per failed tileset, with "]:::done
+    CS_1785["CS-1785 test/routeTableCost.test.ts's lattice-sharing case passes unde"]:::open
+    CS_1817["CS-1817 Merge CS-1521: per-package type checks for executors, whole-re"]:::done
+    CS_1830["CS-1830 test/gridSource.test.ts's PROJ pin check leaves an unhandled r"]:::open
+    CS_1859["CS-1859 test/loadFrameData.test.ts: 'loads the four files, and the spa"]:::open
+    CS_1868["CS-1868 Does the host-shaped fixture add webpack as a dev dependency?"]:::done
+    CS_1869["CS-1869 The host-shaped fixture builds with webpack too, pinned as a d"]:::open
+    CS_1870["CS-1870 A browser smoke of the host-shaped fixture's page, under the g"]:::open
+    CS_1871["CS-1871 The host-shaped fixture installs through CS-1446's local regis"]:::open
+    CS_1872["CS-1872 Dyno's feature corpus at host scale"]:::open
+    CS_1873["CS-1873 Does esbuild rewrite the engine's worker asset URLs, or must a"]:::open
+    CS_1879["CS-1879 customShader's exact-match cases settle on pipeline readiness "]:::open
   end
   subgraph CS_389["Dyno as the development harness"]
     CS_390["CS-390 Run identity and the machine-wide run lock"]:::done
@@ -819,7 +1299,7 @@ graph LR
     CS_410["CS-410 Does '--hypothesis' on a run without '--study' open a study?"]:::done
     CS_411["CS-411 May the Mac make baseline runs in the laptop's browser?"]:::done
     CS_516["CS-516 human-in-the-lead v0.1.0-rc.1 is released"]:::done
-    CS_517["CS-517 The agent system's pages: the merge queue, quotas, the controll"]:::open
+    CS_517["CS-517 The agent system's pages: the merge queue, quotas, the controll"]:::done
     CS_518["CS-518 A space switch in Dyno's rail: the engine and the work"]:::open
     CS_687["CS-687 The study model: what kinds a study has, and how it draws on a "]:::done
     CS_706["CS-706 Dyno's viewer starts drawing within half a second on a cold bro"]:::done
@@ -827,7 +1307,7 @@ graph LR
     CS_709["CS-709 Merge CS-707, Dyno's scrollable tabs on StrataKit's supported A"]:::done
     CS_714["CS-714 Reaching a 500 ms cold start: which engine-side work"]:::done
     CS_715["CS-715 How the cold-start check runs from here on"]:::done
-    CS_716["CS-716 Dyno's shell asks for triage.json and images/index.json once pe"]:::proposed
+    CS_716["CS-716 Dyno's shell asks for triage.json and images/index.json once pe"]:::open
     CS_717["CS-717 Design: one benchmark database across machines, with device fin"]:::done
     CS_718["CS-718 hitld cites dyno's benchmark results by reference, reading them"]:::external
     CS_721["CS-721 A dyno command: one CLI for Dyno's runs, Lab pages, servers, st"]:::done
@@ -838,11 +1318,11 @@ graph LR
     CS_730["CS-730 How does dyno talk to the bucket: its own small client or a dep"]:::done
     CS_731["CS-731 Do inspector recordings upload to shared storage?"]:::done
     CS_732["CS-732 Do the study-side device items join alpha.1?"]:::done
-    CS_733["CS-733 Each run records its device, configuration and state"]:::open
-    CS_734["CS-734 A sealed, content-addressed layout for benchmark results, local"]:::open
+    CS_733["CS-733 Each run records its device, configuration and state"]:::done
+    CS_734["CS-734 A sealed, content-addressed layout for benchmark results, local"]:::done
     CS_735["CS-735 Dyno syncs results with shared storage, with keys per device an"]:::open
     CS_736["CS-736 Retention, pins and the size budget for benchmark storage"]:::open
-    CS_737["CS-737 A classification label on every benchmark result"]:::open
+    CS_737["CS-737 A classification label on every benchmark result"]:::done
     CS_738["CS-738 Trends, charts, baselines and alerts keep devices apart"]:::open
     CS_739["CS-739 Studies across devices: noise floors per hardware class, poolin"]:::open
     CS_740["CS-740 A verdict says whether it carries to another hardware class"]:::open
@@ -861,32 +1341,32 @@ graph LR
     CS_756["CS-756 Merge CS-390, run identity and the machine-wide run lock"]:::done
     CS_757["CS-757 Merge CS-744, the Release view and the Work page's tab shell"]:::done
     CS_760["CS-760 Merge CS-745, the Health view of the work graph's exceptions"]:::done
-    CS_764["CS-764 Engine.create compiles its pipelines in one concurrent round in"]:::open
-    CS_765["CS-765 Optional subsystems load lazily instead of through the @cesium/"]:::open
+    CS_764["CS-764 Engine.create compiles its pipelines in one concurrent round in"]:::done
+    CS_765["CS-765 Optional subsystems load lazily instead of through the @cesium/"]:::done
     CS_766["CS-766 Merge CS-746, the Path view of what lies upstream of a target"]:::done
     CS_767["CS-767 Merge CS-748, the Projects view shows each project as a bet"]:::done
     CS_768["CS-768 Merge CS-750, the Proposals view says why each item is proposed"]:::done
     CS_770["CS-770 Merge CS-721, one dyno command for Dyno's runs, Lab pages, serv"]:::done
-    CS_772["CS-772 Dyno's views and docs name the dyno commands, the old wrappers "]:::proposed
-    CS_773["CS-773 dyno analysis compare and trend give verdicts with noise estima"]:::proposed
+    CS_772["CS-772 Dyno's views and docs name the dyno commands, the old wrappers "]:::open
+    CS_773["CS-773 dyno analysis compare and trend give verdicts with noise estima"]:::open
     CS_774["CS-774 npx dyno works: the dyno bin lives in a private workspace packa"]:::done
     CS_775["CS-775 The Work page's older views retire: the Older views menu, the D"]:::done
     CS_778["CS-778 Merge CS-747, the What changed view (since you last looked)"]:::done
-    CS_781["CS-781 What changed takes a since= URL field, so a chosen point can be"]:::proposed
+    CS_781["CS-781 What changed takes a since= URL field, so a chosen point can be"]:::open
     CS_782["CS-782 Merge CS-774, npx dyno works through a private workspace packag"]:::done
     CS_784["CS-784 The dyno tool is @cesium/dyno, so npx can never reach an outsid"]:::done
     CS_785["CS-785 Merge CS-749, the Plan view becomes Order"]:::done
-    CS_786["CS-786 Order's concurrency history reads when work really started, not"]:::proposed
+    CS_786["CS-786 Order's concurrency history reads when work really started, not"]:::open
     CS_787["CS-787 The Work page's code says Order where it still says Plan view, "]:::done
     CS_793["CS-793 Merge CS-784, the dyno tool is @cesium/dyno"]:::done
     CS_795["CS-795 Merge CS-752, Flow answers how well the system and the owner wo"]:::done
     CS_797["CS-797 Merge CS-753, Your move gets a calmer layout: fewer, larger, ra"]:::done
     CS_798["CS-798 Merge CS-393, the settings registry and multi-axis sweeps"]:::done
-    CS_799["CS-799 The Health view brings a chosen row into view, so a link from Y"]:::proposed
+    CS_799["CS-799 The Health view brings a chosen row into view, so a link from Y"]:::open
     CS_801["CS-801 Merge CS-775, the Work page's older views retire"]:::done
     CS_803["CS-803 Merge CS-394, example scenes and the development metrics"]:::done
-    CS_804["CS-804 The Scenes view lists group D's example scenes beside the catal"]:::proposed
-    CS_805["CS-805 Catalog scenes record the development metrics that example scen"]:::proposed
+    CS_804["CS-804 The Scenes view lists group D's example scenes beside the catal"]:::open
+    CS_805["CS-805 Catalog scenes record the development metrics that example scen"]:::open
     CS_812["CS-812 Merge CS-787, the Work page's code says Order where it still sa"]:::done
     CS_856["CS-856 Dyno measures what each merge touched: targeted A/B runs after "]:::open
     CS_884["CS-884 Merge CS-404, studies: the model, the files and the commands"]:::done
@@ -894,30 +1374,84 @@ graph LR
     CS_992["CS-992 Dyno loads an outside module and benchmarks it as it does the b"]:::open
     CS_1008["CS-1008 Dyno's quiet rule gets a wait limit, after which the orchestra"]:::open
     CS_1095["CS-1095 Merge CS-395, reference images and the sweep view"]:::done
-    CS_1099["CS-1099 Example captures without the host's warning banner"]:::proposed
-    CS_1107["CS-1107 The sweep view reads at a glance: a UX pass on CS-395's small "]:::proposed
-    CS_1145["CS-1145 The handbook becomes Dyno's Docs page, with an export to one s"]:::open
+    CS_1099["CS-1099 Example captures without the host's warning banner"]:::open
+    CS_1107["CS-1107 The sweep view reads at a glance: a UX pass on CS-395's small "]:::open
+    CS_1145["CS-1145 The handbook becomes Dyno's Docs page, with an export to one s"]:::done
     CS_1154["CS-1154 Dyno's In progress lists only work that is running: no branch "]:::open
     CS_1156["CS-1156 Merges on Your move say which step each finished item is at: i"]:::open
     CS_1172["CS-1172 Dyno's Work board reads live sources cheaply and pauses for me"]:::open
     CS_1178["CS-1178 Dyno's Work board shows each executor's item, stage, context a"]:::open
-    CS_1179["CS-1179 Dyno's quiet rule ignores background-priority load and checks "]:::open
+    CS_1179["CS-1179 Dyno's quiet rule ignores background-priority load and checks "]:::done
     CS_1182["CS-1182 Dyno benchmarks both engines at matched visuals: a matched pro"]:::open
-    CS_1183["CS-1183 Dyno's verdict pairs 2.0@ref engines by their config, so two b"]:::proposed
-    CS_1184["CS-1184 A measurement's completion record carries its run ID when the "]:::proposed
-    CS_1193["CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like"]:::proposed
+    CS_1183["CS-1183 Dyno's verdict pairs 2.0@ref engines by their config, so two b"]:::open
+    CS_1184["CS-1184 A measurement's completion record carries its run ID when the "]:::dropped
+    CS_1193["CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like"]:::open
+    CS_1212["CS-1212 Merge CS-1179, Dyno's quiet rule reads foreground, background "]:::done
+    CS_1218["CS-1218 Dyno's own first frame is over its 1,400 ms cold-start budget"]:::done
+    CS_1241["CS-1241 Re-measure the handbook's timings that CS-1027 turned into wor"]:::open
+    CS_1250["CS-1250 Merge CS-1172 as partial, Dyno's Work board reads cheaply and "]:::done
+    CS_1277["CS-1277 Dyno: a sweep's crop metric for an artifact, measured against "]:::open
+    CS_1278["CS-1278 Re-run CS-395's example-scene runs after CS-166's settle fix"]:::open
+    CS_1299["CS-1299 Dyno's quiet rule and system work at utility priority: a noise"]:::open
+    CS_1300["CS-1300 Find what holds the GPU's busy share near 37 percent with no m"]:::open
+    CS_1301["CS-1301 A wider noise test places DYNO_QUIET_BACKGROUND and DYNO_QUIET"]:::open
+    CS_1302["CS-1302 dyno suite coldstart's quiet wait during a run reads foregroun"]:::open
+    CS_1349["CS-1349 dyno device edits the label and class after enrollment"]:::open
+    CS_1350["CS-1350 dyno device show and Trends say on which date the hardware cha"]:::open
+    CS_1351["CS-1351 Dyno's browser views and summaries read legacy runs through th"]:::open
+    CS_1352["CS-1352 Runs record the display's refresh rate and the driver's prefer"]:::open
+    CS_1357["CS-1357 Merge CS-733, each run records its device, configuration and s"]:::done
+    CS_1360["CS-1360 BENCH_MACHINE's alias check refuses an alias that holds the ho"]:::open
+    CS_1361["CS-1361 dyno device enroll, show and list read result files' heads or "]:::open
+    CS_1408["CS-1408 How do cold-start measurements get a quiet machine while execu"]:::done
+    CS_1410["CS-1410 Dyno records the quiet bars a measurement waited for, and its "]:::done
+    CS_1411["CS-1411 Handbook updates that don't conflict: each item's update in it"]:::open
+    CS_1429["CS-1429 A keystore in Dyno: swap secrets such as the ion token from it"]:::proposed
+    CS_1482["CS-1482 Merge CS-1410, Dyno marks measurements made on a busy machine"]:::done
+    CS_1525["CS-1525 Merge CS-517, the agent system's pages in Dyno: the merge queu"]:::done
+    CS_1571["CS-1571 Dyno's store: case-insensitive blob exclusion, a handler-level"]:::open
+    CS_1573["CS-1573 Merge CS-734, Dyno's sealed, content-addressed results store, "]:::done
+    CS_1622["CS-1622 Merge CS-413, where Dyno's headless runner gets the ion token "]:::done
+    CS_1695["CS-1695 Merge CS-1145, the handbook as Dyno's Docs page"]:::done
+    CS_1705["CS-1705 Dyno's Docs page opens on a fresh clone and on Windows: its ge"]:::done
+    CS_1708["CS-1708 Move core's optional subsystems to entries of their own, so a "]:::done
+    CS_1710["CS-1710 Merge CS-765, core's optional subsystems in entries of their o"]:::done
+    CS_1711["CS-1711 Engine.create compiles what the first frame draws first, and t"]:::done
+    CS_1712["CS-1712 Engine.create asks for the adapter and device while its module"]:::done
+    CS_1716["CS-1716 Add a small public entry that starts the GPU adapter and devic"]:::done
+    CS_1717["CS-1717 Does the engine expose a public signal when every pipeline is "]:::done
+    CS_1718["CS-1718 Is it acceptable that a batch changing kind right after startu"]:::done
+    CS_1719["CS-1719 The engine exposes a public promise that settles when every pi"]:::done
+    CS_1720["CS-1720 Defer the render context kernels of features off at the first "]:::done
+    CS_1721["CS-1721 Dyno's quiet rule doesn't count macOS's preemptible system wor"]:::done
+    CS_1722["CS-1722 Merge CS-1721, Dyno's quiet rule leaves out macOS's preemptibl"]:::done
+    CS_1723["CS-1723 whenReady settles when the engine or world is destroyed, inste"]:::done
+    CS_1724["CS-1724 Dyno's quiet rule caps the preemptible daemons it leaves out, "]:::done
+    CS_1725["CS-1725 Merge CS-1719, engine.pipelinesReady"]:::done
+    CS_1730["CS-1730 Merge CS-1724, Dyno's quiet rule caps the daemons it leaves ou"]:::done
+    CS_1731["CS-1731 How high is the cap on the macOS daemons Dyno's quiet rule lea"]:::done
+    CS_1732["CS-1732 Dyno's measure status says waiting-for-lock until a run holds "]:::done
+    CS_1733["CS-1733 Merge CS-1732, Dyno says waiting-for-lock until a run holds th"]:::done
+    CS_1742["CS-1742 Dyno's per-load busy check leaves out macOS's preemptible daem"]:::done
+    CS_1747["CS-1747 Dyno runs a configured command when a measurement ends, and co"]:::open
+    CS_1748["CS-1748 Dyno's results name their controller and target machines, stat"]:::open
+    CS_1757["CS-1757 A suite measurement started from a worktree can't mark itself "]:::done
+    CS_1774["CS-1774 The Docs page's stale-figures note is clipped above the page a"]:::open
+    CS_1829["CS-1829 A sweep's verdict covers each of its points"]:::open
+    CS_1856["CS-1856 A judged before-and-after verdict for example scenes (group D)"]:::done
+    CS_1860["CS-1860 Dyno judges an example scene as a before-and-after pair in one"]:::open
   end
   subgraph CS_437["public API reviews"]
     CS_102["CS-102 The public API review, with the protocol table and the façade's"]:::open
     CS_430["CS-430 The WebGPU seams audited: each seam, its bypass test, and the s"]:::done
-    CS_431["CS-431 The camera chain's layers checked against what each may know"]:::open
+    CS_431["CS-431 The camera chain's layers checked against what each may know"]:::done
     CS_432["CS-432 The API's shape checked: sync and async, cancelling, lifetimes,"]:::open
-    CS_433["CS-433 Promotions and demotions proposed: what every app needs, and wh"]:::open
+    CS_433["CS-433 Promotions and demotions proposed: what every app needs, and wh"]:::done
     CS_434["CS-434 Stability tiers as TSDoc tags, with internal members stripped f"]:::open
     CS_435["CS-435 The measurement module's seam and entry point"]:::open
     CS_438["CS-438 Which of the first public API review's proposed changes do you "]:::decision
     CS_454["CS-454 What is the full version of scene items: references, groups, th"]:::done
-    CS_572["CS-572 The full version of scene items, designed before the first publ"]:::open
+    CS_572["CS-572 The full version of scene items, designed before the first publ"]:::done
     CS_670["CS-670 Bounding volumes and their tests on the public API"]:::open
     CS_681["CS-681 Should 2.0 keep marking APIs experimental, and how?"]:::done
     CS_708["CS-708 2.0 is strict-mode safe: a canvas the engine draws survives cre"]:::done
@@ -925,19 +1459,19 @@ graph LR
     CS_713["CS-713 Merge CS-708, 2.0 strict-mode safe"]:::done
     CS_763["CS-763 Engine.create takes a signal: an aborted create releases its de"]:::open
     CS_769["CS-769 Merge CS-430, the WebGPU seams audited"]:::done
-    CS_771["CS-771 The seam bypass tests catch the five plants CS-430's audit foun"]:::proposed
+    CS_771["CS-771 The seam bypass tests catch the five plants CS-430's audit foun"]:::open
     CS_780["CS-780 Engine.errors becomes an emitter: errors.on('support', …) reach"]:::done
     CS_813["CS-813 A view hands out render products: depth, normals, motion vector"]:::open
     CS_814["CS-814 A camera record carries intrinsics, an off-center principal poi"]:::done
     CS_815["CS-815 Scene content has stable identity and semantic labels that don'"]:::done
     CS_816["CS-816 The host steps the engine: advance to a time, wait until settle"]:::open
-    CS_817["CS-817 Physical-AI modules on the four seams: ROS 2 and MCAP, randomiz"]:::proposed
+    CS_817["CS-817 Physical-AI modules on the four seams: ROS 2 and MCAP, randomiz"]:::open
     CS_832["CS-832 A design for semantic metadata and picking: how metadata reache"]:::done
     CS_833["CS-833 A SimReady scoping study: which profile, how USD comes in, and "]:::done
     CS_899["CS-899 Merge CS-833, the SimReady scoping study and its USD subset rea"]:::done
     CS_922["CS-922 CS-815 Q1: keep the public names CS-815 added beyond CS-832's c"]:::done
     CS_923["CS-923 CS-815 Q2: USD's union of inherited labels, or CS-832's nearest"]:::done
-    CS_924["CS-924 Engine-made draws get content keys, so their stable IDs don't f"]:::proposed
+    CS_924["CS-924 Engine-made draws get content keys, so their stable IDs don't f"]:::open
     CS_930["CS-930 Merge CS-780, Engine.errors as an emitter"]:::done
     CS_934["CS-934 Merge CS-815, stable identity and semantic labels"]:::done
     CS_935["CS-935 CS-815 Q3: rename cameraRecord to camera in PickPositionResult "]:::done
@@ -961,22 +1495,39 @@ graph LR
     CS_1000["CS-1000 How is @cesium/core/internal, the packages' shared utilities, "]:::done
     CS_1001["CS-1001 The packages' shared utilities move from @cesium/core/internal"]:::open
     CS_1015["CS-1015 Merge CS-943, export Route, RouteStep and Recordable"]:::done
-    CS_1050["CS-1050 Loading content has about a dozen shapes, and the content-sour"]:::proposed
-    CS_1051["CS-1051 Public signatures name types the entries don't export, and not"]:::proposed
-    CS_1052["CS-1052 The examples go around the package names, so they don't show w"]:::proposed
-    CS_1053["CS-1053 Errors have no shared shape, and some thrown classes aren't ex"]:::proposed
-    CS_1054["CS-1054 Cancellation, progress and argument shapes differ between like"]:::proposed
-    CS_1055["CS-1055 In-place writes are 139 public members, and the review hasn't "]:::proposed
-    CS_1056["CS-1056 The surface file counts each export twice"]:::proposed
+    CS_1050["CS-1050 Loading content has about a dozen shapes, and the content-sour"]:::open
+    CS_1051["CS-1051 Public signatures name types the entries don't export, and not"]:::open
+    CS_1052["CS-1052 The examples go around the package names, so they don't show w"]:::dropped
+    CS_1053["CS-1053 Errors have no shared shape, and some thrown classes aren't ex"]:::open
+    CS_1054["CS-1054 Cancellation, progress and argument shapes differ between like"]:::dropped
+    CS_1055["CS-1055 In-place writes are 139 public members, and the review hasn't "]:::open
+    CS_1056["CS-1056 The surface file counts each export twice"]:::open
     CS_1079["CS-1079 Merge CS-939, the camera rename on pick results"]:::done
-    CS_1081["CS-1081 Is StableKey's feature encoding, ['feature', source, key(, row"]:::decision
+    CS_1081["CS-1081 Is StableKey's feature encoding, ['feature', source, key(, row"]:::done
     CS_1083["CS-1083 Merge CS-940, the StableId hex helpers with a branded StableId"]:::done
     CS_1088["CS-1088 May hosts save feature IDs before the API review settles Stabl"]:::done
     CS_1094["CS-1094 Merge CS-977's first part: engine internals leave core's publi"]:::done
+    CS_1288["CS-1288 Do the three raw WebGPU routes stay public at alpha.1, beside "]:::done
+    CS_1290["CS-1290 The raw WebGPU routes move to internal once CS-848's slots cov"]:::open
+    CS_1296["CS-1296 If the adapters' seams aren't done, does alpha.1 keep waiting "]:::done
+    CS_1377["CS-1377 Does @cesium/ion version in lockstep with the other @cesium pa"]:::done
+    CS_1378["CS-1378 Does the umbrella's root re-export @cesium/ion, or only ./ion?"]:::done
+    CS_1398["CS-1398 Examples import the public API by package name, not by path in"]:::open
+    CS_1404["CS-1404 Merge CS-431, the camera chain's layers checked against what e"]:::done
+    CS_1487["CS-1487 Doc gaps a host found: removeTileset, viewBit's mask, a view's"]:::open
+    CS_1493["CS-1493 Merge CS-433, promotions and demotions proposed for the API re"]:::done
+    CS_1551["CS-1551 Merge CS-572's design, the full version of scene items, as par"]:::done
+    CS_1552["CS-1552 Do scene items have groups?"]:::done
+    CS_1553["CS-1553 May a content source open other content as its children (cross"]:::done
+    CS_1554["CS-1554 Can one loaded content be shared by several worlds?"]:::done
+    CS_1555["CS-1555 Does the engine save scenes?"]:::done
+    CS_1556["CS-1556 Do CS-1049's rules 3 and 4 change for references and pools?"]:::done
+    CS_1593["CS-1593 What does the GPU's ID pass write: the slot and feature pair, "]:::done
+    CS_1861["CS-1861 CS-1487's four view questions: viewId, a removed view's viewBi"]:::done
   end
   subgraph CS_579["Editing"]
     CS_453["CS-453 What editing should the engine support, with vector data and GI"]:::done
-    CS_578["CS-578 A mesh editing sample: drag a mesh's vertices, edges and faces,"]:::open
+    CS_578["CS-578 A mesh editing sample: drag a mesh's vertices, edges and faces,"]:::done
     CS_831["CS-831 A design for editing back through the seams: write capabilities"]:::done
     CS_855["CS-855 Merge CS-831, the design for editing back through the seams"]:::done
     CS_861["CS-861 CS-831 D1: does alpha.1's change-set type extend CS-552's?"]:::done
@@ -984,19 +1535,20 @@ graph LR
     CS_863["CS-863 CS-831 D3: may a source turn polling of its own server into pus"]:::done
     CS_864["CS-864 CS-831 D4: does CS-831's note answer CS-453's vector and GIS ha"]:::done
     CS_865["CS-865 CS-831 D5: how much of the edit layer is in alpha.1?"]:::done
-    CS_866["CS-866 The edit layer: hide, replace and insert by stable ID, re-appli"]:::proposed
-    CS_868["CS-868 Edit sessions: change sets, undo and redo, replay, the per-prop"]:::proposed
-    CS_869["CS-869 The fetch and credential provider makes writes: method, body, a"]:::proposed
-    CS_870["CS-870 An OGC API Features source and its Part 4 writer, checked again"]:::proposed
-    CS_871["CS-871 Example (CS-830): collaborative PostGIS editing in two views, w"]:::proposed
-    CS_872["CS-872 3D Tiles edits: an upstream writer and version invalidation, wi"]:::proposed
-    CS_873["CS-873 A writable data-resource provider, with GeoJSON written back th"]:::proposed
-    CS_874["CS-874 Presence hooks on the edit layer"]:::proposed
-    CS_875["CS-875 Example (CS-830): an application layer edited together through "]:::proposed
-    CS_876["CS-876 A WFS-T writer"]:::proposed
-    CS_877["CS-877 An Esri applyEdits writer"]:::proposed
-    CS_878["CS-878 An iTwin writer through a host backend: what iTwin's libraries "]:::proposed
-    CS_879["CS-879 A USD layer writer"]:::proposed
+    CS_866["CS-866 The edit layer: hide, replace and insert by stable ID, re-appli"]:::dropped
+    CS_868["CS-868 Edit sessions: change sets, undo and redo, replay, the per-prop"]:::open
+    CS_869["CS-869 The fetch and credential provider makes writes: method, body, a"]:::open
+    CS_870["CS-870 An OGC API Features source and its Part 4 writer, checked again"]:::open
+    CS_871["CS-871 Example (CS-830): collaborative PostGIS editing in two views, w"]:::open
+    CS_872["CS-872 3D Tiles edits: an upstream writer and version invalidation, wi"]:::open
+    CS_873["CS-873 A writable data-resource provider, with GeoJSON written back th"]:::open
+    CS_874["CS-874 Presence hooks on the edit layer"]:::open
+    CS_875["CS-875 Example (CS-830): an application layer edited together through "]:::open
+    CS_876["CS-876 A WFS-T writer"]:::open
+    CS_877["CS-877 An Esri applyEdits writer"]:::open
+    CS_878["CS-878 An iTwin writer through a host backend: what iTwin's libraries "]:::open
+    CS_879["CS-879 A USD layer writer"]:::open
+    CS_1215["CS-1215 Merge CS-578, a mesh editing sample beside the CSG sample"]:::done
   end
   subgraph CS_584["widgets library"]
     CS_585["CS-585 The widgets library's design: React components on StrataKit, DO"]:::open
@@ -1034,19 +1586,19 @@ graph LR
     CS_892["CS-892 CS-610 D6: do publint and @arethetypeswrong/cli join as pinned "]:::done
     CS_893["CS-893 CS-610 D7: does CI run anything on a GPU for alpha.1?"]:::done
     CS_894["CS-894 CS-610 D8: does the 2.0 branch commit a lockfile?"]:::done
-    CS_895["CS-895 isolatedDeclarations across 2.0's packages"]:::proposed
+    CS_895["CS-895 isolatedDeclarations across 2.0's packages"]:::open
     CS_896["CS-896 Docs and site deploys for 2.0"]:::proposed
-    CS_897["CS-897 A software-WebGPU smoke job in CI"]:::proposed
+    CS_897["CS-897 A software-WebGPU smoke job in CI"]:::open
     CS_910["CS-910 Merge CS-611, 1.x leaves the 2.0 branch"]:::done
     CS_911["CS-911 The move's fix-ups after CS-611: an https lockfile entry, stale"]:::done
     CS_918["CS-918 Merge CS-911, the move's fix-ups after CS-611"]:::done
     CS_927["CS-927 Merge CS-612, the new build system"]:::done
     CS_931["CS-931 The handbook builds again on main: its data step builds dist fi"]:::done
-    CS_932["CS-932 A user README for the cesium umbrella package, apart from the r"]:::proposed
+    CS_932["CS-932 A user README for the cesium umbrella package, apart from the r"]:::open
     CS_937["CS-937 Merge CS-931, the handbook builds again"]:::done
     CS_938["CS-938 Packed pre-release builds a host application can install, at a "]:::done
     CS_942["CS-942 Merge CS-938, packed pre-release sets for a host application"]:::done
-    CS_949["CS-949 The packed-builds guide: scope each override to the 2.0 package"]:::proposed
+    CS_949["CS-949 The packed-builds guide: scope each override to the 2.0 package"]:::open
     CS_951["CS-951 A pnpm spike: install time and disk across worktrees, strict de"]:::done
     CS_953["CS-953 Do the harness milestones, the spike and the sample stay alpha."]:::done
     CS_973["CS-973 Which packages publish at alpha.1, and are their names final th"]:::done
@@ -1059,26 +1611,36 @@ graph LR
     CS_1023["CS-1023 Are the handbook's project states generated from the tracker?"]:::done
     CS_1024["CS-1024 How does the handbook describe the graphics API?"]:::done
     CS_1025["CS-1025 Where do the handbook's performance figures come from?"]:::done
-    CS_1027["CS-1027 The handbook catches up with 2026-11-22: generated project sta"]:::open
+    CS_1027["CS-1027 The handbook catches up with 2026-11-22: generated project sta"]:::done
     CS_1030["CS-1030 CS-613's remaining fail-closed cases: a re-run attempt, a disp"]:::proposed
-    CS_1066["CS-1066 The release pipeline: what remains after five security rounds"]:::proposed
-    CS_1067["CS-1067 Tools and binaries with no pin of their own"]:::proposed
+    CS_1066["CS-1066 The release pipeline: what remains after five security rounds"]:::dropped
+    CS_1067["CS-1067 Tools and binaries with no pin of their own"]:::dropped
     CS_1072["CS-1072 The owner's publishing steps outside the repository are tracke"]:::proposed
-    CS_1073["CS-1073 The alpha has no user-facing front door"]:::proposed
-    CS_1074["CS-1074 Each package's license file is 1.x's notice list"]:::proposed
-    CS_1075["CS-1075 Stale items and gates inside the alpha.1 set"]:::proposed
-    CS_1076["CS-1076 api/surface.txt and Engine.ts are shared by many ready items"]:::proposed
-    CS_1077["CS-1077 What alpha.1 must not foreclose for beta.1"]:::proposed
+    CS_1073["CS-1073 The alpha has no user-facing front door"]:::dropped
+    CS_1074["CS-1074 Each package's license file is 1.x's notice list"]:::open
+    CS_1075["CS-1075 Stale items and gates inside the alpha.1 set"]:::dropped
+    CS_1076["CS-1076 api/surface.txt and Engine.ts are shared by many ready items"]:::dropped
+    CS_1077["CS-1077 What alpha.1 must not foreclose for beta.1"]:::dropped
     CS_1090["CS-1090 The pnpm spike's decision: move 2.0 from npm to pnpm, stay on "]:::done
     CS_1091["CS-1091 2.0 installs with pnpm: pnpm-lock.yaml, pnpm in worktree setup"]:::done
     CS_1092["CS-1092 Merge CS-951, the pnpm spike's write-up"]:::done
     CS_1105["CS-1105 Merge CS-1091, 2.0 installs with pnpm"]:::done
     CS_1124["CS-1124 @cesium/navigation: camera utilities, transitions and flights,"]:::open
     CS_1144["CS-1144 Who reads the handbook once it moves into Dyno?"]:::done
+    CS_1213["CS-1213 Merge CS-1027, the handbook catches up with 2026-11-22"]:::done
+    CS_1309["CS-1309 test/dynoWork.test.ts's live-run case works in a clone of any "]:::open
+    CS_1446["CS-1446 Packed sets install without per-package overrides, and list th"]:::open
+    CS_1700["CS-1700 The root package.json states the toolchain: engines.node for N"]:::done
+    CS_1726["CS-1726 Does an old Node stop the install, or only an old pnpm? (CS-17"]:::done
+    CS_1728["CS-1728 Setup runs on a fresh clone: the design tiles' module runner r"]:::done
+    CS_1729["CS-1729 Merge CS-1700, the root package.json states the toolchain"]:::done
+    CS_1738["CS-1738 Pin LF line endings for every checkout in .gitattributes?"]:::done
+    CS_1739["CS-1739 Every checkout gets LF line endings: .gitattributes pins * tex"]:::done
+    CS_1819["CS-1819 A top-level CHANGES.md for 2.0, gathered from the changesets a"]:::open
   end
   subgraph CS_615["Packaging and package names"]
-    CS_616["CS-616 Which scoped package names does 2.0 publish under, beside cesiu"]:::decision
-    CS_617["CS-617 2.0 splits into scoped packages, released in lockstep, with ces"]:::open
+    CS_616["CS-616 Which scoped package names does 2.0 publish under, beside cesiu"]:::done
+    CS_617["CS-617 2.0 splits into scoped packages, released in lockstep, with ces"]:::done
     CS_618["CS-618 An embedding app installs the core alone, checked by an install"]:::open
     CS_619["CS-619 The API reference for every package"]:::open
     CS_834["CS-834 A map of 2.0's packages and seams: capability packages, seam-pr"]:::done
@@ -1089,6 +1651,11 @@ graph LR
     CS_882["CS-882 PROJ sits behind a coordinate-operations seam: @cesium/crs-proj"]:::open
     CS_883["CS-883 CS-834 D1: where do the shared utilities live?"]:::done
     CS_916["CS-916 Merge CS-835, 2.0's folders become its packages in the final la"]:::done
+    CS_1697["CS-1697 The umbrella package takes its final name: @cesium/next become"]:::done
+    CS_1698["CS-1698 Merge CS-1697, the umbrella package becomes cesium"]:::done
+    CS_1699["CS-1699 2.0 drops its classic-script build: no cesium-next.js and no g"]:::done
+    CS_1707["CS-1707 The release scripts and packSet run on Windows: npm and pnpm s"]:::done
+    CS_1751["CS-1751 affectedTests.mjs starts npm without a shell on Windows, so it"]:::open
   end
   subgraph CS_622["agent-first migration kit"]
     CS_623["CS-623 The 1.x-to-2.0 map in a form agents read, with worked patterns"]:::open
@@ -1113,11 +1680,15 @@ graph LR
     CS_827["CS-827 Example: a calibrated camera from an OpenCV calibration, overla"]:::open
     CS_828["CS-828 Example: what is this? Stable IDs and semantic labels on a city"]:::open
     CS_829["CS-829 Example: simulator in the loop, a small rigid-body sim writing "]:::open
+    CS_1340["CS-1340 Example: 2D, a web map from MVT tiles, the Mercator warp, and "]:::open
+    CS_1621["CS-1621 A subdivision gallery example: public subdivision models, a le"]:::open
+    CS_1885["CS-1885 An animation gallery example: animated glTF models on the scen"]:::open
+    CS_1886["CS-1886 The animation gallery example adds skinned and morphing glTF m"]:::open
   end
   subgraph CS_637["particle system"]
     CS_638["CS-638 The particle system's design"]:::open
     CS_639["CS-639 Particles simulate on the GPU and draw through the point-source"]:::open
-    CS_640["CS-640 Forces and emitters as Slang or Cesium IR functions, with emitt"]:::open
+    CS_640["CS-640 Forces and emitters as Slang or validated WGSL functions, with "]:::open
   end
   subgraph CS_642["Geometry generators"]
     CS_644["CS-644 The geometry generators' design, with the vector pipeline's ove"]:::open
@@ -1125,10 +1696,87 @@ graph LR
   end
   subgraph CS_647["Conditional content and motion"]
     CS_648["CS-648 The conditional content and motion design"]:::open
-    CS_649["CS-649 Intervals and interval sets in /time"]:::open
+    CS_649["CS-649 Intervals and interval sets in /time"]:::done
     CS_650["CS-650 Public interpolation: one module for trajectories, glTF sampler"]:::open
     CS_651["CS-651 Articulations as transform-graph nodes"]:::open
     CS_652["CS-652 Time-dynamic and conditional 3D Tiles content"]:::open
+    CS_1287["CS-1287 Interval and IntervalSet's loose ends before the API review"]:::open
+    CS_1354["CS-1354 Merge CS-649, intervals and interval sets in /time"]:::done
+  end
+  subgraph CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0"]
+    CS_1271["CS-1271 How does the 1.x compatibility layer relate to the migration k"]:::done
+  end
+  subgraph CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations"]
+    CS_1782["CS-1782 Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on "]:::open
+    CS_1832["CS-1832 May CS-1782's spike install Deno, Dawn's webgpu package and El"]:::done
+    CS_1875["CS-1875 Which Deno does CS-1782's spike install, since 2.9.8 isn't on "]:::done
+    CS_1876["CS-1876 Which native host carries 2.0 first: Node on Dawn for tests, E"]:::done
+    CS_1877["CS-1877 Engine seams for a native WebGPU host, Node on Dawn first: a G"]:::open
+  end
+  subgraph CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native"]
+    CS_1457["CS-1457 How cesium-runtime and Cesium Native fit together, and how Ces"]:::done
+    CS_1649["CS-1649 Design: tile selection and content decoding move into cesium-r"]:::done
+    CS_1662["CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD "]:::open
+    CS_1755["CS-1755 Design: cesium-runtime reads outside sources on the client, sh"]:::done
+    CS_1777["CS-1777 How do cesium-runtime and Cesium Native relate?"]:::done
+    CS_1778["CS-1778 How do Cesium for Unreal, Unity and Omniverse consume cesium-r"]:::done
+    CS_1779["CS-1779 How do cesium-runtime and Cesium Native build and release toge"]:::done
+    CS_1781["CS-1781 cesium-runtime's native C interface: a C crate over the job ty"]:::done
+    CS_1783["CS-1783 Design: what else cesium-runtime shares across viewers, math l"]:::done
+    CS_1787["CS-1787 How does 2.0 read MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, "]:::done
+    CS_1788["CS-1788 Where do CZML's and KML's time-bound values go in cesium-runti"]:::done
+    CS_1789["CS-1789 Which glTF extensions describe vector content in cesium-runtim"]:::done
+    CS_1790["CS-1790 Which imagery and terrain services does cesium-runtime read an"]:::done
+    CS_1791["CS-1791 Which viewer other than 2.0 first loads cesium-runtime's decod"]:::done
+    CS_1792["CS-1792 Which third-party code may cesium-runtime's source readers use"]:::done
+    CS_1793["CS-1793 Design: cesium-runtime's output stays renderer-agnostic, with "]:::done
+    CS_1794["CS-1794 Spike: decode time, memory and records built for MVT tiles and"]:::done
+    CS_1795["CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-"]:::open
+    CS_1796["CS-1796 The client tiler in cesium-runtime: a geographic tile tree for"]:::open
+    CS_1797["CS-1797 The decoded tile's test serializer: glb with the chosen vector"]:::open
+    CS_1798["CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates,"]:::open
+    CS_1799["CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime"]:::open
+    CS_1800["CS-1800 PostGIS through a server the app names, as decoded tiles: test"]:::open
+    CS_1801["CS-1801 The GeoParquet reader in cesium-runtime: the footer, row-group"]:::open
+    CS_1802["CS-1802 The KML and KMZ reader in cesium-runtime: placemarks, folders,"]:::open
+    CS_1803["CS-1803 The CZML reader in cesium-runtime: packets, intervals and refe"]:::open
+    CS_1804["CS-1804 The time side channel and its evaluator in cesium-runtime: ava"]:::open
+    CS_1805["CS-1805 CesiumJS 1.x loads cesium-runtime's decoded tiles through a co"]:::open
+    CS_1806["CS-1806 The gallery page CS-1754's check names: MVT, PMTiles, PostGIS,"]:::open
+    CS_1815["CS-1815 Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC"]:::open
+    CS_1820["CS-1820 Merge CS-1781: cesium-runtime's native C interface, with cbind"]:::done
+    CS_1821["CS-1821 Does cesium-runtime hold one geospatial math crate of its own,"]:::done
+    CS_1822["CS-1822 Which geodesic does cesium-runtime compute?"]:::done
+    CS_1823["CS-1823 How much reprojection goes into cesium-runtime?"]:::done
+    CS_1824["CS-1824 Does cesium-runtime convert CZML's inertial positions?"]:::done
+    CS_1825["CS-1825 cesium-runtime's math crate: ellipsoids, local frames and the "]:::done
+    CS_1826["CS-1826 Geodesics and rhumb lines in cesium-runtime's math crate: Karn"]:::open
+    CS_1827["CS-1827 Reprojection in cesium-runtime, one engine for every viewer: p"]:::open
+    CS_1828["CS-1828 Inertial positions in the time side channel: IAU 2006/2000A in"]:::open
+    CS_1833["CS-1833 Where does the tile pipeline's state live?"]:::done
+    CS_1834["CS-1834 Where does the engine-wide byte budget's arbitration live?"]:::done
+    CS_1835["CS-1835 Where does the per-origin request window live?"]:::done
+    CS_1836["CS-1836 Spike: a WebAssembly image decoder against the platform's deco"]:::open
+    CS_1837["CS-1837 Who decodes PNG, JPEG and WebP images in decoded tiles?"]:::decision
+    CS_1838["CS-1838 How do clients that aren't views ask for tiles?"]:::done
+    CS_1839["CS-1839 In what order does selection move, and when does the TypeScrip"]:::done
+    CS_1840["CS-1840 What happens to CS-98, CS-464, CS-97, CS-449 and CS-96?"]:::done
+    CS_1841["CS-1841 Dyno records the tile pipeline: selection time per tick, decod"]:::open
+    CS_1842["CS-1842 Spike: 3D Tiles payloads (glb with plain accessors, Draco, mes"]:::open
+    CS_1843["CS-1843 The tile pipeline's session in cesium-runtime: a stateful hand"]:::open
+    CS_1844["CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tile"]:::open
+    CS_1845["CS-1845 Budgeted completed, prediction: flight destinations as view in"]:::open
+    CS_1847["CS-1847 Interest regions: non-view clients ask the session for tiles b"]:::open
+    CS_1848["CS-1848 The session and the decode jobs through the C interface, with "]:::open
+    CS_1849["CS-1849 Today's TypeScript decoders give way, per format, once the run"]:::open
+    CS_1850["CS-1850 How does cesium-runtime hand style evaluation's GPU work to vi"]:::done
+    CS_1851["CS-1851 Is label collision defined once by cesium-runtime rather than "]:::done
+    CS_1852["CS-1852 Where does 2.0's GPU side of the styling pipeline live once it"]:::done
+    CS_1853["CS-1853 Design: the styling pipeline's interface: frontends to one IR,"]:::open
+    CS_1854["CS-1854 A Lab suite for style evaluation and label collision on a larg"]:::open
+    CS_1857["CS-1857 Does a fixed kernel library that ships with cesium-runtime fit"]:::done
+    CS_1863["CS-1863 Does cesium-runtime export its ellipsoid conversions as a job "]:::done
+    CS_1880["CS-1880 Design: the reference-frame and transform graph moves into ces"]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -1137,7 +1785,7 @@ graph LR
   CS_466["CS-466 Each view knows what the device supports and why"]:::open
   CS_468["CS-468 Every entry point and renderer reads the profile"]:::open
   CS_485["CS-485 Dyno and the gallery are safe to build and host"]:::open
-  CS_486["CS-486 CI keeps packages/next clean"]:::open
+  CS_486["CS-486 CI keeps the repository clean"]:::open
   CS_497["CS-497 Cesium ion is a swappable module with a default token"]:::open
   CS_621["CS-621 The core installs alone, and the whole engine installs from one"]:::open
   CS_635["CS-635 Sandcastle hosts 2.0's examples"]:::open
@@ -1156,20 +1804,22 @@ graph LR
   CS_1158["CS-1158 Hostile content can't hang the GPU, exhaust a worker or reach "]:::open
   CS_1159["CS-1159 Time and reference frames say what they are"]:::open
   CS_1160["CS-1160 Hosts drive orthographic and projective cameras, with navigati"]:::open
+  CS_1342["CS-1342 The styling runtime builds, ships and loads as job types"]:::open
+  CS_1639["CS-1639 Every content kind draws on WebGPU and WebGL 2"]:::open
+  CS_1646["CS-1646 Tests are fast, hermetic and trusted under load"]:::open
+  CS_1650["CS-1650 cesium-runtime prepares vector content: text shaping, label ca"]:::open
+  CS_1651["CS-1651 Tile selection and decoding run in cesium-runtime"]:::open
+  CS_1652["CS-1652 cesium-runtime and Cesium Native have one settled relationship"]:::open
+  CS_1752["CS-1752 A host's placement graph maps onto 2.0"]:::open
+  CS_1754["CS-1754 cesium-runtime transcodes vector sources and documents into 3D"]:::open
+  CS_1771["CS-1771 cesium-runtime styling and shading: the later work"]:::open
+  CS_1776["CS-1776 2.0's GPU cost per tick against 1.x's is explained"]:::open
+  CS_1786["CS-1786 cesium-runtime serves hosts outside the browser, and what it s"]:::open
   CS_1167["CS-1167 The public API is frozen after a final review"]:::open
   CS_505["CS-505 Issues found for other teams are filed and answered"]:::open
   CS_1162["CS-1162 Problems the alphas turn up are fixed, or deferred on the owne"]:::proposed
-  CS_416["CS-416 WebGL 2 reaches parity with WebGPU"]:::open
-  CS_423["CS-423 Measurements set the default thread"]:::open
-  CS_461["CS-461 A headed run shows whether worker mode ticks smoother"]:::open
-  CS_463["CS-463 Main-thread work fits the tick's slices"]:::open
-  CS_465["CS-465 Jobs share one tick budget and decode can't hang"]:::open
-  CS_467["CS-467 Fidelity adapts without silent fallbacks"]:::open
-  CS_471["CS-471 Nothing pops when level of detail changes"]:::open
   CS_472["CS-472 Transition costs are measured and the options decided"]:::open
-  CS_474["CS-474 Steep warps draw without artifacts"]:::open
   CS_503["CS-503 Antialiased translucency's cost is known"]:::open
-  CS_504["CS-504 Tiles are chosen by benefit per byte across views"]:::open
   CS_511["CS-511 Scene benchmarks run faster than real time"]:::open
   CS_491["CS-491 Glare and the sky are checked on Intel integrated GPUs"]:::open
   CS_502["CS-502 Slang shaders pass the gate on Windows"]:::open
@@ -1184,18 +1834,39 @@ graph LR
   CS_627["CS-627 A 1.x app moves to 2.0 with the kit and is shown to match"]:::open
   CS_636["CS-636 1.x's Sandcastle examples run on the new engine"]:::open
   CS_695["CS-695 Every package has its API reference"]:::open
+  CS_1759["CS-1759 Engine profiles: the later roadmap"]:::open
+  CS_1760["CS-1760 Materials: the later roadmap"]:::open
+  CS_1761["CS-1761 Level-of-detail transitions: the later roadmap"]:::open
+  CS_1762["CS-1762 Refinement and convergence: the later roadmap"]:::open
+  CS_1763["CS-1763 The transform graph: the later roadmap"]:::open
+  CS_1764["CS-1764 Frames and engineering coordinates: the later roadmap"]:::open
+  CS_1765["CS-1765 Vector drawing and tracks: the later roadmap"]:::open
+  CS_1766["CS-1766 Content sources: the later roadmap"]:::open
+  CS_1767["CS-1767 Sky, light and atmosphere: the later roadmap"]:::open
+  CS_1768["CS-1768 B-reps and geometry queries: the later roadmap"]:::open
+  CS_1769["CS-1769 Benchmarks: the later roadmap"]:::open
+  CS_1770["CS-1770 GPU-driven rendering: the later roadmap"]:::open
+  CS_1772["CS-1772 Dyno's gallery: the later roadmap"]:::open
+  CS_1816["CS-1816 Editing: sessions, writers and collaboration"]:::open
+  CS_1818["CS-1818 Physical-AI modules: the later roadmap"]:::open
   CS_608["CS-608 Extension users have validated 2.0 with their own data"]:::open
   CS_678["CS-678 The final release is ready to publish"]:::open
   CS_428["CS-428 Artemis II replays from pad to splashdown"]:::open
   CS_429["CS-429 Launch and re-entry fill in the replay"]:::open
   CS_477["CS-477 A MaterialX graph is edited live on the stage"]:::open
   CS_496["CS-496 The CSG sample edits with local operations"]:::open
-  CS_674["CS-674 Panoramas, sensors and legacy glTF ship as experimental modules"]:::open
-  CS_676["CS-676 Geometry has physics representations"]:::open
-  CS_535["CS-535 Rays query the scene on the GPU"]:::open
   CS_475["CS-475 The engine material speaks OpenPBR and glTF"]:::open
   CS_420["CS-420 The public API shape is approved"]:::open
   CS_457["CS-457 The approved API changes are made"]:::open
+  CS_421["CS-421 Every public call can cross a thread"]:::open
+  CS_422["CS-422 The engine runs in a worker behind the same API"]:::open
+  CS_456["CS-456 Refinement, profiles and streaming work in worker mode"]:::open
+  CS_509["CS-509 Apps run their own jobs"]:::open
+  CS_462["CS-462 Loads and decodes run on Jobs"]:::open
+  CS_463["CS-463 Main-thread work fits the tick's slices"]:::open
+  CS_461["CS-461 A headed run shows whether worker mode ticks smoother"]:::open
+  CS_465["CS-465 Jobs share one tick budget and decode can't hang"]:::open
+  CS_423["CS-423 Measurements set the default thread"]:::open
   CS_424["CS-424 The Earth and the Moon render together"]:::open
   CS_425["CS-425 Cameras move freely on any body"]:::open
   CS_426["CS-426 Each body has its own sky and light"]:::open
@@ -1209,33 +1880,35 @@ graph LR
   CS_494["CS-494 B-reps snap and measure exactly"]:::open
   CS_495["CS-495 USD B-reps stream as 3D Tiles"]:::open
   CS_653["CS-653 Content and motion follow one time model"]:::open
-  CS_415["CS-415 WebGL 2 draws models, tiles and the globe"]:::open
-  CS_417["CS-417 Transforms and styles compile through Cesium IR"]:::open
-  CS_418["CS-418 Any shader language reaches both renderers"]:::open
-  CS_419["CS-419 Cesium IR covers what materials need"]:::open
-  CS_476["CS-476 Shaders swap live on models, tilesets and the globe"]:::open
-  CS_498["CS-498 glTF and 3D Tiles load at 1.x's coverage"]:::open
   CS_499["CS-499 Lines, polygons, labels and CAD styles draw on one path"]:::open
   CS_500["CS-500 Real-time tracks stay cheap at scale"]:::open
   CS_501["CS-501 The styling language's form and semantics are decided"]:::open
+  CS_1161["CS-1161 Hosts mask, layer and clip content through general primitives"]:::open
+  CS_415["CS-415 WebGL 2 draws models, tiles and the globe"]:::open
+  CS_417["CS-417 Transforms and routes compile through the route compiler, and s"]:::open
+  CS_418["CS-418 Validated WGSL from any source reaches both renderers, with dia"]:::open
+  CS_419["CS-419 The private lowering covers what styles need: cesium-runtime's "]:::open
+  CS_476["CS-476 Shaders swap live on models, tilesets and the globe"]:::open
+  CS_498["CS-498 glTF and 3D Tiles load at 1.x's coverage"]:::open
   CS_641["CS-641 Particles run on the GPU for 1.x's uses and beyond"]:::open
   CS_646["CS-646 Geometry generators make 1.x's shapes on the ellipsoid"]:::open
-  CS_1161["CS-1161 Hosts mask, layer and clip content through general primitives"]:::open
-  CS_473["CS-473 Warped views draw without twins or stalls"]:::open
   CS_668["CS-668 1.x's data formats load as modules"]:::open
-  CS_421["CS-421 Every public call can cross a thread"]:::open
-  CS_422["CS-422 The engine runs in a worker behind the same API"]:::open
-  CS_456["CS-456 Refinement, profiles and streaming work in worker mode"]:::open
-  CS_509["CS-509 Apps run their own jobs"]:::open
-  CS_462["CS-462 Loads and decodes run on Jobs"]:::open
-  CS_464["CS-464 Tile selection runs off the main thread"]:::open
+  CS_473["CS-473 Warped views draw without twins or stalls"]:::open
+  CS_474["CS-474 Steep warps draw without artifacts"]:::open
+  CS_416["CS-416 WebGL 2 reaches parity with WebGPU"]:::open
   CS_460["CS-460 Network health is visible and guarded"]:::open
   CS_469["CS-469 Apps can tell when the image has stopped improving"]:::open
+  CS_467["CS-467 Fidelity adapts without silent fallbacks"]:::open
+  CS_471["CS-471 Nothing pops when level of detail changes"]:::open
+  CS_504["CS-504 Tiles are chosen by benefit per byte across views"]:::open
   CS_484["CS-484 The performance targets are met or the gaps explained"]:::open
   CS_534["CS-534 Infrastructure and geoscience data shows in 2.0"]:::open
   CS_595["CS-595 Every 1.x widget's job has a StrataKit widget"]:::open
   CS_675["CS-675 1.x's smaller tools have 2.0 homes"]:::open
   CS_830["CS-830 2.0's examples show its seams in use"]:::open
+  CS_674["CS-674 Panoramas, sensors and legacy glTF ship as experimental modules"]:::open
+  CS_676["CS-676 Geometry has physics representations"]:::open
+  CS_535["CS-535 Rays query the scene on the GPU"]:::open
   CS_20 --> CS_21
   CS_21 --> CS_22
   CS_22 --> CS_23
@@ -1255,12 +1928,17 @@ graph LR
   CS_32 --> CS_36
   CS_34 --> CS_36
   CS_35 --> CS_36
+  CS_1258 --> CS_36
+  CS_983 --> CS_36
   CS_36 --> CS_37
+  CS_1258 --> CS_37
+  CS_555 --> CS_37
   CS_36 --> CS_38
   CS_38 --> CS_39
-  CS_52 --> CS_39
   CS_54 --> CS_39
-  CS_55 --> CS_39
+  CS_1459 --> CS_39
+  CS_57 --> CS_39
+  CS_1641 --> CS_39
   CS_36 --> CS_40
   CS_40 --> CS_41
   CS_58 --> CS_41
@@ -1286,29 +1964,39 @@ graph LR
   CS_52 --> CS_55
   CS_53 --> CS_56
   CS_54 --> CS_56
+  CS_1459 --> CS_57
   CS_48 --> CS_58
   CS_57 --> CS_58
-  CS_49 --> CS_59
+  CS_1459 --> CS_58
+  CS_1645 --> CS_58
+  CS_1687 --> CS_58
+  CS_1459 --> CS_59
+  CS_1643 --> CS_59
   CS_59 --> CS_60
   CS_56 --> CS_60
-  CS_49 --> CS_61
-  CS_55 --> CS_61
-  CS_56 --> CS_61
+  CS_1459 --> CS_60
   CS_58 --> CS_61
+  CS_1459 --> CS_61
   CS_51 --> CS_62
-  CS_55 --> CS_62
+  CS_1459 --> CS_62
   CS_50 --> CS_63
   CS_51 --> CS_63
-  CS_55 --> CS_63
+  CS_1459 --> CS_63
   CS_50 --> CS_64
   CS_51 --> CS_64
   CS_52 --> CS_64
+  CS_1459 --> CS_64
   CS_56 --> CS_65
   CS_64 --> CS_65
+  CS_1459 --> CS_65
   CS_65 --> CS_66
+  CS_1459 --> CS_66
   CS_66 --> CS_67
+  CS_1459 --> CS_67
   CS_67 --> CS_68
+  CS_1459 --> CS_68
   CS_68 --> CS_69
+  CS_1459 --> CS_69
   CS_75 --> CS_76
   CS_75 --> CS_77
   CS_77 --> CS_78
@@ -1319,6 +2007,7 @@ graph LR
   CS_64 --> CS_79
   CS_79 --> CS_80
   CS_80 --> CS_81
+  CS_1459 --> CS_81
   CS_80 --> CS_82
   CS_72 --> CS_82
   CS_73 --> CS_82
@@ -1339,10 +2028,12 @@ graph LR
   CS_87 --> CS_95
   CS_88 --> CS_95
   CS_89 --> CS_95
+  CS_1841 --> CS_96
   CS_96 --> CS_97
   CS_96 --> CS_98
   CS_97 --> CS_98
   CS_449 --> CS_98
+  CS_1649 --> CS_98
   CS_89 --> CS_100
   CS_108 --> CS_100
   CS_101 --> CS_102
@@ -1354,14 +2045,14 @@ graph LR
   CS_567 --> CS_102
   CS_572 --> CS_102
   CS_834 --> CS_102
+  CS_1205 --> CS_102
+  CS_1206 --> CS_102
+  CS_1344 --> CS_102
   CS_438 --> CS_103
   CS_438 --> CS_104
   CS_438 --> CS_105
   CS_105 --> CS_106
-  CS_53 --> CS_106
-  CS_55 --> CS_106
-  CS_56 --> CS_106
-  CS_61 --> CS_106
+  CS_1459 --> CS_106
   CS_438 --> CS_107
   CS_28 --> CS_107
   CS_103 --> CS_108
@@ -1424,20 +2115,26 @@ graph LR
   CS_810 --> CS_149
   CS_147 --> CS_150
   CS_847 --> CS_150
+  CS_1626 --> CS_150
   CS_147 --> CS_151
   CS_149 --> CS_152
-  CS_150 --> CS_152
   CS_151 --> CS_152
+  CS_1618 --> CS_152
   CS_149 --> CS_153
   CS_134 --> CS_153
   CS_149 --> CS_154
-  CS_150 --> CS_154
   CS_151 --> CS_154
+  CS_1618 --> CS_154
   CS_152 --> CS_155
   CS_153 --> CS_155
   CS_145 --> CS_156
+  CS_1626 --> CS_156
   CS_156 --> CS_157
   CS_150 --> CS_157
+  CS_1626 --> CS_157
+  CS_1197 --> CS_161
+  CS_1198 --> CS_161
+  CS_1293 --> CS_166
   CS_53 --> CS_168
   CS_56 --> CS_168
   CS_403 --> CS_170
@@ -1459,6 +2156,7 @@ graph LR
   CS_215 --> CS_216
   CS_216 --> CS_217
   CS_1117 --> CS_218
+  CS_1297 --> CS_218
   CS_218 --> CS_219
   CS_217 --> CS_220
   CS_219 --> CS_220
@@ -1486,23 +2184,43 @@ graph LR
   CS_244 --> CS_246
   CS_250 --> CS_251
   CS_258 --> CS_259
+  CS_261 --> CS_259
+  CS_1326 --> CS_259
+  CS_1327 --> CS_259
+  CS_1333 --> CS_259
   CS_258 --> CS_260
+  CS_1329 --> CS_260
+  CS_1118 --> CS_260
   CS_258 --> CS_261
   CS_1140 --> CS_267
-  CS_55 --> CS_267
-  CS_50 --> CS_268
-  CS_55 --> CS_268
+  CS_1459 --> CS_267
+  CS_1672 --> CS_267
+  CS_1459 --> CS_268
+  CS_1643 --> CS_268
   CS_552 --> CS_269
   CS_847 --> CS_269
   CS_846 --> CS_269
+  CS_1517 --> CS_269
   CS_269 --> CS_271
   CS_270 --> CS_271
-  CS_150 --> CS_271
+  CS_1343 --> CS_271
+  CS_1618 --> CS_271
+  CS_554 --> CS_272
+  CS_36 --> CS_272
+  CS_1662 --> CS_272
+  CS_1844 --> CS_272
   CS_275 --> CS_276
   CS_552 --> CS_276
+  CS_848 --> CS_276
+  CS_1844 --> CS_276
   CS_275 --> CS_277
   CS_552 --> CS_277
+  CS_848 --> CS_277
   CS_212 --> CS_278
+  CS_810 --> CS_279
+  CS_1626 --> CS_279
+  CS_1755 --> CS_279
+  CS_1809 --> CS_279
   CS_269 --> CS_280
   CS_281 --> CS_282
   CS_250 --> CS_292
@@ -1518,9 +2236,20 @@ graph LR
   CS_305 --> CS_306
   CS_218 --> CS_308
   CS_258 --> CS_309
+  CS_261 --> CS_309
   CS_300 --> CS_312
   CS_577 --> CS_312
+  CS_1242 --> CS_312
+  CS_1306 --> CS_312
   CS_301 --> CS_316
+  CS_1662 --> CS_317
+  CS_1834 --> CS_317
+  CS_1662 --> CS_318
+  CS_1834 --> CS_318
+  CS_1835 --> CS_318
+  CS_1662 --> CS_319
+  CS_1662 --> CS_320
+  CS_1841 --> CS_320
   CS_321 --> CS_322
   CS_323 --> CS_324
   CS_324 --> CS_325
@@ -1567,7 +2296,8 @@ graph LR
   CS_136 --> CS_381
   CS_137 --> CS_381
   CS_145 --> CS_383
-  CS_150 --> CS_384
+  CS_1626 --> CS_383
+  CS_1618 --> CS_384
   CS_385 --> CS_386
   CS_390 --> CS_391
   CS_390 --> CS_392
@@ -1617,7 +2347,9 @@ graph LR
   CS_91 --> CS_510
   CS_105 --> CS_510
   CS_328 --> CS_512
-  CS_328 --> CS_513
+  CS_1679 --> CS_512
+  CS_1679 --> CS_513
+  CS_1680 --> CS_513
   CS_512 --> CS_514
   CS_513 --> CS_514
   CS_514 --> CS_515
@@ -1654,6 +2386,17 @@ graph LR
   CS_1158 --> CS_530
   CS_1159 --> CS_530
   CS_1160 --> CS_530
+  CS_1342 --> CS_530
+  CS_1639 --> CS_530
+  CS_1646 --> CS_530
+  CS_1650 --> CS_530
+  CS_1651 --> CS_530
+  CS_1652 --> CS_530
+  CS_1752 --> CS_530
+  CS_1754 --> CS_530
+  CS_1771 --> CS_530
+  CS_1776 --> CS_530
+  CS_1786 --> CS_530
   CS_527 --> CS_531
   CS_1166 --> CS_531
   CS_1167 --> CS_531
@@ -1661,17 +2404,8 @@ graph LR
   CS_1162 --> CS_531
   CS_528 --> CS_532
   CS_531 --> CS_532
-  CS_416 --> CS_532
-  CS_423 --> CS_532
-  CS_461 --> CS_532
-  CS_463 --> CS_532
-  CS_465 --> CS_532
-  CS_467 --> CS_532
-  CS_471 --> CS_532
   CS_472 --> CS_532
-  CS_474 --> CS_532
   CS_503 --> CS_532
-  CS_504 --> CS_532
   CS_511 --> CS_532
   CS_491 --> CS_532
   CS_502 --> CS_532
@@ -1686,6 +2420,21 @@ graph LR
   CS_627 --> CS_532
   CS_636 --> CS_532
   CS_695 --> CS_532
+  CS_1759 --> CS_532
+  CS_1760 --> CS_532
+  CS_1761 --> CS_532
+  CS_1762 --> CS_532
+  CS_1763 --> CS_532
+  CS_1764 --> CS_532
+  CS_1765 --> CS_532
+  CS_1766 --> CS_532
+  CS_1767 --> CS_532
+  CS_1768 --> CS_532
+  CS_1769 --> CS_532
+  CS_1770 --> CS_532
+  CS_1772 --> CS_532
+  CS_1816 --> CS_532
+  CS_1818 --> CS_532
   CS_529 --> CS_533
   CS_532 --> CS_533
   CS_608 --> CS_533
@@ -1694,19 +2443,19 @@ graph LR
   CS_429 --> CS_533
   CS_477 --> CS_533
   CS_496 --> CS_533
-  CS_674 --> CS_533
-  CS_676 --> CS_533
-  CS_535 --> CS_533
   CS_541 --> CS_542
+  CS_1145 --> CS_544
   CS_564 --> CS_545
   CS_48 --> CS_548
   CS_48 --> CS_549
+  CS_1459 --> CS_549
   CS_48 --> CS_550
   CS_543 --> CS_550
   CS_551 --> CS_552
   CS_552 --> CS_554
   CS_847 --> CS_554
   CS_553 --> CS_554
+  CS_1662 --> CS_554
   CS_552 --> CS_555
   CS_554 --> CS_555
   CS_810 --> CS_555
@@ -1717,15 +2466,24 @@ graph LR
   CS_552 --> CS_557
   CS_554 --> CS_557
   CS_261 --> CS_557
+  CS_1334 --> CS_557
+  CS_1643 --> CS_557
+  CS_1755 --> CS_557
+  CS_1796 --> CS_557
+  CS_1798 --> CS_557
   CS_552 --> CS_558
   CS_555 --> CS_558
-  CS_557 --> CS_558
+  CS_261 --> CS_558
+  CS_1334 --> CS_558
   CS_552 --> CS_559
   CS_556 --> CS_559
   CS_843 --> CS_559
+  CS_1068 --> CS_559
   CS_101 --> CS_567
   CS_546 --> CS_571
+  CS_1459 --> CS_571
   CS_454 --> CS_572
+  CS_1049 --> CS_572
   CS_299 --> CS_576
   CS_300 --> CS_577
   CS_831 --> CS_578
@@ -1759,7 +2517,6 @@ graph LR
   CS_610 --> CS_612
   CS_612 --> CS_613
   CS_616 --> CS_617
-  CS_310 --> CS_617
   CS_834 --> CS_617
   CS_835 --> CS_617
   CS_617 --> CS_618
@@ -1769,7 +2526,10 @@ graph LR
   CS_623 --> CS_626
   CS_629 --> CS_630
   CS_363 --> CS_630
+  CS_617 --> CS_630
   CS_630 --> CS_631
+  CS_977 --> CS_631
+  CS_1398 --> CS_631
   CS_630 --> CS_632
   CS_625 --> CS_632
   CS_632 --> CS_633
@@ -1777,6 +2537,8 @@ graph LR
   CS_611 --> CS_634
   CS_638 --> CS_639
   CS_639 --> CS_640
+  CS_1459 --> CS_640
+  CS_58 --> CS_640
   CS_258 --> CS_644
   CS_644 --> CS_645
   CS_643 --> CS_645
@@ -1790,9 +2552,17 @@ graph LR
   CS_654 --> CS_656
   CS_552 --> CS_658
   CS_648 --> CS_658
+  CS_1755 --> CS_658
+  CS_1803 --> CS_658
   CS_552 --> CS_659
+  CS_261 --> CS_659
+  CS_1755 --> CS_659
+  CS_1802 --> CS_659
   CS_552 --> CS_660
   CS_552 --> CS_661
+  CS_261 --> CS_661
+  CS_1755 --> CS_661
+  CS_1799 --> CS_661
   CS_554 --> CS_662
   CS_552 --> CS_663
   CS_552 --> CS_664
@@ -1873,7 +2643,11 @@ graph LR
   CS_809 --> CS_808
   CS_809 --> CS_810
   CS_808 --> CS_811
+  CS_1649 --> CS_811
+  CS_1610 --> CS_813
   CS_832 --> CS_815
+  CS_148 --> CS_816
+  CS_1679 --> CS_816
   CS_813 --> CS_817
   CS_814 --> CS_817
   CS_815 --> CS_817
@@ -1909,13 +2683,18 @@ graph LR
   CS_846 --> CS_847
   CS_847 --> CS_848
   CS_841 --> CS_848
+  CS_1049 --> CS_848
+  CS_1511 --> CS_848
+  CS_1512 --> CS_848
   CS_847 --> CS_849
   CS_809 --> CS_849
   CS_844 --> CS_849
+  CS_346 --> CS_854
+  CS_277 --> CS_854
   CS_721 --> CS_856
   CS_847 --> CS_866
   CS_815 --> CS_866
-  CS_866 --> CS_868
+  CS_847 --> CS_868
   CS_809 --> CS_869
   CS_868 --> CS_870
   CS_869 --> CS_870
@@ -1926,7 +2705,7 @@ graph LR
   CS_306 --> CS_872
   CS_808 --> CS_873
   CS_868 --> CS_873
-  CS_866 --> CS_874
+  CS_847 --> CS_874
   CS_868 --> CS_875
   CS_870 --> CS_876
   CS_558 --> CS_877
@@ -1935,6 +2714,7 @@ graph LR
   CS_835 --> CS_882
   CS_808 --> CS_882
   CS_612 --> CS_895
+  CS_102 --> CS_895
   CS_613 --> CS_896
   CS_613 --> CS_897
   CS_893 --> CS_897
@@ -1942,6 +2722,7 @@ graph LR
   CS_901 --> CS_902
   CS_835 --> CS_903
   CS_847 --> CS_903
+  CS_1044 --> CS_903
   CS_835 --> CS_904
   CS_847 --> CS_904
   CS_475 --> CS_905
@@ -1951,6 +2732,7 @@ graph LR
   CS_901 --> CS_907
   CS_277 --> CS_908
   CS_901 --> CS_908
+  CS_559 --> CS_908
   CS_901 --> CS_913
   CS_901 --> CS_914
   CS_54 --> CS_921
@@ -1960,8 +2742,10 @@ graph LR
   CS_815 --> CS_939
   CS_815 --> CS_940
   CS_54 --> CS_941
+  CS_1459 --> CS_941
   CS_847 --> CS_945
   CS_847 --> CS_946
+  CS_102 --> CS_946
   CS_613 --> CS_951
   CS_957 --> CS_961
   CS_952 --> CS_962
@@ -1971,6 +2755,7 @@ graph LR
   CS_968 --> CS_972
   CS_974 --> CS_977
   CS_976 --> CS_978
+  CS_1511 --> CS_978
   CS_979 --> CS_983
   CS_980 --> CS_984
   CS_981 --> CS_985
@@ -1990,6 +2775,11 @@ graph LR
   CS_1025 --> CS_1027
   CS_1026 --> CS_1028
   CS_613 --> CS_1030
+  CS_102 --> CS_1045
+  CS_102 --> CS_1047
+  CS_102 --> CS_1050
+  CS_102 --> CS_1053
+  CS_102 --> CS_1055
   CS_921 --> CS_1078
   CS_971 --> CS_1082
   CS_951 --> CS_1091
@@ -2005,6 +2795,7 @@ graph LR
   CS_322 --> CS_1121
   CS_1115 --> CS_1121
   CS_1123 --> CS_1124
+  CS_218 --> CS_1124
   CS_1122 --> CS_1125
   CS_1126 --> CS_1127
   CS_921 --> CS_1128
@@ -2017,47 +2808,48 @@ graph LR
   CS_530 --> CS_1163
   CS_420 --> CS_1163
   CS_457 --> CS_1163
-  CS_424 --> CS_1163
-  CS_425 --> CS_1163
-  CS_426 --> CS_1163
-  CS_427 --> CS_1163
-  CS_493 --> CS_1163
-  CS_487 --> CS_1163
-  CS_489 --> CS_1163
-  CS_490 --> CS_1163
-  CS_492 --> CS_1163
-  CS_488 --> CS_1163
-  CS_494 --> CS_1163
-  CS_495 --> CS_1163
-  CS_653 --> CS_1163
+  CS_421 --> CS_1163
+  CS_422 --> CS_1163
+  CS_456 --> CS_1163
+  CS_509 --> CS_1163
+  CS_462 --> CS_1163
+  CS_1651 --> CS_1163
+  CS_463 --> CS_1163
+  CS_461 --> CS_1163
+  CS_465 --> CS_1163
+  CS_423 --> CS_1163
   CS_1163 --> CS_1164
-  CS_415 --> CS_1164
-  CS_417 --> CS_1164
-  CS_418 --> CS_1164
-  CS_419 --> CS_1164
-  CS_475 --> CS_1164
-  CS_476 --> CS_1164
-  CS_498 --> CS_1164
+  CS_424 --> CS_1164
+  CS_425 --> CS_1164
+  CS_426 --> CS_1164
+  CS_427 --> CS_1164
+  CS_493 --> CS_1164
+  CS_487 --> CS_1164
+  CS_489 --> CS_1164
+  CS_490 --> CS_1164
+  CS_492 --> CS_1164
+  CS_488 --> CS_1164
+  CS_494 --> CS_1164
+  CS_495 --> CS_1164
+  CS_653 --> CS_1164
   CS_499 --> CS_1164
   CS_500 --> CS_1164
   CS_501 --> CS_1164
-  CS_641 --> CS_1164
-  CS_646 --> CS_1164
   CS_1161 --> CS_1164
-  CS_473 --> CS_1164
-  CS_474 --> CS_1164
-  CS_668 --> CS_1164
   CS_1164 --> CS_1165
-  CS_421 --> CS_1165
-  CS_422 --> CS_1165
-  CS_456 --> CS_1165
-  CS_509 --> CS_1165
-  CS_462 --> CS_1165
-  CS_464 --> CS_1165
-  CS_463 --> CS_1165
-  CS_461 --> CS_1165
-  CS_465 --> CS_1165
-  CS_423 --> CS_1165
+  CS_415 --> CS_1165
+  CS_417 --> CS_1165
+  CS_418 --> CS_1165
+  CS_419 --> CS_1165
+  CS_475 --> CS_1165
+  CS_476 --> CS_1165
+  CS_498 --> CS_1165
+  CS_641 --> CS_1165
+  CS_646 --> CS_1165
+  CS_668 --> CS_1165
+  CS_473 --> CS_1165
+  CS_474 --> CS_1165
+  CS_416 --> CS_1165
   CS_1165 --> CS_1166
   CS_460 --> CS_1166
   CS_469 --> CS_1166
@@ -2069,27 +2861,553 @@ graph LR
   CS_595 --> CS_1166
   CS_675 --> CS_1166
   CS_830 --> CS_1166
+  CS_674 --> CS_1166
+  CS_676 --> CS_1166
+  CS_535 --> CS_1166
   CS_1169 --> CS_1170
+  CS_1459 --> CS_1170
+  CS_1643 --> CS_1170
   CS_1137 --> CS_1171
   CS_1146 --> CS_1171
+  CS_1193 --> CS_1172
   CS_1173 --> CS_1174
   CS_1117 --> CS_1176
+  CS_218 --> CS_1176
   CS_1152 --> CS_1177
   CS_1172 --> CS_1178
   CS_1152 --> CS_1182
   CS_847 --> CS_1188
   CS_1187 --> CS_1188
   CS_1188 --> CS_1189
+  CS_1512 --> CS_1189
   CS_1188 --> CS_1190
   CS_1188 --> CS_1191
   CS_847 --> CS_1192
   CS_955 --> CS_1197
   CS_955 --> CS_1198
+  CS_1199 --> CS_1198
   CS_955 --> CS_1199
   CS_955 --> CS_1200
   CS_955 --> CS_1201
+  CS_1197 --> CS_1201
   CS_955 --> CS_1202
   CS_1027 --> CS_1202
+  CS_1793 --> CS_1207
+  CS_1324 --> CS_1208
+  CS_1459 --> CS_1208
+  CS_1188 --> CS_1220
+  CS_1188 --> CS_1221
+  CS_1188 --> CS_1222
+  CS_1188 --> CS_1223
+  CS_969 --> CS_1224
+  CS_969 --> CS_1225
+  CS_969 --> CS_1226
+  CS_811 --> CS_1226
+  CS_969 --> CS_1227
+  CS_969 --> CS_1228
+  CS_363 --> CS_1229
+  CS_102 --> CS_1229
+  CS_1459 --> CS_1230
+  CS_1644 --> CS_1230
+  CS_1459 --> CS_1231
+  CS_1459 --> CS_1232
+  CS_56 --> CS_1233
+  CS_56 --> CS_1234
+  CS_56 --> CS_1235
+  CS_56 --> CS_1236
+  CS_56 --> CS_1237
+  CS_56 --> CS_1238
+  CS_365 --> CS_1239
+  CS_127 --> CS_1240
+  CS_1027 --> CS_1241
+  CS_1459 --> CS_1245
+  CS_1246 --> CS_1248
+  CS_23 --> CS_1248
+  CS_121 --> CS_1248
+  CS_202 --> CS_1248
+  CS_581 --> CS_1253
+  CS_71 --> CS_1256
+  CS_1743 --> CS_1262
+  CS_56 --> CS_1273
+  CS_56 --> CS_1274
+  CS_166 --> CS_1278
+  CS_102 --> CS_1281
+  CS_810 --> CS_1282
+  CS_102 --> CS_1282
+  CS_557 --> CS_1283
+  CS_661 --> CS_1283
+  CS_1787 --> CS_1283
+  CS_1283 --> CS_1284
+  CS_1338 --> CS_1284
+  CS_1285 --> CS_1284
+  CS_848 --> CS_1285
+  CS_102 --> CS_1285
+  CS_649 --> CS_1287
+  CS_972 --> CS_1289
+  CS_848 --> CS_1290
+  CS_1288 --> CS_1290
+  CS_1292 --> CS_1293
+  CS_1640 --> CS_1293
+  CS_969 --> CS_1295
+  CS_1117 --> CS_1297
+  CS_1117 --> CS_1298
+  CS_1179 --> CS_1299
+  CS_1179 --> CS_1300
+  CS_1179 --> CS_1301
+  CS_1179 --> CS_1302
+  CS_1127 --> CS_1302
+  CS_914 --> CS_1303
+  CS_914 --> CS_1304
+  CS_914 --> CS_1305
+  CS_1242 --> CS_1306
+  CS_1242 --> CS_1307
+  CS_312 --> CS_1307
+  CS_969 --> CS_1308
+  CS_102 --> CS_1308
+  CS_555 --> CS_1311
+  CS_848 --> CS_1313
+  CS_848 --> CS_1314
+  CS_121 --> CS_1315
+  CS_202 --> CS_1315
+  CS_972 --> CS_1317
+  CS_972 --> CS_1318
+  CS_810 --> CS_1319
+  CS_810 --> CS_1320
+  CS_284 --> CS_1321
+  CS_1322 --> CS_1323
+  CS_1324 --> CS_1325
+  CS_1435 --> CS_1325
+  CS_1643 --> CS_1325
+  CS_1793 --> CS_1325
+  CS_1853 --> CS_1325
+  CS_1324 --> CS_1326
+  CS_1435 --> CS_1326
+  CS_1325 --> CS_1327
+  CS_1326 --> CS_1327
+  CS_1206 --> CS_1327
+  CS_1793 --> CS_1327
+  CS_1328 --> CS_1327
+  CS_1853 --> CS_1327
+  CS_1853 --> CS_1328
+  CS_261 --> CS_1329
+  CS_261 --> CS_1330
+  CS_261 --> CS_1331
+  CS_554 --> CS_1331
+  CS_261 --> CS_1332
+  CS_848 --> CS_1332
+  CS_972 --> CS_1332
+  CS_258 --> CS_1333
+  CS_654 --> CS_1334
+  CS_261 --> CS_1334
+  CS_661 --> CS_1335
+  CS_1334 --> CS_1335
+  CS_260 --> CS_1336
+  CS_309 --> CS_1336
+  CS_261 --> CS_1337
+  CS_554 --> CS_1337
+  CS_1049 --> CS_1338
+  CS_569 --> CS_1339
+  CS_202 --> CS_1339
+  CS_557 --> CS_1340
+  CS_1170 --> CS_1340
+  CS_1329 --> CS_1340
+  CS_259 --> CS_1340
+  CS_1124 --> CS_1340
+  CS_253 --> CS_1340
+  CS_591 --> CS_1340
+  CS_218 --> CS_1340
+  CS_1336 --> CS_1340
+  CS_340 --> CS_1340
+  CS_848 --> CS_1344
+  CS_1459 --> CS_1345
+  CS_556 --> CS_1346
+  CS_556 --> CS_1347
+  CS_269 --> CS_1347
+  CS_556 --> CS_1348
+  CS_733 --> CS_1349
+  CS_733 --> CS_1350
+  CS_733 --> CS_1351
+  CS_733 --> CS_1352
+  CS_733 --> CS_1360
+  CS_733 --> CS_1361
+  CS_556 --> CS_1364
+  CS_810 --> CS_1366
+  CS_145 --> CS_1367
+  CS_810 --> CS_1367
+  CS_145 --> CS_1368
+  CS_145 --> CS_1369
+  CS_810 --> CS_1369
+  CS_569 --> CS_1370
+  CS_1174 --> CS_1371
+  CS_1174 --> CS_1372
+  CS_1152 --> CS_1372
+  CS_1174 --> CS_1373
+  CS_1152 --> CS_1373
+  CS_1293 --> CS_1374
+  CS_1734 --> CS_1374
+  CS_1735 --> CS_1374
+  CS_1293 --> CS_1375
+  CS_269 --> CS_1379
+  CS_269 --> CS_1380
+  CS_1334 --> CS_1388
+  CS_655 --> CS_1388
+  CS_276 --> CS_1388
+  CS_277 --> CS_1388
+  CS_1334 --> CS_1389
+  CS_1334 --> CS_1390
+  CS_1334 --> CS_1391
+  CS_1334 --> CS_1392
+  CS_1334 --> CS_1393
+  CS_1329 --> CS_1393
+  CS_1206 --> CS_1394
+  CS_808 --> CS_1396
+  CS_977 --> CS_1398
+  CS_1400 --> CS_1401
+  CS_57 --> CS_1401
+  CS_58 --> CS_1401
+  CS_1435 --> CS_1401
+  CS_1459 --> CS_1401
+  CS_1459 --> CS_1402
+  CS_58 --> CS_1402
+  CS_58 --> CS_1403
+  CS_1459 --> CS_1403
+  CS_1400 --> CS_1407
+  CS_1408 --> CS_1410
+  CS_1145 --> CS_1411
+  CS_1243 --> CS_1412
+  CS_1459 --> CS_1412
+  CS_1644 --> CS_1412
+  CS_1459 --> CS_1416
+  CS_1416 --> CS_1417
+  CS_1206 --> CS_1417
+  CS_1208 --> CS_1418
+  CS_1459 --> CS_1418
+  CS_1206 --> CS_1419
+  CS_1415 --> CS_1419
+  CS_1414 --> CS_1420
+  CS_1459 --> CS_1420
+  CS_1205 --> CS_1421
+  CS_1416 --> CS_1421
+  CS_338 --> CS_1421
+  CS_1403 --> CS_1422
+  CS_1421 --> CS_1422
+  CS_1459 --> CS_1422
+  CS_338 --> CS_1423
+  CS_813 --> CS_1427
+  CS_1415 --> CS_1427
+  CS_413 --> CS_1429
+  CS_507 --> CS_1430
+  CS_569 --> CS_1430
+  CS_507 --> CS_1431
+  CS_102 --> CS_1431
+  CS_1432 --> CS_1433
+  CS_1324 --> CS_1433
+  CS_1459 --> CS_1433
+  CS_1208 --> CS_1433
+  CS_1643 --> CS_1433
+  CS_764 --> CS_1433
+  CS_1434 --> CS_1435
+  CS_1324 --> CS_1435
+  CS_1208 --> CS_1435
+  CS_1459 --> CS_1435
+  CS_1436 --> CS_1437
+  CS_87 --> CS_1437
+  CS_1324 --> CS_1437
+  CS_1342 --> CS_1439
+  CS_1606 --> CS_1442
+  CS_1607 --> CS_1442
+  CS_938 --> CS_1446
+  CS_617 --> CS_1446
+  CS_359 --> CS_1447
+  CS_57 --> CS_1450
+  CS_1435 --> CS_1450
+  CS_1459 --> CS_1450
+  CS_1449 --> CS_1451
+  CS_1459 --> CS_1451
+  CS_1643 --> CS_1451
+  CS_1449 --> CS_1452
+  CS_1459 --> CS_1452
+  CS_1435 --> CS_1453
+  CS_1459 --> CS_1453
+  CS_1454 --> CS_1455
+  CS_1435 --> CS_1455
+  CS_57 --> CS_1455
+  CS_1459 --> CS_1455
+  CS_1458 --> CS_1459
+  CS_258 --> CS_1461
+  CS_1458 --> CS_1461
+  CS_1462 --> CS_1463
+  CS_1442 --> CS_1475
+  CS_1477 --> CS_1480
+  CS_1478 --> CS_1488
+  CS_1172 --> CS_1488
+  CS_1478 --> CS_1489
+  CS_1478 --> CS_1490
+  CS_1478 --> CS_1491
+  CS_1478 --> CS_1492
+  CS_1479 --> CS_1494
+  CS_1478 --> CS_1495
+  CS_1497 --> CS_1503
+  CS_1478 --> CS_1506
+  CS_1478 --> CS_1507
+  CS_1478 --> CS_1508
+  CS_1478 --> CS_1509
+  CS_1478 --> CS_1510
+  CS_1049 --> CS_1511
+  CS_972 --> CS_1511
+  CS_1405 --> CS_1511
+  CS_1518 --> CS_1511
+  CS_1188 --> CS_1512
+  CS_1049 --> CS_1512
+  CS_1406 --> CS_1512
+  CS_556 --> CS_1513
+  CS_1189 --> CS_1513
+  CS_1478 --> CS_1515
+  CS_1516 --> CS_1517
+  CS_1496 --> CS_1519
+  CS_146 --> CS_1520
+  CS_90 --> CS_1527
+  CS_1478 --> CS_1528
+  CS_1478 --> CS_1533
+  CS_554 --> CS_1557
+  CS_102 --> CS_1557
+  CS_1511 --> CS_1557
+  CS_1511 --> CS_1558
+  CS_1512 --> CS_1558
+  CS_1554 --> CS_1558
+  CS_1511 --> CS_1559
+  CS_1552 --> CS_1559
+  CS_1557 --> CS_1559
+  CS_1511 --> CS_1560
+  CS_1512 --> CS_1560
+  CS_1553 --> CS_1560
+  CS_554 --> CS_1562
+  CS_102 --> CS_1562
+  CS_269 --> CS_1564
+  CS_1564 --> CS_1565
+  CS_269 --> CS_1565
+  CS_1626 --> CS_1565
+  CS_1565 --> CS_1566
+  CS_90 --> CS_1568
+  CS_1478 --> CS_1570
+  CS_572 --> CS_1572
+  CS_146 --> CS_1576
+  CS_36 --> CS_1580
+  CS_37 --> CS_1580
+  CS_38 --> CS_1580
+  CS_39 --> CS_1580
+  CS_1152 --> CS_1580
+  CS_36 --> CS_1581
+  CS_37 --> CS_1581
+  CS_38 --> CS_1581
+  CS_39 --> CS_1581
+  CS_1503 --> CS_1581
+  CS_1480 --> CS_1582
+  CS_1480 --> CS_1583
+  CS_1585 --> CS_1587
+  CS_1459 --> CS_1587
+  CS_1517 --> CS_1591
+  CS_1606 --> CS_1607
+  CS_1607 --> CS_1608
+  CS_1608 --> CS_1609
+  CS_1667 --> CS_1609
+  CS_1609 --> CS_1610
+  CS_1607 --> CS_1611
+  CS_1610 --> CS_1611
+  CS_1518 --> CS_1611
+  CS_1610 --> CS_1612
+  CS_1611 --> CS_1612
+  CS_1606 --> CS_1613
+  CS_1611 --> CS_1613
+  CS_1494 --> CS_1615
+  CS_269 --> CS_1618
+  CS_1617 --> CS_1618
+  CS_1626 --> CS_1618
+  CS_312 --> CS_1621
+  CS_413 --> CS_1624
+  CS_1472 --> CS_1625
+  CS_1617 --> CS_1626
+  CS_1602 --> CS_1628
+  CS_1626 --> CS_1629
+  CS_276 --> CS_1630
+  CS_36 --> CS_1630
+  CS_1844 --> CS_1630
+  CS_277 --> CS_1631
+  CS_36 --> CS_1631
+  CS_339 --> CS_1632
+  CS_36 --> CS_1632
+  CS_305 --> CS_1633
+  CS_36 --> CS_1633
+  CS_261 --> CS_1634
+  CS_36 --> CS_1634
+  CS_1392 --> CS_1634
+  CS_1328 --> CS_1634
+  CS_1333 --> CS_1634
+  CS_652 --> CS_1635
+  CS_36 --> CS_1635
+  CS_1258 --> CS_1636
+  CS_1459 --> CS_1641
+  CS_1459 --> CS_1642
+  CS_1435 --> CS_1643
+  CS_1205 --> CS_1644
+  CS_1206 --> CS_1644
+  CS_1643 --> CS_1644
+  CS_1459 --> CS_1645
+  CS_1457 --> CS_1649
+  CS_1657 --> CS_1655
+  CS_1658 --> CS_1656
+  CS_1654 --> CS_1657
+  CS_1655 --> CS_1658
+  CS_1656 --> CS_1659
+  CS_1649 --> CS_1662
+  CS_1843 --> CS_1662
+  CS_1833 --> CS_1662
+  CS_1839 --> CS_1662
+  CS_1608 --> CS_1667
+  CS_261 --> CS_1668
+  CS_261 --> CS_1669
+  CS_848 --> CS_1669
+  CS_261 --> CS_1670
+  CS_1671 --> CS_1672
+  CS_617 --> CS_1674
+  CS_1626 --> CS_1680
+  CS_1461 --> CS_1683
+  CS_261 --> CS_1688
+  CS_1461 --> CS_1688
+  CS_261 --> CS_1689
+  CS_1461 --> CS_1689
+  CS_1461 --> CS_1690
+  CS_1689 --> CS_1690
+  CS_1689 --> CS_1691
+  CS_1689 --> CS_1692
+  CS_1334 --> CS_1692
+  CS_513 --> CS_1694
+  CS_1697 --> CS_1696
+  CS_1708 --> CS_1709
+  CS_1711 --> CS_1719
+  CS_1711 --> CS_1720
+  CS_1293 --> CS_1734
+  CS_1757 --> CS_1734
+  CS_1734 --> CS_1735
+  CS_672 --> CS_1741
+  CS_1707 --> CS_1751
+  CS_1020 --> CS_1753
+  CS_1021 --> CS_1753
+  CS_1461 --> CS_1755
+  CS_1683 --> CS_1756
+  CS_261 --> CS_1756
+  CS_1634 --> CS_1756
+  CS_1615 --> CS_1758
+  CS_1492 --> CS_1758
+  CS_679 --> CS_1773
+  CS_1777 --> CS_1778
+  CS_1777 --> CS_1779
+  CS_1779 --> CS_1781
+  CS_1778 --> CS_1782
+  CS_1777 --> CS_1783
+  CS_1512 --> CS_1784
+  CS_1406 --> CS_1784
+  CS_1643 --> CS_1793
+  CS_1787 --> CS_1795
+  CS_1649 --> CS_1795
+  CS_1794 --> CS_1795
+  CS_1795 --> CS_1796
+  CS_1795 --> CS_1797
+  CS_1796 --> CS_1797
+  CS_1789 --> CS_1797
+  CS_1792 --> CS_1797
+  CS_1795 --> CS_1798
+  CS_1792 --> CS_1798
+  CS_1795 --> CS_1799
+  CS_1796 --> CS_1799
+  CS_1798 --> CS_1800
+  CS_1799 --> CS_1800
+  CS_1795 --> CS_1801
+  CS_1796 --> CS_1801
+  CS_1792 --> CS_1801
+  CS_1795 --> CS_1802
+  CS_1796 --> CS_1802
+  CS_1788 --> CS_1802
+  CS_1792 --> CS_1802
+  CS_1795 --> CS_1803
+  CS_1796 --> CS_1803
+  CS_1788 --> CS_1803
+  CS_1795 --> CS_1804
+  CS_1788 --> CS_1804
+  CS_1795 --> CS_1805
+  CS_1791 --> CS_1805
+  CS_1439 --> CS_1805
+  CS_1797 --> CS_1806
+  CS_557 --> CS_1806
+  CS_1799 --> CS_1806
+  CS_1800 --> CS_1806
+  CS_1801 --> CS_1806
+  CS_1802 --> CS_1806
+  CS_1803 --> CS_1806
+  CS_1804 --> CS_1806
+  CS_1805 --> CS_1806
+  CS_1790 --> CS_1807
+  CS_1792 --> CS_1807
+  CS_1790 --> CS_1808
+  CS_811 --> CS_1808
+  CS_1790 --> CS_1809
+  CS_1792 --> CS_1809
+  CS_1649 --> CS_1809
+  CS_1807 --> CS_1809
+  CS_1808 --> CS_1809
+  CS_1643 --> CS_1812
+  CS_1643 --> CS_1813
+  CS_1781 --> CS_1815
+  CS_1821 --> CS_1825
+  CS_1822 --> CS_1826
+  CS_1825 --> CS_1826
+  CS_1823 --> CS_1827
+  CS_1825 --> CS_1827
+  CS_882 --> CS_1827
+  CS_1824 --> CS_1828
+  CS_1804 --> CS_1828
+  CS_1825 --> CS_1828
+  CS_1836 --> CS_1837
+  CS_568 --> CS_1841
+  CS_1841 --> CS_1842
+  CS_1833 --> CS_1843
+  CS_1437 --> CS_1843
+  CS_1795 --> CS_1843
+  CS_1842 --> CS_1844
+  CS_1795 --> CS_1844
+  CS_811 --> CS_1844
+  CS_1837 --> CS_1844
+  CS_1662 --> CS_1845
+  CS_1662 --> CS_1847
+  CS_1838 --> CS_1847
+  CS_672 --> CS_1847
+  CS_1843 --> CS_1848
+  CS_1844 --> CS_1848
+  CS_1781 --> CS_1848
+  CS_1833 --> CS_1848
+  CS_1662 --> CS_1849
+  CS_1844 --> CS_1849
+  CS_1775 --> CS_1855
+  CS_1856 --> CS_1860
+  CS_1861 --> CS_1862
+  CS_1487 --> CS_1864
+  CS_1861 --> CS_1864
+  CS_1469 --> CS_1866
+  CS_1868 --> CS_1869
+  CS_1471 --> CS_1869
+  CS_1471 --> CS_1870
+  CS_1471 --> CS_1871
+  CS_1446 --> CS_1871
+  CS_1471 --> CS_1872
+  CS_1471 --> CS_1873
+  CS_597 --> CS_1874
+  CS_1876 --> CS_1877
+  CS_1821 --> CS_1880
+  CS_1824 --> CS_1880
+  CS_1568 --> CS_1884
+  CS_1563 --> CS_1885
+  CS_1885 --> CS_1886
+  CS_278 --> CS_1886
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3
