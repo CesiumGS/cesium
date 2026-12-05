@@ -62,6 +62,7 @@ CS-12 The job system's ports
   CS-88  One-off engine loads onto `Jobs`
   CS-89  Dedicated worker groups onto `Jobs`
   CS-90  The horizon occluder's walk onto the apply phase's slices
+  CS-1568  The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source
 
 CS-13 The worker-mode façade
   CS-101  The protocol table: every public member classified, checked against `api/surface.txt`
@@ -310,5 +311,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1794  Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno
   CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
 
-255 merged item(s) not in a release
+256 merged item(s) not in a release
 ```

@@ -69,8 +69,8 @@ CS-12 The job system's ports
   CS-377  A decode watchdog
   CS-1437  A tileset's JSON parsed and flattened in the runtime's decoder, as a defined tile-table format
   CS-1527  A Dyno scenario measures the body occluder's culling under a curvilinear map
-  CS-1568  The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source
   CS-1577  workerGroupPort's message handler validates what it receives (Snyk CWE-20, low)
+  CS-1884  Find the reference surface of Gardner et al. 2014's Challenger Deep depth, and check Earth's −11,000 m floor against it
 
 CS-14 Level-of-detail transitions
   CS-122  The leaving set, terrain morph-back for the common case, skip rules, chaining, the memory rule, `stats.transitions`

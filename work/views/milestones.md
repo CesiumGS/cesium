@@ -663,9 +663,9 @@ CS-859 The engine starts fast: pipelines compile in one round and optional subsy
 
 CS-1158 Hostile content can't hang the GPU, exhaust a worker or reach past its tile [Planned], under CS-191 Content sources and formats
   outcome: A tileset, model or file from an untrusted source can't run a shader loop without bound, make a worker allocate or recurse past stated limits, name a feature in another tile, or send credentials to another origin; each limit has a test.
-  constraints: 5 of 29 done
+  constraints: 6 of 29 done
   unmet: c1 No shader loop runs without a constant bound, and a render feature reaches the GPU only through the seams, each enforced by a test. (open: CS-771, CS-1029, CS-1082, CS-1289, CS-1317; check not passed)
-  unmet: c2 A content worker can't be made to allocate, recurse or build a graph past stated limits, a hung worker ends, every inlet passes one trust boundary, AVIF headers are read for the size check, and worker messages are validated. (open: CS-1295, CS-1577, CS-1568, CS-1884, CS-1221, CS-1225, CS-1068, CS-1222, CS-1226, CS-1304, CS-1069, CS-1223, CS-1227, CS-1189, CS-1220, CS-1191; check not passed)
+  unmet: c2 A content worker can't be made to allocate, recurse or build a graph past stated limits, a hung worker ends, every inlet passes one trust boundary, AVIF headers are read for the size check, and worker messages are validated. (open: CS-1295, CS-1577, CS-1884, CS-1221, CS-1225, CS-1068, CS-1222, CS-1226, CS-1304, CS-1069, CS-1223, CS-1227, CS-1189, CS-1220, CS-1191; check not passed)
   unmet: c3 A tile can't name a feature in another item: feature IDs and counts from content are checked. (open: CS-970, CS-1224; check not passed)
   unmet: c4 Credentials go only to their own origins, and a base URL's query is never copied to another origin. (open: CS-1098; check not passed)
 

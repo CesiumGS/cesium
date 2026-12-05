@@ -374,7 +374,7 @@ No milestone
 
 ### The job system's ports
 
-[CS-12](./projects/CS-12-the-job-system-s-ports.md), Planned, led by owner: 13 of 30 done, 12 ready, 5 blocked, 3 dropped. Plan: [job-system.md](../../../docs/design/job-system.md).
+[CS-12](./projects/CS-12-the-job-system-s-ports.md), Planned, led by owner: 14 of 30 done, 12 ready, 4 blocked, 3 dropped. Plan: [job-system.md](../../../docs/design/job-system.md).
 
 Milestone: A headed run shows whether worker mode ticks smoother ([CS-461](./milestones/CS-461-a-headed-run-shows-whether-worker-mode-ticks.md), Planned)
 
@@ -425,7 +425,7 @@ No milestone
 - [ ] [CS-1527](./items/CS-1527-a-dyno-scenario-measures-the-body-occluder-s.md) A Dyno scenario measures the body occluder's culling under a curvilinear map. Needs CS-90.
 - [x] [CS-1530](./items/CS-1530-merge-cs-89-dedicated-worker-groups-onto-jobs.md) decision: Merge CS-89, dedicated worker groups onto Jobs. Done.
 - [x] [CS-1532](./items/CS-1532-what-sound-bound-does-the-horizon-occluder-cull.md) decision: What sound bound does the horizon occluder cull from while terrain streams?. Done.
-- [ ] [CS-1568](./items/CS-1568-the-occluder-floor-s-chord-term-on-a-sphere.md) The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source. Needs CS-90.
+- [x] [CS-1568](./items/CS-1568-the-occluder-floor-s-chord-term-on-a-sphere.md) The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source. Done.
 - [ ] [CS-1577](./items/CS-1577-workergroupport-s-message-handler-validates.md) workerGroupPort's message handler validates what it receives (Snyk CWE-20, low). Needs nothing.
 - [x] [CS-1883](./items/CS-1883-earth-s-terrainband-min-against-gardner-et-al.md) decision: Earth's terrainBand.min against Gardner et al. 2014's deepest sounding: keep −11,000 m, or deepen?. Done.
 - [ ] [CS-1884](./items/CS-1884-find-the-reference-surface-of-gardner-et-al.md) Find the reference surface of Gardner et al. 2014's Challenger Deep depth, and check Earth's −11,000 m floor against it. Needs CS-1568.

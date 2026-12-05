@@ -20,7 +20,7 @@ CS-11 Live MaterialX graph editing [Planned], led by owner
   waits on: CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (2); CS-9 The WebGL 2 renderer (1)
   waited on by: CS-192 Sky, light and atmosphere (1); CS-18 The work tracker (4)
 CS-12 The job system's ports [Planned], led by owner
-  13 of 30 done, 12 ready, 5 blocked, 3 dropped
+  14 of 30 done, 12 ready, 4 blocked, 3 dropped
   waits on: CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1); CS-13 The worker-mode façade (2)
   waited on by: CS-8 Engine profiles (1); CS-13 The worker-mode façade (1); CS-18 The work tracker (5); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
 CS-13 The worker-mode façade [Planned], led by owner

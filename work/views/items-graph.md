@@ -282,7 +282,7 @@ graph LR
     CS_1527["CS-1527 A Dyno scenario measures the body occluder's culling under a c"]:::open
     CS_1530["CS-1530 Merge CS-89, dedicated worker groups onto Jobs"]:::done
     CS_1532["CS-1532 What sound bound does the horizon occluder cull from while ter"]:::done
-    CS_1568["CS-1568 The occluder floor's chord term on a sphere, with tests for ob"]:::open
+    CS_1568["CS-1568 The occluder floor's chord term on a sphere, with tests for ob"]:::done
     CS_1577["CS-1577 workerGroupPort's message handler validates what it receives ("]:::open
     CS_1883["CS-1883 Earth's terrainBand.min against Gardner et al. 2014's deepest "]:::done
     CS_1884["CS-1884 Find the reference surface of Gardner et al. 2014's Challenger"]:::open

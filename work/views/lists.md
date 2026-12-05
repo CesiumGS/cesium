@@ -317,7 +317,7 @@ No milestone
 
 ### The job system's ports
 
-CS-12, Planned, led by owner: 13 of 30 done, 12 ready, 5 blocked, 3 dropped. Plan: [job-system.md](docs/design/job-system.md).
+CS-12, Planned, led by owner: 14 of 30 done, 12 ready, 4 blocked, 3 dropped. Plan: [job-system.md](docs/design/job-system.md).
 
 Milestone: A headed run shows whether worker mode ticks smoother (CS-461, Planned)
 
@@ -368,7 +368,7 @@ No milestone
 - [ ] CS-1527 A Dyno scenario measures the body occluder's culling under a curvilinear map. Needs CS-90.
 - [x] CS-1530 decision: Merge CS-89, dedicated worker groups onto Jobs. Done.
 - [x] CS-1532 decision: What sound bound does the horizon occluder cull from while terrain streams?. Done.
-- [ ] CS-1568 The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source. Needs CS-90.
+- [x] CS-1568 The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source. Done.
 - [ ] CS-1577 workerGroupPort's message handler validates what it receives (Snyk CWE-20, low). Needs nothing.
 - [x] CS-1883 decision: Earth's terrainBand.min against Gardner et al. 2014's deepest sounding: keep −11,000 m, or deepen?. Done.
 - [ ] CS-1884 Find the reference surface of Gardner et al. 2014's Challenger Deep depth, and check Earth's −11,000 m floor against it. Needs CS-1568.

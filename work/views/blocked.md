@@ -145,8 +145,6 @@ CS-12 The job system's ports
   CS-510  Warp fits for module and self-contained forms run off the main thread
       ← CS-91 Warp fits onto the apply phase's slices
         CS-105 Functions reshaped, on the main thread
-  CS-1884  Find the reference surface of Gardner et al. 2014's Challenger Deep depth, and check Earth's −11,000 m floor against it
-      ← CS-1568 The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source
 
 CS-437 The public API reviews
   CS-102  The public API review, with the protocol table and the façade's constraints
@@ -1138,5 +1136,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
 
-377 blocked
+376 blocked
 ```
