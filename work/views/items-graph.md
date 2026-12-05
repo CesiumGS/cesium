@@ -47,7 +47,7 @@ graph LR
     CS_1636["CS-1636 view.support requires every alpha.1 content kind on WebGPU and"]:::open
     CS_1645["CS-1645 After a lost device, the engine rebuilds its render context on"]:::open
     CS_1673["CS-1673 Merge CS-29, the Viewer's defaults migrated (its snapshot foll"]:::done
-    CS_1936["CS-1936 CS-1645: the public API for a lost device"]:::decision
+    CS_1936["CS-1936 CS-1645: the public API for a lost device"]:::done
     CS_1937["CS-1937 CS-1645: what draws after a lost device, and whether CS-58 wai"]:::decision
   end
   subgraph CS_9["WebGL 2 renderer"]
@@ -1377,7 +1377,7 @@ graph LR
     CS_774["CS-774 npx dyno works: the dyno bin lives in a private workspace packa"]:::done
     CS_775["CS-775 The Work page's older views retire: the Older views menu, the D"]:::done
     CS_778["CS-778 Merge CS-747, the What changed view (since you last looked)"]:::done
-    CS_781["CS-781 What changed takes a since= URL field, so a chosen point can be"]:::open
+    CS_781["CS-781 What changed takes a since= URL field, so a chosen point can be"]:::done
     CS_782["CS-782 Merge CS-774, npx dyno works through a private workspace packag"]:::done
     CS_784["CS-784 The dyno tool is @cesium/dyno, so npx can never reach an outsid"]:::done
     CS_785["CS-785 Merge CS-749, the Plan view becomes Order"]:::done
@@ -1467,6 +1467,7 @@ graph LR
     CS_1860["CS-1860 Dyno judges an example scene as a before-and-after pair in one"]:::open
     CS_1917["CS-1917 While a measurement waits only on the GPU bar and the GPU's lo"]:::open
     CS_1918["CS-1918 Every Lab run started through dyno measure records the quiet b"]:::open
+    CS_1939["CS-1939 Merge CS-1747: owner-configured commands around Dyno measureme"]:::decision
   end
   subgraph CS_437["public API reviews"]
     CS_102["CS-102 The public API review, with the protocol table and the façade's"]:::open
@@ -1576,6 +1577,7 @@ graph LR
     CS_878["CS-878 An iTwin writer through a host backend: what iTwin's libraries "]:::open
     CS_879["CS-879 A USD layer writer"]:::open
     CS_1215["CS-1215 Merge CS-578, a mesh editing sample beside the CSG sample"]:::done
+    CS_1942["CS-1942 Do editing change sets carry standard bodies: JSON Merge Patch"]:::decision
   end
   subgraph CS_584["widgets library"]
     CS_585["CS-585 The widgets library's design: React components on StrataKit, DO"]:::open
@@ -1829,6 +1831,8 @@ graph LR
     CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::open
     CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
     CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::open
+    CS_1940["CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK ex"]:::decision
+    CS_1941["CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesiu"]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3501,6 +3505,7 @@ graph LR
   CS_1825 --> CS_1927
   CS_1927 --> CS_1928
   CS_1925 --> CS_1928
+  CS_1940 --> CS_1928
   CS_1927 --> CS_1929
   CS_1928 --> CS_1929
   CS_1828 --> CS_1929

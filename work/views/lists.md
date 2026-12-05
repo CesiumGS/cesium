@@ -4,7 +4,7 @@
 
 ### Engine profiles
 
-CS-8, Planned, led by owner: 24 of 43 done, 14 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
+CS-8, Planned, led by owner: 25 of 43 done, 13 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
 
 Milestone: Each view knows what the device supports and why (CS-466, Planned)
 
@@ -65,7 +65,7 @@ No milestone
 - [x] CS-1523 decision: Merge CS-28, the GPU entry point. Done.
 - [ ] CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [x] CS-1673 decision: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B). Done.
-- [ ] CS-1936 decision: CS-1645: the public API for a lost device. Needs nothing. Decided by owner.
+- [x] CS-1936 decision: CS-1645: the public API for a lost device. Done.
 - [ ] CS-1937 decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it. Needs nothing. Decided by owner.
 
 ### The WebGL 2 renderer
@@ -1702,7 +1702,7 @@ No milestone
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 105 of 165 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 106 of 166 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1793,7 +1793,7 @@ Milestone: The owner's views answer what needs me, what's on track and what's wr
 - [x] CS-750 The Proposals view says why each item is proposed, and offers commit, hold or drop. Done.
 - [x] CS-752 Flow answers how well the system and the owner work together: cost, throughput, latencies, quality and the feedback between them. Done.
 - [x] CS-753 "Your move" gets a calmer layout: fewer, larger, ranked entries. Done.
-- [ ] CS-781 What changed takes a since= URL field, so a chosen point can be shared as a link. Needs CS-747.
+- [x] CS-781 What changed takes a since= URL field, so a chosen point can be shared as a link. Done.
 - [ ] CS-786 Order's concurrency history reads when work really started, not commit dates. Needs CS-749.
 - [ ] CS-799 The Health view brings a chosen row into view, so a link from Your move lands on it. Needs nothing.
 - [ ] CS-1154 Dyno's In progress lists only work that is running: no branch main has moved past, and a slow hitld read shown as slow. Needs nothing.
@@ -1896,6 +1896,7 @@ No milestone
 - [ ] CS-1747 Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement. Needs nothing.
 - [ ] CS-1748 Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost. Needs nothing.
 - [x] CS-1757 A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock. Done.
+- [ ] CS-1939 decision: Merge CS-1747: owner-configured commands around Dyno measurements. Needs nothing. Decided by owner.
 
 ### The public API reviews
 
@@ -2003,7 +2004,7 @@ No milestone
 
 ### Editing
 
-CS-579, Planned, led by owner: 10 of 22 done, 3 ready, 9 blocked, 1 dropped.
+CS-579, Planned, led by owner: 10 of 23 done, 4 ready, 9 blocked, 1 dropped.
 
 Milestone: Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer (CS-858, Planned)
 
@@ -2036,6 +2037,7 @@ No milestone
 - [x] CS-865 decision: CS-831 D5: how much of the edit layer is in alpha.1?. Done.
 - [-] CS-866 The edit layer: hide, replace and insert by stable ID, re-applied on reload, seen by queries. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): already done. CS-865 A put this in CS-847, and packages/core/src/source/editLayer.ts says it was built there (hide, replace, insert, overrides kept through reloads, seen by SourceContent.feature). The one gap it names, per-feature visibility inside batched draws, belongs to CS-554. Close it as done, and CS-868's need on it is then met.
 - [x] CS-1215 decision: Merge CS-578, a mesh editing sample beside the CSG sample. Done.
+- [ ] CS-1942 decision: Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope?. Needs nothing. Decided by owner.
 
 ### The widgets library
 
@@ -2282,7 +2284,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 43 of 86 done, 9 ready, 32 blocked, 2 proposed.
+CS-1648, Planned, led by owner: 43 of 88 done, 11 ready, 32 blocked, 2 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2376,11 +2378,13 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] CS-1925 decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
 - [ ] CS-1926 decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs CS-1935. Decided by owner.
 - [ ] CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Needs CS-1825.
-- [ ] CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927 and CS-1925.
+- [ ] CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927, CS-1925 and CS-1940.
 - [ ] CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
 - [ ] CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
 - [ ] CS-1931 @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
 - [ ] CS-1935 Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Needs nothing.
+- [ ] CS-1940 decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Needs nothing. Decided by owner.
+- [ ] CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Needs nothing.
 
 No milestone
 

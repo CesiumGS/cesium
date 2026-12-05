@@ -4,7 +4,7 @@
 
 ```text
 CS-8 Engine profiles [Planned], led by owner
-  24 of 43 done, 14 ready, 5 blocked, 1 dropped
+  25 of 43 done, 13 ready, 5 blocked, 1 dropped
   waits on: CS-12 The job system's ports (1); CS-15 Refinement and convergence (1); CS-437 The public API reviews (1)
   waited on by: CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1); CS-18 The work tracker (5)
 CS-9 The WebGL 2 renderer [Planned], led by owner
@@ -100,7 +100,7 @@ CS-199 Dyno hardening, packaging and CI [Planned], led by owner
   waits on: CS-437 The public API reviews (2); CS-389 Dyno as the development harness (1); CS-609 A clean 2.0 branch and a modern build (1)
   waited on by: CS-9 The WebGL 2 renderer (1); CS-18 The work tracker (4)
 CS-389 Dyno as the development harness [Planned], led by owner
-  105 of 165 done, 50 ready, 9 blocked, 1 proposed, 1 dropped
+  106 of 166 done, 50 ready, 9 blocked, 1 proposed, 1 dropped
   waits on: CS-17 The transform graph (1)
   waited on by: CS-195 Benchmarks, parity and image regression (2); CS-18 The work tracker (8); CS-199 Dyno hardening, packaging and CI (1)
 CS-437 The public API reviews [Planned], led by owner
@@ -108,7 +108,7 @@ CS-437 The public API reviews [Planned], led by owner
   waits on: CS-191 Content sources and formats (4); CS-16 Streaming robustness (1); CS-195 Benchmarks, parity and image regression (1)
   waited on by: CS-13 The worker-mode façade (5); CS-189 Frames and engineering coordinates follow-ups (1); CS-193 B-reps and geometry queries (3); CS-18 The work tracker (6); CS-628 Sandcastle as 2.0's gallery (5); CS-609 A clean 2.0 branch and a modern build (1); CS-191 Content sources and formats (6); CS-199 Dyno hardening, packaging and CI (2); CS-197 Ray queries and path tracing (1); CS-8 Engine profiles (1)
 CS-579 Editing [Planned], led by owner
-  10 of 22 done, 3 ready, 9 blocked, 1 dropped
+  10 of 23 done, 4 ready, 9 blocked, 1 dropped
   waits on: CS-191 Content sources and formats (3); CS-628 Sandcastle as 2.0's gallery (1); CS-193 B-reps and geometry queries (1)
   waited on by: CS-18 The work tracker (2)
 CS-584 The widgets library [Planned], led by owner
@@ -156,7 +156,7 @@ CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unr
   waits on: nothing open
   waited on by: nothing open
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native [Planned], led by owner
-  43 of 86 done, 9 ready, 32 blocked, 2 proposed
+  43 of 88 done, 11 ready, 32 blocked, 2 proposed
   waits on: CS-190 Vector drawing and the styling language (4); CS-191 Content sources and formats (2); CS-615 Packaging and package names (1); CS-195 Benchmarks, parity and image regression (1); CS-12 The job system's ports (1); CS-193 B-reps and geometry queries (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1)
   waited on by: CS-12 The job system's ports (1); CS-191 Content sources and formats (9); CS-194 Budgeted selection and memory (5); CS-18 The work tracker (8); CS-190 Vector drawing and the styling language (4); CS-9 The WebGL 2 renderer (1)
 ```

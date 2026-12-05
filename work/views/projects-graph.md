@@ -4,7 +4,7 @@
 
 ```mermaid
 graph LR
-  CS_8["Engine profiles<br/>24 of 43 done"]
+  CS_8["Engine profiles<br/>25 of 43 done"]
   CS_9["WebGL 2 renderer<br/>9 of 30 done"]
   CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>90 of 126 done"]
   CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
@@ -28,9 +28,9 @@ graph LR
   CS_197["Ray queries and path tracing<br/>0 of 12 done"]
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
   CS_199["Dyno hardening, packaging and CI<br/>68 of 133 done"]
-  CS_389["Dyno as the development harness<br/>105 of 165 done"]
+  CS_389["Dyno as the development harness<br/>106 of 166 done"]
   CS_437["public API reviews<br/>56 of 79 done"]
-  CS_579["Editing<br/>10 of 22 done"]
+  CS_579["Editing<br/>10 of 23 done"]
   CS_584["widgets library<br/>0 of 9 done"]
   CS_596["Trust and evals<br/>3 of 11 done"]
   CS_609["A clean 2.0 branch and a modern build<br/>46 of 58 done"]
@@ -42,7 +42,7 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>43 of 86 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>43 of 88 done"]
   CS_12 -->|1| CS_8
   CS_199 -->|1| CS_9
   CS_191 -->|3| CS_9

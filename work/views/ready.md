@@ -16,7 +16,6 @@ CS-8 Engine profiles
   CS-1430  CS-569's placeholder-sun notice moves to SupportNotices.limit
   CS-1636  view.support requires every alpha.1 content kind on WebGPU and WebGL 2 (CS-1258)
   CS-1645  After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
-  CS-1936  decision: CS-1645: the public API for a lost device
   CS-1937  decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it
 
 CS-9 The WebGL 2 renderer
@@ -446,7 +445,6 @@ CS-389 Dyno as the development harness
   CS-738  Trends, charts, baselines and alerts keep devices apart
   CS-772  Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port
   CS-773  dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325
-  CS-781  What changed takes a since= URL field, so a chosen point can be shared as a link
   CS-786  Order's concurrency history reads when work really started, not commit dates
   CS-799  The Health view brings a chosen row into view, so a link from Your move lands on it
   CS-804  The Scenes view lists group D's example scenes beside the catalog
@@ -479,6 +477,7 @@ CS-389 Dyno as the development harness
   CS-1829  A sweep's verdict covers each of its points
   CS-1860  Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan
   CS-1918  Every Lab run started through dyno measure records the quiet bars it ran under, and today's loosened-bar runs are marked
+  CS-1939  decision: Merge CS-1747: owner-configured commands around Dyno measurements
 
 CS-584 The widgets library
   CS-585  The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
@@ -543,6 +542,7 @@ CS-579 Editing
   CS-868  Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed
   CS-869  The fetch and credential provider makes writes: method, body, a write kind and no write retries
   CS-874  Presence hooks on the edit layer
+  CS-1942  decision: Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope?
 
 CS-609 A clean 2.0 branch and a modern build
   CS-897  A software-WebGPU smoke job in CI
@@ -567,9 +567,11 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
   CS-1927  cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against
   CS-1935  Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs
+  CS-1940  decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?
+  CS-1941  Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-492 ready
+494 ready
 ```

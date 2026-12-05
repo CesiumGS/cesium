@@ -61,7 +61,7 @@ Generated from the item files by `npx hitld work views` (its marker keeps the ol
 
 ### Engine profiles
 
-[CS-8](./projects/CS-8-engine-profiles.md), Planned, led by owner: 24 of 43 done, 14 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](../../../docs/superpowers/plans/2026-11-13-engine-profiles.md).
+[CS-8](./projects/CS-8-engine-profiles.md), Planned, led by owner: 25 of 43 done, 13 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](../../../docs/superpowers/plans/2026-11-13-engine-profiles.md).
 
 Milestone: Each view knows what the device supports and why ([CS-466](./milestones/CS-466-each-view-knows-what-the-device-supports-and-why.md), Planned)
 
@@ -122,7 +122,7 @@ No milestone
 - [x] [CS-1523](./items/CS-1523-merge-cs-28-the-gpu-entry-point.md) decision: Merge CS-28, the GPU entry point. Done.
 - [ ] [CS-1645](./items/CS-1645-after-a-lost-device-the-engine-rebuilds-its.md) After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [x] [CS-1673](./items/CS-1673-merge-cs-29-the-viewer-s-defaults-migrated-its.md) decision: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B). Done.
-- [ ] [CS-1936](./items/CS-1936-cs-1645-the-public-api-for-a-lost-device.md) decision: CS-1645: the public API for a lost device. Needs nothing. Decided by owner.
+- [x] [CS-1936](./items/CS-1936-cs-1645-the-public-api-for-a-lost-device.md) decision: CS-1645: the public API for a lost device. Done.
 - [ ] [CS-1937](./items/CS-1937-cs-1645-what-draws-after-a-lost-device-and.md) decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it. Needs nothing. Decided by owner.
 
 ### The WebGL 2 renderer
@@ -1759,7 +1759,7 @@ No milestone
 
 ### Dyno as the development harness
 
-[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 105 of 165 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 106 of 166 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-run-says-what-it-was-for.md), Planned)
 
@@ -1850,7 +1850,7 @@ Milestone: The owner's views answer what needs me, what's on track and what's wr
 - [x] [CS-750](./items/CS-750-the-proposals-view-says-why-each-item-is.md) The Proposals view says why each item is proposed, and offers commit, hold or drop. Done.
 - [x] [CS-752](./items/CS-752-flow-answers-how-well-the-system-and-the-owner.md) Flow answers how well the system and the owner work together: cost, throughput, latencies, quality and the feedback between them. Done.
 - [x] [CS-753](./items/CS-753-your-move-gets-a-calmer-layout-fewer-larger.md) "Your move" gets a calmer layout: fewer, larger, ranked entries. Done.
-- [ ] [CS-781](./items/CS-781-what-changed-takes-a-since-url-field-so-a.md) What changed takes a since= URL field, so a chosen point can be shared as a link. Needs CS-747.
+- [x] [CS-781](./items/CS-781-what-changed-takes-a-since-url-field-so-a.md) What changed takes a since= URL field, so a chosen point can be shared as a link. Done.
 - [ ] [CS-786](./items/CS-786-order-s-concurrency-history-reads-when-work.md) Order's concurrency history reads when work really started, not commit dates. Needs CS-749.
 - [ ] [CS-799](./items/CS-799-the-health-view-brings-a-chosen-row-into-view.md) The Health view brings a chosen row into view, so a link from Your move lands on it. Needs nothing.
 - [ ] [CS-1154](./items/CS-1154-dyno-s-in-progress-lists-only-work-that-is.md) Dyno's In progress lists only work that is running: no branch main has moved past, and a slow hitld read shown as slow. Needs nothing.
@@ -1953,6 +1953,7 @@ No milestone
 - [ ] [CS-1747](./items/CS-1747-dyno-runs-a-configured-command-when-a.md) Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement. Needs nothing.
 - [ ] [CS-1748](./items/CS-1748-dyno-s-results-name-their-controller-and-target.md) Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost. Needs nothing.
 - [x] [CS-1757](./items/CS-1757-a-suite-measurement-started-from-a-worktree-can.md) A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock. Done.
+- [ ] [CS-1939](./items/CS-1939-merge-cs-1747-owner-configured-commands-around.md) decision: Merge CS-1747: owner-configured commands around Dyno measurements. Needs nothing. Decided by owner.
 
 ### The public API reviews
 
@@ -2060,7 +2061,7 @@ No milestone
 
 ### Editing
 
-[CS-579](./projects/CS-579-editing.md), Planned, led by owner: 10 of 22 done, 3 ready, 9 blocked, 1 dropped.
+[CS-579](./projects/CS-579-editing.md), Planned, led by owner: 10 of 23 done, 4 ready, 9 blocked, 1 dropped.
 
 Milestone: Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer ([CS-858](./milestones/CS-858-meshes-can-be-edited-a-sample-drags-a-mesh-s.md), Planned)
 
@@ -2093,6 +2094,7 @@ No milestone
 - [x] [CS-865](./items/CS-865-cs-831-d5-how-much-of-the-edit-layer-is-in.md) decision: CS-831 D5: how much of the edit layer is in alpha.1?. Done.
 - [-] [CS-866](./items/CS-866-the-edit-layer-hide-replace-and-insert-by.md) The edit layer: hide, replace and insert by stable ID, re-applied on reload, seen by queries. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): already done. CS-865 A put this in CS-847, and packages/core/src/source/editLayer.ts says it was built there (hide, replace, insert, overrides kept through reloads, seen by SourceContent.feature). The one gap it names, per-feature visibility inside batched draws, belongs to CS-554. Close it as done, and CS-868's need on it is then met.
 - [x] [CS-1215](./items/CS-1215-merge-cs-578-a-mesh-editing-sample-beside-the.md) decision: Merge CS-578, a mesh editing sample beside the CSG sample. Done.
+- [ ] [CS-1942](./items/CS-1942-do-editing-change-sets-carry-standard-bodies.md) decision: Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope?. Needs nothing. Decided by owner.
 
 ### The widgets library
 
@@ -2339,7 +2341,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 43 of 86 done, 9 ready, 32 blocked, 2 proposed.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 43 of 88 done, 11 ready, 32 blocked, 2 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 
@@ -2433,11 +2435,13 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] [CS-1925](./items/CS-1925-where-do-cesium-runtime-s-ephemerides-come-from.md) decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
 - [ ] [CS-1926](./items/CS-1926-does-cesium-runtime-s-reference-frame-graph.md) decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs CS-1935. Decided by owner.
 - [ ] [CS-1927](./items/CS-1927-cesium-runtime-s-frames-crate-time-scales-and.md) cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Needs CS-1825.
-- [ ] [CS-1928](./items/CS-1928-ephemerides-and-the-moon-s-orientation-in.md) Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927 and CS-1925.
+- [ ] [CS-1928](./items/CS-1928-ephemerides-and-the-moon-s-orientation-in.md) Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927, CS-1925 and CS-1940.
 - [ ] [CS-1929](./items/CS-1929-the-reference-frame-graph-in-cesium-runtime.md) The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
 - [ ] [CS-1930](./items/CS-1930-the-frames-graph-s-exports-through-cesium.md) The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
 - [ ] [CS-1931](./items/CS-1931-cesium-frames-over-cesium-runtime-reference.md) @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
 - [ ] [CS-1935](./items/CS-1935-design-application-curvilinear-functions-in.md) Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Needs nothing.
+- [ ] [CS-1940](./items/CS-1940-does-the-default-ephemeris-package-ship-as-naif.md) decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Needs nothing. Decided by owner.
+- [ ] [CS-1941](./items/CS-1941-design-apache-arrow-s-c-data-interface-and.md) Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Needs nothing.
 
 No milestone
 
