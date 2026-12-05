@@ -278,6 +278,36 @@ function submitPicks(
   }
 }
 
+/**
+ * Whether the view draws: it's enabled, and its world is on the render
+ * context, not one a lost device took (the world's content lived only
+ * there, CS-1645).
+ */
+function drawsOn(engine: Pick<RenderTickEngine, "ctx">, view: View): boolean {
+  return view.enabled && view.world.ctx === engine.ctx;
+}
+
+/**
+ * Fails the `readHdr`s waiting on an enabled view that doesn't draw because
+ * its world was on a lost device (`drawsOn`): no render answers them, and
+ * every call settles (CS-1469). Like a pick there, each fails, naming the
+ * loss; the view's later reads are answered once it has a world made since.
+ */
+function failStaleReads(view: View): void {
+  const ids = [
+    ...view.pendingHdrReads.splice(0),
+    ...view.pendingGlareReads.splice(0),
+  ];
+  for (const id of ids) {
+    view.hdrReads.fail(
+      id,
+      new Error(
+        "View.readHdr: the view's world was made on a lost GPU device: give the view a world made since",
+      ),
+    );
+  }
+}
+
 /** The tick itself: `render` without the deferred destroys around it. */
 function recordAndSubmit(
   engine: RenderTickEngine,
@@ -312,7 +342,10 @@ function recordAndSubmit(
   const views = engine.views;
   for (let i = 0; i < views.length; i++) {
     const view = views[i]!;
-    if (!view.enabled || (targets && !targets.has(view.target))) {
+    if (view.enabled && !drawsOn(engine, view)) {
+      failStaleReads(view);
+    }
+    if (!drawsOn(engine, view) || (targets && !targets.has(view.target))) {
       continue;
     }
     const target = targetFrame(engine, view.target);
@@ -345,7 +378,7 @@ function recordAndSubmit(
     counts.clear();
     for (let i = 0; i < views.length; i++) {
       const view = views[i]!;
-      if (view.enabled) {
+      if (drawsOn(engine, view)) {
         counts.set(view.target, (counts.get(view.target) ?? 0) + 1);
       }
     }
@@ -357,7 +390,7 @@ function recordAndSubmit(
   }
   for (let i = 0; i < views.length; i++) {
     const view = views[i]!;
-    if (!view.enabled || (targets && !targets.has(view.target))) {
+    if (!drawsOn(engine, view) || (targets && !targets.has(view.target))) {
       continue;
     }
     if (shared.has(view.target)) {
@@ -484,7 +517,7 @@ function recordAndSubmit(
     for (let i = 0; i < views.length; i++) {
       const view = views[i]!;
       const image =
-        view.enabled && view.target === target
+        drawsOn(engine, view) && view.target === target
           ? engine.raster.persistent.get(view)
           : undefined;
       if (!image) {

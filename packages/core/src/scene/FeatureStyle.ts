@@ -108,6 +108,18 @@ export class FeatureStyle {
   /** Properties the expressions read, by property ID. */
   readonly properties: string[];
 
+  /**
+   * Whether content draws with the style (its shader's `enabled`): off,
+   * content draws unstyled. A lost device turns off a style that ran with
+   * unbounded loops (`Engine.suspended`), until this is set back to true.
+   */
+  get enabled(): boolean {
+    return this.shader.enabled;
+  }
+  set enabled(value: boolean) {
+    this.shader.enabled = value;
+  }
+
   constructor(options: FeatureStyleOptions) {
     const fields = new Map<string, string>(); // property ID -> field name
     const types = options.types ?? {};

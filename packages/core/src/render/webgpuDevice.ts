@@ -3,6 +3,7 @@
 // rasterizer state (`EngineRaster`), each world's mirror and each view's
 // renderer. `Engine` reaches the WebGPU renderer only through this object.
 import { destroyGpu } from "../gpu/deferredDestroys.ts";
+import { DEFAULT_SKY } from "../gpu/Environment.ts";
 import { GpuDevice, type GpuDeviceOptions } from "../gpu/GpuDevice.ts";
 import { enableGpuWork } from "../gpu/GpuWork.ts";
 import { GpuTimer } from "../gpu/GpuTimer.ts";
@@ -59,6 +60,8 @@ export interface OpenedWebGpu {
   readonly gpu: GpuDevice;
   readonly ctx: RenderContext;
   readonly sky: Sky;
+  /** The shader overrides the context was made with: a context made again takes them too. */
+  readonly shaders?: ShaderOverrides;
 }
 
 /** One per engine, made by its constructor. */
@@ -66,10 +69,30 @@ export class WebGpuDevice implements RenderDevice {
   readonly kind = "webgpu" as const;
   /** It answers picks, through its pick pass (render/view/picks.ts). */
   readonly canPick = true;
-  /** The engine-wide rasterizer state the renderer's passes read. */
-  readonly raster: EngineRaster = new EngineRaster();
   readonly gpu: GpuDevice;
-  readonly ctx: RenderContext;
+  /**
+   * The engine-wide rasterizer state the renderer's passes read: made
+   * again, with the render context, on a replacement device.
+   */
+  get raster(): EngineRaster {
+    return this.raster_;
+  }
+  /** The render context: made again on a replacement device after a loss (CS-1645). */
+  get ctx(): RenderContext {
+    return this.ctx_;
+  }
+  /**
+   * Called once the render context is made again on a replacement device,
+   * with the worlds whose content was on the lost one (the engine's).
+   */
+  rebuilt: ((stale: readonly World[]) => void) | undefined;
+  /** @internal The last rebuild after a loss: settles when it is done or dropped (tests wait on it). */
+  rebuilding: Promise<void> | undefined;
+  private raster_: EngineRaster = new EngineRaster();
+  private ctx_: RenderContext;
+  private readonly shaders: ShaderOverrides | undefined;
+  private readonly maxViews: number;
+  private destroyed = false;
   /** The device's facts and support report, made once a device (again after device loss). */
   private facts_: GpuDevice["facts"] | undefined;
   private support_: SupportReport | undefined;
@@ -104,6 +127,20 @@ export class WebGpuDevice implements RenderDevice {
     requested: Promise<GpuDevice> = WebGpuDevice.request(options, emulating),
   ): Promise<OpenedWebGpu> {
     const gpu = await requested;
+    const { ctx, sky } = await WebGpuDevice.contextOn(gpu, options.shaders);
+    return { gpu, ctx, sky, shaders: options.shaders };
+  }
+
+  /**
+   * The render context and the sky on `gpu`'s device as it is now: at
+   * startup, and on a replacement device after a loss (with the engine's
+   * `errors`, which the context keeps).
+   */
+  private static async contextOn(
+    gpu: GpuDevice,
+    shaders: ShaderOverrides | undefined,
+    errors?: RenderContext["errors"],
+  ): Promise<{ ctx: RenderContext; sky: Sky }> {
     // One concurrent round: the probes, the atmosphere's and the sky's
     // pipelines, and the render context's start together. Each waits only
     // where it uses another's result:
@@ -123,10 +160,13 @@ export class WebGpuDevice implements RenderDevice {
       paths: probed.then(() => deviceChoices(gpu.facts).paths),
     };
     // A device lost while the round runs ends `create` (CS-1469), whether
-    // or not the browser settles the round's compiles and reads on it.
+    // or not the browser settles the round's compiles and reads on it. On a
+    // replacement (`errors` given), it ends the rebuild, which drops it.
     const lost = gpu.device.lost.then((info): never => {
       throw new Error(
-        `Engine.create: the GPU device was lost while the engine started (${info.message})`,
+        errors
+          ? `The replacement GPU device was lost while the render context was made again (${info.message})`
+          : `Engine.create: the GPU device was lost while the engine started (${info.message})`,
       );
     });
     const round = Promise.all([
@@ -147,11 +187,12 @@ export class WebGpuDevice implements RenderDevice {
             dimension: "2d-array",
           }),
         })),
-        options.shaders,
+        shaders,
+        errors,
       ),
     ]);
     const [sky, ctx] = await Promise.race([round, lost]);
-    return { gpu, ctx, sky };
+    return { ctx, sky };
   }
 
   /**
@@ -170,18 +211,102 @@ export class WebGpuDevice implements RenderDevice {
   ) {
     const { gpu, ctx, sky } = opened;
     this.gpu = gpu;
-    this.ctx = ctx;
+    this.ctx_ = ctx;
+    this.shaders = opened.shaders;
+    this.maxViews = maxViews;
     // A replacement device has facts of its own, and so a support report:
-    // views resolve their looks again from them. The render context keeps
-    // the paths it was made with (nothing rebuilds it after a loss yet), but
-    // for `routeCenters`, which reads a probe that runs later.
-    gpu.events.on("restored", () => {
+    // views resolve their looks again from them. The render context, the
+    // sky and the engine-wide state are made again on it (`rebuild`).
+    gpu.events.on("restored", (replacement) => {
+      if (this.destroyed) {
+        return;
+      }
       this.facts_ = undefined;
       this.support_ = undefined;
-      // The new device's center pass hasn't been checked: the CPU's until it is.
-      ctx.paths = { ...ctx.paths, routeCenters: paths(gpu.facts).routeCenters };
       engine.wake();
+      this.rebuilding = this.rebuild(replacement);
     });
+    this.attach(ctx);
+    this.setUp(sky);
+  }
+
+  /**
+   * After a lost device, the render context on the replacement
+   * (docs/design/wgsl-input.md, section 4.5; CS-1645): its pipelines,
+   * buffers, textures and bind groups, the sky with the haze the host set,
+   * the image-based lighting's sky the host set (`Environment.setSky`), and
+   * the engine-wide state (staging buffers, pools, each view's frame, made
+   * again as views draw). Worlds made on the lost device keep it: their
+   * content lived only there (`rebuilt` names them). If the replacement is
+   * lost too, or the engine destroyed, before this is done, it is dropped.
+   */
+  private async rebuild(replacement: GPUDevice): Promise<void> {
+    const before = this.ctx_;
+    // The replacement lost too: what is made on it is dropped, unreported
+    // (the loss is reported).
+    let lostAgain = false;
+    void replacement.lost.then(() => {
+      lostAgain = true;
+    });
+    const dropped = () =>
+      this.destroyed || lostAgain || this.gpu.device !== replacement;
+    let made: { ctx: RenderContext; sky: Sky };
+    try {
+      made = await WebGpuDevice.contextOn(
+        this.gpu,
+        this.shaders,
+        before.errors,
+      );
+    } catch (error) {
+      if (!dropped()) {
+        before.errors.report(
+          "device",
+          `The render context couldn't be made again on the replacement GPU device: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+      return;
+    }
+    if (dropped()) {
+      made.sky.atmosphere.destroy();
+      made.sky.destroy();
+      return;
+    }
+    const lost = this.raster_;
+    const air = lost.sky.atmosphere;
+    made.sky.setHaze(air.visibility, air.aerosol);
+    // The host's image-based lighting sky; the new context set the default.
+    const sky = before.environment.lastSky;
+    if (sky !== DEFAULT_SKY) {
+      made.ctx.environment.setSky(sky);
+    }
+    this.ctx_ = made.ctx;
+    this.raster_ = new EngineRaster();
+    this.attach(made.ctx);
+    this.setUp(made.sky);
+    // The lost device's own: destroying them there does nothing but let go.
+    for (const frame of lost.viewFrames.values()) {
+      destroyViewFrame(frame);
+    }
+    // HDR copies a tick that threw left unmapped: they settle (CS-1469).
+    for (const read of lost.hdrReads.splice(0)) {
+      for (const id of read.ids) {
+        read.ops.fail(
+          id,
+          new Error(
+            "View.readHdr: its readback failed (its copy was on the lost GPU device)",
+          ),
+        );
+      }
+    }
+    destroyRaster(lost);
+    before.shaderBindings.destroy();
+    const stale = this.engine.worlds.filter((w) => w.ctx !== made.ctx);
+    this.rebuilt?.(stale);
+  }
+
+  /** The context's hooks into this device: worlds' mirrors, the center pass's test. */
+  private attach(ctx: RenderContext): void {
+    const gpu = this.gpu;
     ctx.createMirror = (world) => this.createWorld(world);
     // The df64 center pass's self-test, on its first use (CS-955), loaded
     // then too: its answer is a fact of the device, so the support report is
@@ -199,6 +324,11 @@ export class WebGpuDevice implements RenderDevice {
         };
       }
     };
+  }
+
+  /** The engine-wide staging buffers, pools and blocks, on the context's device. */
+  private setUp(sky: Sky): void {
+    const { engine, ctx, maxViews } = this;
     const raster = this.raster;
     raster.sky = sky;
     const device = ctx.device;
@@ -295,6 +425,14 @@ export class WebGpuDevice implements RenderDevice {
     view: View,
     requests: readonly PickWindowRequest[],
   ): readonly PickReadback[] {
+    // A view of a world whose content was on a lost device isn't drawn,
+    // so nothing of it is picked.
+    if (view.world.ctx !== this.ctx) {
+      const error = new Error(
+        "the view's world was made on a lost GPU device: give the view a world made since",
+      );
+      return requests.map(() => ({ mapped: Promise.reject(error) }));
+    }
     // The pick kernels compile in the later round (CS-1720), and the engine
     // hands picks over only once they settle (`Engine.servePicks`). If one
     // failed, the engine's errors have it, and no pick is encoded.
@@ -317,15 +455,20 @@ export class WebGpuDevice implements RenderDevice {
 
   /** Destroys the engine-wide GPU state, then the device. */
   destroy(): void {
-    const raster = this.raster;
-    raster.pool.destroy();
-    destroyGpu(raster.lists);
-    raster.timer.destroy();
-    raster.glareKernels.destroy();
-    raster.sky.atmosphere.destroy();
-    raster.sky.destroy();
+    this.destroyed = true;
+    destroyRaster(this.raster);
     this.gpu.destroy();
   }
+}
+
+/** The engine-wide GPU state: pools, lists, timer, glare kernels and the sky. */
+function destroyRaster(raster: EngineRaster): void {
+  raster.pool.destroy();
+  destroyGpu(raster.lists);
+  raster.timer.destroy();
+  raster.glareKernels.destroy();
+  raster.sky.atmosphere.destroy();
+  raster.sky.destroy();
 }
 
 /** What draws one view on the WebGPU device: its frame, image and probe. */

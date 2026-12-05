@@ -69,6 +69,7 @@ import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { ModelResource, ModelResourceOptions } from "./gltfModel.ts";
 import type { ModelAnimationHost } from "./modelParts.ts";
 import type { CustomShader } from "./CustomShader.ts";
+import type { ObserverStage } from "./observer.ts";
 import {
   createSpatialQueries,
   type RayQuery,
@@ -184,6 +185,27 @@ type SameTiers<A, B> = [A] extends [B]
 type LimitsTiersAgree = AssertTrue<
   SameTiers<LimitsOption, NonNullable<GpuDeviceOptions["limits"]>>
 >;
+
+/**
+ * A stage a lost GPU device turned off (`Engine.suspended`): a post stage
+ * that was on, or a custom shader (a style's too) that ran with unbounded
+ * loops. It stays off on the replacement device until the host sets its
+ * `enabled` back to true.
+ */
+export interface SuspendedStage {
+  /**
+   * The stage: set its `enabled` to true to draw it again. For a
+   * `FeatureStyle`, this is the style's own custom shader
+   * (`FeatureStyle.shader`): setting either's `enabled` does the same.
+   */
+  readonly stage: ObserverStage | CustomShader;
+  /** Its name: a post stage's `name`, a custom shader's `label`. */
+  readonly name: string;
+  /** Whether it ran with the loop check lifted (`allowUnboundedLoops`). */
+  readonly unboundedLoops: boolean;
+  /** Why it is off, with the device's own message. */
+  readonly reason: string;
+}
 
 export interface EngineOptions {
   /** Which adapter the browser should prefer (WebGPU's `powerPreference`). */
@@ -1246,11 +1268,7 @@ export class Engine {
     if (opened) {
       this.webgpu_ = new WebGpuDevice(this, opened, maxViews);
       this.device = this.webgpu_;
-      opened.ctx.wake = () => this.wake();
-      opened.ctx.kernelsMade = () => this.scene.revisions.bump("kernels");
-      opened.ctx.environment.changed = () =>
-        this.scene.revisions.bump("environment");
-      opened.ctx.shaderBindings.wake = opened.ctx.wake;
+      this.wireContext(opened.ctx);
     } else {
       const host: DeviceHost = {
         views: this.views,
@@ -1285,30 +1303,219 @@ export class Engine {
     }
   }
 
-  /** The WebGPU device's errors and its loss, which stop what is on (the post stages). */
-  private watchGpu({ gpu, ctx }: OpenedWebGpu): void {
+  /**
+   * The WebGPU device's errors and its loss, which stop what is on: the post
+   * stages, and the custom shaders that ran with unbounded loops
+   * (docs/design/wgsl-input.md, section 4.5). The render context is made
+   * again on the replacement device (`WebGpuDevice`, CS-1645).
+   */
+  private watchGpu({ gpu }: OpenedWebGpu): void {
     // Uncaptured device errors join the engine's (logged once each there).
     gpu.events.on("error", (error) =>
-      ctx.errors.report("device", error.message),
+      this.errors_.report("device", error.message),
     );
     // A hung stage is one way to lose the device. Those that were on stay off.
-    gpu.events.on("lost", (info) => {
-      const stages = new Set(
-        this.views.flatMap((v) => v.observer.stages.filter((s) => s.enabled)),
-      );
-      const detail = `The GPU device was lost (${info.message}).`;
-      for (const stage of stages) {
-        if (stage instanceof PostStage) {
-          stage.fail(new PostStageError(stage.name, "device", detail));
-        }
-        stage.enabled = false;
+    gpu.events.on("lost", (info) => this.suspendOnLoss(info.message));
+    // Lost again soon after, or no replacement: nothing is drawn.
+    gpu.events.on("unrecovered", (message) =>
+      this.errors_.report("device", message),
+    );
+    this.webgpu_!.rebuilt = (stale) => this.contextRebuilt(stale);
+  }
+
+  /** What a lost device turned off, and why (`suspended`). */
+  private readonly suspensions: SuspendedStage[] = [];
+  /** Stops watching each suspended stage's `enabled` (`suspended`). */
+  private readonly suspensionWatches = new Map<
+    ObserverStage | CustomShader,
+    () => void
+  >();
+
+  /**
+   * The stages a lost GPU device turned off, and why: every post stage that
+   * was on, and every custom shader or style that was drawn with the loop
+   * check lifted (docs/design/wgsl-input.md, section 4.5). Each stays off,
+   * on the replacement device too, until the host sets its `enabled` back
+   * to true, which takes it off this list: so a stage that hangs can't lose
+   * the device twice on its own.
+   */
+  get suspended(): readonly SuspendedStage[] {
+    // Post stages and custom shaders leave the list as they are turned on
+    // (`watchSuspension`); a stage that records its own passes has a plain
+    // `enabled`, so it is read here.
+    return this.suspensions.filter((e) => !e.stage.enabled);
+  }
+
+  /** Who hears `onContextRestored`. */
+  private readonly restoredListeners: Array<
+    (suspended: readonly SuspendedStage[]) => void
+  > = [];
+
+  /**
+   * Hears each time the engine's render context is made again on a
+   * replacement GPU device after a loss; returns the unsubscribe. It is
+   * called once per successful rebuild, after the replacement's context is
+   * made and in use (so a listener can make a world with `createWorld`
+   * that is drawn) and after `suspended` is final for that loss. Its
+   * argument is a snapshot of `suspended` then: a stage the host turns on
+   * later stays in it. It isn't called at first start, nor when recovery
+   * stops because the replacement was lost within 60 seconds of the
+   * first loss: the host sees `Engine.errors` ("device") only, and the
+   * engine draws nothing. Worlds made before the loss aren't drawn: make
+   * their content again in a new world. The later pipelines are still
+   * being made when it is called: await `pipelinesReady` for them.
+   *
+   * @experimental What draws after a lost device is not settled (CS-1937),
+   * so this may change in a minor release.
+   */
+  onContextRestored(
+    listener: (suspended: readonly SuspendedStage[]) => void,
+  ): () => void {
+    this.restoredListeners.push(listener);
+    return () => {
+      const i = this.restoredListeners.indexOf(listener);
+      if (i >= 0) {
+        this.restoredListeners.splice(i, 1);
       }
-      const names = [...stages].map((s) => `"${s.name}"`).join(", ");
-      ctx.errors.report(
-        "device",
-        names ? `${detail} Post stages on, now off: ${names}.` : detail,
+    };
+  }
+
+  /** Takes `stage` off `suspended` once its `enabled` is set to true. */
+  private watchSuspension(stage: ObserverStage | CustomShader): void {
+    if (this.suspensionWatches.has(stage)) {
+      return;
+    }
+    const resumed = () => {
+      if (!stage.enabled) {
+        return;
+      }
+      this.suspensionWatches.get(stage)?.();
+      this.suspensionWatches.delete(stage);
+      const i = this.suspensions.findIndex((e) => e.stage === stage);
+      if (i >= 0) {
+        this.suspensions.splice(i, 1);
+      }
+    };
+    if (stage instanceof PostStage) {
+      stage.watch(resumed);
+      this.suspensionWatches.set(stage, () => stage.unwatch(resumed));
+    } else if ("onEnabledChange" in stage) {
+      this.suspensionWatches.set(stage, stage.onEnabledChange(resumed));
+    }
+  }
+
+  private suspendOnLoss(message: string): void {
+    const detail = `The GPU device was lost (${message}).`;
+    const reason = `It was on when the GPU device was lost (${message}).`;
+    const liftedReason = `${reason.slice(0, -1)}, with unbounded loops.`;
+    const stages = new Set(
+      this.views.flatMap((v) => v.observer.stages.filter((s) => s.enabled)),
+    );
+    // A post stage or custom shader says so; a stage that records its own
+    // passes (`StageInfo`) has no loop check to lift.
+    const lifted = (stage: ObserverStage | CustomShader): boolean =>
+      (stage as { loopCheckLifted?: boolean }).loopCheckLifted === true;
+    const suspend = (stage: ObserverStage | CustomShader, name: string) => {
+      const unboundedLoops = lifted(stage);
+      const entry: SuspendedStage = {
+        stage,
+        name,
+        unboundedLoops,
+        reason: unboundedLoops ? liftedReason : reason,
+      };
+      const known = this.suspensions.findIndex((e) => e.stage === stage);
+      if (known >= 0) {
+        this.suspensions[known] = entry;
+      } else {
+        this.suspensions.push(entry);
+      }
+      this.watchSuspension(stage);
+    };
+    for (const stage of stages) {
+      if (stage instanceof PostStage) {
+        stage.fail(new PostStageError(stage.name, "device", detail));
+      }
+      stage.enabled = false;
+      suspend(stage, stage.name);
+    }
+    // Custom shaders (styles' too) that content drew with the loop check
+    // lifted: off, so their content draws with its default material.
+    const shaders = this.webgpu_!.ctx.shaderBindings.drawn().filter(
+      (shader) => shader.enabled && shader.loopCheckLifted,
+    );
+    for (const shader of shaders) {
+      shader.enabled = false;
+      suspend(shader, shader.label);
+    }
+    const quoted = (names: readonly string[]) =>
+      names.map((n) => `"${n}"`).join(", ");
+    const parts = [detail];
+    if (stages.size > 0) {
+      parts.push(
+        `Post stages on, now off: ${quoted([...stages].map((s) => s.name))}.`,
       );
-    });
+    }
+    const unbounded = [
+      ...[...stages].filter(lifted).map((s) => s.name),
+      ...shaders.map((s) => s.label),
+    ];
+    if (unbounded.length > 0) {
+      parts.push(
+        `A stage with unbounded loops was on when the GPU device was lost: ${quoted(unbounded)}; it stays off until its \`enabled\` is set to true (\`Engine.suspended\`).`,
+      );
+    }
+    this.errors_.report("device", parts.join(" "));
+  }
+
+  /**
+   * The render context was made again on the replacement device: its hooks
+   * into the engine, the stars, and a word on each world whose content was
+   * on the lost device (`stale`), which isn't drawn.
+   */
+  private contextRebuilt(stale: readonly World[]): void {
+    this.wireContext(this.webgpu_!.ctx);
+    const sky = this.webgpu_!.raster.sky;
+    if (this.starField) {
+      sky.setStarField(this.starField);
+    }
+    if (this.moonMapSet) {
+      this.moonMapSet = false;
+      this.errors_.report(
+        "device",
+        "The Moon's map was on the lost GPU device: the Moon is a uniform disk until `setMoonMap` is called again.",
+      );
+    }
+    for (const world of stale) {
+      this.errors_.report(
+        "device",
+        `World ${world.id}'s content was on the lost GPU device, and the replacement device doesn't have it: views of it aren't drawn or picked, and its height captures (\`addHeightCapture\`) aren't drawn either. Make its content again in a new world (\`createWorld\`), set the views' \`world\` to it, and remove the old one (\`removeWorld\`).`,
+      );
+    }
+    // The later round starts at once: the content workers answered long ago.
+    this.webgpu_!.ctx.pipelines.startLater();
+    this.scene.revisions.bump("kernels");
+    this.scene.revisions.bump("sky");
+    this.wake();
+    // Last: the context is in use and the suspended list is final.
+    const suspended = this.suspended;
+    for (const listener of this.restoredListeners.slice()) {
+      try {
+        listener(suspended);
+      } catch (error) {
+        this.errors_.report(
+          "device",
+          `A listener of onContextRestored threw: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  /** The render context's hooks into the engine: its wakes and revisions. */
+  private wireContext(ctx: RenderContext): void {
+    ctx.wake = () => this.wake();
+    ctx.kernelsMade = () => this.scene.revisions.bump("kernels");
+    ctx.environment.changed = () => this.scene.revisions.bump("environment");
+    ctx.shaderBindings.wake = ctx.wake;
   }
 
   /**
@@ -1520,6 +1727,7 @@ export class Engine {
     this.starMapFaces = faces;
     if (!faces) {
       this.raster.sky.setStarField(null);
+      this.starField = null;
       this.scene.revisions.bump("sky");
       return;
     }
@@ -1532,6 +1740,7 @@ export class Engine {
           if (token === this.starToken) {
             this.starLoad = null;
             this.raster.sky.setStarField(field);
+            this.starField = field;
             this.scene.revisions.bump("sky");
           }
         },
@@ -1539,6 +1748,10 @@ export class Engine {
       );
   }
 
+  /** The stars drawn, set again on a replacement device's sky. */
+  private starField: StarField | null = null;
+  /** A Moon map was set: a replacement device's sky lacks it. */
+  private moonMapSet = false;
   private starToken = 0;
   private starLoad: AbortController | null = null;
   private packToken = 0;
@@ -1622,6 +1835,7 @@ export class Engine {
       this.starLoad?.abort();
       this.starLoad = null;
       this.raster.sky.setStarField(loaded.field);
+      this.starField = loaded.field;
       this.scene.revisions.bump("sky");
       return loaded.manifest;
     } catch (error) {
@@ -1679,6 +1893,7 @@ export class Engine {
       return this.noSky("setMoonMap");
     }
     this.raster.sky.setMoonMap(image, mean);
+    this.moonMapSet = image !== null;
     this.scene.revisions.bump("sky");
   }
 
@@ -1726,7 +1941,12 @@ export class Engine {
     this.scene.revisions.bump("sky");
   }
 
-  /** Image-based lighting environment shared by all worlds and views. */
+  /**
+   * Image-based lighting environment shared by all worlds and views. After
+   * a lost GPU device, the engine makes a new one on the replacement (with
+   * the sky `setSky` was last given): a reference kept to the old one is
+   * stale then, so read this each time rather than keeping it.
+   */
   get environment() {
     return this.ctx.environment;
   }
@@ -3307,6 +3527,10 @@ export class Engine {
       unwatch();
     }
     this.viewWatches.clear();
+    for (const unwatch of this.suspensionWatches.values()) {
+      unwatch();
+    }
+    this.suspensionWatches.clear();
     for (const world of this.worlds) {
       world.destroy();
     }
@@ -3318,5 +3542,6 @@ export class Engine {
     this.errors_.dispose();
     // The loop is stopped for good: no listener is called again.
     this.afterTickListeners.length = 0;
+    this.restoredListeners.length = 0;
   }
 }

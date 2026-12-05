@@ -426,11 +426,18 @@ export function Shading() {
             engine goes through <Cite id="naga" />, loaded on first use in a
             worker: it is parsed and validated, every loop must be bounded by a
             constant, and every buffer index clamped. A host application may
-            lift the loop check only for its own code, and the lift waits until
-            the engine can rebuild after a lost device. Shaders that arrive with
-            content never skip it. A refusal names the line in the author&apos;s
-            own source and says what to write instead. A page that hands the
-            engine no WGSL never downloads naga on WebGPU.
+            lift the loop check only for its own code (planned, CS-58). After a
+            lost device the engine makes its render context again on the
+            replacement device, and a stage that ran with unbounded loops stays
+            off until the host turns it back on (<C>enabled</C>;{" "}
+            <C>Engine.suspended</C> says why), so a stage that hangs can&apos;t
+            lose the device twice on its own. The experimental{" "}
+            <C>Engine.onContextRestored</C> tells the host once that context is
+            ready, with <C>Engine.suspended</C> as its detail. Content a world
+            held on the lost device isn&apos;t restored yet. Shaders that arrive
+            with content never skip the check. A refusal names the line in the
+            author&apos;s own source and says what to write instead. A page that
+            hands the engine no WGSL never downloads naga on WebGPU.
           </li>
           <li>
             <strong>Each renderer&apos;s code.</strong> WebGPU takes the linked

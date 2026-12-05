@@ -571,6 +571,14 @@ export class CustomShader {
   /** Slang's output: its matrices are written transposed (`writeUniform`). */
   private readonly slang: boolean;
   private readonly listeners = new Set<() => void>();
+  private readonly enabledListeners = new Set<() => void>();
+  private enabled_ = true;
+  /**
+   * @internal Whether it runs with the loop check lifted
+   * (docs/design/wgsl-input.md, section 4.5): the validation sets it (CS-58).
+   * A lost device suspends a lifted shader that was drawn (`Engine.suspended`).
+   */
+  loopCheckLifted = false;
 
   constructor(options: CustomShaderOptions) {
     const units: ShaderUnit[] = [];
@@ -696,6 +704,31 @@ export class CustomShader {
     for (const listener of this.listeners) {
       listener();
     }
+  }
+
+  /**
+   * Whether content draws with it. Content whose shader is off draws with
+   * its default material, as while the shader compiles. A lost device turns
+   * off a shader that ran with unbounded loops (`Engine.suspended` says
+   * why), and it stays off, on the replacement device too, until this is
+   * set back to true. Default true.
+   */
+  get enabled(): boolean {
+    return this.enabled_;
+  }
+  set enabled(value: boolean) {
+    if (value !== this.enabled_) {
+      this.enabled_ = value;
+      for (const listener of this.enabledListeners) {
+        listener();
+      }
+    }
+  }
+
+  /** @internal Calls `listener` when `enabled` changes; returns the unsubscribe. */
+  onEnabledChange(listener: () => void): () => void {
+    this.enabledListeners.add(listener);
+    return () => this.enabledListeners.delete(listener);
   }
 
   /** Calls `listener` on every `setUniform`; returns the unsubscribe. */

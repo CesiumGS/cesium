@@ -13,6 +13,7 @@ export {
   type EngineOptions,
   type FrameStats,
   type GlobeOptions,
+  type SuspendedStage,
   TICK_REASONS,
 } from "./scene/Engine.ts";
 export { type ShaderOverrides } from "./scene/RenderContext.ts";

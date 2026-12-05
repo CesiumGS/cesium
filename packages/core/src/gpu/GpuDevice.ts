@@ -88,7 +88,20 @@ export interface DeviceEvents {
   restored: GPUDevice;
   lost: GPUDeviceLostInfo;
   error: GPUError;
+  /**
+   * Fired after a loss when no replacement follows: the device was lost
+   * again within `RECOVERY_WINDOW_MS` of the last loss, or asking for a
+   * replacement failed. Its message says which.
+   */
+  unrecovered: string;
 }
+
+/**
+ * A device lost again within this many milliseconds of the last loss isn't
+ * replaced: a stage that hangs the GPU on every tick would otherwise lose
+ * replacement after replacement (docs/design/wgsl-input.md, section 4.5).
+ */
+const RECOVERY_WINDOW_MS = 60_000;
 
 /** What the adapter says of itself (`GpuDevice.adapterInfo`). */
 export interface GpuAdapterInfo {
@@ -110,6 +123,8 @@ export class GpuDevice {
   private _adapter: GPUAdapter;
   private _caps: Capabilities;
   private _destroyed = false;
+  /** When the last loss was heard (`performance.now()`), for `RECOVERY_WINDOW_MS`. */
+  private lastLoss: number | undefined;
   private infoFor: GPUAdapter | undefined;
   private info: GpuAdapterInfo | undefined;
 
@@ -225,15 +240,43 @@ export class GpuDevice {
         return;
       }
       console.warn(`[cesium/next] WebGPU device lost: ${info.message}`);
+      const at = performance.now();
+      const again =
+        this.lastLoss !== undefined && at - this.lastLoss < RECOVERY_WINDOW_MS;
+      this.lastLoss = at;
       this.events.emit("lost", info);
       if (!this.options.recoverFromLoss) {
         return;
       }
-      const { adapter, device: replacement } = await requestDevice(
-        this.options.powerPreference,
-        this.options.limits,
-        this.persona,
-      );
+      if (again) {
+        this.events.emit(
+          "unrecovered",
+          `The GPU device was lost again within ${RECOVERY_WINDOW_MS / 1000} seconds of the last loss, so no replacement is asked for: nothing is drawn until the engine is made again.`,
+        );
+        return;
+      }
+      let made: { adapter: GPUAdapter; device: GPUDevice };
+      try {
+        made = await requestDevice(
+          this.options.powerPreference,
+          this.options.limits,
+          this.persona,
+        );
+      } catch (error) {
+        if (!this._destroyed) {
+          this.events.emit(
+            "unrecovered",
+            `A replacement GPU device couldn't be made: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        return;
+      }
+      const { adapter, device: replacement } = made;
+      // Destroyed while the replacement was asked for: it goes too.
+      if (this._destroyed) {
+        replacement.destroy();
+        return;
+      }
       this._adapter = adapter;
       this._device = replacement;
       this._caps = capabilitiesOf(replacement);

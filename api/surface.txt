@@ -398,6 +398,7 @@ entry	name	kind	tier
 .	SubmissionMode	type	-
 .	SupportReport	interface	-
 .	SurfacePatch	interface	-
+.	SuspendedStage	interface	-
 .	TICK_REASONS	const	-
 .	TaxonomyDeclaration	interface	-
 .	TerrainFormat	type	-
@@ -1491,6 +1492,7 @@ ui	zoneOf	function	-
 @cesium/core	SubmissionMode	type	-
 @cesium/core	SupportReport	interface	-
 @cesium/core	SurfacePatch	interface	-
+@cesium/core	SuspendedStage	interface	-
 @cesium/core	TICK_REASONS	const	-
 @cesium/core	TaxonomyDeclaration	interface	-
 @cesium/core	TerrainFormat	type	-

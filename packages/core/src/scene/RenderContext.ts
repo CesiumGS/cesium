@@ -870,6 +870,8 @@ export async function createRenderContext(
   outputFormat: GPUTextureFormat,
   skyBindings: SkyBindings | PromiseLike<SkyBindings>,
   overrides: ShaderOverrides = {},
+  /** The engine's errors, kept by a context made again after a lost device. */
+  errors: EngineErrors = new EngineErrors(),
 ): Promise<RenderContext> {
   const mips = new MipGenerator(device);
   // Read once: the pipelines follow it (scene/pickWindow.ts).
@@ -991,14 +993,14 @@ export async function createRenderContext(
     [1, 1],
   );
   const whiteView = white.createView();
-  const errors = new EngineErrors();
   // Every pipeline of the first round is made: the later ones are armed
   // now, after it, so none of them competes with it (CS-1711). They start
   // once the content workers answer, or after a bound (`Engine.create`,
   // CS-1720), or one by one as something asks for it first. They belong to
-  // this context: a context made again arms its own (CS-1645 will make one
-  // after a lost device). The loss is heard from here, before any of them
-  // is asked for; a failure is reported a task after it (`LaterPipelines`).
+  // this context: a context made again after a lost device arms its own,
+  // and the engine starts them at once (CS-1645). The loss is heard from
+  // here, before any of them is asked for; a failure is reported a task
+  // after it (`LaterPipelines`).
   armLater((message) => errors.report("pipeline", message), device.lost);
   // The realm's list: render begins it around each tick.
   const destroys = gpuDestroys;

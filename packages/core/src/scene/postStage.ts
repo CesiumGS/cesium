@@ -393,7 +393,8 @@ export class PostStage {
   /**
    * Why it isn't drawn: what the GPU's compiler said, each message at its unit
    * and line; why it refused the pipeline; or that the device was lost with it
-   * on. `Engine.errors` and `Engine.onError` have it too.
+   * on (until it is enabled again). `Engine.errors` and `Engine.onError`
+   * have it too.
    */
   get error(): PostStageError | undefined {
     return this.error_;
@@ -410,12 +411,19 @@ export class PostStage {
   readonly uniformData: DataView<ArrayBuffer>;
   /** @internal */
   uniformVersion = 0;
+  /**
+   * @internal It runs with the loop check lifted (`allowUnboundedLoops`):
+   * a lost device names it among the stages with unbounded loops
+   * (`Engine.suspended`).
+   */
+  readonly loopCheckLifted: boolean;
   private error_: PostStageError | undefined;
   private enabled_ = true;
   private readonly watchers = new Set<() => void>();
 
   constructor(options: PostStageOptions) {
     const { name, slot, kind, label, shader, passes } = options;
+    this.loopCheckLifted = options.allowUnboundedLoops ?? false;
     const uniforms = options.uniforms ?? {};
     const shadowGain = options.shadowGain ?? 1;
     const refuse = (field: string, message: string) =>
@@ -536,13 +544,20 @@ export class PostStage {
     this.error_ = error;
   }
 
-  /** Whether it's drawn. A disabled stage's chain costs what it would without it. */
+  /**
+   * Whether it's drawn. A disabled stage's chain costs what it would without
+   * it. Enabled again after a lost device turned it off, its `error` from
+   * the loss is cleared.
+   */
   get enabled(): boolean {
     return this.enabled_;
   }
   set enabled(value: boolean) {
     if (value !== this.enabled_) {
       this.enabled_ = value;
+      if (value && this.error_?.field === "device") {
+        this.error_ = undefined;
+      }
       this.notify();
     }
   }

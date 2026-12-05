@@ -931,7 +931,9 @@ function batchPipeline(
   key: SurfaceKey,
   clipped = false,
 ): { pipeline: GPURenderPipeline; custom: boolean; pending: boolean } {
-  const shader = batch.shader;
+  // A shader turned off (`CustomShader.enabled`, a lost device's suspension)
+  // draws as a failed one does: with the engine's pipeline.
+  const shader = batch.shader?.enabled === false ? undefined : batch.shader;
   const route = batch.route;
   let pending = false;
   if (shader || route) {

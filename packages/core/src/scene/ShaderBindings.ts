@@ -41,6 +41,11 @@ export class ShaderBindings {
   private readonly resources = new Map<CustomShader, Resources>();
   /** Draws using each shader, in every world on the context. */
   private readonly users = new Map<CustomShader, number>();
+  /**
+   * Stops listening to each drawn shader's `enabled`: turning one on or off
+   * records every world's bundles again (`generation`) and wakes the loop.
+   */
+  private readonly enabledWatch = new Map<CustomShader, () => void>();
   /** Shaders whose resources go when their last draw does (`releaseWhenUnused`). */
   private readonly releasing = new Set<CustomShader>();
   /**
@@ -49,6 +54,11 @@ export class ShaderBindings {
    */
   private nextVersion = 1;
   private changed = false;
+  /**
+   * Destroyed with its context's device (a lost one, CS-1645): a world made
+   * on that device that draws on takes and drops nothing here.
+   */
+  private destroyed = false;
   /** Bumped when any shader's textures change: worlds record again. */
   generation = 0;
   /** Wakes the engine's frame loop for a change (`RenderContext.wake`). */
@@ -122,22 +132,44 @@ export class ShaderBindings {
 
   /** A draw, in any world on the context, now draws with `shader`. */
   take(shader: CustomShader): void {
+    if (this.destroyed) {
+      return;
+    }
     // Drawn again: a release asked for before is over.
     this.releasing.delete(shader);
     this.users.set(shader, (this.users.get(shader) ?? 0) + 1);
+    if (!this.enabledWatch.has(shader)) {
+      this.enabledWatch.set(
+        shader,
+        shader.onEnabledChange(() => {
+          this.generation++;
+          this.wake();
+        }),
+      );
+    }
   }
 
   /** A draw no longer draws with `shader`: at its last, a release asked for happens. */
   drop(shader: CustomShader): void {
+    if (this.destroyed) {
+      return;
+    }
     const left = (this.users.get(shader) ?? 0) - 1;
     if (left > 0) {
       this.users.set(shader, left);
       return;
     }
     this.users.delete(shader);
+    this.enabledWatch.get(shader)?.();
+    this.enabledWatch.delete(shader);
     if (this.releasing.has(shader)) {
       this.release(shader);
     }
+  }
+
+  /** The shaders some draw in a world on the context draws with. */
+  drawn(): CustomShader[] {
+    return [...this.users.keys()];
   }
 
   /** Draws using `shader` in every world on the context. */
@@ -191,6 +223,13 @@ export class ShaderBindings {
   }
 
   destroy(): void {
+    this.destroyed = true;
+    this.users.clear();
+    this.releasing.clear();
+    for (const stop of this.enabledWatch.values()) {
+      stop();
+    }
+    this.enabledWatch.clear();
     for (const r of this.resources.values()) {
       r.unsubscribe();
       if (r.buffer) {

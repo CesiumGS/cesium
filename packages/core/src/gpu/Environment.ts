@@ -120,6 +120,11 @@ export class Environment {
   /** The probe last copied into the bound cube and SH. */
   private current: EnvironmentProbe | undefined;
   /**
+   * The options `setSky` was last called with: a render context made again
+   * after a lost device sets them on its own environment (CS-1645).
+   */
+  private lastSky_: SkyOptions = DEFAULT_SKY;
+  /**
    * @internal Called when what lighting reads changed (`setSky`): the
    * engine bumps its "environment" revision, and its views draw again.
    */
@@ -245,8 +250,14 @@ export class Environment {
     destroyGpu(probe.sh);
   }
 
+  /** The options `setSky` was last called with (`DEFAULT_SKY` until then). */
+  get lastSky(): SkyOptions {
+    return this.lastSky_;
+  }
+
   /** Renders `sky` into the procedural probe, builds it and selects it. */
   setSky(sky: SkyOptions = DEFAULT_SKY): void {
+    this.lastSky_ = sky;
     const params = this.params(SKY_SIZE, 0, 0, sky);
     const encoder = this.device.createCommandEncoder({ label: "env.sky" });
     this.run(
