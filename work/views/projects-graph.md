@@ -21,7 +21,7 @@ graph LR
   CS_190["Vector drawing and the styling language<br/>13 of 61 done"]
   CS_191["Content sources and formats<br/>148 of 273 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
-  CS_193["B-reps and geometry queries<br/>15 of 38 done"]
+  CS_193["B-reps and geometry queries<br/>16 of 38 done"]
   CS_194["Budgeted selection and memory<br/>1 of 6 done"]
   CS_195["Benchmarks, parity and image regression<br/>15 of 52 done"]
   CS_196["Infrastructure and geoscience capabilities<br/>8 of 19 done"]

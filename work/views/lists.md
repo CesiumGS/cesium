@@ -1298,7 +1298,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-CS-193, Planned, led by owner: 15 of 38 done, 11 ready, 12 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
+CS-193, Planned, led by owner: 16 of 38 done, 11 ready, 11 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly (CS-494, Planned)
 
@@ -1342,7 +1342,7 @@ Milestone: B-reps and geometry queries: the later roadmap (CS-1768, Planned)
 No milestone
 
 - [x] CS-300 decision: Subdivision surfaces: OpenSubdiv, or a TypeScript patch conversion?. Done.
-- [ ] CS-304 `BrepSource.fromUsd`, and healing as a module. Needs CS-299 and CS-576.
+- [x] CS-304 `BrepSource.fromUsd`, and healing as a module. Done.
 - [ ] CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes. Needs CS-304.
 - [x] CS-310 external: Licence check for Open Cascade (LGPL 2.1) before distribution. Done.
 - [-] CS-316 The CSG sample, phases 4 and 5: sketches and parametric history. Dropped: The owner answered CS-301 on 2026-11-18: the CSG sample stops at phase 3.

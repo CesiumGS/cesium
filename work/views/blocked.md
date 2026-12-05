@@ -617,8 +617,6 @@ CS-192 Sky, light and atmosphere
 CS-193 B-reps and geometry queries
   CS-303  Queries answered by a host's server, with staged answers
       ← CS-438 Which of the first public API review's proposed changes do you approve?
-  CS-305  The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
-      ← CS-304 `BrepSource.fromUsd`, and healing as a module
   CS-306  Editing overrides on B-rep tiles
       ← CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
   CS-308  The CSG sample's four-view layout
@@ -1131,5 +1129,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1931  @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses
       ← CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames
 
-375 blocked
+374 blocked
 ```

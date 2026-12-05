@@ -171,6 +171,13 @@ CS-192 Sky, light and atmosphere
   CS-724  Setup notices when the sky pack, or other data it built, is out of date, and asks to be run again
   CS-1443  Atmosphere lighting warns when lit content sits far below the surface
 
+CS-193 B-reps and geometry queries
+  CS-304  `BrepSource.fromUsd`, and healing as a module
+  CS-576  Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps
+  CS-577  Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured
+  CS-1464  Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m
+  CS-1674  The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module
+
 CS-199 Dyno hardening, packaging and CI
   CS-359  Keep the Google Maps and iTwin share keys out of builds
   CS-363  Packaging for pages without a build step
@@ -282,12 +289,6 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1518  Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform
   CS-1706  pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command
 
-CS-193 B-reps and geometry queries
-  CS-576  Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps
-  CS-577  Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured
-  CS-1464  Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m
-  CS-1674  The Open CASCADE adapter leaves @cesium/core for the examples, plugged in through the kernel seam as a host's own module
-
 CS-579 Editing
   CS-578  A mesh editing sample: drag a mesh's vertices, edges and faces, beside the CSG sample
   CS-831  A design for editing back through the seams: write capabilities, an edit layer, change sets, conflicts and collaboration
@@ -349,5 +350,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-290 merged item(s) not in a release
+291 merged item(s) not in a release
 ```

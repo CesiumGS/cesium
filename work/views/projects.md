@@ -72,7 +72,7 @@ CS-192 Sky, light and atmosphere [Planned], led by owner
   waits on: CS-189 Frames and engineering coordinates follow-ups (2); CS-11 Live MaterialX graph editing (1); CS-188 Earth to Moon (frames 5c to 5h) (4)
   waited on by: CS-18 The work tracker (4)
 CS-193 B-reps and geometry queries [Planned], led by owner
-  15 of 38 done, 11 ready, 12 blocked, 1 dropped
+  16 of 38 done, 11 ready, 11 blocked, 1 dropped
   waits on: CS-437 The public API reviews (3); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-190 Vector drawing and the styling language (1); CS-191 Content sources and formats (2)
   waited on by: CS-18 The work tracker (6); CS-579 Editing (1); CS-190 Vector drawing and the styling language (1); CS-628 Sandcastle as 2.0's gallery (1); CS-9 The WebGL 2 renderer (1); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
 CS-194 Budgeted selection and memory [Planned], led by owner

@@ -301,7 +301,7 @@ CS-192 Sky, light and atmosphere
 
 CS-193 B-reps and geometry queries
   CS-302  Exact snapping and measurement on B-reps
-  CS-304  `BrepSource.fromUsd`, and healing as a module
+  CS-305  The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
   CS-307  The CSG sample, phase 3: local operations as feature nodes
   CS-311  Distance between two geometries across representations and frames
   CS-313  F-reps drawn by ray marching
