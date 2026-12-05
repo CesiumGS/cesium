@@ -10,7 +10,7 @@ done_when:
   - "c1: cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows."
   - "c2: A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner."
   - "c3: A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions."
-constraints: [CS-1781 c1, CS-1782 c2, CS-1783 c3, CS-1815 c1]
+constraints: [CS-1781 c1, CS-1782 c2, CS-1783 c3, CS-1815 c1, CS-1821 c3, CS-1822 c3, CS-1823 c3, CS-1824 c3, CS-1825 c3, CS-1826 c3, CS-1827 c3, CS-1828 c3]
 check: "study the three reports: the C test program's run on both systems, the native WebGPU spike's parity runs, and the sharing design's answered decisions"
 ---
 

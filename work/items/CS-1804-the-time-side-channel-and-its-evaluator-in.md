@@ -15,3 +15,7 @@ needs: [CS-1795, CS-1788]
 - The time side channel is one of the runtime's versioned payload formats (CS-1779): plain columns, no shader code.
 - Its evaluator gives availability, interval and sampled values (CZML's interpolation and extrapolation included) as columns at a scene time, for every viewer.
 - Tests: a satellite's sampled positions and a feature's availability evaluate as CZML specifies at chosen times.
+
+## Note (2026-12-05, inertial positions)
+
+Until CS-1828 lands, this item's first cut evaluates Earth-fixed values only and refuses inertial ones by name. CZML satellite positions are often given in INERTIAL.
