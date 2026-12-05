@@ -324,9 +324,9 @@ milestones named by their outcome, each with an `outcome` sentence,
     long hover cards (CS-683, CS-685), were taken off the page with it
     (the owner, 2026-11-19: the old map's legend and hover must not come
     along), and the fewest crossings layout and its d3-dag layering went
-    too (the owner, dropping CS-691 on 2026-11-18). `milestoneMapOf` and
-    the other map helpers in `work.ts` stay, tested, until a later item
-    removes or reuses them. The roadmap is committed work by default;
+    too (the owner, dropping CS-691 on 2026-11-18). `milestoneMapOf`
+    and the other map helpers in `work.ts` went too (CS-703), with their
+    tests. The roadmap is committed work by default;
     the shared Proposed switch in the roadmap's view row (CS-563, a real
     switch since CS-744, `&proposed=show`, off when absent, the count of
     proposed milestones in its tip) adds the proposed milestones and
@@ -346,8 +346,8 @@ milestones named by their outcome, each with an `outcome` sentence,
     release that needs it ("a release is just a special milestone"),
     and the Order view takes a release's work by band.
   - **The roadmap's canvas (CS-683)**, `ZoomCanvas`, held the Plan's
-    plot and went with it (CS-749); `fitZoom` and the zoom levels in
-    `work.ts` stay for a later view.
+    plot and went with it (CS-749); `fitZoom`, the zoom levels and the
+    other zoom helpers in `work.ts` went later (CS-703).
   - **Proposals (CS-688)** laid proposals out by stage (to discuss,
     being shaped, ready for your yes, later). The Proposals view
     (CS-750, below) took its tab and groups them by why each is

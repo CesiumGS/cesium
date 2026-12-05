@@ -13,20 +13,11 @@ import {
   agoText,
   liveBoxOf,
   queueText,
-  bandStepsOf,
-  barCounts,
   boardStatus,
   NO_RELEASE,
   releaseBandsOf,
   releaseClosuresOf,
   releaseLadderOf,
-  cardDetail,
-  clampZoom,
-  fitZoom,
-  ZOOM_MAX,
-  ZOOM_MIN,
-  zoomAbout,
-  zoomStep,
   committedOnly,
   filterItems,
   filterLoose,
@@ -47,7 +38,6 @@ import {
   moveLabel,
   inFlightOf,
   kindsOf,
-  milestoneMapOf,
   milestoneRoadmapOf,
   nextActor,
   ownerQueue,
@@ -641,7 +631,7 @@ describe("the owner's queue", () => {
   });
 });
 
-describe("the milestone map shows committed work", () => {
+describe("dropped milestones", () => {
   const ms = (
     id: string,
     constraints: string[],
@@ -687,90 +677,7 @@ describe("the milestone map shows committed work", () => {
     ],
   };
 
-  it("leaves out proposals and outside waits no milestone holds", () => {
-    const ids = (m: ReturnType<typeof milestoneMapOf>) =>
-      m.nodes.map((n) => n.id).sort();
-    const committed = milestoneMapOf(s, undefined, "steps");
-    // CS-31, a decision of the owner's in no milestone, is a card (CS-683).
-    expect(ids(committed)).toEqual([
-      "CS-31",
-      "CS-50",
-      "CS-51",
-      "unshaped-CS-2",
-    ]);
-    const loose = committed.nodes.find((n) => n.unshaped)!;
-    // Only CS-33: CS-30 is proposed, CS-31 and CS-32 aren't work.
-    expect(Object.values(loose.counts).reduce((a, b) => a + b, 0)).toBe(1);
-    expect(loose.items).toEqual(["CS-33"]);
-    expect(loose.decision).toBe(false);
-  });
-
-  it("draws your decisions in no milestone with their question and what waits (CS-683)", () => {
-    const waits: WorkSnapshot = {
-      ...s,
-      items: [
-        ...s.items.map((it) =>
-          it.id === "CS-31"
-            ? {
-                ...it,
-                title: "Which way should it go?",
-                needed_by: ["CS-33", "CS-20"],
-              }
-            : it.id === "CS-20" || it.id === "CS-33"
-              ? { ...it, needs: ["CS-31"], open_needs: ["CS-31"] }
-              : it,
-        ),
-        // Waited on more, so named first among the project's loose items.
-        item("CS-35", { needed_by: ["CS-20"] }),
-        // Proposed, and in no project: neither is a card.
-        item("CS-36", {
-          kind: "decision",
-          decider: "owner",
-          state: "proposed",
-        }),
-        item("CS-37", {
-          kind: "decision",
-          decider: "owner",
-          project: undefined,
-        }),
-      ],
-    };
-    const m = milestoneMapOf(waits, undefined, "steps");
-    const d = m.nodes.find((n) => n.id === "CS-31")!;
-    expect(d).toMatchObject({
-      decision: true,
-      unshaped: false,
-      title: "Which way should it go?",
-      lane: "CS-2",
-      items: ["CS-20", "CS-33"],
-      x0: 0,
-    });
-    expect(m.nodes.some((n) => n.id === "CS-36" || n.id === "CS-37")).toBe(
-      false,
-    );
-    // Its wait to CS-50, whose CS-20 needs it, is soft: it moves nothing.
-    expect(
-      m.edges.find((e) => e.from === "CS-31" && e.to === "CS-50"),
-    ).toMatchObject({ soft: true, items: ["CS-20"] });
-    expect(m.nodes.find((n) => n.id === "CS-50")!.x0).toBe(0);
-    expect(m.nodes.find((n) => n.unshaped)!.items).toEqual(["CS-35", "CS-33"]);
-    // A milestone names nothing on its card; its items are in the pane.
-    expect(m.nodes.find((n) => n.id === "CS-50")!.items).toEqual([]);
-  });
-
-  it("counts work in the bar and marks what holds it up apart", () => {
-    const m = milestoneMapOf(s, undefined, "steps");
-    const n50 = m.nodes.find((n) => n.id === "CS-50")!;
-    expect(Object.values(n50.counts).reduce((a, b) => a + b, 0)).toBe(2);
-    expect(n50.decisions).toBe(1);
-    expect(n50.outside).toBe(1);
-    // A milestone that is only a decision counts the decision.
-    const n51 = m.nodes.find((n) => n.id === "CS-51")!;
-    expect(Object.values(n51.counts).reduce((a, b) => a + b, 0)).toBe(1);
-    expect(n51.decisions).toBe(1);
-  });
-
-  it("takes dropped milestones out of every roadmap, lane and count", () => {
+  it("takes dropped milestones out of the roadmap and every count", () => {
     const withDropped: WorkSnapshot = {
       ...s,
       items: s.items.map((it) =>
@@ -792,14 +699,6 @@ describe("the milestone map shows committed work", () => {
     expect(shown.items.find((i) => i.id === "CS-33")!.milestones).toEqual([
       "CS-50",
     ]);
-    const map = milestoneMapOf(shown, undefined, "steps");
-    expect(map.nodes.map((n) => n.id).sort()).toEqual([
-      "CS-31",
-      "CS-50",
-      "CS-51",
-      "unshaped-CS-2",
-    ]);
-    expect(map.lanes.map((l) => l.id)).toEqual(["CS-2"]);
     expect(
       milestoneRoadmapOf(shown, shown.items, undefined, true).map((r) => r.id),
     ).not.toContain("CS-53");
@@ -982,152 +881,6 @@ describe("work in progress", () => {
   });
 });
 
-describe("release items are the map's gates", () => {
-  const ms = (id: string, constraints: string[]): WorkMilestone => ({
-    id,
-    title: `Milestone ${id}`,
-    kind: "milestone",
-    learning: false,
-    state: "planned",
-    project: "CS-2",
-    done_when: [],
-    constraints: constraints.map((c) => ({ id: c, clause: "c?" })),
-    contributions: [],
-    check_results: [],
-    path: `m/${id}`,
-    progress: { done: 0, total: constraints.length },
-    check_due: false,
-    to_shape: [],
-  });
-  const s: WorkSnapshot = {
-    ...snapshot,
-    items: [
-      item("CS-70"),
-      item("CS-71"),
-      item("CS-72", { needs: ["CS-71"], open_needs: ["CS-71"] }),
-      item("CS-74"),
-      item("CS-80", {
-        title: "Release 2.0.0-alpha.1",
-        release: "2.0.0-alpha.1",
-        needs: ["CS-90", "CS-72"],
-        open_needs: ["CS-72"],
-      }),
-    ],
-    milestones: [
-      ms("CS-90", ["CS-70"]),
-      ms("CS-91", ["CS-71"]),
-      ms("CS-92", ["CS-74"]),
-    ],
-  };
-
-  it("flags a release after the last milestone it needs, not as a bar", () => {
-    const m = milestoneMapOf(s, undefined, "steps");
-    expect(m.gates).toEqual([{ id: "CS-80", title: "Release 2.0.0-alpha.1" }]);
-    // No bar and no lane of its own: the release is a flag.
-    expect(m.nodes.find((n) => n.id === "CS-80")).toBeUndefined();
-    expect(m.edges.some((e) => e.to === "CS-80")).toBe(false);
-    const flag = m.flags.find((f) => f.id === "CS-80")!;
-    expect(flag.version).toBe("2.0.0-alpha.1");
-    expect(flag.unplaced).toBeUndefined();
-    // It lists only the milestone it names (CS-685). CS-72, needed
-    // directly and in no milestone, waits on CS-91's item: that places
-    // it, but CS-91 isn't one of its milestones.
-    expect(flag.feeds).toEqual(["CS-90"]);
-    // Both are in step 1: the flag falls between steps 1 and 2.
-    expect(flag.at).toBe(1);
-    expect(flag.last).toEqual(["CS-90", "CS-91"]);
-    // The release takes no step of its own.
-    expect(m.total).toBe(1);
-    // Its progress counts the items of the milestone it names (CS-70) and
-    // CS-72, needed directly; CS-80 itself is no project's loose work.
-    expect(flag.progress.items).toBe(2);
-    const loose = m.nodes.find((n) => n.unshaped);
-    expect(Object.values(loose!.counts).reduce((a, b) => a + b, 0)).toBe(1);
-  });
-
-  it("leaves a release unplaced while its milestones aren't chosen, and those after it", () => {
-    const open: WorkSnapshot = {
-      ...s,
-      items: [
-        ...s.items,
-        item("CS-81", {
-          kind: "decision",
-          decider: "owner",
-          state: "proposed",
-        }),
-        item("CS-82", {
-          title: "Release 2.0.0-beta.1",
-          release: "2.0.0-beta.1",
-          needs: ["CS-81"],
-          open_needs: ["CS-81"],
-        }),
-        item("CS-83", {
-          title: "Release 2.0.0",
-          release: "2.0.0",
-          needs: ["CS-82", "CS-92"],
-          open_needs: ["CS-82"],
-        }),
-        item("CS-85", {
-          title: "Release 2.0.0-alpha.3",
-          release: "2.0.0-alpha.3",
-          needs: ["CS-90", "CS-81"],
-          open_needs: ["CS-81"],
-        }),
-        item("CS-84", {
-          title: "Release 2.0.0-alpha.2",
-          release: "2.0.0-alpha.2",
-          needs: [],
-          open_needs: [],
-        }),
-      ],
-    };
-    const m = milestoneMapOf(open, undefined, "steps");
-    const flag = (id: string) => m.flags.find((f) => f.id === id)!;
-    expect(flag("CS-82").at).toBeUndefined();
-    expect(flag("CS-82").unplaced).toEqual({
-      decisions: ["CS-81"],
-      releases: [],
-    });
-    // CS-83 names a milestone, but it needs CS-82, which has no place.
-    expect(flag("CS-83").at).toBeUndefined();
-    expect(flag("CS-83").unplaced).toEqual({
-      decisions: [],
-      releases: ["CS-82"],
-    });
-    // Naming a milestone isn't enough while a decision on it is open.
-    expect(flag("CS-85").at).toBeUndefined();
-    expect(flag("CS-85").unplaced).toEqual({
-      decisions: ["CS-81"],
-      releases: [],
-    });
-    // A release that names nothing has no place either.
-    expect(flag("CS-84").unplaced).toEqual({ decisions: [], releases: [] });
-    // Placed flags first, then the unplaced ones by number.
-    expect(m.flags.map((f) => f.id)).toEqual([
-      "CS-80",
-      "CS-82",
-      "CS-83",
-      "CS-84",
-      "CS-85",
-    ]);
-    // Focusing on one with no place sets nothing apart.
-    const focused = milestoneMapOf(open, undefined, "steps", "CS-82");
-    expect(focused.focus).toBe("CS-82");
-    expect(focused.nodes.some((n) => n.lane.startsWith("outside-"))).toBe(
-      false,
-    );
-  });
-
-  it("measures to a release: what it doesn't need moves apart", () => {
-    const m = milestoneMapOf(s, undefined, "steps", "CS-80");
-    expect(m.focus).toBe("CS-80");
-    const lane = (id: string) => m.nodes.find((n) => n.id === id)!.lane;
-    expect(lane("CS-92")).toMatch(/^outside-/);
-    expect(lane("CS-91")).not.toMatch(/^outside-/);
-    expect(lane("CS-90")).not.toMatch(/^outside-/);
-  });
-});
-
 describe("the items in no milestone (CS-562)", () => {
   const ms = (
     id: string,
@@ -1300,27 +1053,6 @@ describe("proposed milestones on the roadmap (CS-563)", () => {
     ],
   };
 
-  it("leaves proposed milestones out by default, and shows them when asked", () => {
-    const off = milestoneMapOf(s, undefined, "steps");
-    expect(off.nodes.map((n) => n.id).sort()).toEqual([
-      "CS-100",
-      "unshaped-CS-2",
-    ]);
-    // CS-111 is held only by a proposed milestone: off, it is loose work.
-    expect(off.nodes.find((n) => n.unshaped)!.proposed).toBe(false);
-    const on = milestoneMapOf(s, undefined, "steps", undefined, true);
-    expect(on.nodes.map((n) => [n.id, n.proposed]).sort()).toEqual([
-      ["CS-100", false],
-      ["CS-101", true],
-    ]);
-    // Placed by its waits, as a committed one is: after CS-100.
-    const at = (m: typeof on, id: string) =>
-      m.nodes.find((n) => n.id === id)!.x0;
-    expect(at(on, "CS-101")).toBe(1);
-    expect(at(on, "CS-100")).toBe(at(off, "CS-100"));
-    expect(on.nodes.find((n) => n.id === "CS-101")!.after).toEqual(["CS-100"]);
-  });
-
   it("lists them in the roadmap's list only when asked", () => {
     const ids = (proposals: boolean) =>
       milestoneRoadmapOf(s, s.items, undefined, proposals).map((r) => r.id);
@@ -1328,38 +1060,6 @@ describe("proposed milestones on the roadmap (CS-563)", () => {
     expect(ids(false)).not.toContain("CS-121");
     expect(ids(true)).toContain("CS-101");
     expect(ids(true)).toContain("CS-121");
-  });
-
-  it("flags proposed releases only when asked, and places releases after proposed milestones then", () => {
-    const off = milestoneMapOf(s, undefined, "steps");
-    expect(off.flags.map((f) => f.id)).toEqual(["CS-120"]);
-    expect(off.flags[0]!.feeds).not.toContain("CS-101");
-    const on = milestoneMapOf(s, undefined, "steps", undefined, true);
-    const flag = (id: string) => on.flags.find((f) => f.id === id)!;
-    expect(flag("CS-120").feeds).toEqual(["CS-100", "CS-101"]);
-    expect(flag("CS-120").last).toEqual(["CS-101"]);
-    expect(flag("CS-120").at).toBe(2);
-    expect(flag("CS-120").proposed).toBeUndefined();
-    expect(flag("CS-121").proposed).toBe(true);
-    expect(flag("CS-121").at).toBe(1);
-  });
-
-  it("draws a proposed milestone's bar all gray, and a committed one's as it is", () => {
-    const counts = {
-      Proposed: 1,
-      Waiting: 2,
-      Ready: 0,
-      "In flight": 1,
-      Done: 3,
-    };
-    expect(barCounts(counts, true)).toEqual({
-      Proposed: 7,
-      Waiting: 0,
-      Ready: 0,
-      "In flight": 0,
-      Done: 0,
-    });
-    expect(barCounts(counts, false)).toBe(counts);
   });
 
   it("keeps the snapshot as it is when nothing is proposed", () => {
@@ -1489,74 +1189,6 @@ describe("the closure rule and release bands (CS-685)", () => {
       [NO_RELEASE, "No release", ["CS-320"]],
     ]);
     expect(bandOf.get("CS-320")).toBe(2);
-  });
-
-  it("counts steps inside a band only", () => {
-    const rows = milestoneRoadmapOf(s, s.items);
-    const { bandOf } = releaseBandsOf(s, releaseClosuresOf(s));
-    const steps = bandStepsOf(rows, bandOf);
-    // By steps alone, CS-300 waits on CS-310 and CS-311 on CS-300.
-    const step = new Map(rows.map((r) => [r.id, r.step]));
-    expect([
-      step.get("CS-310"),
-      step.get("CS-300"),
-      step.get("CS-311"),
-    ]).toEqual([1, 2, 3]);
-    // In bands, each waits only on its own band: all three start their band.
-    expect([
-      steps.get("CS-300"),
-      steps.get("CS-310"),
-      steps.get("CS-311"),
-    ]).toEqual([1, 1, 1]);
-  });
-
-  it("lists exactly the milestones a release names on its flag", () => {
-    const m = milestoneMapOf(s, undefined, "steps");
-    const flag = (id: string) => m.flags.find((f) => f.id === id)!;
-    expect(flag("CS-401").feeds).toEqual(["CS-300"]);
-    expect(flag("CS-400").feeds).toEqual(["CS-310", "CS-311"]);
-    expect(flag("CS-400").after).toEqual(["CS-401"]);
-  });
-
-  it("lays the map out in bands, each release's flag closing its band", () => {
-    const m = milestoneMapOf(
-      s,
-      undefined,
-      "steps",
-      undefined,
-      false,
-      "release",
-    );
-    expect(m.arrange).toBe("release");
-    expect(m.bands.map((b) => [b.name, b.x0, b.x1])).toEqual([
-      ["2.0.0-alpha.1", 0, 1],
-      ["2.0.0-beta.1", 1, 2],
-      ["No release", 2, 3],
-    ]);
-    const x0 = (id: string) => m.nodes.find((n) => n.id === id)!.x0;
-    expect([x0("CS-300"), x0("CS-310"), x0("CS-311"), x0("CS-320")]).toEqual([
-      0, 1, 1, 2,
-    ]);
-    const flag = (id: string) => m.flags.find((f) => f.id === id)!;
-    expect([flag("CS-401").at, flag("CS-400").at]).toEqual([1, 2]);
-    expect(flag("CS-400").last).toEqual(["CS-310", "CS-311"]);
-    // The critical path runs on across the bands, through each release.
-    expect(m.path).toEqual(["CS-300", "CS-310", "CS-320"]);
-    expect(m.total).toBe(3);
-    // The loose card sits in the band of the milestone it feeds.
-    const loose = m.nodes.find((n) => n.unshaped)!;
-    expect([loose.band, loose.x0]).toEqual([0, 0]);
-    // By steps alone, the same map has no bands.
-    expect(milestoneMapOf(s, undefined, "steps").bands).toEqual([]);
-  });
-
-  it("measures to a release in bands over its closure", () => {
-    const m = milestoneMapOf(s, undefined, "steps", "CS-400", false, "release");
-    expect(m.end).toBe(2);
-    const lane = (id: string) => m.nodes.find((n) => n.id === id)!.lane;
-    expect(lane("CS-300")).toBe("CS-2");
-    expect(lane("CS-311")).toBe("CS-2");
-    expect(lane("CS-320")).toBe("outside-CS-2");
   });
 });
 
@@ -1966,51 +1598,6 @@ describe("the shared hover card (CS-696)", () => {
     );
     expect(segmentLabel(s, "Ready", ids)).toBe("1 ready");
     expect(segmentLabel(s, "Done", ids)).toBe("1 done");
-  });
-});
-
-describe("the roadmap's zoom (CS-683)", () => {
-  it("steps through the levels and stays in range", () => {
-    expect(zoomStep(1, 1)).toBe(1.25);
-    expect(zoomStep(1, -1)).toBe(0.8);
-    // Between two levels, a step goes to the next one either way.
-    expect(zoomStep(0.9, 1)).toBe(1);
-    expect(zoomStep(0.9, -1)).toBe(0.8);
-    expect(zoomStep(ZOOM_MAX, 1)).toBe(ZOOM_MAX);
-    expect(zoomStep(ZOOM_MIN, -1)).toBe(ZOOM_MIN);
-    expect(clampZoom(100)).toBe(ZOOM_MAX);
-    expect(clampZoom(0)).toBe(ZOOM_MIN);
-    expect(clampZoom(Number.NaN)).toBe(1);
-    expect(clampZoom(0.41234)).toBe(0.412);
-  });
-
-  it("keeps the point under the pointer still, past what doesn't scale", () => {
-    // Lane names 170 wide keep their size: 200 past them at 100% is 600 past at 300%.
-    expect(zoomAbout(370, 170, 1, 3)).toBe(770);
-    // Over the lane names, a point stays put.
-    expect(zoomAbout(100, 170, 1, 3)).toBe(100);
-    // Out and back in lands where it began.
-    expect(zoomAbout(zoomAbout(500, 170, 1, 0.5), 170, 0.5, 1)).toBeCloseTo(
-      500,
-    );
-  });
-
-  it("fits the whole map, never past 100%, and never a pixel over", () => {
-    const fixed = { x: 170, y: 80 };
-    expect(fitZoom({ w: 1000, h: 600 }, { w: 800, h: 400 }, fixed)).toBe(1);
-    const z = fitZoom({ w: 1270, h: 646 }, { w: 1270, h: 6000 }, fixed);
-    expect(z).toBe(0.095);
-    expect(fixed.y + (6000 - fixed.y) * z).toBeLessThanOrEqual(646);
-    expect(fitZoom({ w: 100, h: 100 }, { w: 1e6, h: 1e6 }, fixed)).toBe(
-      ZOOM_MIN,
-    );
-  });
-
-  it("draws a card's text at full size or not at all", () => {
-    expect(cardDetail(200, 72)).toBe("full");
-    expect(cardDetail(100, 36)).toBe("name");
-    expect(cardDetail(200, 20)).toBe("mark");
-    expect(cardDetail(40, 60)).toBe("mark");
   });
 });
 

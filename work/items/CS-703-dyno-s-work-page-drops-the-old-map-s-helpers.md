@@ -2,9 +2,10 @@
 id: CS-703
 title: Dyno's Work page drops the old map's helpers that nothing uses
 kind: work
-state: planned
+state: done
 created: 2026-11-19
 project: CS-18
+claimed_by: orch-11-CS-703
 touches: [bench/suite/work.ts, test/dynoWork.test.ts]
 ---
 
