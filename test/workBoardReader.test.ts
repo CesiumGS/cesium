@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   LEDGER_RECENT,
   LIVE_UNREAD,
@@ -286,6 +286,43 @@ describe("the dev server's reader against a whole read (a fixed tracker)", () =>
     rmSync(dir, { recursive: true, force: true });
     rmSync(repo, { recursive: true, force: true });
   });
+
+  it("reads the orchestrator's executors log when one is set, and nothing when none is (CS-1653)", async () => {
+    const log = join(dir, "executors.log");
+    writeFileSync(
+      log,
+      [
+        "2026-11-20T09:00:00Z start CS-8 model=m effort=high cwd=/x",
+        "2026-11-20T09:05:00Z start CS-14 model=m effort=high cwd=/x",
+        "2026-11-20T09:30:00Z exit CS-14 rc=0",
+      ].join("\n"),
+    );
+    vi.stubEnv("CESIUM_EXECUTORS_LOG", "");
+    try {
+      const none = await readLive(repo, { store });
+      expect(none.executors).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const got = await readLive(repo, { store, executorsLog: log });
+    expect(got.executors).toMatchObject({ ok: true, alive: ["CS-8"] });
+    const missing = await readLive(repo, {
+      store,
+      executorsLog: join(dir, "missing.log"),
+    });
+    expect(missing.executors).toMatchObject({
+      ok: false,
+      why: LIVE_UNREAD.executors,
+    });
+    // The dev server's reader carries it into the snapshot.
+    const reader = boardReader(repo, { store, executorsLog: log });
+    let s = await reader.query({ waitMs: 60_000 });
+    for (let i = 0; i < 600 && s.pending; i++) {
+      await sleep(100);
+      s = await reader.query();
+    }
+    expect(s.live?.executors).toMatchObject({ ok: true, alive: ["CS-8"] });
+  }, 120_000);
 
   it("answers the first request with what it has, says what is still reading, and tells when it is in", async () => {
     let told = 0;

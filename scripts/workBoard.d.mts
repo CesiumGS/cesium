@@ -227,6 +227,11 @@ export interface WorkLive {
     /** Left out of the list: the owner dropped them after their branches closed them. */
     dropped?: string[];
   }>;
+  /**
+   * The executors the orchestrator's own log shows alive (CS-1653); absent
+   * when no log is set (`CESIUM_EXECUTORS_LOG`).
+   */
+  executors?: WorkSource<{ alive: string[] }>;
 }
 
 export interface WorkEvent {
@@ -332,7 +337,7 @@ export function unmergedScan(
   queue?: Map<string, { state: "queued" | "rejected"; at: string }>,
 ): { list: WorkUnmerged[]; dropped: string[] };
 export const LIVE_UNREAD: Record<
-  "run" | "ledger" | "empty" | "claims" | "git" | "reading",
+  "run" | "ledger" | "empty" | "claims" | "git" | "executors" | "reading",
   string
 >;
 type Queue = Map<string, { state: "queued" | "rejected"; at: string }>;
@@ -379,12 +384,37 @@ export function hitldRuns(root: string): Record<string, number>;
 export function hitldIdle(root: string): Promise<void>;
 export function boardReader(
   root: string,
-  options?: { store?: string; onChange?: () => void },
+  options?: {
+    store?: string;
+    onChange?: () => void;
+    /** The orchestrator's executors log; defaults to `CESIUM_EXECUTORS_LOG`. */
+    executorsLog?: string;
+    pidAlive?: (pid: number) => boolean;
+  },
 ): BoardReader;
 export function readLive(
   root: string,
-  options?: { store?: string },
+  options?: {
+    store?: string;
+    executorsLog?: string;
+    pidAlive?: (pid: number) => boolean;
+  },
 ): Promise<WorkLive>;
+/** The path in `CESIUM_EXECUTORS_LOG`, if set. */
+export function executorsLogPath(
+  env?: Record<string, string | undefined>,
+): string | undefined;
+export function pidIsAlive(pid: number): boolean;
+/** The executors the log at `path` shows alive, or why it couldn't be read. */
+export function liveExecutors(
+  path: string,
+  options?: { alive?: (pid: number) => boolean },
+): Promise<NonNullable<WorkLive["executors"]>>;
+/** The items an orchestrator's executors log shows alive. */
+export function executorsAliveIn(
+  text: string,
+  alive?: (pid: number) => boolean,
+): string[];
 export function showItem(
   root: string,
   id: string,

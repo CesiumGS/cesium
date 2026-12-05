@@ -848,6 +848,39 @@ export function unmergedOf(root, main, queue = new Map()) {
 }
 
 /**
+ * The replays on the main branch (CS-1653): commits whose subject is
+ * `CS-<n>: replay of <branch> at <tip10> on main`, by item, each with the
+ * branch and the first ten characters of the tip it replayed.
+ */
+function replaysOn(root, ref) {
+  const out = new Map();
+  const log = git(root, [
+    "log",
+    ref,
+    "--no-merges",
+    "--format=%s",
+    "--grep=^CS-[1-9][0-9]*: replay of ",
+  ]);
+  for (const line of (log ?? "").split("\n")) {
+    const m = /^(CS-[1-9]\d*): replay of (\S+) at ([0-9a-f]{10}) on main$/.exec(
+      line,
+    );
+    if (m) {
+      out.set(m[1], [...(out.get(m[1]) ?? []), { branch: m[2], tip: m[3] }]);
+    }
+  }
+  return out;
+}
+
+/** The branch has nothing past the replayed tip (a later commit is new work). */
+function replayCovers(root, tip, branch) {
+  if (!git(root, ["rev-parse", "--verify", "-q", `${tip}^{commit}`])) {
+    return false; // the tip isn't in this clone: can't tell, so show it
+  }
+  return git(root, ["rev-list", "--count", `${tip}..refs/heads/${branch}`]) === "0";
+}
+
+/**
  * unmergedOf, and the items it left out because the main branch's tracker
  * has them dropped (CS-1505): the owner dropped them after their branches
  * were verified, so the ledger's fold still holds them as queued, though
@@ -888,6 +921,27 @@ export function unmergedScan(root, main, queue = new Map()) {
     }
     byId.set(c.id, { id: c.id, closed_at: c.at, branches });
   }
+  // A partial merge (CS-1653): main has a replay commit for the branch and
+  // still reads the item planned, so the branch's work is on main already.
+  const replays = replaysOn(root, mainRef);
+  for (const u of byId.values()) {
+    if (onMain.get(u.id) !== "planned" || !replays.has(u.id)) {
+      continue;
+    }
+    const work = u.branches.filter((b) => !isCheckBranch(b));
+    const covered = work.filter((b) =>
+      replays
+        .get(u.id)
+        .some((r) => r.branch === b && replayCovers(root, r.tip, b)),
+    );
+    // What is left past a replayed tip is new work and still shows; a
+    // merge-check branch goes with the work branch it checked.
+    if (work.length && covered.length === work.length) {
+      u.branches = [];
+    } else {
+      u.branches = u.branches.filter((b) => !covered.includes(b));
+    }
+  }
   const found = [...byId.values()].filter((u) => u.branches.length);
   const dropped = found
     .filter((u) => onMain.get(u.id) === "dropped")
@@ -921,6 +975,7 @@ export const LIVE_UNREAD = {
     "hitld's ledger is empty or wasn't found, so nothing it would record can be seen",
   claims: "hitld work claims couldn't be read",
   git: "the branches couldn't be compared with the main branch",
+  executors: "the orchestrator's executors log couldn't be read",
   reading:
     "still being read for the first time since the dev server started; the board fills this in when it's in",
 };
@@ -1078,6 +1133,61 @@ export const liveUnmerged = (root, main, queue) =>
   );
 
 /**
+ * The orchestrator's log of the executors it starts (CS-1653), a plain
+ * text file outside the repository that the owner points the board at with
+ * `CESIUM_EXECUTORS_LOG`; none set, the board doesn't read one. Its lines:
+ * `<UTC> start CS-<n> model=... effort=... cwd=...`, `<UTC> pid <pid>
+ * CS-<n>` and `<UTC> exit CS-<n> rc=<code>`.
+ */
+export const executorsLogPath = (env = process.env) =>
+  env.CESIUM_EXECUTORS_LOG?.trim() || undefined;
+
+/** Whether a process runs: signal 0 only checks (EPERM means it runs, as another user's). */
+export function pidIsAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e?.code === "EPERM";
+  }
+}
+
+/**
+ * The items the log shows alive: the last `start` has no `exit` after it,
+ * and the pid logged after that start, if any, still runs (`alive` says).
+ * Lines in order, not by their time stamps.
+ */
+export function executorsAliveIn(text, alive = pidIsAlive) {
+  const last = new Map(); // item -> { running, pid }
+  for (const line of text.split("\n")) {
+    const m =
+      /^\S+\s+start\s+(CS-[1-9]\d*)\b/.exec(line) ??
+      /^\S+\s+exit\s+(CS-[1-9]\d*)\b/.exec(line) ??
+      /^\S+\s+pid\s+(\d+)\s+(CS-[1-9]\d*)\b/.exec(line);
+    if (!m) {
+      continue;
+    }
+    if (/^\S+\s+start\s/.test(line)) {
+      last.set(m[1], { running: true });
+    } else if (/^\S+\s+exit\s/.test(line)) {
+      last.set(m[1], { running: false });
+    } else if (last.get(m[2])?.running) {
+      last.get(m[2]).pid = Number(m[1]);
+    }
+  }
+  return [...last]
+    .filter(([, v]) => v.running && (v.pid === undefined || alive(v.pid)))
+    .map(([id]) => id)
+    .sort((a, b) => idNumber(a) - idNumber(b));
+}
+
+/** The executors the orchestrator's log shows alive, or why the log couldn't be read. */
+export const liveExecutors = (path, { alive } = {}) =>
+  attempt("the orchestrator's executors log", LIVE_UNREAD.executors, async () => ({
+    alive: executorsAliveIn(readFileSync(path, "utf8"), alive),
+  }));
+
+/**
  * The live run, as hitld and git show it now, each source with when it was
  * read, or why it couldn't be: the run and the orchestrator holding its
  * lease (`hitld run status`), the dispatches in flight
@@ -1087,7 +1197,10 @@ export const liveUnmerged = (root, main, queue) =>
  * every time (boardReader keeps them instead). `store` points hitld at
  * another private store (tests point it at a missing one).
  */
-export async function readLive(root, { store } = {}) {
+export async function readLive(
+  root,
+  { store, executorsLog = executorsLogPath(), pidAlive } = {},
+) {
   const main = mainBranchOf(root);
   // The three hitld reads run at once; git's needs the ledger's events.
   const [run, ledger, claims] = await Promise.all([
@@ -1096,6 +1209,9 @@ export async function readLive(root, { store } = {}) {
     liveClaims(root),
   ]);
   const unmerged = await liveUnmerged(root, main, ledger.fold?.queue);
+  const executors = executorsLog
+    ? await liveExecutors(executorsLog, { alive: pidAlive })
+    : undefined;
   return {
     read_at: new Date().toISOString(),
     main_branch: main,
@@ -1103,6 +1219,7 @@ export async function readLive(root, { store } = {}) {
     ledger: ledger.source,
     claims,
     unmerged,
+    ...(executors ? { executors } : {}),
   };
 }
 
@@ -1219,7 +1336,15 @@ export const FIRST_WAIT_MS = 1500;
  * `onChange` hears when a read behind an answer brings something new, so
  * the dev server can tell open pages to read again.
  */
-export function boardReader(root, { store: storeOption, onChange } = {}) {
+export function boardReader(
+  root,
+  {
+    store: storeOption,
+    onChange,
+    executorsLog = executorsLogPath(),
+    pidAlive,
+  } = {},
+) {
   const main = mainBranchOf(root);
   let workGeneration = 0;
   let treeGeneration = 0;
@@ -1329,6 +1454,18 @@ export function boardReader(root, { store: storeOption, onChange } = {}) {
     onChange: changed,
   });
 
+  // The orchestrator's executors log, when one is set (CS-1653): read per
+  // change to the file, and every 30 s, since a pid ends without a write.
+  const executors = executorsLog
+    ? keptRead({
+        key: () => fileKey(executorsLog),
+        read: () => liveExecutors(executorsLog, { alive: pidAlive }),
+        maxAgeMs: RUN_MS,
+        same: sameSource,
+        onChange: changed,
+      })
+    : undefined;
+
   /**
    * A live source kept while its key holds is current as of the key's
    * check: its `read_at` says so (the ledger's read keeps its source in
@@ -1410,6 +1547,9 @@ export function boardReader(root, { store: storeOption, onChange } = {}) {
       if (problems === NONE) {
         pending.push("hitld work check");
       }
+      const executorsSource = executors
+        ? await valueBy(executors.get(), until, NONE)
+        : NONE;
       const live = {
         read_at: new Date().toISOString(),
         main_branch: main,
@@ -1424,6 +1564,8 @@ export function boardReader(root, { store: storeOption, onChange } = {}) {
           unmergedSource === NONE
             ? reading(`git: hitld/* branches against ${main}`)
             : unmergedSource,
+        // Still reading, or no log set: the rule behaves as it did.
+        ...(executorsSource !== NONE ? { executors: executorsSource } : {}),
       };
       // Ready: planned, every need done, claimed on no branch. While the
       // claims are still being read, no claim takes an item out yet.

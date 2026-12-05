@@ -2224,6 +2224,90 @@ describe("the live run in Your move's In progress (CS-547)", () => {
     });
   });
 
+  describe("the merge queue leaves out a branch main already has as a partial merge (CS-1653), on the fixed tracker", () => {
+    let repo: string;
+    const g = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: repo,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    const main = "cesium-2.0-webgpu-poc";
+    // A branch from main that closes an item, as an executor's does.
+    const branch = (id: string, name: string) => {
+      const path = `work/items/${id}-fixture.md`;
+      g("checkout", "-q", "-b", name, main);
+      writeFileSync(
+        join(repo, path),
+        readFileSync(join(repo, path), "utf8").replace(
+          /^state: .*$/m,
+          "state: done",
+        ),
+      );
+      g("commit", "-q", "-am", `${id} done`);
+      const tip = g("rev-parse", "HEAD");
+      g("checkout", "-q", main);
+      return tip;
+    };
+    /** The orchestrator's replay commit on main: its subject is what the board reads. */
+    const replay = (id: string, name: string, tip10: string) =>
+      g(
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        `${id}: replay of ${name} at ${tip10} on main`,
+      );
+    const waiting = () =>
+      unmergedScan(repo, main, new Map()).list.map((u) => u.id);
+    beforeAll(() => {
+      repo = trackerFixture(root);
+      // CS-5: replayed at its tip; main still reads it planned.
+      const t5 = branch("CS-5", "hitld/CS-5-a");
+      replay("CS-5", "hitld/CS-5-a", t5.slice(0, 10));
+      // CS-6: replayed, then the branch gets a later commit: new work.
+      const t6 = branch("CS-6", "hitld/CS-6-a");
+      replay("CS-6", "hitld/CS-6-a", t6.slice(0, 10));
+      g("checkout", "-q", "hitld/CS-6-a");
+      g("commit", "-q", "--allow-empty", "-m", "CS-6: more work");
+      g("checkout", "-q", main);
+      // CS-8: the replay on main names another branch.
+      const t8 = branch("CS-8", "hitld/CS-8-a");
+      replay("CS-8", "hitld/CS-8-other", t8.slice(0, 10));
+      // CS-9: the replay's tip isn't in this clone.
+      branch("CS-9", "hitld/CS-9-a");
+      replay("CS-9", "hitld/CS-9-a", "0123456789");
+      // CS-10: replayed at its tip, and a merge-check branch sits on it.
+      const t10 = branch("CS-10", "hitld/CS-10-a");
+      g("branch", "hitld/CS-10-merge-check", "hitld/CS-10-a");
+      replay("CS-10", "hitld/CS-10-a", t10.slice(0, 10));
+      // CS-12: no replay at all.
+      branch("CS-12", "hitld/CS-12-a");
+    }, 60_000);
+    afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+    it("leaves out a replayed branch, with its merge-check branch, and keeps what the replay doesn't cover", () => {
+      expect(waiting()).toEqual(["CS-6", "CS-8", "CS-9", "CS-12"]);
+    });
+
+    it("shows a branch's later commit past the replayed tip, with that branch only", () => {
+      const six = unmergedScan(repo, main, new Map()).list.find(
+        (u) => u.id === "CS-6",
+      );
+      expect(six?.branches).toEqual(["hitld/CS-6-a"]);
+    });
+
+    it("shows a replayed branch once main no longer reads the item planned", () => {
+      // The item closes on main by a commit of its own: a done item is
+      // not pending at all, as before; a dropped one is the dropped list.
+      const path = join(repo, "work/items/CS-5-fixture.md");
+      const was = readFileSync(path, "utf8");
+      writeFileSync(path, was.replace(/^state: .*$/m, "state: in-progress"));
+      g("commit", "-q", "-am", "CS-5 reads in progress on main");
+      expect(waiting()).toContain("CS-5");
+    });
+  });
+
   const now = Date.parse("2026-11-18T23:10:00-05:00");
   const live = (over: Partial<WorkLive> = {}): WorkLive => ({
     read_at: "2026-11-19T04:10:00Z",

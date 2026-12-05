@@ -583,7 +583,9 @@ owner's attention is what it saves.
 - **Exceptions.** The Health view's exceptions that touch the release
   (`releaseExceptionsOf` in `workHealth.ts`, `HEALTH_RULE`): its
   crossings, and every other exception on its milestones or their
-  items. The count links to the Health view with the release picked.
+  items. It is the Health view's own list, so it follows the rules
+  above (CS-1653): no old proposals, and no claim an alive executor in
+  the orchestrator's log holds. The count links to the Health view with the release picked.
   Without a view with ID `health` it falls back to one rule
   (`EXCEPTION_RULE` in `workModel.ts`: the release's crossings and the
   open items two or more of its milestones name) and opens a list in
@@ -760,10 +762,30 @@ job was spotting loops.
   `hitld work check` (human-in-the-lead #388 and #298), and this view shows
   them until hitld enforces them; each section says which sort it is.
   Judgment signals stay here: planned work in no milestone, decisions
-  due, proposals left waiting (over `PROPOSAL_AGE_DAYS`, 14), spend past
-  appetite, claims with no live dispatch, and work merged but still
-  open. What `hitld work check` itself reports leads, when it reports
-  anything.
+  due, spend past appetite, claims with no live dispatch, and work
+  merged but still open. What `hitld work check` itself reports leads,
+  when it reports anything.
+- **Old proposals aren't here** (CS-1653). The view once listed
+  proposals filed over 14 days ago, and on 2026-11-29 that was 65 rows
+  the owner already has: the "Proposals for you" card and the Proposals
+  view group them with the call each needs. Two lists of one thing made
+  the real exceptions hard to see, so the `old-proposal` kind is gone
+  and Proposals is the one place. A proposal that makes the graph wrong
+  (a crossing through one) still shows, as the crossing.
+- **A claim the orchestrator runs itself isn't a stray** (CS-1653).
+  "Claims with no live dispatch" read only hitld's ledger, so every
+  executor an orchestrator's own scripts started (no hitld dispatch)
+  showed as an exception while it ran. The board can now read that
+  orchestrator's log of the executors it starts: a plain text file
+  outside the repository, found through `CESIUM_EXECUTORS_LOG`, which
+  the owner sets locally (the board never holds a path of its own).
+  Its lines are `<UTC> start CS-<n> ...`, `<UTC> pid <pid> CS-<n>` and
+  `<UTC> exit CS-<n> rc=<code>`. An item is alive when its last `start`
+  has no later `exit` (lines in order, not by time) and the pid logged
+  after that start, if any, still runs. A claim on an alive item isn't
+  listed. With no file set, or one that can't be read, the rule is what
+  it was: nothing is left out, and the Work page's live sources list
+  says when the log couldn't be read.
 - **Whose move.** A kind whose fix changes scope or a release needs the
   owner ("Needs you"); the claim kinds are the run's ("For the run").
   `healthForOwner` gives Your move that subset and its count (CS-753

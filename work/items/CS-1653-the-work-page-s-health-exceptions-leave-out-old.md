@@ -2,9 +2,10 @@
 id: CS-1653
 title: The Work page's Health exceptions leave out old proposals, which Proposals for you already lists, and claims an orchestrator's own executors hold
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-199
+claimed_by: orch-11-CS-1653
 ---
 
 ## Done when

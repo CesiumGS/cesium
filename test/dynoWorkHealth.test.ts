@@ -3,6 +3,9 @@
 // exception; the two milestone loops and the CS-341 release crossing are
 // rebuilt from the tracker as it stood before the owner fixed them on
 // 2026-11-20 (commits 5251b4ec9a and 19d98830f4), with their real IDs.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { Root } from "@stratakit/mui";
@@ -13,6 +16,11 @@ import type {
   WorkMilestone,
   WorkSnapshot,
 } from "../bench/suite/work.ts";
+import {
+  executorsAliveIn,
+  executorsLogPath,
+  liveExecutors,
+} from "../scripts/workBoard.mjs";
 import {
   HEALTH_KIND_DEFS,
   HEALTH_KINDS,
@@ -449,11 +457,10 @@ describe("healthOf", () => {
     );
   });
 
-  it("lists proposals older than the set age, by their header's date or their creation", () => {
+  it("leaves old proposals to Proposals for you and the Proposals view (CS-1653)", () => {
     const s = snap(
       [
         item("CS-700", { state: "proposed", created: "2026-10-30" }),
-        item("CS-701", { state: "proposed", created: "2026-11-15" }),
         item("CS-702", {
           state: "proposed",
           created: "2026-11-19",
@@ -467,12 +474,11 @@ describe("healthOf", () => {
         } as never),
       ],
     );
-    const old = ofKind(healthOf(s).exceptions, "old-proposal");
-    expect(old.map((e) => e.id)).toEqual(["CS-700", "CS-702", "CS-710"]);
-    expect(text(old[0]!.what)).toBe("Filed 21 days ago, and still a proposal.");
-    expect(text(old[0]!.fix)).toBe(
-      "Commit it (state: planned) or drop it with a reason.",
-    );
+    const h = healthOf(s);
+    expect(h.exceptions.map((e) => e.id)).not.toContain("CS-700");
+    expect(h.exceptions.map((e) => e.id)).not.toContain("CS-710");
+    expect(HEALTH_KINDS as readonly string[]).not.toContain("old-proposal");
+    expect(Object.keys(h.counts)).not.toContain("old-proposal");
   });
 
   it("lists spend past appetite, and says when no milestone has one", () => {
@@ -561,6 +567,130 @@ describe("healthOf", () => {
       'npx hitld work unclaim CS-33 --branch hitld/CS-33-renderer-seam-extracted --reason "its session ended"',
     );
     expect(nd[0]!.owner).toBe(false);
+  });
+
+  describe("claims an orchestrator's own executors hold (CS-1653)", () => {
+    // A fixture log in the orchestrator's format: CS-33 started and still
+    // running, CS-34 started and exited, CS-35 started twice (the second
+    // run is alive), CS-36 started but its pid is gone.
+    const logText = [
+      "2026-11-20T09:00:00Z start CS-33 model=claude-sonnet-5-5 effort=high cwd=/x/CS-33",
+      "2026-11-20T09:00:01Z pid 4101 CS-33",
+      "2026-11-20T09:05:00Z start CS-34 model=m effort=high cwd=/x/CS-34",
+      "2026-11-20T09:05:01Z pid 4102 CS-34",
+      "2026-11-20T09:30:00Z exit CS-34 rc=0",
+      "2026-11-20T09:06:00Z start CS-35 model=m effort=high cwd=/x/CS-35",
+      "2026-11-20T09:36:00Z exit CS-35 rc=1",
+      "2026-11-20T09:40:00Z start CS-35 model=m effort=high cwd=/x/CS-35",
+      "2026-11-20T09:07:00Z start CS-36 model=m effort=high cwd=/x/CS-36",
+      "2026-11-20T09:07:01Z pid 4999 CS-36",
+      "not a log line",
+    ].join("\n");
+    const claim = (id: string) => ({
+      id,
+      claimed_by: `orch-11-${id}`,
+      where: `hitld/${id}-x`,
+      worktree: true,
+      here: false,
+      at: "2026-11-20T09:00:00Z",
+    });
+    const withLog = (alive: string[] | undefined) =>
+      live({
+        claims: {
+          ok: true,
+          source: "c",
+          read_at: NOW,
+          list: ["CS-33", "CS-34", "CS-35", "CS-36"].map(claim),
+          stale: [],
+        },
+        ledger: {
+          ok: true,
+          source: "l",
+          read_at: NOW,
+          events: 0,
+          problems: 0,
+          dispatches: [],
+        },
+        ...(alive
+          ? { executors: { ok: true, source: "log", read_at: NOW, alive } }
+          : {}),
+      });
+    const items = () =>
+      ["CS-33", "CS-34", "CS-35", "CS-36"].map((i) => item(i));
+
+    it("leaves out a claim whose executor the log shows alive, and keeps the rest", () => {
+      const s = snap(items(), [], { live: withLog(["CS-33", "CS-35"]) });
+      expect(
+        ofKind(healthOf(s).exceptions, "no-dispatch").map((e) => e.id),
+      ).toEqual(["CS-34", "CS-36"]);
+    });
+
+    it("behaves as before with no log set", () => {
+      const s = snap(items(), [], { live: withLog(undefined) });
+      expect(
+        ofKind(healthOf(s).exceptions, "no-dispatch").map((e) => e.id),
+      ).toEqual(["CS-33", "CS-34", "CS-35", "CS-36"]);
+    });
+
+    it("behaves as before when the log couldn't be read", () => {
+      const l = withLog(undefined);
+      l.executors = {
+        ok: false,
+        source: "log",
+        read_at: NOW,
+        why: "the orchestrator's executors log couldn't be read",
+      };
+      const s = snap(items(), [], { live: l });
+      expect(
+        ofKind(healthOf(s).exceptions, "no-dispatch").map((e) => e.id),
+      ).toEqual(["CS-33", "CS-34", "CS-35", "CS-36"]);
+    });
+
+    it("reads the fixture log: a start with no later exit and a running pid is alive", () => {
+      const running = new Set([4101, 4102]);
+      expect(executorsAliveIn(logText, (pid) => running.has(pid))).toEqual([
+        "CS-33",
+        "CS-35",
+      ]);
+      // Without a pid check every unexited start counts, CS-36 too.
+      expect(executorsAliveIn(logText, () => true)).toEqual([
+        "CS-33",
+        "CS-35",
+        "CS-36",
+      ]);
+    });
+
+    it("finds the log through CESIUM_EXECUTORS_LOG only", () => {
+      expect(executorsLogPath({})).toBeUndefined();
+      expect(executorsLogPath({ CESIUM_EXECUTORS_LOG: "  " })).toBeUndefined();
+      expect(executorsLogPath({ CESIUM_EXECUTORS_LOG: "/a/b.log" })).toBe(
+        "/a/b.log",
+      );
+    });
+
+    it("liveExecutors reads a file, and says why when it can't", async () => {
+      const dir = mkdtempSync(join(tmpdir(), "executors-log-"));
+      try {
+        const file = join(dir, "executors.log");
+        writeFileSync(file, logText);
+        const got = await liveExecutors(file, { alive: (p) => p === 4101 });
+        expect(got).toMatchObject({ ok: true, alive: ["CS-33", "CS-35"] });
+        const missing = await liveExecutors(join(dir, "none.log"));
+        expect(missing).toMatchObject({ ok: false });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("counts only what it lists, which the Release view's Exceptions count reads too", () => {
+      const s = snap(items(), [ms("CS-3", ["CS-33", "CS-36"])], {
+        live: withLog(["CS-33", "CS-35"]),
+      });
+      const h = healthOf(s);
+      const ids = h.exceptions.filter((e) => e.kind === "no-dispatch");
+      expect(ids.map((e) => e.id)).toEqual(["CS-34", "CS-36"]);
+      expect(h.counts["no-dispatch"]).toBe(2);
+    });
   });
 
   it("lists items still open whose claiming branch main has moved past (CS-174)", () => {

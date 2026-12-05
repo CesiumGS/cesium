@@ -7,8 +7,7 @@
  * Two sorts of rule. Graph rules make the graph wrong (a loop, an item in
  * two milestones, a release crossing): they belong in `hitld work check`,
  * and this view shows them until hitld enforces them. Judgment signals
- * (work in no milestone, a proposal left waiting, a claim nobody seems to
- * hold) stay here for good. Nothing is applied from the page.
+ * (work in no milestone, a claim nobody seems to hold) stay here for good. Nothing is applied from the page.
  */
 
 import {
@@ -19,7 +18,6 @@ import {
   isReleaseItem,
   loopTies,
   milestoneRoadmapOf,
-  proposalHeaderOf,
   releaseBandsOf,
   releaseClosuresOf,
   shortVersion,
@@ -103,15 +101,12 @@ export const HEALTH_KINDS = [
   "two-milestones",
   "no-milestone",
   "decision-due",
-  "old-proposal",
   "appetite",
   "no-dispatch",
   "merged-open",
 ] as const;
 export type HealthKind = (typeof HEALTH_KINDS)[number];
 
-/** A proposal older than this many days is an exception: commit it or drop it. */
-export const PROPOSAL_AGE_DAYS = 14;
 /** A decision whose default is due within this many days is an exception. */
 export const DECISION_DUE_DAYS = 2;
 
@@ -167,12 +162,6 @@ export const HEALTH_KIND_DEFS: Record<HealthKind, HealthKindDef> = {
     sort: "signal",
     owner: true,
   },
-  "old-proposal": {
-    name: "Proposals left waiting",
-    rule: `Proposals filed more than ${PROPOSAL_AGE_DAYS} days ago and neither committed nor dropped.`,
-    sort: "signal",
-    owner: true,
-  },
   appetite: {
     name: "Spend past appetite",
     rule: "Milestones whose tokens spent, or spent and still estimated, pass the appetite set at shaping.",
@@ -181,7 +170,7 @@ export const HEALTH_KIND_DEFS: Record<HealthKind, HealthKindDef> = {
   },
   "no-dispatch": {
     name: "Claims with no live dispatch",
-    rule: "Open items claimed on a branch with no dispatch in flight in hitld's ledger.",
+    rule: "Open items claimed on a branch with no dispatch in flight in hitld's ledger, and no executor the orchestrator's own log shows alive.",
     sort: "signal",
     owner: false,
   },
@@ -539,28 +528,6 @@ export function healthOf(
     });
   }
 
-  // Proposals left waiting.
-  const proposals: Array<WorkItem | WorkMilestone> = [
-    ...s.items.filter((it) => it.state === "proposed"),
-    ...[...msOf.values()].filter((m) => m.state === "proposed"),
-  ];
-  for (const p of proposals) {
-    const filed = dayOf(proposalHeaderOf(p.text)?.date) ?? dayOf(created(p));
-    if (filed === undefined || now - filed <= PROPOSAL_AGE_DAYS * DAY) {
-      continue;
-    }
-    const isMs = p.kind === "milestone";
-    add("old-proposal", {
-      id: p.id,
-      what: w`Filed ${ageText(now - filed)} ago, and still a proposal.`,
-      fix: isMs
-        ? w`Commit it (state: planned) or drop it with a reason: a milestone left proposed keeps its work out of every release.`
-        : w`Commit it (state: planned) or drop it with a reason.`,
-      edit: p.id,
-      involves: [p.id],
-    });
-  }
-
   // Spend past appetite.
   const withAppetite = [...msOf.values()].filter(
     (m) => openMs(m) && (m.appetite_tokens ?? 0) > 0,
@@ -614,8 +581,15 @@ export function healthOf(
       });
     } else {
       const dispatched = new Set(live.ledger.dispatches.map((d) => d.item));
+      // An executor the orchestrator started itself and logged as alive is
+      // running, though hitld's ledger never heard of it (CS-1653). With no
+      // log set, or one that can't be read, this leaves nothing out.
+      const running = new Set(live.executors?.ok ? live.executors.alive : []);
       const claims = live.claims.list.filter(
-        (c) => !dispatched.has(c.id) && isOpen(itemOf.get(c.id) ?? closed),
+        (c) =>
+          !dispatched.has(c.id) &&
+          !running.has(c.id) &&
+          isOpen(itemOf.get(c.id) ?? closed),
       );
       for (const c of claims) {
         const at = dayOf(c.at);
@@ -695,9 +669,6 @@ export function healthOf(
 
 /** A stand-in for an ID the snapshot doesn't have: not open. */
 const closed = { state: "done" } as WorkItem;
-
-const created = (p: WorkItem | WorkMilestone) =>
-  "created" in p ? p.created : undefined;
 
 /** Tokens in short: 12k, 1.2M. */
 function tokens(n: number): string {
