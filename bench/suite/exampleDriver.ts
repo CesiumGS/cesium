@@ -300,6 +300,11 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
       dev[`tiles.${label}`] = sum(t.stats.selected.values());
       dev[`tilesKnown.${label}`] = t.stats.tiles;
       dev[`requests.${label}`] = t.stats.requestsTotal;
+      // Watertight terrain seams' counts (CS-1734), for a terrain tileset:
+      // the page's and the workers' time per change of the drawn set.
+      for (const [key, value] of Object.entries(t.stats.seams ?? {})) {
+        dev[`seams.${key}`] = value;
+      }
     }
     dev.triangles = engine.stats.triangles;
     dev.draws = engine.stats.draws;

@@ -2,10 +2,11 @@
 id: CS-1734
 title: "Watertight terrain seams land: exact vertex placement, stitches built per seam in a worker, and no skirts inside the drawn set"
 kind: work
-state: planned
+state: done
 created: 2026-12-02
 project: CS-17
-needs: [CS-1293]
+needs: [CS-1293, CS-1757]
+claimed_by: orch-11-CS-1734
 ---
 
 ## Done when

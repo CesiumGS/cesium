@@ -143,6 +143,8 @@ const DRAW_SETTERS: ReadonlySet<PropertyKey> = new Set([
   "setColor",
   "setDrawDebug",
   "setDrawTransition",
+  "setDrawSkirts",
+  "setDrawSeamExact",
   "setCollision",
   "setGround",
   "setTerrainClip",

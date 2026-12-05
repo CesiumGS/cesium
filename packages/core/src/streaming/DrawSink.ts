@@ -106,6 +106,27 @@ export interface DrawSink {
    * Optional: a sink that doesn't transition ignores it.
    */
   setDrawTransition?(handle: DrawHandle, seconds: number): void;
+  /**
+   * A watertight globe tile draw's skirts taken away by edge (`off`, a bit
+   * per edge: west, south, east, north), and the depth they hang
+   * (streaming/tileSeams.ts). Optional: a sink without it keeps its skirts.
+   */
+  setDrawSkirts?(handle: DrawHandle, off: number, depth: number): void;
+  /**
+   * A draw that follows another's imagery, terrain regions and material,
+   * and with `masks` takes those views and cascades (the watertight seams'
+   * stitches). Optional: a sink without it draws no stitches.
+   */
+  followDraw?(
+    follower: DrawHandle,
+    leader: DrawHandle,
+    masks?: { view: number; caster: number },
+  ): void;
+  /**
+   * A draw on the vertex stage's exact path for watertight terrain seams
+   * (CS-1734). Optional: a sink without it draws no stitches.
+   */
+  setDrawSeamExact?(handle: DrawHandle, exact: boolean): void;
   setCollision(handle: DrawHandle, collision: boolean): void;
   setGround(handle: DrawHandle, ground: boolean): void;
   setTerrainClip(handle: DrawHandle, mask: number): void;

@@ -19,6 +19,7 @@ import { Ellipsoid } from "../math/ellipsoid.ts";
 import { horizonCullingPoint } from "../math/horizon.ts";
 import type { GltfAsset, GltfMesh } from "../io/gltfTypes.ts";
 import { parentSurfaceHeights } from "./terrainRefit.ts";
+import { seamCenter, seamGrid, snap } from "./terrainSeams.ts";
 import { ContentLimitError, checkFits } from "../io/contentLimits.ts";
 import {
   HEIGHT_MORPH_ATTRIBUTE,
@@ -37,6 +38,13 @@ export interface TerrainDecodeOptions {
    * there (`HEIGHT_MORPH_ATTRIBUTE`), for geomorphing.
    */
   morph?: MorphSource;
+  /**
+   * Decode for watertight seams (CS-1734, globe/terrainSeams.ts): the
+   * center in whole meters, every vertex snapped to the tile's seam grid, so
+   * a stitch places its copies bit for bit, and one skirt depth on every
+   * edge.
+   */
+  watertight?: boolean;
 }
 
 /** A tile's extent in radians. */
@@ -87,6 +95,17 @@ export interface TerrainTileInfo {
   heights?: TerrainHeights;
   /** The tile carries `HEIGHT_MORPH_ATTRIBUTE`: it can morph in from its parent's surface. */
   morphs?: true;
+  /**
+   * Decoded watertight (`TerrainDecodeOptions.watertight`): its whole-meter
+   * center, seam grid, skirt depth (one for every edge) and the vertices on
+   * each edge, sorted along it (globe/terrainSeams.ts `SeamInfo`).
+   */
+  seam?: {
+    center: [number, number, number];
+    grid: number;
+    skirt: number;
+    edges: Uint32Array[];
+  };
   /**
    * The tile's deviation from its parent's mesh (`deviationFromParent`),
    * measured where it decoded when the request carried the parent
@@ -499,6 +518,7 @@ export function decodeQuantizedMesh(
     keepHeights: true,
     ...(options.heightNormal ? { heightNormal: options.heightNormal } : {}),
     ...(options.morph ? { morph: options.morph } : {}),
+    ...(options.watertight ? { watertight: true } : {}),
   });
 }
 
@@ -530,6 +550,8 @@ interface TerrainTileData {
   heightNormal?: HeightNormalMode;
   /** Write `HEIGHT_MORPH_ATTRIBUTE` against this ancestor surface. */
   morph?: MorphSource;
+  /** Place for watertight seams (`TerrainDecodeOptions.watertight`). */
+  watertight?: boolean;
 }
 
 /**
@@ -870,6 +892,7 @@ export function upsampleTerrainTile(
     vertexNormals: parent.normals ? Float32Array.from(normals) : undefined,
     keepHeights: true,
     ...(options.heightNormal ? { heightNormal: options.heightNormal } : {}),
+    ...(options.watertight ? { watertight: true } : {}),
   });
 }
 
@@ -881,8 +904,6 @@ function buildTerrainTile(d: TerrainTileData): {
 } {
   const {
     rect,
-    skirtHeight,
-    center,
     minimumHeight,
     maximumHeight,
     sphere,
@@ -896,6 +917,45 @@ function buildTerrainTile(d: TerrainTileData): {
     vertexNormals,
     available,
   } = d;
+  // Watertight (CS-1640, CS-1734): the center in whole meters, and each
+  // vertex on the seam grid, which holds the farthest vertex (a skirt's
+  // included) `SEAM_HEADROOM` times over (globe/terrainSeams.ts). Its skirts
+  // hang one depth on every edge, the deepest asked, so the vertex stage can
+  // take any edge's away with one bit and that depth (`RecordFlags`
+  // `skirtsOff`).
+  const skirtHeight = d.watertight
+    ? Math.max(
+        ...(typeof d.skirtHeight === "number"
+          ? [d.skirtHeight]
+          : d.skirtHeight),
+      )
+    : d.skirtHeight;
+  const seam:
+    | {
+        center: [number, number, number];
+        grid: number;
+        skirt: number;
+        edges: Uint32Array[];
+      }
+    | undefined = d.watertight
+    ? {
+        center: seamCenter(d.center),
+        grid: seamGrid(
+          sphere.radius +
+            Math.hypot(
+              sphere.center[0] - d.center[0],
+              sphere.center[1] - d.center[1],
+              sphere.center[2] - d.center[2],
+            ) +
+            (skirtHeight as number) +
+            2,
+        ),
+        skirt: skirtHeight as number,
+        edges: [],
+      }
+    : undefined;
+  const center = seam ? seam.center : d.center;
+  const grid = seam?.grid;
   const vertexCount = u.length;
   // Vertices plus skirt copies along each edge.
   const skirtCount = edges.reduce((n, e) => n + e.length, 0);
@@ -930,6 +990,13 @@ function buildTerrainTile(d: TerrainTileData): {
     ellipsoid.cartographicToCartesian(carto, scratch);
     if (below && drop === 0) {
       below.set(scratch, dst * 3);
+    }
+    if (grid !== undefined) {
+      // On the grid: the offset from the whole-meter center is exact in
+      // float32, as `seamVertex` places a stitch's copy.
+      scratch[0] = snap(scratch[0]!, grid);
+      scratch[1] = snap(scratch[1]!, grid);
+      scratch[2] = snap(scratch[2]!, grid);
     }
     positions[dst * 3] = scratch[0]! - center[0];
     positions[dst * 3 + 1] = scratch[1]! - center[1];
@@ -985,6 +1052,7 @@ function buildTerrainTile(d: TerrainTileData): {
   edges.forEach((edge, e) => {
     const key = along[e]!;
     const sorted = Array.from(edge).sort((a, b) => key[a]! - key[b]!);
+    seam?.edges.push(Uint32Array.from(sorted));
     const first = next;
     for (const i of sorted) {
       place(
@@ -1111,6 +1179,7 @@ function buildTerrainTile(d: TerrainTileData): {
       ...(occludee ? { occludee } : {}),
       quadrants,
       ...(morphs ? { morphs: true as const } : {}),
+      ...(seam ? { seam } : {}),
       ...(available ? { available } : {}),
       // u, v and h share one buffer (transferred once), unless shared.
       ...(kept ? { heights: kept } : {}),
@@ -1124,6 +1193,7 @@ function buildTerrainTile(d: TerrainTileData): {
       ...(morphs ? [morphs.buffer] : []),
       ...(d.keepHeights && !shared ? [u.buffer, triangles.buffer] : []),
       ...(d.keepHeights && !shared && octNormals ? [octNormals.buffer] : []),
+      ...(seam ? seam.edges.map((e) => e.buffer) : []),
     ],
   };
 }

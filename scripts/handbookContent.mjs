@@ -319,7 +319,7 @@ export const TAB_HEADERS = {
   },
   selection: {
     status: "sketch",
-    checked: "2026-11-29",
+    checked: "2026-12-04",
     files: ["selection.tsx"],
   },
   ion: {

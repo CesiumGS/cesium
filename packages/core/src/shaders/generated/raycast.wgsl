@@ -50,6 +50,7 @@ struct DrawRecord_std430_0
     @align(16) transition_0 : f32,
     @align(4) imageryFrom_0 : u32,
     @align(8) imageryFade_0 : f32,
+    @align(4) skirtDepth_0 : f32,
 };
 
 @binding(2) @group(0) var<storage, read> records_0 : array<DrawRecord_std430_0>;

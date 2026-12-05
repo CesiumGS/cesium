@@ -407,6 +407,13 @@ export function rebasedStart(word: number, shift: number): number {
 export const IMAGERY_FROM_WORD = R.imageryFrom;
 /** Word offset of `DrawRecord.imageryFade`: a globe tile's imagery cross-fade start, seconds on `View.time`'s clock (f32); 0: none. */
 export const IMAGERY_FADE_WORD = R.imageryFade;
+/**
+ * Word offset of `DrawRecord.skirtDepth` (f32, meters): a watertight globe
+ * tile's skirt depth, one for every edge (globe/quantizedMesh.ts), which the
+ * vertex stage raises a skirt by where `RecordFlags.skirtsOff` takes its edge
+ * away. It fills the record's last word, so the record stays 176 bytes.
+ */
+export const SKIRT_DEPTH_WORD = R.skirtDepth;
 /** Word offset of a record's instance streams' stride (words). */
 export const INSTANCE_STRIDE_WORD = R.instanceStride;
 /**
@@ -534,7 +541,31 @@ export const RecordFlags = {
    * that use it will.
    */
   ditherTransition: 16384,
+  /**
+   * A watertight terrain draw (CS-1734, globe/terrainSeams.ts): a globe
+   * tile decoded watertight, or a stitch between such tiles. Its transform
+   * is a translation by whole meters, and its vertices lie on a grid that
+   * keeps their offsets exact in float32. The cull kernel writes the
+   * origin's whole-meter offset from the eye to its item (cullTables.slang
+   * `seamDrawn`), and the vertex stage adds the vertex's offset to it before
+   * anything else (surface.slang `seamPosition`), so a point two draws hold
+   * lands on the same bits in both. A draw whose transform or placement
+   * doesn't allow it draws as it would without.
+   */
+  seamExact: 32768,
+  /**
+   * A globe tile's skirts taken away, a bit per edge (west, south, east,
+   * north from bit 24, `SKIRTS_OFF_SHIFT`): a stitch closes the edge
+   * (streaming/tileSeams.ts). The vertex stage raises the edge's skirt
+   * vertices by `DrawRecord.skirtDepth`, onto the surface, so its triangles
+   * have no area. A skirt vertex at a corner lies on two edges, and rises
+   * only when both are off.
+   */
+  skirtsOff: 0xf000000,
 } as const;
+
+/** Where `RecordFlags.skirtsOff`'s four bits sit in a record's flags. */
+export const SKIRTS_OFF_SHIFT = 24;
 
 /** Where `RecordFlags.patchIso`'s division count sits in a record's flags. */
 export const PATCH_ISO_SHIFT = 16;
@@ -715,6 +746,7 @@ export function writeDrawRecord(
   u32[o + R.transition] = 0;
   u32[o + R.imageryFrom] = 0;
   u32[o + R.imageryFade] = 0;
+  f32[o + R.skirtDepth] = 0;
 }
 
 /** Bits of `Transform.flags` that hold its anchor slot (8 to 15). */

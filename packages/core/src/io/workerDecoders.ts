@@ -27,6 +27,7 @@ export const BUILT_IN_JOB_TYPES: ReadonlySet<string> = new Set([
   "terrainDeviation",
   "terrainLocate",
   "terrainSample",
+  "terrainStitch",
   "fillTriangulate",
   "starMapFetch",
   "starMapDecode",

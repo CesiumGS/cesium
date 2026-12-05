@@ -10,6 +10,11 @@ import {
 import {
   buildSeams,
   centerRender,
+  coversEdge,
+  edgeRequest,
+  planSeams,
+  runStitchJob,
+  type StitchPayload,
   exactRender,
   holderOf,
   seamCenter,
@@ -359,6 +364,80 @@ describe("watertight terrain seams (CS-1640)", () => {
     for (const [key, n] of uses) {
       expect(n).toBe(onBorder.has(key) ? n : 2);
     }
+  });
+
+  it("builds each planned edge on its own, from its few vertices, as the whole set builds it (CS-1734)", () => {
+    const x = 2 * X12;
+    const y = 2 * Y12;
+    const cases = [
+      levelChange().tiles,
+      [
+        planted(13, x, y, 4),
+        planted(13, x + 1, y, 5),
+        planted(13, x, y + 1, 6),
+        planted(13, x + 1, y + 1, 4),
+      ],
+    ];
+    for (const tiles of cases) {
+      const whole = buildSeams(tiles);
+      const plan = planSeams(tiles);
+      const payload: StitchPayload = {
+        requests: plan.edges.map((e) => edgeRequest(e.key, e)),
+      };
+      // As a worker receives it: a structured clone.
+      const { replies } = runStitchJob(structuredClone(payload));
+      const eye = eyeOver(tiles[0]!);
+      const own = new Set<string>();
+      for (const t of tiles) {
+        for (let i = 0; i < t.heights!.u.length; i++) {
+          own.add(bits(tileRender(t, i, eye)));
+        }
+      }
+      const centers = new Map(
+        tiles.map((t) => [`${t.level}/${t.x}/${t.y}`, t.seam!.center]),
+      );
+      for (const reply of replies) {
+        expect(reply.ok).toBe(true);
+        const seam = whole.seams.find((s) => s.key === reply.key);
+        const triangles = reply.pieces.reduce(
+          (n, p) => n + p.indices.length / 3,
+          0,
+        );
+        expect(triangles).toBe((seam?.triangles.length ?? 0) / 3);
+        // Every vertex the worker placed is one of the tiles' own, to the bit.
+        for (const piece of reply.pieces) {
+          const center = centers.get(piece.holder)!;
+          for (let i = 0; i < piece.positions.length / 3; i++) {
+            const local = Array.from(
+              piece.positions.subarray(i * 3, i * 3 + 3),
+            );
+            expect(
+              own.has(bits(exactRender(center, local, eye.hi, eye.lo))),
+            ).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it("plans coverage by address alone: no gap and no overlap along the edge", () => {
+    const { coarse, south, north } = levelChange();
+    expect(coversEdge(coarse, EAST, [south, north])).toBe(true);
+    expect(coversEdge(coarse, EAST, [north, south])).toBe(true);
+    expect(coversEdge(coarse, EAST, [south])).toBe(false);
+    // An overlap: the level-13 tile and its own parent's neighbor at 12.
+    const parent = planted(12, X12 + 1, Y12, 3);
+    expect(coversEdge(coarse, EAST, [parent])).toBe(true);
+    expect(coversEdge(coarse, EAST, [parent, south])).toBe(false);
+    expect(coversEdge(coarse, EAST, [south, parent, north])).toBe(false);
+    // Finer by two levels: four tiles in a run.
+    const fine = [0, 1, 2, 3].map((k) =>
+      planted(14, 4 * (X12 + 1), 4 * Y12 + k, 3),
+    );
+    expect(coversEdge(coarse, EAST, fine)).toBe(true);
+    expect(coversEdge(coarse, EAST, [fine[0]!, fine[1]!, fine[3]!])).toBe(
+      false,
+    );
   });
 
   it("leaves an edge to its skirt where the drawn neighbors don't cover it", () => {

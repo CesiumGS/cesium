@@ -214,6 +214,29 @@ public float3 drawnTranslation(Transform t, float3 offsetHi, float3 offsetLo) {
   return mul(axes, rel);
 }
 
+// A watertight terrain seam's draw (RecordFlags.seamExact, CS-1640): the
+// whole-meter offset of its origin from the eye in its anchor (xyz: exact,
+// an integer difference) and 1 + the anchor's slot (w), for the vertex
+// stage's exact path (surface.slang `seamPosition`). (0, 0, 0, 0), today's
+// path, unless the transform is a translation by whole meters in the
+// anchor's axes (`linear` the identity, no fraction): only then is a
+// vertex's offset from the eye's whole meters the same real number in every
+// draw that holds it. The caller checks the placement.
+public float4 seamDrawn(DrawRecord r, Transform t) {
+  SplitPosition origin = SplitPosition(t.originHi, t.originLo);
+  if ((r.flags & SEAM_EXACT_FLAG) == 0u || !origin.wholeMeters() ||
+      any(t.linear[0] != float3(1.0, 0.0, 0.0)) || any(t.linear[1] != float3(0.0, 1.0, 0.0)) ||
+      any(t.linear[2] != float3(0.0, 0.0, 1.0))) {
+    return float4(0.0);
+  }
+  uint slot = min((t.flags >> 8u) & 0xffu, MAX_ANCHORS - 1u);
+  AnchorEye eye = view.anchors[slot];
+  float3 whole;
+  float3 fraction;
+  origin.differenceParts(SplitPosition(eye.eyeHi.xyz, eye.eyeLo.xyz), whole, fraction);
+  return float4(whole, float(slot + 1u));
+}
+
 // Hidden, empty, or not selected for this view (multi-view tile selection
 // shares one draw table and picks LOD per view through the mask). A height
 // capture's view (View.time.y 1) culls what isn't ground

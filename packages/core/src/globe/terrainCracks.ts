@@ -1,15 +1,17 @@
 // What lies across each edge of a drawn terrain tile (CS-1292, a spike): the
-// lookup both candidates for closing terrain cracks start from, and their
-// pure parts. Nothing in the engine calls it yet: the owner chooses between
-// the candidates (CS-1293), and docs/design/terrain-cracks-spike.md has the
-// measurements, made with an engine path that isn't merged (commit
-// aeee7de201).
+// lookup the candidates for closing terrain cracks started from, and their
+// pure parts. The owner chose watertight seams (CS-1293's C): its planner
+// (terrainSeams.ts `planSeams`) finds each drawn tile's neighbors here. The
+// two candidates below aren't drawn by the engine;
+// docs/design/terrain-cracks-spike.md has their measurements, made with an
+// engine path that isn't merged (commit aeee7de201).
 //
-// A tile is decoded without knowing its neighbors, so today every edge hangs
-// a skirt five times its level's geometric error deep (TerrainSource.ts). Most
-// of that curtain fills no crack, and under a vertical exaggeration it hangs
-// ten times as deep, just inside a steep wall, where it casts shadow bands
-// (CS-166). Both candidates find each drawn tile's drawn neighbors across
+// A tile is decoded without knowing its neighbors, so every edge hangs a
+// skirt five times its level's geometric error deep (TerrainSource.ts), until
+// a stitch closes the edge and the vertex stage takes it away
+// (streaming/tileSeams.ts). Most of that curtain fills no crack, and under a
+// vertical exaggeration it hangs ten times as deep, just inside a steep wall,
+// where it casts shadow bands (CS-166). Both candidates find each drawn tile's drawn neighbors across
 // each edge by quadtree address, when the drawn set changes.
 //
 // - Gap-sized skirts: an edge's skirt hangs only as deep as the largest drop

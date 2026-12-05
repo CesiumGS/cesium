@@ -18,6 +18,7 @@ import type { Tile, TileJson } from "./Tile.ts";
 import type { DebugColor, DebugVolumes } from "./debugVolumes.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { StageTimes } from "./pipeline.ts";
+import type { SeamState } from "./tileSeams.ts";
 import type { SceneItem } from "../scene/SceneItem.ts";
 import type { Georeference } from "../georeference/georeference.ts";
 
@@ -119,6 +120,8 @@ export class TilesetState {
   masked = new Set<Tile>();
   /** Tiles transitioning in (`transitions.ts`), with the time each is done (`performance.now()` ms). */
   readonly transitions = new Map<Tile, number>();
+  /** Watertight terrain seams' state (`tileSeams.ts`), once a globe tile was drawn. */
+  seams?: SeamState;
   /** Tiles with a caster mask (`CasterSelection.casters`). */
   casters = new Set<Tile>();
   /** Bytes of what views used in the last update. */

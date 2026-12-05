@@ -1,7 +1,9 @@
-// Watertight terrain seams with no skirts (CS-1640, a spike): the pure parts.
-// Nothing in the engine calls it on the main branch: the owner answers
-// CS-1293 first, and docs/design/terrain-seams-spike.md has the engine path
-// that was built and checked with it (a branch of its own, as CS-1292's was).
+// Watertight terrain seams with no skirts (CS-1640's spike, landed by
+// CS-1734): the pure parts. The decoder (quantizedMesh.ts) places every
+// tile's vertices through it, and the tileset (streaming/tileSeams.ts) plans
+// the seams of each drawn set here and builds each one in a worker
+// (`runStitchJob`). docs/design/terrain-seams-spike.md has the spike's
+// measurements.
 //
 // CS-1292's zipper strips left the seams between matched edges open. Its
 // hypothesis: two tiles place a shared vertex from different centers in
@@ -18,7 +20,7 @@
 //   holds the vertex. Today's path (`centerRender`) rounds the center's
 //   offset from the eye first, differently for each center.
 // - Stitches with no T-junctions. Across every drawn edge, matched or not, a
-//   strip zips the tile's edge polyline to its neighbors' (`buildSeams`),
+//   strip zips the tile's edge polyline to its neighbors' (`stitchEdge`),
 //   using only the tiles' own vertices: a coarse edge against the run of its
 //   finer neighbors, joints included, so every polyline segment on either
 //   side is a triangle edge on the other. Triangles whose vertices coincide
@@ -31,6 +33,10 @@
 // of drawn tiles that agrees) rather than rewritten tile vertices.
 
 import { Ellipsoid } from "../math/ellipsoid.ts";
+import {
+  HEIGHT_NORMAL_ATTRIBUTE,
+  HEIGHT_PROFILE_ATTRIBUTE,
+} from "./heightNormal.ts";
 import { splitHigh } from "../math/transforms.ts";
 import type { Rectangle, TerrainHeights } from "./quantizedMesh.ts";
 import {
@@ -185,10 +191,22 @@ export function centerRender(
   return out;
 }
 
+/** How a terrain tile was decoded for watertight seams (quantizedMesh.ts). */
+export interface SeamInfo {
+  /** Its center, whole meters (`seamCenter`). */
+  center: readonly [number, number, number];
+  /** Its vertices' grid, meters (`seamGrid`). */
+  grid: number;
+  /** Its skirts' depth, meters, the same on every edge. */
+  skirt?: number;
+  /** Its vertices on each edge (west, south, east, north), sorted along it. */
+  edges?: readonly Uint32Array[];
+}
+
 /** What `buildSeams` reads of a drawn terrain tile. */
 export interface SeamTile extends CrackTile {
   /** How it was decoded for watertight seams; undefined: it wasn't (no seams). */
-  seam?: { center: readonly [number, number, number]; grid: number };
+  seam?: SeamInfo;
 }
 
 /** One vertex of a stitch: a tile's own vertex, by its index in the tile's heights. */
@@ -300,7 +318,7 @@ function zip<T extends SeamTile>(a: Side<T>, b: Side<T>): SeamRef<T>[] {
 }
 
 /** A ref's watertight position, Earth-fixed, cached per tile and vertex. */
-class Positions<T extends SeamTile> {
+export class SeamPositions<T extends SeamTile> {
   private readonly cache = new Map<T, Map<number, Float64Array>>();
 
   get(r: SeamRef<T>): Float64Array {
@@ -359,7 +377,7 @@ export function windsOutward(
  */
 function nonDegenerate<T extends SeamTile>(
   triangles: SeamRef<T>[],
-  at: Positions<T>,
+  at: SeamPositions<T>,
 ): SeamRef<T>[] {
   const out: SeamRef<T>[] = [];
   for (let k = 0; k < triangles.length; k += 3) {
@@ -386,43 +404,110 @@ function edgeKey(a: string, b: string): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
-/** Where a ref lies on the ground, as a key that tiles sharing the point agree on. */
-function pointKey<T extends SeamTile>(r: SeamRef<T>): string {
-  const [lon, lat] = seamLocation(r.tile.heights!, r.tile.rectangle, r.vertex);
+/** A point on the ground, as a key that tiles sharing the point agree on. */
+export function groundKey(lon: number, lat: number): string {
   return `${Math.round(lon * 1e8)}/${Math.round(lat * 1e8)}`;
 }
 
+/** Where a ref lies on the ground (`groundKey`). */
+function pointKey<T extends SeamTile>(r: SeamRef<T>): string {
+  const [lon, lat] = seamLocation(r.tile.heights!, r.tile.rectangle, r.vertex);
+  return groundKey(lon, lat);
+}
+
 /**
- * The stitches that close a drawn set of terrain tiles' seams with no
- * skirts. Each edge is stitched once: by the coarser side, against the run
- * of its finer neighbors; between tiles of one level, by the tile whose edge
- * is east or north. An edge isn't stitched (and keeps its skirt) where a
- * pole lies across it, no neighbor is drawn, a neighbor isn't watertight or
- * has no heights, or the neighbors leave part of it uncovered or overlap.
- * `exclude` leaves out every seam that touches one of its tiles (a morph in
- * progress, which moves its vertices off their stored positions).
+ * The ground points at the two ends of a tile's edge (`groundKey`), as
+ * `seamLocation` reads its corner vertices: where a seam along the edge may
+ * end, and a corner patch may start.
  */
-export function buildSeams<T extends SeamTile>(
+export function edgeEnds(rect: Rectangle, edge: number): [string, string] {
+  const lon = (q: number) =>
+    rect.west + (q / QUANTIZED_MAX) * (rect.east - rect.west);
+  const lat = (q: number) =>
+    rect.south + (q / QUANTIZED_MAX) * (rect.north - rect.south);
+  const fixed = edge === WEST || edge === SOUTH ? 0 : QUANTIZED_MAX;
+  return edge === WEST || edge === EAST
+    ? [groundKey(lon(fixed), lat(0)), groundKey(lon(fixed), lat(QUANTIZED_MAX))]
+    : [
+        groundKey(lon(0), lat(fixed)),
+        groundKey(lon(QUANTIZED_MAX), lat(fixed)),
+      ];
+}
+
+/** What `planSeams` finds of one drawn set: the edges to stitch, before any geometry. */
+export interface SeamPlan<T extends SeamTile> {
+  edges: PlannedEdge<T>[];
+  /** Edges a tile would stitch but won't, by why (`SeamSet.skipped`). */
+  skipped: { border: number; morph: number; plain: number; cover: number };
+}
+
+/** One edge to stitch: a tile's, against the run of its neighbors across it. */
+export interface PlannedEdge<T extends SeamTile> {
+  /** The tiles and the edge: stable while they stay drawn. */
+  key: string;
+  tile: T;
+  edge: number;
+  /** Same level or finer, in no particular order. */
+  neighbors: T[];
+}
+
+/**
+ * Whether `neighbors` (each at `tile`'s level or finer) cover `edge` of
+ * `tile` exactly, with no gap and no overlap, by quadtree address alone:
+ * each spans a run of the finest level's rows (west and east) or columns
+ * (south and north), and the runs must meet end to end.
+ */
+export function coversEdge(
+  tile: SeamTile,
+  edge: number,
+  neighbors: readonly SeamTile[],
+): boolean {
+  if (neighbors.length === 0) {
+    return false;
+  }
+  const finest = Math.max(tile.level, ...neighbors.map((n) => n.level));
+  const byRow = edge === WEST || edge === EAST;
+  const span = (t: SeamTile): [number, number] => {
+    const scale = 2 ** (finest - t.level);
+    const at = byRow ? t.y : t.x;
+    return [at * scale, (at + 1) * scale];
+  };
+  const runs = neighbors.map(span).sort((a, b) => a[0] - b[0]);
+  const [lo, hi] = span(tile);
+  let reach = lo;
+  for (const [a, b] of runs) {
+    if (a !== reach) {
+      return false;
+    }
+    reach = b;
+  }
+  return reach === hi;
+}
+
+/**
+ * The edges that close a drawn set of terrain tiles' seams with no skirts,
+ * by quadtree address: no geometry, so it is cheap enough for the page each
+ * time the drawn set changes, and the stitches themselves are built per
+ * edge (`stitchEdge`), in a worker (`runStitchJob`). Each edge is stitched
+ * once: by the coarser side, against the run of its finer neighbors;
+ * between tiles of one level, by the tile whose edge is east or north. An
+ * edge isn't stitched (and keeps its skirt) where a pole lies across it, no
+ * neighbor is drawn, a neighbor isn't watertight or has no heights, or the
+ * neighbors leave part of it uncovered or overlap. `exclude` leaves out
+ * every edge that touches one of its tiles (a morph in progress, which moves
+ * its vertices off their stored positions).
+ */
+export function planSeams<T extends SeamTile>(
   drawn: Iterable<T>,
   exclude: ReadonlySet<T> = new Set(),
-): SeamSet<T> {
+): SeamPlan<T> {
   const all = [...drawn];
   const tiles = all.filter((t) => t.heights && t.seam);
   // Every drawn tile, watertight or not, to tell a plain neighbor from none.
   const everyIndex = indexDrawn(all);
   const index = indexDrawn(tiles);
   const skipped = { border: 0, morph: 0, plain: 0, cover: 0 };
-  const at = new Positions<T>();
-  const seams: Seam<T>[] = [];
-  const closed = new Map<T, [boolean, boolean, boolean, boolean]>();
-  const close = (t: T, e: number) => {
-    let c = closed.get(t);
-    if (!c) {
-      c = [false, false, false, false];
-      closed.set(t, c);
-    }
-    c[e] = true;
-  };
+  const edges: PlannedEdge<T>[] = [];
   for (const tile of tiles) {
     if (exclude.has(tile)) {
       continue;
@@ -452,28 +537,82 @@ export function buildSeams<T extends SeamTile>(
         skipped.morph++;
         continue;
       }
-      const own = side(tile, e);
-      if (own.along.length < 2) {
-        continue;
-      }
-      const theirs = neighborSide(own, neighbors, e);
-      if (!theirs) {
+      if (!coversEdge(tile, e, neighbors)) {
         skipped.cover++;
         continue;
       }
-      const triangles = nonDegenerate(zip(own, theirs), at);
-      close(tile, e);
-      for (const n of neighbors) {
-        close(n, OPPOSITE[e]!);
-      }
-      if (triangles.length > 0) {
-        seams.push({
-          key: `${tileKey(tile)}:${e}>${neighbors.map(tileKey).join(",")}`,
-          kind: "edge",
-          tiles: [tile, ...neighbors],
-          triangles,
-        });
-      }
+      edges.push({
+        key: `${tileKey(tile)}:${e}>${neighbors.map(tileKey).join(",")}`,
+        tile,
+        edge: e,
+        neighbors,
+      });
+    }
+  }
+  return { edges, skipped };
+}
+
+/**
+ * One planned edge's stitch: its tile's edge polyline zipped to the run of
+ * its neighbors', each vertex placed from its own tile (`seamVertex`), with
+ * the triangles whose vertices coincide dropped. Undefined where the
+ * polylines don't cover the edge after all (the edge keeps its skirt).
+ */
+export function stitchEdge<T extends SeamTile>(
+  plan: PlannedEdge<T>,
+  at: SeamPositions<T> = new SeamPositions<T>(),
+): SeamRef<T>[] | undefined {
+  const own = side(plan.tile, plan.edge);
+  if (own.along.length < 2) {
+    return undefined;
+  }
+  const theirs = neighborSide(own, plan.neighbors, plan.edge);
+  if (!theirs) {
+    return undefined;
+  }
+  return nonDegenerate(zip(own, theirs), at);
+}
+
+/**
+ * The stitches that close a drawn set of terrain tiles' seams with no
+ * skirts, all at once on this thread: `planSeams`, each edge's
+ * `stitchEdge`, and the corner patches where seams end (`cornerPatches`).
+ * The engine builds the same per edge in a worker (streaming/tileSeams.ts).
+ */
+export function buildSeams<T extends SeamTile>(
+  drawn: Iterable<T>,
+  exclude: ReadonlySet<T> = new Set(),
+): SeamSet<T> {
+  const plan = planSeams(drawn, exclude);
+  const skipped = { ...plan.skipped };
+  const at = new SeamPositions<T>();
+  const seams: Seam<T>[] = [];
+  const closed = new Map<T, [boolean, boolean, boolean, boolean]>();
+  const close = (t: T, e: number) => {
+    let c = closed.get(t);
+    if (!c) {
+      c = [false, false, false, false];
+      closed.set(t, c);
+    }
+    c[e] = true;
+  };
+  for (const edge of plan.edges) {
+    const triangles = stitchEdge(edge, at);
+    if (!triangles) {
+      skipped.cover++;
+      continue;
+    }
+    close(edge.tile, edge.edge);
+    for (const n of edge.neighbors) {
+      close(n, OPPOSITE[edge.edge]!);
+    }
+    if (triangles.length > 0) {
+      seams.push({
+        key: edge.key,
+        kind: "edge",
+        tiles: [edge.tile, ...edge.neighbors],
+        triangles,
+      });
     }
   }
   const { patches, open } = cornerPatches(seams, at);
@@ -489,7 +628,7 @@ export function buildSeams<T extends SeamTile>(
  */
 function cornerPatches<T extends SeamTile>(
   seams: readonly Seam<T>[],
-  at: Positions<T>,
+  at: SeamPositions<T>,
 ): { patches: Seam<T>[]; open: number } {
   const uses = new Map<string, number>();
   const ends = new Map<string, [SeamRef<T>, SeamRef<T>]>();
@@ -551,7 +690,7 @@ function cornerPatches<T extends SeamTile>(
 /** The one cycle `pairs` form, in order; undefined if they form anything else. */
 function walkCycle<T extends SeamTile>(
   pairs: readonly [SeamRef<T>, SeamRef<T>][],
-  at: Positions<T>,
+  at: SeamPositions<T>,
 ): SeamRef<T>[] | undefined {
   if (pairs.length < 3) {
     return undefined;
@@ -604,4 +743,499 @@ export function holderOf<T extends SeamTile>(
     }
   }
   return best;
+}
+
+// The worker's side (streaming/tileSeams.ts posts it): each planned edge, and
+// each corner where seams end, is built on its own from the few vertices it
+// joins, so a change of the drawn set builds only the seams it adds.
+
+/** The worker's request type for stitches (`runStitchJob`). */
+export const TERRAIN_STITCH_JOB = "terrainStitch";
+
+/** One tile as a stitch job reads it: how it places vertices, and the few it joins. */
+export interface StitchTile {
+  /** Its address (`level/x/y`). */
+  key: string;
+  level: number;
+  x: number;
+  y: number;
+  rect: Rectangle;
+  minimumHeight: number;
+  maximumHeight: number;
+  grid: number;
+  center: [number, number, number];
+  /** The vertices the job reads: their indices in the tile's heights, and their quantized u, v and h. */
+  vertex: Uint32Array;
+  u: Uint16Array;
+  v: Uint16Array;
+  h: Uint16Array;
+}
+
+/** One stitch to build. */
+export interface StitchRequest {
+  key: string;
+  /** "edge": `tiles[0]`'s `edge` against the rest; "corner": `cycle` fanned. */
+  kind: "edge" | "corner";
+  tiles: StitchTile[];
+  edge?: number;
+  /** A corner's cycle, in order: per vertex, its tile (an index in `tiles`) and its index in that tile's heights. */
+  cycle?: Uint32Array;
+}
+
+/** A stitch job's payload: its stitches, and the height attribute the tiles carry. */
+export interface StitchPayload {
+  requests: StitchRequest[];
+  heightNormal?: true | "profile";
+}
+
+/** A stitch's triangles held by one tile: a mesh at that tile's whole-meter center. */
+export interface StitchPiece {
+  /** The holding tile (`holderOf`), by address. */
+  holder: string;
+  positions: Float32Array;
+  normals: Float32Array;
+  /** In the holder's rectangle, so its imagery covers the piece. */
+  uvs: Float32Array;
+  /** `h·n̂` or `(n̂, h)` per vertex, as the tiles carry (`StitchPayload.heightNormal`). */
+  extra?: Float32Array;
+  indices: Uint32Array;
+}
+
+/** A vertex of a tile, by address and its index in the tile's heights. */
+export type StitchVertex = [tile: string, vertex: number];
+
+/**
+ * A triangle edge between two vertices at one ground point: where seams
+ * meet, and where a corner patch closes the sliver between them.
+ */
+export interface PointEdge {
+  a: StitchVertex;
+  b: StitchVertex;
+  /** Their positions (keys of the float64 values): equal ones are one point. */
+  aAt: string;
+  bAt: string;
+  /** The ground point (`groundKey`). */
+  point: string;
+}
+
+/** One stitch built. */
+export interface StitchReply {
+  key: string;
+  /** False: the polylines didn't cover the edge after all, and it keeps its skirts. */
+  ok: boolean;
+  pieces: StitchPiece[];
+  /** Its triangle edges at one ground point (`PointEdge`), once per use. */
+  points: PointEdge[];
+}
+
+/** A stitch job's result. */
+export interface StitchJobResult {
+  replies: StitchReply[];
+  /** The worker's time on it, ms. */
+  ms: number;
+}
+
+/** A tile's address, as stitch jobs name it (`level/x/y`). */
+export function seamAddress(t: {
+  level: number;
+  x: number;
+  y: number;
+}): string {
+  return `${t.level}/${t.x}/${t.y}`;
+}
+
+/** A tile's vertices on `edge`, sorted along it: as its decode listed them, or found. */
+export function edgeVertices(t: SeamTile, edge: number): ArrayLike<number> {
+  return (
+    t.seam?.edges?.[edge] ??
+    edgePolylines(t.heights!, t.rectangle)[edge]!.vertex
+  );
+}
+
+/** A watertight tile as a stitch job reads it: `vertices` of it, with their u, v and h. */
+export function stitchTile(
+  t: SeamTile,
+  vertices: ArrayLike<number>,
+): StitchTile {
+  const heights = t.heights!;
+  const n = vertices.length;
+  const vertex = new Uint32Array(n);
+  const u = new Uint16Array(n);
+  const v = new Uint16Array(n);
+  const h = new Uint16Array(n);
+  for (let k = 0; k < n; k++) {
+    const i = vertices[k]!;
+    vertex[k] = i;
+    u[k] = heights.u[i]!;
+    v[k] = heights.v[i]!;
+    h[k] = heights.h[i]!;
+  }
+  const seam = t.seam!;
+  return {
+    key: seamAddress(t),
+    level: t.level,
+    x: t.x,
+    y: t.y,
+    rect: t.rectangle,
+    minimumHeight: heights.minimumHeight,
+    maximumHeight: heights.maximumHeight,
+    grid: seam.grid,
+    center: [seam.center[0], seam.center[1], seam.center[2]],
+    vertex,
+    u,
+    v,
+    h,
+  };
+}
+
+/** A planned edge's stitch, as a job builds it: its tile's edge and its neighbors' facing ones. */
+export function edgeRequest<T extends SeamTile>(
+  key: string,
+  edge: PlannedEdge<T>,
+): StitchRequest {
+  const facing = OPPOSITE[edge.edge]!;
+  return {
+    key,
+    kind: "edge",
+    edge: edge.edge,
+    tiles: [
+      stitchTile(edge.tile, edgeVertices(edge.tile, edge.edge)),
+      ...edge.neighbors.map((n) => stitchTile(n, edgeVertices(n, facing))),
+    ],
+  };
+}
+
+/** A corner patch, as a job builds it: its cycle's vertices, with their tiles (`tileOf`, by address). */
+export function cornerRequest(
+  key: string,
+  cycle: readonly StitchVertex[],
+  tileOf: (address: string) => SeamTile,
+): StitchRequest {
+  const order: string[] = [];
+  const vertices = new Map<string, number[]>();
+  for (const [t, i] of cycle) {
+    let list = vertices.get(t);
+    if (!list) {
+      list = [];
+      vertices.set(t, list);
+      order.push(t);
+    }
+    if (!list.includes(i)) {
+      list.push(i);
+    }
+  }
+  const flat = new Uint32Array(cycle.length * 2);
+  cycle.forEach(([t, i], k) => {
+    flat[k * 2] = order.indexOf(t);
+    flat[k * 2 + 1] = i;
+  });
+  return {
+    key,
+    kind: "corner",
+    tiles: order.map((t) => stitchTile(tileOf(t), vertices.get(t)!)),
+    cycle: flat,
+  };
+}
+
+/** A tile of a stitch job, with heights of only the vertices the job reads. */
+interface JobTile extends SeamTile {
+  data: StitchTile;
+}
+
+function jobTile(data: StitchTile): JobTile {
+  return {
+    level: data.level,
+    x: data.x,
+    y: data.y,
+    rectangle: data.rect,
+    heights: {
+      u: data.u,
+      v: data.v,
+      h: data.h,
+      triangles: new Uint32Array(0),
+      minimumHeight: data.minimumHeight,
+      maximumHeight: data.maximumHeight,
+    },
+    seam: { center: data.center, grid: data.grid },
+    data,
+  };
+}
+
+/** The ref's vertex as its own tile numbers it. */
+function vertexOf(r: SeamRef<JobTile>): StitchVertex {
+  return [r.tile.data.key, r.tile.data.vertex[r.vertex]!];
+}
+
+/** Bytes one stitch vertex takes on the GPU: position, normal, uv and `(n̂, h)`. */
+export const STITCH_VERTEX_BYTES = 12 + 12 + 8 + 16;
+
+/**
+ * A stitch's triangles as meshes, one per holding tile (`holderOf`), each at
+ * that tile's whole-meter center: every vertex placed by `seamVertex` from
+ * its own tile, as that tile's decode placed it, so its float32 offset and
+ * `(n̂, h)` are the same bits.
+ */
+function piecesOf(
+  triangles: readonly SeamRef<JobTile>[],
+  heightNormal: true | "profile" | undefined,
+): StitchPiece[] {
+  const groups = new Map<JobTile, SeamRef<JobTile>[]>();
+  for (let k = 0; k + 2 < triangles.length; k += 3) {
+    const triangle = triangles.slice(k, k + 3);
+    const holder = holderOf(triangle);
+    let list = groups.get(holder);
+    if (!list) {
+      list = [];
+      groups.set(holder, list);
+    }
+    list.push(...triangle);
+  }
+  const pieces: StitchPiece[] = [];
+  const p = new Float64Array(3);
+  const up = new Float64Array(3);
+  const profile = heightNormal === "profile";
+  for (const [holder, refs] of groups) {
+    const center = holder.data.center;
+    const r = holder.data.rect;
+    const index = new Map<JobTile, Map<number, number>>();
+    const unique: SeamRef<JobTile>[] = [];
+    const indices = new Uint32Array(refs.length);
+    refs.forEach((ref, k) => {
+      let byTile = index.get(ref.tile);
+      if (!byTile) {
+        byTile = new Map();
+        index.set(ref.tile, byTile);
+      }
+      let i = byTile.get(ref.vertex);
+      if (i === undefined) {
+        i = unique.length;
+        unique.push(ref);
+        byTile.set(ref.vertex, i);
+      }
+      indices[k] = i;
+    });
+    const n = unique.length;
+    const positions = new Float32Array(n * 3);
+    const normals = new Float32Array(n * 3);
+    const uvs = new Float32Array(n * 2);
+    const extra = heightNormal
+      ? new Float32Array(n * (profile ? 4 : 3))
+      : undefined;
+    unique.forEach((ref, i) => {
+      const t = ref.tile;
+      const h = seamVertex(
+        t.heights!,
+        t.rectangle,
+        ref.vertex,
+        t.data.grid,
+        p,
+        up,
+      );
+      for (let c = 0; c < 3; c++) {
+        positions[i * 3 + c] = p[c]! - center[c]!;
+      }
+      normals.set(up, i * 3);
+      const [lon, lat] = seamLocation(t.heights!, t.rectangle, ref.vertex);
+      uvs[i * 2] = (lon - r.west) / (r.east - r.west);
+      uvs[i * 2 + 1] = (lat - r.south) / (r.north - r.south);
+      if (extra && profile) {
+        extra[i * 4] = up[0]!;
+        extra[i * 4 + 1] = up[1]!;
+        extra[i * 4 + 2] = up[2]!;
+        extra[i * 4 + 3] = h;
+      } else if (extra) {
+        extra[i * 3] = h * up[0]!;
+        extra[i * 3 + 1] = h * up[1]!;
+        extra[i * 3 + 2] = h * up[2]!;
+      }
+    });
+    pieces.push({
+      holder: holder.data.key,
+      positions,
+      normals,
+      uvs,
+      ...(extra ? { extra } : {}),
+      indices,
+    });
+  }
+  return pieces;
+}
+
+/** The triangles' edges between two vertices at one ground point. */
+function pointEdges(
+  triangles: readonly SeamRef<JobTile>[],
+  at: SeamPositions<JobTile>,
+): PointEdge[] {
+  const out: PointEdge[] = [];
+  for (let k = 0; k + 2 < triangles.length; k += 3) {
+    for (let s = 0; s < 3; s++) {
+      const a = triangles[k + s]!;
+      const b = triangles[k + ((s + 1) % 3)]!;
+      const point = pointKey(a);
+      if (point === pointKey(b)) {
+        out.push({
+          a: vertexOf(a),
+          b: vertexOf(b),
+          aAt: at.key(a),
+          bAt: at.key(b),
+          point,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function runStitch(
+  request: StitchRequest,
+  heightNormal: true | "profile" | undefined,
+): StitchReply {
+  const tiles = request.tiles.map(jobTile);
+  const at = new SeamPositions<JobTile>();
+  let triangles: SeamRef<JobTile>[] | undefined;
+  if (request.kind === "edge") {
+    triangles =
+      tiles.length >= 2 && request.edge !== undefined
+        ? stitchEdge(
+            {
+              key: request.key,
+              tile: tiles[0]!,
+              edge: request.edge,
+              neighbors: tiles.slice(1),
+            },
+            at,
+          )
+        : undefined;
+  } else {
+    const cycle = request.cycle ?? new Uint32Array(0);
+    const refs: SeamRef<JobTile>[] = [];
+    for (let k = 0; k + 1 < cycle.length; k += 2) {
+      const tile = tiles[Math.min(cycle[k]!, tiles.length - 1)];
+      const vertex = tile?.data.vertex.indexOf(cycle[k + 1]!) ?? -1;
+      if (!tile || vertex < 0) {
+        return { key: request.key, ok: false, pieces: [], points: [] };
+      }
+      refs.push({ tile, vertex });
+    }
+    const fan: SeamRef<JobTile>[] = [];
+    for (let k = 1; k + 1 < refs.length; k++) {
+      fan.push(refs[0]!, refs[k]!, refs[k + 1]!);
+    }
+    triangles = nonDegenerate(fan, at);
+  }
+  if (!triangles) {
+    return { key: request.key, ok: false, pieces: [], points: [] };
+  }
+  return {
+    key: request.key,
+    ok: true,
+    pieces: piecesOf(triangles, heightNormal),
+    points: request.kind === "edge" ? pointEdges(triangles, at) : [],
+  };
+}
+
+/**
+ * Builds a stitch job's stitches (the worker's `TERRAIN_STITCH_JOB`; on the
+ * page where there is no worker): each on its own, from its tiles' few
+ * vertices.
+ */
+export function runStitchJob(payload: StitchPayload): StitchJobResult {
+  const start = performance.now();
+  const replies = payload.requests.map((r) =>
+    runStitch(r, payload.heightNormal),
+  );
+  return { replies, ms: performance.now() - start };
+}
+
+/** What a stitch job's result hands over rather than copies. */
+export function stitchTransfer(result: StitchJobResult): ArrayBuffer[] {
+  const out: ArrayBuffer[] = [];
+  for (const reply of result.replies) {
+    for (const piece of reply.pieces) {
+      out.push(
+        piece.positions.buffer as ArrayBuffer,
+        piece.normals.buffer as ArrayBuffer,
+        piece.uvs.buffer as ArrayBuffer,
+        piece.indices.buffer as ArrayBuffer,
+      );
+      if (piece.extra) {
+        out.push(piece.extra.buffer as ArrayBuffer);
+      }
+    }
+  }
+  return out;
+}
+
+/** What a stitch job's payload hands over rather than copies. */
+export function stitchPayloadTransfer(payload: StitchPayload): ArrayBuffer[] {
+  const out: ArrayBuffer[] = [];
+  for (const request of payload.requests) {
+    for (const t of request.tiles) {
+      out.push(
+        t.vertex.buffer as ArrayBuffer,
+        t.u.buffer as ArrayBuffer,
+        t.v.buffer as ArrayBuffer,
+        t.h.buffer as ArrayBuffer,
+      );
+    }
+    if (request.cycle) {
+      out.push(request.cycle.buffer as ArrayBuffer);
+    }
+  }
+  return out;
+}
+
+/** The attribute a stitch piece's `extra` goes in (`StitchPayload.heightNormal`). */
+export function stitchAttribute(heightNormal: true | "profile"): string {
+  return heightNormal === "profile"
+    ? HEIGHT_PROFILE_ATTRIBUTE
+    : HEIGHT_NORMAL_ATTRIBUTE;
+}
+
+/**
+ * The one cycle the open point edges at a ground point form, in order, as
+ * vertices; undefined if they form anything else (the drawn set's border).
+ * The page's twin of `walkCycle`, on what the worker returned.
+ */
+export function cornerCycle(
+  edges: readonly PointEdge[],
+): StitchVertex[] | undefined {
+  if (edges.length < 3) {
+    return undefined;
+  }
+  const next = new Map<string, { at: string; v: StitchVertex }[]>();
+  const add = (from: string, at: string, v: StitchVertex) => {
+    const list = next.get(from) ?? [];
+    list.push({ at, v });
+    next.set(from, list);
+  };
+  for (const e of edges) {
+    add(e.aAt, e.bAt, e.b);
+    add(e.bAt, e.aAt, e.a);
+  }
+  for (const list of next.values()) {
+    if (list.length !== 2) {
+      return undefined;
+    }
+  }
+  const start = { at: edges[0]!.aAt, v: edges[0]!.a };
+  const cycle: StitchVertex[] = [start.v];
+  let previous = "";
+  let current = start;
+  for (let steps = 0; steps < edges.length; steps++) {
+    const options = next.get(current.at)!;
+    const step = options[0]!.at !== previous ? options[0]! : options[1]!;
+    previous = current.at;
+    current = step;
+    if (current.at === start.at) {
+      return cycle.length === edges.length ? cycle : undefined;
+    }
+    cycle.push(current.v);
+  }
+  return undefined;
+}
+
+/** Keys of an edge between two positions, either way round. */
+export function pointEdgeKey(e: PointEdge): string {
+  return edgeKey(e.aAt, e.bAt);
 }

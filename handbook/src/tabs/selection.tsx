@@ -811,9 +811,11 @@ export function Selection() {
           </li>
           <li>
             <strong>Skirts:</strong> an upsampled tile's edges on its data
-            tile's boundary hang that tile's skirt, to hide its cracks. Its
-            inner edges come from one clip of one mesh, so they hang only what
-            their own level's error asks.
+            tile's boundary need that tile's skirt, to hide its cracks. Its
+            inner edges come from one clip of one mesh and need only what their
+            own level's error asks, but every terrain tile now hangs one depth
+            on all four edges, the deepest, so its draw can take any edge's
+            skirt away where a stitch closes it.
           </li>
           <li>
             <strong>What upsampling doesn't add:</strong> no height data, so its
@@ -1268,8 +1270,8 @@ export function Selection() {
             it: the bands go when skirts are left out of the shadow map, or with
             a four times larger offset, and stay when the offset follows the
             drawn surface instead of the stored one. Leaving skirts out also
-            seems to let sunlight through a crack at ×4, so the fix is still to
-            be chosen.
+            seems to let sunlight through a crack at ×4. Two spikes compared
+            fixes, and the owner chose watertight seams (below).
           </li>
           <li>
             <strong>A spike compared two fixes.</strong> Both find each drawn
@@ -1281,21 +1283,30 @@ export function Selection() {
             shadows whole, at today's cost in tiles and GPU time. Zipper strips
             removed the bands but left the seams between matching edges open:
             light came through them in the shadow map, and occlusion saw through
-            them, so two to three times as many tiles were drawn. The choice is
-            still open; the spike recommends gap-sized skirts.
+            them, so two to three times as many tiles were drawn.
           </li>
           <li>
-            <strong>A second spike built a third fix: watertight seams.</strong>{" "}
-            Every vertex on a tile's edge is placed bit for bit the same by
-            every draw that holds it: tile centers in whole meters, vertices on
-            a grid that keeps their offsets exact in float32, and a vertex stage
-            that adds the whole-meter offset from the eye to the vertex's offset
-            before anything else. Every drawn edge is then stitched with the two
-            tiles' own vertices, with no T-junctions, and hangs no skirt.
-            Checked by eye at ×4 and ×10, it closed the seams as gap-sized
-            skirts did: the same tiles drawn, no bands, no pinholes. It costs
-            more main-thread time each time the drawn tiles change, and about
-            one more draw per terrain tile. Its measurement is still to run.
+            <strong>Watertight seams, the fix the engine has.</strong> Skirts
+            show through a translucent globe, so the owner chose seams with no
+            skirts inside the drawn tiles. Every vertex on a tile's edge is
+            placed bit for bit the same by every draw that holds it: tile
+            centers in whole meters, vertices on a grid that keeps their offsets
+            exact in float32, and a vertex stage that adds the whole-meter
+            offset from the eye to the vertex's offset before anything else.
+            Each drawn edge is stitched with the two tiles' own vertices, with
+            no T-junctions, and so is each corner where three or four tiles
+            meet. When the drawn tiles change, the page finds the edges to
+            stitch by tile address alone, and a worker builds each new edge's
+            stitch on its own; stitches already built are kept while their tiles
+            stay drawn. An edge's skirt goes, by one bit in its tile's draw
+            record, once every view that draws the tile has the edge's stitch
+            and the corners at its ends, so nothing opens while a stitch is on
+            its way. The drawn tiles' outer border, a tile in a level-of-detail
+            transition and its neighbors' edges toward it keep their skirts;
+            picks on stitches and seams that stay closed during a transition are
+            still to come. The spike's checks by eye at ×4 and ×10 closed the
+            seams as gap-sized skirts did: the same tiles drawn, no bands, no
+            pinholes.
           </li>
           <li>
             <strong>
@@ -1317,8 +1328,8 @@ export function Selection() {
           </li>
         </ul>
         <Written
-          from="the transform-graph plan, task 12 and its notes on the ×10 views (the α 1 item from CS-165's probes), docs/design/terrain-cracks-spike.md and docs/design/terrain-seams-spike.md"
-          on="2026-11-29"
+          from="the transform-graph plan, task 12 and its notes on the ×10 views (the α 1 item from CS-165's probes), docs/design/terrain-cracks-spike.md, docs/design/terrain-seams-spike.md, and CS-1734's streaming/tileSeams.ts"
+          on="2026-12-04"
         />
       </Section>
 

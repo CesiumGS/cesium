@@ -21,6 +21,7 @@ import {
 } from "./tilesetDebug.ts";
 import { cancelLoad, request } from "./tilesetLoad.ts";
 import { endTransitions, startTransitions } from "./transitions.ts";
+import { followSeams, seamState, updateSeams } from "./tileSeams.ts";
 import { serveQueries } from "./tilesetQueries.ts";
 import { upload } from "./tilesetUpload.ts";
 import { volumeObb } from "./volumes.ts";
@@ -96,6 +97,7 @@ export interface TilesetUpdate extends Pick<
     | "loading"
     | "masked"
     | "transitions"
+    | "seams"
     | "options"
     | "order"
     | "origin"
@@ -219,6 +221,11 @@ export function update(
     return;
   }
   if (tileset.state.frozen) {
+    // The drawn set stays, but stitches still follow their tiles' regions,
+    // imagery and material, which change while frozen.
+    if (tileset.state.seams) {
+      followSeams(tileset.world, tileset.state.seams);
+    }
     updateDebug(tileset);
     return;
   }
@@ -460,6 +467,13 @@ export function update(
   }
   tileset.state.casters = nowCasters;
   tileset.stats.casters = nowCasters.size;
+  // Watertight terrain seams (tileSeams.ts): what the views and the
+  // cascades draw, now that both masks are written.
+  if (tileset.state.source) {
+    const seams = (tileset.state.seams ??= seamState());
+    updateSeams(tileset, seams, [...nowMasked, ...nowCasters]);
+    tileset.stats.seams = seams.stats;
+  }
   tileset.stats.casterScale = room?.scale ?? 1;
   if (
     room &&

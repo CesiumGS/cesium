@@ -14,6 +14,7 @@ import type { ModelResourceOptions } from "../scene/gltfModel.ts";
 import type { BudgetedOptions } from "./Budgeted.ts";
 import type { TileSelection, RequestPurpose } from "./Stepwise.ts";
 import type { Tile, TileTree } from "./Tile.ts";
+import type { SeamStats } from "./tileSeams.ts";
 import type { Georeference } from "../georeference/georeference.ts";
 
 /**
@@ -206,6 +207,8 @@ export interface TilesetOptions extends BudgetedOptions {
 }
 
 export interface TilesetStats {
+  /** Watertight terrain seams' counts (`tileSeams.ts`), for a terrain tileset. */
+  seams?: SeamStats;
   tiles: number;
   loaded: number;
   loading: number;

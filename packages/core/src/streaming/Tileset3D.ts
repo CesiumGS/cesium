@@ -73,6 +73,7 @@ import { isCaster, closeImages, markCastsOnly } from "./tilesetCasters.ts";
 import { applySurface, applyTerrainClip } from "./tilesetUpload.ts";
 import { undrawnTile } from "./tilesetLoad.ts";
 import { countTiles, update } from "./tilesetUpdate.ts";
+import { removeSeams } from "./tileSeams.ts";
 import { TilesetState } from "./tilesetState.ts";
 const DEGREES_TO_RADIANS = Math.PI / 180;
 /**
@@ -1216,6 +1217,9 @@ export class Tileset3D implements TileTree {
       this.engine.requests.unregister(origin);
     }
     this.origins.clear();
+    if (this.state.seams && this.world_) {
+      removeSeams(this.world_, this.state.seams);
+    }
     for (const tile of [...this.state.loaded]) {
       unload(this, tile);
     }

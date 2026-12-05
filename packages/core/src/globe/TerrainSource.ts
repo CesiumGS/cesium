@@ -57,6 +57,7 @@ import {
   type TerrainTileInfo,
 } from "./quantizedMesh.ts";
 import type { HeightNormalMode } from "./heightNormal.ts";
+import type { SeamInfo } from "./terrainSeams.ts";
 import {
   deviationFromParent,
   parentBound,
@@ -131,6 +132,11 @@ export type TerrainLoader = (
      */
     morph?: MorphSource;
     /**
+     * Decode for watertight seams (CS-1734, globe/terrainSeams.ts): the
+     * source asks it of every tile it loads.
+     */
+    watertight?: boolean;
+    /**
      * The tile's parent's surface and the tile's quadrant in it: the loader
      * measures the tile's deviation from it as it decodes, and returns it as
      * `info.deviation` (`TerrainRefitParent`).
@@ -184,6 +190,11 @@ export interface GlobeTile extends Address {
   heights?: TerrainHeights;
   /** Its mesh carries its parent's height per vertex (`HEIGHT_MORPH_ATTRIBUTE`): it can morph in. */
   morphs?: boolean;
+  /**
+   * Decoded for watertight seams (CS-1734): its whole-meter center, seam
+   * grid, skirt depth and edge vertices (streaming/tileSeams.ts stitches it).
+   */
+  seam?: SeamInfo | undefined;
   /**
    * A quadrant without data that 1.x would have upsampled by now: it was
    * queued for loading (culled quadrants never are). Globe `Stepwise`.
@@ -923,6 +934,7 @@ export class TerrainSource {
       rect: rectangle(a),
       skirtHeight,
       ...heightNormalRequest(this.wantsHeightNormal?.()),
+      watertight: true,
       ...this.morphRequest(tile, a, data !== undefined),
       ...this.refitRequest(tile, a, data !== undefined),
       ...(data
@@ -1093,6 +1105,7 @@ export class TerrainSource {
 
   private loaded(tile: Tile, g: GlobeTile, info: TerrainTileInfo): void {
     g.morphs = info.morphs === true;
+    g.seam = info.seam;
     if (info.available) {
       this.listings?.listedAvailability(g.level + 1, info.available);
       g.metadata = true;

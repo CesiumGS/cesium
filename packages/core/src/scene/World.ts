@@ -38,6 +38,10 @@ import {
   FEATURE_ID_WORD,
   FLAGS_WORD,
   CASTER_MASK_WORD,
+  IMAGERY_SLICE_WORD,
+  IMAGERY_FROM_WORD,
+  IMAGERY_FADE_WORD,
+  TERRAIN_CLIP_WORD,
   VIEW_MASK_WORD,
   PLACEMENT_WORD,
   NO_PLACEMENT,
@@ -1695,6 +1699,26 @@ export class World {
   }
 
   /**
+   * @internal Whether the draw takes the vertex stage's exact path for
+   * watertight terrain seams (`RecordFlags.seamExact`, CS-1734): its
+   * transform must be a translation by whole meters and its vertices on
+   * their seam grid (globe/terrainSeams.ts).
+   */
+  setDrawSeamExact(handle: DrawHandle, exact: boolean): void {
+    if (!this.hasDraw(handle)) {
+      return;
+    }
+    const flags =
+      this.draws.recordsU32[handle.index * RECORD_WORDS + FLAGS_WORD]!;
+    const next = exact
+      ? flags | RecordFlags.seamExact
+      : flags & ~RecordFlags.seamExact;
+    if (this.draws.drawConstants.setFlags(handle.index, next)) {
+      this.markDirty(handle.index);
+    }
+  }
+
+  /**
    * Whether the draw is a closed solid that the section caps of a view
    * (`View.clipCaps`) count (`DrawOptions.solid`).
    */
@@ -1861,6 +1885,69 @@ export class World {
   rebaseClock(seconds: number): void {
     for (const row of this.draws.drawConstants.rebaseClock(seconds)) {
       this.markDirty(row);
+    }
+  }
+
+  /**
+   * @internal A watertight globe tile draw's skirts taken away by edge
+   * (`off`, a bit per edge: west, south, east, north from the low bit), and
+   * the depth they hang, meters (`RecordFlags.skirtsOff`,
+   * streaming/tileSeams.ts). A draw changed from what it has marks the
+   * world dirty.
+   */
+  setDrawSkirts(handle: DrawHandle, off: number, depth: number): void {
+    if (
+      this.hasDraw(handle) &&
+      this.draws.drawConstants.setSkirts(handle.index, off, depth)
+    ) {
+      this.markDirty(handle.index);
+    }
+  }
+
+  /**
+   * @internal A draw that follows another's imagery (and its cross-fade),
+   * views, cascades, terrain regions (`setTerrainClip`) and material (a
+   * region's blended twin, `materialWithFlags`): copies what changed from
+   * `leader`'s record to `follower`'s. With `masks` (the watertight seams'
+   * stitches, streaming/tileSeams.ts), the follower takes those views and
+   * cascades instead of the leader's.
+   */
+  followDraw(
+    follower: DrawHandle,
+    leader: DrawHandle,
+    masks?: { view: number; caster: number },
+  ): void {
+    if (!this.hasDraw(follower) || !this.hasDraw(leader)) {
+      return;
+    }
+    const u32 = this.draws.recordsU32;
+    const from = leader.index * RECORD_WORDS;
+    const to = follower.index * RECORD_WORDS;
+    const view = masks ? masks.view >>> 0 : u32[from + VIEW_MASK_WORD]!;
+    const caster = masks ? masks.caster >>> 0 : u32[from + CASTER_MASK_WORD]!;
+    if (u32[to + VIEW_MASK_WORD] !== view) {
+      this.setViewMask(follower, view);
+    }
+    if (u32[to + CASTER_MASK_WORD] !== caster) {
+      this.setCasterMask(follower, caster);
+    }
+    const unlit = (u32[from + FLAGS_WORD]! & RecordFlags.unlit) !== 0;
+    if (
+      u32[to + IMAGERY_SLICE_WORD] !== u32[from + IMAGERY_SLICE_WORD] ||
+      ((u32[to + FLAGS_WORD]! & RecordFlags.unlit) !== 0) !== unlit
+    ) {
+      this.setImagery(follower, u32[from + IMAGERY_SLICE_WORD]!, unlit);
+    }
+    const f32 = this.draws.recordsF32;
+    this.setImageryFade(
+      follower,
+      u32[from + IMAGERY_FROM_WORD]!,
+      f32[from + IMAGERY_FADE_WORD]!,
+    );
+    this.setTerrainClip(follower, u32[from + TERRAIN_CLIP_WORD]!);
+    const material = this.draws.drawBatches[leader.index]!.material;
+    if (this.draws.drawBatches[follower.index]!.material !== material) {
+      this.setDrawMaterial(follower, material);
     }
   }
 

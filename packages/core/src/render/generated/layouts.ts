@@ -77,6 +77,7 @@ export const DrawRecordLayout = {
   transition: 160,
   imageryFrom: 164,
   imageryFade: 168,
+  skirtDepth: 172,
 } as const;
 
 /** `Transform` as `transforms` holds it: byte offsets. */

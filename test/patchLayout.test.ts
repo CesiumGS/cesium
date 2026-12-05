@@ -196,10 +196,22 @@ describe("the dice and the vertex stage", () => {
     expect(words.get("PATCH_FLAT_BIT")).toBe(RecordFlags.patchFlat);
     expect(words.get("PATCH_LINES_ONLY_BIT")).toBe(RecordFlags.patchLinesOnly);
     expect(words.get("PATCH_ISO_SHIFT")).toBe(PATCH_ISO_SHIFT);
-    // The divisions' byte clears the flags below it.
-    expect(
-      Object.values(RecordFlags).every((flag) => flag < 1 << PATCH_ISO_SHIFT),
-    ).toBe(true);
+    // The divisions' byte, bits 16 to 23, holds no flag, and no two flags
+    // share a bit: writing one changes neither another nor the divisions.
+    const divisions = (255 << PATCH_ISO_SHIFT) >>> 0;
+    const flags = Object.entries(RecordFlags);
+    for (const [name, flag] of flags) {
+      expect(Number.isInteger(flag), name).toBe(true);
+      expect(flag > 0 && flag <= 0xffffffff, name).toBe(true);
+      expect((flag & divisions) >>> 0, name).toBe(0);
+    }
+    for (let i = 0; i < flags.length; i++) {
+      for (let j = i + 1; j < flags.length; j++) {
+        const [a, x] = flags[i]!;
+        const [b, y] = flags[j]!;
+        expect((x & y) >>> 0, `${a} and ${b}`).toBe(0);
+      }
+    }
   });
 
   it("carry the dice grid's coordinates and the face's extent in the tangent slot of a patch draw", () => {

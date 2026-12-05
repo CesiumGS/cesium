@@ -175,6 +175,14 @@ void cullRecord(uint i, bool occluded) {
     drawn = drawnTranslation(t, offsetHi, offsetLo);
   }
   items[i] = drawItem(m, drawn, i, 0u, 0u, WHITE);
+  // A watertight seam's draw: the exact offset for the vertex stage. A
+  // transform `seamDrawn` refuses keeps the placed translation above.
+  if ((r.flags & SEAM_EXACT_FLAG) != 0u && placementMovesByAttributes(r.placement)) {
+    float4 exact = seamDrawn(r, t);
+    if (exact.w > 0.5) {
+      items[i].drawn = exact;
+    }
+  }
   if (drawable(r, t) && inFrustum(m, r.center, radius)) {
     if (occluded) {
       place(r.batch, i, mul(m, float4(r.center, 1.0)).xyz, radius);

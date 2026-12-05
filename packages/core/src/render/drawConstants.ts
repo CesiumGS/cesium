@@ -21,6 +21,8 @@ import {
   RECORD_WORDS,
   RecordFlags,
   rebasedStart,
+  SKIRT_DEPTH_WORD,
+  SKIRTS_OFF_SHIFT,
   TERRAIN_CLIP_WORD,
   TRANSITION_WORD,
   VIEW_MASK_WORD,
@@ -122,6 +124,28 @@ export class DrawConstants {
       return false;
     }
     f[at] = seconds;
+    this.table.mark(index);
+    return true;
+  }
+
+  /**
+   * A watertight globe tile's skirts taken away by edge (`off`, a bit per
+   * edge: west, south, east, north from the low bit), and the depth they
+   * hang (`RecordFlags.skirtsOff`, `SKIRT_DEPTH_WORD`). True when it changed.
+   */
+  setSkirts(index: number, off: number, depth: number): boolean {
+    const o = index * RECORD_WORDS;
+    const u32 = this.table.u32;
+    const f32 = this.table.f32;
+    const flags = u32[o + FLAGS_WORD]!;
+    const next =
+      ((flags & ~RecordFlags.skirtsOff) | ((off & 0xf) << SKIRTS_OFF_SHIFT)) >>>
+      0;
+    if (flags === next && f32[o + SKIRT_DEPTH_WORD] === Math.fround(depth)) {
+      return false;
+    }
+    u32[o + FLAGS_WORD] = next;
+    f32[o + SKIRT_DEPTH_WORD] = depth;
     this.table.mark(index);
     return true;
   }

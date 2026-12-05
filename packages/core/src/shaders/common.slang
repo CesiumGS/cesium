@@ -153,6 +153,10 @@ public struct DrawRecord {
   public float transition;       // a LOD transition's signed start (View.time.x's clock, seconds): + coming in, - going out, 0 none; RecordFlags.ditherTransition says how (render/layout.ts TRANSITION_WORD)
   public uint imageryFrom;       // a globe tile's imagery before its last change (packImagery), cross-faded to imagerySlice; read only while imageryFade > 0
   public float imageryFade;      // when that cross-fade began (View.time.x's clock, seconds); 0: none (render/layout.ts IMAGERY_FADE_WORD)
+  // A watertight globe tile's skirt depth, meters, one for every edge: what
+  // a skirt vertex rises by where RecordFlags.skirtsOff takes its edge away
+  // (render/layout.ts SKIRT_DEPTH_WORD). It fills the record's last word.
+  public float skirtDepth;
 };
 
 // A placement composed in float64 on the CPU (World transform table),
@@ -209,6 +213,11 @@ public struct Material {
 
 public static const uint NO_TEXTURE = 0xffffu;
 public static const uint NO_STREAM = 0xffffffffu;
+// RecordFlags.seamExact (render/layout.ts): a watertight terrain draw.
+public static const uint SEAM_EXACT_FLAG = 32768u;
+// RecordFlags.skirtsOff: a globe tile's skirts taken away, a bit per edge
+// (west, south, east, north) from SKIRTS_OFF_SHIFT.
+public static const uint SKIRTS_OFF_SHIFT = 24u;
 
 // A material's texture reference for `slot` (0 base color, 1 metallic-
 // roughness, 2 normal, 3 occlusion, 4 emissive), NO_TEXTURE for none.
@@ -278,6 +287,12 @@ public struct SplitPosition {
   public void differenceParts(SplitPosition b, out float3 whole, out float3 fraction) {
     whole = float3(int3(hi) - int3(b.hi));
     fraction = lo - b.lo;
+  }
+
+  /// Whether the position is a whole number of meters (no fraction): a
+  /// watertight terrain seam's draw origin (cullTables.slang `seamDrawn`).
+  public bool wholeMeters() {
+    return all(lo == float3(0.0));
   }
 
   /// As one float32 value: only for what doesn't need more (a direction

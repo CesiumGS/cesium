@@ -830,6 +830,65 @@ float4 morphOf(DrawRecord r, uint vertexIndex) {
   return float4(m.xyz * shift, shift);
 }
 
+// A watertight globe tile's skirt vertex on an edge a stitch closes
+// (RecordFlags.skirtsOff, streaming/tileSeams.ts): it rises by the tile's
+// skirt depth, onto the surface, so the skirt's triangles there have no
+// area. Its edge is the one its uv lies on (a skirt vertex copies its
+// surface vertex's uv); a corner's lies on two, and rises only when both
+// are off, so an open edge's skirt keeps its whole length.
+bool skirtOff(DrawRecord r, uint vertexIndex) {
+  uint off = (r.flags >> SKIRTS_OFF_SHIFT) & 15u;
+  if (off == 0u || r.uvOffset == NO_STREAM) {
+    return false;
+  }
+  float2 uv = read2(r.uvOffset, vertexIndex);
+  bool found = false;
+  bool every = true;
+  if (uv.x <= 1e-4) { found = true; every = every && (off & 1u) != 0u; }
+  if (uv.y <= 1e-4) { found = true; every = every && (off & 2u) != 0u; }
+  if (uv.x >= 1.0 - 1e-4) { found = true; every = every && (off & 4u) != 0u; }
+  if (uv.y >= 1.0 - 1e-4) { found = true; every = every && (off & 8u) != 0u; }
+  return found && every;
+}
+
+// The body's ellipsoidal up at a model-space position, in model space: the
+// draw's transform `m` (to camera-relative shading axes) is a rotation for a
+// globe tile, so its columns take the up back.
+float3 bodyUpModel(float4x4 m, float3 positionMC) {
+  float3 p = mul(m, float4(positionMC, 1.0)).xyz + cameraPosition();
+  float3 radii = view.bodyRadii.xyz;
+  float3 up = all(radii > float3(0.0)) ? p / (radii * radii) : p;
+  up = normalize(up);
+  return normalize(float3(dot(column3(m, 0), up), dot(column3(m, 1), up), dot(column3(m, 2), up)));
+}
+
+// A watertight terrain draw (RecordFlags.seamExact, CS-1734;
+// globe/terrainSeams.ts `exactRender` is its float32 twin): `drawn` is the
+// item's (cullTables.slang `seamDrawn`), its origin's whole-meter offset
+// from the eye and 1 + the anchor's slot; `local` the vertex's stored
+// offset, exact on the seam grid; `move` the placement's (attributes only).
+// The whole-meter offset and the local one are added first, a single
+// rounding of the vertex's offset from the eye's whole meters, the same in
+// every draw that holds the point. Relaxed math may reassociate float sums
+// (common.slang `SplitPosition`), so the sum goes through an integer OR
+// with a word that is 0 at run time (the low bits of a small whole number)
+// before anything else is added to it. Then the move, then the eye's
+// fraction (`eyeFraction`, its negation), then the anchor's axes.
+float3 seamPosition(float4 drawn, float3 local, float3 move) {
+  uint zero = asuint(drawn.w) & 0xffffu;
+  float3 whole = asfloat(asuint(drawn.xyz + local) | uint3(zero));
+  uint slot = min(uint(drawn.w) - 1u, MAX_ANCHORS - 1u);
+  AnchorEye eye = view.anchors[slot];
+  // The eye's fraction, negated (exact): the offset of the whole meters'
+  // origin from the eye, less its whole meters.
+  float3 eyeWhole;
+  float3 eyeFraction;
+  SplitPosition(float3(0.0), float3(0.0))
+      .differenceParts(SplitPosition(eye.eyeHi.xyz, eye.eyeLo.xyz), eyeWhole, eyeFraction);
+  float3x3 axes = float3x3(eye.axes[0].xyz, eye.axes[1].xyz, eye.axes[2].xyz);
+  return mul(axes, (whole + move) + eyeFraction);
+}
+
 SurfaceVertex vertexOut(uint vertexIndex, uint item, bool withAir) {
   DrawItem p = items[item];
   uint draw = p.record;
@@ -884,6 +943,19 @@ SurfaceVertex vertexOut(uint vertexIndex, uint item, bool withAir) {
     morph = morphOf(r, vertexIndex);
     position += morph.xyz;
   }
+  // A watertight seam's draw on the exact path (`seamPosition`): the cull
+  // kernel gave it a whole-meter offset and an anchor slot (w at least 1).
+  bool seamExact = p.drawn.w > 0.5;
+  // A skirt taken away (`skirtOff`) rises along the up as a geomorph moves
+  // a vertex: its true position first, and the height a curvilinear map
+  // lifts (`morph`'s w) by the same. Only on the exact path: elsewhere the
+  // tile and its stitch round apart, and the skirt covers the gap.
+  if (seamExact && !points && !patched && vertexIndex >= r.skirtStart && skirtOff(r, vertexIndex)) {
+    float rise = r.skirtDepth;
+    float3 up = bodyUpModel(m, position);
+    position += up * rise;
+    morph += float4(up * rise, rise);
+  }
   // A billboard (RecordFlags.billboard) is placed at its anchor: the corners
   // are pixel offsets on screen, which a placement leaves alone.
   bool billboard = (r.flags & 16u) != 0u;
@@ -929,7 +1001,15 @@ SurfaceVertex vertexOut(uint vertexIndex, uint item, bool withAir) {
   // stage, in model space: the transform carries the large offset. The
   // placement's Jacobian turns the tangent and the normal with the surface.
   float3 designPosition = position;
-  Placed placed = placeVertex(billboard ? NO_PLACEMENT : r.placement, position, vertexIndex, r.attributes, tableFeature, morph);
+  // A watertight seam's draw (`seamPosition`): its placement moves by
+  // attributes alone (the cull kernel checked), so the move is taken by
+  // itself, at the origin, and added after the exact sum.
+  Placed placed = placeVertex(billboard ? NO_PLACEMENT : r.placement, seamExact ? float3(0.0) : position, vertexIndex, r.attributes, tableFeature, morph);
+  float3 seamMove = float3(0.0);
+  if (seamExact) {
+    seamMove = placed.position;
+    placed.position = position + seamMove;
+  }
   position = placed.position;
   bool placedDraw = r.placement != NO_PLACEMENT && !billboard;
   // A draw under a compiled route (placement.slang `CURVILINEAR_ROUTE`) is put where
@@ -1002,6 +1082,9 @@ SurfaceVertex vertexOut(uint vertexIndex, uint item, bool withAir) {
   float4 world = mul(drawnModel, float4(stage.positionMC, 1.0));
   if (routed.routed) {
     world = float4(routed.position + mul(m, float4(stage.positionMC - placedPosition, 0.0)).xyz, 1.0);
+  }
+  if (seamExact) {
+    world = float4(seamPosition(p.drawn, designPosition, seamMove + (stage.positionMC - placedPosition)), 1.0);
   }
   out.relPosition = placedDraw ? mul(m, float4(designPosition, 1.0)).xyz : world.xyz;
   out.position = mul(view.viewProj, world);

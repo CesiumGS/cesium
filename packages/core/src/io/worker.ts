@@ -25,6 +25,12 @@ import {
 } from "../globe/quantizedMesh.ts";
 import { deviationFromParent } from "../globe/terrainRefit.ts";
 import {
+  TERRAIN_STITCH_JOB,
+  runStitchJob,
+  stitchTransfer,
+  type StitchPayload,
+} from "../globe/terrainSeams.ts";
+import {
   FILL_TRIANGULATE_JOB,
   fillJobTransfer,
   triangulateFills,
@@ -112,6 +118,8 @@ self.onmessage = async (
     heightNormal?: true | "profile";
     /** A terrain tile also carries its nearest drawn ancestor's height per vertex, for geomorphing (`TerrainLoader`). */
     morph?: MorphSource;
+    /** A terrain tile decoded for watertight seams (`TerrainLoader`, CS-1640). */
+    watertight?: boolean;
     /** A terrain tile's parent surface: its deviation from it is measured here (`TerrainRefitParent`). */
     refit?: TerrainRefitParent;
     /** A terrain tile below the last level with data (`TerrainLoader`). */
@@ -206,6 +214,7 @@ self.onmessage = async (
         ? { heightNormal: event.data.heightNormal }
         : {}),
       ...(event.data.morph ? { morph: event.data.morph } : {}),
+      ...(event.data.watertight ? { watertight: true } : {}),
     };
     if (type === "terrain" && event.data.url.startsWith("ellipsoid:")) {
       // The ellipsoid without terrain data: a flat tile, built here.
@@ -307,6 +316,16 @@ self.onmessage = async (
       self.postMessage(
         { id, ok: true, result: location },
         terrainLocateTransfer(location),
+      );
+      return;
+    }
+    if (type === TERRAIN_STITCH_JOB) {
+      // Watertight terrain seams (streaming/tileSeams.ts): each stitch from
+      // the few vertices it joins.
+      const stitched = runStitchJob(event.data as unknown as StitchPayload);
+      self.postMessage(
+        { id, ok: true, result: stitched },
+        stitchTransfer(stitched),
       );
       return;
     }

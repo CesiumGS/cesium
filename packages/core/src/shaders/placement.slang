@@ -255,6 +255,29 @@ public Placed placeVertex(uint placement, float3 positionMC, uint vertexIndex, u
   return placed;
 }
 
+// Whether every term of the placement moves a vertex by its attributes alone,
+// not by where it is (no lattice, no position attribute): then the move is
+// the same for one point in any draw, which a watertight seam's draw needs
+// (cullTables.slang `seamDrawn`, CS-1640). True without a placement.
+public bool placementMovesByAttributes(uint placement) {
+  if (placement == NO_PLACEMENT) {
+    return true;
+  }
+  uint count = min(asuint(placementRow(placement).x), MAX_PLACEMENT_TERMS);
+  for (uint i = 0u; i < MAX_PLACEMENT_TERMS; i++) {
+    if (i >= count) {
+      break;
+    }
+    uint4 head = asuint(placementRow(placement + 1u + i * TERM_ROWS));
+    uint kind = head.x & 255u;
+    if (kind == CURVILINEAR_LATTICE || kind == CURVILINEAR_ROUTE ||
+        (kind == CURVILINEAR_ATTRIBUTE && head.w != 0u)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // `placeVertex`'s position alone.
 public float3 placePosition(uint placement, float3 positionMC, uint vertexIndex, uint directory, uint feature) {
   return placeVertex(placement, positionMC, vertexIndex, directory, feature, float4(0.0)).position;
