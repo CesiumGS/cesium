@@ -304,9 +304,19 @@ const suiteCommand = (name) => ({
   options: SUITE_OPTIONS[name],
   passthrough: true,
   ...(SUITE_DETAILS[name] ? { details: SUITE_DETAILS[name] } : {}),
-  async run({ argv }) {
+  async run({ argv, env }) {
     const { main, SuiteRefusal, SuiteUsage } = await import("./suite.mjs");
     try {
+      // The commands that measure run inside the reservation commands.
+      const { MEASURING_SUITE_COMMANDS, withReservation } = await import(
+        "./measure.mjs"
+      );
+      if (MEASURING_SUITE_COMMANDS.has(name)) {
+        return await withReservation({
+          env,
+          run: () => main([name, ...argv]),
+        });
+      }
       return await main([name, ...argv]);
     } catch (error) {
       if (error instanceof SuiteRefusal) {
@@ -410,6 +420,7 @@ const COMPLETION_FIELDS = [
   "run_id",
   "verdict",
   "exit_code",
+  "refused",
   "quiet_bars",
   "busy_machine",
   "result_command",
@@ -660,7 +671,9 @@ export const TABLE = {
     summary:
       "what this dyno can do: its commands, targets, states and exit codes",
     usage: "dyno capabilities",
-    async run({ fake }) {
+    async run({ fake, env }) {
+      const { hooksConfigured } = await import("../hooks.mjs");
+      const { storeDirectory } = await import("./measure.mjs");
       const commands = describe(TABLE);
       const flat = [];
       const walk = (list) => {
@@ -690,6 +703,12 @@ export const TABLE = {
           "canceled",
         ],
         measurement_kinds: Object.keys(MEASURE_KIND_OPTIONS),
+        // Whether each local hook is set (hooks.json in the store, the
+        // owner's): never the commands (CS-1747).
+        hooks: {
+          file: "<DYNO_STATE>/hooks.json (the fake target's under fake/)",
+          ...hooksConfigured(storeDirectory({ env, fake })),
+        },
         completion_record: {
           file: "<DYNO_STATE>/events.jsonl, one JSON object per line; also `completion` in measure status",
           fields: COMPLETION_FIELDS,
@@ -952,7 +971,9 @@ export const TABLE = {
         }
       }
       try {
-        return await main(args, { env });
+        // A lab run measures: it runs inside the reservation commands.
+        const { withReservation } = await import("./measure.mjs");
+        return await withReservation({ env, run: () => main(args, { env }) });
       } catch (error) {
         if (error instanceof LabUsage) {
           throw new DynoError("usage", error.message);
@@ -1103,8 +1124,13 @@ export const TABLE = {
         details: [
           "suite is `dyno suite run`, images `suite images`, coldstart `suite coldstart`, tests `suite tests`, lab `dyno lab`;",
           "their options follow the kind. Refused (exit 4) while any dataset is out of date.",
-          "Nothing runs when it ends: poll `measure status`, or read the completion record",
-          "(a line in <DYNO_STATE>/events.jsonl). --fake simulates it: each start, status",
+          "Poll `measure status`, or read the completion record (a line in",
+          "<DYNO_STATE>/events.jsonl). The owner's local hooks.json in that folder can name",
+          "a completion command, run once when it ends (done, failed or canceled) with the",
+          "handle as its last argument, and reservation commands: `before` runs once the",
+          "machine is quiet and refuses the measurement (it ends failed, with `refused`) if it",
+          "fails; `after` runs on every end. `dyno capabilities` says which are set, never what",
+          "they are. --fake simulates it: each start, status",
           "or cancel moves a simulated minute and every fake measurement one step.",
         ],
         async run({ argv, fake, env }) {

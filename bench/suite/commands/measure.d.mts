@@ -21,6 +21,10 @@ export interface Measurement {
   started?: string;
   finished?: string;
   exit_code?: number;
+  /** Set when the before-command failed and the measurement never started (CS-1747). */
+  refused?: import("../hooks.mjs").Refusal;
+  /** What each of the owner's hooks did; never the commands. */
+  hooks?: Partial<Record<import("../hooks.mjs").HookName, import("../hooks.mjs").HookOutcome>>;
   result?: Record<string, unknown>;
   completion?: Record<string, unknown>;
   machine_at_start?: Record<string, unknown>;
@@ -57,6 +61,22 @@ export function superviseCommand(
   },
   options: { log: (text: string) => void; stallMs?: number; graceMs?: number },
 ): Promise<{ code: number; out: string; stalled?: string }>;
+/** Runs a measuring command from the command line inside the reservation commands (CS-1747). */
+/** The `dyno suite` commands that measure, run inside the reservation. */
+export const MEASURING_SUITE_COMMANDS: ReadonlySet<string>;
+/** The process's listeners and exit, as withReservation uses them. */
+export interface SignalTarget {
+  on(event: string, listener: (...args: any[]) => void): unknown; // eslint-disable-line @typescript-eslint/no-explicit-any
+  off(event: string, listener: (...args: any[]) => void): unknown; // eslint-disable-line @typescript-eslint/no-explicit-any
+  listenerCount(event: string): number;
+  exit(code?: number): never | void;
+}
+export function withReservation<T>(options: {
+  env?: Record<string, string | undefined>;
+  run: () => T | Promise<T>;
+  log?: (text: string) => void;
+  signals?: SignalTarget;
+}): Promise<T>;
 export function readMeasurement(dir: string, handle: string): Measurement;
 export function listMeasurements(dir: string): Measurement[];
 /** Called once a measurement's command holds the run lock: waiting-for-lock becomes running. */

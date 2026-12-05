@@ -38,7 +38,7 @@ export const EXIT_MEANINGS = {
   1: "a problem was found, or the run failed",
   2: "usage: an unknown command or option, or a missing argument",
   3: "not built yet: the command is planned (its item is named)",
-  4: "refused: out-of-date data, a busy machine or a held port",
+  4: "refused: out-of-date data, a busy machine, a held port or a refused reservation",
 };
 
 /** A failure with its kind (a key of EXIT) and, optionally, data for --json. */

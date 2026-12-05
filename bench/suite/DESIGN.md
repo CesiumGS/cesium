@@ -1799,6 +1799,99 @@ measurement that waits for the lock only appears in `waiting`. The event log's c
 a measurement ends, so it carries `started` (when it began to measure) and no
 intermediate state.
 
+## Commands around a measurement (CS-1747)
+
+A program that asks Dyno for measurements shouldn't have to poll, and a
+machine-wide lock around a measurement shouldn't depend on which door it
+came through. The owner can set three commands in Dyno's local
+configuration; Dyno runs them and stays the authority for reservation.
+
+- **Where.** `hooks.json` in the target's store folder (`DYNO_STATE`, by
+  default `~/.cesium-bench/dyno`; the fake target's is under `fake/`), outside
+  the repository. The keys are `completion`, `before`, `after` (each an
+  argument array: a program and its arguments) and `timeout_s` (60 by
+  default, per command). Dyno has no default command, and no checked-in file
+  names one (AGENTS.md rule 7): they are values the owner sets, so the file is
+  data the owner writes by hand. Because what it names runs as the owner, it
+  is refused when it is a symbolic link, belongs to another user, or anyone
+  but its owner can write it or the folder it is in. It is opened once and
+  checked by its descriptor, so the file read is the file checked. It is
+  still a place where a config file runs code: outside the repository, but
+  any process running as the owner can write it.
+- **No shell.** Each command is spawned directly (`spawnSync` with an
+  argument array, `shell: false`). The measurement's handle is one more
+  argument, last, so nothing a measurement carries is interpolated into a
+  command line. It is also in `DYNO_HOOK_HANDLE`, and the hook's name in
+  `DYNO_HOOK`. A hook never gets `DYNO_MEASUREMENT`, so a `dyno` command it
+  runs isn't taken for a measurement's own command.
+- **Its own process group.** Each command runs detached, in a group of its
+  own. A signal to Dyno's group (`measure cancel`, Ctrl-C) doesn't reach a
+  running after-command, and a command that outlasts `timeout_s` is killed
+  with its whole group (SIGKILL), so nothing it started (a lock waiter run
+  through npx, say) lives on to take a lock later.
+- **Completion** runs once when a measurement ends, whether `done`, `failed`
+  or `canceled`, after the record and its line in `events.jsonl` are written
+  (so a caller that wakes on it finds the record). Its exit code, a timeout or
+  a failure to start is kept in the record under `hooks.completion` and in
+  `measure status`, and changes nothing about how the measurement ended. The
+  completion record's fields are unchanged apart from `refused` (below).
+- **Reservation.** `before` runs once the quiet rule has let a local
+  measurement start and before its command does, so a lock is held for the
+  measurement and not for its quiet wait. It is held through the command's
+  wait for Dyno's own run lock too (`waiting-for-lock`), and a
+  before-command that waits for its lock has to finish within `timeout_s`
+  (60 s by default), so set `timeout_s` to cover the longest wait you
+  accept. `after` runs when it ends, on every end: done, failed, canceled,
+  or a worker that died (`reapLocal`). It runs once the before-command was
+  tried, whatever it returned, so a lock it took partly is released. It
+  runs once: only the process that creates `measurements/<handle>.released`
+  runs it, so a worker and a cancel that end a measurement together don't
+  both. Records are written to a file of their own and renamed into place,
+  so no reader sees half of one.
+- **A failed `before` refuses.** The measurement never starts: it ends
+  `failed` with `refused: { code: "reservation-refused", message, exit_code }`
+  in its record and completion record, and the next queued one goes on. A
+  `hooks.json` with any problem (not JSON, a symbolic link, another user's,
+  writable by others, a key of the wrong shape or an unknown one) fails
+  closed: it refuses every measurement, whether or not it sets `before`,
+  naming the file's trouble and never a command. A file set aside unread (a
+  link, another user's, writable by others, not JSON) runs nothing else
+  either; one with a key of the wrong shape still runs a well-formed `after`
+  and `completion`. The problem is recorded.
+- **Every door.** `measure start` (programs and the command line) goes through
+  the worker above. The commands that measure when typed directly, `suite
+run`, `images`, `coldstart`, `tests` and `lab`, run inside the same two
+  reservation commands (`withReservation`), and so do the old entry points
+  for them, `node bench/run.mjs` (`npm run bench`) and `node
+bench/suite/cli.mjs run` (and its `images`, `coldstart`, `tests`). A failed
+  before-command is exit 4 with the same `refused` reason (exit 1 from
+  `cli.mjs`, as its other refusals). The after-command runs exactly once
+  when the run ends or throws, and also when the process exits early or
+  takes SIGINT or SIGTERM, which skip `finally`: listeners on `exit`,
+  `SIGINT` and `SIGTERM` release, then the process exits 130 or 143 unless
+  another listener (the run lock's) ends it. A direct run has no
+  measurement record, so its hooks get a handle made for the run,
+  `run-<time>-<hex>`, and no completion command runs for it. A command a
+  worker started runs as it is, since its worker holds the reservation: that
+  is, when `DYNO_MEASUREMENT` names a record that is `waiting-for-lock` or
+  `running`. The variable alone isn't enough. The web
+  interface starts no measurement today: it shows the command to run, which
+  comes back through these same doors.
+- **What is shown.** `dyno capabilities --json` has `hooks`:
+  `completion_command`, `before_command` and `after_command`, each true or
+  false, and `problem` when the file was set aside. Never a command or an
+  argument. A record's `hooks` keeps each command's outcome (`ran`, `ok`,
+  `exit_code`, `signal`, `timed_out`, `error`) and never the command or its
+  output; what a command printed goes to the measurement's local log.
+- **Fake.** The fake target reads `fake/hooks.json` and runs the commands as
+  the local one does, at the simulated transitions (a before-command as a
+  measurement leaves the queue, after and completion as it ends), so tests
+  use a script of their own and no real reservation.
+
+Not decided here: the farm (CS-407, CS-406). Dyno names no outside tool in
+its code, text or tests: the caller is "a program that asks Dyno for
+measurements".
+
 ## The quiet rule (CS-1179)
 
 A queued measurement starts when the machine is quiet. `dyno status`

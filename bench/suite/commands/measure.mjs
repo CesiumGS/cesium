@@ -1,7 +1,10 @@
 // Measurements a program starts and watches (CS-721): `dyno measure start`
 // returns a handle at once; `measure status <handle>` and `measure cancel
-// <handle>` follow it. No command runs anything when a measurement ends:
-// callers poll `measure status`, or read the completion record.
+// <handle>` follow it. A caller polls `measure status`, reads the completion
+// record, or sets a completion command in the store's hooks.json (hooks.mjs,
+// CS-1747), which Dyno runs once when a measurement ends. The same file can
+// name a reservation command to run before a local measurement starts and
+// another after it ends.
 //
 // The store (DYNO_STATE, by default ~/.cesium-bench/dyno; the fake target's
 // under fake/ in it):
@@ -36,6 +39,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  renameSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -43,6 +47,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { busyMachineText, quietBarRecord } from "../busyMachine.mjs";
+import { logTo, refusalOf, runHook } from "../hooks.mjs";
 import { API_VERSION, DynoError } from "./dispatch.mjs";
 import {
   dataRefusals,
@@ -94,6 +99,9 @@ export function storeDirectory({ env = process.env, fake = false } = {}) {
  */
 export const MEASUREMENT_STORE_ENV = "DYNO_MEASUREMENT_STORE";
 
+/** The env variable that names the measurement a command belongs to. */
+const MEASUREMENT_ENV = "DYNO_MEASUREMENT";
+
 /** The store a measurement's command reads its record from. */
 export function measurementStore({ env = process.env } = {}) {
   return env[MEASUREMENT_STORE_ENV] || storeDirectory({ env });
@@ -109,12 +117,34 @@ export function readMeasurement(dir, handle) {
   return JSON.parse(readFileSync(recordPath(dir, handle), "utf8"));
 }
 
+/**
+ * Writes a record whole: to a file of its own, then renamed over the old
+ * one, so a reader in another process never sees half of it.
+ */
 function save(dir, record) {
   mkdirSync(join(dir, "measurements"), { recursive: true });
-  writeFileSync(
-    recordPath(dir, record.handle),
-    `${JSON.stringify(record, null, 2)}\n`,
-  );
+  const file = recordPath(dir, record.handle);
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`);
+  renameSync(temporary, file);
+}
+
+/**
+ * Claims the one release of a measurement's reservation: true for the one
+ * process that creates `<handle>.released`, false for any other (a worker
+ * and a cancel that end it together).
+ */
+function claimRelease(dir, handle) {
+  try {
+    writeFileSync(
+      join(dir, "measurements", `${handle}.released`),
+      String(process.pid),
+      { flag: "wx" },
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Every measurement on record, oldest first. */
@@ -186,6 +216,8 @@ export function completion(record) {
     run_id: record.result?.run_id ?? null,
     verdict: record.result?.verdict ?? null,
     exit_code: record.exit_code ?? null,
+    // Why a failed reservation command stopped it (hooks.mjs, CS-1747).
+    ...(record.refused ? { refused: record.refused } : {}),
     // The quiet bars it waited for, and the verdict's words when any was
     // loosened (CS-1410).
     ...(record.quiet_bars ? { quiet_bars: record.quiet_bars } : {}),
@@ -198,15 +230,82 @@ export function completion(record) {
   };
 }
 
-/** Ends a measurement: its state, its completion record and the event line. */
-function finish(dir, record, state, nowIso, extra = {}) {
+/** The measurement's local log, where its hooks' output goes. */
+const logOf = (dir, record) =>
+  logTo(join(dir, "measurements", `${record.handle}.log`));
+
+/**
+ * Takes the reservation before a measurement starts: runs the configured
+ * before-command. True when there is none or it succeeded. When it fails
+ * (or has no usable config) the record is set up for `refuse`. Marked
+ * before it runs, so whoever ends the measurement releases what it may
+ * have taken, even partly.
+ */
+function reserve(dir, record, env) {
+  const log = logOf(dir, record);
+  record.reservation = "attempted";
+  save(dir, record);
+  const outcome = runHook(dir, "before", record.handle, { env, log });
+  if (!outcome.ran) {
+    // Nothing configured: nothing to release.
+    delete record.reservation;
+    return true;
+  }
+  record.hooks = { ...record.hooks, before: outcome };
+  return outcome.ok;
+}
+
+/** Ends a measurement whose before-command failed: it never started. */
+function refuse(dir, record, nowIso, env) {
+  const refused = refusalOf(record.hooks.before);
+  return finish(
+    dir,
+    record,
+    "failed",
+    nowIso,
+    {
+      refused,
+      error: refused.message,
+      exit_code: null,
+      result: { run_id: null, verdict: null },
+    },
+    env,
+  );
+}
+
+/**
+ * Ends a measurement: its state, the after-command, its completion record
+ * and the event line, then the completion command (CS-1747). A hook's own
+ * failure is recorded in `record.hooks` and changes nothing else. The
+ * after-command runs on every end once the before-command was tried, a
+ * failed or canceled one too, and once: only the process that creates the
+ * release file runs it, so a worker and a cancel that end the measurement
+ * together don't both.
+ */
+function finish(dir, record, state, nowIso, extra = {}, env = process.env) {
   Object.assign(record, extra, { state, finished: nowIso });
+  const log = logOf(dir, record);
+  if (record.reservation === "attempted") {
+    record.reservation = "released";
+    save(dir, record);
+    if (claimRelease(dir, record.handle)) {
+      record.hooks = {
+        ...record.hooks,
+        after: runHook(dir, "after", record.handle, { env, log }),
+      };
+    }
+  }
   record.completion = completion(record);
   save(dir, record);
   appendFileSync(
     join(dir, "events.jsonl"),
     `${JSON.stringify(record.completion)}\n`,
   );
+  const notice = runHook(dir, "completion", record.handle, { env, log });
+  if (notice.ran || notice.problem) {
+    record.hooks = { ...record.hooks, completion: notice };
+    save(dir, record);
+  }
   return record;
 }
 
@@ -243,7 +342,7 @@ export function fakeResult(record) {
 }
 
 /** One step of the fake target's simulation, for every live fake measurement. */
-function advanceFake(dir, nowIso) {
+function advanceFake(dir, nowIso, env = process.env) {
   const live = listMeasurements(dir).filter((m) => !TERMINAL.has(m.state));
   for (const m of live) {
     if (m.state === "waiting-for-quiet") {
@@ -275,15 +374,22 @@ function advanceFake(dir, nowIso) {
     running.fake.steps -= 1;
     if (running.fake.steps <= 0) {
       const outcome = running.fake.outcome;
-      finish(dir, running, outcome, nowIso, {
-        exit_code: outcome === "done" ? 0 : 1,
-        result: outcome === "done" ? fakeResult(running) : undefined,
-      });
+      finish(
+        dir,
+        running,
+        outcome,
+        nowIso,
+        {
+          exit_code: outcome === "done" ? 0 : 1,
+          result: outcome === "done" ? fakeResult(running) : undefined,
+        },
+        env,
+      );
     } else {
       save(dir, running);
     }
   }
-  promoteFake(dir, nowIso);
+  promoteFake(dir, nowIso, env);
 }
 
 /**
@@ -291,7 +397,7 @@ function advanceFake(dir, nowIso) {
  * lock: it reads waiting-for-lock for its `fake.lock` steps (another run
  * holds the lock), then running.
  */
-function promoteFake(dir, nowIso) {
+function promoteFake(dir, nowIso, env = process.env) {
   const live = listMeasurements(dir).filter((m) => !TERMINAL.has(m.state));
   if (
     live.some((m) => m.state === "running" || m.state === "waiting-for-lock")
@@ -300,6 +406,13 @@ function promoteFake(dir, nowIso) {
   }
   const next = live.find((m) => m.state === "queued");
   if (next) {
+    // Its reservation first; a before-command that fails refuses it, and
+    // the next queued one gets its turn.
+    if (!reserve(dir, next, env)) {
+      refuse(dir, next, nowIso, env);
+      promoteFake(dir, nowIso, env);
+      return;
+    }
     if (next.fake?.lock > 0) {
       next.state = "waiting-for-lock";
       next.waiting_for_lock_since = nowIso;
@@ -408,7 +521,7 @@ export async function startMeasurement({
     record.fake = { wait, steps, lock, outcome };
     record.state = wait > 0 ? "waiting-for-quiet" : "queued";
     save(dir, record);
-    promoteFake(dir, nowIso);
+    promoteFake(dir, nowIso, env);
   } else {
     save(dir, record);
     record.worker_pid = spawnWorker(dir, record, env);
@@ -437,6 +550,9 @@ export function describeMeasurement(record, now) {
     ...(record.mark_running_error
       ? { mark_running_error: record.mark_running_error }
       : {}),
+    ...(record.refused ? { refused: record.refused } : {}),
+    // What each hook did (never the commands themselves).
+    ...(record.hooks ? { hooks: record.hooks } : {}),
     ...(record.started ? { started: record.started } : {}),
     ...(record.finished ? { finished: record.finished } : {}),
     for_seconds: Math.max(
@@ -463,9 +579,9 @@ export function measurementStatus({ handle, env = process.env, fake = false }) {
   let now = Date.now();
   if (fake) {
     now = fakeClock(dir, true);
-    advanceFake(dir, new Date(now).toISOString());
+    advanceFake(dir, new Date(now).toISOString(), env);
   } else {
-    reapLocal(dir, handle, now);
+    reapLocal(dir, handle, now, env);
   }
   return describeMeasurement(readMeasurement(dir, handle), now);
 }
@@ -487,9 +603,9 @@ export function cancelMeasurement({ handle, env = process.env, fake = false }) {
       // Already gone.
     }
   }
-  finish(dir, record, "canceled", nowIso);
+  finish(dir, record, "canceled", nowIso, {}, env);
   if (fake) {
-    promoteFake(dir, nowIso);
+    promoteFake(dir, nowIso, env);
   }
   return {
     canceled: true,
@@ -507,16 +623,21 @@ function alive(pid) {
 }
 
 /** A local measurement whose worker died without ending it: failed. */
-function reapLocal(dir, handle, now) {
+function reapLocal(dir, handle, now, env = process.env) {
   const record = readMeasurement(dir, handle);
   if (
     !TERMINAL.has(record.state) &&
     record.worker_pid &&
     !alive(record.worker_pid)
   ) {
-    finish(dir, record, "failed", new Date(now).toISOString(), {
-      error: "its worker ended without finishing it",
-    });
+    finish(
+      dir,
+      record,
+      "failed",
+      new Date(now).toISOString(),
+      { error: "its worker ended without finishing it" },
+      env,
+    );
   }
 }
 
@@ -534,13 +655,13 @@ export function measureStatus({
   if (fake) {
     now = fakeClock(dir, advance);
     if (advance) {
-      advanceFake(dir, new Date(now).toISOString());
+      advanceFake(dir, new Date(now).toISOString(), env);
     }
   } else {
     for (const m of listMeasurements(dir).filter(
       (r) => !TERMINAL.has(r.state),
     )) {
-      reapLocal(dir, m.handle, now);
+      reapLocal(dir, m.handle, now, env);
     }
   }
   const live = listMeasurements(dir).filter((m) => !TERMINAL.has(m.state));
@@ -567,6 +688,110 @@ export function measureStatus({
     now: new Date(now).toISOString(),
     events: join(dir, "events.jsonl"),
   };
+}
+
+/**
+ * The `dyno suite` commands that measure, the kinds of `measure start`
+ * (`lab` is the other): typed directly, they run inside the reservation.
+ */
+export const MEASURING_SUITE_COMMANDS = new Set([
+  "run",
+  "images",
+  "coldstart",
+  "tests",
+]);
+
+/**
+ * Whether a command runs as a measurement's own command, inside the
+ * reservation its worker holds: DYNO_MEASUREMENT names a record that is
+ * waiting for the run lock or running. A name alone isn't enough, since
+ * anything can set the variable.
+ */
+function insideMeasurement(env) {
+  const handle = env[MEASUREMENT_ENV];
+  if (!handle) {
+    return false;
+  }
+  try {
+    const record = readMeasurement(measurementStore({ env }), handle);
+    return record.state === "waiting-for-lock" || record.state === "running";
+  } catch {
+    return false;
+  }
+}
+
+/** The exit codes a signal leaves, as a shell reports them. */
+const SIGNAL_EXIT = { SIGINT: 130, SIGTERM: 143 };
+
+/**
+ * Runs a measuring command that isn't a `measure start` (`dyno suite run`,
+ * `lab`, `node bench/run.mjs`, … from the command line) inside the
+ * reservation commands (CS-1747): the before-command first, refusing with
+ * exit 4 and its reason when it fails, and the after-command whatever the
+ * command's end. These runs have no measurement record, so the hooks get a
+ * handle made for the run (`run-<time>-<hex>`), and no completion command
+ * runs.
+ *
+ * The after-command runs exactly once, once the before-command was tried:
+ * when the run ends or throws, and also when the process exits early
+ * (`process.exit`) or takes SIGINT or SIGTERM, which skip `finally`. On a
+ * signal it then exits 130 or 143, unless another listener (the run lock's,
+ * Playwright's) is left to end the process itself. A signal that comes
+ * while the before-command runs is handled once it returns.
+ *
+ * A measurement's own command (DYNO_MEASUREMENT names a live record: see
+ * insideMeasurement) is already inside its worker's reservation, so it runs
+ * as it is. `log` and `signals` (the process, for its listeners and exit)
+ * are for tests.
+ */
+export async function withReservation({
+  env = process.env,
+  run,
+  log = (text) => process.stderr.write(text),
+  signals = process,
+}) {
+  if (insideMeasurement(env)) {
+    return run();
+  }
+  const dir = storeDirectory({ env });
+  const handle = `run-${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(2).toString("hex")}`;
+  let before;
+  let released = false;
+  const listeners = [];
+  const release = () => {
+    if (released) {
+      return;
+    }
+    released = true;
+    for (const [event, listener] of listeners) {
+      signals.off(event, listener);
+    }
+    if (before?.ran) {
+      runHook(dir, "after", handle, { env, log });
+    }
+  };
+  const onSignal = (signal) => {
+    release();
+    if (signals.listenerCount(signal) === 0) {
+      signals.exit(SIGNAL_EXIT[signal]);
+    }
+  };
+  // Listening from before the before-command, so a lock it takes while a
+  // signal waits is still released.
+  listeners.push(["exit", release], ["SIGINT", onSignal], ["SIGTERM", onSignal]);
+  for (const [event, listener] of listeners) {
+    signals.on(event, listener);
+  }
+  try {
+    before = runHook(dir, "before", handle, { env, log });
+    if (before.ran && !before.ok) {
+      const refused = refusalOf(before);
+      throw new DynoError("refused", refused.message, { refused });
+    }
+    return await run();
+  } finally {
+    release();
+  }
 }
 
 /** Starts the detached worker for a local measurement; returns its pid. */
@@ -877,7 +1102,12 @@ export async function work({
     await new Promise((r) => setTimeout(r, pollMs));
   }
   const record = readMeasurement(dir, handle);
-  // It has left the quiet wait. Its command takes the run lock before it
+  // It has left the quiet wait: the reservation next (hooks.mjs). A failed
+  // before-command ends it here, refused, with the after-command still run.
+  if (!reserve(dir, record, env)) {
+    return refuse(dir, record, new Date().toISOString(), env);
+  }
+  // Its command takes the run lock before it
   // measures (takeLock in suite.mjs, which then calls markMeasurementRunning),
   // and another run may hold it: until then the state is waiting-for-lock,
   // not running (CS-1732). `lab` takes no run lock, so it runs at once.
@@ -916,5 +1146,6 @@ export async function work({
         ...(answer.file ? { file: answer.file } : {}),
       },
     },
+    env,
   );
 }
