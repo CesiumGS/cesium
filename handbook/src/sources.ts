@@ -729,6 +729,41 @@ export const SOURCES = {
     checked: "2026-12-05",
     note: "EGM2008's geoid height at Gardner et al.'s deepest sounding (11.32990° N, 142.19930° E) is +34.3627 m above WGS84's ellipsoid (EGM96's, +34.7249 m). At 11.3733° N, 142.5917° E, the point an earlier note used, it is +35.5566 m.",
   },
+  jcgm100: {
+    short: "JCGM 100:2008 (GUM)",
+    title:
+      "JCGM 100:2008, Evaluation of measurement data: Guide to the expression of uncertainty in measurement (GUM 1995 with minor corrections)",
+    url: "https://www.bipm.org/documents/20126/2071204/JCGM_100_2008_E.pdf",
+    pageDate: "first edition, September 2008",
+    checked: "2026-12-05",
+    note: "Read the PDF's text for 2.3.1 (standard uncertainty: uncertainty expressed as a standard deviation), 2.3.4 (combined), 2.3.5 and 2.3.6 (expanded uncertainty and coverage factor; a factor is typically 2 to 3), 3.1.7 (the Guide treats the measurand as a scalar; a vector measurand and covariance matrix appear only in its examples), 4.3.7 (bounds only: a uniform distribution, u² = a²/3), E.1 (a realistic rather than a safe value), G.2.2 (1.960σ for 95% of a normal distribution, Table G.1) and G.6.6 (k = 2 as an approximation of 95%). Not read: JCGM 102:2011 (Supplement 2, any number of output quantities), which is the Guide's own extension to vectors, and the 2026 amendment.",
+  },
+  jcgm200: {
+    short: "JCGM 200:2012 (VIM)",
+    title:
+      "JCGM 200:2012, International vocabulary of metrology: Basic and general concepts and associated terms (VIM), 3rd edition, 2008 version with minor corrections",
+    url: "https://www.bipm.org/documents/20126/2071204/JCGM_200_2012.pdf",
+    pageDate: "3rd edition, 2012",
+    checked: "2026-12-05",
+    note: "Read the PDF's text for 2.13 (measurement accuracy: closeness of agreement between a measured quantity value and a true quantity value; note 1: not a quantity and not given a numerical value), 2.15 (precision: agreement between replicate measurements; note 4: sometimes erroneously used to mean accuracy), 2.26, 2.30, 2.35, 2.36 (note 2: a coverage interval should not be termed a confidence interval), 2.37 (coverage probability) and 2.38 (coverage factor, usually k).",
+  },
+  nssda: {
+    short: "NSSDA (FGDC-STD-007.3-1998)",
+    title:
+      "Federal Geographic Data Committee, Geospatial Positioning Accuracy Standards, Part 3: National Standard for Spatial Data Accuracy (FGDC-STD-007.3-1998)",
+    url: "https://www.fgdc.gov/standards/projects/accuracy/part3/chapter3",
+    pageDate: "FGDC-STD-007.3-1998",
+    checked: "2026-12-05",
+    note: "Read chapter 3 (the PDF the URL serves): accuracy is reported at the 95% confidence level from root-mean-square error; horizontal Accuracy_r = 1.7308 × RMSE_r when RMSE_x = RMSE_y and the error is normal (the factor 2.4477 per axis), vertical Accuracy_z = 1.9600 × RMSE_z, circular error at 90% = 2.146 × RMSE_x (1.5175 × RMSE_r), vertical error at 90% = 1.6449 × RMSE_z. It does not use the names CE90 or LE90 in the text read.",
+  },
+  iso19157: {
+    short: "ISO 19157",
+    title:
+      "ISO 19157-1:2023 and ISO 19157:2013, Geographic information: Data quality",
+    url: "https://www.iso.org/standard/78900.html",
+    checked: "2026-12-05",
+    note: "Not read. The standard is sold, and ISO's catalogue pages for the 2013 and 2023 editions refused an automated fetch (HTTP 403). The ISO/TC 211 pages that could be read give only the title and edition of Part 1 and list no measures. Anything this repository says about which measure names ISO 19157 gives positional accuracy is therefore unconfirmed until someone reads the standard or its measures register.",
+  },
 } as const satisfies Record<string, Source>;
 
 export type SourceId = keyof typeof SOURCES;
