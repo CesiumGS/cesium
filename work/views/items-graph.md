@@ -1778,7 +1778,7 @@ graph LR
     CS_1854["CS-1854 A Lab suite for style evaluation and label collision on a larg"]:::open
     CS_1857["CS-1857 Does a fixed kernel library that ships with cesium-runtime fit"]:::done
     CS_1863["CS-1863 Does cesium-runtime export its ellipsoid conversions as a job "]:::done
-    CS_1880["CS-1880 Design: the reference-frame and transform graph moves into ces"]:::open
+    CS_1880["CS-1880 Design: the reference-frame and transform graph moves into ces"]:::done
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open

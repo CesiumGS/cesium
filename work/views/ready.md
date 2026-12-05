@@ -562,10 +562,9 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
   CS-1837  decision: Who decodes PNG, JPEG and WebP images in decoded tiles?
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
-  CS-1880  Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-488 ready
+487 ready
 ```

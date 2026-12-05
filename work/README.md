@@ -2309,7 +2309,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 36 of 63 done, 8 ready, 19 blocked.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 37 of 63 done, 7 ready, 19 blocked.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 
@@ -2385,7 +2385,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [ ] [CS-1828](./items/CS-1828-inertial-positions-in-the-time-side-channel-iau.md) Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release. Needs CS-1824, CS-1804 and CS-1825.
 - [ ] [CS-1848](./items/CS-1848-the-session-and-the-decode-jobs-through-the-c.md) The session and the decode jobs through the C interface, with CS-1781's C test program ticking one tileset and decoding its tiles. Needs CS-1843, CS-1844, CS-1781 and CS-1833.
 - [x] [CS-1863](./items/CS-1863-does-cesium-runtime-export-its-ellipsoid.md) decision: Does cesium-runtime export its ellipsoid conversions as a job type now, or with the first job that needs them?. Done.
-- [ ] [CS-1880](./items/CS-1880-design-the-reference-frame-and-transform-graph.md) Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer. Needs CS-1821 and CS-1824.
+- [x] [CS-1880](./items/CS-1880-design-the-reference-frame-and-transform-graph.md) Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer. Done.
 
 No milestone
 
