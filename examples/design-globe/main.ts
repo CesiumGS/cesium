@@ -121,12 +121,8 @@ const LOOK: PlacementLook = {
 
 export function run(context: ExampleContext): ExampleRun {
   const { viewer, scope, signal } = context;
-  const token = context.accessToken;
-  /** The token never enters what the page shows. */
-  const scrub = (text: string) =>
-    token !== undefined && token.length >= 8
-      ? text.split(token).join("[redacted]")
-      : text;
+  /** No ion token enters what the page shows: the host scrubs it out. */
+  const scrub = (text: string) => context.scrubIonText(text);
   let disposed = false;
   scope.defer(() => {
     disposed = true;

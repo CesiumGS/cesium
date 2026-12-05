@@ -30,7 +30,6 @@ export interface SceneHost {
   readonly scope: DisposableStack;
   /** Aborted when the scene is left. */
   readonly signal: AbortSignal;
-  readonly accessToken: string | undefined;
   /** The scene's controls (sliders, switches), emptied between scenes. */
   readonly controls: HTMLElement;
   /** The scene's readouts: true and drawn values. */
@@ -52,7 +51,7 @@ export interface SceneHost {
   note(text: string): void;
   /** The scene's own handler of a pick in any view. Returns what stops it. */
   onPick(callback: (pick: ScenePick) => void): () => void;
-  /** An error's message, without the access token. */
+  /** An error's message, without the ion token (the host scrubs it out). */
   scrub(error: unknown): string;
 }
 

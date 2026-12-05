@@ -86,7 +86,7 @@ describe("the panel's model while the clock plays (Task 4d)", () => {
         frames: () => undefined,
         instantNow: () => undefined,
       },
-      token: undefined,
+      hasToken: false,
       tree: {
         tree: () => undefined,
         note: () => "The frame tree draws once frame data is in.",

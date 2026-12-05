@@ -11,7 +11,6 @@ import {
   type MeshData,
   type WorldClip,
 } from "cesium";
-import { BingImagery, resolveIonAsset } from "cesium/ion";
 import { eastNorthUpFrame, type Frame } from "cesium/frames";
 import { tilesetFailure, warningsSeen } from "../tilesetFailure.ts";
 import type { Dispose, ExampleContext } from "../types.ts";
@@ -252,7 +251,7 @@ export async function run({
   panel,
   scope,
   signal,
-  accessToken,
+  ion: ionLoader,
   params,
 }: ExampleContext): Promise<Dispose> {
   const { engine, world, view } = viewer;
@@ -281,19 +280,25 @@ export async function run({
   const loading = document.createElement("p");
   loading.textContent = "Loading the terrain…";
   panel.append(loading);
-  if (!accessToken) {
-    loading.textContent =
-      "This example needs a Cesium ion access token (for Cesium World Terrain and Bing imagery).";
-    return () => {};
-  }
   const terrainShader = new CustomShader({
     fragment: TERRAIN_WGSL,
     label: "clip style",
   });
-  const [ion, imagery] = await Promise.all([
-    resolveIonAsset(1, { accessToken }),
-    BingImagery.fromIon(2, { accessToken }),
-  ]);
+  // The host's loader: its credentials, its retry, and a Viewer warning
+  // when a piece can't load (CS-1750). Nothing here holds a token.
+  const loaded = await Promise.all([
+    ionLoader.terrain(1),
+    ionLoader.imagery(2),
+  ]).catch((error: unknown) => {
+    loading.textContent = `The terrain or the imagery didn't load, so this example can't show its scene (${
+      error instanceof Error ? error.message : String(error)
+    }).`;
+    return undefined;
+  });
+  if (!loaded) {
+    return () => {};
+  }
+  const [ion, imagery] = loaded;
   const globe: Globe = await engine.addTerrain(world, ion.url, {
     headers: ion.headers,
     imagery,

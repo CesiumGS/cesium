@@ -137,7 +137,7 @@ export async function run({
   panel,
   scope,
   signal,
-  accessToken,
+  scrubIonText: scrub,
 }: ExampleContext): Promise<Dispose> {
   const { engine, world, view } = viewer;
   const kernels = new KernelSession();
@@ -148,10 +148,6 @@ export async function run({
   view.clearColor = [0.78, 0.82, 0.88];
   view.lighting.environment = "procedural";
   view.observer.exposure = { ev100: 15 };
-  const scrub = (text: string) =>
-    accessToken !== undefined && accessToken.length >= 8
-      ? text.split(accessToken).join("[redacted]")
-      : text;
 
   const site = createSite();
   const itrf = viewer.frames.get("ITRF") as Frame;

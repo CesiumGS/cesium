@@ -175,13 +175,8 @@ export function readoutList(...names: string[]) {
   };
 }
 
-/** An error's message with an ion access token scrubbed out of it. */
+/** An error's message, passed through `scrub` (the host's, which removes the ion token). */
 export const messageOf = (
   error: unknown,
-  accessToken: string | undefined,
-): string => {
-  const text = error instanceof Error ? error.message : String(error);
-  return accessToken !== undefined && accessToken.length >= 8
-    ? text.split(accessToken).join("[redacted]")
-    : text;
-};
+  scrub: (text: string) => string,
+): string => scrub(error instanceof Error ? error.message : String(error));

@@ -1245,7 +1245,8 @@ retrieved 2026-11-06):
 - **The iModel's own CRS** (its geographic coordinate system, with any
   additional transform) lives in Bentley's iTwin Platform, read with an
   iTwin (Bentley IMS) token, not an ion token. ion doesn't pass it
-  through, and the example has only `context.accessToken`.
+  through, and the example has no token of its own (only `context.hasIonToken`
+  and the host's ion loads, CS-1750).
 
 So the fetch (6b) does: `GET /v1/assets/{id}` for the name, type and
 status (to label "your input"), then the endpoint and its `tileset.json`,

@@ -5,5 +5,6 @@ export default {
     "core/core/disposeShim.ts",
     "core/scene/shadowTuning.ts",
     "ui/sseProbe.ts",
+    "ui/viewerGlobe.ts",
   ],
 } satisfies BenchFragment;

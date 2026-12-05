@@ -1,7 +1,7 @@
 // "Try your own" (R18): an ion asset on the globe for context, and the
 // bound-CRS checks on the user's WKT2 in the worker, queued with the
-// catalog's runs. The token goes to the viewer's tileset request only;
-// every message is scrubbed of it.
+// catalog's runs. The example never holds the ion token: the viewer's
+// tileset request carries the host's, and every message is scrubbed of it.
 import { tilesetFailure, warningsSeen } from "../tilesetFailure.ts";
 import type { StressResult } from "./tests.ts";
 import type { UserCrsView } from "./panel/model.ts";
@@ -24,7 +24,8 @@ export function createUserCrs(deps: {
     "viewer" | "client" | "invalidate" | "disposed" | "scrub"
   >;
   runs: RunQueue;
-  token: string | undefined;
+  /** Whether the host has an ion token of the person's own (never the token). */
+  hasToken: boolean;
   /** The deep link's iModel, if any. */
   imodel: string | undefined;
   camera: {
@@ -37,7 +38,7 @@ export function createUserCrs(deps: {
   updateKnown(): void;
 }): UserCrs {
   const { viewer, client, invalidate, disposed, scrub } = deps.core;
-  const { token } = deps;
+  const { hasToken } = deps;
   let userResults: StressResult[] = [];
   let userCrs: UserCrsView =
     deps.imodel !== undefined
@@ -46,7 +47,7 @@ export function createUserCrs(deps: {
   let assetTileset: Awaited<ReturnType<typeof viewer.addTileset>> | undefined;
 
   async function showAsset(id: string): Promise<void> {
-    if (token === undefined || !/^\d{1,12}$/.test(id)) {
+    if (!hasToken || !/^\d{1,12}$/.test(id)) {
       return;
     }
     // Framed on arrival only if nothing has moved the camera meanwhile.

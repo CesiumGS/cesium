@@ -68,12 +68,10 @@ import { createWalkPath } from "./walkPath.ts";
 
 export function run(context: ExampleContext): ExampleRun {
   const { viewer, scope, signal, params } = context;
-  const token = context.accessToken;
-  /** The token never enters a message the page shows (R18). */
-  const scrub = (text: string): string =>
-    token !== undefined && token.length >= 8
-      ? text.split(token).join("[redacted]")
-      : text;
+  /** Whether the host has an ion token; never the token itself (R18, CS-1750). */
+  const hasToken = context.hasIonToken;
+  /** No ion token enters a message the page shows (R18): the host scrubs it out. */
+  const scrub = (text: string): string => context.scrubIonText(text);
 
   // The clock in UTC, as every checked setup, deep link and citation is: a
   // zone by the camera's longitude means nothing over the Moon (Task 9,
@@ -482,7 +480,7 @@ export function run(context: ExampleContext): ExampleRun {
   const user = createUserCrs({
     core,
     runs,
-    token,
+    hasToken,
     imodel: initial.imodel,
     camera: cameraRig,
     updateKnown: () => selection.updateKnown(),
@@ -492,7 +490,7 @@ export function run(context: ExampleContext): ExampleRun {
     manifest: () => frameData.manifest(),
     lastRun: () => catalogRuns.lastRun(),
     results: () => [...catalogRuns.results(), ...user.results()],
-    token,
+    scrub,
   });
   scope.defer(() => pageReport.dispose());
 
@@ -516,7 +514,7 @@ export function run(context: ExampleContext): ExampleRun {
   scope.defer(() => selection.dispose());
   const panelModel = createPanelModel({
     core,
-    token,
+    hasToken,
     tree: treeState,
     overlays,
     orionFrame: () => orion.frame(),

@@ -21,7 +21,7 @@ export async function run({
   panel,
   signal,
   scope: pageScope,
-  accessToken,
+  scrubIonText,
   params,
   setParams,
 }: ExampleContext): Promise<Dispose> {
@@ -202,7 +202,6 @@ export async function run({
       queries,
       scope,
       signal: sceneSignal,
-      accessToken,
       controls,
       readouts,
       overlay,
@@ -241,7 +240,7 @@ export async function run({
         pickCallbacks.add(callback);
         return () => pickCallbacks.delete(callback);
       },
-      scrub: (error) => messageOf(error, accessToken),
+      scrub: (error) => messageOf(error, scrubIonText),
     };
     host.loading(`Building “${scene.title}”…`);
     try {

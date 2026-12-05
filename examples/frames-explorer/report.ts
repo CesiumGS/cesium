@@ -69,18 +69,11 @@ export interface Report {
 
 const REDACTED = "[redacted]";
 
-/** A deep copy of `value` with every `secrets` occurrence in its strings redacted. */
-function redact<T>(value: T, secrets: readonly string[]): T {
-  if (secrets.length === 0) {
-    return value;
-  }
+/** A deep copy of `value` with each of its strings passed through `scrub`. */
+function redact<T>(value: T, scrub: (text: string) => string): T {
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") {
-      let s = v;
-      for (const secret of secrets) {
-        s = s.split(secret).join(REDACTED);
-      }
-      return s;
+      return scrub(v);
     }
     if (Array.isArray(v)) {
       return v.map(walk);
@@ -201,18 +194,33 @@ function why(r: StressResult): string {
   return r.error ?? r.detail ?? "failed";
 }
 
-/** The report of `results` (R15). `secrets` (the ion token) are redacted everywhere. */
+/**
+ * The report of `results` (R15). `secrets` are redacted everywhere, and
+ * every string goes through `scrub` (the host's, which removes the ion
+ * token the example never holds, CS-1750).
+ */
 export function buildReport(
   results: readonly StressResult[],
   environment: ReportEnvironment,
-  options: { secrets?: readonly (string | undefined)[] } = {},
+  options: {
+    secrets?: readonly (string | undefined)[];
+    scrub?: (text: string) => string;
+  } = {},
 ): Report {
   // Only secrets long enough to be one: an empty string would redact all.
   const secrets = (options.secrets ?? []).filter(
     (s): s is string => s !== undefined && s.length >= 8,
   );
-  const ordered = redact(reportOrder(results), secrets);
-  const env = redact(environment, secrets);
+  const hostScrub = options.scrub ?? ((text: string) => text);
+  const scrub = (text: string): string => {
+    let s = hostScrub(text);
+    for (const secret of secrets) {
+      s = s.split(secret).join(REDACTED);
+    }
+    return s;
+  };
+  const ordered = redact(reportOrder(results), scrub);
+  const env = redact(environment, scrub);
   const {
     passed,
     failed,

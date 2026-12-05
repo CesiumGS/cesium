@@ -8,7 +8,9 @@ import {
   vec3,
 } from "../../packages/core/src/index.ts";
 import { Viewer } from "../../packages/cesium/src/ui.ts";
+import { exampleIonContext } from "./exampleIon.ts";
 import { dynoIonProfile } from "./ionContent.ts";
+import { contentFailed } from "../../packages/ui/src/viewerGlobe.ts";
 import { startSseProbe } from "../../packages/ui/src/sseProbe.ts";
 import { EXAMPLES, type ExampleInfo } from "../../examples/index.ts";
 import {
@@ -194,7 +196,19 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
       await module.run({
         viewer: v,
         panel,
-        accessToken: token,
+        // The host's ion fields (CS-1750): the loader (the account's token
+        // first, the evaluation token after a 401 or 404, and a Viewer
+        // warning on a final failure), whether the person has a token, and
+        // a scrub for messages. The tokens stay in exampleIon.ts's closures:
+        // none passes through the context.
+        ...exampleIonContext({
+          ...(token ? { token } : {}),
+          ...(DEFAULT_ION_TOKEN ? { evaluationToken: DEFAULT_ION_TOKEN } : {}),
+          ...(EVALUATION_TOKEN_MISSING
+            ? { evaluationMissing: EVALUATION_TOKEN_MISSING }
+            : {}),
+          onFailed: (role, error) => contentFailed(v, role, error),
+        }),
         signal: controller.signal,
         scope,
         params,

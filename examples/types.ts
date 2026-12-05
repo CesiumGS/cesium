@@ -1,6 +1,38 @@
 import type { ReactNode } from "react";
 import type { Tileset3D } from "cesium";
+import type { BingImagery, IonAsset } from "cesium/ion";
 import type { GlobeKind, Viewer } from "cesium/ui";
+
+/**
+ * Cesium ion content for an example, loaded by the host (CS-1750). The host
+ * keeps the credentials: the example names an asset and gets back what loads
+ * it, never a token. The host decides how a load goes (Dyno asks the
+ * account's token first and CesiumJS's evaluation token after a 401 or a
+ * 404, CS-1703) and warns through the example's viewer when a load fails
+ * for good (`"contentFailed"`, with the role and the reason, CS-1704). Each
+ * method still rejects then, so the example can say what it can't show.
+ *
+ * An example loads ion assets only through this or through
+ * `viewer.addTileset({ ion })`; it never asks ion with a token of its own.
+ *
+ * This is the examples' contract, not a sandbox: it keeps tokens out of what
+ * an example is given, and doesn't isolate them from other code in the page.
+ * An example runs in its host's page, where the host may hold a token in
+ * places any script there can read (Dyno sets the ion package's default
+ * token for its Viewer page, and keeps a pasted token in the browser's
+ * session storage, or in local storage when remembered on the device).
+ * The host's own ion requests carry the token in an Authorization header
+ * through the page's fetch, so code in the page that wraps fetch or sets
+ * `FetchProvider.default` can see it, and `ctx.viewer`'s ion resolver passes
+ * it to a caller's fetch provider. None of this passes a token value through
+ * the context.
+ */
+export interface ExampleIon {
+  /** A terrain asset (Cesium World Terrain is 1): its URL, headers and attributions. */
+  terrain(asset: number): Promise<IonAsset>;
+  /** A Bing imagery asset (Bing Maps Aerial is 2). */
+  imagery(asset: number): Promise<BingImagery>;
+}
 
 /**
  * Examples (docs/design/examples-and-the-gallery.md): what users and stakeholders see, one per
@@ -25,8 +57,25 @@ export interface ExampleContext {
   scope: DisposableStack;
   /** A panel over the view for the example's controls and readouts. */
   panel: HTMLElement;
-  /** ion access token the gallery resolved, if any. */
-  accessToken: string | undefined;
+  /**
+   * Whether the host has an ion token of the person's own for its loads
+   * (pasted, or `.env.local` in development). Never the token itself: no
+   * token passes through the context (CS-1749, CS-1750). An example says
+   * "set a token" when this is false.
+   */
+  hasIonToken: boolean;
+  /**
+   * `message` with every ion token the host holds replaced by
+   * "[redacted]", for an example to call before it shows or logs a message
+   * that may carry one (a failed load's error text). The host keeps the
+   * tokens; the example gets only the scrubbed text.
+   */
+  scrubIonText(message: string): string;
+  /**
+   * The host's ion loader: terrain and imagery assets, resolved with the
+   * host's credentials (see `ExampleIon`).
+   */
+  ion: ExampleIon;
   /** Aborted when the example is left, before its disposer runs. */
   signal: AbortSignal;
   /**

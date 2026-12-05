@@ -86,14 +86,10 @@ export async function run({
   signal,
   params,
   setParams,
-  accessToken,
+  scrubIonText: scrub,
   label,
 }: ExampleContext): Promise<Dispose> {
   const { engine, world, view } = viewer;
-  const scrub = (text: string) =>
-    accessToken !== undefined && accessToken.length >= 8
-      ? text.split(accessToken).join("[redacted]")
-      : text;
 
   // ------------------------------------------- the frame, over the Earth
   const initial = Number(params.x);

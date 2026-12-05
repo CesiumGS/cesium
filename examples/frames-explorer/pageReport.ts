@@ -1,7 +1,8 @@
 // The report's environment (R15, report.ts builds the report): the last
 // run, the package, PROJ and every file the page loaded with its SHA-256,
-// and the lines the Report tab shows of it. The token is a secret the
-// report never carries (R18).
+// and the lines the Report tab shows of it. The ion token is a secret the
+// report never carries (R18): the host's scrub removes it, and the example
+// never holds it (CS-1750).
 import {
   buildReport,
   fileSha,
@@ -30,7 +31,8 @@ export function createPageReport(deps: {
   lastRun(): { startedAt: string; summary: RunSummary } | undefined;
   /** Every result: the catalog's, then "Try your own"'s. */
   results(): StressResult[];
-  token: string | undefined;
+  /** Removes the host's ion token from a text (the context's `scrubIonText`). */
+  scrub(text: string): string;
 }): PageReport {
   const { loading } = deps;
 
@@ -135,7 +137,7 @@ export function createPageReport(deps: {
     environment,
     lines,
     report: () =>
-      buildReport(deps.results(), environment(), { secrets: [deps.token] }),
+      buildReport(deps.results(), environment(), { scrub: deps.scrub }),
     dispose: () => {},
   };
 }

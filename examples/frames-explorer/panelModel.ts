@@ -107,7 +107,8 @@ export interface PanelModelBuilder {
 
 export function createPanelModel(deps: {
   core: Pick<PageCore, "loading" | "frames" | "instantNow">;
-  token: string | undefined;
+  /** Whether the host has an ion token of the person's own (never the token). */
+  hasToken: boolean;
   tree: {
     tree(): TreeNode | undefined;
     note(): string | undefined;
@@ -167,7 +168,7 @@ export function createPanelModel(deps: {
                 "Your CRS's checks are running; this group can run when they end.",
             }
           : {}),
-      token: deps.token !== undefined ? "available" : undefined,
+      token: deps.hasToken ? "available" : undefined,
       userCrs,
       exampleWkt2: (
         references.entries as unknown as Record<string, { wkt2?: string }>

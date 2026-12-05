@@ -39,7 +39,9 @@ import { createPortal } from "react-dom";
 import { EXAMPLES, type ExampleInfo } from "../../../examples/index.ts";
 import { Engine } from "../../../packages/core/src/index.ts";
 import { Viewer } from "../../../packages/cesium/src/ui.ts";
+import { exampleIonContext } from "../exampleIon.ts";
 import { dynoIonProfile } from "../ionContent.ts";
+import { contentFailed } from "../../../packages/ui/src/viewerGlobe.ts";
 import {
   DEFAULT_ION_TOKEN,
   EVALUATION_TOKEN_MISSING,
@@ -617,7 +619,21 @@ function ExampleRunner({
           await module.run({
             viewer: v,
             panel: boxElement,
-            accessToken: token,
+            // The host's ion fields (CS-1750): the loader (the account's token
+            // first, the evaluation token after a 401 or 404, and a Viewer
+            // warning on a final failure), whether the person has a token, and
+            // a scrub for messages. The tokens stay in exampleIon.ts's closures:
+            // none passes through the context.
+            ...exampleIonContext({
+              ...(token ? { token } : {}),
+              ...(DEFAULT_ION_TOKEN
+                ? { evaluationToken: DEFAULT_ION_TOKEN }
+                : {}),
+              ...(EVALUATION_TOKEN_MISSING
+                ? { evaluationMissing: EVALUATION_TOKEN_MISSING }
+                : {}),
+              onFailed: (role, error) => contentFailed(v, role, error),
+            }),
             signal,
             scope,
             params: params.params,
