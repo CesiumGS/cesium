@@ -704,8 +704,8 @@ CS-1167 The public API is frozen after a final review [Planned], under CS-437 Th
 
 CS-1342 The styling runtime builds, ships and loads as job types [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: The styling runtime's Rust workspace builds in CI, its WebAssembly package ships with the engine and loads as job types, and 2.0 pins cesium-runtime's package version.
-  constraints: 5 of 7 done
-  unmet: c1 The styling runtime's Rust workspace builds in CI, and its WebAssembly package ships with the engine and loads as job types. (open: CS-1813; check not passed)
+  constraints: 6 of 7 done
+  unmet: c1 The styling runtime's Rust workspace builds in CI, and its WebAssembly package ships with the engine and loads as job types. (check not passed)
   unmet: c2 The old public format's files are gone from @cesium/core, and 2.0 pins cesium-runtime's package version. (check not passed)
   unmet: c3 The workspace has the private tree's crate, each front end in its own crate over it, and the shader module's crate. (check not passed)
   unmet: c4 cesium-runtime has its private expression tree, a column evaluator over feature tables, and WGSL and 1.x GLSL writers, each with readback tests. (open: CS-1451; check not passed)
@@ -738,11 +738,11 @@ CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 
 
 CS-1650 cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Labels are shaped, placed and collided by cesium-runtime, on the GPU where it can run and on the CPU for WebGL 2, and the engine draws what it hands over.
-  constraints: 10 of 26 done
+  constraints: 10 of 27 done
   unmet: c1 cesium-runtime's private tree has constant-bounded loops and the item rate, with readback tests, and styles lower to its checked program format. (open: CS-1325, CS-1908; check not passed)
   unmet: c2 Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate. (open: CS-1326; check not passed)
   unmet: c3 Label collision and fading run as cesium-runtime's fixed collide kernel on its GPU executor, and as runtime jobs on the CPU for WebGL 2, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1328, CS-1907; check not passed)
-  unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (check not passed)
+  unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (open: CS-1938; check not passed)
   unmet: c5 Styles run on the GPU through cesium-runtime's executor and interpreter on a device shared with 2.0, billboards and decals from the styling pipeline draw in 2.0, and the GPU path is measured toward a billion points. (open: CS-1909, CS-1910, CS-1911, CS-1912, CS-1913, CS-1914, CS-1915, CS-1916, CS-1906; check not passed)
 
 CS-1651 Tile selection and decoding run in cesium-runtime [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native

@@ -31,10 +31,10 @@ CS-190 Vector drawing and the styling language
   CS-1899  CS-1326: a default font, and the committed Noto Sans subset (owner)
   CS-1900  CS-1326: an advisory check for cesium-runtime's crates in CI (owner)
   CS-1934  CS-1333: which glyph algorithm draws labels, at which sizes (owner)
+      first needs CS-1938
 
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-1901  Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps (owner)
-  CS-1933  Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does (owner)
 
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
@@ -47,5 +47,5 @@ CS-8 Engine profiles
   CS-1936  CS-1645: the public API for a lost device (owner)
   CS-1937  CS-1645: what draws after a lost device, and whether CS-58 waits for it (owner)
 
-16 open decision(s) for owner
+15 open decision(s) for owner
 ```

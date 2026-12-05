@@ -48,9 +48,7 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1641  Spike: a hook function through naga's GLSL writer by a stub entry point, drawn on WebGL 2
   CS-1642  Measure WESL's JavaScript linker against the shader module, in Dyno
   CS-1687  Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
-  CS-1813  The CI runtime job fetches cesium-runtime's crates and runs its math check
   CS-1901  decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps
-  CS-1933  decision: Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does
 
 CS-11 Live MaterialX graph editing
   CS-70  The document layer (reader, writer, generated definitions, flattening; assets through `npm run setup`)
@@ -207,7 +205,7 @@ CS-190 Vector drawing and the styling language
   CS-1898  decision: CS-1326: the runtime module grows to about 1 MB with the text jobs
   CS-1899  decision: CS-1326: a default font, and the committed Noto Sans subset
   CS-1900  decision: CS-1326: an advisory check for cesium-runtime's crates in CI
-  CS-1934  decision: CS-1333: which glyph algorithm draws labels, at which sizes
+  CS-1938  Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934
 
 CS-191 Content sources and formats
   CS-273  glTF extension gaps: texture transforms, primitive outlines, WebP, node visibility, specular-glossiness
@@ -569,10 +567,10 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
   CS-1927  cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against
-  CS-1935  Design: application curvilinear functions in cesium-runtime's one IR, a neutral front end beside restricted JS, autodiff on the tree, and which warps the GPU executor runs
+  CS-1935  Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-495 ready
+493 ready
 ```

@@ -229,10 +229,10 @@ graph LR
     CS_1686["CS-1686 Is WGSL that cesium-runtime generates from content styles vali"]:::done
     CS_1687["CS-1687 Design: the trust model for shader code from the host and its "]:::open
     CS_1812["CS-1812 A seeded cross-build math check: cesium-runtime's math gives b"]:::done
-    CS_1813["CS-1813 The CI runtime job fetches cesium-runtime's crates and runs it"]:::open
+    CS_1813["CS-1813 The CI runtime job fetches cesium-runtime's crates and runs it"]:::done
     CS_1814["CS-1814 Merge CS-1643: cesium-runtime's private style tree, column eva"]:::done
     CS_1901["CS-1901 Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader"]:::decision
-    CS_1933["CS-1933 Merge CS-1813: CI builds and checks the Rust runtime the way t"]:::decision
+    CS_1933["CS-1933 Merge CS-1813: CI builds and checks the Rust runtime the way t"]:::done
   end
   subgraph CS_11["Live MaterialX graph editing"]
     CS_70["CS-70 The document layer (reader, writer, generated definitions, flatt"]:::open
@@ -685,6 +685,7 @@ graph LR
     CS_1899["CS-1899 CS-1326: a default font, and the committed Noto Sans subset"]:::decision
     CS_1900["CS-1900 CS-1326: an advisory check for cesium-runtime's crates in CI"]:::decision
     CS_1934["CS-1934 CS-1333: which glyph algorithm draws labels, at which sizes"]:::decision
+    CS_1938["CS-1938 Glyph spike round: A2 tuned toward Slug's published method, me"]:::open
   end
   subgraph CS_191["Content sources and formats"]
     CS_269["CS-269 Cesium ion as a swappable module: a content-source interface an"]:::done
@@ -1827,7 +1828,7 @@ graph LR
     CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::open
     CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::open
     CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
-    CS_1935["CS-1935 Design: application curvilinear functions in cesium-runtime's "]:::open
+    CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3511,6 +3512,7 @@ graph LR
   CS_1929 --> CS_1932
   CS_1827 --> CS_1932
   CS_1926 --> CS_1932
+  CS_1938 --> CS_1934
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

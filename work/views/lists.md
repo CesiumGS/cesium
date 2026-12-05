@@ -116,7 +116,7 @@ No milestone
 
 ### Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
 
-CS-10, Planned, led by owner: 88 of 126 done, 27 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
+CS-10, Planned, led by owner: 90 of 126 done, 25 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
 
 Milestone: Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL (CS-417, Planned)
 
@@ -275,10 +275,10 @@ No milestone
 - [x] CS-1678 decision: Merge CS-1435, cesium-runtime's crates, which add naga 30.0.2. Done.
 - [x] CS-1686 decision: Is WGSL that cesium-runtime generates from content styles validated again at run time?. Done.
 - [x] CS-1812 A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64. Done.
-- [ ] CS-1813 The CI runtime job fetches cesium-runtime's crates and runs its math check. Needs CS-1643.
+- [x] CS-1813 The CI runtime job fetches cesium-runtime's crates and runs its math check. Done.
 - [x] CS-1814 decision: Merge CS-1643: cesium-runtime's private style tree, column evaluator and WGSL writer, with the pxfm 0.1.30 math crate and an npm script. Done.
 - [ ] CS-1901 decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps. Needs nothing. Decided by owner.
-- [ ] CS-1933 decision: Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does. Needs nothing. Decided by owner.
+- [x] CS-1933 decision: Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does. Done.
 
 ### Live MaterialX graph editing
 
@@ -852,7 +852,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 13 of 60 done, 19 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 13 of 61 done, 19 ready, 29 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -934,7 +934,8 @@ No milestone
 - [ ] CS-1898 decision: CS-1326: the runtime module grows to about 1 MB with the text jobs. Needs nothing. Decided by owner.
 - [ ] CS-1899 decision: CS-1326: a default font, and the committed Noto Sans subset. Needs nothing. Decided by owner.
 - [ ] CS-1900 decision: CS-1326: an advisory check for cesium-runtime's crates in CI. Needs nothing. Decided by owner.
-- [ ] CS-1934 decision: CS-1333: which glyph algorithm draws labels, at which sizes. Needs nothing. Decided by owner.
+- [ ] CS-1934 decision: CS-1333: which glyph algorithm draws labels, at which sizes. Needs CS-1938. Decided by owner.
+- [ ] CS-1938 Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934. Needs nothing.
 
 ### Content sources and formats
 
@@ -2379,7 +2380,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [ ] CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
 - [ ] CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
 - [ ] CS-1931 @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
-- [ ] CS-1935 Design: application curvilinear functions in cesium-runtime's one IR, a neutral front end beside restricted JS, autodiff on the tree, and which warps the GPU executor runs. Needs nothing.
+- [ ] CS-1935 Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Needs nothing.
 
 No milestone
 

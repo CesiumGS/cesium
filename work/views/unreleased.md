@@ -46,6 +46,7 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1459  Design: restructure the Cesium IR plans around WGSL as the engine's input, Slang for authoring, and a private lowering inside cesium-runtime
   CS-1643  cesium-runtime's private tree, its column evaluator, and its WGSL and 1.x GLSL writers, with readback tests
   CS-1812  A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64
+  CS-1813  The CI runtime job fetches cesium-runtime's crates and runs its math check
 
 CS-17 The transform graph
   CS-56  Tables and the bounded search, the first extensions, with the residual's row window
@@ -341,5 +342,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-282 merged item(s) not in a release
+283 merged item(s) not in a release
 ```

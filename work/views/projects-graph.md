@@ -6,7 +6,7 @@
 graph LR
   CS_8["Engine profiles<br/>24 of 43 done"]
   CS_9["WebGL 2 renderer<br/>9 of 30 done"]
-  CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>88 of 126 done"]
+  CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>90 of 126 done"]
   CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
   CS_12["job system's ports<br/>14 of 30 done"]
   CS_13["worker-mode façade<br/>4 of 26 done"]
@@ -18,7 +18,7 @@ graph LR
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
   CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>10 of 33 done"]
-  CS_190["Vector drawing and the styling language<br/>13 of 60 done"]
+  CS_190["Vector drawing and the styling language<br/>13 of 61 done"]
   CS_191["Content sources and formats<br/>147 of 273 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>15 of 38 done"]
