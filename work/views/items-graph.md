@@ -911,7 +911,7 @@ graph LR
     CS_1560["CS-1560 Content as content's child, with cross-kind references through"]:::open
     CS_1562["CS-1562 HostContent: an in-memory content kind for application geometr"]:::open
     CS_1563["CS-1563 glTF nodes as named parts with overrides, and animation per it"]:::open
-    CS_1564["CS-1564 Worker requests go through the content's own fetch provider, a"]:::open
+    CS_1564["CS-1564 Worker requests go through the content's own fetch provider, a"]:::done
     CS_1565["CS-1565 A local folder as a content provider: localFolder over a direc"]:::open
     CS_1566["CS-1566 A file-system reader for Node and Electron hosts, in @cesium/c"]:::open
     CS_1569["CS-1569 Merge CS-848 as partial: render features in named slots, conta"]:::done
@@ -959,7 +959,7 @@ graph LR
     CS_1878["CS-1878 GpuTimer reads a buffer engine.destroy() destroyed: its onMapp"]:::open
     CS_1887["CS-1887 CS-1784: what settle(key) with no size charges as a source's o"]:::done
     CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::done
-    CS_1889["CS-1889 Merge CS-1563: the public shape of a placed model's parts and "]:::decision
+    CS_1889["CS-1889 Merge CS-1563: the public shape of a placed model's parts and "]:::done
     CS_1893["CS-1893 CS-1609: how step 4a (the pick window behind a switch) is carr"]:::decision
   end
   subgraph CS_192["Sky, light and atmosphere"]
@@ -1286,7 +1286,7 @@ graph LR
     CS_1872["CS-1872 Dyno's feature corpus at host scale"]:::open
     CS_1873["CS-1873 Does esbuild rewrite the engine's worker asset URLs, or must a"]:::open
     CS_1879["CS-1879 customShader's exact-match cases settle on pipeline readiness "]:::open
-    CS_1890["CS-1890 Merge CS-1444: a browser export condition on the cesium packag"]:::decision
+    CS_1890["CS-1890 Merge CS-1444: a browser export condition on the cesium packag"]:::done
     CS_1902["CS-1902 test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs fro"]:::open
     CS_1903["CS-1903 test/engineLoads.test.ts: 'stars: canceled' passes beside othe"]:::open
   end
@@ -1455,6 +1455,8 @@ graph LR
     CS_1829["CS-1829 A sweep's verdict covers each of its points"]:::open
     CS_1856["CS-1856 A judged before-and-after verdict for example scenes (group D)"]:::done
     CS_1860["CS-1860 Dyno judges an example scene as a before-and-after pair in one"]:::open
+    CS_1917["CS-1917 While a measurement waits only on the GPU bar and the GPU's lo"]:::open
+    CS_1918["CS-1918 Every Lab run started through dyno measure records the quiet b"]:::open
   end
   subgraph CS_437["public API reviews"]
     CS_102["CS-102 The public API review, with the protocol table and the façade's"]:::open
@@ -1586,7 +1588,7 @@ graph LR
     CS_603["CS-603 A trust report per module and per release, from each merge's pr"]:::open
     CS_604["CS-604 Cesium engineers review a random sample of merged changes"]:::open
     CS_605["CS-605 Extension users validate 2.0 with their own data"]:::external
-    CS_1891["CS-1891 CS-597: which evidence tools and data sets go to CS-1792's dep"]:::decision
+    CS_1891["CS-1891 CS-597: which evidence tools and data sets go to CS-1792's dep"]:::done
     CS_1892["CS-1892 CS-597: may a sampled bound be published as a stated accuracy"]:::decision
   end
   subgraph CS_609["A clean 2.0 branch and a modern build"]
@@ -3467,6 +3469,7 @@ graph LR
   CS_1854 --> CS_1915
   CS_1909 --> CS_1916
   CS_1905 --> CS_1916
+  CS_1300 --> CS_1917
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

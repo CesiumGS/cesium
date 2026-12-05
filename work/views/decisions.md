@@ -25,16 +25,11 @@ CS-17 The transform graph
   CS-1262  Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing? (owner)
       first needs CS-1743
 
-CS-191 Content sources and formats
-  CS-1889  Merge CS-1563: the public shape of a placed model's parts and animations (owner)
-  CS-1893  CS-1609: how step 4a (the pick window behind a switch) is carried out (owner)
-
-CS-199 Dyno hardening, packaging and CI
-  CS-1890  Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning (owner)
-
 CS-596 Trust and evals
-  CS-1891  CS-597: which evidence tools and data sets go to CS-1792's dependency review first (owner)
   CS-1892  CS-597: may a sampled bound be published as a stated accuracy (owner)
+
+CS-191 Content sources and formats
+  CS-1893  CS-1609: how step 4a (the pick window behind a switch) is carried out (owner)
 
 CS-193 B-reps and geometry queries
   CS-1894  Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API (owner)
@@ -54,5 +49,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
       first needs CS-1915
 
-19 open decision(s) for owner
+16 open decision(s) for owner
 ```

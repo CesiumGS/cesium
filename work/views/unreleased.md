@@ -146,6 +146,7 @@ CS-191 Content sources and formats
   CS-1503  Design: the pick query service, one draw-slot ID space and an encode-only renderer seam, on both backends
   CS-1512  Outcomes as annotations on the schema, one byte unit, and the capability walk
   CS-1517  Design: content profiles and resolvers for every provider (ion, a host application's own content service, local disk), so the Viewer has one class and ion is one line away
+  CS-1564  Worker requests go through the content's own fetch provider, and ResolvedAsset.fetch
   CS-1572  The scene-model design records the owner's answers (CS-1552 to CS-1556)
   CS-1606  Picking: one ID space on the CPU, and identity for the one hit
   CS-1607  Picking: the pick query service, the only place that settles a pick
@@ -331,5 +332,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-272 merged item(s) not in a release
+273 merged item(s) not in a release
 ```

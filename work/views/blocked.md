@@ -567,8 +567,6 @@ CS-191 Content sources and formats
   CS-1562  HostContent: an in-memory content kind for application geometry
       ← CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
         CS-102 The public API review, with the protocol table and the façade's constraints
-  CS-1565  A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input
-      ← CS-1564 Worker requests go through the content's own fetch provider, and ResolvedAsset.fetch
   CS-1566  A file-system reader for Node and Electron hosts, in @cesium/core/node
       ← CS-1565 A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input
   CS-1581  Design: picking on WebGL 2, giving the same answers as WebGPU through the pick query service
@@ -731,6 +729,8 @@ CS-389 Dyno as the development harness
       ← CS-1172 Dyno's Work board reads live sources cheaply and pauses for measurements
   CS-1278  Re-run CS-395's example-scene runs after CS-166's settle fix
       ← CS-166 The ×10 cliff bands: confirm shadow acne under the warp and fix it
+  CS-1917  While a measurement waits only on the GPU bar and the GPU's load isn't ours, trains, gates and builds keep running
+      ← CS-1300 Find what holds the GPU's busy share near 37 percent with no measurement running
 
 CS-18 The work tracker
   CS-530  Release 2.0.0-alpha.1

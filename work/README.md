@@ -991,14 +991,14 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 141 of 268 done, 78 ready, 45 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 143 of 268 done, 77 ready, 44 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
 - [x] [CS-269](./items/CS-269-cesium-ion-as-a-swappable-module-a-content.md) Cesium ion as a swappable module: a content-source interface and `@cesium/next/ion`. Done.
 - [x] [CS-270](./items/CS-270-where-does-2-0-s-default-evaluation-token-come.md) decision: Where does 2.0's default evaluation token come from?. Done.
 - [ ] [CS-271](./items/CS-271-a-default-evaluation-token-with-the-on-screen.md) A default evaluation token, with the on-screen notice. Needs CS-269, CS-270, CS-1343 and CS-1618.
-- [ ] [CS-1564](./items/CS-1564-worker-requests-go-through-the-content-s-own.md) Worker requests go through the content's own fetch provider, and ResolvedAsset.fetch. Needs CS-269.
+- [x] [CS-1564](./items/CS-1564-worker-requests-go-through-the-content-s-own.md) Worker requests go through the content's own fetch provider, and ResolvedAsset.fetch. Done.
 - [ ] [CS-1565](./items/CS-1565-a-local-folder-as-a-content-provider.md) A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input. Needs CS-1564, CS-269 and CS-1626.
 - [ ] [CS-1566](./items/CS-1566-a-file-system-reader-for-node-and-electron.md) A file-system reader for Node and Electron hosts, in @cesium/core/node. Needs CS-1565.
 - [ ] [CS-1618](./items/CS-1618-ion-s-credential-adapter-on-the-request-path-s.md) ion's credential adapter on the request path's hook. Needs CS-269, CS-1617 and CS-1626.
@@ -1295,7 +1295,7 @@ No milestone
 - [x] [CS-1811](./items/CS-1811-merge-cs-1512-outcomes-as-annotations-on-the.md) decision: Merge CS-1512: outcomes as annotations on the schema, one byte unit, and the capability walk (trust-boundary.md changes). Done.
 - [x] [CS-1887](./items/CS-1887-cs-1784-what-settle-key-with-no-size-charges-as.md) decision: CS-1784: what settle(key) with no size charges as a source's own memory. Done.
 - [x] [CS-1888](./items/CS-1888-cs-1784-release-keeps-what-a-source-s-sinks.md) decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Done.
-- [ ] [CS-1889](./items/CS-1889-merge-cs-1563-the-public-shape-of-a-placed.md) decision: Merge CS-1563: the public shape of a placed model's parts and animations. Needs nothing. Decided by owner.
+- [x] [CS-1889](./items/CS-1889-merge-cs-1563-the-public-shape-of-a-placed.md) decision: Merge CS-1563: the public shape of a placed model's parts and animations. Done.
 - [ ] [CS-1893](./items/CS-1893-cs-1609-how-step-4a-the-pick-window-behind-a.md) decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Needs nothing. Decided by owner.
 
 ### Sky, light and atmosphere
@@ -1588,7 +1588,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 63 of 133 done, 61 ready, 9 blocked, 9 dropped.
+[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 64 of 133 done, 60 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host ([CS-485](./milestones/CS-485-dyno-and-the-gallery-are-safe-to-build-and-host.md), Planned)
 
@@ -1745,11 +1745,11 @@ No milestone
 - [ ] [CS-1871](./items/CS-1871-the-host-shaped-fixture-installs-through-cs.md) The host-shaped fixture installs through CS-1446's local registry. Needs CS-1471 and CS-1446 (A clean 2.0 branch and a modern build).
 - [ ] [CS-1872](./items/CS-1872-dyno-s-feature-corpus-at-host-scale.md) Dyno's feature corpus at host scale. Needs CS-1471.
 - [ ] [CS-1873](./items/CS-1873-does-esbuild-rewrite-the-engine-s-worker-asset.md) Does esbuild rewrite the engine's worker asset URLs, or must an esbuild host copy the assets?. Needs CS-1471.
-- [ ] [CS-1890](./items/CS-1890-merge-cs-1444-a-browser-export-condition-on-the.md) decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning. Needs nothing. Decided by owner.
+- [x] [CS-1890](./items/CS-1890-merge-cs-1444-a-browser-export-condition-on-the.md) decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning. Done.
 
 ### Dyno as the development harness
 
-[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 104 of 163 done, 50 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 104 of 165 done, 51 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-run-says-what-it-was-for.md), Planned)
 
@@ -1759,6 +1759,8 @@ Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-ru
 - [ ] [CS-399](./items/CS-399-test-results-in-dyno-the-vitest-reporter-and.md) Test results in Dyno: the vitest reporter and the Tests view. Needs CS-390.
 - [ ] [CS-400](./items/CS-400-archives-export-and-import-the-manual-fallback.md) Archives: export and import (the manual fallback). Needs CS-390.
 - [ ] [CS-1300](./items/CS-1300-find-what-holds-the-gpu-s-busy-share-near-37.md) Find what holds the GPU's busy share near 37 percent with no measurement running. Needs CS-1179.
+- [ ] [CS-1917](./items/CS-1917-while-a-measurement-waits-only-on-the-gpu-bar.md) While a measurement waits only on the GPU bar and the GPU's load isn't ours, trains, gates and builds keep running. Needs CS-1300.
+- [ ] [CS-1918](./items/CS-1918-every-lab-run-started-through-dyno-measure.md) Every Lab run started through dyno measure records the quiet bars it ran under, and today's loosened-bar runs are marked. Needs nothing.
 
 Milestone: Sweeps measure development cases ([CS-479](./milestones/CS-479-sweeps-measure-development-cases.md), Planned)
 
@@ -2100,7 +2102,7 @@ Milestone: Every 1.x widget's job has a StrataKit widget ([CS-595](./milestones/
 
 ### Trust and evals
 
-[CS-596](./projects/CS-596-trust-and-evals.md), Planned, led by owner: 1 of 11 done, 8 ready, 2 blocked.
+[CS-596](./projects/CS-596-trust-and-evals.md), Planned, led by owner: 2 of 11 done, 7 ready, 2 blocked.
 
 Milestone: The evals are designed and running in CI ([CS-606](./milestones/CS-606-the-evals-are-designed-and-running-in-ci.md), Planned)
 
@@ -2122,7 +2124,7 @@ Milestone: Extension users have validated 2.0 with their own data ([CS-608](./mi
 
 No milestone
 
-- [ ] [CS-1891](./items/CS-1891-cs-597-which-evidence-tools-and-data-sets-go-to.md) decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first. Needs nothing. Decided by owner.
+- [x] [CS-1891](./items/CS-1891-cs-597-which-evidence-tools-and-data-sets-go-to.md) decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first. Done.
 - [ ] [CS-1892](./items/CS-1892-cs-597-may-a-sampled-bound-be-published-as-a.md) decision: CS-597: may a sampled bound be published as a stated accuracy. Needs nothing. Decided by owner.
 
 ### A clean 2.0 branch and a modern build

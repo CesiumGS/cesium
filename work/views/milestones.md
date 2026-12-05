@@ -255,9 +255,9 @@ CS-477 A MaterialX graph is edited live on the stage [Planned], under CS-11 Live
 
 CS-478 Every run says what it was for [Planned], under CS-389 Dyno as the development harness
   outcome: Each run carries its identity, purpose, branch, item and study under a machine-wide lock; runs are found from the terminal; recordings and test results are runs; and archives export and import them.
-  constraints: 1 of 6 done
-  unmet: not linked to a clause yet (open: CS-391, CS-398, CS-399, CS-400, CS-1300; check not passed)
-  to shape: done_when; check; link CS-391, CS-392, CS-398, CS-399, CS-400, CS-1300 to a clause
+  constraints: 1 of 8 done
+  unmet: not linked to a clause yet (open: CS-391, CS-398, CS-399, CS-400, CS-1300, CS-1917, CS-1918; check not passed)
+  to shape: done_when; check; link CS-391, CS-392, CS-398, CS-399, CS-400, CS-1300, CS-1917, CS-1918 to a clause
 
 CS-479 Sweeps measure development cases [Planned], under CS-389 Dyno as the development harness
   outcome: Example scenes with parameters and a pose are development cases, the settings registry sweeps them on several axes with reference images and image checks, and Lab pages keep their results in the store.
@@ -376,10 +376,10 @@ CS-496 The CSG sample edits with local operations [Planned], under CS-193 B-reps
 
 CS-497 Cesium ion is a swappable module with a default token [Planned], under CS-191 Content sources and formats
   outcome: ion sits behind a content-source interface in `cesium/ion`, a default evaluation token works with an on-screen notice, and requests and local content go through the same providers.
-  constraints: 4 of 10 done
+  constraints: 5 of 10 done
   unmet: c1 ion is a swappable module behind the content-source interface, in cesium/ion, and the browser build's ion entry shares core's chunks. (check not passed)
   unmet: c2 A default evaluation token works with an on-screen notice, and the Viewer's warning says why a piece didn't load and what to do. (open: CS-271, CS-1592; check not passed)
-  unmet: c3 ion's credentials go through the request path's hook, and worker requests go through the content's own fetch provider. (open: CS-1618, CS-1564; check not passed)
+  unmet: c3 ion's credentials go through the request path's hook, and worker requests go through the content's own fetch provider. (open: CS-1618; check not passed)
   unmet: c4 Content loads from a local folder in the browser and from the file system in Node and Electron hosts, as content providers. (open: CS-1565, CS-1566; check not passed)
 
 CS-498 glTF and 3D Tiles load at 1.x's coverage [Planned], under CS-191 Content sources and formats

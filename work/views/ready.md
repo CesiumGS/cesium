@@ -272,7 +272,7 @@ CS-191 Content sources and formats
   CS-1472  Pick slots are reused when draws unload, so long sessions with large feature tables don't wrap the 32-bit ID
   CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
   CS-1563  glTF nodes as named parts with overrides, and animation per item on the scene clock
-  CS-1564  Worker requests go through the content's own fetch provider, and ResolvedAsset.fetch
+  CS-1565  A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input
   CS-1586  The Credential origins refusal quotes only the normalized origin, never the raw entry
   CS-1591  Content built in memory loads with relative URIs, through an in-memory content provider with its own base
   CS-1609  Picking: the pick window behind a switch, measured in Dyno
@@ -283,7 +283,6 @@ CS-191 Content sources and formats
   CS-1866  The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
-  CS-1889  decision: Merge CS-1563: the public shape of a placed model's parts and animations
   CS-1893  decision: CS-1609: how step 4a (the pick window behind a switch) is carried out
 
 CS-192 Sky, light and atmosphere
@@ -434,7 +433,6 @@ CS-199 Dyno hardening, packaging and CI
   CS-1830  test/gridSource.test.ts's PROJ pin check leaves an unhandled rejection under load
   CS-1859  test/loadFrameData.test.ts: 'loads the four files, and the span matches the packs' passes under load
   CS-1879  customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks
-  CS-1890  decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning
   CS-1902  test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin' passes under load
   CS-1903  test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker
 
@@ -489,6 +487,7 @@ CS-389 Dyno as the development harness
   CS-1774  The Docs page's stale-figures note is clipped above the page and never clears: it becomes a clear notice that rebuilds when the measurement ends
   CS-1829  A sweep's verdict covers each of its points
   CS-1860  Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan
+  CS-1918  Every Lab run started through dyno measure records the quiet bars it ran under, and today's loosened-bar runs are marked
 
 CS-584 The widgets library
   CS-585  The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
@@ -500,7 +499,6 @@ CS-596 Trust and evals
   CS-601  Every stated accuracy is checked against measured error
   CS-603  A trust report per module and per release, from each merge's provenance
   CS-605  external: Extension users validate 2.0 with their own data
-  CS-1891  decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first
   CS-1892  decision: CS-597: may a sampled bound be published as a stated accuracy
 
 CS-615 Packaging and package names
@@ -581,5 +579,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-502 ready
+500 ready
 ```
