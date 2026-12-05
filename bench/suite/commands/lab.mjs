@@ -165,6 +165,10 @@ export function labSuites(env = process.env) {
     // cesium-runtime's style tree: each readback case's WGSL kernel on WebGPU,
     // against the CPU's answers (CS-1643).
     runtimeTree: ["/bench/runtimeTree.html?bench", "runRuntimeTree"],
+    // A crossing into cesium-runtime's WebAssembly per call and per batch,
+    // against today's @cesium/frames (CS-1880). Needs the bench module built
+    // (bench/framesCrossingWasm.ts says how).
+    framesCrossing: ["/bench/framesCrossing.html?bench", "runFramesCrossing"],
   };
 }
 

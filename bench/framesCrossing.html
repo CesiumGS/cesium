@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crossing into cesium-runtime</title>
+  </head>
+  <body>
+    <!-- CS-1880's instrument (dyno lab framesCrossing): a crossing into cesium-runtime's WebAssembly per call and per batch, against today's @cesium/frames. -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./framesCrossing.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runFramesCrossing");
+    </script>
+  </body>
+</html>

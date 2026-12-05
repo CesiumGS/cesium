@@ -19,3 +19,10 @@ pxfm = "=0.1.30"
 [[example]]
 name = "math_wasm"
 crate-type = ["cdylib"]
+
+# The WebAssembly side of 2.0's Lab harness bench/framesCrossing.html
+# (CS-1880): what a crossing into the runtime costs per call and per batch.
+# A bench tool, never shipped.
+[[example]]
+name = "crossing_wasm"
+crate-type = ["cdylib"]

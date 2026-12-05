@@ -238,6 +238,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../bench/runtimeTree.ts").then((m) => m.harness),
   },
   {
+    id: "frames-crossing",
+    group: "microbenchmarks",
+    title: "Crossing into cesium-runtime",
+    description:
+      "Anchors placed each tick by today's @cesium/frames, by the same work in TypeScript, and through cesium-runtime's WebAssembly per call, per batch and on a worker; points carried through one call (CS-1880).",
+    page: "/bench/framesCrossing.html",
+    entry: "runFramesCrossing",
+    load: () => import("../bench/framesCrossing.ts").then((m) => m.harness),
+  },
+  {
     id: "alloc",
     group: "microbenchmarks",
     title: "Frame-loop allocations",
