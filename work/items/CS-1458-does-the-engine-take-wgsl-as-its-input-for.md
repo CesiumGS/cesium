@@ -40,3 +40,7 @@ Recorded in the front matter. The owner's words, on 2026-11-27:
 - On where GLSL is written, WESL, and WebAssembly for the CPU side: "yeah, loading naga at runtime should be fine, that's pretty small. otherwise sounds good, let's update our plans". That approves the chief of staff's recommendations: GLSL inside the engine, privately; WESL's syntax with linking at build time or in cesium-runtime; and column-wise evaluation in WebAssembly. It drops the internal GLSL channel from cesium-runtime, since loading naga at run time is acceptable.
 
 Then answered in CS-1460: pages may hand the engine WGSL they wrote by hand, validated, and may produce WGSL at run time with Slang's WebAssembly compiler, as `examples/slang-playground` does.
+
+## Note (2026-12-05, superseded in part)
+
+The GLSL writer for 1.x this mentions is dropped: the owner answered that no shader code goes through cesium-runtime to any renderer, 1.x included (CS-1778, and "Yes, 1.x too" on CS-1439). CS-1643 merges with its WGSL writer only.

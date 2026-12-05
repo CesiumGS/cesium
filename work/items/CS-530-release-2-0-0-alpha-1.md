@@ -38,7 +38,7 @@ CS-1639 (every content kind draws on WebGPU and WebGL 2) joined on 2026-11-29, f
 The WGSL restructure (CS-1458, docs/design/wgsl-input.md §12.6) keeps three of its items in alpha.1, rescoped: CS-1208 (through CS-1342), CS-1433 (through CS-859) and CS-1170 (through CS-560, CS-1536 B). Before alpha.1 closes, in order:
 
 1. CS-1435: the workspace's crates, the private tree's crate (`cesium-style-tree`) among them, with the layering check. It joins CS-1342.
-2. F3: the private tree, its column evaluator, and its WGSL and 1.x GLSL writers, with readback tests, once filed.
+2. F3: the private tree, its column evaluator, and its WGSL writer, with readback tests, once filed. (Its 1.x GLSL writer was dropped on the owner's word, 2026-12-05: no shader code goes through cesium-runtime to 1.x.)
 3. CS-1170: the MapLibre front end over the tree.
 4. CS-1433: cesium-runtime's module loads during `Engine.create`, measured with the tree and the MapLibre front end in it.
 

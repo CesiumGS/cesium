@@ -55,3 +55,7 @@ The owner answered CS-1686 A: WGSL that cesium-runtime generates from content st
 ## Note (2026-11-30, waits for the trust model)
 
 The owner chose "File it; CS-58 waits (Recommended)": this item needs CS-1687 (the trust model for shader code from the host and its plugins) and builds to its answers.
+
+## Note (2026-12-05, from CS-1643)
+
+CS-1643's review: this item's checks take the style-tree readback fixture CS-1643 adds, so 2.0's style results and cesium-runtime's are checked against the same cases.

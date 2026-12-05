@@ -34,3 +34,7 @@ Everything Cesium IR's plans assumed about a public, versioned IR changes. This 
 - **The handbook tab** that describes Cesium IR is updated in the same change, with its "checked" date and status.
 - **Slang is the expressive styling language** (CS-1462): a style implements an interface such as `show()`, `color()` and `width()`. Its discrete results reach the CPU through an interpreter over naga's IR, pending CS-1463's spike, with GPU readback as the fallback. The note designs against that.
 - **Decisions for the owner** come back as decision items, and the note settles none of them. One is already answered: CS-1460 accepts hand-written WGSL from pages, validated through the naga the engine loads anyway (it parses and validates, and checks constant loop bounds and clamped buffer indices). It also accepts WGSL a page produces at run time with Slang's WebAssembly compiler, which the page loads itself, as `examples/slang-playground` does. The note designs that validation and says where it runs.
+
+## Note (2026-12-05, superseded in part)
+
+The GLSL writer for 1.x this mentions is dropped: the owner answered that no shader code goes through cesium-runtime to any renderer, 1.x included (CS-1778, and "Yes, 1.x too" on CS-1439). CS-1643 merges with its WGSL writer only.
