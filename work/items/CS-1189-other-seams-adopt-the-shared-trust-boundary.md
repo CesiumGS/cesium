@@ -28,3 +28,7 @@ CS-1049's design (Appendix D, row 4) amends this item: the draw sink becomes a f
 ## Note (2026-11-29, from CS-1517)
 
 This item also takes the resolver inlet: the result of `AssetResolver.resolve` passes through the trust boundary here. CS-1517 dropped a separate item for it.
+
+## Note (2026-12-05, from CS-1512)
+
+CS-1512's review (M2): this item should name the exact PENDING entries in the trust-boundary byte budgets (CS-1512's annotations on the schema) that it must clear, so finishing it removes them by name.

@@ -14,3 +14,7 @@ needs: [CS-556, CS-1189]
 
 - The decoded asset crosses the model sink as an opaque handle, with its annotation in CS-1512's format.
 - Tests: its walk and sink cases.
+
+## Note (2026-12-05, from CS-1512)
+
+CS-1512's review (M2): this item should name the exact PENDING entries in the trust-boundary byte budgets (CS-1512's annotations on the schema) that it must clear, so finishing it removes them by name.

@@ -2,10 +2,14 @@
 id: CS-1780
 title: 'Merge CS-1740: the Viewer warns once per failed tileset, with a new "tileset" content role'
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-199
 decider: owner
+answer: "A: Merge it (Recommended): it merges; ContentRole gains \"tileset\", and Viewer.addTileset warns once per failed reference load with its own reason."
+answered_at: 2026-12-05T01:00:33Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-07T12:00:00Z: C. Hold it.
 
 ## Answer
 
-Recorded in the front matter once answered.
+A, in the front matter. CS-1740 merges after its train.

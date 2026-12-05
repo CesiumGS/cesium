@@ -12,3 +12,7 @@ project: CS-189
 ## Done when
 
 - Both tests finish within their limits under a full suite on a loaded machine, by doing less work or by reading their limits from one shared setting the gate can raise; neither is quarantined (tested: 10 runs under a full suite).
+
+## Note (2026-12-05, train LLLL)
+
+`test/data/framesExplorerScenarios.test.ts` › dish-tracks failed in train LLLL and also fails on main's tip 421b9a0848 (after 91 s), so it predates the train. The load average was 147 to 166 during that full suite. Same load failure this item covers.

@@ -3,6 +3,7 @@ id: CS-806
 title: "A design and size spike: Cesium Native in WebAssembly as an optional tiling-engine host behind the streaming-source seam"
 kind: work
 state: dropped
+reason: "Superseded by CS-1777 (the owner, 2026-12-04): Cesium Native becomes a thin shell over cesium-runtime, and 2.0 takes its tiling from the runtime, not from Native in WebAssembly. Dropped on the owner's word."
 created: 2026-11-21
 project: CS-191
 needs: [CS-552]
