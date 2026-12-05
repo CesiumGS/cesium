@@ -1,8 +1,20 @@
 [package]
 name = "cesium-style-tree"
-description = "The runtime's private style tree. No serialized form, no version."
+description = "The runtime's private style tree, its column evaluator and its WGSL writer. No serialized form, no version."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[dependencies]
+# pxfm: BSD-3-Clause OR Apache-2.0, pure Rust, no dependencies of its own.
+# The one library for transcendentals (CS-1414's answer: bit for bit on the
+# CPU), pinned to an exact version and checked against CORE-MATH's vectors
+# (src/math.rs, tests/math_vectors.rs). Only src/math.rs calls it.
+pxfm = "=0.1.30"
+
+# The math module as WebAssembly, for scripts/math-vectors.mjs. A test tool.
+[[example]]
+name = "math_wasm"
+crate-type = ["cdylib"]

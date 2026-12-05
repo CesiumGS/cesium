@@ -88,6 +88,7 @@
     "shaders:check": "node scripts/slangBuild.mjs --check",
     "runtime": "node cesium-runtime/scripts/build.mjs",
     "runtime:check": "node cesium-runtime/scripts/build.mjs --check",
+    "runtime:math": "node cesium-runtime/scripts/math-vectors.mjs",
     "surface": "node scripts/surfaceMap.mjs --write",
     "changeset": "changeset",
     "changeset:check": "node scripts/release/changesetCheck.mjs",

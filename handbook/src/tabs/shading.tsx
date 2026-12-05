@@ -443,11 +443,20 @@ export function Shading() {
             expressions, shapefile layers and MVT styles lower, inside
             cesium-runtime, to a small private tree. It is evaluated on the CPU
             a column at a time over a content&apos;s feature table, never once
-            per feature, and written as WGSL for the engine and as GLSL for
-            CesiumJS 1.x. Slang is the expressive styling language: a style is a
-            type that implements an interface (show, color, size and so on), and
-            its yes-or-no answers reach the CPU through a small interpreter,
-            which a spike measures first.
+            per feature, and written as WGSL for the engine. CesiumJS 1.x gets
+            no shader code from it: 1.x takes the evaluated results as data and
+            does its own shading. The tree, its column evaluator and its WGSL
+            writer are built, with readback tests on WebGPU; no styling language
+            lowers to it yet. Its math (sines, logarithms, powers) goes through
+            one pinned library, pxfm, checked against CORE-MATH&apos;s correctly
+            rounded results. On those test values, about 4,500 of them, the
+            runtime&apos;s native build on Apple silicon and its WebAssembly
+            build give the same bits. That is a sample, not a guarantee: pxfm
+            takes different arithmetic on different processors, and a native
+            build on x86-64 hasn&apos;t been checked. Slang is the expressive
+            styling language: a style is a type that implements an interface
+            (show, color, size and so on), and its yes-or-no answers reach the
+            CPU through a small interpreter, which a spike measures first.
           </li>
           <li>
             <strong>What stays.</strong> Literals in a style are uniforms, so
@@ -465,8 +474,8 @@ export function Shading() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/wgsl-input.md, the owner's answers to CS-1458, CS-1460, CS-1462 and CS-1535 to CS-1539, and the code under packages/core/src/ir, packages/core/src/transform and packages/core/src/scene"
-          on="2026-11-29"
+          from="the design note docs/design/wgsl-input.md, the owner's answers to CS-1458, CS-1460, CS-1462, CS-1535 to CS-1539 and CS-1778, and the code under packages/core/src/ir, packages/core/src/transform, packages/core/src/scene and cesium-runtime/crates/style-tree"
+          on="2026-12-05"
         />
         <Sources ids={["naga"]} />
       </Section>

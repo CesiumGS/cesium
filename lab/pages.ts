@@ -228,6 +228,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../bench/stylingRuntime.ts").then((m) => m.harness),
   },
   {
+    id: "runtime-tree",
+    group: "microbenchmarks",
+    title: "The runtime's style tree, read back",
+    description:
+      "cesium-runtime's style trees evaluated on the CPU and by their WGSL kernels on WebGPU, compared within each case's tolerance (CS-1643).",
+    page: "/bench/runtimeTree.html",
+    entry: "runRuntimeTree",
+    load: () => import("../bench/runtimeTree.ts").then((m) => m.harness),
+  },
+  {
     id: "alloc",
     group: "microbenchmarks",
     title: "Frame-loop allocations",

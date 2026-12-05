@@ -149,6 +149,9 @@ export function labSuites(env = process.env) {
     // The styling runtime's WebAssembly package: its size, and its start on
     // the content worker to a first job's answer (CS-1324).
     stylingRuntime: ["/bench/stylingRuntime.html?bench", "runStylingRuntime"],
+    // cesium-runtime's style tree: each readback case's WGSL kernel on WebGPU,
+    // against the CPU's answers (CS-1643).
+    runtimeTree: ["/bench/runtimeTree.html?bench", "runRuntimeTree"],
   };
 }
 

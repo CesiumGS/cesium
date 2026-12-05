@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>cesium-runtime's style tree, read back</title>
+  </head>
+  <body>
+    <!-- CS-1643's readback check (npx @cesium/dyno lab runtimeTree): the style tree's WGSL kernels on WebGPU against the CPU's answers. -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./runtimeTree.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runRuntimeTree");
+    </script>
+  </body>
+</html>
