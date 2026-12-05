@@ -2,9 +2,10 @@
 id: CS-1485
 title: Tileset3D.destroy leaves the tileset in Engine.tilesets, so removing its anchor breaks every later tick
 kind: work
-state: planned
+state: done
 created: 2026-11-28
 project: CS-191
+claimed_by: orch-11-CS-1485
 ---
 
 > **Proposal** (CS-686). Source: a host application sharing one World across all its viewports, on 2.0 at bf1eaf1192, relayed on 2026-11-28. Why now: a destroyed tileset stops all loading for the whole engine, and nothing reports why. It's related to CS-1049 (one lifetime and boundary design) and CS-1469 (every asynchronous call settles). Size: small. Decider: the executor for the fix; the owner if `destroy`'s contract changes. Filed: 2026-11-28.
@@ -25,3 +26,7 @@ The host still calls `Engine.removeTileset` before `destroy`. CS-1511 (the owner
 ## Note (2026-12-05, committed)
 
 Committed into CS-560 (alpha.1) on the owner's word, triaging host-found proposals: "Commit all four (Recommended)".
+
+## Note (2026-12-05, closed)
+
+`Tileset3D.destroy()` now removes the tileset from its engine's `tilesets`; `Engine.removeTileset` is documented as removing and destroying. The second done-when bullet needed no code: `World.removeAnchor` throws while a registered tileset's transform still hangs under the anchor, so a tick can't meet a registered tileset without its anchor. `test/tilesetDestroyRegistry.test.ts` covers destroy then remove the anchor then tick, and that refusal.

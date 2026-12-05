@@ -428,6 +428,9 @@ function beginOcclusion(engine: SelectionEngine): void {
   }
 }
 
+/** Scratch for updateTilesets: the tilesets in this tick's order. */
+const selectionOrder: Tileset3D[] = [];
+
 /**
  * Runs selection, requests and uploads for the tilesets `due` picks,
  * starting with a different one each frame so none starves the others
@@ -458,12 +461,23 @@ export function updateTilesets(
   const start = n > 0 ? engine.scene.tilesetRotation++ % n : 0;
   engine.scene.selections.clear();
   beginOcclusion(engine);
+  // Walk a snapshot: a tileset's update may destroy or remove one (itself
+  // or another), which shrinks engine.tilesets mid-loop.
+  const order = selectionOrder;
+  order.length = n;
   for (let k = 0; k < n; k++) {
-    const tileset = engine.tilesets[(start + k) % n]!;
+    order[k] = engine.tilesets[(start + k) % n]!;
+  }
+  for (let k = 0; k < n; k++) {
+    const tileset = order[k]!;
+    if (engine.tilesets.length !== n && !engine.tilesets.includes(tileset)) {
+      continue;
+    }
     if (due(tileset)) {
       tileset.update(selectionFor(engine, tileset.world, tileset.anchor));
     }
   }
+  order.length = 0;
   engine.scene.selections.clear();
   engine.scene.uploadsWaiting = engine.tilesets.some(
     // Test doubles of a tileset may have no state: nothing waits there.

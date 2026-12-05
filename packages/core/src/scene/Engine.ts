@@ -1744,6 +1744,11 @@ export class Engine {
     return addEllipsoid(this, world, options);
   }
 
+  /**
+   * Takes a tileset out of the engine and destroys it (`Tileset3D.destroy`,
+   * which also leaves `tilesets`, so calling `destroy` alone is enough).
+   * Its anchor can be removed (`World.removeAnchor`) only after that.
+   */
   removeTileset(tileset: Tileset3D): void {
     removeTileset(this, tileset);
   }

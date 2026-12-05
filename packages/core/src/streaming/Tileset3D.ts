@@ -1193,8 +1193,15 @@ export class Tileset3D implements TileTree {
     }
   }
 
-  /** Unloads all content. The tileset can't be used afterwards. */
+  /**
+   * Unloads all content and leaves its engine's `tilesets`, so no later tick
+   * reaches it. The tileset can't be used afterwards.
+   */
   destroy(): void {
+    const registered = this.engine.tilesets.indexOf(this);
+    if (registered >= 0) {
+      this.engine.tilesets.splice(registered, 1);
+    }
     clearTimeout(this.state.casterTimer);
     for (const controller of this.state.loading.values()) {
       controller.abort();
