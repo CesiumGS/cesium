@@ -2,7 +2,7 @@
 id: CS-806
 title: "A design and size spike: Cesium Native in WebAssembly as an optional tiling-engine host behind the streaming-source seam"
 kind: work
-state: proposed
+state: dropped
 created: 2026-11-21
 project: CS-191
 needs: [CS-552]
@@ -21,3 +21,7 @@ Nothing in the plan named Cesium Native until now. It brings its own selection, 
 - A spike measures what loading means for a WebAssembly build of Cesium Native: its size, its start time in a worker, and whether it needs threads. Threads mean `SharedArrayBuffer` and COOP/COEP headers. It also checks whether a strict CSP needs `wasm-unsafe-eval`. "Can't tell" is an acceptable answer where no build exists.
 - The note says how `scripts/checkBundle.mjs` would keep it out of the main chunk, and how a package from another repository is pinned and hash-checked, the way PROJ's WebAssembly is.
 - The streaming-source seam (CS-552) is checked to admit it, and any change it needs is written as a proposal before beta.1.
+
+## Dropped (2026-12-04)
+
+Dropped on the owner's word ("Drop it"): CS-1777's answer makes Cesium Native a thin shell over cesium-runtime, and tile selection and decoding move into the runtime (CS-1651), so 2.0 takes its tiling from the runtime, not from Native in WebAssembly.

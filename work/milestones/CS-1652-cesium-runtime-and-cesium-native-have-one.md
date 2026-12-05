@@ -35,3 +35,11 @@ CS-1457 joined, and moved from CS-1456 (native viewers) to this project. The nat
 ## Note (2026-12-04, decisions)
 
 CS-1457's note is fact-checked. Its decisions are filed: CS-1777 for c2 (answered on 2026-12-04: a thin Native shell over the runtime, or the runtime replacing Native in the plugins), CS-1778 for c3 and CS-1779 for c4.
+
+## Note (2026-12-04, answered)
+
+The owner answered all three decisions: CS-1777 (B, a thin Native shell, or the runtime replacing Native in the plugins; the runtime's starting scope is styling, tile decoding, tile selection, client-side transcoding, and shared pieces such as math), CS-1778 (plugins through a thin Native, direct use explored; no shaders through the runtime, output as glTF and vectors; our native viewer is 2.0 on a native WebGPU) and CS-1779 (a C interface with a cbindgen header, separate versions with exact pins, its own repository before outside use). CS-806 is dropped.
+
+Scope, from CS-1778's answer: this project concerns itself only with 2.0 and cesium-runtime. Native's changes and how the plugins use the runtime are a parallel project, so the note's Native build spike, styling in Native, the plugins' direct-use spike and the integration teams' material layers aren't filed here. The HLSL spike is dropped by CS-1778's part 2.
+
+c5's follow-ups for this project are filed as proposals: CS-1781 (the native C interface), CS-1782 (2.0 on a native WebGPU) and CS-1783 (what else the runtime shares, math first).
