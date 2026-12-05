@@ -116,6 +116,16 @@ export const QUARANTINE: readonly Quarantined[] = [
     why: "loads the four files, and the span matches the packs fails under load and passes alone, in train VVVV",
     item: "CS-1859",
   },
+  {
+    file: "test/gridSource.test.ts",
+    why: "refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin: the expected rejection escaped as an unhandled rejection under load in train GGGGG and passes alone",
+    item: "CS-1902",
+  },
+  {
+    file: "test/engineLoads.test.ts",
+    why: "stars: canceled: its warn spy catches ModelResource garbage-collected warnings in the shared unit worker under load and passes alone",
+    item: "CS-1903",
+  },
 ];
 
 /** The quarantined files, from the repository root. */
