@@ -17,7 +17,7 @@ done_when:
   - "c8: the design `docs/design/benchmark-devices-and-sharing.md` is merged, and the filed items and clauses match it."
   - "c9: a study made with a kind and its instruments reads back with its verdict (CS-404). A study run on several devices pools them by hardware class, and each verdict lists, per class, measured or can't tell, never \"measured\" for a class without runs (CS-739)."
   - "c10: a sweep runs over several settings at once (CS-393), and `run --scenes` measures an example scene with the development metrics (CS-394). A verdict on one hardware class carries to another only when their work counters match within spread, the other class has a calibration study for that work, and both share a bottleneck; otherwise it says can't tell, naming the failed check and what to measure (CS-740)."
-constraints: [CS-390 c1, CS-721 c2, CS-724 c2, CS-733 c3, CS-734 c4, CS-735 c5, CS-736 c6, CS-737 c6, CS-738 c7, CS-717 c8, CS-404 c9, CS-739 c9, CS-393 c10, CS-394 c10, CS-740 c10, CS-718 c2, CS-1410 c3, CS-773 c7, CS-716 c2, CS-772 c2, CS-1349 c3, CS-1360 c1, CS-1351 c7, CS-1352 c3]
+constraints: [CS-390 c1, CS-721 c2, CS-724 c2, CS-733 c3, CS-734 c4, CS-735 c5, CS-736 c6, CS-737 c6, CS-738 c7, CS-717 c8, CS-404 c9, CS-739 c9, CS-393 c10, CS-394 c10, CS-740 c10, CS-718 c2, CS-1410 c3, CS-773 c7, CS-716 c2, CS-772 c2, CS-1349 c3, CS-1360 c1, CS-1351 c7, CS-1352 c3, CS-1829 c10]
 check: "demo a baseline run on two devices, synced, read side by side in Trends and Overview"
 ---
 

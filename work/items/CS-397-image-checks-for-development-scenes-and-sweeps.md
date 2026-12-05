@@ -21,3 +21,7 @@ needs: [CS-394, CS-395]
 ## Plan
 
 `docs/superpowers/plans/2026-11-13-dyno-dev-harness.md`, its milestone table.
+
+## Note (2026-12-05, evidence)
+
+CS-1734's zero-check images run, measurement m-2026-12-05T03-09-59-478Z-daa0, is evidence for this item: an image check run on a development scene.
