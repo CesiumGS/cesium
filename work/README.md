@@ -775,7 +775,7 @@ Milestone: Issues found for other teams are filed and answered ([CS-505](./miles
 
 ### Earth to Moon (frames 5c to 5h)
 
-[CS-188](./projects/CS-188-earth-to-moon-frames-5c-to-5h.md), Planned, led by owner: 8 of 48 done, 11 ready, 29 blocked. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+[CS-188](./projects/CS-188-earth-to-moon-frames-5c-to-5h.md), Planned, led by owner: 8 of 48 done, 12 ready, 28 blocked. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The Earth and the Moon render together ([CS-424](./milestones/CS-424-the-earth-and-the-moon-render-together.md), Planned)
 
@@ -996,7 +996,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 147 of 273 done, 75 ready, 47 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 148 of 273 done, 74 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1224,7 +1224,7 @@ No milestone
 - [ ] [CS-1283](./items/CS-1283-vector-features-answer-picks-with-their-own.md) Vector features answer picks with their own stable IDs and properties, lines within a pixel tolerance. Needs CS-557, CS-661 and CS-1787 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] [CS-1285](./items/CS-1285-each-content-declares-per-kind-of-query-picks.md) Each content declares, per kind of query (picks, rays, snaps), whether it answers. Needs CS-848 and CS-102 (public API reviews).
 - [x] [CS-1294](./items/CS-1294-content-workers-refuse-images-whose-header.md) decision: Content workers refuse images whose header doesn't state their size (AVIF, ICO): keep the refusal?. Done.
-- [ ] [CS-1297](./items/CS-1297-occlusion-culling-the-light-grid-and-occlusion.md) Occlusion culling, the light grid and occlusion feedback for views whose rays don't meet at one eye point. Needs CS-1117.
+- [x] [CS-1297](./items/CS-1297-occlusion-culling-the-light-grid-and-occlusion.md) Occlusion culling, the light grid and occlusion feedback for views whose rays don't meet at one eye point. Done.
 - [ ] [CS-1298](./items/CS-1298-cesium-measure-s-screen-space-curve-sampling.md) @cesium/measure's screen-space curve sampling and the Viewer's screen-space error probe go through the projection matrix. Needs CS-1117.
 - [ ] [CS-1311](./items/CS-1311-render-features-the-ground-slot-draws-onto.md) Render features: the ground slot draws onto receivers. Needs CS-555.
 - [ ] [CS-1313](./items/CS-1313-rays-consult-a-render-feature-s-ray-adapter-and.md) Rays consult a render feature's ray adapter, and skip a feature that declares rays skipped. Needs CS-848.

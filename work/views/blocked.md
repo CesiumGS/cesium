@@ -344,8 +344,6 @@ CS-188 Earth to Moon (frames 5c to 5h)
       ← CS-215 The orbit controller on any reference frame, and the globe controller on any body
   CS-217  Free flight
       ← CS-216 Transitions between live rigs: paths, defaults and interruption policies
-  CS-218  The orthographic camera, `fitBounds` and the dolly between projections
-      ← CS-1297 Occlusion culling, the light grid and occlusion feedback for views whose rays don't meet at one eye point
   CS-219  The CAD-style controller
       ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
   CS-220  The Viewer and the frames explorer on rigs and controllers; 5d's done-when checks
@@ -1135,5 +1133,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1931  @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses
       ← CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames
 
-376 blocked
+375 blocked
 ```

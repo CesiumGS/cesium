@@ -141,6 +141,7 @@ CS-191 Content sources and formats
   CS-1049  One lifetime and boundary design: an ownership tree, and capability objects at every seam
   CS-1117  The camera record carries a general projective transform, and the engine derives level of detail, culling, picking and depth from it
   CS-1188  One trust boundary for every content-source inlet, as a shared module, tested by snapshot, bounded-work and closed-text invariants
+  CS-1297  Occlusion culling, the light grid and occlusion feedback for views whose rays don't meet at one eye point
   CS-1338  Design: content as keyed components, and every answer at a declared accuracy that can be refined
   CS-1442  A pick with nothing under the pixel resolves while the on-demand loop is idle
   CS-1469  Every public asynchronous call settles: a contract, with fault injection across workers, readbacks and loads
@@ -343,5 +344,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-284 merged item(s) not in a release
+285 merged item(s) not in a release
 ```

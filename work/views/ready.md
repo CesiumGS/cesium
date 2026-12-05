@@ -153,6 +153,7 @@ CS-19 Follow-ups for other teams
 CS-188 Earth to Moon (frames 5c to 5h)
   CS-203  Depth across bodies
   CS-211  The animation core: easing, springs, keyframes, timelines and time-varying values
+  CS-218  The orthographic camera, `fitBounds` and the dolly between projections
   CS-223  Routing a design CRS to ITRF2020, with defaults as data and the route recorded
   CS-225  The GPU snap pass, replacing 4b's CPU stand-in
   CS-226  A declared chord tolerance in `BENTLEY_engineering_frame`, and measured sag for tiles that declare none
@@ -251,7 +252,6 @@ CS-191 Content sources and formats
   CS-1227  Jobs that share a hung content worker fail with it, and failed imagery and terrain tiles never retry
   CS-1289  The custom shader linker enforces a boundary's provides for every custom shader, not only a render feature's
   CS-1295  An AVIF header reader, so AVIF images pass the content workers' size check
-  CS-1297  Occlusion culling, the light grid and occlusion feedback for views whose rays don't meet at one eye point
   CS-1298  @cesium/measure's screen-space curve sampling and the Viewer's screen-space error probe go through the projection matrix
   CS-1303  The USD subset reader refuses a list op that names the same item twice, as OpenUSD does
   CS-1304  The USD subset reader reports a crate layer whose sections don't decompress

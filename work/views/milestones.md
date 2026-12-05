@@ -679,9 +679,9 @@ CS-1159 Time and reference frames say what they are [Planned], under CS-196 Infr
 
 CS-1160 Hosts drive orthographic and projective cameras, with navigation [Planned], under CS-188 Earth to Moon (frames 5c to 5h)
   outcome: A host sets an orthographic or general projective camera, fits it to bounds, dollies between projections, and moves it with @cesium/navigation's orbit, globe and inspect controllers, with level of detail and picking right in each projection.
-  constraints: 1 of 6 done
+  constraints: 2 of 6 done
   unmet: c1 A host sets an orthographic camera, fits it to bounds, and dollies between perspective and orthographic. (open: CS-218; check not passed)
-  unmet: c2 The camera record carries a general projective transform, and level of detail, culling, picking, depth and translucency's layer order are right in each projection. (open: CS-1176, CS-1297, CS-1298; check not passed)
+  unmet: c2 The camera record carries a general projective transform, and level of detail, culling, picking, depth and translucency's layer order are right in each projection. (open: CS-1176, CS-1298; check not passed)
   unmet: c3 @cesium/navigation moves the camera with orbit, globe and inspect controllers, transitions and flights, on core's public API only. (open: CS-1124; check not passed)
 
 CS-1161 Hosts mask, layer and clip content through general primitives [Planned], under CS-191 Content sources and formats

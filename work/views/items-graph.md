@@ -847,7 +847,7 @@ graph LR
     CS_1289["CS-1289 The custom shader linker enforces a boundary's provides for ev"]:::open
     CS_1294["CS-1294 Content workers refuse images whose header doesn't state their"]:::done
     CS_1295["CS-1295 An AVIF header reader, so AVIF images pass the content workers"]:::open
-    CS_1297["CS-1297 Occlusion culling, the light grid and occlusion feedback for v"]:::open
+    CS_1297["CS-1297 Occlusion culling, the light grid and occlusion feedback for v"]:::done
     CS_1298["CS-1298 @cesium/measure's screen-space curve sampling and the Viewer's"]:::open
     CS_1303["CS-1303 The USD subset reader refuses a list op that names the same it"]:::open
     CS_1304["CS-1304 The USD subset reader reports a crate layer whose sections don"]:::open
