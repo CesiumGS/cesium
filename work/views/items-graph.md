@@ -1731,7 +1731,7 @@ graph LR
     CS_1792["CS-1792 Which third-party code may cesium-runtime's source readers use"]:::done
     CS_1793["CS-1793 Design: cesium-runtime's output stays renderer-agnostic, with "]:::done
     CS_1794["CS-1794 Spike: decode time, memory and records built for MVT tiles and"]:::done
-    CS_1795["CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-"]:::open
+    CS_1795["CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-"]:::done
     CS_1796["CS-1796 The client tiler in cesium-runtime: a geographic tile tree for"]:::open
     CS_1797["CS-1797 The decoded tile's test serializer: glb with the chosen vector"]:::open
     CS_1798["CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates,"]:::open
@@ -3311,6 +3311,7 @@ graph LR
   CS_1787 --> CS_1795
   CS_1649 --> CS_1795
   CS_1794 --> CS_1795
+  CS_1825 --> CS_1795
   CS_1795 --> CS_1796
   CS_1795 --> CS_1797
   CS_1796 --> CS_1797

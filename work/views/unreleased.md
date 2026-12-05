@@ -312,8 +312,9 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1783  Design: what else cesium-runtime shares across viewers, math libraries first
   CS-1793  Design: cesium-runtime's output stays renderer-agnostic, with style evaluation and label collision needing no viewer-specific shader code in the runtime
   CS-1794  Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno
+  CS-1795  cesium-runtime's source framework: the decoded tile (one glTF-shaped structure in buffers with a float64 origin), feature columns, host-driven reads, and the job types every viewer calls
   CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
   CS-1853  Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer
 
-260 merged item(s) not in a release
+261 merged item(s) not in a release
 ```

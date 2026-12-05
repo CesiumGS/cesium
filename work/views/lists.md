@@ -2250,7 +2250,7 @@ CS-1456, Planned, led by owner: 3 of 5 done, 2 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 34 of 63 done, 6 ready, 23 blocked.
+CS-1648, Planned, led by owner: 35 of 63 done, 8 ready, 20 blocked.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2298,7 +2298,7 @@ Milestone: cesium-runtime transcodes vector sources and documents into 3D Tiles,
 - [x] CS-1791 decision: Which viewer other than 2.0 first loads cesium-runtime's decoded tiles through the same interface?. Done.
 - [x] CS-1792 decision: Which third-party code may cesium-runtime's source readers use?. Done.
 - [x] CS-1794 Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno. Done.
-- [ ] CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-shaped structure in buffers with a float64 origin), feature columns, host-driven reads, and the job types every viewer calls. Needs CS-1787, CS-1649 and CS-1794.
+- [x] CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-shaped structure in buffers with a float64 origin), feature columns, host-driven reads, and the job types every viewer calls. Done.
 - [ ] CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level. Needs CS-1795.
 - [ ] CS-1797 The decoded tile's test serializer: glb with the chosen vector extensions, the 3D Tiles validator in 2.0's tests, and a round trip back to a decoded tile. Needs CS-1795, CS-1796, CS-1789 and CS-1792.
 - [ ] CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive. Needs CS-1795 and CS-1792.
