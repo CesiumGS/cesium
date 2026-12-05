@@ -140,7 +140,7 @@ describe("the Docs page's figures", () => {
     await vi.waitFor(async () =>
       expect((await have.figures("GET")).body).toMatchObject({
         state: "ready",
-        note: expect.stringContaining("A measurement is running.") as string,
+        stale: { builtAt: expect.any(String) as string, held: true },
       }),
     );
     expect(regenerate).not.toHaveBeenCalled();

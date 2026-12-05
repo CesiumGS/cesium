@@ -2,7 +2,8 @@ import { Button, LinearProgress, Typography } from "@mui/material";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import "./docs.css";
 import { TabBoundary } from "../../../handbook/src/TabBoundary.tsx";
-import { followFigures, type Figures } from "./docsFigures.ts";
+import { DocsNotice } from "./DocsNotice.tsx";
+import { figuresNotice, followFigures, type Figures } from "./docsFigures.ts";
 
 /**
  * The Docs page (DESIGN.md, "Docs"). Its tabs read figures that the server
@@ -10,7 +11,9 @@ import { followFigures, type Figures } from "./docsFigures.ts";
  * the build goes, and the tabs (DocsContent.tsx, loaded only then) open when
  * the figures are ready. A fresh clone has none, so it is a wait of a minute
  * or so, with progress. If the build fails, the page says why and offers
- * another try and the command to run by hand.
+ * another try and the command to run by hand. Figures in use that are older
+ * than the checkout (a measurement held the build back) show their tabs under
+ * a notice, and the page follows them until the server has rebuilt them.
  */
 const Content = lazy(() =>
   import("./DocsContent.tsx").then((m) => ({ default: m.DocsContent })),
@@ -94,44 +97,55 @@ function Failed({
 
 export function Docs() {
   const [state, setState] = useState<Figures>();
-  // Bumped by "Try again": the effect starts a new build and follows it.
-  const [attempt, setAttempt] = useState(0);
+  // Bumped by "Try again" (a new build, the page starts over) and "Rebuild
+  // now" (the page keeps its content while the figures are brought up to
+  // date): the effect asks the server and follows the answer.
+  const [attempt, setAttempt] = useState({ n: 0, rebuild: false });
   useEffect(() => {
     let live = true;
-    setState(undefined);
+    if (!attempt.rebuild) {
+      setState(undefined);
+    }
     void followFigures(
       (next) => {
         if (live) {
           setState(next);
         }
       },
-      { stopped: () => !live },
+      { stopped: () => !live, rebuild: attempt.rebuild },
     );
     return () => {
       live = false;
     };
   }, [attempt]);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(
+    () => setAttempt((a) => ({ n: a.n + 1, rebuild: false })),
+    [],
+  );
+  const rebuild = useCallback(
+    () => setAttempt((a) => ({ n: a.n + 1, rebuild: true })),
+    [],
+  );
   useEffect(() => {
     if (state?.state !== "ready") {
       document.title = "Docs, Dyno";
     }
   }, [state?.state]);
-  if (state?.state === "ready") {
+  // The tabs show for ready figures, and while figures already in use are
+  // rebuilt (CS-1774): the notice sits in their content column.
+  if (
+    state?.state === "ready" ||
+    (state?.state === "building" && state.refreshing)
+  ) {
+    const notice = figuresNotice(state);
     return (
       <TabBoundary label="The Docs page">
         <Suspense fallback={<Building state={undefined} />}>
-          {state.note ? (
-            <Typography
-              variant="body-sm"
-              color="textSecondary"
-              render={<p />}
-              role="status"
-            >
-              {state.note}
-            </Typography>
-          ) : null}
-          <Content />
+          <Content
+            notice={
+              notice ? <DocsNotice notice={notice} rebuild={rebuild} /> : null
+            }
+          />
         </Suspense>
       </TabBoundary>
     );

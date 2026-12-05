@@ -1602,6 +1602,24 @@ or waits, with no figures to fall back on), the page says why, offers "Try again
 (which builds again) and names the command to run by hand,
 `node scripts/handbookData.mjs`.
 
+**Figures that aren't current (CS-1774).** When a measurement runs or waits
+for a quiet machine, the server doesn't rebuild the figures; it serves the ones
+it has, and says so (`ready` with `stale`: the day they were built, and whether
+a build is held). The page shows its tabs as usual and puts one notice at the
+top of the content column, inside the handbook page's own padding and as wide as
+its reading column, never above the page or under the rail: "The figures are
+from an earlier build", the build's day and time (UTC), and that a measurement
+is running or waiting, so the page rebuilds them by itself when it ends. The
+page keeps asking (every five seconds, while it is open), and each answer looks
+at `dyno status` again, so when the measurement ends the server rebuilds the
+figures at once. The notice then reads "Updating the figures" (tabs stay put,
+no control), and goes when the build is done, without a reload. "Rebuild now"
+is in the notice only when a build is allowed and none runs: the short moment
+before the automatic rebuild, and after a failed one. A failed rebuild never
+takes the page away, because the figures in use still serve: the notice names
+the failure and offers the control. The notice is a status, not an alert: the
+page works under it. It wraps at 380 px, and its control drops below the text.
+
 **The export.** Built by the server on request (`POST /docs-export`, polled
 until it's done), one at a time, refused (503, with the reason shown) while
 `dyno status` says busy or waiting-for-quiet, at `nice -n 5`; and by

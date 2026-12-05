@@ -52,8 +52,10 @@ for the figures (`POST /docs-figures`), which is the first visit to the Docs pag
 never when it starts, so a server that only measures builds nothing. It runs under
 `nice -n 5`: in full (with the library build) when a checkout has no
 `generated/data.json` yet, and without the library build after that. While `dyno
-status` says a measurement runs or waits it uses the figures it has, or fails and
-says why. The figures are git-ignored, so a fresh clone has none: the Docs page
+status` says a measurement runs or waits it uses the figures it has, and the page
+says they are from an earlier build (with its date) and rebuilds them by itself
+when the measurement ends; with none to use, it fails and says why. The figures
+are git-ignored, so a fresh clone has none: the Docs page
 (`bench/suite/views/Docs.tsx`) shows "Building the figures" with the build's last
 line until `GET /docs-figures` says ready, and only then loads the tabs
 (`DocsContent.tsx`), which import `data.json`. So the page never sees a missing
@@ -61,10 +63,10 @@ file, and a failed build shows its reason, "Try again" and the command to run by
 hand (`node scripts/handbookData.mjs`). The readers of checked-in text take LF
 or CRLF (git for Windows checks out CRLF), and the font only the export needs is
 provided after `data.json` is written: a failed fetch is a warning
-(`--require-font`, which the export passes, makes it an error). The figures are
-fixed until the server restarts; `npm run
-handbook:data` regenerates them in full, and the export regenerates them in full
-too.
+(`--require-font`, which the export passes, makes it an error). Otherwise the
+figures rebuild when they are stale and no measurement runs or waits, and not
+otherwise until the server restarts; `npm run handbook:data` regenerates them in
+full, and the export regenerates them in full too.
 
 ## Handing it out
 

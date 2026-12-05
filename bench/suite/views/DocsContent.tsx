@@ -9,6 +9,7 @@ import { Icon } from "@stratakit/mui";
 import { unstable_NavigationList as NavigationList } from "@stratakit/structures";
 import { useRouterState } from "@tanstack/react-router";
 import {
+  type ReactNode,
   Suspense,
   lazy,
   useEffect,
@@ -204,7 +205,7 @@ function NoTopic({ path }: { path: string }) {
   );
 }
 
-export function DocsContent() {
+export function DocsContent({ notice }: { notice?: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const path = pathIn(pathname);
   const tab = knownTab(path);
@@ -283,6 +284,7 @@ export function DocsContent() {
       </nav>
       {/* Dyno's own <main> holds this page: the handbook's styles want the class. */}
       <div className="docs-body main">
+        {notice}
         <TabBoundary key={drawnId} label={tab?.label ?? "No such topic"}>
           {View ? <View /> : <NoTopic path={path} />}
         </TabBoundary>

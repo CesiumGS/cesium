@@ -193,6 +193,24 @@
   }
 }
 
+/* The notice for figures that aren't current (CS-1774): the first thing in the
+   content column (inside the page's own padding), as wide as the handbook's
+   page. It wraps, never clips. */
+.docs-notice {
+  box-sizing: border-box;
+  max-inline-size: 1000px;
+  margin: 0 auto var(--stratakit-space-500);
+}
+.docs-notice .MuiAlert-message {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .docs-notice .MuiAlert-root {
+    flex-wrap: wrap;
+  }
+}
+
 /* Before the figures are ready (CS-1705): one calm column, no tabs yet. */
 .docs-gate {
   display: flex;
