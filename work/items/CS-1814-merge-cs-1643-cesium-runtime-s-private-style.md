@@ -2,10 +2,14 @@
 id: CS-1814
 title: "Merge CS-1643: cesium-runtime's private style tree, column evaluator and WGSL writer, with the pxfm 0.1.30 math crate and an npm script"
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-10
 decider: owner
+answer: "A: Merge it (Recommended): pinned to pxfm 0.1.30, guarded and recorded; re-pin when its fix ships; CS-1812 checks x86_64 before anything relies on it."
+answered_at: 2026-12-05T03:37:42Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-07T12:00:00Z: C. Hold it.
 
 ## Answer
 
-Recorded in the front matter once answered.
+A, in the front matter.
