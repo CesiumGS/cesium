@@ -1411,8 +1411,12 @@ leadership team's weekly "what changed" without the owner writing it.
   branch's history. If nothing changed since the last visit, the empty
   state offers the visit before. If the tracker began after the point,
   it says so and offers the tracker's first commit instead of listing
-  everything as new. The URL can't hold the point yet: the route's
-  search fields are the shell's.
+  everything as new. The URL holds the point as `since=`: a day
+  (`YYYY-MM-DD`, up to today) or a commit (7 to 40 hex digits). A value
+  that is neither shows a notice, drops from the address and falls back
+  to the last visit. A point the viewer picks is written with replace,
+  so typing a date adds no history entries, and a day the page would
+  reject (a future one, a half-typed one) is never written.
 - **What counts as a change.** Read from the tracker's files at the
   point and at HEAD, never the working tree: an entity added (committed,
   or a proposal filed), dropped (or back to a proposal), reopened,

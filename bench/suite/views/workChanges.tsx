@@ -56,7 +56,7 @@ const TitleContext = createContext<(id: string) => string | undefined>(
   () => undefined,
 );
 
-type Mode = "visit" | "date" | "commit";
+export type Mode = "visit" | "date" | "commit";
 
 /** Rows a section shows before Show all. */
 const FIRST_ROWS = 6;
@@ -143,6 +143,63 @@ function dayOf(ms: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// --------------------------------------------------------------- since=
+
+/** What a `since=` value names: a day, a commit, nothing, or something that is neither. */
+export type SincePoint =
+  | { kind: "none" }
+  | { kind: "date"; day: string }
+  | { kind: "commit"; commit: string }
+  | { kind: "bad"; value: string };
+
+/**
+ * Reads the URL's `since=`: a day (`YYYY-MM-DD`, a real day up to today in
+ * the viewer's clock) or a commit (7 to 40 hex digits, any case). Anything
+ * else is "bad", for the page to say so and fall back to its default.
+ */
+export function sinceOf(raw: string | undefined, today: string): SincePoint {
+  if (raw === undefined || raw === "") {
+    return { kind: "none" };
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (m) {
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const real =
+      d.getFullYear() === Number(m[1]) &&
+      d.getMonth() === Number(m[2]) - 1 &&
+      d.getDate() === Number(m[3]);
+    return real && raw <= today
+      ? { kind: "date", day: raw }
+      : { kind: "bad", value: raw };
+  }
+  const c = raw.toLowerCase();
+  return /^[0-9a-f]{7,40}$/.test(c)
+    ? { kind: "commit", commit: c }
+    : { kind: "bad", value: raw };
+}
+
+/** Whether a day typed into the date field may go to the address: only one `sinceOf` accepts. */
+export function dayIsWritable(day: string, today: string): boolean {
+  return sinceOf(day, today).kind === "date";
+}
+
+/** The `since=` that says the point chosen: none for the last visit, which is not a link's to share. */
+export function sinceFor(
+  mode: Mode,
+  day: string,
+  commit: string,
+): string | undefined {
+  return (mode === "date" ? day : mode === "commit" ? commit : "") || undefined;
+}
+
+/** The one line shown when a link's `since=` can't be used. */
+export function sinceNotice(value: string, hasVisits: boolean): string {
+  const shown = value.length > 40 ? `${value.slice(0, 40)}…` : value;
+  return `"${shown}" isn't a day (YYYY-MM-DD, up to today) or a commit (7 to 40 hex digits), so this shows ${
+    hasVisits ? "your last visit" : "the last seven days"
+  } instead.`;
+}
+
 // ---------------------------------------------------------------- read
 
 type Read =
@@ -206,17 +263,87 @@ function useChanges(query: string | undefined, head?: string): Read {
  * from here.
  */
 export function ChangesView(p: WorkViewProps) {
-  const { s, scoped, items, msInScope, selected } = p;
+  const { s, scoped, items, msInScope, selected, set, search } = p;
   const visits = useMemo(loadVisits, []);
-  const [mode, setMode] = useState<Mode>(visits.length ? "visit" : "date");
+  // The URL's `since=` picks the point the page opens at (CS-781).
+  const [opened] = useState(() => sinceOf(search.since, dayOf(Date.now())));
+  const [mode, setMode] = useState<Mode>(
+    opened.kind === "date"
+      ? "date"
+      : opened.kind === "commit"
+        ? "commit"
+        : visits.length
+          ? "visit"
+          : "date",
+  );
   const [visitAt, setVisitAt] = useState(0);
-  const [day, setDay] = useState(() => dayOf(Date.now() - 7 * DAY_MS));
-  const [draft, setDraft] = useState("");
-  const [commit, setCommit] = useState("");
+  const [day, setDay] = useState(() =>
+    opened.kind === "date" ? opened.day : dayOf(Date.now() - 7 * DAY_MS),
+  );
+  const [draft, setDraft] = useState(
+    opened.kind === "commit" ? opened.commit : "",
+  );
+  const [commit, setCommit] = useState(
+    opened.kind === "commit" ? opened.commit : "",
+  );
   const [commitError, setCommitError] = useState("");
+  const [badSince, setBadSince] = useState(
+    opened.kind === "bad" ? opened.value : undefined,
+  );
   const visit = visits[visitAt];
   // A visit at a commit this branch doesn't have falls back to its time.
   const [visitByTime, setVisitByTime] = useState(false);
+
+  // The point chosen goes to the URL as `since=`, in place: a day typed
+  // digit by digit or a commit tried again adds no history entry (CS-781).
+  const choose = (next: { mode: Mode; day?: string; commit?: string }) => {
+    setBadSince(undefined);
+    set(
+      { since: sinceFor(next.mode, next.day ?? day, next.commit ?? commit) },
+      true,
+    );
+  };
+  // A `since=` that arrives while the view is open (Back, Forward, a pasted
+  // link) moves the point; the page's own writes already match it.
+  const urlSince = useRef(search.since);
+  useEffect(() => {
+    if (search.since === urlSince.current) {
+      return;
+    }
+    urlSince.current = search.since;
+    if (search.since === sinceFor(mode, day, commit)) {
+      return;
+    }
+    const to = sinceOf(search.since, dayOf(Date.now()));
+    setBadSince(to.kind === "bad" ? to.value : undefined);
+    setCommitError("");
+    setVisitByTime(false);
+    if (to.kind === "date") {
+      setMode("date");
+      setDay(to.day);
+    } else if (to.kind === "commit") {
+      setMode("commit");
+      setDraft(to.commit);
+      setCommit(to.commit);
+    } else {
+      // No point, or a bad one: the default, the last visit.
+      setMode(visits.length ? "visit" : "date");
+      setVisitAt(0);
+      setDay(dayOf(Date.now() - 7 * DAY_MS));
+      if (to.kind === "bad") {
+        urlSince.current = undefined;
+        set({ since: undefined }, true);
+      }
+    }
+  }, [search.since, mode, day, commit, visits, set]);
+  // A bad `since=` is dropped from the address once the page has said so.
+  useEffect(() => {
+    if (opened.kind === "bad") {
+      urlSince.current = undefined;
+      set({ since: undefined }, true);
+    }
+    // Once, on opening.
+  }, []);
 
   const query =
     mode === "visit" && visit
@@ -335,6 +462,7 @@ export function ChangesView(p: WorkViewProps) {
     }
     setCommitError("");
     setCommit(c);
+    choose({ mode: "commit", commit: c });
   };
 
   const jump = (section: ChangeSection) => {
@@ -374,6 +502,7 @@ export function ChangesView(p: WorkViewProps) {
                 if (m) {
                   setMode(m);
                   setVisitByTime(false);
+                  choose({ mode: m });
                 }
               }}
               aria-label="Compare from"
@@ -430,7 +559,14 @@ export function ChangesView(p: WorkViewProps) {
                   type="date"
                   size="small"
                   value={day}
-                  onChange={(e) => setDay(e.target.value)}
+                  onChange={(e) => {
+                    setDay(e.target.value);
+                    // Only a day the URL's own reader accepts is written;
+                    // a future or half-typed one leaves the address alone.
+                    if (dayIsWritable(e.target.value, dayOf(Date.now()))) {
+                      choose({ mode: "date", day: e.target.value });
+                    }
+                  }}
                   className="work-changes-date"
                   slotProps={{
                     htmlInput: {
@@ -497,6 +633,18 @@ export function ChangesView(p: WorkViewProps) {
               byTime={visitByTime}
             />
           </Typography>
+
+          {badSince !== undefined && (
+            <Typography
+              variant="caption-md"
+              color="error"
+              render={<p />}
+              role="status"
+              className="work-changes-point-note"
+            >
+              {sinceNotice(badSince, visits.length > 0)}
+            </Typography>
+          )}
 
           {showText !== undefined && (
             <SelectedText
@@ -605,6 +753,7 @@ export function ChangesView(p: WorkViewProps) {
                       setDraft(first.short.slice(0, 10));
                       setCommitError("");
                       setCommit(first.sha);
+                      choose({ mode: "commit", commit: first.sha });
                     }}
                   >
                     Compare from its first commit,{" "}

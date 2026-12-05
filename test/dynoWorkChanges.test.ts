@@ -7,6 +7,9 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { Root } from "@stratakit/mui";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CHANGES_REFUSED,
@@ -786,5 +789,197 @@ describe("visits kept in the browser", () => {
   it("starts a chosen day at local midnight, with its zone", () => {
     expect(dayStart("2026-11-13", -480)).toBe("2026-11-13T00:00:00-08:00");
     expect(dayStart("2026-11-13", 330)).toBe("2026-11-13T00:00:00+05:30");
+  });
+});
+
+describe("the since= field in the address (CS-781)", () => {
+  const today = "2026-12-05";
+  // The page's modules add a style element to the document when loaded;
+  // in Node there is none, so these tests lend them a stand-in.
+  let lent = false;
+  beforeAll(() => {
+    if (typeof document === "undefined") {
+      Object.assign(globalThis, {
+        document: {
+          createElement: () => ({}),
+          head: { append: () => {} },
+        },
+      });
+      lent = true;
+    }
+  });
+  afterAll(() => {
+    if (lent) {
+      delete (globalThis as { document?: unknown }).document;
+    }
+  });
+
+  it("opens at a day or a commit, in any case, and at nothing for no value", async () => {
+    const { sinceOf } = await import("../bench/suite/views/workChanges.tsx");
+    expect(sinceOf("2026-12-01", today)).toEqual({
+      kind: "date",
+      day: "2026-12-01",
+    });
+    expect(sinceOf(today, today)).toEqual({ kind: "date", day: today });
+    expect(sinceOf("fdbe58f", today)).toEqual({
+      kind: "commit",
+      commit: "fdbe58f",
+    });
+    expect(sinceOf("FDBE58F0A1", today)).toEqual({
+      kind: "commit",
+      commit: "fdbe58f0a1",
+    });
+    expect(sinceOf("1234567", today)).toEqual({
+      kind: "commit",
+      commit: "1234567",
+    });
+    expect(sinceOf(undefined, today)).toEqual({ kind: "none" });
+    expect(sinceOf("", today)).toEqual({ kind: "none" });
+  });
+
+  it("calls anything else bad: not hex, too short or long, an unreal or future day", async () => {
+    const { sinceOf } = await import("../bench/suite/views/workChanges.tsx");
+    for (const bad of [
+      "yesterday",
+      "fdbe58", // six digits
+      `${"a".repeat(41)}`,
+      "fdbe58g",
+      "--all",
+      "2026-02-30",
+      "2026-13-01",
+      "2026-12-06", // after today
+      "2026-1-5",
+    ]) {
+      expect(sinceOf(bad, today)).toEqual({ kind: "bad", value: bad });
+    }
+  });
+
+  it("writes the point chosen: a day or a commit, and nothing for the last visit or an empty field", async () => {
+    const { sinceFor } = await import("../bench/suite/views/workChanges.tsx");
+    expect(sinceFor("date", "2026-12-01", "abcdef0")).toBe("2026-12-01");
+    expect(sinceFor("commit", "2026-12-01", "abcdef0")).toBe("abcdef0");
+    expect(sinceFor("visit", "2026-12-01", "abcdef0")).toBeUndefined();
+    expect(sinceFor("date", "", "abcdef0")).toBeUndefined();
+    expect(sinceFor("commit", "2026-12-01", "")).toBeUndefined();
+  });
+
+  it("says what is wrong in one line, with the value cut short and the fallback named", async () => {
+    const { sinceNotice } =
+      await import("../bench/suite/views/workChanges.tsx");
+    const line = sinceNotice("yesterday", true);
+    expect(line).toContain('"yesterday"');
+    expect(line).toContain("your last visit");
+    expect(line).not.toContain("\n");
+    expect(sinceNotice("yesterday", false)).toContain("the last seven days");
+    expect(sinceNotice("x".repeat(100), true)).toContain(`${"x".repeat(40)}…`);
+  });
+
+  it("the Work route keeps since= as a string, and drops it when empty", async () => {
+    const { workRoute } = await import("../bench/suite/routes.tsx");
+    const validate = workRoute.options.validateSearch as (
+      s: Record<string, unknown>,
+    ) => Record<string, unknown>;
+    expect(validate({ view: "changes", since: "2026-12-01" })).toEqual({
+      view: "changes",
+      since: "2026-12-01",
+    });
+    // A number was already rewritten by some other parser: unreadable, not
+    // changed into a different commit.
+    expect(validate({ since: 1234567 })).toEqual({});
+    expect(validate({ since: 123450000000 })).toEqual({});
+    expect(validate({ since: "" })).toEqual({});
+    expect(validate({})).toEqual({});
+  });
+
+  it("writes a typed day to the address only when it is one the page accepts", async () => {
+    const { dayIsWritable } =
+      await import("../bench/suite/views/workChanges.tsx");
+    expect(dayIsWritable("2026-12-05", today)).toBe(true);
+    expect(dayIsWritable("2026-12-01", today)).toBe(true);
+    expect(dayIsWritable("2026-12-06", today)).toBe(false);
+    expect(dayIsWritable("2099-01-01", today)).toBe(false);
+    expect(dayIsWritable("2026-02-30", today)).toBe(false);
+    expect(dayIsWritable("", today)).toBe(false);
+  });
+
+  it("a commit that looks like a number round-trips through the address", async () => {
+    const { workRoute } = await import("../bench/suite/routes.tsx");
+    const { parseSearch, stringifySearch } =
+      await import("../bench/suite/search.ts");
+    const { sinceOf } = await import("../bench/suite/views/workChanges.tsx");
+    const validate = workRoute.options.validateSearch as (
+      s: Record<string, unknown>,
+    ) => Record<string, unknown>;
+    for (const commit of ["12345e7", "1234567", "1".repeat(40), "0123456"]) {
+      const written = stringifySearch({ view: "changes", since: commit });
+      const read = validate(parseSearch(written));
+      expect(read.since).toBe(commit);
+      expect(sinceOf(read.since as string, today)).toEqual({
+        kind: "commit",
+        commit,
+      });
+    }
+  });
+
+  describe("as the view renders", () => {
+    const html = async (search: Record<string, unknown>) => {
+      const { ChangesView } =
+        await import("../bench/suite/views/workChanges.tsx");
+      return renderToString(
+        createElement(
+          Root,
+          { colorScheme: "light" },
+          createElement(ChangesView, {
+            s: { items: [], milestones: [], projects: [] },
+            flight: new Map(),
+            items: [],
+            scoped: false,
+            msInScope: () => true,
+            search,
+            set: () => {},
+            proposals: false,
+            releases: [],
+            onRelease: () => {},
+            openItem: () => {},
+            openList: () => {},
+            hasView: () => true,
+            goView: () => {},
+          } as never),
+        ),
+      );
+    };
+    const plain = (h: string) =>
+      h
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&quot;/g, '"')
+        .replace(/&#x27;/g, "'")
+        .replace(/\s+/g, " ");
+
+    it("opens a day in the Date mode, with the day in the field", async () => {
+      const h = await html({ view: "changes", since: "2026-12-01" });
+      expect(h).toMatch(/<input[^>]*type="date"[^>]*value="2026-12-01"/);
+      expect(plain(h)).not.toMatch(/isn't a day/);
+    });
+
+    it("opens a short commit in the Commit mode, with it in the field", async () => {
+      const h = await html({ view: "changes", since: "FDBE58F" });
+      expect(h).toMatch(/<input[^>]*aria-label="Since this commit"[^>]*/);
+      expect(h).toMatch(/value="fdbe58f"/);
+      expect(plain(h)).not.toMatch(/isn't a day/);
+    });
+
+    it("shows one notice for a bad value and falls back to the default point", async () => {
+      const h = await html({ view: "changes", since: "yesterday" });
+      const text = plain(h);
+      expect(text.match(/isn't a day/g)).toHaveLength(1);
+      expect(text).toContain('"yesterday"');
+      // No visit is kept in Node, so the default is the Date mode at seven days back.
+      expect(h).toMatch(/<input[^>]*type="date"/);
+    });
+
+    it("shows no notice when there is no since=", async () => {
+      const h = await html({ view: "changes" });
+      expect(plain(h)).not.toMatch(/isn't a day/);
+    });
   });
 });

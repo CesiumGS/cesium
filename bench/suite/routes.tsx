@@ -24,6 +24,13 @@ const str = (v: unknown) =>
     : typeof v === "number"
       ? String(v)
       : undefined;
+/**
+ * A string only: a number is dropped, never rewritten. Dyno's own parser
+ * (search.ts) keeps every value a string, so a number here means some other
+ * parser already changed the text ("12345e7" is 123450000000 by then).
+ */
+const strOnly = (v: unknown) =>
+  typeof v === "string" && v !== "" ? v : undefined;
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
   return Number.isFinite(n) ? n : undefined;
@@ -76,6 +83,12 @@ export interface WorkSearch {
   proposed?: string;
   /** The Proposals view narrowed to one stage of the proposal flow (CS-688): "discuss", "shaping", "ready" or "later" (every stage by default). */
   stage?: string;
+  /**
+   * The What changed view's starting point, as a link to share (CS-781): a day
+   * (`2026-12-01`) or a commit (7 to 40 hex digits). The view checks it and
+   * says so when it can't be used; the last visit is the default.
+   */
+  since?: string;
 }
 /** The roadmap IDs the retired Dependencies view answered to. */
 const OLD_DEPENDENCIES: ReadonlySet<unknown> = new Set([
@@ -118,6 +131,7 @@ export const workRoute = createRoute({
         s.stage === "later"
           ? s.stage
           : undefined,
+      since: strOnly(s.since),
     }),
   component: lazyRouteComponent(() => import("./views/Work.tsx"), "Work"),
 });

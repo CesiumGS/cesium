@@ -2,10 +2,11 @@
 id: CS-781
 title: What changed takes a since= URL field, so a chosen point can be shared as a link
 kind: work
-state: planned
+state: done
 created: 2026-11-20
 project: CS-389
 needs: [CS-747]
+claimed_by: orch-11-CS-781
 touches: [bench/suite/routes.tsx, bench/suite/views/workChanges.tsx, test/dynoWorkChanges.test.ts]
 ---
 
