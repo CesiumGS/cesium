@@ -35,3 +35,7 @@ Rescoped by the WGSL restructure on 2026-11-29 (CS-1458, docs/design/wgsl-input.
 ## Note (2026-12-04, alpha.1)
 
 Committed into CS-1771 (cesium-runtime styling and shading: the later work) in alpha.1, on the owner's word, triaging proposals left waiting.
+
+## Note (2026-12-05, application functions)
+
+The owner chose `KHR_interactivity` graphs as the form for application curvilinear functions in cesium-runtime's reference-frame graph (CS-1935, CS-1926). This reader is how they reach the runtime, so CS-1935's design may bring it forward and add what functions need (a container outside a glTF, bounded iteration).
