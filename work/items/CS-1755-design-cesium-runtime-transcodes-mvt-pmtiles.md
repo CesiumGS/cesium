@@ -2,11 +2,12 @@
 id: CS-1755
 title: "Design: cesium-runtime reads outside sources on the client, shared across viewers: vector sources and documents transcoded into 3D Tiles, and imagery and terrain services"
 kind: work
-state: planned
-touches: [docs/design]
+state: done
 created: 2026-12-04
 project: CS-1648
 needs: [CS-1461]
+claimed_by: orch-11-CS-1755
+touches: [docs/design]
 ---
 
 > **Committed by the owner (2026-12-04):** "i also want it to be the place where to do transcoding of other tile based things into 3D tiles, like MVT PBTiles, PostGIS, GeoParquet, stuff like that. it wouldn't be as full-fledge as the backend tiling service (ion or otherwise), but would cover the usecase that 1.x already does: transcoding MVT into 3D tiles for rendering in CesiumJS. I want the runtime to cover that, too, so it can be shared across viewers". Asked which release, the owner chose alpha.1, in its own milestone (CS-1754).
