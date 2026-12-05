@@ -226,7 +226,7 @@ graph LR
     CS_1678["CS-1678 Merge CS-1435, cesium-runtime's crates, which add naga 30.0.2"]:::done
     CS_1686["CS-1686 Is WGSL that cesium-runtime generates from content styles vali"]:::done
     CS_1687["CS-1687 Design: the trust model for shader code from the host and its "]:::open
-    CS_1812["CS-1812 A seeded cross-build math check: cesium-runtime's math gives b"]:::open
+    CS_1812["CS-1812 A seeded cross-build math check: cesium-runtime's math gives b"]:::done
     CS_1813["CS-1813 The CI runtime job fetches cesium-runtime's crates and runs it"]:::open
     CS_1814["CS-1814 Merge CS-1643: cesium-runtime's private style tree, column eva"]:::done
   end

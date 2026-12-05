@@ -114,7 +114,7 @@ No milestone
 
 ### Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
 
-CS-10, Planned, led by owner: 87 of 124 done, 26 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
+CS-10, Planned, led by owner: 88 of 124 done, 25 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
 
 Milestone: Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL (CS-417, Planned)
 
@@ -272,7 +272,7 @@ No milestone
 - [x] CS-1643 cesium-runtime's private tree, its column evaluator, and its WGSL and 1.x GLSL writers, with readback tests. Done.
 - [x] CS-1678 decision: Merge CS-1435, cesium-runtime's crates, which add naga 30.0.2. Done.
 - [x] CS-1686 decision: Is WGSL that cesium-runtime generates from content styles validated again at run time?. Done.
-- [ ] CS-1812 A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64. Needs CS-1643.
+- [x] CS-1812 A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64. Done.
 - [ ] CS-1813 The CI runtime job fetches cesium-runtime's crates and runs its math check. Needs CS-1643.
 - [x] CS-1814 decision: Merge CS-1643: cesium-runtime's private style tree, column evaluator and WGSL writer, with the pxfm 0.1.30 math crate and an npm script. Done.
 

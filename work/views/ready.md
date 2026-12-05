@@ -47,7 +47,6 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1641  Spike: a hook function through naga's GLSL writer by a stub entry point, drawn on WebGL 2
   CS-1642  Measure WESL's JavaScript linker against the shader module, in Dyno
   CS-1687  Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
-  CS-1812  A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64
   CS-1813  The CI runtime job fetches cesium-runtime's crates and runs its math check
 
 CS-11 Live MaterialX graph editing
@@ -567,5 +566,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
   CS-1880  Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer
 
-488 ready
+487 ready
 ```

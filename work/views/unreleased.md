@@ -44,6 +44,7 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1435  The workspace has the private tree's crate (cesium-style-tree), each front end its own crate over it, the shader module's crate, and a layering check
   CS-1459  Design: restructure the Cesium IR plans around WGSL as the engine's input, Slang for authoring, and a private lowering inside cesium-runtime
   CS-1643  cesium-runtime's private tree, its column evaluator, and its WGSL and 1.x GLSL writers, with readback tests
+  CS-1812  A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64
 
 CS-17 The transform graph
   CS-56  Tables and the bounded search, the first extensions, with the residual's row window
@@ -316,5 +317,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
   CS-1853  Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer
 
-261 merged item(s) not in a release
+262 merged item(s) not in a release
 ```
