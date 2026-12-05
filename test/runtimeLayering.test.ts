@@ -6,6 +6,7 @@
 //   layer 0  math            the one math crate (CS-1825): pxfm, ellipsoids, local frames
 //   layer 1  style-tree      the private tree
 //            decoded-tile    the decoded tile, every viewer's one tile output (CS-1795)
+//            frames          time scales and leap seconds, where the reference-frame graph goes (CS-1927)
 //   layer 2  front-*         one language each, over the tree, and nothing else
 //            shader          the shader module, standalone (naga and no crate here)
 //            tiles           the 3D Tiles decoder, over the decoded tile
@@ -31,6 +32,7 @@ const LAYERS: Readonly<Record<string, number>> = {
   math: 0,
   "style-tree": 1,
   "decoded-tile": 1,
+  frames: 1,
   "front-3d-tiles-style": 2,
   "front-maplibre": 2,
   "front-shapefile": 2,
@@ -51,6 +53,10 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   "style-tree": ["math"],
   // The decoded tile takes its origin's ellipsoid math from the math crate.
   "decoded-tile": ["math"],
+  // The frames crate (CS-1927, the owner's answer to CS-1924: the
+  // reference-frame graph moves into the runtime) takes its transcendentals
+  // from the math crate and nothing else here.
+  frames: ["math"],
   "front-3d-tiles-style": ["style-tree"],
   "front-maplibre": ["style-tree"],
   "front-shapefile": ["style-tree"],

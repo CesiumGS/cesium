@@ -11,6 +11,11 @@
 //   frames: the native build's outputs, as `cargo test -p cesium-math --test
 //   geodetic_vectors` writes and checks them.
 //
+// - crates/frames/vectors/time.txt (CS-1927), the frames crate's time
+//   scales and its built-in leap-second table: the native build's outputs,
+//   as `cargo test -p cesium-frames --test time_vectors` writes and checks
+//   them, through the `frames_wasm` example.
+//
 // - crates/math/vectors/seeded.txt (CS-1812), a digest for each block of a
 //   much larger seeded run (src/seeded.rs): the same inputs through every
 //   function, 2,048 per group. The native half is `cargo test -p cesium-math
@@ -33,26 +38,31 @@ import { fileURLToPath } from "node:url";
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TARGET = "wasm32-unknown-unknown";
 
-try {
-  execFileSync(
-    "cargo",
-    [
-      "build",
-      "--release",
-      "--offline",
-      "--locked",
-      "--target",
-      TARGET,
-      "-p",
-      "cesium-math",
-      "--example",
-      "math_wasm",
-    ],
-    { cwd: workspace, stdio: ["ignore", "inherit", "inherit"] },
-  );
-} catch {
-  console.error("math-vectors: cargo build failed");
-  process.exit(1);
+for (const [crate, example] of [
+  ["cesium-math", "math_wasm"],
+  ["cesium-frames", "frames_wasm"],
+]) {
+  try {
+    execFileSync(
+      "cargo",
+      [
+        "build",
+        "--release",
+        "--offline",
+        "--locked",
+        "--target",
+        TARGET,
+        "-p",
+        crate,
+        "--example",
+        example,
+      ],
+      { cwd: workspace, stdio: ["ignore", "inherit", "inherit"] },
+    );
+  } catch {
+    console.error(`math-vectors: cargo build of ${crate} failed`);
+    process.exit(1);
+  }
 }
 
 const bytes = readFileSync(
@@ -70,10 +80,10 @@ const {
   memory,
 } = instance.exports;
 
-/** A `NAMES` list in one of the crate's sources, checked against the module's count. */
-function namesIn(file, moduleCount) {
+/** A `NAMES` list in one of a crate's sources, checked against the module's count. */
+function namesIn(file, moduleCount, crate = "math") {
   const source = readFileSync(
-    join(workspace, "crates", "math", "src", file),
+    join(workspace, "crates", crate, "src", file),
     "utf8",
   );
   const list = /pub const NAMES: \[&str; \d+\] = \[([^\]]*)\]/.exec(source);
@@ -208,6 +218,62 @@ if (seededOurs.length !== seededTheirs.length) {
   });
 }
 
+// The frames crate's time record: the leap-second table, then each
+// function's inputs and outputs.
+const frames = (
+  await WebAssembly.instantiate(
+    readFileSync(
+      join(workspace, "target", TARGET, "release", "examples", "frames_wasm.wasm"),
+    ),
+  )
+).instance.exports;
+const timeNames = namesIn("record.rs", frames.time_count(), "frames");
+const time = readFileSync(
+  join(workspace, "crates", "frames", "vectors", "time.txt"),
+  "utf8",
+);
+let timeChecked = 0;
+let leapStep = 0;
+for (const line of time.split("\n")) {
+  if (line === "" || line.startsWith("#")) {
+    continue;
+  }
+  const [name, ...rest] = line.split(" ");
+  timeChecked++;
+  if (name === "leap_step" || name === "leap_expires") {
+    // leap_step(i, 0) and (i, 1) are step i's start and value; past the
+    // last step, leap_step gives the expiry.
+    const got =
+      name === "leap_step"
+        ? [frames.leap_step(leapStep, 0), frames.leap_step(leapStep++, 1)]
+        : [frames.leap_step(frames.leap_count(), 0)];
+    if (got.map(toHex).join(" ") !== rest.join(" ")) {
+      problems.push(`${line}: WebAssembly gives ${got.map(toHex).join(" ")}`);
+    }
+    continue;
+  }
+  const id = timeNames.indexOf(name);
+  if (id < 0) {
+    problems.push(`${line}: no function '${name}'`);
+    continue;
+  }
+  const inputs = frames.time_inputs(id);
+  const args = rest.slice(0, inputs).map(fromHex);
+  rest.slice(inputs).forEach((hex, k) => {
+    const got = frames.time_eval(id, args[0], args[1] ?? 0, k);
+    const want = fromHex(hex);
+    if (!(Number.isNaN(got) && Number.isNaN(want)) && toHex(got) !== hex) {
+      problems.push(`${line}: WebAssembly gives ${toHex(got)} for output ${k}`);
+    }
+  });
+}
+if (leapStep !== frames.leap_count()) {
+  problems.push(
+    `vectors/time.txt has ${leapStep} leap steps, WebAssembly ${frames.leap_count()}`,
+  );
+}
+checked += timeChecked;
+
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   console.error(
@@ -216,5 +282,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `math-vectors: ${elementaryChecked} elementary and ${checked - elementaryChecked} geodetic vectors and ${seededBlocks} seeded blocks, WebAssembly agrees with the records bit for bit`,
+  `math-vectors: ${elementaryChecked} elementary, ${checked - elementaryChecked - timeChecked} geodetic and ${timeChecked} time vectors and ${seededBlocks} seeded blocks, WebAssembly agrees with the records bit for bit`,
 );

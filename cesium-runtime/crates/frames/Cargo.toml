@@ -1,0 +1,17 @@
+[package]
+name = "cesium-frames"
+description = "The runtime's frames crate: time scales and the leap-second table (CS-1927), where the reference-frame graph goes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The one math crate: TDB - TT's sines and the rest of the transcendentals.
+cesium-math = { path = "../math" }
+
+# The frames crate as WebAssembly, for scripts/math-vectors.mjs. A test tool.
+[[example]]
+name = "frames_wasm"
+crate-type = ["cdylib"]

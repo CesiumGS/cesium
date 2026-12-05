@@ -47,6 +47,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cesium-frames"
+version = "0.1.0"
+dependencies = [
+ "cesium-math",
+]
+
+[[package]]
 name = "cesium-front-3d-tiles-style"
 version = "0.1.0"
 dependencies = [
