@@ -32,7 +32,7 @@ graph LR
   CS_437["public API reviews<br/>56 of 79 done"]
   CS_579["Editing<br/>10 of 22 done"]
   CS_584["widgets library<br/>0 of 9 done"]
-  CS_596["Trust and evals<br/>0 of 11 done"]
+  CS_596["Trust and evals<br/>1 of 11 done"]
   CS_609["A clean 2.0 branch and a modern build<br/>46 of 58 done"]
   CS_615["Packaging and package names<br/>13 of 17 done"]
   CS_622["agent-first migration kit<br/>0 of 4 done"]
@@ -82,7 +82,7 @@ graph LR
   CS_199 -->|4| CS_18
   CS_615 -->|2| CS_18
   CS_628 -->|3| CS_18
-  CS_596 -->|4| CS_18
+  CS_596 -->|3| CS_18
   CS_389 -->|8| CS_18
   CS_437 -->|6| CS_18
   CS_190 -->|5| CS_18

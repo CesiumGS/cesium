@@ -1567,7 +1567,7 @@ graph LR
     CS_593["CS-593 The Viewer composed from the widgets library"]:::open
   end
   subgraph CS_596["Trust and evals"]
-    CS_597["CS-597 The evals design: what evidence the 1.x team needs, and how eac"]:::open
+    CS_597["CS-597 The evals design: what evidence the 1.x team needs, and how eac"]:::done
     CS_598["CS-598 Mutation scores per module, beside coverage"]:::open
     CS_599["CS-599 Conformance runs on Khronos's glTF samples and the 3D Tiles sam"]:::open
     CS_600["CS-600 Accuracy against independent references: GeographicLib, SOFA an"]:::open

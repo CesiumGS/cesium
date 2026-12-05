@@ -493,8 +493,8 @@ CS-595 Every 1.x widget's job has a StrataKit widget [Planned], under CS-584 The
 
 CS-606 The evals are designed and running in CI [Planned], under CS-596 Trust and evals
   outcome: The evals design is reviewed and mutation scores run in CI, so trust evidence accumulates from alpha.1 on.
-  constraints: 0 of 3 done
-  unmet: c1 The evals design is reviewed: each kind of evidence the 1.x team needs, how it's measured, where it runs and how it's shown. (open: CS-597, CS-1874; check not passed)
+  constraints: 1 of 3 done
+  unmet: c1 The evals design is reviewed: each kind of evidence the 1.x team needs, how it's measured, where it runs and how it's shown. (open: CS-1874; check not passed)
   unmet: c2 A mutation-testing run reports a score per module beside coverage, in CI on a schedule, and the trust report shows both. (open: CS-598; check not passed)
 
 CS-607 Every module has a trust report the 1.x team can check [Planned], under CS-596 Trust and evals

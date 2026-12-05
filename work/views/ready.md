@@ -490,7 +490,11 @@ CS-584 The widgets library
   CS-585  The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
 
 CS-596 Trust and evals
-  CS-597  The evals design: what evidence the 1.x team needs, and how each piece is checked
+  CS-598  Mutation scores per module, beside coverage
+  CS-599  Conformance runs on Khronos's glTF samples and the 3D Tiles samples, with coverage per extension
+  CS-600  Accuracy against independent references: GeographicLib, SOFA and SPICE
+  CS-601  Every stated accuracy is checked against measured error
+  CS-603  A trust report per module and per release, from each merge's provenance
   CS-605  external: Extension users validate 2.0 with their own data
   CS-1891  decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first
   CS-1892  decision: CS-597: may a sampled bound be published as a stated accuracy
@@ -539,6 +543,7 @@ CS-18 The work tracker
   CS-703  Dyno's Work page drops the old map's helpers that nothing uses
   CS-705  A test fails when a class used on the Work page has no CSS rule
   CS-1661  AGENTS.md takes the project rules that so far live only in the chief of staff's notes
+  CS-1874  The handbook's "How we know it's right" tab, generated from the evidence: each claim, its method, its test and its run
 
 CS-579 Editing
   CS-868  Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed
@@ -570,5 +575,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-491 ready
+496 ready
 ```

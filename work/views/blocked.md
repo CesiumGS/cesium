@@ -879,8 +879,6 @@ CS-18 The work tracker
         CS-535 Rays query the scene on the GPU
   CS-1773  The handbook's gaps table names the item that plans each gap, and reads each row's status from the tracker
       ← CS-679 Stale records: the API map's Entity and labels rows, costs.tsx's M6 count, and globe translucency as a non-goal
-  CS-1874  The handbook's "How we know it's right" tab, generated from the evidence: each claim, its method, its test and its run
-      ← CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked
 
 CS-584 The widgets library
   CS-586  The existing widgets move onto the library: time controls, credits, the inspector and the observer panel
@@ -908,19 +906,8 @@ CS-584 The widgets library
         CS-590 Home, fullscreen and navigation help widgets
 
 CS-596 Trust and evals
-  CS-598  Mutation scores per module, beside coverage
-      ← CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked
-  CS-599  Conformance runs on Khronos's glTF samples and the 3D Tiles samples, with coverage per extension
-      ← CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked
-  CS-600  Accuracy against independent references: GeographicLib, SOFA and SPICE
-      ← CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked
-  CS-601  Every stated accuracy is checked against measured error
-      ← CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked
   CS-602  Fuzzed loaders, GPU device-loss tests and soak runs
-      ← CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked
-        CS-513 Replayed networks in virtual time: a transport behind fetchResource serves a recording over a modeled link, and the Lab suites move to it
-  CS-603  A trust report per module and per release, from each merge's provenance
-      ← CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked
+      ← CS-513 Replayed networks in virtual time: a transport behind fetchResource serves a recording over a modeled link, and the Lab suites move to it
   CS-604  Cesium engineers review a random sample of merged changes
       ← CS-603 A trust report per module and per release, from each merge's provenance
 
@@ -1107,5 +1094,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
 
-367 blocked
+361 blocked
 ```

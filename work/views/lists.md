@@ -608,7 +608,7 @@ No milestone
 
 ### The work tracker
 
-CS-18, Planned, led by owner: 50 of 66 done, 6 ready, 10 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
+CS-18, Planned, led by owner: 50 of 66 done, 7 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled (CS-506, Planned)
 
@@ -2033,11 +2033,11 @@ Milestone: Every 1.x widget's job has a StrataKit widget (CS-595, Planned)
 
 ### Trust and evals
 
-CS-596, Planned, led by owner: 0 of 11 done, 4 ready, 7 blocked.
+CS-596, Planned, led by owner: 1 of 11 done, 8 ready, 2 blocked.
 
 Milestone: The evals are designed and running in CI (CS-606, Planned)
 
-- [ ] CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked. Needs nothing.
+- [x] CS-597 The evals design: what evidence the 1.x team needs, and how each piece is checked. Done.
 - [ ] CS-598 Mutation scores per module, beside coverage. Needs CS-597.
 
 Milestone: Every module has a trust report the 1.x team can check (CS-607, Planned)

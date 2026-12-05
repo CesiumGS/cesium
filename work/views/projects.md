@@ -44,8 +44,8 @@ CS-17 The transform graph [Planned], led by owner
   waits on: nothing open
   waited on by: CS-18 The work tracker (3); CS-389 Dyno as the development harness (1)
 CS-18 The work tracker [Planned], led by owner
-  50 of 66 done, 6 ready, 10 blocked, 1 dropped
-  waits on: CS-9 The WebGL 2 renderer (3); CS-191 Content sources and formats (8); CS-16 Streaming robustness (3); CS-8 Engine profiles (5); CS-199 Dyno hardening, packaging and CI (4); CS-615 Packaging and package names (2); CS-628 Sandcastle as 2.0's gallery (3); CS-596 Trust and evals (4); CS-389 Dyno as the development harness (8); CS-437 The public API reviews (6); CS-190 Vector drawing and the styling language (5); CS-193 B-reps and geometry queries (6); CS-579 Editing (2); CS-609 A clean 2.0 branch and a modern build (1); CS-196 Infrastructure and geoscience capabilities (2); CS-188 Earth to Moon (frames 5c to 5h) (7); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (8); CS-189 Frames and engineering coordinates follow-ups (6); CS-198 GPU-driven rendering and capacities (4); CS-19 Follow-ups for other teams (1); CS-14 Level-of-detail transitions (3); CS-195 Benchmarks, parity and image regression (5); CS-192 Sky, light and atmosphere (4); CS-15 Refinement and convergence (3); CS-622 The agent-first migration kit (1); CS-11 Live MaterialX graph editing (4); CS-17 The transform graph (3); CS-13 The worker-mode façade (4); CS-12 The job system's ports (5); CS-647 Conditional content and motion (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (3); CS-637 The particle system (1); CS-642 Geometry generators (1); CS-194 Budgeted selection and memory (1); CS-584 The widgets library (1); CS-197 Ray queries and path tracing (1)
+  50 of 66 done, 7 ready, 9 blocked, 1 dropped
+  waits on: CS-9 The WebGL 2 renderer (3); CS-191 Content sources and formats (8); CS-16 Streaming robustness (3); CS-8 Engine profiles (5); CS-199 Dyno hardening, packaging and CI (4); CS-615 Packaging and package names (2); CS-628 Sandcastle as 2.0's gallery (3); CS-596 Trust and evals (3); CS-389 Dyno as the development harness (8); CS-437 The public API reviews (6); CS-190 Vector drawing and the styling language (5); CS-193 B-reps and geometry queries (6); CS-579 Editing (2); CS-609 A clean 2.0 branch and a modern build (1); CS-196 Infrastructure and geoscience capabilities (2); CS-188 Earth to Moon (frames 5c to 5h) (7); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (8); CS-189 Frames and engineering coordinates follow-ups (6); CS-198 GPU-driven rendering and capacities (4); CS-19 Follow-ups for other teams (1); CS-14 Level-of-detail transitions (3); CS-195 Benchmarks, parity and image regression (5); CS-192 Sky, light and atmosphere (4); CS-15 Refinement and convergence (3); CS-622 The agent-first migration kit (1); CS-11 Live MaterialX graph editing (4); CS-17 The transform graph (3); CS-13 The worker-mode façade (4); CS-12 The job system's ports (5); CS-647 Conditional content and motion (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (3); CS-637 The particle system (1); CS-642 Geometry generators (1); CS-194 Budgeted selection and memory (1); CS-584 The widgets library (1); CS-197 Ray queries and path tracing (1)
   waited on by: nothing open
 CS-19 Follow-ups for other teams [Planned], led by owner
   0 of 13 done, 13 ready, 0 blocked
@@ -116,9 +116,9 @@ CS-584 The widgets library [Planned], led by owner
   waits on: CS-191 Content sources and formats (1); CS-189 Frames and engineering coordinates follow-ups (1); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-196 Infrastructure and geoscience capabilities (1)
   waited on by: CS-628 Sandcastle as 2.0's gallery (2); CS-18 The work tracker (1)
 CS-596 Trust and evals [Planned], led by owner
-  0 of 11 done, 4 ready, 7 blocked
+  1 of 11 done, 8 ready, 2 blocked
   waits on: CS-195 Benchmarks, parity and image regression (1)
-  waited on by: CS-18 The work tracker (4)
+  waited on by: CS-18 The work tracker (3)
 CS-609 A clean 2.0 branch and a modern build [Planned], led by owner
   46 of 58 done, 7 ready, 2 blocked, 3 proposed, 6 dropped
   waits on: CS-437 The public API reviews (1); CS-188 Earth to Moon (frames 5c to 5h) (1)

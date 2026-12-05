@@ -278,6 +278,9 @@ CS-195 Benchmarks, parity and image regression
   CS-582  The tracks parity suite's billboards draw on the first run after a cold server start
   CS-1629  Design: virtual-time runs, a recorded network on the request path and a stepped engine clock, for every test and Lab check that doesn't need real wall time
 
+CS-596 Trust and evals
+  CS-597  The evals design: what evidence the 1.x team needs, and how each piece is checked
+
 CS-609 A clean 2.0 branch and a modern build
   CS-610  The 2.0 repository's design: build system, CI/CD and release pipeline
   CS-611  The 1.x code is replaced in the branch
@@ -324,5 +327,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-267 merged item(s) not in a release
+268 merged item(s) not in a release
 ```
