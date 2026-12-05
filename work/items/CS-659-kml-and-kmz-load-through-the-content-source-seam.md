@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-17
 project: CS-191
-needs: [CS-552, CS-261, CS-1755]
+needs: [CS-552, CS-261, CS-1755, CS-1802]
 ---
 
 ## Done when
@@ -21,3 +21,7 @@ Needs CS-261 since 2026-11-30, from a pass over alpha.1's dependencies the owner
 ## Note (2026-12-04, the transcoding path)
 
 The owner: "looking at the handbook, czml, kml, and geojson can come in through the new cesium-runtime client-side tiling path". So this item needs CS-1755, the design for cesium-runtime's client-side transcoding into 3D Tiles (CS-1754). The design decides whether 2.0 reads this format through the transcoder or keeps this item's direct path, and the item is rescoped to the owner's answer before it starts.
+
+## Note (2026-12-05, CS-1755's answers)
+
+Narrowed by the owner's answers on CS-1755 (CS-1787, CS-1788) to its 2.0 half: network links, overlays and drawing, over cesium-runtime's KML reader (CS-1802), with time values in the runtime's side channel. Its done-when is rewritten to this before it starts.

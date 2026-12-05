@@ -27,3 +27,7 @@ Not decided here:
 - The relationship with Cesium Native, which is CS-1457's.
 - Off-main-thread selection in TypeScript (CS-98, CS-464), which stands until this design's answer.
 - The styling runtime's packaging (CS-1342).
+
+## Note (2026-12-05, one pipeline)
+
+The owner chose "Yes, one pipeline" (2026-12-05), after CS-1787's decoded tile: the decoded tile is cesium-runtime's one tile output for every source, 3D Tiles included (a glb decodes into the same structure). Transcoded sources (MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML, CZML) plug into the same tile tree, selection, cache, memory budget and request queue. A viewer has one interface: select tiles, receive decoded tiles. Drawing and the view-dependent pieces (geomorphs, curved-map warps) stay with each renderer, as CS-1649 decides. Measured in Dyno against today's TypeScript path before anything gives way. Writing tiles to files is a non-goal (the owner, 2026-12-05).

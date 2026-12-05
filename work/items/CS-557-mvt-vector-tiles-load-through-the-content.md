@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-16
 project: CS-191
-needs: [CS-552, CS-554, CS-261, CS-1334, CS-1643, CS-1755]
+needs: [CS-552, CS-554, CS-261, CS-1334, CS-1643, CS-1755, CS-1796, CS-1798]
 touches: [packages/core/src/**]
 tier_override: 1
 ---
@@ -37,3 +37,7 @@ Needs CS-1643 since 2026-11-30, from a pass over alpha.1's dependencies the owne
 ## Note (2026-12-04, transcoding in cesium-runtime)
 
 CS-557 now needs CS-1755, the design for transcoding MVT and other sources into 3D Tiles in cesium-runtime (the owner, in alpha.1). That design decides whether 2.0 reads MVT through the transcoder or keeps this item's direct path, so MVT isn't built twice. This item is rescoped to the owner's answer before it starts.
+
+## Note (2026-12-05, CS-1755's answers)
+
+Rescoped by the owner's answers on CS-1755 (CS-1787, the decoded tile): MVT and PMTiles load through the content-source seam as source kinds over cesium-runtime's jobs, drawing the runtime's decoded tiles through the vector seam. The readers are CS-1798 and the client tiler CS-1796. Its done-when is rewritten to this before it starts.

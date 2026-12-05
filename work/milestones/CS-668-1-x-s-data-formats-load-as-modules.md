@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-17
 project: CS-191
 outcome: CZML, KML, GPX, GeoJSON, other 3D Tiles servers, PostGIS, GeoParquet, voxels, point clouds and splats load through the content-source seam, and providers plug in through one interface.
-constraints: [CS-660 c?, CS-662 c?, CS-663 c?, CS-664 c?, CS-666 c?, CS-279 c?, CS-991 c?, CS-992 c?, CS-1388 c?]
+constraints: [CS-660 c?, CS-662 c?, CS-663 c?, CS-664 c?, CS-666 c?, CS-279 c?, CS-991 c?, CS-992 c?, CS-1388 c?, CS-1807 c?, CS-1808 c?, CS-1809 c?, CS-1790 c?]
 ---
 
 ## Done when

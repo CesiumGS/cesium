@@ -20,3 +20,7 @@ needs: [CS-810]
 ## Note (2026-12-04, cesium-runtime)
 
 CS-1755, the design for cesium-runtime reading outside sources on the client, now covers imagery, terrain and catalog sources, on the owner's word. It says where this proposal goes.
+
+## Note (2026-12-05, CS-1755's answers)
+
+Under the owner's answer on CS-1790 (C, staged), this becomes the height-grid job in cesium-runtime: heights, extent, scale, offset and no-data in; a terrain mesh with skirts out; heightmap-1.0 first. It stays a proposal until the owner commits it.

@@ -21,3 +21,7 @@ needs: [CS-1779]
 ## Note (2026-12-05, committed)
 
 Committed into CS-1786 in alpha.1 on the owner's word ("yes", asked whether to commit the three cesium-runtime follow-ups into alpha.1).
+
+## Note (2026-12-05, sandboxing)
+
+CS-1792 (the owner): source readers use battle-tested crates, reviewed for security, and run sandboxed because they parse untrusted input. In the browser the WebAssembly worker is the sandbox. This item says how a native host runs them sandboxed when they come in-process through the C interface (for example a WebAssembly runtime inside the host, or a separate process), with options and a recommendation for the owner.

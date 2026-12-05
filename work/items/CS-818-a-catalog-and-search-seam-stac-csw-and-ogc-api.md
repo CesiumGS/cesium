@@ -20,3 +20,7 @@ STAC, CSW, OGC API Records and ion's asset list each answer "what data is there 
 ## Note (2026-12-04, cesium-runtime)
 
 CS-1755, the design for cesium-runtime reading outside sources on the client, now covers imagery, terrain and catalog sources, on the owner's word. It says where this proposal goes.
+
+## Note (2026-12-05, CS-1755's answers)
+
+Stays a proposal. Under the owner's answer on CS-1790, whether its catalog query joins cesium-runtime follows the imagery and terrain move's second stage (CS-1809).

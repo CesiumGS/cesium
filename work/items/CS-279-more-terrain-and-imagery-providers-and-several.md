@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-191
-needs: [CS-810, CS-1626, CS-1755]
+needs: [CS-810, CS-1626, CS-1755, CS-1809]
 tier_override: 1
 ---
 
@@ -28,3 +28,7 @@ Needs the request path's implementation item, which CS-1617's design files; that
 ## Note (2026-12-04, cesium-runtime)
 
 Needs CS-1755 since 2026-12-04, on the owner's word ("Into the transcoding design"): the design for cesium-runtime reading outside sources on the client now covers imagery and terrain services. This item is rescoped to the owner's answer on that design before it starts, and stays in its release.
+
+## Note (2026-12-05, CS-1755's answers)
+
+Rescoped by the owner's answer on CS-1790 (C, staged): 2.0's imagery and terrain providers become thin source kinds over cesium-runtime's protocol jobs (CS-1809), with several imagery layers on one globe and the compositor staying here. Its done-when is rewritten to this before it starts.
