@@ -80,3 +80,7 @@ What follows from the split:
 3. **A narrower window:** triangle draws only, with a depth-only path for lines, points, billboards, strokes and splats. Cost: depth alone can't name which draw was hit, so 4b would still need an ID target for those kinds, against the design's aim that the window be the only ID pass (`docs/design/pick-query-service.md:69`), and arm B would still write or skip IDs that arm A writes, so the A/B measurement would be unfair.
 
 Recommended: 1. Each piece is one GPU domain with its own parity check and a reviewable diff, and the measurement's arm A starts at once.
+
+## Result (2026-12-05)
+
+Closed as the design-check item, per the owner's answer to CS-1893 (option 1: five pieces). The work continues as CS-1919 to CS-1923 (picking 4a-1 to 4a-5); CS-1610 now needs CS-1923.
