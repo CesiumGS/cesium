@@ -20,6 +20,7 @@ import {
   type ResolvedPostPass,
 } from "../../scene/postStage.ts";
 import { EYE_LIMIT_STAGE } from "../../scene/eyeLimit.ts";
+import { PICK_WINDOW_SWITCH_NAME } from "../../scene/pickWindow.ts";
 import type { ObserverSettings, StageInfo } from "../../scene/observer.ts";
 import type { View } from "../../scene/View.ts";
 
@@ -398,6 +399,11 @@ export interface ChainEngine {
   readonly ctx: {
     readonly device: GPUDevice;
     readonly errors: Pick<EngineErrors, "report">;
+    /**
+     * The pick window's switch (scene/pickWindow.ts): the view's IDs are
+     * then unwritten, and a graph stage's pass that reads them is reported.
+     */
+    readonly pickWindow?: boolean;
     readonly pipelines: {
       chain(): Promise<ChainPipelines>;
     };
@@ -742,7 +748,7 @@ export function registerSlot(
         },
         output,
       });
-      entry.register(graph, {
+      entry.register(idReadsReported(engine, graph, entry.name, view.ids), {
         device: engine.ctx.device,
         glare: chain.glare,
         passWrites: (label) => engine.raster?.timer.passWrites(label),
@@ -758,6 +764,37 @@ export function registerSlot(
       });
     }
   });
+}
+
+/**
+ * The graph a stage that records its own passes (`GraphStage`) registers
+ * in. With the pick window's switch on (scene/pickWindow.ts), the opaque
+ * pass writes and stores no ID target, so `ChainIo.ids` reads zeros: each
+ * of the stage's passes that declares it among its reads is reported, with
+ * the switch's name, as a post stage that reads IDs is
+ * (render/view/viewFrame.ts). The pass is still added: the stage's other
+ * passes may rest on it, and it reads zeros, not another view's IDs.
+ */
+function idReadsReported(
+  engine: ChainEngine,
+  graph: FrameGraph,
+  stage: string,
+  ids: TextureHandle,
+): GraphStageBuilder {
+  if (!engine.ctx.pickWindow) {
+    return graph;
+  }
+  return {
+    addPass(name, setup, execute) {
+      if (setup.reads?.includes(ids)) {
+        engine.ctx.errors.report(
+          "resource",
+          `Graph stage "${stage}": its pass "${name}" reads the view's IDs (\`ChainIo.ids\`), which the pick window's switch (${PICK_WINDOW_SWITCH_NAME}) leaves unwritten, so it reads zeros.`,
+        );
+      }
+      graph.addPass(name, setup, execute);
+    },
+  };
 }
 
 /** A stage's texture in a view's graph, or its fixed image. */

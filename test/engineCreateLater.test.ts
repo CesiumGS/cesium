@@ -10,6 +10,7 @@ import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import {
   FIRST_SURFACE_KEYS,
   LATER_SURFACE_KEYS,
+  isWindowOnlyKey,
   SURFACE_KEYS,
 } from "../packages/core/src/scene/RenderContext.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
@@ -150,6 +151,13 @@ function recordingPass(held: HeldDevice) {
   };
 }
 
+/**
+ * The later round's surface pipelines on a context without the pick
+ * window's switch (scene/pickWindow.ts), the default: its own keys aren't
+ * made (`WINDOW_ONLY_KEYS`).
+ */
+const LATER_ASKED = LATER_SURFACE_KEYS.filter((key) => !isWindowOnlyKey(key));
+
 describe("Engine.create's later round", () => {
   it("splits the engine's surface pipelines in two, each once", () => {
     expect(LATER_SURFACE_KEYS.length + FIRST_SURFACE_KEYS.length).toBe(
@@ -168,7 +176,7 @@ describe("Engine.create's later round", () => {
     const { pipelines } = engine.ctx;
     // Every later pipeline is asked for, and none is made yet.
     expect(held.held().sort()).toEqual(held.asked.filter(later).sort());
-    expect(held.held()).toHaveLength(LATER_SURFACE_KEYS.length);
+    expect(held.held()).toHaveLength(LATER_ASKED.length);
     expect(pipelines.laterAllMade()).toBe(false);
     // One read before it is made is a draw that didn't wait: it says so.
     expect(() => pipelines.translucentMoments).toThrow(
@@ -574,7 +582,7 @@ describe("Engine.create's later round", () => {
       const again = heldDevice();
       again.holdOnly(later);
       const next = await create(again);
-      expect(again.held()).toHaveLength(LATER_SURFACE_KEYS.length);
+      expect(again.held()).toHaveLength(LATER_ASKED.length);
       again.releaseAll();
       await next.ctx.pipelines.laterSettled();
       expect(next.ctx.pipelines.laterAllMade()).toBe(true);

@@ -114,6 +114,20 @@ fn vsPick(@builtin(vertex_index) vertexIndex: u32, @location(0) item: u32) -> Vs
   return vsPickOut(v, surfacePickTriangle());
 }
 
+// A line, non-indexed as `vsPick`, pulled toward the camera as `vsLines`.
+@vertex
+fn vsLinesPick(@builtin(vertex_index) vertexIndex: u32, @location(0) item: u32) -> VsPickOut {
+  var v = surfacePickVertex(vertexIndex, item);
+  v.position.z = v.position.z * (1.0 + LINE_DEPTH_PULL);
+  return vsPickOut(v, surfacePickTriangle());
+}
+
+// A point draw's quads, as `vsPoints` (no triangle).
+@vertex
+fn vsPointsPick(@builtin(vertex_index) vertexIndex: u32, @location(0) item: u32) -> VsPickOut {
+  return vsPickOut(surfacePointPickVertex(vertexIndex, item), 0xffffffffu);
+}
+
 @vertex
 fn vsPatchPick(@builtin(vertex_index) vertexIndex: u32, @location(0) chunk: vec4u) -> VsPickOut {
   let v = surfacePatchPickVertex(vertexIndex, chunk);

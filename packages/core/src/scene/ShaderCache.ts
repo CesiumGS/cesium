@@ -1,6 +1,10 @@
 import type { CustomShader } from "./CustomShader.ts";
 import type { EngineErrors } from "../gpu/EngineErrors.ts";
-import { SURFACE_KEYS, type PipelineKey } from "./RenderContext.ts";
+import {
+  SURFACE_KEYS,
+  isWindowOnlyKey,
+  type PipelineKey,
+} from "./RenderContext.ts";
 import type { RouteVariant } from "./routeVariant.ts";
 
 type Factory = (key: PipelineKey) => Promise<GPURenderPipeline>;
@@ -58,6 +62,12 @@ export class ShaderCache {
       route?: RouteVariant,
     ) => Promise<Factory>,
     private readonly errors?: EngineErrors,
+    /**
+     * The pick window's switch (`RenderContext.pickWindow`): without it,
+     * `compile` leaves out the keys only the window draws with
+     * (`WINDOW_ONLY_KEYS`).
+     */
+    private readonly pickWindow = false,
   ) {}
 
   /**
@@ -130,7 +140,9 @@ export class ShaderCache {
     const entry = this.entry(shader, undefined);
     await entry.validated;
     await Promise.all(
-      SURFACE_KEYS.map((key) => entry.making.get(key) ?? this.make(entry, key)),
+      SURFACE_KEYS.filter(
+        (key) => this.pickWindow || !isWindowOnlyKey(key),
+      ).map((key) => entry.making.get(key) ?? this.make(entry, key)),
     );
   }
 

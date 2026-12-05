@@ -68,6 +68,7 @@ export interface DrawWorld extends Pick<
   | "markDirty"
   | "removeTransform"
   | "slabs"
+  | "transformsF32Scale"
   | "version"
   | "curvilinearMaps"
   | "identities"
@@ -95,6 +96,9 @@ export interface DrawWorld extends Pick<
     WorldDraws,
     | "batchList"
     | "batches"
+    | "billboardInstanceScales"
+    | "billboardReach"
+    | "billboardSizes"
     | "drawBatches"
     | "drawConstants"
     | "drawGeneration"
@@ -105,6 +109,7 @@ export interface DrawWorld extends Pick<
     | "instances"
     | "recordsF32"
     | "recordsU32"
+    | "transformBillboardBase"
     | "transforms"
     | "uploadsPending"
   >;
@@ -199,6 +204,9 @@ export interface AddDrawWorld extends Pick<
     WorldDraws,
     | "batchList"
     | "batches"
+    | "billboardInstanceScales"
+    | "billboardReach"
+    | "billboardSizes"
     | "drawBatches"
     | "drawConstants"
     | "drawCount"
@@ -214,6 +222,7 @@ export interface AddDrawWorld extends Pick<
     | "materialsU32"
     | "recordsF32"
     | "recordsU32"
+    | "transformBillboardBase"
     | "transforms"
     | "uploadsPending"
   >;
@@ -633,6 +642,14 @@ export function addDraw(world: AddDrawWorld, options: DrawOptions): DrawHandle {
   // A custom vertex stage's displacement (model units) pads them.
   resolveTransforms(world);
   const scale = world.transformsF32Scale(transform);
+  // A billboard's reach on screen, for the pick window's cull
+  // (`WorldDraws.billboardReach`). A point set's symbols are culled by
+  // their own pass, point by point.
+  world.draws.billboardSizes[index] =
+    options.billboard && !pointSet ? options.billboard.size : 0;
+  world.draws.billboardInstanceScales[index] =
+    instanceCount > 0 ? largestInstanceScale(instances!.matrices, 0) : 1;
+  growBillboardReach(world, index, transform);
   world.scene.names[index] = options.name;
   world.scene.featureTables[index] = options.features;
   // Its first-ID range: the word the GPU writes is its first ID plus the
@@ -779,6 +796,12 @@ export function setDrawShader(
     warnUnavailable(world, old.mesh, shader);
   }
   rebatch(world, handle, shader, old.route);
+  // A larger displacement moves a billboard's corners farther.
+  growBillboardReach(
+    world,
+    handle.index,
+    world.draws.recordsU32[handle.index * RECORD_WORDS + TRANSFORM_WORD]!,
+  );
 }
 
 /**
@@ -1140,6 +1163,17 @@ export function setInstance(
       u32[w + 14]!,
       u32[w + 15]!,
     );
+    // A larger instance scale stretches a billboard's corners.
+    const scales = world.draws.billboardInstanceScales;
+    const scale = largestInstanceScale(change.matrix, scales[handle.index]!);
+    if (scale > scales[handle.index]!) {
+      scales[handle.index] = scale;
+      growBillboardReach(
+        world,
+        handle.index,
+        world.draws.recordsU32[o + TRANSFORM_WORD]!,
+      );
+    }
   }
   if (change.visible !== undefined) {
     // Its distance rule stays (InstanceFlags).
@@ -1182,4 +1216,68 @@ export function setInstanceStreams(
   world.version++;
   world.changedViews |=
     world.draws.recordsU32[handle.index * RECORD_WORDS + VIEW_MASK_WORD]!;
+}
+
+/**
+ * The largest length of the x axis over `matrices` (column-major 4×4s, one
+ * after another) and `from`: what a billboard's corners are scaled by
+ * (surface.slang, `RecordFlags.billboard`, `length(column3(m, 0))`).
+ */
+function largestInstanceScale(
+  matrices: ArrayLike<number>,
+  from: number,
+): number {
+  let scale = from;
+  for (let k = 0; k + 16 <= matrices.length; k += 16) {
+    scale = Math.max(
+      scale,
+      Math.hypot(matrices[k]!, matrices[k + 1]!, matrices[k + 2]!),
+    );
+  }
+  return scale;
+}
+
+/**
+ * Grows `WorldDraws.billboardReach` by how far, in pixels, the billboard in
+ * draw slot `index` reaches from its anchor now, and its transform's share
+ * (`transformBillboardBase`), which `composeTransform` scales when the
+ * transform or an ancestor changes. Its corners' model x and y, within the
+ * mesh's bounds and padded by a custom shader's displacement, are pixels
+ * times its size, the instance's scale and the transform's (surface.slang,
+ * `RecordFlags.billboard`). Nothing for a draw that isn't a billboard.
+ */
+function growBillboardReach(
+  world: {
+    readonly draws: Pick<
+      WorldDraws,
+      | "billboardInstanceScales"
+      | "billboardReach"
+      | "billboardSizes"
+      | "drawBatches"
+      | "transformBillboardBase"
+    >;
+    transformsF32Scale(index: number): number;
+  },
+  index: number,
+  transform: number,
+): void {
+  const draws = world.draws;
+  const size = draws.billboardSizes[index] ?? 0;
+  if (size === 0) {
+    return;
+  }
+  const batch = draws.drawBatches[index]!;
+  const { center, radius } = batch.mesh;
+  const base =
+    (Math.hypot(center[0], center[1]) +
+      radius +
+      (batch.shader?.displacement ?? 0)) *
+    size *
+    draws.billboardInstanceScales[index]!;
+  const bases = draws.transformBillboardBase;
+  bases[transform] = Math.max(bases[transform] ?? 0, base);
+  draws.billboardReach = Math.max(
+    draws.billboardReach,
+    base * (world.transformsF32Scale(transform) || 1),
+  );
 }

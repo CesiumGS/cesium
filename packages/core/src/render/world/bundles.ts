@@ -216,6 +216,7 @@ export interface PrepareWorld extends Pick<
     WorldDraws,
     | "batchList"
     | "batchesShownChanged"
+    | "billboardReach"
     | "drawBatches"
     | "drawConstants"
     | "drawCount"
@@ -226,6 +227,7 @@ export interface PrepareWorld extends Pick<
     | "materialsU32"
     | "recordsF32"
     | "recordsU32"
+    | "transformBillboardBase"
     | "transforms"
     | "uploadsPending"
   >;

@@ -38,6 +38,7 @@ import type { View } from "../../scene/View.ts";
 import type { World } from "../../scene/World.ts";
 import type { PickEngine } from "./picks.ts";
 import type { ViewFrame } from "./viewFrameData.ts";
+import { drawStrokePicks } from "../world/strokeDraws.ts";
 
 /** A device's pick-variant resources: its targets, result and kernels' bind groups. */
 export interface PickDomainResources {
@@ -182,12 +183,22 @@ export function encodeDomainPick(
   const camera = engine.bodyCamera(view);
   // The window in the view's NDC, as the pass's clip space is, through the
   // view's projection (`Camera.lens`).
+  // With the pick window's switch on, the cull's window is wider by the
+  // farthest a billboard reaches from its anchor (`WorldDraws.billboardReach`):
+  // the cull tests a billboard at its anchor, by its mesh's bounds. The
+  // reach grows as a billboard grows on screen (a larger instance scale or
+  // displacement, or a larger scale on its transform or an ancestor) and
+  // never shrinks; it misses only a sheared transform's sliver (its
+  // comment says which). The window drawn stays the same.
+  const reach = engine.ctx.pickWindow ? world.draws.billboardReach : 0;
+  const rx = hx + (2 * reach) / width;
+  const ry = hy + (2 * reach) / height;
   const planes = new Float32Array(20);
   windowPlanes(planes, camera, camera.lens(width / height), [
-    cx - hx,
-    cx + hx,
-    cy - hy,
-    cy + hy,
+    cx - rx,
+    cx + rx,
+    cy - ry,
+    cy + ry,
   ]);
   const { stops, through } = terrain;
   const block = frame.block.slice();
@@ -216,11 +227,18 @@ export function encodeDomainPick(
       0,
       block.byteLength,
     );
+    // With the pick window's switch on (scene/pickWindow.ts), the window
+    // draws point sets, strokes and splats too: their lists, arguments and
+    // splats are culled for the window, over the view's pixels (the
+    // window's block keeps the view's projection and viewport, so a splat
+    // lands at the view's pixel). The view's passes are done by now, and
+    // each view culls again before its own.
+    const everything = engine.ctx.pickWindow;
     world.encodeCull(
       enc,
       undefined,
-      false,
-      0,
+      everything,
+      everything ? width * height : 0,
       undefined,
       undefined,
       engine.ctx.pickViewBindGroup,
@@ -259,6 +277,12 @@ export function encodeDomainPick(
       },
     });
     pass.executeBundles([bundle]);
+    if (everything) {
+      // What no bundle records: stroke sets, opaque and translucent, and
+      // the point splats, after the bundle's draws as in the opaque pass.
+      drawStrokePicks(world, pass);
+      world.drawSplatPicks(pass);
+    }
     pass.end();
 
     // The kernels: the middle pixel, then the hit triangle's corners from the

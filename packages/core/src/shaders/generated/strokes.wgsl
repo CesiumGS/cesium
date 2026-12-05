@@ -583,11 +583,6 @@ fn fanCorner_0( p_3 : PathSpec_0,  k_5 : u32,  c_2 : u32) -> Corner_0
     return corner_0(pushedPoint_0(p_3, at_3, k_5), -1.0f, 10000.0f);
 }
 
-struct vertexInput_0
-{
-    @interpolate(flat) @location(0) itemIndex_0 : u32,
-};
-
 struct Vertex_0
 {
      position_1 : vec3<f32>,
@@ -621,35 +616,34 @@ fn loadVertex_0( _S22 : u32,  _S23 : ptr<function, DrawItem_std430_0>,  _S24 : u
     return v_4;
 }
 
-@vertex
-fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) -> StrokeVertex_0
+fn strokeVertex_0( vertexIndex_0 : u32,  itemIndex_0 : u32) -> StrokeVertex_0
 {
     var entry_0 : u32 = vertexIndex_0 / u32(30);
     var v_5 : u32 = vertexIndex_0 % u32(30);
-    var _S26 : DrawItem_std430_0 = drawItems_0[_S25.itemIndex_0];
-    var _S27 : u32 = _S26.record_0;
-    var _S28 : u32 = _S26.record_0;
-    var word_0 : u32 = (bitcast<u32>((vertexWord_0(records_0[_S28].uvOffset_0 + entry_0))));
+    var _S25 : DrawItem_std430_0 = drawItems_0[itemIndex_0];
+    var _S26 : u32 = _S25.record_0;
+    var _S27 : u32 = _S25.record_0;
+    var word_0 : u32 = (bitcast<u32>((vertexWord_0(records_0[_S27].uvOffset_0 + entry_0))));
     var seg_0 : u32 = (word_0 & (u32(1073741823)));
     var kind_2 : u32 = (word_0 >> (u32(30)));
     var capEntry_0 : bool = kind_2 != u32(0);
-    var _S29 : Vertex_0 = loadVertex_0(_S26.record_0, &(_S26), seg_0);
-    var _S30 : Vertex_0 = loadVertex_0(_S27, &(_S26), seg_0 + u32(1));
+    var _S28 : Vertex_0 = loadVertex_0(_S25.record_0, &(_S25), seg_0);
+    var _S29 : Vertex_0 = loadVertex_0(_S26, &(_S25), seg_0 + u32(1));
     var startsLine_0 : bool;
-    if(!_S29.placed_0)
+    if(!_S28.placed_0)
     {
         startsLine_0 = true;
     }
     else
     {
-        startsLine_0 = !_S30.placed_0;
+        startsLine_0 = !_S29.placed_0;
     }
     if(startsLine_0)
     {
         return hidden_0();
     }
-    var a_4 : Screen_0 = project_0(clipToNear_0(_S29.position_1, _S30.position_1));
-    var b_1 : Screen_0 = project_0(clipToNear_0(_S30.position_1, _S29.position_1));
+    var a_4 : Screen_0 = project_0(clipToNear_0(_S28.position_1, _S29.position_1));
+    var b_1 : Screen_0 = project_0(clipToNear_0(_S29.position_1, _S28.position_1));
     if(!a_4.ok_0)
     {
         startsLine_0 = true;
@@ -665,9 +659,9 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
     var ab_0 : vec2<f32> = b_1.pixel_0 - a_4.pixel_0;
     var segLength_0 : f32 = length(ab_0);
     var d_3 : vec2<f32> = norm2_0(ab_0);
-    var _S31 : bool = seg_0 == u32(0);
+    var _S30 : bool = seg_0 == u32(0);
     var joinKind_0 : u32;
-    if(_S31)
+    if(_S30)
     {
         joinKind_0 = u32(0);
     }
@@ -675,34 +669,34 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
     {
         joinKind_0 = seg_0 - u32(1);
     }
-    var _S32 : Vertex_0 = loadVertex_0(_S27, &(_S26), joinKind_0);
+    var _S31 : Vertex_0 = loadVertex_0(_S26, &(_S25), joinKind_0);
     if((seg_0 > u32(0)))
     {
-        if((((_S32.flags_1) & (u32(1)))) != u32(0))
+        if((((_S31.flags_1) & (u32(1)))) != u32(0))
         {
             startsLine_0 = true;
         }
         else
         {
-            startsLine_0 = !_S32.placed_0;
+            startsLine_0 = !_S31.placed_0;
         }
     }
     else
     {
-        startsLine_0 = _S31;
+        startsLine_0 = _S30;
     }
-    var _S33 : Vertex_0 = loadVertex_0(_S27, &(_S26), seg_0 + u32(2));
+    var _S32 : Vertex_0 = loadVertex_0(_S26, &(_S25), seg_0 + u32(2));
     var nextExists_0 : bool;
-    if((((_S30.flags_1) & (u32(1)))) == u32(0))
+    if((((_S29.flags_1) & (u32(1)))) == u32(0))
     {
-        nextExists_0 = _S33.placed_0;
+        nextExists_0 = _S32.placed_0;
     }
     else
     {
         nextExists_0 = false;
     }
-    var cutStart_0 : bool = (((_S29.flags_1) & (u32(2)))) != u32(0);
-    var cutEnd_0 : bool = (((_S30.flags_1) & (u32(2)))) != u32(0);
+    var cutStart_0 : bool = (((_S28.flags_1) & (u32(2)))) != u32(0);
+    var cutEnd_0 : bool = (((_S29.flags_1) & (u32(2)))) != u32(0);
     var joinedStart_0 : bool;
     if(!startsLine_0)
     {
@@ -721,8 +715,8 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
     {
         joinedEnd_0 = false;
     }
-    var p_4 : Screen_0 = project_0(_S32.position_1);
-    var n_5 : Screen_0 = project_0(_S33.position_1);
+    var p_4 : Screen_0 = project_0(_S31.position_1);
+    var n_5 : Screen_0 = project_0(_S32.position_1);
     if(joinedStart_0)
     {
         joinedStart_0 = p_4.ok_0;
@@ -781,8 +775,8 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
         reachA_0 = 0.0f;
         reachB_0 = 0.0f;
     }
-    var _S34 : bool = cap_1 == u32(1);
-    if(_S34)
+    var _S33 : bool = cap_1 == u32(1);
+    if(_S33)
     {
         startsLine_0 = capStart_0;
     }
@@ -791,7 +785,7 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
         startsLine_0 = false;
     }
     var ea_0 : BodyEnd_0 = bodyEnd_0(a_4.pixel_0, a_4.hw_0, d_3, joinedStart_0, p_4.pixel_0, reachA_0, true, startsLine_0);
-    if(_S34)
+    if(_S33)
     {
         startsLine_0 = capEnd_0;
     }
@@ -807,7 +801,7 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
     if((v_5 < u32(6)))
     {
         var corners_0 : array<u32, i32(6)> = array<u32, i32(6)>( u32(0), u32(1), u32(2), u32(2), u32(1), u32(3) );
-        var _S35 : bool = !capEntry_0;
+        var _S34 : bool = !capEntry_0;
         if((corners_0[v_5]) == u32(0))
         {
             result_0 = corner_0(ea_0.left_0, -1.0f, 2.0f * a_4.hw_0 + 1.0f);
@@ -838,7 +832,7 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
                 }
             }
         }
-        drawn_1 = _S35;
+        drawn_1 = _S34;
     }
     else
     {
@@ -891,12 +885,12 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
             {
                 startsLine_0 = !e_1.joined_0;
             }
-            var _S36 : bool = !startsLine_0;
-            var _S37 : f32 = 2.0f * wClip_0 + 1.0f;
-            var leftC_0 : Corner_0 = corner_0(e_1.left_0, -1.0f, _S37);
-            var rightC_0 : Corner_0 = corner_0(e_1.right_0, _S37, -1.0f);
+            var _S35 : bool = !startsLine_0;
+            var _S36 : f32 = 2.0f * wClip_0 + 1.0f;
+            var leftC_0 : Corner_0 = corner_0(e_1.left_0, -1.0f, _S36);
+            var rightC_0 : Corner_0 = corner_0(e_1.right_0, _S36, -1.0f);
             var point_0 : Corner_0 = corner_0(at_4, wClip_0, wClip_0);
-            var _S38 : BodyEnd_0 = e_1;
+            var _S37 : BodyEnd_0 = e_1;
             if(e_1.leftInner_0)
             {
                 result_0 = rightC_0;
@@ -906,7 +900,7 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
                 result_0 = leftC_0;
             }
             var innerC_0 : Corner_0;
-            if(_S38.leftInner_0)
+            if(_S37.leftInner_0)
             {
                 innerC_0 = leftC_0;
             }
@@ -928,15 +922,15 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
                     result_0 = innerC_0;
                 }
             }
-            drawn_1 = _S36;
+            drawn_1 = _S35;
             wClip_0 = depth_1;
             depth_1 = depth_2;
         }
         else
         {
-            var _S39 : u32 = v_5 - u32(12);
-            var k_6 : u32 = _S39 / u32(3);
-            var c_4 : u32 = _S39 % u32(3);
+            var _S38 : u32 = v_5 - u32(12);
+            var k_6 : u32 = _S38 / u32(3);
+            var c_4 : u32 = _S38 % u32(3);
             var spec_0 : PathSpec_0;
             spec_0.radial_0 = 0.0f;
             spec_0.d0_2 = d_3;
@@ -984,8 +978,8 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
                     wClip_0 = a_4.w_0;
                     depth_1 = a_4.depth_0;
                 }
-                var _S40 : bool = cap_1 != u32(2);
-                drawn_1 = !_S40;
+                var _S39 : bool = cap_1 != u32(2);
+                drawn_1 = !_S39;
             }
             else
             {
@@ -1051,17 +1045,43 @@ fn vsStrokes( _S25 : vertexInput_0, @builtin(vertex_index) vertexIndex_0 : u32) 
     o_1.position_0 = vec4<f32>(result_0.at_1 / (view_0.viewport_0.xy * vec2<f32>(0.5f)) * vec2<f32>(wClip_0), depth_1 * wClip_0, wClip_0);
     o_1.edge_0 = result_0.edge_1;
     o_1.fade_0 = a_4.fade_1;
-    var first_0 : u32 = records_0[_S28].featureId_0;
-    if((records_0[_S28].featureId_0) == u32(0))
+    var first_0 : u32 = records_0[_S27].featureId_0;
+    if((records_0[_S27].featureId_0) == u32(0))
     {
         joinKind_0 = u32(0);
     }
     else
     {
-        joinKind_0 = first_0 + _S29.row_0;
+        joinKind_0 = first_0 + _S28.row_0;
     }
     o_1.feature_1 = joinKind_0;
     return o_1;
+}
+
+struct vertexInput_0
+{
+    @interpolate(flat) @location(0) itemIndex_1 : u32,
+};
+
+@vertex
+fn vsStrokes( _S40 : vertexInput_0, @builtin(vertex_index) vertexIndex_1 : u32) -> StrokeVertex_0
+{
+    return strokeVertex_0(vertexIndex_1, _S40.itemIndex_1);
+}
+
+struct vertexInput_1
+{
+    @interpolate(flat) @location(0) itemIndex_2 : u32,
+};
+
+@vertex
+fn vsStrokesPick( _S41 : vertexInput_1, @builtin(vertex_index) vertexIndex_2 : u32) -> StrokeVertex_0
+{
+    var o_2 : StrokeVertex_0 = strokeVertex_0(vertexIndex_2, _S41.itemIndex_2);
+    var _S42 : vec2<f32> = (o_2.position_0.xy - view_0.iblFrame_0[i32(0)].xy * vec2<f32>(o_2.position_0.w)) / view_0.iblFrame_0[i32(0)].zw;
+    o_2.position_0.x = _S42.x;
+    o_2.position_0.y = _S42.y;
+    return o_2;
 }
 
 fn coverageOf_0( edge_2 : vec2<f32>,  fade_2 : f32) -> f32
@@ -1085,9 +1105,9 @@ struct pixelInput_0
 };
 
 @fragment
-fn fsStrokes( _S41 : pixelInput_0, @builtin(position) position_2 : vec4<f32>) -> FsStrokesOut_0
+fn fsStrokes( _S43 : pixelInput_0, @builtin(position) position_2 : vec4<f32>) -> FsStrokesOut_0
 {
-    var samples_0 : u32 = u32(round(clamp(coverageOf_0(_S41.edge_3, _S41.fade_3) * style_0.color_1.w, 0.0f, 1.0f) * 4.0f));
+    var samples_0 : u32 = u32(round(clamp(coverageOf_0(_S43.edge_3, _S43.fade_3) * style_0.color_1.w, 0.0f, 1.0f) * 4.0f));
     if(samples_0 == u32(0))
     {
         discard;
@@ -1096,15 +1116,16 @@ fn fsStrokes( _S41 : pixelInput_0, @builtin(position) position_2 : vec4<f32>) ->
     var covered_0 : u32 = ((u32(1) << (samples_0))) - u32(1);
     var out_0 : FsStrokesOut_0;
     out_0.mask_0 = (((((covered_0 << (turn_2))) | (((covered_0 >> ((u32(4) - turn_2))))))) & (u32(15)));
-    out_0.featureId_1 = vec2<u32>(((_S41.feature_2) & (u32(65535))), ((_S41.feature_2) >> (u32(16))));
+    out_0.featureId_1 = vec2<u32>(((_S43.feature_2) & (u32(65535))), ((_S43.feature_2) >> (u32(16))));
     out_0.color_2 = vec4<f32>(0.0f);
     out_0.display_0 = vec4<f32>(style_0.color_1.xyz, 1.0f);
     return out_0;
 }
 
-struct pixelOutput_0
+struct StrokePickOut_0
 {
-    @location(0) output_0 : vec4<f32>,
+    @interpolate(flat) @location(0) ids_0 : vec4<u32>,
+    @location(1) domain_0 : vec4<f32>,
 };
 
 struct pixelInput_1
@@ -1115,19 +1136,78 @@ struct pixelInput_1
 };
 
 @fragment
-fn fsStrokeLayer( _S42 : pixelInput_1, @builtin(sample_index) sampleIndex_0 : u32, @builtin(position) position_3 : vec4<f32>) -> pixelOutput_0
+fn fsStrokesPick( _S44 : pixelInput_1, @builtin(position) position_3 : vec4<f32>) -> StrokePickOut_0
 {
-    if(((position_3.z) < (textureLoad((sceneDepth_0), (vec2<i32>(position_3.xy)), (i32((sampleIndex_0 & (u32(3)))))).x)))
+    var samples_1 : u32 = u32(round(clamp(coverageOf_0(_S44.edge_4, _S44.fade_4), 0.0f, 1.0f) * 4.0f));
+    var pixel_1 : vec2<f32> = ((view_0.iblFrame_0[i32(0)].xy + (position_3.xy / vec2<f32>(3.0f) * vec2<f32>(2.0f, -2.0f) + vec2<f32>(-1.0f, 1.0f)) * view_0.iblFrame_0[i32(0)].zw) * vec2<f32>(0.5f, -0.5f) + vec2<f32>(0.5f)) * view_0.viewport_0.xy;
+    var turn_3 : u32 = (u32(pixel_1.x) + u32(2) * u32(pixel_1.y)) % u32(4);
+    var sample0_0 : bool;
+    if((samples_1 > u32(0)))
+    {
+        if(turn_3 == u32(0))
+        {
+            sample0_0 = true;
+        }
+        else
+        {
+            sample0_0 = (samples_1 > (u32(4) - turn_3));
+        }
+    }
+    else
+    {
+        sample0_0 = false;
+    }
+    if(!sample0_0)
+    {
+        sample0_0 = true;
+    }
+    else
+    {
+        if(((style_0.color_1.w) < 1.0f))
+        {
+            sample0_0 = (_S44.feature_3) == u32(0);
+        }
+        else
+        {
+            sample0_0 = false;
+        }
+    }
+    if(sample0_0)
     {
         discard;
     }
-    var alpha_0 : f32 = coverageOf_0(_S42.edge_4, _S42.fade_4) * style_0.color_1.w;
+    var out_1 : StrokePickOut_0;
+    out_1.ids_0 = vec4<u32>(u32(4294967295), _S44.feature_3, u32(4294967295), u32(0));
+    out_1.domain_0 = vec4<f32>(0.0f);
+    return out_1;
+}
+
+struct pixelOutput_0
+{
+    @location(0) output_0 : vec4<f32>,
+};
+
+struct pixelInput_2
+{
+    @location(0) edge_5 : vec2<f32>,
+    @interpolate(flat) @location(1) fade_5 : f32,
+    @interpolate(flat) @location(2) feature_4 : u32,
+};
+
+@fragment
+fn fsStrokeLayer( _S45 : pixelInput_2, @builtin(sample_index) sampleIndex_0 : u32, @builtin(position) position_4 : vec4<f32>) -> pixelOutput_0
+{
+    if(((position_4.z) < (textureLoad((sceneDepth_0), (vec2<i32>(position_4.xy)), (i32((sampleIndex_0 & (u32(3)))))).x)))
+    {
+        discard;
+    }
+    var alpha_0 : f32 = coverageOf_0(_S45.edge_5, _S45.fade_5) * style_0.color_1.w;
     if((alpha_0 <= 0.0f))
     {
         discard;
     }
-    var _S43 : pixelOutput_0 = pixelOutput_0( vec4<f32>(style_0.color_1.xyz * vec3<f32>(alpha_0), alpha_0) );
-    return _S43;
+    var _S46 : pixelOutput_0 = pixelOutput_0( vec4<f32>(style_0.color_1.xyz * vec3<f32>(alpha_0), alpha_0) );
+    return _S46;
 }
 
 struct vertexOutput_0
@@ -1138,8 +1218,8 @@ struct vertexOutput_0
 @vertex
 fn vsComposite(@builtin(vertex_index) i_0 : u32) -> vertexOutput_0
 {
-    var _S44 : vertexOutput_0 = vertexOutput_0( vec4<f32>(vec2<f32>(f32((((i_0 << (u32(1)))) & (u32(2)))), f32((i_0 & (u32(2))))) * vec2<f32>(2.0f) - vec2<f32>(1.0f), 0.0f, 1.0f) );
-    return _S44;
+    var _S47 : vertexOutput_0 = vertexOutput_0( vec4<f32>(vec2<f32>(f32((((i_0 << (u32(1)))) & (u32(2)))), f32((i_0 & (u32(2))))) * vec2<f32>(2.0f) - vec2<f32>(1.0f), 0.0f, 1.0f) );
+    return _S47;
 }
 
 struct CompositeOut_0
@@ -1151,10 +1231,10 @@ struct CompositeOut_0
 @fragment
 fn fsStrokeComposite(@builtin(position) frag_0 : vec4<f32>) -> CompositeOut_0
 {
-    var _S45 : vec2<i32> = vec2<i32>(frag_0.xy);
-    var _S46 : vec4<f32> = vec4<f32>(0.0f);
+    var _S48 : vec2<i32> = vec2<i32>(frag_0.xy);
+    var _S49 : vec4<f32> = vec4<f32>(0.0f);
     var s_4 : i32 = i32(0);
-    var sum_0 : vec4<f32> = _S46;
+    var sum_0 : vec4<f32> = _S49;
     loop
     {
         if((s_4 < i32(4)))
@@ -1164,19 +1244,19 @@ fn fsStrokeComposite(@builtin(position) frag_0 : vec4<f32>) -> CompositeOut_0
         {
             break;
         }
-        var sum_1 : vec4<f32> = sum_0 + (textureLoad((layer_0), (_S45), (s_4)));
+        var sum_1 : vec4<f32> = sum_0 + (textureLoad((layer_0), (_S48), (s_4)));
         s_4 = s_4 + i32(1);
         sum_0 = sum_1;
     }
     var mean_0 : vec4<f32> = sum_0 * vec4<f32>(0.25f);
-    var _S47 : f32 = mean_0.w;
-    if(!(_S47 > 0.0f))
+    var _S50 : f32 = mean_0.w;
+    if(!(_S50 > 0.0f))
     {
         discard;
     }
-    var out_1 : CompositeOut_0;
-    out_1.scene_0 = vec4<f32>(0.0f, 0.0f, 0.0f, _S47);
-    out_1.display_1 = vec4<f32>(mean_0.xyz, _S47);
-    return out_1;
+    var out_2 : CompositeOut_0;
+    out_2.scene_0 = vec4<f32>(0.0f, 0.0f, 0.0f, _S50);
+    out_2.display_1 = vec4<f32>(mean_0.xyz, _S50);
+    return out_2;
 }
 

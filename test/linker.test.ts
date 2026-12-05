@@ -125,7 +125,7 @@ describe("the surface boundary", () => {
     const fields = [...surface.code.matchAll(/struct (pixelInput_\d+)/g)].map(
       (m) => m[1]!,
     );
-    expect(fields.length, "every fragment entry point's inputs").toBe(25);
+    expect(fields.length, "every fragment entry point's inputs").toBe(27);
     // The pick variant's vertex entries put out the same, and the triangle
     // number (flat) one location past them.
     expect(pickOut).toEqual(new Map([...out, ["triangle", out.size]]));
@@ -142,7 +142,9 @@ describe("the surface boundary", () => {
         expect(inputs, name).toEqual(out);
       }
     }
-    expect(picks, "the pick variant's fragment entry points").toBe(2);
+    // `pickFs`, `pickTrimmedFs` and `pickLinesFs`; `pickPointsFs` reads
+    // `VsOut`'s alone (no triangle).
+    expect(picks, "the pick variant's fragment entry points").toBe(3);
     // And `SurfaceVertex` is `VsOut`'s fields in its order.
     const vertexFields = /struct SurfaceVertex\s*\{([^}]*)\}/
       .exec(surface.code)![1]!

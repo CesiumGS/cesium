@@ -80,6 +80,7 @@ export interface CastWorld extends Pick<
   >;
   readonly draws: Pick<
     WorldDraws,
+    | "billboardReach"
     | "drawBatches"
     | "drawConstants"
     | "drawCount"
@@ -87,6 +88,7 @@ export interface CastWorld extends Pick<
     | "instances"
     | "recordsF32"
     | "recordsU32"
+    | "transformBillboardBase"
     | "transforms"
     | "uploadsPending"
   >;

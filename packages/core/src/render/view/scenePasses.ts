@@ -434,11 +434,15 @@ export function opaquePassBody(
     loadOp: "clear",
     storeOp: "discard",
   };
+  // Picks read it, also while the view is idle; with the pick window's
+  // switch on nothing reads it (picks draw the window, and ID-reading
+  // stages are refused) and no pipeline writes it: nothing is stored
+  // (scene/pickWindow.ts).
   const opaqueIds: GPURenderPassColorAttachment = {
     view: undefined as never,
     clearValue: { r: 0, g: 0, b: 0, a: 0 },
     loadOp: "clear",
-    storeOp: "store",
+    storeOp: engine.ctx.pickWindow ? "discard" : "store",
   };
   const opaqueDisplay: GPURenderPassColorAttachment = {
     view: undefined as never,

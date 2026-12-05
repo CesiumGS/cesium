@@ -1506,14 +1506,41 @@ export function Selection() {
           handle for hover that keeps only its latest request, and CSS pixels
           come with the host API, later in the plan.
         </p>
+        <p>
+          Since step 4a&apos;s first part (CS-1919), the pick window can answer
+          every pick on its own, behind an internal switch that is off by
+          default and that Dyno&apos;s measurement turns on for one of its arms.
+          With the switch on, the window draws the engine&apos;s draws that the
+          ID target held: triangles, lines, points and billboards, stroke sets,
+          the point splats and blended surfaces, each on its own window
+          pipeline, with a custom shader&apos;s stages where a draw has one. Two
+          kinds that wrote the ID target have no window pipeline yet: a
+          view&apos;s section caps, and the draws of a render feature that
+          declares <C>ids: &quot;surfaces&quot;</C>. A pick sees through them
+          and answers what lies behind. The opaque pass writes nothing to the
+          full-screen ID target and stores nothing in it, no pick reads it, and
+          a post stage that reads IDs is refused with an error that names the
+          switch. The window samples each pixel&apos;s center, where the old
+          pass read the ID target&apos;s first sample, about 0.4 px from it: the
+          two agree inside a shape and may differ at its edges. Points and
+          strokes count as hit where their coverage would have covered that
+          first sample. Two answers change with the switch on, as the plan
+          intends: a translucent item with pick IDs is picked rather than seen
+          through, and the window draws translucent terrain itself rather than
+          asking the CPU&apos;s ray. The Lab&apos;s <C>pickWindow</C> page picks
+          one scene with the switch off and on and compares the answers. With
+          the switch off, nothing changes.
+        </p>
         <h3>Planned: one owner for every pick</h3>
         <p>
           Committed by the owner, with its four open questions answered. Its
           first three steps, one ID space on the CPU, the pick query service and
           the encode-only renderer seam, are built, and so is the window
           pass&apos;s own view block (a separate buffer and bind group, so it
-          never copies over the view&apos;s block and nothing is put back); the
-          rest is not. The plan, in steps, is in the design note{" "}
+          never copies over the view&apos;s block and nothing is put back), and
+          the window&apos;s pipelines for the engine&apos;s draws other than
+          section caps, behind a switch that is off; the rest is not. The plan,
+          in steps, is in the design note{" "}
           <C>docs/design/pick-query-service.md</C>.
         </p>
         <ul>
@@ -1590,8 +1617,8 @@ export function Selection() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813; its steps 1 (CS-1606), 2 (CS-1607) and 3 (CS-1608) against the code"
-          on="2026-11-30"
+          from="the design note docs/design/pick-query-service.md (CS-1503), with the owner's answers CS-1497 to CS-1501, CS-1540 to CS-1543, CS-1574 and CS-1578, and the answer on CS-813; its steps 1 (CS-1606), 2 (CS-1607) and 3 (CS-1608), and step 4a's first part (CS-1919), against the code"
+          on="2026-12-05"
         />
       </Section>
 

@@ -4,7 +4,8 @@
 import strokeCullWgsl from "../shaders/generated/strokeCull.wgsl?raw";
 import strokesWgsl from "../shaders/generated/strokes.wgsl?raw";
 import { cssColor } from "../scene/styleExpression.ts";
-import type { RenderContext } from "../scene/RenderContext.ts";
+import { ID_TARGET, type RenderContext } from "../scene/RenderContext.ts";
+import { PICK_DEPTH_FORMAT, PICK_FORMATS } from "../render/layout.ts";
 import {
   KIND_GROUPS,
   StyleGroup,
@@ -117,6 +118,12 @@ export interface StrokePipelines {
   opaque?: GPURenderPipeline;
   layer?: GPURenderPipeline;
   composite?: GPURenderPipeline;
+  /**
+   * The pick window's (`vsStrokesPick`, `fsStrokesPick`), made with the
+   * rest only on a context with the pick window's switch on
+   * (scene/pickWindow.ts).
+   */
+  pick?: GPURenderPipeline;
   /** The composite's group 0: the layer. */
   readonly compositeLayout: GPUBindGroupLayout;
   /** Every pipeline is made. */
@@ -267,7 +274,13 @@ export function strokePipelines(
       fragment: {
         module: drawModule,
         entryPoint: "fsStrokes",
-        targets: targets.colorFormats.map((format) => ({ format })),
+        // With the pick window's switch on, nothing to the ID target
+        // (scene/pickWindow.ts): picks draw the window's own variant.
+        targets: targets.colorFormats.map((format, i) =>
+          i === ID_TARGET && ctx.pickWindow
+            ? { format, writeMask: 0 }
+            : { format },
+        ),
       },
       primitive: { topology: "triangle-list", cullMode: "none" },
       depthStencil: {
@@ -319,13 +332,38 @@ export function strokePipelines(
       },
       primitive: { topology: "triangle-list" },
     }),
+    ctx.pickWindow
+      ? device.createRenderPipelineAsync({
+          label: "strokes.pick",
+          layout: drawLayout,
+          vertex: {
+            module: drawModule,
+            entryPoint: "vsStrokesPick",
+            buffers: item,
+          },
+          fragment: {
+            module: drawModule,
+            entryPoint: "fsStrokesPick",
+            targets: PICK_FORMATS.map((format) => ({ format })),
+          },
+          primitive: { topology: "triangle-list", cullMode: "none" },
+          depthStencil: {
+            format: PICK_DEPTH_FORMAT,
+            depthWriteEnabled: true,
+            depthCompare: "greater",
+          },
+        })
+      : Promise.resolve(undefined),
   ]).then(
-    ([cull, args, opaque, layer, composite]) => {
+    ([cull, args, opaque, layer, composite, pick]) => {
       own.cull = cull;
       own.args = args;
       own.opaque = opaque;
       own.layer = layer;
       own.composite = composite;
+      if (pick) {
+        own.pick = pick;
+      }
       own.ready = true;
       const callbacks = waiting.get(device)!;
       for (const call of [...callbacks]) {
@@ -460,6 +498,33 @@ export class StrokeCuller implements KindCull {
       }
       pass.setBindGroup(KIND_GROUPS.lists, this.paramsGroup.group);
     }
+    pass.setBindGroup(KIND_GROUPS.style, this.style.group);
+    return true;
+  }
+
+  /**
+   * Binds the draw's groups 2 and 3 for the pick window (groups 0 and 1,
+   * the window's view and the slab's, are set) and sets the window's
+   * pipeline. False without one (a context without the pick window's
+   * switch, or before it is made).
+   */
+  bindPick(pass: GPURenderPassEncoder, params: GPUBuffer): boolean {
+    const { pick } = this.shared;
+    if (!pick) {
+      return false;
+    }
+    pass.setPipeline(pick);
+    if (!this.paramsGroup || this.paramsGroup.params !== params) {
+      this.paramsGroup = {
+        params,
+        group: this.ctx.device.createBindGroup({
+          label: "strokes.params",
+          layout: this.shared.paramsLayout,
+          entries: [{ binding: 0, resource: { buffer: params } }],
+        }),
+      };
+    }
+    pass.setBindGroup(KIND_GROUPS.lists, this.paramsGroup.group);
     pass.setBindGroup(KIND_GROUPS.style, this.style.group);
     return true;
   }

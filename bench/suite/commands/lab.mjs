@@ -137,6 +137,8 @@ export function labSuites(env = process.env) {
     strokes: ["/parity/strokes.html?bench", "runStrokes"],
     // Ray hits' stable IDs against the pick pass's, on the real shaders (CS-815).
     rayIds: ["/parity/rayIds.html?bench", "runRayIds"],
+    // The pick window against the ID target, every draw kind (CS-1919).
+    pickWindow: ["/parity/pickWindow.html?bench", "runPickWindow"],
     tracksBench: ["/bench/tracksBench.html?bench", "runTracksBench"],
     shaderCost: ["/bench/shaderCost.html?bench", "runShaderCost"],
     translucencyCost: [

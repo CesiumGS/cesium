@@ -96,3 +96,42 @@ fn fs(@builtin(position) frag_0 : vec4<f32>) -> SplatOut_0
     return out_0;
 }
 
+struct SplatPickOut_0
+{
+    @interpolate(flat) @location(0) ids_0 : vec4<u32>,
+    @location(1) domain_0 : vec4<f32>,
+    @builtin(frag_depth) depth_1 : f32,
+};
+
+@fragment
+fn fsPick(@builtin(position) frag_1 : vec4<f32>) -> SplatPickOut_0
+{
+    var pixel_0 : vec2<f32> = ((view_0.iblFrame_0[i32(0)].xy + (frag_1.xy / vec2<f32>(3.0f) * vec2<f32>(2.0f, -2.0f) + vec2<f32>(-1.0f, 1.0f)) * view_0.iblFrame_0[i32(0)].zw) * vec2<f32>(0.5f, -0.5f) + vec2<f32>(0.5f)) * view_0.viewport_0.xy;
+    var _S4 : bool;
+    if((any(((pixel_0 < vec2<f32>(0.0f))))))
+    {
+        _S4 = true;
+    }
+    else
+    {
+        _S4 = (any(((pixel_0 >= (view_0.viewport_0.xy)))));
+    }
+    if(_S4)
+    {
+        discard;
+    }
+    var _S5 : vec2<u32> = vec2<u32>(pixel_0);
+    var _S6 : vec2<u32> = vec2<u32>(arrayLength(&splatDepth_0), 4);
+    var _S7 : u32 = min(_S5.y * u32(view_0.viewport_0.x) + _S5.x, max(_S6.x, u32(1)) - u32(1));
+    var bits_1 : u32 = splatDepth_0[_S7];
+    if(bits_1 == u32(0))
+    {
+        discard;
+    }
+    var out_1 : SplatPickOut_0;
+    out_1.ids_0 = vec4<u32>(u32(4294967295), splatFeature_0[_S7], u32(4294967295), u32(0));
+    out_1.domain_0 = vec4<f32>(0.0f);
+    out_1.depth_1 = (bitcast<f32>((bits_1)));
+    return out_1;
+}
+

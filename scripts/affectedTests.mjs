@@ -243,6 +243,13 @@ export const LAB_ADVICE = [
     suites: ["observer"],
   },
   { paths: [`${CORE}/ir/**`], suites: ["irWgsl", "irGlsl"] },
+  {
+    paths: [
+      `${CORE}/render/view/pick*.ts`,
+      `${CORE}/scene/pickWindow.ts`,
+    ],
+    suites: ["pickWindow", "rayIds"],
+  },
   { paths: ["parity/**"], suites: ["parity"] },
 ];
 
@@ -255,6 +262,7 @@ const PARITY_PAGES = [
   "customShader",
   "tracks",
   "rayIds",
+  "pickWindow",
   "heights",
   "tileset",
   "lod",

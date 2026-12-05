@@ -1246,6 +1246,11 @@ export __extern_cpp SurfaceVertex surfacePatchPickVertex(uint vertexIndex, uint4
 export __extern_cpp uint surfacePickTriangle() {
   return pickTriangleNumber;
 }
+// A point draw's quads (`surfacePointVertex`) in the pick's window: the
+// points the window's cull listed (render/view/pickDomain.ts). No triangle.
+export __extern_cpp SurfaceVertex surfacePointPickVertex(uint vertexIndex, uint item) {
+  return pickWindowed(surfacePointVertex(vertexIndex, item));
+}
 
 // --- the opaque passes' fragments ---------------------------------------------
 
@@ -1471,6 +1476,12 @@ float terrainAlpha(DrawRecord r, SurfaceVaryings in) {
 // color, a shadow, the prepass or a pick. False, the test is compiled out of
 // the pipeline, which keeps its early depth.
 [vk::constant_id(1)] const bool clipsOn = false;
+
+// True in the pick variant's pipelines of a context made with the pick
+// window's switch on (RenderContext.ts, by its id, 2; scene/pickWindow.ts):
+// the window then draws blended surfaces' translucent parts too, which the
+// opaque pass leaves to the translucent passes (`pickCutOut`).
+[vk::constant_id(2)] const bool pickSeesTranslucent = false;
 
 // The surface's camera-relative position as drawn, for what light and the
 // air do to it. The varying (`relPosition`) is the draw's transform on the
@@ -2232,6 +2243,34 @@ bool pickGoesThrough(DrawRecord r, float3 p) {
   return terrainOpacity(stops, p, REGIONS_SEEN) >= 1.0;
 }
 
+// The window's discards: the opaque pass's (`cutOut`), or with
+// `pickSeesTranslucent` a blended surface's translucent part kept, cut only
+// where nothing of it shows (alpha 0, as the translucent passes draw
+// nothing there). A translucent fragment of a draw without pick IDs (its
+// feature 0) is cut too: as with the ID target, a pick sees through what
+// it can't name that isn't opaque.
+void pickCutOut(SurfaceVaryings in) {
+  if (!pickSeesTranslucent) {
+    cutOut(in);
+    return;
+  }
+  DrawRecord r = drawRecord(in.ids.x);
+  if (skirtCastsNone(r, in)) {
+    discard;
+  }
+  Material material = materials[r.materialIndex];
+  float alpha = materialAlpha(in);
+  if ((material.flags & 4u) != 0u && alpha < material.alphaCutoff) {
+    discard;
+  }
+  if ((material.flags & 8u) != 0u && (alpha <= 0.0 || (alpha < OPAQUE_ALPHA && in.ids.y == 0u))) {
+    discard;
+  }
+  if (clippedAway(r, in)) {
+    discard;
+  }
+}
+
 // The opaque pass's discards (alpha cutoff, placeholders, clipped terrain,
 // and a trimmed face's trim), then the domain point. The derivative the trim
 // needs is taken first, in uniform control flow.
@@ -2239,7 +2278,7 @@ PickOut pickOutput(SurfaceVaryings in, uint triangle, bool trimmed) {
   SurfaceVaryings s = in;
   s.position.xy = pickFramePixel(s.position.xy);
   bool covered = trimmed ? trimCovered(s) : true;
-  cutOut(s);
+  pickCutOut(s);
   DrawRecord r = drawRecord(s.ids.x);
   if (!covered || pickGoesThrough(r, s.relPosition)) {
     discard;
@@ -2261,6 +2300,43 @@ PickOut pickFs(SurfaceVaryings in, PickTriangle extra) {
 [shader("fragment")]
 PickOut pickTrimmedFs(SurfaceVaryings in, PickTriangle extra) {
   return pickOutput(in, extra.triangle, true);
+}
+
+// A line in the window (`pickLines`): the surface's discards and IDs, and no
+// triangle or domain point: a line isn't a surface of the content's
+// (scene/pickDomain.ts reads none for it).
+[shader("fragment")]
+PickOut pickLinesFs(SurfaceVaryings in, PickTriangle extra) {
+  PickOut o = pickOutput(in, extra.triangle, false);
+  o.ids.z = 0xffffffffu;
+  o.domain = float4(0.0);
+  return o;
+}
+
+// A point's symbol in the window (`pickPoints`): picked where the opaque
+// pass's sample 0 is covered, as `fsPoints` covers it (its coverage's share
+// of the pixel's four samples, turned with the pixel). The window samples
+// the pixel's center, and the ID target's sample 0 sits about 0.4 px from
+// it, so the two agree inside a symbol and may differ at its edges. The
+// symbol's alpha is the surface's, its light not shaded (`surfaceLight`).
+// No triangle.
+[shader("fragment")]
+PickOut pickPointsFs(SurfaceVaryings in, bool frontFacing : SV_IsFrontFace) {
+  SurfaceVaryings s = in;
+  s.position.xy = pickFramePixel(s.position.xy);
+  surfaceLight = false;
+  Surface lit = shadeSurface(s, frontFacing, false);
+  uint samples = uint(round(clamp(lit.alpha, 0.0, 1.0) * 4.0));
+  uint turn = (uint(s.position.x) + 2u * uint(s.position.y)) % 4u;
+  // Bit 0 of the turned run of `samples` bits: the run starts there, or
+  // wraps past bit 3 onto it.
+  if (samples == 0u || (turn != 0u && samples <= 4u - turn)) {
+    discard;
+  }
+  PickOut o;
+  o.ids = uint4(s.ids.x, s.ids.y, 0xffffffffu, s.ids.z & ~SKIRT_BIT);
+  o.domain = float4(0.0);
+  return o;
 }
 
 // --- lights, shadows, occlusion --------------------------------------------------

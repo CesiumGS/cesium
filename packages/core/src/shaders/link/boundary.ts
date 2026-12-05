@@ -74,13 +74,13 @@ export const SURFACE_VERTEX_BOUNDARY: Boundary = {
       params: ["u32", "vec4<u32>"],
       result: "SurfaceVertex",
     })),
-    // The pick variant's (surface.slang): a mesh's, a patch draw's, and the
-    // triangle number the last of them set.
-    {
-      name: "surfacePickVertex",
+    // The pick variant's (surface.slang): a mesh's, a point draw's, a patch
+    // draw's, and the triangle number the last of them set.
+    ...["surfacePickVertex", "surfacePointPickVertex"].map((name) => ({
+      name,
       params: ["u32", "u32"],
       result: "SurfaceVertex",
-    },
+    })),
     {
       name: "surfacePatchPickVertex",
       params: ["u32", "vec4<u32>"],
@@ -95,6 +95,8 @@ export const SURFACE_VERTEX_BOUNDARY: Boundary = {
     "vsPatch",
     "vsPatchDepth",
     "vsPick",
+    "vsLinesPick",
+    "vsPointsPick",
     "vsPatchPick",
   ],
 };

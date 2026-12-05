@@ -2,9 +2,10 @@
 id: CS-1919
 title: "Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind"
 kind: work
-state: planned
+state: done
 created: 2026-12-05
 project: CS-191
+claimed_by: orch-11-CS-1919
 ---
 
 > **Planned** by the owner on 2026-12-05 through CS-1893 ("1: five pieces"). Source: CS-1609's design check (its item's "Design check (2026-12-05)" section, which lands on main when CS-1609 closes as the design-check item), against `docs/design/pick-query-service.md`'s step 4a. Engine paths are under `packages/core/src`.

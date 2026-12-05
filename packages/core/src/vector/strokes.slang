@@ -368,6 +368,23 @@ StrokeVertex hidden() {
 
 [shader("vertex")]
 StrokeVertex vsStrokes(uint vertexIndex : SV_VertexID, uint itemIndex : ITEM) {
+  return strokeVertex(vertexIndex, itemIndex);
+}
+
+// The pick window's (scene/pickWindow.ts; render/view/pickDomain.ts): the
+// same vertex, from the view's clip space into the window's. The window's
+// view block holds the window in `iblFrame[0]`: its center in the view's
+// NDC (xy) and its half size (zw). A hidden vertex stays outside the clip
+// volume (its z is past w).
+[shader("vertex")]
+StrokeVertex vsStrokesPick(uint vertexIndex : SV_VertexID, uint itemIndex : ITEM) {
+  StrokeVertex o = strokeVertex(vertexIndex, itemIndex);
+  float4 window = view.iblFrame[0];
+  o.position.xy = (o.position.xy - window.xy * o.position.w) / window.zw;
+  return o;
+}
+
+StrokeVertex strokeVertex(uint vertexIndex, uint itemIndex) {
   uint entry = vertexIndex / ENTRY_VERTICES;
   uint v = vertexIndex % ENTRY_VERTICES;
   DrawItem item = drawItems[itemIndex];
@@ -566,6 +583,40 @@ FsStrokesOut fsStrokes(StrokeVertex in) {
   out.featureId = uint2(in.feature & 0xffffu, in.feature >> 16u);
   out.color = float4(0.0);
   out.display = float4(style.color.rgb, 1.0);
+  return out;
+}
+
+// A stroke in the pick window (`strokes.pick`): picked where the opaque
+// pass's sample 0 would be covered (`fsStrokes`' coverage, turned with the
+// pixel), so the window names what the ID target holds. Its coverage alone,
+// not times its opacity: a translucent stroke is picked where it shows, as
+// a blended surface is, unless it has no pick IDs (feature 0), which a pick
+// sees through. The window's targets (render/layout.ts `PICK_FORMATS`): no
+// draw (its record isn't a varying here), the feature, no triangle.
+static const uint PICK_SIZE = 3u; // render/layout.ts `PICK_SIZE`
+static const uint NO_ID = 0xffffffffu;
+
+struct StrokePickOut {
+  uint4 ids : SV_Target0;
+  float4 domain : SV_Target1;
+};
+
+[shader("fragment")]
+StrokePickOut fsStrokesPick(StrokeVertex in) {
+  float coverage = coverageOf(in.edge, in.fade);
+  uint samples = uint(round(clamp(coverage, 0.0, 1.0) * 4.0));
+  // The window's pixel as the view's (surface.slang `pickFramePixel`).
+  float4 window = view.iblFrame[0];
+  float2 ndc = in.position.xy / float(PICK_SIZE) * float2(2.0, -2.0) + float2(-1.0, 1.0);
+  float2 pixel = ((window.xy + ndc * window.zw) * float2(0.5, -0.5) + 0.5) * view.viewport.xy;
+  uint turn = (uint(pixel.x) + 2u * uint(pixel.y)) % 4u;
+  bool sample0 = samples > 0u && (turn == 0u || samples > 4u - turn);
+  if (!sample0 || (style.color.a < 1.0 && in.feature == 0u)) {
+    discard;
+  }
+  StrokePickOut out;
+  out.ids = uint4(NO_ID, in.feature, NO_ID, 0u);
+  out.domain = float4(0.0);
   return out;
 }
 

@@ -22,6 +22,7 @@ import {
 import aoWgsl from "../shaders/generated/ao.wgsl?raw";
 import { SHADOW_CASCADES, SHADOW_SIZE, SHADOWS_SIZE } from "./shadows.ts";
 import { casterBiasForPipelines } from "./shadowTuning.ts";
+import { pickWindowSwitch } from "./pickWindow.ts";
 import cullWgsl from "../shaders/generated/cull.wgsl?raw";
 import diceWgsl from "../shaders/generated/dice.wgsl?raw";
 import pointCullWgsl from "../shaders/generated/pointCull.wgsl?raw";
@@ -93,6 +94,9 @@ export const SCENE_TARGETS = {
   depthFormat: "depth32float" as GPUTextureFormat,
   sampleCount: 4,
 };
+
+/** The ID target's index among `SCENE_TARGETS.colorFormats` (`rg16uint`). */
+export const ID_TARGET = 1;
 
 /**
  * One shader's pipelines for every pass that draws content: the engine's
@@ -214,6 +218,13 @@ export interface SurfacePipelines {
   pickSurfacePatchDoubleSided: GPURenderPipeline;
   pickSurfacePatchTrimmed: GPURenderPipeline;
   pickSurfacePatchTrimmedDoubleSided: GPURenderPipeline;
+  /**
+   * The pick window's lines and point sets (`opaqueLines`' and
+   * `opaquePoints`' variants), for the pick window's switch
+   * (scene/pickWindow.ts): made only while it is on (`WINDOW_ONLY_KEYS`).
+   */
+  pickLines: GPURenderPipeline;
+  pickPoints: GPURenderPipeline;
 }
 
 /** One of a shader's pipelines (`SurfacePipelines`). */
@@ -292,7 +303,24 @@ export const SURFACE_KEYS: readonly SurfaceKey[] = [
   "pickSurfacePatchDoubleSided",
   "pickSurfacePatchTrimmed",
   "pickSurfacePatchTrimmedDoubleSided",
+  "pickLines",
+  "pickPoints",
 ];
+
+/**
+ * The surface keys only the pick window's switch draws with
+ * (scene/pickWindow.ts): neither the engine's later round nor a custom
+ * shader's compile makes them while it is off, so a context without it
+ * pays nothing for them. With it on they are made with the rest, so the
+ * window draws a custom shader's lines and points with its own stages.
+ */
+export const WINDOW_ONLY_KEYS: ReadonlySet<SurfaceKey> = new Set([
+  "pickLines",
+  "pickPoints",
+]);
+/** Whether `key` is one of `WINDOW_ONLY_KEYS`. */
+export const isWindowOnlyKey = (key: string): boolean =>
+  (WINDOW_ONLY_KEYS as ReadonlySet<string>).has(key);
 
 /**
  * The engine's own surface pipelines a first frame draws with (CS-1711):
@@ -484,6 +512,12 @@ export interface Pipelines extends SurfacePipelines {
   splatLayout: GPUBindGroupLayout;
   splatResolve: GPURenderPipeline;
   /**
+   * The pick window's splats (splat.slang `fsPick`), on a context with the
+   * pick window's switch on (scene/pickWindow.ts): made with the context,
+   * undefined until then and on a context without the switch.
+   */
+  splatPick(): GPURenderPipeline | undefined;
+  /**
    * A custom shader's pipelines from its stages' WGSL, one by key; rejects
    * with the compiler's messages.
    */
@@ -504,7 +538,10 @@ export interface Pipelines extends SurfacePipelines {
   ): GPURenderPipeline | undefined;
   /** Whether the engine's clipped pipeline `key` is still to come: asked for, neither made nor failed. */
   clippedPending(key: SurfaceKey): boolean;
-  /** Makes every clipped pipeline now, for a page that must not show a frame uncut. */
+  /**
+   * Makes every clipped pipeline now, for a page that must not show a frame
+   * uncut: the pick window's own (`WINDOW_ONLY_KEYS`) only with its switch on.
+   */
   warmClipped(): Promise<void>;
   /**
    * Where the engine's own pipelines `keys` are, the one place a draw waits
@@ -738,6 +775,14 @@ export interface RenderContext {
   pickViewBuffer: GPUBuffer;
   pickViewBindGroup: GPUBindGroup;
   /**
+   * The pick window's switch as the context was made with it
+   * (`pickWindowSwitch`, scene/pickWindow.ts; CS-1919): every point and
+   * position pick goes through the window, and nothing writes or stores the
+   * full-screen ID target. Fixed for the context's life, since its
+   * pipelines follow it.
+   */
+  readonly pickWindow: boolean;
+  /**
    * The sun's cascaded shadow maps (scene/shadows.ts): one depth layer per
    * cascade, rewritten for each view before its opaque pass reads them,
    * and the view's `Shadows` uniform, copied in like its block.
@@ -827,8 +872,10 @@ export async function createRenderContext(
   overrides: ShaderOverrides = {},
 ): Promise<RenderContext> {
   const mips = new MipGenerator(device);
+  // Read once: the pipelines follow it (scene/pickWindow.ts).
+  const pickWindow = pickWindowSwitch.on;
   const [{ pipelines, armLater }, environment, found, sky] = await Promise.all([
-    createPipelines(device, choices, outputFormat, overrides),
+    createPipelines(device, choices, outputFormat, overrides, pickWindow),
     Environment.create(device),
     choices.paths,
     skyBindings,
@@ -965,6 +1012,7 @@ export async function createRenderContext(
     shaders: new ShaderCache(
       (shader, route) => pipelines.surface(shader, route),
       errors,
+      pickWindow,
     ),
     shaderBindings: new ShaderBindings(device, { whiteView }, mips, destroys),
     destroys,
@@ -988,6 +1036,7 @@ export async function createRenderContext(
     currentViewBindGroup,
     pickViewBuffer,
     pickViewBindGroup,
+    pickWindow,
     shadowMap,
     shadowLayers: Array.from({ length: SHADOW_CASCADES }, (_, layer) =>
       shadowMap.createView({
@@ -1032,6 +1081,7 @@ async function createPipelines(
   choices: StartupChoices,
   outputFormat: GPUTextureFormat,
   overrides: ShaderOverrides,
+  pickWindow = false,
 ): Promise<{
   pipelines: Pipelines;
   /**
@@ -1048,6 +1098,16 @@ async function createPipelines(
   const perSample = choices.paths.then(
     (found) => found.translucencyLists === "per-sample",
   );
+  // The opaque pass's targets as its pipelines write them. With the pick
+  // window's switch on, none writes the ID target (`ID_TARGET`): the pass
+  // stores nothing in it, and picks draw the window (scene/pickWindow.ts).
+  const sceneTarget = (
+    format: GPUTextureFormat,
+    index: number,
+  ): GPUColorTargetState =>
+    index === ID_TARGET && pickWindow ? { format, writeMask: 0 } : { format };
+  const sceneTargets = (): GPUColorTargetState[] =>
+    SCENE_TARGETS.colorFormats.map(sceneTarget);
   const viewLayout = device.createBindGroupLayout({
     label: "view",
     entries: [
@@ -1546,7 +1606,7 @@ async function createPipelines(
         ...(depthPrepass && prepassed
           ? { constants: { 0: 1 } } // surface.slang `cutOutInDepth`, by its id
           : {}),
-        targets: SCENE_TARGETS.colorFormats.map((format) => ({ format })),
+        targets: sceneTargets(),
       },
       primitive: { topology, cullMode, frontFace: "ccw" },
       depthStencil:
@@ -1667,6 +1727,12 @@ async function createPipelines(
 
   // The pick variant: the opaque pass's vertex stage and discards (the
   // casters' module), into the pick's few-pixel targets, single-sampled.
+  // With the pick window's switch on (scene/pickWindow.ts), a blended
+  // surface's translucent part is drawn too (surface.slang
+  // `pickSeesTranslucent`, by its id, 2): the window draws blended draws
+  // on this, the opaque layout. Lines and point sets have variants of their
+  // own (`pickLines`, `pickPoints`), made only while the switch is on.
+  const pickConstants = pickWindow ? { constants: { 2: 1 } } : {};
   const pickPipeline = (
     shaders: GPUShaderModule,
     label: string,
@@ -1686,9 +1752,69 @@ async function createPipelines(
       fragment: {
         module: positionsOf(shaders),
         entryPoint: trimmed ? "pickTrimmedFs" : "pickFs",
+        ...pickConstants,
         targets: PICK_FORMATS.map((format) => ({ format })),
       },
       primitive: { topology: "triangle-list", cullMode, frontFace: "ccw" },
+      depthStencil: {
+        format: PICK_DEPTH_FORMAT,
+        depthWriteEnabled: true,
+        depthCompare: "greater",
+      },
+    });
+  // The window's lines (`opaqueLines`' variant): the lines' vertex stage,
+  // pulled toward the camera as there, and their depth test, so a line over
+  // the face it lies on wins as in the opaque pass.
+  const pickLinesPipeline = (
+    shaders: GPUShaderModule,
+    label: string,
+    layout: GPUPipelineLayout = opaqueLayout,
+  ) =>
+    surfacePipeline({
+      label,
+      layout,
+      vertex: {
+        module: positionsOf(shaders),
+        entryPoint: "vsLinesPick",
+        buffers: instanceBuffers(false),
+      },
+      fragment: {
+        module: positionsOf(shaders),
+        entryPoint: "pickLinesFs",
+        ...pickConstants,
+        targets: PICK_FORMATS.map((format) => ({ format })),
+      },
+      primitive: { topology: "line-list", cullMode: "none", frontFace: "ccw" },
+      depthStencil: {
+        format: PICK_DEPTH_FORMAT,
+        depthWriteEnabled: true,
+        depthCompare: "greater-equal",
+      },
+    });
+  // The window's point sets (`opaquePoints`' variant): the same module and
+  // layout, the quads of the points the window's cull listed, and the
+  // symbol's coverage at the opaque pass's sample 0 (surface.slang
+  // `pickPointsFs`).
+  const pickPointsPipeline = (
+    shaders: GPUShaderModule,
+    label: string,
+    layout: GPUPipelineLayout,
+  ) =>
+    surfacePipeline({
+      label,
+      layout,
+      vertex: {
+        module: shaders,
+        entryPoint: "vsPointsPick",
+        buffers: instanceBuffers(false),
+      },
+      fragment: {
+        module: shaders,
+        entryPoint: "pickPointsFs",
+        ...pickConstants,
+        targets: PICK_FORMATS.map((format) => ({ format })),
+      },
+      primitive: { topology: "triangle-list", cullMode: "none" },
       depthStencil: {
         format: PICK_DEPTH_FORMAT,
         depthWriteEnabled: true,
@@ -2230,6 +2356,9 @@ async function createPipelines(
           true,
         ),
       pickSurface: () => pickPipeline(caster, name("pick"), "back", o),
+      pickLines: () => pickLinesPipeline(caster, name("pick.lines"), o),
+      pickPoints: () =>
+        pickPointsPipeline(caster, name("pick.points"), o ?? pointDrawLayout),
       pickSurfaceDoubleSided: () =>
         pickPipeline(caster, name("pick.doubleSided"), "none", o),
       pickSurfacePatch: () =>
@@ -2391,7 +2520,7 @@ async function createPipelines(
           // drawn by the splat's coverage (premultiplied).
           targets: [
             { format: SCENE_TARGETS.colorFormats[0]!, writeMask: 0 },
-            { format: SCENE_TARGETS.colorFormats[1]! },
+            sceneTarget(SCENE_TARGETS.colorFormats[1]!, ID_TARGET),
             {
               format: SCENE_TARGETS.colorFormats[2]!,
               blend: {
@@ -2550,7 +2679,10 @@ async function createPipelines(
     LaterKey,
     GPURenderPipeline | GPUComputePipeline
   >(
-    LATER_ROUND_ORDER,
+    // The pick window's own keys only while its switch is on.
+    pickWindow
+      ? LATER_ROUND_ORDER
+      : LATER_ROUND_ORDER.filter((key) => !isWindowOnlyKey(key)),
     (key) => (isKernelKey(key) ? kernelMakers[key]() : engineBuilder(key)),
     (key) =>
       isKernelKey(key)
@@ -2872,7 +3004,7 @@ async function createPipelines(
         // over what is drawn.
         targets: [
           { format: SCENE_TARGETS.colorFormats[0]!, writeMask: 0 },
-          { format: SCENE_TARGETS.colorFormats[1]! },
+          sceneTarget(SCENE_TARGETS.colorFormats[1]!, ID_TARGET),
           {
             format: SCENE_TARGETS.colorFormats[2]!,
             blend: {
@@ -2891,6 +3023,41 @@ async function createPipelines(
       multisample: { count: SCENE_TARGETS.sampleCount },
     });
   });
+
+  // The pick window's splats, only with its switch on (scene/pickWindow.ts).
+  let splatPick: GPURenderPipeline | undefined;
+  if (pickWindow) {
+    const splatModule = module("splats", splatWgsl);
+    void device
+      .createRenderPipelineAsync({
+        label: "splats.pick",
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [viewLayout, splatLayout],
+        }),
+        vertex: { module: splatModule, entryPoint: "vs" },
+        fragment: {
+          module: splatModule,
+          entryPoint: "fsPick",
+          targets: PICK_FORMATS.map((format) => ({ format })),
+        },
+        primitive: { topology: "triangle-list" },
+        depthStencil: {
+          format: PICK_DEPTH_FORMAT,
+          depthWriteEnabled: true,
+          depthCompare: "greater",
+        },
+      })
+      .then(
+        (made) => {
+          splatPick = made;
+        },
+        (error: unknown) => {
+          console.error(
+            `[cesium/next] pipeline: the pick window's splats failed: ${error instanceof Error ? error.message : String(error)} (the window draws no splats)`,
+          );
+        },
+      );
+  }
 
   const pipelines: Pipelines = {
     viewLayout,
@@ -2917,6 +3084,7 @@ async function createPipelines(
     writeDrawArgs,
     pointCullLayout,
     splatLayout,
+    splatPick: () => splatPick,
     // The later round's kernels are getters, defined below.
     ...({} as Pick<Pipelines, KernelKey>),
     // The first round's; the later ones are getters, defined below.
@@ -2935,7 +3103,13 @@ async function createPipelines(
     },
     clippedPending: (key) => !clippedMade.has(key) && !clippedFailed.has(key),
     warmClipped: async () => {
-      await Promise.all(SURFACE_KEYS.map((key) => makeClipped(key)));
+      // The pick window's own keys only while its switch is on, as the
+      // later round makes them.
+      await Promise.all(
+        SURFACE_KEYS.filter((key) => pickWindow || !isWindowOnlyKey(key)).map(
+          (key) => makeClipped(key),
+        ),
+      );
     },
     surfaceState: (keys, ready) => later.state(keys, ready),
     featureState: (feature, ready, demand = true) =>

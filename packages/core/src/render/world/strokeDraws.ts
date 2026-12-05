@@ -63,6 +63,37 @@ export function drawStroke(
 }
 
 /**
+ * Draws the world's stroke sets, opaque and translucent, into the pick
+ * window's pass (render/view/pickDomain.ts), over the window's view block
+ * (`RenderContext.pickViewBindGroup`): with the pick window's switch on
+ * (scene/pickWindow.ts). Each draws from the list the window's cull wrote.
+ * Whether any drew.
+ */
+export function drawStrokePicks(
+  world: StrokeWorld,
+  pass: GPURenderPassEncoder,
+): boolean {
+  // Direct submission draws no point set (`drawStroke`).
+  if (world.raster._submission === "direct") {
+    return false;
+  }
+  let drew = false;
+  for (const { draw, culler } of [
+    ...strokeDraws(world, false),
+    ...strokeDraws(world, true),
+  ]) {
+    if (!culler.bindPick(pass, draw.params)) {
+      continue;
+    }
+    pass.setBindGroup(0, world.ctx.pickViewBindGroup);
+    pass.setBindGroup(1, world.slabs.get(draw.mesh.slab).drawGroup!);
+    world.raster.drawArguments.drawBatch(pass, draw.batch, false);
+    drew = true;
+  }
+  return drew;
+}
+
+/**
  * Draws the world's opaque strokes into `pass` (a view's opaque pass):
  * whether any drew. The translucent ones go one at a time into their own
  * layers (render/view/strokePasses.ts), so each blends once.

@@ -112,6 +112,31 @@ export function writePointParams(
   world.ctx.device.queue.writeBuffer(draw.params, 0, data);
 }
 
+/**
+ * The splats under the pick window, into its pass (render/view/pickDomain.ts),
+ * over the window's view block (`RenderContext.pickViewBindGroup`): with the
+ * pick window's switch on (scene/pickWindow.ts), once its pipeline is made
+ * (`Pipelines.splatPick`). The splats are the window's cull's. Whether it
+ * drew.
+ */
+export function drawSplatPicks(
+  world: PointWorld,
+  pass: GPURenderPassEncoder,
+): boolean {
+  if (![...world.raster.pointDraws.values()].some((d) => d.tiny > 0)) {
+    return false;
+  }
+  const pipeline = world.ctx.pipelines.splatPick();
+  if (!pipeline || !world.ctx.pipelines.kernelsMade("points")) {
+    return false;
+  }
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, world.ctx.pickViewBindGroup);
+  pass.setBindGroup(1, world.raster.splats.group);
+  pass.draw(3);
+  return true;
+}
+
 export function drawSplats(
   world: PointWorld,
   pass: GPURenderPassEncoder,

@@ -78,6 +78,7 @@ export interface TransformWorld extends Pick<
   >;
   readonly draws: Pick<
     WorldDraws,
+    | "billboardReach"
     | "drawConstants"
     | "drawGeneration"
     | "drawOwnedTransform"
@@ -86,6 +87,7 @@ export interface TransformWorld extends Pick<
     | "materialsF32"
     | "materialsU32"
     | "recordsU32"
+    | "transformBillboardBase"
     | "transforms"
     | "uploadsPending"
   >;
@@ -131,7 +133,11 @@ export interface ResolveWorld extends Pick<
   readonly raster: Pick<WorldRaster, "transforms">;
   readonly draws: Pick<
     WorldDraws,
-    "recordsU32" | "transforms" | "uploadsPending"
+    | "billboardReach"
+    | "recordsU32"
+    | "transformBillboardBase"
+    | "transforms"
+    | "uploadsPending"
   >;
   readonly scene: Pick<
     WorldScene,
@@ -241,6 +247,8 @@ export function addTransform(
   world.scene.transformAnchor[index] = parent
     ? world.scene.transformAnchor[parent.index]!
     : 0;
+  // No billboard is on it yet (a reused slot's are gone).
+  world.draws.transformBillboardBase[index] = 0;
   pendTransform(world, index);
   return { index, generation: world.scene.transformGeneration[index]! };
 }
@@ -639,6 +647,22 @@ function composeTransform(
   );
   owner.draws.transforms.mark(index);
   owner.draws.uploadsPending = true;
+  // A billboard on it reaches as far as its new scale stretches it, for the
+  // pick window's cull (`WorldDraws.billboardReach`): a parent's change
+  // composes its children again, so theirs are followed too.
+  const base = owner.draws.transformBillboardBase[index] ?? 0;
+  if (base > 0) {
+    const m = world.subarray(index * 16, index * 16 + 16);
+    const scale = Math.max(
+      Math.hypot(m[0]!, m[1]!, m[2]!),
+      Math.hypot(m[4]!, m[5]!, m[6]!),
+      Math.hypot(m[8]!, m[9]!, m[10]!),
+    );
+    owner.draws.billboardReach = Math.max(
+      owner.draws.billboardReach,
+      base * (scale || 1),
+    );
+  }
   for (const child of owner.scene.transformChildren[index] ?? []) {
     composeTransform(owner, child, stamp);
   }

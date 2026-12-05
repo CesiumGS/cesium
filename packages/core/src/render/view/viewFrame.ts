@@ -45,6 +45,8 @@ import {
   registerSlot,
   type ChainView,
 } from "../post/chain.ts";
+import { PostStage } from "../../scene/postStage.ts";
+import { PICK_WINDOW_SWITCH_NAME } from "../../scene/pickWindow.ts";
 import { GLARE_RECORDS, glareFor } from "../post/glare.ts";
 import {
   featurePassesFor,
@@ -143,6 +145,35 @@ interface FeaturePlan {
  */
 const featurePlans = new WeakMap<ViewFrame, FeaturePlan>();
 const builtStages = new WeakMap<ViewFrame, readonly ChainEntry[]>();
+
+/**
+ * The chain's stages, less those that read the view's IDs while the pick
+ * window's switch is on (scene/pickWindow.ts): the opaque pass then writes
+ * and stores no ID target, so such a stage would read nothing. Each is
+ * refused, reported with the switch's name, and never thrown: the view keeps
+ * drawing. A stage that records its own passes (`GraphStage`) declares no
+ * reads up front, so it isn't left out here: it is registered, and each of
+ * its passes that reads `ChainIo.ids` is reported when it is added
+ * (render/post/chain.ts `idReadsReported`), and reads zeros.
+ */
+function refuseIdReaders(
+  engine: ViewFrameEngine,
+  entries: readonly ChainEntry[],
+): readonly ChainEntry[] {
+  if (!engine.ctx.pickWindow) {
+    return entries;
+  }
+  return entries.filter((entry) => {
+    if (!(entry instanceof PostStage) || !entry.reads.includes("ids")) {
+      return true;
+    }
+    engine.reportError(
+      "resource",
+      `Post stage "${entry.name}": it reads the view's IDs ("ids"), which the pick window's switch (${PICK_WINDOW_SWITCH_NAME}) leaves unwritten, and is left out.`,
+    );
+    return false;
+  });
+}
 
 /**
  * A view's passes from render features (render/features/registry.ts): its
@@ -384,10 +415,10 @@ function buildViewFrame(
   // The view's post stages, by slot; a slot with none has no passes.
   const glare = glareFor(engine, view, width, height);
   // The post slots' stages from render features follow the view's own.
-  const entries: readonly ChainEntry[] = [
+  const entries: readonly ChainEntry[] = refuseIdReaders(engine, [
     ...chainEntries(view.observer, glare?.entries),
     ...features.stages,
-  ];
+  ]);
   const stages = chainOrder(entries);
   const chain = new ViewChain({
     scene: new ChainSlot(resolved),
@@ -761,7 +792,9 @@ function buildViewFrame(
 
   graph.addPass(
     "pick",
-    { reads: [ids, depth], sideEffect: true },
+    // With the pick window's switch on, a pick reads neither: it draws
+    // its window (render/view/picks.ts `encodeWindowPick`).
+    { reads: engine.ctx.pickWindow ? [] : [ids, depth], sideEffect: true },
     pickPass(engine, view, frame),
   );
 

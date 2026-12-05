@@ -157,7 +157,11 @@ export interface PendingPick {
    * its depths as distances (`pickedDepth`).
    */
   lens: CameraLens;
-  readback: GPUBuffer;
+  /**
+   * The ID pass's readback; undefined with the pick window's switch on
+   * (scene/pickWindow.ts), where the window alone answers (`domain`).
+   */
+  readback: GPUBuffer | undefined;
   /** What a `View.pickPoint` keeps of its tick. */
   tick: PickTick | undefined;
   /** The body anchor's camera, for a `View.pickPosition`. */
@@ -176,6 +180,8 @@ export interface PendingPick {
 }
 
 const PICK_PASS: GPUComputePassDescriptor = { label: "pick" };
+/** A window sample's feature where nothing was drawn (its targets' clear). */
+const NO_FEATURE = 0xffffffff;
 
 /**
  * Environment-map frame at `position`: x = east, y = up, z = −north, the y-up
@@ -205,10 +211,13 @@ export function halfToFloat(h: number): number {
 function terrainStops(
   engine: PickEngine,
   view: View,
+  every = false,
 ): { stops: number; through: number } {
   let stops = 0;
   let through = 0;
-  for (const globe of placedGlobes(engine, view)) {
+  for (const globe of every
+    ? shownGlobes(engine, view)
+    : placedGlobes(engine, view)) {
     for (const region of globe.clips.partial) {
       if (region.slot < 0) {
         continue;
@@ -225,13 +234,19 @@ function terrainStops(
 
 /** The view's world's shown globes on its body anchor whose anchor is placed across a curvilinear map in the view. */
 function placedGlobes(engine: PickEngine, view: View): Globe[] {
+  return shownGlobes(engine, view).filter(
+    (t) => view.anchorRoute(t.anchor) !== undefined,
+  );
+}
+
+/** The view's world's shown globes on its body anchor. */
+function shownGlobes(engine: PickEngine, view: View): Globe[] {
   return engine.tilesets.filter(
     (t): t is Globe =>
       t instanceof Globe &&
       t.world === view.world &&
       t.show &&
-      t.anchor === view.bodyAnchor &&
-      view.anchorRoute(t.anchor) !== undefined,
+      t.anchor === view.bodyAnchor,
   );
 }
 
@@ -271,24 +286,28 @@ export function encodeQueued(
   }
 }
 
-/** @internal */
+/**
+ * @internal Encodes a pick: with the pick window's switch on
+ * (`RenderContext.pickWindow`, scene/pickWindow.ts), the window alone, which
+ * draws the engine's draws (not yet a view's section caps or a render
+ * feature's surfaces: a pick sees through them) and the translucent
+ * terrain the CPU stood in for (`encodeWindowPick`); without it, the ID pass over the view's ID target
+ * and depth, and the window where the pick needs it.
+ */
 export function encodePick(
   engine: PickEngine,
   enc: GPUCommandEncoder,
   queued: QueuedPick,
   frame: ViewFrame,
 ): void {
+  if (engine.ctx.pickWindow) {
+    encodeWindowPick(engine, enc, queued, frame);
+    return;
+  }
   const { view, request: take } = queued;
   const { device, pipelines } = engine.ctx;
   const { width, height } = frame;
-  engine.raster.pickParamsData[0] = Math.min(
-    Math.max(Math.floor(take.x), 0),
-    width - 1,
-  );
-  engine.raster.pickParamsData[1] = Math.min(
-    Math.max(Math.floor(take.y), 0),
-    height - 1,
-  );
+  writePickPixel(engine, take, frame);
   const params = pickParamsBuffer(engine);
   device.queue.writeBuffer(params, 0, engine.raster.pickParamsData);
   const group = device.createBindGroup({
@@ -372,6 +391,84 @@ export function encodePick(
     destroyGpu(readback);
     throw error;
   }
+}
+
+/** The request's pixel, clamped to the frame, into `pickParamsData`' first two words. */
+function writePickPixel(
+  engine: PickEngine,
+  take: PickWindowRequest,
+  frame: ViewFrame,
+): void {
+  engine.raster.pickParamsData[0] = Math.min(
+    Math.max(Math.floor(take.x), 0),
+    frame.width - 1,
+  );
+  engine.raster.pickParamsData[1] = Math.min(
+    Math.max(Math.floor(take.y), 0),
+    frame.height - 1,
+  );
+}
+
+/**
+ * A pick with the pick window's switch on (scene/pickWindow.ts): the window
+ * alone, at the pixel's center. It encodes no ID pass and binds neither the
+ * view's ID target nor its depth, so it reads nothing the opaque pass left
+ * (the ID target isn't stored), in a drawn view's tick and in a pick-only
+ * tick alike. It stops at every globe's translucent ground itself (the
+ * regions that stop and go through, `terrainStops`), so the CPU's stand-in
+ * (`translucentTerrainPick`) isn't asked.
+ */
+function encodeWindowPick(
+  engine: PickEngine,
+  enc: GPUCommandEncoder,
+  queued: QueuedPick,
+  frame: ViewFrame,
+): void {
+  const { view, request: take } = queued;
+  const { width, height } = frame;
+  writePickPixel(engine, take, frame);
+  const px = engine.raster.pickParamsData[0]!;
+  const py = engine.raster.pickParamsData[1]!;
+  const lens = view.camera.lens(width / height);
+  const ndcX = ((px + 0.5) / width) * 2 - 1;
+  const ndcY = 1 - ((py + 0.5) / height) * 2;
+  const ratio =
+    view.target instanceof CanvasTarget ? view.target.pixelRatio : 1;
+  const cameraRecord = view.camera.record(
+    width / ratio,
+    height / ratio,
+    engine.cameras.root(view),
+    frame.seconds,
+  );
+  const point = take.kind === "point";
+  const tick = point
+    ? pickTick(engine, view, frame, cameraRecord, lens, ndcX, ndcY)
+    : undefined;
+  const camera =
+    take.kind === "position"
+      ? positionCamera(engine, view, frame, ratio, lens, ndcX, ndcY)
+      : undefined;
+  const domain = encodeDomainPick(
+    engine,
+    enc,
+    view,
+    frame,
+    px,
+    py,
+    terrainStops(engine, view, true),
+  );
+  engine.raster.picks.push({
+    view,
+    request: take,
+    answer: queued.answer,
+    cameraRecord,
+    lens,
+    readback: undefined,
+    tick,
+    camera,
+    translucent: undefined,
+    domain,
+  });
 }
 
 /**
@@ -529,7 +626,31 @@ export function resolvePicks(
     // What `read` has given back to the pools, so a throw frees only the rest.
     let pooled = false;
     let domainRead = false;
+    const context = (): PickContext => ({
+      cameraRecord: pick.cameraRecord,
+      ...(pick.tick && { tick: pick.tick }),
+      ...(pick.camera && { camera: pick.camera }),
+    });
+    // The pick window's switch on (`encodeWindowPick`): the window's sample
+    // is the answer. Its feature is the ID target's word (the global
+    // feature ID, 0 for a draw without pick IDs) and its depth is at the
+    // pixel's center; nothing drawn reads as 0 and 0, as the target does.
+    const readWindow = (): RawPickWords => {
+      const sample = pick.domain && readDomain(engine, pick.domain);
+      domainRead = true;
+      pooled = true;
+      const drawn = sample !== undefined && sample.depth > 0;
+      return {
+        word: drawn && sample.feature !== NO_FEATURE ? sample.feature : 0,
+        depth: drawn ? sample.depth : 0,
+        sample,
+        context: context(),
+      };
+    };
     const read = (): RawPickWords => {
+      if (!readback) {
+        return readWindow();
+      }
       const words = new Uint32Array(readback.getMappedRange());
       let word = words[0]!;
       // The depth at the pixel's center, where the position is placed
@@ -564,12 +685,7 @@ export function resolvePicks(
       }
       engine.raster.pickReadback.push(readback);
       pooled = true;
-      const context: PickContext = {
-        cameraRecord: pick.cameraRecord,
-        ...(pick.tick && { tick: pick.tick }),
-        ...(pick.camera && { camera: pick.camera }),
-      };
-      return { word, depth, sample, context };
+      return { word, depth, sample, context: context() };
     };
     // Both mapped before either is read, as the pass wrote them together.
     // A `mapAsync` that throws on the call (a destroyed or lost device)
@@ -577,11 +693,15 @@ export function resolvePicks(
     const domain = pick.domain;
     let mapped: Promise<unknown>;
     try {
-      mapped = domain
-        ? domain.readback
-            .mapAsync(GPUMapMode.READ)
-            .then(() => readback.mapAsync(GPUMapMode.READ))
-        : readback.mapAsync(GPUMapMode.READ);
+      mapped = !readback
+        ? domain
+          ? domain.readback.mapAsync(GPUMapMode.READ)
+          : Promise.resolve()
+        : domain
+          ? domain.readback
+              .mapAsync(GPUMapMode.READ)
+              .then(() => readback.mapAsync(GPUMapMode.READ))
+          : readback.mapAsync(GPUMapMode.READ);
     } catch (error) {
       mapped = Promise.reject(error);
     }
@@ -611,7 +731,7 @@ export function resolvePicks(
  * pass's readback and the buffers made for it when `domain`.
  */
 function freeReadbacks(pick: PendingPick, own: boolean, domain: boolean): void {
-  if (own) {
+  if (own && pick.readback) {
     destroyGpu(pick.readback);
   }
   if (domain && pick.domain) {

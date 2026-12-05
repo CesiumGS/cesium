@@ -59,6 +59,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../parity/rayIds.ts").then((m) => m.harness),
   },
   {
+    id: "pick-window",
+    group: "parity",
+    title: "The pick window against the ID target",
+    description:
+      "One scene in two engines, picked at the same pixels: the full-screen ID target, and the pick window behind its switch. Lines, points, billboards, splats, strokes, a blended quad and a custom shader, each in its own region.",
+    page: "/parity/pickWindow.html",
+    entry: "runPickWindow",
+    load: () => import("../parity/pickWindow.ts").then((m) => m.harness),
+  },
+  {
     id: "tracks",
     group: "parity",
     title: "Live points and styled layers",

@@ -25,7 +25,17 @@ export type PassKind =
 export interface KeyWorld {
   readonly draws: { readonly materialsU32: Uint32Array };
   readonly raster: { readonly brokenTextureSets: ReadonlySet<number> };
+  /**
+   * The pick window's switch (`RenderContext.pickWindow`,
+   * scene/pickWindow.ts): with it on, the pick bundle records every kind of
+   * draw the opaque or translucent passes draw. Absent: off.
+   */
+  readonly ctx?: { readonly pickWindow?: boolean };
 }
+
+/** Whether the world's context has the pick window's switch on. */
+const windowPicks = (world: KeyWorld): boolean =>
+  world.ctx?.pickWindow === true;
 
 const materialFlags = (world: KeyWorld, batch: Batch): number =>
   world.draws.materialsU32[batch.material * MATERIAL_WORDS + 12]!;
@@ -71,6 +81,14 @@ export function surfaceKeyOf(
   }
   const side = batch.doubleSided ? "DoubleSided" : "";
   if (kind === "pick") {
+    // Lines and point sets: the pick window's switch alone records them
+    // (`recordedIn`).
+    if (batch.points) {
+      return "pickPoints";
+    }
+    if (batch.mesh.topology === "line-list") {
+      return "pickLines";
+    }
     return `pickSurface${side}` as SurfaceKey;
   }
   if (kind === "prepass") {
@@ -125,11 +143,18 @@ export function recordedIn(
     return false;
   }
   const lines = batch.mesh.topology === "line-list";
+  // With the pick window's switch on, the window draws every kind of batch
+  // the view does: blended batches (on the opaque layout, their translucent
+  // part kept: surface.slang `pickCutOut`), lines, point sets and billboards
+  // (scene/pickWindow.ts). Without it the window draws what it always has,
+  // so nothing changes.
+  const everything = kind === "pick" && windowPicks(world);
   // Only the translucent passes draw a blended batch (`encodeTranslucent`);
   // lines can't blend, and stay here. A patch draw's blended faces have no
   // opaque part here either (the passes' patch stages don't cut by alpha).
   if (
     !lines &&
+    !everything &&
     ((materialFlags(world, batch) & MaterialFlags.blendedOnly) !== 0 ||
       (batch.patches && translucent(world, batch)))
   ) {
@@ -138,14 +163,16 @@ export function recordedIn(
   const shadow = kind === "shadow" || kind === "height";
   const prepass = kind === "prepass";
   const depth = kind === "depth";
-  const pick = kind === "pick";
+  const pick = kind === "pick" && !everything;
   const caps = kind === "caps";
   return !(
     batch.items === 0 ||
     world.raster.brokenTextureSets.has(batch.textureSet) ||
     ((shadow || prepass || depth || pick || caps) && lines) ||
     // Picks of points and billboards are the depth's: their corners are
-    // offsets on screen, not a surface of the content's.
+    // offsets on screen, not a surface of the content's. (The window still
+    // draws them with the switch on, to name what is hit; their domain
+    // point is the depth's: scene/pickDomain.ts `NOT_CONTENT`.)
     (pick && (batch.points || batch.billboard)) ||
     // Nor are they solids.
     (caps && (batch.points || batch.billboard)) ||

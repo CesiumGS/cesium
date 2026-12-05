@@ -161,6 +161,7 @@ import {
 import {
   setPointCuller,
   createPointCuller,
+  drawSplatPicks,
   drawSplats,
 } from "./world/points.ts";
 import {
@@ -823,6 +824,15 @@ export class World {
    */
   drawSplats(pass: GPURenderPassEncoder): boolean {
     return drawSplats(this, pass);
+  }
+
+  /**
+   * @internal The splats under the pick window, in its pass
+   * (render/view/pickDomain.ts), with the pick window's switch on
+   * (scene/pickWindow.ts).
+   */
+  drawSplatPicks(pass: GPURenderPassEncoder): boolean {
+    return drawSplatPicks(this, pass);
   }
 
   /**
