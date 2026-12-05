@@ -20,7 +20,7 @@
 // inside it, and a function given only the results directory finds the
 // store. Legacy readers pick files by run ID, so a `store` folder among the
 // results is ignored.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import process from "node:process";
@@ -46,12 +46,38 @@ export const storeOf = (results) =>
  * results folder's static handler and its size leave them out, since only
  * the store's own middleware serves them (serve.mjs). Always false for the
  * default results folder, whose store is beside it.
+ *
+ * On macOS and Windows the comparison folds case: those file systems are
+ * case-insensitive by default, so `Store/Blobs/…` opens the same file as
+ * `store/blobs/…` and must not slip past (CS-1571). Folding where the file
+ * system is case-sensitive too only hides a differently cased sibling,
+ * which is the safe side. The static handler also passes the file's real
+ * path (`realpathSync.native`), which the store's real path is compared with
+ * (CS-1571). `platform` is a parameter so a test can pin it.
  */
-export function storeExclusion(results) {
-  const store = resolve(storeOf(results));
+export function storeExclusion(results, platform = process.platform) {
+  const fold =
+    platform === "darwin" || platform === "win32"
+      ? (p) => p.toLowerCase()
+      : (p) => p;
+  const store = fold(resolve(storeOf(results)));
   return (path) => {
-    const p = resolve(path);
-    return p === store || p.startsWith(store + sep);
+    const p = fold(resolve(path));
+    if (p === store || p.startsWith(store + sep)) {
+      return true;
+    }
+    // The store's real path, on disk's own spelling: a path that was
+    // canonicalized with realpathSync.native is compared with it, so Unicode
+    // case folding the fold above lacks (APFS opens `\u017Ftore/` as
+    // `store/`) and a symlink into the store can't slip past. The store may
+    // not exist yet: then only the spelling above applies.
+    let real;
+    try {
+      real = fold(realpathSync.native(storeOf(results)));
+    } catch {
+      return false;
+    }
+    return p === real || p.startsWith(real + sep);
   };
 }
 

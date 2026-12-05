@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -75,6 +76,7 @@ import {
   storeOf,
   storeRoot,
 } from "../bench/suite/storage/paths.mjs";
+import { directoryMiddleware } from "../scripts/vitePluginServeDirectory.ts";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -1087,11 +1089,99 @@ describe("crashes and links", () => {
 });
 
 describe("the merge round's checks", () => {
+  /** What the results folder's static handler answers for `url`: 404, 200 with the body, or fell through. */
+  async function ask(exclude: (path: string) => boolean, url: string) {
+    const handler = directoryMiddleware(results, { exclude });
+    return new Promise<{ status: number | "next"; body: string }>((done) => {
+      const chunks: Buffer[] = [];
+      const res = Object.assign(
+        new Writable({
+          write(chunk, _encoding, cb) {
+            chunks.push(Buffer.from(chunk));
+            cb();
+          },
+          final(cb) {
+            cb();
+            done({
+              status: res.statusCode,
+              body: Buffer.concat(chunks).toString(),
+            });
+          },
+        }),
+        { statusCode: 200, setHeader: () => res },
+      );
+      handler({ url } as never, res as never, () =>
+        done({ status: "next", body: "" }),
+      );
+    });
+  }
+
+  it("never serves the store through the static handler, whatever the case of its folder names (CS-1571)", async () => {
+    const hash = "a".repeat(64);
+    mkdirSync(join(store, "blobs"), { recursive: true });
+    writeFileSync(join(store, "blobs", hash), "sealed bytes");
+    writeFileSync(join(results, `${RUN_OLD}.json`), '{"legacy":true}');
+    // The handler with the exclusion a case-insensitive host (macOS, Windows) gets.
+    const folded = storeExclusion(results, "darwin");
+    for (const url of [
+      `/store/blobs/${hash}`,
+      `/Store/Blobs/${hash}`,
+      `/STORE/BLOBS/${hash}`,
+      `/%53tore/blobs/${hash}`,
+      "/store/outbox.jsonl",
+      "/sToRe/outbox.jsonl",
+    ]) {
+      expect(await ask(folded, url), url).toEqual({ status: 404, body: "" });
+    }
+    // A legacy file, and a sibling that only starts with the store's name, are served.
+    expect(await ask(folded, `/${RUN_OLD}.json`)).toEqual({
+      status: 200,
+      body: '{"legacy":true}',
+    });
+    writeFileSync(join(results, "store-notes.txt"), "notes");
+    expect(await ask(folded, "/store-notes.txt")).toEqual({
+      status: 200,
+      body: "notes",
+    });
+    // Where paths are case-sensitive, the exact name is refused all the same.
+    expect(
+      await ask(storeExclusion(results, "linux"), `/store/blobs/${hash}`),
+    ).toEqual({ status: 404, body: "" });
+  });
+
+  it("checks the file's real path: Unicode case folding and symlinks can't reach the store (CS-1571)", async () => {
+    const hash = "a".repeat(64);
+    mkdirSync(join(store, "blobs"), { recursive: true });
+    writeFileSync(join(store, "blobs", hash), "sealed bytes");
+    writeFileSync(join(store, "outbox.jsonl"), "sealed bytes");
+    symlinkSync(store, join(results, "link"));
+    const exclude = storeExclusion(results, "darwin");
+    // U+017F, U+FB06 and U+FB05 open `store/` on APFS; where they don't, the
+    // path doesn't exist and falls through to next. Neither may serve it.
+    for (const url of [
+      `/%C5%BFtore/blobs/${hash}`,
+      `/%EF%AC%86ore/blobs/${hash}`,
+      `/%EF%AC%85ore/blobs/${hash}`,
+      "/%C5%BFtore/outbox.jsonl",
+      `/link/blobs/${hash}`,
+      "/link/outbox.jsonl",
+    ]) {
+      const got = await ask(exclude, url);
+      expect(got.body, url).not.toBe("sealed bytes");
+      expect(got.status, url).not.toBe(200);
+    }
+  });
+
   it("keeps the store out of the results folder's static handler and its size", async () => {
     const isStore = storeExclusion(results);
     expect(isStore(join(store, "events", DEVICE_A, "x.json"))).toBe(true);
     expect(isStore(join(store, "outbox.jsonl"))).toBe(true);
     expect(isStore(store)).toBe(true);
+    // Case-folded on macOS and Windows, exact elsewhere (CS-1571).
+    const upper = join(results, "STORE", "Blobs", "x");
+    expect(storeExclusion(results, "darwin")(upper)).toBe(true);
+    expect(storeExclusion(results, "win32")(upper)).toBe(true);
+    expect(storeExclusion(results, "linux")(upper)).toBe(false);
     expect(isStore(join(results, `${RUN_OLD}.json`))).toBe(false);
     expect(isStore(join(results, "store-notes.txt"))).toBe(false);
     // The default results folder's store is beside it: nothing inside is excluded.

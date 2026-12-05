@@ -1,25 +1,13 @@
 import { execSync } from "node:child_process";
-import {
-  createReadStream,
-  existsSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import {
-  extname,
-  join,
-  normalize,
-  resolve as resolvePath,
-  sep,
-} from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import basicSsl from "@vitejs/plugin-basic-ssl";
 import { defaultClientConditions, defaultServerConditions } from "vite";
 import { configDefaults, defineConfig, type Plugin } from "vitest/config";
 import { basisTranscoderEsm } from "./scripts/build/basisTranscoderEsm.ts";
+import { directoryMiddleware } from "./scripts/vitePluginServeDirectory.ts";
 import { slangShaders } from "./scripts/vitePluginSlang.ts";
 import { dataStatus } from "./scripts/vitePluginDataStatus.ts";
 import { recordEndpoint } from "./scripts/vitePluginRecord.ts";
@@ -67,78 +55,22 @@ import { testProjects } from "./test/projects.ts";
 const pinned = pinned1x();
 const cesium1x = pinned.build;
 
-const contentTypes: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript",
-  ".mjs": "text/javascript",
-  ".json": "application/json",
-  ".css": "text/css",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".wasm": "application/wasm",
-  ".svg": "image/svg+xml",
-  ".glb": "model/gltf-binary",
-  ".tif": "image/tiff",
-};
-
 /**
  * Serves a local directory at `prefix` without copying it into the package:
  * the 1.x build for the parity harness, and optionally the Slang WASM build
  * (set SLANG_WASM_DIR) for the Slang spike. A path inside `root` that
  * `exclude` refuses (given as an absolute path) is a 404, as is a URL that
- * doesn't decode.
+ * doesn't decode. The handler is `directoryMiddleware`.
  */
 function serveDirectory(
   prefix: string,
   root: string | (() => string | undefined),
-  { exclude }: { exclude?: (path: string) => boolean } = {},
+  options: { exclude?: (path: string) => boolean } = {},
 ): Plugin {
   return {
     name: `serve-directory${prefix}`,
     configureServer(server) {
-      server.middlewares.use(prefix, (req, res, next) => {
-        // A function is asked per request: a store keyed by its inputs (SMLib's
-        // build) moves when they change, without restarting the server.
-        const folder = typeof root === "string" ? root : root();
-        if (!folder) {
-          res.statusCode = 404;
-          res.end();
-          return;
-        }
-        // Absolute, without a trailing separator, so `base + sep` is the prefix of
-        // everything inside it and of nothing beside it (`/a/frames-old`).
-        const base = resolvePath(folder);
-        let decoded: string;
-        try {
-          decoded = decodeURIComponent((req.url ?? "/").split("?")[0]!);
-        } catch {
-          res.statusCode = 404;
-          res.end();
-          return;
-        }
-        const path = normalize(join(base, decoded));
-        if (exclude && path.startsWith(base + sep) && exclude(path)) {
-          res.statusCode = 404;
-          res.end();
-          return;
-        }
-        if (
-          !(path === base || path.startsWith(base + sep)) ||
-          !existsSync(path) ||
-          statSync(path).isDirectory()
-        ) {
-          next();
-          return;
-        }
-        res.setHeader(
-          "Content-Type",
-          contentTypes[extname(path)] ?? "application/octet-stream",
-        );
-        // The size, so a page can show a fetch's progress against its total
-        // (the frames explorer's R9 bars), as a static host would.
-        res.setHeader("Content-Length", statSync(path).size);
-        createReadStream(path).pipe(res);
-      });
+      server.middlewares.use(prefix, directoryMiddleware(root, options));
     },
   };
 }

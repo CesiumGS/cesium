@@ -3,7 +3,10 @@ type Env = Record<string, string | undefined>;
 export function resultsDirectory(env?: Env): string;
 export function storeOf(results: string): string;
 export function storeRoot(env?: Env): string;
-export function storeExclusion(results: string): (path: string) => boolean;
+export function storeExclusion(
+  results: string,
+  platform?: string,
+): (path: string) => boolean;
 export function stateDirectory(env?: Env): string;
 export function isDeviceId(id: unknown): boolean;
 export function deviceRunsDirectory(store: string, device: string, images?: boolean): string;

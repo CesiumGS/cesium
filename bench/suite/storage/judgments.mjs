@@ -90,8 +90,10 @@ export const triagePatch = (results, patch) => planTriage(results, patch).apply;
 /**
  * triagePatch's plan: `apply`, the entries to write, and `skipped`, the IDs
  * of entries left out because the stored state is newer (sorted). An entry
- * equal to the stored one is neither: there is nothing to write, and
- * nothing was lost.
+ * with the stored one's value is neither: there is nothing to write, and
+ * nothing was lost. An entry with the same timestamp as the stored state
+ * but another value is applied, not skipped: only a strictly older one, or
+ * one without a readable `updated`, is a stale view's.
  */
 export function planTriage(results, patch) {
   const state = triageState(results);
