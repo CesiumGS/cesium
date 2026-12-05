@@ -2,10 +2,14 @@
 id: CS-1810
 title: "Merge CS-1709: the world's b-rep draw path goes behind a seam, with packages/core/package.json's sideEffects list"
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-191
 decider: owner
+answer: "A: Merge it (Recommended): it merges; the core entry loads 14 fewer modules, and b-reps come through their entry as before."
+answered_at: 2026-12-05T03:36:02Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -27,4 +31,4 @@ If unanswered by 2026-12-07T12:00:00Z: B. Hold it.
 
 ## Answer
 
-Recorded in the front matter once answered.
+A, in the front matter.

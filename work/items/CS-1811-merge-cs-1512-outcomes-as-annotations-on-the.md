@@ -2,10 +2,14 @@
 id: CS-1811
 title: "Merge CS-1512: outcomes as annotations on the schema, one byte unit, and the capability walk (trust-boundary.md changes)"
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-191
 decider: owner
+answer: "A: Merge it (Recommended): it merges with the budgets above; over-budget input is refused at the boundary. Asked first, the owner wanted the item's purpose explained, then chose A."
+answered_at: 2026-12-05T03:36:02Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-07T12:00:00Z: C. Hold it.
 
 ## Answer
 
-Recorded in the front matter once answered.
+A, in the front matter.
