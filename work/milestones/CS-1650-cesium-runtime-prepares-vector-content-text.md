@@ -12,7 +12,7 @@ done_when:
   - "c3: Label collision and fading run as cesium-runtime's fixed collide kernel on its GPU executor, and as runtime jobs on the CPU for WebGL 2, and the engine draws what it hands over."
   - "c4: A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas."
   - "c5: Styles run on the GPU through cesium-runtime's executor and interpreter on a device shared with 2.0, billboards and decals from the styling pipeline draw in 2.0, and the GPU path is measured toward a billion points."
-constraints: [CS-1325 c1, CS-1326 c2, CS-1327 c3, CS-1333 c4, CS-1793 c3, CS-1207 c3, CS-1850 c3, CS-1851 c3, CS-1852 c3, CS-1853 c3, CS-1854 c3, CS-1328 c3, CS-1857 c3, CS-1907 c3, CS-1908 c1, CS-1909 c5, CS-1910 c5, CS-1911 c5, CS-1912 c5, CS-1913 c5, CS-1914 c5, CS-1915 c5, CS-1916 c5, CS-1904 c5, CS-1905 c5, CS-1906 c5]
+constraints: [CS-1325 c1, CS-1326 c2, CS-1327 c3, CS-1333 c4, CS-1938 c4, CS-1793 c3, CS-1207 c3, CS-1850 c3, CS-1851 c3, CS-1852 c3, CS-1853 c3, CS-1854 c3, CS-1328 c3, CS-1857 c3, CS-1907 c3, CS-1908 c1, CS-1909 c5, CS-1910 c5, CS-1911 c5, CS-1912 c5, CS-1913 c5, CS-1914 c5, CS-1915 c5, CS-1916 c5, CS-1904 c5, CS-1905 c5, CS-1906 c5]
 check: "demo a gallery page of labels shaped, placed and collided by cesium-runtime, fading as the camera moves"
 ---
 

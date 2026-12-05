@@ -6,6 +6,7 @@ state: planned
 created: 2026-12-05
 project: CS-190
 decider: owner
+needs: [CS-1938]
 ---
 
 ## Question
@@ -25,8 +26,12 @@ Rule basis: blast-radius. Reversibility: two-way.
 
 Recommended: 2b. A3 everywhere, one 64 texels/em atlas. One algorithm and code path with quality like A2's at every size measured; option 1 only if the smaller atlas matters more than a second code path; option 3 is ruled out at label density by cost.
 
-If unanswered by 2026-12-09T12:00:00Z: 2b. A3 everywhere, one 64 texels/em atlas.
+~~If unanswered by 2026-12-09T12:00:00Z: 2b.~~ Withdrawn: the owner held this decision for CS-1938 (below).
 
 ## Answer
 
 Recorded in the front matter once answered.
+
+## Note (2026-12-05, held for a measurement)
+
+Asked through the question tool, the owner said: "what about slug? that seems to perform well in my testing". A2 is the coverage kernel after Slug, measured only at label sizes and densities, mostly with halos. Offered a measurement round first, the owner chose "Measure again, then ask (Recommended)". CS-1938 is that round; this decision is asked again with its run.

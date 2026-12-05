@@ -2,10 +2,14 @@
 id: CS-1933
 title: "Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-10
 decider: owner
+answer: "A: merge (Recommended): CI runs the runtime checks on every push and pull request, strict about AVX/FMA; a follow-up confirms the first green run on GitHub"
+answered_at: 2026-12-05T17:56:48Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-08T12:00:00Z: C. Hold.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05. CS-1813 merges, then CS-57 (CS-1901) rebases onto it.
