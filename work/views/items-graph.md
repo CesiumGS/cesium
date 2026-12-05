@@ -955,6 +955,7 @@ graph LR
     CS_1887["CS-1887 CS-1784: what settle(key) with no size charges as a source's o"]:::decision
     CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::decision
     CS_1889["CS-1889 Merge CS-1563: the public shape of a placed model's parts and "]:::decision
+    CS_1893["CS-1893 CS-1609: how step 4a (the pick window behind a switch) is carr"]:::decision
   end
   subgraph CS_192["Sky, light and atmosphere"]
     CS_281["CS-281 Runs on an Intel integrated GPU: the observer cost page, the gl"]:::external
@@ -1277,6 +1278,7 @@ graph LR
     CS_1872["CS-1872 Dyno's feature corpus at host scale"]:::open
     CS_1873["CS-1873 Does esbuild rewrite the engine's worker asset URLs, or must a"]:::open
     CS_1879["CS-1879 customShader's exact-match cases settle on pipeline readiness "]:::open
+    CS_1890["CS-1890 Merge CS-1444: a browser export condition on the cesium packag"]:::decision
   end
   subgraph CS_389["Dyno as the development harness"]
     CS_390["CS-390 Run identity and the machine-wide run lock"]:::done
@@ -1574,6 +1576,8 @@ graph LR
     CS_603["CS-603 A trust report per module and per release, from each merge's pr"]:::open
     CS_604["CS-604 Cesium engineers review a random sample of merged changes"]:::open
     CS_605["CS-605 Extension users validate 2.0 with their own data"]:::external
+    CS_1891["CS-1891 CS-597: which evidence tools and data sets go to CS-1792's dep"]:::decision
+    CS_1892["CS-1892 CS-597: may a sampled bound be published as a stated accuracy"]:::decision
   end
   subgraph CS_609["A clean 2.0 branch and a modern build"]
     CS_610["CS-610 The 2.0 repository's design: build system, CI/CD and release pi"]:::done

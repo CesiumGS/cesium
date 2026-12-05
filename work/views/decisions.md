@@ -33,6 +33,14 @@ CS-191 Content sources and formats
   CS-1887  CS-1784: what settle(key) with no size charges as a source's own memory (owner)
   CS-1888  CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget (owner)
   CS-1889  Merge CS-1563: the public shape of a placed model's parts and animations (owner)
+  CS-1893  CS-1609: how step 4a (the pick window behind a switch) is carried out (owner)
 
-9 open decision(s) for owner
+CS-199 Dyno hardening, packaging and CI
+  CS-1890  Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning (owner)
+
+CS-596 Trust and evals
+  CS-1891  CS-597: which evidence tools and data sets go to CS-1792's dependency review first (owner)
+  CS-1892  CS-597: may a sampled bound be published as a stated accuracy (owner)
+
+13 open decision(s) for owner
 ```

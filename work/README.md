@@ -986,7 +986,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 139 of 267 done, 79 ready, 45 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 139 of 268 done, 80 ready, 45 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1291,6 +1291,7 @@ No milestone
 - [ ] [CS-1887](./items/CS-1887-cs-1784-what-settle-key-with-no-size-charges-as.md) decision: CS-1784: what settle(key) with no size charges as a source's own memory. Needs nothing. Decided by owner.
 - [ ] [CS-1888](./items/CS-1888-cs-1784-release-keeps-what-a-source-s-sinks.md) decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Needs nothing. Decided by owner.
 - [ ] [CS-1889](./items/CS-1889-merge-cs-1563-the-public-shape-of-a-placed.md) decision: Merge CS-1563: the public shape of a placed model's parts and animations. Needs nothing. Decided by owner.
+- [ ] [CS-1893](./items/CS-1893-cs-1609-how-step-4a-the-pick-window-behind-a.md) decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Needs nothing. Decided by owner.
 
 ### Sky, light and atmosphere
 
@@ -1579,7 +1580,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 62 of 130 done, 59 ready, 9 blocked, 9 dropped.
+[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 62 of 131 done, 60 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host ([CS-485](./milestones/CS-485-dyno-and-the-gallery-are-safe-to-build-and-host.md), Planned)
 
@@ -1734,6 +1735,7 @@ No milestone
 - [ ] [CS-1871](./items/CS-1871-the-host-shaped-fixture-installs-through-cs.md) The host-shaped fixture installs through CS-1446's local registry. Needs CS-1471 and CS-1446 (A clean 2.0 branch and a modern build).
 - [ ] [CS-1872](./items/CS-1872-dyno-s-feature-corpus-at-host-scale.md) Dyno's feature corpus at host scale. Needs CS-1471.
 - [ ] [CS-1873](./items/CS-1873-does-esbuild-rewrite-the-engine-s-worker-asset.md) Does esbuild rewrite the engine's worker asset URLs, or must an esbuild host copy the assets?. Needs CS-1471.
+- [ ] [CS-1890](./items/CS-1890-merge-cs-1444-a-browser-export-condition-on-the.md) decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning. Needs nothing. Decided by owner.
 
 ### Dyno as the development harness
 
@@ -2088,7 +2090,7 @@ Milestone: Every 1.x widget's job has a StrataKit widget ([CS-595](./milestones/
 
 ### Trust and evals
 
-[CS-596](./projects/CS-596-trust-and-evals.md), Planned, led by owner: 0 of 9 done, 2 ready, 7 blocked.
+[CS-596](./projects/CS-596-trust-and-evals.md), Planned, led by owner: 0 of 11 done, 4 ready, 7 blocked.
 
 Milestone: The evals are designed and running in CI ([CS-606](./milestones/CS-606-the-evals-are-designed-and-running-in-ci.md), Planned)
 
@@ -2107,6 +2109,11 @@ Milestone: Every module has a trust report the 1.x team can check ([CS-607](./mi
 Milestone: Extension users have validated 2.0 with their own data ([CS-608](./milestones/CS-608-extension-users-have-validated-2-0-with-their.md), Planned)
 
 - [ ] [CS-605](./items/CS-605-extension-users-validate-2-0-with-their-own-data.md) external: Extension users validate 2.0 with their own data. Needs nothing. Waiting on Users of AGI_articulations, GPM and the legacy glTF formats.
+
+No milestone
+
+- [ ] [CS-1891](./items/CS-1891-cs-597-which-evidence-tools-and-data-sets-go-to.md) decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first. Needs nothing. Decided by owner.
+- [ ] [CS-1892](./items/CS-1892-cs-597-may-a-sampled-bound-be-published-as-a.md) decision: CS-597: may a sampled bound be published as a stated accuracy. Needs nothing. Decided by owner.
 
 ### A clean 2.0 branch and a modern build
 

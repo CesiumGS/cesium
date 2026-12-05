@@ -283,6 +283,7 @@ CS-191 Content sources and formats
   CS-1887  decision: CS-1784: what settle(key) with no size charges as a source's own memory
   CS-1888  decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget
   CS-1889  decision: Merge CS-1563: the public shape of a placed model's parts and animations
+  CS-1893  decision: CS-1609: how step 4a (the pick window behind a switch) is carried out
 
 CS-192 Sky, light and atmosphere
   CS-281  external: Runs on an Intel integrated GPU: the observer cost page, the glare check and indirect draws
@@ -430,6 +431,7 @@ CS-199 Dyno hardening, packaging and CI
   CS-1830  test/gridSource.test.ts's PROJ pin check leaves an unhandled rejection under load
   CS-1859  test/loadFrameData.test.ts: 'loads the four files, and the span matches the packs' passes under load
   CS-1879  customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks
+  CS-1890  decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning
 
 CS-389 Dyno as the development harness
   CS-391  Purpose, branch, item and study in Trends, Runs, Compare and Alerts
@@ -490,6 +492,8 @@ CS-584 The widgets library
 CS-596 Trust and evals
   CS-597  The evals design: what evidence the 1.x team needs, and how each piece is checked
   CS-605  external: Extension users validate 2.0 with their own data
+  CS-1891  decision: CS-597: which evidence tools and data sets go to CS-1792's dependency review first
+  CS-1892  decision: CS-597: may a sampled bound be published as a stated accuracy
 
 CS-615 Packaging and package names
   CS-618  An embedding app installs the core alone, checked by an install and bundle test
@@ -566,5 +570,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-487 ready
+491 ready
 ```

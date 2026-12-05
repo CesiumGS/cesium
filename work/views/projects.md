@@ -64,7 +64,7 @@ CS-190 Vector drawing and the styling language [Planned], led by owner
   waits on: CS-191 Content sources and formats (6); CS-193 B-reps and geometry queries (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1); CS-196 Infrastructure and geoscience capabilities (1); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1); CS-9 The WebGL 2 renderer (1)
   waited on by: CS-193 B-reps and geometry queries (1); CS-18 The work tracker (5); CS-191 Content sources and formats (7); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (3); CS-628 Sandcastle as 2.0's gallery (4); CS-9 The WebGL 2 renderer (4); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
 CS-191 Content sources and formats [Planned], led by owner
-  139 of 267 done, 79 ready, 45 blocked, 4 proposed, 10 dropped
+  139 of 268 done, 80 ready, 45 blocked, 4 proposed, 10 dropped
   waits on: CS-9 The WebGL 2 renderer (5); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (9); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-190 Vector drawing and the styling language (7); CS-647 Conditional content and motion (1); CS-437 The public API reviews (6)
   waited on by: CS-9 The WebGL 2 renderer (3); CS-437 The public API reviews (4); CS-16 Streaming robustness (5); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-190 Vector drawing and the styling language (6); CS-196 Infrastructure and geoscience capabilities (1); CS-18 The work tracker (8); CS-584 The widgets library (1); CS-647 Conditional content and motion (1); CS-628 Sandcastle as 2.0's gallery (8); CS-197 Ray queries and path tracing (1); CS-579 Editing (3); CS-193 B-reps and geometry queries (2); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (2)
 CS-192 Sky, light and atmosphere [Planned], led by owner
@@ -96,7 +96,7 @@ CS-198 GPU-driven rendering and capacities [Planned], led by owner
   waits on: nothing open
   waited on by: CS-18 The work tracker (4)
 CS-199 Dyno hardening, packaging and CI [Planned], led by owner
-  62 of 130 done, 59 ready, 9 blocked, 9 dropped
+  62 of 131 done, 60 ready, 9 blocked, 9 dropped
   waits on: CS-437 The public API reviews (2); CS-389 Dyno as the development harness (1); CS-609 A clean 2.0 branch and a modern build (1)
   waited on by: CS-9 The WebGL 2 renderer (1); CS-18 The work tracker (4)
 CS-389 Dyno as the development harness [Planned], led by owner
@@ -116,7 +116,7 @@ CS-584 The widgets library [Planned], led by owner
   waits on: CS-191 Content sources and formats (1); CS-189 Frames and engineering coordinates follow-ups (1); CS-188 Earth to Moon (frames 5c to 5h) (1); CS-196 Infrastructure and geoscience capabilities (1)
   waited on by: CS-628 Sandcastle as 2.0's gallery (2); CS-18 The work tracker (1)
 CS-596 Trust and evals [Planned], led by owner
-  0 of 9 done, 2 ready, 7 blocked
+  0 of 11 done, 4 ready, 7 blocked
   waits on: CS-195 Benchmarks, parity and image regression (1)
   waited on by: CS-18 The work tracker (4)
 CS-609 A clean 2.0 branch and a modern build [Planned], led by owner
