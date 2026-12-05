@@ -33,10 +33,17 @@ CS-190 Vector drawing and the styling language
 
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-1901  Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps (owner)
+  CS-1933  Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does (owner)
 
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
       first needs CS-1915
+  CS-1924  Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it? (owner)
+      waited on by CS-1929, CS-1931
+  CS-1925  Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host? (owner)
+      waited on by CS-1928
+  CS-1926  Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far? (owner)
+      waited on by CS-1932
 
-11 open decision(s) for owner
+15 open decision(s) for owner
 ```

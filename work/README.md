@@ -171,7 +171,7 @@ No milestone
 
 ### Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
 
-[CS-10](./projects/CS-10-cesium-ir.md), Planned, led by owner: 88 of 125 done, 26 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](../../../docs/design/wgsl-input.md).
+[CS-10](./projects/CS-10-cesium-ir.md), Planned, led by owner: 88 of 126 done, 27 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](../../../docs/design/wgsl-input.md).
 
 Milestone: Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL ([CS-417](./milestones/CS-417-transforms-and-styles-compile-through-cesium-ir.md), Planned)
 
@@ -333,6 +333,7 @@ No milestone
 - [ ] [CS-1813](./items/CS-1813-the-ci-runtime-job-fetches-cesium-runtime-s.md) The CI runtime job fetches cesium-runtime's crates and runs its math check. Needs CS-1643.
 - [x] [CS-1814](./items/CS-1814-merge-cs-1643-cesium-runtime-s-private-style.md) decision: Merge CS-1643: cesium-runtime's private style tree, column evaluator and WGSL writer, with the pxfm 0.1.30 math crate and an npm script. Done.
 - [ ] [CS-1901](./items/CS-1901-merge-cs-57-the-pinned-naga-30-0-2-as-cesium.md) decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps. Needs nothing. Decided by owner.
+- [ ] [CS-1933](./items/CS-1933-merge-cs-1813-ci-builds-and-checks-the-rust.md) decision: Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does. Needs nothing. Decided by owner.
 
 ### Live MaterialX graph editing
 
@@ -1593,7 +1594,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 65 of 133 done, 59 ready, 9 blocked, 9 dropped.
+[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 66 of 133 done, 58 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host ([CS-485](./milestones/CS-485-dyno-and-the-gallery-are-safe-to-build-and-host.md), Planned)
 
@@ -1737,7 +1738,7 @@ No milestone
 - [-] [CS-1600](./items/CS-1600-test-internalmembers-test-ts-s-declaration-scan.md) test/internalMembers.test.ts's declaration scan finishes within its time limit under load. Dropped: A duplicate of CS-1510 (internalMembers under load), filed by mistake on 2026-11-29; its finding is a note on CS-1510.
 - [x] [CS-1602](./items/CS-1602-scripts-apigroups-table-takes-fragments-as-cs.md) scripts' apiGroups table and the affected-tests lists take fragments, as CS-1496 made for the registries, so sibling branches don't edit one shared table. Done.
 - [-] [CS-1604](./items/CS-1604-test-curvilinearroutes-test-ts-waits-for-its.md) test/curvilinearRoutes.test.ts waits for its route pipelines instead of three fixed ticks. Dropped: A duplicate of CS-1203, which proposed the same fix on 2026-11-23 and is planned now (2026-11-29).
-- [ ] [CS-1653](./items/CS-1653-the-work-page-s-health-exceptions-leave-out-old.md) The Work page's Health exceptions leave out old proposals, which Proposals for you already lists, and claims an orchestrator's own executors hold. Needs nothing.
+- [x] [CS-1653](./items/CS-1653-the-work-page-s-health-exceptions-leave-out-old.md) The Work page's Health exceptions leave out old proposals, which Proposals for you already lists, and claims an orchestrator's own executors hold. Done.
 - [x] [CS-1702](./items/CS-1702-dyno-s-viewer-measures-time-to-first-pixel-for.md) Dyno's viewer measures time to first pixel for an ion tileset, stage by stage, and shows the sky and its progress instead of black while content loads. Done.
 - [x] [CS-1713](./items/CS-1713-dyno-asks-ion-with-the-evaluation-token-first.md) Dyno asks ion with the evaluation token first for its public samples, so they load in one round trip. Done.
 - [x] [CS-1714](./items/CS-1714-dyno-opens-a-tileset-sample-where-it-draws-a.md) Dyno opens a tileset sample where it draws: a named place when the sample has one, else framed where its tiles pass the screen-space error. Done.
@@ -2334,7 +2335,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 40 of 76 done, 8 ready, 27 blocked, 1 proposed.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 40 of 85 done, 12 ready, 27 blocked, 6 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 
@@ -2420,14 +2421,23 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] [CS-1825](./items/CS-1825-cesium-runtime-s-math-crate-ellipsoids-local.md) cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against. Done.
 - [ ] [CS-1826](./items/CS-1826-geodesics-and-rhumb-lines-in-cesium-runtime-s.md) Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate. Needs CS-1822 and CS-1825.
 - [ ] [CS-1827](./items/CS-1827-reprojection-in-cesium-runtime-one-engine-for.md) Reprojection in cesium-runtime, one engine for every viewer: proj4rs plus closed forms for the 3D cases, called in batches by 2.0's @cesium/crs, tested against PROJ. Needs CS-1823, CS-1825 and CS-882 (Packaging and package names).
-- [ ] [CS-1828](./items/CS-1828-inertial-positions-in-the-time-side-channel-iau.md) Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release. Needs CS-1824, CS-1804 and CS-1825.
+- [ ] [CS-1828](./items/CS-1828-inertial-positions-in-the-time-side-channel-iau.md) Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release. Needs CS-1824, CS-1804, CS-1825 and CS-1927.
 - [ ] [CS-1848](./items/CS-1848-the-session-and-the-decode-jobs-through-the-c.md) The session and the decode jobs through the C interface, with CS-1781's C test program ticking one tileset and decoding its tiles. Needs CS-1843, CS-1844, CS-1781 and CS-1833.
 - [x] [CS-1863](./items/CS-1863-does-cesium-runtime-export-its-ellipsoid.md) decision: Does cesium-runtime export its ellipsoid conversions as a job type now, or with the first job that needs them?. Done.
 - [x] [CS-1880](./items/CS-1880-design-the-reference-frame-and-transform-graph.md) Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer. Done.
+- [ ] [CS-1924](./items/CS-1924-does-the-reference-frame-graph-itself-move-into.md) decision: Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it?. Needs nothing. Decided by owner.
+- [ ] [CS-1925](./items/CS-1925-where-do-cesium-runtime-s-ephemerides-come-from.md) decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Needs nothing. Decided by owner.
+- [ ] [CS-1926](./items/CS-1926-does-cesium-runtime-s-reference-frame-graph.md) decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs nothing. Decided by owner.
+- [ ] [CS-1927](./items/CS-1927-cesium-runtime-s-frames-crate-time-scales-and.md) cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Needs CS-1825.
 
 No milestone
 
 - [x] [CS-1790](./items/CS-1790-which-imagery-and-terrain-services-does-cesium.md) decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
 - [x] [CS-1820](./items/CS-1820-merge-cs-1781-cesium-runtime-s-native-c.md) decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.
+- [?] [CS-1928](./items/CS-1928-ephemerides-and-the-moon-s-orientation-in.md) Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Proposed. Needs CS-1927 and CS-1925.
+- [?] [CS-1929](./items/CS-1929-the-reference-frame-graph-in-cesium-runtime.md) The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Proposed. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
+- [?] [CS-1930](./items/CS-1930-the-frames-graph-s-exports-through-cesium.md) The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Proposed. Needs CS-1929 and CS-1781.
+- [?] [CS-1931](./items/CS-1931-cesium-frames-over-cesium-runtime-reference.md) @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Proposed. Needs CS-1930 and CS-1924.
+- [?] [CS-1932](./items/CS-1932-built-in-curvilinear-kinds-as-non-rigid-edges.md) Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Proposed. Needs CS-1929, CS-1827 and CS-1926.
 
 <!-- work:lists:end -->

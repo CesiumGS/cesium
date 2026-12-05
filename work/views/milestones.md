@@ -480,8 +480,9 @@ CS-560 Content from any source loads through one module seam [Planned], under CS
 
 CS-561 Dyno's Work page shows the live system and the release plan [Planned], under CS-18 The work tracker
   outcome: A reader of Dyno's Work page sees what's moving now (dispatches, branches waiting to merge, the active run) and where each release falls among the milestones that feed it.
-  constraints: 14 of 15 done
-  unmet: c1 The Work page shows what's moving now: dispatches in flight, branches finished but not merged, and the active run, with Health leaving out what other views already list. (open: CS-1653; check not passed)
+  constraints: 15 of 15 done
+  check due: every constraint is done; the check has not passed
+  unmet: c1 The Work page shows what's moving now: dispatches in flight, branches finished but not merged, and the active run, with Health leaving out what other views already list. (check not passed)
   unmet: c2 The roadmap shows each release among the milestones that feed it: release flags after their milestones, proposed milestones dashed, a Plan, Projects and Dependencies view, zoom and a legend. (check not passed)
   unmet: c3 Every kind of entity looks the same everywhere, with one hover card, items in no milestone listed and filterable, the proposal flow followed, retired outcomes gone, and the flow chart read by day. (check not passed)
 
@@ -874,10 +875,10 @@ CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, 
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
-  constraints: 12 of 18 done
+  constraints: 12 of 22 done
   unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
   unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1877; check not passed)
-  unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828; check not passed)
+  unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1924, CS-1925, CS-1926, CS-1927; check not passed)
 
 CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing
   outcome: Edits made in 2.0 become sessions with undo, redo and merge, and write back to their sources (OGC API Features, WFS-T, Esri feature services, GeoJSON, USD, iTwin through a host backend, 3D Tiles upstream), with presence for collaboration, as the owner orders them.

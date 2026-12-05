@@ -48,6 +48,7 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1687  Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
   CS-1813  The CI runtime job fetches cesium-runtime's crates and runs its math check
   CS-1901  decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps
+  CS-1933  decision: Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does
 
 CS-11 Live MaterialX graph editing
   CS-70  The document layer (reader, writer, generated definitions, flattening; assets through `npm run setup`)
@@ -423,7 +424,6 @@ CS-199 Dyno hardening, packaging and CI
   CS-1624  An empty VITE_ION_TOKEN means no token: the headless runner then skips the remembered token and the Keychain too
   CS-1628  CS-1602's follow-ups: duplicate fragments fail --strict, one test that can fail, and rule files per item where siblings would share a group
   CS-1647  test/dynoCli.test.ts passes in a snapshot without a build, or says what it needs
-  CS-1653  The Work page's Health exceptions leave out old proposals, which Proposals for you already lists, and claims an orchestrator's own executors hold
   CS-1660  handbookData.mjs writes the API reference from packages/cesium, not the repository root, so it isn't empty
   CS-1666  Dyno's tests verdict leaves out a failed repetition and reports it, instead of dropping the whole run
   CS-1785  test/routeTableCost.test.ts's lattice-sharing case passes under load
@@ -571,9 +571,13 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
   CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
+  CS-1924  decision: Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it?
+  CS-1925  decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?
+  CS-1926  decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?
+  CS-1927  cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-496 ready
+500 ready
 ```

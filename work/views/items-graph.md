@@ -230,6 +230,7 @@ graph LR
     CS_1813["CS-1813 The CI runtime job fetches cesium-runtime's crates and runs it"]:::open
     CS_1814["CS-1814 Merge CS-1643: cesium-runtime's private style tree, column eva"]:::done
     CS_1901["CS-1901 Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader"]:::decision
+    CS_1933["CS-1933 Merge CS-1813: CI builds and checks the Rust runtime the way t"]:::decision
   end
   subgraph CS_11["Live MaterialX graph editing"]
     CS_70["CS-70 The document layer (reader, writer, generated definitions, flatt"]:::open
@@ -1267,7 +1268,7 @@ graph LR
     CS_1624["CS-1624 An empty VITE_ION_TOKEN means no token: the headless runner th"]:::open
     CS_1628["CS-1628 CS-1602's follow-ups: duplicate fragments fail --strict, one t"]:::open
     CS_1647["CS-1647 test/dynoCli.test.ts passes in a snapshot without a build, or "]:::open
-    CS_1653["CS-1653 The Work page's Health exceptions leave out old proposals, whi"]:::open
+    CS_1653["CS-1653 The Work page's Health exceptions leave out old proposals, whi"]:::done
     CS_1660["CS-1660 handbookData.mjs writes the API reference from packages/cesium"]:::open
     CS_1666["CS-1666 Dyno's tests verdict leaves out a failed repetition and report"]:::open
     CS_1701["CS-1701 Dyno's evaluation-token fallback works again: 1.x's public tok"]:::done
@@ -1814,6 +1815,15 @@ graph LR
     CS_1914["CS-1914 Spike: the runtime's GPU executor in Node over Dawn's navigato"]:::open
     CS_1915["CS-1915 CS-1854's later arms: the interpreter on the executor, the exe"]:::open
     CS_1916["CS-1916 Contingent: the wgpu addition that wraps a host's GPUDevice, p"]:::open
+    CS_1924["CS-1924 Does the reference-frame graph itself move into cesium-runtime"]:::decision
+    CS_1925["CS-1925 Where do cesium-runtime's ephemerides come from: embedded, a s"]:::decision
+    CS_1926["CS-1926 Does cesium-runtime's reference-frame graph carry non-rigid ed"]:::decision
+    CS_1927["CS-1927 cesium-runtime's frames crate: time scales and the leap-second"]:::open
+    CS_1928["CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's fra"]:::proposed
+    CS_1929["CS-1929 The reference-frame graph in cesium-runtime: catalog, host ref"]:::proposed
+    CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::proposed
+    CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::proposed
+    CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3406,6 +3416,7 @@ graph LR
   CS_1824 --> CS_1828
   CS_1804 --> CS_1828
   CS_1825 --> CS_1828
+  CS_1927 --> CS_1828
   CS_1836 --> CS_1837
   CS_568 --> CS_1841
   CS_1841 --> CS_1842
@@ -3481,6 +3492,20 @@ graph LR
   CS_1920 --> CS_1923
   CS_1921 --> CS_1923
   CS_1922 --> CS_1923
+  CS_1825 --> CS_1927
+  CS_1927 --> CS_1928
+  CS_1925 --> CS_1928
+  CS_1927 --> CS_1929
+  CS_1928 --> CS_1929
+  CS_1828 --> CS_1929
+  CS_1924 --> CS_1929
+  CS_1929 --> CS_1930
+  CS_1781 --> CS_1930
+  CS_1930 --> CS_1931
+  CS_1924 --> CS_1931
+  CS_1929 --> CS_1932
+  CS_1827 --> CS_1932
+  CS_1926 --> CS_1932
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3
