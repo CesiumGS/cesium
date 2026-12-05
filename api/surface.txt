@@ -203,9 +203,11 @@ entry	name	kind	tier
 .	MemoryDataProvider	class	-
 .	MeshData	interface	-
 .	MeshHandle	interface	-
+.	ModelAnimation	class	experimental
 .	ModelBatch	interface	experimental
 .	ModelGeometry	interface	-
 .	ModelInstances	interface	-
+.	ModelPart	class	experimental
 .	ModelPlacement	class	-
 .	ModelPool	class	-
 .	ModelResource	class	-
@@ -1281,9 +1283,11 @@ ui	zoneOf	function	-
 @cesium/core	MemoryDataProvider	class	-
 @cesium/core	MeshData	interface	-
 @cesium/core	MeshHandle	interface	-
+@cesium/core	ModelAnimation	class	experimental
 @cesium/core	ModelBatch	interface	experimental
 @cesium/core	ModelGeometry	interface	-
 @cesium/core	ModelInstances	interface	-
+@cesium/core	ModelPart	class	experimental
 @cesium/core	ModelPlacement	class	-
 @cesium/core	ModelPool	class	-
 @cesium/core	ModelResource	class	-

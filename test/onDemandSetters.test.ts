@@ -355,6 +355,10 @@ const ELSEWHERE: Record<string, string> = {
     "the default fetch for new requests: changes what loads later, not what is drawn",
   MemoryDataProvider:
     "data a source reads; what it changes shows through the source's rows or content",
+  ModelPart:
+    "a placed model's part: each mutation member's case is in test/modelParts.test.ts (\"… outside a tick wakes a sleeping loop\")",
+  ModelAnimation:
+    "a placed model's animation: each mutation member's case is in test/modelParts.test.ts (\"… outside a tick wakes a sleeping loop\"); rate and loop keep its time continuous, so they draw nothing until the clock moves",
   Viewer:
     "@cesium/ui: its setters write the engine's and its views' members above; each mutation member's case is in test/onDemandViewer.test.ts",
 };

@@ -67,6 +67,7 @@ import type { TilesetOptions } from "../streaming/tilesetTypes.ts";
 import type { Globe } from "../globe/Globe.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { ModelResource, ModelResourceOptions } from "./gltfModel.ts";
+import type { ModelAnimationHost } from "./modelParts.ts";
 import type { CustomShader } from "./CustomShader.ts";
 import {
   createSpatialQueries,
@@ -1161,6 +1162,36 @@ export class Engine {
   private reasons = 0;
   private readonly tickListeners: Array<(now: number) => boolean> = [];
   private readonly afterTickListeners: Array<(now: number) => void> = [];
+  /** Placed models with a playing animation (`modelAnimation`), by world. */
+  private readonly animationSteps: Array<{ world: World; step: () => void }> =
+    [];
+  /**
+   * What `stepAnimations` runs: a copy of `animationSteps`, made again only
+   * when that changed, so a tick copies nothing while the list holds.
+   */
+  private readonly animationRun: Array<() => void> = [];
+  private animationStepsChanged = false;
+  /**
+   * @internal What placed models' animations play on (CS-1563): their
+   * world's scene clock (`cameras.setClock`; 0 seconds without one), stepped
+   * once a tick after the tick listeners, which move the clock. It keeps no
+   * tick going by itself: a playing clock wakes the loop.
+   */
+  readonly modelAnimation: ModelAnimationHost = {
+    seconds: (world) => this.cameras.clock(world)?.seconds ?? 0,
+    animate: (world, step) => {
+      const entry = { world, step };
+      this.animationSteps.push(entry);
+      this.animationStepsChanged = true;
+      return () => {
+        const i = this.animationSteps.indexOf(entry);
+        if (i >= 0) {
+          this.animationSteps.splice(i, 1);
+          this.animationStepsChanged = true;
+        }
+      };
+    },
+  };
   /** Per view: what stops watching its camera and canvas (`addView`). */
   private readonly viewWatches = new Map<View, () => void>();
   /** Fingerprints of the last rendered frame (see viewChanged). */
@@ -2198,6 +2229,13 @@ export class Engine {
       this.worlds.splice(index, 1);
     }
     this.cameras.forget(world);
+    // Its placements' animations step no more: their world is gone.
+    for (let i = this.animationSteps.length - 1; i >= 0; i--) {
+      if (this.animationSteps[i]!.world === world) {
+        this.animationSteps.splice(i, 1);
+        this.animationStepsChanged = true;
+      }
+    }
     world.destroy();
     this.wake();
   }
@@ -2637,6 +2675,9 @@ export class Engine {
           this.reportLoopError("a tick listener", error);
         }
       }
+      // Models' animations at the clock the listeners moved, before the
+      // camera layer, so a rig that follows a part sees it posed.
+      this.stepAnimations();
       // The camera layer after the listeners (they may move the clock or a
       // rig's node), before change detection: its placements render in
       // this tick, and it keeps the loop awake while they move.
@@ -3162,6 +3203,27 @@ export class Engine {
   }
   private running = false;
 
+  /** Poses placed models' playing animations at their worlds' scene times. */
+  private stepAnimations(): void {
+    // Over a copy, since a step may stop its placement's ticking; copied
+    // again only when the list changed, so a tick allocates nothing.
+    const run = this.animationRun;
+    if (this.animationStepsChanged) {
+      this.animationStepsChanged = false;
+      run.length = 0;
+      for (let i = 0; i < this.animationSteps.length; i++) {
+        run.push(this.animationSteps[i]!.step);
+      }
+    }
+    for (let i = 0; i < run.length; i++) {
+      try {
+        run[i]!();
+      } catch (error) {
+        this.reportLoopError("a model animation", error);
+      }
+    }
+  }
+
   /**
    * Renders every enabled view now, whatever the render mode. Outside the
    * loop, the camera layer places each view's anchors first.
@@ -3170,6 +3232,7 @@ export class Engine {
     if (!this.ticking) {
       this.checkLooks();
       this.checkLimits();
+      this.stepAnimations();
       this.cameras.update();
       // Outside the loop nothing slices the fits: finish them, so a capture
       // shows every draw curvilinear.

@@ -577,6 +577,7 @@ export {
   type ModelUsage,
   type PlacementOptions,
 } from "./scene/gltfModel.ts";
+export { ModelAnimation, ModelPart } from "./scene/modelParts.ts";
 export {
   EngineErrors,
   type EngineError,

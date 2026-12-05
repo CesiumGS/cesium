@@ -34,7 +34,7 @@ import {
 } from "./identity.ts";
 
 /** At or above this opacity an item draws opaque (surface.slang's `OPAQUE_ALPHA`). */
-const OPAQUE_OPACITY = 0.999;
+export const OPAQUE_OPACITY = 0.999;
 
 /** All views: a view mask's every bit. */
 const ALL_VIEWS = 0xffffffff;

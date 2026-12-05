@@ -16,9 +16,11 @@
  * `colorTransfer` are as `ModelResourceOptions`'. Items have no placement
  * of their own yet (CS-554), so every item draws it there.
  *
- * Not yet: animations (CS-278 plays them, through the item), node
- * transforms as items (CS-454), its lights (`KHR_lights_punctual`), and
- * glTF 2.1's external references.
+ * Not yet: parts and animations through the item. A placed model has
+ * them (`ModelPlacement.part`, `ModelPlacement.animations`, CS-1563), but
+ * this content's items share one place until they have their own (CS-554).
+ * Also not yet: its lights (`KHR_lights_punctual`), and glTF 2.1's external
+ * references.
  */
 import { Ellipsoid, fromDegrees } from "../math/ellipsoid.ts";
 import { eastNorthUpToFixedFrame } from "../math/transforms.ts";

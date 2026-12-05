@@ -33,10 +33,12 @@ import type {
   GltfLight,
   GltfMaterial,
   GltfMesh,
+  GltfNode,
   GltfSampler,
   GltfTexture,
 } from "./gltfTypes.ts";
 import { readLight } from "./gltfLights.ts";
+import { nodeTrs, readAnimations } from "./gltfAnimation.ts";
 import {
   ContentBudget,
   ContentLimitError,
@@ -516,8 +518,22 @@ async function parseTile(
   // fan out (n nodes that each name the next twice make 2^n visits).
   const reached = new Set<number>();
   let repeated = false;
-  const walk: Array<{ node: number; parent: Float64Array; depth: number }> = [];
-  const reach = (node: number, parent: Float64Array, depth: number) => {
+  // Each reached node's name, parent and own matrix: a placement's parts.
+  const nodes: (GltfNode | undefined)[] = new Array<GltfNode | undefined>(
+    json.nodes?.length ?? 0,
+  ).fill(undefined);
+  const walk: Array<{
+    node: number;
+    parent: Float64Array;
+    parentIndex: number;
+    depth: number;
+  }> = [];
+  const reach = (
+    node: number,
+    parent: Float64Array,
+    parentIndex: number,
+    depth: number,
+  ) => {
     if (reached.has(node)) {
       if (!repeated) {
         repeated = true;
@@ -534,17 +550,32 @@ async function parseTile(
       );
     }
     reached.add(node);
-    walk.push({ node, parent, depth });
+    walk.push({ node, parent, parentIndex, depth });
   };
-  const visit = (nodeIndex: number, parent: Float64Array, depth: number) => {
+  const visit = (
+    nodeIndex: number,
+    parent: Float64Array,
+    parentIndex: number,
+    depth: number,
+  ) => {
     const node = json.nodes[nodeIndex];
-    budget.bytes(128 + 64 * (node.children?.length ?? 0));
-    const world = multiply(parent, nodeMatrix(node));
+    const name = typeof node.name === "string" ? node.name : undefined;
+    budget.bytes(
+      128 + 64 * (node.children?.length ?? 0) + 256 + 2 * (name?.length ?? 0),
+    );
+    const local = nodeMatrix(node);
+    const world = multiply(parent, local);
+    nodes[nodeIndex] = {
+      ...(name !== undefined ? { name } : {}),
+      parent: parentIndex,
+      matrix: local,
+      ...(node.matrix ? {} : { trs: nodeTrs(node) }),
+    };
     const lightIndex = node.extensions?.KHR_lights_punctual?.light;
     if (lightIndex !== undefined) {
       const light = readLight(lightDefs[lightIndex], world, warnings);
       if (light) {
-        lights.push(light);
+        lights.push({ ...light, node: nodeIndex });
       }
     }
     if (node.mesh !== undefined) {
@@ -565,18 +596,19 @@ async function parseTile(
     // recursion this replaced did).
     const children: number[] = node.children ?? [];
     for (let c = children.length - 1; c >= 0; c--) {
-      reach(children[c]!, world, depth + 1);
+      reach(children[c]!, world, nodeIndex, depth + 1);
     }
   };
   const scene = json.scenes?.[json.scene ?? 0];
   const roots: number[] = scene?.nodes ?? [];
   for (let r = roots.length - 1; r >= 0; r--) {
-    reach(roots[r]!, identity(), 0);
+    reach(roots[r]!, identity(), -1, 0);
   }
   while (walk.length > 0) {
-    const { node, parent, depth } = walk.pop()!;
-    visit(node, parent, depth);
+    const { node, parent, parentIndex, depth } = walk.pop()!;
+    visit(node, parent, parentIndex, depth);
   }
+  const animations = readAnimations(json, nodes, readAccessor, warnings);
 
   // The b-reps are read before the meshes, which name them.
   const breps = json.extensions?.BENTLEY_brep
@@ -665,6 +697,7 @@ async function parseTile(
         material: entry.material,
         matrix,
         path: `n${node}/p${primitive}`,
+        node,
         ...(gpuInstances
           ? {
               instances: gpuInstances.matrices,
@@ -795,6 +828,8 @@ async function parseTile(
       ...(lights.length > 0 ? { lights } : {}),
       featureTables,
       ...(breps ? { breps } : {}),
+      ...(nodes.length > 0 ? { nodes } : {}),
+      ...(animations.length > 0 ? { animations } : {}),
       ...(b3dm?.rtcCenter ? { rtcCenter: b3dm.rtcCenter } : {}),
       ...(i3dm
         ? {

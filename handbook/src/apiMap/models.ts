@@ -35,17 +35,10 @@ export default [
   },
   {
     group: "models",
-    old: [
-      "ModelAnimation",
-      "ModelAnimationCollection",
-      "ModelAnimationLoop",
-      "ModelComponents",
-      "ModelNode",
-      "NodeTransformationProperty",
-    ],
+    old: ["ModelComponents", "NodeTransformationProperty"],
     status: "absent",
     gap: "later",
-    note: "glTF animation and node access aren't built. Animated content is noted for later.",
+    note: "A loaded model's components, and an entity's node transformations, aren't built. Animated content is noted for later.",
     source: "The design note docs/design/rendering-on-demand.md",
   },
   {

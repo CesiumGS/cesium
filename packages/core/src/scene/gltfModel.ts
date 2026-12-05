@@ -15,6 +15,8 @@ import type {
   GltfImage,
   GltfLight,
   GltfMaterial,
+  GltfNode,
+  GltfAnimation,
   GltfSampler,
 } from "../io/gltfTypes.ts";
 import type {
@@ -52,6 +54,14 @@ import type {
 } from "./identity.ts";
 import { checkItemIdentity, itemIdentity } from "./SceneItem.ts";
 import type { ModelDrawSink } from "../source/models.ts";
+import {
+  ModelAnimation,
+  ModelPart,
+  PartTable,
+  type ModelAnimationHost,
+  type PartDraw,
+  type PartsInput,
+} from "./modelParts.ts";
 
 /**
  * How a model is uploaded (`engine.loadModel`, `engine.uploadModel`): what
@@ -328,11 +338,21 @@ interface PlacementTemplate {
   firstTable?: FeatureTable;
   /** Per draw, its mesh's feature-ID sets and identity set (`GltfMesh.featureSets`). */
   drawSets: Array<{ set: number; sets?: FeatureIdSetInfo[] }>;
+  /** One file's nodes, for its placements' parts (none for a composite). */
+  nodes?: readonly (GltfNode | undefined)[];
+  /** Its animations' node channels. */
+  animations?: readonly GltfAnimation[];
 }
 
-/** What a placement's engine provides: its ground clamping. */
+/** What a placement's engine provides: its ground clamping and its animations' clock. */
 export interface ModelHost {
   readonly clamping: HeightClamping;
+  /**
+   * Steps animations on the scene clock. Without it (a source's content,
+   * `contentModelPlacer`) nothing would advance them, so its placements
+   * list none.
+   */
+  readonly animation?: ModelAnimationHost;
 }
 
 /** A model's state, shared with the inspector and the leak check. */
@@ -470,6 +490,11 @@ export class ModelResource implements Disposable {
           ...(mesh?.featureSets && { sets: mesh.featureSets }),
         };
       }),
+      // A composite's inner tiles aren't one file: no parts.
+      ...(asset.nodes && !asset.parts ? { nodes: asset.nodes } : {}),
+      ...(asset.animations && !asset.parts
+        ? { animations: asset.animations }
+        : {}),
     };
     this.state = {
       name: options.name ?? "model",
@@ -1058,6 +1083,10 @@ function placeGltf(
     };
   });
   const nodes = new Map<Float64Array, TransformHandle>();
+  // Each glTF node's transform and draws, for its parts (one file's).
+  const named = asset.nodes !== undefined;
+  const nodeTransforms = new Map<number, TransformHandle>();
+  const nodeDraws = new Map<number, PartDraw[]>();
   const draws = placed.draws;
   // `setInstance` moves one set of instances: an application's, or a lone
   // i3dm's. A composite's parts each have their own, so none.
@@ -1126,6 +1155,15 @@ function placeGltf(
           : {}),
     });
     draws.push(handle);
+    if (named && draw.node !== undefined) {
+      nodeTransforms.set(draw.node, node);
+      let list = nodeDraws.get(draw.node);
+      if (!list) {
+        list = [];
+        nodeDraws.set(draw.node, list);
+      }
+      list.push({ draw: handle, material: material.index });
+    }
     const meshCenter = v3.vec3(...mesh.center);
     const placements: Mat4[] = [];
     if (draw.instances) {
@@ -1159,6 +1197,9 @@ function placeGltf(
       );
       nodes.set(light.matrix, node);
     }
+    if (named && light.node !== undefined) {
+      nodeTransforms.set(light.node, node);
+    }
     lights.push(
       world.addLight({
         type: light.type,
@@ -1191,6 +1232,18 @@ function placeGltf(
     bounds.radius,
     userCount,
     frames,
+    asset.nodes
+      ? {
+          world,
+          nodes: asset.nodes,
+          animations: asset.animations ?? [],
+          correction: parts[0]!.correction,
+          transforms: nodeTransforms,
+          draws: nodeDraws,
+          instanced: instanced !== undefined,
+          host: model.host.animation,
+        }
+      : undefined,
   );
   const reference = options.heightReference ?? "none";
   if (reference !== "none") {
@@ -1302,6 +1355,9 @@ export class ModelPlacement implements Disposable {
   readonly instanceCount: number;
   /** @internal Per draw, for `setInstance`. */
   readonly instanceFrames: readonly InstanceFrame[] | undefined;
+  /** What its parts are made from, until they are (`partTable`). */
+  private partsInput: PartsInput | undefined;
+  private parts_: PartTable | undefined;
   private clamp_: Clamp | undefined;
   private removed_ = false;
   /** A `setShader` swap waiting for its pipelines. */
@@ -1318,8 +1374,9 @@ export class ModelPlacement implements Disposable {
     radius: number,
     instanceCount: number,
     instanceFrames: InstanceFrame[] | undefined,
+    parts?: PartsInput,
   ): ModelPlacement {
-    return new ModelPlacement(
+    const placement = new ModelPlacement(
       model,
       draws,
       lights,
@@ -1330,6 +1387,8 @@ export class ModelPlacement implements Disposable {
       instanceCount,
       instanceFrames,
     );
+    placement.partsInput = parts;
+    return placement;
   }
 
   /** Use `ModelResource.place`. */
@@ -1430,6 +1489,59 @@ export class ModelPlacement implements Disposable {
   setVisible(visible: boolean): void {
     this.alive("setVisible");
     this.model.world.setTransformVisible(this.transform, visible);
+  }
+
+  /**
+   * The paths of its parts, its glTF nodes, parents first: node names
+   * joined by '/' from the scene's root (`/body/Wheel_FL`). Where a name is
+   * missing, repeats among its siblings, holds a '/' or reads as
+   * `node[<n>]`, the segment is `node[<n>]`, with `n` the node's index in
+   * the file's `nodes`. Empty for a model that wasn't one glTF file (a
+   * composite tile) or was made without nodes.
+   * @experimental Paths' syntax and escaping wait on the API review (CS-102).
+   */
+  parts(): string[] {
+    this.alive("parts");
+    return this.partTable()?.list() ?? [];
+  }
+
+  /**
+   * One of its parts, by its path (`parts()`); a `node[<n>]` segment also
+   * names a named node. Its overrides (`matrix`, `show`, `tint`, `opacity`)
+   * are this placement's, and the same path gives the same part. Throws
+   * for a path that names no part.
+   * @experimental Its shape waits on the API review (CS-102).
+   */
+  part(path: string): ModelPart {
+    this.alive("part");
+    const table = this.partTable();
+    if (!table) {
+      throw new RangeError(
+        "ModelPlacement.part: this model has no parts: it wasn't one glTF file.",
+      );
+    }
+    return table.part(path);
+  }
+
+  /**
+   * Its glTF animations, in the file's order, each with this placement's
+   * own controller on its world's scene clock: stopped until played. Empty
+   * for a model with none, for a placement with `instances` (its node
+   * matrices are in its instances), and for a source's content, which
+   * nothing steps.
+   * @experimental Its shape waits on the API review (CS-102).
+   */
+  get animations(): readonly ModelAnimation[] {
+    this.alive("animations");
+    return this.partTable()?.animations ?? [];
+  }
+
+  private partTable(): PartTable | undefined {
+    if (!this.parts_ && this.partsInput) {
+      this.parts_ = new PartTable(this.partsInput);
+      this.partsInput = undefined;
+    }
+    return this.parts_;
   }
 
   /**
@@ -1540,6 +1652,9 @@ export class ModelPlacement implements Disposable {
     for (const draw of this.draws) {
       world.removeDraw(draw);
     }
+    // After its draws: the blended materials its parts made go with them.
+    this.parts_?.dispose();
+    this.partsInput = undefined;
     world.removeTransform(this.transform);
     if (this.itemKey !== undefined) {
       world.identities.releaseItemKey(this.itemKey);

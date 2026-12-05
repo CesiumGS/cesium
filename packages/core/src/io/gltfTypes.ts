@@ -155,6 +155,53 @@ export interface GltfDraw {
   part?: number;
   /** Its glTF node and primitive (`n3/p0`), for its stable IDs. */
   path?: string;
+  /** Its node's index in the file's `nodes` (`GltfAsset.nodes`). */
+  node?: number;
+}
+
+/**
+ * A node of the scene the file shows, as a placement's part reads it
+ * (CS-1563): its name, its parent and its own matrix.
+ */
+export interface GltfNode {
+  /** Its `name` in the file, if it has one: the file's text. */
+  name?: string;
+  /** Its parent's index in the file's `nodes`, or -1 for a scene root. */
+  parent: number;
+  /** Its matrix relative to its parent (column-major float64). */
+  matrix: Float64Array;
+  /**
+   * Its translation, rotation (a quaternion, x y z w) and scale, when the
+   * file gives them rather than a matrix: what animation channels target.
+   */
+  trs?: Float64Array;
+}
+
+/** What an animation channel moves: one of a node's TRS properties. */
+export type GltfAnimationPath = "translation" | "rotation" | "scale";
+
+/** One channel of a glTF animation: keyframes for one node property. */
+export interface GltfAnimationChannel {
+  /** The node it moves (an index into the file's `nodes`). */
+  node: number;
+  path: GltfAnimationPath;
+  interpolation: "LINEAR" | "STEP" | "CUBICSPLINE";
+  /** Key times in seconds, ascending. */
+  times: Float32Array;
+  /**
+   * Key values: 3 numbers per key (4 for rotation), or three times that for
+   * `CUBICSPLINE` (in-tangent, value, out-tangent).
+   */
+  values: Float32Array;
+}
+
+/** A glTF animation: its channels and how long it runs. */
+export interface GltfAnimation {
+  /** Its `name` in the file, if it has one: the file's text. */
+  name?: string;
+  channels: GltfAnimationChannel[];
+  /** Its last key time, in seconds. */
+  duration: number;
 }
 
 /** How a content load spent its time in the worker, and its image types. */
@@ -197,6 +244,8 @@ export interface GltfLight {
   matrix: Float64Array;
   /** Which of `GltfAsset.parts` it belongs to (a composite's). */
   part?: number;
+  /** Its node's index in the file's `nodes` (`GltfAsset.nodes`). */
+  node?: number;
 }
 
 /** What differs between a composite's inner tiles: see `GltfAsset.parts`. */
@@ -240,6 +289,14 @@ export interface GltfAsset {
    * a tile's content is one model, one placement, one byte count.
    */
   parts?: GltfAssetPart[];
+  /**
+   * The file's nodes by their index in its `nodes`, for the scene it shows:
+   * a node that scene doesn't reach is undefined. Absent for a composite,
+   * whose inner tiles' nodes aren't one file's.
+   */
+  nodes?: (GltfNode | undefined)[];
+  /** Its animations' node channels (translation, rotation and scale). */
+  animations?: GltfAnimation[];
   /** glTF `asset.copyright`: data credit to show while the content is on screen. */
   copyright?: string;
   /** Features skipped while parsing (unsupported extensions, attributes, modes). */

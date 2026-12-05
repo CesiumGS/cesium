@@ -636,10 +636,23 @@ export function Scene() {
             anchor, not under a transform node. Content's items do too.
           </li>
           <li>
-            <strong>Models and the globe aren't items.</strong> A placed model
-            is a root transform with its draws, and its glTF nodes can't be
-            named or moved after it is placed. <C>world.add</C> refuses a
-            globe's tileset.
+            <strong>Models and the globe aren't items.</strong> A placed model (
+            <C>model.place</C>) is a root transform with its draws.{" "}
+            <C>world.add</C> refuses a globe's tileset.
+          </li>
+          <li>
+            <strong>A placed model's parts are its own.</strong> Its glTF nodes
+            are parts, named by path (<C>placement.parts()</C>,{" "}
+            <C>placement.part("/body/Door")</C>), with a matrix, show, tint and
+            opacity per part that this placement holds. Its glTF animations play
+            per placement on the world's scene clock (
+            <C>placement.animations</C>): play, pause, a rate and a time offset,
+            so scrubbing the clock scrubs them and two placements animate apart.
+            One that doesn't loop stops at its end, and a pose that can't change
+            draws nothing more. Only node translation, rotation and scale play;
+            skins and morph targets don't yet. A glTF file opened through the
+            content-source seam has no parts yet, since its items share one
+            place.
           </li>
         </ul>
         <Written
@@ -647,11 +660,12 @@ export function Scene() {
             <>
               <C>packages/core/src/scene/SceneItem.ts</C>,{" "}
               <C>packages/core/src/source/content.ts</C>,{" "}
-              <C>packages/core/src/scene/gltfModel.ts</C> and{" "}
+              <C>packages/core/src/scene/gltfModel.ts</C>,{" "}
+              <C>packages/core/src/scene/modelParts.ts</C> and{" "}
               <C>packages/core/src/streaming/Tileset3D.ts</C>
             </>
           }
-          on="2026-12-04"
+          on="2026-12-05"
         />
       </Section>
 
@@ -661,8 +675,9 @@ export function Scene() {
           note docs/design/scene-model.md, ahead of the public API review, so
           the review names the scene model once. The project's owner has
           answered the design's open questions, and the last part of this
-          section lists the answers. It isn't built, and its names are working
-          names until that review.
+          section lists the answers. It isn't built, apart from a placed model's
+          parts and animations (above), and its names are working names until
+          that review.
         </p>
         <DataTable
           label="The six concepts of the full scene model, and what each is in USD"

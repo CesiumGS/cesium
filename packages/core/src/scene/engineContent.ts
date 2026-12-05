@@ -30,7 +30,13 @@ import type { EngineScene } from "./engineScene.ts";
 /** Scene side: loading models and adopting tilesets. */
 export interface ContentEngine extends Pick<
   Engine,
-  "clamping" | "ctx" | "loadGltf" | "tilesets" | "uploadModel" | "wake"
+  | "clamping"
+  | "ctx"
+  | "loadGltf"
+  | "modelAnimation"
+  | "tilesets"
+  | "uploadModel"
+  | "wake"
 > {
   readonly scene: Pick<EngineScene, "workers">;
 }
@@ -132,7 +138,12 @@ export function uploadModelTo(
   asset: GltfAsset,
   options: ModelResourceOptions = {},
 ): ModelResource {
-  return uploadModel({ clamping: engine.clamping }, world, asset, options);
+  return uploadModel(
+    { clamping: engine.clamping, animation: engine.modelAnimation },
+    world,
+    asset,
+    options,
+  );
 }
 
 export async function loadTileset(
