@@ -2,9 +2,10 @@
 id: CS-1744
 title: An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark
 kind: work
-state: planned
+state: done
 created: 2026-12-04
 project: CS-189
+claimed_by: orch-11-CS-1744
 ---
 
 ## Done when

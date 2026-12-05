@@ -116,6 +116,7 @@ describe("geoid fallback: Jakarta, EPSG:9488+9471", () => {
     expect(frame.fallback).toEqual({
       model: "EGM96",
       replacedVertical: 9471,
+      cause: "missing-grids",
       missingGrids: [JAKARTA_GRID],
     });
     expect(frame.fallback!.sigma).toBeUndefined();
@@ -155,6 +156,7 @@ describe("geoid fallback: Jakarta, EPSG:9488+9471", () => {
     expect(frame.fallback).toEqual({
       model: "EGM96",
       replacedVertical: 9471,
+      cause: "missing-grids",
       missingGrids: [JAKARTA_GRID],
       sigma: 0.5,
       sigmaSource: "app",
@@ -197,6 +199,7 @@ describe("geoid fallback: Jakarta, EPSG:9488+9471", () => {
       expect(frame.fallback).toEqual({
         model: "EGM2008",
         replacedVertical: 9471,
+        cause: "missing-grids",
         missingGrids: [JAKARTA_GRID],
       });
       expect(frame.operation.grids).toEqual([EGM2008_GRID]);
@@ -238,6 +241,7 @@ describe("geoid fallback: design depths and feet", () => {
     expect(frame.fallback).toEqual({
       model: "EGM96",
       replacedVertical: 10550,
+      cause: "missing-grids",
       missingGrids: ["dk_sdfi_dklat_2023.tif"],
     });
     expect(frame.units.verticalDirection).toBe("down");
@@ -443,6 +447,72 @@ describe("tidal datums with no grid: MLLW depth, EPSG:6347+5866", () => {
     expect(make).toThrow(
       /geoidFallback "EGM96" doesn't apply: the CRS doesn't fail for missing grids/,
     );
+    // allowBallpark isn't suggested: with a geoidFallback it takes no
+    // ballpark (CS-1744).
+    expect(make).not.toThrow(/pass allowBallpark: true to accept it/);
+    expect(make).toThrow(
+      /PROJ offers only a ballpark operation, with undefined accuracy, which a frame with a geoidFallback never takes \(geoidFallback "EGM96" doesn't apply: the CRS doesn't fail for missing grids; PROJ relates it only by ballparks, which the fallback replaces only with allowBallpark: true as well\)$/,
+    );
+  });
+
+  it("with both options set, the fallback replaces the ballpark and states its accuracy (CS-257, CS-1744)", async () => {
+    const { P, source } = await setup();
+    const both = await EngineeringFrame.load(
+      mllw({
+        geoidFallback: "EGM96",
+        fallbackSigma: 0.5,
+        allowBallpark: true,
+      }),
+      { proj: P, grids: source },
+    );
+    expect(both.operation.ballpark).toBe(false);
+    expect(both.fallback).toEqual({
+      model: "EGM96",
+      replacedVertical: 5866,
+      cause: "only-ballparks",
+      missingGrids: [],
+      diagnosis: expect.stringMatching(
+        /^MLLW depth: no PROJ-data grid relates it to the ellipsoid, as far as proj\.db shows: .*\(from EPSG:6347\+5866\)$/,
+      ),
+      sigma: 0.5,
+      sigmaSource: "app",
+    });
+    // The depth axis is kept, and the heights are the model's.
+    expect(both.units.verticalDirection).toBe("down");
+    expect(both.operation.grids).toEqual([EGM96_GRID]);
+    // Not the ballpark's: its heights aren't corrected at all.
+    const ballpark = EngineeringFrame.create(mllw({ allowBallpark: true }), P);
+    expect(ballpark.operation.pipeline).not.toBe(both.operation.pipeline);
+
+    // Without a sigma, the fallback's accuracy is unknown, never small.
+    const unstated = EngineeringFrame.create(
+      mllw({ geoidFallback: "EGM96", allowBallpark: true }),
+      P,
+    );
+    expect(unstated.operation.ballpark).toBe(false);
+    expect(unstated.fallback!.sigma).toBeUndefined();
+  });
+
+  it("with both options set and no fallback that applies, the ballpark is still refused, saying so", async () => {
+    const { P } = await setup();
+    const crs: CrsRef = {
+      format: "wkt2",
+      wkt2: `COMPOUNDCRS["UTM 18N + MLLW",${P.proj_as_wkt(P.proj_create("EPSG:6347"), P.PJ_WKT2_2019)},${P.proj_as_wkt(P.proj_create("EPSG:5866"), P.PJ_WKT2_2019)}]`,
+    };
+    const make = () =>
+      EngineeringFrame.create(
+        {
+          name: "wkt2 MLLW",
+          body: EARTH,
+          crs,
+          geoidFallback: "EGM96",
+          allowBallpark: true,
+        },
+        P,
+      );
+    expect(make).toThrow(
+      /geoidFallback "EGM96" doesn't apply: the CRS isn't an EPSG code with a vcsWkid; allowBallpark doesn't take a ballpark where a geoidFallback is declared\)$/,
+    );
   });
 
   it("a height system whose grids are on another datum is told apart: WGS 84 / UTM + NAVD88", async () => {
@@ -532,13 +602,144 @@ describe("tidal datums with no grid: MLLW depth, EPSG:6347+5866", () => {
       /^PROJ offers only a ballpark operation.*\(geoidFallback "EGM96" doesn't apply: the CRS isn't an EPSG code with a vcsWkid\)$/s,
     );
     expect((thrown as Error).cause).toBeUndefined();
+    // PROJ's own hint is left out: allowBallpark takes no ballpark here.
+    expect((thrown as Error).message).not.toMatch(/pass allowBallpark/);
   });
 
-  it("allowBallpark still accepts the ballpark, with no accuracy", async () => {
+  it("allowBallpark alone still accepts the ballpark, with no accuracy", async () => {
     const { P } = await setup();
     const frame = EngineeringFrame.create(mllw({ allowBallpark: true }), P);
     expect(frame.operation.ballpark).toBe(true);
     expect(frame.operation.accuracy).toBeUndefined();
+    expect(frame.fallback).toBeUndefined();
     expect(frame.units.verticalDirection).toBe("down");
   });
+});
+
+// Other compound CRSs that PROJ relates to the ellipsoid only by ballparks,
+// where call 11's diagnosis names a fix (CS-1744). A geoidFallback alone is
+// for missing grids, so it keeps the diagnosis; with allowBallpark as well,
+// the fallback replaces the ballpark.
+describe("ballpark-only compound CRSs with a fix: geoidFallback and allowBallpark", () => {
+  const cases: {
+    readonly name: string;
+    readonly crs: CrsRef;
+    readonly areaOfInterest?: EngineeringFrameDefinition["areaOfInterest"];
+    readonly diagnosis: RegExp;
+  }[] = [
+    {
+      // GEOID18 relates NAVD88 to NAD83(2011), not to WGS 84.
+      name: "WGS 84 / UTM 11N + NAVD88, EPSG:32611+5703",
+      crs: { format: "wkid", authority: "EPSG", wkid: 32611, vcsWkid: 5703 },
+      diagnosis:
+        /^NAVD88 height: its grids are defined on NAD83\(2011\)[^;]*, not on WGS 84 .*use a horizontal CRS on NAD83\(2011\), or the compound EPSG:6318\+5703 \(best: NAD83\(2011\) to NAVD88 height \(3\), 0\.015 m\)/,
+    },
+    {
+      // LAT NL's grid is on ETRS89, not on Amersfoort.
+      name: "Amersfoort / RD New + LAT NL depth, EPSG:28992+9287",
+      crs: { format: "wkid", authority: "EPSG", wkid: 28992, vcsWkid: 9287 },
+      diagnosis:
+        /^LAT NL depth: its grids are defined on ETRS89, not on Amersfoort .*use a horizontal CRS on ETRS89, or the compound EPSG:4258\+9287/,
+    },
+    {
+      // A box reaching south of OSGM15's 49.93° N leaves only ballparks.
+      name: "British National Grid + ODN south of OSGM15, EPSG:27700+5701",
+      crs: { format: "wkid", authority: "EPSG", wkid: 27700, vcsWkid: 5701 },
+      areaOfInterest: { west: -5.4, south: 49.86, east: -5.0, north: 50.2 },
+      diagnosis:
+        /^ODN height: no accurate operation from EPSG:27700\+5701 covers the area of interest \(W -5\.4000°, S 49\.8600°, E -5\.0000°, N 50\.2000°\); PROJ's best without the area, .*OSGB36 to ETRS89.*\(1\.038 m\), applies to W -7\.0600°, S 49\.9300°/,
+    },
+  ];
+  const definition = (
+    c: (typeof cases)[number],
+    extra: Partial<EngineeringFrameDefinition>,
+  ): EngineeringFrameDefinition => ({
+    name: c.name,
+    body: EARTH,
+    crs: c.crs,
+    ...(c.areaOfInterest !== undefined && {
+      areaOfInterest: c.areaOfInterest,
+    }),
+    ...extra,
+  });
+
+  for (const c of cases) {
+    describe(c.name, () => {
+      it("PROJ lists only ballparks for it", async () => {
+        const { P } = await setup();
+        const candidates = listOperations(
+          P,
+          c.crs,
+          WGS84_3D,
+          c.areaOfInterest === undefined
+            ? {}
+            : { areaOfInterest: c.areaOfInterest },
+        );
+        expect(candidates.length).toBeGreaterThan(0);
+        expect(candidates.every((candidate) => candidate.ballpark)).toBe(true);
+      });
+
+      it("with geoidFallback alone, it throws the diagnosis and its fix, as without one", async () => {
+        const { P, source } = await setup();
+        const make = () =>
+          EngineeringFrame.create(
+            definition(c, { geoidFallback: "EGM96", fallbackSigma: 0.5 }),
+            P,
+          );
+        expect(make).toThrow(c.diagnosis);
+        expect(make).toThrow(
+          /PROJ offers only a ballpark operation, with undefined accuracy, which a frame with a geoidFallback never takes \(geoidFallback "EGM96" doesn't apply: the CRS doesn't fail for missing grids; PROJ relates it only by ballparks, which the fallback replaces only with allowBallpark: true as well\)$/,
+        );
+        // And load too, which fetches the model's grid first and names the
+        // frame before the message.
+        await expect(
+          EngineeringFrame.load(definition(c, { geoidFallback: "EGM96" }), {
+            proj: P,
+            grids: source,
+          }),
+        ).rejects.toThrow(
+          new RegExp(
+            `^EngineeringFrame "${c.name.replace(/[()+]/g, "\\$&")}": ${c.diagnosis.source.slice(1)}`,
+          ),
+        );
+      });
+
+      it("with both options, the fallback replaces the ballpark, carrying the diagnosis", async () => {
+        const { P, source } = await setup();
+        const frame = await EngineeringFrame.load(
+          definition(c, {
+            geoidFallback: "EGM96",
+            fallbackSigma: 0.5,
+            allowBallpark: true,
+          }),
+          { proj: P, grids: source },
+        );
+        expect(frame.operation.ballpark).toBe(false);
+        expect(frame.operation.grids).toContain(EGM96_GRID);
+        expect(frame.fallback).toEqual({
+          model: "EGM96",
+          replacedVertical: (c.crs as { vcsWkid: number }).vcsWkid,
+          cause: "only-ballparks",
+          missingGrids: [],
+          diagnosis: expect.stringMatching(c.diagnosis),
+          sigma: 0.5,
+          sigmaSource: "app",
+        });
+        // The diagnosis is the diagnosis alone, without the ballpark's
+        // sentence.
+        expect(frame.fallback!.diagnosis).not.toMatch(/PROJ offers only/);
+      });
+
+      it("with allowBallpark alone, the ballpark, as before", async () => {
+        const { P } = await setup();
+        const frame = EngineeringFrame.create(
+          definition(c, { allowBallpark: true }),
+          P,
+        );
+        expect(frame.operation.ballpark).toBe(true);
+        expect(frame.operation.accuracy).toBeUndefined();
+        expect(frame.fallback).toBeUndefined();
+      });
+    });
+  }
 });

@@ -650,6 +650,49 @@ describe("the Earth: geoid fallbacks and coarser operations", () => {
     expect(fallbacks[0]!.note).toMatch(/the fallbackSigma the app gave/);
   });
 
+  it("states why a tidal datum's fallback replaced its ballpark, with allowBallpark set, and bounds the statement by fallbackSigma (CS-257, CS-1744)", async () => {
+    // NAD83(2011) / UTM 18N + MLLW depth: PROJ lists only ballparks. With a
+    // geoidFallback and allowBallpark, the fallback replaces the ballpark.
+    const f = await EngineeringFrame.load(
+      {
+        name: "New York Harbor",
+        body: EARTH,
+        crs: { format: "wkid", authority: "EPSG", wkid: 6347, vcsWkid: 5866 },
+        geoidFallback: "EGM96",
+        fallbackSigma: 0.5,
+        allowBallpark: true,
+      },
+      {
+        proj: await loadProj({ base, grids: GRIDS }),
+        grids: await gridSource({ base: gridStore }),
+      },
+    );
+    expect(f.operation.ballpark).toBe(false);
+    const m = measure(
+      designPoint(f, [585_000, 4_505_000, 5]),
+      designPoint(f, [585_100, 4_505_000, 8]),
+      instant,
+      frames,
+      { signal: false },
+    );
+    const fallbacks = m.accuracy.terms.filter(
+      (t) => t.source === "geoidFallback",
+    );
+    expect(fallbacks.map((t) => t.meters)).toEqual([0.5, 0.5]);
+    for (const t of fallbacks) {
+      expect(t.note).toMatch(
+        /EPSG:5866 \(PROJ relates it to the ellipsoid only by a ballpark operation here, as far as proj\.db shows\)/,
+      );
+      expect(t.note).not.toMatch(/missing/);
+    }
+    expect(m.accuracy.meters).toBeGreaterThan(0.5);
+    const codes = m.accuracy.warningCodes ?? [];
+    const warning = m.accuracy.warnings[codes.indexOf("geoid-fallback")]!;
+    expect(warning).toMatch(
+      /EPSG:5866 \(PROJ relates it to the ellipsoid only by a ballpark operation here, as far as proj\.db shows\): the gap between them is the 0\.5 m the app gave \(fallbackSigma\)\. MLLW depth: no PROJ-data grid relates it to the ellipsoid, as far as proj\.db shows: .*\(from EPSG:6347\+5866\)\.$/,
+    );
+  });
+
   it("says a tileset's declared fallbackSigma is the declaration's, not the app's", async () => {
     const f = await jakarta(0.5, "declaration");
     const m = measure(

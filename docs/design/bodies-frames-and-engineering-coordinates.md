@@ -1876,6 +1876,15 @@ Calls made, one line each (the plan lists all 23 with their undo costs):
   EGM96 fallback): `proj.db` 9.7.1 has no Brazilian vertical CRS.
 - **Tokyo reads JPGEO2024,** PROJ's first choice and GSI's official geoid;
   GSIGEO2011 is a test case.
+- **A frame with `geoidFallback` and `allowBallpark` never takes a ballpark
+  (owner, 2026-12-04, CS-257).** As built in CS-1744: where PROJ relates the
+  compound CRS to the ellipsoid only by ballparks (NOAA's MLLW depth,
+  EPSG:5866), the fallback replaces the ballpark, on the fallback's other
+  conditions (`fallback.cause` is `"only-ballparks"`, with call 11's
+  diagnosis), and where it doesn't apply the frame throws. A `geoidFallback`
+  alone still applies only when grids are missing: such a CRS throws call
+  11's diagnosis and its fix, as without one. Without a `geoidFallback`,
+  `allowBallpark` behaves as before.
 - **Tidal datums:** Denmark's DKLAT(2023) is the tested LAT; `proj.db`
   relates the Dutch LAT depth only by a ballpark.
 - **EGM2008 is opt-in** (80.6 MB, `--grids egm2008`), loaded whole.
@@ -1894,8 +1903,6 @@ Held for the owner, still open:
 - A hosted grid service, with CORS and possibly cropped tiles.
 - Plan 5's spec (`docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md`)
   and its four questions.
-- Whether a frame with `geoidFallback` and `allowBallpark` should take the
-  ballpark, as it does today.
 
 _Carried forward from frames plan 4b._ These are deferred items that are real
 work. The wording and test-strength nits the reviews raised are left out.

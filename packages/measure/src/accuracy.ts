@@ -267,6 +267,25 @@ function sigmaStatedBy(fallback: EngineeringFrameFallback): string {
 }
 
 /**
+ * Why a fallback replaced the CRS's vertical datum, for a note: the grids
+ * it lacked, or what the frame checked for "only-ballparks" (PROJ's
+ * candidates for the CRS were all ballparks).
+ */
+function replacedBecause(fallback: EngineeringFrameFallback): string {
+  return fallback.cause === "only-ballparks"
+    ? "PROJ relates it to the ellipsoid only by a ballpark operation here, as far as proj.db shows"
+    : `missing ${fallback.missingGrids.join(", ")}`;
+}
+
+/** A fallback's diagnosis as a sentence after the warning, or "". */
+function diagnosisSentence(fallback: EngineeringFrameFallback): string {
+  const { diagnosis } = fallback;
+  return diagnosis === undefined
+    ? ""
+    : ` ${diagnosis}${diagnosis.endsWith(".") ? "" : "."}`;
+}
+
+/**
  * The geoid-fallback term for a design end of a frame that took one: the
  * gap between the model and the replaced datum, as `fallbackSigma` states
  * it, else not known (Review Focus 5): never PROJ's figure for the model.
@@ -276,7 +295,7 @@ function fallbackTerm(
   frame: EngineeringFrame<CoordinateOperation>,
 ): AccuracyTerm {
   const fallback = frame.fallback!;
-  const why = `End ${end}: engineering frame "${frame.definition.name}": ${fallback.model} heights stand in for EPSG:${fallback.replacedVertical} (missing ${fallback.missingGrids.join(", ")})`;
+  const why = `End ${end}: engineering frame "${frame.definition.name}": ${fallback.model} heights stand in for EPSG:${fallback.replacedVertical} (${replacedBecause(fallback)})`;
   return {
     source: "geoidFallback",
     meters: fallback.sigma,
@@ -339,7 +358,7 @@ function frameWarnings(
   if (fallback !== undefined) {
     out.push({
       code: "geoid-fallback",
-      text: `${name} reads its design heights as ${fallback.model} heights in place of EPSG:${fallback.replacedVertical} (missing ${fallback.missingGrids.join(", ")}): ${fallback.sigma !== undefined ? `the gap between them is the ${meters(fallback.sigma)} ${sigmaStatedBy(fallback)} (fallbackSigma).` : "the gap between them is not known, so the accuracy is not bounded (no fallbackSigma)."}`,
+      text: `${name} reads its design heights as ${fallback.model} heights in place of EPSG:${fallback.replacedVertical} (${replacedBecause(fallback)}): ${fallback.sigma !== undefined ? `the gap between them is the ${meters(fallback.sigma)} ${sigmaStatedBy(fallback)} (fallbackSigma).` : "the gap between them is not known, so the accuracy is not bounded (no fallbackSigma)."}${diagnosisSentence(fallback)}`,
     });
   }
   return out;

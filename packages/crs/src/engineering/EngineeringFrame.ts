@@ -88,7 +88,10 @@ export interface EngineeringFrameDefinition {
    * coordinate service reads it in its own terms.
    */
   readonly pipeline?: string | Pipeline;
-  /** PROJ's only: accept a ballpark operation; its accuracy is then undefined. */
+  /**
+   * PROJ's only: accept a ballpark operation; its accuracy is then
+   * undefined. With `geoidFallback`, never a ballpark: see there.
+   */
   readonly allowBallpark?: boolean;
   /**
    * Where the design coordinates are, in degrees. PROJ then offers the
@@ -105,6 +108,14 @@ export interface EngineeringFrameDefinition {
    * `{ ...crs, vcsWkid: 5773 }` (EGM96) or `3855` (EGM2008) and records it
    * in `fallback`; `load` fetches the model's grid. Design heights keep the
    * CRS's vertical unit and direction. Not with `pipeline`.
+   *
+   * With `allowBallpark` as well, the frame never takes a ballpark
+   * operation (owner, 2026-12-04, CS-257). Where PROJ relates the CRS to
+   * the ellipsoid only by ballparks (NOAA's MLLW depth, EPSG:5866), the
+   * fallback then replaces the ballpark, on the other conditions above
+   * (`fallback.cause` is "only-ballparks"; CS-1744); where it doesn't
+   * apply, the frame throws. Without `allowBallpark`, such a CRS throws
+   * call 11's diagnosis, as it does without a fallback.
    */
   readonly geoidFallback?: GeoidModel;
   /**
@@ -471,7 +482,8 @@ export class EngineeringFrame<
    * the model's grid must be loaded). A compound CRS whose vertical part
    * only a ballpark relates to the ellipsoid (MLLW depth) throws
    * "<vertical CRS name>: no PROJ-data grid relates it to the ellipsoid"
-   * (call 11) unless `allowBallpark` is set.
+   * (call 11) unless `allowBallpark` is set, which takes the ballpark; with
+   * `geoidFallback` as well, the fallback replaces the ballpark instead.
    */
   static create(
     definition: EngineeringFrameDefinition,

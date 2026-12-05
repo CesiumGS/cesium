@@ -756,6 +756,31 @@ export function resolveOperation(
   target: string,
   options: ResolveOptions = {},
 ): RecordedOperation {
+  return resolveWith(proj, source, target, options, true);
+}
+
+/**
+ * `resolveOperation` for an engineering frame with a `geoidFallback`, which
+ * never takes a ballpark: its errors don't suggest `allowBallpark`
+ * (CS-1744). Not exported from the package.
+ */
+export function resolveOperationNoBallparkHint(
+  proj: ProjApi,
+  source: CrsRef,
+  target: string,
+  options: ResolveOptions = {},
+): RecordedOperation {
+  return resolveWith(proj, source, target, options, false);
+}
+
+/** `resolveOperation`; `ballparkHint` says whether an error suggests `allowBallpark`. */
+function resolveWith(
+  proj: ProjApi,
+  source: CrsRef,
+  target: string,
+  options: ResolveOptions,
+  ballparkHint: boolean,
+): RecordedOperation {
   const { pipeline, allowBallpark = false, areaOfInterest } = options;
   // A time-dependent operation (a dynamic datum's Helmert with rates) is
   // evaluated at the source's coordinate epoch (decimal year); with none,
@@ -945,9 +970,10 @@ export function resolveOperation(
   }
   const { missing, skippedBallpark, noString, notCreated } = walk;
   if (missing.size > 0) {
-    const hint = skippedBallpark
-      ? "; pass allowBallpark: true to accept a ballpark transformation"
-      : "";
+    const hint =
+      skippedBallpark && ballparkHint
+        ? "; pass allowBallpark: true to accept a ballpark transformation"
+        : "";
     throw new Error(
       `No PROJ operation ${where} has all its grids; missing: ${listed([...missing])}${hint}`,
     );
@@ -961,7 +987,7 @@ export function resolveOperation(
       : "");
   throw new Error(
     skippedBallpark
-      ? `PROJ offers only a ballpark operation ${where}; pass allowBallpark: true to accept it${lacking}`
+      ? `PROJ offers only a ballpark operation ${where}${ballparkHint ? "; pass allowBallpark: true to accept it" : ""}${lacking}`
       : `PROJ offers no usable operation ${where}${lacking}`,
   );
 }

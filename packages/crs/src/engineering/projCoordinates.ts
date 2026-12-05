@@ -25,6 +25,7 @@ import {
   crsUnits,
   listOperations,
   resolveOperation,
+  resolveOperationNoBallparkHint,
   shownCrs,
   verticalGridDatums,
   type OperationCandidate,
@@ -57,8 +58,23 @@ export interface EngineeringFrameFallback {
   readonly sigma?: number;
   /** Who states `sigma` (`fallbackSigmaSource`); present with it. */
   readonly sigmaSource?: FallbackSigmaSource;
-  /** The grids PROJ's best candidate for the CRS lacked: why it fell back. */
+  /**
+   * Why it fell back: "missing-grids" when PROJ's best candidate for the CRS
+   * lacked grids (`missingGrids` names them); "only-ballparks" when PROJ
+   * relates the CRS to the ellipsoid only by ballpark operations and the
+   * definition set `allowBallpark` as well, so the fallback replaced the
+   * ballpark (CS-1744).
+   */
+  readonly cause: "missing-grids" | "only-ballparks";
+  /** The grids PROJ's best candidate lacked; empty for "only-ballparks". */
   readonly missingGrids: readonly string[];
+  /**
+   * For "only-ballparks", what `proj.db` shows about why (call 11's
+   * diagnosis, with its fix where it has one, such as a horizontal CRS on
+   * the datum the vertical grids are defined on); absent when it shows
+   * nothing more.
+   */
+  readonly diagnosis?: string;
 }
 
 /**
@@ -66,7 +82,10 @@ export interface EngineeringFrameFallback {
  * `ProjCoordinateRequest` (`PROJ_REQUEST_KEYS` names them).
  */
 export interface ProjRequestOptions {
-  /** Accept a ballpark operation; its accuracy is then undefined. */
+  /**
+   * Accept a ballpark operation; its accuracy is then undefined. With a
+   * `geoidFallback`, never a ballpark (`EngineeringFrameDefinition`).
+   */
   readonly allowBallpark?: boolean;
   /** `EngineeringFrameDefinition.geoidFallback`. */
   readonly geoidFallback?: GeoidModel;
@@ -299,19 +318,26 @@ function listOptions(wanted: Wanted): {
 
 /**
  * Whether a definition's `geoidFallback` applies (call 9), and so the CRS it
- * makes the frame resolve instead, with the grids the CRS's best candidate
- * lacks: `crs` is an EPSG `wkid` reference with a `vcsWkid`; none of PROJ's
- * candidates for it is usable now and a non-ballpark one lacks grids (its
- * resolution fails for missing grids); and the horizontal CRS alone has a
- * usable non-ballpark candidate (it resolves with none missing). Otherwise
- * why it doesn't apply; undefined without a `geoidFallback`.
+ * makes the frame resolve instead, with why: `crs` is an EPSG `wkid`
+ * reference with a `vcsWkid`; none of PROJ's candidates for it is usable now
+ * (a ballpark never is, with a `geoidFallback`); either a non-ballpark one
+ * lacks grids (its resolution fails for missing grids: "missing-grids"), or
+ * PROJ lists only ballparks and the definition sets `allowBallpark` as well
+ * (the fallback replaces the ballpark: "only-ballparks", CS-1744); and the
+ * horizontal CRS alone has a usable non-ballpark candidate (it resolves with
+ * none missing). Otherwise why it doesn't apply; undefined without a
+ * `geoidFallback`.
  */
 function fallbackCrs(
   wanted: Wanted,
   proj: ProjApi,
   target: CrsRef,
 ):
-  | { readonly crs: CrsRef; readonly missingGrids: readonly string[] }
+  | {
+      readonly crs: CrsRef;
+      readonly cause: EngineeringFrameFallback["cause"];
+      readonly missingGrids: readonly string[];
+    }
   | { readonly reason: string }
   | undefined {
   const { crs, geoidFallback } = wanted;
@@ -327,16 +353,26 @@ function fallbackCrs(
     return { reason: "the CRS isn't an EPSG code with a vcsWkid" };
   }
   const options = listOptions(wanted);
-  const allowBallpark = wanted.allowBallpark ?? false;
   const candidates = listOperations(proj, crs, target, options);
   const lacking = candidates.find(
     (c) => !c.ballpark && c.pipeline !== "" && c.missingGrids.length > 0,
   );
+  // Only ballparks: the fallback replaces them only with allowBallpark as
+  // well. A geoidFallback alone is for missing grids, and a CRS such as
+  // EPSG:32611+5703 keeps call 11's diagnosis and its fix (CS-1744).
+  const onlyBallparks =
+    candidates.length > 0 && candidates.every((c) => c.ballpark);
+  const replacesBallparks = onlyBallparks && wanted.allowBallpark === true;
   if (
-    candidates.some((c) => usable(c, allowBallpark)) ||
-    lacking === undefined
+    candidates.some((c) => usable(c, false)) ||
+    (lacking === undefined && !onlyBallparks)
   ) {
-    return { reason: "the CRS doesn't fail for missing grids" };
+    return {
+      reason:
+        wanted.allowBallpark === true
+          ? "the CRS neither fails for missing grids nor has only ballparks"
+          : "the CRS doesn't fail for missing grids",
+    };
   }
   const horizontal = compoundParts(proj, crs)!.horizontal;
   if (
@@ -348,9 +384,16 @@ function fallbackCrs(
       reason: `the horizontal CRS ${shownCrs(horizontal.ref)} doesn't resolve alone`,
     };
   }
+  if (lacking === undefined && !replacesBallparks) {
+    return {
+      reason:
+        "the CRS doesn't fail for missing grids; PROJ relates it only by ballparks, which the fallback replaces only with allowBallpark: true as well",
+    };
+  }
   return {
     crs: { ...crs, vcsWkid: GEOID_MODEL_CRS[geoidFallback] },
-    missingGrids: lacking.missingGrids,
+    cause: lacking === undefined ? "only-ballparks" : "missing-grids",
+    missingGrids: lacking?.missingGrids ?? [],
   };
 }
 
@@ -389,6 +432,27 @@ function noVerticalGrid(
   wanted: Wanted,
   target: CrsRef,
 ): string | undefined {
+  const found = verticalDiagnosis(proj, wanted, target);
+  if (found === undefined) {
+    return undefined;
+  }
+  const ballpark =
+    wanted.geoidFallback === undefined
+      ? "PROJ offers only a ballpark operation, with undefined accuracy (pass allowBallpark: true to accept it)"
+      : "PROJ offers only a ballpark operation, with undefined accuracy, which a frame with a geoidFallback never takes";
+  return `${found.text}${found.join}${ballpark}`;
+}
+
+/**
+ * `noVerticalGrid`'s diagnosis without its last sentence (the ballpark
+ * PROJ offers), and how that sentence joins it. A fallback that replaced
+ * the ballpark carries the text (`EngineeringFrameFallback.diagnosis`).
+ */
+function verticalDiagnosis(
+  proj: ProjApi,
+  wanted: Wanted,
+  target: CrsRef,
+): { readonly text: string; readonly join: ". " | "; " } | undefined {
   const parts = compoundParts(proj, wanted.crs);
   if (parts === undefined) {
     return undefined;
@@ -405,8 +469,6 @@ function noVerticalGrid(
     return undefined;
   }
   const from = shownCrs(wanted.crs);
-  const ballpark =
-    "PROJ offers only a ballpark operation, with undefined accuracy (pass allowBallpark: true to accept it)";
   const { name } = parts.vertical;
   const area = wanted.areaOfInterest;
   if (area !== undefined) {
@@ -423,7 +485,10 @@ function noVerticalGrid(
         anywhere.areaOfUse === undefined
           ? ""
           : `, applies to ${box(anywhere.areaOfUse)}`;
-      return `${name}: no accurate operation from ${from} covers the area of interest (${box(area)}); PROJ's best without the area, ${anywhere.name}${accuracy}${applies}. ${ballpark}`;
+      return {
+        text: `${name}: no accurate operation from ${from} covers the area of interest (${box(area)}); PROJ's best without the area, ${anywhere.name}${accuracy}${applies}`,
+        join: ". ",
+      };
     }
   }
   const here = parts.horizontal.geodeticName ?? parts.horizontal.name;
@@ -446,13 +511,22 @@ function noVerticalGrid(
         ? `, or the compound ${best.geographic2d}+${vertical.wkid}`
         : "";
     const accuracy = best.accuracy === undefined ? "" : `, ${best.accuracy} m`;
-    return `${name}: its grids are defined on ${someOf(datums.map((d) => d.name))}, not on ${here} (from ${from}); use a horizontal CRS on ${best.name}${compoundCode} (best: ${best.transformation}${accuracy}). ${ballpark}`;
+    return {
+      text: `${name}: its grids are defined on ${someOf(datums.map((d) => d.name))}, not on ${here} (from ${from}); use a horizontal CRS on ${best.name}${compoundCode} (best: ${best.transformation}${accuracy})`,
+      join: ". ",
+    };
   }
   // What follows is only what the search found: say so.
   if (geoidModels.length > 0) {
-    return `${name}: proj.db names geoid models for it (${someOf(geoidModels)}) but lists no grid transformation by its name, so which horizontal datum they need isn't known here (from ${from}); ${ballpark}`;
+    return {
+      text: `${name}: proj.db names geoid models for it (${someOf(geoidModels)}) but lists no grid transformation by its name, so which horizontal datum they need isn't known here (from ${from})`,
+      join: "; ",
+    };
   }
-  return `${name}: no PROJ-data grid relates it to the ellipsoid, as far as proj.db shows: it lists no grid transformation by its name (or by a vertical CRS's on its datum) and no geoid model for it (from ${from}); ${ballpark}`;
+  return {
+    text: `${name}: no PROJ-data grid relates it to the ellipsoid, as far as proj.db shows: it lists no grid transformation by its name (or by a vertical CRS's on its datum) and no geoid model for it (from ${from})`,
+    join: "; ",
+  };
 }
 
 /** `f()`, or undefined if it throws. */
@@ -534,33 +608,44 @@ function resolveProj(
     ...(wanted.pipeline !== undefined && {
       pipeline: wanted.pipeline,
     }),
-    ...(wanted.allowBallpark !== undefined && {
-      allowBallpark: wanted.allowBallpark,
-    }),
+    // With a geoidFallback, never a ballpark, even with allowBallpark
+    // (owner, 2026-12-04, CS-257): fallbackCrs says where the fallback
+    // replaces it, and otherwise the frame throws.
+    ...(wanted.allowBallpark !== undefined &&
+      wanted.geoidFallback === undefined && {
+        allowBallpark: wanted.allowBallpark,
+      }),
     ...(wanted.areaOfInterest !== undefined && {
       areaOfInterest: wanted.areaOfInterest,
     }),
   };
+  // With a geoidFallback, allowBallpark never takes a ballpark, so PROJ's
+  // errors don't suggest it.
+  const resolve =
+    wanted.geoidFallback === undefined
+      ? resolveOperation
+      : resolveOperationNoBallparkHint;
   let operation: RecordedOperation;
   let fallback: EngineeringFrameFallback | undefined;
   let operationHeight = 1;
   try {
-    operation = resolveOperation(proj, wanted.crs, target, options);
+    operation = resolve(proj, wanted.crs, target, options);
   } catch (error) {
     // The diagnoses list PROJ's candidates again; should that fail, the
     // resolution's own error stands.
     const decided = unlessThrows(() => fallbackCrs(wanted, proj, targetRef));
     if (decided === undefined || !("crs" in decided)) {
       // Only PROJ's own search, refused for its ballpark: a pinned
-      // pipeline's error, or one with allowBallpark, stands as it is.
+      // pipeline's error, or one with allowBallpark (and no geoidFallback),
+      // stands as it is.
       const message =
-        wanted.pipeline === undefined && wanted.allowBallpark !== true
+        wanted.pipeline === undefined && options.allowBallpark !== true
           ? unlessThrows(() => noVerticalGrid(proj, wanted, targetRef))
           : undefined;
       const why =
         decided === undefined
           ? ""
-          : ` (geoidFallback "${wanted.geoidFallback}" doesn't apply: ${decided.reason})`;
+          : ` (geoidFallback "${wanted.geoidFallback}" doesn't apply: ${decided.reason}${wanted.allowBallpark === true ? "; allowBallpark doesn't take a ballpark where a geoidFallback is declared" : ""})`;
       if (message !== undefined) {
         throw new Error(`${message}${why}`, { cause: error });
       }
@@ -572,8 +657,12 @@ function resolveProj(
     }
     const replacement = decided.crs;
     const model = wanted.geoidFallback!;
+    const diagnosis =
+      decided.cause === "only-ballparks"
+        ? unlessThrows(() => verticalDiagnosis(proj, wanted, targetRef))?.text
+        : undefined;
     try {
-      operation = resolveOperation(proj, replacement, target, options);
+      operation = resolve(proj, replacement, target, options);
     } catch (fallbackError) {
       // `load` names the frame itself; `create` names it here.
       const named =
@@ -588,7 +677,9 @@ function resolveProj(
     fallback = {
       model,
       replacedVertical: (wanted.crs as { vcsWkid: number }).vcsWkid,
+      cause: decided.cause,
       missingGrids: decided.missingGrids,
+      ...(diagnosis !== undefined && { diagnosis }),
       ...(wanted.fallbackSigma !== undefined && {
         sigma: wanted.fallbackSigma,
         sigmaSource: wanted.fallbackSigmaSource ?? "app",
