@@ -48,7 +48,7 @@ Rules for anyone working on Cesium 2.0, people and coding agents alike (until CS
 
 ## Repository practice
 
-- Commit by path only: `git add -- <paths>`, then `git commit -- <paths>`. Never `git add -A`, `git stash`, `git reset` or `git checkout --` on files you didn't change. Several people or agents may share a checkout.
+- Commit by path only: `git add -- <paths>`, then `git commit -- <paths>`. Name the files you changed yourself; don't build the list from `git status`, which also shows other sessions' uncommitted files. Never `git add -A`, `git stash`, `git reset` or `git checkout --` on files you didn't change. Several people or agents may share a checkout.
 - Git hooks: every worktree runs the main checkout's hooks in `.husky/`: lint-staged (eslint, markdownlint, prettier) and human-in-the-lead's commit guard. A worktree points at them with `git config --worktree core.hooksPath "$(git rev-parse --path-format=absolute --git-common-dir)/../.husky/_"`, run once in it; a root `pnpm install` (which runs husky's `prepare`) resets only the main checkout's setting.
 - lint-staged runs with `--no-stash`, because every worktree shares one stash list and its backup stash once swept other people's work into commits. Without the backup, it rewrites staged files in place, and a partly staged file goes in whole. So when several people or agents are working at once:
   - Work in your own `git worktree` whenever you can, and don't leave stashes behind.
