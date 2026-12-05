@@ -220,7 +220,6 @@ export function addMeshDraw(
       world.removeMesh(handle);
     }
   });
-  host.viewer.engine.requestRender();
   return draw;
 }
 

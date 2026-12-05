@@ -62,15 +62,11 @@ export interface ViewFrameEngine extends Pick<
   | "cameras"
   | "ctx"
   | "gpu"
-  | "icrfToFixed"
-  | "moonAxes"
-  | "moonPosition"
   | "occlusionCulling"
   | "occlusionFeedback"
   | "reportError"
-  | "requestRender"
   | "stats"
-  | "sunDirection"
+  | "skyInputs"
   | "tilesets"
   | "viewBit"
   | "views"
@@ -118,7 +114,7 @@ export interface ViewFrameEngine extends Pick<
     | "viewFrames"
     | "viewStaging"
   >;
-  readonly scene: Pick<EngineScene, "viewIds">;
+  readonly scene: Pick<EngineScene, "revisions" | "viewIds">;
 }
 
 const NO_FEATURE_PASSES: ViewFeaturePasses = Object.freeze({
@@ -405,7 +401,7 @@ function buildViewFrame(
   if (stages.exposed.length + stages.display.length > 0) {
     void engine.ctx.pipelines.chain().then((pipelines) => {
       chain.pipelines = pipelines;
-      engine.requestRender();
+      engine.scene.revisions.bump("kernels");
     });
   }
 

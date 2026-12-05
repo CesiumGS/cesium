@@ -141,7 +141,7 @@ function fakeViewer(options: { lightingThrows?: boolean } = {}) {
       views.splice(views.indexOf(view), 1);
     }),
     viewBit: () => 2,
-    requestRender() {},
+    wake() {},
   };
   return {
     container,

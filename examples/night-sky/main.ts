@@ -185,7 +185,6 @@ export async function run({
     camera.direction.set(direction);
     camera.fov = state.fov * DEG;
     camera.orient(frame.up);
-    engine.requestRender();
   };
 
   /** A direction in the sky (ICRF) as azimuth and elevation in a frame. */
@@ -355,7 +354,7 @@ export async function run({
           frame.up[i]! * Math.sin(el);
       }
       viewer.sunFromClock = false;
-      engine.sunDirection.set(vec3.normalize(sun, sun));
+      engine.sunDirection = vec3.normalize(sun, sun);
     } else {
       viewer.sunFromClock = true;
     }
@@ -367,7 +366,6 @@ export async function run({
     if (preset.structure) {
       addStructure();
     }
-    engine.requestRender();
     for (const [id, button] of buttons) {
       button.setAttribute("aria-pressed", String(id === preset.id));
     }

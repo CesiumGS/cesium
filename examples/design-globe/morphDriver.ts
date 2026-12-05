@@ -49,8 +49,8 @@ export interface MorphTarget {
 export interface MorphDriverDeps {
   /** What draws the placements now (each frame's list). */
   targets(): Iterable<MorphTarget>;
-  /** The engine should draw a frame. */
-  requestRender(): void;
+  /** The engine should tick: the targets' new state draws in it. */
+  wake(): void;
   /** `morphing` started or ended. */
   changed(): void;
   disposed(): boolean;
@@ -134,7 +134,7 @@ export class MorphDriver {
     for (const target of this.deps.targets()) {
       target.setState(state);
     }
-    this.deps.requestRender();
+    this.deps.wake();
     if (this.morphing_ !== !settled) {
       this.morphing_ = !settled;
       this.deps.changed();

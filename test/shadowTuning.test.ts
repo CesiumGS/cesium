@@ -291,7 +291,7 @@ describe("each view's cascades read its own Shadows block", () => {
       view.camera.version++;
       return view;
     });
-    v3.normalize(engine.sunDirection, v3.vec3(1, 0, -1));
+    engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0, -1));
     shadowTuningOf(views[1]!).skirtCasters = false;
     engine.renderFrame();
     const current = engine.ctx.currentShadowsBuffer;

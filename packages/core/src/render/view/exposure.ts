@@ -1,5 +1,4 @@
 // A view's exposure: its meter's reading, and the adaptation toward it.
-import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import { ev100ToScale } from "../../scene/observer.ts";
 import {
@@ -8,9 +7,6 @@ import {
   EYE_ADAPTATION_SPEED,
   adapt,
 } from "../../scene/eye.ts";
-
-/** Rasterizer side: meter reading and adaptation. */
-export type ExposureEngine = Pick<Engine, "requestRender">;
 
 /**
  * How near its meter reading an adapted exposure is settled: the eye's
@@ -26,7 +22,7 @@ const AUTO_SETTLED = 0.02;
  * automatic exposure and the eye move toward their meter reading
  * (`adaptExposure`).
  */
-export function updateExposure(engine: ExposureEngine, view: View): number {
+export function updateExposure(view: View): number {
   const e = view.observer.exposure;
   if ("scale" in e) {
     view.exposureScale = e.scale;
@@ -78,7 +74,6 @@ export function updateExposure(engine: ExposureEngine, view: View): number {
  * rendered indefinitely (OSM Buildings at the eye's exposure).
  */
 export function adaptExposure(
-  engine: ExposureEngine,
   view: View,
   average: number | undefined,
   scotopic: number | undefined,
@@ -101,7 +96,7 @@ export function adaptExposure(
   // the reading inside the band: nothing else would ask for a tick). The
   // next tick isn't skipped, so this ends.
   if (skipped) {
-    engine.requestRender();
+    view.revise();
   }
   // A reading that isn't a number (infinities in the image) says
   // nothing; a state that isn't one starts over from the next reading.
@@ -135,7 +130,7 @@ export function adaptExposure(
     // band in one step, and the loop slept with the last frame drawn at
     // night's exposure.
     if (moved) {
-      engine.requestRender();
+      view.revise();
     }
     return;
   }
@@ -161,6 +156,6 @@ export function adaptExposure(
   state.time = now;
   // A frame at the new exposure (as the eye's).
   if (moved) {
-    engine.requestRender();
+    view.revise();
   }
 }

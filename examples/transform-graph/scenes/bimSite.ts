@@ -157,7 +157,7 @@ export const bimSite: Scene = {
   globe: true,
   async start(host: SceneHost) {
     const { viewer } = host;
-    const { engine, view } = viewer;
+    const { view } = viewer;
     const exaggerationFrame = createExaggerationFrame(host, {
       max: MAX,
       ceiling: 12_000,
@@ -302,7 +302,6 @@ export const bimSite: Scene = {
         -26 * deg,
         jakarta !== undefined ? 2_200 : 1_150,
       );
-      engine.requestRender();
     };
     shot();
 
@@ -427,7 +426,6 @@ export const bimSite: Scene = {
         exaggerationFrame.factor = v;
         host.graph.refresh();
         fillMeasure();
-        engine.requestRender();
       },
     );
     const setEnd = (i: 0 | 1) => () => {

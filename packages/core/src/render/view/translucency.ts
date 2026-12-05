@@ -40,13 +40,13 @@ export const MAX_LIST_WALK = 4096;
 export function readListCounts(
   raster: Pick<EngineRaster, "listCountPending" | "listNodes" | "listWalksCut">,
   words: Uint32Array,
-  requestRender: () => void,
+  grew: () => void,
 ): void {
   raster.listCountPending = false;
   const needed = words[0] ?? 0;
   if (needed > raster.listNodes) {
     raster.listNodes = Math.ceil(needed * 1.25);
-    requestRender();
+    grew();
   }
   if ((words[1] ?? 0) !== 0) {
     if (raster.listWalksCut === 0) {

@@ -175,7 +175,6 @@ export class CameraMoves {
       to.pitch,
       to.range,
     );
-    this.viewer.engine.requestRender();
   }
 
   stop(): void {
@@ -205,7 +204,7 @@ export class CameraMoves {
       return;
     }
     const token = this.token;
-    const { controller, engine, view } = this.viewer;
+    const { controller, view } = this.viewer;
     const inputs = controller.inputs;
     const start = performance.now();
     this.flying_ = true;
@@ -226,7 +225,6 @@ export class CameraMoves {
         f.pitch,
         f.range,
       );
-      engine.requestRender();
       if (u < 1) {
         return true;
       }

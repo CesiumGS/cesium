@@ -338,7 +338,6 @@ export async function run({
           -30 * DEG,
         );
       }
-      engine.requestRender();
       await new Promise((r) => setTimeout(r, 250));
       ground = globe.surfaceHeight(lon, lat);
       if (
@@ -553,7 +552,6 @@ export async function run({
       }
       placeWalls();
       world.setVisible(walls!, state.walls);
-      engine.requestRender();
     };
     apply();
   };
@@ -782,7 +780,6 @@ export async function run({
     state.buildings = true;
     void setBuildings(true);
   }
-  engine.requestRender();
   void populate();
   return () => {};
 }

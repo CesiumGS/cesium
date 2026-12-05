@@ -363,7 +363,7 @@ async function runPlacementNormals(): Promise<PlacementNormalsResult> {
     view.camera.orient(Float64Array.of(Math.sin(TURN), Math.cos(TURN), 0));
     view.camera.version++;
     const sun = Math.hypot(...SUN);
-    engine.sunDirection.set(SUN.map((s) => s / sun));
+    engine.sunDirection = SUN.map((s) => s / sun);
 
     const shader = new CustomShader({
       label: "placement normals",

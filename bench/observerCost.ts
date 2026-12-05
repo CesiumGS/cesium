@@ -518,7 +518,7 @@ class SkyScene {
     camera.fov = pose.fov * DEG;
     camera.orient(Float64Array.from(pose.up));
     camera.version++;
-    this.engine.sunDirection.set(pose.sun);
+    this.engine.sunDirection = pose.sun;
   }
 
   dispose(): void {

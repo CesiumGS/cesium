@@ -34,13 +34,7 @@ import type { EngineScene } from "../../scene/engineScene.ts";
 /** Rasterizer side: the shadow cascades' and height captures' blocks. */
 export interface ShadowBlockEngine extends Pick<
   Engine,
-  | "bodyCamera"
-  | "ctx"
-  | "icrfToFixed"
-  | "moonAxes"
-  | "moonPosition"
-  | "sunDirection"
-  | "viewBit"
+  "bodyCamera" | "ctx" | "skyInputs" | "viewBit"
 > {
   readonly raster: Pick<
     EngineRaster,

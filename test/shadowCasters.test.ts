@@ -146,7 +146,7 @@ describe("shadow casters off screen", () => {
     view.camera.version++;
     // High in the south, behind the camera: the roof's shadow falls on the
     // floor in view, 10 m ahead.
-    v3.normalize(engine.sunDirection, v3.vec3(1, 0, -1));
+    engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0, -1));
     const frames = async (count: number) => {
       for (let i = 0; i < count; i++) {
         engine.renderFrame();
@@ -229,7 +229,7 @@ describe("shadow casters off screen", () => {
       expect(s.tileset.stats.casters).toBe(1);
       expect(s.tileset.stats.purposes.caster.requests).toBe(1);
       // Away from the sun, it no longer casts.
-      v3.normalize(engine.sunDirection, v3.vec3(1, 0, 1));
+      engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0, 1));
       await s.frames(3);
       expect(roof.casterMask).toBe(0);
       expect(s.tileset.stats.casters).toBe(0);
@@ -433,7 +433,7 @@ describe("shadow casters off screen", () => {
       view.setCameraFromAnchor(site, pose);
       // In the site's axes, the sun of the other cases; in the body's, turned.
       const sun = [Math.SQRT1_2, 0, -Math.SQRT1_2];
-      engine.sunDirection.set([c * sun[0]!, s * sun[0]!, sun[2]!]);
+      engine.sunDirection = [c * sun[0]!, s * sun[0]!, sun[2]!];
       let seen: Float64Array | undefined;
       vi.spyOn(tileset, "update").mockImplementation((views) => {
         seen = views[0]?.casterPlanes;
@@ -502,7 +502,7 @@ describe("the cascades' block", () => {
       view.camera.direction.set([0, 0, 1]);
       view.camera.orient(Float64Array.of(1, 0, 0));
       view.camera.version++;
-      v3.normalize(engine.sunDirection, v3.vec3(1, 0, -1));
+      engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0, -1));
       engine.renderFrame();
       const cascades = writes.filter(
         (w) => w.buffer === engine.raster.cascadeStaging,

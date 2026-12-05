@@ -245,8 +245,15 @@ describe("whenReady", () => {
         removals.add(end);
         return () => removals.delete(end);
       },
-      requestRender() {
-        this.renders++;
+      /** The engine's revisions: a whenReady's frame is its "ready" one. */
+      scene: {
+        revisions: {
+          bump(name: string) {
+            if (name === "ready") {
+              engine.renders++;
+            }
+          },
+        },
       },
       reportError(_kind: string, message: string) {
         errors.push(message);

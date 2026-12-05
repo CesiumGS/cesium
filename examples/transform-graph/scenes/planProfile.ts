@@ -71,7 +71,7 @@ export const planProfile: Scene = {
   globe: true,
   async start(host: SceneHost) {
     const { viewer } = host;
-    const { engine, world, view } = viewer;
+    const { world, view } = viewer;
     const ellipsoid = Ellipsoid.WGS84;
 
     // ------------------------------------------------ the site and the road
@@ -354,7 +354,6 @@ export const planProfile: Scene = {
         stationMarks.push({ s, low: base });
       }
       labelStations();
-      engine.requestRender();
     };
 
     // Station labels follow the strip's points in each view.
@@ -382,11 +381,9 @@ export const planProfile: Scene = {
     // -------------------------------------------------------- the cameras
     const lookPlan = () => {
       view.camera.lookAt(itrfOf(0, 0, 0), 15 * deg, -38 * deg, 9_500);
-      engine.requestRender();
     };
     const lookSheet = () => {
       right.camera.lookAt(itrfOf(0, 0, SHEET_HEIGHT), 0, -12 * deg, 12_000);
-      engine.requestRender();
     };
     lookPlan();
     lookSheet();
@@ -519,7 +516,6 @@ export const planProfile: Scene = {
       (k) => {
         right.setParameter(verticalScale, scaleOf(k));
         host.graph.refresh();
-        engine.requestRender();
       },
     );
     const setEnd = (i: 0 | 1) => () => {

@@ -43,7 +43,7 @@ export const subsidence: Scene = {
   globe: true,
   async start(host: SceneHost) {
     const { viewer } = host;
-    const { engine, world, view } = viewer;
+    const { world, view } = viewer;
     const center = Ellipsoid.WGS84.cartographicToCartesian(
       fromDegrees(CENTER.longitude, CENTER.latitude, 0),
       vec3.vec3(),
@@ -76,7 +76,6 @@ export const subsidence: Scene = {
     const state = { years: 10, factor: 300, playing: false, loop: true };
     const apply = () => {
       scale.value = (state.years / YEARS) * (state.factor / MAX);
-      engine.requestRender();
     };
     apply();
 
@@ -87,7 +86,6 @@ export const subsidence: Scene = {
     );
     const shot = () => {
       view.camera.lookAt(target, 200 * deg, -18 * deg, 9_000);
-      engine.requestRender();
     };
     shot();
 

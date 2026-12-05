@@ -43,9 +43,9 @@ export function suspendPresentation(
       viewer.state.unhideAfter = viewer.engine.stats.framesRendered;
     }
     if (--viewer.state.suspensions === 0) {
+      // Enabled, the view is drawn (a change to the enabled views).
       viewer.view.enabled = true;
       delete viewer.container.dataset.cesiumPresentationSuspended;
-      viewer.engine.requestRender();
       viewer.onPresentationChange?.(false);
     }
   };

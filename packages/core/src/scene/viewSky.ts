@@ -12,8 +12,8 @@ import { defaultMoonAxes } from "./lightSources.ts";
 import type { View } from "./View.ts";
 
 /**
- * The sky's inputs in one view's shading axes. An `Engine` is one, in the
- * Earth anchor's axes.
+ * The sky's inputs in one view's shading axes. An `Engine`'s (`skyInputs`)
+ * are in the Earth anchor's axes.
  */
 export interface ViewSkyInputs {
   /** Toward the sun, unit length. */
@@ -75,7 +75,7 @@ function rotate(
  */
 export function viewSkyInputs(
   view: View,
-  engine: ViewSkyInputs,
+  { skyInputs: engine }: { readonly skyInputs: ViewSkyInputs },
 ): ViewSkyInputs {
   const anchor = view.bodyAnchor;
   const earth = view.world.findBodyAnchor(EARTH_KEY);

@@ -16,7 +16,7 @@ export default {
       `,
       command: `
         destroy removeHeightCapture removeTileset removeView removeWorld
-        renderFrame reportError requestRender setStarMap start stop
+        renderFrame reportError setStarMap start stop
         trackGpuWork unlink wake
       `,
       handle: `

@@ -493,11 +493,11 @@ describe("a view's chain", () => {
     expect(labels()).not.toContain("post.b");
   });
 
-  it("a stage's pipeline is ready a little later, and asks for a tick", async () => {
+  it("a stage's pipeline is ready a little later, and bumps the kernels revision", async () => {
     const view = addView();
     view.observer.stages = [stage("a", "scene")];
     const acquire = vi.spyOn(engine.raster.pool, "acquire");
-    const request = vi.spyOn(engine, "requestRender");
+    const request = vi.spyOn(engine.scene.revisions, "bump");
     engine.renderFrame();
     // Not ready: the chain goes around it.
     expect(

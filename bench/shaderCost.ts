@@ -270,8 +270,8 @@ async function runShaderCost(): Promise<{
   const status = root.querySelector(".status")!;
   const engine = await Engine.create();
   engineInUse = engine;
-  vec3.normalize(
-    engine.sunDirection,
+  engine.sunDirection = vec3.normalize(
+    vec3.vec3(),
     vec3.add(
       vec3.vec3(),
       Ellipsoid.WGS84.cartographicToCartesian(SITE, vec3.vec3()),

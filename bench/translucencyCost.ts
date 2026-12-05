@@ -138,7 +138,7 @@ async function measure(
     for (let k = 0; k < 3; k++) {
       sun[k] = enu[k]! * 0.7 - enu[4 + k]! * 0.3 + enu[8 + k]! * 0.65;
     }
-    engine.sunDirection.set(vec3.normalize(sun, sun));
+    engine.sunDirection = vec3.normalize(sun, sun);
     engine.renderMode = "continuous";
     engine.start();
 

@@ -1430,10 +1430,10 @@ async function runCustomShader(): Promise<Row[]> {
     Math.cos(elevation) * Math.cos(azimuth),
     Math.sin(elevation),
   ];
-  for (let k = 0; k < 3; k++) {
-    engine.sunDirection[k] =
-      enu[k]! * local[0]! + enu[4 + k]! * local[1]! + enu[8 + k]! * local[2]!;
-  }
+  engine.sunDirection = [0, 1, 2].map(
+    (k) =>
+      enu[k]! * local[0]! + enu[4 + k]! * local[1]! + enu[8 + k]! * local[2]!,
+  );
   const rows: Row[] = [];
   lastImages = [];
   // Runtime Slang needs the WebAssembly build served (SLANG_WASM_DIR).

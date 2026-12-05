@@ -180,7 +180,6 @@ export const exaggeration: Scene = {
         CAMERA.pitch * deg,
         CAMERA.range,
       );
-      engine.requestRender();
     };
     /** From 55 km up, 190 km south of the Alps, looking north to the satellite over them. */
     const orbit = () => {
@@ -194,7 +193,6 @@ export const exaggeration: Scene = {
         camera.direction[i] = d[i]! / l;
       }
       camera.orient(from);
-      engine.requestRender();
     };
     const moonAt = (time: number, matrix = new Float64Array(16)) =>
       frameTransform(
@@ -247,7 +245,6 @@ export const exaggeration: Scene = {
         camera.direction[i] = m[i]! / l;
       }
       camera.orient(up);
-      engine.requestRender();
     };
     valley();
 
@@ -323,7 +320,6 @@ export const exaggeration: Scene = {
       },
       (v) => {
         exaggerationFrame.factor = v;
-        engine.requestRender();
         refresh();
       },
     );
@@ -335,7 +331,7 @@ export const exaggeration: Scene = {
         host.bind(satAnchor, on ? exaggerationFrame.frame : host.itrf);
         describe();
         refresh();
-        engine.requestRender();
+        engine.wake();
       },
     );
     const moon = checkbox("Moon under the exaggeration", false, (on) => {
@@ -343,7 +339,7 @@ export const exaggeration: Scene = {
       host.bind(moonAnchor, on ? moonUnder : moonMe);
       describe();
       refresh();
-      engine.requestRender();
+      engine.wake();
     });
     host.controls.append(
       slide.root,

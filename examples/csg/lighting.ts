@@ -132,7 +132,6 @@ export interface LightingTarget {
     };
     observer: { exposure: { ev100: number } | object };
   };
-  readonly engine: { requestRender(): void };
 }
 
 /** Puts the settings on the viewer's view and sun. */
@@ -144,9 +143,8 @@ export function applyLighting(target: LightingTarget, lighting: Lighting) {
   view.lighting.diffuseIbl = lighting.sky;
   view.lighting.specularIbl = lighting.sky;
   view.observer.exposure = { ev100: lighting.exposure };
-  // Not read by the engine's on-demand fingerprint: they need a render asked for.
+  // Each setter wakes the engine's loop: the view draws again.
   view.shadows = lighting.shadows;
   view.ambientOcclusion = lighting.ambientOcclusion;
   view.ambientOcclusionRadius = lighting.aoRadius;
-  target.engine.requestRender();
 }

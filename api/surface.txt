@@ -1796,6 +1796,7 @@ ui	zoneOf	function	-
 @cesium/core/internal	Vec3	type	-
 @cesium/core/internal	ViewId	type	-
 @cesium/core/internal	affine	function	-
+@cesium/core/internal	captureWanted	function	-
 @cesium/core/internal	checkedDataProvider	function	internal
 @cesium/core/internal	childResource	function	-
 @cesium/core/internal	congruence	function	-

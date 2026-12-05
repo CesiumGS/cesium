@@ -161,7 +161,7 @@ export class WorldFeatures {
       // Whatever its dispose did, its context ends with it.
       entry.grant.revoke();
       this.revision++;
-      this.engine.requestRender();
+      this.engine.scene.revisions.bump("features");
     }
   }
 
@@ -349,13 +349,13 @@ function register(
     grant,
     synced: undefined,
     stages: new Map(),
-    wake: () => engine.requestRender(),
+    wake: () => engine.scene.revisions.bump("features"),
     ended: false,
   };
   const features = slot;
   features.entries.push(entry);
   features.revision++;
-  engine.requestRender();
+  engine.scene.revisions.bump("features");
 
   return Object.freeze({
     id,
@@ -363,7 +363,7 @@ function register(
     refresh(): void {
       if (!entry.ended) {
         features.revision++;
-        engine.requestRender();
+        engine.scene.revisions.bump("features");
       }
     },
     dispose(): void {

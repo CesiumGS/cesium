@@ -287,7 +287,7 @@ async function runModels(): Promise<Row[]> {
       enu[2]! * e + enu[6]! * n + enu[10]! * u,
     ),
   );
-  vec3.copy(engine.sunDirection, sun);
+  engine.sunDirection = sun;
   const sh = await engine.environment.readSphericalHarmonics();
 
   // `?only=Name` restricts the run to models whose path contains Name.

@@ -70,11 +70,9 @@ self.onmessage = async (
         });
       }
     }
-    engine.sunDirection.set(
-      vec3.normalize(
-        vec3.vec3(),
-        ellipsoid.cartographicToCartesian(center, vec3.vec3()),
-      ),
+    engine.sunDirection = vec3.normalize(
+      vec3.vec3(),
+      ellipsoid.cartographicToCartesian(center, vec3.vec3()),
     );
 
     const view = engine.addView({

@@ -251,7 +251,7 @@ export async function run({
       }
     }
     if (mine === generation) {
-      engine.requestRender();
+      engine.wake();
     }
   }
 

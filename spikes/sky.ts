@@ -272,10 +272,11 @@ async function inTheEngine(realtime: RealtimeAtmosphere) {
     );
   /** Sun to the west at `elevation` degrees. */
   const setSun = (elevation: number) =>
-    v3.copy(
-      engine.sunDirection,
-      local(-Math.cos(elevation * deg), 0, Math.sin(elevation * deg)),
-    );
+    (engine.sunDirection = local(
+      -Math.cos(elevation * deg),
+      0,
+      Math.sin(elevation * deg),
+    ));
   /** At `altitude` meters, looking west, `pitch` degrees up. */
   const lookWest = (altitude: number, pitch: number) => {
     v3.scaleAndAdd(camera.position, ground, up, altitude);
@@ -545,7 +546,9 @@ async function inTheEngine(realtime: RealtimeAtmosphere) {
             ),
           ),
         );
-        if (v3.dot(d, engine.sunDirection) > Math.cos(2 * deg)) {
+        if (
+          v3.dot(d, Float64Array.from(engine.sunDirection)) > Math.cos(2 * deg)
+        ) {
           continue;
         }
         pixels.push(py * width + px);

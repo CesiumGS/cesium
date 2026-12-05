@@ -977,7 +977,6 @@ export class Globe {
         place();
         cam.version++;
       }
-      this.viewer.engine.requestRender();
       this.flying_ = undefined;
       done?.();
     };
@@ -1046,7 +1045,6 @@ export class Globe {
           : normalize(look),
       );
       cam.version++;
-      this.viewer.engine.requestRender();
       if (u < 1) {
         return true;
       }
@@ -1117,7 +1115,6 @@ export class Globe {
         ...exposure,
         compensation: from + (to - from) * u,
       };
-      this.viewer.engine.requestRender();
       return u < 1;
     });
   }

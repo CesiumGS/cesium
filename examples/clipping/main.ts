@@ -281,7 +281,7 @@ export async function run({
     second?.setClips(model.secondClipped ? used : []);
     followCaps();
     overlay.update();
-    engine.requestRender();
+    engine.wake();
   }
 
   /** What the GPU caps look like (`View.clipCaps`), or none. */
@@ -390,7 +390,6 @@ export async function run({
         pitch: from.pitch + (to.pitch - from.pitch) * e,
         range: mix(from.range, to.range),
       });
-      engine.requestRender();
       if (k < 1) {
         glideFrame = requestAnimationFrame(step);
       }
@@ -935,7 +934,7 @@ export async function run({
     } else {
       pickReadout.set("On the cap", "not on a cap");
     }
-    engine.requestRender();
+    engine.wake();
   };
   let down: { x: number; y: number } | undefined;
   const pointerDown = (e: PointerEvent) => {

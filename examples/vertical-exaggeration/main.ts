@@ -133,7 +133,6 @@ export async function run({
       shot.pitch * deg,
       shot.range,
     );
-    engine.requestRender();
   };
   // `&view=valley` or `&view=zermatt-close` starts at that preset.
   frameCamera(params.view === "zermatt-close" ? CLOSE_UP : CAMERA);
@@ -218,7 +217,6 @@ export async function run({
     for (const draw of truck?.draws ?? []) {
       world.setCurvilinearAt(draw, upright ? "anchor" : "vertex");
     }
-    engine.requestRender();
   };
 
   async function addTruck() {
@@ -481,7 +479,7 @@ export async function run({
     }
     picked = readPick(exaggeration, itrf, truth);
     refresh();
-    engine.requestRender();
+    engine.wake();
   }
 
   // ------------------------------------------------------------ the panel
@@ -510,7 +508,7 @@ export async function run({
         haze: s.haze ? written(s.hazeKey) : undefined,
       });
       attach(viewer.globe, visuals);
-      engine.requestRender();
+      engine.wake();
     },
   );
   // The haze's path starts at the camera: its height as drawn and as true
@@ -554,7 +552,6 @@ export async function run({
    */
   slider.oninput = () => {
     exaggeration.factor = Number(slider.value);
-    engine.requestRender();
     refresh();
     heightPanel.refresh();
   };
@@ -584,7 +581,6 @@ export async function run({
   alphaSlider.oninput = () => {
     view.lodExponent = Number(alphaSlider.value);
     showAlpha();
-    engine.requestRender();
   };
   alphaSlider.onchange = () =>
     setParams({

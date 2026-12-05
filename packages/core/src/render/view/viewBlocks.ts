@@ -40,12 +40,8 @@ export interface ViewBlockEngine extends Pick<
   Engine,
   | "bodyCamera"
   | "ctx"
-  | "icrfToFixed"
-  | "moonAxes"
-  | "moonPosition"
   | "reportFarAnchors"
-  | "requestRender"
-  | "sunDirection"
+  | "skyInputs"
   | "tilesets"
   | "viewBit"
 > {
@@ -74,7 +70,7 @@ export interface ViewBlockEngine extends Pick<
   >;
   readonly scene: Pick<
     EngineScene,
-    "anchorEyes" | "styleTime" | "transitionSeconds"
+    "anchorEyes" | "revisions" | "styleTime" | "transitionSeconds"
   >;
 }
 
@@ -115,7 +111,7 @@ function cityLightAt(engine: ViewBlockEngine, view: View): number {
       provider,
       () => {
         engine.raster.cityLightRead++;
-        engine.requestRender();
+        engine.scene.revisions.bump("cityLights");
       },
       // The lights layer's requests: its scope goes with it.
       lights.tileRequests,

@@ -20,6 +20,7 @@ import type { TerrainTileInfo } from "../globe/quantizedMesh.ts";
 import type { World } from "./World.ts";
 import type { AnchorHandle } from "./world/types.ts";
 import type { SelectionView } from "../streaming/Stepwise.ts";
+import { Revisions } from "./revisions.ts";
 
 /** One per engine, made once with it, and filled by its constructor. */
 export class EngineScene {
@@ -149,7 +150,11 @@ export class EngineScene {
    * block, and read by the tilesets for when their transitions end.
    */
   transitionSeconds = TRANSITION_SECONDS;
-  renderRequested = true;
+  /**
+   * The dirty flags of engine-wide state (`Revisions`): the tick draws every
+   * view when one moved since it last looked. The engine sets their wake.
+   */
+  readonly revisions = new Revisions();
 
   /**
    * A render begins at `nowMs` (`performance.now()`): updates the smoothed

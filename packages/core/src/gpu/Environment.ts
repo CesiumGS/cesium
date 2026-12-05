@@ -119,6 +119,11 @@ export class Environment {
   readonly procedural: EnvironmentProbe;
   /** The probe last copied into the bound cube and SH. */
   private current: EnvironmentProbe | undefined;
+  /**
+   * @internal Called when what lighting reads changed (`setSky`): the
+   * engine bumps its "environment" revision, and its views draw again.
+   */
+  changed: () => void = () => {};
   private readonly shPartial: GPUBuffer;
   /** The prefilter's uniforms per specular level (constant). */
   private readonly prefilterParams: GPUBuffer[];
@@ -255,6 +260,7 @@ export class Environment {
     this.select(encoder, this.procedural);
     this.device.queue.submit([encoder.finish()]);
     destroyGpu(params);
+    this.changed();
   }
 
   /**

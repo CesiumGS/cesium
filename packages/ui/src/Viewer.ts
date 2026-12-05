@@ -346,7 +346,7 @@ export class Viewer {
     sunDirection: new Float64Array(3),
     moonPosition: new Float64Array(3),
     moonAxes: new Float64Array(6),
-    requestRender: () => applySky(this),
+    written: () => applySky(this),
   };
   /**
    * `warning`: each `ViewerWarning`, as it is added to `warnings`;
@@ -376,7 +376,7 @@ export class Viewer {
   private readonly ambientOcclusion: boolean;
   /** Aborted on `destroy`: stops the Moon map's loads (and its worker). */
   private readonly moonMapLoad = new AbortController();
-  /** Stops redrawing on the clock's changes (an application's clock outlives the viewer). */
+  /** Stops ticking on the clock's changes (an application's clock outlives the viewer). */
   private readonly offClock: () => void;
 
   /** Use `Viewer.create`: the only way to build one. */
@@ -483,9 +483,9 @@ export class Viewer {
                 },
               );
     }
-    this.offClock = this.clock.events.on("change", () =>
-      this.engine.requestRender(),
-    );
+    // A tick at each change of the clock: what reads it there (its rigs,
+    // the sky) draws what it moved.
+    this.offClock = this.clock.events.on("change", () => this.engine.wake());
     if (options.warningNotice !== false) {
       this.state.warnings_ = attachWarnings(container);
     }
@@ -782,7 +782,6 @@ export class Viewer {
     for (const view of this.views) {
       view.cityLights = on;
     }
-    this.engine.requestRender();
   }
 
   /** Switches the globe in place: content and camera stay. */

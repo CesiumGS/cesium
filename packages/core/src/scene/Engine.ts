@@ -14,7 +14,7 @@ import type { Vec3 } from "../math/vec3.ts";
 import type { RenderContext, ShaderOverrides } from "./RenderContext.ts";
 import { startAfter, type LaterTrigger } from "./laterRound.ts";
 import { createBox } from "./meshes.ts";
-import { View, type ViewOptions } from "./View.ts";
+import { View, type Overlay, type ViewOptions } from "./View.ts";
 import { SupportNotices, noticeMessage } from "../profile/notices.ts";
 import { ViewProfile } from "../profile/viewProfile.ts";
 import { reportLimits, reportWorldCapacities } from "./engineLimits.ts";
@@ -107,6 +107,8 @@ import {
 } from "./heightCaptures.ts";
 import type { GpuWork } from "../gpu/GpuWork.ts";
 import { EngineScene } from "./engineScene.ts";
+import { REVISION_NAMES } from "./revisions.ts";
+import type { ViewSkyInputs } from "./viewSky.ts";
 import type { EngineRaster } from "../render/view/engineRaster.ts";
 import { WebGpuDevice, type OpenedWebGpu } from "../render/webgpuDevice.ts";
 import {
@@ -356,7 +358,7 @@ export interface FrameStats {
 export const TICK_REASONS = [
   "camera", // a view's fingerprint changed: camera, viewport, lighting...
   "global", // the sun, or the set of enabled views, changed
-  "requested", // `requestRender`
+  "state", // engine-wide state changed: the sky, kernels made, a read-back... (`Revisions`)
   "uniforms", // a custom shader's uniform or texture changed
   "tiles", // a tileset is selecting or streaming
   "world", // a world's draws changed what a view sees
@@ -374,7 +376,7 @@ const bit = (name: (typeof TICK_REASONS)[number]): number =>
   1 << TICK_REASONS.indexOf(name);
 const REASON_CAMERA = bit("camera");
 const REASON_GLOBAL = bit("global");
-const REASON_REQUESTED = bit("requested");
+const REASON_STATE = bit("state");
 const REASON_UNIFORMS = bit("uniforms");
 const REASON_TILES = bit("tiles");
 const REASON_WORLD = bit("world");
@@ -387,7 +389,112 @@ const REASON_TRANSITION = bit("transition");
 const REASON_JOBS = bit("jobs");
 
 /** Values in one view's on-demand fingerprint (see `viewChanged`). */
-const VIEW_KEY_LENGTH = 53;
+const VIEW_KEY_LENGTH = 57;
+/** Values in the engine's fingerprint (see `globalChanged`). */
+const GLOBAL_KEY_LENGTH = 25;
+
+/** Copies `length` numbers of `value` into `out`, refusing a shorter one. */
+function copyInto(
+  out: Float64Array,
+  value: ArrayLike<number>,
+  length: number,
+  name: string,
+): void {
+  if (value.length < length) {
+    throw new RangeError(
+      `Engine.${name}: ${value.length} numbers; it takes ${length}.`,
+    );
+  }
+  for (let i = 0; i < length; i++) {
+    out[i] = value[i]!;
+  }
+}
+
+/**
+ * Whether `next`'s first `n` differ from `key`'s; copies them into `key`.
+ * NaN equals NaN here (`Object.is`), so a NaN set once draws once, not on
+ * every tick after.
+ */
+function copyChanged(
+  key: Float64Array,
+  next: ArrayLike<number>,
+  n: number,
+): boolean {
+  let changed = false;
+  for (let i = 0; i < n; i++) {
+    if (!Object.is(key[i], next[i])) {
+      changed = true;
+      key[i] = next[i]!;
+    }
+  }
+  return changed;
+}
+
+/**
+ * One view's overlays as its last drawn tick read them (`overlaysChanged`):
+ * per overlay, its `count`, `color`'s four components, its `positions`
+ * array by identity, and a weighted sum of the positions' values (so values
+ * written in place show). Internal: it is how a wake after an overlay
+ * changed draws the view, not a documented contract (`Overlay`).
+ */
+interface OverlayKey {
+  values: number[];
+  arrays: Float64Array[];
+}
+
+/** Values per overlay in `OverlayKey.values`. */
+const OVERLAY_KEY_STRIDE = 6;
+
+/** Whether `value` differs from `values[index]`; stores it there. */
+function putChanged(values: number[], index: number, value: number): boolean {
+  if (index < values.length && Object.is(values[index], value)) {
+    return false;
+  }
+  values[index] = value;
+  return true;
+}
+
+/**
+ * Whether `overlays` differ from `key`, the last drawn tick's; copies them
+ * into `key`. It reads each overlay's fields and never writes them, so a
+ * host's frozen or sealed overlay, or a class's instance, works as a plain
+ * object. Cost: six numbers and one reference per overlay per tick, and a
+ * pass over each overlay's `count` vertices for the weighted sum, as the
+ * view's fingerprint always did. Allocation-free once the list stops growing.
+ */
+function overlaysChanged(
+  key: OverlayKey,
+  overlays: readonly Overlay[],
+): boolean {
+  const { values, arrays } = key;
+  let changed = arrays.length !== overlays.length;
+  for (let i = 0; i < overlays.length; i++) {
+    const overlay = overlays[i]!;
+    const positions = overlay.positions;
+    if (arrays[i] !== positions) {
+      arrays[i] = positions;
+      changed = true;
+    }
+    const color = overlay.color;
+    const at = i * OVERLAY_KEY_STRIDE;
+    // Each value is stored, whichever differs: `putChanged` comes first.
+    changed = putChanged(values, at, overlay.count) || changed;
+    changed = putChanged(values, at + 1, color[0]) || changed;
+    changed = putChanged(values, at + 2, color[1]) || changed;
+    changed = putChanged(values, at + 3, color[2]) || changed;
+    changed = putChanged(values, at + 4, color[3]) || changed;
+    // Positions written in place: a weighted sum moves when a value does.
+    let sum = 0;
+    for (let k = 0; k < overlay.count * 3; k++) {
+      sum += positions[k]! * (k + 1);
+    }
+    changed = putChanged(values, at + 5, sum) || changed;
+  }
+  // What left the list is no longer held.
+  arrays.length = overlays.length;
+  values.length = overlays.length * OVERLAY_KEY_STRIDE;
+  return changed;
+}
 
 /** Options for a globe surface: terrain or the ellipsoid. */
 export interface GlobeOptions extends TilesetOptions {
@@ -813,9 +920,8 @@ export class Engine {
   }
   /**
    * "onDemand" (default): `start()` renders a frame only when something
-   * visible changed (a camera, view, world, the sun, streamed content) or
-   * `requestRender()` was called; "continuous": every animation frame.
-   * `renderFrame()` always renders.
+   * visible changed (a camera, view, world, the sun, streamed content);
+   * "continuous": every animation frame. `renderFrame()` always renders.
    *
    * On demand, the loop also stops asking for animation frames once
    * nothing is changing, and wakes (`wake`) for what changes:
@@ -830,14 +936,19 @@ export class Engine {
    *   (`tileset.selection.maximumScreenSpaceError`);
    * - a canvas resized (its CSS box; `CanvasTarget.fixedPixelRatio`; an
    *   `OffscreenCanvas`'s width or height);
-   * - height clamping and captures, `requestRender`, and tick listeners
-   *   still busy (`onTick`).
+   * - the sun, the stars' turn and the Moon (`sunDirection`,
+   *   `icrfToFixed`, `moonPosition`, `moonAxes`), the sky's maps and haze;
+   * - every other setting of a view (`shadows`, `fxaa`, its `overlays`
+   *   list...) and of the engine (`occlusionCulling`, `occlusionFeedback`);
+   * - height clamping and captures, and tick listeners still busy
+   *   (`onTick`).
    *
-   * What the engine can't watch needs `requestRender()`, as anything
-   * outside the fingerprint always did: `sunDirection` set in place, a
-   * camera's `position`, `direction` or `up` written without
-   * `version++`, and state outside the fingerprint (`View.shadows`,
-   * `fxaa`, `overlays`, `icrfToFixed`, the sky).
+   * Each is a dirty flag: a setter, a version or a fingerprint entry, so
+   * there is nothing to ask a render for. A camera's `position`,
+   * `direction` and `up` written in place are fingerprinted; `version++`
+   * after the write wakes the loop to see them (CS-1775). Overlays are the
+   * exception (deprecated, CS-1858): after changing one outside a tick,
+   * call `wake` (`Overlay`).
    *
    * An application's per-frame work belongs in the engine's frames, not a
    * `requestAnimationFrame` loop of its own: what moves the scene (an
@@ -855,30 +966,84 @@ export class Engine {
   private renderMode_: "onDemand" | "continuous" = "onDemand";
   /**
    * Unit vector toward the sun in Earth-fixed axes. Placeholder until the
-   * 1.x sun model lands. Set in place, it needs `requestRender()` (the
-   * loop sleeps on demand and can't see it).
+   * 1.x sun model lands. Set it by assigning (the three numbers are
+   * copied), which wakes the loop; it reads as an array that can't be
+   * written in place.
    */
-  readonly sunDirection: Vec3 = v3.vec3(1, 0, 0);
+  get sunDirection(): ArrayLike<number> & Iterable<number> {
+    return this.sun_;
+  }
+  set sunDirection(value: ArrayLike<number>) {
+    copyInto(this.sun_, value, 3, "sunDirection");
+    this.wake();
+  }
+  private readonly sun_: Vec3 = v3.vec3(1, 0, 0);
   /**
    * The celestial frame's rotation to Earth-fixed axes (row-major 3 × 3,
    * `icrfToFixed(time)`): turns the stars. Identity until set (the Viewer
-   * sets it from its clock, with the sun).
+   * sets it from its clock, with the sun). Set by assigning (copied), as
+   * `sunDirection`.
    */
-  readonly icrfToFixed = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  get icrfToFixed(): ArrayLike<number> & Iterable<number> {
+    return this.icrf_;
+  }
+  set icrfToFixed(value: ArrayLike<number>) {
+    copyInto(this.icrf_, value, 9, "icrfToFixed");
+    this.wake();
+  }
+  private readonly icrf_ = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   /**
    * The Moon's center, meters from the Earth's center in Earth-fixed axes
    * (`moonPosition(time)` turned by `icrfToFixed`): drawn in the sky (its
    * phase from the sun) and lighting the scene at night. Undefined (the
-   * default): no Moon; the Viewer sets it from its clock.
+   * default): no Moon; the Viewer sets it from its clock. Set by assigning
+   * (copied), as `sunDirection`.
    */
-  moonPosition: Float64Array | undefined = undefined;
+  get moonPosition(): (ArrayLike<number> & Iterable<number>) | undefined {
+    return this.moonShown_ ? this.moon_ : undefined;
+  }
+  set moonPosition(value: ArrayLike<number> | undefined) {
+    this.moonShown_ = value !== undefined;
+    if (value) {
+      copyInto(this.moon_, value, 3, "moonPosition");
+    }
+    this.wake();
+  }
+  private readonly moon_ = new Float64Array(3);
+  private moonShown_ = false;
   /**
    * The Moon's axes in Earth-fixed axes (`moonAxes(time)` turned by
    * `icrfToFixed`): `[0..2]` toward its longitude and latitude 0, `[3..5]`
    * its north pole; its face turns with them (libration). Undefined: it
-   * faces the Earth's center, north to the ecliptic's pole.
+   * faces the Earth's center, north to the ecliptic's pole. Set by
+   * assigning (copied), as `sunDirection`.
    */
-  moonAxes: Float64Array | undefined = undefined;
+  get moonAxes(): (ArrayLike<number> & Iterable<number>) | undefined {
+    return this.moonAxesGiven_ ? this.moonAxes_ : undefined;
+  }
+  set moonAxes(value: ArrayLike<number> | undefined) {
+    this.moonAxesGiven_ = value !== undefined;
+    if (value) {
+      copyInto(this.moonAxes_, value, 6, "moonAxes");
+    }
+    this.wake();
+  }
+  private readonly moonAxes_ = new Float64Array(6);
+  private moonAxesGiven_ = false;
+  /**
+   * @internal The four above as the renderer reads them (`viewSkyInputs`):
+   * the engine's own arrays.
+   */
+  readonly skyInputs: ViewSkyInputs = ((engine: Engine) => ({
+    sunDirection: engine.sun_,
+    icrfToFixed: engine.icrf_,
+    get moonPosition() {
+      return engine.moonShown_ ? engine.moon_ : undefined;
+    },
+    get moonAxes() {
+      return engine.moonAxesGiven_ ? engine.moonAxes_ : undefined;
+    },
+  }))(this);
 
   /** @internal The WebGPU render context. Throws on a WebGL 2 engine. */
   get ctx(): RenderContext {
@@ -939,7 +1104,14 @@ export class Engine {
   private readonly viewWatches = new Map<View, () => void>();
   /** Fingerprints of the last rendered frame (see viewChanged). */
   private readonly viewKeys = new Map<View, Float64Array>();
-  private readonly globalKey = new Float64Array(5).fill(Number.NaN);
+  /** Per view: its overlays as its last rendered frame read them (`viewChanged`). */
+  private readonly overlayKeys = new Map<View, OverlayKey>();
+  private readonly globalKey = new Float64Array(GLOBAL_KEY_LENGTH).fill(
+    Number.NaN,
+  );
+  private readonly scratchGlobal = new Float64Array(GLOBAL_KEY_LENGTH);
+  /** `Revisions.values` as the last tick saw them (`stateChanged`). */
+  private readonly stateKey = new Float64Array(REVISION_NAMES.length);
   private readonly scratchKey = new Float64Array(VIEW_KEY_LENGTH);
   private readonly dirtyTargets = new Set<RenderTarget>();
   private readonly dirtyViews = new Set<View>();
@@ -956,6 +1128,8 @@ export class Engine {
     options: Pick<EngineOptions, "strict" | "warnings" | "decoders"> = {},
   ) {
     this.choice = choice;
+    // Engine-wide state that changes wakes the loop (`Revisions`).
+    this.scene.revisions.wake = () => this.wake();
     // The workers' requests take the origins' derived timers, and report
     // their samples and failures to the same scheduler (CS-146).
     this.scene.workers.network = this.requests;
@@ -981,7 +1155,9 @@ export class Engine {
       this.webgpu_ = new WebGpuDevice(this, opened, maxViews);
       this.device = this.webgpu_;
       opened.ctx.wake = () => this.wake();
-      opened.ctx.redraw = () => this.requestRender();
+      opened.ctx.kernelsMade = () => this.scene.revisions.bump("kernels");
+      opened.ctx.environment.changed = () =>
+        this.scene.revisions.bump("environment");
       opened.ctx.shaderBindings.wake = opened.ctx.wake;
     } else {
       const host: DeviceHost = {
@@ -1249,7 +1425,7 @@ export class Engine {
     this.starMapFaces = faces;
     if (!faces) {
       this.raster.sky.setStarField(null);
-      this.requestRender();
+      this.scene.revisions.bump("sky");
       return;
     }
     const urls = faces.map((url) => new URL(url, location.href).href);
@@ -1261,7 +1437,7 @@ export class Engine {
           if (token === this.starToken) {
             this.starLoad = null;
             this.raster.sky.setStarField(field);
-            this.requestRender();
+            this.scene.revisions.bump("sky");
           }
         },
         () => {}, // replaced, destroyed, or unreadable: what is drawn stays
@@ -1349,7 +1525,7 @@ export class Engine {
       this.starLoad?.abort();
       this.starLoad = null;
       this.raster.sky.setStarField(loaded.field);
-      this.requestRender();
+      this.scene.revisions.bump("sky");
       return loaded.manifest;
     } catch (error) {
       if (load.signal.aborted || this.scene.loads.signal.aborted) {
@@ -1388,7 +1564,8 @@ export class Engine {
     if (sky.advanceUpload()) {
       this.wokenInTick = true;
     } else {
-      this.scene.renderRequested = true;
+      // Read by this tick's `stateChanged`, which runs after.
+      this.scene.revisions.bump("sky");
     }
   }
 
@@ -1405,7 +1582,7 @@ export class Engine {
       return this.noSky("setMoonMap");
     }
     this.raster.sky.setMoonMap(image, mean);
-    this.requestRender();
+    this.scene.revisions.bump("sky");
   }
 
   /**
@@ -1449,7 +1626,7 @@ export class Engine {
     for (const entry of this.raster.probes.values()) {
       entry.key.fill(Number.NaN);
     }
-    this.requestRender();
+    this.scene.revisions.bump("sky");
   }
 
   /** Image-based lighting environment shared by all worlds and views. */
@@ -2026,6 +2203,7 @@ export class Engine {
     this.viewWatches.get(view)?.();
     this.viewWatches.delete(view);
     this.viewKeys.delete(view);
+    this.overlayKeys.delete(view);
     view.wake = undefined;
     view.renderRoot = undefined;
     view.releaseStages();
@@ -2126,7 +2304,17 @@ export class Engine {
    * (`View.occlusionFeedback`); room is left for an "auto" value. The benchmarks record its version
    * (`OCCLUSION_FEEDBACK_VERSION`).
    */
-  occlusionFeedback: OcclusionSwitch = "on";
+  get occlusionFeedback(): OcclusionSwitch {
+    return this.occlusionFeedback_;
+  }
+  set occlusionFeedback(value: OcclusionSwitch) {
+    if (value === this.occlusionFeedback_) {
+      return;
+    }
+    this.occlusionFeedback_ = value;
+    this.scene.revisions.bump("settings");
+  }
+  private occlusionFeedback_: OcclusionSwitch = "on";
   /**
    * Each view skips the opaque draws its own drawn depth hides, in two
    * phases so that nothing pops in (render/view/occlusionCull.ts): the draws
@@ -2141,25 +2329,28 @@ export class Engine {
    * "auto" value. Independent of `occlusionFeedback`, which acts on tile
    * selection; both read the view's one pyramid.
    */
-  occlusionCulling: OcclusionSwitch = "on";
-
-  /**
-   * Asks for a frame in on-demand mode, for changes the engine can't see:
-   * state an application keeps outside the engine, and state changed in
-   * place that it doesn't watch (`renderMode`).
-   */
-  requestRender(): void {
-    this.scene.renderRequested = true;
-    this.wake();
+  get occlusionCulling(): OcclusionSwitch {
+    return this.occlusionCulling_;
   }
+  set occlusionCulling(value: OcclusionSwitch) {
+    if (value === this.occlusionCulling_) {
+      return;
+    }
+    this.occlusionCulling_ = value;
+    this.scene.revisions.bump("settings");
+  }
+  private occlusionCulling_: OcclusionSwitch = "on";
 
   /**
    * Asks the loop (`start`) for a tick: on demand it sleeps once nothing
    * changes, requesting no animation frames, until something wakes it.
-   * The tick renders only if something visible changed; `requestRender`
-   * renders regardless. Engine-side changes wake it themselves (see
-   * `renderMode`); call this for state changed in place that the engine
-   * fingerprints (a camera's vectors written without `version++`).
+   * The tick runs the tick listeners (`onTick`, `onAfterTick`) and renders
+   * only what changed: a wake never draws by itself. Everything the engine
+   * draws wakes it when it changes (see `renderMode`); this is for an
+   * application's own work in the engine's ticks (labels placed in
+   * `onAfterTick`, work sliced across `onTick`), for a camera's vectors
+   * written in place (fingerprinted) without `version++`, and after an
+   * overlay or a view's overlay list changes (`Overlay`, deprecated).
    */
   wake(): void {
     if (!this.running) {
@@ -2537,8 +2728,7 @@ export class Engine {
   }
 
   /**
-   * On demand, what still needs the next tick after this one: a render
-   * asked for since (with a view to draw it), content loading or settling
+   * On demand, what still needs the next tick after this one: content loading or settling
    * (`Tileset3D.needsFrames`; loads in flight wake the loop as they end),
    * clamping, picks waiting to be served, or a wake raised during the
    * tick. Anything else changes by a wake.
@@ -2551,10 +2741,6 @@ export class Engine {
     const views = this.views;
     for (let i = 0; i < views.length; i++) {
       const view = views[i]!;
-      if (view.enabled && this.scene.renderRequested) {
-        this.reasons |= REASON_REQUESTED;
-        return true;
-      }
       if (this.pickService.wants(view)) {
         this.reasons |= REASON_PICK;
         return true;
@@ -2606,16 +2792,16 @@ export class Engine {
     // A custom shader's uniform or texture changed: everything may show it.
     const uniforms = this.webgpu_?.ctx.shaderBindings.flush() ?? false;
     const globalMoved = this.globalChanged();
+    const stateMoved = this.stateChanged();
     // A tile transitioning changes the image with the clock alone.
     const transitioning = this.tilesets.some(
       (tileset) => tileset.transitioning,
     );
-    const all =
-      globalMoved || this.scene.renderRequested || uniforms || transitioning;
+    const all = globalMoved || stateMoved || uniforms || transitioning;
     const why = this.stats;
     why.tickReasons |= transitioning ? REASON_TRANSITION : 0;
     why.tickReasons |= globalMoved ? REASON_GLOBAL : 0;
-    why.tickReasons |= this.scene.renderRequested ? REASON_REQUESTED : 0;
+    why.tickReasons |= stateMoved ? REASON_STATE : 0;
     why.tickReasons |= uniforms ? REASON_UNIFORMS : 0;
     const dirty = this.dirtyTargets;
     const dirtyViews = this.dirtyViews;
@@ -2708,33 +2894,49 @@ export class Engine {
     }
   }
 
-  /** The sun and the set of enabled views changed (affects every view). */
+  /**
+   * The sky's inputs (the sun, the stars' turn, the Moon) or the set of
+   * enabled views changed (affects every view).
+   */
   private globalChanged(): boolean {
     const k = this.globalKey;
     let enabled = 0;
     for (let i = 0; i < this.views.length; i++) {
       enabled += this.views[i]!.enabled ? 1 << (i % 30) : 0;
     }
-    const sun = this.sunDirection;
-    const changed =
-      k[0] !== sun[0] ||
-      k[1] !== sun[1] ||
-      k[2] !== sun[2] ||
-      k[3] !== this.views.length ||
-      k[4] !== enabled;
-    k[0] = sun[0]!;
-    k[1] = sun[1]!;
-    k[2] = sun[2]!;
-    k[3] = this.views.length;
-    k[4] = enabled;
-    return changed;
+    const s = this.scratchGlobal;
+    let n = 0;
+    for (let i = 0; i < 3; i++) {
+      s[n++] = this.sun_[i]!;
+    }
+    for (let i = 0; i < 9; i++) {
+      s[n++] = this.icrf_[i]!;
+    }
+    s[n++] = this.moonShown_ ? 1 : 0;
+    for (let i = 0; i < 3; i++) {
+      s[n++] = this.moonShown_ ? this.moon_[i]! : 0;
+    }
+    s[n++] = this.moonAxesGiven_ ? 1 : 0;
+    for (let i = 0; i < 6; i++) {
+      s[n++] = this.moonAxesGiven_ ? this.moonAxes_[i]! : 0;
+    }
+    s[n++] = this.views.length;
+    s[n++] = enabled;
+    return copyChanged(k, s, n);
+  }
+
+  /** Engine-wide state moved since the last tick looked (`Revisions`). */
+  private stateChanged(): boolean {
+    const values = this.scene.revisions.values;
+    return copyChanged(this.stateKey, values, values.length);
   }
 
   /**
    * Fingerprints what one view's image depends on outside its world: target
    * size, viewport, camera, exposure, clear color, encoding, lighting and
-   * world. Compares with its last rendered frame and keeps the new one.
-   * Allocation-free after a view's first frame.
+   * world, and its overlays' fields (`overlaysChanged`). Compares with its
+   * last rendered frame and keeps the new one. Allocation-free after a
+   * view's first frame, while its overlay list doesn't grow.
    */
   private viewChanged(view: View): boolean {
     let key = this.viewKeys.get(view);
@@ -2742,16 +2944,16 @@ export class Engine {
       key = new Float64Array(VIEW_KEY_LENGTH).fill(Number.NaN);
       this.viewKeys.set(view, key);
     }
-    const s = this.scratchKey;
-    const n = this.viewKey(view);
-    let changed = false;
-    for (let i = 0; i < n; i++) {
-      if (s[i] !== key[i]) {
-        changed = true;
-        key[i] = s[i]!;
-      }
+    let lines = this.overlayKeys.get(view);
+    if (!lines) {
+      lines = { values: [], arrays: [] };
+      this.overlayKeys.set(view, lines);
     }
-    return changed;
+    const s = this.scratchKey;
+    const own = copyChanged(key, s, this.viewKey(view));
+    // Both run: each keeps what it read.
+    const overlays = overlaysChanged(lines, view.overlays);
+    return own || overlays;
   }
 
   /**
@@ -2781,6 +2983,7 @@ export class Engine {
       s[n++] = c.position[k]!;
       s[n++] = c.direction[k]!;
       s[n++] = c.up[k]!;
+      s[n++] = c.right[k]!;
     }
     s[n++] = c.fov;
     // The rest of the lens (`Camera.setIntrinsics`).
@@ -2816,6 +3019,9 @@ export class Engine {
     // The placements, and the body anchor (the body camera's).
     s[n++] = view.anchorRevision;
     s[n++] = view.bodyAnchor?.slot ?? -1;
+    // Its other settings (`View.revision`: shadows, fxaa, its overlay
+    // list...). The overlays' own fields are `viewChanged`'s.
+    s[n++] = view.revision;
     return n;
   }
 

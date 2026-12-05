@@ -325,7 +325,7 @@ function addGlobeSource(
             engine.scene.workers,
             { role: "lights" },
           );
-          engine.requestRender();
+          engine.scene.revisions.bump("imagery");
         }
       },
       () => undefined,
@@ -339,11 +339,11 @@ function addGlobeSource(
           tileset.imagery = provider ? drape(provider) : undefined;
         }
         tileset.imageryPending = false;
-        engine.requestRender();
+        engine.scene.revisions.bump("imagery");
       },
       () => {
         tileset.imageryPending = false;
-        engine.requestRender();
+        engine.scene.revisions.bump("imagery");
       },
     );
   } else if (options.imagery) {

@@ -183,9 +183,9 @@ describe("adapting on demand, the loop asleep", () => {
     expect(queue.size).toBe(0);
     const night = view.exposureScale;
     expect(night).toBeCloseTo(adaptedScale(view), 12);
-    // Noon (a time change wakes the loop for one frame).
+    // Noon (a time change moves the sun, and the loop draws a frame).
     scene = { photopic: 5651, scotopic: 14393 };
-    engine.requestRender();
+    engine.sunDirection = [0, 0, 1];
     await frames(600);
     expect(queue.size).toBe(0);
     const noon = adaptedScale(view);
@@ -205,16 +205,16 @@ describe("adapting on demand, the loop asleep", () => {
     await frames(2400);
     expect(queue.size).toBe(0);
     const night = view.exposureScale;
-    // A wake meters a tick at night, and its reading stays in flight.
+    // A change meters a tick at night, and its reading stays in flight.
     held = [];
-    engine.requestRender();
+    engine.sunDirection = [0, 1, 0];
     await frames(1);
     const inFlight = held;
     expect(view.autoExposure!.pending).toBe(true);
     held = undefined;
     // Noon, before that reading lands: this tick can't meter.
     scene = { photopic: 5651, scotopic: 14393 };
-    engine.requestRender();
+    engine.sunDirection = [0, 0, 1];
     await frames(1);
     expect(view.autoExposure!.skipped).toBe(true);
     // Night's reading lands inside the band, and a tick meters noon.

@@ -104,7 +104,7 @@ describe("attachSky", () => {
   it("sets the sky at once, renders when the clock moves, and stops when detached", () => {
     const catalog = createFrameCatalog();
     const clock = new Clock({ time: Date.UTC(2026, 3, 6, 23) });
-    const render = vi.spyOn(engine, "requestRender");
+    const render = vi.spyOn(engine, "wake");
     const detach = attachSky(engine, { catalog, clock });
     const expected = skyState(clock.time, undefined, createSkyState());
     expect(skyDifference(engine, expected)).toBe(0);
@@ -128,7 +128,7 @@ describe("attachSky", () => {
     expect(
       skyDifference(engine, skyState(clock.time, undefined, createSkyState())),
     ).toBe(0);
-    const render = vi.spyOn(engine, "requestRender");
+    const render = vi.spyOn(engine, "wake");
     for (const name of [
       "GCRF",
       "ITRF",

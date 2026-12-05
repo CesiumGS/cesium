@@ -8,6 +8,7 @@
  * toggle), and only in development (`import.meta.env.DEV`).
  */
 import { TICK_REASONS, type Engine } from "@cesium/core";
+import { captureWanted } from "@cesium/core/internal";
 import type { EngineSnapshotOptions } from "./engine.ts";
 import {
   RECORD_HEADER_NAME,
@@ -246,7 +247,7 @@ export function createRecorder(
     },
     captureNext() {
       captureNext = true;
-      engine.requestRender();
+      captureWanted(engine);
     },
     status: () => ({ ...status }),
   };

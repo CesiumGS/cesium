@@ -79,13 +79,16 @@ const REASONS: Reason[] = [
     ),
     open: (
       <>
-        <C>requestRender()</C> is still public, because some state still isn't
-        watched: <C>sunDirection</C> set in place, a camera's <C>position</C>,{" "}
-        <C>direction</C> or <C>up</C> written without <C>version++</C>, and{" "}
-        <C>View.shadows</C>, <C>fxaa</C>, <C>overlays</C>, <C>icrfToFixed</C>{" "}
-        and the sky. So the leak is smaller, not gone, and the Overview's live
-        view has to call it for the sun. Closing the list is a question for the
-        API review (CS-102).
+        Little. <C>requestRender()</C> is gone (CS-1775): the state it once
+        covered (<C>sunDirection</C>, <C>View.shadows</C>, <C>fxaa</C>,{" "}
+        <C>icrfToFixed</C> and the sky) now has setters, revisions or
+        fingerprint entries. <C>sunDirection</C> is set, not written in place. A
+        camera&apos;s vectors written in place still need <C>version++</C>{" "}
+        after, which wakes the loop. Overlays, deprecated for CS-1858, keep
+        their contract: after changing one outside a tick, call{" "}
+        <C>engine.wake()</C>, and the next tick draws the view, positions
+        written in place included. A test walks every public setter and fails if
+        one changes the image without waking the loop.
       </>
     ),
     snippet: "ondemand",

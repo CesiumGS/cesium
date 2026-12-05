@@ -69,14 +69,18 @@ export function skyThroughFrames(
 }
 
 /**
- * What `attachSky` writes: an engine's four sky inputs, and its request to
- * render, called after every write. An `Engine` is one; a Viewer passes its
- * own, to keep a sun placed by hand and to leave the Moon out.
+ * What `attachSky` writes: an engine's four sky inputs, each assigned. An
+ * `Engine` is one: it copies what it is given, and the change wakes its loop.
+ * A Viewer passes its own, to keep a sun placed by hand and to leave the
+ * Moon out, with `written`, called after each write of all four.
  */
 export type SkyInputs = Pick<
   Engine,
-  "icrfToFixed" | "sunDirection" | "moonPosition" | "moonAxes" | "requestRender"
->;
+  "icrfToFixed" | "sunDirection" | "moonPosition" | "moonAxes"
+> & {
+  /** Called after each write of all four (an `Engine` needs none). */
+  written?(): void;
+};
 
 /** Options of `attachSky`. */
 export interface AttachSkyOptions {
@@ -106,9 +110,9 @@ export interface AttachSkyOptions {
  *   table's predictions) the whole sky falls back to the analytic models
  *   for drawing, as `skyState` does; measurements there still throw.
  *
- * It recomputes when the clock changes or the catalog does (data arriving)
- * and asks the engine to render, after writing all four. Returns the
- * detacher.
+ * It recomputes when the clock changes or the catalog does (data arriving),
+ * and writes all four: an engine draws them as it draws any change. Returns
+ * the detacher.
  */
 export function attachSky(
   engine: SkyInputs,
@@ -166,11 +170,11 @@ export function attachSky(
         analyticSky(ms, state);
       }
     }
-    engine.icrfToFixed.set(state.icrfToFixed);
-    engine.sunDirection.set(state.sunDirection);
-    (engine.moonPosition ??= new Float64Array(3)).set(state.moonPosition);
-    (engine.moonAxes ??= new Float64Array(6)).set(state.moonAxes);
-    engine.requestRender();
+    engine.icrfToFixed = state.icrfToFixed;
+    engine.sunDirection = state.sunDirection;
+    engine.moonPosition = state.moonPosition;
+    engine.moonAxes = state.moonAxes;
+    engine.written?.();
   };
 
   update();

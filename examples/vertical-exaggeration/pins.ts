@@ -137,7 +137,7 @@ export function createPins(
       for (const site of moved) {
         place(site);
       }
-      engine.requestRender();
+      engine.wake();
     },
     dispose() {
       offTick();

@@ -150,7 +150,6 @@ export class GapInset {
     // Its bit is freed with it: the triads draw everywhere again first.
     this.exclude(0);
     this.viewer.engine.removeView(view);
-    this.viewer.engine.requestRender();
   }
 
   dispose(): void {
@@ -257,7 +256,7 @@ export class GapInset {
       along.style.right = "6px";
       along.style.top = `${(r.y - 9).toFixed(1)}px`;
     }
-    this.viewer.engine.requestRender();
+    this.viewer.engine.wake();
   }
 }
 

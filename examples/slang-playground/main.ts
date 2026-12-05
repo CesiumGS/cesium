@@ -311,7 +311,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
         : looks.exposureMode === "camera"
           ? { auto: true, compensation: looks.compensation }
           : { ev100: looks.ev100 };
-    engine.requestRender();
   };
   /** Shows the EV100 the meter landed on (set once the controls exist). */
   const meterReadout: { show?: () => void } = {};
@@ -327,7 +326,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
     view.lighting.environment = "procedural";
     engine.environment.setSky(ENVIRONMENTS[settings.environment]!);
     applyKey();
-    engine.requestRender();
   };
 
   // ------------------------------------------------------------ the model

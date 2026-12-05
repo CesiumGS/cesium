@@ -73,7 +73,18 @@ import {
   type PlacementParameter,
 } from "./placement.ts";
 
-/** A line list drawn on top of a view. */
+/**
+ * A line list drawn on top of a view (`View.overlays`). The engine never
+ * modifies an overlay object: a frozen or sealed one, or a class's instance
+ * with getters, works as a plain object does.
+ *
+ * After changing an overlay (including its `positions`, written in place)
+ * outside a tick, call `engine.wake()`; the next tick draws the view. A
+ * change made in an `onTick` listener shows in that tick.
+ *
+ * @deprecated To be removed by CS-1858 once apps draw lines and points as
+ * vector content in the overlay slot.
+ */
 export interface Overlay {
   /** Earth-fixed float64 endpoints, xyz per vertex, two per segment. */
   positions: Float64Array;
@@ -277,6 +288,22 @@ function watched<T extends object>(value: T, changed: () => void): T {
   );
 }
 
+/** An empty array whose writes (`push`, `splice`, an element) call `changed`. */
+function watchedList<T>(changed: () => void): T[] {
+  return new Proxy([] as T[], {
+    set(target, key, v) {
+      (target as unknown as Record<PropertyKey, unknown>)[key] = v;
+      changed();
+      return true;
+    },
+    deleteProperty(target, key) {
+      delete (target as unknown as Record<PropertyKey, unknown>)[key];
+      changed();
+      return true;
+    },
+  });
+}
+
 /**
  * `watched`, for a value holding plain objects: those are copied and watched
  * too, however deep, on the way in and when written later. Arrays are copied
@@ -316,6 +343,18 @@ function watchedTree<T extends object>(
       return true;
     },
   }) as T;
+}
+
+/** A view's drawing settings, behind its setters (`View.revision`). */
+interface ViewSettings {
+  shadows: boolean;
+  ambientOcclusion: boolean;
+  ambientOcclusionRadius: number;
+  translucencyMethod: TranslucencyMethod;
+  fxaa: boolean;
+  cityLights: boolean;
+  occlusionFeedback: OcclusionSwitch | undefined;
+  occlusionCulling: OcclusionSwitch | undefined;
 }
 
 /**
@@ -358,12 +397,79 @@ export class View {
   };
   /** The body whose sky and light the view sees (`ViewOptions.body`). */
   readonly body: Body;
-  shadows: boolean;
-  ambientOcclusion: boolean;
-  ambientOcclusionRadius: number;
-  translucencyMethod: TranslucencyMethod;
-  fxaa: boolean;
-  cityLights: boolean;
+  /** Whether the sun's (or at night the Moon's) shadows are drawn. */
+  get shadows(): boolean {
+    return this.settings.shadows;
+  }
+  set shadows(value: boolean) {
+    this.setting("shadows", value);
+  }
+  /** Whether screen-space ambient occlusion darkens creases and corners. */
+  get ambientOcclusion(): boolean {
+    return this.settings.ambientOcclusion;
+  }
+  set ambientOcclusion(value: boolean) {
+    this.setting("ambientOcclusion", value);
+  }
+  /** How far ambient occlusion looks for what occludes, meters. */
+  get ambientOcclusionRadius(): number {
+    return this.settings.ambientOcclusionRadius;
+  }
+  set ambientOcclusionRadius(value: number) {
+    this.setting("ambientOcclusionRadius", value);
+  }
+  /** How blended surfaces are put in order (`TranslucencyMethod`). */
+  get translucencyMethod(): TranslucencyMethod {
+    return this.settings.translucencyMethod;
+  }
+  set translucencyMethod(value: TranslucencyMethod) {
+    this.setting("translucencyMethod", value);
+  }
+  /** Whether the image is anti-aliased with FXAA. */
+  get fxaa(): boolean {
+    return this.settings.fxaa;
+  }
+  set fxaa(value: boolean) {
+    this.setting("fxaa", value);
+  }
+  /** Whether the globe's night lights show. */
+  get cityLights(): boolean {
+    return this.settings.cityLights;
+  }
+  set cityLights(value: boolean) {
+    this.setting("cityLights", value);
+  }
+  /** The settings above, behind their setters. */
+  private readonly settings = {} as ViewSettings;
+  /** Sets a setting, counting it in `revision` only if its value changed. */
+  private setting<K extends keyof ViewSettings>(
+    key: K,
+    value: ViewSettings[K],
+  ): void {
+    if (Object.is(this.settings[key], value)) {
+      return;
+    }
+    this.settings[key] = value;
+    this.revise();
+  }
+  private revision_ = 0;
+  /**
+   * Counts changes to the view's settings outside the rest of its on-demand
+   * fingerprint (`shadows`, `fxaa`, `overlays`...), and to engine state the
+   * view alone reads (its exposure's meter): the engine draws the view
+   * when it moves (CS-1775).
+   */
+  get revision(): number {
+    return this.revision_;
+  }
+  /**
+   * @internal Something the view draws changed: counts it in `revision`
+   * and wakes the engine's loop.
+   */
+  revise(): void {
+    this.revision_++;
+    this.wake?.();
+  }
   /**
    * @internal Wakes the engine's frame loop (it sleeps on demand when
    * nothing changes): set by `Engine.addView`, called when what the view's
@@ -452,7 +558,7 @@ export class View {
     if (mask !== this.clipMask_) {
       this.clipMask_ = mask >>> 0;
       this.clipMaskRevision++;
-      this.wake?.();
+      this.revise();
     }
   }
   /** Sets `clipMask` to these clips (none: no clips). */
@@ -488,7 +594,7 @@ export class View {
   }
   set clipCaps(value: ClipCaps | undefined) {
     this.clipCaps_ = value && { ...value };
-    this.wake?.();
+    this.revise();
   }
   /** What the view's caps left out last frame, and why (undefined: nothing). */
   capNote: string | undefined;
@@ -734,7 +840,15 @@ export class View {
     }
     this.wake?.();
   }
-  readonly overlays: Overlay[] = [];
+  /**
+   * Lines drawn on top of the view. After changing an overlay or this list
+   * outside a tick, call `engine.wake()`; the next tick draws the view
+   * (`Overlay`).
+   *
+   * @deprecated To be removed by CS-1858 once apps draw lines and points as
+   * vector content in the overlay slot.
+   */
+  readonly overlays: Overlay[] = watchedList<Overlay>(() => this.revise());
   /**
    * @internal The view's own pick state, in its slot (lifetime rule 5): set
    * by its engine's pick query service when the view is added
@@ -751,13 +865,23 @@ export class View {
    * (`Engine.occlusionFeedback`): undefined takes the engine's. "off" builds
    * no pyramid and runs no queries for the view.
    */
-  occlusionFeedback: OcclusionSwitch | undefined;
+  get occlusionFeedback(): OcclusionSwitch | undefined {
+    return this.settings.occlusionFeedback;
+  }
+  set occlusionFeedback(value: OcclusionSwitch | undefined) {
+    this.setting("occlusionFeedback", value);
+  }
   /**
    * Whether this view skips drawing what its own drawn depth hides
    * (`Engine.occlusionCulling`): undefined takes the engine's. "off" culls
    * its draws by the frustum alone.
    */
-  occlusionCulling: OcclusionSwitch | undefined;
+  get occlusionCulling(): OcclusionSwitch | undefined {
+    return this.settings.occlusionCulling;
+  }
+  set occlusionCulling(value: OcclusionSwitch | undefined) {
+    this.setting("occlusionCulling", value);
+  }
   /** @internal The glare tier at the last render, and why (`readout`). */
   glareResolved?: { tier: GlareTier; reason: string };
   /**

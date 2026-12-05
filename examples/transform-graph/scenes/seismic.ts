@@ -246,7 +246,6 @@ export const seismic: Scene = {
         minRange: range / 50,
         maxRange: range * 8,
       });
-      engine.requestRender();
     };
     look();
     host.scope.defer(() => viewer.setControls("globe"));
@@ -312,7 +311,7 @@ export const seismic: Scene = {
     // ------------------------------------------------------- controls
     const apply = () => {
       host.graph.refresh();
-      engine.requestRender();
+      engine.wake();
     };
     const v0 = slider(
       "Surface velocity v0",

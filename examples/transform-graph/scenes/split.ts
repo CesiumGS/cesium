@@ -83,7 +83,7 @@ export const splitView: Scene = {
         engine.unlink(link);
         link = undefined;
       }
-      engine.requestRender();
+      engine.wake();
     };
     setLinked(true);
     host.scope.defer(() => setLinked(false));
@@ -172,7 +172,6 @@ export const splitView: Scene = {
         exaggerationFrame.setFactorIn(view, v);
         tags();
         host.graph.refresh();
-        engine.requestRender();
       },
     );
     const rightSlider = slider(
@@ -188,7 +187,6 @@ export const splitView: Scene = {
         exaggerationFrame.setFactorIn(right, v);
         tags();
         host.graph.refresh();
-        engine.requestRender();
       },
     );
     const linked = checkbox("Right camera follows the left", true, setLinked);

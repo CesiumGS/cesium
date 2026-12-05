@@ -97,7 +97,7 @@ export const lens: Scene = {
   globe: false,
   async start(host: SceneHost) {
     const { viewer } = host;
-    const { engine, world, view } = viewer;
+    const { world, view } = viewer;
     viewer.setSun(120, 40);
     stage(host);
 
@@ -236,7 +236,6 @@ export const lens: Scene = {
     const shot = (heading: number, pitch: number, range: number) => () => {
       camera.lookAt(target, heading * deg, pitch * deg, range);
       refreshPose();
-      engine.requestRender();
     };
     const wide = shot(150, -14, 560);
     wide();
@@ -299,7 +298,6 @@ export const lens: Scene = {
       (v) => {
         scale.value = v;
         host.graph.refresh();
-        engine.requestRender();
       },
     );
     host.controls.append(

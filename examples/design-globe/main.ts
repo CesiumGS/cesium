@@ -273,7 +273,7 @@ export function run(context: ExampleContext): ExampleRun {
     }),
     setLink: (link) => setLink(link),
     changed: refresh,
-    wake: () => viewer.engine.requestRender(),
+    wake: () => viewer.engine.wake(),
     frame: frames,
     report,
     disposed: () => disposed,
@@ -353,7 +353,7 @@ export function run(context: ExampleContext): ExampleRun {
           ])
           .concat(whiskers, corridorGround, tool.target)
           .filter((x): x is MorphTarget => x !== undefined),
-      requestRender: () => viewer.engine.requestRender(),
+      wake: () => viewer.engine.wake(),
       changed: () => {
         cursor.update();
         placeLabels = true;
@@ -641,7 +641,7 @@ export function run(context: ExampleContext): ExampleRun {
       console.warn(scrub(`See underground: not drawn: ${why}`));
     }
     undergroundNote = why === undefined ? undefined : "the globe refused it";
-    viewer.engine.requestRender();
+    viewer.engine.wake();
     frames.wake();
   }
 
@@ -663,7 +663,6 @@ export function run(context: ExampleContext): ExampleRun {
       );
     }
     ribbon?.setVisible(view.ribbon);
-    viewer.engine.requestRender();
     frames.wake();
   }
 
@@ -978,7 +977,6 @@ export function run(context: ExampleContext): ExampleRun {
     setRibbonHidden(hidden) {
       if (hidden) {
         ribbon?.setVisible(false);
-        viewer.engine.requestRender();
         frames.wake();
       } else {
         syncRibbon();

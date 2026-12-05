@@ -1,5 +1,6 @@
 // Heights: most-detailed samples, and captures of the ground below a point.
 import { destroyGpu } from "../gpu/deferredDestroys.ts";
+import type { RevisionHost } from "./revisions.ts";
 import * as m4 from "../math/mat4.ts";
 import { eastNorthUpToFixedFrame } from "../math/transforms.ts";
 import * as v3 from "../math/vec3.ts";
@@ -16,10 +17,8 @@ import type { Tileset3D } from "../streaming/Tileset3D.ts";
 import type { EngineRaster } from "../render/view/engineRaster.ts";
 
 /** @internal Rasterizer side: height samples and captures. */
-export interface HeightCaptureEngine extends Pick<
-  Engine,
-  "ctx" | "requestRender" | "tilesets"
-> {
+export interface HeightCaptureEngine extends Pick<Engine, "ctx" | "tilesets"> {
+  readonly scene: RevisionHost["scene"];
   readonly raster: Pick<EngineRaster, "captures">;
 }
 
@@ -183,7 +182,7 @@ export function addHeightCapture(
     }),
   };
   engine.raster.captures.push(capture);
-  engine.requestRender();
+  engine.scene.revisions.bump("captures");
   return capture;
 }
 

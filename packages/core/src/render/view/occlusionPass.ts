@@ -452,8 +452,8 @@ const wakes = new WeakMap<
   { at: number; timer: ReturnType<typeof setTimeout> }
 >();
 
-/** Asks for a render at `at` (a hidden tile may coarsen then), unless one is due sooner. */
-function wakeAt(view: View, at: number, requestRender: () => void): void {
+/** Marks occlusion changed at `at` (a hidden tile may coarsen then), unless that is due sooner. */
+function wakeAt(view: View, at: number, changed: () => void): void {
   const pending = wakes.get(view);
   if (pending && pending.at <= at) {
     return;
@@ -464,7 +464,7 @@ function wakeAt(view: View, at: number, requestRender: () => void): void {
   const timer = setTimeout(
     () => {
       wakes.delete(view);
-      requestRender();
+      changed();
     },
     Math.max(0, at - performance.now()) + 1,
   );
@@ -484,8 +484,11 @@ export function readOcclusion(
     readback: GPUBuffer;
     words: number;
   }>,
-  /** Asks for a tick: selection runs again when a result changed what it sees. */
-  requestRender: () => void,
+  /**
+   * Bumps the engine's "occlusion" revision: selection runs again when a
+   * result changed what it sees.
+   */
+  changed: () => void,
 ): void {
   for (const read of reads.splice(0)) {
     void read.readback.mapAsync(GPUMapMode.READ, 0, read.words * 4).then(
@@ -497,10 +500,10 @@ export function readOcclusion(
         const feedback = read.view.occlusionState;
         const flipped = feedback.apply(read.list, bits, read.viewId);
         if (flipped > 0) {
-          requestRender();
+          changed();
         }
         if (feedback.coarsenAt !== undefined) {
-          wakeAt(read.view, feedback.coarsenAt, requestRender);
+          wakeAt(read.view, feedback.coarsenAt, changed);
         }
       },
       () => read.view.occlusionState.release(read.list),

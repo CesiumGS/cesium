@@ -109,7 +109,7 @@ describe("casters share the cache", () => {
       world,
       shadows: true,
     });
-    v3.normalize(engine.sunDirection, v3.vec3(1, 0, -1));
+    engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0, -1));
     const frames = async (count: number) => {
       for (let i = 0; i < count; i++) {
         engine.renderFrame();

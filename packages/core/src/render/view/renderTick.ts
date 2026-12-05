@@ -55,19 +55,15 @@ export interface RenderTickEngine extends Pick<
   | "clamping"
   | "ctx"
   | "gpu"
-  | "icrfToFixed"
   | "links"
   | "maximumUploadBytesPerFrame"
   | "minimumUploadBytesPerFrame"
-  | "moonAxes"
-  | "moonPosition"
   | "occlusionCulling"
   | "occlusionFeedback"
   | "reportError"
   | "reportFarAnchors"
-  | "requestRender"
   | "stats"
-  | "sunDirection"
+  | "skyInputs"
   | "tilesets"
   | "treeBuildMsPerFrame"
   | "uploadBytesPerFrame"
@@ -142,6 +138,7 @@ export interface RenderTickEngine extends Pick<
   >;
   readonly scene: Pick<
     EngineScene,
+    | "revisions"
     | "aheadCamera"
     | "anchorEyes"
     | "budgetFilled"
@@ -150,7 +147,6 @@ export interface RenderTickEngine extends Pick<
     | "frameIntervals"
     | "lastUpdateAt"
     | "lastUpdateInterval"
-    | "renderRequested"
     | "selectionAhead"
     | "selectionCascades"
     | "selections"
@@ -300,7 +296,6 @@ function recordAndSubmit(
   }
   // The style time, once for this render: view blocks and model pools read it.
   engine.scene.fixStyleTime(start);
-  engine.scene.renderRequested = false;
   engine.scene.cameraTick++;
   engine.stats.idle = false;
   // Custom shaders' uniforms changed since the tick (or no tick ran);
@@ -418,7 +413,7 @@ function recordAndSubmit(
     // on-demand check computed it, so `renderFrame()` and the continuous
     // loop drew with a stale scale (a fixed exposure set later never
     // applied; automatic exposure never moved).
-    updateExposure(engine, view);
+    updateExposure(view);
     writeView(engine, view, slots, rect);
     writeClips(engine, view, frame);
     updateEnvironment(engine, view);
@@ -515,7 +510,6 @@ function recordAndSubmit(
       destroyGpu(meter.readback);
       meter.scratch.forEach((b) => destroyGpu(b));
       adaptExposure(
-        engine,
         meter.view,
         count! > 0 ? 2 ** (sum! / count!) : undefined,
         rodCount! > 0 ? 2 ** (rodSum! / rodCount!) : undefined,
@@ -533,7 +527,9 @@ function recordAndSubmit(
         far! > 0 && near! <= far! ? { near: near!, far: far! } : undefined;
     });
   }
-  readOcclusion(engine.raster.occlusionReads, () => engine.requestRender());
+  readOcclusion(engine.raster.occlusionReads, () =>
+    engine.scene.revisions.bump("occlusion"),
+  );
   // The occlusion cull's counters (occlusionCull.ts), a figure for the inspector.
   for (const frame of engine.raster.viewFrames.values()) {
     frame.cull?.afterSubmit();
@@ -542,7 +538,9 @@ function recordAndSubmit(
     whenMapped(readback, () => {
       const words = new Uint32Array(readback.getMappedRange().slice(0));
       destroyGpu(readback);
-      readListCounts(engine.raster, words, () => engine.requestRender());
+      readListCounts(engine.raster, words, () =>
+        engine.scene.revisions.bump("translucency"),
+      );
     });
   }
   for (const read of engine.raster.hdrReads.splice(0)) {

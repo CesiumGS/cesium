@@ -704,10 +704,10 @@ export interface RenderContext {
    */
   wake: () => void;
   /**
-   * Asks for every view to be drawn again (`Engine.requestRender`): a
-   * feature's kernels a view went without are made (CS-1720).
+   * A feature's kernels a view went without are made (CS-1720): bumps the
+   * engine's "kernels" revision (`Revisions`), so every view draws again.
    */
-  redraw: () => void;
+  kernelsMade: () => void;
   /**
    * @internal Makes a world's mirror on the device this context belongs to
    * (`RenderDevice.createWorld`). Set when the engine is made.
@@ -969,7 +969,7 @@ export async function createRenderContext(
     shaderBindings: new ShaderBindings(device, { whiteView }, mips, destroys),
     destroys,
     wake: () => {},
-    redraw: () => {},
+    kernelsMade: () => {},
     defaults: {
       whiteView,
       sampler: device.createSampler({

@@ -156,7 +156,30 @@ describe("the frame loop sleeps when settled", () => {
   });
 
   it.each<[string, (view: View) => void, number]>([
-    ["requestRender", () => engine.requestRender(), 1],
+    ["the sun", () => (engine.sunDirection = [0, 1, 0]), 1],
+    [
+      "the stars' turn",
+      () => (engine.icrfToFixed = [0, 1, 0, -1, 0, 0, 0, 0, 1]),
+      1,
+    ],
+    ["the Moon", () => (engine.moonPosition = [384_400_000, 0, 0]), 1],
+    ["a view's shadows", (view) => (view.shadows = true), 1],
+    ["a view's FXAA", (view) => (view.fxaa = true), 1],
+    [
+      "a view's overlays",
+      (view) =>
+        void view.overlays.push({
+          positions: new Float64Array([R, 0, 0, R, 10, 0]),
+          count: 2,
+          color: [1, 1, 1, 1],
+        }),
+      1,
+    ],
+    [
+      "the engine's occlusion culling",
+      () => (engine.occlusionCulling = "off"),
+      1,
+    ],
     [
       "a camera move",
       (view) => view.camera.lookAt(v3.vec3(R, 0, 0), 0.3, -1, 120),
@@ -186,7 +209,7 @@ describe("the frame loop sleeps when settled", () => {
       (view) => {
         engine.wake();
         view.camera.lookAt(v3.vec3(R, 0, 0), 0.2, -1, 110);
-        engine.requestRender();
+        view.fxaa = true;
         engine.wake();
       },
       1,
@@ -385,11 +408,11 @@ describe("the frame loop sleeps when settled", () => {
       destroy: () => {},
     };
     (engine.tilesets as unknown[]).push(tileset);
-    engine.requestRender();
+    engine.sunDirection = [0, 1, 0];
     const drawn = await rendered(async () => {
       expect(await frames(600)).toBe(2);
     });
-    // The request's frame, then the camera's.
+    // The sun's frame, then the camera's.
     expect(drawn).toBe(2);
     expect(moves).toBe(2);
     expect(queue.size).toBe(0);
@@ -435,9 +458,13 @@ describe("the frame loop sleeps when settled", () => {
 
   it("a playing clock keeps it running; paused, it sleeps", async () => {
     await settled();
-    // As the Viewer drives its clock (widgets/Viewer.ts).
+    // As the Viewer drives its clock (widgets/Viewer.ts), and its sky
+    // follows it (attachSky).
     const clock = new Clock({ mode: "paused", time: 0 });
-    clock.events.on("change", () => engine.requestRender());
+    clock.events.on("change", () => {
+      const turn = clock.time / 1e6;
+      engine.sunDirection = [Math.cos(turn), Math.sin(turn), 0];
+    });
     const off = engine.onTick((t) => {
       clock.tick(t);
       return clock.mode !== "paused";
@@ -478,31 +505,21 @@ describe("the frame loop sleeps when settled", () => {
     engine.stop();
     expect(queue.size).toBe(0);
     view.camera.lookAt(v3.vec3(R, 0, 0), 0.4, -1, 100);
-    engine.requestRender();
+    engine.wake();
     expect(queue.size).toBe(0);
     engine.start();
     expect(queue.size).toBe(1);
   });
 
-  it.each<[string, (view: View) => void]>([
-    ["the sun set in place", () => engine.sunDirection.set([0, 1, 0])],
-    [
-      "a camera written in place without version++",
-      (view) => (view.camera.position[0]! += 5),
-    ],
-    ["state outside the fingerprint", (view) => (view.shadows = true)],
-  ])(
-    "%s needs requestRender (documented): no frame until then",
-    async (_name, change) => {
-      const view = await settled();
-      change(view);
-      expect(queue.size).toBe(0);
-      expect(await rendered(() => frames(60))).toBe(0);
-      engine.requestRender();
-      expect(queue.size).toBe(1);
-      expect(await rendered(() => frames(60))).toBe(1);
-    },
-  );
+  it("a camera written in place without version++ is fingerprinted: it draws at the next wake (CS-1775)", async () => {
+    const view = await settled();
+    view.camera.position[0]! += 5;
+    expect(queue.size).toBe(0);
+    expect(await rendered(() => frames(60))).toBe(0);
+    engine.wake();
+    expect(queue.size).toBe(1);
+    expect(await rendered(() => frames(60))).toBe(1);
+  });
 
   it("an enabled view again renders once", async () => {
     const view = await settled();
@@ -875,11 +892,11 @@ describe("the frame loop sleeps when settled", () => {
         engine.stop();
         return true;
       });
-      engine.requestRender();
+      engine.wake();
       await frames(5);
       expect(engine.stats.framesRendered).toBe(before);
       expect(queue.size).toBe(0);
-      engine.requestRender();
+      engine.wake();
       expect(queue.size).toBe(0);
     });
 

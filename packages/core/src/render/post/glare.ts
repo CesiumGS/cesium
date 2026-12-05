@@ -2,6 +2,7 @@
 // meter and the eye's adaptation, so neither sees it. Its light list (glare.slang
 // `glareSources`) gives the sun's record, and the stars that get a sprite.
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
+import type { RevisionHost } from "../../scene/revisions.ts";
 import type { Sky } from "../../atmosphere/Sky.ts";
 import { GLARE_BRIGHT_STARS } from "../../atmosphere/starCells.ts";
 import type { GpuTimer } from "../../gpu/GpuTimer.ts";
@@ -195,7 +196,7 @@ export interface GlareEngine {
     readonly timer: Pick<GpuTimer, "passWrites">;
     readonly glareKernels: GlareKernels;
   };
-  requestRender(): void;
+  readonly scene: RevisionHost["scene"];
 }
 
 /**
@@ -332,7 +333,7 @@ export class GlareViewState {
     });
     void engine.ctx.pipelines.glare().then((pipelines) => {
       this.pipelines = pipelines;
-      engine.requestRender();
+      engine.scene.revisions.bump("kernels");
     });
   }
 

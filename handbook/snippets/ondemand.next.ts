@@ -1,10 +1,10 @@
-import { vec3, type Engine, type View } from "cesium";
+import type { Engine, View } from "cesium";
 declare const engine: Engine;
 declare const view: View;
 // ---
-// The default. A change it can see wakes the loop.
+// The default. Every change that can show wakes the loop.
 view.observer.exposure = { ev100: 14 };
+view.fxaa = false;
 
-// Written in place, outside what it watches: it asks.
-vec3.set(engine.sunDirection, 0, 0, 1);
-engine.requestRender();
+// Set, not written in place: the engine copies it and draws it.
+engine.sunDirection = [0, 0, 1];

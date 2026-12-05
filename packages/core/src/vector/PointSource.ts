@@ -1,4 +1,5 @@
 import { destroyGpu } from "../gpu/deferredDestroys.ts";
+import { ALL_VIEWS } from "../render/layout.ts";
 import pointsWgsl from "../shaders/generated/points.wgsl?raw";
 import { eastNorthUpToFixedFrame } from "../math/transforms.ts";
 import * as m4 from "../math/mat4.ts";
@@ -146,8 +147,7 @@ export class PointSource {
   readonly stride: number;
   /** The ground captured from above (`clamp`), if clamped. */
   readonly heights: HeightCapture | undefined;
-  /** Seconds points are shown behind the clock (`PointSourceOptions.delay`). */
-  delay: number;
+  private delay_: number;
   private count_ = 0;
   private readonly clock: () => number;
   private readonly stateBuffer: GPUBuffer;
@@ -185,7 +185,7 @@ export class PointSource {
     this.anchor = contentAnchor(world, options.anchor, "PointSource");
     this.origin = options.origin;
     this.clock = options.clock ?? (() => engine.time);
-    this.delay = options.delay ?? 0;
+    this.delay_ = options.delay ?? 0;
     // East, north and up on the anchor's body (the Earth's for an anchor with none).
     this.frame = eastNorthUpToFixedFrame(
       options.origin,
@@ -401,12 +401,26 @@ export class PointSource {
   }
 
   /** Points shown: the first `count` (the rest are hidden). */
+  /** Seconds points are shown behind the clock (`PointSourceOptions.delay`). */
+  get delay(): number {
+    return this.delay_;
+  }
+  set delay(seconds: number) {
+    if (seconds === this.delay_) {
+      return;
+    }
+    this.delay_ = seconds;
+    // Each tick places the points at the clock less the delay (CS-1775).
+    this.world.changedViews |= ALL_VIEWS;
+  }
+
   get count(): number {
     return this.count_;
   }
   set count(n: number) {
     this.count_ = Math.max(0, Math.min(this.capacity, Math.floor(n)));
-    this.engine.requestRender();
+    // Its draw shows the first `count`: every view of its world draws again.
+    this.world.changedViews |= ALL_VIEWS;
   }
 
   /** The frame kernel: every point at the clock, written as its anchor. */
@@ -416,7 +430,7 @@ export class PointSource {
     const f32 = new Float32Array(this.paramsData);
     const p = this.mesh.points;
     f32[0] = this.clock();
-    f32[1] = this.delay;
+    f32[1] = this.delay_;
     u32[2] = this.count_;
     u32[3] = this.capacity;
     u32[4] = p.anchors;
@@ -477,7 +491,7 @@ export class PointSource {
     u32[0] = first;
     u32[1] = n;
     f32[2] = this.clock();
-    f32[3] = this.delay;
+    f32[3] = this.delay_;
     u32[4] = threads;
     // Queue order: these writes land before the dispatch, and before the
     // next update's writes to the same buffers.
@@ -500,7 +514,8 @@ export class PointSource {
     pass.dispatchWorkgroups(x, y);
     pass.end();
     device.queue.submit([encoder.finish()]);
-    this.engine.requestRender();
+    // The points were written on the GPU: every view of its world draws again.
+    this.world.changedViews |= ALL_VIEWS;
   }
 
   /**
@@ -514,8 +529,7 @@ export class PointSource {
         `PointSource.setProperties: ${n} points from ${first}`,
       );
     }
-    this.world.setPointProperties(this.mesh, first, data);
-    this.engine.requestRender();
+    this.world.setPointProperties(this.mesh, first, data); // marks the world
   }
 
   /**

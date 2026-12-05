@@ -150,8 +150,7 @@ export function createStage(deps: {
     const p = viewer.view.camera.position;
     const l = Math.hypot(p[0]!, p[1]!, p[2]!);
     if (l > 0) {
-      viewer.engine.sunDirection.set([p[0]! / l, p[1]! / l, p[2]! / l]);
-      viewer.engine.requestRender();
+      viewer.engine.sunDirection = [p[0]! / l, p[1]! / l, p[2]! / l];
     }
   }
   const offClock = viewer.clock.events.on("change", () => {

@@ -767,9 +767,47 @@ export function Unified() {
           at its first use, so views share them. The{" "}
           <a href={docsHref("rendering")}>Rendering tab</a> draws it in full.
         </p>
+        <h3>How on demand knows what changed</h3>
+        <p>
+          On demand, nothing asks for a tick. Every change that can show is
+          state the engine watches, at one of three levels, and a write to it
+          both marks it changed and wakes the loop (CS-1775):
+        </p>
+        <ul>
+          <li>
+            A view&apos;s fingerprint: its target size, viewport, camera,
+            exposure, lighting, world and anchors, and <C>View.revision</C>,
+            which every drawing setter (<C>shadows</C>, <C>fxaa</C>,{" "}
+            <C>ambientOcclusion</C> and the rest) counts up when its value
+            changes. A camera&apos;s vectors are in the fingerprint too: written
+            in place, they show after <C>version++</C>, which wakes the loop.
+            Overlays (deprecated, to be removed by CS-1858) are the exception:
+            after changing one outside a tick, call <C>engine.wake()</C>, and
+            the next tick draws the view; positions written in place need a new
+            array. The engine never modifies an overlay.
+          </li>
+          <li>
+            A world&apos;s changed views: content, vectors, points and models
+            mark the views that draw them.
+          </li>
+          <li>
+            The engine&apos;s own state: <C>sunDirection</C>, <C>icrfToFixed</C>{" "}
+            and the Moon are copied in by their setters and fingerprinted, and
+            named counters (the sky, the environment, made kernels, render
+            features and their rows, readbacks, imagery, <C>whenReady</C> and
+            the recorder) are bumped by the code that changes them.
+          </li>
+        </ul>
+        <p>
+          A tick draws a view only when one of these moved since it last drew.
+          1.x&apos;s <C>requestRender()</C> has no counterpart: there is no
+          &quot;draw anyway&quot;. <C>Engine.wake()</C> stays for an
+          application&apos;s own work in its tick listeners, such as labels
+          placed over the canvas; a wake alone draws nothing.
+        </p>
         <Written
-          from="Engine.loop and tick, render/view/renderTick.ts and viewFrame.ts"
-          on="2026-11-12"
+          from="Engine.loop and tick, scene/revisions.ts, render/view/renderTick.ts and viewFrame.ts"
+          on="2026-12-04"
         />
       </Section>
 

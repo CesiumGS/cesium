@@ -273,7 +273,7 @@ describe("casters on the on-demand loop", () => {
         }),
       );
     }
-    v3.normalize(engine.sunDirection, v3.vec3(1, 0.3, -1));
+    engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0.3, -1));
     const look = (
       view: View,
       x: number,

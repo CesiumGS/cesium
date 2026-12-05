@@ -1,4 +1,5 @@
 import { destroyGpu } from "../gpu/deferredDestroys.ts";
+import { ALL_VIEWS } from "../render/layout.ts";
 import poolWgsl from "../shaders/generated/modelPool.wgsl?raw";
 import {
   POOL_STYLE_BOUNDARY,
@@ -249,7 +250,8 @@ export class ModelPool {
       0,
       this.styleData.buffer,
     );
-    this.engine.requestRender();
+    // Written directly: every view of its world draws again.
+    this.world.changedViews |= ALL_VIEWS;
   }
 
   private encode(pass: GPUComputePassEncoder): void {

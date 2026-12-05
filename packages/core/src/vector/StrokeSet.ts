@@ -1,6 +1,6 @@
 import * as m4 from "../math/mat4.ts";
 import type { Vec3 } from "../math/vec3.ts";
-import { MaterialFlags } from "../render/layout.ts";
+import { ALL_VIEWS, MaterialFlags } from "../render/layout.ts";
 import type { Engine } from "../scene/Engine.ts";
 import type { World } from "../scene/World.ts";
 import { contentAnchor } from "../scene/earthAnchor.ts";
@@ -81,7 +81,9 @@ export class StrokeSet {
   private destroyed = false;
 
   constructor(
-    private readonly engine: Engine,
+    // Its world's engine: the world wakes it (kept for the constructor's
+    // shape, as `PointSource`'s).
+    _engine: Engine,
     readonly world: World,
     options: StrokeSetOptions,
   ) {
@@ -101,8 +103,9 @@ export class StrokeSet {
       baseColor: [1, 1, 1, 1],
       flags: MaterialFlags.unlit,
     });
+    // Its pipelines made: drawn from then on.
     this.culler = new StrokeCuller(world.ctx, options.style ?? {}, () =>
-      engine.requestRender(),
+      world.ctx.kernelsMade(),
     );
     const identity = m4.mat4();
     this.draw = world.addDraw({
@@ -149,7 +152,8 @@ export class StrokeSet {
   /** Changes the style (what is left out stays). A draw is translucent below opacity 1. */
   setStyle(style: StrokeStyle): void {
     this.culler.setStyle(style);
-    this.engine.requestRender();
+    // Its style buffer is written directly: every view of its world draws again.
+    this.world.changedViews |= ALL_VIEWS;
   }
 
   /**
@@ -209,14 +213,13 @@ export class StrokeSet {
     }
     setPointAnchors(this.world, this.mesh, 0, anchors);
     this.world.setPointProperties(this.mesh, 0, properties);
-    this.count_ = at;
+    this.count_ = at; // the point writes above mark the world changed
     if (droppedLines > 0) {
       this.world.ctx.errors.report(
         "resource",
         `StrokeSet "${this.draw.name ?? "strokes"}": ${droppedLines} lines (${droppedVertices} vertices) left out; its capacity is ${this.capacity} vertices`,
       );
     }
-    this.engine.requestRender();
     return { vertices: at, droppedLines, droppedVertices };
   }
 

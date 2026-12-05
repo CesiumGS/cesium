@@ -123,3 +123,5 @@ export type {
   PlainEdge,
   ViewId,
 } from "./transform/graph.ts";
+// The Viewer's recorder waits for a drawn image as engine state (CS-1775).
+export { captureWanted } from "./scene/revisions.ts";

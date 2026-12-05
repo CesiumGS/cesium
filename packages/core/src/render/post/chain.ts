@@ -3,6 +3,7 @@
 // nothing, and acquires no texture: the next stage reads the latest one that ran.
 // Changing the list rebuilds the view's graph (`viewFrameFor`), as a resize does.
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
+import type { RevisionHost } from "../../scene/revisions.ts";
 import type { EngineErrors } from "../../gpu/EngineErrors.ts";
 import type { FrameGraph, ResolveView, TextureHandle } from "../FrameGraph.ts";
 import { compileFailure } from "../../shaders/link/index.ts";
@@ -401,7 +402,7 @@ export interface ChainEngine {
       chain(): Promise<ChainPipelines>;
     };
   };
-  requestRender(): void;
+  readonly scene: RevisionHost["scene"];
 }
 
 /** What a chain adds to the present pass (RenderContext `chain`). */
@@ -780,7 +781,9 @@ function registerStage(
   const { device } = engine.ctx;
   const sources = slot.handles;
   const made = stage.passes.map((pass) =>
-    stagePipeline(engine.ctx, stage, pass, () => engine.requestRender()),
+    stagePipeline(engine.ctx, stage, pass, () =>
+      engine.scene.revisions.bump("kernels"),
+    ),
   );
   const values = new StageViewValues(stage);
   const { perView } = stage;

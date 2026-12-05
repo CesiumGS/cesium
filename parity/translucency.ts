@@ -560,7 +560,7 @@ async function runTranslucency(): Promise<Row[]> {
     { ...SITE, latitude: SITE.latitude + 0.6, longitude: SITE.longitude - 0.4 },
     vec3.vec3(),
   );
-  vec3.copy(engine.sunDirection, sun);
+  engine.sunDirection = sun;
   const rows: Row[] = [];
   lastImages = [];
   for (const scene of chosenScenes()) {

@@ -285,7 +285,6 @@ export const assembly: Scene = {
         maxRange: 40,
       });
       view.camera.near = 0.05;
-      engine.requestRender();
     };
     shot();
     host.scope.defer(() => viewer.setControls("globe"));
@@ -394,7 +393,7 @@ export const assembly: Scene = {
           f.invalidate();
         }
         fill();
-        engine.requestRender();
+        engine.wake();
       },
     );
     const setEnd = (i: 0 | 1) => () => {

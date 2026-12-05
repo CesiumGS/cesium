@@ -127,7 +127,7 @@ function sunFromLocalAzimuthElevation(
 
 async function main(): Promise<void> {
   const engine = await Engine.create();
-  vec3.copy(engine.sunDirection, sunFromLocalAzimuthElevation(150, 35));
+  engine.sunDirection = sunFromLocalAzimuthElevation(150, 35);
   const world = engine.createWorld();
   populate(world);
 

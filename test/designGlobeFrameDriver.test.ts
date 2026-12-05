@@ -96,7 +96,7 @@ describe("the design globe in the engine's frames", () => {
             setState: (state: PlacementState) => void drawn.push(state.t),
           },
         ],
-        requestRender: () => engine.requestRender(),
+        wake: () => engine.wake(),
         changed: () => changes++,
         disposed: () => false,
         animate: (step) => frames_.animate(step),

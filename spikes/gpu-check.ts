@@ -720,9 +720,7 @@ async function engineStep(
     view.camera.lookAt(target, 0.4, -45 * deg, scene.side * 14 + 40);
     // The sun overhead (it is a placeholder in the engine), so shadows draw.
     const up = vec3.normalize(vec3.vec3(), target);
-    engine.sunDirection[0] = up[0]!;
-    engine.sunDirection[1] = up[1]!;
-    engine.sunDirection[2] = up[2]!;
+    engine.sunDirection = up;
     for (const mode of modes) {
       world.submission = mode;
       wait = await timeFrames(

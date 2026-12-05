@@ -566,7 +566,7 @@ async function curveGroup(
   if (params.has("stills")) {
     // A low sun, by a camera: for the owner's eye. Plain sky and a quad only.
     const saved = Float64Array.from(engine.sunDirection);
-    engine.sunDirection.set([0.04, 1, 0.3]);
+    engine.sunDirection = [0.04, 1, 0.3];
     const scene = new Scene(engine, {
       background: "atmosphere",
       exposure: { ev100: 3 },
@@ -575,7 +575,7 @@ async function curveGroup(
     scene.view.observer.stages = [astrophotoCurveStage()];
     stills.after = await still(await image(engine, scene));
     scene.dispose();
-    engine.sunDirection.set(saved);
+    engine.sunDirection = saved;
   }
 }
 
@@ -994,7 +994,7 @@ class SkyScene {
     camera.fov = pose.fov * DEG;
     camera.orient(Float64Array.from(pose.up));
     camera.version++;
-    this.engine.sunDirection.set(pose.sun);
+    this.engine.sunDirection = pose.sun;
   }
 
   dispose(): void {
@@ -1188,7 +1188,7 @@ async function pointsGroup(engine: Engine, say: Say): Promise<void> {
   }
   scene.dispose();
   engine.removeView(scene.view);
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** What compute leaves for each cell against `cullCell`, and the CPU path's image. */
@@ -1255,7 +1255,7 @@ async function cellsGroup(engine: Engine, say: Say): Promise<void> {
     scene.dispose();
     engine.removeView(scene.view);
   }
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** A real pack (`?pack=local`): named stars' light and color, and a slow zoom. */
@@ -1341,7 +1341,7 @@ async function packGroup(engine: Engine, say: Say): Promise<void> {
   );
   zoom.dispose();
   engine.removeView(zoom.view);
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** Until a scene's stages can draw, and once more. */
@@ -1419,7 +1419,7 @@ async function fudgesGroup(engine: Engine, say: Say): Promise<void> {
   // Terrain under the eye at night: the limit leaves what was drawn alone.
   {
     const sun: V3 = [-1, 0, 0.1];
-    engine.sunDirection.set(sun);
+    engine.sunDirection = sun;
     const shot = async (stages: PostStage[]) => {
       const scene = new Scene(engine, {
         background: "atmosphere",
@@ -1531,7 +1531,7 @@ async function fudgesGroup(engine: Engine, say: Say): Promise<void> {
       `magnitude ${faintest === -Infinity ? "none" : faintest}; ${shown.length} of ${NAMED.length} show; the model's limit is magnitude ${(-2.5 * Math.log10(eyePointLimit(read.rods!) / MAGNITUDE_ZERO_ILLUMINANCE)).toFixed(1)}; cones ${read.cones?.toExponential(2)} cd/m², rods ${read.rods?.toExponential(2)}, EV100 ${read.ev100?.toFixed(2)}`,
     );
   }
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** Star time: `?time`, with `?pack=local`. Bright poses, at the spike's size. */
@@ -1573,7 +1573,7 @@ async function starTimes(engine: Engine, say: Say): Promise<void> {
     scene.dispose();
     engine.removeView(scene.view);
   }
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** The stills for the owner's review: `?stills`. */
@@ -1620,7 +1620,7 @@ async function stillsGroup(
       engine.removeView(scene.view);
     }
   }
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 // --- glare -------------------------------------------------------------------------
@@ -1940,7 +1940,7 @@ async function sourcesGroup(engine: Engine, say: Say): Promise<void> {
     scene.dispose();
     engine.removeView(scene.view);
   }
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** A view's light after glare, once its passes are ready. */
@@ -2209,7 +2209,7 @@ async function veilGroup(engine: Engine, say: Say): Promise<void> {
       `${(times[times.length >> 1] ?? 0).toFixed(2)} ms: ${parts}`,
     );
   }
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** The kernel's levels as floats, from a box filter: the reference is here alone. */
@@ -2412,7 +2412,7 @@ async function spritesGroup(engine: Engine, say: Say): Promise<void> {
     engine.removeView(scene.view);
   }
   engine.raster.sky.setStarField(null);
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 /** Flat-shaded boxes as one mesh, around an origin: axes `u`, `v`, `w`, meters. */
@@ -2737,7 +2737,7 @@ async function glareStillsGroup(
     host.remove();
     engine.raster.sky.setStarField(null);
   }
-  engine.sunDirection.set(saved);
+  engine.sunDirection = saved;
 }
 
 const GROUPS: Record<

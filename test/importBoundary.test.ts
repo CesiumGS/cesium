@@ -108,6 +108,8 @@ const INTERNAL_NAMES: Readonly<Record<string, readonly string[]>> = {
     ...["routeForward", "routeInverse", "routeIsAffine", "routeMap"],
     ...["sha256Hex", "sphereDistance", "switchEdge", "tilesetBody"],
     ...["transformPoint", "vec3", "volumeObb"],
+    // The Viewer's recorder waits for a drawn image as engine state (CS-1775).
+    ...["captureWanted"],
   ],
   "@cesium/frames/internal": [
     ...["DE440_EARTH_MOON_METERS", "Frames", "Sampler", "derivative"],

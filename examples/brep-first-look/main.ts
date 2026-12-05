@@ -1101,7 +1101,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
       }
     }
     showSelection();
-    engine.requestRender();
   };
 
   /** The tint of a shape's face as drawn: by what its surface is, or a light gray each. */
@@ -1211,7 +1210,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
         }
       }
     }
-    engine.requestRender();
   };
 
   const build = () => {

@@ -30,9 +30,9 @@ export default [
   {
     group: "scene",
     old: ["Scene.requestRender", "Scene.requestRenderMode"],
-    nextLabel: "`Engine.renderMode` and `engine.requestRender()`",
+    nextLabel: "`Engine.renderMode`",
     status: "changed",
-    note: "Rendering on demand is `Engine.renderMode` or `ViewerOptions.renderMode`, and the on-demand mode is `onDemand`. `engine.requestRender()` asks for a tick.",
+    note: "Rendering on demand is `Engine.renderMode` or `ViewerOptions.renderMode`, and the on-demand mode is `onDemand`. There is no `requestRender()`: every change that can show wakes the loop itself, through setters and fingerprints (CS-1775).",
   },
   {
     group: "scene",

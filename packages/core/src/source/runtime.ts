@@ -131,11 +131,10 @@ export interface SourceRuntimeOptions {
   /** Wakes the engine's loop. */
   readonly wake?: () => void;
   /**
-   * Asks the engine for a render, for rows a render feature reads at its
-   * next render (CS-848): a put into a row sink shows nothing the engine
-   * can see by itself. Default: `wake`.
+   * Rows a render feature reads at its next render changed (CS-848): bumps
+   * the engine's "rows" revision, so its views draw again. Default: `wake`.
    */
-  readonly requestRender?: () => void;
+  readonly rowsChanged?: () => void;
   /** The provider every request goes through (default: `FetchProvider.default`, read when asked). */
   readonly fetch: () => FetchProvider;
   /**
@@ -434,10 +433,10 @@ export class SourceRuntime {
       name,
       label,
     );
-    // A put or a remove in any of its row sinks asks an on-demand engine for
-    // a render: render features read the rows at the next one (CS-848).
+    // A put or a remove in any of its row sinks is engine state an on-demand
+    // engine draws: render features read the rows at the next render (CS-848).
     content.rows.onChange = () =>
-      (this.options.requestRender ?? this.options.wake)?.();
+      (this.options.rowsChanged ?? this.options.wake)?.();
     if (!name.declared) {
       this.reportMessage(
         `open: ${label} has no declared name (OpenOptions.name, ResolvedAsset.name): its feature IDs last for this session only; declare a name to keep them.`,

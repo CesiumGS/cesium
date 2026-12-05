@@ -49,10 +49,12 @@ export class ViewLink {
     readonly target: View,
     readonly options: ViewLinkOptions,
   ) {
+    const [r, g, b, a] = options.footprintColor ?? [1, 0.8, 0.2, 1];
     this.overlay = {
       positions: new Float64Array(BORDER.length * 2 * 3),
       count: 0,
-      color: options.footprintColor ?? [1, 0.8, 0.2, 1],
+      // A copy: the host's tuple written later isn't the link's.
+      color: [r, g, b, a],
     };
     this.mirror = options.modes.includes("mirror");
     this.followMode = options.modes.includes("follow");
@@ -107,16 +109,23 @@ export class ViewLink {
       scratchHitA,
     );
     let current = scratchHitB;
+    let moved = false;
+    const put = (index: number, value: number): void => {
+      if (!Object.is(positions[index], value)) {
+        positions[index] = value;
+        moved = true;
+      }
+    };
     for (let i = 0; i < n; i++) {
       const hit = this.groundPoint(BORDER[i]![0], BORDER[i]![1], current);
       {
         const o = count * 3;
-        positions[o] = previous[0]!;
-        positions[o + 1] = previous[1]!;
-        positions[o + 2] = previous[2]!;
-        positions[o + 3] = hit[0]!;
-        positions[o + 4] = hit[1]!;
-        positions[o + 5] = hit[2]!;
+        put(o, previous[0]!);
+        put(o + 1, previous[1]!);
+        put(o + 2, previous[2]!);
+        put(o + 3, hit[0]!);
+        put(o + 4, hit[1]!);
+        put(o + 5, hit[2]!);
         count += 2;
       }
       // Swap scratch points: this hit is the next segment's start.
@@ -124,6 +133,12 @@ export class ViewLink {
       previous = hit;
     }
     this.overlay.count = count;
+    // Written in place, inside the tick before its views are compared:
+    // counted in the target's revision, it redraws in this tick, and only
+    // when they moved. The tick swallows the wake (`Engine.tick`).
+    if (moved) {
+      this.target.revise();
+    }
   }
 
   /**

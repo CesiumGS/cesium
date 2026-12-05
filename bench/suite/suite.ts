@@ -1042,8 +1042,7 @@ export class NextAdapter implements Adapter {
       sun[1] !== direction[1] ||
       sun[2] !== direction[2]
     ) {
-      sun.set(direction);
-      this.engine.requestRender(); // set in place: the view's key can't see it
+      this.engine.sunDirection = direction; // wakes the loop
     }
   }
 

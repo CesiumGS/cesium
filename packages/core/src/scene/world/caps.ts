@@ -234,9 +234,9 @@ export interface CapSchedulerOptions {
   /**
    * The engine whose loop runs the scheduler: it ticks at the end of every
    * frame, and a clip or tile that changes wakes the loop (as does work still
-   * to do), so caps are rebuilt without the application calling `tick` or
-   * `requestRender`. Without it the application calls `tick` and wakes the
-   * engine itself (`wake`).
+   * to do), so caps are rebuilt without the application calling `tick`.
+   * Without it the application calls `tick` and wakes the engine itself
+   * (`wake`).
    */
   readonly engine?: CapEngine;
   /** Called when something needs a tick (an item changed or finished work elsewhere): `engine.wake` by default. */

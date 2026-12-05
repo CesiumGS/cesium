@@ -104,9 +104,12 @@ describe("a view on another body", () => {
     moon = world.bodyAnchor(MOON);
     world.placeAnchor(moon, MOON_PLACE);
     // The sky's inputs, in the Earth anchor's axes.
-    v3.normalize(engine.sunDirection, v3.set(v3.vec3(), 0.6, 0.3, 0.74));
+    engine.sunDirection = v3.normalize(
+      v3.vec3(),
+      v3.set(v3.vec3(), 0.6, 0.3, 0.74),
+    );
     const a = 0.3;
-    engine.icrfToFixed.set([
+    engine.icrfToFixed = [
       1,
       0,
       0,
@@ -116,7 +119,7 @@ describe("a view on another body", () => {
       0,
       Math.sin(a),
       Math.cos(a),
-    ]);
+    ];
     engine.moonPosition = new Float64Array([384_400_000, 0, 0]);
   });
   afterEach(() => {
@@ -286,14 +289,14 @@ describe("a view on another body", () => {
   it("a view on the Moon casts shadows by the sun where it is in the Moon's axes", () => {
     // Below the horizon at the camera in the Earth anchor's axes (x −0.18),
     // above it in the Moon's, turned 0.4 rad (x 0.22).
-    v3.set(engine.sunDirection, Math.cos(1.75), Math.sin(1.75), 0);
+    engine.sunDirection = [Math.cos(1.75), Math.sin(1.75), 0];
     engine.moonPosition = undefined;
     const view = addBodyView(MOON, moon);
     view.shadows = true;
     engine.renderFrame();
     expect(engine.raster.viewFrames.get(view)!.shadowed).toBe(true);
     // And none by night there.
-    v3.set(engine.sunDirection, Math.cos(1.75 + 1.4), Math.sin(1.75 + 1.4), 0);
+    engine.sunDirection = [Math.cos(1.75 + 1.4), Math.sin(1.75 + 1.4), 0];
     engine.renderFrame();
     expect(engine.raster.viewFrames.get(view)!.shadowed).toBe(false);
   });

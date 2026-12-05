@@ -455,7 +455,7 @@ export async function run({
       refreshProperties();
       applyColors();
       manipulator?.invalidate();
-      engine.requestRender();
+      engine.wake();
     },
     discard: removeSolid,
   });
@@ -550,7 +550,6 @@ export async function run({
     if (buffer.pending) {
       color(buffer.pending);
     }
-    engine.requestRender();
   };
 
   /** Wireframe: the faces are hidden (and can't be picked), the edges show. */
@@ -558,7 +557,6 @@ export async function run({
     if (shown) {
       setSolidVisible(shown, true);
     }
-    engine.requestRender();
   };
 
   /**
@@ -616,7 +614,6 @@ export async function run({
     }
     color(next);
     setSolidVisible(next, false);
-    engine.requestRender();
     void buffer.stage(next, (superseded) => settled(next, superseded));
   };
 
@@ -680,7 +677,7 @@ export async function run({
       }
     }
     refreshResult();
-    engine.requestRender();
+    engine.wake();
   };
 
   // --------------------------------------------------- the drag's preview
@@ -695,7 +692,6 @@ export async function run({
       world.removeMesh(preview.mesh);
       preview = undefined;
     }
-    engine.requestRender();
   };
   /** The wire of the leaf being edited, redrawn at most once a frame. */
   const showPreview = (leaf: LeafNode) => {
@@ -730,7 +726,6 @@ export async function run({
         world.removeDraw(old.draw);
         world.removeMesh(old.mesh);
       }
-      engine.requestRender();
     });
   };
 
@@ -813,7 +808,7 @@ export async function run({
       say("Nothing to build: no node is enabled.", false, 0);
       refreshResult();
       refreshTree();
-      engine.requestRender();
+      engine.wake();
       return;
     }
     const kernel = settings.kernel;

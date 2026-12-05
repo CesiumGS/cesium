@@ -22,15 +22,14 @@ export function applySky(viewer: ViewerSkyContext): void {
     return;
   }
   const sky = viewer.sky;
-  viewer.engine.icrfToFixed.set(sky.icrfToFixed);
+  viewer.engine.icrfToFixed = sky.icrfToFixed;
   if (viewer.state.sunFromClock_) {
-    viewer.engine.sunDirection.set(sky.sunDirection);
+    viewer.engine.sunDirection = sky.sunDirection;
   }
   if (viewer.state.moon) {
-    (viewer.engine.moonPosition ??= new Float64Array(3)).set(sky.moonPosition!);
-    (viewer.engine.moonAxes ??= new Float64Array(6)).set(sky.moonAxes!);
+    viewer.engine.moonPosition = sky.moonPosition;
+    viewer.engine.moonAxes = sky.moonAxes;
   }
-  viewer.engine.requestRender();
 }
 
 export function applyClockSun(viewer: ViewerSkyContext): void {
@@ -55,13 +54,10 @@ export function setSun(
   const e = Math.cos(el) * Math.sin(az);
   const n = Math.cos(el) * Math.cos(az);
   const u = Math.sin(el);
-  vec3.normalize(
-    viewer.engine.sunDirection,
-    vec3.vec3(
-      enu[0]! * e + enu[4]! * n + enu[8]! * u,
-      enu[1]! * e + enu[5]! * n + enu[9]! * u,
-      enu[2]! * e + enu[6]! * n + enu[10]! * u,
-    ),
+  const sun = vec3.vec3(
+    enu[0]! * e + enu[4]! * n + enu[8]! * u,
+    enu[1]! * e + enu[5]! * n + enu[9]! * u,
+    enu[2]! * e + enu[6]! * n + enu[10]! * u,
   );
-  viewer.engine.requestRender();
+  viewer.engine.sunDirection = vec3.normalize(sun, sun);
 }

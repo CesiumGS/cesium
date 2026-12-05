@@ -23,6 +23,7 @@ import {
 import { limitsTier } from "./limitsTier.ts";
 import { personaOption } from "./persona.ts";
 import type { EngineConfig, ExampleScene, RunMetrics } from "./schema.ts";
+import { captureWanted } from "../../packages/core/src/scene/revisions.ts";
 import {
   DEFAULT_SHADOW_CASTER_BIAS,
   shadowCasterBias,
@@ -244,7 +245,7 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
         camera.range,
       );
     }
-    engine.requestRender();
+    engine.wake();
     if (spec.probe) {
       startSseProbe(engine, () => tilesetsOf(v));
     }
@@ -289,7 +290,9 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
     }
 
     // ------------------------------------------------- what's drawn now
-    engine.requestRender();
+    // A fresh image of every view, so the figures below (triangles, draws)
+    // are this moment's, as requestRender() gave them before CS-1775.
+    captureWanted(engine);
     await animationFrame();
     await animationFrame();
     if (metrics.settled) {
@@ -325,14 +328,14 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
       for (const t of others) {
         t.show = false;
       }
-      engine.requestRender();
+      engine.wake();
       await sleep(500);
       await animationFrame();
       dev.trianglesTerrainOnly = engine.stats.triangles;
       for (const t of others) {
         t.show = true;
       }
-      engine.requestRender();
+      engine.wake();
     }
     Object.assign(metrics, await hooks.measureMemory?.());
     await hooks.endMeasurement?.();

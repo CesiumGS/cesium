@@ -109,6 +109,16 @@ interface EngineInternals {
   tick(): void;
 }
 
+let sunTurn = 0;
+/**
+ * A change that draws: the sun moves a little (the scene's light is the
+ * test's `scene`, so nothing else follows it).
+ */
+function moveSun(engine: Engine): void {
+  sunTurn += 0.01;
+  engine.sunDirection = [Math.cos(sunTurn), Math.sin(sunTurn), 0];
+}
+
 describe("f16round (the test meter's fp16)", () => {
   it.each([
     [1, 1],
@@ -276,7 +286,7 @@ describe("on-demand rendering goes idle", () => {
       expect(engine.stats.idle).toBe(true);
       // A real change of light adapts again, then settles.
       scene = { photopic: scene.photopic * 4, scotopic: scene.scotopic * 4 };
-      engine.requestRender();
+      moveSun(engine);
       expect(await ticks(600)).toBeGreaterThan(1);
       expect(view.exposureScale).not.toBe(scale);
       await ticks(600);
@@ -311,12 +321,12 @@ describe("on-demand rendering goes idle", () => {
       const scale = view.exposureScale;
       // Just inside: the frame that meters it is the only one.
       scene = sceneOff(view, sign * 0.8);
-      engine.requestRender();
+      moveSun(engine);
       expect(await ticks(600)).toBe(1);
       expect(view.exposureScale).toBe(scale);
       // Just outside: it adapts, until within the band again.
       scene = sceneOff(view, sign * 1.2);
-      engine.requestRender();
+      moveSun(engine);
       expect(await ticks(600)).toBeGreaterThan(1);
       expect(view.exposureScale).not.toBe(scale);
       await ticks(1200);
@@ -335,7 +345,7 @@ describe("on-demand rendering goes idle", () => {
       const view = await settled(exposure);
       const scale = view.exposureScale;
       // 200 steps, each 0.6 of the band darker than the last, each redrawn
-      // (as the sun moving redraws): 120 bands in all.
+      // as the sun moves: 120 bands in all.
       const factor =
         "eye" in exposure ? 10 ** (-0.6 * EYE_BAND) : 2 ** (-0.6 * AUTO_BAND);
       let frames = 0;
@@ -344,7 +354,7 @@ describe("on-demand rendering goes idle", () => {
           photopic: scene.photopic * factor,
           scotopic: scene.scotopic * factor,
         };
-        engine.requestRender();
+        moveSun(engine);
         frames += await ticks(6);
       }
       // More frames than the redraws asked for: it adapted along the way

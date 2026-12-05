@@ -1,5 +1,5 @@
 import * as m4 from "../math/mat4.ts";
-import { MaterialFlags } from "../render/layout.ts";
+import { ALL_VIEWS, MaterialFlags } from "../render/layout.ts";
 import { cssColor } from "../scene/styleExpression.ts";
 import type { Engine } from "../scene/Engine.ts";
 import type { World } from "../scene/World.ts";
@@ -68,7 +68,6 @@ export class VectorLayer {
   private readonly materials: number[] = [];
 
   private constructor(
-    private readonly engine: Engine,
     private readonly world: World,
     parameters: Record<string, ResolvedParameter>,
   ) {
@@ -120,7 +119,7 @@ export class VectorLayer {
     }
     const style = compileVectorStyle(options.style, first.layout);
     compiled.set(first, style);
-    const layer = new VectorLayer(engine, world, style.parameters);
+    const layer = new VectorLayer(world, style.parameters);
     // Each model's handle while its pools are placed: then theirs alone.
     const models = new Map<string, Promise<ModelResource>>();
     try {
@@ -232,7 +231,9 @@ export class VectorLayer {
     for (const pool of this.pools) {
       pool.setUniform(p.uniform, uniform);
     }
-    this.engine.requestRender();
+    // The cullers' style buffers are written directly: every view of the
+    // world draws again (shaders' uniforms and pools mark their own).
+    this.world.changedViews |= ALL_VIEWS;
   }
 
   /** Removes its draws and models (the sources stay). */

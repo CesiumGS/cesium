@@ -55,7 +55,7 @@ export function engineSources(
     models: contentModelPlacer({ clamping: engine.clamping }),
     textureTarget: () => engine.ctx.paths.textureTranscode,
     wake: () => engine.wake(),
-    requestRender: () => engine.requestRender(),
+    rowsChanged: () => engine.scene.revisions.bump("rows"),
     fetch: () => FetchProvider.default,
     clock,
     report,

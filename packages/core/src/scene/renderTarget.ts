@@ -215,7 +215,8 @@ function watchProperty(object: object, key: string, changed: () => void): void {
       },
     });
   } catch {
-    // A sealed object: its writes need `Engine.requestRender`.
+    // A sealed object: its writes aren't watched; its size is still
+    // fingerprinted, and shows at the next tick anything else wakes.
   }
 }
 

@@ -815,7 +815,8 @@ export class NextViewerHost implements ViewerHost {
     };
     const off = this.viewer.engine.onAfterTick(clear);
     this.veilTimer = setTimeout(clear, VEIL_LIMIT_MS);
-    this.viewer.engine.requestRender();
+    // A tick runs `clear` once the next frame is drawn.
+    this.viewer.engine.wake();
   }
 
   frame(at?: readonly number[]): void {
@@ -906,8 +907,8 @@ export class NextViewerHost implements ViewerHost {
     }
     viewer.split = settings.split;
     viewer.overview = settings.overview;
-    // Selection settings live outside what the engine fingerprints.
-    viewer.engine.requestRender();
+    // A tick: selection reads its settings in it (they wake it themselves).
+    viewer.engine.wake();
   }
 
   setLighting(lighting: Lighting): void {
@@ -946,7 +947,6 @@ export class NextViewerHost implements ViewerHost {
       view.translucencyMethod = lighting.translucency;
       view.fxaa = lighting.fxaa;
     }
-    viewer.engine.requestRender();
   }
 
   inspectable(name: string, color?: string): Inspectable {

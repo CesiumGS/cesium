@@ -1018,7 +1018,7 @@ describe("scene items", () => {
         view.camera.orient(Float64Array.of(1, 0, 0));
         view.camera.version++;
       }
-      v3.normalize(engine.sunDirection, v3.vec3(1, 0, -1));
+      engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0, -1));
       const fetched = () =>
         vi
           .mocked(engine.loadGltf)
@@ -1141,7 +1141,7 @@ describe("scene items", () => {
       view.camera.direction.set([0, 0, 1]);
       view.camera.orient(Float64Array.of(1, 0, 0));
       view.camera.version++;
-      v3.normalize(engine.sunDirection, v3.vec3(1, 0, -1));
+      engine.sunDirection = v3.normalize(v3.vec3(), v3.vec3(1, 0, -1));
       await frames(15);
       const roof = b.root.children[0] as Tile;
       expect(roof.casterMask).not.toBe(0);

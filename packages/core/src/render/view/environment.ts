@@ -15,13 +15,7 @@ import type { EngineRaster } from "./engineRaster.ts";
 /** Rasterizer side: environment probes. */
 export interface EnvironmentEngine extends Pick<
   Engine,
-  | "bodyCamera"
-  | "ctx"
-  | "icrfToFixed"
-  | "moonAxes"
-  | "moonPosition"
-  | "stats"
-  | "sunDirection"
+  "bodyCamera" | "ctx" | "stats" | "skyInputs"
 > {
   readonly raster: Pick<
     EngineRaster,

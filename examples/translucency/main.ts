@@ -178,7 +178,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
     for (const g of glass) {
       world.setColor(g.draw, tint(g));
     }
-    engine.requestRender();
   };
 
   /** The glass, rebuilt when its layout or material changes. */
@@ -266,7 +265,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
       [1.8, 1.8, 1.6],
       [4.5, 0.5, 0.8],
     );
-    engine.requestRender();
   };
   build();
   // The scene's middle, Earth-fixed.
@@ -328,7 +326,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
         ? [label(MOMENTS, "10px"), label(EXACT, "calc(50% + 10px)")]
         : [label(shown === "moments" ? MOMENTS : EXACT, "10px")]),
     );
-    engine.requestRender();
   };
   layout();
   // The lower half follows the upper one's camera.
@@ -439,7 +436,6 @@ export async function run({ viewer, panel, signal }: ExampleContext) {
         if (lower) {
           lower.fxaa = on;
         }
-        engine.requestRender();
       },
     ),
     el("h3", {}, "Stacks"),

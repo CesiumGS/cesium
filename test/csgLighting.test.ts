@@ -1,7 +1,7 @@
 // The CSG sample's lighting settings (docs/design/breps-and-geometry-queries.md): what a link says is
 // clamped to what the sliders allow, the defaults leave the link empty, and
 // the settings land on the viewer's view and sun.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DAYLIGHT_SUN_ILLUMINANCE } from "../packages/core/src/render/layout.ts";
 import {
   DEFAULT_LIGHTING,
@@ -73,12 +73,11 @@ describe("applying the lighting", () => {
         },
         observer: { exposure: { ev100: 15 } as object },
       },
-      engine: { requestRender: vi.fn() },
     } satisfies LightingTarget;
     return { t, calls };
   };
 
-  it("sets the sun, the sky, the exposure, the shadows and the occlusion, and asks for a frame", () => {
+  it("sets the sun, the sky, the exposure, the shadows and the occlusion (each setter wakes the engine)", () => {
     const { t, calls } = target();
     applyLighting(t, {
       azimuth: 200,
@@ -98,7 +97,6 @@ describe("applying the lighting", () => {
     expect(t.view.shadows).toBe(false);
     expect(t.view.ambientOcclusion).toBe(false);
     expect(t.view.ambientOcclusionRadius).toBe(1.2);
-    expect(t.engine.requestRender).toHaveBeenCalled();
   });
 
   it("leaves the sun to the atmosphere at 1", () => {

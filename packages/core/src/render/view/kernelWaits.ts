@@ -17,11 +17,11 @@ import type { ViewFrame } from "./viewFrameData.ts";
  * "pipeline").
  */
 export function featureReady(
-  ctx: Pick<RenderContext, "pipelines" | "redraw">,
+  ctx: Pick<RenderContext, "pipelines" | "kernelsMade">,
   frame: Pick<ViewFrame, "kernelGaps">,
   feature: KernelFeature,
 ): boolean {
-  const state = ctx.pipelines.featureState(feature, ctx.redraw);
+  const state = ctx.pipelines.featureState(feature, ctx.kernelsMade);
   if (state === "waiting") {
     frame.kernelGaps.add(feature);
   }

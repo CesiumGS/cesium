@@ -357,12 +357,12 @@ async function measure(
     );
     const elevation = Number(sun) * deg;
     const azimuth = 210 * deg;
-    for (let k = 0; k < 3; k++) {
-      e.sunDirection[k] =
+    e.sunDirection = [0, 1, 2].map(
+      (k) =>
         Math.sin(elevation) * up[k]! +
         Math.cos(elevation) *
-          (Math.sin(azimuth) * east[k]! + Math.cos(azimuth) * north[k]!);
-    }
+          (Math.sin(azimuth) * east[k]! + Math.cos(azimuth) * north[k]!),
+    );
   }
   const tileset = await e.addTileset(world, s.url, {
     ...(s.headers ? { headers: s.headers } : {}),

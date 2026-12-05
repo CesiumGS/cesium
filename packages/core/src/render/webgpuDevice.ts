@@ -200,7 +200,7 @@ export class WebGpuDevice implements RenderDevice {
       device,
       (aperture, size) =>
         engine.scene.backgroundLoad("glareKernel", { aperture, size }),
-      () => engine.requestRender(),
+      () => engine.scene.revisions.bump("kernels"),
       (message) => ctx.errors.report("frame", message),
     );
     raster.viewData = new Float32Array((maxViews * VIEW_STRIDE) / 4);
@@ -233,11 +233,11 @@ export class WebGpuDevice implements RenderDevice {
     raster.viewBlock = {
       viewProj: scratchViewProj,
       viewRotation: scratchView,
-      cameraPosition: engine.sunDirection,
+      cameraPosition: engine.skyInputs.sunDirection,
       near: 0,
       aspect: 1,
       planes: scratchPlanes,
-      sunDirection: engine.sunDirection,
+      sunDirection: engine.skyInputs.sunDirection,
       width: 1,
       height: 1,
       iblFrame: scratchFrame,
@@ -339,7 +339,7 @@ export class WebGpuViewRenderer implements ViewRenderer {
   }
 
   exposure(): number {
-    return updateExposure(this.engine, this.view);
+    return updateExposure(this.view);
   }
 
   /** Its persistent image, environment probe, frame and overlay resources. */

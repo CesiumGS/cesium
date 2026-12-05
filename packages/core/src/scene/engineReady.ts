@@ -1,6 +1,7 @@
 // Waiting for a view's first correct frame (`Engine.whenReady`, provisional).
 import type { Engine } from "./Engine.ts";
 import type { View } from "./View.ts";
+import type { RevisionHost } from "./revisions.ts";
 import { destroyedError } from "../gpu/destroyedError.ts";
 import type { DrawHandle } from "./world/types.ts";
 
@@ -18,13 +19,14 @@ export interface WhenReadyOptions {
 
 type ReadyEngine = Pick<
   Engine,
-  "onAfterTick" | "requestRender" | "reportError" | "stats" | "views"
-> & {
-  /** Whether the view went without a feature whose kernels compile (`Engine.kernelsWaiting`, internal). */
-  kernelsWaiting(view: View): boolean;
-  /** Calls `end` when the view is removed; returns its release (`Engine.onViewRemoved`, internal). */
-  onViewRemoved(view: View, end: () => void): () => void;
-};
+  "onAfterTick" | "reportError" | "stats" | "views"
+> &
+  RevisionHost & {
+    /** Whether the view went without a feature whose kernels compile (`Engine.kernelsWaiting`, internal). */
+    kernelsWaiting(view: View): boolean;
+    /** Calls `end` when the view is removed; returns its release (`Engine.onViewRemoved`, internal). */
+    onViewRemoved(view: View, end: () => void): () => void;
+  };
 
 const WORLD_DESTROYED =
   "whenReady: the view's world was destroyed (with its engine, or removed).";
@@ -87,7 +89,7 @@ export function whenReady(
       ) {
         finish();
       } else {
-        engine.requestRender();
+        engine.scene.revisions.bump("ready");
       }
     });
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -100,6 +102,6 @@ export function whenReady(
         finish();
       }, timeoutMs);
     }
-    engine.requestRender();
+    engine.scene.revisions.bump("ready");
   });
 }

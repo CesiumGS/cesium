@@ -67,7 +67,7 @@ function follower(
     set(next) {
       target = next;
       node.hidden = next === undefined;
-      engine.requestRender();
+      engine.wake();
     },
   };
 }

@@ -95,13 +95,11 @@ export function createRuler(viewer: Viewer, overlay: HTMLElement): Ruler {
       }
       label.textContent = text;
       shown = true;
-      engine.requestRender();
     },
     clear() {
       remove();
       shown = false;
       label.hidden = true;
-      engine.requestRender();
     },
     dispose() {
       offTick();

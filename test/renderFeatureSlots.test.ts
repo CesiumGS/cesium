@@ -1601,7 +1601,7 @@ describe("a sample render feature draws custom rows in the translucent slot, on 
     expect(viewFeaturePasses(engine, view).scene).toEqual([]);
   });
 
-  it("a put into a custom sink asks an on-demand engine for a render", async () => {
+  it("a put into a custom sink bumps an on-demand engine's rows revision", async () => {
     registerRenderFeature(
       engine,
       world,
@@ -1609,11 +1609,11 @@ describe("a sample render feature draws custom rows in the translucent slot, on 
     );
     const { content } = await placed("wakes");
     engine.renderFrame();
-    const asked = vi.spyOn(engine, "requestRender");
+    const before = engine.scene.revisions.get("rows");
     content.rows.sinks().custom("test:rows").put(rows(1));
-    expect(asked).toHaveBeenCalledTimes(1);
+    expect(engine.scene.revisions.get("rows")).toBe(before + 1);
     content.rows.sinks().custom("test:rows").remove("a");
-    expect(asked).toHaveBeenCalledTimes(2);
+    expect(engine.scene.revisions.get("rows")).toBe(before + 2);
   });
 
   it("routes rows by the custom sink's ID: only its own sink's, only from content placed in its world, and only when they change", async () => {

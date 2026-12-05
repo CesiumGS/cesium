@@ -30,8 +30,9 @@ instead of relying on the app:
 
 Dirtiness is per view: a view whose camera and content are unchanged keeps
 last frame's image (insets and split views stop re-rendering). The API is
-`engine.renderMode = "onDemand" | "continuous"` (default on demand) plus
-`engine.requestRender()` for state outside the engine. Statistics report
+`engine.renderMode = "onDemand" | "continuous"` (default on demand); state
+outside the engine once needed `engine.requestRender()`, gone since
+CS-1775. Statistics report
 idle and frames rendered per second instead of stale frame times.
 Benchmarks and parity harnesses call `renderFrame()` directly and are
 unaffected. The viewer gets a "Render continuously" toggle. Two states stay separate in the API and the viewer: streaming (tiles
@@ -40,8 +41,8 @@ a scene can be up to date and still render (an animation), or stream while
 no frame renders (tiles arriving off screen).
 
 **Implemented (r23).** `engine.renderMode` defaults to `"onDemand"`; each
-tick evaluates view links, then renders if `requestRender()` was called, a
-pick is pending, or an allocation-free fingerprint of the scene changed (the
+tick evaluates view links, then renders if `requestRender()` was called
+(as of r23; CS-1775 removed it, below), a pick is pending, or an allocation-free fingerprint of the scene changed (the
 sun; per view its target size, viewport, camera, exposure, clear color,
 encoding, lighting, world). Otherwise active tilesets (loading, changed in
 the last few frames, or with the memory-adjusted SSE still moving) run
@@ -50,6 +51,32 @@ selection and uploads, and a frame renders only if a world's version moved
 renders 16 to 19 frames per second while Midtown streams, none once it
 settles, a frame per camera change while orbiting, and serves picks while
 idle.
+
+_CS-1775_: `requestRender()` is gone. Every change that can show is
+watched state, and its write wakes the loop, with one exception, below: a
+view's fingerprint adds `View.revision` (counted up by each drawing
+setter: `shadows`, `fxaa`, `ambientOcclusion` and the rest, each only
+when its value changes); a world's changed views cover content, vectors, points and models; and the
+engine's own state is the fingerprinted `sunDirection`, `icrfToFixed` and
+Moon (set, never written in place) plus named revisions
+(`scene/revisions.ts`) bumped by the code that changes the sky, the
+environment, kernels, render features and their rows, readbacks, imagery,
+`whenReady` and the recorder. A camera's vectors written in place show
+after `version++`, which wakes the loop. The exception is overlays
+(`View.overlays`, `Overlay`), deprecated and to be removed by CS-1858 once
+apps draw lines and points as vector content in the overlay slot. Their
+contract: after changing an overlay or `view.overlays` outside a tick, the
+host calls `engine.wake()`, and the next tick draws the view. The engine
+never modifies the host's overlay object (no accessors installed, so
+frozen, sealed and class overlays work). Internally, the view's fingerprint
+compares each overlay's `count`, `positions` array (by identity), color's
+four components and a weighted sum of its positions' values with its last
+drawn tick, so values written into `positions` in place show at the wake
+too, as they did before. A link's footprint is written
+inside the tick, before views are compared, and counted in its target's
+`View.revision`, so it needs no wake. `wake()` stays for overlays and for
+an application's own work
+in its tick listeners; a wake alone draws nothing.
 
 _r37_: hovering rendered frames. `GlobeController` picks the position
 under the cursor on every pointer move (one pick at a time, so wheel zoom
