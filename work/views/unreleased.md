@@ -234,6 +234,7 @@ CS-389 Dyno as the development harness
   CS-753  "Your move" gets a calmer layout: fewer, larger, ranked entries
   CS-764  Engine.create compiles its pipelines in one concurrent round instead of three
   CS-765  Optional subsystems load lazily instead of through the @cesium/next barrel
+  CS-773  dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325
   CS-774  npx dyno works: the dyno bin lives in a private workspace package, packages/next/tools/dyno
   CS-775  The Work page's older views retire: the Older views menu, the Dependencies view and the old Projects matrix go
   CS-781  What changed takes a since= URL field, so a chosen point can be shared as a link
@@ -345,5 +346,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-286 merged item(s) not in a release
+287 merged item(s) not in a release
 ```

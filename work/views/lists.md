@@ -1702,7 +1702,7 @@ No milestone
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 106 of 166 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 107 of 166 done, 49 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1772,7 +1772,7 @@ Milestone: Benchmark results are shared across machines, and dyno is one command
 - [ ] CS-739 Studies across devices: noise floors per hardware class, pooling, and the health bar. Needs CS-404, CS-733, CS-738 and CS-732.
 - [ ] CS-740 A verdict says whether it carries to another hardware class. Needs CS-739, CS-394 and CS-732.
 - [ ] CS-772 Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port. Needs CS-721.
-- [ ] CS-773 dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325. Needs CS-721.
+- [x] CS-773 dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325. Done.
 - [ ] CS-1349 dyno device edits the label and class after enrollment. Needs CS-733.
 - [ ] CS-1351 Dyno's browser views and summaries read legacy runs through the device claim. Needs CS-733.
 - [ ] CS-1352 Runs record the display's refresh rate and the driver's prefer-maximum-performance setting. Needs CS-733.

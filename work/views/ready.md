@@ -444,7 +444,6 @@ CS-389 Dyno as the development harness
   CS-736  Retention, pins and the size budget for benchmark storage
   CS-738  Trends, charts, baselines and alerts keep devices apart
   CS-772  Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port
-  CS-773  dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325
   CS-786  Order's concurrency history reads when work really started, not commit dates
   CS-799  The Health view brings a chosen row into view, so a link from Your move lands on it
   CS-804  The Scenes view lists group D's example scenes beside the catalog
@@ -573,5 +572,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-494 ready
+493 ready
 ```
