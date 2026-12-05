@@ -2,9 +2,10 @@
 id: CS-1746
 title: The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement
 kind: work
-state: planned
+state: done
 created: 2026-12-04
 project: CS-189
+claimed_by: orch-11-CS-1746
 ---
 
 ## Done when

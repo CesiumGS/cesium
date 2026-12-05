@@ -35,6 +35,61 @@ export interface ExampleIon {
 }
 
 /**
+ * Why an iModel from the host's iTwin loader (`ExampleITwin`) didn't load:
+ * - `"no-key"`: the host holds no iTwin share key;
+ * - `"refused"`: the iTwin Platform turned the key away (HTTP 401 or 403:
+ *   wrong, revoked or expired);
+ * - `"not-found"`: no such iModel for this key (HTTP 404);
+ * - `"no-export"`: the iModel has no complete 3D Tiles export yet (or every
+ *   export is invalid);
+ * - `"no-answer"`: the request got no readable answer: the network failed, or
+ *   the browser blocked it. The platform's refusals of a bad or expired key
+ *   carry no CORS headers, so a browser can't tell one from a network
+ *   failure and shows both this way;
+ * - `"unavailable"`: the platform failed some other way.
+ */
+export type ExampleITwinReason =
+  | "no-key"
+  | "refused"
+  | "not-found"
+  | "no-export"
+  | "no-answer"
+  | "unavailable";
+
+/**
+ * What `ExampleITwin.addIModel` rejects with: `message` is a sentence safe to
+ * show (no key and no signed link in it), `reason` says which case it is.
+ */
+export interface ExampleITwinError extends Error {
+  readonly reason: ExampleITwinReason;
+  /** The platform's HTTP status, when it answered. */
+  readonly status?: number;
+}
+
+/**
+ * iTwin Platform iModels for an example, loaded by the host, as `ExampleIon`
+ * is for ion: the host keeps the share key (pasted in Dyno's Open content
+ * dialog, or `VITE_ITWIN_SHARE_KEY` in `.env.local` in development), asks
+ * the platform with it, and adds the iModel's latest complete 3D Tiles
+ * export to the example's viewer. The example names an iModel and gets the
+ * tileset back, never the key or the export's signed link. The same
+ * contract and limits as `ExampleIon`: it keeps keys out of what an example
+ * is given, and doesn't isolate them from other code in the page.
+ */
+export interface ExampleITwin {
+  /**
+   * Adds the iModel's latest complete 3D Tiles export to the example's
+   * viewer as a tileset. Rejects with an `ExampleITwinError`. The key is
+   * read when this is called, so a key pasted since the example started
+   * counts.
+   */
+  addIModel(
+    iModelId: string,
+    options?: { maximumScreenSpaceError?: number },
+  ): Promise<Tileset3D>;
+}
+
+/**
  * Examples (docs/design/examples-and-the-gallery.md): what users and stakeholders see, one per
  * feature or use case. Each is a module under `examples/<slug>/` whose
  * `run` builds its scene in a viewer of its own and returns what undoes
@@ -76,6 +131,11 @@ export interface ExampleContext {
    * host's credentials (see `ExampleIon`).
    */
   ion: ExampleIon;
+  /**
+   * The host's iTwin loader: iModels, added with the host's share key (see
+   * `ExampleITwin`).
+   */
+  itwin: ExampleITwin;
   /** Aborted when the example is left, before its disposer runs. */
   signal: AbortSignal;
   /**

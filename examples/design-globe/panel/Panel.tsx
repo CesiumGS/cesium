@@ -47,6 +47,7 @@ import type {
 } from "./model.ts";
 import { SagChart } from "./SagChart.tsx";
 import { SiteFacts, Sites } from "./Sites.tsx";
+import { LongModels } from "./Slots.tsx";
 import { Status } from "./Status.tsx";
 import { MeasureToolbar } from "./Toolbar.tsx";
 import { TourCard, TourEntry } from "./Tour.tsx";
@@ -368,6 +369,7 @@ export function Panel({ source, live, actions, hud, measure }: PanelProps) {
       {site !== undefined && <SiteFacts site={site} />}
       <YourMeasurement model={m} actions={measure.actions} />
       <Sites sites={model.sites} actions={actions} />
+      <LongModels slots={model.slots} actions={actions} />
       {model.checks !== undefined && (
         <Checks checks={model.checks} actions={actions} />
       )}

@@ -22,6 +22,7 @@
 import { createElement } from "react";
 import { Alignment } from "../../packages/crs/src/engineering/alignment.ts";
 import type { ProjApi } from "../../packages/crs/src/engineering/proj.ts";
+import { tilesetGeoreference } from "cesium/crs";
 import { Ellipsoid } from "../../packages/core/src/math/ellipsoid.ts";
 import type { ExampleContext, ExampleRun } from "../types.ts";
 import type { Answers } from "./answers.ts";
@@ -32,6 +33,11 @@ import { createMeasureTool } from "./measureTool.ts";
 import { pointsLink } from "./measureState.ts";
 import type { MeasurePanel } from "./measureView.ts";
 import { createFrameDriver } from "./frameDriver.ts";
+import {
+  createIonSlot,
+  type IonSlotController,
+  type SlotView,
+} from "./ionSlot.ts";
 import { MorphDriver, type MorphTarget } from "./morphDriver.ts";
 import { hexLinear } from "./colors.ts";
 import {
@@ -68,6 +74,7 @@ import {
   rulerFraming,
   tunnelFraming,
 } from "./shots.ts";
+import { ION_SLOTS } from "./sites.ts";
 import { siteFacts } from "./siteFacts.ts";
 import { clearTimeControls, createStore } from "./stores.ts";
 import { combinedFactorOf, corridorTerms, tourFactsOf } from "./storyFacts.ts";
@@ -121,7 +128,7 @@ const LOOK: PlacementLook = {
 
 export function run(context: ExampleContext): ExampleRun {
   const { viewer, scope, signal } = context;
-  /** No ion token enters what the page shows: the host scrubs it out. */
+  /** The host removes its ion tokens (and no other kind of text) from what the page shows. */
   const scrub = (text: string) => context.scrubIonText(text);
   let disposed = false;
   scope.defer(() => {
@@ -808,6 +815,7 @@ export function run(context: ExampleContext): ExampleRun {
     const state = tour?.state();
     return {
       ...base,
+      slots: slotViews(),
       legend: {
         ...base.legend,
         ...(rulerView.ribbonShown(view.ribbon) &&
@@ -851,6 +859,7 @@ export function run(context: ExampleContext): ExampleRun {
       return;
     }
     endRulerView();
+    openedSlot = undefined;
     params = { ...params, site: id };
     setLink(formatParams(params));
     siteClock(site.entry);
@@ -998,6 +1007,75 @@ export function run(context: ExampleContext): ExampleRun {
     }
   }
 
+  // ------------------------------------------------------ the ion slots
+  // The slots that hold a model (CS-1746): the first is the Metrostation
+  // iModel, loaded by the host through its share key. An empty slot has no
+  // controller, so the panel shows none.
+  /** The slot the camera was last sent to; another site's selection clears it. */
+  let openedSlot: string | undefined;
+  const slotControllers = new Map<string, IonSlotController>(
+    ION_SLOTS.flatMap((slot, i) =>
+      slot.iModelId === undefined
+        ? []
+        : [
+            [
+              `ion-${i}`,
+              createIonSlot({
+                id: `ion-${i}`,
+                slot,
+                itwin: context.itwin,
+                scrub,
+                now: () => Date.now(),
+                changed: () => refresh(),
+                flyTo: (tileset) => {
+                  openedSlot = `ion-${i}`;
+                  // The model names no time zone: the clock reads in UTC, in
+                  // the model's own daylight.
+                  viewer.timeControls?.setZone({ iana: "UTC" });
+                  viewer.timeControls?.setLabel(
+                    `Time (UTC), and the sun at ${slot.label.replace(/ \(share key\)$/, "")}: the model names no time zone`,
+                  );
+                  const sphere = tileset.root.volume.sphere;
+                  flyLit({
+                    center: sphere.center,
+                    heading: -35 * deg,
+                    pitch: -28 * deg,
+                    range: Math.max(150, sphere.radius * 2.4),
+                  });
+                },
+                remove: (tileset) => viewer.remove(tileset),
+                read: (tileset) => {
+                  const cartographic = Ellipsoid.WGS84.cartesianToCartographic(
+                    tileset.root.volume.sphere.center as Float64Array,
+                    { longitude: 0, latitude: 0, height: 0 },
+                  );
+                  return {
+                    extensions: tileset.extensions,
+                    georeference: tilesetGeoreference(tileset),
+                    center:
+                      cartographic === undefined
+                        ? undefined
+                        : {
+                            latitude: cartographic.latitude / deg,
+                            longitude: cartographic.longitude / deg,
+                            height: cartographic.height,
+                          },
+                  };
+                },
+                disposed: () => disposed,
+                later: (work, ms) => void setTimeout(work, ms),
+              }),
+            ] as const,
+          ],
+    ),
+  );
+  function slotViews(): readonly SlotView[] {
+    return [...slotControllers].flatMap(([id, c]) => {
+      const view = c.view(openedSlot === id);
+      return view === undefined ? [] : [view];
+    });
+  }
+
   const actions: PanelActions = {
     setMode,
     setGhost(on) {
@@ -1028,6 +1106,11 @@ export function run(context: ExampleContext): ExampleRun {
     flyAlong: () => shots.flyAlong(),
     stopFlight: () => camera.stop(),
     selectSite: (id) => selectSite(id, true),
+    openSlot: (id) => {
+      endRulerView();
+      tool.siteChanged();
+      slotControllers.get(id)?.open();
+    },
     // Everything that failed, answers included: the corridor, the selected
     // site, and any site whose tiles failed.
     retry() {

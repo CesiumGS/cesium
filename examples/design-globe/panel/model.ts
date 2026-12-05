@@ -3,6 +3,7 @@
 // only reads it and calls `PanelActions`. Every string here is final copy:
 // units and datums named, numbers stated once.
 import type { ChecksView } from "../checksView.ts";
+import type { SlotView } from "../ionSlot.ts";
 import type { LoadItem, Placement } from "../page.ts";
 import type { TourAction, TourCardView } from "../tour.ts";
 
@@ -173,6 +174,8 @@ export interface PanelModel {
   /** "Fly along" runs (or can run). */
   readonly flyAlong: "running" | "ready" | "unavailable" | "hidden";
   readonly sites: readonly SiteView[];
+  /** The ion slots that hold a model (an empty slot is hidden): CS-1746. */
+  readonly slots: readonly SlotView[];
   readonly cursor: CursorView;
   readonly legend: LegendView;
   /** The checks against the generator's answers and NGS's datasheet (Task 20). */
@@ -189,6 +192,8 @@ export interface PanelActions {
   flyAlong(): void;
   stopFlight(): void;
   selectSite(id: string): void;
+  /** Opens an ion slot's model: loads it if it isn't, and flies there. */
+  openSlot(id: string): void;
   retry(): void;
   /** The page's link as it is now (absolute; the host builds it). */
   link(): string;

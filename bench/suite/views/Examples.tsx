@@ -49,6 +49,8 @@ import {
   tokenSource,
 } from "../ionToken.ts";
 import { TokenPrompt } from "../IonTokenSettings.tsx";
+import { createExampleITwin } from "../exampleITwin.ts";
+import { itwinShareKey } from "../shareKeys.ts";
 import { useIonToken } from "../useIonToken.ts";
 import { limitsTier } from "../limitsTier.ts";
 import { personaOption } from "../persona.ts";
@@ -634,6 +636,9 @@ function ExampleRunner({
                 : {}),
               onFailed: (role, error) => contentFailed(v, role, error),
             }),
+            // The host's iTwin loader (CS-1746): the share key is read when
+            // a load starts and stays in shareKeys.ts and exampleITwin.ts.
+            itwin: createExampleITwin({ viewer: v, shareKey: itwinShareKey }),
             signal,
             scope,
             params: params.params,

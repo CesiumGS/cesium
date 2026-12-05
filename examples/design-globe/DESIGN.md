@@ -234,12 +234,58 @@ number stays in the sidebar, next to that number.
    one applies. The selected row has the accent bar. The codes, place and
    grids are the story's and the facts' once it is selected, not every
    row's.
-6. **Checks**, folded to their one summary line.
+6. **Long models**, only while an ion slot holds a model (below), under
+   the sites.
+7. **Checks**, folded to their one summary line.
 
 Gone from the sidebar: "On the globe" (its toggles are the toolbar's; its
-sag chart and Fly along are the story's) and "Your own models" (the ion
-slots, F7: the owner removed them; the frames explorer's "Try your own"
-covers bringing a model).
+sag chart and Fly along are the story's) and the empty "Your own models"
+(the ion slots, F7: the owner removed them; the frames explorer's "Try your
+own" covers bringing a model). A slot that holds a model comes back as
+"Long models" (CS-1746); an empty slot is never drawn.
+
+### Long models (the ion slots, CS-1746)
+
+The owner decided on 2026-12-04 (CS-254): "use the metrostation key for now,
+and we'll get a new key after that one expires". The first slot shows the
+Metrostation iModel through its Sandcastle share key, which expires on
+2027-01-01. The second slot stays empty, and an empty slot has no row, so it
+is hidden. Not decided here: a replacement key (the owner gets a new one)
+and the second slot's content.
+
+- **The row** is a site-ladder row: the whole row is the button, with the
+  name and a second line for its state ("iTwin iModel, through a share
+  key", "Loading…", "Loaded…", "Didn't load: key refused"). It loads the
+  model on the first press and flies there on later ones, in its own
+  daylight, with the clock in UTC because the model names no time zone.
+- **The key** never enters the page. The host holds it (pasted in Dyno's
+  Open content dialog, or `VITE_ITWIN_SHARE_KEY` in `.env.local` on the dev
+  server) and the page asks the host's iTwin loader (`ExampleContext.itwin`)
+  to add the iModel. No key, a refused key and a missing export each come
+  back as a reason, never a blank.
+- **A model that didn't load** says why in a warning under its row, with
+  Try again (it reads the key again, so a key pasted since counts). A key
+  the platform refuses on or after 2027-01-01 is said to have expired, with
+  the day. Before that day the page says only that the key was refused and
+  when it is due to expire: it can't tell why it was refused. In a browser
+  the platform's refusal of a bad or expired key carries no CORS headers,
+  so it reads as no answer at all: the page then says the key may have
+  expired (on or after the day) or may be wrong, or the network failed, and
+  that a browser can't tell these apart. It never shows a blank.
+- **A loaded model** states what its own tileset.json says about its frame:
+  the coordinate system, the units, the site transform and the placement,
+  each with its source ("Source: …") under it. The page supplies no frame.
+  Where the file says nothing the value reads "Can't tell", in the
+  attention color, with where the page looked. Metrostation's file declares
+  no CRS (no `BENTLEY_engineering_frame`, no `EXT_geospatial_crs_source`,
+  no `ESRI_crs`): its CRS is "Can't tell", its units are meters (the
+  formats', as it declares no other), its site is where its root tile's
+  volume is centered, and its placement is rigid (one root transform), with
+  whether a reprojected placement was meant "can't tell".
+- **What it doesn't do.** The model has one placement, so the placement
+  switch, the legend and the tour keep describing the selected site, and a
+  muted line under the facts says so. It takes part in no morph, no
+  measurement and no check.
 
 Honesty rules unchanged: every unit named, every number stated once (a
 number in a headline row is not repeated in its Details), no e-notation.

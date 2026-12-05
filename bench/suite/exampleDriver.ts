@@ -9,6 +9,8 @@ import {
 } from "../../packages/core/src/index.ts";
 import { Viewer } from "../../packages/cesium/src/ui.ts";
 import { exampleIonContext } from "./exampleIon.ts";
+import { createExampleITwin } from "./exampleITwin.ts";
+import { itwinShareKey } from "./shareKeys.ts";
 import { dynoIonProfile } from "./ionContent.ts";
 import { contentFailed } from "../../packages/ui/src/viewerGlobe.ts";
 import { startSseProbe } from "../../packages/ui/src/sseProbe.ts";
@@ -210,6 +212,8 @@ export async function runExample(spec: ExampleRunSpec): Promise<RunMetrics> {
             : {}),
           onFailed: (role, error) => contentFailed(v, role, error),
         }),
+        // The host's iTwin loader (CS-1746); a headless run seeds the key.
+        itwin: createExampleITwin({ viewer: v, shareKey: itwinShareKey }),
         signal: controller.signal,
         scope,
         params,

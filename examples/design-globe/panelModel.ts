@@ -211,6 +211,8 @@ export function buildPanelModel(s: PageSnapshot): PanelModel {
           ? "ready"
           : "unavailable",
     sites,
+    // The ion slots are the page's own (main.ts adds them).
+    slots: [],
     cursor: s.cursor,
     legend: {
       solid,

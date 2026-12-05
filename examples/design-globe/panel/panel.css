@@ -383,3 +383,38 @@
     opacity: 0;
   }
 }
+
+/* The long models (Slots.tsx): a slot's facts and its failure note. */
+.dg-slot-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-200);
+  margin-block-start: var(--stratakit-space-200);
+  padding-inline: var(--stratakit-space-300);
+}
+.dg-slot-fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-50);
+}
+.dg-slot-fact dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stratakit-space-50);
+}
+.dg-slot-source {
+  font-size: var(--stratakit-font-size-caption-lg);
+  line-height: var(--stratakit-line-height-caption-lg);
+}
+.dg-slot-unknown {
+  font-weight: 600;
+  color: var(--stratakit-color-text-attention-base);
+}
+.dg-slot-note {
+  margin-block-start: var(--stratakit-space-200);
+}
+.dg-slot-aside {
+  margin: var(--stratakit-space-200) 0 0;
+  padding-inline: var(--stratakit-space-300);
+  font-size: var(--stratakit-font-size-caption-lg);
+}

@@ -285,9 +285,13 @@ describe("setup's portfolio grid set", () => {
 });
 
 describe("the ion slots", () => {
-  it("are two empty slots, waiting on their frames (held item 2)", () => {
+  it("fill the first with Metrostation's iModel and leave the second empty (CS-1746)", () => {
     expect(ION_SLOTS).toEqual([
-      { label: "Metrostation (share key)" },
+      {
+        label: "Metrostation (share key)",
+        iModelId: "669dde67-eb69-4e0b-bcf2-f722eee94746",
+        keyExpires: "2027-01-01",
+      },
       { label: "Your long iModel" },
     ]);
   });

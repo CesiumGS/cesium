@@ -690,20 +690,34 @@ export const LADDER: readonly PortfolioSite[] = [
   "london",
 ].map((id) => PORTFOLIO.find((s) => s.id === id)!);
 
-/** A portfolio slot for a Cesium ion asset whose frame the app supplies. */
+/**
+ * A portfolio slot for a long model whose frame the app supplies: a Cesium
+ * ion asset, or an iTwin iModel reached through a share key.
+ */
 export interface IonSlot {
   readonly label: string;
   readonly ionAssetId?: number;
+  /** An iTwin iModel the host loads with its share key (`ExampleITwin`). */
+  readonly iModelId?: string;
+  /** The day the share key stops working (ISO date), as its holder states it. */
+  readonly keyExpires?: string;
   readonly frame?: EngineeringFrameDefinition;
   readonly placement?: PlacementMode;
 }
 
 /**
- * The empty ion slots (held item 2): ion records no CRS for an asset, so
- * each needs its frame (CRS, units, site transform) and placement mode from
- * the owner before it can be filled.
+ * The ion slots (held item 2). The first shows the Metrostation iModel
+ * through its Sandcastle share key (owner, 2026-12-04, CS-254): the model's
+ * own tileset.json says what it says about its frame, and where it says
+ * nothing the page says "can't tell" (ionSlot.ts `slotFacts`) rather than
+ * supply a frame here. The key expires on 2027-01-01 and the owner replaces
+ * it then. The second slot stays empty, and the page hides an empty slot.
  */
 export const ION_SLOTS: readonly IonSlot[] = [
-  { label: "Metrostation (share key)" },
+  {
+    label: "Metrostation (share key)",
+    iModelId: "669dde67-eb69-4e0b-bcf2-f722eee94746",
+    keyExpires: "2027-01-01",
+  },
   { label: "Your long iModel" },
 ];
