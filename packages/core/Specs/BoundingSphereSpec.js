@@ -731,6 +731,87 @@ describe("Core/BoundingSphere", function () {
     expect(BoundingSphere.transform(bs, transform)).toEqual(expected);
   });
 
+  it("applies shear transform", function () {
+    const bs = new BoundingSphere(Cartesian3.ZERO, 1.0);
+    const transform = new Matrix4(
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+    );
+    const transformed = BoundingSphere.transform(bs, transform);
+    const point = Matrix4.multiplyByPoint(
+      transform,
+      new Cartesian3(0.5257311, 0.8506508, 0.0),
+      new Cartesian3(),
+    );
+    expect(transformed.radius).toBeGreaterThanOrEqual(
+      Cartesian3.magnitude(point),
+    );
+  });
+
+  it("applies 3D shear and translation transform", function () {
+    const center = new Cartesian3(2.0, -1.0, 3.0);
+    const radius = 2.5;
+    const bs = new BoundingSphere(center, radius);
+    const transform = new Matrix4(
+      1.0,
+      0.5,
+      0.3,
+      10.0,
+      0.2,
+      2.0,
+      0.4,
+      -5.0,
+      0.1,
+      0.6,
+      1.5,
+      7.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+    );
+    const transformed = BoundingSphere.transform(bs, transform);
+
+    const directions = [
+      new Cartesian3(1.0, 1.0, 1.0),
+      new Cartesian3(-1.0, 1.0, 1.0),
+      new Cartesian3(1.0, -1.0, 1.0),
+      new Cartesian3(1.0, 1.0, -1.0),
+    ];
+    for (let i = 0; i < directions.length; ++i) {
+      const dir = Cartesian3.normalize(directions[i], new Cartesian3());
+      const surfacePoint = Cartesian3.add(
+        center,
+        Cartesian3.multiplyByScalar(dir, radius, new Cartesian3()),
+        new Cartesian3(),
+      );
+      const transformedPoint = Matrix4.multiplyByPoint(
+        transform,
+        surfacePoint,
+        new Cartesian3(),
+      );
+      const distance = Cartesian3.distance(
+        transformed.center,
+        transformedPoint,
+      );
+      expect(transformed.radius).toBeGreaterThanOrEqual(distance);
+    }
+  });
+
   it("applies transform without scale", function () {
     const bs = new BoundingSphere(Cartesian3.ZERO, 1.0);
     const transform = Matrix4.fromTranslation(new Cartesian3(1.0, 2.0, 3.0));

@@ -1091,7 +1091,41 @@ class BoundingSphere {
       sphere.center,
       result.center,
     );
-    result.radius = Matrix4.getMaximumScale(transform) * sphere.radius;
+
+    // Bound the largest singular value of the upper-left 3x3 matrix via
+    // Gershgorin's circle theorem on its column Gram matrix (A^T A).
+    // Equals Matrix4.getMaximumScale when the columns are orthogonal.
+    const xx =
+      transform[0] * transform[0] +
+      transform[1] * transform[1] +
+      transform[2] * transform[2];
+    const yy =
+      transform[4] * transform[4] +
+      transform[5] * transform[5] +
+      transform[6] * transform[6];
+    const zz =
+      transform[8] * transform[8] +
+      transform[9] * transform[9] +
+      transform[10] * transform[10];
+    const xy = Math.abs(
+      transform[0] * transform[4] +
+        transform[1] * transform[5] +
+        transform[2] * transform[6],
+    );
+    const xz = Math.abs(
+      transform[0] * transform[8] +
+        transform[1] * transform[9] +
+        transform[2] * transform[10],
+    );
+    const yz = Math.abs(
+      transform[4] * transform[8] +
+        transform[5] * transform[9] +
+        transform[6] * transform[10],
+    );
+    const maxScale = Math.sqrt(
+      Math.max(xx + xy + xz, yy + xy + yz, zz + xz + yz),
+    );
+    result.radius = maxScale * sphere.radius;
 
     return result;
   }
