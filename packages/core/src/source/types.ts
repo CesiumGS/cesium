@@ -582,12 +582,19 @@ export interface BudgetClient {
   want(want: Want): void;
   /**
    * A granted load ended: its origin's slot frees, and it holds `bytes`
-   * (default: its want's) until `release`.
+   * of its own memory until `release`, at most its want's bytes. With no
+   * `bytes` it holds 0: a source that says nothing holds nothing of its own,
+   * and what it put is counted once, as the engine measures it (CS-1887 A). What it puts in its sinks is charged as the engine
+   * measures it, not here (CS-1406 A, CS-1784).
    */
   settle(key: ContentKey, bytes?: number): void;
-  /** Content it held is gone: its bytes free. Also cancels a grant not yet settled. */
+  /**
+   * Memory it held for `key` itself is gone: what its settle held frees.
+   * Also cancels a grant not yet settled. What its sinks hold stays charged
+   * until removed.
+   */
   release(key: ContentKey): void;
-  /** Bytes this source holds. */
+  /** Bytes this source holds: what the engine holds for it, and its settled bytes. */
   readonly resident: number;
 }
 

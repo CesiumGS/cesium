@@ -16,6 +16,11 @@
  *   waits, so no source starves another inside a class.
  * - **One window per origin** (`slotsPerOrigin` loads in flight), and **one
  *   byte budget** for what every source holds and is loading.
+ * - **What is held is the engine's measure** (CS-1406 A, CS-1784): what a
+ *   sink's `put` keeps is charged to its source at the bytes the engine
+ *   holds (`measure`), in the boundary's one byte unit, until it is removed,
+ *   and a model's upload at its measured GPU bytes. `settle` charges only
+ *   memory the source holds itself, at most its want's bytes.
  *
  * Seen at Mount Rainier (r25): one tileset's prefetches filled an origin's
  * window while terrain's visible tiles waited, because sources took free
@@ -62,8 +67,14 @@ class Client implements BudgetClient {
   wants = new Map<ContentKey, Want>();
   /** Granted, not yet settled: its origin's slot and its bytes are reserved. */
   readonly inFlight = new Map<ContentKey, Held>();
-  /** Loaded and held. */
+  /** Loaded and held, as `settle` declared it: the source's own memory, at most its want's bytes. */
   readonly held = new Map<ContentKey, number>();
+  /**
+   * What the engine holds for it, by sink, then key (`BudgetArbiter.measure`),
+   * bytes. Two maps, not one joined string: a sink's name (a render
+   * feature's ID) and a key are any strings, so no separator keeps them apart.
+   */
+  readonly measured = new Map<string, Map<ContentKey, number>>();
   /** How many ticks each wanted key has waited. */
   ages = new Map<ContentKey, number>();
   /** Granted since its last update, most urgent first. */
@@ -71,6 +82,8 @@ class Client implements BudgetClient {
   /** Wanted keys larger than the whole budget, reported once while wanted. */
   oversized = new Set<ContentKey>();
   private resident_ = 0;
+  /** Its source closed (`BudgetArbiter.remove`): nothing more is charged to it. */
+  removed = false;
 
   constructor(
     readonly order: number,
@@ -100,13 +113,22 @@ class Client implements BudgetClient {
       );
       return;
     }
-    let held = bytes ?? flight.bytes;
+    // No size counts 0 (CS-1887 A): a source that says nothing holds nothing
+    // of its own, and what it put is counted once, as the engine measures it.
+    let held = bytes ?? 0;
     if (!(held >= 0) || !Number.isFinite(held)) {
       // Refused, not applied: NaN would stop every source's loading, and a
       // negative value would enlarge the budget. It settles at what its
       // grant reserved, so its slot frees.
       this.arbiter.report(
         `BudgetClient.settle: ${this.label} settled a key at a size that isn't a finite number from 0; counted at the bytes its want asked.`,
+      );
+      held = flight.bytes;
+    } else if (held > flight.bytes) {
+      // Its own memory, capped at its want (CS-1406 A): what the engine
+      // holds for it is the engine's to measure, not the source's to say.
+      this.arbiter.report(
+        `BudgetClient.settle: ${this.label} settled a key at more than its want asked; counted at the bytes its want asked.`,
       );
       held = flight.bytes;
     }
@@ -135,10 +157,44 @@ class Client implements BudgetClient {
     return this.resident_;
   }
 
+  /** What the engine holds in `sink` under `key` is `bytes` from now (0: nothing). */
+  measure(sink: string, key: ContentKey, bytes: number): void {
+    if (this.removed) {
+      return;
+    }
+    let keys = this.measured.get(sink);
+    const was = keys?.get(key) ?? 0;
+    if (bytes > 0) {
+      if (!keys) {
+        keys = new Map();
+        this.measured.set(sink, keys);
+      }
+      keys.set(key, bytes);
+    } else if (keys?.delete(key) && keys.size === 0) {
+      this.measured.delete(sink);
+    }
+    this.resident_ += bytes - was;
+    this.arbiter.hold(bytes - was);
+  }
+
+  /** `key`'s load landed in a sink the engine measures: its grant ends, holding nothing declared. */
+  land(key: ContentKey): void {
+    const flight = this.inFlight.get(key);
+    if (flight) {
+      this.inFlight.delete(key);
+      this.arbiter.endFlight(flight);
+    }
+  }
+
   /** Releases everything it holds or loads. */
   clear(): void {
     for (const key of [...this.inFlight.keys(), ...this.held.keys()]) {
       this.release(key);
+    }
+    for (const [sink, keys] of [...this.measured]) {
+      for (const key of [...keys.keys()]) {
+        this.measure(sink, key, 0);
+      }
     }
     this.wants.clear();
     this.ages.clear();
@@ -188,6 +244,7 @@ export class BudgetArbiter {
     const at = this.clients.indexOf(client as Client);
     if (at >= 0) {
       this.clients[at]!.clear();
+      this.clients[at]!.removed = true;
       this.clients.splice(at, 1);
     }
   }
@@ -195,6 +252,50 @@ export class BudgetArbiter {
   /** What every source holds, bytes. */
   get resident(): number {
     return this.resident_;
+  }
+
+  /**
+   * Bytes a put may still copy: the budget less what every source holds
+   * (never below 0). A put's copy is made while its key's earlier content is
+   * still held, so that content counts against it too.
+   *
+   * It leaves out the bytes reserved for loads in flight, because a put is
+   * most often such a load landing, and nothing ties a put's key to a
+   * want's: counting them would refuse a load against its own reservation.
+   * So what puts and feed patches hold never pass the budget, and a grant is made only
+   * while what is held and reserved fits it; but a settle (the source's own
+   * memory, at most its want's reserved bytes) adds to what is held with no
+   * check, so what is held can pass the budget by at most the bytes reserved
+   * when puts filled it. Past the budget, every put and grant is refused
+   * until enough is removed.
+   * @internal
+   */
+  get room(): number {
+    return Math.max(0, this.bytes - this.resident_);
+  }
+
+  /**
+   * @internal The engine holds `bytes` for `client` in `sink` under `key`
+   * from now (`ContentRows`, `ContentModels`), as its own meter measures
+   * it; 0 frees it (CS-1406 A, CS-1784).
+   */
+  measure(
+    client: BudgetClient,
+    sink: string,
+    key: ContentKey,
+    bytes: number,
+  ): void {
+    if (!(bytes >= 0) || !Number.isFinite(bytes)) {
+      throw new RangeError(
+        "BudgetArbiter.measure: bytes take a finite number from 0.",
+      );
+    }
+    (client as Client).measure(sink, key, bytes);
+  }
+
+  /** @internal `key`'s load landed where the engine measures it: its grant in flight, if any, ends. */
+  land(client: BudgetClient, key: ContentKey): void {
+    (client as Client).land(key);
   }
 
   /** Loads in flight on `origin`. */

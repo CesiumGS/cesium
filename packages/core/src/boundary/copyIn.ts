@@ -25,7 +25,9 @@
  *   buffer handed over many times, or many views over one, is charged each
  *   time, so aliasing can't multiply a bound, and a refusal costs no copy.
  *   A tagged case with an outcome of its own charges against the lesser of
- *   its own `bytes` and what the call has left.
+ *   its own `bytes` and what the call has left. An inlet whose outcome
+ *   says `room` (a sink's `put`) also charges against the room left in
+ *   the shared memory budget, read before its copy and again after it.
  * - **Plain objects only.** A record, a dictionary or plain data is an
  *   object whose prototype is `Object.prototype` or null, or one no
  *   intrinsic brand claims; a `Date`, a `Map`, a `Set`, a `DataView`, a
@@ -168,6 +170,7 @@ export const RULES = Object.freeze({
   missing: "lacks a field it needs",
   accessor: "is an accessor, not data",
   bound: "is longer than its bound",
+  room: "doesn't fit the shared memory budget beside what every source holds",
   range: "is out of range",
   value: "isn't one of the values it takes",
   hole: "has a hole",
@@ -212,6 +215,12 @@ interface Context {
   nodes: number;
   /** Bytes it may still copy: typed arrays and buffers, and strings at 2 bytes per UTF-16 code unit. */
   bytes: number;
+  /**
+   * Bytes its own bound allows beyond `bytes`, when the room left in the
+   * shared memory budget is what limits it (`InletOptions.room`): a charge
+   * past `bytes` but within this is refused as `room`, not `bound`.
+   */
+  slack: number;
   /** What it copies once the walk is done. */
   readonly pending: Pending[];
 }
@@ -248,7 +257,10 @@ export const STRING_UNIT_BYTES = 2;
 /** Charges `bytes` against the call's budget, before anything is allocated. */
 function charge(context: Context, path: string, bytes: number): void {
   if (!(bytes <= context.bytes)) {
-    throw new Refused(path, "bound");
+    throw new Refused(
+      path,
+      bytes <= context.bytes + context.slack ? "room" : "bound",
+    );
   }
   context.bytes -= bytes;
 }
@@ -719,16 +731,20 @@ function copyTagged(
   const record = schema.cases[tag]!;
   const known = { key: schema.tag, value: tag };
   const share = record.outcome?.bytes;
-  if (share === undefined || share >= context.bytes) {
+  if (share === undefined || share >= context.bytes + context.slack) {
     return copyRecord(record, value, keys, path, context, known);
   }
-  // Its own share of the call's budget: what it spends comes off both.
-  const left = context.bytes;
-  context.bytes = share;
+  // Its own share of the call's budget: what it spends comes off both. The
+  // room, when less, still limits it, and past its share is its bound.
+  const { bytes: left, slack } = context;
+  const start = Math.min(share, left);
+  context.bytes = start;
+  context.slack = share - start;
   try {
     return copyRecord(record, value, keys, path, context, known);
   } finally {
-    context.bytes = left - (share - context.bytes);
+    context.bytes = left - (start - context.bytes);
+    context.slack = slack;
   }
 }
 
@@ -842,25 +858,40 @@ export function copyIn<T = unknown>(
   return copyInCharged<T>(schema, value, inlet, root, bytes).value;
 }
 
-/** `copyIn`, with the bytes the copy was charged. */
+/**
+ * `copyIn`, with the bytes the copy was charged. `room`, when less than
+ * `bytes`, is the most it copies instead: a copy past it but within `bytes`
+ * is refused as `<inlet>: <root> doesn't fit the shared memory budget…`,
+ * at its root, since what ran out is the budget every source shares, not
+ * any one node's bound (CS-1784).
+ */
 export function copyInCharged<T = unknown>(
   schema: Schema,
   value: unknown,
   inlet: string,
   root: string,
   bytes: number,
+  room?: number,
 ): { readonly value: T; readonly charged: number } {
+  const limit = room !== undefined && room < bytes ? Math.max(0, room) : bytes;
   try {
-    const context: Context = { nodes: 0, bytes, pending: [] };
+    const context: Context = {
+      nodes: 0,
+      bytes: limit,
+      slack: bytes - limit,
+      pending: [],
+    };
     const copied = copy(schema, value, root, context);
     fill(context);
     return {
       value: (Pending.is(copied) ? copied.out : copied) as T,
-      charged: bytes - context.bytes,
+      charged: limit - context.bytes,
     };
   } catch (error) {
     if (error instanceof Refused) {
-      throw new BoundaryRefusal(inlet, error.path, error.rule);
+      throw error.rule === "room"
+        ? new BoundaryRefusal(inlet, root, "room")
+        : new BoundaryRefusal(inlet, error.path, error.rule);
     }
     throw error;
   }
@@ -883,16 +914,30 @@ export interface InletOptions<R> {
    * undefined, `throw` and `never` throw `<inlet>: <why>.`
    */
   readonly ended?: () => string | undefined;
+  /**
+   * The room left in the shared memory budget, for an inlet whose outcome
+   * says `room` (a sink's `put`, CS-1784). It is read before any argument
+   * is, and the call copies at most the lesser of it and its annotation's
+   * bound, so a copy that doesn't fit is refused before anything is
+   * allocated. It is read again once the copy is made, before `body`
+   * runs: a copy can run a source's code (a proxy's trap), which can put
+   * something else meanwhile, so a call whose copy no longer fits is
+   * refused then, with nothing applied. Either refusal is
+   * `<inlet>: <parameter> doesn't fit the shared memory budget beside what
+   * every source holds.`
+   */
+  readonly room?: () => number;
 }
 
 /**
  * `body` behind the boundary, by `spec`: each argument is copied in by its
  * parameter's schema (`copyIn`) before `body` runs, every parameter
- * against the one budget of `spec.outcome.bytes`, so `body` sees copies
- * only, and arguments past the parameters are never read. `body` gets the
- * copies, then the bytes the call was charged. A refusal throws to the
- * caller, or goes to `options.refused`; a call after its container ends
- * does what `spec.outcome.afterEnd` says (`options.ended`).
+ * against the one budget of `spec.outcome.bytes` (and of `options.room`,
+ * when it has one: read before the copy and again after it), so `body`
+ * sees copies only, and arguments past the parameters are never read.
+ * `body` gets the copies, then the bytes the call was charged. A refusal
+ * throws to the caller, or goes to `options.refused`; a call after its
+ * container ends does what `spec.outcome.afterEnd` says (`options.ended`).
  */
 export function inlet<A extends unknown[], R>(
   spec: InletSpec,
@@ -900,7 +945,12 @@ export function inlet<A extends unknown[], R>(
   options: InletOptions<R> = {},
 ): (...args: unknown[]) => R {
   const { name, parameters, outcome } = spec;
-  const { refused, ended } = options;
+  const { refused, ended, room } = options;
+  if (room !== undefined && outcome.room !== true) {
+    // Its refusals' text is closed (`messagesOf`): the room's comes from
+    // its outcome.
+    throw new Error(`${name}: a room needs an outcome that says room.`);
+  }
   const wrapped = (...args: unknown[]): R => {
     const why = ended?.();
     if (why !== undefined) {
@@ -910,7 +960,10 @@ export function inlet<A extends unknown[], R>(
       throw new Error(`${name}: ${why}.`);
     }
     const copies: unknown[] = [];
-    let left = outcome.bytes;
+    const before = room === undefined ? undefined : roomOf(room);
+    /** Bytes charged by the end of each parameter's copy. */
+    const after: number[] = [];
+    let spent = 0;
     try {
       for (let i = 0; i < parameters.length; i++) {
         const parameter = parameters[i]!;
@@ -924,10 +977,21 @@ export function inlet<A extends unknown[], R>(
           value,
           name,
           parameter.name,
-          left,
+          outcome.bytes - spent,
+          before === undefined ? undefined : before - spent,
         );
-        left -= copied.charged;
+        spent += copied.charged;
+        after[i] = spent;
         copies.push(copied.value);
+      }
+      // A copy can run a source's code (a proxy's trap), which can put
+      // something else meanwhile: what it copied must still fit, or it is
+      // refused here, before `body` holds anything (CS-1784).
+      const now = room === undefined ? Infinity : roomOf(room);
+      if (spent > now) {
+        // Named for the parameter whose copy took it past the room.
+        const at = after.findIndex((bytes) => bytes > now);
+        throw new BoundaryRefusal(name, parameters[at]!.name, "room");
       }
     } catch (error) {
       if (refused !== undefined && error instanceof BoundaryRefusal) {
@@ -935,10 +999,16 @@ export function inlet<A extends unknown[], R>(
       }
       throw error;
     }
-    return body(...([...copies, outcome.bytes - left] as unknown as A));
+    return body(...([...copies, spent] as unknown as A));
   };
   INLETS.set(wrapped, spec);
   return wrapped;
+}
+
+/** The room an `InletOptions.room` reports, never below 0: NaN is none left. */
+function roomOf(room: () => number): number {
+  const bytes = room();
+  return bytes > 0 ? bytes : 0;
 }
 
 /** Whether `fn` is an inlet (`inlet` made it). */
@@ -958,7 +1028,11 @@ export function inletSpecOf(fn: unknown): InletSpec | undefined {
  * Every message an inlet named `name` over `parameters` can refuse with:
  * the closed set its text comes from.
  */
-export function messagesOf({ name, parameters }: InletSpec): Set<string> {
+export function messagesOf({
+  name,
+  parameters,
+  outcome,
+}: InletSpec): Set<string> {
   const out = new Set<string>();
   const add = (path: string, ...rules: Rule[]) => {
     for (const rule of rules) {
@@ -1032,6 +1106,11 @@ export function messagesOf({ name, parameters }: InletSpec): Set<string> {
   };
   for (const parameter of parameters) {
     walk(parameter.schema, parameter.name);
+  }
+  if (outcome.room === true) {
+    for (const parameter of parameters) {
+      add(parameter.name, "room");
+    }
   }
   return out;
 }

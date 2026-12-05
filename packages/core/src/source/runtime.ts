@@ -49,6 +49,14 @@
  *   back, and the next one heals a position.
  * - **Outcomes as data:** every inlet's refusal, after-end and apply rule
  *   is its annotation (`inlets.ts`), and the inlet does what it says.
+ * - **Held bytes, measured** (CS-1406 A, CS-1784): what a sink's `put`
+ *   keeps is charged to its source's share of the shared budget at the
+ *   bytes the engine holds (`ContentRows.meter`; a model's upload at its
+ *   measured GPU bytes), until it is removed or invalidated. A put whose
+ *   copy doesn't fit beside what every source holds is refused at the
+ *   boundary, as a put past its own bound is. `settle` charges only what
+ *   the source holds itself, at most its want's bytes, and 0 with no
+ *   size (CS-1887 A). `release` frees that, not the rows it put (CS-1888 A).
  * - **Close:** destroying content cancels its source's jobs. After that its
  *   sinks' `put`, `ContentSinks.custom` and `jobs.submit` throw; a row
  *   sink's `remove`, the budget's `want`, `settle` and `release`, and its
@@ -468,11 +476,18 @@ export class SourceRuntime {
       queuedBytes: 0,
       collapsed: false,
     };
+    // What its sinks hold is charged to it as the engine measures it, until
+    // it is removed (CS-1406 A, CS-1784): never a number its source gives.
+    // A feed's patch that lengthens what a batch holds must fit the room.
+    content.rows.meter = (sink, key, bytes) =>
+      this.budget.measure(client, sink, key, bytes);
+    content.rows.room = () => this.budget.room;
     if (opened.engineKind) {
-      // The engine settles what a model's upload measures, not the source.
+      // The engine charges what a model's upload measures, not the source.
       opened.models = new ContentModels(content, this.options.models, {
-        settle: (key, bytes) => client.settle(key, bytes),
-        release: (key) => client.release(key),
+        room: () => this.budget.room,
+        hold: (key, bytes) => this.budget.measure(client, "models", key, bytes),
+        land: (key) => this.budget.land(client, key),
       });
     }
     content.onDestroy = () => this.close(opened);
@@ -654,20 +669,24 @@ export class SourceRuntime {
       },
     };
     const rows = opened.content.rows.sinks();
+    // A put copies at most what the shared budget has room for, beside what
+    // every source holds, its key's earlier content included (CS-1784).
+    const put = { ...ended, room: () => this.budget.room };
     const sinks: ContentSinks = {
       draws: opened.content.drawSink,
       // The model sink is an inlet for an engine kind's source; any other
-      // kind's refuses every put (CS-556).
+      // kind's refuses every put (CS-556). Its batch is a key and a
+      // matrix: its upload's bytes are checked once measured (`ContentModels`).
       models: opened.models
         ? rowSinkInlets(INLETS.modelsPut, opened.models, ended)
         : refusingModels,
-      images: rowSinkInlets(INLETS.imagesPut, rows.images, ended),
-      features: rowSinkInlets(INLETS.featuresPut, rows.features, ended),
-      points: rowSinkInlets(INLETS.pointsPut, rows.points, ended),
+      images: rowSinkInlets(INLETS.imagesPut, rows.images, put),
+      features: rowSinkInlets(INLETS.featuresPut, rows.features, put),
+      points: rowSinkInlets(INLETS.pointsPut, rows.points, put),
       custom: inlet(
         INLETS.custom,
         (feature: string) =>
-          rowSinkInlets(INLETS.customPut, rows.custom(feature), ended),
+          rowSinkInlets(INLETS.customPut, rows.custom(feature), put),
         ended,
       ),
     };
@@ -1102,15 +1121,20 @@ export class SourceRuntime {
 
 /**
  * A row sink behind the boundary: `put` copies its batch in by `put`'s
- * schema, and `remove` its key, before `sink` reads either.
+ * schema, within `options.room` when it has one, and `remove` its key,
+ * before `sink` reads either.
  */
 function rowSinkInlets<B>(
   put: InletSpec,
   sink: RowSink<B>,
-  ended: { readonly ended: () => string | undefined },
+  options: {
+    readonly ended: () => string | undefined;
+    readonly room?: () => number;
+  },
 ): RowSink<B> {
+  const ended = { ended: options.ended };
   return Object.freeze({
-    put: inlet(put, (batch: B) => sink.put(batch), ended),
+    put: inlet(put, (batch: B) => sink.put(batch), options),
     remove: inlet(INLETS.remove, (key: string) => sink.remove(key), ended),
   });
 }

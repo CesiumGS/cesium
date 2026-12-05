@@ -132,13 +132,22 @@ const SIZE = s.number({ finite: true, min: 0 });
 const float64s = (max: number) => s.typedArray(["Float64Array"], max);
 const uint32s = (max: number) => s.typedArray(["Uint32Array"], max);
 
+/**
+ * What a row sink's `put` keeps is charged to its source's share of the
+ * shared memory budget (CS-1406 A, CS-1784): its copy's bytes, as the
+ * engine measures what it holds, until removed. A copy that doesn't fit
+ * beside what every source holds is refused at the boundary.
+ */
+const HELD =
+  "what it holds is charged to its source's share of the shared memory budget at its copy's bytes until removed, and a put whose copy doesn't fit beside what every source holds (its key's earlier content included) is refused";
+
 /** A sink's `put`: copied at the call, refused with a throw, and a throw once its content is destroyed. */
 const SINK_PUT: Outcome = {
   bytes: MAX_BATCH_BYTES,
   refusal: "throw",
   afterEnd: "throw",
-  apply:
-    "replaces what its key held, from the next tick; the source may reuse what it handed over",
+  room: true,
+  apply: `replaces what its key held, from the next tick; the source may reuse what it handed over; ${HELD}`,
 };
 
 /** A push: what its refusal and a push after its content ends do. */
@@ -230,6 +239,7 @@ export const RASTER_IMAGE: Schema = s.record(
         }),
         {
           ...SINK_PUT,
+          room: undefined, // read at the inlet's root only
           bytes: MAX_IMAGE_BYTES,
           apply:
             "its pixels as given, 4 bytes a pixel, row by row; their length is checked against its size on the copy",
@@ -243,6 +253,7 @@ export const RASTER_IMAGE: Schema = s.record(
         }),
         {
           ...SINK_PUT,
+          room: undefined, // read at the inlet's root only
           bytes: MAX_IMAGE_BYTES,
           apply:
             "its encoded bytes, decoded by the engine before the image shows",
@@ -290,7 +301,7 @@ const OP = s.tagged("op", {
       ...PUSHED,
       bytes: MAX_PUSH_BYTES,
       apply:
-        "patches the rows of its key in place where they are resident; one for a key nothing resident holds isn't held: its source invalidates the content that holds it, and the reload shows it",
+        "patches the rows of its key in place where they are resident; one for a key nothing resident holds isn't held: its source invalidates the content that holds it, and the reload shows it; a patch its batch can't hold in place (another type or shape, or strings lengthened past the room left in the shared memory budget) invalidates that batch, and the reload brings it",
     },
   ),
   update: annotate(
@@ -302,7 +313,7 @@ const OP = s.tagged("op", {
       ...PUSHED,
       bytes: MAX_PUSH_BYTES,
       apply:
-        "patches the rows of its key in place where they are resident; for a key nothing resident holds, nothing is held, and the reload brings it",
+        "patches the rows of its key in place where they are resident; for a key nothing resident holds, nothing is held, and the reload brings it; a patch its batch can't hold in place (another type or shape, or strings lengthened past the room left in the shared memory budget) invalidates that batch, and the reload brings it",
     },
   ),
   delete: annotate(
@@ -491,8 +502,7 @@ export const INLETS = {
     parameters: [{ name: "batch", schema: CUSTOM_ROWS }],
     outcome: {
       ...SINK_PUT,
-      apply:
-        "replaces what its key held in the render feature's rows, which the feature reads at its next render; the source may reuse what it handed over",
+      apply: `replaces what its key held in the render feature's rows, which the feature reads at its next render; the source may reuse what it handed over; ${HELD}`,
     },
   },
   modelsPut: {
@@ -501,7 +511,7 @@ export const INLETS = {
     outcome: {
       ...SINK_PUT,
       apply:
-        "places its decoded asset, kept by reference, under its key from the next tick; an asset is taken by one put only",
+        "places its decoded asset, kept by reference, under its key from the next tick; an asset is taken by one put only; its upload's measured GPU bytes are charged to its source's share of the shared memory budget until removed, its key's grant ends, and an upload that doesn't fit beside what every source holds is taken back and the put refused",
     },
   },
   imagesPut: {
@@ -517,7 +527,7 @@ export const INLETS = {
       refusal: "throw",
       afterEnd: "drop",
       apply:
-        "removes what its key held, from the next tick; a key it doesn't hold does nothing",
+        "removes what its key held, from the next tick, and its bytes go back to the shared memory budget; a key it doesn't hold does nothing",
     },
   },
   custom: {
@@ -553,7 +563,7 @@ export const INLETS = {
       refusal: "throw",
       afterEnd: "drop",
       apply:
-        "its key is held at its bytes from now, and its slot frees; a size that isn't a finite number from 0 is reported and counted at its want's bytes, and a key not in flight is reported and ignored",
+        "its key's slot frees, and the source's own memory for it is held at its bytes from now (0 with no size, CS-1887 A), at most its want's (what the sinks hold is charged as the engine measures it); a size above its want's is reported and counted at its want's bytes, and so is one that isn't a finite number from 0; a key not in flight is reported and ignored",
     },
   },
   release: {
@@ -563,7 +573,8 @@ export const INLETS = {
       bytes: MAX_KEY_BYTES,
       refusal: "throw",
       afterEnd: "drop",
-      apply: "its key's grant or holding goes back to the budget at once",
+      apply:
+        "its key's grant, or what its settle held, goes back to the budget at once; what the sinks hold for it stays charged until removed",
     },
   },
   submit: {

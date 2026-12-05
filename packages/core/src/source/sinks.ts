@@ -15,7 +15,14 @@
  * run. A writable source must name every row (CS-831's S7). A source's keys
  * are one space: a row named `k` and a draw whose `DrawOptions.id` is `k`
  * are one feature.
+ *
+ * What it holds is metered (CS-1406 A, CS-1784): each sink's batch or image
+ * under a key is measured in the boundary's one byte unit (`retainedBytes`)
+ * when it is stored, a feed's patch in place changes that by the change in
+ * the lengths of the strings it writes, and the meter (`ContentRows.meter`)
+ * charges it to its source's share of the shared memory budget.
  */
+import { STRING_UNIT_BYTES } from "../boundary/copyIn.ts";
 import {
   type FeatureNamespace,
   type StableId,
@@ -47,6 +54,12 @@ export interface HeldRows<B> {
   readonly batch: B;
   /** One stable ID per row. */
   readonly ids: BigUint64Array;
+  /**
+   * What it holds, as `retainedBytes` measures it: measured when it is
+   * stored, and changed by what a feed's patch writes in place, so a patch
+   * never measures the whole batch again (CS-1784).
+   */
+  bytes: number;
 }
 
 /** Where one row is. */
@@ -72,6 +85,18 @@ export class ContentRows {
   revision = 0;
   /** Called after each change, with the IDs it touched. */
   onChange: ((ids: readonly StableId[]) => void) | undefined;
+  /**
+   * Told the bytes held at a sink's key each time they change (0: nothing
+   * is held there now), as `retainedBytes` measures them: its source's
+   * charge against the shared memory budget (CS-1784).
+   */
+  meter: ((sink: string, key: ContentKey, bytes: number) => void) | undefined;
+  /**
+   * The room left in the shared memory budget (CS-1784): a feed's patch
+   * that lengthens a batch by more than it is invalidated instead, so its
+   * source reloads it, as a patch that doesn't fit is.
+   */
+  room: (() => number) | undefined;
   /** Its source can write: every row must then be named (CS-831's S7). */
   writable = false;
   private closed = false;
@@ -96,10 +121,12 @@ export class ContentRows {
           this.checkOpen("RasterSink.put");
           checkRaster(image);
           this.images.set(image.key, image);
+          this.meter?.("images", image.key, retainedBytes(image));
           this.changed([]);
         },
         remove: (key) => {
           if (!this.closed && this.images.delete(key)) {
+            this.meter?.("images", key, 0);
             this.changed([]);
           }
         },
@@ -138,12 +165,19 @@ export class ContentRows {
    * content at or past what it pushed, and a source invalidates the content
    * that holds a peer's insert (`SourceChange`). Returns the content keys of
    * batches a patch doesn't fit (a new property, another type, another
-   * shape of geometry): the engine invalidates them, and the source loads
-   * them again.
+   * shape of geometry), and of batches its strings lengthen by more than
+   * the shared budget's room: the engine invalidates them, and the source
+   * loads them again. Each batch it writes is charged once, after every op,
+   * by the change in its strings' lengths: never measured again whole.
    */
   applyFeed(ops: readonly ChangeOp[]): ContentKey[] {
     const stale = new Set<ContentKey>();
     const touched: StableId[] = [];
+    /** Each batch written in place, with what it holds now less its charge, bytes. */
+    const grown = new Map<
+      HeldRows<FeatureBatch | PointBatch | CustomRows>,
+      { readonly at: RowAt; delta: number }
+    >();
     for (const op of ops) {
       const id = op.id!;
       const rows = this.rowsOf(id);
@@ -151,16 +185,35 @@ export class ContentRows {
         continue; // not resident: nothing is held
       }
       if (op.op === "delete") {
-        this.removeRows(rows);
+        this.removeRows(rows, stale);
       } else {
         const patch: FeaturePatch = op.op === "insert" ? op.feature : op.patch;
         for (const at of rows) {
-          if (!writeRow(this.batchAt(at)!.batch, at.index, patch)) {
+          const held = this.batchAt(at)!;
+          const delta = writeRow(held.batch, at.index, patch);
+          if (delta === undefined) {
             stale.add(at.key);
+          } else {
+            const entry = grown.get(held) ?? { at, delta: 0 };
+            entry.delta += delta;
+            grown.set(held, entry);
           }
         }
       }
       touched.push(id);
+    }
+    for (const [held, { at, delta }] of grown) {
+      // A delete op after a patch stored the batch again, measured whole.
+      if (delta === 0 || this.batchAt(at) !== held) {
+        continue;
+      }
+      if (delta > 0 && this.room && delta > this.room()) {
+        // Its source reloads it; the invalidation gives back its charge.
+        stale.add(at.key);
+        continue;
+      }
+      held.bytes += delta;
+      this.meter?.(at.sink, at.key, held.bytes);
     }
     if (touched.length > 0) {
       this.changed(touched);
@@ -168,19 +221,32 @@ export class ContentRows {
     return [...stale];
   }
 
-  /** Removes rows `at` from their batches, each batch put again without them. */
-  private removeRows(rows: readonly RowAt[]): void {
-    const byBatch = new Map<string, { at: RowAt; drop: Set<number> }>();
+  /**
+   * Removes rows `at` from their batches, each batch put again without them.
+   * A put measures its batch whole, so growth that earlier patches wrote
+   * would pass the room unchecked: a batch that is now larger than it was
+   * charged, by more than the room, is not put again but marked stale (its
+   * source reloads it, and the invalidation gives back its charge).
+   */
+  private removeRows(rows: readonly RowAt[], stale: Set<ContentKey>): void {
+    // By the batch itself: a sink's name (a render feature's ID) and a key
+    // are any strings, so no string joining them keeps two batches apart.
+    const byBatch = new Map<object, { at: RowAt; drop: Set<number> }>();
     for (const at of rows) {
-      const batchKey = `${at.sink}\u0000${at.key}`;
-      const entry = byBatch.get(batchKey) ?? { at, drop: new Set() };
+      const batch = this.batchAt(at)!;
+      const entry = byBatch.get(batch) ?? { at, drop: new Set() };
       entry.drop.add(at.index);
-      byBatch.set(batchKey, entry);
+      byBatch.set(batch, entry);
     }
     for (const { at, drop } of byBatch.values()) {
       const map = this.mapOf(at.sink);
       const held = map.get(at.key)!;
-      this.store(at.sink, map, withoutRows(held.batch, drop));
+      const next = withoutRows(held.batch, drop);
+      if (this.room && retainedBytes(next) - held.bytes > this.room()) {
+        stale.add(at.key);
+        continue;
+      }
+      this.store(at.sink, map, next);
     }
   }
 
@@ -259,12 +325,16 @@ export class ContentRows {
     const gone: StableId[] = [];
     let any = false;
     for (const key of keys) {
-      any = this.images.delete(key) || any;
+      if (this.images.delete(key)) {
+        this.meter?.("images", key, 0);
+        any = true;
+      }
       for (const [name, map] of this.rowMaps()) {
         const held = map.get(key);
         if (held) {
           map.delete(key);
           this.unindex(name, key, held.ids, gone);
+          this.meter?.(name, key, 0);
           any = true;
         }
       }
@@ -376,6 +446,7 @@ export class ContentRows {
           const gone: StableId[] = [];
           map.delete(key);
           this.unindex(name, key, held.ids, gone);
+          this.meter?.(name, key, 0);
           this.changed(gone);
         }
       },
@@ -394,7 +465,9 @@ export class ContentRows {
       this.unindex(name, batch.key, was.ids, gone);
     }
     const ids = this.idsOf(batch);
-    map.set(batch.key, { batch, ids });
+    const bytes = retainedBytes(batch);
+    map.set(batch.key, { batch, ids, bytes });
+    this.meter?.(name, batch.key, bytes);
     for (let i = 0; i < ids.length; i++) {
       const id = storedId(ids[i]!);
       let rows = this.byId.get(id);
@@ -451,6 +524,62 @@ export class ContentRows {
 }
 
 // ---------------------------------------------------------------------------
+// The meter
+
+/**
+ * Bytes a batch or an image the sinks hold retains, in the boundary's one
+ * unit (CS-1512): typed arrays their bytes, strings and a column's name 2
+ * bytes per UTF-16 code unit; numbers, booleans and a record's field names
+ * nothing. For a batch or an image just copied in, it is what its `put`
+ * was charged (an image's pixel format is a literal, which the boundary
+ * charges nothing). The rows' feature IDs and the index by ID are the
+ * engine's own tables, not counted.
+ * @internal
+ */
+export function retainedBytes(
+  held: FeatureBatch | PointBatch | CustomRows | RasterImage,
+): number {
+  let bytes = 0;
+  for (const [field, value] of Object.entries(held)) {
+    if (field === "properties" || field === "columns") {
+      for (const [name, column] of Object.entries(
+        value as Readonly<Record<string, PropertyColumn>>,
+      )) {
+        bytes += name.length * STRING_UNIT_BYTES + retained(column);
+      }
+    } else if (field === "pixels") {
+      // Its format is a literal, which the boundary charges nothing.
+      const pixels = value as RasterImage["pixels"];
+      bytes += retained(pixels.data);
+      if (pixels.format === "encoded") {
+        bytes += retained(pixels.mediaType);
+      }
+    } else {
+      bytes += retained(value);
+    }
+  }
+  return bytes;
+}
+
+/** `retainedBytes` of one value the engine holds: its own copy, so plain reads. */
+function retained(value: unknown): number {
+  if (typeof value === "string") {
+    return value.length * STRING_UNIT_BYTES;
+  }
+  if (typeof value !== "object" || value === null) {
+    return 0;
+  }
+  if (ArrayBuffer.isView(value)) {
+    return value.byteLength;
+  }
+  let bytes = 0;
+  for (const entry of Array.isArray(value) ? value : Object.values(value)) {
+    bytes += retained(entry);
+  }
+  return bytes;
+}
+
+// ---------------------------------------------------------------------------
 // The feed's changes, in place
 
 /**
@@ -458,58 +587,83 @@ export class ContentRows {
  * fits what the batch holds: a property into its column of a type that
  * holds the value as given (a number a typed column stores exactly; a string
  * or null into a string column, null being absent there), a label's text,
- * and a geometry of the row's type, CRS and vertex and ring counts. Writes
- * nothing and returns false otherwise.
+ * and a geometry of the row's type, CRS and vertex and ring counts, and
+ * returns the change in what the batch holds, in `retainedBytes`' unit.
+ * Writes nothing and returns undefined otherwise.
  */
 function writeRow(
   batch: FeatureBatch | PointBatch | CustomRows,
   index: number,
   patch: FeaturePatch,
-): boolean {
+): number | undefined {
   const columns: Readonly<Record<string, PropertyColumn>> =
     ("columns" in batch ? batch.columns : batch.properties) ?? {};
   const text = "text" in batch ? batch.text : undefined;
-  const writes: (() => void)[] = [];
+  /** Each write, returning the change in what the batch holds, bytes. */
+  const writes: (() => number)[] = [];
   for (const [name, value] of Object.entries(patch.properties ?? {})) {
     // An own column only: a name like `__proto__` reaches nothing.
     const column = own(columns, name);
     if (name === "text" && text && !column) {
       if (typeof value !== "string") {
-        return false;
+        return undefined;
       }
-      writes.push(() => ((text as string[])[index] = value));
+      writes.push(() => writeString(text as string[], index, value));
     } else if (Array.isArray(column)) {
       if (value !== null && typeof value !== "string") {
-        return false;
+        return undefined;
       }
-      writes.push(() => ((column as (string | null)[])[index] = value));
+      writes.push(() => writeString(column as (string | null)[], index, value));
     } else if (column && ArrayBuffer.isView(column)) {
       const typed = column as Exclude<PropertyColumn, readonly unknown[]>;
       const Same = typed.constructor as new (values: number[]) => typeof typed;
       if (typeof value !== "number" || new Same([value])[0] !== value) {
-        return false;
+        return undefined;
       }
-      writes.push(() => (typed[index] = value));
+      writes.push(() => {
+        typed[index] = value;
+        return 0;
+      });
     } else {
-      return false;
+      return undefined;
     }
   }
   if (patch.geometry) {
     const at = vertexRange(batch, index, patch.geometry);
     if (!at) {
-      return false;
+      return undefined;
     }
-    writes.push(() =>
+    // The row's own vertices, in place: the batch holds as many bytes.
+    writes.push(() => {
       (batch as FeatureBatch | PointBatch).positions.set(
         at.values,
         at.first * 3,
-      ),
-    );
+      );
+      return 0;
+    });
   }
+  let delta = 0;
   for (const write of writes) {
-    write();
+    delta += write();
   }
-  return true;
+  return delta;
+}
+
+/**
+ * Writes `value` at `index` of a string column, returning the change in
+ * what it holds in `retainedBytes`' unit (2 bytes per UTF-16 code unit).
+ */
+function writeString(
+  column: (string | null)[],
+  index: number,
+  value: string | null,
+): number {
+  const was = column[index];
+  column[index] = value;
+  return (
+    ((value?.length ?? 0) - (typeof was === "string" ? was.length : 0)) *
+    STRING_UNIT_BYTES
+  );
 }
 
 /** Where `geometry`'s vertices go in row `index`, when it has the row's type, CRS and shape. */

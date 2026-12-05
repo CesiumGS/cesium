@@ -62,6 +62,14 @@ export interface Outcome {
    * dropped or invalidated so the source's reload brings it.
    */
   readonly apply: string;
+  /**
+   * On an inlet's root: what it copies is held, charged to the shared
+   * memory budget (a sink's `put`, CS-1784), so its copy must also fit the
+   * room left there, beside what every source holds. One that doesn't is
+   * refused, `<inlet>: <parameter> doesn't fit the shared memory budget
+   * beside what every source holds.`
+   */
+  readonly room?: true;
 }
 
 /** What an inlet takes, as data. `docs/design/trust-boundary.md` has the table. */

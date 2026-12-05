@@ -19,9 +19,12 @@
  *   put has taken it, so what it uploads was bounded by the parser's budget
  *   and never built by hand;
  * - it reads the boundary's copy of the matrix once more, into its own;
- * - the budget counts the upload's measured bytes, settled by the engine,
- *   not a number the source gives.
+ * - the budget counts the upload's measured bytes, charged by the engine
+ *   (CS-1406 A, CS-1784), not a number the source gives; an upload that
+ *   doesn't fit beside what every source holds is taken back and its put
+ *   refused.
  */
+import { BoundaryRefusal } from "../boundary/copyIn.ts";
 import type { FeatureIdSetInfo } from "../scene/identity.ts";
 import type { DrawHandle, DrawOptions } from "../scene/world/types.ts";
 import type { DrawSink } from "../streaming/DrawSink.ts";
@@ -81,11 +84,18 @@ export interface ModelHost {
   addModelDraw: ModelDrawSink["addDraw"];
 }
 
-/** The budget's side: what the engine settles and releases for the sink. */
+/** The budget's side: what the engine charges for the sink. */
 export interface ModelBudget {
-  /** A put placed `key`'s model, of `bytes` measured GPU bytes. */
-  settle(key: ContentKey, bytes: number): void;
-  release(key: ContentKey): void;
+  /** Bytes a model may still hold: the shared budget less what every source holds. */
+  room(): number;
+  /** `key`'s model holds `bytes` measured GPU bytes from now (0: none). */
+  hold(key: ContentKey, bytes: number): void;
+  /**
+   * A put placed `key`'s model: its load landed, so a grant of `key` in
+   * flight ends. A remove never calls it, so removing the old model while
+   * its key reloads leaves the new grant in flight.
+   */
+  land(key: ContentKey): void;
 }
 
 /** Assets the engine's own kinds' decode jobs made, not yet put. */
@@ -189,9 +199,16 @@ export class ContentModels implements ModelSink {
       },
       checked,
     );
+    if (!(placed.bytes <= this.budget.room())) {
+      // Measured only once uploaded: taken back, and refused as a row
+      // sink's put that doesn't fit is (CS-1784). What its key held stays.
+      placed.remove();
+      throw new BoundaryRefusal("ModelSink.put", "batch", "room");
+    }
     this.remove(key);
     this.held.set(key, placed);
-    this.budget.settle(key, placed.bytes);
+    this.budget.hold(key, placed.bytes);
+    this.budget.land(key);
   }
 
   remove(key: ContentKey): void {
@@ -201,7 +218,7 @@ export class ContentModels implements ModelSink {
     }
     this.held.delete(key);
     held.remove();
-    this.budget.release(key);
+    this.budget.hold(key, 0);
   }
 
   /** Whether `key` holds a model. */
