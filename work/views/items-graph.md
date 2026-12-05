@@ -637,8 +637,8 @@ graph LR
     CS_1324["CS-1324 The styling runtime's Rust workspace and its WebAssembly packa"]:::done
     CS_1325["CS-1325 cesium-runtime's private tree grows constant-bounded loops, th"]:::open
     CS_1326["CS-1326 Text shaping and label candidates as runtime jobs"]:::open
-    CS_1327["CS-1327 Label collision and fading as the runtime's GPU kernel"]:::open
-    CS_1328["CS-1328 The WebGL 2 CPU form of label collision, as runtime jobs"]:::open
+    CS_1327["CS-1327 Label collision and fading as cesium-runtime's fixed collide k"]:::open
+    CS_1328["CS-1328 The label collision stage's specification, data layouts, CPU f"]:::open
     CS_1329["CS-1329 Dashes and casing on the stroke path, in ground and pixel unit"]:::open
     CS_1330["CS-1330 Image marks: pins, sprites and picture markers on the point pa"]:::open
     CS_1331["CS-1331 3D Tiles vector content through the vector path"]:::dropped
@@ -957,8 +957,8 @@ graph LR
     CS_1866["CS-1866 The settles contract audited for @cesium/ui, @cesium/measure a"]:::open
     CS_1867["CS-1867 Engine.create destroys the device when a startup compile fails"]:::open
     CS_1878["CS-1878 GpuTimer reads a buffer engine.destroy() destroyed: its onMapp"]:::open
-    CS_1887["CS-1887 CS-1784: what settle(key) with no size charges as a source's o"]:::decision
-    CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::decision
+    CS_1887["CS-1887 CS-1784: what settle(key) with no size charges as a source's o"]:::done
+    CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::done
     CS_1889["CS-1889 Merge CS-1563: the public shape of a placed model's parts and "]:::decision
     CS_1893["CS-1893 CS-1609: how step 4a (the pick window behind a switch) is carr"]:::decision
   end
@@ -1252,7 +1252,7 @@ graph LR
     CS_1595["CS-1595 How does CS-1480's gate choose data tests?"]:::done
     CS_1596["CS-1596 Merge CS-1480, the affected-tests gate that picks a commit's t"]:::done
     CS_1598["CS-1598 CS-413: what happens after a test draft printed real keys, and"]:::done
-    CS_1599["CS-1599 A test helper fails any test whose output or failure message c"]:::open
+    CS_1599["CS-1599 A test helper fails any test whose output or failure message c"]:::done
     CS_1600["CS-1600 test/internalMembers.test.ts's declaration scan finishes withi"]:::dropped
     CS_1602["CS-1602 scripts' apiGroups table and the affected-tests lists take fra"]:::done
     CS_1604["CS-1604 test/curvilinearRoutes.test.ts waits for its route pipelines i"]:::dropped
@@ -1287,6 +1287,8 @@ graph LR
     CS_1873["CS-1873 Does esbuild rewrite the engine's worker asset URLs, or must a"]:::open
     CS_1879["CS-1879 customShader's exact-match cases settle on pipeline readiness "]:::open
     CS_1890["CS-1890 Merge CS-1444: a browser export condition on the cesium packag"]:::decision
+    CS_1902["CS-1902 test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs fro"]:::open
+    CS_1903["CS-1903 test/engineLoads.test.ts: 'stars: canceled' passes beside othe"]:::open
   end
   subgraph CS_389["Dyno as the development harness"]
     CS_390["CS-390 Run identity and the machine-wide run lock"]:::done
@@ -1772,7 +1774,7 @@ graph LR
     CS_1834["CS-1834 Where does the engine-wide byte budget's arbitration live?"]:::done
     CS_1835["CS-1835 Where does the per-origin request window live?"]:::done
     CS_1836["CS-1836 Spike: a WebAssembly image decoder against the platform's deco"]:::done
-    CS_1837["CS-1837 Who decodes PNG, JPEG and WebP images in decoded tiles?"]:::decision
+    CS_1837["CS-1837 Who decodes PNG, JPEG and WebP images in decoded tiles?"]:::done
     CS_1838["CS-1838 How do clients that aren't views ask for tiles?"]:::done
     CS_1839["CS-1839 In what order does selection move, and when does the TypeScrip"]:::done
     CS_1840["CS-1840 What happens to CS-98, CS-464, CS-97, CS-449 and CS-96?"]:::done
@@ -1792,6 +1794,19 @@ graph LR
     CS_1857["CS-1857 Does a fixed kernel library that ships with cesium-runtime fit"]:::done
     CS_1863["CS-1863 Does cesium-runtime export its ellipsoid conversions as a job "]:::done
     CS_1880["CS-1880 Design: the reference-frame and transform graph moves into ces"]:::done
+    CS_1904["CS-1904 In browsers, does cesium-runtime's GPU executor run on the eng"]:::done
+    CS_1905["CS-1905 In browsers, who creates the GPU device the runtime's executor"]:::done
+    CS_1906["CS-1906 Contingent: may cesium-runtime generate a kernel from a style "]:::decision
+    CS_1907["CS-1907 The styling pipeline's stage catalog: meanings, data layouts, "]:::open
+    CS_1908["CS-1908 The styling program format and its validator: fixed-width inst"]:::open
+    CS_1909["CS-1909 A security review of wgpu 31 and its crates before cesium-runt"]:::open
+    CS_1910["CS-1910 cesium-runtime's GPU executor: one submission per tick on a sh"]:::open
+    CS_1911["CS-1911 The GPU interpreter kernel in WGSL, in three size classes, con"]:::open
+    CS_1912["CS-1912 2.0's binding to the runtime's GPU executor in @cesium/core, w"]:::open
+    CS_1913["CS-1913 Billboards and decals from the styling pipeline in 2.0, throug"]:::open
+    CS_1914["CS-1914 Spike: the runtime's GPU executor in Node over Dawn's navigato"]:::open
+    CS_1915["CS-1915 CS-1854's later arms: the interpreter on the executor, the exe"]:::open
+    CS_1916["CS-1916 Contingent: the wgpu addition that wraps a host's GPUDevice, p"]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -2993,17 +3008,18 @@ graph LR
   CS_1324 --> CS_1325
   CS_1435 --> CS_1325
   CS_1643 --> CS_1325
-  CS_1793 --> CS_1325
   CS_1853 --> CS_1325
   CS_1324 --> CS_1326
   CS_1435 --> CS_1326
-  CS_1325 --> CS_1327
+  CS_1328 --> CS_1327
   CS_1326 --> CS_1327
   CS_1206 --> CS_1327
-  CS_1793 --> CS_1327
-  CS_1328 --> CS_1327
-  CS_1853 --> CS_1327
+  CS_1907 --> CS_1327
+  CS_1910 --> CS_1327
   CS_1853 --> CS_1328
+  CS_1326 --> CS_1328
+  CS_1325 --> CS_1328
+  CS_1907 --> CS_1328
   CS_261 --> CS_1329
   CS_261 --> CS_1330
   CS_261 --> CS_1331
@@ -3424,6 +3440,33 @@ graph LR
   CS_1563 --> CS_1885
   CS_1885 --> CS_1886
   CS_278 --> CS_1886
+  CS_1915 --> CS_1906
+  CS_1853 --> CS_1907
+  CS_1853 --> CS_1908
+  CS_1325 --> CS_1908
+  CS_1853 --> CS_1909
+  CS_1908 --> CS_1910
+  CS_1909 --> CS_1910
+  CS_1904 --> CS_1910
+  CS_1905 --> CS_1910
+  CS_1781 --> CS_1910
+  CS_1916 --> CS_1910
+  CS_1908 --> CS_1911
+  CS_1910 --> CS_1911
+  CS_1910 --> CS_1912
+  CS_1206 --> CS_1912
+  CS_1905 --> CS_1912
+  CS_1907 --> CS_1913
+  CS_1912 --> CS_1913
+  CS_261 --> CS_1913
+  CS_1207 --> CS_1913
+  CS_1909 --> CS_1914
+  CS_1910 --> CS_1915
+  CS_1911 --> CS_1915
+  CS_1327 --> CS_1915
+  CS_1854 --> CS_1915
+  CS_1909 --> CS_1916
+  CS_1905 --> CS_1916
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

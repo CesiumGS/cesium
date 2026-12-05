@@ -66,7 +66,7 @@ CS-9 The WebGL 2 renderer
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-36 First draws, unlit (glTF and 3D Tiles meshes)
         CS-1392 Surface projection on WebGL 2: draped marks in texture space, shapes from a CPU list, meshes by the stencil
-        CS-1328 The WebGL 2 CPU form of label collision, as runtime jobs
+        CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
         CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1635  Time-dynamic 3D Tiles on WebGL 2, matching WebGPU
       ← CS-652 Time-dynamic and conditional 3D Tiles content
@@ -399,17 +399,22 @@ CS-190 Vector drawing and the styling language
   CS-259  Labels with GPU decluttering, and labels and pins drawn in the engine
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-1326 Text shaping and label candidates as runtime jobs
-        CS-1327 Label collision and fading as the runtime's GPU kernel
+        CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
         CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-260  CAD display extensions: planar fill, line and point styles, edge visibility
       ← CS-1329 Dashes and casing on the stroke path, in ground and pixel units
         CS-1118 Draw layers replace DrawOptions.underlay: layer, depth mode and order, sharing names with render features' slots
   CS-267  The styling language in cesium-runtime, over points, lines, polygons and B-rep faces
       ← CS-1672 Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
-  CS-1327  Label collision and fading as the runtime's GPU kernel
-      ← CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL
+  CS-1327  Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
+      ← CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
         CS-1326 Text shaping and label candidates as runtime jobs
-        CS-1328 The WebGL 2 CPU form of label collision, as runtime jobs
+        CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
+        CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
+  CS-1328  The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
+      ← CS-1326 Text shaping and label candidates as runtime jobs
+        CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs
+        CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1329  Dashes and casing on the stroke path, in ground and pixel units
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
   CS-1330  Image marks: pins, sprites and picture markers on the point path
@@ -1074,7 +1079,6 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1844  glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
       ← CS-1842 Spike: 3D Tiles payloads (glb with plain accessors, Draco, meshopt and KTX2; b3dm; i3dm) decoded into decoded tiles in the runtime against today's worker: decode time per tile, bytes copied, module size and start, measured in Dyno
         CS-811 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree
-        CS-1837 Who decodes PNG, JPEG and WebP images in decoded tiles?
   CS-1845  Budgeted completed, prediction: flight destinations as view inputs, deadlines in earliest-deadline-first order, and a velocity prior, measured on a flight with a destination (flight-philadelphia-tokyo)
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
   CS-1847  Interest regions: non-view clients ask the session for tiles by volume and an error in meters; today's ray queries move onto them; CS-672's physics region of interest uses them
@@ -1086,6 +1090,31 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1849  Today's TypeScript decoders give way, per format, once the runtime's decoders show no regression in Dyno, and io/gltfParse.ts's payload paths go
       ← CS-1662 The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
         CS-1844 glTF, GLB, b3dm, i3dm, cmpt and pnts decoded into decoded tiles in the runtime, with Draco, meshopt and KTX2 inside the job, multiple contents per tile and 3DTILES_metadata, the content limits ported and CS-970's checks; images passed through as CS-1837 decides
+  CS-1908  The styling program format and its validator: fixed-width instructions in three size classes, with limits and a provisional MAX_DISPATCH_WORK
+      ← CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs
+  CS-1910  cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
+      ← CS-1908 The styling program format and its validator: fixed-width instructions in three size classes, with limits and a provisional MAX_DISPATCH_WORK
+        CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
+        CS-1916 Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin
+  CS-1911  The GPU interpreter kernel in WGSL, in three size classes, conformant with the CPU evaluator
+      ← CS-1908 The styling program format and its validator: fixed-width instructions in three size classes, with limits and a provisional MAX_DISPATCH_WORK
+        CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
+  CS-1912  2.0's binding to the runtime's GPU executor in @cesium/core, with the CPU path's fallback on WebGL 2
+      ← CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
+  CS-1913  Billboards and decals from the styling pipeline in 2.0, through the existing billboard and draped decal paths
+      ← CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
+        CS-1912 2.0's binding to the runtime's GPU executor in @cesium/core, with the CPU path's fallback on WebGL 2
+        CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
+        CS-1207 A generated batch in the draw-arguments seam
+  CS-1914  Spike: the runtime's GPU executor in Node over Dawn's navigator.gpu
+      ← CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
+  CS-1915  CS-1854's later arms: the interpreter on the executor, the executor on a shared device, and GPU collision, toward a billion points
+      ← CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
+        CS-1911 The GPU interpreter kernel in WGSL, in three size classes, conformant with the CPU evaluator
+        CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
+        CS-1854 A Lab suite for style evaluation and label collision on a large scene
+  CS-1916  Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin
+      ← CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
 
-359 blocked
+368 blocked
 ```

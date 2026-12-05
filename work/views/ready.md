@@ -195,9 +195,8 @@ CS-190 Vector drawing and the styling language
   CS-656  Imagery draped on 3D Tiles and models
   CS-1170  A MapLibre expressions front end lowers to cesium-runtime's private expression tree
   CS-1171  MapLibre style documents as a styling front end
-  CS-1325  cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL
+  CS-1325  cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs
   CS-1326  Text shaping and label candidates as runtime jobs
-  CS-1328  The WebGL 2 CPU form of label collision, as runtime jobs
   CS-1333  Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1644  cesium-runtime's 1.x styling front end replaces `styleExpression.ts` for `FeatureStyle` and `VectorStyle`
   CS-1672  Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
@@ -284,8 +283,6 @@ CS-191 Content sources and formats
   CS-1866  The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
-  CS-1887  decision: CS-1784: what settle(key) with no size charges as a source's own memory
-  CS-1888  decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget
   CS-1889  decision: Merge CS-1563: the public shape of a placed model's parts and animations
   CS-1893  decision: CS-1609: how step 4a (the pick window behind a switch) is carried out
 
@@ -425,7 +422,6 @@ CS-199 Dyno hardening, packaging and CI
   CS-1583  vite.config.ts stops treating FRAMES_DATA as an include switch
   CS-1588  test/packedSet.test.ts's tarball-replacement test passes under load
   CS-1589  test/usdSubsetComposition.test.ts's hostile-input ceiling holds under load
-  CS-1599  A test helper fails any test whose output or failure message contains a VITE_ value from the environment
   CS-1605  A flake sweep: every test file read for load hazards, the stress lane run twice, and everything flagged quarantined until its item fixes it
   CS-1614  Flake fixes from the sweep: the newly quarantined files pass under load and leave the quarantine
   CS-1624  An empty VITE_ION_TOKEN means no token: the headless runner then skips the remembered token and the Keychain too
@@ -439,6 +435,8 @@ CS-199 Dyno hardening, packaging and CI
   CS-1859  test/loadFrameData.test.ts: 'loads the four files, and the span matches the packs' passes under load
   CS-1879  customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks
   CS-1890  decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning
+  CS-1902  test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin' passes under load
+  CS-1903  test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker
 
 CS-389 Dyno as the development harness
   CS-391  Purpose, branch, item and study in Trends, Runs, Compare and Alerts
@@ -576,11 +574,12 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1804  The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
   CS-1815  Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC) on Windows
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
-  CS-1837  decision: Who decodes PNG, JPEG and WebP images in decoded tiles?
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
+  CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
+  CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-503 ready
+502 ready
 ```

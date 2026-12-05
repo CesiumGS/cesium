@@ -184,6 +184,7 @@ CS-199 Dyno hardening, packaging and CI
   CS-1496  Registry tests take each branch's rows from a file of its own, so sibling merges stop breaking threadProtocol, handbookData, layerKnowledge and apiMoves
   CS-1505  The work board's merge-queue count leaves out items whose tracker state is dropped
   CS-1521  Executors type-check per package, and whole-repository type checks and builds don't overlap
+  CS-1599  A test helper fails any test whose output or failure message contains a VITE_ value from the environment
   CS-1602  scripts' apiGroups table and the affected-tests lists take fragments, as CS-1496 made for the registries, so sibling branches don't edit one shared table
   CS-1615  A faster full suite: its run time measured per project in Dyno, and the heavy walks, programs and fixtures cut or shared
   CS-1701  Dyno's evaluation-token fallback works again: 1.x's public token is read so Vite can't pre-bundle it, and a missing token fails loudly
@@ -330,5 +331,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-271 merged item(s) not in a release
+272 merged item(s) not in a release
 ```

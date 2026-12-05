@@ -849,7 +849,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 12 of 59 done, 20 ready, 27 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 12 of 59 done, 19 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -902,10 +902,10 @@ No milestone
 - [ ] CS-268 Style features on cesium-runtime's tree: tiles culled by interval `show`, legends, explicit color spaces. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [ ] CS-1170 A MapLibre expressions front end lowers to cesium-runtime's private expression tree. Needs CS-1169 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [x] CS-1324 The styling runtime's Rust workspace and its WebAssembly package, loaded as job types. Done.
-- [ ] CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL. Needs CS-1324, CS-1435 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1793 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs. Needs CS-1324, CS-1435 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] CS-1326 Text shaping and label candidates as runtime jobs. Needs CS-1324 and CS-1435 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
-- [ ] CS-1327 Label collision and fading as the runtime's GPU kernel. Needs CS-1325, CS-1326, CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1793 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1328 and CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
-- [ ] CS-1328 The WebGL 2 CPU form of label collision, as runtime jobs. Needs CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor. Needs CS-1328, CS-1326, CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1907 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1910 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors. Needs CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1326, CS-1325 and CS-1907 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [-] CS-1331 3D Tiles vector content through the vector path. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): may be overtaken by the 2026-12-04/05 cesium-runtime decisions. Tile decoding moves into cesium-runtime (CS-1651), and 3D Tiles and transcoded sources share one pipeline into the decoded tile (CS-1787, CS-1754). The done-when's TypeScript decode path may no longer be where this belongs.
 - [ ] CS-1333 Spike: glyphs by the coverage kernel or a distance-field atlas. Needs CS-258.
 - [ ] CS-1334 Vector strokes and fills draped on terrain, through CS-654's chosen mechanism. Needs CS-654 and CS-261.
@@ -934,7 +934,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 139 of 268 done, 80 ready, 45 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 141 of 268 done, 78 ready, 45 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1236,8 +1236,8 @@ No milestone
 - [x] CS-1715 decision: Merge CS-1704, the Viewer's content warning says why a piece didn't load and what to do. Done.
 - [x] CS-1810 decision: Merge CS-1709: the world's b-rep draw path goes behind a seam, with packages/core/package.json's sideEffects list. Done.
 - [x] CS-1811 decision: Merge CS-1512: outcomes as annotations on the schema, one byte unit, and the capability walk (trust-boundary.md changes). Done.
-- [ ] CS-1887 decision: CS-1784: what settle(key) with no size charges as a source's own memory. Needs nothing. Decided by owner.
-- [ ] CS-1888 decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Needs nothing. Decided by owner.
+- [x] CS-1887 decision: CS-1784: what settle(key) with no size charges as a source's own memory. Done.
+- [x] CS-1888 decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Done.
 - [ ] CS-1889 decision: Merge CS-1563: the public shape of a placed model's parts and animations. Needs nothing. Decided by owner.
 - [ ] CS-1893 decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Needs nothing. Decided by owner.
 
@@ -1531,7 +1531,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-CS-199, Planned, led by owner: 62 of 131 done, 60 ready, 9 blocked, 9 dropped.
+CS-199, Planned, led by owner: 63 of 133 done, 61 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 
@@ -1545,7 +1545,7 @@ Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 - [ ] CS-1371 Dyno's reuse key includes a scene's skip field. Needs CS-1174.
 - [ ] CS-1397 dyno lab exits and cleans up when a harness's run rejects. Needs nothing.
 - [ ] CS-1447 Dyno's ion token field: a text input masked with CSS, not type=password. Needs CS-359.
-- [ ] CS-1599 A test helper fails any test whose output or failure message contains a VITE_ value from the environment. Needs nothing.
+- [x] CS-1599 A test helper fails any test whose output or failure message contains a VITE_ value from the environment. Done.
 - [ ] CS-1624 An empty VITE_ION_TOKEN means no token: the headless runner then skips the remembered token and the Keychain too. Needs CS-413.
 - [x] CS-1701 Dyno's evaluation-token fallback works again: 1.x's public token is read so Vite can't pre-bundle it, and a missing token fails loudly. Done.
 - [x] CS-1703 Dyno's gallery falls back to the evaluation token for the default content an account's token can't reach, as the viewer does. Done.
@@ -1610,6 +1610,8 @@ Milestone: Tests are fast, hermetic and trusted under load (CS-1646, Planned)
 - [ ] CS-1830 test/gridSource.test.ts's PROJ pin check leaves an unhandled rejection under load. Needs nothing.
 - [ ] CS-1859 test/loadFrameData.test.ts: 'loads the four files, and the span matches the packs' passes under load. Needs nothing.
 - [ ] CS-1879 customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks. Needs nothing.
+- [ ] CS-1902 test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin' passes under load. Needs nothing.
+- [ ] CS-1903 test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker. Needs nothing.
 
 Milestone: Dyno's gallery: the later roadmap (CS-1772, Planned)
 
@@ -2268,7 +2270,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 37 of 63 done, 7 ready, 19 blocked.
+CS-1648, Planned, led by owner: 40 of 76 done, 8 ready, 27 blocked, 1 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2279,6 +2281,19 @@ Milestone: cesium-runtime prepares vector content: text shaping, label candidate
 - [x] CS-1853 Design: the styling pipeline's interface: frontends to one IR, runtime stages fed by viewer inputs each tick, per-tick shapes out, and one generic GPU executor per viewer. Done.
 - [ ] CS-1854 A Lab suite for style evaluation and label collision on a large scene. Needs nothing.
 - [x] CS-1857 decision: Does a fixed kernel library that ships with cesium-runtime fit the rule that no custom shaders go through it?. Done.
+- [x] CS-1904 decision: In browsers, does cesium-runtime's GPU executor run on the engine's thread, outside the session's worker?. Done.
+- [x] CS-1905 decision: In browsers, who creates the GPU device the runtime's executor shares: the host, or the executor?. Done.
+- [?] CS-1906 decision: Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host?. Proposed. Needs CS-1915. Decided by owner.
+- [ ] CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table. Needs CS-1853.
+- [ ] CS-1908 The styling program format and its validator: fixed-width instructions in three size classes, with limits and a provisional MAX_DISPATCH_WORK. Needs CS-1853 and CS-1325 (Vector drawing and the styling language).
+- [ ] CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792). Needs CS-1853.
+- [ ] CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively. Needs CS-1908, CS-1909, CS-1904, CS-1905, CS-1781 and CS-1916.
+- [ ] CS-1911 The GPU interpreter kernel in WGSL, in three size classes, conformant with the CPU evaluator. Needs CS-1908 and CS-1910.
+- [ ] CS-1912 2.0's binding to the runtime's GPU executor in @cesium/core, with the CPU path's fallback on WebGL 2. Needs CS-1910, CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1905.
+- [ ] CS-1913 Billboards and decals from the styling pipeline in 2.0, through the existing billboard and draped decal paths. Needs CS-1907, CS-1912, CS-261 (Vector drawing and the styling language) and CS-1207 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [ ] CS-1914 Spike: the runtime's GPU executor in Node over Dawn's navigator.gpu. Needs CS-1909.
+- [ ] CS-1915 CS-1854's later arms: the interpreter on the executor, the executor on a shared device, and GPU collision, toward a billion points. Needs CS-1910, CS-1911, CS-1327 (Vector drawing and the styling language) and CS-1854.
+- [ ] CS-1916 Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin. Needs CS-1909 and CS-1905.
 
 Milestone: Tile selection and decoding run in cesium-runtime (CS-1651, Planned)
 
@@ -2288,7 +2303,7 @@ Milestone: Tile selection and decoding run in cesium-runtime (CS-1651, Planned)
 - [x] CS-1834 decision: Where does the engine-wide byte budget's arbitration live?. Done.
 - [x] CS-1835 decision: Where does the per-origin request window live?. Done.
 - [x] CS-1836 Spike: a WebAssembly image decoder against the platform's decoder for PNG, JPEG and WebP tiles, the GPU upload included, measured in Dyno. Done.
-- [ ] CS-1837 decision: Who decodes PNG, JPEG and WebP images in decoded tiles?. Needs CS-1836. Decided by owner.
+- [x] CS-1837 decision: Who decodes PNG, JPEG and WebP images in decoded tiles?. Done.
 - [x] CS-1838 decision: How do clients that aren't views ask for tiles?. Done.
 - [x] CS-1839 decision: In what order does selection move, and when does the TypeScript path give way?. Done.
 - [x] CS-1840 decision: What happens to CS-98, CS-464, CS-97, CS-449 and CS-96?. Done.

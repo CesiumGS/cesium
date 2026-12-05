@@ -297,9 +297,9 @@ CS-484 The performance targets are met or the gaps explained [Planned], under CS
 
 CS-485 Dyno and the gallery are safe to build and host [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: The dev server and bench suite have no open Snyk findings, share keys and ion tokens stay out of builds, the built gallery runs from static hosting, and Dyno's measurements and fallbacks hold on any machine and serve an outside controller.
-  constraints: 14 of 25 done
+  constraints: 15 of 25 done
   unmet: c1 No open Snyk findings in the dev server or the bench suite. (open: CS-358; check not passed)
-  unmet: c2 Share keys and ion tokens never reach a build, a URL or a log: the headless runner seeds the token at run time, and an empty token setting means no token, with no fallback to a remembered one. (open: CS-1624, CS-1599, CS-1447; check not passed)
+  unmet: c2 Share keys and ion tokens never reach a build, a URL or a log: the headless runner seeds the token at run time, and an empty token setting means no token, with no fallback to a remembered one. (open: CS-1624, CS-1447; check not passed)
   unmet: c3 The built gallery runs from static hosting: its data paths, error alert and favicon work with no dev server. (open: CS-360; check not passed)
   unmet: c4 Default content and gallery examples fall back to the evaluation token where an account's token can't reach them, and say what didn't load and why, one warning per failed tileset. (check not passed)
   unmet: c5 Dyno works on a fresh clone and on Windows, and its quiet rule and measurement states hold on a loaded Mac: preemptible system work isn't counted, and a run says waiting-for-lock until it measures. (open: CS-1397, CS-1371, CS-912, CS-1036; check not passed)
@@ -726,9 +726,9 @@ CS-1639 Every content kind draws on WebGPU and WebGL 2 [Planned], under CS-8 Eng
 
 CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: The full suite runs fast and gives the same verdict under load and in any order: no wall-clock limits, nothing quarantined for long, and merging is written down.
-  constraints: 4 of 42 done
+  constraints: 4 of 44 done
   unmet: c1 No test asserts a wall-clock time limit. A test that bounds cost counts operations or steps, and a time budget that matters is a Dyno measurement. A test's own time limit is only a hang guard. (open: CS-1490, CS-1507, CS-1508, CS-1488, CS-1365, CS-1879; check not passed)
-  unmet: c2 The quarantine holds only files kept there on purpose (today, dynoWorkLive): every other file in it passes under load and has left it, and the flake sweep found no new hazard that isn't fixed. (open: CS-1605, CS-1614, CS-1506, CS-1509, CS-1510, CS-1515, CS-1528, CS-1533, CS-1570, CS-1588, CS-1589, CS-1203, CS-1491, CS-1785, CS-1830, CS-1859; check not passed)
+  unmet: c2 The quarantine holds only files kept there on purpose (today, dynoWorkLive): every other file in it passes under load and has left it, and the flake sweep found no new hazard that isn't fixed. (open: CS-1605, CS-1614, CS-1506, CS-1509, CS-1510, CS-1515, CS-1528, CS-1533, CS-1570, CS-1588, CS-1589, CS-1203, CS-1491, CS-1785, CS-1830, CS-1859, CS-1902, CS-1903; check not passed)
   unmet: c3 The suite passes in any order (Vitest's shuffled sequence), and no test reads the live repository's git or tracker state: each reads a fixture. (open: CS-1495, CS-1492, CS-1647, CS-1751, CS-1041, CS-1038, CS-1309; check not passed)
   unmet: c4 The stress lane (the whole suite, shuffled, under CPU load) runs on three nights with no failure, and its results are kept. (open: CS-1489, CS-1529, CS-1666; check not passed)
   unmet: c5 The full suite, measured in Dyno on the Mac at a train's worker cap, takes at most half of CS-1615's starting measurement. (open: CS-1758; check not passed)
@@ -737,16 +737,17 @@ CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 
 
 CS-1650 cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Labels are shaped, placed and collided by cesium-runtime, on the GPU where it can run and on the CPU for WebGL 2, and the engine draws what it hands over.
-  constraints: 6 of 13 done
-  unmet: c1 cesium-runtime's private tree has constant-bounded loops, the item rate and a GPU-kernel stage written as WGSL, each with readback tests. (open: CS-1325; check not passed)
+  constraints: 8 of 26 done
+  unmet: c1 cesium-runtime's private tree has constant-bounded loops and the item rate, with readback tests, and styles lower to its checked program format. (open: CS-1325, CS-1908; check not passed)
   unmet: c2 Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate. (open: CS-1326; check not passed)
-  unmet: c3 Label collision and fading run as a compute kernel cesium-runtime writes as WGSL, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1854, CS-1328; check not passed)
+  unmet: c3 Label collision and fading run as cesium-runtime's fixed collide kernel on its GPU executor, and as runtime jobs on the CPU for WebGL 2, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1854, CS-1328, CS-1907; check not passed)
   unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (open: CS-1333; check not passed)
+  unmet: c5 Styles run on the GPU through cesium-runtime's executor and interpreter on a device shared with 2.0, billboards and decals from the styling pipeline draw in 2.0, and the GPU path is measured toward a billion points. (open: CS-1909, CS-1910, CS-1911, CS-1912, CS-1913, CS-1914, CS-1915, CS-1916, CS-1906; check not passed)
 
 CS-1651 Tile selection and decoding run in cesium-runtime [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: cesium-runtime selects tiles and decodes 3D Tiles and glTF content for the engine, behind the engine's content-source seam, on both renderers.
-  constraints: 8 of 22 done
-  unmet: c1 A design (CS-1649) says what of tile selection and decoding moves into cesium-runtime and the seam to it, and the owner has answered its decisions. (open: CS-1837; check not passed)
+  constraints: 9 of 22 done
+  unmet: c1 A design (CS-1649) says what of tile selection and decoding moves into cesium-runtime and the seam to it, and the owner has answered its decisions. (check not passed)
   unmet: c2 A tileset's JSON is parsed and flattened in the runtime's decoder into a defined tile table. (open: CS-1437; check not passed)
   unmet: c3 Tile selection, eviction, level-of-detail transitions and occlusion for 3D Tiles and the globe run in cesium-runtime, as the design decides, on both renderers. (open: CS-1662, CS-1843, CS-1845, CS-1847; check not passed)
   unmet: c4 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree. (open: CS-811; check not passed)

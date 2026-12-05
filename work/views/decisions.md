@@ -25,13 +25,7 @@ CS-17 The transform graph
   CS-1262  Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing? (owner)
       first needs CS-1743
 
-CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
-  CS-1837  Who decodes PNG, JPEG and WebP images in decoded tiles? (owner)
-      waited on by CS-1844
-
 CS-191 Content sources and formats
-  CS-1887  CS-1784: what settle(key) with no size charges as a source's own memory (owner)
-  CS-1888  CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget (owner)
   CS-1889  Merge CS-1563: the public shape of a placed model's parts and animations (owner)
   CS-1893  CS-1609: how step 4a (the pick window behind a switch) is carried out (owner)
 
@@ -56,5 +50,9 @@ CS-190 Vector drawing and the styling language
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-1901  Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps (owner)
 
-21 open decision(s) for owner
+CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
+  CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
+      first needs CS-1915
+
+19 open decision(s) for owner
 ```
