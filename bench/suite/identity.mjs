@@ -6,6 +6,10 @@
 //   id         <ISO stamp>-<machine>, the results file's name without .json
 //   purpose    "baseline" (the integration branch, clean: the history Trends
 //              draws) or "dev" (everything else)
+//   classification, destination
+//              who may read the result and where it may go (CS-737,
+//              storage/classification.mjs): from --classification and
+//              --destination, else the store's default
 //   item       CS-<n>, the tracker item the run is for
 //   study      the study the run belongs to
 //   worktree   the basename of the worktree's top level, or "main checkout"
@@ -25,6 +29,7 @@ import { execFileSync } from "node:child_process";
 import { hostname, userInfo } from "node:os";
 import { basename, resolve } from "node:path";
 import process from "node:process";
+import { resolveClassification } from "./storage/labels.mjs";
 
 /**
  * The integration branch: where baselines are measured and what a branch's
@@ -338,9 +343,13 @@ export function resolveIdentity({
   if (opts.study !== undefined && !text("study")) {
     throw new Error("--study <study id>");
   }
+  // The label this run records (storage/classification.mjs): --classification
+  // and --destination over the store's default. A bad one stops the run here.
+  const label = resolveClassification(opts, env);
   return {
     kind,
     purpose,
+    ...label,
     ...(item ? { item } : {}),
     ...(text("study") ? { study: text("study") } : {}),
     branch: tree.branch,
@@ -361,6 +370,8 @@ export function runFields(identity, date) {
   return {
     id: makeRunId(date, identity.machine),
     purpose: identity.purpose,
+    classification: identity.classification,
+    destination: identity.destination,
     ...(identity.item ? { item: identity.item } : {}),
     ...(identity.study ? { study: identity.study } : {}),
     worktree: identity.worktree,

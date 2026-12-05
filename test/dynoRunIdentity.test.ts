@@ -279,6 +279,9 @@ describe("a tree's identity", () => {
     expect(fields).toEqual({
       id: "2026-11-19T10-00-00-000Z-mac-apple",
       purpose: "dev",
+      // The store's default label (CS-737): kept on this machine.
+      classification: "confidential",
+      destination: "this-machine",
       item: "CS-390",
       study: "2026-11-19-example",
       worktree: "feature-tree",

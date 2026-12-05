@@ -2,10 +2,11 @@
 id: CS-737
 title: A classification label on every benchmark result
 kind: work
-state: planned
+state: done
 created: 2026-11-19
 project: CS-389
 needs: [CS-734, CS-728, CS-721]
+claimed_by: orch-11-CS-737
 touches: [bench/suite/storage/**, bench/suite/commands/result.mjs, bench/suite/cli.mjs, bench/suite/schema.ts, test/bench*.test.ts]
 ---
 

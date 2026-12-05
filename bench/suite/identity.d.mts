@@ -11,6 +11,9 @@ export interface RunBase {
 export interface Identity {
   kind: RunKind;
   purpose: RunPurpose;
+  /** The run's label (CS-737): who may read it, and where it may go. */
+  classification: string;
+  destination: string;
   item?: string;
   study?: string;
   branch: string;
@@ -84,6 +87,8 @@ export function runFields(
 ): {
   id: string;
   purpose: RunPurpose;
+  classification: string;
+  destination: string;
   item?: string;
   study?: string;
   worktree: string;

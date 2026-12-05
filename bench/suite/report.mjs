@@ -1221,6 +1221,14 @@ export function summarizeRun(results) {
     // Identity (identity.mjs); runs from before it have only a purpose.
     ...(results.id ? { id: results.id } : {}),
     purpose: runPurpose(results),
+    // The label the run was made with (storage/classification.mjs); a legacy
+    // run has none and reads with the store's default.
+    ...(results.classification
+      ? {
+          classification: results.classification,
+          ...(results.destination ? { destination: results.destination } : {}),
+        }
+      : {}),
     ...(results.item ? { item: results.item } : {}),
     ...(results.study ? { study: results.study } : {}),
     ...(results.worktree ? { worktree: results.worktree } : {}),

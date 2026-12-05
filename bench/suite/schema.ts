@@ -554,6 +554,16 @@ export interface RunIdentity {
   machine: string;
   /** The machine whose servers the pages came from (the same, locally). */
   servedFrom: string;
+  /**
+   * Who may read the result, from an open set: `confidential` (the default),
+   * `internal`, `public` or another short lowercase word (CS-737,
+   * bench/suite/storage/labels.mjs). A run's own label never changes; a
+   * relabel is an event. Runs written before it have none and read with the
+   * store's default.
+   */
+  classification?: string;
+  /** Where the result may go: `this-machine` (the default), `synced-store` or `anywhere`. */
+  destination?: string;
   /** The device, its configuration and the state before the run (CS-733). */
   device?: RunDevice;
   configuration?: RunConfiguration;

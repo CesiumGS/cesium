@@ -293,6 +293,12 @@ describe("dyno show", () => {
         note: null,
         pinned: false,
       },
+      // A run with no label of its own reads with the store's default (CS-737).
+      label: {
+        classification: "confidential",
+        destination: "this-machine",
+        source: "default",
+      },
       verdict: null,
       scenes: [
         {

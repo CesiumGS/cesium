@@ -36,6 +36,14 @@ const RUN_IDENTITY = {
   ),
   item: o("the work item the run is for", "CS-n"),
   study: o("the study the run belongs to", "id"),
+  classification: o(
+    "who may read the result: confidential (default), internal, public or another word",
+    "label",
+  ),
+  destination: o(
+    "where it may go: this-machine (default), synced-store or anywhere",
+    "where",
+  ),
   note: o("what changed", "text"),
   tag: o("tags", "a,b"),
   "no-wait": o("exit instead of waiting for another run's lock"),
@@ -1280,9 +1288,75 @@ export const TABLE = {
           };
         },
       },
+      label: {
+        summary:
+          "a run's classification label; with --classification or --destination, relabel it (an event)",
+        usage:
+          "dyno result label <run-id> [--classification label] [--destination where] [--reason text]",
+        args: [{ name: "run-id", required: true }],
+        options: {
+          classification: o(
+            "who may read the result: confidential, internal, public or another word",
+            "label",
+          ),
+          destination: o(
+            "where it may go: this-machine, synced-store or anywhere",
+            "where",
+          ),
+          reason: o("why, kept with the event", "text"),
+        },
+        async run({ args, opts, fake, env }) {
+          const { labelResult } = await import("./result.mjs");
+          const out = labelResult({
+            id: args[0],
+            classification: opts.classification,
+            destination: opts.destination,
+            reason: opts.reason,
+            env,
+            fake,
+          });
+          const l = out.label;
+          return {
+            ...out,
+            lines: [
+              `${out.run}: ${l.classification}, ${l.destination} (${l.source})`,
+              ...(out.from
+                ? [`was: ${out.from.classification}, ${out.from.destination}`]
+                : []),
+            ],
+          };
+        },
+      },
       fetch: {
-        summary: "fetch a run from another machine's store",
-        planned: "CS-406",
+        summary:
+          "copy one of a run's files out of the store; refused where its label doesn't allow",
+        usage: "dyno result fetch <run-id> <file> --to <path>",
+        args: [
+          { name: "run-id", required: true },
+          { name: "file", required: true },
+        ],
+        options: {
+          to: o("a folder or a file path (never inside a git working tree for a confidential run)", "path"),
+        },
+        async run({ args, opts, fake, env }) {
+          const { fetchResult } = await import("./result.mjs");
+          if (typeof opts.to !== "string") {
+            throw new DynoError("usage", "fetch needs --to <path>");
+          }
+          const out = fetchResult({
+            id: args[0],
+            file: args[1],
+            to: opts.to,
+            env,
+            fake,
+          });
+          return {
+            ...out,
+            lines: [
+              `${out.run}: ${out.file} (${out.bytes} bytes, ${out.label.classification}) copied`,
+            ],
+          };
+        },
       },
       pin: {
         summary: "keep a run from being pruned, with the reason",
