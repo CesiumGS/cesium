@@ -2,9 +2,10 @@
 id: CS-1599
 title: A test helper fails any test whose output or failure message contains a VITE_ value from the environment
 kind: work
-state: planned
+state: done
 created: 2026-11-29
 project: CS-199
+claimed_by: orch-11-CS-1599
 ---
 
 > **Proposed** from CS-413's fix round, relayed by orch-11 on 2026-11-29 (CS-1598).

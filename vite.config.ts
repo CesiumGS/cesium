@@ -650,9 +650,15 @@ export default defineConfig(({ mode }) => {
             ]),
       ],
       environment: "node",
+      // Every project: a test whose output, failure message or snapshot
+      // holds a VITE_ value from the environment fails, naming the variable
+      // (test/viteValueGuard.ts, CS-1599). The `unit` project adds its own.
+      setupFiles: ["test/viteValueGuard.ts"],
       // A folder for what the run computes once and its files share
-      // (test/runCache.ts), removed when the run ends.
-      globalSetup: ["test/runCache.ts"],
+      // (test/runCache.ts), removed when the run ends; and the VITE_ value
+      // guard's main-process layer, which redacts what the reporters print
+      // (test/viteValueMain.ts, CS-1599).
+      globalSetup: ["test/runCache.ts", "test/viteValueMain.ts"],
       // Tests and hooks that spawn git or build a TypeScript program run several
       // seconds when the whole suite shares the machine, and longer on Windows,
       // where process starts and file access are slower than on macOS/Linux.
