@@ -2,7 +2,7 @@
 id: CS-1779
 title: How do cesium-runtime and Cesium Native build and release together?
 kind: decision
-state: planned
+state: done
 created: 2026-12-04
 project: CS-1648
 decider: owner
@@ -41,3 +41,13 @@ Where the runtime lives:
 CS-806 (Cesium Native in WebAssembly): dropped under c2's A, B or E, kept as proposed under C, and the main path under D.
 
 Recommended by the note: C for Rust in CMake; A for the interface; A for versions (separate, with exact pins); A for where it lives; CS-806 follows c2. It asks the Cesium Native team to take a fetched, hash-checked binary dependency in its build and to name the runtime's pinned version in each release's notes.
+
+## Answer (the owner, 2026-12-04)
+
+Asked first whether to take the note's three recommendations for the runtime's own parts together, the owner chose "One at a time":
+
+- The interface: "C interface + cbindgen (Recommended)". A C interface over the same job types and plain-data payloads as the WebAssembly module, with a cbindgen header checked in CI.
+- Versions, after asking what the trade-off was: "Separate, exact pins (Recommended)". The C interface, the payload formats and the styling languages each carry their own version, minor versions only add, an unknown version is refused by name, and 2.0 pins one exact runtime release until 1.0.
+- Where it lives: "Own repo, before outside use (Recommended)". It moves to its own cesium-runtime repository before any outside project links a release of it, and stays at `cesium-runtime/` here until then.
+
+Rust in Native's CMake build isn't decided here. The owner's answer on CS-1778 made Native's and the plugins' changes a parallel project, so that choice is theirs. CS-806's disposition follows CS-1777's answer (B) and is put to the owner separately.
