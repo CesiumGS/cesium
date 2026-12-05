@@ -12,7 +12,7 @@ done_when:
   - "c3: The owner has decided, for each of Cesium for Unreal, Unity and Omniverse, how it consumes cesium-runtime (through Cesium Native or directly over the C interface) and what reaches its shader system, and where our own native viewer sits."
   - "c4: The owner has decided how the two build and release together: Rust inside CMake builds, how the C interface is generated and versioned, versions across repositories, and where Cesium Native in WebAssembly (CS-806) fits."
   - "c5: The work those decisions call for is filed as items under the projects that will do it, each needing the decision it follows from."
-constraints: [CS-1457 c1]
+constraints: [CS-1457 c1, CS-1777 c2, CS-1778 c3, CS-1779 c4]
 check: "study the design note and its answered decision items, with a fresh reviewer checking each cited fact against its source"
 ---
 
@@ -31,3 +31,7 @@ The owner reads the design note and the answered decision items. A fresh reviewe
 The owner, 2026-11-29: "we need a cesium-runtime project if we don't have that already, and the milestones should be things related to its vector rendering runtime, tile selection and decoding moving to it, integration with cesium-native, etc. those milestones probably all go in alpha.1". The owner put it in alpha.1.
 
 CS-1457 joined, and moved from CS-1456 (native viewers) to this project. The native viewers build on its answer.
+
+## Note (2026-12-04, decisions)
+
+CS-1457's note is fact-checked. Its decisions are filed: CS-1777 for c2 (answered on 2026-12-04: a thin Native shell over the runtime, or the runtime replacing Native in the plugins), CS-1778 for c3 and CS-1779 for c4.

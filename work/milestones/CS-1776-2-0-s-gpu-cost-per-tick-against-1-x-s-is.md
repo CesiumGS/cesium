@@ -7,9 +7,9 @@ created: 2026-12-04
 project: CS-198
 outcome: Where 2.0's GPU-paced tick costs more than 1.x's on the same scene, the cause is known, measured in Dyno, and either fixed or filed.
 done_when:
-  - "c1: For each scene where 2.0\'s GPU-paced tick costs more than 1.x\'s (terrain-rainier, google-manhattan and osm-philadelphia in run 2026-12-04T23-16-15-224Z-mac-apple; melbourne, nyc-buildings and bim-design-model before), the gap is explained with Dyno run IDs, and each cause is fixed with a before-and-after GPU-paced run or filed as its own item."
+  - "c1: For each scene where 2.0's GPU-paced tick costs more than 1.x's (terrain-rainier, google-manhattan and osm-philadelphia in run 2026-12-04T23-16-15-224Z-mac-apple; melbourne, nyc-buildings and bim-design-model before), the gap is explained with Dyno run IDs, and each cause is fixed with a before-and-after GPU-paced run or filed as its own item."
 constraints: [CS-1177 c1]
-check: "study CS-1177\'s report: each scene\'s gap explained, with its run IDs, and each cause fixed or filed"
+check: "study CS-1177's report: each scene's gap explained, with its run IDs, and each cause fixed or filed"
 ---
 
 ## Done when
