@@ -89,6 +89,14 @@ export function labSuites(env = process.env) {
     // spikes/tile-decode/serve.mjs as the server (--url): its store's inputs
     // and reader.
     tileDecode: ["/spikes/tileDecode.html?bench", "runTileDecode"],
+    // CS-1836: PNG, JPEG and WebP through createImageBitmap and
+    // copyExternalImageToTexture, or a WebAssembly decoder and writeTexture.
+    // Needs spikes/image-decode/serve.mjs as the server (--url): its store's
+    // images and decoders. IMAGE_DECODE_QUICK=1: one repetition, a smoke run.
+    imageDecode: [
+      `/spikes/imageDecode.html?bench${env.IMAGE_DECODE_QUICK === "1" ? "&quick=1" : ""}`,
+      "runImageDecode",
+    ],
     "slang-kernels": ["/spikes/slang-kernels.html?bench", "runSlangKernels"],
     baseline: ["/bench/baseline.html?bench", "runBaseline"],
     // Content in and out of a live world (needs VITE_ION_TOKEN).

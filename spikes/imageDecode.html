@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Images: The Platform's Decoder or WebAssembly</title>
+  </head>
+  <body>
+    <!-- CS-1836: PNG, JPEG and WebP decoded and uploaded by createImageBitmap with copyExternalImageToTexture, or by a WebAssembly decoder with writeTexture; served by spikes/image-decode/serve.mjs; open with ?bench and call runImageDecode(). -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./imageDecode.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runImageDecode");
+    </script>
+  </body>
+</html>

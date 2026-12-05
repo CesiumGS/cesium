@@ -1,0 +1,42 @@
+# CS-1836's throwaway image decoder: PNG, JPEG and WebP bytes into RGBA8
+# pixels in WebAssembly memory, for a comparison with the platform's decoder
+# (createImageBitmap) in Dyno's Lab. A spike, never shipped: it is a Cargo
+# workspace of its own, outside cesium-runtime's, and nothing here is in
+# cesium-runtime/Cargo.toml, its Cargo.lock or any package.json. Every crate
+# is pinned exactly; spikes/image-decode/README.md records each one's version,
+# license, maintenance, advisories, unsafe code and fuzzing (CS-1792).
+#
+#   CARGO_TARGET_DIR=~/.cesium-bench/image-decode-spike/target \
+#     cargo build --release --target wasm32-unknown-unknown --locked
+#
+# spikes/image-decode/build.mjs runs that twice (without and with WebAssembly
+# SIMD) and copies each module into the spike's store, outside the repository.
+[package]
+name = "cs1836-image-decoder"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# JPEG: baseline and progressive, straight to RGBA. Default features off: its
+# x86 and NEON code paths don't build for WebAssembly, and "std" isn't needed.
+zune-jpeg = { version = "=0.5.15", default-features = false }
+zune-core = { version = "=0.5.4", default-features = false }
+# PNG (image-rs), with fdeflate and miniz_oxide for the inflate.
+png = { version = "=0.18.1", default-features = false }
+# WebP, lossy and lossless (image-rs), pure Rust.
+image-webp = { version = "=0.2.5", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
