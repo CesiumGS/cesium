@@ -939,7 +939,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 148 of 273 done, 74 ready, 47 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 149 of 273 done, 73 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1248,7 +1248,7 @@ No milestone
 - [ ] CS-1919 Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind. Needs nothing.
 - [ ] CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw. Needs CS-1919.
 - [ ] CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows. Needs CS-1920.
-- [ ] CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Needs nothing.
+- [x] CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Done.
 - [ ] CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default. Needs CS-1919, CS-1920, CS-1921 and CS-1922.
 
 ### Sky, light and atmosphere

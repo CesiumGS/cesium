@@ -996,7 +996,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 148 of 273 done, 74 ready, 47 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 149 of 273 done, 73 ready, 47 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1305,7 +1305,7 @@ No milestone
 - [ ] [CS-1919](./items/CS-1919-picking-4a-1-the-pick-window-behind-a-switch.md) Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind. Needs nothing.
 - [ ] [CS-1920](./items/CS-1920-picking-4a-2-the-depth-space-gate-the-one.md) Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw. Needs CS-1919.
 - [ ] [CS-1921](./items/CS-1921-picking-4a-3-drill-peels-past-the-gate-and.md) Picking 4a-3: drill peels past the gate, and rectangle windows. Needs CS-1920.
-- [ ] [CS-1922](./items/CS-1922-picking-4a-4-dyno-s-pick-scene-pickms-the.md) Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Needs nothing.
+- [x] [CS-1922](./items/CS-1922-picking-4a-4-dyno-s-pick-scene-pickms-the.md) Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Done.
 - [ ] [CS-1923](./items/CS-1923-picking-4a-5-the-window-s-a-b-arms-the-gate-s.md) Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default. Needs CS-1919, CS-1920, CS-1921 and CS-1922.
 
 ### Sky, light and atmosphere

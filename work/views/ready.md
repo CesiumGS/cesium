@@ -281,7 +281,6 @@ CS-191 Content sources and formats
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
   CS-1919  Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
-  CS-1922  Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path)
 
 CS-192 Sky, light and atmosphere
   CS-281  external: Runs on an Intel integrated GPU: the observer cost page, the glare check and indirect draws
@@ -570,5 +569,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-491 ready
+490 ready
 ```

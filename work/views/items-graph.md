@@ -969,7 +969,7 @@ graph LR
     CS_1919["CS-1919 Picking 4a-1: the pick window behind a switch, with window pip"]:::open
     CS_1920["CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate l"]:::open
     CS_1921["CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows"]:::open
-    CS_1922["CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune set"]:::open
+    CS_1922["CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune set"]:::done
     CS_1923["CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and re"]:::open
   end
   subgraph CS_192["Sky, light and atmosphere"]

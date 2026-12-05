@@ -596,7 +596,6 @@ CS-191 Content sources and formats
       ← CS-1919 Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
         CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
         CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows
-        CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path)
 
 CS-192 Sky, light and atmosphere
   CS-282  Intel figures into `glareTier` and the Intel tables
