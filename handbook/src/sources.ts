@@ -119,6 +119,48 @@ export const SOURCES = {
     url: "https://github.com/CesiumGS/3d-tiles",
     checked: "2026-11-08",
   },
+  tiles2Draft: {
+    short: "3D Tiles 2.0 draft",
+    title: "CesiumGS/3d-tiles: branch draft-2.0, pull request #876",
+    url: "https://github.com/CesiumGS/3d-tiles/pull/876",
+    pageDate:
+      "open; branch's last commit c3d0e05, 4 Dec 2026; public RFC draft 22-025r6 submitted 2 Sep 2026",
+    checked: "2026-12-05",
+    note: "A draft, not an OGC standard. next/2.0/CHANGES.md: 2.0 'hasn't been released yet'; a tileset 'is now a glTF 2.1 asset with the 3DTILES_tileset extension'; 3DTILES_content_conditional 'is replaced by' EXT_node_visibility_conditions; 'Multiple contents is no longer part of the core schema'; implicit tiling allows tile and content properties as URI template variables (content/{level}/{tileId}/{timestamp}.glb). In 3DTILES_tileset, 'Tiles are represented as nodes in the glTF node hierarchy', so a tag on a tile's node gates its subtree. The RFC's section 8.2.3: 'untagged tiles are treated as unconditional', and clients select content 'by evaluating these tags against a selection expression supplied at runtime', whose syntax no document defines. The draft says 1.1 tilesets 'are not valid 3D Tiles 2.0 tilesets'; OGC's work item (ogcTiles2WorkItem) says they conform except for asset.version.",
+  },
+  ogcTiles2WorkItem: {
+    short: "OGC 3D Tiles 2.0 work item",
+    title:
+      "OGC: public comment on the proposed 3D Tiles 2.0 Community Standard work item",
+    url: "https://www.ogc.org/requests/ogc-seeks-public-comment-on-proposed-3d-tiles-2-0-community-standard-work-item/",
+    pageDate: "comments 30 Jun to 23 Jul 2026",
+    checked: "2026-12-05",
+    note: "Primary scope 'Baselining on glTF 2.1'; secondary scope includes 'Time-dynamic 3D Tiles' and 'Voxel support'. OGC's standard page (https://www.ogc.org/standards/3DTiles) still lists 1.1 (22-025r4) as the newest version.",
+  },
+  nodeVisibilityConditions: {
+    short: "EXT_node_visibility_conditions",
+    title: "CesiumGS/glTF, branch 3d-tiles-2.0: EXT_node_visibility_conditions",
+    url: "https://github.com/CesiumGS/glTF/tree/3d-tiles-2.0/extensions/2.1/Vendor/EXT_node_visibility_conditions",
+    pageDate: "status Draft",
+    checked: "2026-12-05",
+    note: "3D Tiles 2.0's conditional content. It extends KHR_node_visibility: top-level dimensions, each a name and a domain of every value; a node's conditions give one value per dimension. It 'only defines the structure for the conditions, but not their interpretation'; a common implementation tests equality with one chosen value per domain. A client without it uses the authored visible flag. Time has no type: the example's domain is date strings.",
+  },
+  tilesContentConditional: {
+    short: "3DTILES_content_conditional",
+    title: "CesiumGS/3d-tiles #834: 3DTILES_content_conditional",
+    url: "https://github.com/CesiumGS/3d-tiles/pull/834",
+    pageDate: "open, status Draft",
+    checked: "2026-12-05",
+    note: "The 1.1-era draft 2.0 replaces: conditionalContents with a uri and keys, under tileset dimensions. Its author on the review: several matches all display, none displays nothing, and 'There is no default active content'. CesiumJS's pull request #12977 (open) implements it behind an experimental predicate; cesium-native reads and writes it (v0.62.0), v0.67.0 (1 Dec 2026) adds a per-view ViewStateVisibilityDelegate 'for conditional control over whether to display a tile's content', and EXT_node_visibility_conditions is its open issue #1071.",
+  },
+  tilesTimeDynamic: {
+    short: "3DTILES_time_dynamic",
+    title: "CesiumGS/3d-tiles #817: 3DTILES_time_dynamic, and issue #102",
+    url: "https://github.com/CesiumGS/3d-tiles/pull/817",
+    pageDate: "closed, not merged; issue #102 open since 2016",
+    checked: "2026-12-05",
+    note: "The only draft with intervals: CONTENT_TIMESTAMP_START (inclusive) and CONTENT_TIMESTAMP_STOP (exclusive) as UTC ISO 8601 strings. Issue #102 (https://github.com/CesiumGS/3d-tiles/issues/102) tracks time-dynamic 3D Tiles; the later drafts moved from time to general dimensions with discrete keys.",
+  },
   crsSource: {
     short: "EXT_geospatial_crs_source",
     title: "CesiumGS/glTF #131: Add EXT_geospatial_crs_source",
