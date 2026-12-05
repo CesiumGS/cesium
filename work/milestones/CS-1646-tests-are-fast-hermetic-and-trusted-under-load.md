@@ -14,7 +14,7 @@ done_when:
   - "c5: The full suite, measured in Dyno on the Mac at a train's worker cap, takes at most half of CS-1615's starting measurement."
   - "c6: The engine loop, its timers and the request path's timers read one injected clock, so tests and Lab checks that don't need real time run on stepped time."
   - "c7: The merge process (trains, replays, approvals, merge on green) and the project rules kept so far only in the chief of staff's notes are written down, and every shared test table takes per-branch fragments."
-constraints: [CS-1490 c1, CS-1507 c1, CS-1508 c1, CS-1488 c1, CS-1605 c2, CS-1614 c2, CS-1506 c2, CS-1509 c2, CS-1510 c2, CS-1515 c2, CS-1528 c2, CS-1533 c2, CS-1570 c2, CS-1588 c2, CS-1589 c2, CS-1203 c2, CS-1491 c2, CS-1495 c3, CS-1492 c3, CS-1647 c3, CS-1489 c4, CS-1529 c4, CS-1666 c4, CS-1615 c5, CS-1494 c5, CS-1521 c5, CS-1629 c6, CS-1679 c6, CS-1582 c7, CS-1661 c7, CS-1519 c7, CS-1628 c7, CS-1758 c5]
+constraints: [CS-1490 c1, CS-1507 c1, CS-1508 c1, CS-1488 c1, CS-1605 c2, CS-1614 c2, CS-1506 c2, CS-1509 c2, CS-1510 c2, CS-1515 c2, CS-1528 c2, CS-1533 c2, CS-1570 c2, CS-1588 c2, CS-1589 c2, CS-1203 c2, CS-1491 c2, CS-1495 c3, CS-1492 c3, CS-1647 c3, CS-1489 c4, CS-1529 c4, CS-1666 c4, CS-1615 c5, CS-1494 c5, CS-1521 c5, CS-1629 c6, CS-1679 c6, CS-1582 c7, CS-1661 c7, CS-1519 c7, CS-1628 c7, CS-1758 c5, CS-1785 c2]
 check: "integration-test node scripts/stressLane.mjs on three nights, and a Dyno measurement of the full suite against CS-1615's starting run"
 ---
 

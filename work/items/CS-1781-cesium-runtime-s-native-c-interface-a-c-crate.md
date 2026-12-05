@@ -2,7 +2,7 @@
 id: CS-1781
 title: "cesium-runtime's native C interface: a C crate over the job types and payloads, a cbindgen header checked in CI, unwinding caught at every export"
 kind: work
-state: proposed
+state: planned
 created: 2026-12-04
 project: CS-1648
 needs: [CS-1779]
@@ -17,3 +17,7 @@ needs: [CS-1779]
 - No Rust panic crosses the boundary: unwinding is caught at every export and returned as an error code with a message.
 - The interface, the payload formats and the styling languages each carry their own version (CS-1779): minor versions only add, and an unknown version is refused by name.
 - A C test program links the library and runs one job of each type, on macOS and Windows.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1786 in alpha.1 on the owner's word ("yes", asked whether to commit the three cesium-runtime follow-ups into alpha.1).
