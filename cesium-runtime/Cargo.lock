@@ -68,6 +68,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cesium-math"
+version = "0.1.0"
+dependencies = [
+ "pxfm",
+]
+
+[[package]]
 name = "cesium-runtime-c"
 version = "0.1.0"
 dependencies = [
@@ -92,7 +99,7 @@ dependencies = [
 name = "cesium-style-tree"
 version = "0.1.0"
 dependencies = [
- "pxfm",
+ "cesium-math",
 ]
 
 [[package]]

@@ -14,9 +14,11 @@
 //! - [`ops`]: what each op means, in binary64. Where WGSL's built-in differs
 //!   from `KHR_interactivity`'s formula at the edges (`mix`, `clamp`,
 //!   `smoothStep`, `round`), the formula is KHR's, written beside the op.
-//! - [`math`]: the one module for transcendentals. Everything here that
-//!   computes `exp`, `sin`, `pow` and the rest on the CPU goes through it, and
-//!   it goes through pxfm, pinned (CS-1414's answer: bit for bit on the CPU).
+//! - [`math`]: the runtime's math crate's elementary functions
+//!   (`cesium_math::elementary`), the one module for transcendentals.
+//!   Everything here that computes `exp`, `sin`, `pow` and the rest on the
+//!   CPU goes through it, and it goes through pxfm, pinned (CS-1414's answer:
+//!   bit for bit on the CPU).
 //! - [`eval`]: evaluation on the CPU, by columns over a feature table: one
 //!   call per content, each node over a whole column.
 //! - [`wgsl`]: the writer, WGSL for 2.0. It writes no loop, and every index
@@ -28,7 +30,7 @@
 
 pub mod eval;
 mod forms;
-pub mod math;
+pub use cesium_math::elementary as math;
 pub mod ops;
 pub mod readback;
 pub mod table;

@@ -1,7 +1,7 @@
 //! Writes `math.txt`, cesium-runtime's math vectors: CORE-MATH's correctly
 //! rounded results (the test oracle CS-1414's answer names) for every
-//! function in `src/math.rs`, and pxfm's raw result where it differs.
-//! `tests/math_vectors.rs` then records, in a fifth column, what this
+//! function in `src/elementary.rs`, and pxfm's raw result where it differs.
+//! `tests/elementary_vectors.rs` then records, in a fifth column, what this
 //! crate's own `math` module gives where that differs from CORE-MATH.
 //!
 //! **This file is not built** by the workspace or its tests, and declares no
@@ -16,7 +16,7 @@
 //! ```
 //!
 //! then copy `math.txt` here and run
-//! `CESIUM_RUNTIME_WRITE_FIXTURES=1 cargo test -p cesium-style-tree --test math_vectors`
+//! `CESIUM_RUNTIME_WRITE_FIXTURES=1 cargo test -p cesium-math --test elementary_vectors`
 //! to record this crate's column. The inputs are fixed (a seeded xorshift), so
 //! the same versions write the same file.
 
@@ -290,7 +290,7 @@ fn main() {
     ];
     let mut state = 0x9e37_79b9_7f4a_7c15u64;
     println!(
-        "# cesium-runtime's math vectors (src/math.rs; tests/math_vectors.rs; scripts/math-vectors.mjs)."
+        "# cesium-runtime's math vectors (src/elementary.rs; tests/elementary_vectors.rs; scripts/math-vectors.mjs)."
     );
     println!(
         "# Written by vectors/generate.rs with core-math 1.4.0 (CORE-MATH, correctly rounded) and pxfm 0.1.30."

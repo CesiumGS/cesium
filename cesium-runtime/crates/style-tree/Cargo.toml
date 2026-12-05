@@ -8,13 +8,6 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-# pxfm: BSD-3-Clause OR Apache-2.0, pure Rust, no dependencies of its own.
-# The one library for transcendentals (CS-1414's answer: bit for bit on the
-# CPU), pinned to an exact version and checked against CORE-MATH's vectors
-# (src/math.rs, tests/math_vectors.rs). Only src/math.rs calls it.
-pxfm = "=0.1.30"
-
-# The math module as WebAssembly, for scripts/math-vectors.mjs. A test tool.
-[[example]]
-name = "math_wasm"
-crate-type = ["cdylib"]
+# The runtime's math crate: every transcendental the style tree evaluates on
+# the CPU goes through its elementary functions (pxfm, pinned there).
+cesium-math = { path = "../math" }

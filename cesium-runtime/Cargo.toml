@@ -1,12 +1,13 @@
 # The Cesium runtime's Rust workspace (CS-1129 A, CS-1324, CS-1435): the
-# private style tree, the language front ends over it, the shader module, the
-# styling runtime and the 3D Tiles decoder as separate crates, and the
-# WebAssembly module for browsers. It lives in Cesium 2.0's repository for
-# now and moves out to its own repository, cesium-runtime, later; nothing
-# here reads a file outside this folder.
+# math crate (CS-1825), the private style tree, the language front ends over
+# it, the shader module, the styling runtime and the 3D Tiles decoder as
+# separate crates, and the WebAssembly module for browsers. It lives in
+# Cesium 2.0's repository for now and moves out to its own repository,
+# cesium-runtime, later; nothing here reads a file outside this folder.
 [workspace]
 resolver = "3"
 members = [
+  "crates/math",
   "crates/style-tree",
   "crates/front-3d-tiles-style",
   "crates/front-maplibre",

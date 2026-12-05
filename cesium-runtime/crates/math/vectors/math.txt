@@ -1,6 +1,6 @@
-# cesium-runtime's math vectors (src/math.rs; tests/math_vectors.rs; scripts/math-vectors.mjs).
+# cesium-runtime's math vectors (src/elementary.rs; tests/elementary_vectors.rs; scripts/math-vectors.mjs).
 # Inputs and CORE-MATH 1.4.0's results written by vectors/generate.rs (with pxfm 0.1.30);
-# the fifth column, where present, is what this crate's math module gives instead (tests/math_vectors.rs).
+# the fifth column, where present, is what this crate's math module gives instead (tests/elementary_vectors.rs).
 # Each line: function, x, y (or -), CORE-MATH's result, and the module's where it differs; binary64 bits in hex.
 exp 0000000000000000 - 3ff0000000000000
 exp 8000000000000000 - 3ff0000000000000

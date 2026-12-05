@@ -1,20 +1,20 @@
-//! The math module against CORE-MATH (CS-1414's answer: bit for bit on the
+//! The elementary functions against CORE-MATH (CS-1414's answer: bit for bit on the
 //! CPU through pxfm, with CORE-MATH as the test oracle).
 //!
-//! `vectors/math.txt` holds, for each function in `src/math.rs`, inputs and
+//! `vectors/math.txt` holds, for each function in `src/elementary.rs`, inputs and
 //! CORE-MATH 1.4.0's correctly rounded result, and, where this crate's module
 //! gives anything else, what it gives. This test checks a native build
 //! against that record; `scripts/math-vectors.mjs` checks a WebAssembly build
 //! against the same record, so the two builds agree bit for bit at these
 //! vectors, and only there: pxfm's arithmetic differs between targets
-//! (`src/math.rs`). Run natively on arm64, so far, never on x86_64. A NaN
+//! (`src/elementary.rs`). Run natively on arm64, so far, never on x86_64. A NaN
 //! matches any NaN (WebAssembly doesn't fix NaN bits).
 //!
 //! Where the module differs from CORE-MATH, the function must be one whose
 //! difference is known and written down (`KNOWN`), so a new pxfm release or a
 //! change here can't move a result silently.
 
-use cesium_style_tree::math;
+use cesium_math::elementary as math;
 
 /// Functions allowed to differ from CORE-MATH, and why.
 const KNOWN: [(&str, &str); 2] = [
@@ -29,9 +29,9 @@ const KNOWN: [(&str, &str); 2] = [
 ];
 
 const HEADER: &str = "\
-# cesium-runtime's math vectors (src/math.rs; tests/math_vectors.rs; scripts/math-vectors.mjs).
+# cesium-runtime's math vectors (src/elementary.rs; tests/elementary_vectors.rs; scripts/math-vectors.mjs).
 # Inputs and CORE-MATH 1.4.0's results written by vectors/generate.rs (with pxfm 0.1.30);
-# the fifth column, where present, is what this crate's math module gives instead (tests/math_vectors.rs).
+# the fifth column, where present, is what this crate's math module gives instead (tests/elementary_vectors.rs).
 # Each line: function, x, y (or -), CORE-MATH's result, and the module's where it differs; binary64 bits in hex.
 ";
 

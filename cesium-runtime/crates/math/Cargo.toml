@@ -1,0 +1,21 @@
+[package]
+name = "cesium-math"
+description = "The runtime's one math crate: the elementary functions through pxfm, ellipsoids and local reference frames (CS-1821 A, CS-1825)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# pxfm: BSD-3-Clause OR Apache-2.0, pure Rust, no dependencies of its own.
+# The one library for transcendentals (CS-1414's answer: bit for bit on the
+# CPU), pinned to an exact version and checked against CORE-MATH's vectors
+# (src/elementary.rs, tests/elementary_vectors.rs). Only src/elementary.rs
+# calls it.
+pxfm = "=0.1.30"
+
+# The math crate as WebAssembly, for scripts/math-vectors.mjs. A test tool.
+[[example]]
+name = "math_wasm"
+crate-type = ["cdylib"]

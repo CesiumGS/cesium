@@ -20,7 +20,7 @@
 //! What isn't here, because IEEE 754 already gives one answer on every target:
 //! `sqrt`, `floor`, `ceil`, `trunc`, `abs`, `min`, `max`, and `+ - * /`.
 //!
-//! **The test oracle is CORE-MATH** (correctly rounded): `tests/math_vectors.rs`
+//! **The test oracle is CORE-MATH** (correctly rounded): `tests/elementary_vectors.rs`
 //! checks every function here against CORE-MATH 1.4.0's results, and records
 //! where pxfm 0.1.30 differs. `scripts/math-vectors.mjs` runs the same vectors
 //! through a WebAssembly build of this module, so the two builds are checked
@@ -127,7 +127,7 @@ pub fn pow(x: f64, y: f64) -> f64 {
 ///
 /// pxfm 0.1.30 rounds one unit the wrong way on about 16 % of ordinary
 /// inputs (its issue 98). At the recorded vectors native arm64 and wasm32
-/// give the same result, so it is kept, and `tests/math_vectors.rs` records
+/// give the same result, so it is kept, and `tests/elementary_vectors.rs` records
 /// each such point.
 pub fn hypot(x: f64, y: f64) -> f64 {
     pxfm::f_hypot(x, y)

@@ -6,4 +6,4 @@ The runtime's style tree: the small form its language front ends lower styles to
 
 It holds the tree, a column evaluator over feature tables, the math module and the WGSL writer (`docs/design/wgsl-input.md`, sections 6.2 to 6.4, in Cesium 2.0's repository; CS-1643). The workspace's README says what each part is and how each is checked.
 
-It depends on no other crate here, and on one third-party crate, pxfm, for its math module. The front ends and the styling runtime depend on it.
+It depends on one crate here, the runtime's math crate (`cesium-math`), whose elementary functions (through pxfm) it re-exports as its math module, and on no third-party crate. The front ends and the styling runtime depend on it.

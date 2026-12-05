@@ -2,8 +2,8 @@
 # docs/superpowers/plans/2026-11-13-cesium-ir.md; CS-1133), pinned. rustup
 # reads this file and installs exactly this release, with the WebAssembly
 # target, on a development machine and in CI. Nothing else is fetched: the
-# third-party crates are naga (the shader module) and pxfm (the style tree's
-# math), each pinned in Cargo.lock.
+# third-party crates are naga (the shader module) and pxfm (the math crate's
+# elementary functions), each pinned in Cargo.lock.
 [toolchain]
 channel = "1.100.0"
 profile = "minimal"

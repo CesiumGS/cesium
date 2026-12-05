@@ -810,12 +810,12 @@ export function Architecture() {
           WebAssembly, which turns any styling language into work a viewer runs
           on its own job system and GPU (the design note{" "}
           docs/design/styling-runtime.md). Its workspace exists, at{" "}
-          <C>cesium-runtime/</C> in this repository for now, with crates for the
-          runtime&apos;s private style tree, a front end over it for each
-          styling language (empty so far), the shader module for trusted engine
-          and host shaders, the styling runtime and a new 3D Tiles decoder, and
-          moves to a repository of its own later. A test fails when a crate
-          depends upward or a front end depends on the runtime.
+          <C>cesium-runtime/</C> in this repository for now, with crates for its
+          math, the runtime&apos;s private style tree, a front end over it for
+          each styling language (empty so far), the shader module for trusted
+          engine and host shaders, the styling runtime and a new 3D Tiles
+          decoder, and moves to a repository of its own later. A test fails when
+          a crate depends upward or a front end depends on the runtime.
         </p>
         <ul>
           <li>
@@ -839,6 +839,22 @@ export function Architecture() {
             <C>stylingRuntime</C> harness records both.
           </li>
           <li>
+            One math crate holds the runtime&apos;s math: sines, logarithms and
+            the rest through one pinned library, pxfm, and, since the
+            owner&apos;s answer to CS-1821, ellipsoids (geodetic and Earth-fixed
+            coordinates, with the engine&apos;s height correction) and the
+            east-north-up frame, ported from the engine&apos;s own. The engine
+            keeps its TypeScript for calls in its own loop; a record of 1,812
+            inputs and the runtime&apos;s answers checks the two against each
+            other in the engine&apos;s tests, with no Rust needed. On those
+            inputs they agree bit for bit wherever both use only arithmetic and
+            square roots, and otherwise within stated bounds of a few units in
+            the last place, about 6 nanometers at Earth&apos;s surface, since
+            the engine takes its sines from JavaScript. That is a sample, not a
+            guarantee. No runtime job uses the ellipsoid yet; geodesics,
+            projections and inertial reference frames come later.
+          </li>
+          <li>
             The workspace is designed to move to its own repository. Until then
             it ships only inside <C>@cesium/core</C>, with no public name or
             version of its own, and a test keeps it free of imports from the
@@ -858,7 +874,7 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/styling-runtime.md, cesium-runtime/README.md and cesium-runtime/crates/c"
+          from="the design notes docs/design/styling-runtime.md and docs/design/cesium-runtime-shared-math.md, cesium-runtime/README.md and cesium-runtime/crates/c"
           on="2026-12-04"
         />
       </Section>

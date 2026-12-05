@@ -1,13 +1,19 @@
-// The WebAssembly half of the math module's check (CS-1414's answer: bit for
-// bit on the CPU). Builds the style tree's math
-// module for `wasm32-unknown-unknown` with the pinned toolchain (the
-// `math_wasm` example), runs every line of crates/style-tree/vectors/math.txt
-// through it, and fails on any result that isn't the record's: CORE-MATH's,
-// or the fifth column where the module is known to differ. The native half
-// is `cargo test -p cesium-style-tree --test math_vectors`, against the same
-// record, so the native build that ran it (arm64 so far) and wasm32 agree
-// at these vectors, and only there: pxfm's arithmetic differs between
-// targets (crates/style-tree/src/math.rs).
+// The WebAssembly half of the math crate's checks (CS-1414's answer: bit for
+// bit on the CPU; CS-1825). Builds the runtime's math crate for
+// `wasm32-unknown-unknown` with the pinned toolchain (the `math_wasm`
+// example) and runs two records through it, failing on any result that isn't
+// the record's:
+//
+// - crates/math/vectors/math.txt, the elementary functions: CORE-MATH's
+//   result, or the fifth column where the module is known to differ. The
+//   native half is `cargo test -p cesium-math --test elementary_vectors`.
+// - crates/math/vectors/geodetic.txt, the ellipsoid and local reference
+//   frames: the native build's outputs, as `cargo test -p cesium-math --test
+//   geodetic_vectors` writes and checks them.
+//
+// So the native build that ran those tests (arm64 so far) and wasm32 agree at
+// these vectors, and only there: pxfm's arithmetic differs between targets
+// (crates/math/src/elementary.rs).
 //
 //   npm run runtime:math     (from the repository's root; the same as
 //                             node cesium-runtime/scripts/math-vectors.mjs)
@@ -32,7 +38,7 @@ try {
       "--target",
       TARGET,
       "-p",
-      "cesium-style-tree",
+      "cesium-math",
       "--example",
       "math_wasm",
     ],
@@ -47,25 +53,38 @@ const bytes = readFileSync(
   join(workspace, "target", TARGET, "release", "examples", "math_wasm.wasm"),
 );
 const { instance } = await WebAssembly.instantiate(bytes);
-const { math_eval: evaluate, math_count: count } = instance.exports;
+const {
+  math_eval: evaluate,
+  math_count: count,
+  geo_eval: geoEvaluate,
+  geo_status: geoStatus,
+  geo_count: geoCount,
+} = instance.exports;
 
-// math::NAMES, in order: the ids math_eval takes.
-const source = readFileSync(
-  join(workspace, "crates", "style-tree", "src", "math.rs"),
-  "utf8",
-);
-const list = /pub const NAMES: \[&str; \d+\] = \[([^\]]*)\]/.exec(source);
-if (!list) {
-  console.error("math-vectors: no NAMES list in src/math.rs");
-  process.exit(1);
-}
-const names = [...list[1].matchAll(/"([a-z0-9]+)"/g)].map((m) => m[1]);
-if (names.length !== count()) {
-  console.error(
-    `math-vectors: src/math.rs lists ${names.length} names, the module ${count()}`,
+/** A `NAMES` list in one of the crate's sources, checked against the module's count. */
+function namesIn(file, moduleCount) {
+  const source = readFileSync(
+    join(workspace, "crates", "math", "src", file),
+    "utf8",
   );
-  process.exit(1);
+  const list = /pub const NAMES: \[&str; \d+\] = \[([^\]]*)\]/.exec(source);
+  if (!list) {
+    console.error(`math-vectors: no NAMES list in src/${file}`);
+    process.exit(1);
+  }
+  const names = [...list[1].matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]);
+  if (names.length !== moduleCount) {
+    console.error(
+      `math-vectors: src/${file} lists ${names.length} names, the module ${moduleCount}`,
+    );
+    process.exit(1);
+  }
+  return names;
 }
+
+// The ids math_eval and geo_eval take, in order.
+const names = namesIn("elementary.rs", count());
+const geoNames = namesIn("record.rs", geoCount());
 
 const view = new DataView(new ArrayBuffer(8));
 const fromHex = (hex) => {
@@ -78,7 +97,7 @@ const toHex = (x) => {
 };
 
 const text = readFileSync(
-  join(workspace, "crates", "style-tree", "vectors", "math.txt"),
+  join(workspace, "crates", "math", "vectors", "math.txt"),
   "utf8",
 );
 let checked = 0;
@@ -100,6 +119,47 @@ for (const line of text.split("\n")) {
     problems.push(`${line}: WebAssembly gives ${toHex(got)}`);
   }
 }
+const elementaryChecked = checked;
+
+// The geodetic record: radii, inputs, then outputs or a refusal's word.
+const REFUSALS = { "at-center": 1, "no-convergence": 2 };
+const geodetic = readFileSync(
+  join(workspace, "crates", "math", "vectors", "geodetic.txt"),
+  "utf8",
+);
+for (const line of geodetic.split("\n")) {
+  if (line === "" || line.startsWith("#")) {
+    continue;
+  }
+  const [name, ...rest] = line.split(" ");
+  const id = geoNames.indexOf(name);
+  if (id < 0) {
+    problems.push(`${line}: no function '${name}'`);
+    continue;
+  }
+  const args = rest.slice(0, 6).map(fromHex);
+  const outputs = rest.slice(6);
+  const status = geoStatus(id, ...args);
+  checked++;
+  if (outputs.length === 1 && outputs[0] in REFUSALS) {
+    if (status !== REFUSALS[outputs[0]]) {
+      problems.push(`${line}: WebAssembly gives status ${status}`);
+    }
+    continue;
+  }
+  if (status !== 0) {
+    problems.push(`${line}: WebAssembly refuses, status ${status}`);
+    continue;
+  }
+  outputs.forEach((hex, k) => {
+    const got = geoEvaluate(id, ...args, k);
+    const want = fromHex(hex);
+    if (!(Number.isNaN(got) && Number.isNaN(want)) && toHex(got) !== hex) {
+      problems.push(`${line}: WebAssembly gives ${toHex(got)} for output ${k}`);
+    }
+  });
+}
+
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   console.error(
@@ -108,5 +168,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `math-vectors: ${checked} vectors, WebAssembly agrees with the record bit for bit`,
+  `math-vectors: ${elementaryChecked} elementary and ${checked - elementaryChecked} geodetic vectors, WebAssembly agrees with the records bit for bit`,
 );

@@ -3,12 +3,13 @@
 // the runtime. The rule reads each crate's Cargo.toml, so a crate that isn't
 // in the table, or a dependency that points the wrong way, fails with its name.
 //
-//   layer 0  style-tree      the private tree
-//   layer 1  front-*         one language each, over the tree, and nothing else
+//   layer 0  math            the one math crate (CS-1825): pxfm, ellipsoids, local frames
+//   layer 1  style-tree      the private tree
+//   layer 2  front-*         one language each, over the tree, and nothing else
 //            shader          the shader module, standalone (naga and no crate here)
 //            tiles           the 3D Tiles decoder, standalone
-//   layer 2  styling         the runtime: plans and evaluates over the tree
-//   layer 3  wasm            the WebAssembly module over the runtime
+//   layer 3  styling         the runtime: plans and evaluates over the tree
+//   layer 4  wasm            the WebAssembly module over the runtime
 //            c               the C interface over the runtime, for native hosts
 import {
   mkdirSync,
@@ -25,29 +26,34 @@ const RUNTIME = resolve(import.meta.dirname, "..", "cesium-runtime");
 
 /** The crate's folder under `crates/` → its layer. A new crate goes here. */
 const LAYERS: Readonly<Record<string, number>> = {
-  "style-tree": 0,
-  "front-3d-tiles-style": 1,
-  "front-maplibre": 1,
-  "front-shapefile": 1,
-  "front-mvt": 1,
-  shader: 1,
-  tiles: 1,
-  styling: 2,
-  wasm: 3,
-  c: 3,
+  math: 0,
+  "style-tree": 1,
+  "front-3d-tiles-style": 2,
+  "front-maplibre": 2,
+  "front-shapefile": 2,
+  "front-mvt": 2,
+  shader: 2,
+  tiles: 2,
+  styling: 3,
+  wasm: 4,
+  c: 4,
 };
 
 /** What a crate may depend on among this workspace's crates, by folder. */
 const ALLOWED: Readonly<Record<string, readonly string[]>> = {
-  "style-tree": [],
+  // The math crate depends on no crate here; any crate may use it (the
+  // owner's answer to CS-1821: one math crate, used inside the jobs).
+  math: [],
+  "style-tree": ["math"],
   "front-3d-tiles-style": ["style-tree"],
   "front-maplibre": ["style-tree"],
   "front-shapefile": ["style-tree"],
   "front-mvt": ["style-tree"],
   // The shader module is for trusted engine and host shaders and stands apart.
   shader: [],
-  tiles: [],
+  tiles: ["math"],
   styling: [
+    "math",
     "style-tree",
     "front-3d-tiles-style",
     "front-maplibre",
@@ -56,7 +62,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     "shader",
     "tiles",
   ],
-  wasm: ["styling", "style-tree", "tiles"],
+  wasm: ["math", "styling", "style-tree", "tiles"],
   c: ["styling", "style-tree", "tiles"],
 };
 
@@ -184,10 +190,10 @@ describe("cesium-runtime's crates keep their layers", () => {
       ),
     );
     expect(problems).toContain(
-      "style-tree (layer 0) depends upward or sideways on styling (layer 2)",
+      "style-tree (layer 1) depends upward or sideways on styling (layer 3)",
     );
     expect(problems).toContain(
-      "shader (layer 1) depends upward or sideways on wasm (layer 3)",
+      "shader (layer 2) depends upward or sideways on wasm (layer 4)",
     );
     expect(problems).toContain(
       "extra: not in the layering table; add it to LAYERS and ALLOWED",
