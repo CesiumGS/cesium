@@ -2,7 +2,8 @@
 id: CS-926
 title: dyno lab exits nonzero when a row fails, not only on console errors
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): covered by CS-983 (planned, in CS-486), which extends it to every parity suite and has 'dyno lab exits nonzero on any failing suite' in its done-when; the irWgsl gate already exits 1 (CS-581, lab.mjs gateOutcome). Drop or fold into CS-983."
 created: 2026-11-22
 project: CS-199
 ---

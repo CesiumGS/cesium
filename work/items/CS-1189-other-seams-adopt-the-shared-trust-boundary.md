@@ -2,7 +2,7 @@
 id: CS-1189
 title: Other seams adopt the shared trust boundary
 kind: work
-state: proposed
+state: planned
 created: 2026-11-23
 project: CS-191
 needs: [CS-1188, CS-1512]
@@ -32,3 +32,7 @@ This item also takes the resolver inlet: the result of `AssetResolver.resolve` p
 ## Note (2026-12-05, from CS-1512)
 
 CS-1512's review (M2): this item should name the exact PENDING entries in the trust-boundary byte budgets (CS-1512's annotations on the schema) that it must clear, so finishing it removes them by name.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1158 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

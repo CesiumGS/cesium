@@ -2,7 +2,8 @@
 id: CS-1063
 title: Tile content skips the job queue's priorities, and every byte crosses the main thread
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): its first part is done (CS-87 and CS-88 landed), and decoding and selection are moving into cesium-runtime (CS-1649, CS-1651, CS-1437), which decides threads and memory; the pool-size option would be new public API (1)."
 created: 2026-11-22
 project: CS-195
 ---

@@ -2,7 +2,8 @@
 id: CS-948
 title: test:data's dish-tracks fails in full runs under load and passes alone
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): a duplicate of CS-1395 (planned, in CS-486), which covers framesExplorerScenarios' dish-tracks timing out under full-suite load and was confirmed again in train LLLL. Drop this one as a duplicate of CS-1395."
 created: 2026-11-22
 project: CS-199
 ---

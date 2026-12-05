@@ -2,7 +2,7 @@
 id: CS-1364
 title: "The gltf kind's loose ends: an exact engine-kind allowlist, settle wakes the engine, puts outside a load, and IDs no pick names"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-191
 needs: [CS-556]
@@ -19,3 +19,7 @@ needs: [CS-556]
 - `SourceKinds.isEngineKind` is tagged `@internal`.
 - The handbook's glTF 2.1 sentence makes no claim about how unpublished references would load.
 - Where CS-1049 (one lifetime and boundary design) has landed, the changes follow its rules.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-560 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

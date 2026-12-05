@@ -2,7 +2,7 @@
 id: CS-1082
 title: Clamp every data-derived buffer index outside loops, and extend unclampedIndices to every entry point
 kind: work
-state: proposed
+state: planned
 created: 2026-11-22
 project: CS-8
 needs: [CS-971]
@@ -16,3 +16,7 @@ needs: [CS-971]
 - `unclampedIndices` in `test/boundedLoops.test.ts` covers every entry point, and fails on a planted unclamped index.
 - `npm run shaders:check` passes. The Metal output of each changed kernel is read with `scripts/dumpMsl.mjs` before its first browser run, and parity shows no pixel moved.
 - Two more from CS-971's review: close the gaps in the bounded-loop test, where four loops that never end would pass, and clamp the unclamped writes in `curvilinearFitGpu` (lines 330 to 357), which sit outside loops.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1158 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

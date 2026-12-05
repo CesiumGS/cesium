@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-197
 outcome: Rays query the scene on the GPU, from user code too, for a viewshed, a near-field terrain trace and a progressive path-traced view.
-constraints: [CS-344 c?, CS-345 c?, CS-346 c?, CS-347 c?, CS-348 c?, CS-349 c?, CS-1125 c?, CS-351 c?, CS-296 c?, CS-1426 c?, CS-1427 c?]
+constraints: [CS-344 c?, CS-345 c?, CS-346 c?, CS-347 c?, CS-348 c?, CS-349 c?, CS-1125 c?, CS-351 c?, CS-296 c?, CS-1426 c?, CS-1427 c?, CS-854 c?, CS-1313 c?, CS-933 c?]
 ---
 
 ## Notes

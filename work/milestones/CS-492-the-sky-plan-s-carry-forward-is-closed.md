@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-192
 outcome: "The sky and observer plan's carried-forward items are done, East Antarctica draws as land from far out, and emission layers no longer halve what the exact lists hold."
-constraints: [CS-283 c?, CS-284 c?, CS-442 c?]
+constraints: [CS-283 c?, CS-284 c?, CS-442 c?, CS-1321 c?]
 ---
 
 ## Done when

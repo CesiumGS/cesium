@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-191
 outcome: "The 3D Tiles and glTF extension gaps against 1.x are closed, and glTF 1.0 and deprecated extensions are upgraded on load or dropped, as the owner decides."
-constraints: [CS-273 c?, CS-274 c?, CS-682 c?, CS-1014 c?, CS-1389 c?, CS-1390 c?]
+constraints: [CS-273 c?, CS-274 c?, CS-682 c?, CS-1014 c?, CS-1389 c?, CS-1390 c?, CS-1346 c?]
 ---
 
 ## Done when

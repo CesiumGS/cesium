@@ -2,7 +2,7 @@
 id: CS-1335
 title: GeoJSON draped on terrain
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-191
 needs: [CS-661, CS-1334]
@@ -14,3 +14,7 @@ needs: [CS-661, CS-1334]
 
 - GeoJSON with no heights, or with a clamp option, loads with `clamp: "terrain"` and draws on the terrain through the vector draping item.
 - Tested on a fixture over recorded terrain, with no outside service.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-668 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

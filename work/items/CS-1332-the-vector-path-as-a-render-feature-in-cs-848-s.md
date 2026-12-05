@@ -2,7 +2,7 @@
 id: CS-1332
 title: The vector path as a render feature in CS-848's slots
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-190
 needs: [CS-261, CS-848, CS-972]
@@ -16,3 +16,7 @@ needs: [CS-261, CS-848, CS-972]
 - It declares per kind that it writes IDs, gives a ray adapter (strokes and fills) and casts shadows (opaque 3D fills only), and the test that refuses a feature with no declarations passes.
 - Its context reaches the GPU only through the seams (CS-972), and the seams' bypass tests cover it.
 - Records take CS-1118's draw layers once that item lands.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-499 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

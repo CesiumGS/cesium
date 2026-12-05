@@ -6,7 +6,7 @@ state: planned
 created: 2026-12-04
 project: CS-191
 outcome: Thin wrappers for ion's REST API are built or set aside, as the owner orders them.
-constraints: [CS-280 c?, CS-384 c?]
+constraints: [CS-280 c?, CS-384 c?, CS-908 c?, CS-1320 c?]
 ---
 
 ## Done when

@@ -19,3 +19,7 @@ CS-35's probe page (`bench/webgl2Probe.html`) writes a report that the WebGL 2 p
 - The probe page runs on each, and each copied report is kept with the date, device and browser version.
 - The `webgl2-apple-mobile` and `webgl2-android` personas are written from those reports, and each persona says which report it came from.
 - No account token or credential goes into the repository, the reports or the logs.
+
+## Note (2026-12-05, held)
+
+Kept as a proposal on the owner's word ("Hold both"): until the owner chooses a device service or devices.

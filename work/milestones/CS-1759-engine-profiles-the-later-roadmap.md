@@ -6,7 +6,7 @@ state: planned
 created: 2026-12-04
 project: CS-8
 outcome: The engine-profile ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
-constraints: [CS-367 c?, CS-369 c?]
+constraints: [CS-367 c?, CS-369 c?, CS-1252 c?]
 ---
 
 ## Done when

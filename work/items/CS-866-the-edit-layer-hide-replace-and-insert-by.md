@@ -2,7 +2,8 @@
 id: CS-866
 title: "The edit layer: hide, replace and insert by stable ID, re-applied on reload, seen by queries"
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): already done. CS-865 A put this in CS-847, and packages/core/src/source/editLayer.ts says it was built there (hide, replace, insert, overrides kept through reloads, seen by SourceContent.feature). The one gap it names, per-feature visibility inside batched draws, belongs to CS-554. Close it as done, and CS-868's need on it is then met."
 created: 2026-11-21
 project: CS-579
 needs: [CS-847, CS-815]

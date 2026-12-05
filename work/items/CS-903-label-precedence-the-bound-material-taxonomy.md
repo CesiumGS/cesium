@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-22
 project: CS-191
-needs: [CS-835, CS-847]
+needs: [CS-835, CS-847, CS-1044]
 ---
 
 > **Committed by the owner (2026-11-22)**, through CS-802's answer B. Source: `docs/design/simready-and-usd.md` (CS-833). alpha.1 reserves room for it.

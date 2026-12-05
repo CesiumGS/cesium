@@ -2,7 +2,8 @@
 id: CS-1369
 title: Main-thread one-off fetches go through the fetch layer
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): likely done by CS-1626 (one request path, done), which put every engine fetch site, fullDetail and the decoder WebAssembly among them, through fetchResource with its timers, under a seam test that fails on any fetch outside io/requestPath.ts; only the CS-146 note (feeding origin health) might remain. Recommend checking that and closing or narrowing it."
 created: 2026-11-25
 project: CS-16
 needs: [CS-145, CS-810]

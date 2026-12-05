@@ -2,7 +2,8 @@
 id: CS-1054
 title: Cancellation, progress and argument shapes differ between like calls
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): its done-when is CS-432 (the API's shape checked: cancelling, async and errors) done as a table, so it overlaps CS-432 and could fold into it; the fixes change public signatures."
 created: 2026-11-22
 project: CS-437
 ---

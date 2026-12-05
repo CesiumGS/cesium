@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-14
 outcome: "The frame-jump script and the measurement protocols report what transitions cost, and the owner decides from them on the prepass pipeline, the MSAA mask and distance-driven morphs."
-constraints: [CS-127 c?, CS-128 c?, CS-129 c?, CS-132 c?]
+constraints: [CS-127 c?, CS-128 c?, CS-129 c?, CS-132 c?, CS-1240 c?]
 ---
 
 ## Done when

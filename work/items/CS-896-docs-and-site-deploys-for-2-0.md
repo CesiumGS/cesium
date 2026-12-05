@@ -13,3 +13,7 @@ Source: CS-610's design (`docs/design/repository-build-and-release.md`), filed b
 ## Done when
 
 - As CS-610's design describes it.
+
+## Note (2026-12-05, held)
+
+Kept as a proposal on the owner's word ("License now, rest held"): it comes back to the owner with the other release and publishing items when alpha.1's actual release is planned.

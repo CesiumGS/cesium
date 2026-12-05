@@ -2,7 +2,7 @@
 id: CS-1312
 title: "Render features: the overlay slot"
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-191
 ---
@@ -15,3 +15,7 @@ project: CS-191
 - Overlay features keep their declared picks; they cast no shadows and take no rays unless they declare otherwise.
 - Tests on the fake device cover an overlay feature drawn after tone mapping, with its colors unchanged by the tone curve.
 - The handbook tab that describes render features says the overlay slot works.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1161 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

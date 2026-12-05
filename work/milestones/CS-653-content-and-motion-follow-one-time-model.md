@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-17
 project: CS-647
 outcome: Features, tiles, imagery and models change with time through one conditional-content model, and everything that moves shares one motion model.
-constraints: [CS-649 c?, CS-650 c?, CS-651 c?, CS-278 c?, CS-965 c?, CS-1247 c?]
+constraints: [CS-649 c?, CS-650 c?, CS-651 c?, CS-278 c?, CS-965 c?, CS-1247 c?, CS-1287 c?]
 ---
 
 ## Done when

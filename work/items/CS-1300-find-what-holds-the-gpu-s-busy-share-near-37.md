@@ -2,7 +2,7 @@
 id: CS-1300
 title: Find what holds the GPU's busy share near 37 percent with no measurement running
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-389
 needs: [CS-1179]
@@ -14,3 +14,7 @@ needs: [CS-1179]
 
 - The source of the GPU's busy share with no measurement running is found, or the investigation's steps are recorded with "can't tell".
 - If it is our own work, it stops or yields to measurements; if not, the quiet rule's GPU bar accounts for it, backed by a noise test.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-478 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

@@ -5,10 +5,9 @@ kind: work
 state: planned
 created: 2026-11-16
 project: CS-191
-needs: [CS-552, CS-556, CS-843]
+needs: [CS-552, CS-556, CS-843, CS-1068]
 touches: [packages/core/src/**]
 ---
-
 
 USD loads as a source through the seam. Related: CS-304 (`BrepSource.fromUsd`) and CS-305 (the B-rep tiler, USD to 3D Tiles 2.0), which cover USD's B-reps.
 

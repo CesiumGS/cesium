@@ -2,7 +2,8 @@
 id: CS-1184
 title: A measurement's completion record carries its run ID when the suite prints it after install output
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): mostly done. parseAnswer in bench/suite/commands/measure.mjs (added with CS-1494) already reads the JSON answer after install output. Only done-when 2 may remain: say plainly when there's no run ID instead of reporting done with null. Close it, or shrink it to that."
 created: 2026-11-23
 project: CS-389
 touches: [bench/suite/commands/measure.mjs, test/**]

@@ -12,7 +12,7 @@ done_when:
   - "c3: A fresh worktree runs npm test clean, and the tests that once failed under full-suite load hold, with FRAMES_DATA no longer an include switch."
   - "c4: The example runner's loose ends are closed: the search-parameter rollback, and dispose after viewer.destroy."
   - "c5: Every Lab parity suite gives a verdict against the last accepted run and the design's thresholds, at the gate the owner chose, and every baseline or golden change carries a logged reason that merge decisions list."
-constraints: [CS-361 c1, CS-580 c1, CS-362 c2, CS-850 c2, CS-851 c2, CS-1660 c2, CS-412 c3, CS-537 c3, CS-538 c3, CS-540 c3, CS-583 c3, CS-1395 c3, CS-1583 c3, CS-445 c4, CS-983 c5, CS-984 c5, CS-982 c5, CS-1259 c5]
+constraints: [CS-361 c1, CS-580 c1, CS-362 c2, CS-850 c2, CS-851 c2, CS-1660 c2, CS-412 c3, CS-537 c3, CS-538 c3, CS-540 c3, CS-583 c3, CS-1395 c3, CS-1583 c3, CS-445 c4, CS-983 c5, CS-984 c5, CS-982 c5, CS-1259 c5, CS-1035 c3]
 check: "integration-test CI on a fresh clone: install, build, npm test, lint, Prettier and the Lab verdict all pass"
 ---
 

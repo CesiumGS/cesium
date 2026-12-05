@@ -2,7 +2,7 @@
 id: CS-1298
 title: @cesium/measure's screen-space curve sampling and the Viewer's screen-space error probe go through the projection matrix
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-191
 needs: [CS-1117]
@@ -15,3 +15,7 @@ needs: [CS-1117]
 - `@cesium/measure`'s screen-space curve sampling takes its pixel size from the view's projection matrix.
 - The Viewer's screen-space error probe does the same.
 - Tests under an orthographic and an off-axis projection agree with a reference.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1160 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

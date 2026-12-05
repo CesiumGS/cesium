@@ -10,7 +10,7 @@ done_when:
   - "c1: A host sets an orthographic camera, fits it to bounds, and dollies between perspective and orthographic."
   - "c2: The camera record carries a general projective transform, and level of detail, culling, picking, depth and translucency's layer order are right in each projection."
   - "c3: @cesium/navigation moves the camera with orbit, globe and inspect controllers, transitions and flights, on core's public API only."
-constraints: [CS-218 c1, CS-1117 c2, CS-1176 c2, CS-1124 c3]
+constraints: [CS-218 c1, CS-1117 c2, CS-1176 c2, CS-1124 c3, CS-1297 c2, CS-1298 c2]
 check: "demo a gallery page that dollies a scene from perspective to orthographic, fits bounds, orbits and picks in each projection"
 ---
 

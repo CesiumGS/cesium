@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-389
 outcome: "Example scenes with parameters and a pose are development cases, the settings registry sweeps them on several axes with reference images and image checks, and Lab pages keep their results in the store."
-constraints: [CS-395 c?, CS-397 c?, CS-401 c?]
+constraints: [CS-395 c?, CS-397 c?, CS-401 c?, CS-1107 c?, CS-1277 c?, CS-804 c?, CS-1278 c?, CS-805 c?, CS-1099 c?]
 ---
 
 ## Done when

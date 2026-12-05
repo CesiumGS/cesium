@@ -2,7 +2,7 @@
 id: CS-1319
 title: A heightmap terrain decoder behind the terrain seam, so OGC API Coverages and other grid-of-heights providers draw
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-191
 needs: [CS-810]
@@ -24,3 +24,7 @@ CS-1755, the design for cesium-runtime reading outside sources on the client, no
 ## Note (2026-12-05, CS-1755's answers)
 
 Under the owner's answer on CS-1790 (C, staged), this becomes the height-grid job in cesium-runtime: heights, extent, scale, offset and no-data in; a terrain mesh with skirts out; heightmap-1.0 first. It stays a proposal until the owner commits it.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-668 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

@@ -2,7 +2,7 @@
 id: CS-1441
 title: SceneItem exposes the id given to World.add, read-only
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-191
 ---
@@ -17,3 +17,7 @@ project: CS-191
 ## Note (2026-11-29)
 
 A second host application asks for this: its tests read an item's key from a pick's `key.item`. The picking design (CS-1503) carries the host's key on each item, and this item follows it.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-560 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-190
 outcome: "One drawing path carries lines, polygons and CAD display styles, and labels and pins are drawn in the engine with GPU decluttering."
-constraints: [CS-259 c?, CS-260 c?, CS-264 c?, CS-1461 c?, CS-1668 c?, CS-1669 c?, CS-1670 c?, CS-1689 c?, CS-1690 c?, CS-1691 c?, CS-1692 c?]
+constraints: [CS-259 c?, CS-260 c?, CS-264 c?, CS-1461 c?, CS-1668 c?, CS-1669 c?, CS-1670 c?, CS-1689 c?, CS-1690 c?, CS-1691 c?, CS-1692 c?, CS-1329 c?, CS-1330 c?, CS-1336 c?, CS-1393 c?, CS-1332 c?]
 ---
 
 ## Done when

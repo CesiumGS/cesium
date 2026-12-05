@@ -10,7 +10,7 @@ done_when:
   - "c1: One reviewed design projects vector features, imagery and volumes onto terrain, tilesets and models, and puts lines, polygons, labels and CAD styles on one path."
   - "c2: Volumes classify what they enclose on terrain, tilesets and models, so reality meshes are picked and highlighted without feature IDs."
   - "c3: Imagery layers drape onto tilesets and models as well as terrain, sharp up close."
-constraints: [CS-654 c1, CS-258 c1, CS-655 c2, CS-656 c3]
+constraints: [CS-654 c1, CS-258 c1, CS-655 c2, CS-656 c3, CS-1311 c2]
 check: "demo a gallery page that classifies part of a reality mesh with a volume, picks it, and drapes imagery on the same tileset"
 ---
 

@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-17
 project: CS-628
-needs: [CS-630, CS-977]
+needs: [CS-630, CS-977, CS-1398]
 ---
 
 ## Done when

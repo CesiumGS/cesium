@@ -5,6 +5,7 @@ kind: work
 state: planned
 created: 2026-11-23
 project: CS-389
+needs: [CS-1193]
 touches: [scripts/vitePluginWork.ts, scripts/workBoard.mjs, scripts/workBoard.d.mts, bench/suite/useWork.ts, bench/suite/views/Work.tsx, bench/suite/workApiRun.mjs, bench/suite/DESIGN.md, test/**]
 ---
 

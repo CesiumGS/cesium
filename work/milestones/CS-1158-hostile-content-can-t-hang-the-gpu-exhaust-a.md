@@ -11,7 +11,7 @@ done_when:
   - "c2: A content worker can't be made to allocate, recurse or build a graph past stated limits, a hung worker ends, every inlet passes one trust boundary, AVIF headers are read for the size check, and worker messages are validated."
   - "c3: A tile can't name a feature in another item: feature IDs and counts from content are checked."
   - "c4: Credentials go only to their own origins, and a base URL's query is never copied to another origin."
-constraints: [CS-971 c1, CS-972 c1, CS-969 c2, CS-1188 c2, CS-1295 c2, CS-1577 c2, CS-970 c3, CS-966 c4, CS-771 c1, CS-1568 c2]
+constraints: [CS-971 c1, CS-972 c1, CS-969 c2, CS-1188 c2, CS-1295 c2, CS-1577 c2, CS-970 c3, CS-966 c4, CS-771 c1, CS-1568 c2, CS-1029 c1, CS-1082 c1, CS-1221 c2, CS-1225 c2, CS-1289 c1, CS-1317 c1, CS-1068 c2, CS-1098 c4, CS-1222 c2, CS-1226 c2, CS-1304 c2, CS-1069 c2, CS-1223 c2, CS-1227 c2, CS-1189 c2, CS-1220 c2, CS-1224 c3, CS-1191 c2]
 check: "integration-test the hostile-content tests: each stated limit has a test that feeds a file past it and sees the refusal"
 ---
 

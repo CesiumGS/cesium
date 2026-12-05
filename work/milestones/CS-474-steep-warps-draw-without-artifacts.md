@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-17
 outcome: "The runaway at α 1 and the cliff bands under the ×10 warp are explained and fixed, and the owner decides whether shading and haze read the drawn or the true height."
-constraints: [CS-165 c?, CS-166 c?, CS-385 c?, CS-386 c?, CS-1292 c?, CS-1561 c?]
+constraints: [CS-165 c?, CS-166 c?, CS-385 c?, CS-386 c?, CS-1292 c?, CS-1561 c?, CS-1264 c?, CS-1374 c?]
 ---
 
 ## Done when

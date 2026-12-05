@@ -2,7 +2,8 @@
 id: CS-1043
 title: A host's tile loader can't texture or place what it writes
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): It changes the public content seam (DrawSink, World.add placement). It may also be overtaken by CS-1787's decoded tile, the glTF-shaped interface in buffers that every viewer reads from cesium-runtime (CS-1754, CS-1651). Decide the seam's shape against that first."
 created: 2026-11-22
 project: CS-191
 ---

@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-14
 project: CS-10
 outcome: "cesium-runtime's private tree, its column evaluator and its WGSL and 1.x GLSL writers cover what styles need, and CS-1463's interpreter covers its subset of Slang styles."
-constraints: [CS-1414 c?, CS-1415 c?, CS-1416 c?, CS-1417 c?, CS-1419 c?, CS-1420 c?, CS-1449 c?, CS-1451 c?, CS-1452 c?]
+constraints: [CS-1414 c?, CS-1415 c?, CS-1416 c?, CS-1417 c?, CS-1419 c?, CS-1420 c?, CS-1449 c?, CS-1451 c?, CS-1452 c?, CS-1254 c?]
 ---
 
 ## Done when

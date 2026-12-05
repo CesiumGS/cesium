@@ -2,7 +2,7 @@
 id: CS-1278
 title: Re-run CS-395's example-scene runs after CS-166's settle fix
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-389
 needs: [CS-166]
@@ -14,3 +14,7 @@ needs: [CS-166]
 
 - CS-395's example-scene runs are run again after CS-166's settle fix, and each run settles only after its tilesets load.
 - The new run IDs replace the old run's in CS-395's references, and the old run is marked as superseded.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-479 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

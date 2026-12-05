@@ -2,7 +2,7 @@
 id: CS-786
 title: Order's concurrency history reads when work really started, not commit dates
 kind: work
-state: proposed
+state: planned
 created: 2026-11-21
 project: CS-389
 needs: [CS-749]
@@ -18,3 +18,7 @@ CS-749's Order view replaces the executor-slot setting with concurrency from his
 - Each finished span runs from when work started to when it finished, from author dates or the dispatch record. A span with neither says so and is left out of the range rather than counted as instant.
 - Order's range label says what it's drawn from and how many spans it uses.
 - Tested on fixtures with replayed branches, where commit dates and author dates differ, and with read time inside CS-704's budget.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-751 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

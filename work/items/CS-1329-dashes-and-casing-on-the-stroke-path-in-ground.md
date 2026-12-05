@@ -2,7 +2,7 @@
 id: CS-1329
 title: Dashes and casing on the stroke path, in ground and pixel units
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-190
 needs: [CS-261]
@@ -18,3 +18,7 @@ needs: [CS-261]
 - MapLibre's `line-dasharray` (multiples of the width) and `BENTLEY_materials_line_style`'s 16-bit pattern both map to pixel patterns, each with a test.
 - Casing: a wider stroke under a stroke, from one record.
 - The handbook's vector tab says what's built.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-499 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

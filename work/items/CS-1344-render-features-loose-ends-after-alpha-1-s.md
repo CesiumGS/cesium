@@ -2,7 +2,7 @@
 id: CS-1344
 title: Render features' loose ends after alpha.1's review
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-191
 needs: [CS-848]
@@ -34,3 +34,7 @@ needs: [CS-848]
 ## Not covered here
 
 The ground and overlay slots (CS-1311, CS-1312), ray adapters (CS-1313) and the destroy bypass test's matching (CS-1317) have their own items.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-420 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

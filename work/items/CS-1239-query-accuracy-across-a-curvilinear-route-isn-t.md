@@ -2,7 +2,7 @@
 id: CS-1239
 title: Query accuracy across a curvilinear route isn't scaled by the route's stretch at the hit
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-8
 needs: [CS-365]
@@ -13,3 +13,7 @@ needs: [CS-365]
 ## Done when
 
 - Both accuracy figures are scaled by the route's stretch at the hit, with a test on a route that stretches.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-467 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

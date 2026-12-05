@@ -2,7 +2,8 @@
 id: CS-1067
 title: Tools and binaries with no pin of their own
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): partly stale: pnpm-workspace.yaml's allowBuilds already blocks dependency build scripts, and scripts/slangTools.mjs already checks slangc against the release's published SHA-256, so the .npmrc part no longer fits a pnpm install. What remains is supply-chain policy (pins in the repository) and CS-609 has no milestone past alpha.1."
 created: 2026-11-22
 project: CS-609
 ---

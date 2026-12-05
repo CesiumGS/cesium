@@ -2,7 +2,7 @@
 id: CS-876
 title: A WFS-T writer
 kind: work
-state: proposed
+state: planned
 created: 2026-11-21
 project: CS-579
 needs: [CS-870]
@@ -13,3 +13,7 @@ needs: [CS-870]
 ## Done when
 
 - As the design note's follow-up section and the sections it points to describe, with its tests and checks.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-1816 (editing, in the rc.1 roadmap) on the owner's word ("Later editing milestone"). Held until the owner reads and orders it; it doesn't start before then.

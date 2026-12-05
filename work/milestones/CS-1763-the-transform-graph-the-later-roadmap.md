@@ -6,7 +6,7 @@ state: planned
 created: 2026-12-04
 project: CS-17
 outcome: The transform graph's later ideas are built or set aside, as the owner orders them.
-constraints: [CS-163 c?, CS-167 c?]
+constraints: [CS-163 c?, CS-167 c?, CS-1201 c?, CS-1236 c?, CS-1237 c?, CS-1199 c?]
 ---
 
 ## Done when

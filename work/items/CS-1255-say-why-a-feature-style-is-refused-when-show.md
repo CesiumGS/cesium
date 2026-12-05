@@ -2,7 +2,7 @@
 id: CS-1255
 title: Say why a feature style is refused when show and color together run out of vertex-stage slots
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-10
 ---
@@ -20,3 +20,7 @@ CS-55 closed without merging (the owner, 2026-11-28). This item now waits on CS-
 ## Note (2026-11-29, the WGSL restructure)
 
 Kept by the WGSL restructure (CS-1458, docs/design/wgsl-input.md §12). Its need on CS-1459, which came only through CS-55, is dropped.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-418 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

@@ -2,7 +2,7 @@
 id: CS-1394
 title: Terrain sampling's tile index is cached by a tree version
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-10
 needs: [CS-1206]
@@ -13,3 +13,7 @@ needs: [CS-1206]
 ## Done when
 
 - Terrain sampling's tile index is cached and rebuilt only when the tree's version changes (tested: two calls without a tree change walk the tree once).
+
+## Note (2026-12-05, committed)
+
+Committed into CS-417 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

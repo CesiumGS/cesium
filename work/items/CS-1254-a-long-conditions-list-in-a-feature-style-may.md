@@ -2,7 +2,7 @@
 id: CS-1254
 title: A long conditions list in a feature style may exceed the WGSL parser's nesting depth
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-10
 ---
@@ -13,3 +13,7 @@ project: CS-10
 
 - A Lab row draws a style with a long conditions list (hundreds of conditions) and states whether Chrome compiles it.
 - If it fails, the style path emits a flat form (a chain of `if` statements, or a balanced tree of `select`) that stays under the limit, with a test at the longest list the row found.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-419 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

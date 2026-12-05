@@ -2,7 +2,7 @@
 id: CS-1183
 title: Dyno's verdict pairs 2.0@ref engines by their config, so two builds of 2.0 compare
 kind: work
-state: proposed
+state: planned
 created: 2026-11-23
 project: CS-389
 touches: [bench/suite/commands/table.mjs, bench/suite/commands/measure.mjs, bench/suite/report.mjs, bench/suite/DESIGN.md, .claude/skills/dyno/**, test/**]
@@ -23,3 +23,7 @@ Each run records its engine as `2.0`, and keeps the `2.0@<ref>` build only in it
 3. The report and `dyno result show` name both builds by their refs.
 4. Focused tests cover two 2.0 builds pairing, 1.x against 2.0 unchanged, and a run with no build label.
 5. The `dyno` skill says how to measure a change against its base.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-480 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

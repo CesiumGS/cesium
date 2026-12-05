@@ -15,3 +15,7 @@ needs: [CS-413]
 - Dyno has a keystore page where the owner adds, swaps and removes named secrets (the ion token first). Values are stored in the OS keystore (Keychain on macOS) through Dyno's local server, never in the repository, a result, a log or the page after saving. The page shows only a name, a fingerprint and when the secret was set.
 - Headless runs and the dev server read a secret from the keystore first, then `.env.local`, and say which source they used without printing the value.
 - A canary test shows no saved value appears in any output, log, result, screenshot or build.
+
+## Note (2026-12-05, held)
+
+Kept as a proposal on the owner's word ("Hold it"): tokens stay in .env.local and the session paste for now.

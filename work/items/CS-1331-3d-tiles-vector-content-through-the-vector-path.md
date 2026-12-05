@@ -2,7 +2,8 @@
 id: CS-1331
 title: 3D Tiles vector content through the vector path
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): may be overtaken by the 2026-12-04/05 cesium-runtime decisions. Tile decoding moves into cesium-runtime (CS-1651), and 3D Tiles and transcoded sources share one pipeline into the decoded tile (CS-1787, CS-1754). The done-when's TypeScript decode path may no longer be where this belongs."
 created: 2026-11-24
 project: CS-190
 needs: [CS-261, CS-554]

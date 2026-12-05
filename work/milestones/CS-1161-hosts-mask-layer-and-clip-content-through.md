@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-23
 project: CS-191
 outcome: A host application outlines a feature set through one feature mask, orders draws through named layers, and clips content through one clip primitive, with no host-specific feature in core.
-constraints: [CS-1116 c?, CS-1118 c?, CS-1119 c?]
+constraints: [CS-1116 c?, CS-1118 c?, CS-1119 c?, CS-1312 c?]
 ---
 
 ## Notes

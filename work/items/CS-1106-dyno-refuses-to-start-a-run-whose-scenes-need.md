@@ -2,7 +2,8 @@
 id: CS-1106
 title: Dyno refuses to start a run whose scenes need an ion token when it has none, instead of recording invalid runs
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): mostly done: suite run and suite images already refuse scenes that need a token, by name, before the lock (bench/suite/commands/suite.mjs, scenesNeedingToken and needsTokenMessage, CS-1127); only the second bullet (invalid runs grouped by reason in status and the summary) may remain, so recommend narrowing it to that or closing it."
 created: 2026-11-23
 project: CS-199
 ---

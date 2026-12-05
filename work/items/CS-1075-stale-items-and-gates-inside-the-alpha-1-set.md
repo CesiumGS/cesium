@@ -2,7 +2,8 @@
 id: CS-1075
 title: Stale items and gates inside the alpha.1 set
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): partly stale: CS-270 is done and alpha.1's milestones were shaped with clauses on 2026-12-04; what's left overlaps CS-679 (stale records) and CS-680 (triage), and it is main-session tracker work rather than an executor item."
 created: 2026-11-22
 project: CS-609
 ---

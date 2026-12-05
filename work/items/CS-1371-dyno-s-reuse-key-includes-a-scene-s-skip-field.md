@@ -2,7 +2,7 @@
 id: CS-1371
 title: Dyno's reuse key includes a scene's skip field
 kind: work
-state: proposed
+state: planned
 created: 2026-11-25
 project: CS-199
 needs: [CS-1174]
@@ -13,3 +13,7 @@ needs: [CS-1174]
 ## Done when
 
 - A scene's skip field is part of its reuse key, and changing it stops reuse (tested).
+
+## Note (2026-12-05, committed)
+
+Committed into CS-485 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.

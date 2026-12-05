@@ -10,7 +10,7 @@ done_when:
   - "c1: The 1.x team agrees how Sandcastle hosts 2.0's examples, and whether 2.0 may use the @cesium/core and @cesium/gltf names."
   - "c2: Sandcastle runs examples that import cesium@2 as module scripts, with editable source, sharing and gallery metadata."
   - "c3: Each 2.0 gallery example is a Sandcastle folder and runs there."
-constraints: [CS-629 c1, CS-630 c2, CS-631 c3]
+constraints: [CS-629 c1, CS-630 c2, CS-631 c3, CS-1398 c2]
 check: "demo 2.0's gallery examples in Sandcastle: one edited, shared by link and reopened"
 ---
 

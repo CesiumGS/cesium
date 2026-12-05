@@ -2,7 +2,8 @@
 id: CS-1347
 title: Decoder jobs carry a resolved asset's credentials, so an ion glTF loads through the gltf kind
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word (Drop it): under CS-1626 every fetch goes through the one request path with the owner's credential choices, and under CS-1790 the host does the requests, so workers get bytes and credentials never cross to them."
 created: 2026-11-24
 project: CS-191
 needs: [CS-556, CS-269]

@@ -2,7 +2,8 @@
 id: CS-1052
 title: The examples go around the package names, so they don't show what the API lacks
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): already done. test/apiMoves.test.ts already checks examples' imports, both by path and through internal entry points, against KNOWN_REACHES and PATH_REACH_PAIRS fragments in test/registry/apiMoves/, and a new reach fails. Close it as done."
 created: 2026-11-22
 project: CS-437
 ---

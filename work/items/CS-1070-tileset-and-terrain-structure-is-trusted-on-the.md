@@ -2,7 +2,8 @@
 id: CS-1070
 title: Tileset and terrain structure is trusted on the main thread
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): superseded in large part by the owner's cesium-runtime decisions: tile selection and decoding move into cesium-runtime (milestone CS-1651, alpha.1) and readers of untrusted input run sandboxed on reviewed crates (CS-1792); the limits should be done there, so recommend folding it into CS-1651's work rather than the main-thread tree."
 created: 2026-11-22
 project: CS-191
 ---

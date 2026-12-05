@@ -2,7 +2,8 @@
 id: CS-928
 title: importBoundary's globe-only Viewer bundle test fails in full runs under load, and passes alone
 kind: work
-state: proposed
+state: dropped
+reason: "Dropped on the owner's word, triaging waiting proposals (\"drop all 23\"): mostly done. The cause is known (no built dist/), the merge gates and CI now build first, and scripts/checkBundle.mjs already exits 2 with 'run npm run build first', which the test's failure shows. What's left, a stale or missing dist/, is CS-1035's build stamp. Close it, or fold it into CS-1035."
 created: 2026-11-22
 project: CS-199
 ---

@@ -2,7 +2,7 @@
 id: CS-1264
 title: Decoded imagery sources stay within MAX_SOURCES while jobs wait
 kind: work
-state: proposed
+state: planned
 created: 2026-11-24
 project: CS-17
 ---
@@ -13,3 +13,7 @@ project: CS-17
 
 - Decoded imagery sources stay within `MAX_SOURCES` while jobs wait.
 - A test with more waiting jobs than `MAX_SOURCES` shows the count stays within it.
+
+## Note (2026-12-05, committed)
+
+Committed into CS-474 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.
