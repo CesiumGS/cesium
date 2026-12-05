@@ -3,7 +3,7 @@
 // the source is the kind's, and the compiled route, its shader modules and
 // its pipelines are made once per kind. Counted on the fake GPU, so these
 // are numbers of compiles, not times.
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createFrameCatalog } from "../packages/frames/src/catalog.ts";
 import { createFramesResolver } from "../packages/frames/src/resolver.ts";
 import { curvilinearFrame } from "../packages/frames/src/curvilinearFrame.ts";
@@ -34,16 +34,24 @@ import {
 import { syntheticFrameData } from "./syntheticFrames.ts";
 
 const R = 6_378_137;
-const created = { modules: 0, pipelines: 0 };
+let created = { modules: 0, pipelines: 0 };
 let engine: Engine;
 
-beforeAll(async () => {
+// Each case gets a device, counters, an engine and a compile cache of its
+// own, so what it counts is what it makes: not what an earlier case in the
+// file, or another file in the worker, compiled first (shuffled order and
+// load change that, and a count of zero for "the first of its kind" then
+// stands for a cache hit).
+beforeEach(async () => {
   installGpuGlobals();
+  clearCompileCache();
+  created = { modules: 0, pipelines: 0 };
+  const counts = created;
   const device = fakeDevice({});
   const wrapped = device as unknown as Record<string, unknown>;
   const module = device.createShaderModule.bind(device);
   wrapped.createShaderModule = (d: GPUShaderModuleDescriptor) => {
-    created.modules++;
+    counts.modules++;
     return module(d);
   };
   for (const name of [
@@ -56,13 +64,17 @@ beforeAll(async () => {
       name
     ]!.bind(device);
     wrapped[name] = (d: unknown) => {
-      created.pipelines++;
+      counts.pipelines++;
       return make(d);
     };
   }
   installFakeNavigator(device);
   const { Engine } = await import("../packages/core/src/scene/Engine.ts");
   engine = await Engine.create({ limits: "adapter" });
+});
+
+afterEach(() => {
+  engine.destroy();
 });
 
 /** A frame spec over a curvilinear edge: its float64 map and its spec for the compiled route. */
@@ -100,9 +112,9 @@ async function drawIn(spec: CurvilinearFrameSpec, reports?: string[]) {
     earth,
   );
   const handle = world.addDraw({ mesh: world.addMesh(createBox()), transform });
-  const step = () => {
+  const step = (): boolean => {
     engine.cameras.update();
-    world.curvilinearMaps.frame(
+    return world.curvilinearMaps.frame(
       [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
       Infinity,
       (m) => {
@@ -115,15 +127,16 @@ async function drawIn(spec: CurvilinearFrameSpec, reports?: string[]) {
     );
   };
   // The route compiler loads on demand and pipelines are made
-  // asynchronously: draws wait for them across ticks.
+  // asynchronously. A tick says whether the world still waits for either
+  // (`frame` returns true while a route queues, awaits Cesium IR or has
+  // pipelines pending), so settling is waiting for that to be false on two
+  // ticks running, never a count of ticks or a stretch of time: a loaded
+  // machine takes as long as it takes, and the test's own time limit is the
+  // hang guard.
   const settle = async () => {
-    for (let i = 0; i < 40 && world.curvilinearStats().draws.routed < 1; i++) {
-      step();
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    for (let i = 0; i < 3; i++) {
-      step();
-      await new Promise((resolve) => setTimeout(resolve, 10));
+    for (let quiet = 0; quiet < 2;) {
+      quiet = step() ? 0 : quiet + 1;
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
   };
   await settle();

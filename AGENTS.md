@@ -99,7 +99,6 @@ A load-sensitive test file, one that fails under load or in another order and pa
 - `test/terrainRefit.test.ts`: asserts a hostile input finishes within 200 ms of wall-clock time (CS-1614).
 - `test/dynoWorkAgents.test.ts`: a real 200 ms cache age: two reads must land inside it, and a loaded machine outlasts it (CS-1614).
 - `test/dynoRunLock.test.ts`: waits a fixed 150 ms for a polling lock's wait notice, and times real processes by the wall clock (CS-1614).
-- `test/routeTableCost.test.ts`: "two lattices of one degree share the route's modules and pipelines" fails under load and passes alone, in train LLLL and CS-737's full run (CS-1785).
 - `test/loadFrameData.test.ts`: "loads the four files, and the span matches the packs" fails under load and passes alone, in train VVVV (CS-1859).
 - `test/gridSource.test.ts`: "refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin" let its expected rejection escape as an unhandled rejection under load in train GGGGG and passes alone (CS-1902).
 - `test/engineLoads.test.ts`: "stars: canceled" catches `ModelResource` garbage-collected warnings in the shared unit worker under load and passes alone (CS-1903).

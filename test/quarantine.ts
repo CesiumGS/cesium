@@ -107,11 +107,6 @@ export const QUARANTINE: readonly Quarantined[] = [
     item: "CS-1614",
   },
   {
-    file: "test/routeTableCost.test.ts",
-    why: "two lattices of one degree sharing the route's modules and pipelines fails under load and passes alone, in train LLLL and CS-737's full run",
-    item: "CS-1785",
-  },
-  {
     file: "test/loadFrameData.test.ts",
     why: "loads the four files, and the span matches the packs fails under load and passes alone, in train VVVV",
     item: "CS-1859",
