@@ -104,7 +104,7 @@ CS-389 Dyno as the development harness [Planned], led by owner
   waits on: CS-17 The transform graph (1)
   waited on by: CS-195 Benchmarks, parity and image regression (2); CS-18 The work tracker (8); CS-199 Dyno hardening, packaging and CI (1)
 CS-437 The public API reviews [Planned], led by owner
-  54 of 79 done, 12 ready, 13 blocked, 3 dropped
+  55 of 79 done, 11 ready, 13 blocked, 3 dropped
   waits on: CS-191 Content sources and formats (4); CS-16 Streaming robustness (1); CS-195 Benchmarks, parity and image regression (1)
   waited on by: CS-13 The worker-mode façade (5); CS-189 Frames and engineering coordinates follow-ups (1); CS-193 B-reps and geometry queries (3); CS-18 The work tracker (6); CS-628 Sandcastle as 2.0's gallery (5); CS-609 A clean 2.0 branch and a modern build (1); CS-191 Content sources and formats (7); CS-199 Dyno hardening, packaging and CI (2); CS-197 Ray queries and path tracing (1); CS-8 Engine profiles (1)
 CS-579 Editing [Planned], led by owner

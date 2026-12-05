@@ -241,6 +241,7 @@ CS-389 Dyno as the development harness
 CS-437 The public API reviews
   CS-430  The WebGPU seams audited: each seam, its bypass test, and the seams still missing
   CS-431  The camera chain's layers checked against what each may know
+  CS-432  The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors
   CS-433  Promotions and demotions proposed: what every app needs, and what is exported only for examples
   CS-572  The full version of scene items, designed before the first public API review
   CS-708  2.0 is strict-mode safe: a canvas the engine draws survives create, dispose and create again without the caller doing anything
@@ -312,5 +313,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1794  Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno
   CS-1825  cesium-runtime's math crate: ellipsoids, local frames and the math module, with a vector record that 2.0's TypeScript is checked against
 
-257 merged item(s) not in a release
+258 merged item(s) not in a release
 ```

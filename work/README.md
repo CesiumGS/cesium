@@ -1929,14 +1929,14 @@ No milestone
 
 ### The public API reviews
 
-[CS-437](./projects/CS-437-the-public-api-reviews.md), Planned, led by owner: 54 of 79 done, 12 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+[CS-437](./projects/CS-437-the-public-api-reviews.md), Planned, led by owner: 55 of 79 done, 11 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The public API shape is approved ([CS-420](./milestones/CS-420-the-public-api-shape-is-approved.md), Planned)
 
 - [ ] [CS-102](./items/CS-102-the-public-api-review-with-the-protocol-table.md) The public API review, with the protocol table and the façade's constraints. Needs CS-101 (worker-mode façade), CS-430, CS-431, CS-432, CS-433, CS-454, CS-567 (worker-mode façade), CS-572, CS-834 (Packaging and package names), CS-1205 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1344 (Content sources and formats).
 - [x] [CS-430](./items/CS-430-the-webgpu-seams-audited-each-seam-its-bypass.md) The WebGPU seams audited: each seam, its bypass test, and the seams still missing. Done.
 - [x] [CS-431](./items/CS-431-the-camera-chain-s-layers-checked-against-what.md) The camera chain's layers checked against what each may know. Done.
-- [ ] [CS-432](./items/CS-432-the-api-s-shape-checked-sync-and-async.md) The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors. Needs CS-101 (worker-mode façade).
+- [x] [CS-432](./items/CS-432-the-api-s-shape-checked-sync-and-async.md) The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors. Done.
 - [x] [CS-433](./items/CS-433-promotions-and-demotions-proposed-what-every.md) Promotions and demotions proposed: what every app needs, and what is exported only for examples. Done.
 - [ ] [CS-438](./items/CS-438-which-of-the-first-public-api-review-s-proposed.md) decision: Which of the first public API review's proposed changes do you approve?. Needs CS-102. Decided by owner.
 - [x] [CS-454](./items/CS-454-what-is-the-full-version-of-scene-items.md) decision: What is the full version of scene items: references, groups, the globe as an item, and how close to USD?. Done.

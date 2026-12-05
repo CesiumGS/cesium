@@ -1445,7 +1445,7 @@ graph LR
     CS_102["CS-102 The public API review, with the protocol table and the façade's"]:::open
     CS_430["CS-430 The WebGPU seams audited: each seam, its bypass test, and the s"]:::done
     CS_431["CS-431 The camera chain's layers checked against what each may know"]:::done
-    CS_432["CS-432 The API's shape checked: sync and async, cancelling, lifetimes,"]:::open
+    CS_432["CS-432 The API's shape checked: sync and async, cancelling, lifetimes,"]:::done
     CS_433["CS-433 Promotions and demotions proposed: what every app needs, and wh"]:::done
     CS_434["CS-434 Stability tiers as TSDoc tags, with internal members stripped f"]:::open
     CS_435["CS-435 The measurement module's seam and entry point"]:::open

@@ -148,8 +148,7 @@ CS-12 The job system's ports
 
 CS-437 The public API reviews
   CS-102  The public API review, with the protocol table and the façade's constraints
-      ← CS-432 The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors
-        CS-1344 Render features' loose ends after alpha.1's review
+      ← CS-1344 Render features' loose ends after alpha.1's review
   CS-434  Stability tiers as TSDoc tags, with internal members stripped from the published types
       ← CS-438 Which of the first public API review's proposed changes do you approve?
   CS-435  The measurement module's seam and entry point

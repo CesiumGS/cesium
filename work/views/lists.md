@@ -1872,14 +1872,14 @@ No milestone
 
 ### The public API reviews
 
-CS-437, Planned, led by owner: 54 of 79 done, 12 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+CS-437, Planned, led by owner: 55 of 79 done, 11 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The public API shape is approved (CS-420, Planned)
 
 - [ ] CS-102 The public API review, with the protocol table and the façade's constraints. Needs CS-101 (worker-mode façade), CS-430, CS-431, CS-432, CS-433, CS-454, CS-567 (worker-mode façade), CS-572, CS-834 (Packaging and package names), CS-1205 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1344 (Content sources and formats).
 - [x] CS-430 The WebGPU seams audited: each seam, its bypass test, and the seams still missing. Done.
 - [x] CS-431 The camera chain's layers checked against what each may know. Done.
-- [ ] CS-432 The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors. Needs CS-101 (worker-mode façade).
+- [x] CS-432 The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors. Done.
 - [x] CS-433 Promotions and demotions proposed: what every app needs, and what is exported only for examples. Done.
 - [ ] CS-438 decision: Which of the first public API review's proposed changes do you approve?. Needs CS-102. Decided by owner.
 - [x] CS-454 decision: What is the full version of scene items: references, groups, the globe as an item, and how close to USD?. Done.

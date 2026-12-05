@@ -43,8 +43,8 @@ CS-419 The private lowering covers what styles need: cesium-runtime's tree, its 
 
 CS-420 The public API shape is approved [Planned], under CS-437 The public API reviews
   outcome: Every public member is mapped and reviewed against the façade's constraints and other engines' idioms, and the owner has approved which changes to make.
-  constraints: 11 of 23 done
-  unmet: not linked to a clause yet (open: CS-102, CS-432, CS-438, CS-985, CS-1557, CS-1559, CS-1344, CS-1051, CS-1056, CS-1055, CS-946, CS-895; check not passed)
+  constraints: 12 of 23 done
+  unmet: not linked to a clause yet (open: CS-102, CS-438, CS-985, CS-1557, CS-1559, CS-1344, CS-1051, CS-1056, CS-1055, CS-946, CS-895; check not passed)
   to shape: done_when; check; link CS-101, CS-102, CS-430, CS-431, CS-432, CS-433, CS-438, CS-454, CS-572, CS-567, CS-985, CS-1205, CS-1206, CS-1338, CS-1246, CS-1557, CS-1559, CS-1344, CS-1051, CS-1056, CS-1055, CS-946, CS-895 to a clause
 
 CS-421 Every public call can cross a thread [Planned], under CS-13 The worker-mode façade

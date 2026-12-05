@@ -480,20 +480,6 @@ CS-389 Dyno as the development harness
   CS-1829  A sweep's verdict covers each of its points
   CS-1860  Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan
 
-CS-437 The public API reviews
-  CS-432  The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors
-  CS-670  Bounding volumes and their tests on the public API
-  CS-763  Engine.create takes a signal: an aborted create releases its device and pipelines
-  CS-771  The seam bypass tests catch the five plants CS-430's audit found passing
-  CS-924  Engine-made draws get content keys, so their stable IDs don't follow the order they were added
-  CS-977  Adapters and engine internals leave core's public entry for the packages the map gives them, before alpha.1 (CS-974 C)
-  CS-985  A declarations report beside api/surface.txt records signatures, as an owner path (CS-981 A)
-  CS-990  GpuDevice and the GPU-typed names move to a main-thread-only entry, and World stays on the main entry (CS-988 B)
-  CS-1001  The packages' shared utilities move from @cesium/core/internal into their own package, documented as internal
-  CS-1051  Public signatures name types the entries don't export, and nothing checks for it
-  CS-1056  The surface file counts each export twice
-  CS-1487  Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews
-
 CS-584 The widgets library
   CS-585  The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
 
@@ -525,6 +511,19 @@ CS-642 Geometry generators
 CS-647 Conditional content and motion
   CS-648  The conditional content and motion design
   CS-1287  Interval and IntervalSet's loose ends before the API review
+
+CS-437 The public API reviews
+  CS-670  Bounding volumes and their tests on the public API
+  CS-763  Engine.create takes a signal: an aborted create releases its device and pipelines
+  CS-771  The seam bypass tests catch the five plants CS-430's audit found passing
+  CS-924  Engine-made draws get content keys, so their stable IDs don't follow the order they were added
+  CS-977  Adapters and engine internals leave core's public entry for the packages the map gives them, before alpha.1 (CS-974 C)
+  CS-985  A declarations report beside api/surface.txt records signatures, as an owner path (CS-981 A)
+  CS-990  GpuDevice and the GPU-typed names move to a main-thread-only entry, and World stays on the main entry (CS-988 B)
+  CS-1001  The packages' shared utilities move from @cesium/core/internal into their own package, documented as internal
+  CS-1051  Public signatures name types the entries don't export, and nothing checks for it
+  CS-1056  The surface file counts each export twice
+  CS-1487  Doc gaps a host found: removeTileset, viewBit's mask, a view's id in TilesetStats, anchor name uniqueness, disabled views and maxViews
 
 CS-18 The work tracker
   CS-677  Release notes and a security review for 2.0.0
@@ -565,5 +564,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1854  A Lab suite for style evaluation and label collision on a large scene
   CS-1880  Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer
 
-486 ready
+485 ready
 ```
