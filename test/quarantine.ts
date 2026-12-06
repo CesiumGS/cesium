@@ -121,6 +121,11 @@ export const QUARANTINE: readonly Quarantined[] = [
     why: "stars: canceled: its warn spy catches ModelResource garbage-collected warnings in the shared unit worker under load and passes alone",
     item: "CS-1903",
   },
+  {
+    file: "test/surfaceMap.test.ts",
+    why: "its scan of the repository's exports took past its time limit under load in train A4 and passes alone",
+    item: "CS-1949",
+  },
 ];
 
 /** The quarantined files, from the repository root. */

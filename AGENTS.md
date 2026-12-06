@@ -102,6 +102,7 @@ A load-sensitive test file, one that fails under load or in another order and pa
 - `test/loadFrameData.test.ts`: "loads the four files, and the span matches the packs" fails under load and passes alone, in train VVVV (CS-1859).
 - `test/gridSource.test.ts`: "refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin" let its expected rejection escape as an unhandled rejection under load in train GGGGG and passes alone (CS-1902).
 - `test/engineLoads.test.ts`: "stars: canceled" catches `ModelResource` garbage-collected warnings in the shared unit worker under load and passes alone (CS-1903).
+- `test/surfaceMap.test.ts`: its scan of the repository's exports took past its time limit under load in train A4 and passes alone (CS-1949).
 
 The nightly stress lane runs the whole suite, quarantine included, shuffled, under a CPU load generator: `node scripts/stressLane.mjs`, under the `cpu-heavy` lock. It waits first while `dyno status` says `busy` or `waiting-for-quiet`. Its records go to `~/.cesium-bench/stress`, outside the repository. It leaves out the data tests (`test/data`, which need `FRAMES_DATA`); a train that changes frames, time or crs runs those, and CS-1395 owns their load failures. A new failure in the lane gets an item and goes in the quarantine. A quarantined file leaves when its fix passes the stress lane.
 
