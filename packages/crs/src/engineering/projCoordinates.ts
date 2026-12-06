@@ -36,6 +36,14 @@ import type { GridCatalog } from "./gridCatalog.ts";
 import { parsePipeline, pipelineGrids, type Pipeline } from "./pipeline.ts";
 import { loadedGrids, loadGrids, type GridSource } from "./proj.ts";
 import type { ProjApi } from "./projApi.ts";
+import {
+  NAVD88_HEIGHT_WKID,
+  notesWithin,
+  tidalDatumOf,
+  tidalOperation,
+  type TidalDatum,
+  type TidalSurfaces,
+} from "./tidal.ts";
 
 /** Who states a frame's `fallbackSigma`. */
 export type FallbackSigmaSource = "app" | "declaration";
@@ -78,6 +86,31 @@ export interface EngineeringFrameFallback {
 }
 
 /**
+ * A tidal datum a frame took from NOAA's VDatum surfaces
+ * (`EngineeringFrameDefinition.tidalSurfaces`).
+ */
+export interface EngineeringFrameTidal {
+  readonly datum: TidalDatum;
+  /** The EPSG code of the tidal vertical CRS PROJ read as NAVD88 height (`crs.vcsWkid`). */
+  readonly replacedVertical: number;
+  /**
+   * NOAA's published uncertainty in meters, 1σ: the maximum cumulative
+   * uncertainty, the largest among the loaded regions that have the datum
+   * within the area of interest (all of them without one). A position's own
+   * region may state less (`TidalSurfaces.at`). The operation's `accuracy`
+   * is this together with PROJ's for the NAVD88 height, in quadrature.
+   */
+  readonly sigma: number;
+  /**
+   * The caveats NOAA states for those regions (a known error near Bath,
+   * Maine; 20 to 50 cm from the Mississippi River Delta to Lake
+   * Pontchartrain), each after its region's name; the operation's
+   * `description` lists them too. Absent when none of them has one.
+   */
+  readonly notes?: readonly string[];
+}
+
+/**
  * The engineering frame definition's PROJ options, which ride along in a
  * `ProjCoordinateRequest` (`PROJ_REQUEST_KEYS` names them).
  */
@@ -93,6 +126,8 @@ export interface ProjRequestOptions {
   readonly fallbackSigma?: number;
   /** `EngineeringFrameDefinition.fallbackSigmaSource`. */
   readonly fallbackSigmaSource?: FallbackSigmaSource;
+  /** `EngineeringFrameDefinition.tidalSurfaces`. */
+  readonly tidalSurfaces?: TidalSurfaces;
 }
 
 /**
@@ -115,6 +150,7 @@ export const PROJ_REQUEST_KEYS = [
   "geoidFallback",
   "fallbackSigma",
   "fallbackSigmaSource",
+  "tidalSurfaces",
 ] as const satisfies readonly (keyof ProjRequestOptions)[];
 
 /**
@@ -150,6 +186,8 @@ export interface ProjResolvedCoordinates extends ResolvedCoordinates {
   /** The PROJ the operation was resolved with. */
   readonly proj: ProjApi;
   readonly fallback?: EngineeringFrameFallback;
+  /** The tidal datum taken from NOAA's surfaces, if the CRS named one and they were given. */
+  readonly tidal?: EngineeringFrameTidal;
 }
 
 /** The answers and the services this module made: never a host's. */
@@ -317,6 +355,80 @@ function listOptions(wanted: Wanted): {
 }
 
 /**
+ * The EPSG tidal datum a CRS names as its vertical part (5866 MLLW depth,
+ * 5867 MLW depth, 5868 MHW height, 5869 MHHW height), whether or not
+ * surfaces for it were given.
+ */
+function tidalDatumNamed(crs: CrsRef): TidalDatum | undefined {
+  return crs.format === "wkid" &&
+    crs.authority.toUpperCase() === "EPSG" &&
+    (crs.vcsAuthority ?? "EPSG").toUpperCase() === "EPSG"
+    ? tidalDatumOf(crs.vcsWkid)
+    : undefined;
+}
+
+/**
+ * A tidal datum's resolution (CS-1745): the datum, and the request with the
+ * CRS's vertical part read as NAVD88 height, which PROJ relates to the
+ * ellipsoid (GEOID18). Present when `tidalSurfaces` is given and the CRS
+ * names a tidal datum.
+ *
+ * A geoid fallback doesn't apply to it: NOAA's offsets are from NAVD88, and
+ * a global model's heights aren't NAVD88's, so the surfaces can't stand on
+ * one. A frame that declares a `geoidFallback` never takes a ballpark
+ * (CS-1744's rule), so its `allowBallpark` is dropped here too: without
+ * GEOID18 its NAVD88 step fails for the missing grid (`tidalFallbackNote`
+ * says why), where a ballpark would ignore the geoid by tens of meters.
+ * Without a `geoidFallback`, `allowBallpark` stands as the frame asked.
+ */
+function tidalPlan(
+  wanted: Wanted,
+): { readonly datum: TidalDatum; readonly wanted: Wanted } | undefined {
+  const { tidalSurfaces, crs } = wanted;
+  const datum = tidalDatumNamed(crs);
+  if (tidalSurfaces === undefined || datum === undefined) {
+    return undefined;
+  }
+  const resolving: { -readonly [K in keyof Wanted]: Wanted[K] } = {
+    ...wanted,
+    crs: { ...crs, vcsWkid: NAVD88_HEIGHT_WKID } as CrsRef,
+  };
+  if (wanted.geoidFallback !== undefined) {
+    delete resolving.allowBallpark;
+  }
+  delete resolving.geoidFallback;
+  delete resolving.fallbackSigma;
+  delete resolving.fallbackSigmaSource;
+  delete resolving.tidalSurfaces;
+  return { datum, wanted: resolving };
+}
+
+/**
+ * Why a tidal datum's NAVD88 step failed with neither the geoid fallback
+ * nor a ballpark, for a request that declares a `geoidFallback`
+ * (`tidalPlan`): appended to the resolution's error.
+ */
+function tidalFallbackNote(asked: Wanted): string {
+  return asked.geoidFallback === undefined
+    ? ""
+    : ` (geoidFallback "${asked.geoidFallback}" doesn't apply under tidalSurfaces: NOAA's offsets are from NAVD88, which a global geoid model's heights aren't; and a frame with a geoidFallback never takes a ballpark${asked.allowBallpark === true ? ", allowBallpark or not" : ""}. Load the NAVD88 height's geoid grid.)`;
+}
+
+/**
+ * The sentence that says a tidal datum's surfaces aren't there, for a CRS
+ * that names one when none were given: what to run, and what to pass.
+ */
+function tidalUnavailable(wanted: Wanted): string {
+  const datum =
+    wanted.tidalSurfaces === undefined && wanted.pipeline === undefined
+      ? tidalDatumNamed(wanted.crs)
+      : undefined;
+  return datum === undefined
+    ? ""
+    : ` ${datum} is unavailable, run setup with its flag (npm run setup -- --tidal) and pass the surfaces it fetched as tidalSurfaces.`;
+}
+
+/**
  * Whether a definition's `geoidFallback` applies (call 9), and so the CRS it
  * makes the frame resolve instead, with why: `crs` is an EPSG `wkid`
  * reference with a `vcsWkid`; none of PROJ's candidates for it is usable now
@@ -426,20 +538,24 @@ function someOf(names: readonly string[], max = 3): string {
  * for any other (ESRI:105703, NAVD88_height_(ftUS), finds nothing although
  * GEOID18 relates NAVD88 to NAD83(2011)) the generic message stands. So it
  * does when nothing applies.
+ *
+ * `declaresFallback` is whether the frame declares a `geoidFallback`: then
+ * the last sentence doesn't suggest `allowBallpark`, even where `tidalPlan`
+ * dropped the fallback from `wanted`.
  */
 function noVerticalGrid(
   proj: ProjApi,
   wanted: Wanted,
   target: CrsRef,
+  declaresFallback: boolean,
 ): string | undefined {
   const found = verticalDiagnosis(proj, wanted, target);
   if (found === undefined) {
     return undefined;
   }
-  const ballpark =
-    wanted.geoidFallback === undefined
-      ? "PROJ offers only a ballpark operation, with undefined accuracy (pass allowBallpark: true to accept it)"
-      : "PROJ offers only a ballpark operation, with undefined accuracy, which a frame with a geoidFallback never takes";
+  const ballpark = !declaresFallback
+    ? "PROJ offers only a ballpark operation, with undefined accuracy (pass allowBallpark: true to accept it)"
+    : "PROJ offers only a ballpark operation, with undefined accuracy, which a frame with a geoidFallback never takes";
   return `${found.text}${found.join}${ballpark}`;
 }
 
@@ -582,6 +698,24 @@ function checked(proj: ProjApi, wanted: Wanted): Checked {
       "EngineeringFrame: geoidFallback doesn't apply to a pinned pipeline; pin the fallback CRS's pipeline instead",
     );
   }
+  const { tidalSurfaces } = wanted;
+  if (tidalSurfaces !== undefined) {
+    if (
+      typeof tidalSurfaces !== "object" ||
+      tidalSurfaces === null ||
+      typeof tidalSurfaces.at !== "function" ||
+      typeof tidalSurfaces.sigmaWithin !== "function"
+    ) {
+      throw new TypeError(
+        "EngineeringFrame: tidalSurfaces must be what tidalSurfaces() or loadTidalSurfaces() made",
+      );
+    }
+    if (wanted.pipeline !== undefined && tidalDatumNamed(wanted.crs)) {
+      throw new Error(
+        "EngineeringFrame: tidalSurfaces doesn't apply to a pinned pipeline; pin the NAVD88 height CRS's pipeline instead",
+      );
+    }
+  }
   const units = crsUnits(proj, wanted.crs);
   if (!units.projected) {
     throw new Error(
@@ -591,6 +725,10 @@ function checked(proj: ProjApi, wanted: Wanted): Checked {
   return { target, units };
 }
 
+/** Meters per vertical unit, negative for a CRS whose heights point down. */
+const signedHeight = (u: CrsUnits): number =>
+  (u.metersPerVerticalUnit ?? 1) * (u.verticalDirection === "down" ? -1 : 1);
+
 /**
  * Resolves the PROJ operation once (R2), with the grids loaded now: the
  * engineering frame's `create`. See `EngineeringFrame.create` for the
@@ -599,10 +737,27 @@ function checked(proj: ProjApi, wanted: Wanted): Checked {
  */
 function resolveProj(
   proj: ProjApi,
-  wanted: Wanted,
+  asked: Wanted,
   { target: targetRef, units }: Checked,
   catalog: GridCatalog | undefined,
 ): ProjResolvedCoordinates {
+  // A tidal datum with surfaces resolves as NAVD88 height, then the surfaces.
+  const tidal = tidalPlan(asked);
+  const wanted = tidal?.wanted ?? asked;
+  // What a failure adds: the datum is unavailable without the surfaces, or,
+  // with them, why a declared geoidFallback didn't stand in for GEOID18.
+  const unavailable =
+    tidal === undefined ? tidalUnavailable(asked) : tidalFallbackNote(asked);
+  // Before PROJ is asked: a datum no loaded region has, within the area.
+  const tidalSigma =
+    tidal === undefined
+      ? undefined
+      : asked.tidalSurfaces!.sigmaWithin(tidal.datum, asked.areaOfInterest);
+  if (tidal !== undefined && tidalSigma === undefined) {
+    throw new Error(
+      `${shownCrs(asked.crs)}: none of the loaded VDatum regions has ${tidal.datum}${asked.areaOfInterest === undefined ? "" : " within the area of interest"}`,
+    );
+  }
   const target = crsDefinition(targetRef);
   const options = {
     ...(wanted.pipeline !== undefined && {
@@ -620,9 +775,10 @@ function resolveProj(
     }),
   };
   // With a geoidFallback, allowBallpark never takes a ballpark, so PROJ's
-  // errors don't suggest it.
+  // errors don't suggest it. The frame's own (`asked`): under tidal surfaces
+  // `tidalPlan` drops the geoidFallback, but it still rules out a ballpark.
   const resolve =
-    wanted.geoidFallback === undefined
+    asked.geoidFallback === undefined
       ? resolveOperation
       : resolveOperationNoBallparkHint;
   let operation: RecordedOperation;
@@ -640,12 +796,20 @@ function resolveProj(
       // stands as it is.
       const message =
         wanted.pipeline === undefined && options.allowBallpark !== true
-          ? unlessThrows(() => noVerticalGrid(proj, wanted, targetRef))
+          ? unlessThrows(() =>
+              noVerticalGrid(
+                proj,
+                wanted,
+                targetRef,
+                asked.geoidFallback !== undefined,
+              ),
+            )
           : undefined;
       const why =
-        decided === undefined
+        (decided === undefined
           ? ""
-          : ` (geoidFallback "${wanted.geoidFallback}" doesn't apply: ${decided.reason}${wanted.allowBallpark === true ? "; allowBallpark doesn't take a ballpark where a geoidFallback is declared" : ""})`;
+          : ` (geoidFallback "${wanted.geoidFallback}" doesn't apply: ${decided.reason}${wanted.allowBallpark === true ? "; allowBallpark doesn't take a ballpark where a geoidFallback is declared" : ""})`) +
+        unavailable;
       if (message !== undefined) {
         throw new Error(`${message}${why}`, { cause: error });
       }
@@ -687,11 +851,33 @@ function resolveProj(
     };
     // Design heights keep the CRS's vertical unit and direction; the
     // operation takes the model's.
-    const model3d = crsUnits(proj, replacement);
-    const signed = (u: CrsUnits) =>
-      (u.metersPerVerticalUnit ?? 1) *
-      (u.verticalDirection === "down" ? -1 : 1);
-    operationHeight = signed(units) / signed(model3d);
+    operationHeight =
+      signedHeight(units) / signedHeight(crsUnits(proj, replacement));
+  }
+  let tidalAnswer: EngineeringFrameTidal | undefined;
+  if (tidal !== undefined) {
+    // The operation reads heights above the datum, in meters up; the design
+    // height keeps the CRS's unit and direction (a depth is down).
+    const notes = notesWithin(
+      asked.tidalSurfaces!,
+      tidal.datum,
+      asked.areaOfInterest,
+    );
+    operation = tidalOperation(
+      operation,
+      asked.tidalSurfaces!,
+      tidal.datum,
+      tidalSigma!,
+      notes,
+    );
+    operationHeight =
+      signedHeight(units) / signedHeight(crsUnits(proj, wanted.crs));
+    tidalAnswer = {
+      datum: tidal.datum,
+      replacedVertical: (asked.crs as { vcsWkid: number }).vcsWkid,
+      sigma: tidalSigma!,
+      ...(notes.length > 0 && { notes }),
+    };
   }
   // PROJ converts a vertical axis's unit on the way to EPSG:4979. Where it
   // does not (the Moon's target passes heights through; a CRS with no
@@ -711,6 +897,9 @@ function resolveProj(
     );
     credits = [...new Set(credited.map((name) => catalog.credit(name)))];
   }
+  if (tidal !== undefined) {
+    credits = [...credits, asked.tidalSurfaces!.credit];
+  }
   const inMeters = withHeights(operation, heightScale, operationHeight);
   const answer: ProjResolvedCoordinates = {
     operation: inMeters,
@@ -724,6 +913,7 @@ function resolveProj(
     credits,
     proj,
     ...(fallback !== undefined && { fallback }),
+    ...(tidalAnswer !== undefined && { tidal: tidalAnswer }),
   };
   projAnswers.add(answer);
   return answer;
@@ -822,8 +1012,10 @@ export function projCoordinateService(options: {
       if (signal?.aborted) {
         throw abortError();
       }
-      const wanted = wantedOf(request);
-      const checks = checked(proj, wanted);
+      const asked = wantedOf(request);
+      const checks = checked(proj, asked);
+      // Grids are loaded for what PROJ resolves: a tidal datum's NAVD88 height.
+      const wanted = tidalPlan(asked)?.wanted ?? asked;
       if (grids !== undefined) {
         const names = gridsToLoad(wanted, proj, checks.target, grids.catalog);
         if (names.length > 0) {
@@ -849,7 +1041,7 @@ export function projCoordinateService(options: {
       if (signal?.aborted) {
         throw abortError();
       }
-      return resolveProj(proj, wanted, checks, grids?.catalog);
+      return resolveProj(proj, asked, checks, grids?.catalog);
     },
   };
   projServices.add(service);

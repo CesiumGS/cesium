@@ -9,11 +9,23 @@ export {
   type EngineeringFrameDefinition,
   type EngineeringFrameFallback,
   type EngineeringFrameLoadOptions,
+  type EngineeringFrameTidal,
   type FallbackSigmaSource,
   type GeoidModel,
   type SiteTransform,
   type SnapKind,
 } from "./engineering/EngineeringFrame.ts";
+export {
+  TIDAL_VERTICAL_CRS,
+  parseGtx,
+  sampleGtx,
+  tidalSurfaces,
+  type GtxGrid,
+  type TidalDatum,
+  type TidalOffset,
+  type TidalRegionSurfaces,
+  type TidalSurfaces,
+} from "./engineering/tidal.ts";
 export {
   engineeringPlacement,
   placeHosted,

@@ -67,7 +67,10 @@ gridFactors(site, p.design).combinedFactor; // grid = ground x this
   `create` throws and names the file (NAVD88 heights without
   `us_noaa_g2018u0.tif`, for example). It never falls back to a ballpark
   transform unless you pass `allowBallpark: true`, and then the accuracy is
-  undefined.
+  undefined. A frame with a `geoidFallback` never takes a ballpark, even with
+  `allowBallpark` (with both, the fallback replaces a ballpark where PROJ
+  offers only ballparks), and under `tidalSurfaces` its NAVD88 step takes
+  neither the fallback nor a ballpark.
   A frame on a bound CRS (a BOUNDCRS or TOWGS84) also reports accuracy as
   undefined, so `meters` is undefined: PROJ states no accuracy for
   transformation parameters the CRS carries itself. The operation's inverse is
@@ -252,15 +255,40 @@ license and PROJ-data version of each grid the operation reads.
   `geoid-fallback`. EGM2008's grid is 80.6 MB and loads whole.
 - **A height system with no grid** throws, naming the vertical CRS and what
   was checked: for example "no PROJ-data grid relates it to the ellipsoid"
-  for MLLW depth (EPSG:5866), or that its grids are on another horizontal
-  datum, naming the CRS to use instead.
+  for MLLW depth (EPSG:5866) unless `tidalSurfaces` is given, or that its
+  grids are on another horizontal datum, naming the CRS to use instead.
 - **Depth axes.** `CrsUnits.verticalDirection` is `"down"` for a depth CRS:
   a depth of +10 lies 10 units below 0, and a rigid placement's up axis
   points down. **Tidal and chart datums** work where PROJ-data has a grid:
   Denmark's lowest astronomical tide, DKLAT(2023) (EPSG:25832+10550,
-  `dk_sdfi_dklat_2023.tif`), is tested. NOAA's VDatum surfaces (MLLW, MHW and
-  others) aren't in PROJ-data and are reported as unavailable. `proj.db`
-  9.7.1 relates the Dutch LAT depth only by a ballpark.
+  `dk_sdfi_dklat_2023.tif`), is tested. `proj.db` 9.7.1 relates the Dutch LAT
+  depth only by a ballpark.
+- **NOAA's tidal datums are an optional dataset.** MLLW depth (EPSG:5866), MLW
+  depth (5867), MHW height (5868) and MHHW height (5869) aren't in PROJ-data.
+  `npm run setup -- --tidal` (off by default; `--tidal=<region>,…` for fewer
+  regions, `npm run setup -- --help` for the flags) downloads NOAA's VDatum
+  regional zips to `~/.cesium-bench/tidal` (or `TIDAL_DATA_DIR`), each pinned
+  by length and SHA-256; nothing is committed or re-hosted. Hand a frame the
+  surfaces (`tidalSurfaces: loadTidalSurfaces(…)` from
+  `scripts/tidalData.mjs`, an interim home until the loader moves into
+  `@cesium/crs` (CS-1986), or `tidalSurfaces(regions)` from your own reads of
+  NOAA's GTX grids) and it resolves the CRS as NAVD88 height through PROJ,
+  then adds NOAA's sea-surface topography and the datum's surface. The
+  accuracy is PROJ's for the NAVD88 height (it holds about 2 m for
+  NAD83(2011) to WGS 84) and NOAA's published maximum cumulative uncertainty
+  (one standard deviation, random errors only: NOAA's study leaves out
+  subsidence and sea level rise) for the loaded regions that have the datum
+  within `areaOfInterest`, or all of them without one, as the root of the sum
+  of squares; `frame.tidal` records NOAA's part, and NOAA's caveats for those
+  regions (near Bath, Maine; the Mississippi River Delta to Lake
+  Pontchartrain) in `notes` and the operation's description. A
+  `geoidFallback` doesn't apply to the NAVD88 step: without GEOID18 the frame
+  throws. Where two regions overlap, the finer grid wins; NOAA's software
+  uses a priority list this doesn't read. A position no loaded region covers
+  throws. Without the surfaces the frame fails as before, saying the datum is
+  unavailable and to run setup with its flag. MTL, DTL and local mean sea
+  level have no EPSG vertical CRS and aren't reachable. Puerto Rico and the
+  Virgin Islands (whose base datum isn't NAVD88) aren't fetched.
 
 **Placement modes** (`src/engineering/placement.ts`). A `TilesetPlacement` says
 how a tileset's design coordinates become drawn positions, and the exact way
@@ -407,6 +435,10 @@ result credits it. The grids setup stores by default:
 | RDNAPTRANS2018 (rdtrans2018, nlgeo2018) | Nederlandse Samenwerking Geodetische Infrastructuur (NSGI)      | CC-BY-4.0     |
 | FIN2000, YKJ to ETRS-TM35FIN            | National Land Survey of Finland (MML)                           | CC-BY-4.0     |
 | DKLAT(2023)                             | Danish Agency for Data Supply and Infrastructure                | CC-BY-4.0     |
+
+NOAA's VDatum tidal surfaces (opt-in, `--tidal`) are credited to NOAA/NOS
+(NGS, Office of Coast Survey and CO-OPS), as NOAA's terms ask, and a frame
+that reads them lists that credit last in `gridCredits`.
 
 Other grids in the catalog carry other licenses: OGL-Canada-2.0, the Etalab
 Open Licence (France), CC-BY-SA-4.0, CC0-1.0 and the Data licence Germany,

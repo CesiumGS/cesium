@@ -2,9 +2,10 @@
 id: CS-1745
 title: Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
 kind: work
-state: planned
+state: done
 created: 2026-12-04
 project: CS-189
+claimed_by: orch-11-CS-1745
 ---
 
 ## Done when
@@ -17,3 +18,8 @@ project: CS-189
 ## Notes
 
 The owner answered CS-255 on 2026-12-04: "Fetch from NOAA in setup".
+
+## Result
+
+- The owner answered CS-1951 with A: the tidal loader belongs in `@cesium/crs`, behind the `DataResourceProvider` seam, with the four GTX helpers internal. CS-1986 does that move. This branch merges with the user docs' pointer to `scripts/tidalData.mjs` marked interim, naming CS-1986. Since CS-932 split the umbrella README, that pointer and the rest of this item's README text are in `docs/modules/engineering-frames.md`.
+- Merged with main after CS-1744's narrow rule. A `geoidFallback` alone keeps its "grids are missing" meaning. With `allowBallpark` as well, the fallback replaces a ballpark. A frame with a `geoidFallback` never takes a ballpark. Under `tidalSurfaces` the fallback never applies, and a declared `geoidFallback` still rules out a ballpark for the NAVD88 step. No error suggests `allowBallpark` there, PROJ's or call 11's.

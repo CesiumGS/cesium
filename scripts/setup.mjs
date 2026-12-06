@@ -26,7 +26,13 @@
 //    missing or older than its format (about 220 MB). It is for local use
 //    only and stays in the sky store outside the repo. A failed fetch is a
 //    warning, and `--no-sky` leaves the step out; `npm run sky` still builds
-//    one by hand.
+//    one by hand;
+//  - NOAA's VDatum tidal surfaces (scripts/tidalData.mjs), only with
+//    `--tidal` (about 794 MB for every pinned region, or name regions
+//    with `--tidal=<region>,…` or `--tidal <region>,…`, checked before any
+//    work): MLLW, MLW, MHW and MHHW relative to
+//    NAVD88, as NOAA's zips, pinned by hash and kept as served in the
+//    tidal store. They are optional, so a failed fetch is a warning.
 // Each derived dataset records the format it was built with, beside what it
 // built (scripts/dataFormats.mjs); a store built in an older format is built
 // again here, and the code that reads it says "out of date, run npm run setup"
@@ -34,10 +40,11 @@
 // Nothing here is committed: all of it lives outside version control.
 // All of it goes under one root, ~/.cesium-bench, or BENCH_STORE when that is
 // set (scripts/setupStore.mjs): an empty BENCH_STORE is a fresh machine. A
-// store's own variable (BENCH_CESIUM_DIR, FRAMES_DATA_DIR, SKY_DATA_DIR)
-// moves that store alone.
+// store's own variable (BENCH_CESIUM_DIR, FRAMES_DATA_DIR, SKY_DATA_DIR,
+// TIDAL_DATA_DIR) moves that store alone.
 // A machine also gets its name in benchmark runs (BENCH_MACHINE).
-// Usage: npm run setup [-- --frames-span[ =]2000-2050] [--grids[ =]portfolio,tests] [--no-sky]
+// Usage: npm run setup [-- --frames-span[ =]2000-2050] [--grids[ =]portfolio,tests] [--tidal[[ =]regions]] [--no-sky]
+// (`--help` prints the flags and stops.)
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import process from "node:process";
@@ -54,6 +61,14 @@ import { ensureOcct } from "./occtTools.mjs";
 import { ensureStepSamples } from "./stepSamples.mjs";
 import { datasetStatuses } from "./dataStatus.mjs";
 import { ensureSkyPack, setupSummary } from "./setupSky.mjs";
+import { ensureTidalData, tidalRequested } from "./tidalData.mjs";
+import { helpRequested, setupUsage } from "./setupHelp.mjs";
+
+// `--help` answers before setup reads another flag or does anything.
+if (helpRequested(process.argv.slice(2))) {
+  console.log(setupUsage());
+  process.exit(0);
+}
 
 // `--frames-span y0-y1` or `--frames-span=y0-y1`, checked before any work.
 const spanArg = process.argv.findIndex(
@@ -78,6 +93,10 @@ const gridSets = parseGrids(
       ? process.argv[gridsArg].split("=")[1]
       : (process.argv[gridsArg + 1] ?? ""),
 );
+
+// `--tidal`, `--tidal=a,b` or `--tidal a,b`: a region that isn't pinned
+// (or a stray word after the flag) stops setup here, before any work.
+tidalRequested(process.argv.slice(2));
 
 const here = dirname(fileURLToPath(import.meta.url));
 // This machine's name in benchmark runs: their ids end with it
@@ -153,6 +172,10 @@ try {
 // nothing above is held up by it.
 const sky = await ensureSkyPack({ argv: process.argv.slice(2) });
 
+// NOAA's VDatum tidal surfaces: only with `--tidal`, and a failed fetch is a
+// warning, like the sky pack's.
+const tidal = await ensureTidalData({ argv: process.argv.slice(2) });
+
 // What each store records now: all current, or the sentence that says what to run.
 console.log("data formats:");
 for (const status of datasetStatuses()) {
@@ -162,3 +185,6 @@ for (const status of datasetStatuses()) {
 }
 
 console.log(setupSummary(sky));
+if (tidal.state === "failed") {
+  console.log(tidal.warning);
+}

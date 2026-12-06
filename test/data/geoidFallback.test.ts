@@ -450,8 +450,9 @@ describe("tidal datums with no grid: MLLW depth, EPSG:6347+5866", () => {
     // allowBallpark isn't suggested: with a geoidFallback it takes no
     // ballpark (CS-1744).
     expect(make).not.toThrow(/pass allowBallpark: true to accept it/);
+    // Then that the datum is unavailable without NOAA's surfaces (CS-1745).
     expect(make).toThrow(
-      /PROJ offers only a ballpark operation, with undefined accuracy, which a frame with a geoidFallback never takes \(geoidFallback "EGM96" doesn't apply: the CRS doesn't fail for missing grids; PROJ relates it only by ballparks, which the fallback replaces only with allowBallpark: true as well\)$/,
+      /PROJ offers only a ballpark operation, with undefined accuracy, which a frame with a geoidFallback never takes \(geoidFallback "EGM96" doesn't apply: the CRS doesn't fail for missing grids; PROJ relates it only by ballparks, which the fallback replaces only with allowBallpark: true as well\) MLLW is unavailable, run setup with its flag \(npm run setup -- --tidal\) and pass the surfaces it fetched as tidalSurfaces\.$/,
     );
   });
 

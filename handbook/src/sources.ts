@@ -729,6 +729,29 @@ export const SOURCES = {
     checked: "2026-12-05",
     note: "EGM2008's geoid height at Gardner et al.'s deepest sounding (11.32990° N, 142.19930° E) is +34.3627 m above WGS84's ellipsoid (EGM96's, +34.7249 m). At 11.3733° N, 142.5917° E, the point an earlier note used, it is +35.5566 m.",
   },
+  vdatumTerms: {
+    short: "NOAA VDatum terms of use",
+    title: "NOAA/NOS's VDatum: Terms of Use",
+    url: "https://vdatum.noaa.gov/download_agreement.html",
+    pageDate: "effective as of November 15, 2013",
+    checked: "2026-12-05",
+    note: "Read in full before anything was fetched (CS-1745). They say VDatum and its data are furnished by NOAA/NOS for the recipient's use with no warranty and no support, that nobody may assert proprietary rights in them because the Federal Government developed them with public funds, that decompiling or reverse engineering the VDatum program is prohibited, and that documents and reports conveying information obtained from VDatum must acknowledge NOAA/NOS as the origin, and say so if the program was modified or is no longer supported. They say nothing against fetching the data files for another program's use, so setup fetches them from NOAA and re-hosts nothing; the engine reads the GTX grids itself and uses none of VDatum's software. They don't name a license, and they point to NOAA's own page on the accuracy of the data.",
+  },
+  vdatumDownload: {
+    short: "NOAA VDatum download",
+    title: "NOAA/NOS's VDatum: Download VDatum",
+    url: "https://vdatum.noaa.gov/download.php",
+    pageDate: "the full package and regional zips are dated 2025-09-17",
+    checked: "2026-12-05",
+    note: "Lists each region's zip (download/data/<region>_8301.zip) and the grid format's page (docs/gtx_info.html: binary and ASCII GTX, null -88.8888, NAD83(2011), bilinear interpolation for the tidal transformations). The page's sizes in megabytes are not the zips' sizes. Each zip was fetched once, in a scratch folder outside any repository, to pin its length and SHA-256 (scripts/tidalRegions.mjs).",
+  },
+  vdatumUncertainty: {
+    short: "NOAA VDatum uncertainty",
+    title: "NOAA/NOS's VDatum: Estimation of Vertical Uncertainties in VDatum",
+    url: "https://vdatum.noaa.gov/docs/est_uncertainties.html",
+    checked: "2026-12-05",
+    note: "Table 1's maximum cumulative uncertainty per region, one standard deviation in centimeters, is NOAA's part of a tidal-datum frame's stated accuracy, combined with PROJ's for the NAVD88 height as the root of the sum of squares. It is random error only: NOAA says the study doesn't include systematic errors such as land subsidence or sea level rise. Two rows are ambiguous (Texas - Southern Intracoastal is listed twice, 6.2 and 6.4 cm) and the larger is used. TXoffshr00 has no row; TXLAgulf00's 6.6 cm stands in for it, marked as not NOAA's figure. The home page also names two regions with higher uncertainty (Gulf of Maine near Bath, Maine, over 50 cm; Louisiana/Mississippi, 20 to 50 cm in places).",
+  },
   jcgm100: {
     short: "JCGM 100:2008 (GUM)",
     title:

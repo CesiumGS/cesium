@@ -189,6 +189,12 @@ const DATA = [
     source: "PROJ-data 1.25.0, pinned by SHA-256",
     credit: "See its license list",
   },
+  {
+    what: "Tidal datums (MLLW, MLW, MHW, MHHW), optional",
+    source:
+      "NOAA's VDatum regional zips, pinned by SHA-256; fetched only with npm run setup -- --tidal",
+    credit: "NOAA/NOS VDatum",
+  },
 ];
 
 const KINDS = [
@@ -724,7 +730,7 @@ export function Georeferencing() {
             <C>manifest.json</C> and the files it lists.
           </li>
           <li>
-            PROJ and its grids, the geoid and VDatum among them:{" "}
+            PROJ and its grids, the geoid among them:{" "}
             <C>loadProj({"{ provider }"})</C> and{" "}
             <C>gridSource({"{ provider }"})</C>. The provider serves PROJ&apos;s
             own files, the PROJ-data catalog and the grids.

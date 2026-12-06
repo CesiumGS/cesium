@@ -1,8 +1,8 @@
 /**
  * The data-resource seam (CS-808): where the engine's reference data comes
- * from. PROJ and its grids (the geoid and VDatum among them), the frames
- * data store, sky packs, the Moon map's tiles and the decoders' WebAssembly
- * are each read by name from a `DataResourceProvider`, so a host can serve
+ * from. PROJ and its grids (the geoid among them), the frames data store,
+ * sky packs, the Moon map's tiles and the decoders' WebAssembly are each
+ * read by name from a `DataResourceProvider`, so a host can serve
  * them from its own place: signed URLs, its own API, IndexedDB, a bundle on
  * disk, or memory.
  *

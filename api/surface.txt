@@ -671,6 +671,7 @@ crs	EngineeringFrame	class	-
 crs	EngineeringFrameDefinition	interface	-
 crs	EngineeringFrameFallback	interface	-
 crs	EngineeringFrameLoadOptions	interface	-
+crs	EngineeringFrameTidal	interface	-
 crs	FallbackSigmaSource	type	-
 crs	GEOMETRY_NOT_RETAINED	const	-
 crs	GeoidModel	type	-
@@ -681,6 +682,7 @@ crs	GridEntry	interface	-
 crs	GridKey	type	-
 crs	GridSource	interface	-
 crs	GridSourceOptions	interface	-
+crs	GtxGrid	interface	-
 crs	HorizontalElement	type	-
 crs	ListOperationsOptions	interface	-
 crs	LoadGridsOptions	interface	-
@@ -735,6 +737,11 @@ crs	SnapRequest	interface	-
 crs	SnapResult	interface	-
 crs	SnapService	interface	-
 crs	StationOffset	interface	-
+crs	TIDAL_VERTICAL_CRS	const	-
+crs	TidalDatum	type	-
+crs	TidalOffset	interface	-
+crs	TidalRegionSurfaces	interface	-
+crs	TidalSurfaces	interface	-
 crs	TilesetGeoreference	interface	-
 crs	TilesetPlacement	interface	-
 crs	VerticalProfile	interface	-
@@ -754,6 +761,7 @@ crs	listOperations	function	-
 crs	loadGrids	function	-
 crs	loadProj	function	-
 crs	loadedGrids	function	-
+crs	parseGtx	function	-
 crs	parsePipeline	function	-
 crs	pickDesign	function	-
 crs	pipelineGrids	function	-
@@ -766,7 +774,9 @@ crs	readGeoreference	function	-
 crs	refiningSnap	function	-
 crs	reprojectionCurvilinearMap	function	-
 crs	resolveOperation	function	-
+crs	sampleGtx	function	-
 crs	strictWkt2	function	internal
+crs	tidalSurfaces	function	-
 crs	tilesetGeoreference	function	-
 crs	wkt2Problem	function	-
 frames	AccuracyFigure	interface	-
@@ -1921,6 +1931,7 @@ ui	zoneOf	function	-
 @cesium/crs	EngineeringFrameDefinition	interface	-
 @cesium/crs	EngineeringFrameFallback	interface	-
 @cesium/crs	EngineeringFrameLoadOptions	interface	-
+@cesium/crs	EngineeringFrameTidal	interface	-
 @cesium/crs	FallbackSigmaSource	type	-
 @cesium/crs	GEOMETRY_NOT_RETAINED	const	-
 @cesium/crs	GeoidModel	type	-
@@ -1931,6 +1942,7 @@ ui	zoneOf	function	-
 @cesium/crs	GridKey	type	-
 @cesium/crs	GridSource	interface	-
 @cesium/crs	GridSourceOptions	interface	-
+@cesium/crs	GtxGrid	interface	-
 @cesium/crs	HorizontalElement	type	-
 @cesium/crs	ListOperationsOptions	interface	-
 @cesium/crs	LoadGridsOptions	interface	-
@@ -1985,6 +1997,11 @@ ui	zoneOf	function	-
 @cesium/crs	SnapResult	interface	-
 @cesium/crs	SnapService	interface	-
 @cesium/crs	StationOffset	interface	-
+@cesium/crs	TIDAL_VERTICAL_CRS	const	-
+@cesium/crs	TidalDatum	type	-
+@cesium/crs	TidalOffset	interface	-
+@cesium/crs	TidalRegionSurfaces	interface	-
+@cesium/crs	TidalSurfaces	interface	-
 @cesium/crs	TilesetGeoreference	interface	-
 @cesium/crs	TilesetPlacement	interface	-
 @cesium/crs	VerticalProfile	interface	-
@@ -2004,6 +2021,7 @@ ui	zoneOf	function	-
 @cesium/crs	loadGrids	function	-
 @cesium/crs	loadProj	function	-
 @cesium/crs	loadedGrids	function	-
+@cesium/crs	parseGtx	function	-
 @cesium/crs	parsePipeline	function	-
 @cesium/crs	pickDesign	function	-
 @cesium/crs	pipelineGrids	function	-
@@ -2016,7 +2034,9 @@ ui	zoneOf	function	-
 @cesium/crs	refiningSnap	function	-
 @cesium/crs	reprojectionCurvilinearMap	function	-
 @cesium/crs	resolveOperation	function	-
+@cesium/crs	sampleGtx	function	-
 @cesium/crs	strictWkt2	function	internal
+@cesium/crs	tidalSurfaces	function	-
 @cesium/crs	tilesetGeoreference	function	-
 @cesium/crs	wkt2Problem	function	-
 @cesium/crs/internal	projResolution	function	internal

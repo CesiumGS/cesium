@@ -1532,7 +1532,8 @@ stress tests. The example can't test them until the library has them.
   (plan 4b, Task 7): depth axes (`verticalDirection`), and Denmark's
   DKLAT(2023) tested. Hydrography and coastal work use lowest astronomical
   tide and mean lower low water (as in NOAA's VDatum). NOAA's surfaces
-  aren't in PROJ-data; hosting them is held for the owner.
+  aren't in PROJ-data; the owner answered CS-255 (setup fetches them from
+  NOAA, nothing is re-hosted), built as CS-1745.
 - **Later: grid references and accuracy reporting.** MGRS and the US
   National Grid aren't in PROJ, and defense and emergency response use both.
   Accuracy statements also need a CE90/LE90 form: 90% horizontal and
@@ -1886,7 +1887,14 @@ Calls made, one line each (the plan lists all 23 with their undo costs):
   11's diagnosis and its fix, as without one. Without a `geoidFallback`,
   `allowBallpark` behaves as before.
 - **Tidal datums:** Denmark's DKLAT(2023) is the tested LAT; `proj.db`
-  relates the Dutch LAT depth only by a ballpark.
+  relates the Dutch LAT depth only by a ballpark. NOAA's VDatum surfaces
+  (MLLW, MLW, MHW and MHHW) are an optional setup dataset, fetched from NOAA
+  with `npm run setup -- --tidal` (the owner's answer to CS-255, built as
+  CS-1745): a frame handed them reads the CRS as NAVD88 height through PROJ,
+  then NOAA's sea-surface topography and the datum's surface. Its accuracy is
+  PROJ's for the NAVD88 height and NOAA's maximum cumulative uncertainty
+  together, as the root of the sum of squares; with no figure from PROJ, it
+  is undefined.
 - **EGM2008 is opt-in** (80.6 MB, `--grids egm2008`), loaded whole.
 - **Strict WKT2 everywhere** for declared and app-supplied CRSs; the
   explorer's "Try your own" still takes WKT1, labeled, under the grid rule.
@@ -1897,7 +1905,6 @@ Held for the owner, still open:
 
 - The owner's real long models for the design globe's ion slots (built empty),
   with their CRS, units, site transform and placement mode.
-- Hosting NOAA's VDatum surfaces (MLLW, MHW and others).
 - Taking the upstream proposals (the placement mode, alignments, a declared
   operation, the site transform) to the right people.
 - A hosted grid service, with CORS and possibly cropped tiles.

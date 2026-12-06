@@ -44,14 +44,17 @@ import {
   projResolution,
   resolveProjCoordinates,
   type EngineeringFrameFallback,
+  type EngineeringFrameTidal,
   type FallbackSigmaSource,
   type GeoidModel,
   type ProjCoordinateRequest,
 } from "./projCoordinates.ts";
 import { Alignment, type AlignmentDefinition } from "./alignment.ts";
+import type { TidalSurfaces } from "./tidal.ts";
 
 export type {
   EngineeringFrameFallback,
+  EngineeringFrameTidal,
   FallbackSigmaSource,
   GeoidModel,
 } from "./projCoordinates.ts";
@@ -115,7 +118,9 @@ export interface EngineeringFrameDefinition {
    * fallback then replaces the ballpark, on the other conditions above
    * (`fallback.cause` is "only-ballparks"; CS-1744); where it doesn't
    * apply, the frame throws. Without `allowBallpark`, such a CRS throws
-   * call 11's diagnosis, as it does without a fallback.
+   * call 11's diagnosis, as it does without a fallback. All of this holds
+   * unless `tidalSurfaces` is given for a tidal datum: the fallback then
+   * never applies (see there).
    */
   readonly geoidFallback?: GeoidModel;
   /**
@@ -132,6 +137,30 @@ export interface EngineeringFrameDefinition {
    * figure is.
    */
   readonly fallbackSigmaSource?: FallbackSigmaSource;
+  /**
+   * PROJ's only. NOAA's VDatum surfaces (`tidalSurfaces()`; what
+   * `npm run setup -- --tidal` stores, read by `loadTidalSurfaces`), for a
+   * CRS whose vertical part is a tidal datum: `wkid` references with a
+   * `vcsWkid` of 5866 (MLLW depth), 5867 (MLW depth), 5868 (MHW height) or
+   * 5869 (MHHW height). PROJ-data has no grid for them. The frame resolves
+   * the CRS with NAVD88 height (5703) in place of the datum, and the
+   * surfaces take NAVD88 to the datum; design heights keep the CRS's unit
+   * and direction (a depth points down). The accuracy is PROJ's for the
+   * NAVD88 height (what the CRS adds to reach the ellipsoid) and NOAA's
+   * published maximum cumulative uncertainty (1σ, random errors only,
+   * systematic ones such as subsidence left out) for the loaded regions that
+   * have the datum within `areaOfInterest`, all of them without one, as the
+   * root of the sum of squares; `tidal` records NOAA's. A
+   * position no loaded region covers throws a `RangeError` when it is
+   * transformed. Without the surfaces such a CRS fails as before, and the
+   * message says to run setup with its flag. A geoid fallback doesn't apply
+   * to it: NOAA's offsets are from NAVD88, which a global model's heights
+   * aren't. With a `geoidFallback` declared, the NAVD88 step never takes a
+   * ballpark either (`allowBallpark` is then ignored), so without GEOID18
+   * the frame throws, naming the grid. A pinned `pipeline` refuses the
+   * surfaces. Ignored for any other CRS.
+   */
+  readonly tidalSurfaces?: TidalSurfaces;
 }
 
 /**
@@ -430,6 +459,12 @@ export class EngineeringFrame<
    * that model's heights, in `units`' vertical unit and direction.
    */
   readonly fallback?: EngineeringFrameFallback;
+  /**
+   * The tidal datum the frame took from NOAA's VDatum surfaces
+   * (`definition.tidalSurfaces`), when it took one: `operation` reads
+   * heights above the datum.
+   */
+  readonly tidal?: EngineeringFrameTidal;
 
   private constructor(
     definition: EngineeringFrameDefinition,
@@ -440,6 +475,9 @@ export class EngineeringFrame<
       this.proj = proj.proj;
       if (proj.fallback !== undefined) {
         this.fallback = proj.fallback;
+      }
+      if (proj.tidal !== undefined) {
+        this.tidal = proj.tidal;
       }
     }
     this.coordinates = coordinates;
@@ -482,8 +520,12 @@ export class EngineeringFrame<
    * the model's grid must be loaded). A compound CRS whose vertical part
    * only a ballpark relates to the ellipsoid (MLLW depth) throws
    * "<vertical CRS name>: no PROJ-data grid relates it to the ellipsoid"
-   * (call 11) unless `allowBallpark` is set, which takes the ballpark; with
-   * `geoidFallback` as well, the fallback replaces the ballpark instead.
+   * (call 11) unless `allowBallpark` is set, which takes the ballpark (with
+   * `geoidFallback` as well, the fallback replaces the ballpark instead), or
+   * unless `tidalSurfaces` is given for a tidal datum: the surfaces then
+   * stand in for the datum, the geoid fallback never applies, and with a
+   * `geoidFallback` declared the NAVD88 step takes no ballpark either (see
+   * `EngineeringFrameDefinition.tidalSurfaces`).
    */
   static create(
     definition: EngineeringFrameDefinition,
