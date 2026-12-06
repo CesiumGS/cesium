@@ -2386,7 +2386,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 56 of 104 done, 20 ready, 24 blocked, 4 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 57 of 105 done, 19 ready, 24 blocked, 5 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
@@ -2493,7 +2493,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [ ] [CS-1932](./items/CS-1932-built-in-curvilinear-kinds-as-non-rigid-edges.md) Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Needs CS-1929, CS-1827 and CS-1926.
 - [x] [CS-1935](./items/CS-1935-design-application-curvilinear-functions-in.md) Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Done.
 - [x] [CS-1940](./items/CS-1940-does-the-default-ephemeris-package-ship-as-naif.md) decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Done.
-- [ ] [CS-1941](./items/CS-1941-design-apache-arrow-s-c-data-interface-and.md) Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Needs nothing.
+- [x] [CS-1941](./items/CS-1941-design-apache-arrow-s-c-data-interface-and.md) Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Done.
 - [ ] [CS-1955](./items/CS-1955-packages-time-points-to-cesium-runtime-s-frames.md) packages/time points to cesium-runtime's frames crate as the one copy of the leap-second table, and the handbook lists the frames crate. Needs CS-1927.
 - [ ] [CS-1956](./items/CS-1956-the-frames-crate-runs-test-fixtures-frames-dtdb.md) The frames crate runs test/fixtures/frames/dtdb.json, and a fixture compares its from_iers with 2.0's fromIers. Needs CS-1927.
 - [ ] [CS-1973](./items/CS-1973-the-built-in-curvilinear-kinds-written-as-khr.md) The built-in curvilinear kinds written as KHR_interactivity graphs, checked against CS-1932's hand-written forms. Needs CS-59 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1908, CS-1932 and CS-1969.
@@ -2513,5 +2513,6 @@ No milestone
 - [x] [CS-1981](./items/CS-1981-how-does-cesium-runtime-compute-the-sha-256.md) decision: How does cesium-runtime compute the SHA-256 hash that names the default ephemeris package?. Done.
 - [?] [CS-2000](./items/CS-2000-cesium-runtime-s-hostile-kernel-tests-run-on.md) cesium-runtime's hostile-kernel tests run on wasm32, the way scripts/math-vectors.mjs runs the math crate. Proposed. Needs CS-1928.
 - [?] [CS-2002](./items/CS-2002-the-runtime-s-c-interface-exports-the-feature.md) The runtime's C interface exports the feature-table input, the result columns and a decoded tile's property tables as Arrow C Data Interface arrays, with a test that reads each through nanoarrow. Proposed. Needs CS-1941.
+- [?] [CS-2003](./items/CS-2003-cesium-runtime-s-readme-lists-its-folders-and.md) cesium-runtime's README lists its folders and crate dependencies one line per crate, not as a padded table, and the handbook's architecture tab reads its source list from per-crate lines, so branches that add a crate stop conflicting. Proposed. Needs nothing.
 
 <!-- work:lists:end -->

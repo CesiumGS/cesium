@@ -1874,7 +1874,7 @@ graph LR
     CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::open
     CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::done
     CS_1940["CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK ex"]:::done
-    CS_1941["CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesiu"]:::open
+    CS_1941["CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesiu"]:::done
     CS_1943["CS-1943 Reference-frame answers outside the leap-second table's range "]:::done
     CS_1946["CS-1946 A reader for NAIF's text frame kernels (FK) as a host input to"]:::proposed
     CS_1955["CS-1955 packages/time points to cesium-runtime's frames crate as the o"]:::open
@@ -1892,6 +1892,7 @@ graph LR
     CS_1981["CS-1981 How does cesium-runtime compute the SHA-256 hash that names th"]:::done
     CS_2000["CS-2000 cesium-runtime's hostile-kernel tests run on wasm32, the way s"]:::proposed
     CS_2002["CS-2002 The runtime's C interface exports the feature-table input, the"]:::proposed
+    CS_2003["CS-2003 cesium-runtime's README lists its folders and crate dependenci"]:::proposed
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::done
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
