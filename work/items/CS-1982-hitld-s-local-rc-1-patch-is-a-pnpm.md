@@ -2,9 +2,10 @@
 id: CS-1982
 title: hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine
 kind: work
-state: planned
+state: done
 created: 2026-12-05
 project: CS-18
+claimed_by: orch-11-CS-1982
 ---
 
 > **Source:** the owner, 2026-12-05, through the question tool: "pnpm patch, checked in", while getting ready to move to the Windows laptop. The local patch to hitld v0.1.0-rc.1 (approved 2026-11-24 to 2026-11-28; diffs posted upstream on hitld issues 603, 342, 656, 657, 688 and 694) has lived only on the Mac, reapplied by a script after each install.

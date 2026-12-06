@@ -1,0 +1,659 @@
+diff --git a/core/lib/env/locks.mjs b/core/lib/env/locks.mjs
+index 29966d83cec4c494bc66a9c0e1c241435c4649ac..1af1c703314b87d7138675589ece61c14b2065ac 100644
+--- a/core/lib/env/locks.mjs
++++ b/core/lib/env/locks.mjs
+@@ -73,6 +73,106 @@ const lockFile = (ctx, resource) =>
+ const queueDir = (ctx, resource) =>
+   join(ctx.machineRoot, 'locks', `${physical(ctx, resource)}.queue`);
+ 
++// LOCAL PATCH (Cesium owner, 2026-11-25; until upstream). Counted locks: the machine profile's
++// `capacity` (machine.json beside locks/) gives a resource N slots. Slot 0 is the original lock
++// file, so an unpatched copy still shares it; slot k is `<name>.slot<k>.lock`. A per-repository
++// resource always has one slot. A benchmark runs alone: while one holds or waits for `benchmark`,
++// no new `cpu-heavy` or `gpu` step starts (a holder that already has one of them may take the
++// other, so lock order can't deadlock), and the benchmark starts only once both have drained.
++const MAX_SLOTS = 16;
++const EXCLUSIVE = 'benchmark';
++const DRAINS = Object.freeze(['cpu-heavy', 'gpu']);
++
++/** @param {LockContext} ctx @param {string} resource @returns {number} */
++function capacityOf(ctx, resource) {
++  if (PER_REPOSITORY.includes(resource)) return 1;
++  try {
++    const m = JSON.parse(readFileSync(join(ctx.machineRoot, 'machine.json'), 'utf8'));
++    const n = m?.capacity?.[resource];
++    return Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_SLOTS) : 1;
++  } catch {
++    return 1;
++  }
++}
++
++/** @param {LockContext} ctx @param {string} resource @param {number} k */
++const slotFile = (ctx, resource, k) =>
++  k === 0
++    ? lockFile(ctx, resource)
++    : join(ctx.machineRoot, 'locks', `${physical(ctx, resource)}.slot${k}.lock`);
++
++/** The slots a taker may use now. @param {LockContext} ctx @param {string} resource */
++const takeSlots = (ctx, resource) =>
++  Array.from({ length: capacityOf(ctx, resource) }, (_, k) => slotFile(ctx, resource, k));
++
++/**
++ * Every slot file that exists or may be taken, so a holder in a slot beyond a lowered capacity is
++ * still found, renewed, released and reported.
++ * @param {LockContext} ctx @param {string} resource */
++function allSlots(ctx, resource) {
++  const paths = new Set(takeSlots(ctx, resource));
++  const prefix = `${physical(ctx, resource)}.slot`;
++  try {
++    for (const n of readdirSync(join(ctx.machineRoot, 'locks'))) {
++      if (n.startsWith(prefix) && n.endsWith('.lock') && /^\d+$/.test(n.slice(prefix.length, -5))) {
++        paths.add(join(ctx.machineRoot, 'locks', n));
++      }
++    }
++  } catch {
++    // no locks directory yet
++  }
++  return [...paths];
++}
++
++/** The slot a holder has, if any. @param {LockContext} ctx @param {string} resource @param {string} holder */
++function heldSlot(ctx, resource, holder) {
++  for (const p of allSlots(ctx, resource)) {
++    const r = readLock(p);
++    if (r && r.holder === holder) return p;
++  }
++  return null;
++}
++
++/** Live records in every slot. @param {LockContext} ctx @param {string} resource */
++function liveRecords(ctx, resource) {
++  const now = Date.now();
++  const out = [];
++  for (const p of allSlots(ctx, resource)) {
++    const r = readLock(p);
++    if (r && !staleReason(r, now)) out.push(r);
++  }
++  return out;
++}
++
++/** Holders in a resource's queue. @param {LockContext} ctx @param {string} resource */
++function queuedHolders(ctx, resource) {
++  return liveQueue(ctx, resource).map((t) => {
++    try {
++      return JSON.parse(readFileSync(join(queueDir(ctx, resource), t), 'utf8')).holder;
++    } catch {
++      return null;
++    }
++  });
++}
++
++/**
++ * Why a step may not start yet because of a benchmark, or null.
++ * @param {LockContext} ctx @param {string} resource @param {string} holder */
++function benchmarkGate(ctx, resource, holder) {
++  if (resource === EXCLUSIVE) {
++    for (const r of DRAINS) {
++      if (liveRecords(ctx, r).some((rec) => rec.holder !== holder)) return `waiting for ${r} to drain`;
++    }
++    return null;
++  }
++  if (!DRAINS.includes(resource)) return null;
++  if (heldSlot(ctx, EXCLUSIVE, holder)) return null;
++  if (DRAINS.some((r) => heldSlot(ctx, r, holder))) return null;
++  if (liveRecords(ctx, EXCLUSIVE).some((rec) => rec.holder !== holder)) return 'a benchmark runs';
++  if (queuedHolders(ctx, EXCLUSIVE).some((h) => h !== holder)) return 'a benchmark waits';
++  return null;
++}
++
+ /** @param {string} path @returns {LockRecord | null | undefined} undefined: absent; null: unreadable */
+ function readLock(path) {
+   let text;
+@@ -157,7 +257,24 @@ function liveQueue(ctx, resource) {
+  * @returns {Promise<{ taken: true, record: LockRecord, renewed?: boolean } | { taken: false, held_by: LockRecord | null }>}
+  */
+ async function attempt(ctx, resource, holder, pid, ttlMs) {
+-  const path = lockFile(ctx, resource);
++  // LOCAL PATCH: the holder's own slot first (renewal), then each free slot in turn.
++  const mine = heldSlot(ctx, resource, holder);
++  if (mine) return attemptPath(ctx, resource, holder, pid, ttlMs, mine);
++  /** @type {any} */
++  let last = { taken: false, held_by: null };
++  for (const path of takeSlots(ctx, resource)) {
++    last = await attemptPath(ctx, resource, holder, pid, ttlMs, path);
++    if (last.taken) return last;
++  }
++  return last;
++}
++
++/**
++ * One attempt at one slot.
++ * @param {LockContext} ctx @param {string} resource @param {string} holder @param {number} pid
++ * @param {number} ttlMs @param {string} path
++ */
++async function attemptPath(ctx, resource, holder, pid, ttlMs, path) {
+   mkdirSync(join(ctx.machineRoot, 'locks'), { recursive: true });
+   for (let tries = 0; tries < 5; tries++) {
+     const record = newRecord(resource, holder, pid, ttlMs);
+@@ -228,9 +345,32 @@ export async function acquireLock(ctx, request) {
+ 
+   try {
+     for (;;) {
++      // LOCAL PATCH: a holder that asks again renews at once and never queues behind waiters
++      // that wait for it (the self-deadlock of 2026-11-25).
++      if (heldSlot(ctx, resource, holder)) {
++        const r = await attempt(ctx, resource, holder, pid, ttlMs);
++        if (r.taken) {
++          dropTicket();
++          ctx.log?.('lock_acquired', { resource, holder, pid, renewed: true });
++          return {
++            acquired: true,
++            record: r.record,
++            waited_ms: Date.now() - started,
++            handle: makeHandle(ctx, resource, holder, pid, ttlMs, request.autoRenew !== false),
++          };
++        }
++      }
+       const queue = liveQueue(ctx, resource);
+-      // Only the first in line may try; a newcomer with others waiting joins the queue instead.
+-      const myTurn = queue.length === 0 || (ticket !== null && queue[0] === ticket);
++      // Only the first N in line may try (N: the resource's slots); a newcomer with others
++      // waiting joins the queue instead. A benchmark's gate holds everyone it applies to.
++      const capacity = capacityOf(ctx, resource);
++      const gate = benchmarkGate(ctx, resource, holder);
++      const inLine =
++        queue.length === 0 || (ticket !== null && queue.indexOf(ticket) > -1 && queue.indexOf(ticket) < capacity);
++      const myTurn = inLine && !gate;
++      if (!myTurn && gate && !request.wait) {
++        return { acquired: false, held_by: null, waited_ms: 0, timed_out: false, blocked: gate };
++      }
+       if (myTurn) {
+         const r = await attempt(ctx, resource, holder, pid, ttlMs);
+         if (r.taken) {
+@@ -281,10 +421,11 @@ export async function acquireLock(ctx, request) {
+  * @returns {LockHandle}
+  */
+ function makeHandle(ctx, resource, holder, pid, ttlMs, autoRenew) {
+-  const path = lockFile(ctx, resource);
+   /** @type {NodeJS.Timeout | null} */
+   let timer = null;
+   const renew = () => {
++    const path = heldSlot(ctx, resource, holder); // LOCAL PATCH: whichever slot it holds
++    if (!path) return;
+     const cur = readLock(path);
+     if (cur && cur.holder === holder) {
+       writeFileSync(
+@@ -316,7 +457,8 @@ function makeHandle(ctx, resource, holder, pid, ttlMs, autoRenew) {
+ export function releaseLock(ctx, request) {
+   const resource = checkResource(request.resource);
+   const holder = checkHolder(request.holder);
+-  const path = lockFile(ctx, resource);
++  // LOCAL PATCH: release whichever slot the holder has; otherwise report slot 0's holder.
++  const path = heldSlot(ctx, resource, holder) ?? lockFile(ctx, resource);
+   const cur = readLock(path);
+   if (!cur) return { released: false };
+   if (cur.holder !== holder) return { released: false, held_by: cur.holder };
+@@ -332,19 +474,24 @@ export function releaseLock(ctx, request) {
+ export function lockStatus(ctx, resources) {
+   const now = Date.now();
+   return resources.map((resource) => {
+-    const record = readLock(lockFile(ctx, checkResource(resource)));
+-    const waiting = liveQueue(ctx, resource).map((t) => {
+-      try {
+-        return JSON.parse(readFileSync(join(queueDir(ctx, resource), t), 'utf8')).holder;
+-      } catch {
+-        return null;
+-      }
+-    });
++    checkResource(resource);
++    // LOCAL PATCH: every slot. held_by, stale and record describe the first held slot (slot 0
++    // when it is held), so readers of the old shape keep working; holders lists them all.
++    const slots = allSlots(ctx, resource).map((p) => ({ p, r: readLock(p) }));
++    const held = slots.filter((s) => s.r !== undefined);
++    const record = held.length ? held[0].r : undefined;
++    const waiting = queuedHolders(ctx, resource);
+     return {
+       resource,
+       held_by: record?.holder ?? null,
+       stale: record === undefined ? false : staleReason(record, now),
+       record: record ?? null,
++      capacity: capacityOf(ctx, resource),
++      holders: held.map((s) => ({
++        holder: s.r?.holder ?? null,
++        pid: s.r?.pid ?? null,
++        stale: staleReason(s.r ?? null, now),
++      })),
+       waiting,
+     };
+   });
+diff --git a/core/lib/guard/classification.mjs b/core/lib/guard/classification.mjs
+index d33f45fbba2fd8fbf5891f4f7e472c52636808b0..dec4ad70c5807e8f5d54636767a9abaaa728a517 100644
+--- a/core/lib/guard/classification.mjs
++++ b/core/lib/guard/classification.mjs
+@@ -21,8 +21,17 @@
+ // that enforces. File contents are only read as text and matched; nothing in them is run.
+ 
+ import { spawnSync } from 'node:child_process';
+-import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
+-import { join } from 'node:path';
++import { createHash } from 'node:crypto';
++import {
++  closeSync,
++  lstatSync,
++  openSync,
++  readFileSync,
++  readSync,
++  renameSync,
++  writeFileSync,
++} from 'node:fs';
++import { isAbsolute, join } from 'node:path';
+ import { matchesAny } from '../precedent/glob.mjs';
+ import { judgePlacement } from './store-placement.mjs';
+ import { findTerms, matchMessage } from './private-terms.mjs';
+@@ -369,19 +378,82 @@ export function checkTree(repoRoot, rules) {
+         .filter(Boolean),
+     ),
+   ];
++  // Local patch (Cesium 2.0, 2026-11-28): a verdict per file, kept in this worktree's git dir and
++  // keyed by the file's size, mtime and inode and by the rules, so only changed files are read
++  // and judged again. Same results; a missing or unreadable cache means a full scan.
++  const cache = openTreeCache(repoRoot, rules);
+   let files = 0;
+   /** @type {Refused[]} */
+   const refused = [];
+   for (const path of paths) {
+-    const read = readHead(join(repoRoot, path), limitFor(rules));
++    const full = join(repoRoot, path);
++    let st;
++    try {
++      st = lstatSync(full);
++    } catch {
++      continue; // listed by git but gone from the working tree
++    }
++    if (!st.isFile()) continue;
++    const key = `${st.size}:${st.mtimeMs}:${st.ino}`;
++    const hit = cache.entries[path];
++    if (hit && hit.k === key) {
++      files++;
++      if (hit.r) refused.push(hit.r);
++      cache.next[path] = hit;
++      continue;
++    }
++    const read = readHead(full, limitFor(rules));
+     if (!read) continue;
+     files++;
+     const r = judgeContent(path, read.head, read.truncated, rules);
+     if (r) refused.push(r);
++    cache.next[path] = r ? { k: key, r } : { k: key };
+   }
++  cache.save();
+   return { files, refused };
+ }
+ 
++/**
++ * The tree check's cache (local patch): `<git dir>/hitld-guard-cache.json`.
++ * @param {string} repoRoot @param {Rules} rules
++ */
++function openTreeCache(repoRoot, rules) {
++  /** @type {Record<string, { k: string, r?: Refused }>} */
++  let entries = {};
++  /** @type {Record<string, { k: string, r?: Refused }>} */
++  const next = {};
++  let file = null;
++  // RegExps (each term's matcher) stringify to {}, so they're written out by source and flags.
++  const rulesKey = createHash('sha256')
++    .update(
++      JSON.stringify(rules ?? null, (_k, v) => (v instanceof RegExp ? `${v.source}/${v.flags}` : v)),
++    )
++    .digest('hex');
++  try {
++    let gitDir = git(repoRoot, ['rev-parse', '--git-dir']).trim();
++    if (!isAbsolute(gitDir)) gitDir = join(repoRoot, gitDir);
++    file = join(gitDir, 'hitld-guard-cache.json');
++    const saved = JSON.parse(readFileSync(file, 'utf8'));
++    if (saved && saved.v === 1 && saved.rules === rulesKey && saved.entries) entries = saved.entries;
++  } catch {
++    // no cache yet, or unreadable: a full scan
++  }
++  return {
++    entries,
++    next,
++    save() {
++      if (!file) return;
++      try {
++        const tmp = `${file}.${process.pid}.tmp`;
++        writeFileSync(tmp, JSON.stringify({ v: 1, rules: rulesKey, entries: next }));
++        renameSync(tmp, file);
++      } catch {
++        // a cache that can't be written costs only speed
++      }
++    },
++  };
++}
++
+ /** The refusals as problem lines, "<path>: <why>". @param {Refused[]} refused */
+ export const problemLines = (refused) => refused.map((r) => `${r.path}: ${r.message}`);
+ 
+diff --git a/core/lib/store/store.mjs b/core/lib/store/store.mjs
+index e6d3452988d0397ce7d68669b980f5c309b0e181..ad80d8fa3f8dc730a05a680d6924e67fab94954c 100644
+--- a/core/lib/store/store.mjs
++++ b/core/lib/store/store.mjs
+@@ -99,8 +99,14 @@ export function openStore(root) {
+     },
+     list(prefix = '') {
+       if (!existsSync(base)) return [];
++      // Local patch (Cesium, 2026-11-24), until upstream fixes it: walk only the folder the prefix
++      // names. The store's folder also holds hitld's worktrees, each with node_modules, and a walk
++      // from the top read millions of files: minutes and gigabytes on every call.
++      const cut = prefix.lastIndexOf('/');
++      const from = cut > 0 ? pathOf(prefix.slice(0, cut)) : base;
++      if (!existsSync(from)) return [];
+       // Dot paths at the top are the store's git repository and its .gitignore, not keys.
+-      return readdirSync(base, { recursive: true, withFileTypes: true })
++      return readdirSync(from, { recursive: true, withFileTypes: true })
+         .filter((d) => d.isFile() && !d.name.endsWith('.tmp'))
+         .map((d) => relative(base, join(d.parentPath, d.name)).split(sep).join('/'))
+         .filter((k) => k.startsWith(prefix) && !k.startsWith('.'))
+diff --git a/core/lib/tracker/files/graph.mjs b/core/lib/tracker/files/graph.mjs
+index cf9c9869cc3e1a4a5979004f01a1ffdd9efce37f..1a1462b56bc8a71496013d78521cf1e0fb3b4af1 100644
+--- a/core/lib/tracker/files/graph.mjs
++++ b/core/lib/tracker/files/graph.mjs
+@@ -62,6 +62,17 @@ export function buildGraph(entries) {
+   const all = [...byId.values()].sort(
+     (a, b) => idNumber(String(a.data.id)) - idNumber(String(b.data.id)),
+   );
++  /** @type {WeakMap<object, ReturnType<typeof readMilestone>>} */
++  const parsedMilestones = new WeakMap();
++  /** @param {Record<string, unknown>} d */
++  const readM = (d) => {
++    let r = parsedMilestones.get(d);
++    if (!r) {
++      r = readMilestone(d);
++      parsedMilestones.set(d, r);
++    }
++    return r;
++  };
+   /** @type {Graph} */
+   const g = {
+     byId,
+@@ -72,7 +83,7 @@ export function buildGraph(entries) {
+     milestones: [],
+     get: (id) => byId.get(id),
+     needs: (it) =>
+-      g.isMilestone(it) ? constraintIds(readMilestone(it.data)) : list(it.data.needs),
++      g.isMilestone(it) ? constraintIds(readM(it.data)) : list(it.data.needs),
+     isItem: (it) => ITEM_KINDS.includes(String(it.data.kind)),
+     isMilestone: (it) => MILESTONE_KINDS.includes(String(it.data.kind)),
+     isOpen: (it) => !['done', 'dropped'].includes(String(it.data.state)),
+@@ -83,10 +94,30 @@ export function buildGraph(entries) {
+     dependents: (id) => g.items.filter((it) => g.isOpen(it) && g.needs(it).includes(id)),
+     milestonesOf: (projectId) => g.milestones.filter((m) => m.data.project === projectId),
+     longOutcomes: () => g.milestones.filter((m) => !m.data.project),
+-    constraintOf: (id) => g.milestones.filter((m) => g.needs(m).includes(id)),
+-    contributesTo: (id) =>
+-      g.milestones.filter((m) => readMilestone(m.data).contributions.some((c) => c.id === id)),
++    constraintOf: (id) => [...(indexes().constraint.get(id) ?? [])],
++    contributesTo: (id) => [...(indexes().contribution.get(id) ?? [])],
+   };
++  // Local patch (Cesium, 2026-11-28): each milestone's keys parsed once, and constraintOf and
++  // contributesTo answered from an index built once, in milestone order, instead of parsing every
++  // milestone for every item.
++  /** @type {{ constraint: Map<string, Node[]>, contribution: Map<string, Node[]> } | null} */
++  let index = null;
++  function indexes() {
++    if (index) return index;
++    const constraint = new Map();
++    const contribution = new Map();
++    const add = (map, id, m) => {
++      const at = map.get(id);
++      if (at) at.push(m);
++      else map.set(id, [m]);
++    };
++    for (const m of g.milestones) {
++      for (const id of new Set(g.needs(m))) add(constraint, id, m);
++      for (const id of new Set(readM(m.data).contributions.map((c) => c.id))) add(contribution, id, m);
++    }
++    index = { constraint, contribution };
++    return index;
++  }
+   g.items = all.filter(g.isItem);
+   g.projects = all.filter((it) => it.data.kind === 'project');
+   g.milestones = all.filter(g.isMilestone);
+diff --git a/core/lib/tracker/files/ids.mjs b/core/lib/tracker/files/ids.mjs
+index 3e152bccfa1229bd30e25316ec06d34205048c8a..7b0499236e928d07920f36561da8a21ea7dded80 100644
+--- a/core/lib/tracker/files/ids.mjs
++++ b/core/lib/tracker/files/ids.mjs
+@@ -18,7 +18,7 @@
+ // anything else.
+ 
+ import { blockRange } from './config.mjs';
+-import { fileNamesIn, git, listPlaces, patterns } from './tree.mjs';
++import { fileNamesInPlaces, git, listPlaces, patterns } from './tree.mjs';
+ import { CodedError } from '../../cli/errors.mjs';
+ 
+ /**
+@@ -55,8 +55,9 @@ export function assertOrchestrator(root, layout, env = process.env) {
+ export function takenNumbers(root, layout, range) {
+   const { file: filePattern } = patterns(layout.key);
+   const taken = new Set();
+-  for (const p of listPlaces(root, layout, { remotes: true })) {
+-    for (const f of fileNamesIn(root, layout, p)) {
++  // Local patch (Cesium, 2026-11-24): every ref read in one batch (tree.mjs, fileNamesInPlaces).
++  for (const names of fileNamesInPlaces(root, layout, listPlaces(root, layout, { remotes: true }))) {
++    for (const f of names) {
+       const n = Number(filePattern.exec(f)?.[1].slice(layout.key.length + 1));
+       if (n >= range.from && (range.to === null || n <= range.to)) taken.add(n);
+     }
+@@ -98,8 +99,8 @@ export function allocate(root, layout, { block, write, remove, tries = 8, shared
+       throw e;
+     }
+     const mine = path.split('/').pop() ?? '';
+-    const rivals = listPlaces(root, layout, { remotes: true })
+-      .flatMap((p) => fileNamesIn(root, layout, p))
++    const rivals = fileNamesInPlaces(root, layout, listPlaces(root, layout, { remotes: true }))
++      .flat()
+       .filter(
+         (f) => Number(filePattern.exec(f)?.[1].slice(layout.key.length + 1)) === n && f !== mine,
+       );
+diff --git a/core/lib/tracker/files/tree.mjs b/core/lib/tracker/files/tree.mjs
+index 011307fe6fcc74d661ea7022e0b9af1c233d649a..0cb532e18a3aeb6f96bff69f5c32756701f2f925 100644
+--- a/core/lib/tracker/files/tree.mjs
++++ b/core/lib/tracker/files/tree.mjs
+@@ -158,6 +158,143 @@ export function fileNamesIn(root, layout, place) {
+     .filter((f) => filePattern.test(f));
+ }
+ 
++/**
++ * Local patch (Cesium, 2026-11-24), until upstream fixes it: item file names in many places at once.
++ * The same lists as `fileNamesIn` place by place, but every ref is read in one batch (refListings)
++ * instead of one `git ls-tree -r` process per ref, which took most of a `work new` with 270 refs.
++ * @param {string} root @param {Layout} layout @param {Place[]} places
++ * @returns {string[][]} one list per place, in order
++ */
++export function fileNamesInPlaces(root, layout, places) {
++  const { file: filePattern } = patterns(layout.key);
++  const listings = refListings(
++    root,
++    layout,
++    places.filter((p) => !p.path).map((p) => p.ref ?? ''),
++  );
++  if (!listings) return places.map((p) => fileNamesIn(root, layout, p));
++  return places.map((p) =>
++    p.path
++      ? fileNamesIn(root, layout, p)
++      : (listings.get(p.ref ?? '') ?? [])
++          .map((e) => e.path)
++          .filter((q) => folderNames(layout).includes(q.split('/').at(-2) ?? ''))
++          .map((q) => q.split('/').pop() ?? '')
++          .filter((f) => filePattern.test(f)),
++  );
++}
++
++/**
++ * Local patch (Cesium, 2026-11-24): what `git ls-tree -r <ref> -- <workDir>` lists, for many refs,
++ * from two git processes per tree depth instead of one process per ref. Each ref's work directory
++ * is resolved in one `git cat-file --batch-check`; the trees under it are read, each distinct tree
++ * once, with `git cat-file --batch`, level by level, and flattened in tree order, which is
++ * ls-tree's order. A ref that doesn't resolve lists nothing, as ls-tree's allowed failure did.
++ * Returns null if git fails, and the callers fall back to one ls-tree per ref.
++ * @param {string} root @param {Layout} layout @param {string[]} refs
++ * @returns {Map<string, { mode: string, sha: string, path: string }[]> | null}
++ */
++export function refListings(root, layout, refs) {
++  /** @type {Map<string, { mode: string, sha: string, path: string }[]>} */
++  const out = new Map();
++  const unique = [...new Set(refs)].filter((r) => r && !/[\n\r]/.test(r));
++  for (const r of refs) out.set(r, []);
++  if (!unique.length) return out;
++  try {
++    const checked = execFileSync(
++      'git',
++      ['cat-file', '--batch-check=%(objectname) %(objecttype)'],
++      {
++        cwd: root,
++        encoding: 'utf8',
++        maxBuffer: 1 << 28,
++        input: `${unique.map((r) => `${r}:${layout.workDir}`).join('\n')}\n`,
++        stdio: ['pipe', 'pipe', 'ignore'],
++      },
++    ).split('\n');
++    /** @type {Map<string, string>} ref -> its work directory's tree */
++    const rootTree = new Map();
++    /** @type {Map<string, { mode: string, sha: string }>} ref -> a work "directory" that isn't a tree */
++    const rootOther = new Map();
++    unique.forEach((ref, i) => {
++      const [sha, type] = (checked[i] ?? '').split(' ');
++      if (type === 'tree') rootTree.set(ref, sha);
++      else if (type === 'blob' || type === 'commit') rootOther.set(ref, { mode: type, sha });
++    });
++    /** @type {Map<string, { mode: string, name: string, sha: string }[]>} */
++    const trees = new Map();
++    let level = [...new Set(rootTree.values())];
++    while (level.length) {
++      const buf = execFileSync('git', ['cat-file', '--batch'], {
++        cwd: root,
++        maxBuffer: 1 << 30,
++        input: `${level.join('\n')}\n`,
++        stdio: ['pipe', 'pipe', 'ignore'],
++      });
++      /** @type {Set<string>} */
++      const next = new Set();
++      let at = 0;
++      while (at < buf.length) {
++        const eol = buf.indexOf(10, at);
++        const [sha, type, size] = buf.subarray(at, eol).toString().split(' ');
++        if (type !== 'tree') {
++          throw new Error(`expected tree ${sha}, got ${type}`);
++        }
++        const start = eol + 1;
++        const end = start + Number(size);
++        const hexLen = sha.length / 2; // 20 bytes for SHA-1, 32 for SHA-256
++        /** @type {{ mode: string, name: string, sha: string }[]} */
++        const entries = [];
++        let q = start;
++        while (q < end) {
++          const sp = buf.indexOf(32, q);
++          const nul = buf.indexOf(0, sp);
++          const mode = buf.subarray(q, sp).toString();
++          const name = buf.subarray(sp + 1, nul).toString('utf8');
++          const child = buf.subarray(nul + 1, nul + 1 + hexLen).toString('hex');
++          entries.push({ mode, name, sha: child });
++          if (mode === '40000' && !trees.has(child)) next.add(child);
++          q = nul + 1 + hexLen;
++        }
++        trees.set(sha, entries);
++        at = end + 1;
++      }
++      level = [...next].filter((t) => !trees.has(t));
++    }
++    /** @type {Map<string, { mode: string, sha: string, path: string }[]>} */
++    const flat = new Map();
++    /** @param {string} tree @returns {{ mode: string, sha: string, path: string }[]} */
++    const flatten = (tree) => {
++      const known = flat.get(tree);
++      if (known) return known;
++      /** @type {{ mode: string, sha: string, path: string }[]} */
++      const list = [];
++      for (const e of trees.get(tree) ?? []) {
++        if (e.mode === '40000') {
++          for (const c of flatten(e.sha)) list.push({ ...c, path: `${e.name}/${c.path}` });
++        } else list.push({ mode: e.mode, sha: e.sha, path: e.name });
++      }
++      flat.set(tree, list);
++      return list;
++    };
++    for (const ref of unique) {
++      const tree = rootTree.get(ref);
++      if (tree) {
++        out.set(
++          ref,
++          flatten(tree).map((e) => ({ ...e, path: `${layout.workDir}/${e.path}` })),
++        );
++      } else {
++        const other = rootOther.get(ref);
++        if (other) out.set(ref, [{ ...other, path: layout.workDir }]);
++      }
++    }
++    return out;
++  } catch {
++    return null;
++  }
++}
++
+ /**
+  * Every place an item can live in this clone: each worktree's working copy (uncommitted files
+  * included), and each ref without a worktree: local branches, and with `remotes` the
+@@ -215,15 +352,26 @@ export function loadPlaces(root, layout, places) {
+   const out = [];
+   /** @type {{ entry: { items: Entry[] }, sha: string, path: string, file: string, folder: string }[]} */
+   const wanted = [];
++  // Local patch (Cesium, 2026-11-24): every ref's listing in one batch, not one ls-tree per ref.
++  const listings = refListings(
++    root,
++    layout,
++    places.filter((p) => !p.path).map((p) => p.ref ?? ''),
++  );
+   for (const p of places) {
+     if (p.path) {
+       const items = loadWorkTree(p.path, layout).map((e) => ({ ...e, data: fromLegacy(e.data) }));
+       out.push({ where: p.where, items });
+       continue;
+     }
+-    const listing = git(root, ['ls-tree', '-r', p.ref ?? '', '--', layout.workDir], {
+-      allowFail: true,
+-    });
++    const listing = listings
++      ? (listings.get(p.ref ?? '') ?? [])
++          .filter((e) => e.mode !== '160000')
++          .map((e) => `${e.mode === '120000' ? '120000' : '100644'} blob ${e.sha}\t${e.path}`)
++          .join('\n')
++      : git(root, ['ls-tree', '-r', p.ref ?? '', '--', layout.workDir], {
++          allowFail: true,
++        });
+     const entry = { where: p.where, ref: p.ref, items: /** @type {Entry[]} */ ([]) };
+     out.push(entry);
+     for (const line of listing.split('\n').filter(Boolean)) {
+@@ -237,13 +385,17 @@ export function loadPlaces(root, layout, places) {
+   }
+   if (wanted.length) {
+     const blobs = readBlobs(root, [...new Set(wanted.map((w) => w.sha))]);
++    // Local patch (Cesium, 2026-11-28): parse each distinct blob once. Most branches share most
++    // items with main, so this parses about the item count, not branches times items.
++    /** @type {Map<string, ReturnType<typeof legacyParsed>>} */
++    const parsed = new Map();
+     for (const w of wanted) {
+-      w.entry.items.push({
+-        path: w.path,
+-        file: w.file,
+-        folder: w.folder,
+-        ...legacyParsed(parseItem(blobs.get(w.sha) ?? '')),
+-      });
++      let item = parsed.get(w.sha);
++      if (!item) {
++        item = legacyParsed(parseItem(blobs.get(w.sha) ?? ''));
++        parsed.set(w.sha, item);
++      }
++      w.entry.items.push({ path: w.path, file: w.file, folder: w.folder, ...item });
+     }
+   }
+   return out;

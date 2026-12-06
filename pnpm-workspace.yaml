@@ -31,3 +31,5 @@ allowBuilds:
   esbuild: false
   onnxruntime-node: false
   protobufjs: false
+patchedDependencies:
+  human-in-the-lead@0.1.0-rc.1: patches/human-in-the-lead@0.1.0-rc.1.patch

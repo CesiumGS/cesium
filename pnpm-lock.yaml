@@ -8,6 +8,9 @@ overrides:
   protobufjs: ^8.8.0
   onnxruntime-web>protobufjs: ^7.6.4
 
+patchedDependencies:
+  human-in-the-lead@0.1.0-rc.1: af1d5617652fa0f77e347c4b9164a2cb7b05ad75af286c5df2836e38488f1f85
+
 importers:
 
   .:
@@ -138,7 +141,7 @@ importers:
         version: 17.14.0
       human-in-the-lead:
         specifier: git+https://github.com/arobison/human-in-the-lead.git#v0.1.0-rc.1
-        version: https://codeload.github.com/arobison/human-in-the-lead/tar.gz/fe7827458429217e9fb9ed0943a1602d385f8551
+        version: https://codeload.github.com/arobison/human-in-the-lead/tar.gz/fe7827458429217e9fb9ed0943a1602d385f8551(patch_hash=af1d5617652fa0f77e347c4b9164a2cb7b05ad75af286c5df2836e38488f1f85)
       husky:
         specifier: ^9.0.7
         version: 9.1.7
@@ -6258,7 +6261,7 @@ snapshots:
 
   human-id@4.2.2: {}
 
-  human-in-the-lead@https://codeload.github.com/arobison/human-in-the-lead/tar.gz/fe7827458429217e9fb9ed0943a1602d385f8551: {}
+  human-in-the-lead@https://codeload.github.com/arobison/human-in-the-lead/tar.gz/fe7827458429217e9fb9ed0943a1602d385f8551(patch_hash=af1d5617652fa0f77e347c4b9164a2cb7b05ad75af286c5df2836e38488f1f85): {}
 
   husky@9.1.7: {}
 
