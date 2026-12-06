@@ -16,7 +16,6 @@ CS-8 Engine profiles
   CS-1430  CS-569's placeholder-sun notice moves to SupportNotices.limit
   CS-1636  view.support requires every alpha.1 content kind on WebGPU and WebGL 2 (CS-1258)
   CS-1645  After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
-  CS-1937  decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it
 
 CS-9 The WebGL 2 renderer
   CS-47  Probe runs on the test devices
@@ -185,6 +184,7 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1744  An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark
   CS-1745  Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
   CS-1746  The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement
+  CS-1951  decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745)
 
 CS-190 Vector drawing and the styling language
   CS-261  Wide lines, polygons and decals, with vector sources and vector tiles
@@ -280,7 +280,7 @@ CS-191 Content sources and formats
   CS-1866  The settles contract audited for @cesium/ui, @cesium/measure and @cesium/ion's async calls
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
-  CS-1919  Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
+  CS-1920  Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
 
 CS-192 Sky, light and atmosphere
   CS-281  external: Runs on an Intel integrated GPU: the observer cost page, the glare check and indirect draws
@@ -425,6 +425,8 @@ CS-199 Dyno hardening, packaging and CI
   CS-1879  customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks
   CS-1902  test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin' passes under load
   CS-1903  test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker
+  CS-1949  test/surfaceMap.test.ts passes under load: its scan finishes inside its time limit, or the limit stays a hang guard
+  CS-1950  decision: Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main
 
 CS-389 Dyno as the development harness
   CS-391  Purpose, branch, item and study in Trends, Runs, Compare and Alerts
@@ -475,7 +477,6 @@ CS-389 Dyno as the development harness
   CS-1829  A sweep's verdict covers each of its points
   CS-1860  Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan
   CS-1918  Every Lab run started through dyno measure records the quiet bars it ran under, and today's loosened-bar runs are marked
-  CS-1939  decision: Merge CS-1747: owner-configured commands around Dyno measurements
 
 CS-584 The widgets library
   CS-585  The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
@@ -538,7 +539,7 @@ CS-579 Editing
   CS-868  Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed
   CS-869  The fetch and credential provider makes writes: method, body, a write kind and no write retries
   CS-874  Presence hooks on the edit layer
-  CS-1942  decision: Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope?
+  CS-1947  Change sets carry standard bodies: JSON Merge Patch updates over GeoJSON Features, with the CRS in the envelope (CS-1942 A)
 
 CS-609 A clean 2.0 branch and a modern build
   CS-897  A software-WebGPU smoke job in CI
@@ -560,10 +561,9 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
   CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
+  CS-1928  Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
   CS-1935  Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs
-  CS-1940  decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?
   CS-1941  Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own
-  CS-1943  decision: Reference-frame answers outside the leap-second table's range (CS-1927)
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter

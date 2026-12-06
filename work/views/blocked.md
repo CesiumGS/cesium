@@ -14,6 +14,8 @@ CS-8 Engine profiles
       ← CS-26 The opt-in resolution governor
   CS-1431  A support-report entry for imagery capacity
       ← CS-102 The public API review, with the protocol table and the façade's constraints
+  CS-1948  After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds
+      ← CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
 
 CS-9 The WebGL 2 renderer
   CS-36  First draws, unlit (glTF and 3D Tiles meshes)
@@ -76,6 +78,7 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
       ← CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module
         CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
         CS-1687 Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
+        CS-1948 After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds
   CS-61  The API surface: `CustomShader` takes WGSL with its declarations (per-feature tables, output rates, viewer inputs, uniform arrays)
       ← CS-58 The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option
   CS-372  Custom shading and styling leftovers
@@ -469,8 +472,6 @@ CS-190 Vector drawing and the styling language
       ← CS-1683 Design: vectors at 10 million features and more, with memory, culling and GPU use measured in Dyno
         CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-1634 Vectors on WebGL 2: lines, polygons, decals and labels, matching WebGPU
-  CS-1934  CS-1333: which glyph algorithm draws labels, at which sizes
-      ← CS-1938 Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934
 
 CS-191 Content sources and formats
   CS-271  A default evaluation token, with the on-screen notice
@@ -588,13 +589,10 @@ CS-191 Content sources and formats
   CS-1809  Imagery and terrain protocols in cesium-runtime: service descriptions, tile matrix arithmetic, request URLs and which imagery tiles cover a terrain tile, as plain-data jobs, measured in Dyno against 2.0's TypeScript providers
       ← CS-1807 TIFF and cloud-optimized GeoTIFF in cesium-runtime: tiles and overviews by byte ranges, DEFLATE, LZW and JPEG first, as imagery or as heights
         CS-1808 LERC decoding in cesium-runtime, for ArcGIS ImageServer and elevation
-  CS-1920  Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
-      ← CS-1919 Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
   CS-1921  Picking 4a-3: drill peels past the gate, and rectangle windows
       ← CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
   CS-1923  Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default
-      ← CS-1919 Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
-        CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
+      ← CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
         CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows
 
 CS-192 Sky, light and atmosphere
@@ -1118,8 +1116,6 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
   CS-1926  Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?
       ← CS-1935 Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs
-  CS-1928  Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
-      ← CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?
   CS-1929  The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
       ← CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
         CS-1828 Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release
@@ -1128,5 +1124,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1931  @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses
       ← CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames
 
-374 blocked
+372 blocked
 ```

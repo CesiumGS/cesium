@@ -48,7 +48,8 @@ graph LR
     CS_1645["CS-1645 After a lost device, the engine rebuilds its render context on"]:::open
     CS_1673["CS-1673 Merge CS-29, the Viewer's defaults migrated (its snapshot foll"]:::done
     CS_1936["CS-1936 CS-1645: the public API for a lost device"]:::done
-    CS_1937["CS-1937 CS-1645: what draws after a lost device, and whether CS-58 wai"]:::decision
+    CS_1937["CS-1937 CS-1645: what draws after a lost device, and whether CS-58 wai"]:::done
+    CS_1948["CS-1948 After a lost device, the engine's content draws again: tileset"]:::open
   end
   subgraph CS_9["WebGL 2 renderer"]
     CS_32["CS-32 The shader route spike: Slang → WGSL → naga → GLSL ES at build t"]:::done
@@ -619,6 +620,7 @@ graph LR
     CS_1744["CS-1744 An engineering frame with geoidFallback never takes a ballpark"]:::open
     CS_1745["CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and othe"]:::open
     CS_1746["CS-1746 The design globe's first ion slot shows the Metrostation model"]:::open
+    CS_1951["CS-1951 Where loading NOAA's tidal surfaces lives, and how much of it "]:::decision
   end
   subgraph CS_190["Vector drawing and the styling language"]
     CS_258["CS-258 The vector drawing design: lines, polygons, labels and CAD styl"]:::done
@@ -684,7 +686,7 @@ graph LR
     CS_1898["CS-1898 CS-1326: the runtime module grows to about 1 MB with the text "]:::decision
     CS_1899["CS-1899 CS-1326: a default font, and the committed Noto Sans subset"]:::decision
     CS_1900["CS-1900 CS-1326: an advisory check for cesium-runtime's crates in CI"]:::decision
-    CS_1934["CS-1934 CS-1333: which glyph algorithm draws labels, at which sizes"]:::decision
+    CS_1934["CS-1934 CS-1333: which glyph algorithm draws labels, at which sizes"]:::done
     CS_1938["CS-1938 Glyph spike round: A2 tuned toward Slug's published method, me"]:::open
   end
   subgraph CS_191["Content sources and formats"]
@@ -966,11 +968,12 @@ graph LR
     CS_1888["CS-1888 CS-1784: release keeps what a source's sinks hold, and a put c"]:::done
     CS_1889["CS-1889 Merge CS-1563: the public shape of a placed model's parts and "]:::done
     CS_1893["CS-1893 CS-1609: how step 4a (the pick window behind a switch) is carr"]:::done
-    CS_1919["CS-1919 Picking 4a-1: the pick window behind a switch, with window pip"]:::open
+    CS_1919["CS-1919 Picking 4a-1: the pick window behind a switch, with window pip"]:::done
     CS_1920["CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate l"]:::open
     CS_1921["CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows"]:::open
     CS_1922["CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune set"]:::done
     CS_1923["CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and re"]:::open
+    CS_1944["CS-1944 Picking host render features once the ID target goes (CS-1919,"]:::done
   end
   subgraph CS_192["Sky, light and atmosphere"]
     CS_281["CS-281 Runs on an Intel integrated GPU: the observer cost page, the gl"]:::external
@@ -1299,6 +1302,8 @@ graph LR
     CS_1890["CS-1890 Merge CS-1444: a browser export condition on the cesium packag"]:::done
     CS_1902["CS-1902 test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs fro"]:::open
     CS_1903["CS-1903 test/engineLoads.test.ts: 'stars: canceled' passes beside othe"]:::open
+    CS_1949["CS-1949 test/surfaceMap.test.ts passes under load: its scan finishes i"]:::open
+    CS_1950["CS-1950 Merge CS-983 (Lab parity verdicts), and what to do about the f"]:::decision
   end
   subgraph CS_389["Dyno as the development harness"]
     CS_390["CS-390 Run identity and the machine-wide run lock"]:::done
@@ -1467,7 +1472,7 @@ graph LR
     CS_1860["CS-1860 Dyno judges an example scene as a before-and-after pair in one"]:::open
     CS_1917["CS-1917 While a measurement waits only on the GPU bar and the GPU's lo"]:::open
     CS_1918["CS-1918 Every Lab run started through dyno measure records the quiet b"]:::open
-    CS_1939["CS-1939 Merge CS-1747: owner-configured commands around Dyno measureme"]:::decision
+    CS_1939["CS-1939 Merge CS-1747: owner-configured commands around Dyno measureme"]:::done
   end
   subgraph CS_437["public API reviews"]
     CS_102["CS-102 The public API review, with the protocol table and the façade's"]:::open
@@ -1577,7 +1582,8 @@ graph LR
     CS_878["CS-878 An iTwin writer through a host backend: what iTwin's libraries "]:::open
     CS_879["CS-879 A USD layer writer"]:::open
     CS_1215["CS-1215 Merge CS-578, a mesh editing sample beside the CSG sample"]:::done
-    CS_1942["CS-1942 Do editing change sets carry standard bodies: JSON Merge Patch"]:::decision
+    CS_1942["CS-1942 Do editing change sets carry standard bodies: JSON Merge Patch"]:::done
+    CS_1947["CS-1947 Change sets carry standard bodies: JSON Merge Patch updates ov"]:::open
   end
   subgraph CS_584["widgets library"]
     CS_585["CS-585 The widgets library's design: React components on StrataKit, DO"]:::open
@@ -1831,9 +1837,10 @@ graph LR
     CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::open
     CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
     CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::open
-    CS_1940["CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK ex"]:::decision
+    CS_1940["CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK ex"]:::done
     CS_1941["CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesiu"]:::open
-    CS_1943["CS-1943 Reference-frame answers outside the leap-second table's range "]:::decision
+    CS_1943["CS-1943 Reference-frame answers outside the leap-second table's range "]:::done
+    CS_1946["CS-1946 A reader for NAIF's text frame kernels (FK) as a host input to"]:::proposed
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -2027,6 +2034,7 @@ graph LR
   CS_1459 --> CS_58
   CS_1645 --> CS_58
   CS_1687 --> CS_58
+  CS_1948 --> CS_58
   CS_1459 --> CS_59
   CS_1643 --> CS_59
   CS_59 --> CS_60
@@ -3519,6 +3527,10 @@ graph LR
   CS_1827 --> CS_1932
   CS_1926 --> CS_1932
   CS_1938 --> CS_1934
+  CS_1929 --> CS_1946
+  CS_1942 --> CS_1947
+  CS_1645 --> CS_1948
+  CS_1937 --> CS_1948
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

@@ -4,7 +4,7 @@
 
 ```mermaid
 graph LR
-  CS_8["Engine profiles<br/>25 of 43 done"]
+  CS_8["Engine profiles<br/>26 of 44 done"]
   CS_9["WebGL 2 renderer<br/>9 of 30 done"]
   CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>90 of 126 done"]
   CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
@@ -17,9 +17,9 @@ graph LR
   CS_18["work tracker<br/>52 of 66 done"]
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
   CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
-  CS_189["Frames and engineering coordinates follow-ups<br/>10 of 33 done"]
-  CS_190["Vector drawing and the styling language<br/>13 of 61 done"]
-  CS_191["Content sources and formats<br/>149 of 273 done"]
+  CS_189["Frames and engineering coordinates follow-ups<br/>10 of 34 done"]
+  CS_190["Vector drawing and the styling language<br/>14 of 61 done"]
+  CS_191["Content sources and formats<br/>151 of 274 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>16 of 38 done"]
   CS_194["Budgeted selection and memory<br/>1 of 6 done"]
@@ -27,10 +27,10 @@ graph LR
   CS_196["Infrastructure and geoscience capabilities<br/>8 of 19 done"]
   CS_197["Ray queries and path tracing<br/>0 of 12 done"]
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
-  CS_199["Dyno hardening, packaging and CI<br/>68 of 133 done"]
-  CS_389["Dyno as the development harness<br/>107 of 166 done"]
+  CS_199["Dyno hardening, packaging and CI<br/>68 of 135 done"]
+  CS_389["Dyno as the development harness<br/>108 of 166 done"]
   CS_437["public API reviews<br/>56 of 79 done"]
-  CS_579["Editing<br/>10 of 23 done"]
+  CS_579["Editing<br/>11 of 24 done"]
   CS_584["widgets library<br/>0 of 9 done"]
   CS_596["Trust and evals<br/>3 of 11 done"]
   CS_609["A clean 2.0 branch and a modern build<br/>47 of 58 done"]
@@ -42,12 +42,12 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>44 of 89 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>46 of 90 done"]
   CS_12 -->|1| CS_8
   CS_199 -->|1| CS_9
   CS_191 -->|3| CS_9
   CS_10 -->|4| CS_9
-  CS_8 -->|1| CS_10
+  CS_8 -->|2| CS_10
   CS_10 -->|2| CS_11
   CS_9 -->|1| CS_11
   CS_1648 -->|1| CS_12

@@ -61,7 +61,7 @@ Generated from the item files by `npx hitld work views` (its marker keeps the ol
 
 ### Engine profiles
 
-[CS-8](./projects/CS-8-engine-profiles.md), Planned, led by owner: 25 of 43 done, 13 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](../../../docs/superpowers/plans/2026-11-13-engine-profiles.md).
+[CS-8](./projects/CS-8-engine-profiles.md), Planned, led by owner: 26 of 44 done, 12 ready, 6 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](../../../docs/superpowers/plans/2026-11-13-engine-profiles.md).
 
 Milestone: Each view knows what the device supports and why ([CS-466](./milestones/CS-466-each-view-knows-what-the-device-supports-and-why.md), Planned)
 
@@ -123,7 +123,8 @@ No milestone
 - [ ] [CS-1645](./items/CS-1645-after-a-lost-device-the-engine-rebuilds-its.md) After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [x] [CS-1673](./items/CS-1673-merge-cs-29-the-viewer-s-defaults-migrated-its.md) decision: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B). Done.
 - [x] [CS-1936](./items/CS-1936-cs-1645-the-public-api-for-a-lost-device.md) decision: CS-1645: the public API for a lost device. Done.
-- [ ] [CS-1937](./items/CS-1937-cs-1645-what-draws-after-a-lost-device-and.md) decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it. Needs nothing. Decided by owner.
+- [x] [CS-1937](./items/CS-1937-cs-1645-what-draws-after-a-lost-device-and.md) decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it. Done.
+- [ ] [CS-1948](./items/CS-1948-after-a-lost-device-the-engine-s-content-draws.md) After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds. Needs CS-1645 and CS-1937.
 
 ### The WebGL 2 renderer
 
@@ -195,7 +196,7 @@ Milestone: Transforms and routes compile through the route compiler, and styles 
 Milestone: Validated WGSL from any source reaches both renderers, with diagnostics and the inspector ([CS-418](./milestones/CS-418-any-shader-language-reaches-both-renderers.md), Planned)
 
 - [ ] [CS-57](./items/CS-57-our-naga-crate-rust-in-development-and-ci-only.md) naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module. Needs CS-1459.
-- [ ] [CS-58](./items/CS-58-the-wgsl-front-end-through-naga-and-spir-v-with.md) The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option. Needs CS-48, CS-57, CS-1459, CS-1645 (Engine profiles) and CS-1687.
+- [ ] [CS-58](./items/CS-58-the-wgsl-front-end-through-naga-and-spir-v-with.md) The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option. Needs CS-48, CS-57, CS-1459, CS-1645 (Engine profiles), CS-1687 and CS-1948 (Engine profiles).
 - [ ] [CS-61](./items/CS-61-the-api-surface-a-program-is-the-normative.md) The API surface: `CustomShader` takes WGSL with its declarations (per-feature tables, output rates, viewer inputs, uniform arrays). Needs CS-58 and CS-1459.
 - [ ] [CS-62](./items/CS-62-the-inspector-and-debugging.md) The inspector and debugging. Needs CS-51 and CS-1459.
 - [ ] [CS-63](./items/CS-63-the-materialx-front-end-including-the-lowering.md) The MaterialX front end lowers to WGSL, with literals as uniforms, at the edge. Needs CS-50, CS-51 and CS-1459.
@@ -851,7 +852,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 10 of 33 done, 21 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
+[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 10 of 34 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed ([CS-487](./milestones/CS-487-the-frames-plans-carried-forward-fixes-are.md), Planned)
 
@@ -906,10 +907,11 @@ No milestone
 - [ ] [CS-1395](./items/CS-1395-framecatalog-s-daily-stand-in-and.md) frameCatalog's daily stand-in and framesExplorerScenarios' dish-tracks finish under full-suite load. Needs nothing.
 - [x] [CS-1706](./items/CS-1706-pnpm-run-setup-builds-the-sky-pack-too-when-it.md) pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command. Done.
 - [x] [CS-1727](./items/CS-1727-merge-cs-1706-setup-builds-the-sky-pack-too.md) decision: Merge CS-1706, setup builds the sky pack too. Done.
+- [ ] [CS-1951](./items/CS-1951-where-loading-noaa-s-tidal-surfaces-lives-and.md) decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745). Needs nothing. Decided by owner.
 
 ### Vector drawing and the styling language
 
-[CS-190](./projects/CS-190-vector-drawing-and-the-styling-language.md), Planned, led by owner: 13 of 61 done, 19 ready, 29 blocked, 4 dropped. Plan: [styling-language.md](../../../docs/design/styling-language.md).
+[CS-190](./projects/CS-190-vector-drawing-and-the-styling-language.md), Planned, led by owner: 14 of 61 done, 19 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](../../../docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path ([CS-499](./milestones/CS-499-lines-polygons-labels-and-cad-styles-draw-on.md), Planned)
 
@@ -991,12 +993,12 @@ No milestone
 - [ ] [CS-1898](./items/CS-1898-cs-1326-the-runtime-module-grows-to-about-1-mb.md) decision: CS-1326: the runtime module grows to about 1 MB with the text jobs. Needs nothing. Decided by owner.
 - [ ] [CS-1899](./items/CS-1899-cs-1326-a-default-font-and-the-committed-noto.md) decision: CS-1326: a default font, and the committed Noto Sans subset. Needs nothing. Decided by owner.
 - [ ] [CS-1900](./items/CS-1900-cs-1326-an-advisory-check-for-cesium-runtime-s.md) decision: CS-1326: an advisory check for cesium-runtime's crates in CI. Needs nothing. Decided by owner.
-- [ ] [CS-1934](./items/CS-1934-cs-1333-which-glyph-algorithm-draws-labels-at.md) decision: CS-1333: which glyph algorithm draws labels, at which sizes. Needs CS-1938. Decided by owner.
+- [x] [CS-1934](./items/CS-1934-cs-1333-which-glyph-algorithm-draws-labels-at.md) decision: CS-1333: which glyph algorithm draws labels, at which sizes. Done.
 - [ ] [CS-1938](./items/CS-1938-glyph-spike-round-a2-tuned-toward-slug-s.md) Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934. Needs nothing.
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 149 of 273 done, 73 ready, 47 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 151 of 274 done, 73 ready, 46 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1302,11 +1304,12 @@ No milestone
 - [x] [CS-1888](./items/CS-1888-cs-1784-release-keeps-what-a-source-s-sinks.md) decision: CS-1784: release keeps what a source's sinks hold, and a put can throw on a full budget. Done.
 - [x] [CS-1889](./items/CS-1889-merge-cs-1563-the-public-shape-of-a-placed.md) decision: Merge CS-1563: the public shape of a placed model's parts and animations. Done.
 - [x] [CS-1893](./items/CS-1893-cs-1609-how-step-4a-the-pick-window-behind-a.md) decision: CS-1609: how step 4a (the pick window behind a switch) is carried out. Done.
-- [ ] [CS-1919](./items/CS-1919-picking-4a-1-the-pick-window-behind-a-switch.md) Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind. Needs nothing.
+- [x] [CS-1919](./items/CS-1919-picking-4a-1-the-pick-window-behind-a-switch.md) Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind. Done.
 - [ ] [CS-1920](./items/CS-1920-picking-4a-2-the-depth-space-gate-the-one.md) Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw. Needs CS-1919.
 - [ ] [CS-1921](./items/CS-1921-picking-4a-3-drill-peels-past-the-gate-and.md) Picking 4a-3: drill peels past the gate, and rectangle windows. Needs CS-1920.
 - [x] [CS-1922](./items/CS-1922-picking-4a-4-dyno-s-pick-scene-pickms-the.md) Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Done.
 - [ ] [CS-1923](./items/CS-1923-picking-4a-5-the-window-s-a-b-arms-the-gate-s.md) Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default. Needs CS-1919, CS-1920, CS-1921 and CS-1922.
+- [x] [CS-1944](./items/CS-1944-picking-host-render-features-once-the-id-target.md) decision: Picking host render features once the ID target goes (CS-1919, before CS-1610). Done.
 
 ### Sky, light and atmosphere
 
@@ -1598,7 +1601,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 68 of 133 done, 56 ready, 9 blocked, 9 dropped.
+[CS-199](./projects/CS-199-dyno-hardening-packaging-and-ci.md), Planned, led by owner: 68 of 135 done, 58 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host ([CS-485](./milestones/CS-485-dyno-and-the-gallery-are-safe-to-build-and-host.md), Planned)
 
@@ -1679,6 +1682,7 @@ Milestone: Tests are fast, hermetic and trusted under load ([CS-1646](./mileston
 - [ ] [CS-1879](./items/CS-1879-customshader-s-exact-match-cases-settle-on.md) customShader's exact-match cases settle on pipeline readiness instead of capturing after a fixed four ticks. Needs nothing.
 - [ ] [CS-1902](./items/CS-1902-test-gridsource-test-ts-refuses-proj-s-own-proj.md) test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin' passes under load. Needs nothing.
 - [ ] [CS-1903](./items/CS-1903-test-engineloads-test-ts-stars-canceled-passes.md) test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker. Needs nothing.
+- [ ] [CS-1949](./items/CS-1949-test-surfacemap-test-ts-passes-under-load-its.md) test/surfaceMap.test.ts passes under load: its scan finishes inside its time limit, or the limit stays a hang guard. Needs nothing.
 
 Milestone: Dyno's gallery: the later roadmap ([CS-1772](./milestones/CS-1772-dyno-s-gallery-the-later-roadmap.md), Planned)
 
@@ -1756,10 +1760,11 @@ No milestone
 - [ ] [CS-1872](./items/CS-1872-dyno-s-feature-corpus-at-host-scale.md) Dyno's feature corpus at host scale. Needs CS-1471.
 - [ ] [CS-1873](./items/CS-1873-does-esbuild-rewrite-the-engine-s-worker-asset.md) Does esbuild rewrite the engine's worker asset URLs, or must an esbuild host copy the assets?. Needs CS-1471.
 - [x] [CS-1890](./items/CS-1890-merge-cs-1444-a-browser-export-condition-on-the.md) decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning. Done.
+- [ ] [CS-1950](./items/CS-1950-merge-cs-983-lab-parity-verdicts-and-what-to-do.md) decision: Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main. Needs nothing. Decided by owner.
 
 ### Dyno as the development harness
 
-[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 107 of 166 done, 49 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 108 of 166 done, 48 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-run-says-what-it-was-for.md), Planned)
 
@@ -1953,7 +1958,7 @@ No milestone
 - [ ] [CS-1747](./items/CS-1747-dyno-runs-a-configured-command-when-a.md) Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement. Needs nothing.
 - [ ] [CS-1748](./items/CS-1748-dyno-s-results-name-their-controller-and-target.md) Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost. Needs nothing.
 - [x] [CS-1757](./items/CS-1757-a-suite-measurement-started-from-a-worktree-can.md) A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock. Done.
-- [ ] [CS-1939](./items/CS-1939-merge-cs-1747-owner-configured-commands-around.md) decision: Merge CS-1747: owner-configured commands around Dyno measurements. Needs nothing. Decided by owner.
+- [x] [CS-1939](./items/CS-1939-merge-cs-1747-owner-configured-commands-around.md) decision: Merge CS-1747: owner-configured commands around Dyno measurements. Done.
 
 ### The public API reviews
 
@@ -2061,7 +2066,7 @@ No milestone
 
 ### Editing
 
-[CS-579](./projects/CS-579-editing.md), Planned, led by owner: 10 of 23 done, 4 ready, 9 blocked, 1 dropped.
+[CS-579](./projects/CS-579-editing.md), Planned, led by owner: 11 of 24 done, 4 ready, 9 blocked, 1 dropped.
 
 Milestone: Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer ([CS-858](./milestones/CS-858-meshes-can-be-edited-a-sample-drags-a-mesh-s.md), Planned)
 
@@ -2094,7 +2099,8 @@ No milestone
 - [x] [CS-865](./items/CS-865-cs-831-d5-how-much-of-the-edit-layer-is-in.md) decision: CS-831 D5: how much of the edit layer is in alpha.1?. Done.
 - [-] [CS-866](./items/CS-866-the-edit-layer-hide-replace-and-insert-by.md) The edit layer: hide, replace and insert by stable ID, re-applied on reload, seen by queries. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): already done. CS-865 A put this in CS-847, and packages/core/src/source/editLayer.ts says it was built there (hide, replace, insert, overrides kept through reloads, seen by SourceContent.feature). The one gap it names, per-feature visibility inside batched draws, belongs to CS-554. Close it as done, and CS-868's need on it is then met.
 - [x] [CS-1215](./items/CS-1215-merge-cs-578-a-mesh-editing-sample-beside-the.md) decision: Merge CS-578, a mesh editing sample beside the CSG sample. Done.
-- [ ] [CS-1942](./items/CS-1942-do-editing-change-sets-carry-standard-bodies.md) decision: Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope?. Needs nothing. Decided by owner.
+- [x] [CS-1942](./items/CS-1942-do-editing-change-sets-carry-standard-bodies.md) decision: Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope?. Done.
+- [ ] [CS-1947](./items/CS-1947-change-sets-carry-standard-bodies-json-merge.md) Change sets carry standard bodies: JSON Merge Patch updates over GeoJSON Features, with the CRS in the envelope (CS-1942 A). Needs CS-1942.
 
 ### The widgets library
 
@@ -2341,7 +2347,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 44 of 89 done, 11 ready, 32 blocked, 2 proposed.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 46 of 90 done, 10 ready, 31 blocked, 3 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 
@@ -2440,7 +2446,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [ ] [CS-1930](./items/CS-1930-the-frames-graph-s-exports-through-cesium.md) The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
 - [ ] [CS-1931](./items/CS-1931-cesium-frames-over-cesium-runtime-reference.md) @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
 - [ ] [CS-1935](./items/CS-1935-design-application-curvilinear-functions-in.md) Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Needs nothing.
-- [ ] [CS-1940](./items/CS-1940-does-the-default-ephemeris-package-ship-as-naif.md) decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Needs nothing. Decided by owner.
+- [x] [CS-1940](./items/CS-1940-does-the-default-ephemeris-package-ship-as-naif.md) decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Done.
 - [ ] [CS-1941](./items/CS-1941-design-apache-arrow-s-c-data-interface-and.md) Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Needs nothing.
 
 No milestone
@@ -2448,6 +2454,7 @@ No milestone
 - [x] [CS-1790](./items/CS-1790-which-imagery-and-terrain-services-does-cesium.md) decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
 - [x] [CS-1820](./items/CS-1820-merge-cs-1781-cesium-runtime-s-native-c.md) decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.
 - [?] [CS-1932](./items/CS-1932-built-in-curvilinear-kinds-as-non-rigid-edges.md) Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Proposed. Needs CS-1929, CS-1827 and CS-1926.
-- [ ] [CS-1943](./items/CS-1943-reference-frame-answers-outside-the-leap-second.md) decision: Reference-frame answers outside the leap-second table's range (CS-1927). Needs nothing. Decided by owner.
+- [x] [CS-1943](./items/CS-1943-reference-frame-answers-outside-the-leap-second.md) decision: Reference-frame answers outside the leap-second table's range (CS-1927). Done.
+- [?] [CS-1946](./items/CS-1946-a-reader-for-naif-s-text-frame-kernels-fk-as-a.md) A reader for NAIF's text frame kernels (FK) as a host input to cesium-runtime's reference-frame graph, under CS-1792's rules. Proposed. Needs CS-1929.
 
 <!-- work:lists:end -->

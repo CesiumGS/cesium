@@ -31,9 +31,9 @@ CS-417 Transforms and routes compile through the route compiler, and styles reac
 
 CS-418 Validated WGSL from any source reaches both renderers, with diagnostics and the inspector [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   outcome: Validated WGSL from any source reaches both renderers, with diagnostics and the inspector.
-  constraints: 1 of 17 done
-  unmet: not linked to a clause yet (open: CS-62, CS-63, CS-1403, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1645, CS-1587, CS-1687, CS-1255, CS-1057; check not passed)
-  to shape: done_when; check; link CS-62, CS-63, CS-1403, CS-1454, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1645, CS-1587, CS-1687, CS-1255, CS-1057 to a clause
+  constraints: 1 of 18 done
+  unmet: not linked to a clause yet (open: CS-62, CS-63, CS-1403, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1645, CS-1948, CS-1587, CS-1687, CS-1255, CS-1057; check not passed)
+  to shape: done_when; check; link CS-62, CS-63, CS-1403, CS-1454, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1645, CS-1948, CS-1587, CS-1687, CS-1255, CS-1057 to a clause
 
 CS-419 The private lowering covers what styles need: cesium-runtime's tree, its writers and evaluator, and CS-1463's subset [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   outcome: cesium-runtime's private tree, its column evaluator and its WGSL and 1.x GLSL writers cover what styles need, and CS-1463's interpreter covers its subset of Slang styles.
@@ -630,12 +630,12 @@ CS-751 The owner's views answer what needs me, what's on track and what's wrong 
 
 CS-819 Machines can read the engine: render products, camera records, stable identity and explicit stepping [Planned], under CS-437 The public API reviews
   outcome: A simulator, a synthetic-data pipeline or a world model drives the engine step by step and reads back depth, normals, motion and IDs, with each frame's camera record and stable, labeled identity.
-  constraints: 14 of 32 done
+  constraints: 15 of 32 done
   unmet: c1 A view hands out render products beside color: depth, normals, motion vectors, and instance and semantic IDs, and a host can set its own light rig and read the products it needs for its own looks. (open: CS-813, CS-1120; check not passed)
   unmet: c2 Each rendered tick has a camera record with intrinsics, an off-center principal point and a named distortion model. (check not passed)
   unmet: c3 Scene content has stable identity and semantic labels that don't depend on load order. A saved feature ID has one persisted format, and change sets name a feature by the source's own key with the engine's stable ID beside it. (open: CS-962, CS-924, CS-1047; check not passed)
   unmet: c4 The host steps the engine: it advances to a time, waits until the scene is settled, renders and reads back, with no wall-clock dependence. (open: CS-816; check not passed)
-  unmet: c5 Picks settle in one place under one rule for what an answer holds and which hit wins: single, rectangle and drill picks, through one ID pass, with a CPU geometry backend. Pick IDs are reused as draws unload, so long sessions don't wrap, and a pick over empty space resolves while the loop is idle. The pick window's cost and draw removal's cost are measured in Dyno. (open: CS-1919, CS-1920, CS-1921, CS-1923, CS-1610, CS-1611, CS-1612, CS-1613, CS-1472, CS-1625, CS-1281, CS-1285; check not passed)
+  unmet: c5 Picks settle in one place under one rule for what an answer holds and which hit wins: single, rectangle and drill picks, through one ID pass, with a CPU geometry backend. Pick IDs are reused as draws unload, so long sessions don't wrap, and a pick over empty space resolves while the loop is idle. The pick window's cost and draw removal's cost are measured in Dyno. (open: CS-1920, CS-1921, CS-1923, CS-1610, CS-1611, CS-1612, CS-1613, CS-1472, CS-1625, CS-1281, CS-1285; check not passed)
 
 CS-830 2.0's examples show its seams in use [Planned], under CS-628 Sandcastle as 2.0's gallery
   outcome: Eleven gallery examples show any data loading through its seams and machines reading the engine, each built on the public API alone.
@@ -727,9 +727,9 @@ CS-1639 Every content kind draws on WebGPU and WebGL 2 [Planned], under CS-8 Eng
 
 CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: The full suite runs fast and gives the same verdict under load and in any order: no wall-clock limits, nothing quarantined for long, and merging is written down.
-  constraints: 5 of 44 done
+  constraints: 5 of 45 done
   unmet: c1 No test asserts a wall-clock time limit. A test that bounds cost counts operations or steps, and a time budget that matters is a Dyno measurement. A test's own time limit is only a hang guard. (open: CS-1490, CS-1507, CS-1508, CS-1488, CS-1365, CS-1879; check not passed)
-  unmet: c2 The quarantine holds only files kept there on purpose (today, dynoWorkLive): every other file in it passes under load and has left it, and the flake sweep found no new hazard that isn't fixed. (open: CS-1605, CS-1614, CS-1506, CS-1509, CS-1510, CS-1515, CS-1528, CS-1533, CS-1570, CS-1588, CS-1589, CS-1203, CS-1491, CS-1830, CS-1859, CS-1902, CS-1903; check not passed)
+  unmet: c2 The quarantine holds only files kept there on purpose (today, dynoWorkLive): every other file in it passes under load and has left it, and the flake sweep found no new hazard that isn't fixed. (open: CS-1605, CS-1614, CS-1506, CS-1509, CS-1510, CS-1515, CS-1528, CS-1533, CS-1570, CS-1588, CS-1589, CS-1203, CS-1491, CS-1830, CS-1859, CS-1902, CS-1903, CS-1949; check not passed)
   unmet: c3 The suite passes in any order (Vitest's shuffled sequence), and no test reads the live repository's git or tracker state: each reads a fixture. (open: CS-1495, CS-1492, CS-1647, CS-1751, CS-1041, CS-1038, CS-1309; check not passed)
   unmet: c4 The stress lane (the whole suite, shuffled, under CPU load) runs on three nights with no failure, and its results are kept. (open: CS-1489, CS-1529, CS-1666; check not passed)
   unmet: c5 The full suite, measured in Dyno on the Mac at a train's worker cap, takes at most half of CS-1615's starting measurement. (open: CS-1758; check not passed)
@@ -875,11 +875,11 @@ CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, 
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
-  constraints: 15 of 29 done
+  constraints: 16 of 29 done
   unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
   unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1877; check not passed)
   unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1926, CS-1935, CS-1941; check not passed)
-  unmet: c4 cesium-runtime holds the reference-frame graph for every viewer, through WebAssembly and C, with ephemerides in a separate optional data package (CS-1925 B), and @cesium/frames is a thin layer over it (CS-1924 A). (open: CS-1928, CS-1929, CS-1930, CS-1931, CS-1940; check not passed)
+  unmet: c4 cesium-runtime holds the reference-frame graph for every viewer, through WebAssembly and C, with ephemerides in a separate optional data package (CS-1925 B), and @cesium/frames is a thin layer over it (CS-1924 A). (open: CS-1928, CS-1929, CS-1930, CS-1931; check not passed)
 
 CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing
   outcome: Edits made in 2.0 become sessions with undo, redo and merge, and write back to their sources (OGC API Features, WFS-T, Esri feature services, GeoJSON, USD, iTwin through a host backend, 3D Tiles upstream), with presence for collaboration, as the owner orders them.

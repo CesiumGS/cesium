@@ -30,8 +30,6 @@ CS-190 Vector drawing and the styling language
   CS-1898  CS-1326: the runtime module grows to about 1 MB with the text jobs (owner)
   CS-1899  CS-1326: a default font, and the committed Noto Sans subset (owner)
   CS-1900  CS-1326: an advisory check for cesium-runtime's crates in CI (owner)
-  CS-1934  CS-1333: which glyph algorithm draws labels, at which sizes (owner)
-      first needs CS-1938
 
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-1901  Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps (owner)
@@ -42,18 +40,12 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1926  Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far? (owner)
       first needs CS-1935
       waited on by CS-1932
-  CS-1940  Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files? (owner)
-      waited on by CS-1928
-  CS-1943  Reference-frame answers outside the leap-second table's range (CS-1927) (owner)
 
-CS-8 Engine profiles
-  CS-1937  CS-1645: what draws after a lost device, and whether CS-58 waits for it (owner)
+CS-199 Dyno hardening, packaging and CI
+  CS-1950  Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main (owner)
 
-CS-389 Dyno as the development harness
-  CS-1939  Merge CS-1747: owner-configured commands around Dyno measurements (owner)
+CS-189 Frames and engineering coordinates follow-ups
+  CS-1951  Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745) (owner)
 
-CS-579 Editing
-  CS-1942  Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope? (owner)
-
-18 open decision(s) for owner
+14 open decision(s) for owner
 ```

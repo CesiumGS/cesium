@@ -165,6 +165,7 @@ CS-191 Content sources and formats
   CS-1704  The Viewer's content warning says why a piece didn't load and what to do: refused, not in the account, or unreachable, with the role and never the URL or token
   CS-1709  The world's b-rep draw path goes behind a seam, so a page without b-reps loads none of it
   CS-1784  What a source's put retains is charged to the shared memory budget as the engine measures it (CS-1406 A)
+  CS-1919  Picking 4a-1: the pick window behind a switch, with window pipelines for every draw kind
   CS-1922  Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path)
 
 CS-192 Sky, light and atmosphere
@@ -352,5 +353,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-293 merged item(s) not in a release
+294 merged item(s) not in a release
 ```
