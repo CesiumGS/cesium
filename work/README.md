@@ -1765,7 +1765,7 @@ No milestone
 
 ### Dyno as the development harness
 
-[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 108 of 166 done, 48 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 109 of 166 done, 47 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-run-says-what-it-was-for.md), Planned)
 
@@ -1956,7 +1956,7 @@ No milestone
 - [x] [CS-1732](./items/CS-1732-dyno-s-measure-status-says-waiting-for-lock.md) Dyno's measure status says waiting-for-lock until a run holds the benchmark lock, and running only once it measures. Done.
 - [x] [CS-1733](./items/CS-1733-merge-cs-1732-dyno-says-waiting-for-lock-until.md) decision: Merge CS-1732, Dyno says waiting-for-lock until a run holds the lock. Done.
 - [x] [CS-1742](./items/CS-1742-dyno-s-per-load-busy-check-leaves-out-macos-s.md) Dyno's per-load busy check leaves out macOS's preemptible daemons, the same rule as the queue. Done.
-- [ ] [CS-1747](./items/CS-1747-dyno-runs-a-configured-command-when-a.md) Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement. Needs nothing.
+- [x] [CS-1747](./items/CS-1747-dyno-runs-a-configured-command-when-a.md) Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement. Done.
 - [ ] [CS-1748](./items/CS-1748-dyno-s-results-name-their-controller-and-target.md) Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost. Needs nothing.
 - [x] [CS-1757](./items/CS-1757-a-suite-measurement-started-from-a-worktree-can.md) A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock. Done.
 - [x] [CS-1939](./items/CS-1939-merge-cs-1747-owner-configured-commands-around.md) decision: Merge CS-1747: owner-configured commands around Dyno measurements. Done.

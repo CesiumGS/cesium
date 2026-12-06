@@ -1464,7 +1464,7 @@ graph LR
     CS_1732["CS-1732 Dyno's measure status says waiting-for-lock until a run holds "]:::done
     CS_1733["CS-1733 Merge CS-1732, Dyno says waiting-for-lock until a run holds th"]:::done
     CS_1742["CS-1742 Dyno's per-load busy check leaves out macOS's preemptible daem"]:::done
-    CS_1747["CS-1747 Dyno runs a configured command when a measurement ends, and co"]:::open
+    CS_1747["CS-1747 Dyno runs a configured command when a measurement ends, and co"]:::done
     CS_1748["CS-1748 Dyno's results name their controller and target machines, stat"]:::open
     CS_1757["CS-1757 A suite measurement started from a worktree can't mark itself "]:::done
     CS_1774["CS-1774 The Docs page's stale-figures note is clipped above the page a"]:::done

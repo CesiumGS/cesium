@@ -297,13 +297,13 @@ CS-484 The performance targets are met or the gaps explained [Planned], under CS
 
 CS-485 Dyno and the gallery are safe to build and host [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: The dev server and bench suite have no open Snyk findings, share keys and ion tokens stay out of builds, the built gallery runs from static hosting, and Dyno's measurements and fallbacks hold on any machine and serve an outside controller.
-  constraints: 16 of 25 done
+  constraints: 17 of 25 done
   unmet: c1 No open Snyk findings in the dev server or the bench suite. (open: CS-358; check not passed)
   unmet: c2 Share keys and ion tokens never reach a build, a URL or a log: the headless runner seeds the token at run time, and an empty token setting means no token, with no fallback to a remembered one. (open: CS-1624; check not passed)
   unmet: c3 The built gallery runs from static hosting: its data paths, error alert and favicon work with no dev server. (open: CS-360; check not passed)
   unmet: c4 Default content and gallery examples fall back to the evaluation token where an account's token can't reach them, and say what didn't load and why, one warning per failed tileset. (check not passed)
   unmet: c5 Dyno works on a fresh clone and on Windows, and its quiet rule and measurement states hold on a loaded Mac: preemptible system work isn't counted, and a run says waiting-for-lock until it measures. (open: CS-1397, CS-1371, CS-912, CS-1036; check not passed)
-  unmet: c6 An outside controller drives Dyno's measurements: configured commands run on completion and around each local run, and results name their machines, state their retention and keep what a study cites. (open: CS-1747, CS-1748; check not passed)
+  unmet: c6 An outside controller drives Dyno's measurements: configured commands run on completion and around each local run, and results name their machines, state their retention and keep what a study cites. (open: CS-1748; check not passed)
 
 CS-486 CI keeps the repository clean [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: CI runs the package's tests on Node 24, the package is Prettier-clean, a fresh worktree passes `npm test`, and the example runner's loose ends are closed.

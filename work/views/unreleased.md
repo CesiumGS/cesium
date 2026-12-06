@@ -266,6 +266,7 @@ CS-389 Dyno as the development harness
   CS-1724  Dyno's quiet rule caps the preemptible daemons it leaves out, so an indexer at several cores still blocks a measurement
   CS-1732  Dyno's measure status says waiting-for-lock until a run holds the benchmark lock, and running only once it measures
   CS-1742  Dyno's per-load busy check leaves out macOS's preemptible daemons, the same rule as the queue
+  CS-1747  Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement
   CS-1757  A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock
   CS-1774  The Docs page's stale-figures note is clipped above the page and never clears: it becomes a clear notice that rebuilds when the measurement ends
 
@@ -354,5 +355,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-295 merged item(s) not in a release
+296 merged item(s) not in a release
 ```
