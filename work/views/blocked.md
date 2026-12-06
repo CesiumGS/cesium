@@ -346,8 +346,6 @@ CS-188 Earth to Moon (frames 5c to 5h)
       ← CS-215 The orbit controller on any reference frame, and the globe controller on any body
   CS-217  Free flight
       ← CS-216 Transitions between live rigs: paths, defaults and interruption policies
-  CS-219  The CAD-style controller
-      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
   CS-220  The Viewer and the frames explorer on rigs and controllers; 5d's done-when checks
       ← CS-217 Free flight
         CS-219 The CAD-style controller
@@ -385,8 +383,6 @@ CS-188 Earth to Moon (frames 5c to 5h)
       ← CS-237 Plumes with ambient pressure, and re-entry heating and plasma, in Slang
   CS-439  The sky's fallback per route edge or for the whole sky, and exposure tuning, settled as the sky goes per body
       ← CS-221 Atmospheres per body, evaluated from the camera's true place and composited physically
-  CS-1176  Translucency's moments order layers by distance along each pixel's ray from its start
-      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
 
 CS-189 Frames and engineering coordinates follow-ups
   CS-243  Measurement tools and their UI as a module
@@ -619,8 +615,6 @@ CS-193 B-reps and geometry queries
       ← CS-438 Which of the first public API review's proposed changes do you approve?
   CS-306  Editing overrides on B-rep tiles
       ← CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
-  CS-308  The CSG sample's four-view layout
-      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
   CS-309  B-rep trims and edges on the vector design's shared kernels
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
   CS-312  Subdivision surfaces through the query interface and the GPU path
@@ -688,8 +682,6 @@ CS-195 Benchmarks, parity and image regression
       ← CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now
 
 CS-196 Infrastructure and geoscience capabilities
-  CS-340  Printing to scale
-      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
   CS-341  WebXR, including aligning a model with its site
       ← CS-213 The rig and the controller seam
   CS-343  Gallery: a vehicle's lidar over the design
@@ -903,7 +895,6 @@ CS-584 The widgets library
   CS-591  The scene mode and projection picker widgets
       ← CS-585 The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
         CS-253 2D, Columbus view and the 2D/3D morph through a world-spanning CRS root
-        CS-218 The orthographic camera, `fitBounds` and the dolly between projections
   CS-592  The VR button widget
       ← CS-585 The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
         CS-341 WebXR, including aligning a model with its site
@@ -965,7 +956,6 @@ CS-628 Sandcastle as 2.0's gallery
         CS-1124 @cesium/navigation: camera utilities, transitions and flights, and orbit, globe and inspect controllers, on core's public API
         CS-253 2D, Columbus view and the 2D/3D morph through a world-spanning CRS root
         CS-591 The scene mode and projection picker widgets
-        CS-218 The orthographic camera, `fitBounds` and the dolly between projections
         CS-1336 B-rep edges and sections on the stroke path
         CS-340 Printing to scale
   CS-1621  A subdivision gallery example: public subdivision models, a level slider, and the cage against the limit surface
@@ -973,10 +963,6 @@ CS-628 Sandcastle as 2.0's gallery
   CS-1886  The animation gallery example adds skinned and morphing glTF models
       ← CS-1885 An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate
         CS-278 glTF animation playback: skins, morph targets and animated nodes
-  CS-1989  An orthographic gallery example: dolly between perspective and orthographic, fit to bounds, plan, elevation and section views, with picking in each
-      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
-  CS-1990  Existing examples gain an orthographic view where it helps
-      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
 
 CS-637 The particle system
   CS-639  Particles simulate on the GPU and draw through the point-source seam
@@ -1021,8 +1007,6 @@ CS-579 Editing
 CS-609 A clean 2.0 branch and a modern build
   CS-895  isolatedDeclarations across 2.0's packages
       ← CS-102 The public API review, with the protocol table and the façade's constraints
-  CS-1124  @cesium/navigation: camera utilities, transitions and flights, and orbit, globe and inspect controllers, on core's public API
-      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
 
 CS-199 Dyno hardening, packaging and CI
   CS-1229  The Moon map's worker takes a workerUrl-style URL too
@@ -1125,5 +1109,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-374 blocked
+367 blocked
 ```

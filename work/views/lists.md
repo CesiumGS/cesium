@@ -729,7 +729,7 @@ Milestone: Issues found for other teams are filed and answered (CS-505, Planned)
 
 ### Earth to Moon (frames 5c to 5h)
 
-CS-188, Planned, led by owner: 8 of 50 done, 12 ready, 28 blocked, 2 proposed. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+CS-188, Planned, led by owner: 9 of 50 done, 13 ready, 26 blocked, 2 proposed. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The Earth and the Moon render together (CS-424, Planned)
 
@@ -794,7 +794,7 @@ Milestone: Launch and re-entry fill in the replay (CS-429, Planned)
 
 Milestone: Hosts drive orthographic and projective cameras, with navigation (CS-1160, Planned)
 
-- [ ] CS-218 The orthographic camera, `fitBounds` and the dolly between projections. Needs CS-1117 (Content sources and formats) and CS-1297 (Content sources and formats).
+- [x] CS-218 The orthographic camera, `fitBounds` and the dolly between projections. Done.
 - [ ] CS-1176 Translucency's moments order layers by distance along each pixel's ray from its start. Needs CS-1117 (Content sources and formats) and CS-218.
 
 No milestone
@@ -1320,7 +1320,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-CS-193, Planned, led by owner: 16 of 38 done, 11 ready, 11 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
+CS-193, Planned, led by owner: 16 of 38 done, 12 ready, 10 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly (CS-494, Planned)
 
@@ -1480,7 +1480,7 @@ No milestone
 
 ### Infrastructure and geoscience capabilities
 
-CS-196, Planned, led by owner: 8 of 19 done, 7 ready, 4 blocked, 2 dropped. Plan: [infrastructure-and-geoscience-capabilities.md](docs/design/infrastructure-and-geoscience-capabilities.md).
+CS-196, Planned, led by owner: 8 of 19 done, 8 ready, 3 blocked, 2 dropped. Plan: [infrastructure-and-geoscience-capabilities.md](docs/design/infrastructure-and-geoscience-capabilities.md).
 
 Milestone: Infrastructure and geoscience data shows in 2.0 (CS-534, Planned)
 
@@ -2121,7 +2121,7 @@ No milestone
 
 ### A clean 2.0 branch and a modern build
 
-CS-609, Planned, led by owner: 47 of 59 done, 6 ready, 2 blocked, 4 proposed, 6 dropped.
+CS-609, Planned, led by owner: 47 of 59 done, 7 ready, 1 blocked, 4 proposed, 6 dropped.
 
 Milestone: The branch is a clean, modern 2.0 build (CS-614, Done)
 
@@ -2237,7 +2237,7 @@ Milestone: A 1.x app moves to 2.0 with the kit and is shown to match (CS-627, Pl
 
 ### Sandcastle as 2.0's gallery
 
-CS-628, Planned, led by owner: 0 of 22 done, 5 ready, 17 blocked.
+CS-628, Planned, led by owner: 0 of 22 done, 7 ready, 15 blocked.
 
 Milestone: Sandcastle hosts 2.0's examples (CS-635, Planned)
 

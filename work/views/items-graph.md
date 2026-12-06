@@ -565,7 +565,7 @@ graph LR
     CS_215["CS-215 The orbit controller on any reference frame, and the globe cont"]:::open
     CS_216["CS-216 Transitions between live rigs: paths, defaults and interruption"]:::open
     CS_217["CS-217 Free flight"]:::open
-    CS_218["CS-218 The orthographic camera, 'fitBounds' and the dolly between proj"]:::open
+    CS_218["CS-218 The orthographic camera, 'fitBounds' and the dolly between proj"]:::done
     CS_219["CS-219 The CAD-style controller"]:::open
     CS_220["CS-220 The Viewer and the frames explorer on rigs and controllers; 5d'"]:::open
     CS_221["CS-221 Atmospheres per body, evaluated from the camera's true place an"]:::open

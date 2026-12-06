@@ -152,7 +152,7 @@ CS-19 Follow-ups for other teams
 CS-188 Earth to Moon (frames 5c to 5h)
   CS-203  Depth across bodies
   CS-211  The animation core: easing, springs, keyframes, timelines and time-varying values
-  CS-218  The orthographic camera, `fitBounds` and the dolly between projections
+  CS-219  The CAD-style controller
   CS-223  Routing a design CRS to ITRF2020, with defaults as data and the route recorded
   CS-225  The GPU snap pass, replacing 4b's CPU stand-in
   CS-226  A declared chord tolerance in `BENTLEY_engineering_frame`, and measured sag for tiles that declare none
@@ -160,6 +160,7 @@ CS-188 Earth to Moon (frames 5c to 5h)
   CS-228  Artemis II data and models in setup
   CS-234  Published ascent, separation and entry data, and the event times, found and cited
   CS-444  Ray artifacts in the lunar terrain's shadows
+  CS-1176  Translucency's moments order layers by distance along each pixel's ray from its start
   CS-1339  A view on another body is lit at its own distance from the sun
   CS-1370  A Mars geographic CRS, so a 3D Tiles 2.0 georeference on Mars can place
 
@@ -301,6 +302,7 @@ CS-193 B-reps and geometry queries
   CS-302  Exact snapping and measurement on B-reps
   CS-305  The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
   CS-307  The CSG sample, phase 3: local operations as feature nodes
+  CS-308  The CSG sample's four-view layout
   CS-311  Distance between two geometries across representations and frames
   CS-313  F-reps drawn by ray marching
   CS-314  One GPU tessellation engine for reprojected models, B-reps and meshes under smooth routes
@@ -343,6 +345,7 @@ CS-196 Infrastructure and geoscience capabilities
   CS-337  Scalar fields on any geometry: values, color ramps, legends and picks
   CS-338  Per-element overrides at scale, through the styling language
   CS-339  Volumes: voxel grids, ray-marched or as isosurfaces
+  CS-340  Printing to scale
   CS-342  The infrastructure and geoscience gallery examples
   CS-1020  The ITRF frame becomes its named realization, confirmed from the EOP series in use, and other realizations are refused (CS-1018 A)
   CS-1021  Instant hides its storage behind methods and states its resolution (CS-1019 A)
@@ -503,6 +506,8 @@ CS-628 Sandcastle as 2.0's gallery
   CS-827  Example: a calibrated camera from an OpenCV calibration, overlaid on its reference photo
   CS-828  Example: what is this? Stable IDs and semantic labels on a city, with a segmentation view
   CS-1885  An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate
+  CS-1989  An orthographic gallery example: dolly between perspective and orthographic, fit to bounds, plan, elevation and section views, with picking in each
+  CS-1990  Existing examples gain an orthographic view where it helps
 
 CS-637 The particle system
   CS-638  The particle system's design
@@ -548,6 +553,7 @@ CS-609 A clean 2.0 branch and a modern build
   CS-897  A software-WebGPU smoke job in CI
   CS-949  The packed-builds guide: scope each override to the 2.0 packages, and say how pnpm hosts set them
   CS-1074  Each package's license file is 1.x's notice list
+  CS-1124  @cesium/navigation: camera utilities, transitions and flights, and orbit, globe and inspect controllers, on core's public API
   CS-1309  test/dynoWork.test.ts's live-run case works in a clone of any branch
   CS-1446  Packed sets install without per-package overrides, and list their license
   CS-1819  A top-level CHANGES.md for 2.0, gathered from the changesets at each release, as 1.x keeps one
@@ -580,5 +586,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-501 ready
+507 ready
 ```

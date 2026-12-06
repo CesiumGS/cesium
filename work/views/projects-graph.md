@@ -16,7 +16,7 @@ graph LR
   CS_17["transform graph<br/>19 of 64 done"]
   CS_18["work tracker<br/>53 of 71 done"]
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
-  CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 50 done"]
+  CS_188["Earth to Moon (frames 5c to 5h)<br/>9 of 50 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>15 of 37 done"]
   CS_190["Vector drawing and the styling language<br/>15 of 61 done"]
   CS_191["Content sources and formats<br/>151 of 278 done"]
@@ -65,11 +65,10 @@ graph LR
   CS_11 -->|1| CS_192
   CS_188 -->|4| CS_192
   CS_437 -->|3| CS_193
-  CS_188 -->|1| CS_193
   CS_190 -->|1| CS_193
   CS_1648 -->|5| CS_194
   CS_389 -->|2| CS_195
-  CS_188 -->|2| CS_196
+  CS_188 -->|1| CS_196
   CS_191 -->|1| CS_196
   CS_15 -->|1| CS_8
   CS_13 -->|1| CS_9
@@ -101,7 +100,6 @@ graph LR
   CS_190 -->|7| CS_191
   CS_191 -->|1| CS_584
   CS_189 -->|1| CS_584
-  CS_188 -->|1| CS_584
   CS_196 -->|1| CS_584
   CS_195 -->|1| CS_596
   CS_437 -->|5| CS_628
@@ -120,7 +118,6 @@ graph LR
   CS_437 -->|1| CS_609
   CS_437 -->|6| CS_191
   CS_194 -->|1| CS_195
-  CS_188 -->|1| CS_609
   CS_13 -->|4| CS_18
   CS_12 -->|5| CS_18
   CS_647 -->|1| CS_18
@@ -140,7 +137,6 @@ graph LR
   CS_190 -->|4| CS_628
   CS_609 -->|1| CS_628
   CS_189 -->|1| CS_628
-  CS_188 -->|3| CS_628
   CS_196 -->|1| CS_628
   CS_10 -->|1| CS_190
   CS_196 -->|1| CS_190
@@ -164,5 +160,4 @@ graph LR
   CS_199 -->|1| CS_191
   CS_10 -->|1| CS_17
   CS_199 -->|3| CS_195
-  CS_188 -->|1| CS_195
 ```

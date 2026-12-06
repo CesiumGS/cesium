@@ -118,6 +118,7 @@ CS-188 Earth to Moon (frames 5c to 5h)
   CS-200  Volumes, horizon culling and selection on the content's body
   CS-201  Clamping, heights, models, point sources and picks per body
   CS-202  A view on another body
+  CS-218  The orthographic camera, `fitBounds` and the dolly between projections
   CS-569  Mars is a known body, so a Mars tileset loads on its own ellipsoid instead of refusing
 
 CS-190 Vector drawing and the styling language
@@ -372,5 +373,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-313 merged item(s) not in a release
+314 merged item(s) not in a release
 ```
