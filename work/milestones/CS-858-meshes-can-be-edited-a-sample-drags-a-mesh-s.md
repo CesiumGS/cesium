@@ -2,7 +2,7 @@
 id: CS-858
 title: "Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer"
 kind: milestone
-state: planned
+state: done
 created: 2026-11-21
 project: CS-579
 outcome: A sample edits a mesh's vertices, edges and faces beside the CSG sample, through the edit layer that CS-831 designs.
@@ -10,6 +10,7 @@ done_when:
   - "c1: A gallery example picks and drags a mesh's vertices, edges and faces, with a mode for each, hover and selection highlights, undo, and live updates, beside the CSG sample."
 constraints: [CS-578 c1]
 check: "demo the mesh editing sample: drag a vertex, an edge and a face, then undo"
+check_results: ["pass 2026-12-05 owner: the owner ran the mesh editing sample (#/examples/mesh-editing): dragged a vertex, an edge and a face in their modes, then undid"]
 ---
 
 ## Done when

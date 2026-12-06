@@ -2,7 +2,7 @@
 id: CS-414
 title: Renderers plug in behind one seam
 kind: milestone
-state: planned
+state: done
 created: 2026-11-14
 project: CS-9
 outcome: "An app can ask for the WebGL 2 renderer and get an engine that runs on it, or a named reason it can't, while WebGPU apps draw exactly as before through the same seam."
@@ -12,6 +12,7 @@ done_when:
   - 'c3: An app gets an engine that clears to its background on WebGL 2, with the inspector naming the device and why, when it sets `renderer: "webgl2"`, when it leaves auto on a browser without WebGPU (with one warning), or when it emulates `webgl2-basic`; below the floor, `Engine.create` rejects naming what is missing, and WebGPU apps never download the WebGL 2 code.'
 constraints: [CS-33 c1, CS-34 c2, CS-35 c3, CS-43 c3]
 check: "demo a gallery page that clears on WebGL 2 three ways, and rejects below the floor"
+check_results: ["pass 2026-12-05 owner: the owner ran the device probe (bench/webgl2Probe.html) in Chrome: renderer webgl2, then emulating webgl2-basic, each cleared with the inspector naming the device; auto picked WebGPU. Not run: a browser without WebGPU; the below-floor rejection rests on test/deviceChoice.test.ts, which the owner accepted"]
 ---
 
 ## Done when

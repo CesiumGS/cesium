@@ -106,6 +106,17 @@ A load-sensitive test file, one that fails under load or in another order and pa
 
 The nightly stress lane runs the whole suite, quarantine included, shuffled, under a CPU load generator: `node scripts/stressLane.mjs`, under the `cpu-heavy` lock. It waits first while `dyno status` says `busy` or `waiting-for-quiet`. Its records go to `~/.cesium-bench/stress`, outside the repository. It leaves out the data tests (`test/data`, which need `FRAMES_DATA`); a train that changes frames, time or crs runs those, and CS-1395 owns their load failures. A new failure in the lane gets an item and goes in the quarantine. A quarantined file leaves when its fix passes the stress lane.
 
+## Measuring
+
+- Benchmarks, parameter sweeps and visual checks run as Dyno runs and land in its results store, with their lineage. Scripts are for quick probes only, and their output never stands as a result.
+- Judge performance, loading and feedback loops from every tick's data (the inspector's recorder, one CSV row per tick), never from a few samples or small screenshots.
+- The owner's Mac is a test mule: don't tune GPU budgets to it.
+- Prove a flake fix by making the test deterministic and showing it fails when the fix is broken, then one or two suite runs. Not a loop of full-suite runs.
+- A large refactor that only moves code type-checks each commit, and runs the full suite and gates once at the end, bisecting on a failure.
+- Close a browser tab on a live engine or Dyno page as soon as you've read it: it keeps the GPU busy and stalls Dyno's quiet hold. When the hold stalls on GPU, check your own tabs first, then the operating system's animated wallpaper or screensaver.
+- Temporary data stores (for setup or sky-pack checks) go outside any git repository.
+- A script that changes into a worktree before committing stops when the change fails (`cd … || exit`) and checks the branch first.
+
 ## GPU safety
 
 The GPU is shared with every other app on the machine. A hung shader resets it for all of them.
@@ -120,6 +131,16 @@ The GPU is shared with every other app on the machine. A hung shader resets it f
 - The dependency rule between the packages (`@cesium/core`, `time`, `frames`, `crs`, `measure`, `ui`, and the umbrella) is each package's `package.json` dependencies, enforced by `test/importBoundary.test.ts`. A package imports another only by its name, never by a path into its `src/`.
 - Per-draw constants, draw arguments, geometry submission, bindless resources and ray queries each go through one seam, and a bypass test fails naming the line (`test/seams.test.ts` and its neighbors). Add to the seam; don't go around it.
 - Examples use the public API only. Where an example has to reach past it, record that for the API review.
+- No MPL-licensed code anywhere: not in the engine, the runtime, a build tool or a vendored file (owner, 2026-12-05). Check every new dependency's license before it lands. Readers of untrusted input use reviewed, widely used crates and run sandboxed (CS-1792).
+
+## Design
+
+- 2.0 is built from composable modules behind interfaces. Reference frames, measurement and snapping are modules an application can include, leave out or replace. Put a seam between the core drawing code and anything domain-specific, and don't hard-wire PROJ, measurement UI or one reference-frame tree into the core. Make no compromise in the WebGPU design for other backends yet.
+- 2.0 is pre-alpha, and no outside host depends on today's behavior. "Hosts rely on it" is not a reason to keep a weaker design: argue from the architecture. cesium-runtime's API, job types, payloads and C exports are pre-release too. Change them freely until the owner stabilizes a release, and don't treat them as one-way doors.
+- The simulated world stays physically correct. Looks and tone curves are post-processing stages over the whole image, labeled as looks, never gains or fudges on scene light. When something needs a fudge to look right, check the physics or the calibration first.
+- Every design brief says what it does not decide, and which item owns each part ("Not decided here"). Reviews flag content past that fence as "out of scope, belongs to" and the owning item: never as an Important finding, and never something to complete. Don't design an unbuilt component's internals inside another item's design. Give it its own design item.
+- A patch chain means an architecture problem. When two review rounds in a row find new Important problems in the last round's code, stop fixing, and don't relax the merge bar. Have a strong reviewer read every round's findings with the code, name the design choice behind them, and propose designs that remove the whole class. Chains usually form where a rule has to hold across paths with no single owner. Two things end one: create that owner first, or shrink what the engine promises. Bring the options to the owner in plain terms.
+- A spike the owner judges is a decision tool. It says which data is in use, what the settings are, where the time goes, how to compare (a real A/B), and which decisions it asks, with their tradeoffs.
 
 ## Wording
 
@@ -129,6 +150,9 @@ The GPU is shared with every other app on the machine. A hung shader resets it f
 - In frames and camera code, never write "frame" alone: say reference frame, tick (one pass of the engine loop, never "per frame"), render space or render root. Code names (`Frame`, `FrameData`) keep their names.
 - "Opacity" is the value from 0 to 1, "translucent" is an adjective in prose, and "alpha" means a color's channel.
 - A stated accuracy never claims more than its inputs support. "Can't tell" is an honest answer.
+- Keep precision and accuracy distinct. Precision is how finely a value is represented or repeated: a float32 step, an ulp, the depth buffer's step. Accuracy is how close it is to the truth: against a reference ephemeris, a stated ±. Agreement between two computations (a GPU result against its CPU twin) is numerical agreement, neither one.
+- Plans go by milestones and dependencies, never durations. No time estimates, and no "small, medium, large" in time.
+- Dates follow the working machine's own clock (plain `date`), never an assumed time zone or UTC.
 
 ## UI and examples
 
@@ -173,6 +197,14 @@ Work is tracked as files in `work/` in human-in-the-lead's format (its design, p
 - **Before committing a change to an item, run `npx hitld work check`.** `npm test` runs it too, and `scripts/staleNames.mjs`, which fails on old-style milestone names and on section numbers that point into the old overall plan: name work by `CS-<n>`, and documents by their path.
 - **Across machines:** after fetching a bundle into a branch, run `npx hitld work check --branches` before merging. If a number was taken on both sides, the branch that arrives second gives its item a new number.
 - Leave the generated lists in `work/README.md` and the pages in `work/views/` alone; the main session regenerates them after merges with `npx hitld work views`.
+- **Before filing,** search the items (and hitld's own issues, for tracker problems) for a duplicate, and cite what exists.
+- **Follow-ups go in as `proposed`,** never `planned`, unless the owner has just committed them in words. Give each one a header: source, why now and what it unblocks, its decider, and the date. Never drop a proposal without the owner's word (CS-686).
+- **Record the owner's answers exactly as given.** Quote their words. Never record an answer they didn't give. When they answered an option's parts separately, record those parts, not the option's bundled text.
+- `npx hitld rights ask` without `--send` still writes a decision item file, so it is no dry run.
+- **Don't edit a claimed item's file on the main branch.** Its branch closes the same front matter, and the merge conflicts. Hold the edit until it merges.
+- **Milestones close on their check.** `check_results` takes `pass|fail|answered <date> <role>: <evidence>`, run by a role other than the items' authors. A study closes as `answered`. When every item of a milestone is done and its check needs the owner (a demo, or a study they haven't answered), tell the owner at once, with the steps.
+- **Writing to the owner,** name every item by its ID and its short title, and name exactly what waits on them, and why.
+- Older documents' `packages/next/…` paths mean the repository root since CS-835 (2026-11-22).
 
 ## Coding agents
 
@@ -181,3 +213,27 @@ Work is tracked as files in `work/` in human-in-the-lead's format (its design, p
 - Send back only Important review findings as fix rounds; fix Minor ones in one pass or fold them into the next task.
 - Leave generated shader output out of review diffs.
 - Read pages as text; take screenshots only for visual judgments.
+- Fewer parallel side agents, and a fresh controller session per sub-plan rather than one endless session. Before deleting a subagent-driven workspace or ledger, write its real deferred items into the plan's "Carried forward" section. Skip the nits.
+- Working unattended (overnight, say), hold non-blocking design questions. Make cheap-to-undo calls, and list them for the owner in one morning list. A question that blocks running work goes to the owner at once.
+- A brief that installs anything asks the report to name every download beyond the package itself (install scripts, release binaries).
+
+## Runs and merges
+
+How an orchestrated run (human-in-the-lead's orchestrator and executors) handles work, as the owner set it.
+
+- **Merge on green** (CS-1567 B, 2026-11-29). A branch merges in the next train with no separate merge decision when all of these hold:
+  - its review and any scoped check found no Important issue;
+  - `api/surface.txt` is unchanged, and it changes no image baseline or golden;
+  - it touches no owner path in `.human-in-the-lead/policy.json`;
+  - it adds no dependency, and widens no trust boundary, privilege or secret handling;
+  - its basis isn't a public commitment, security, or a one-way door;
+  - its gates pass on the replay.
+
+  Anything else waits for the owner's merge decision.
+- Changes only under `docs/`, `work/` and `handbook/` take a docs fast lane: markdownlint, the work check, `scripts/staleNames.mjs` and the handbook build, with no suite.
+- Reviewers fix small Important findings in their own pass. A third fix round means the step back in Design (patch chains), not another round.
+- A branch's green attestation is written only after its review has returned and been read.
+- New starts go to the longest open chains under the release's item first (CS-530 for alpha.1), not `hitld ready`'s whole-graph order.
+- Dyno measurements outrank merge gates, which outrank executors' heavy jobs. While a measurement waits or runs, nothing new starts and no heavy job runs.
+- After a merge lands, its item's worktree and replay worktree are removed. Branches stay.
+- Non-blocking owner questions batch into one daily digest. A question that blocks running work goes at once.
