@@ -52,11 +52,11 @@ CS-19 Follow-ups for other teams [Planned], led by owner
   waits on: nothing open
   waited on by: CS-18 The work tracker (1)
 CS-188 Earth to Moon (frames 5c to 5h) [Planned], led by owner
-  8 of 48 done, 12 ready, 28 blocked
+  8 of 50 done, 12 ready, 28 blocked, 2 proposed
   waits on: nothing open
-  waited on by: CS-191 Content sources and formats (1); CS-192 Sky, light and atmosphere (4); CS-193 B-reps and geometry queries (1); CS-196 Infrastructure and geoscience capabilities (2); CS-18 The work tracker (7); CS-584 The widgets library (1); CS-609 A clean 2.0 branch and a modern build (1); CS-628 Sandcastle as 2.0's gallery (3)
+  waited on by: CS-191 Content sources and formats (1); CS-192 Sky, light and atmosphere (4); CS-193 B-reps and geometry queries (1); CS-196 Infrastructure and geoscience capabilities (2); CS-18 The work tracker (7); CS-584 The widgets library (1); CS-609 A clean 2.0 branch and a modern build (1); CS-628 Sandcastle as 2.0's gallery (3); CS-195 Benchmarks, parity and image regression (1)
 CS-189 Frames and engineering coordinates follow-ups [Planned], led by owner
-  14 of 37 done, 20 ready, 3 blocked
+  15 of 37 done, 20 ready, 2 blocked
   waits on: CS-437 The public API reviews (1)
   waited on by: CS-192 Sky, light and atmosphere (2); CS-18 The work tracker (6); CS-584 The widgets library (1); CS-642 Geometry generators (1); CS-628 Sandcastle as 2.0's gallery (1)
 CS-190 Vector drawing and the styling language [Planned], led by owner
@@ -80,8 +80,8 @@ CS-194 Budgeted selection and memory [Planned], led by owner
   waits on: CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (5)
   waited on by: CS-195 Benchmarks, parity and image regression (1); CS-18 The work tracker (1)
 CS-195 Benchmarks, parity and image regression [Planned], led by owner
-  16 of 55 done, 24 ready, 15 blocked, 2 dropped
-  waits on: CS-389 Dyno as the development harness (2); CS-194 Budgeted selection and memory (1); CS-199 Dyno hardening, packaging and CI (3)
+  16 of 56 done, 24 ready, 15 blocked, 1 proposed, 2 dropped
+  waits on: CS-389 Dyno as the development harness (2); CS-194 Budgeted selection and memory (1); CS-199 Dyno hardening, packaging and CI (3); CS-188 Earth to Moon (frames 5c to 5h) (1)
   waited on by: CS-18 The work tracker (5); CS-596 Trust and evals (1); CS-437 The public API reviews (1)
 CS-196 Infrastructure and geoscience capabilities [Planned], led by owner
   8 of 19 done, 7 ready, 4 blocked, 2 dropped
@@ -120,7 +120,7 @@ CS-596 Trust and evals [Planned], led by owner
   waits on: CS-195 Benchmarks, parity and image regression (1)
   waited on by: CS-18 The work tracker (3)
 CS-609 A clean 2.0 branch and a modern build [Planned], led by owner
-  47 of 58 done, 6 ready, 2 blocked, 3 proposed, 6 dropped
+  47 of 59 done, 6 ready, 2 blocked, 4 proposed, 6 dropped
   waits on: CS-437 The public API reviews (1); CS-188 Earth to Moon (frames 5c to 5h) (1)
   waited on by: CS-628 Sandcastle as 2.0's gallery (1); CS-199 Dyno hardening, packaging and CI (1)
 CS-615 Packaging and package names [Planned], led by owner

@@ -308,8 +308,8 @@ CS-486 CI keeps the repository clean [Planned], under CS-199 Dyno hardening, pac
 
 CS-487 The frames plans' carried-forward fixes are closed [Planned], under CS-189 Frames and engineering coordinates follow-ups
   outcome: The fixes the frames plans carried forward are made, `accuracyOf` composes on `separationAccuracy`, and the owner decides whether a frame with both fallbacks takes the ballpark.
-  constraints: 4 of 13 done
-  unmet: not linked to a clause yet (open: CS-239, CS-240, CS-241, CS-441, CS-964, CS-1745, CS-1059, CS-1968, CS-1986; check not passed)
+  constraints: 5 of 13 done
+  unmet: not linked to a clause yet (open: CS-239, CS-240, CS-241, CS-441, CS-964, CS-1059, CS-1968, CS-1986; check not passed)
   to shape: done_when; check; link CS-239, CS-240, CS-241, CS-443, CS-257, CS-441, CS-964, CS-1744, CS-1745, CS-1746, CS-1059, CS-1968, CS-1986 to a clause
 
 CS-488 Measurement tools ship as a module on standing queries [Planned], under CS-189 Frames and engineering coordinates follow-ups

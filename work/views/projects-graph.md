@@ -16,14 +16,14 @@ graph LR
   CS_17["transform graph<br/>19 of 64 done"]
   CS_18["work tracker<br/>53 of 71 done"]
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
-  CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
-  CS_189["Frames and engineering coordinates follow-ups<br/>14 of 37 done"]
+  CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 50 done"]
+  CS_189["Frames and engineering coordinates follow-ups<br/>15 of 37 done"]
   CS_190["Vector drawing and the styling language<br/>15 of 61 done"]
   CS_191["Content sources and formats<br/>151 of 278 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>16 of 38 done"]
   CS_194["Budgeted selection and memory<br/>1 of 6 done"]
-  CS_195["Benchmarks, parity and image regression<br/>16 of 55 done"]
+  CS_195["Benchmarks, parity and image regression<br/>16 of 56 done"]
   CS_196["Infrastructure and geoscience capabilities<br/>8 of 19 done"]
   CS_197["Ray queries and path tracing<br/>0 of 12 done"]
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
@@ -33,7 +33,7 @@ graph LR
   CS_579["Editing<br/>11 of 25 done"]
   CS_584["widgets library<br/>0 of 9 done"]
   CS_596["Trust and evals<br/>3 of 11 done"]
-  CS_609["A clean 2.0 branch and a modern build<br/>47 of 58 done"]
+  CS_609["A clean 2.0 branch and a modern build<br/>47 of 59 done"]
   CS_615["Packaging and package names<br/>13 of 17 done"]
   CS_622["agent-first migration kit<br/>0 of 4 done"]
   CS_628["Sandcastle as 2.0's gallery<br/>0 of 22 done"]
@@ -164,4 +164,5 @@ graph LR
   CS_199 -->|1| CS_191
   CS_10 -->|1| CS_17
   CS_199 -->|3| CS_195
+  CS_188 -->|1| CS_195
 ```

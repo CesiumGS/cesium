@@ -182,8 +182,8 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1466  A tileset under an anchor with no body defaults to no body, so horizon culling stays off in local coordinates
   CS-1470  Body-less anchors are first-class: every API and subsystem states its body dependence, with a body-less test profile
   CS-1486  CameraLayer.setRig can keep the camera's numbers as given in the new root, instead of re-expressing them
-  CS-1745  Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
   CS-1968  pointAccuracy's unreliable-rotation path over-states its 95% figure by √3
+  CS-1986  NOAA's tidal surfaces load in @cesium/crs through the DataResourceProvider seam, for browsers and Dyno; the GTX helpers become internal
 
 CS-190 Vector drawing and the styling language
   CS-261  Wide lines, polygons and decals, with vector sources and vector tiles

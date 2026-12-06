@@ -595,6 +595,8 @@ graph LR
     CS_1339["CS-1339 A view on another body is lit at its own distance from the sun"]:::open
     CS_1370["CS-1370 A Mars geographic CRS, so a 3D Tiles 2.0 georeference on Mars "]:::open
     CS_1376["CS-1376 Merge CS-569, Mars is a known body, so a Mars tileset loads on"]:::done
+    CS_1995["CS-1995 The controllers pan, tilt and zoom an orthographic view: the w"]:::proposed
+    CS_1998["CS-1998 The sky in an orthographic view takes the narrowest-tangents f"]:::proposed
   end
   subgraph CS_189["Frames and engineering coordinates follow-ups"]
     CS_239["CS-239 'accuracyOf' and the explorer's walk composed on 'separationAcc"]:::open
@@ -628,7 +630,7 @@ graph LR
     CS_1706["CS-1706 pnpm run setup builds the sky pack too, when it's missing or o"]:::done
     CS_1727["CS-1727 Merge CS-1706, setup builds the sky pack too"]:::done
     CS_1744["CS-1744 An engineering frame with geoidFallback never takes a ballpark"]:::done
-    CS_1745["CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and othe"]:::open
+    CS_1745["CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and othe"]:::done
     CS_1746["CS-1746 The design globe's first ion slot shows the Metrostation model"]:::done
     CS_1945["CS-1945 Accuracy statements named by GUM/VIM and ISO 19157: what Confi"]:::done
     CS_1951["CS-1951 Where loading NOAA's tidal surfaces lives, and how much of it "]:::done
@@ -1127,6 +1129,7 @@ graph LR
     CS_1992["CS-1992 models/UnlitTest: 2.0 and 1.x differ on KHR_materials_unlit pa"]:::open
     CS_1993["CS-1993 globe: the San Francisco coast view's overlap with 1.x is unde"]:::open
     CS_1994["CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepw"]:::open
+    CS_1996["CS-1996 An orthographic Lab harness: two equal boxes at different dept"]:::proposed
   end
   subgraph CS_196["Infrastructure and geoscience capabilities"]
     CS_337["CS-337 Scalar fields on any geometry: values, color ramps, legends and"]:::open
@@ -1702,6 +1705,7 @@ graph LR
     CS_1738["CS-1738 Pin LF line endings for every checkout in .gitattributes?"]:::done
     CS_1739["CS-1739 Every checkout gets LF line endings: .gitattributes pins * tex"]:::done
     CS_1819["CS-1819 A top-level CHANGES.md for 2.0, gathered from the changesets a"]:::open
+    CS_1997["CS-1997 Plan Task 16's unbuilt parts: bounds of a node under a deforme"]:::proposed
   end
   subgraph CS_615["Packaging and package names"]
     CS_616["CS-616 Which scoped package names does 2.0 publish under, beside cesiu"]:::done
@@ -3615,6 +3619,10 @@ graph LR
   CS_1991 --> CS_1992
   CS_1991 --> CS_1993
   CS_1991 --> CS_1994
+  CS_218 --> CS_1995
+  CS_218 --> CS_1996
+  CS_1124 --> CS_1997
+  CS_218 --> CS_1998
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

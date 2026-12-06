@@ -729,7 +729,7 @@ Milestone: Issues found for other teams are filed and answered (CS-505, Planned)
 
 ### Earth to Moon (frames 5c to 5h)
 
-CS-188, Planned, led by owner: 8 of 48 done, 12 ready, 28 blocked. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+CS-188, Planned, led by owner: 8 of 50 done, 12 ready, 28 blocked, 2 proposed. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The Earth and the Moon render together (CS-424, Planned)
 
@@ -802,10 +802,12 @@ No milestone
 - [x] CS-566 decision: CS-200: the globe and lod parity suites need the ion token in executor worktrees. Done.
 - [x] CS-1249 decision: Merge CS-202, a view on another body. Done.
 - [x] CS-1376 decision: Merge CS-569, Mars is a known body, so a Mars tileset loads on its own ellipsoid. Done.
+- [?] CS-1995 The controllers pan, tilt and zoom an orthographic view: the wheel changes the view's height, and pan and tilt move by meters per pixel. Proposed. Needs CS-218.
+- [?] CS-1998 The sky in an orthographic view takes the narrowest-tangents form (plan Task 15), in place of one flat color. Proposed. Needs CS-218.
 
 ### Frames and engineering coordinates follow-ups
 
-CS-189, Planned, led by owner: 14 of 37 done, 20 ready, 3 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
+CS-189, Planned, led by owner: 15 of 37 done, 20 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 
@@ -815,7 +817,7 @@ Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 - [x] CS-257 decision: Should a frame with `geoidFallback` and `allowBallpark` take the ballpark?. Done.
 - [x] CS-443 Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error. Done.
 - [x] CS-1744 An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark. Done.
-- [ ] CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them. Needs nothing.
+- [x] CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them. Done.
 - [x] CS-1746 The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement. Done.
 - [ ] CS-1968 pointAccuracy's unreliable-rotation path over-states its 95% figure by √3. Needs nothing.
 - [ ] CS-1986 NOAA's tidal surfaces load in @cesium/crs through the DataResourceProvider seam, for browsers and Dyno; the GTX helpers become internal. Needs CS-1745 and CS-1951.
@@ -1398,7 +1400,7 @@ No milestone
 
 ### Benchmarks, parity and image regression
 
-CS-195, Planned, led by owner: 16 of 55 done, 24 ready, 15 blocked, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
+CS-195, Planned, led by owner: 16 of 56 done, 24 ready, 15 blocked, 1 proposed, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
 
 Milestone: Benchmarks run per merge on dedicated machines (CS-482, Planned)
 
@@ -1474,6 +1476,7 @@ No milestone
 - [ ] CS-1992 models/UnlitTest: 2.0 and 1.x differ on KHR_materials_unlit past the parity limits, on Apple and NVIDIA alike. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [ ] CS-1993 globe: the San Francisco coast view's overlap with 1.x is under 0.99 (about 0.82): terrain, imagery or selection?. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [ ] CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepwise makes none, past the rule's slack: extra work or cache warm-up?. Needs CS-1991 (Dyno hardening, packaging and CI).
+- [?] CS-1996 An orthographic Lab harness: two equal boxes at different depths draw the same size, a pick round-trips, and the console stays clean. Proposed. Needs CS-218 (Earth to Moon (frames 5c to 5h)).
 
 ### Infrastructure and geoscience capabilities
 
@@ -2118,7 +2121,7 @@ No milestone
 
 ### A clean 2.0 branch and a modern build
 
-CS-609, Planned, led by owner: 47 of 58 done, 6 ready, 2 blocked, 3 proposed, 6 dropped.
+CS-609, Planned, led by owner: 47 of 59 done, 6 ready, 2 blocked, 4 proposed, 6 dropped.
 
 Milestone: The branch is a clean, modern 2.0 build (CS-614, Done)
 
@@ -2189,6 +2192,7 @@ No milestone
 - [x] CS-1738 decision: Pin LF line endings for every checkout in .gitattributes?. Done.
 - [x] CS-1739 Every checkout gets LF line endings: .gitattributes pins * text=auto eol=lf. Done.
 - [ ] CS-1819 A top-level CHANGES.md for 2.0, gathered from the changesets at each release, as 1.x keeps one. Needs nothing.
+- [?] CS-1997 Plan Task 16's unbuilt parts: bounds of a node under a deformer (drawnBounds), and sectionPose from a clip. Proposed. Needs CS-1124.
 
 ### Packaging and package names
 
