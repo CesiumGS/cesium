@@ -741,8 +741,6 @@ CS-389 Dyno as the development harness
       ← CS-166 The ×10 cliff bands: confirm shadow acne under the warp and fix it
   CS-1917  While a measurement waits only on the GPU bar and the GPU's load isn't ours, trains, gates and builds keep running
       ← CS-1300 Find what holds the GPU's busy share near 37 percent with no measurement running
-  CS-1959  A test for Dyno's shell cache's stale-read guard
-      ← CS-716 Dyno's shell asks for triage.json and images/index.json once per page load, not three times
   CS-1964  Dyno's Devices table shows last sync, budget share and removed devices
       ← CS-735 Dyno syncs results with shared storage, with keys per device and role
         CS-736 Retention, pins and the size budget for benchmark storage
@@ -1131,5 +1129,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-375 blocked
+374 blocked
 ```

@@ -441,7 +441,6 @@ CS-389 Dyno as the development harness
   CS-405  The Studies page
   CS-406  The local certificate authority, the hub and pairing
   CS-518  A space switch in Dyno's rail: the engine and the work
-  CS-716  Dyno's shell asks for triage.json and images/index.json once per page load, not three times
   CS-718  external: hitld cites dyno's benchmark results by reference, reading them through dyno's commands
   CS-735  Dyno syncs results with shared storage, with keys per device and role
   CS-736  Retention, pins and the size budget for benchmark storage
@@ -478,6 +477,7 @@ CS-389 Dyno as the development harness
   CS-1829  A sweep's verdict covers each of its points
   CS-1860  Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan
   CS-1918  Every Lab run started through dyno measure records the quiet bars it ran under, and today's loosened-bar runs are marked
+  CS-1959  A test for Dyno's shell cache's stale-read guard
   CS-1961  Comments and pages stop naming bench/run.mjs
   CS-1962  dyno lab --accept: accepting a new baseline is an explicit command
   CS-1963  Dyno's Compare page and CLI share one device check, and old runs are read under their enrolled device ID

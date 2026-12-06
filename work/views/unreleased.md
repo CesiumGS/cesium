@@ -230,6 +230,7 @@ CS-389 Dyno as the development harness
   CS-517  The agent system's pages: the merge queue, quotas, the controllers' steps and token ledgers
   CS-706  Dyno's viewer starts drawing within half a second on a cold browser again
   CS-707  Dyno's scrollable tabs use StrataKit's supported API, and the StrataKit feedback is corrected
+  CS-716  Dyno's shell asks for triage.json and images/index.json once per page load, not three times
   CS-717  Design: one benchmark database across machines, with device fingerprints, multi-device views and transportability
   CS-721  A dyno command: one CLI for Dyno's runs, Lab pages, servers, studies and devices
   CS-733  Each run records its device, configuration and state
@@ -360,5 +361,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-301 merged item(s) not in a release
+302 merged item(s) not in a release
 ```

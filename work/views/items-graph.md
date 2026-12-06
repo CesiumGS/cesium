@@ -1352,7 +1352,7 @@ graph LR
     CS_709["CS-709 Merge CS-707, Dyno's scrollable tabs on StrataKit's supported A"]:::done
     CS_714["CS-714 Reaching a 500 ms cold start: which engine-side work"]:::done
     CS_715["CS-715 How the cold-start check runs from here on"]:::done
-    CS_716["CS-716 Dyno's shell asks for triage.json and images/index.json once pe"]:::open
+    CS_716["CS-716 Dyno's shell asks for triage.json and images/index.json once pe"]:::done
     CS_717["CS-717 Design: one benchmark database across machines, with device fin"]:::done
     CS_718["CS-718 hitld cites dyno's benchmark results by reference, reading them"]:::external
     CS_721["CS-721 A dyno command: one CLI for Dyno's runs, Lab pages, servers, st"]:::done
