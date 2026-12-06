@@ -1382,7 +1382,7 @@ No milestone
 
 ### Benchmarks, parity and image regression
 
-CS-195, Planned, led by owner: 15 of 52 done, 25 ready, 12 blocked, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
+CS-195, Planned, led by owner: 16 of 52 done, 24 ready, 12 blocked, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
 
 Milestone: Benchmarks run per merge on dedicated machines (CS-482, Planned)
 
@@ -1402,7 +1402,7 @@ Milestone: Image regression and parity are checked in CI (CS-483, Planned)
 - [ ] CS-448 Energy compensation for coloured metals, against a multiple-scattering reference. Needs nothing.
 - [ ] CS-541 The parity tests compare against CesiumJS 1.147.0, pinned. Needs nothing.
 - [ ] CS-542 Every parity result names its oracle. Needs CS-541.
-- [ ] CS-568 The lod parity page reads the tileset's selection policy where it lives now. Needs nothing.
+- [x] CS-568 The lod parity page reads the tileset's selection policy where it lives now. Done.
 - [x] CS-581 The irWgsl browser suite joins the browser-suite gate for changes under src/ir. Done.
 - [x] CS-582 The tracks parity suite's billboards draw on the first run after a cold server start. Done.
 - [ ] CS-762 The instances parity suite runs to the end: releasing a model no longer throws "World: no slab 0". Needs nothing.
@@ -2291,7 +2291,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 46 of 90 done, 10 ready, 31 blocked, 3 proposed.
+CS-1648, Planned, led by owner: 46 of 90 done, 11 ready, 30 blocked, 3 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 

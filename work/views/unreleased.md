@@ -293,14 +293,15 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1706  pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command
   CS-1945  Accuracy statements named by GUM/VIM and ISO 19157: what Confidence's levels mean (per axis or radial, coverage factor), before the public API review fixes the names
 
-CS-579 Editing
-  CS-578  A mesh editing sample: drag a mesh's vertices, edges and faces, beside the CSG sample
-  CS-831  A design for editing back through the seams: write capabilities, an edit layer, change sets, conflicts and collaboration
-
 CS-195 Benchmarks, parity and image regression
+  CS-568  The lod parity page reads the tileset's selection policy where it lives now
   CS-581  The irWgsl browser suite joins the browser-suite gate for changes under src/ir
   CS-582  The tracks parity suite's billboards draw on the first run after a cold server start
   CS-1629  Design: virtual-time runs, a recorded network on the request path and a stepped engine clock, for every test and Lab check that doesn't need real wall time
+
+CS-579 Editing
+  CS-578  A mesh editing sample: drag a mesh's vertices, edges and faces, beside the CSG sample
+  CS-831  A design for editing back through the seams: write capabilities, an edit layer, change sets, conflicts and collaboration
 
 CS-596 Trust and evals
   CS-597  The evals design: what evidence the 1.x team needs, and how each piece is checked
@@ -355,5 +356,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-296 merged item(s) not in a release
+297 merged item(s) not in a release
 ```

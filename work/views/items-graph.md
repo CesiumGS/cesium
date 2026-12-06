@@ -1076,7 +1076,7 @@ graph LR
     CS_515["CS-515 Faster-than-real-time runs against real-time runs: which metric"]:::open
     CS_541["CS-541 The parity tests compare against CesiumJS 1.147.0, pinned"]:::open
     CS_542["CS-542 Every parity result names its oracle"]:::open
-    CS_568["CS-568 The lod parity page reads the tileset's selection policy where "]:::open
+    CS_568["CS-568 The lod parity page reads the tileset's selection policy where "]:::done
     CS_581["CS-581 The irWgsl browser suite joins the browser-suite gate for chang"]:::done
     CS_582["CS-582 The tracks parity suite's billboards draw on the first run afte"]:::done
     CS_762["CS-762 The instances parity suite runs to the end: releasing a model n"]:::open

@@ -285,8 +285,8 @@ CS-482 Benchmarks run per merge on dedicated machines [Planned], under CS-195 Be
 
 CS-483 Image regression and parity are checked in CI [Planned], under CS-195 Benchmarks, parity and image regression
   outcome: SwiftShader runs image checks and the parity pages in CI, custom shaders and feature styles match 1.x, and coloured metals match a multiple-scattering reference.
-  constraints: 2 of 12 done
-  unmet: not linked to a clause yet (open: CS-327, CS-330, CS-448, CS-541, CS-542, CS-568, CS-762, CS-335, CS-897, CS-1253; check not passed)
+  constraints: 3 of 12 done
+  unmet: not linked to a clause yet (open: CS-327, CS-330, CS-448, CS-541, CS-542, CS-762, CS-335, CS-897, CS-1253; check not passed)
   to shape: done_when; check; link CS-327, CS-330, CS-448, CS-541, CS-542, CS-568, CS-762, CS-581, CS-582, CS-335, CS-897, CS-1253 to a clause
 
 CS-484 The performance targets are met or the gaps explained [Planned], under CS-195 Benchmarks, parity and image regression

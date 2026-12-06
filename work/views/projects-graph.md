@@ -23,7 +23,7 @@ graph LR
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>16 of 38 done"]
   CS_194["Budgeted selection and memory<br/>1 of 6 done"]
-  CS_195["Benchmarks, parity and image regression<br/>15 of 52 done"]
+  CS_195["Benchmarks, parity and image regression<br/>16 of 52 done"]
   CS_196["Infrastructure and geoscience capabilities<br/>8 of 19 done"]
   CS_197["Ray queries and path tracing<br/>0 of 12 done"]
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
@@ -159,7 +159,6 @@ graph LR
   CS_190 -->|4| CS_1648
   CS_191 -->|2| CS_1648
   CS_615 -->|1| CS_1648
-  CS_195 -->|1| CS_1648
   CS_12 -->|1| CS_1648
   CS_193 -->|1| CS_1648
   CS_609 -->|1| CS_199

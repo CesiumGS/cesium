@@ -1439,7 +1439,7 @@ No milestone
 
 ### Benchmarks, parity and image regression
 
-[CS-195](./projects/CS-195-benchmarks-parity-and-image-regression.md), Planned, led by owner: 15 of 52 done, 25 ready, 12 blocked, 2 dropped. Plan: [benchmark-suite.md](../../../docs/design/benchmark-suite.md).
+[CS-195](./projects/CS-195-benchmarks-parity-and-image-regression.md), Planned, led by owner: 16 of 52 done, 24 ready, 12 blocked, 2 dropped. Plan: [benchmark-suite.md](../../../docs/design/benchmark-suite.md).
 
 Milestone: Benchmarks run per merge on dedicated machines ([CS-482](./milestones/CS-482-benchmarks-run-per-merge-on-dedicated-machines.md), Planned)
 
@@ -1459,7 +1459,7 @@ Milestone: Image regression and parity are checked in CI ([CS-483](./milestones/
 - [ ] [CS-448](./items/CS-448-energy-compensation-for-coloured-metals-against.md) Energy compensation for coloured metals, against a multiple-scattering reference. Needs nothing.
 - [ ] [CS-541](./items/CS-541-the-parity-tests-compare-against-cesiumjs-1-147.md) The parity tests compare against CesiumJS 1.147.0, pinned. Needs nothing.
 - [ ] [CS-542](./items/CS-542-every-parity-result-names-its-oracle.md) Every parity result names its oracle. Needs CS-541.
-- [ ] [CS-568](./items/CS-568-the-lod-parity-page-reads-the-tileset-s.md) The lod parity page reads the tileset's selection policy where it lives now. Needs nothing.
+- [x] [CS-568](./items/CS-568-the-lod-parity-page-reads-the-tileset-s.md) The lod parity page reads the tileset's selection policy where it lives now. Done.
 - [x] [CS-581](./items/CS-581-the-irwgsl-browser-suite-joins-the-browser.md) The irWgsl browser suite joins the browser-suite gate for changes under src/ir. Done.
 - [x] [CS-582](./items/CS-582-the-tracks-parity-suite-s-billboards-draw-on.md) The tracks parity suite's billboards draw on the first run after a cold server start. Done.
 - [ ] [CS-762](./items/CS-762-the-instances-parity-suite-runs-to-the-end.md) The instances parity suite runs to the end: releasing a model no longer throws "World: no slab 0". Needs nothing.
@@ -2348,7 +2348,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 46 of 90 done, 10 ready, 31 blocked, 3 proposed.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 46 of 90 done, 11 ready, 30 blocked, 3 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 

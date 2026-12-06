@@ -327,7 +327,6 @@ CS-195 Benchmarks, parity and image regression
   CS-448  Energy compensation for coloured metals, against a multiple-scattering reference
   CS-451  Dyno's guardrails and their tolerances per scene, revisited now Budgeted has settled
   CS-541  The parity tests compare against CesiumJS 1.147.0, pinned
-  CS-568  The lod parity page reads the tileset's selection policy where it lives now
   CS-762  The instances parity suite runs to the end: releasing a model no longer throws "World: no slab 0"
   CS-1007  Tile becomes a table a worker can read, not an exported object tree (CS-1002)
   CS-1009  external: A dedicated machine for Dyno's measurements
@@ -558,6 +557,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1804  The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
   CS-1815  Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC) on Windows
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
+  CS-1841  Dyno records the tile pipeline: selection time per tick, decode time per tile on the worker, the apply phase's time and bytes copied across the boundary as suite metrics; a tileset.policy axis with its options; and the runtime module's size and start in each run
   CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
   CS-1928  Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says

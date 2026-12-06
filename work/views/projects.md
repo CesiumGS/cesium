@@ -80,9 +80,9 @@ CS-194 Budgeted selection and memory [Planned], led by owner
   waits on: CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (5)
   waited on by: CS-195 Benchmarks, parity and image regression (1); CS-18 The work tracker (1)
 CS-195 Benchmarks, parity and image regression [Planned], led by owner
-  15 of 52 done, 25 ready, 12 blocked, 2 dropped
+  16 of 52 done, 24 ready, 12 blocked, 2 dropped
   waits on: CS-389 Dyno as the development harness (2); CS-194 Budgeted selection and memory (1)
-  waited on by: CS-18 The work tracker (5); CS-596 Trust and evals (1); CS-437 The public API reviews (1); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
+  waited on by: CS-18 The work tracker (5); CS-596 Trust and evals (1); CS-437 The public API reviews (1)
 CS-196 Infrastructure and geoscience capabilities [Planned], led by owner
   8 of 19 done, 7 ready, 4 blocked, 2 dropped
   waits on: CS-188 Earth to Moon (frames 5c to 5h) (2); CS-191 Content sources and formats (1)
@@ -156,7 +156,7 @@ CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unr
   waits on: nothing open
   waited on by: nothing open
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native [Planned], led by owner
-  46 of 90 done, 10 ready, 31 blocked, 3 proposed
-  waits on: CS-190 Vector drawing and the styling language (4); CS-191 Content sources and formats (2); CS-615 Packaging and package names (1); CS-195 Benchmarks, parity and image regression (1); CS-12 The job system's ports (1); CS-193 B-reps and geometry queries (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1)
+  46 of 90 done, 11 ready, 30 blocked, 3 proposed
+  waits on: CS-190 Vector drawing and the styling language (4); CS-191 Content sources and formats (2); CS-615 Packaging and package names (1); CS-12 The job system's ports (1); CS-193 B-reps and geometry queries (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1)
   waited on by: CS-12 The job system's ports (1); CS-191 Content sources and formats (9); CS-194 Budgeted selection and memory (5); CS-18 The work tracker (8); CS-190 Vector drawing and the styling language (4); CS-9 The WebGL 2 renderer (1)
 ```
