@@ -185,6 +185,7 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1745  Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
   CS-1746  The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement
   CS-1951  decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745)
+  CS-1968  pointAccuracy's unreliable-rotation path over-states its 95% figure by √3
 
 CS-190 Vector drawing and the styling language
   CS-261  Wide lines, polygons and decals, with vector sources and vector tiles
@@ -281,6 +282,8 @@ CS-191 Content sources and formats
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
   CS-1920  Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
+  CS-1952  parity/rayIds.ts asks more picks at once than a view holds
+  CS-1953  The pick window draws section caps, and GraphStages and render features that use IDs are reported while the switch is on
 
 CS-192 Sky, light and atmosphere
   CS-281  external: Runs on an Intel integrated GPU: the observer cost page, the glare check and indirect draws
@@ -426,6 +429,7 @@ CS-199 Dyno hardening, packaging and CI
   CS-1903  test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker
   CS-1949  test/surfaceMap.test.ts passes under load: its scan finishes inside its time limit, or the limit stays a hang guard
   CS-1950  decision: Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main
+  CS-1965  scripts/typecheck.mjs includes the root project's ambient .d.ts files
 
 CS-389 Dyno as the development harness
   CS-391  Purpose, branch, item and study in Trends, Runs, Compare and Alerts
@@ -475,6 +479,9 @@ CS-389 Dyno as the development harness
   CS-1829  A sweep's verdict covers each of its points
   CS-1860  Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan
   CS-1918  Every Lab run started through dyno measure records the quiet bars it ran under, and today's loosened-bar runs are marked
+  CS-1961  Comments and pages stop naming bench/run.mjs
+  CS-1962  dyno lab --accept: accepting a new baseline is an explicit command
+  CS-1963  Dyno's Compare page and CLI share one device check, and old runs are read under their enrolled device ID
 
 CS-584 The widgets library
   CS-585  The widgets library's design: React components on StrataKit, DOM wrappers, and the Viewer composed from them
@@ -532,6 +539,8 @@ CS-18 The work tracker
   CS-680  Triage the open items that fit no release
   CS-1661  AGENTS.md takes the project rules that so far live only in the chief of staff's notes
   CS-1874  The handbook's "How we know it's right" tab, generated from the evidence: each claim, its method, its test and its run
+  CS-1954  Dyno's Work page drops the test-only helpers nothing uses
+  CS-1960  The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class
 
 CS-579 Editing
   CS-868  Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed
@@ -552,20 +561,27 @@ CS-13 The worker-mode façade
   CS-1858  View.overlays is removed once apps draw their lines and points as vector content in the overlay slot
 
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
-  CS-1796  The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
+  CS-1797  The decoded tile's test serializer: glb with the chosen vector extensions, the 3D Tiles validator in 2.0's tests, and a round trip back to a decoded tile
   CS-1798  MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive
+  CS-1799  The GeoJSON and OGC API Features readers in cesium-runtime
+  CS-1801  The GeoParquet reader in cesium-runtime: the footer, row-group boxes as the tile index, WKB and native encodings, in its own WebAssembly module
+  CS-1802  The KML and KMZ reader in cesium-runtime: placemarks, folders, resolved styles and extended data as properties, time values to the time side channel, and network links, models and overlays reported to the host
+  CS-1803  The CZML reader in cesium-runtime: packets, intervals and references, static graphics as features, every time-bound value to the time side channel, streaming updates
   CS-1804  The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
   CS-1815  Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC) on Windows
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
   CS-1841  Dyno records the tile pipeline: selection time per tick, decode time per tile on the worker, the apply phase's time and bytes copied across the boundary as suite metrics; a tileset.policy axis with its options; and the runtime module's size and start in each run
   CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1909  A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792)
-  CS-1926  decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?
   CS-1928  Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
   CS-1941  Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own
+  CS-1955  packages/time points to cesium-runtime's frames crate as the one copy of the leap-second table, and the handbook lists the frames crate
+  CS-1956  The frames crate runs test/fixtures/frames/dtdb.json, and a fixture compares its from_iers with 2.0's fromIers
+  CS-1957  cesium-runtime's crates pass rustfmt and clippy on the 1.100.0 toolchain
+  CS-1958  Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-488 ready
+504 ready
 ```

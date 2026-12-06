@@ -613,7 +613,7 @@ No milestone
 
 ### The work tracker
 
-CS-18, Planned, led by owner: 52 of 66 done, 5 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
+CS-18, Planned, led by owner: 52 of 68 done, 7 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled (CS-506, Planned)
 
@@ -696,6 +696,8 @@ No milestone
 - [ ] CS-1166 Release 2.0.0-alpha.5. Needs CS-1165, CS-460 (Streaming robustness), CS-469 (Refinement and convergence), CS-467 (Engine profiles), CS-471 (Level-of-detail transitions), CS-504 (Budgeted selection and memory), CS-484 (Benchmarks, parity and image regression), CS-534 (Infrastructure and geoscience capabilities), CS-595 (widgets library), CS-675 (public API reviews), CS-830 (Sandcastle as 2.0's gallery), CS-674 (Content sources and formats), CS-676 (B-reps and geometry queries) and CS-535 (Ray queries and path tracing).
 - [ ] CS-1661 AGENTS.md takes the project rules that so far live only in the chief of staff's notes. Needs nothing.
 - [ ] CS-1874 The handbook's "How we know it's right" tab, generated from the evidence: each claim, its method, its test and its run. Needs CS-597 (Trust and evals).
+- [ ] CS-1954 Dyno's Work page drops the test-only helpers nothing uses. Needs nothing.
+- [ ] CS-1960 The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class. Needs nothing.
 
 ### Follow-ups for other teams
 
@@ -795,7 +797,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-CS-189, Planned, led by owner: 11 of 35 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
+CS-189, Planned, led by owner: 11 of 36 done, 23 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 
@@ -807,6 +809,7 @@ Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 - [ ] CS-1744 An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark. Needs nothing.
 - [ ] CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them. Needs nothing.
 - [ ] CS-1746 The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement. Needs nothing.
+- [ ] CS-1968 pointAccuracy's unreliable-rotation path over-states its 95% figure by √3. Needs nothing.
 
 Milestone: Measurement tools ship as a module on standing queries (CS-488, Planned)
 
@@ -942,7 +945,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 151 of 274 done, 73 ready, 46 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 151 of 278 done, 75 ready, 48 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1227,7 +1230,7 @@ No milestone
 - [x] CS-1607 Picking: the pick query service, the only place that settles a pick. Done.
 - [x] CS-1608 Picking: the encode-only renderer seam, RenderDevice.encodePicks. Done.
 - [x] CS-1609 Picking: the pick window behind a switch, measured in Dyno. Done.
-- [ ] CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1923.
+- [ ] CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image. Needs CS-1923 and CS-1953.
 - [ ] CS-1611 Picking: the host API under one rule for what an answer holds. Needs CS-1607, CS-1610 and CS-1518 (Frames and engineering coordinates follow-ups).
 - [ ] CS-1612 Picking: rectangle and drill picks. Needs CS-1610 and CS-1611.
 - [ ] CS-1613 Picking: one rule for which hit wins, with a CPU geometry backend. Needs CS-1606 and CS-1611.
@@ -1254,6 +1257,10 @@ No milestone
 - [x] CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Done.
 - [ ] CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default. Needs CS-1919, CS-1920, CS-1921 and CS-1922.
 - [x] CS-1944 decision: Picking host render features once the ID target goes (CS-1919, before CS-1610). Done.
+- [ ] CS-1952 parity/rayIds.ts asks more picks at once than a view holds. Needs nothing.
+- [ ] CS-1953 The pick window draws section caps, and GraphStages and render features that use IDs are reported while the switch is on. Needs CS-1919.
+- [ ] CS-1966 String IDs per engine, not per process. Needs CS-1511.
+- [ ] CS-1967 CS-1511's smaller follow-ups: view-number reuse, masks in options, node-identity pairs, rule 7, one signal tree, Engine creators. Needs CS-1511.
 
 ### Sky, light and atmosphere
 
@@ -1545,7 +1552,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-CS-199, Planned, led by owner: 68 of 135 done, 58 ready, 9 blocked, 9 dropped.
+CS-199, Planned, led by owner: 68 of 136 done, 59 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 
@@ -1627,6 +1634,7 @@ Milestone: Tests are fast, hermetic and trusted under load (CS-1646, Planned)
 - [ ] CS-1902 test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin' passes under load. Needs nothing.
 - [ ] CS-1903 test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker. Needs nothing.
 - [ ] CS-1949 test/surfaceMap.test.ts passes under load: its scan finishes inside its time limit, or the limit stays a hang guard. Needs nothing.
+- [ ] CS-1965 scripts/typecheck.mjs includes the root project's ambient .d.ts files. Needs nothing.
 
 Milestone: Dyno's gallery: the later roadmap (CS-1772, Planned)
 
@@ -1708,7 +1716,7 @@ No milestone
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 109 of 166 done, 47 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 109 of 171 done, 50 ready, 11 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1787,6 +1795,11 @@ Milestone: Benchmark results are shared across machines, and dyno is one command
 - [ ] CS-1829 A sweep's verdict covers each of its points. Needs nothing.
 - [x] CS-1856 decision: A judged before-and-after verdict for example scenes (group D). Done.
 - [ ] CS-1860 Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan. Needs CS-1856.
+- [ ] CS-1959 A test for Dyno's shell cache's stale-read guard. Needs CS-716.
+- [ ] CS-1961 Comments and pages stop naming bench/run.mjs. Needs nothing.
+- [ ] CS-1962 dyno lab --accept: accepting a new baseline is an explicit command. Needs nothing.
+- [ ] CS-1963 Dyno's Compare page and CLI share one device check, and old runs are read under their enrolled device ID. Needs nothing.
+- [ ] CS-1964 Dyno's Devices table shows last sync, budget share and removed devices. Needs CS-735 and CS-736.
 
 Milestone: The owner's views answer what needs me, what's on track and what's wrong (CS-751, Planned)
 
@@ -1910,7 +1923,7 @@ CS-437, Planned, led by owner: 56 of 79 done, 10 ready, 13 blocked, 3 dropped. P
 
 Milestone: The public API shape is approved (CS-420, Planned)
 
-- [ ] CS-102 The public API review, with the protocol table and the façade's constraints. Needs CS-101 (worker-mode façade), CS-430, CS-431, CS-432, CS-433, CS-454, CS-567 (worker-mode façade), CS-572, CS-834 (Packaging and package names), CS-1205 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1344 (Content sources and formats).
+- [ ] CS-102 The public API review, with the protocol table and the façade's constraints. Needs CS-101 (worker-mode façade), CS-430, CS-431, CS-432, CS-433, CS-454, CS-567 (worker-mode façade), CS-572, CS-834 (Packaging and package names), CS-1205 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1344 (Content sources and formats) and CS-1945 (Frames and engineering coordinates follow-ups).
 - [x] CS-430 The WebGPU seams audited: each seam, its bypass test, and the seams still missing. Done.
 - [x] CS-431 The camera chain's layers checked against what each may know. Done.
 - [x] CS-432 The API's shape checked: sync and async, cancelling, lifetimes, events, units and errors. Done.
@@ -2291,7 +2304,12 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 47 of 90 done, 11 ready, 29 blocked, 3 proposed.
+CS-1648, Planned, led by owner: 52 of 97 done, 18 ready, 25 blocked, 2 proposed, 1 dropped.
+
+Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
+
+- [ ] CS-1957 cesium-runtime's crates pass rustfmt and clippy on the 1.100.0 toolchain. Needs nothing.
+- [ ] CS-1958 Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins. Needs nothing.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2353,7 +2371,7 @@ Milestone: cesium-runtime transcodes vector sources and documents into 3D Tiles,
 - [x] CS-1792 decision: Which third-party code may cesium-runtime's source readers use?. Done.
 - [x] CS-1794 Spike: decode time, memory and records built for MVT tiles and a GeoJSON file as decoded tiles read in place, through a glb round trip, and through a TypeScript decoder, measured in Dyno. Done.
 - [x] CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-shaped structure in buffers with a float64 origin), feature columns, host-driven reads, and the job types every viewer calls. Done.
-- [ ] CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level. Needs CS-1795.
+- [x] CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level. Done.
 - [ ] CS-1797 The decoded tile's test serializer: glb with the chosen vector extensions, the 3D Tiles validator in 2.0's tests, and a round trip back to a decoded tile. Needs CS-1795, CS-1796, CS-1789 and CS-1792.
 - [ ] CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive. Needs CS-1795 and CS-1792.
 - [ ] CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime. Needs CS-1795 and CS-1796.
@@ -2383,7 +2401,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] CS-1880 Design: the reference-frame and transform graph moves into cesium-runtime, shared by every viewer. Done.
 - [x] CS-1924 decision: Does the reference-frame graph itself move into cesium-runtime, with @cesium/frames as a thin layer over it?. Done.
 - [x] CS-1925 decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
-- [ ] CS-1926 decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and how far?. Needs CS-1935. Decided by owner.
+- [x] CS-1926 decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and does it take application functions?. Done.
 - [x] CS-1927 cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Done.
 - [ ] CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927, CS-1925 and CS-1940.
 - [ ] CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
@@ -2392,11 +2410,17 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] CS-1935 Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Done.
 - [x] CS-1940 decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Done.
 - [ ] CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Needs nothing.
+- [ ] CS-1955 packages/time points to cesium-runtime's frames crate as the one copy of the leap-second table, and the handbook lists the frames crate. Needs CS-1927.
+- [ ] CS-1956 The frames crate runs test/fixtures/frames/dtdb.json, and a fixture compares its from_iers with 2.0's fromIers. Needs CS-1927.
 
 No milestone
 
 - [x] CS-1790 decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
 - [x] CS-1820 decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.
-- [?] CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Proposed. Needs CS-1929, CS-1827 and CS-1926.
+- [ ] CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Needs CS-1929, CS-1827 and CS-1926.
 - [x] CS-1943 decision: Reference-frame answers outside the leap-second table's range (CS-1927). Done.
 - [?] CS-1946 A reader for NAIF's text frame kernels (FK) as a host input to cesium-runtime's reference-frame graph, under CS-1792's rules. Proposed. Needs CS-1929.
+- [x] CS-1969 decision: What container carries an application curvilinear function, and how does it name its version?. Done.
+- [x] CS-1970 decision: How do applications author curvilinear functions, now that KHR_interactivity graphs are the form?. Done.
+- [x] CS-1971 decision: Are application curvilinear functions content, accepted from any source and drawn by 2.0's route compiler?. Done.
+- [-] CS-1972 external: Legal confirms ANISE's MPL-2.0 license for cesium-runtime's shipped module and C library before a release ships them. Dropped: The owner, 2026-12-06: 'actually no, let's stay away from any MPL code'. ANISE isn't used.

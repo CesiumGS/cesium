@@ -500,7 +500,6 @@ CS-191 Content sources and formats
       ← CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
         CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-1334 Vector strokes and fills draped on terrain, through CS-654's chosen mechanism
-        CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
         CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive
   CS-558  Esri services load through the content-source seam
       ← CS-555 The globe's terrain and imagery load through the content-source seam
@@ -575,6 +574,7 @@ CS-191 Content sources and formats
         CS-39 Styles and warps on WebGL 2: styles' GLSL from naga translating the runtime's WGSL, warps' from the route compiler
   CS-1610  Picking: the window as the only ID pass, the pair product and the stable-ID image
       ← CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default
+        CS-1953 The pick window draws section caps, and GraphStages and render features that use IDs are reported while the switch is on
   CS-1611  Picking: the host API under one rule for what an answer holds
       ← CS-1610 Picking: the window as the only ID pass, the pair product and the stable-ID image
   CS-1612  Picking: rectangle and drill picks
@@ -594,6 +594,10 @@ CS-191 Content sources and formats
   CS-1923  Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default
       ← CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
         CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows
+  CS-1966  String IDs per engine, not per process
+      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
+  CS-1967  CS-1511's smaller follow-ups: view-number reuse, masks in options, node-identity pairs, rule 7, one signal tree, Engine creators
+      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
 
 CS-192 Sky, light and atmosphere
   CS-282  Intel figures into `glareTier` and the Intel tables
@@ -733,6 +737,11 @@ CS-389 Dyno as the development harness
       ← CS-166 The ×10 cliff bands: confirm shadow acne under the warp and fix it
   CS-1917  While a measurement waits only on the GPU bar and the GPU's load isn't ours, trains, gates and builds keep running
       ← CS-1300 Find what holds the GPU's busy share near 37 percent with no measurement running
+  CS-1959  A test for Dyno's shell cache's stale-read guard
+      ← CS-716 Dyno's shell asks for triage.json and images/index.json once per page load, not three times
+  CS-1964  Dyno's Devices table shows last sync, budget share and removed devices
+      ← CS-735 Dyno syncs results with shared storage, with keys per device and role
+        CS-736 Retention, pins and the size budget for benchmark storage
 
 CS-18 The work tracker
   CS-530  Release 2.0.0-alpha.1
@@ -1041,19 +1050,9 @@ CS-199 Dyno hardening, packaging and CI
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   CS-1662  The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
       ← CS-1843 The tile pipeline's session in cesium-runtime: a stateful handle, the tick's inputs and outputs as versioned payload formats, the browser binding in a dedicated pool worker, and the engine's adapter in a tree source, with the tile table from CS-1437
-  CS-1797  The decoded tile's test serializer: glb with the chosen vector extensions, the 3D Tiles validator in 2.0's tests, and a round trip back to a decoded tile
-      ← CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
-  CS-1799  The GeoJSON and OGC API Features readers in cesium-runtime
-      ← CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
   CS-1800  PostGIS through a server the app names, as decoded tiles: tests against recorded responses of an MVT tile server and an OGC API Features server
       ← CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive
         CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime
-  CS-1801  The GeoParquet reader in cesium-runtime: the footer, row-group boxes as the tile index, WKB and native encodings, in its own WebAssembly module
-      ← CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
-  CS-1802  The KML and KMZ reader in cesium-runtime: placemarks, folders, resolved styles and extended data as properties, time values to the time side channel, and network links, models and overlays reported to the host
-      ← CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
-  CS-1803  The CZML reader in cesium-runtime: packets, intervals and references, static graphics as features, every time-bound value to the time side channel, streaming updates
-      ← CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level
   CS-1805  CesiumJS 1.x loads cesium-runtime's decoded tiles through a content codec in its existing hook
       ← CS-1439 CesiumJS 1.x as a viewer of cesium-runtime, styling first: loading, per-feature results, shader stages, generators
   CS-1806  The gallery page CS-1754's check names: MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML as decoded tiles, the validator passing on their serialization, and 1.x loading the same tiles
@@ -1119,6 +1118,9 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
       ← CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
   CS-1931  @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses
       ← CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames
+  CS-1932  Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
+      ← CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
+        CS-1827 Reprojection in cesium-runtime, one engine for every viewer: proj4rs plus closed forms for the 3D cases, called in batches by 2.0's @cesium/crs, tested against PROJ
 
 370 blocked
 ```

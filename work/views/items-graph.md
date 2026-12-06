@@ -520,6 +520,8 @@ graph LR
     CS_1661["CS-1661 AGENTS.md takes the project rules that so far live only in the"]:::open
     CS_1773["CS-1773 The handbook's gaps table names the item that plans each gap, "]:::open
     CS_1874["CS-1874 The handbook's 'How we know it's right' tab, generated from th"]:::open
+    CS_1954["CS-1954 Dyno's Work page drops the test-only helpers nothing uses"]:::open
+    CS_1960["CS-1960 The CSS-rule test counts a class as styled only when a rule st"]:::open
   end
   subgraph CS_19["Follow-ups for other teams"]
     CS_174["CS-174 1.x computes NaN for a root without the top-level 'geometricErr"]:::external
@@ -622,6 +624,7 @@ graph LR
     CS_1746["CS-1746 The design globe's first ion slot shows the Metrostation model"]:::open
     CS_1945["CS-1945 Accuracy statements named by GUM/VIM and ISO 19157: what Confi"]:::done
     CS_1951["CS-1951 Where loading NOAA's tidal surfaces lives, and how much of it "]:::decision
+    CS_1968["CS-1968 pointAccuracy's unreliable-rotation path over-states its 95% f"]:::open
   end
   subgraph CS_190["Vector drawing and the styling language"]
     CS_258["CS-258 The vector drawing design: lines, polygons, labels and CAD styl"]:::done
@@ -975,6 +978,10 @@ graph LR
     CS_1922["CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune set"]:::done
     CS_1923["CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and re"]:::open
     CS_1944["CS-1944 Picking host render features once the ID target goes (CS-1919,"]:::done
+    CS_1952["CS-1952 parity/rayIds.ts asks more picks at once than a view holds"]:::open
+    CS_1953["CS-1953 The pick window draws section caps, and GraphStages and render"]:::open
+    CS_1966["CS-1966 String IDs per engine, not per process"]:::open
+    CS_1967["CS-1967 CS-1511's smaller follow-ups: view-number reuse, masks in opti"]:::open
   end
   subgraph CS_192["Sky, light and atmosphere"]
     CS_281["CS-281 Runs on an Intel integrated GPU: the observer cost page, the gl"]:::external
@@ -1305,6 +1312,7 @@ graph LR
     CS_1903["CS-1903 test/engineLoads.test.ts: 'stars: canceled' passes beside othe"]:::open
     CS_1949["CS-1949 test/surfaceMap.test.ts passes under load: its scan finishes i"]:::open
     CS_1950["CS-1950 Merge CS-983 (Lab parity verdicts), and what to do about the f"]:::decision
+    CS_1965["CS-1965 scripts/typecheck.mjs includes the root project's ambient .d.t"]:::open
   end
   subgraph CS_389["Dyno as the development harness"]
     CS_390["CS-390 Run identity and the machine-wide run lock"]:::done
@@ -1474,6 +1482,11 @@ graph LR
     CS_1917["CS-1917 While a measurement waits only on the GPU bar and the GPU's lo"]:::open
     CS_1918["CS-1918 Every Lab run started through dyno measure records the quiet b"]:::open
     CS_1939["CS-1939 Merge CS-1747: owner-configured commands around Dyno measureme"]:::done
+    CS_1959["CS-1959 A test for Dyno's shell cache's stale-read guard"]:::open
+    CS_1961["CS-1961 Comments and pages stop naming bench/run.mjs"]:::open
+    CS_1962["CS-1962 dyno lab --accept: accepting a new baseline is an explicit com"]:::open
+    CS_1963["CS-1963 Dyno's Compare page and CLI share one device check, and old ru"]:::open
+    CS_1964["CS-1964 Dyno's Devices table shows last sync, budget share and removed"]:::open
   end
   subgraph CS_437["public API reviews"]
     CS_102["CS-102 The public API review, with the protocol table and the façade's"]:::open
@@ -1770,7 +1783,7 @@ graph LR
     CS_1793["CS-1793 Design: cesium-runtime's output stays renderer-agnostic, with "]:::done
     CS_1794["CS-1794 Spike: decode time, memory and records built for MVT tiles and"]:::done
     CS_1795["CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-"]:::done
-    CS_1796["CS-1796 The client tiler in cesium-runtime: a geographic tile tree for"]:::open
+    CS_1796["CS-1796 The client tiler in cesium-runtime: a geographic tile tree for"]:::done
     CS_1797["CS-1797 The decoded tile's test serializer: glb with the chosen vector"]:::open
     CS_1798["CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates,"]:::open
     CS_1799["CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime"]:::open
@@ -1830,18 +1843,26 @@ graph LR
     CS_1916["CS-1916 Contingent: the wgpu addition that wraps a host's GPUDevice, p"]:::open
     CS_1924["CS-1924 Does the reference-frame graph itself move into cesium-runtime"]:::done
     CS_1925["CS-1925 Where do cesium-runtime's ephemerides come from: embedded, a s"]:::done
-    CS_1926["CS-1926 Does cesium-runtime's reference-frame graph carry non-rigid ed"]:::decision
+    CS_1926["CS-1926 Does cesium-runtime's reference-frame graph carry non-rigid ed"]:::done
     CS_1927["CS-1927 cesium-runtime's frames crate: time scales and the leap-second"]:::done
     CS_1928["CS-1928 Ephemerides and the Moon's orientation in cesium-runtime's fra"]:::open
     CS_1929["CS-1929 The reference-frame graph in cesium-runtime: catalog, host ref"]:::open
     CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::open
     CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::open
-    CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
+    CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::open
     CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::done
     CS_1940["CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK ex"]:::done
     CS_1941["CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesiu"]:::open
     CS_1943["CS-1943 Reference-frame answers outside the leap-second table's range "]:::done
     CS_1946["CS-1946 A reader for NAIF's text frame kernels (FK) as a host input to"]:::proposed
+    CS_1955["CS-1955 packages/time points to cesium-runtime's frames crate as the o"]:::open
+    CS_1956["CS-1956 The frames crate runs test/fixtures/frames/dtdb.json, and a fi"]:::open
+    CS_1957["CS-1957 cesium-runtime's crates pass rustfmt and clippy on the 1.100.0"]:::open
+    CS_1958["CS-1958 Third-party notices for code linked into cesium-runtime's modu"]:::open
+    CS_1969["CS-1969 What container carries an application curvilinear function, an"]:::done
+    CS_1970["CS-1970 How do applications author curvilinear functions, now that KHR"]:::done
+    CS_1971["CS-1971 Are application curvilinear functions content, accepted from a"]:::done
+    CS_1972["CS-1972 Legal confirms ANISE's MPL-2.0 license for cesium-runtime's sh"]:::dropped
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -2114,6 +2135,7 @@ graph LR
   CS_1205 --> CS_102
   CS_1206 --> CS_102
   CS_1344 --> CS_102
+  CS_1945 --> CS_102
   CS_438 --> CS_103
   CS_438 --> CS_104
   CS_438 --> CS_105
@@ -3279,6 +3301,7 @@ graph LR
   CS_1608 --> CS_1609
   CS_1667 --> CS_1609
   CS_1923 --> CS_1610
+  CS_1953 --> CS_1610
   CS_1607 --> CS_1611
   CS_1610 --> CS_1611
   CS_1518 --> CS_1611
@@ -3511,7 +3534,6 @@ graph LR
   CS_1920 --> CS_1923
   CS_1921 --> CS_1923
   CS_1922 --> CS_1923
-  CS_1935 --> CS_1926
   CS_1825 --> CS_1927
   CS_1927 --> CS_1928
   CS_1925 --> CS_1928
@@ -3532,6 +3554,14 @@ graph LR
   CS_1942 --> CS_1947
   CS_1645 --> CS_1948
   CS_1937 --> CS_1948
+  CS_1919 --> CS_1953
+  CS_1927 --> CS_1955
+  CS_1927 --> CS_1956
+  CS_716 --> CS_1959
+  CS_735 --> CS_1964
+  CS_736 --> CS_1964
+  CS_1511 --> CS_1966
+  CS_1511 --> CS_1967
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3
