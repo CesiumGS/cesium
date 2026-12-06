@@ -1853,7 +1853,7 @@ graph LR
     CS_1906["CS-1906 Contingent: may cesium-runtime generate a kernel from a style "]:::decision
     CS_1907["CS-1907 The styling pipeline's stage catalog: meanings, data layouts, "]:::open
     CS_1908["CS-1908 The styling program format and its validator: fixed-width inst"]:::open
-    CS_1909["CS-1909 A security review of wgpu 31 and its crates before cesium-runt"]:::open
+    CS_1909["CS-1909 A security review of wgpu 31 and its crates before cesium-runt"]:::done
     CS_1910["CS-1910 cesium-runtime's GPU executor: one submission per tick on a sh"]:::open
     CS_1911["CS-1911 The GPU interpreter kernel in WGSL, in three size classes, con"]:::open
     CS_1912["CS-1912 2.0's binding to the runtime's GPU executor in @cesium/core, w"]:::open

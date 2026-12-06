@@ -2384,7 +2384,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 53 of 102 done, 19 ready, 28 blocked, 2 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 54 of 102 done, 20 ready, 26 blocked, 2 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
@@ -2405,7 +2405,7 @@ Milestone: cesium-runtime prepares vector content: text shaping, label candidate
 - [?] [CS-1906](./items/CS-1906-contingent-may-cesium-runtime-generate-a-kernel.md) decision: Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host?. Proposed. Needs CS-1915. Decided by owner.
 - [ ] [CS-1907](./items/CS-1907-the-styling-pipeline-s-stage-catalog-meanings.md) The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table. Needs CS-1853.
 - [ ] [CS-1908](./items/CS-1908-the-styling-program-format-and-its-validator.md) The styling program format and its validator: fixed-width instructions in three size classes, with limits and a provisional MAX_DISPATCH_WORK. Needs CS-1853 and CS-1325 (Vector drawing and the styling language).
-- [ ] [CS-1909](./items/CS-1909-a-security-review-of-wgpu-31-and-its-crates.md) A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792). Needs CS-1853.
+- [x] [CS-1909](./items/CS-1909-a-security-review-of-wgpu-31-and-its-crates.md) A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792). Done.
 - [ ] [CS-1910](./items/CS-1910-cesium-runtime-s-gpu-executor-one-submission.md) cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively. Needs CS-1908, CS-1909, CS-1904, CS-1905, CS-1781 and CS-1916.
 - [ ] [CS-1911](./items/CS-1911-the-gpu-interpreter-kernel-in-wgsl-in-three.md) The GPU interpreter kernel in WGSL, in three size classes, conformant with the CPU evaluator. Needs CS-1908 and CS-1910.
 - [ ] [CS-1912](./items/CS-1912-2-0-s-binding-to-the-runtime-s-gpu-executor-in.md) 2.0's binding to the runtime's GPU executor in @cesium/core, with the CPU path's fallback on WebGL 2. Needs CS-1910, CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1905.
