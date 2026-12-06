@@ -239,6 +239,7 @@ CS-389 Dyno as the development harness
   CS-733  Each run records its device, configuration and state
   CS-734  A sealed, content-addressed layout for benchmark results, local first
   CS-737  A classification label on every benchmark result
+  CS-738  Trends, charts, baselines and alerts keep devices apart
   CS-743  Main's npm test exits 0 again: the shared manifest load leaves no unhandled rejection when the signal is already aborted
   CS-744  The Work page's roadmap opens on a Release view: what's left in a release and what's holding it
   CS-745  A Health view lists the work graph's exceptions, each with a proposed fix
@@ -369,5 +370,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-310 merged item(s) not in a release
+311 merged item(s) not in a release
 ```

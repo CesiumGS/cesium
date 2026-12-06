@@ -1378,7 +1378,7 @@ graph LR
     CS_735["CS-735 Dyno syncs results with shared storage, with keys per device an"]:::open
     CS_736["CS-736 Retention, pins and the size budget for benchmark storage"]:::open
     CS_737["CS-737 A classification label on every benchmark result"]:::done
-    CS_738["CS-738 Trends, charts, baselines and alerts keep devices apart"]:::open
+    CS_738["CS-738 Trends, charts, baselines and alerts keep devices apart"]:::done
     CS_739["CS-739 Studies across devices: noise floors per hardware class, poolin"]:::open
     CS_740["CS-740 A verdict says whether it carries to another hardware class"]:::open
     CS_741["CS-741 Merge CS-706, Dyno's cold-start run and the viewer's fixes"]:::done

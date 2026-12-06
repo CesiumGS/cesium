@@ -1789,7 +1789,7 @@ No milestone
 
 ### Dyno as the development harness
 
-[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 110 of 171 done, 50 ready, 10 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 111 of 171 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-run-says-what-it-was-for.md), Planned)
 
@@ -1855,7 +1855,7 @@ Milestone: Benchmark results are shared across machines, and dyno is one command
 - [ ] [CS-735](./items/CS-735-dyno-syncs-results-with-shared-storage-with.md) Dyno syncs results with shared storage, with keys per device and role. Needs CS-734, CS-726, CS-727 and CS-730.
 - [ ] [CS-736](./items/CS-736-retention-pins-and-the-size-budget-for.md) Retention, pins and the size budget for benchmark storage. Needs CS-734 and CS-721.
 - [x] [CS-737](./items/CS-737-a-classification-label-on-every-benchmark-result.md) A classification label on every benchmark result. Done.
-- [ ] [CS-738](./items/CS-738-trends-charts-baselines-and-alerts-keep-devices.md) Trends, charts, baselines and alerts keep devices apart. Needs CS-733 and CS-734.
+- [x] [CS-738](./items/CS-738-trends-charts-baselines-and-alerts-keep-devices.md) Trends, charts, baselines and alerts keep devices apart. Done.
 - [ ] [CS-739](./items/CS-739-studies-across-devices-noise-floors-per.md) Studies across devices: noise floors per hardware class, pooling, and the health bar. Needs CS-404, CS-733, CS-738 and CS-732.
 - [ ] [CS-740](./items/CS-740-a-verdict-says-whether-it-carries-to-another.md) A verdict says whether it carries to another hardware class. Needs CS-739, CS-394 and CS-732.
 - [ ] [CS-772](./items/CS-772-dyno-s-views-and-docs-name-the-dyno-commands.md) Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port. Needs CS-721.

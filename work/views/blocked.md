@@ -730,8 +730,6 @@ CS-389 Dyno as the development harness
       ← CS-406 The local certificate authority, the hub and pairing
   CS-408  The device lab
       ← CS-407 The runner and remote runs
-  CS-739  Studies across devices: noise floors per hardware class, pooling, and the health bar
-      ← CS-738 Trends, charts, baselines and alerts keep devices apart
   CS-740  A verdict says whether it carries to another hardware class
       ← CS-739 Studies across devices: noise floors per hardware class, pooling, and the health bar
   CS-1172  Dyno's Work board reads live sources cheaply and pauses for measurements
@@ -1129,5 +1127,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-376 blocked
+375 blocked
 ```

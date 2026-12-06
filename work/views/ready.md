@@ -440,7 +440,7 @@ CS-389 Dyno as the development harness
   CS-718  external: hitld cites dyno's benchmark results by reference, reading them through dyno's commands
   CS-735  Dyno syncs results with shared storage, with keys per device and role
   CS-736  Retention, pins and the size budget for benchmark storage
-  CS-738  Trends, charts, baselines and alerts keep devices apart
+  CS-739  Studies across devices: noise floors per hardware class, pooling, and the health bar
   CS-772  Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port
   CS-786  Order's concurrency history reads when work really started, not commit dates
   CS-799  The Health view brings a chosen row into view, so a link from Your move lands on it

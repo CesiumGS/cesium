@@ -1732,7 +1732,7 @@ No milestone
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 110 of 171 done, 50 ready, 10 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 111 of 171 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1798,7 +1798,7 @@ Milestone: Benchmark results are shared across machines, and dyno is one command
 - [ ] CS-735 Dyno syncs results with shared storage, with keys per device and role. Needs CS-734, CS-726, CS-727 and CS-730.
 - [ ] CS-736 Retention, pins and the size budget for benchmark storage. Needs CS-734 and CS-721.
 - [x] CS-737 A classification label on every benchmark result. Done.
-- [ ] CS-738 Trends, charts, baselines and alerts keep devices apart. Needs CS-733 and CS-734.
+- [x] CS-738 Trends, charts, baselines and alerts keep devices apart. Done.
 - [ ] CS-739 Studies across devices: noise floors per hardware class, pooling, and the health bar. Needs CS-404, CS-733, CS-738 and CS-732.
 - [ ] CS-740 A verdict says whether it carries to another hardware class. Needs CS-739, CS-394 and CS-732.
 - [ ] CS-772 Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port. Needs CS-721.
