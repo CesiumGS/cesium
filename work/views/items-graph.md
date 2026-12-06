@@ -1402,7 +1402,7 @@ graph LR
     CS_767["CS-767 Merge CS-748, the Projects view shows each project as a bet"]:::done
     CS_768["CS-768 Merge CS-750, the Proposals view says why each item is proposed"]:::done
     CS_770["CS-770 Merge CS-721, one dyno command for Dyno's runs, Lab pages, serv"]:::done
-    CS_772["CS-772 Dyno's views and docs name the dyno commands, the old wrappers "]:::open
+    CS_772["CS-772 Dyno's views and docs name the dyno commands, the old wrappers "]:::done
     CS_773["CS-773 dyno analysis compare and trend give verdicts with noise estima"]:::done
     CS_774["CS-774 npx dyno works: the dyno bin lives in a private workspace packa"]:::done
     CS_775["CS-775 The Work page's older views retire: the Older views menu, the D"]:::done

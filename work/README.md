@@ -1789,7 +1789,7 @@ No milestone
 
 ### Dyno as the development harness
 
-[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 113 of 171 done, 49 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+[CS-389](./projects/CS-389-dyno-as-the-development-harness.md), Planned, led by owner: 114 of 171 done, 48 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](../../../docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for ([CS-478](./milestones/CS-478-every-run-says-what-it-was-for.md), Planned)
 
@@ -1858,7 +1858,7 @@ Milestone: Benchmark results are shared across machines, and dyno is one command
 - [x] [CS-738](./items/CS-738-trends-charts-baselines-and-alerts-keep-devices.md) Trends, charts, baselines and alerts keep devices apart. Done.
 - [ ] [CS-739](./items/CS-739-studies-across-devices-noise-floors-per.md) Studies across devices: noise floors per hardware class, pooling, and the health bar. Needs CS-404, CS-733, CS-738 and CS-732.
 - [ ] [CS-740](./items/CS-740-a-verdict-says-whether-it-carries-to-another.md) A verdict says whether it carries to another hardware class. Needs CS-739, CS-394 and CS-732.
-- [ ] [CS-772](./items/CS-772-dyno-s-views-and-docs-name-the-dyno-commands.md) Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port. Needs CS-721.
+- [x] [CS-772](./items/CS-772-dyno-s-views-and-docs-name-the-dyno-commands.md) Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port. Done.
 - [x] [CS-773](./items/CS-773-dyno-analysis-compare-and-trend-give-verdicts.md) dyno analysis compare and trend give verdicts with noise estimates, and bisect hands off to CS-325. Done.
 - [ ] [CS-1349](./items/CS-1349-dyno-device-edits-the-label-and-class-after.md) dyno device edits the label and class after enrollment. Needs CS-733.
 - [ ] [CS-1351](./items/CS-1351-dyno-s-browser-views-and-summaries-read-legacy.md) Dyno's browser views and summaries read legacy runs through the device claim. Needs CS-733.
