@@ -1478,7 +1478,7 @@ No milestone
 - [ ] CS-1993 globe: the San Francisco coast view's overlap with 1.x is under 0.99 (about 0.82): terrain, imagery or selection?. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [ ] CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepwise makes none, past the rule's slack: extra work or cache warm-up?. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [?] CS-1996 An orthographic Lab harness: two equal boxes at different depths draw the same size, a pick round-trips, and the console stays clean. Proposed. Needs CS-218 (Earth to Moon (frames 5c to 5h)).
-- [?] CS-2001 dyno lab tileset hangs past 20 minutes on main, with no result file. Proposed. Needs nothing.
+- [?] CS-2001 dyno lab tileset and instances hang past 20 minutes on main, with no result file. Proposed. Needs nothing.
 
 ### Infrastructure and geoscience capabilities
 
@@ -2329,7 +2329,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 58 of 105 done, 18 ready, 24 blocked, 5 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 59 of 105 done, 17 ready, 24 blocked, 5 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
@@ -2398,7 +2398,7 @@ Milestone: cesium-runtime transcodes vector sources and documents into 3D Tiles,
 - [x] CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-shaped structure in buffers with a float64 origin), feature columns, host-driven reads, and the job types every viewer calls. Done.
 - [x] CS-1796 The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level. Done.
 - [ ] CS-1797 The decoded tile's test serializer: glb with the chosen vector extensions, the 3D Tiles validator in 2.0's tests, and a round trip back to a decoded tile. Needs CS-1795, CS-1796, CS-1789 and CS-1792.
-- [ ] CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive. Needs CS-1795 and CS-1792.
+- [x] CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive. Done.
 - [ ] CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime. Needs CS-1795 and CS-1796.
 - [ ] CS-1800 PostGIS through a server the app names, as decoded tiles: tests against recorded responses of an MVT tile server and an OGC API Features server. Needs CS-1798 and CS-1799.
 - [ ] CS-1801 The GeoParquet reader in cesium-runtime: the footer, row-group boxes as the tile index, WKB and native encodings, in its own WebAssembly module. Needs CS-1795, CS-1796 and CS-1792.

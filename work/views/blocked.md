@@ -492,7 +492,6 @@ CS-191 Content sources and formats
       ← CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
         CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-1334 Vector strokes and fills draped on terrain, through CS-654's chosen mechanism
-        CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive
   CS-558  Esri services load through the content-source seam
       ← CS-555 The globe's terrain and imagery load through the content-source seam
         CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
@@ -1030,8 +1029,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1662  The tile-tree kit in cesium-runtime: selection, eviction, LOD transitions and occlusion for 3D Tiles and the globe, and Globe stops extending Tileset3D
       ← CS-1843 The tile pipeline's session in cesium-runtime: a stateful handle, the tick's inputs and outputs as versioned payload formats, the browser binding in a dedicated pool worker, and the engine's adapter in a tree source, with the tile table from CS-1437
   CS-1800  PostGIS through a server the app names, as decoded tiles: tests against recorded responses of an MVT tile server and an OGC API Features server
-      ← CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive
-        CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime
+      ← CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime
   CS-1805  CesiumJS 1.x loads cesium-runtime's decoded tiles through a content codec in its existing hook
       ← CS-1439 CesiumJS 1.x as a viewer of cesium-runtime, styling first: loading, per-feature results, shader stages, generators
   CS-1806  The gallery page CS-1754's check names: MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML as decoded tiles, the validator passing on their serialization, and 1.x loading the same tiles

@@ -1535,7 +1535,7 @@ No milestone
 - [ ] [CS-1993](./items/CS-1993-globe-the-san-francisco-coast-view-s-overlap.md) globe: the San Francisco coast view's overlap with 1.x is under 0.99 (about 0.82): terrain, imagery or selection?. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [ ] [CS-1994](./items/CS-1994-lod-s-zoom-out-case-budgeted-makes-a-few.md) lod's zoom-out case: Budgeted makes a few requests where Stepwise makes none, past the rule's slack: extra work or cache warm-up?. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [?] [CS-1996](./items/CS-1996-an-orthographic-lab-harness-two-equal-boxes-at.md) An orthographic Lab harness: two equal boxes at different depths draw the same size, a pick round-trips, and the console stays clean. Proposed. Needs CS-218 (Earth to Moon (frames 5c to 5h)).
-- [?] [CS-2001](./items/CS-2001-dyno-lab-tileset-hangs-past-20-minutes-on-main.md) dyno lab tileset hangs past 20 minutes on main, with no result file. Proposed. Needs nothing.
+- [?] [CS-2001](./items/CS-2001-dyno-lab-tileset-hangs-past-20-minutes-on-main.md) dyno lab tileset and instances hang past 20 minutes on main, with no result file. Proposed. Needs nothing.
 
 ### Infrastructure and geoscience capabilities
 
@@ -2386,7 +2386,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 58 of 105 done, 18 ready, 24 blocked, 5 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 59 of 105 done, 17 ready, 24 blocked, 5 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
@@ -2455,7 +2455,7 @@ Milestone: cesium-runtime transcodes vector sources and documents into 3D Tiles,
 - [x] [CS-1795](./items/CS-1795-cesium-runtime-s-source-framework-the-decoded.md) cesium-runtime's source framework: the decoded tile (one glTF-shaped structure in buffers with a float64 origin), feature columns, host-driven reads, and the job types every viewer calls. Done.
 - [x] [CS-1796](./items/CS-1796-the-client-tiler-in-cesium-runtime-a-geographic.md) The client tiler in cesium-runtime: a geographic tile tree for untiled sources, clipping with a buffer, simplification per level, and overzoom past a tiled source's last level. Done.
 - [ ] [CS-1797](./items/CS-1797-the-decoded-tile-s-test-serializer-glb-with-the.md) The decoded tile's test serializer: glb with the chosen vector extensions, the 3D Tiles validator in 2.0's tests, and a round trip back to a decoded tile. Needs CS-1795, CS-1796, CS-1789 and CS-1792.
-- [ ] [CS-1798](./items/CS-1798-mvt-and-pmtiles-readers-in-cesium-runtime-on.md) MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive. Needs CS-1795 and CS-1792.
+- [x] [CS-1798](./items/CS-1798-mvt-and-pmtiles-readers-in-cesium-runtime-on.md) MVT and PMTiles readers in cesium-runtime, on reviewed crates, with recorded tiles and an archive. Done.
 - [ ] [CS-1799](./items/CS-1799-the-geojson-and-ogc-api-features-readers-in.md) The GeoJSON and OGC API Features readers in cesium-runtime. Needs CS-1795 and CS-1796.
 - [ ] [CS-1800](./items/CS-1800-postgis-through-a-server-the-app-names-as.md) PostGIS through a server the app names, as decoded tiles: tests against recorded responses of an MVT tile server and an OGC API Features server. Needs CS-1798 and CS-1799.
 - [ ] [CS-1801](./items/CS-1801-the-geoparquet-reader-in-cesium-runtime-the.md) The GeoParquet reader in cesium-runtime: the footer, row-group boxes as the tile index, WKB and native encodings, in its own WebAssembly module. Needs CS-1795, CS-1796 and CS-1792.

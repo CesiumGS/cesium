@@ -42,7 +42,7 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>58 of 105 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>59 of 105 done"]
   CS_12 -->|1| CS_8
   CS_191 -->|3| CS_9
   CS_10 -->|4| CS_9
@@ -59,7 +59,7 @@ graph LR
   CS_437 -->|1| CS_189
   CS_191 -->|6| CS_190
   CS_9 -->|5| CS_191
-  CS_1648 -->|8| CS_191
+  CS_1648 -->|7| CS_191
   CS_188 -->|1| CS_191
   CS_189 -->|2| CS_192
   CS_11 -->|1| CS_192

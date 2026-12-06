@@ -1131,7 +1131,7 @@ graph LR
     CS_1993["CS-1993 globe: the San Francisco coast view's overlap with 1.x is unde"]:::open
     CS_1994["CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepw"]:::open
     CS_1996["CS-1996 An orthographic Lab harness: two equal boxes at different dept"]:::proposed
-    CS_2001["CS-2001 dyno lab tileset hangs past 20 minutes on main, with no result"]:::proposed
+    CS_2001["CS-2001 dyno lab tileset and instances hang past 20 minutes on main, w"]:::proposed
   end
   subgraph CS_196["Infrastructure and geoscience capabilities"]
     CS_337["CS-337 Scalar fields on any geometry: values, color ramps, legends and"]:::open
@@ -1807,7 +1807,7 @@ graph LR
     CS_1795["CS-1795 cesium-runtime's source framework: the decoded tile (one glTF-"]:::done
     CS_1796["CS-1796 The client tiler in cesium-runtime: a geographic tile tree for"]:::done
     CS_1797["CS-1797 The decoded tile's test serializer: glb with the chosen vector"]:::open
-    CS_1798["CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates,"]:::open
+    CS_1798["CS-1798 MVT and PMTiles readers in cesium-runtime, on reviewed crates,"]:::done
     CS_1799["CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime"]:::open
     CS_1800["CS-1800 PostGIS through a server the app names, as decoded tiles: test"]:::open
     CS_1801["CS-1801 The GeoParquet reader in cesium-runtime: the footer, row-group"]:::open
