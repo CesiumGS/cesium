@@ -31,14 +31,17 @@ It lives in Cesium 2.0's repository for now and moves out to its own repository,
 | `crates/c`                    | `cesium-runtime-c`: the C interface for native hosts, over the same job types and payloads as the module (see below).                                                                                                                                                                                 |
 | `wasm/`                       | The package for browsers: the built module, its job types for a worker pool (`cesium_runtime_jobs.js`), and the decoded tile's reader (`cesium_runtime_tile.js`).                                                                                                                                     |
 | `c/`                          | The C interface's generated header, `cesium_runtime.h` (committed), and its C test program, `test/jobs.c`.                                                                                                                                                                                            |
+| `reviews/`                    | Security reviews of third-party crates before the runtime takes them (CS-1792): `wgpu-31.md` (CS-1909).                                                                                                                                                                                               |
 | `tools/cbindgen`              | The header generator: cbindgen pinned to one exact version, with its own `Cargo.lock`, outside the workspace.                                                                                                                                                                                         |
 | `scripts/`                    | `build.mjs` builds the module into `wasm/` (`--check` compares); `header.mjs` writes the header (`--check` compares); `ctest.mjs` runs the C test; `math-vectors.mjs` builds the math crate as WebAssembly and checks it against the same vector records as the native tests.                         |
 
 There are three third-party crates or tools, each pinned to one version:
 
-- naga (MIT OR Apache-2.0), the shader module's, at `=30.0.2` with the features `wgsl-in` and `glsl-out`. The runtime's own module and its C library don't link it.
+- naga (MIT OR Apache-2.0), the shader module's, at `=31.0.1` with the features `wgsl-in` and `glsl-out`, the version wgpu 31.0.1 brings (CS-1909). The runtime's own module and its C library don't link it.
 - pxfm (BSD-3-Clause OR Apache-2.0), the math crate's transcendentals, at `=0.1.30`. Pure Rust with no dependencies of its own; only `crates/math/src/elementary.rs` calls it (CS-1643, CS-1825).
 - The header generator, `tools/cbindgen`, is a build tool outside the workspace: cbindgen (MPL-2.0) at exactly `=0.29.4`, with its crates pinned in that folder's own `Cargo.lock`. None of its code is in the library or the header.
+
+wgpu is reviewed but not yet a dependency: `reviews/wgpu-31.md` approves wgpu `=31.0.1`, on the owner's merge of the review (CS-1792), with two exact feature sets, one for the browser and one for native hosts, and the conditions that go with it. The GPU executor (CS-1910) is the first crate to take it.
 
 ## The layers
 

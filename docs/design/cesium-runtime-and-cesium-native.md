@@ -88,7 +88,7 @@ _Checked_ (`cesium-runtime/README.md`, `cesium-runtime/Cargo.toml`, each crate's
 
 - `cesium-style-tree`: the private style tree, with no serialized form and no version. Empty.
 - Four front ends over it, all empty: `cesium-front-3d-tiles-style`, `cesium-front-maplibre`, `cesium-front-shapefile`, `cesium-front-mvt`. The declarative expressive language (CS-1672) will be another.
-- `cesium-shader`: naga 30.0.2 (WGSL in, GLSL out) for trusted engine and host shaders only. CS-1455 adds Metal, HLSL and SPIR-V writers behind a cargo feature.
+- `cesium-shader`: naga `=31.0.1`, since CS-1909 (WGSL in, GLSL out) for trusted engine and host shaders only. CS-1455 adds Metal, HLSL and SPIR-V writers behind a cargo feature.
 - `cesium-styling`: the styling runtime. One trivial job, `scale_column`.
 - `cesium-3d-tiles`: the new 3D Tiles decoder. Empty; CS-1437 fills it with the tile table.
 - `cesium-runtime-wasm`: the WebAssembly module, "a plain C interface over the crates, with no bindings generator", which "serves another engine's C caller later" (the README's crate table for the first quote, and `crates/wasm/src/lib.rs`, its header comment, for the second).

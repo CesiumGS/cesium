@@ -344,7 +344,7 @@ It runs on the Mac (Apple M-series) and the NVIDIA laptop the handbook's measure
 | Content data (columns, counts, indices) | Untrusted | Decoded in the worker (CS-1792). Every index clamped in every kernel. Outputs bounded by declared capacities, with `dropped` counted |
 | Programs crossing to the executor | Derived from untrusted text | Check 2 on receipt. Safety rests on the kernels' clamps and bounds, not on validation |
 | The runtime's kernels | Trusted: the runtime's own code | A closed set, in the runtime's repository. naga-validated, scanned for bounded loops, conformance-tested, fuzzed on a GPU in Lab, Metal output read before the first browser run. Shipped inside the pinned runtime release (exact pins until 1.0, CS-1779) |
-| wgpu and its crates | Third-party | Reviewed for security before they're taken (CS-1792; build item 3), then pinned to one exact version, as naga is today (`=30.0.2`, _checked_) |
+| wgpu and its crates | Third-party | Reviewed for security before they're taken (CS-1792; build item 3), then pinned to one exact version, as naga was `=30.0.2` until CS-1909. Reviewed since in `cesium-runtime/reviews/wgpu-31.md` (CS-1909): wgpu `=31.0.1`, with naga aligned at `=31.0.1` |
 | The host's own custom shaders | Trusted by the host's decision (CS-1850) | The host's code in its own draws, after the style stage (CS-1132). The runtime never takes, runs or forwards custom shader code |
 | Sharing the device | The host's choice | A host may decline, or pin itself to the CPU path |
 

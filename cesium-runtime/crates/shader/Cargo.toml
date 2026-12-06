@@ -10,4 +10,4 @@ publish.workspace = true
 [dependencies]
 # naga: MIT OR Apache-2.0. The WGSL front end, the validator and the GLSL
 # writer of the shader module (docs/design/wgsl-input.md, section 4.3).
-naga = { version = "=30.0.2", default-features = false, features = ["wgsl-in", "glsl-out"] }
+naga = { version = "=31.0.1", default-features = false, features = ["wgsl-in", "glsl-out"] }

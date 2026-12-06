@@ -6,4 +6,4 @@ The shader module: naga's WGSL front end, its validator and its GLSL writer, and
 
 Today it parses and validates a WGSL module (`validate_wgsl`). The checks (loops, indices, what a hook may not use) come with CS-1460, and the WebAssembly build and its job types with their items.
 
-It stands apart: it depends on naga (MIT OR Apache-2.0, pinned to `=30.0.2`, features `wgsl-in` and `glsl-out`) and on no other crate here, and the runtime's own module doesn't link it. It never sees the private style tree, which has no serialized form and no version.
+It stands apart: it depends on naga (MIT OR Apache-2.0, pinned to `=31.0.1`, the version wgpu 31.0.1 brings, features `wgsl-in` and `glsl-out`) and on no other crate here, and the runtime's own module doesn't link it. It never sees the private style tree, which has no serialized form and no version.
