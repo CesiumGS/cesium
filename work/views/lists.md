@@ -795,7 +795,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-CS-189, Planned, led by owner: 10 of 34 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
+CS-189, Planned, led by owner: 11 of 35 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 
@@ -850,6 +850,7 @@ No milestone
 - [ ] CS-1395 frameCatalog's daily stand-in and framesExplorerScenarios' dish-tracks finish under full-suite load. Needs nothing.
 - [x] CS-1706 pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command. Done.
 - [x] CS-1727 decision: Merge CS-1706, setup builds the sky pack too. Done.
+- [x] CS-1945 Accuracy statements named by GUM/VIM and ISO 19157: what Confidence's levels mean (per axis or radial, coverage factor), before the public API review fixes the names. Done.
 - [ ] CS-1951 decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745). Needs nothing. Decided by owner.
 
 ### Vector drawing and the styling language

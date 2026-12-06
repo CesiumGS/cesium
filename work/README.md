@@ -852,7 +852,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 10 of 34 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
+[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 11 of 35 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed ([CS-487](./milestones/CS-487-the-frames-plans-carried-forward-fixes-are.md), Planned)
 
@@ -907,6 +907,7 @@ No milestone
 - [ ] [CS-1395](./items/CS-1395-framecatalog-s-daily-stand-in-and.md) frameCatalog's daily stand-in and framesExplorerScenarios' dish-tracks finish under full-suite load. Needs nothing.
 - [x] [CS-1706](./items/CS-1706-pnpm-run-setup-builds-the-sky-pack-too-when-it.md) pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command. Done.
 - [x] [CS-1727](./items/CS-1727-merge-cs-1706-setup-builds-the-sky-pack-too.md) decision: Merge CS-1706, setup builds the sky pack too. Done.
+- [x] [CS-1945](./items/CS-1945-accuracy-statements-named-by-gum-vim-and-iso.md) Accuracy statements named by GUM/VIM and ISO 19157: what Confidence's levels mean (per axis or radial, coverage factor), before the public API review fixes the names. Done.
 - [ ] [CS-1951](./items/CS-1951-where-loading-noaa-s-tidal-surfaces-lives-and.md) decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745). Needs nothing. Decided by owner.
 
 ### Vector drawing and the styling language

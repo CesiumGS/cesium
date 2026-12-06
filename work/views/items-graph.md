@@ -620,6 +620,7 @@ graph LR
     CS_1744["CS-1744 An engineering frame with geoidFallback never takes a ballpark"]:::open
     CS_1745["CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and othe"]:::open
     CS_1746["CS-1746 The design globe's first ion slot shows the Metrostation model"]:::open
+    CS_1945["CS-1945 Accuracy statements named by GUM/VIM and ISO 19157: what Confi"]:::done
     CS_1951["CS-1951 Where loading NOAA's tidal surfaces lives, and how much of it "]:::decision
   end
   subgraph CS_190["Vector drawing and the styling language"]
