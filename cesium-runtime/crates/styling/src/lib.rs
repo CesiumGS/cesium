@@ -3,12 +3,33 @@
 //! work runs as jobs on the viewer's job system, a pure function of a
 //! payload whose columns are transferred in and out.
 //!
-//! Today it holds one trivial job, `scale_column`, which proves that path
-//! end to end (CS-1324). Shaping, candidates and collision come next
-//! (CS-1326, CS-1327).
+//! It holds the styling pipeline's stage catalog (CS-1907;
+//! `docs/design/styling-pipeline.md`, section 3.3): each stage's meaning,
+//! data layouts, CPU form and reference vectors. This crate's README is the
+//! catalog's text. The CPU forms are the reference every GPU executor is
+//! checked against, and the CPU path's fallback:
+//!
+//! - [`formats`]: the attribute formats `evaluate` writes.
+//! - [`records`]: the billboard and decal records, and the shape buffer.
+//! - [`inputs`]: a set's tangent frame and a view.
+//! - [`terrain`]: the per-tick terrain input's form.
+//! - [`ramp`]: the ramp table, the one stage function a viewer runs.
+//! - [`stages`]: `evaluate`, the warp step, `generate`, `aggregate` and
+//!   `emit` (`collide` is CS-1328's).
+//! - [`vectors`]: the reference vectors, written to `vectors/stages.json`.
+//! - [`version`]: each layout's version kind.
+//!
+//! And one trivial job, `scale_column`, which proves the path into a
+//! viewer's job system end to end (CS-1324).
 
-// The runtime reads the private style tree; its types come with the first front end.
-use cesium_style_tree as _;
+pub mod formats;
+pub mod inputs;
+pub mod ramp;
+pub mod records;
+pub mod stages;
+pub mod terrain;
+pub mod vectors;
+pub mod version;
 
 /// Multiplies every value of a column by `factor`, in place.
 ///

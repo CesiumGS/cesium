@@ -38,7 +38,10 @@
 //!   and for a misaligned `error` it writes no message. (A `result` comes
 //!   from this library, so it isn't checked.)
 //! - **Versions are separate** (CS-1779): the C interface, each payload
-//!   format and each styling language carry their own `major.minor`. What a
+//!   format, each styling language and each layout the styling stages write
+//!   (the attribute formats, the billboard and decal records, the ramp table
+//!   and the terrain sample: cesium-styling's README) carry their own
+//!   `major.minor`. What a
 //!   minor version may add: new functions, new constants, new job types and
 //!   new status or column-type values; and new fields at the end of a payload
 //!   struct the host passes in. A host built against an older minor version
@@ -120,11 +123,56 @@ pub const CR_VERSIONED_PAYLOAD: cr_versioned = 1;
 /// A styling language, named by its front end's language name. The runtime
 /// has no front end yet, so it knows no language name and refuses each.
 pub const CR_VERSIONED_LANGUAGE: cr_versioned = 2;
+/// A layout the styling stages write or read, named by its version kind
+/// (`CR_ATTRIBUTES_LAYOUT`, `CR_BILLBOARD_LAYOUT`, `CR_DECAL_LAYOUT`,
+/// `CR_RAMP_LAYOUT`, `CR_TERRAIN_SAMPLE_LAYOUT`). A viewer built for `x.m` of
+/// a layout reads every `x.n`: shape buffers and terrain sample columns give
+/// their stride in their header and a ramp table its header's length, so a
+/// field a minor version adds after the last is skipped; attribute columns
+/// have no header, so a minor version adds an attribute, never a field, and
+/// an attribute's format is fixed for its major version. A minor version may
+/// also add a flag bit, an orientation mode or a generator. Since interface
+/// version 0.2.
+pub const CR_VERSIONED_LAYOUT: cr_versioned = 3;
 
 /// The C interface's major version, which this header declares.
 pub const CR_INTERFACE_VERSION_MAJOR: u32 = 0;
-/// The C interface's minor version, which this header declares.
-pub const CR_INTERFACE_VERSION_MINOR: u32 = 1;
+/// The C interface's minor version, which this header declares. 0.2 added
+/// `CR_VERSIONED_LAYOUT` and the layouts' constants.
+pub const CR_INTERFACE_VERSION_MINOR: u32 = 2;
+
+/// The attribute formats `evaluate` writes: one value per element, per
+/// attribute. `cbindgen.toml` declares the name in the header, and a test
+/// checks it against cesium-styling's.
+pub const CR_ATTRIBUTES_LAYOUT: &str = "cesium-runtime:attributes";
+/// The attribute formats' major version.
+pub const CR_ATTRIBUTES_LAYOUT_VERSION_MAJOR: u32 = 0;
+/// The attribute formats' minor version.
+pub const CR_ATTRIBUTES_LAYOUT_VERSION_MINOR: u32 = 1;
+/// The billboard record and its shape buffer.
+pub const CR_BILLBOARD_LAYOUT: &str = "cesium-runtime:billboard";
+/// The billboard record's major version.
+pub const CR_BILLBOARD_LAYOUT_VERSION_MAJOR: u32 = 0;
+/// The billboard record's minor version.
+pub const CR_BILLBOARD_LAYOUT_VERSION_MINOR: u32 = 1;
+/// The decal record and its shape buffer.
+pub const CR_DECAL_LAYOUT: &str = "cesium-runtime:decal";
+/// The decal record's major version.
+pub const CR_DECAL_LAYOUT_VERSION_MAJOR: u32 = 0;
+/// The decal record's minor version.
+pub const CR_DECAL_LAYOUT_VERSION_MINOR: u32 = 1;
+/// The ramp table a viewer samples per fragment.
+pub const CR_RAMP_LAYOUT: &str = "cesium-runtime:ramp";
+/// The ramp table's major version.
+pub const CR_RAMP_LAYOUT_VERSION_MAJOR: u32 = 0;
+/// The ramp table's minor version.
+pub const CR_RAMP_LAYOUT_VERSION_MINOR: u32 = 1;
+/// The per-item terrain sample `emit` reads.
+pub const CR_TERRAIN_SAMPLE_LAYOUT: &str = "cesium-runtime:terrain-sample";
+/// The terrain sample's major version.
+pub const CR_TERRAIN_SAMPLE_LAYOUT_VERSION_MAJOR: u32 = 0;
+/// The terrain sample's minor version.
+pub const CR_TERRAIN_SAMPLE_LAYOUT_VERSION_MINOR: u32 = 1;
 
 /// The trivial job's type, the WebAssembly module's job type of the same
 /// name: a single-precision column times a factor. cbindgen writes no
@@ -190,6 +238,46 @@ const PAYLOADS: &[(&str, cr_version)] = &[(
 /// The styling languages the runtime reads, by name. None yet: the front
 /// ends' crates are empty, and a language joins this table with its first.
 const LANGUAGES: &[(&str, cr_version)] = &[];
+
+/// The styling stages' layouts, by version kind. A test checks this table
+/// against cesium-styling's own (`cesium_styling::version::LAYOUTS`).
+const LAYOUTS: &[(&str, cr_version)] = &[
+    (
+        CR_ATTRIBUTES_LAYOUT,
+        cr_version {
+            major: CR_ATTRIBUTES_LAYOUT_VERSION_MAJOR,
+            minor: CR_ATTRIBUTES_LAYOUT_VERSION_MINOR,
+        },
+    ),
+    (
+        CR_BILLBOARD_LAYOUT,
+        cr_version {
+            major: CR_BILLBOARD_LAYOUT_VERSION_MAJOR,
+            minor: CR_BILLBOARD_LAYOUT_VERSION_MINOR,
+        },
+    ),
+    (
+        CR_DECAL_LAYOUT,
+        cr_version {
+            major: CR_DECAL_LAYOUT_VERSION_MAJOR,
+            minor: CR_DECAL_LAYOUT_VERSION_MINOR,
+        },
+    ),
+    (
+        CR_RAMP_LAYOUT,
+        cr_version {
+            major: CR_RAMP_LAYOUT_VERSION_MAJOR,
+            minor: CR_RAMP_LAYOUT_VERSION_MINOR,
+        },
+    ),
+    (
+        CR_TERRAIN_SAMPLE_LAYOUT,
+        cr_version {
+            major: CR_TERRAIN_SAMPLE_LAYOUT_VERSION_MAJOR,
+            minor: CR_TERRAIN_SAMPLE_LAYOUT_VERSION_MINOR,
+        },
+    ),
+];
 
 const INTERFACE: cr_version = cr_version {
     major: CR_INTERFACE_VERSION_MAJOR,
@@ -346,6 +434,7 @@ unsafe fn version_of(
         CR_VERSIONED_INTERFACE => return Ok(("the C interface".to_owned(), INTERFACE)),
         CR_VERSIONED_PAYLOAD => ("payload format", PAYLOADS),
         CR_VERSIONED_LANGUAGE => ("styling language", LANGUAGES),
+        CR_VERSIONED_LAYOUT => ("layout", LAYOUTS),
         other => return Err(bad(format!("no kind of version {other}"))),
     };
     // SAFETY: the caller's contract above.
@@ -595,6 +684,7 @@ pub unsafe extern "C" fn cr_result_release(result: *mut cr_result) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::ffi::CString;
 
     /// A message buffer of `N` bytes and its `cr_message`.
     struct Room<const N: usize> {
@@ -744,24 +834,27 @@ mod tests {
     #[test]
     fn reads_older_minor_versions_and_refuses_newer_ones_and_other_majors() {
         let interface = cr_interface_version();
-        assert_eq!(interface, cr_version { major: 0, minor: 1 });
+        assert_eq!(interface, cr_version { major: 0, minor: 2 });
         let mut room = Room::<256>::new();
         let job = c"cesium-runtime:scale";
         unsafe {
-            for (kind, name) in [
-                (CR_VERSIONED_INTERFACE, std::ptr::null()),
-                (CR_VERSIONED_PAYLOAD, job.as_ptr()),
+            for (kind, name, minor) in [
+                (CR_VERSIONED_INTERFACE, std::ptr::null(), 2),
+                (CR_VERSIONED_PAYLOAD, job.as_ptr(), 1),
             ] {
                 let mut have = cr_version { major: 9, minor: 9 };
                 assert_eq!(
                     cr_version_of(kind, name, &mut have, room.ptr()),
                     CR_STATUS_OK
                 );
-                assert_eq!(have, cr_version { major: 0, minor: 1 });
+                assert_eq!(have, cr_version { major: 0, minor });
                 assert_eq!(cr_require(kind, name, have, room.ptr()), CR_STATUS_OK);
                 let older = cr_version { major: 0, minor: 0 };
                 assert_eq!(cr_require(kind, name, older, room.ptr()), CR_STATUS_OK);
-                let newer = cr_version { major: 0, minor: 2 };
+                let newer = cr_version {
+                    major: 0,
+                    minor: minor + 1,
+                };
                 assert_eq!(
                     cr_require(kind, name, newer, room.ptr()),
                     CR_STATUS_REFUSED_VERSION
@@ -789,7 +882,7 @@ mod tests {
             );
             assert_eq!(
                 room.text(),
-                "cesium-runtime: the C interface is version 0.1 in this runtime, and the host asks for 1.0, another major version, which it refuses"
+                "cesium-runtime: the C interface is version 0.2 in this runtime, and the host asks for 1.0, another major version, which it refuses"
             );
         }
     }
@@ -947,6 +1040,60 @@ mod tests {
     fn the_header_declares_each_job_type_s_name_as_its_constant() {
         let config = include_str!("../cbindgen.toml");
         assert!(config.contains(&format!("#define CR_SCALE_JOB \"{CR_SCALE_JOB}\"")));
+    }
+
+    #[test]
+    fn the_layouts_are_the_stage_catalog_s_and_the_header_names_each() {
+        let ours: Vec<(&str, (u32, u32))> = LAYOUTS
+            .iter()
+            .map(|(n, v)| (*n, (v.major, v.minor)))
+            .collect();
+        let catalog: Vec<(&str, (u32, u32))> = cesium_styling::version::LAYOUTS
+            .iter()
+            .map(|(n, v)| (*n, (v.major, v.minor)))
+            .collect();
+        assert_eq!(ours, catalog);
+        let config = include_str!("../cbindgen.toml");
+        for (constant, name) in [
+            ("CR_ATTRIBUTES_LAYOUT", CR_ATTRIBUTES_LAYOUT),
+            ("CR_BILLBOARD_LAYOUT", CR_BILLBOARD_LAYOUT),
+            ("CR_DECAL_LAYOUT", CR_DECAL_LAYOUT),
+            ("CR_RAMP_LAYOUT", CR_RAMP_LAYOUT),
+            ("CR_TERRAIN_SAMPLE_LAYOUT", CR_TERRAIN_SAMPLE_LAYOUT),
+        ] {
+            assert!(
+                config.contains(&format!("#define {constant} \"{name}\"")),
+                "{constant}"
+            );
+        }
+    }
+
+    #[test]
+    fn answers_and_requires_each_layout_s_version_by_name() {
+        let mut room = Room::<256>::new();
+        for (name, version) in LAYOUTS {
+            let name = CString::new(*name).unwrap();
+            let mut out = cr_version { major: 9, minor: 9 };
+            let status = unsafe { cr_version_of(CR_VERSIONED_LAYOUT, name.as_ptr(), &mut out, room.ptr()) };
+            assert_eq!((status, out), (CR_STATUS_OK, *version));
+            let status = unsafe { cr_require(CR_VERSIONED_LAYOUT, name.as_ptr(), *version, room.ptr()) };
+            assert_eq!(status, CR_STATUS_OK);
+            let newer = cr_version {
+                major: version.major,
+                minor: version.minor + 1,
+            };
+            let status = unsafe { cr_require(CR_VERSIONED_LAYOUT, name.as_ptr(), newer, room.ptr()) };
+            assert_eq!(status, CR_STATUS_REFUSED_VERSION);
+            assert!(room.text().contains("a newer minor version"), "{}", room.text());
+        }
+        let name = CString::new("cesium-runtime:label").unwrap();
+        let mut out = cr_version { major: 0, minor: 0 };
+        let status = unsafe { cr_version_of(CR_VERSIONED_LAYOUT, name.as_ptr(), &mut out, room.ptr()) };
+        assert_eq!(status, CR_STATUS_REFUSED_VERSION);
+        assert_eq!(
+            room.text(),
+            "cesium-runtime: this runtime has no layout named `cesium-runtime:label`"
+        );
     }
 
     #[test]

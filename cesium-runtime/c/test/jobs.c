@@ -89,6 +89,19 @@ static void versions(void) {
                  CR_STATUS_REFUSED_VERSION &&
              strstr(text, "`3d-tiles-style`") != NULL,
          "an unknown styling language is refused by name", text);
+
+  cr_version layout_version = {9, 9};
+  expect(cr_version_of(CR_VERSIONED_LAYOUT, CR_BILLBOARD_LAYOUT, &layout_version,
+                       &error) == CR_STATUS_OK &&
+             layout_version.major == CR_BILLBOARD_LAYOUT_VERSION_MAJOR &&
+             layout_version.minor == CR_BILLBOARD_LAYOUT_VERSION_MINOR,
+         "the library reports the billboard record's version", NULL);
+  cr_version newer_decal = {CR_DECAL_LAYOUT_VERSION_MAJOR,
+                            CR_DECAL_LAYOUT_VERSION_MINOR + 1};
+  expect(cr_require(CR_VERSIONED_LAYOUT, CR_DECAL_LAYOUT, newer_decal, &error) ==
+                 CR_STATUS_REFUSED_VERSION &&
+             strstr(text, "`cesium-runtime:decal`") != NULL,
+         "a newer decal record minor version is refused by name", text);
 }
 
 static void errors(void) {

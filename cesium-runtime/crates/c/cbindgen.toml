@@ -7,13 +7,20 @@ cpp_compat = true
 include_guard = "CESIUM_RUNTIME_H"
 no_includes = true
 sys_includes = ["stddef.h", "stdint.h"]
-# cbindgen writes no string constants, so the job types' names are here; a
-# test in crates/c checks each against its Rust constant.
+# cbindgen writes no string constants, so the job types' and the layouts'
+# names are here; a test in crates/c checks each against its Rust constant.
 after_includes = '''
 
 // The trivial job's type, the WebAssembly module's job type of the same
 // name: a single-precision column times a factor.
-#define CR_SCALE_JOB "cesium-runtime:scale"'''
+#define CR_SCALE_JOB "cesium-runtime:scale"
+
+// The styling stages' layouts, by version kind (CR_VERSIONED_LAYOUT).
+#define CR_ATTRIBUTES_LAYOUT "cesium-runtime:attributes"
+#define CR_BILLBOARD_LAYOUT "cesium-runtime:billboard"
+#define CR_DECAL_LAYOUT "cesium-runtime:decal"
+#define CR_RAMP_LAYOUT "cesium-runtime:ramp"
+#define CR_TERRAIN_SAMPLE_LAYOUT "cesium-runtime:terrain-sample"'''
 usize_is_size_t = true
 documentation = true
 documentation_style = "c99"

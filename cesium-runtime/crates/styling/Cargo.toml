@@ -8,4 +8,6 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The runtime's math crate: the stages' transcendentals (a heading's atan2).
+cesium-math = { path = "../math" }
 cesium-style-tree = { path = "../style-tree" }

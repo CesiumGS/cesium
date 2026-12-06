@@ -150,6 +150,7 @@ dependencies = [
 name = "cesium-styling"
 version = "0.1.0"
 dependencies = [
+ "cesium-math",
  "cesium-style-tree",
 ]
 

@@ -2,10 +2,11 @@
 id: CS-1907
 title: "The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table"
 kind: work
-state: planned
+state: done
 created: 2026-12-05
 project: CS-1648
 needs: [CS-1853]
+claimed_by: orch-11-CS-1907
 ---
 
 > **Source:** CS-1853's design, `docs/design/styling-pipeline.md` (merged 2026-12-05 at e36b19c3e8), relayed by orch-11. Build item 1. It narrows CS-1793's item 6 to the ramp (the note's section 10.4).

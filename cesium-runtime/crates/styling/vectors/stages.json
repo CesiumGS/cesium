@@ -1,0 +1,4105 @@
+{
+  "about": "cesium-runtime's styling stage catalog's reference vectors (CS-1907): crates/styling/README.md is the catalog. Written by crates/styling/tests/stage_vectors.rs (CESIUM_RUNTIME_WRITE_FIXTURES=1) from fixed inputs in src/vectors.rs; that test fails when this file isn't what the build writes. float32 values are written in their shortest form: read them with Math.fround. Words are uint32, little-endian in memory. Bytes are hex. Every executor reproduces these within the tolerances below; the CPU forms here are the reference.",
+  "versions": {
+    "cesium-runtime:attributes": "0.1",
+    "cesium-runtime:billboard": "0.1",
+    "cesium-runtime:decal": "0.1",
+    "cesium-runtime:ramp": "0.1",
+    "cesium-runtime:terrain-sample": "0.1"
+  },
+  "tolerances": {
+    "exact": "counts, dropped, pass 1's per-element counts, capacities, strides, set ids, feature rows, show and visible bits, units, modes, pictures, fill kinds, orders, candidates, cells and representatives",
+    "unorm8": "1 unit, per lane: color, opacity, ramp entries",
+    "float16": "1 unit in the last place: size, offset",
+    "float32 positions": "|gpu - cpu| <= 1e-6 (1 + |the case's largest coordinate|) meters, per lane: anchors and centers; in the pipeline case, plus the warp's tolerance",
+    "float32 warped positions": "|gpu - cpu| <= 1e-37 + 3e-7 (1 + |the case's largest coordinate in or out|) meters per lane, per op the warp's program runs",
+    "float32 headings": "compared around the circle (pi and -pi are one heading): |gpu - cpu| <= 4096 ulp of float32 at |cpu| + 1e-6 radians, WGSL's atan2 bound (about 1e-3 radians near pi), for east and north both nonzero; on the axes the kernel's rule is exact: east 0 and north 0 gives 0, east 0 gives 0 for north > 0 and pi for north < 0, north 0 gives +pi/2 or -pi/2 by the sign of east; for an item within the position tolerance of a vertex, either segment's heading conforms, and any heading conforms where a segment's horizontal length is under 1e-3 of its length",
+    "float32 terrain": "|gpu - cpu| <= 1e-6 (1 + |the grid's largest height|) meters for a height delta, and 1e-6 (1 + |slope|) for a slope",
+    "ramp samples": "|gpu - cpu| <= 1/255 + 1e-6, per lane",
+    "ramp fragments": "a fragment whose interpolated validity is within 1e-6 of 1/2 may give the no-data color or a value's; the vectors hold none there",
+    "float32 ramp attribute": "|gpu - cpu| <= 1e-37 + 3e-7 |cpu| per op the program runs, as the style tree's readback tolerances state an op's"
+  },
+  "formats": [
+    {
+      "name": "show: 35 elements across two words, one missing (shown)",
+      "values": [true, null, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false],
+      "column": {
+        "attribute": "show",
+        "unit": null,
+        "rows": 35,
+        "bytes": "4b92244902000000",
+        "reads": [true, true, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false, false, true, false]
+      }
+    },
+    {
+      "name": "color: ends, a middle with a tie (0.5, up to 128), clamping, a value below a half step (0.25/255, inexact in float32) and one on it (0.5/255, inexact in float32), and a missing value (opaque white)",
+      "values": [
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 1.0, 1.0, 1.0],
+        [0.5, 0.25, 0.75, 1.0],
+        [-1.0, 2.0, 0.00196078431372549, 0.000980392156862745],
+        null
+      ],
+      "column": {
+        "attribute": "color",
+        "unit": null,
+        "rows": 5,
+        "bytes": "00000000ffffffff8040bfff00ff0100ffffffff",
+        "reads": [
+          [0.0, 0.0, 0.0, 0.0],
+          [1.0, 1.0, 1.0, 1.0],
+          [0.5019607843137255, 0.25098039215686274, 0.7490196078431373, 1.0],
+          [0.0, 1.0, 0.00392156862745098, 0.0],
+          [1.0, 1.0, 1.0, 1.0]
+        ]
+      }
+    },
+    {
+      "name": "opacity: ends, a middle (0.2, inexact in float32), a missing value (1) and a tie (0.5, up to 128)",
+      "values": [0.0, 1.0, 0.2, null, 0.5],
+      "column": {
+        "attribute": "opacity",
+        "unit": null,
+        "rows": 5,
+        "bytes": "00ff33ff80000000",
+        "reads": [0.0, 1.0, 0.2, 1.0, 0.5019607843137255]
+      }
+    },
+    {
+      "name": "size in px: ties to even, saturation, below zero, the least subnormal and a missing value",
+      "values": [0.0, 1.00048828125, 1.00146484375, 65504.0, 1000000.0, -5.0, 5.960464477539063e-8, null, 12.5],
+      "column": {
+        "attribute": "size",
+        "unit": "px",
+        "rows": 9,
+        "bytes": "0000003c023cff7bff7b00000100007e404a0000",
+        "reads": [0.0, 1.0, 1.001953125, 65504.0, 65504.0, 0.0, 5.960464477539063e-8, null, 12.5]
+      }
+    },
+    {
+      "name": "size in m",
+      "values": [250.0],
+      "column": {
+        "attribute": "size",
+        "unit": "m",
+        "rows": 1,
+        "bytes": "d05b0000",
+        "reads": [250.0]
+      }
+    },
+    {
+      "name": "offset in m: rounding, saturation and a missing value (zero)",
+      "values": [
+        [0.0, 0.0, 0.0],
+        [1.5, -2.25, 1000.125],
+        [70000.0, -70000.0, 0.1],
+        null
+      ],
+      "column": {
+        "attribute": "offset",
+        "unit": null,
+        "rows": 4,
+        "bytes": "0000000000000000003e80c0d0630000ff7bfffb662e00000000000000000000",
+        "reads": [
+          [0.0, 0.0, 0.0],
+          [1.5, -2.25, 1000.0],
+          [65504.0, -65504.0, 0.0999755859375],
+          [0.0, 0.0, 0.0]
+        ]
+      }
+    },
+    {
+      "name": "ramp: float32 rounding (0.1 and -1e30, both inexact in float32) and a missing value (no value)",
+      "values": [0.1, -1e30, null],
+      "column": {
+        "attribute": "ramp",
+        "unit": null,
+        "rows": 3,
+        "bytes": "cdcccc3dcaf249f10000c07f",
+        "reads": [0.10000000149011612, -1.0000000150474662e30, null]
+      }
+    }
+  ],
+  "evaluate": [
+    {
+      "name": "bands by height",
+      "listing": "%0: float [m]? feature = input height\n%1: float [m] uniform = literal #0 = 10.0\n%2: float [m] uniform = literal #1 = 100.0\n%3: float [m] uniform = literal #2 = 200.0\n%4: bool? feature = gt %0 %1\n%5: bool? feature = gt %0 %2\n%6: float4 uniform = const (1.0, 0.0, 0.0, 1.0)\n%7: float4 uniform = const (0.0, 0.25, 1.0, 0.5)\n%8: float4? feature = select %5 %6 %7\n%9: float? feature = div %0 %3\n%10: float uniform = const 0.0\n%11: float uniform = const 1.0\n%12: float? feature = clamp %9 %10 %11\n%13: float [px] uniform = literal #3 = 16.0\n%14: float [px] uniform = literal #4 = 8.0\n%15: float [px]? feature = select %4 %13 %14\nout show = %4\nout color = %8\nout opacity = %12\nout size = %15\nout ramp = %0\n",
+      "table": {
+        "rows": 4,
+        "columns": [
+          {
+            "name": "height",
+            "values": [5.0, 22.0, 120.0, null]
+          }
+        ]
+      },
+      "inputs": {
+      },
+      "columns": [
+        {
+          "attribute": "show",
+          "unit": null,
+          "rows": 4,
+          "bytes": "0e000000",
+          "reads": [false, true, true, true]
+        },
+        {
+          "attribute": "color",
+          "unit": null,
+          "rows": 4,
+          "bytes": "0040ff800040ff80ff0000ffffffffff",
+          "reads": [
+            [0.0, 0.25098039215686274, 1.0, 0.5019607843137255],
+            [0.0, 0.25098039215686274, 1.0, 0.5019607843137255],
+            [1.0, 0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        {
+          "attribute": "opacity",
+          "unit": null,
+          "rows": 4,
+          "bytes": "061c99ff",
+          "reads": [0.023529411764705882, 0.10980392156862745, 0.6, 1.0]
+        },
+        {
+          "attribute": "size",
+          "unit": "px",
+          "rows": 4,
+          "bytes": "0048004c004c007e",
+          "reads": [8.0, 16.0, 16.0, null]
+        },
+        {
+          "attribute": "ramp",
+          "unit": null,
+          "rows": 4,
+          "bytes": "0000a0400000b0410000f0420000c07f",
+          "reads": [5.0, 22.0, 120.0, null]
+        }
+      ]
+    },
+    {
+      "name": "a tick input and an offset",
+      "listing": "%0: float [m] feature = input height\n%1: float uniform = input view_scaleDenominator\n%2: float [mm] uniform = literal #0 = 0.0009765625\n%3: float [mm] uniform = mul %1 %2\n%4: float uniform = const 0.5\n%5: float [m] feature = mul %0 %4\n%6: float [m] uniform = literal #1 = 0.0\n%7: float3 [m] feature = combine %6 %6 %5\nout size = %3\nout offset = %7\n",
+      "table": {
+        "rows": 2,
+        "columns": [
+          {
+            "name": "height",
+            "values": [3.0, 41.5]
+          }
+        ]
+      },
+      "inputs": {
+        "view_scaleDenominator": 24000.0
+      },
+      "columns": [
+        {
+          "attribute": "size",
+          "unit": "mm",
+          "rows": 2,
+          "bytes": "dc4ddc4d",
+          "reads": [23.4375, 23.4375]
+        },
+        {
+          "attribute": "offset",
+          "unit": null,
+          "rows": 2,
+          "bytes": "00000000003e000000000000304d0000",
+          "reads": [
+            [0.0, 0.0, 1.5],
+            [0.0, 0.0, 20.75]
+          ]
+        }
+      ]
+    }
+  ],
+  "warp": [
+    {
+      "name": "a route's warp stand-in: east and north scaled by its strength, lifted 2.5 m",
+      "listing": "%0: float3 [m] feature = input position\n%1: float uniform = input route_strength\n%2: float [m] feature = extract.z %0\n%3: float [m] feature = extract.x %0\n%4: float [m] feature = extract.y %0\n%5: float [m] feature = mul %1 %3\n%6: float [m] feature = mul %1 %4\n%7: float [m] uniform = literal #0 = 2.5\n%8: float [m] feature = add %2 %7\n%9: float3 [m] feature = combine %5 %6 %8\nout position = %9\n",
+      "inputs": {
+        "route_strength": 1.5
+      },
+      "positions": [
+        [0.0, 0.0, 0.0],
+        [10.0, -4.0, 1.0],
+        [1000.5, 2000.25, -3.0]
+      ],
+      "warped": [
+        [0.0, 0.0, 2.5],
+        [15.0, -6.0, 3.5],
+        [1500.75, 3000.375, -0.5]
+      ]
+    }
+  ],
+  "generate": [
+    {
+      "name": "a billboard at each point",
+      "generator": {
+        "at_point": true
+      },
+      "kind": "billboard",
+      "capacity": 4,
+      "set": 2,
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "elements": {
+        "points": [
+          [1.5, -2.0, 0.25],
+          [100.0, 200.0, 300.0],
+          [-7.0, 0.0, 100000.0]
+        ],
+        "rows": [10, 11, 12]
+      },
+      "counts": [
+        {
+          "written": 1,
+          "beyond": 0
+        },
+        {
+          "written": 1,
+          "beyond": 0
+        },
+        {
+          "written": 1,
+          "beyond": 0
+        }
+      ],
+      "items": {
+        "kind": "billboard",
+        "words": [3, 0, 4, 13, 1069547520, 3221225472, 1048576000, 2, 10, 0, 0, 0, 0, 0, 0, 0, 0, 1120403456, 1128792064, 1133903872, 2, 11, 0, 0, 0, 0, 0, 0, 0, 0, 3235905536, 0, 1203982336, 2, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [1.5, -2.0, 0.25],
+            "set": 2,
+            "row": 10,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [100.0, 200.0, 300.0],
+            "set": 2,
+            "row": 11,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-7.0, 0.0, 100000.0],
+            "set": 2,
+            "row": 12,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "billboards along lines, headings in a turned frame",
+      "generator": {
+        "along_line": {
+          "spacing": 7.5,
+          "start": 2.25
+        }
+      },
+      "kind": "billboard",
+      "capacity": 16,
+      "set": 1,
+      "frame": {
+        "east": [0.0, 1.0, 0.0],
+        "north": [-1.0, 0.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "elements": {
+        "lines": [
+          [0.0, 0.0, 0.0],
+          [30.0, 4.0, 0.0],
+          [30.0, 24.0, 5.0],
+          [-5.0, -5.0, 0.0],
+          [-5.0, -1.0, 0.0],
+          [9.0, 9.0, 9.0]
+        ],
+        "starts": [0, 3, 5, 6],
+        "rows": [3, 4, 5]
+      },
+      "counts": [
+        {
+          "written": 7,
+          "beyond": 0
+        },
+        {
+          "written": 1,
+          "beyond": 0
+        },
+        {
+          "written": 0,
+          "beyond": 0
+        }
+      ],
+      "items": {
+        "kind": "billboard",
+        "words": [8, 0, 16, 13, 1074707616, 1050165419, 0, 1, 3, 0, 1077974049, 0, 0, 0, 0, 0, 0, 1092264365, 1067774137, 0, 1, 3, 0, 1077974049, 0, 0, 0, 0, 0, 0, 1099483673, 1074915492, 0, 1, 3, 0, 1077974049, 0, 0, 0, 0, 0, 0, 1103381340, 1079073003, 0, 1, 3, 0, 1077974049, 0, 0, 0, 0, 0, 0, 1106247680, 1086167986, 1056337607, 1, 3, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1106247680, 1095973024, 1075001504, 1, 3, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1106247680, 1101255092, 1082380724, 1, 3, 0, 1070141403, 0, 0, 0, 0, 0, 0, 3231711232, 3224371200, 0, 1, 4, 0, 1070141403, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [2.2302628, 0.29736838, 0.0],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.009041, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [9.664472, 1.2885963, 0.0],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.009041, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [17.09868, 2.2798243, 0.0],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.009041, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [24.53289, 3.2710521, 0.0],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.009041, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [30.0, 5.925256, 0.4813139],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [30.0, 13.201324, 2.300331],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [30.0, 20.477394, 4.1193485],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-5.0, -2.75, 0.0],
+            "set": 1,
+            "row": 4,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "decals along lines, past the capacity",
+      "generator": {
+        "along_line": {
+          "spacing": 7.5,
+          "start": 2.25
+        }
+      },
+      "kind": "decal",
+      "capacity": 4,
+      "set": 1,
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "elements": {
+        "lines": [
+          [0.0, 0.0, 0.0],
+          [30.0, 4.0, 0.0],
+          [30.0, 24.0, 5.0],
+          [-5.0, -5.0, 0.0],
+          [-5.0, -1.0, 0.0],
+          [9.0, 9.0, 9.0]
+        ],
+        "starts": [0, 3, 5, 6],
+        "rows": [3, 4, 5]
+      },
+      "counts": [
+        {
+          "written": 7,
+          "beyond": 0
+        },
+        {
+          "written": 1,
+          "beyond": 0
+        },
+        {
+          "written": 0,
+          "beyond": 0
+        }
+      ],
+      "items": {
+        "kind": "decal",
+        "words": [4, 4, 4, 11, 1074707616, 1050165419, 0, 1, 3, 0, 0, 0, 1069029480, 0, 0, 1092264365, 1067774137, 0, 1, 3, 0, 0, 0, 1069029480, 0, 0, 1099483673, 1074915492, 0, 1, 3, 0, 0, 0, 1069029480, 0, 0, 1103381340, 1079073003, 0, 1, 3, 0, 0, 0, 1069029480, 0, 0],
+        "records": [
+          {
+            "center": [2.2302628, 0.29736838, 0.0],
+            "set": 1,
+            "row": 3,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 1.4382448,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [9.664472, 1.2885963, 0.0],
+            "set": 1,
+            "row": 3,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 1.4382448,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [17.09868, 2.2798243, 0.0],
+            "set": 1,
+            "row": 3,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 1.4382448,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [24.53289, 3.2710521, 0.0],
+            "set": 1,
+            "row": 3,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 1.4382448,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "a label anchor at each line's middle",
+      "generator": {
+        "line_middle": true
+      },
+      "kind": "billboard",
+      "capacity": 4,
+      "set": 1,
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "elements": {
+        "lines": [
+          [0.0, 0.0, 0.0],
+          [30.0, 4.0, 0.0],
+          [30.0, 24.0, 5.0],
+          [-5.0, -5.0, 0.0],
+          [-5.0, -1.0, 0.0],
+          [9.0, 9.0, 9.0]
+        ],
+        "starts": [0, 3, 5, 6],
+        "rows": [3, 4, 5]
+      },
+      "counts": [
+        {
+          "written": 1,
+          "beyond": 0
+        },
+        {
+          "written": 1,
+          "beyond": 0
+        },
+        {
+          "written": 0,
+          "beyond": 0
+        }
+      ],
+      "items": {
+        "kind": "billboard",
+        "words": [2, 0, 4, 13, 1103740191, 1079455777, 0, 1, 3, 0, 1069029480, 0, 0, 0, 0, 0, 0, 3231711232, 3225419776, 0, 1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [25.217344, 3.3623126, 0.0],
+            "set": 1,
+            "row": 3,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.4382448, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-5.0, -3.0, 0.0],
+            "set": 1,
+            "row": 4,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "zero-length segments stepped over (first, middle and last), an item on a vertex (the segment before it), a vertical segment (heading 0) and one due south (heading pi)",
+      "generator": {
+        "along_line": {
+          "spacing": 5.0,
+          "start": 0.0
+        }
+      },
+      "kind": "billboard",
+      "capacity": 8,
+      "set": 1,
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "elements": {
+        "lines": [
+          [0.0, 0.0, 0.0],
+          [0.0, 0.0, 0.0],
+          [10.0, 0.0, 0.0],
+          [10.0, 0.0, 0.0],
+          [10.0, 0.0, 6.0],
+          [10.0, -8.0, 6.0],
+          [10.0, -8.0, 6.0]
+        ],
+        "starts": [0, 7],
+        "rows": [8]
+      },
+      "counts": [
+        {
+          "written": 5,
+          "beyond": 0
+        }
+      ],
+      "items": {
+        "kind": "billboard",
+        "words": [5, 0, 8, 13, 0, 0, 0, 1, 8, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1084227584, 0, 0, 1, 8, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1092616192, 0, 0, 1, 8, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1092616192, 0, 1084227584, 1, 8, 0, 0, 0, 0, 0, 0, 0, 0, 1092616192, 3229614080, 1086324736, 1, 8, 0, 1078530011, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [0.0, 0.0, 0.0],
+            "set": 1,
+            "row": 8,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [5.0, 0.0, 0.0],
+            "set": 1,
+            "row": 8,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [10.0, 0.0, 0.0],
+            "set": 1,
+            "row": 8,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [10.0, 0.0, 5.0],
+            "set": 1,
+            "row": 8,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [10.0, -4.0, 6.0],
+            "set": 1,
+            "row": 8,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.1415927, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "the 64-item cap: line 0 makes 100 items, writes 64 and counts 36 beyond; line 1 writes its 3 after them",
+      "generator": {
+        "along_line": {
+          "spacing": 1.0,
+          "start": 0.5
+        }
+      },
+      "kind": "billboard",
+      "capacity": 70,
+      "set": 1,
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "elements": {
+        "lines": [
+          [0.0, 0.0, 0.0],
+          [100.0, 0.0, 0.0],
+          [0.0, 5.0, 0.0],
+          [0.0, 8.0, 0.0]
+        ],
+        "starts": [0, 2, 4],
+        "rows": [0, 1]
+      },
+      "counts": [
+        {
+          "written": 64,
+          "beyond": 36
+        },
+        {
+          "written": 3,
+          "beyond": 0
+        }
+      ],
+      "items": {
+        "kind": "billboard",
+        "words": [67, 36, 70, 13, 1056964608, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1069547520, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1075838976, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1080033280, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1083179008, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1085276160, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1087373312, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1089470464, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1091043328, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1092091904, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1093140480, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1094189056, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1095237632, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1096286208, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1097334784, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1098383360, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1099169792, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1099694080, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1100218368, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1100742656, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1101266944, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1101791232, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1102315520, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1102839808, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1103364096, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1103888384, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1104412672, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1104936960, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1105461248, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1105985536, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1106509824, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1107034112, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1107427328, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1107689472, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1107951616, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1108213760, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1108475904, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1108738048, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1109000192, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1109262336, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1109524480, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1109786624, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1110048768, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1110310912, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1110573056, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1110835200, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1111097344, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1111359488, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1111621632, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1111883776, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1112145920, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1112408064, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1112670208, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1112932352, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1113194496, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1113456640, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1113718784, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1113980928, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1114243072, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1114505216, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1114767360, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1115029504, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1115291648, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1115553792, 0, 0, 1, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 0, 1085276160, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1087373312, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1089470464, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [0.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [1.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [2.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [3.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [4.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [5.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [6.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [8.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [9.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [10.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [11.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [12.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [13.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [14.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [15.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [16.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [17.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [18.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [19.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [20.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [21.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [22.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [23.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [24.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [25.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [26.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [27.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [28.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [29.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [30.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [31.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [32.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [33.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [34.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [35.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [36.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [37.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [38.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [39.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [40.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [41.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [42.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [43.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [44.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [45.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [46.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [47.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [48.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [49.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [50.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [51.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [52.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [53.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [54.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [55.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [56.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [57.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [58.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [59.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [60.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [61.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [62.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [63.5, 0.0, 0.0],
+            "set": 1,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 5.5, 0.0],
+            "set": 1,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 6.5, 0.0],
+            "set": 1,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 7.5, 0.0],
+            "set": 1,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "passes 2 and 3 given a count one past what the line holds: the item past the end sits at the end, with the last nonzero segment's heading",
+      "generator": {
+        "along_line": {
+          "spacing": 4.0,
+          "start": 0.0
+        }
+      },
+      "kind": "decal",
+      "capacity": 8,
+      "set": 1,
+      "frame": {
+        "east": [0.0, 1.0, 0.0],
+        "north": [-1.0, 0.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "elements": {
+        "lines": [
+          [0.0, 0.0, 0.0],
+          [6.0, 0.0, 0.0],
+          [6.0, 6.0, 0.0],
+          [6.0, 6.0, 0.0]
+        ],
+        "starts": [0, 4],
+        "rows": [9]
+      },
+      "counts_given": [
+        {
+          "written": 5,
+          "beyond": 0
+        }
+      ],
+      "items": {
+        "kind": "decal",
+        "words": [5, 0, 8, 11, 0, 0, 0, 1, 9, 0, 0, 0, 1078530011, 0, 0, 1082130432, 0, 0, 1, 9, 0, 0, 0, 1078530011, 0, 0, 1086324736, 1073741824, 0, 1, 9, 0, 0, 0, 1070141403, 0, 0, 1086324736, 1086324736, 0, 1, 9, 0, 0, 0, 1070141403, 0, 0, 1086324736, 1086324736, 0, 1, 9, 0, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "center": [0.0, 0.0, 0.0],
+            "set": 1,
+            "row": 9,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 3.1415927,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [4.0, 0.0, 0.0],
+            "set": 1,
+            "row": 9,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 3.1415927,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [6.0, 2.0, 0.0],
+            "set": 1,
+            "row": 9,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 1.5707964,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [6.0, 6.0, 0.0],
+            "set": 1,
+            "row": 9,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 1.5707964,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [6.0, 6.0, 0.0],
+            "set": 1,
+            "row": 9,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 1.5707964,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          }
+        ]
+      }
+    }
+  ],
+  "aggregate": [
+    {
+      "name": "ground cells of 10 m, one point outside, a capacity one short",
+      "binning": {
+        "ground": {
+          "origin": [0.0, 0.0],
+          "cell": 10.0,
+          "cols": 5,
+          "rows": 3
+        }
+      },
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "set": 6,
+      "capacity": 3,
+      "points": [
+        [3.0, 3.0, 0.0],
+        [17.0, 4.0, 2.0],
+        [5.0, 6.0, 0.0],
+        [44.0, 25.0, 0.0],
+        [-3.0, 1.0, 0.0],
+        [11.0, 2.0, 0.0],
+        [8.0, 8.0, 50.0],
+        [25.0, 25.0, 0.0]
+      ],
+      "rows": [20, 21, 22, 23, 24, 25, 26, 27],
+      "cols": 5,
+      "grid_rows": 3,
+      "counts": [3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1],
+      "representatives": [0, 1, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 7, 4294967295, 3],
+      "outside": 1,
+      "shapes": {
+        "kind": "billboard",
+        "words": [3, 1, 3, 13, 1077936128, 1077936128, 0, 6, 20, 0, 0, 0, 0, 0, 0, 0, 0, 1099431936, 1082130432, 1073741824, 6, 21, 0, 0, 0, 0, 0, 0, 0, 0, 1103626240, 1103626240, 0, 6, 27, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [3.0, 3.0, 0.0],
+            "set": 6,
+            "row": 20,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [17.0, 4.0, 2.0],
+            "set": 6,
+            "row": 21,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [25.0, 25.0, 0.0],
+            "set": 6,
+            "row": 27,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      },
+      "shape_counts": [3, 2, 1]
+    },
+    {
+      "name": "screen cells of 64 px through a perspective view, points behind the eye and outside it",
+      "binning": {
+        "screen": {
+          "view_projection": [0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, -1.001001000404358, -1.0, 0.0, 0.0, -1.001001000404358, 0.0],
+          "set_offset": [0.0, 0.0, -100.0],
+          "viewport": [400.0, 200.0],
+          "cell": 64.0
+        }
+      },
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "set": 6,
+      "capacity": 16,
+      "points": [
+        [0.0, 0.0, 0.0],
+        [-150.0, 80.0, 0.0],
+        [10.0, 10.0, 0.0],
+        [190.0, -95.0, 0.0],
+        [0.0, 0.0, 200.0],
+        [400.0, 0.0, 0.0],
+        [-12.0, -40.0, 50.0]
+      ],
+      "rows": [30, 31, 32, 33, 34, 35, 36],
+      "cols": 7,
+      "grid_rows": 4,
+      "counts": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+      "representatives": [1, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 0, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 6, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 4294967295, 3],
+      "outside": 2,
+      "shapes": {
+        "kind": "billboard",
+        "words": [4, 0, 16, 13, 3272998912, 1117782016, 0, 6, 31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 30, 0, 0, 0, 0, 0, 0, 0, 0, 3242196992, 3256877056, 1112014848, 6, 36, 0, 0, 0, 0, 0, 0, 0, 0, 1128136704, 3267231744, 0, 6, 33, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [-150.0, 80.0, 0.0],
+            "set": 6,
+            "row": 31,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, 0.0],
+            "set": 6,
+            "row": 30,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-12.0, -40.0, 50.0],
+            "set": 6,
+            "row": 36,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [190.0, -95.0, 0.0],
+            "set": 6,
+            "row": 33,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      },
+      "shape_counts": [1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    }
+  ],
+  "emit": [
+    {
+      "name": "screen billboards, rotated, with collision and no terrain",
+      "style": {
+        "billboard": {
+          "mode": 0,
+          "angles": [0.75, 0.0, 0.0],
+          "pivot": [0.5, 0.0],
+          "picture": {
+            "glyph_run": 40
+          },
+          "height": "absolute"
+        }
+      },
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "items": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1092616192, 1101004800, 1106247680, 3, 0, 0, 1056964608, 0, 0, 0, 0, 0, 0, 3229614080, 0, 1073741824, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 0, 3214934016, 0, 0, 0, 0, 0, 0, 1088421888, 1088421888, 1088421888, 3, 9, 0, 1077936128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [10.0, 20.0, 30.0],
+            "set": 3,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.5, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, 0.0],
+            "set": 3,
+            "row": 2,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [-1.25, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 7.0, 7.0],
+            "set": 3,
+            "row": 9,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      },
+      "attributes": [
+        {
+          "attribute": "show",
+          "unit": null,
+          "rows": 3,
+          "bytes": "05000000",
+          "reads": [true, false, true]
+        },
+        {
+          "attribute": "color",
+          "unit": null,
+          "rows": 3,
+          "bytes": "ff8000ff0000ff40ffffffff",
+          "reads": [
+            [1.0, 0.5019607843137255, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 0.25098039215686274],
+            [1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        {
+          "attribute": "opacity",
+          "unit": null,
+          "rows": 3,
+          "bytes": "bfffff00",
+          "reads": [0.7490196078431373, 1.0, 1.0]
+        },
+        {
+          "attribute": "size",
+          "unit": "mm",
+          "rows": 3,
+          "bytes": "8044007e00400000",
+          "reads": [4.5, null, 2.0]
+        },
+        {
+          "attribute": "offset",
+          "unit": null,
+          "rows": 3,
+          "bytes": "003c00bc0043000000000000000000000000000000b80000",
+          "reads": [
+            [1.0, -1.0, 3.5],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, -0.5]
+          ]
+        }
+      ],
+      "collision": [16711937, 8388609, 4195072, 13107201],
+      "terrain": null,
+      "records": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1093664768, 1100480512, 1107689472, 3, 0, 83072, 1061158912, 0, 0, 32768, 4278223103, 2147483688, 65983, 3229614080, 0, 1073741824, 3, 1, 97792, 1061158912, 0, 0, 32768, 1090453504, 2147483688, 128, 0, 0, 3204448256, 3, 2, 81920, 1061158912, 0, 0, 32768, 4294967295, 2147483688, 196672, 1088421888, 1088421888, 1087373312, 3, 9, 81920, 1061158912, 0, 0, 32768, 4294967295, 2147483688, 456, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [11.0, 19.0, 33.5],
+            "set": 3,
+            "row": 0,
+            "size": 4.5,
+            "unit": "mm",
+            "mode": 0,
+            "angles": [0.75, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [255, 128, 0, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 191,
+            "visible": true,
+            "candidate": 1
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": null,
+            "unit": "mm",
+            "mode": 0,
+            "angles": [0.75, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [0, 0, 255, 64],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 128,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, -0.5],
+            "set": 3,
+            "row": 2,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 0,
+            "angles": [0.75, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 64,
+            "visible": false,
+            "candidate": 3
+          },
+          {
+            "anchor": [7.0, 7.0, 6.5],
+            "set": 3,
+            "row": 9,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 0,
+            "angles": [0.75, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 200,
+            "visible": true,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "upright billboards clamped to terrain, in a turned frame",
+      "style": {
+        "billboard": {
+          "mode": 1,
+          "angles": [0.0, 0.0, 0.0],
+          "pivot": [0.5, 0.0],
+          "picture": {
+            "glyph_run": 40
+          },
+          "height": "clamp_to_terrain"
+        }
+      },
+      "frame": {
+        "east": [0.0, 1.0, 0.0],
+        "north": [-1.0, 0.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "items": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1092616192, 1101004800, 1106247680, 3, 0, 0, 1056964608, 0, 0, 0, 0, 0, 0, 3229614080, 0, 1073741824, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 0, 3214934016, 0, 0, 0, 0, 0, 0, 1088421888, 1088421888, 1088421888, 3, 9, 0, 1077936128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [10.0, 20.0, 30.0],
+            "set": 3,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.5, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, 0.0],
+            "set": 3,
+            "row": 2,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [-1.25, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 7.0, 7.0],
+            "set": 3,
+            "row": 9,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      },
+      "attributes": [
+        {
+          "attribute": "show",
+          "unit": null,
+          "rows": 3,
+          "bytes": "05000000",
+          "reads": [true, false, true]
+        },
+        {
+          "attribute": "color",
+          "unit": null,
+          "rows": 3,
+          "bytes": "ff8000ff0000ff40ffffffff",
+          "reads": [
+            [1.0, 0.5019607843137255, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 0.25098039215686274],
+            [1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        {
+          "attribute": "opacity",
+          "unit": null,
+          "rows": 3,
+          "bytes": "bfffff00",
+          "reads": [0.7490196078431373, 1.0, 1.0]
+        },
+        {
+          "attribute": "size",
+          "unit": "mm",
+          "rows": 3,
+          "bytes": "8044007e00400000",
+          "reads": [4.5, null, 2.0]
+        },
+        {
+          "attribute": "offset",
+          "unit": null,
+          "rows": 3,
+          "bytes": "003c00bc0043000000000000000000000000000000b80000",
+          "reads": [
+            [1.0, -1.0, 3.5],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, -0.5]
+          ]
+        }
+      ],
+      "collision": null,
+      "terrain": [4, 4, 3253731328, 1040187392, 3204448256, 1, 0, 0, 0, 0, 1095499776, 0, 1065353216, 1, 1065353216, 1073741824, 0, 1],
+      "records": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1093664768, 1101529088, 1080033280, 3, 0, 16860288, 0, 0, 0, 32768, 4278223103, 2147483688, 447, 3229614080, 0, 1073741824, 3, 1, 16875008, 0, 0, 0, 32768, 1090453504, 2147483688, 255, 0, 0, 1094975488, 3, 2, 16859136, 0, 0, 0, 32768, 4294967295, 2147483688, 511, 1088421888, 1088421888, 1089470464, 3, 9, 16859136, 0, 0, 0, 32768, 4294967295, 2147483688, 511, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [11.0, 21.0, 3.5],
+            "set": 3,
+            "row": 0,
+            "size": 4.5,
+            "unit": "mm",
+            "mode": 1,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [255, 128, 0, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 191,
+            "visible": true,
+            "candidate": 0
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": null,
+            "unit": "mm",
+            "mode": 1,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [0, 0, 255, 64],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 255,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, 12.25],
+            "set": 3,
+            "row": 2,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 1,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 255,
+            "visible": true,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 7.0, 7.5],
+            "set": 3,
+            "row": 9,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 1,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 255,
+            "visible": true,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "ground billboards: heading added, slopes from terrain",
+      "style": {
+        "billboard": {
+          "mode": 2,
+          "angles": [0.25, 0.0, 0.0],
+          "pivot": [0.5, 0.0],
+          "picture": {
+            "glyph_run": 40
+          },
+          "height": "clamp_to_terrain"
+        }
+      },
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "items": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1092616192, 1101004800, 1106247680, 3, 0, 0, 1056964608, 0, 0, 0, 0, 0, 0, 3229614080, 0, 1073741824, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 0, 3214934016, 0, 0, 0, 0, 0, 0, 1088421888, 1088421888, 1088421888, 3, 9, 0, 1077936128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [10.0, 20.0, 30.0],
+            "set": 3,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.5, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, 0.0],
+            "set": 3,
+            "row": 2,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [-1.25, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 7.0, 7.0],
+            "set": 3,
+            "row": 9,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      },
+      "attributes": [
+        {
+          "attribute": "show",
+          "unit": null,
+          "rows": 3,
+          "bytes": "05000000",
+          "reads": [true, false, true]
+        },
+        {
+          "attribute": "color",
+          "unit": null,
+          "rows": 3,
+          "bytes": "ff8000ff0000ff40ffffffff",
+          "reads": [
+            [1.0, 0.5019607843137255, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 0.25098039215686274],
+            [1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        {
+          "attribute": "opacity",
+          "unit": null,
+          "rows": 3,
+          "bytes": "bfffff00",
+          "reads": [0.7490196078431373, 1.0, 1.0]
+        },
+        {
+          "attribute": "size",
+          "unit": "mm",
+          "rows": 3,
+          "bytes": "8044007e00400000",
+          "reads": [4.5, null, 2.0]
+        },
+        {
+          "attribute": "offset",
+          "unit": null,
+          "rows": 3,
+          "bytes": "003c00bc0043000000000000000000000000000000b80000",
+          "reads": [
+            [1.0, -1.0, 3.5],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, -0.5]
+          ]
+        }
+      ],
+      "collision": [16711937, 8388609, 4195072, 13107201],
+      "terrain": [4, 4, 3253731328, 1040187392, 3204448256, 1, 0, 0, 0, 0, 1095499776, 0, 1065353216, 1, 1065353216, 1073741824, 0, 1],
+      "records": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1093664768, 1100480512, 1080033280, 3, 0, 33637504, 1061158912, 1040187392, 3204448256, 32768, 4278223103, 2147483688, 65983, 3229614080, 0, 1073741824, 3, 1, 33652224, 1048576000, 0, 0, 32768, 1090453504, 2147483688, 128, 0, 0, 1094975488, 3, 2, 33636352, 3212836864, 0, 1065353216, 32768, 4294967295, 2147483688, 196672, 1088421888, 1088421888, 1089470464, 3, 9, 33636352, 1078984704, 1073741824, 0, 32768, 4294967295, 2147483688, 456, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [11.0, 19.0, 3.5],
+            "set": 3,
+            "row": 0,
+            "size": 4.5,
+            "unit": "mm",
+            "mode": 2,
+            "angles": [0.75, 0.125, -0.5],
+            "pivot": [32768, 0],
+            "color": [255, 128, 0, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 191,
+            "visible": true,
+            "candidate": 1
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": null,
+            "unit": "mm",
+            "mode": 2,
+            "angles": [0.25, 0.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [0, 0, 255, 64],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 128,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, 12.25],
+            "set": 3,
+            "row": 2,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 2,
+            "angles": [-1.0, 0.0, 1.0],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 64,
+            "visible": false,
+            "candidate": 3
+          },
+          {
+            "anchor": [7.0, 7.0, 7.5],
+            "set": 3,
+            "row": 9,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 2,
+            "angles": [3.25, 2.0, 0.0],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 200,
+            "visible": true,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixed billboards: heading, pitch and roll",
+      "style": {
+        "billboard": {
+          "mode": 3,
+          "angles": [-0.5, 0.125, 1.5],
+          "pivot": [0.5, 0.0],
+          "picture": {
+            "glyph_run": 40
+          },
+          "height": "absolute"
+        }
+      },
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "items": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1092616192, 1101004800, 1106247680, 3, 0, 0, 1056964608, 0, 0, 0, 0, 0, 0, 3229614080, 0, 1073741824, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 0, 3214934016, 0, 0, 0, 0, 0, 0, 1088421888, 1088421888, 1088421888, 3, 9, 0, 1077936128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [10.0, 20.0, 30.0],
+            "set": 3,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.5, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, 0.0],
+            "set": 3,
+            "row": 2,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [-1.25, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 7.0, 7.0],
+            "set": 3,
+            "row": 9,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [3.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      },
+      "attributes": [
+        {
+          "attribute": "show",
+          "unit": null,
+          "rows": 3,
+          "bytes": "05000000",
+          "reads": [true, false, true]
+        },
+        {
+          "attribute": "color",
+          "unit": null,
+          "rows": 3,
+          "bytes": "ff8000ff0000ff40ffffffff",
+          "reads": [
+            [1.0, 0.5019607843137255, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 0.25098039215686274],
+            [1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        {
+          "attribute": "opacity",
+          "unit": null,
+          "rows": 3,
+          "bytes": "bfffff00",
+          "reads": [0.7490196078431373, 1.0, 1.0]
+        },
+        {
+          "attribute": "size",
+          "unit": "mm",
+          "rows": 3,
+          "bytes": "8044007e00400000",
+          "reads": [4.5, null, 2.0]
+        },
+        {
+          "attribute": "offset",
+          "unit": null,
+          "rows": 3,
+          "bytes": "003c00bc0043000000000000000000000000000000b80000",
+          "reads": [
+            [1.0, -1.0, 3.5],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, -0.5]
+          ]
+        }
+      ],
+      "collision": null,
+      "terrain": null,
+      "records": {
+        "kind": "billboard",
+        "words": [4, 2, 5, 13, 1093664768, 1100480512, 1107689472, 3, 0, 50414720, 0, 1040187392, 1069547520, 32768, 4278223103, 2147483688, 447, 3229614080, 0, 1073741824, 3, 1, 50429440, 3204448256, 1040187392, 1069547520, 32768, 1090453504, 2147483688, 255, 0, 0, 3204448256, 3, 2, 50413568, 3219128320, 1040187392, 1069547520, 32768, 4294967295, 2147483688, 511, 1088421888, 1088421888, 1087373312, 3, 9, 50413568, 1075838976, 1040187392, 1069547520, 32768, 4294967295, 2147483688, 511, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [11.0, 19.0, 33.5],
+            "set": 3,
+            "row": 0,
+            "size": 4.5,
+            "unit": "mm",
+            "mode": 3,
+            "angles": [0.0, 0.125, 1.5],
+            "pivot": [32768, 0],
+            "color": [255, 128, 0, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 191,
+            "visible": true,
+            "candidate": 0
+          },
+          {
+            "anchor": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "size": null,
+            "unit": "mm",
+            "mode": 3,
+            "angles": [-0.5, 0.125, 1.5],
+            "pivot": [32768, 0],
+            "color": [0, 0, 255, 64],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 255,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 0.0, -0.5],
+            "set": 3,
+            "row": 2,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 3,
+            "angles": [-1.75, 0.125, 1.5],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 255,
+            "visible": true,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 7.0, 6.5],
+            "set": 3,
+            "row": 9,
+            "size": 2.0,
+            "unit": "mm",
+            "mode": 3,
+            "angles": [2.5, 0.125, 1.5],
+            "pivot": [32768, 0],
+            "color": [255, 255, 255, 255],
+            "picture": {
+              "glyph_run": 40
+            },
+            "opacity": 255,
+            "visible": true,
+            "candidate": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "decals filled with the color attribute, clamped to terrain",
+      "style": {
+        "decal": {
+          "half_extents": [25.0, 5.5, 100.0],
+          "heading": 0.5,
+          "pattern": null,
+          "order": 3,
+          "height": "clamp_to_terrain"
+        }
+      },
+      "frame": {
+        "east": [1.0, 0.0, 0.0],
+        "north": [0.0, 1.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "items": {
+        "kind": "decal",
+        "words": [4, 2, 5, 11, 1092616192, 1101004800, 1106247680, 3, 0, 0, 0, 0, 1056964608, 0, 0, 3229614080, 0, 1073741824, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 3214934016, 0, 0, 1088421888, 1088421888, 1088421888, 3, 9, 0, 0, 0, 1077936128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "center": [10.0, 20.0, 30.0],
+            "set": 3,
+            "row": 0,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 0.5,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 0.0,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [0.0, 0.0, 0.0],
+            "set": 3,
+            "row": 2,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": -1.25,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [7.0, 7.0, 7.0],
+            "set": 3,
+            "row": 9,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 3.0,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          }
+        ]
+      },
+      "attributes": [
+        {
+          "attribute": "show",
+          "unit": null,
+          "rows": 3,
+          "bytes": "05000000",
+          "reads": [true, false, true]
+        },
+        {
+          "attribute": "color",
+          "unit": null,
+          "rows": 3,
+          "bytes": "ff8000ff0000ff40ffffffff",
+          "reads": [
+            [1.0, 0.5019607843137255, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 0.25098039215686274],
+            [1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        {
+          "attribute": "opacity",
+          "unit": null,
+          "rows": 3,
+          "bytes": "bfffff00",
+          "reads": [0.7490196078431373, 1.0, 1.0]
+        },
+        {
+          "attribute": "size",
+          "unit": "mm",
+          "rows": 3,
+          "bytes": "8044007e00400000",
+          "reads": [4.5, null, 2.0]
+        },
+        {
+          "attribute": "offset",
+          "unit": null,
+          "rows": 3,
+          "bytes": "003c00bc0043000000000000000000000000000000b80000",
+          "reads": [
+            [1.0, -1.0, 3.5],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, -0.5]
+          ]
+        }
+      ],
+      "collision": [16711937, 8388609, 4195072, 13107201],
+      "terrain": [4, 4, 3253731328, 1040187392, 3204448256, 1, 0, 0, 0, 0, 1095499776, 0, 1065353216, 1, 1065353216, 1073741824, 0, 1],
+      "records": {
+        "kind": "decal",
+        "words": [4, 2, 5, 11, 1093664768, 1100480512, 1080033280, 3, 0, 1103626240, 1085276160, 1120403456, 1065353216, 4278223103, 197055, 3229614080, 0, 1073741824, 3, 1, 1103626240, 1085276160, 1120403456, 1056964608, 1090453504, 196736, 0, 0, 1094975488, 3, 2, 1103626240, 1085276160, 1120403456, 3208642560, 4294967295, 196672, 1088421888, 1088421888, 1089470464, 3, 9, 1103626240, 1085276160, 1120403456, 1080033280, 4294967295, 197064, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "center": [11.0, 19.0, 3.5],
+            "set": 3,
+            "row": 0,
+            "half_extents": [25.0, 5.5, 100.0],
+            "heading": 1.0,
+            "fill": {
+              "color": [255, 128, 0, 255]
+            },
+            "opacity": 191,
+            "visible": true,
+            "order": 3
+          },
+          {
+            "center": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "half_extents": [25.0, 5.5, 100.0],
+            "heading": 0.5,
+            "fill": {
+              "color": [0, 0, 255, 64]
+            },
+            "opacity": 128,
+            "visible": false,
+            "order": 3
+          },
+          {
+            "center": [0.0, 0.0, 12.25],
+            "set": 3,
+            "row": 2,
+            "half_extents": [25.0, 5.5, 100.0],
+            "heading": -0.75,
+            "fill": {
+              "color": [255, 255, 255, 255]
+            },
+            "opacity": 64,
+            "visible": false,
+            "order": 3
+          },
+          {
+            "center": [7.0, 7.0, 7.5],
+            "set": 3,
+            "row": 9,
+            "half_extents": [25.0, 5.5, 100.0],
+            "heading": 3.5,
+            "fill": {
+              "color": [255, 255, 255, 255]
+            },
+            "opacity": 200,
+            "visible": true,
+            "order": 3
+          }
+        ]
+      }
+    },
+    {
+      "name": "decals filled with a pattern",
+      "style": {
+        "decal": {
+          "half_extents": [1.0, 1.0, 1.0],
+          "heading": 0.0,
+          "pattern": 77,
+          "order": 65535,
+          "height": "absolute"
+        }
+      },
+      "frame": {
+        "east": [0.0, 1.0, 0.0],
+        "north": [-1.0, 0.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "items": {
+        "kind": "decal",
+        "words": [4, 2, 5, 11, 1092616192, 1101004800, 1106247680, 3, 0, 0, 0, 0, 1056964608, 0, 0, 3229614080, 0, 1073741824, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 2, 0, 0, 0, 3214934016, 0, 0, 1088421888, 1088421888, 1088421888, 3, 9, 0, 0, 0, 1077936128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "center": [10.0, 20.0, 30.0],
+            "set": 3,
+            "row": 0,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 0.5,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 0.0,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [0.0, 0.0, 0.0],
+            "set": 3,
+            "row": 2,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": -1.25,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          },
+          {
+            "center": [7.0, 7.0, 7.0],
+            "set": 3,
+            "row": 9,
+            "half_extents": [0.0, 0.0, 0.0],
+            "heading": 3.0,
+            "fill": {
+              "color": [0, 0, 0, 0]
+            },
+            "opacity": 0,
+            "visible": false,
+            "order": 0
+          }
+        ]
+      },
+      "attributes": [
+        {
+          "attribute": "show",
+          "unit": null,
+          "rows": 3,
+          "bytes": "05000000",
+          "reads": [true, false, true]
+        },
+        {
+          "attribute": "color",
+          "unit": null,
+          "rows": 3,
+          "bytes": "ff8000ff0000ff40ffffffff",
+          "reads": [
+            [1.0, 0.5019607843137255, 0.0, 1.0],
+            [0.0, 0.0, 1.0, 0.25098039215686274],
+            [1.0, 1.0, 1.0, 1.0]
+          ]
+        },
+        {
+          "attribute": "opacity",
+          "unit": null,
+          "rows": 3,
+          "bytes": "bfffff00",
+          "reads": [0.7490196078431373, 1.0, 1.0]
+        },
+        {
+          "attribute": "size",
+          "unit": "mm",
+          "rows": 3,
+          "bytes": "8044007e00400000",
+          "reads": [4.5, null, 2.0]
+        },
+        {
+          "attribute": "offset",
+          "unit": null,
+          "rows": 3,
+          "bytes": "003c00bc0043000000000000000000000000000000b80000",
+          "reads": [
+            [1.0, -1.0, 3.5],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, -0.5]
+          ]
+        }
+      ],
+      "collision": null,
+      "terrain": null,
+      "records": {
+        "kind": "decal",
+        "words": [4, 2, 5, 11, 1093664768, 1101529088, 1107689472, 3, 0, 1065353216, 1065353216, 1065353216, 1056964608, 77, 4294902719, 3229614080, 0, 1073741824, 3, 1, 1065353216, 1065353216, 1065353216, 0, 77, 4294902527, 0, 0, 3204448256, 3, 2, 1065353216, 1065353216, 1065353216, 3214934016, 77, 4294902783, 1088421888, 1088421888, 1087373312, 3, 9, 1065353216, 1065353216, 1065353216, 1077936128, 77, 4294902783, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "center": [11.0, 21.0, 33.5],
+            "set": 3,
+            "row": 0,
+            "half_extents": [1.0, 1.0, 1.0],
+            "heading": 0.5,
+            "fill": {
+              "pattern": 77
+            },
+            "opacity": 191,
+            "visible": true,
+            "order": 65535
+          },
+          {
+            "center": [-4.0, 0.0, 2.0],
+            "set": 3,
+            "row": 1,
+            "half_extents": [1.0, 1.0, 1.0],
+            "heading": 0.0,
+            "fill": {
+              "pattern": 77
+            },
+            "opacity": 255,
+            "visible": false,
+            "order": 65535
+          },
+          {
+            "center": [0.0, 0.0, -0.5],
+            "set": 3,
+            "row": 2,
+            "half_extents": [1.0, 1.0, 1.0],
+            "heading": -1.25,
+            "fill": {
+              "pattern": 77
+            },
+            "opacity": 255,
+            "visible": true,
+            "order": 65535
+          },
+          {
+            "center": [7.0, 7.0, 6.5],
+            "set": 3,
+            "row": 9,
+            "half_extents": [1.0, 1.0, 1.0],
+            "heading": 3.0,
+            "fill": {
+              "pattern": 77
+            },
+            "opacity": 255,
+            "visible": true,
+            "order": 65535
+          }
+        ]
+      }
+    }
+  ],
+  "terrain": [
+    {
+      "name": "bilinear samples in a turned frame: corners, inside, the far edge and two outside",
+      "frame": {
+        "east": [0.0, 1.0, 0.0],
+        "north": [-1.0, 0.0, 0.0],
+        "up": [0.0, 0.0, 1.0]
+      },
+      "grid": {
+        "cols": 4,
+        "rows": 3,
+        "origin": [-8.0, -4.0],
+        "spacing": [8.0, 8.0],
+        "heights": [10.0, 11.0, 13.0, 16.0, 10.5, 12.0, 14.5, 18.0, 11.0, 13.5, 17.0, 21.5]
+      },
+      "samples": [
+        {
+          "anchor": [4.0, -8.0, 0.0],
+          "words": [1092616192, 1040187392, 1031798784, 1],
+          "height_delta": 10.0,
+          "slope_east": 0.125,
+          "slope_north": 0.0625,
+          "valid": true
+        },
+        {
+          "anchor": [-1.0, 1.0, 2.0],
+          "words": [1092526080, 1049886720, 1040711680, 1],
+          "height_delta": 9.9140625,
+          "slope_east": 0.2890625,
+          "slope_north": 0.1328125,
+          "valid": true
+        },
+        {
+          "anchor": [-9.0, 13.0, 30.0],
+          "words": [3241525248, 1057226752, 1053294592, 1],
+          "height_delta": -11.359375,
+          "slope_east": 0.515625,
+          "slope_north": 0.390625,
+          "valid": true
+        },
+        {
+          "anchor": [-12.0, 16.0, 0.0],
+          "words": [1101791232, 1058013184, 1054867456, 1],
+          "height_delta": 21.5,
+          "slope_east": 0.5625,
+          "slope_north": 0.4375,
+          "valid": true
+        },
+        {
+          "anchor": [-7.5, -3.0, 12.0],
+          "words": [3180331008, 1048051712, 1041235968, 1],
+          "height_delta": -0.0703125,
+          "slope_east": 0.2421875,
+          "slope_north": 0.140625,
+          "valid": true
+        },
+        {
+          "anchor": [-0.0, 17.0, 0.0],
+          "words": [0, 0, 0, 0],
+          "height_delta": 0.0,
+          "slope_east": 0.0,
+          "slope_north": 0.0,
+          "valid": false
+        },
+        {
+          "anchor": [4.5, 0.0, 0.0],
+          "words": [0, 0, 0, 0],
+          "height_delta": 0.0,
+          "slope_east": 0.0,
+          "slope_north": 0.0,
+          "valid": false
+        }
+      ]
+    }
+  ],
+  "ramp": [
+    {
+      "name": "linear, clamped outside: four stops resampled to 16 entries; fragments across a triangle with a missing vertex",
+      "words": [5, 3240099840, 1112014848, 65552, 4294902015, 4286578688, 4283262464, 4279880704, 4278255377, 4278255411, 4278255445, 4278255479, 4278255513, 4278255547, 4278255581, 4278255615, 4060138751, 3858799103, 3640682239, 3422565375, 3204448511],
+      "samples": [
+        {
+          "word": 3248488448,
+          "varying": {
+            "weighted": -20.0,
+            "validity": 1.0
+          },
+          "color": [0.0, 0.0, 0.5019607843137255, 1.0]
+        },
+        {
+          "word": 3240099840,
+          "varying": {
+            "weighted": -10.0,
+            "validity": 1.0
+          },
+          "color": [0.0, 0.0, 0.5019607843137255, 1.0]
+        },
+        {
+          "word": 3226678067,
+          "varying": {
+            "weighted": -3.299999952316284,
+            "validity": 1.0
+          },
+          "color": [0.0, 0.6700000047683716, 0.16431372305926153, 1.0]
+        },
+        {
+          "word": 1056964608,
+          "varying": {
+            "weighted": 0.5,
+            "validity": 1.0
+          },
+          "color": [0.041666666666666664, 0.925, 0.03676470588235294, 1.0]
+        },
+        {
+          "word": 1088421888,
+          "varying": {
+            "weighted": 7.0,
+            "validity": 1.0
+          },
+          "color": [0.23333333333333334, 1.0, 0.0, 1.0]
+        },
+        {
+          "word": 1105199104,
+          "varying": {
+            "weighted": 28.0,
+            "validity": 1.0
+          },
+          "color": [0.9333333333333333, 1.0, 0.0, 1.0]
+        },
+        {
+          "word": 1106771968,
+          "varying": {
+            "weighted": 31.0,
+            "validity": 1.0
+          },
+          "color": [1.0, 0.95, 0.0, 0.9872549019607844]
+        },
+        {
+          "word": 1109655552,
+          "varying": {
+            "weighted": 41.0,
+            "validity": 1.0
+          },
+          "color": [1.0, 0.45, 0.0, 0.8637254901960785]
+        },
+        {
+          "word": 1112014848,
+          "varying": {
+            "weighted": 50.0,
+            "validity": 1.0
+          },
+          "color": [1.0, 0.0, 0.0, 0.7490196078431373]
+        },
+        {
+          "word": 1114636288,
+          "varying": {
+            "weighted": 60.0,
+            "validity": 1.0
+          },
+          "color": [1.0, 0.0, 0.0, 0.7490196078431373]
+        },
+        {
+          "word": 2143289344,
+          "varying": {
+            "weighted": 0.0,
+            "validity": 0.0
+          },
+          "color": [1.0, 0.0, 1.0, 1.0]
+        }
+      ],
+      "fragments": [
+        {
+          "words": [3226678067, 1106771968, 2143289344],
+          "barycentric": [0.5, 0.25, 0.25],
+          "varying": {
+            "weighted": 6.100000023841858,
+            "validity": 0.75
+          },
+          "color": [0.2711111121707491, 1.0, 0.0, 1.0]
+        },
+        {
+          "words": [3226678067, 1106771968, 2143289344],
+          "barycentric": [0.25, 0.125, 0.625],
+          "varying": {
+            "weighted": 3.050000011920929,
+            "validity": 0.375
+          },
+          "color": [1.0, 0.0, 1.0, 1.0]
+        },
+        {
+          "words": [3226678067, 1106771968, 2143289344],
+          "barycentric": [0.375, 0.375, 0.25],
+          "varying": {
+            "weighted": 10.387500017881393,
+            "validity": 0.75
+          },
+          "color": [0.4616666674613953, 1.0, 0.0, 1.0]
+        },
+        {
+          "words": [3226678067, 1106771968, 1109655552],
+          "barycentric": [0.25, 0.25, 0.5],
+          "varying": {
+            "weighted": 27.42500001192093,
+            "validity": 1.0
+          },
+          "color": [0.9141666670640309, 1.0, 0.0, 1.0]
+        }
+      ]
+    },
+    {
+      "name": "nearest (6 bands), no data outside; fragments across a triangle with a missing vertex",
+      "words": [5, 3240099840, 1112014848, 131078, 0, 4282417152, 4278255403, 4278255488, 4278255573, 4009803775, 3472900351],
+      "samples": [
+        {
+          "word": 3248488448,
+          "varying": {
+            "weighted": -20.0,
+            "validity": 1.0
+          },
+          "color": [0.0, 0.0, 0.0, 0.0]
+        },
+        {
+          "word": 3240099840,
+          "varying": {
+            "weighted": -10.0,
+            "validity": 1.0
+          },
+          "color": [0.0, 0.5019607843137255, 0.25098039215686274, 1.0]
+        },
+        {
+          "word": 3226678067,
+          "varying": {
+            "weighted": -3.299999952316284,
+            "validity": 1.0
+          },
+          "color": [0.0, 0.5019607843137255, 0.25098039215686274, 1.0]
+        },
+        {
+          "word": 1056964608,
+          "varying": {
+            "weighted": 0.5,
+            "validity": 1.0
+          },
+          "color": [0.16862745098039217, 1.0, 0.0, 1.0]
+        },
+        {
+          "word": 1088421888,
+          "varying": {
+            "weighted": 7.0,
+            "validity": 1.0
+          },
+          "color": [0.16862745098039217, 1.0, 0.0, 1.0]
+        },
+        {
+          "word": 1105199104,
+          "varying": {
+            "weighted": 28.0,
+            "validity": 1.0
+          },
+          "color": [0.8352941176470589, 1.0, 0.0, 1.0]
+        },
+        {
+          "word": 1106771968,
+          "varying": {
+            "weighted": 31.0,
+            "validity": 1.0
+          },
+          "color": [1.0, 0.7490196078431373, 0.0, 0.9372549019607843]
+        },
+        {
+          "word": 1109655552,
+          "varying": {
+            "weighted": 41.0,
+            "validity": 1.0
+          },
+          "color": [1.0, 0.25098039215686274, 0.0, 0.8117647058823529]
+        },
+        {
+          "word": 1112014848,
+          "varying": {
+            "weighted": 50.0,
+            "validity": 1.0
+          },
+          "color": [1.0, 0.25098039215686274, 0.0, 0.8117647058823529]
+        },
+        {
+          "word": 1114636288,
+          "varying": {
+            "weighted": 60.0,
+            "validity": 1.0
+          },
+          "color": [0.0, 0.0, 0.0, 0.0]
+        },
+        {
+          "word": 2143289344,
+          "varying": {
+            "weighted": 0.0,
+            "validity": 0.0
+          },
+          "color": [0.0, 0.0, 0.0, 0.0]
+        }
+      ],
+      "fragments": [
+        {
+          "words": [3226678067, 1106771968, 2143289344],
+          "barycentric": [0.5, 0.25, 0.25],
+          "varying": {
+            "weighted": 6.100000023841858,
+            "validity": 0.75
+          },
+          "color": [0.16862745098039217, 1.0, 0.0, 1.0]
+        },
+        {
+          "words": [3226678067, 1106771968, 2143289344],
+          "barycentric": [0.25, 0.125, 0.625],
+          "varying": {
+            "weighted": 3.050000011920929,
+            "validity": 0.375
+          },
+          "color": [0.0, 0.0, 0.0, 0.0]
+        },
+        {
+          "words": [3226678067, 1106771968, 2143289344],
+          "barycentric": [0.375, 0.375, 0.25],
+          "varying": {
+            "weighted": 10.387500017881393,
+            "validity": 0.75
+          },
+          "color": [0.5019607843137255, 1.0, 0.0, 1.0]
+        },
+        {
+          "words": [3226678067, 1106771968, 1109655552],
+          "barycentric": [0.25, 0.25, 0.5],
+          "varying": {
+            "weighted": 27.42500001192093,
+            "validity": 1.0
+          },
+          "color": [0.8352941176470589, 1.0, 0.0, 1.0]
+        }
+      ]
+    }
+  ],
+  "pipeline": [
+    {
+      "name": "warp, generate along lines, sample the terrain case's grid at each item, evaluate 'bands by height', emit ground billboards clamped to terrain",
+      "lines": [
+        [0.0, 0.0, 0.0],
+        [40.0, 0.0, 0.0],
+        [0.0, 10.0, 0.0],
+        [0.0, 30.0, 4.0]
+      ],
+      "warped": [
+        [0.0, 0.0, 2.5],
+        [20.0, 0.0, 2.5],
+        [0.0, 5.0, 2.5],
+        [0.0, 15.0, 6.5]
+      ],
+      "items": {
+        "kind": "billboard",
+        "words": [6, 0, 8, 13, 1065353216, 0, 1075838976, 0, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1088421888, 0, 1075838976, 0, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1095761920, 0, 1075838976, 0, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 1100480512, 0, 1075838976, 0, 0, 0, 1070141403, 0, 0, 0, 0, 0, 0, 0, 1086174741, 1077396701, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1094188361, 1084436743, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [1.0, 0.0, 2.5],
+            "set": 0,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 0.0, 2.5],
+            "set": 0,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [13.0, 0.0, 2.5],
+            "set": 0,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [19.0, 0.0, 2.5],
+            "set": 0,
+            "row": 0,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 5.928477, 2.8713906],
+            "set": 0,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 11.499337, 5.099735],
+            "set": 0,
+            "row": 1,
+            "size": 0.0,
+            "unit": "px",
+            "mode": 0,
+            "angles": [0.0, 0.0, 0.0],
+            "pivot": [0, 0],
+            "color": [0, 0, 0, 0],
+            "picture": {
+              "image": 0
+            },
+            "opacity": 0,
+            "visible": false,
+            "candidate": 0
+          }
+        ]
+      },
+      "terrain": [6, 4, 1091862528, 1049624576, 1040711680, 1, 1093632000, 1049624576, 1043857408, 1, 1096056832, 1053818880, 1047003136, 1, 0, 0, 0, 0, 1092081627, 1051684229, 1044381696, 1, 1090840314, 1054604964, 1044381696, 1],
+      "records": {
+        "kind": "billboard",
+        "words": [6, 0, 8, 13, 1065353216, 0, 1094483968, 0, 0, 33572864, 1070141403, 1049624576, 1040711680, 2147516416, 2164211712, 5, 6, 1088421888, 0, 1096253440, 0, 0, 33572864, 1070141403, 1049624576, 1043857408, 2147516416, 2164211712, 5, 6, 1095761920, 0, 1098678272, 0, 0, 33572864, 1070141403, 1053818880, 1047003136, 2147516416, 2164211712, 5, 6, 1100480512, 0, 1075838976, 0, 0, 33572864, 1070141403, 0, 0, 2147516416, 2164211712, 5, 6, 0, 1086174741, 1095092498, 0, 1, 33573888, 0, 1051684229, 1044381696, 2147516416, 2164211712, 5, 284, 0, 1094188361, 1096187774, 0, 1, 33573888, 0, 1054604964, 1044381696, 2147516416, 2164211712, 5, 284, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "records": [
+          {
+            "anchor": [1.0, 0.0, 11.78125],
+            "set": 0,
+            "row": 0,
+            "size": 8.0,
+            "unit": "px",
+            "mode": 2,
+            "angles": [1.5707964, 0.28125, 0.1328125],
+            "pivot": [32768, 32768],
+            "color": [0, 64, 255, 128],
+            "picture": {
+              "image": 5
+            },
+            "opacity": 6,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [7.0, 0.0, 13.46875],
+            "set": 0,
+            "row": 0,
+            "size": 8.0,
+            "unit": "px",
+            "mode": 2,
+            "angles": [1.5707964, 0.28125, 0.1796875],
+            "pivot": [32768, 32768],
+            "color": [0, 64, 255, 128],
+            "picture": {
+              "image": 5
+            },
+            "opacity": 6,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [13.0, 0.0, 15.78125],
+            "set": 0,
+            "row": 0,
+            "size": 8.0,
+            "unit": "px",
+            "mode": 2,
+            "angles": [1.5707964, 0.40625, 0.2265625],
+            "pivot": [32768, 32768],
+            "color": [0, 64, 255, 128],
+            "picture": {
+              "image": 5
+            },
+            "opacity": 6,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [19.0, 0.0, 2.5],
+            "set": 0,
+            "row": 0,
+            "size": 8.0,
+            "unit": "px",
+            "mode": 2,
+            "angles": [1.5707964, 0.0, 0.0],
+            "pivot": [32768, 32768],
+            "color": [0, 64, 255, 128],
+            "picture": {
+              "image": 5
+            },
+            "opacity": 6,
+            "visible": false,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 5.928477, 12.361589],
+            "set": 0,
+            "row": 1,
+            "size": 16.0,
+            "unit": "px",
+            "mode": 2,
+            "angles": [0.0, 0.34263244, 0.1875],
+            "pivot": [32768, 32768],
+            "color": [0, 64, 255, 128],
+            "picture": {
+              "image": 5
+            },
+            "opacity": 28,
+            "visible": true,
+            "candidate": 0
+          },
+          {
+            "anchor": [0.0, 11.499337, 13.406126],
+            "set": 0,
+            "row": 1,
+            "size": 16.0,
+            "unit": "px",
+            "mode": 2,
+            "angles": [0.0, 0.42967713, 0.1875],
+            "pivot": [32768, 32768],
+            "color": [0, 64, 255, 128],
+            "picture": {
+              "image": 5
+            },
+            "opacity": 28,
+            "visible": true,
+            "candidate": 0
+          }
+        ]
+      }
+    }
+  ]
+}

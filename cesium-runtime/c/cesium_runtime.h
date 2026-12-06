@@ -14,11 +14,49 @@
 // name: a single-precision column times a factor.
 #define CR_SCALE_JOB "cesium-runtime:scale"
 
+// The styling stages' layouts, by version kind (CR_VERSIONED_LAYOUT).
+#define CR_ATTRIBUTES_LAYOUT "cesium-runtime:attributes"
+#define CR_BILLBOARD_LAYOUT "cesium-runtime:billboard"
+#define CR_DECAL_LAYOUT "cesium-runtime:decal"
+#define CR_RAMP_LAYOUT "cesium-runtime:ramp"
+#define CR_TERRAIN_SAMPLE_LAYOUT "cesium-runtime:terrain-sample"
+
 // The C interface's major version, which this header declares.
 #define CR_INTERFACE_VERSION_MAJOR 0
 
-// The C interface's minor version, which this header declares.
-#define CR_INTERFACE_VERSION_MINOR 1
+// The C interface's minor version, which this header declares. 0.2 added
+// `CR_VERSIONED_LAYOUT` and the layouts' constants.
+#define CR_INTERFACE_VERSION_MINOR 2
+
+// The attribute formats' major version.
+#define CR_ATTRIBUTES_LAYOUT_VERSION_MAJOR 0
+
+// The attribute formats' minor version.
+#define CR_ATTRIBUTES_LAYOUT_VERSION_MINOR 1
+
+// The billboard record's major version.
+#define CR_BILLBOARD_LAYOUT_VERSION_MAJOR 0
+
+// The billboard record's minor version.
+#define CR_BILLBOARD_LAYOUT_VERSION_MINOR 1
+
+// The decal record's major version.
+#define CR_DECAL_LAYOUT_VERSION_MAJOR 0
+
+// The decal record's minor version.
+#define CR_DECAL_LAYOUT_VERSION_MINOR 1
+
+// The ramp table's major version.
+#define CR_RAMP_LAYOUT_VERSION_MAJOR 0
+
+// The ramp table's minor version.
+#define CR_RAMP_LAYOUT_VERSION_MINOR 1
+
+// The terrain sample's major version.
+#define CR_TERRAIN_SAMPLE_LAYOUT_VERSION_MAJOR 0
+
+// The terrain sample's minor version.
+#define CR_TERRAIN_SAMPLE_LAYOUT_VERSION_MINOR 1
 
 // The scale job's payload format's major version.
 #define CR_SCALE_PAYLOAD_VERSION_MAJOR 0
@@ -121,6 +159,18 @@ typedef struct {
 // A styling language, named by its front end's language name. The runtime
 // has no front end yet, so it knows no language name and refuses each.
 #define CR_VERSIONED_LANGUAGE 2
+
+// A layout the styling stages write or read, named by its version kind
+// (`CR_ATTRIBUTES_LAYOUT`, `CR_BILLBOARD_LAYOUT`, `CR_DECAL_LAYOUT`,
+// `CR_RAMP_LAYOUT`, `CR_TERRAIN_SAMPLE_LAYOUT`). A viewer built for `x.m` of
+// a layout reads every `x.n`: shape buffers and terrain sample columns give
+// their stride in their header and a ramp table its header's length, so a
+// field a minor version adds after the last is skipped; attribute columns
+// have no header, so a minor version adds an attribute, never a field, and
+// an attribute's format is fixed for its major version. A minor version may
+// also add a flag bit, an orientation mode or a generator. Since interface
+// version 0.2.
+#define CR_VERSIONED_LAYOUT 3
 
 // No column: the result has none at that index.
 #define CR_COLUMN_NONE 0

@@ -174,7 +174,7 @@ CS-1206 (done) declares the viewer inputs in `packages/core/src/styling/viewerIn
 | The depth pyramid (last tick's) | New | Tick | A borrowed texture |
 | Each set's origin relative to each view's render origin | New | Camera move | A float32 offset per set per view, subtracted on the CPU in binary64 (section 6.5) |
 | Scene time (CS-1788) | Yes (`time.seconds`) | Tick | Seconds since the program's epoch, reduced in binary64 on the CPU to a float32 pair (high and low) |
-| Terrain heights and gradients | Yes, CPU side only today | Terrain load | Sampled per anchor when terrain tiles change, as columns, either by a CPU job or by a sampling kernel over the host's borrowed height textures; the per-tick form is build item 1's |
+| Terrain heights and gradients | Yes, CPU side only today | Terrain load | Sampled per anchor when terrain tiles change, as columns, either by a CPU job or by a sampling kernel over the host's borrowed height textures; the per-tick form is the stage catalog's section 4 (CS-1907) |
 | Per-feature state (CS-1108) | Not a viewer input | Write | A column in the set, written by the host |
 | The content's properties | Not a viewer input | Load | Columns in the set |
 
@@ -182,7 +182,7 @@ A style that reads an input the viewer doesn't supply is refused, naming the inp
 
 ### 4.6 Outputs, their layouts and versions
 
-Two kinds, each a versioned payload format with additive minor versions and refusal by name (CS-1779's versioning). The layouts are _design_; build item 1 fixes them.
+Two kinds, each a versioned payload format with additive minor versions and refusal by name (CS-1779's versioning). Build item 1 (CS-1907) fixed the layouts in the stage catalog, `cesium-runtime/crates/styling/README.md`, which is now their text; the sketch below is as the design proposed it.
 
 - **Attribute columns,** one value per element, in a fixed format per output: `show` (one bit), `color` (`rgba8unorm`, linear-light with straight alpha, CS-1141), `opacity` (`unorm8`), `size` (`float16` with a unit tag: pixels, paper millimeters or ground meters, CS-1139), `offset` (three `float16`, meters), and a `ramp` scalar (`float32`, section 10.4). Meshes, point clouds, splats, vectors and B-rep faces read them by element index in their own draws. The viewer's cull turns `show` into its compacted lists, so the executor never writes draw arguments; in 2.0 those stay behind the draw-arguments seam (`render/drawArguments.ts`, `test/seams.test.ts`, _checked_).
 - **Shapes,** records in a buffer with a count and a `dropped` counter:
@@ -504,7 +504,7 @@ Outside facts, each read on 2026-12-05:
 - **Who creates the browser's device** (decision 2) and **the executor on the engine's thread** (decision 1), and, only if a measurement asks, **generated kernels** (decision 3).
 - **Whether the browser's executor runs in Node over Dawn** (build item 8's spike), and so whether 2.0's tests in Node exercise the GPU executor (section 4.2). The native host itself is decided (CS-1876).
 - **Whether upstream wgpu takes an addition that wraps a host's device and buffers** (build item 10, under decision 2's A).
-- **The stage layouts' exact fields, the size classes' constants and the measured `MAX_DISPATCH_WORK`** (build items 1 and 2, and item 9's measurement).
+- **The size classes' constants and the measured `MAX_DISPATCH_WORK`** (build item 2 and item 9's measurement). The stage layouts' fields are fixed in the stage catalog (build item 1, CS-1907).
 - **A software GPU adapter in CI** (none today, section 7).
 - **Collision's algorithm in detail** (CS-1328, CS-1327).
 - **The extended styling language and the `.lyrx` front end** (CS-1672 and its successors), and what any front end accepts.

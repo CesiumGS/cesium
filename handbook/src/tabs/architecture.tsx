@@ -920,10 +920,11 @@ export function Architecture() {
             change without it. Inputs are borrowed for a call, results are the
             runtime&apos;s until the host releases them, and errors come back as
             a status and a message. Every export catches a panic, so none
-            crosses into the host. The interface and each payload format carry
-            their own version: a minor version only adds, and another major
-            version is refused by name. A C program runs the trivial job through
-            it on macOS; Windows is not yet run.
+            crosses into the host. The interface, each payload format and each
+            layout the styling stages write carry their own version: a minor
+            version only adds, and another major version is refused by name. A C
+            program runs the trivial job through it on macOS; Windows is not yet
+            run.
           </li>
         </ul>
         <Written
