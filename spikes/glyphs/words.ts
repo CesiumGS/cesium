@@ -1,21 +1,35 @@
-// A glyph's outline in the coverage kernel's words (packages/core/src/
-// shaders/coverage.slang, written for trims by src/brep/gpuTrims.ts), for
-// CS-1333's glyph spike. The words are unchanged: a glyph has two records in
-// them, one banded in y (the ray along +x) and one of the outline transposed,
-// banded in x (the ray along +y), which Slug's two-ray antialiasing reads.
-// The second record is a second use of the same format, not a new version.
+// A glyph's outline as words the coverage kernel reads, for CS-1333's glyph
+// spike, tuned toward Slug's published method (Lengyel, "GPU-Centered Font
+// Rendering Directly from Glyph Outlines", JCGT 6(2), 2017) in CS-1938. A
+// glyph has two records: one banded in y (rays along x) and one of the
+// outline transposed, banded in x (rays along y), which the two-ray
+// antialiasing reads.
+//
+// From coverage.slang's words (packages/core/src/shaders/coverage.slang,
+// written for trims by src/brep/gpuTrims.ts): the header, the bands' lists of
+// piece offsets, and pieces monotone in the record's y with the largest x for
+// the early exit. From the paper, section 3 and figure 5 (CS-1938): each band
+// lists its pieces twice, sorted by descending largest x (for rays toward +x)
+// and by ascending smallest x (for rays toward -x), and records where it is
+// split between the two (near the median of its pieces). New here: the split
+// location is the median of the pieces' x midpoints; a piece's eight words
+// start on a 16-byte boundary, so the kernel reads it as two four-float loads
+// (the paper's two texels a curve); and the format is the spike's own, no
+// longer coverage.slang's (a band's record has a fourth word).
 //
 //   0 bands B   1 f32 B / extent   2 pieces   3 0
-//   4 + 3 b: band b's list offset, count, constant winding (i32)
-//   then the lists (each entry a piece's offset), then the pieces, 8 words:
-//   f32 x0 y0 x1 y1 x2 y2 (relative to the record's corner), the largest of
-//   x0 x1 x2, the sign (f32 ±1).
+//   4 + 4 b: band b's list offset, count n, constant winding (i32), f32 split
+//   at the list offset, n entries sorted for +x, then n sorted for -x (each
+//   entry a piece's offset); then the pieces from a multiple of 4 words, 8
+//   words each: f32 x0 y0 x1 y1, x2 y2 (relative to the record's corner), the
+//   largest of x0 x1 x2, the sign (f32 ±1). A record's length is a multiple
+//   of 4 words, so records placed one after another stay aligned.
 
 import type { GlyphOutline, Vec2 } from "./font.ts";
 import { monotoneParts, pointAt, quadOf, type Quad } from "./geometry.ts";
 
 export const HEADER_WORDS = 4;
-export const BAND_WORDS = 3;
+export const BAND_WORDS = 4;
 export const PIECE_WORDS = 8;
 /** coverage.slang's `MAX_BAND_PIECES`: the most a band's list is read for. */
 export const MAX_BAND_PIECES = 256;
@@ -64,8 +78,14 @@ export function glyphWords(glyph: GlyphOutline): GlyphWords {
 
 interface Piece {
   readonly c: readonly number[];
+  /** The largest and smallest x of the piece's points. */
   readonly reach: number;
+  readonly low: number;
   readonly sign: 1 | -1;
+}
+
+function align4(n: number): number {
+  return Math.ceil(n / 4) * 4;
 }
 
 function record(quads: readonly Quad[], height: number): GlyphRecord {
@@ -77,6 +97,7 @@ function record(quads: readonly Quad[], height: number): GlyphRecord {
       pieces.push({
         c: [o[0][0], o[0][1], o[1][0], o[1][1], o[2][0], o[2][1]],
         reach: Math.max(o[0][0], o[1][0], o[2][0]),
+        low: Math.min(o[0][0], o[1][0], o[2][0]),
         sign: up ? 1 : -1,
       });
     }
@@ -118,13 +139,21 @@ function record(quads: readonly Quad[], height: number): GlyphRecord {
       lists[b]!.push(i);
     }
   }
-  for (const list of lists) {
-    list.sort((a, b) => pieces[b]!.reach - pieces[a]!.reach);
-  }
-  const entries = lists.reduce((n, l) => n + l.length, 0);
+  const splits = lists.map((list) => {
+    if (list.length === 0) {
+      return 0;
+    }
+    const mids = list
+      .map((i) => (pieces[i]!.reach + pieces[i]!.low) / 2)
+      .sort((a, b) => a - b);
+    return mids[Math.floor(mids.length / 2)]!;
+  });
+  const entries = lists.reduce((n, l) => n + 2 * l.length, 0);
   const listsStart = HEADER_WORDS + BAND_WORDS * bands;
-  const piecesStart = listsStart + entries;
-  const words = new Uint32Array(piecesStart + PIECE_WORDS * pieces.length);
+  const piecesStart = align4(listsStart + entries);
+  const words = new Uint32Array(
+    align4(piecesStart + PIECE_WORDS * pieces.length),
+  );
   const f32 = new Float32Array(words.buffer);
   words[0] = bands;
   f32[1] = height > 0 ? bands / height : 0;
@@ -137,8 +166,13 @@ function record(quads: readonly Quad[], height: number): GlyphRecord {
     words[r + 1] = list.length;
     // A band no piece overlaps has no outline at its height: outside.
     words[r + 2] = 0;
+    f32[r + 3] = splits[b]!;
     maxPerBand = Math.max(maxPerBand, list.length);
-    for (const i of list) {
+    const positive = [...list].sort(
+      (a, c) => pieces[c]!.reach - pieces[a]!.reach,
+    );
+    const negative = [...list].sort((a, c) => pieces[a]!.low - pieces[c]!.low);
+    for (const i of [...positive, ...negative]) {
       words[at++] = piecesStart + PIECE_WORDS * i;
     }
   });
@@ -155,16 +189,23 @@ function record(quads: readonly Quad[], height: number): GlyphRecord {
 
 /**
  * The kernel's winding test on the words, in float64 (coverage.slang's
- * `crossings` without the reach): a CPU twin for the spike's tests.
+ * `crossings` without the reach): a CPU twin for the spike's tests. The ray
+ * goes toward +x (`direction` 1, the band's first list) or -x (-1, its
+ * second list, each crossing's sign negated, as the paper's section 3 has
+ * it); either gives the same winding number away from the outline.
  */
-export function wordsWinding(words: Uint32Array, p: Vec2): number {
+export function wordsWinding(
+  words: Uint32Array,
+  p: Vec2,
+  direction: 1 | -1 = 1,
+): number {
   const f32 = new Float32Array(words.buffer, words.byteOffset, words.length);
   const bands = words[0]!;
   const scale = f32[1]!;
   const band = Math.min(Math.max(Math.floor(p[1] * scale), 0), bands - 1);
   const r = HEADER_WORDS + BAND_WORDS * band;
-  const list = words[r]!;
   const count = Math.min(words[r + 1]!, MAX_BAND_PIECES);
+  const list = words[r]! + (direction > 0 ? 0 : words[r + 1]!);
   if (count === 0) {
     return words[r + 2]! | 0;
   }
@@ -190,8 +231,10 @@ export function wordsWinding(words: Uint32Array, p: Vec2): number {
     const t2 = qq !== 0 ? y0 / qq : 0;
     const c = (t: number): number => Math.min(Math.max(t, 0), 1);
     const t = c(Math.abs(t1 - c(t1)) <= Math.abs(t2 - c(t2)) ? t1 : t2);
-    if (pointAt(q, t)[0] - p[0] > 0) {
-      winding += f32[s + 7]! > 0 ? 1 : -1;
+    const x = pointAt(q, t)[0] - p[0];
+    const sign = f32[s + 7]! > 0 ? 1 : -1;
+    if (direction > 0 ? x > 0 : x < 0) {
+      winding += direction * sign;
     }
   }
   return winding;

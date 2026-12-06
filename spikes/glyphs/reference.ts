@@ -17,6 +17,12 @@
 // - halo of h pixels: 1 inside, else clamp(h + 0.5 - distance, 0, 1), the
 //   formula every method uses, so the halo's error is the distance's alone.
 //
+// Every computation runs in pixel space, on the outline mapped by the
+// glyph's placement: a scale and a translation for a flat label, or any
+// affine map (CS-1938's tilted labels), which takes quadratics to
+// quadratics exactly. The distance is then the true Euclidean distance on
+// screen, whatever the map.
+//
 // Glyphs combine as the GPU blends them: fill and halos by "over"
 // (a + b (1 - a)), signed distance by min.
 
@@ -41,6 +47,11 @@ export interface Placed {
   readonly y: number;
   /** The em size, pixels. */
   readonly size: number;
+  /**
+   * The map's linear part, em to pixels, [a, b, c, d]: pixel = pen + (a ex +
+   * b ey, c ex + d ey). Absent: [size, 0, 0, -size] (flat, em's y up).
+   */
+  readonly linear?: readonly [number, number, number, number];
   /** The contours the fill reads, if not the glyph's (the font's own, overlaps and all). */
   readonly fillContours?: readonly (readonly Edge[])[];
 }
@@ -74,21 +85,45 @@ export function reference(
     if (p.glyph.contours.length === 0) {
       continue;
     }
+    const toPx = placement(p);
+    const contoursPx = p.glyph.contours.map((c) =>
+      c.map((e) => mapEdge(e, toPx)),
+    );
+    const fillPx = (p.fillContours ?? p.glyph.contours).map((c) =>
+      c.map((e) => mapEdge(e, toPx)),
+    );
     const [bx0, by0, bx1, by1] = p.glyph.bounds;
+    const corners = [
+      toPx([bx0, by0]),
+      toPx([bx1, by0]),
+      toPx([bx0, by1]),
+      toPx([bx1, by1]),
+    ];
     const margin = reach + 2;
-    const ix0 = Math.max(0, Math.floor(p.x + bx0 * p.size - margin));
-    const ix1 = Math.min(width, Math.ceil(p.x + bx1 * p.size + margin));
-    const iy0 = Math.max(0, Math.floor(p.y - by1 * p.size - margin));
-    const iy1 = Math.min(height, Math.ceil(p.y - by0 * p.size + margin));
+    const ix0 = Math.max(
+      0,
+      Math.floor(Math.min(...corners.map((c) => c[0])) - margin),
+    );
+    const ix1 = Math.min(
+      width,
+      Math.ceil(Math.max(...corners.map((c) => c[0])) + margin),
+    );
+    const iy0 = Math.max(
+      0,
+      Math.floor(Math.min(...corners.map((c) => c[1])) - margin),
+    );
+    const iy1 = Math.min(
+      height,
+      Math.ceil(Math.max(...corners.map((c) => c[1])) + margin),
+    );
     const w = ix1 - ix0;
     const h = iy1 - iy0;
     if (w <= 2 || h <= 2) {
       continue;
     }
-    const quadsEm = p.glyph.contours.flatMap((c) => c.map(quadOf));
-    const pieces = monotoneInY(p.fillContours ?? p.glyph.contours);
-    const cover = coverage(pieces, p, ix0, iy0, w, h);
-    const limitEm = reach / p.size;
+    const quadsPx = contoursPx.flatMap((c) => c.map(quadOf));
+    const inPieces = monotoneInY(contoursPx);
+    const cover = coverage(monotoneInY(fillPx), ix0, iy0, w, h);
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         const k = (iy0 + j) * width + (ix0 + i);
@@ -96,14 +131,10 @@ export function reference(
         maxCovered = Math.max(maxCovered, c);
         const a = Math.min(c, 1);
         fill[k] = a + fill[k]! * (1 - a);
-        // The pixel's center in em.
-        const em: Vec2 = [
-          (ix0 + i + 0.5 - p.x) / p.size,
-          (p.y - (iy0 + j + 0.5)) / p.size,
-        ];
-        const inside = windingAt(pieces, em) !== 0;
-        const dEm = distanceTo(quadsEm, em, limitEm);
-        const d = dEm >= limitEm ? Infinity : dEm * p.size;
+        const center: Vec2 = [ix0 + i + 0.5, iy0 + j + 0.5];
+        const inside = windingAt(inPieces, center) !== 0;
+        const dPx = distanceTo(quadsPx, center, reach);
+        const d = dPx >= reach ? Infinity : dPx;
         const sd = inside ? -d : d;
         distance[k] = Math.min(distance[k]!, sd);
         haloWidths.forEach((hw, x) => {
@@ -117,14 +148,25 @@ export function reference(
   return { width, height, fill, halos, distance, maxCovered };
 }
 
+/** The placement's map from em to pixels. */
+function placement(p: Placed): (v: Vec2) => Vec2 {
+  const [a, b, c, d] = p.linear ?? [p.size, 0, 0, -p.size];
+  return (v) => [p.x + a * v[0] + b * v[1], p.y + c * v[0] + d * v[1]];
+}
+
+function mapEdge(e: Edge, f: (v: Vec2) => Vec2): Edge {
+  return e.c
+    ? { p0: f(e.p0), c: f(e.c), p1: f(e.p1) }
+    : { p0: f(e.p0), p1: f(e.p1) };
+}
+
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/** A glyph's area in each pixel of its region, by sub-scanlines (see the top). */
+/** A glyph's area in each pixel of its region, by sub-scanlines (see the top); pieces in pixels. */
 function coverage(
   pieces: readonly { q: Quad; sign: 1 | -1 }[],
-  p: Placed,
   ix0: number,
   iy0: number,
   w: number,
@@ -135,7 +177,7 @@ function coverage(
   const crossings: { x: number; sign: number }[] = [];
   for (let j = 0; j < h; j++) {
     for (let s = 0; s < SUBROWS; s++) {
-      const y = (p.y - (iy0 + j + (s + 0.5) / SUBROWS)) / p.size;
+      const y = iy0 + j + (s + 0.5) / SUBROWS;
       crossings.length = 0;
       for (const { q, sign } of pieces) {
         const y0 = q[0][1] - y;
@@ -144,7 +186,7 @@ function coverage(
           continue;
         }
         const t = monotoneRoot(y0, q[1][1] - y, y2);
-        crossings.push({ x: p.x + pointAt(q, t)[0] * p.size - ix0, sign });
+        crossings.push({ x: pointAt(q, t)[0] - ix0, sign });
       }
       crossings.sort((a, b) => a.x - b.x);
       let winding = 0;

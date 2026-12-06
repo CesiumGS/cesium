@@ -2,7 +2,10 @@
 // so the GPU comparison stands on a sound reference. The coverage kernel's
 // words answer the exact winding; the reference's area matches a square's
 // within its stated error, and removing overlapping contours keeps the union; the field's median and alpha agree in sign
-// with the winding away from the edge.
+// with the winding away from the edge. CS-1938: both of a band's lists
+// (rays toward +x and -x) answer the same winding, sorted for the early
+// exit, with pieces on 16-byte boundaries; the reference under an affine
+// map, the vertex shader's dilation and the ground view.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readFont, type GlyphOutline } from "../spikes/glyphs/font.ts";
@@ -18,7 +21,24 @@ import {
 } from "../spikes/glyphs/geometry.ts";
 import { glyphField, median } from "../spikes/glyphs/msdf.ts";
 import { reference, SUBROWS } from "../spikes/glyphs/reference.ts";
-import { glyphWords, wordsWinding } from "../spikes/glyphs/words.ts";
+import {
+  affine,
+  apply,
+  dilate,
+  ground,
+  groundAt,
+  MAX_GROW_EM,
+  onGround,
+  rowAtScale,
+  unitsPerEm,
+  type Homography,
+} from "../spikes/glyphs/view.ts";
+import {
+  BAND_WORDS,
+  glyphWords,
+  HEADER_WORDS,
+  wordsWinding,
+} from "../spikes/glyphs/words.ts";
 
 const FONT =
   "apps/sandcastle/public/fonts/Cascadia_Code/static/CascadiaCode-Regular.ttf";
@@ -234,5 +254,183 @@ describe("the glyph spike's CPU halves", () => {
       }
       expect(checked).toBeGreaterThan(500);
     }
+  });
+
+  it("a band's two lists give the same winding, sorted for the early exit and aligned", () => {
+    const random = rng(19);
+    for (const g of glyphs) {
+      const words = glyphWords(g);
+      const [x0, y0, x1, y1] = g.bounds;
+      for (const record of [words.rows, words.columns]) {
+        const w = record.words;
+        const f32 = new Float32Array(w.buffer, w.byteOffset, w.length);
+        expect(w.length % 4).toBe(0);
+        for (let b = 0; b < record.bands; b++) {
+          const r = HEADER_WORDS + BAND_WORDS * b;
+          const n = w[r + 1]!;
+          const list = w[r]!;
+          const reach = (s: number): number => f32[s + 6]!;
+          const low = (s: number): number =>
+            Math.min(f32[s]!, f32[s + 2]!, f32[s + 4]!);
+          for (let i = 0; i < n; i++) {
+            expect(w[list + i]! % 4).toBe(0);
+            expect(w[list + n + i]! % 4).toBe(0);
+            if (i > 0) {
+              expect(reach(w[list + i]!)).toBeLessThanOrEqual(
+                reach(w[list + i - 1]!),
+              );
+              expect(low(w[list + n + i]!)).toBeGreaterThanOrEqual(
+                low(w[list + n + i - 1]!),
+              );
+            }
+          }
+          // The same pieces in both lists.
+          const a = [...w.subarray(list, list + n)].sort();
+          const c = [...w.subarray(list + n, list + 2 * n)].sort();
+          expect(c).toEqual(a);
+        }
+      }
+      const quads = g.contours.flatMap((c) => c.map(quadOf));
+      for (let i = 0; i < 300; i++) {
+        const p: [number, number] = [
+          x0 + random() * (x1 - x0),
+          y0 + random() * (y1 - y0),
+        ];
+        if (distanceTo(quads, p) < 1e-5) {
+          continue;
+        }
+        const rows: [number, number] = [p[0] - x0, p[1] - y0];
+        const columns: [number, number] = [p[1] - y0, p[0] - x0];
+        expect(wordsWinding(words.rows.words, rows, -1)).toBe(
+          wordsWinding(words.rows.words, rows, 1),
+        );
+        expect(wordsWinding(words.columns.words, columns, -1)).toBe(
+          wordsWinding(words.columns.words, columns, 1),
+        );
+      }
+    }
+  });
+
+  it("the reference under an affine map keeps the area and measures distance on screen", () => {
+    const e = (a: [number, number], b: [number, number]) => ({ p0: a, p1: b });
+    const square: GlyphOutline = {
+      id: 0,
+      contours: [
+        [
+          e([0.25, 0.25], [0.75, 0.25]),
+          e([0.75, 0.25], [0.75, 0.75]),
+          e([0.75, 0.75], [0.25, 0.75]),
+          e([0.25, 0.75], [0.25, 0.25]),
+        ],
+      ],
+      bounds: [0.25, 0.25, 0.75, 0.75],
+      advance: 1,
+    };
+    // 20 px wide, half height, sheared: a parallelogram of 10 × 5 px².
+    const linear = [20, 5, 0, -10] as const;
+    const ref = reference(
+      [{ glyph: square, x: 4.3, y: 20.6, size: 20, linear }],
+      40,
+      30,
+      [1],
+      3,
+    );
+    const area = ref.fill.reduce((sum, v) => sum + v, 0);
+    expect(Math.abs(area - 0.25 * 200)).toBeLessThan(0.01);
+    // A pixel center 2.4 px below the bottom edge (em y 0.25: 20.6 - 2.5 = 18.1 on screen).
+    // The bottom edge runs from x 10.55 to 20.55 at y 18.1: horizontal on screen.
+    const [cx, cy] = [15.5, 20.5];
+    expect(ref.distance[Math.floor(cy) * 40 + Math.floor(cx)]!).toBeCloseTo(
+      20.5 - 18.1,
+      9,
+    );
+  });
+
+  it("the vertex dilation moves each edge out by the reach on screen", () => {
+    // The screen distance from the original edge's line to the corner moved
+    // across it alone (the edge along em's y for `along` 0, along x for 1).
+    const perpendicular = (
+      h: Homography,
+      e: [number, number],
+      moved: readonly [number, number],
+      along: 0 | 1,
+    ): number => {
+      const a = apply(h, e);
+      const b = apply(
+        h,
+        along === 0 ? [e[0], e[1] + 1e-4] : [e[0] + 1e-4, e[1]],
+      );
+      const q = apply(h, along === 0 ? [moved[0], e[1]] : [e[0], moved[1]]);
+      const t = [b[0] - a[0], b[1] - a[1]] as const;
+      return (
+        Math.abs((q[0] - a[0]) * t[1] - (q[1] - a[1]) * t[0]) / Math.hypot(...t)
+      );
+    };
+    const flatMap = affine(10, 50, [16, 0, 0, -16]);
+    const tilted = affine(10, 50, [16, 4, 0, -8]);
+    for (const h of [flatMap, tilted]) {
+      const moved = dilate(h, [0.2, -0.1], [-1, -1], 2.5);
+      expect(perpendicular(h, [0.2, -0.1], moved, 0)).toBeCloseTo(2.5, 9);
+      expect(perpendicular(h, [0.2, -0.1], moved, 1)).toBeCloseTo(2.5, 9);
+    }
+    // Under perspective the move is first order: close to the reach.
+    const g = ground(1920, 1080, (25 * Math.PI) / 180, (50 * Math.PI) / 180);
+    const at = groundAt(g, 700, 800);
+    const h = onGround(g, at.u, at.v, unitsPerEm(g, 32));
+    const moved = dilate(h, [0.6, 0.7], [1, 1], 0.5);
+    expect(Math.abs(perpendicular(h, [0.6, 0.7], moved, 0) - 0.5)).toBeLessThan(
+      0.01,
+    );
+    expect(Math.abs(perpendicular(h, [0.6, 0.7], moved, 1) - 0.5)).toBeLessThan(
+      0.01,
+    );
+  });
+
+  it("the vertex dilation is capped, above what the timed scenes reach", () => {
+    // A glyph seen edge-on: its Jacobian is singular, and the cap holds.
+    const edgeOn = affine(10, 50, [16, 0, 0, 0]);
+    const capped = dilate(edgeOn, [0, 0], [1, 1], 2.5);
+    expect(capped[1]).toBe(MAX_GROW_EM);
+    // The ground view's labels, with the widest halo's reach (2.5 px), from
+    // the far rows to the near ones and across the view, stay under it.
+    const g = ground(1920, 1080, (25 * Math.PI) / 180, (50 * Math.PI) / 180);
+    const top = rowAtScale(g, 0.25);
+    const bottom = Math.min(1060, rowAtScale(g, 2));
+    let most = 0;
+    for (const size of [12, 128]) {
+      const units = unitsPerEm(g, size);
+      for (let k = 0; k <= 20; k++) {
+        for (const x of [0, 960, 1720]) {
+          const at = groundAt(g, x, top + ((bottom - top) * k) / 20);
+          const h = onGround(g, at.u, at.v, units);
+          for (const e of [
+            [-0.1, -0.4],
+            [1.2, 1.3],
+          ] as const) {
+            const moved = dilate(h, e, [1, 1], 2.5);
+            most = Math.max(most, moved[0] - e[0], moved[1] - e[1]);
+          }
+        }
+      }
+    }
+    expect(most).toBeGreaterThan(4);
+    expect(most).toBeLessThan(MAX_GROW_EM / 1.5);
+  });
+
+  it("the ground view: the size at the center, and the rows at each scale", () => {
+    const g = ground(1920, 1080, (25 * Math.PI) / 180, (50 * Math.PI) / 180);
+    const center = groundAt(g, 960, 540);
+    expect(center.scale).toBeCloseTo(1, 12);
+    const h = onGround(g, center.u, center.v, unitsPerEm(g, 32));
+    const a = apply(h, [0, 0]);
+    const b = apply(h, [0.01, 0]);
+    expect((b[0] - a[0]) / 0.01).toBeCloseTo(32, 3);
+    expect(a[1]).toBeCloseTo(540, 9);
+    for (const scale of [0.25, 0.5, 2]) {
+      const row = rowAtScale(g, scale);
+      expect(groundAt(g, 960, row).scale).toBeCloseTo(scale, 9);
+    }
+    // The bottom row is twice the center's scale.
+    expect(rowAtScale(g, 2)).toBeCloseTo(1080, 0);
   });
 });
