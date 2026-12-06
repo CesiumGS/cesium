@@ -72,7 +72,7 @@ CS-192 Sky, light and atmosphere [Planned], led by owner
   waits on: CS-189 Frames and engineering coordinates follow-ups (2); CS-11 Live MaterialX graph editing (1); CS-188 Earth to Moon (frames 5c to 5h) (4)
   waited on by: CS-18 The work tracker (4)
 CS-193 B-reps and geometry queries [Planned], led by owner
-  17 of 38 done, 12 ready, 9 blocked, 1 dropped
+  17 of 39 done, 12 ready, 9 blocked, 1 proposed, 1 dropped
   waits on: CS-437 The public API reviews (3); CS-190 Vector drawing and the styling language (1); CS-191 Content sources and formats (2)
   waited on by: CS-18 The work tracker (5); CS-579 Editing (1); CS-190 Vector drawing and the styling language (1); CS-628 Sandcastle as 2.0's gallery (1); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
 CS-194 Budgeted selection and memory [Planned], led by owner
@@ -80,7 +80,7 @@ CS-194 Budgeted selection and memory [Planned], led by owner
   waits on: CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (5)
   waited on by: CS-195 Benchmarks, parity and image regression (1); CS-18 The work tracker (1)
 CS-195 Benchmarks, parity and image regression [Planned], led by owner
-  16 of 56 done, 24 ready, 15 blocked, 1 proposed, 2 dropped
+  16 of 57 done, 24 ready, 15 blocked, 2 proposed, 2 dropped
   waits on: CS-389 Dyno as the development harness (2); CS-194 Budgeted selection and memory (1); CS-199 Dyno hardening, packaging and CI (3)
   waited on by: CS-18 The work tracker (5); CS-596 Trust and evals (1); CS-437 The public API reviews (1)
 CS-196 Infrastructure and geoscience capabilities [Planned], led by owner
@@ -156,7 +156,7 @@ CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unr
   waits on: nothing open
   waited on by: nothing open
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native [Planned], led by owner
-  55 of 102 done, 19 ready, 26 blocked, 2 proposed, 1 dropped
+  56 of 104 done, 20 ready, 24 blocked, 4 proposed, 1 dropped
   waits on: CS-190 Vector drawing and the styling language (4); CS-191 Content sources and formats (2); CS-615 Packaging and package names (1); CS-12 The job system's ports (1); CS-193 B-reps and geometry queries (1); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (3)
   waited on by: CS-12 The job system's ports (1); CS-191 Content sources and formats (8); CS-194 Budgeted selection and memory (5); CS-18 The work tracker (7); CS-190 Vector drawing and the styling language (2); CS-9 The WebGL 2 renderer (1)
 ```

@@ -1062,6 +1062,7 @@ graph LR
     CS_1894["CS-1894 Merge CS-304: BrepSource.fromUsd and the healing seam, as expe"]:::done
     CS_1895["CS-1895 CS-304: what fromUsd assumes when the caller gives no metersPe"]:::done
     CS_1896["CS-1896 CS-304: how far toleranceHealer may widen a tolerance"]:::done
+    CS_1999["CS-1999 B-rep tiler: apply a uniform scale in tileUsd (scale the form'"]:::proposed
   end
   subgraph CS_194["Budgeted selection and memory"]
     CS_317["CS-317 Budget-driven refinement: benefit per byte"]:::open
@@ -1130,6 +1131,7 @@ graph LR
     CS_1993["CS-1993 globe: the San Francisco coast view's overlap with 1.x is unde"]:::open
     CS_1994["CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepw"]:::open
     CS_1996["CS-1996 An orthographic Lab harness: two equal boxes at different dept"]:::proposed
+    CS_2001["CS-2001 dyno lab tileset hangs past 20 minutes on main, with no result"]:::proposed
   end
   subgraph CS_196["Infrastructure and geoscience capabilities"]
     CS_337["CS-337 Scalar fields on any geometry: values, color ramps, legends and"]:::open
@@ -1811,7 +1813,7 @@ graph LR
     CS_1801["CS-1801 The GeoParquet reader in cesium-runtime: the footer, row-group"]:::open
     CS_1802["CS-1802 The KML and KMZ reader in cesium-runtime: placemarks, folders,"]:::open
     CS_1803["CS-1803 The CZML reader in cesium-runtime: packets, intervals and refe"]:::open
-    CS_1804["CS-1804 The time side channel and its evaluator in cesium-runtime: ava"]:::open
+    CS_1804["CS-1804 The time side channel and its evaluator in cesium-runtime: ava"]:::done
     CS_1805["CS-1805 CesiumJS 1.x loads cesium-runtime's decoded tiles through a co"]:::open
     CS_1806["CS-1806 The gallery page CS-1754's check names: MVT, PMTiles, PostGIS,"]:::open
     CS_1815["CS-1815 Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC"]:::open
@@ -1888,6 +1890,8 @@ graph LR
     CS_1975["CS-1975 Application curvilinear functions as edges in cesium-runtime's"]:::open
     CS_1979["CS-1979 CS-1804's smaller follow-ups: the unknown value kind's refusal"]:::open
     CS_1981["CS-1981 How does cesium-runtime compute the SHA-256 hash that names th"]:::done
+    CS_2000["CS-2000 cesium-runtime's hostile-kernel tests run on wasm32, the way s"]:::proposed
+    CS_2002["CS-2002 The runtime's C interface exports the feature-table input, the"]:::proposed
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::done
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3623,6 +3627,9 @@ graph LR
   CS_218 --> CS_1996
   CS_1124 --> CS_1997
   CS_218 --> CS_1998
+  CS_305 --> CS_1999
+  CS_1928 --> CS_2000
+  CS_1941 --> CS_2002
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

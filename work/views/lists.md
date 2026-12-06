@@ -1320,7 +1320,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-CS-193, Planned, led by owner: 17 of 38 done, 12 ready, 9 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
+CS-193, Planned, led by owner: 17 of 39 done, 12 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [breps-and-geometry-queries.md](docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly (CS-494, Planned)
 
@@ -1381,6 +1381,7 @@ No milestone
 - [x] CS-1894 decision: Merge CS-304: BrepSource.fromUsd and the healing seam, as experimental public API. Done.
 - [x] CS-1895 decision: CS-304: what fromUsd assumes when the caller gives no metersPerUnit. Done.
 - [x] CS-1896 decision: CS-304: how far toleranceHealer may widen a tolerance. Done.
+- [?] CS-1999 B-rep tiler: apply a uniform scale in tileUsd (scale the form's points, radii and the (u, v) that scale with length). Proposed. Needs CS-305.
 
 ### Budgeted selection and memory
 
@@ -1400,7 +1401,7 @@ No milestone
 
 ### Benchmarks, parity and image regression
 
-CS-195, Planned, led by owner: 16 of 56 done, 24 ready, 15 blocked, 1 proposed, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
+CS-195, Planned, led by owner: 16 of 57 done, 24 ready, 15 blocked, 2 proposed, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
 
 Milestone: Benchmarks run per merge on dedicated machines (CS-482, Planned)
 
@@ -1477,6 +1478,7 @@ No milestone
 - [ ] CS-1993 globe: the San Francisco coast view's overlap with 1.x is under 0.99 (about 0.82): terrain, imagery or selection?. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [ ] CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepwise makes none, past the rule's slack: extra work or cache warm-up?. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [?] CS-1996 An orthographic Lab harness: two equal boxes at different depths draw the same size, a pick round-trips, and the console stays clean. Proposed. Needs CS-218 (Earth to Moon (frames 5c to 5h)).
+- [?] CS-2001 dyno lab tileset hangs past 20 minutes on main, with no result file. Proposed. Needs nothing.
 
 ### Infrastructure and geoscience capabilities
 
@@ -2327,7 +2329,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 55 of 102 done, 19 ready, 26 blocked, 2 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 56 of 104 done, 20 ready, 24 blocked, 4 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
@@ -2402,7 +2404,7 @@ Milestone: cesium-runtime transcodes vector sources and documents into 3D Tiles,
 - [ ] CS-1801 The GeoParquet reader in cesium-runtime: the footer, row-group boxes as the tile index, WKB and native encodings, in its own WebAssembly module. Needs CS-1795, CS-1796 and CS-1792.
 - [ ] CS-1802 The KML and KMZ reader in cesium-runtime: placemarks, folders, resolved styles and extended data as properties, time values to the time side channel, and network links, models and overlays reported to the host. Needs CS-1795, CS-1796, CS-1788 and CS-1792.
 - [ ] CS-1803 The CZML reader in cesium-runtime: packets, intervals and references, static graphics as features, every time-bound value to the time side channel, streaming updates. Needs CS-1795, CS-1796 and CS-1788.
-- [ ] CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time. Needs CS-1795 and CS-1788.
+- [x] CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time. Done.
 - [ ] CS-1805 CesiumJS 1.x loads cesium-runtime's decoded tiles through a content codec in its existing hook. Needs CS-1795, CS-1791 and CS-1439 (Vector drawing and the styling language).
 - [ ] CS-1806 The gallery page CS-1754's check names: MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML as decoded tiles, the validator passing on their serialization, and 1.x loading the same tiles. Needs CS-1797, CS-557 (Content sources and formats), CS-1799, CS-1800, CS-1801, CS-1802, CS-1803, CS-1804 and CS-1805.
 - [ ] CS-1979 CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape. Needs CS-1804.
@@ -2452,3 +2454,5 @@ No milestone
 - [x] CS-1971 decision: Are application curvilinear functions content, accepted from any source and drawn by 2.0's route compiler?. Done.
 - [-] CS-1972 external: Legal confirms ANISE's MPL-2.0 license for cesium-runtime's shipped module and C library before a release ships them. Dropped: The owner, 2026-12-05: 'actually no, let's stay away from any MPL code'. ANISE isn't used.
 - [x] CS-1981 decision: How does cesium-runtime compute the SHA-256 hash that names the default ephemeris package?. Done.
+- [?] CS-2000 cesium-runtime's hostile-kernel tests run on wasm32, the way scripts/math-vectors.mjs runs the math crate. Proposed. Needs CS-1928.
+- [?] CS-2002 The runtime's C interface exports the feature-table input, the result columns and a decoded tile's property tables as Arrow C Data Interface arrays, with a test that reads each through nanoarrow. Proposed. Needs CS-1941.

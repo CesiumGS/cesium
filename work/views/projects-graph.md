@@ -21,9 +21,9 @@ graph LR
   CS_190["Vector drawing and the styling language<br/>15 of 61 done"]
   CS_191["Content sources and formats<br/>151 of 278 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
-  CS_193["B-reps and geometry queries<br/>17 of 38 done"]
+  CS_193["B-reps and geometry queries<br/>17 of 39 done"]
   CS_194["Budgeted selection and memory<br/>1 of 6 done"]
-  CS_195["Benchmarks, parity and image regression<br/>16 of 56 done"]
+  CS_195["Benchmarks, parity and image regression<br/>16 of 57 done"]
   CS_196["Infrastructure and geoscience capabilities<br/>8 of 19 done"]
   CS_197["Ray queries and path tracing<br/>0 of 12 done"]
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
@@ -42,7 +42,7 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>55 of 102 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>56 of 104 done"]
   CS_12 -->|1| CS_8
   CS_191 -->|3| CS_9
   CS_10 -->|4| CS_9

@@ -737,11 +737,11 @@ CS-1752 A host's placement graph maps onto 2.0 [Planned], under CS-189 Frames an
 
 CS-1754 cesium-runtime transcodes vector sources and documents into 3D Tiles, shared across viewers [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: MVT and PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML become 3D Tiles content through cesium-runtime on the client, so 2.0 and other viewers draw them through one shared transcoder, as 1.x's MVT-to-3D Tiles case does today, without a backend tiling service.
-  constraints: 9 of 21 done
+  constraints: 10 of 21 done
   unmet: c1 A design note (CS-1755) says how cesium-runtime transcodes these sources into 3D Tiles and whether 2.0 reads them through it, and the owner has answered its decision items. The build items it calls for are filed and join this milestone. (check not passed)
   unmet: c2 MVT tiles and PMTiles archives become decoded tiles in cesium-runtime, on the client: one glTF-shaped structure in buffers with a float64 origin per tile, through one interface every viewer uses. 2.0 draws them through that interface, styled and picked, and their serialized 3D Tiles pass the 3D Tiles validator. (open: CS-1797, CS-1798, CS-1283; check not passed)
   unmet: c3 PostGIS (through a server the app names) and GeoParquet become decoded tiles the same way, with an untiled source tiled on the client. (open: CS-1800, CS-1801; check not passed)
-  unmet: c5 GeoJSON, KML and KMZ, and CZML become decoded tiles the same way, with KML's and CZML's time-bound values carried as the design decides. (open: CS-1799, CS-1802, CS-1803, CS-1804; check not passed)
+  unmet: c5 GeoJSON, KML and KMZ, and CZML become decoded tiles the same way, with KML's and CZML's time-bound values carried as the design decides. (open: CS-1799, CS-1802, CS-1803; check not passed)
   unmet: c4 A viewer other than 2.0, named by the design, loads the transcoder's output through the same interface, so the transcoder is shared. (open: CS-1805, CS-1806; check not passed)
   unmet: not linked to a clause yet (open: CS-1979; check not passed)
   to shape: link CS-1979 to a clause
