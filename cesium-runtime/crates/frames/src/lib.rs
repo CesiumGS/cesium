@@ -22,12 +22,19 @@
 //! CS-1924: `Instant.fromUtc` is synchronous), checked against this crate by
 //! the record until the module is loaded where they run.
 //!
+//! - [`ephemeris`]: ephemerides and the Moon's orientation (CS-1928): the
+//!   DAF, SPK and binary PCK readers ported from `@cesium/frames`, Chebyshev
+//!   evaluation, the Sun, the Earth, the Moon and the Moon's orientation
+//!   with each answer naming its ephemeris, and the SPK and PCK excerpts the
+//!   default ephemeris package is made of (CS-1940). Its record,
+//!   `vectors/ephemeris.txt`, checks `@cesium/frames`' readers.
+//!
 //! What comes next, each with its item: IAU 2006/2000A, the Earth rotation
 //! angle, polar motion and the EOP table with UT1 (CS-1828, into [`erfa`] and
-//! a module of their own); ephemerides and the Moon's orientation; then the
-//! graph itself. None of it is exported through the WebAssembly module or the
-//! C interface yet.
+//! a module of their own); then the graph itself. None of it is exported
+//! through the WebAssembly module or the C interface yet.
 
+pub mod ephemeris;
 pub mod erfa;
 pub mod leap_seconds;
 pub mod record;

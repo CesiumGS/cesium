@@ -1,9 +1,29 @@
 //! The frames crate as a WebAssembly module, for `scripts/math-vectors.mjs`,
-//! which runs `vectors/time.txt` through it: the WebAssembly half of the
+//! which runs `vectors/time.txt` through it and compares the ephemeris
+//! record it writes with `vectors/ephemeris.txt`: the WebAssembly half of the
 //! check that native and WebAssembly builds agree bit for bit at the recorded
 //! vectors. A test tool, never shipped.
 
 use cesium_frames::{LeapSeconds, record};
+use std::sync::OnceLock;
+
+/// The ephemeris record as this build writes it (`src/ephemeris/record.rs`).
+fn ephemeris_record() -> &'static str {
+    static RECORD: OnceLock<String> = OnceLock::new();
+    RECORD.get_or_init(cesium_frames::ephemeris::record::write)
+}
+
+/// The ephemeris record's length in bytes (UTF-8).
+#[unsafe(no_mangle)]
+pub extern "C" fn ephemeris_record_len() -> u32 {
+    ephemeris_record().len() as u32
+}
+
+/// Where the ephemeris record lies in the module's memory.
+#[unsafe(no_mangle)]
+pub extern "C" fn ephemeris_record_ptr() -> *const u8 {
+    ephemeris_record().as_ptr()
+}
 
 /// How many functions `time_eval` takes, in `record::NAMES`' order.
 #[unsafe(no_mangle)]

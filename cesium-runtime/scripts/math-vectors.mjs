@@ -16,6 +16,13 @@
 //   as `cargo test -p cesium-frames --test time_vectors` writes and checks
 //   them, through the `frames_wasm` example.
 //
+// - crates/frames/vectors/ephemeris.txt (CS-1928), the frames crate's
+//   DAF, SPK and PCK readers and ephemeris on two hand-built kernels: the
+//   WebAssembly build writes the whole record (the kernels, what the
+//   readers make of them and of hostile variants, and the evaluations) and
+//   it must be the native build's, line for line, as `cargo test -p
+//   cesium-frames --test ephemeris_vectors` writes and checks it.
+//
 // - crates/math/vectors/seeded.txt (CS-1812), a digest for each block of a
 //   much larger seeded run (src/seeded.rs): the same inputs through every
 //   function, 2,048 per group. The native half is `cargo test -p cesium-math
@@ -274,6 +281,32 @@ if (leapStep !== frames.leap_count()) {
 }
 checked += timeChecked;
 
+// The frames crate's ephemeris record, written whole by the module. Writing
+// it grows the module's memory, so the buffer is taken after.
+const ephemerisAt = frames.ephemeris_record_ptr();
+const ephemerisLength = frames.ephemeris_record_len();
+const ephemerisOurs = new TextDecoder()
+  .decode(new Uint8Array(frames.memory.buffer, ephemerisAt, ephemerisLength))
+  .split("\n");
+const ephemerisRecord = readFileSync(
+  join(workspace, "crates", "frames", "vectors", "ephemeris.txt"),
+  "utf8",
+).split("\n");
+let ephemerisChecked = 0;
+for (let i = 0; i < Math.max(ephemerisRecord.length, ephemerisOurs.length); i++) {
+  const want = ephemerisRecord[i];
+  if (want !== undefined && (want === "" || want.startsWith("#"))) {
+    continue;
+  }
+  ephemerisChecked++;
+  if (want !== ephemerisOurs[i]) {
+    problems.push(
+      `vectors/ephemeris.txt line ${i + 1}: the record has ${want ?? "nothing"}, WebAssembly writes ${ephemerisOurs[i] ?? "nothing"}`,
+    );
+  }
+}
+checked += ephemerisChecked;
+
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   console.error(
@@ -282,5 +315,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `math-vectors: ${elementaryChecked} elementary, ${checked - elementaryChecked - timeChecked} geodetic and ${timeChecked} time vectors and ${seededBlocks} seeded blocks, WebAssembly agrees with the records bit for bit`,
+  `math-vectors: ${elementaryChecked} elementary, ${checked - elementaryChecked - timeChecked - ephemerisChecked} geodetic, ${timeChecked} time and ${ephemerisChecked} ephemeris vectors and ${seededBlocks} seeded blocks, WebAssembly agrees with the records bit for bit`,
 );
