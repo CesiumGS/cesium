@@ -397,7 +397,9 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const measurementLines = (m) => [
   `${m.handle}: ${m.state} (${m.kind}${m.args.length ? ` ${m.args.join(" ")}` : ""}; ${m.target}, asked by ${m.requested_by.caller ?? m.requested_by.via}, ${m.for_seconds} s)`,
-  ...(m.run_id ? [`run ${m.run_id}${m.verdict ? `: ${m.verdict}` : ""}`] : []),
+  ...(m.run_id
+    ? [`result ${m.run_id}${m.verdict ? `: ${m.verdict}` : ""}`]
+    : []),
   ...(m.busy_machine ? [m.busy_machine] : []),
   ...(m.completion
     ? []
@@ -418,6 +420,7 @@ const COMPLETION_FIELDS = [
   "finished",
   "duration_s",
   "run_id",
+  "result_id",
   "verdict",
   "exit_code",
   "refused",
@@ -666,15 +669,66 @@ const dataLines = (data) => [
     : `every dataset is current${data.missing.length ? ` (${data.missing.length} not built)` : ""}`,
 ];
 
+const RESULTS_LIST = {
+  summary: "list the store's results, newest first (reads summaries only)",
+  usage:
+    "dyno results [--kind k] [--commit sha] [--scene s] [--tag t] [--pinned] [--since date] [--until date] [--purpose p] [--item CS-n] [--branch b] [--limit n]",
+  options: {
+    kind: o("bench, images, coldstart, tests, recording or lab", "kind"),
+    commit: o("the result's commit starts with this", "sha"),
+    scene: o("results that include this scene", "scene"),
+    tag: o("results with this tag", "tag"),
+    pinned: o("only pinned results"),
+    since: o("from this date on (UTC)", "YYYY-MM-DD"),
+    until: o("up to the end of this date (UTC)", "YYYY-MM-DD"),
+    purpose: o("dev or baseline", "purpose"),
+    item: o("results made for this item", "CS-n"),
+    branch: o("results from this branch", "branch"),
+    limit: o("the newest n results", "n"),
+  },
+  details: [
+    "Reads each result's summary, never its samples. --json prints { runs: [{ id, date,",
+    "kind, purpose, commit, branch, item, study, machine, controller, target_machine,",
+    "scenes, tags, validity, note, pinned }], results: the same list, total }; total counts the\n    matches before --limit.",
+    "`dyno runs` is the old name and does the same.",
+  ],
+  async run(ctx) {
+    const { runs } = await import("./runs.mjs");
+    return runs(ctx);
+  },
+};
+
 export const TABLE = {
   capabilities: {
     summary:
-      "what this dyno can do: its commands, targets, states and exit codes",
+      "what this dyno can do: its commands, targets, states, exit codes, what each suite costs and how long results are kept",
     usage: "dyno capabilities",
+    details: [
+      "--json adds `suites`: for each measurement kind, estimated_duration_s and cost",
+      "{ machine_time_s, exclusive, lock, gpu, needs_quiet }, from the measurements on record",
+      "(the median running time of its latest finished ones, with `basis` saying how many);",
+      "\"unknown\" where none is on record. The estimate leaves out the waits before a",
+      "measurement starts (a quiet machine, a queue, the run lock).",
+      "`retention` says how long results are kept: the rule is data in the store's settings.",
+    ],
     async run({ fake, env }) {
       const { hooksConfigured } = await import("../hooks.mjs");
       const { storeDirectory } = await import("./measure.mjs");
       const commands = describe(TABLE);
+      const { suiteEstimates } = await import("../suiteCosts.mjs");
+      const { describeRetention, retentionPolicy, RetentionError } = await import(
+        "../storage/retention.mjs"
+      );
+      const suites = suiteEstimates({ env, fake });
+      let retention;
+      try {
+        retention = describeRetention(retentionPolicy(env));
+      } catch (error) {
+        if (!(error instanceof RetentionError)) {
+          throw error;
+        }
+        retention = { problem: error.message };
+      }
       const flat = [];
       const walk = (list) => {
         for (const c of list) {
@@ -713,6 +767,8 @@ export const TABLE = {
           file: "<DYNO_STATE>/events.jsonl, one JSON object per line; also `completion` in measure status",
           fields: COMPLETION_FIELDS,
         },
+        suites,
+        retention,
         commands: flat,
         exit_codes: EXIT_MEANINGS,
         lines: [
@@ -721,6 +777,18 @@ export const TABLE = {
             (c) =>
               `  ${c.command.padEnd(22)}${c.state === "planned" ? `planned (${c.item})` : c.summary}`,
           ),
+          "",
+          ...suites.map(
+            (x) =>
+              `  ${x.id.padEnd(10)}${
+                x.estimated_duration_s === "unknown"
+                  ? "duration unknown (none on record)"
+                  : `about ${x.estimated_duration_s} s, from ${plural(x.basis.measurements, "measurement")} on record`
+              }; ${x.cost.exclusive ? "runs alone" : "shares the machine"}, waits for quiet`,
+          ),
+          retention.problem
+            ? `retention: ${retention.problem}`
+            : `retention: ${retention.statement}`,
         ],
       };
     },
@@ -1252,10 +1320,11 @@ export const TABLE = {
     },
   },
   result: {
-    summary: "runs in the results store; measured values only with --values",
+    summary:
+      "results in the results store: who measured what, how long it is kept; measured values only with --values",
     children: {
       list: {
-        summary: "the latest runs",
+        summary: "the latest results",
         usage: "dyno result list [--limit n]",
         options: { limit: o("how many (20)", "n") },
         async run({ opts, fake, env }) {
@@ -1267,25 +1336,35 @@ export const TABLE = {
           });
           return {
             ...out,
+            results: out.runs,
             lines: out.runs.length
               ? out.runs.map(
                   (r) =>
                     `  ${r.id}  ${r.purpose ?? ""}  ${r.item ?? r.verdict ?? ""}`,
                 )
-              : ["no runs"],
+              : ["no results"],
           };
         },
       },
       show: {
         summary:
-          "a run's identity and verdict; its measured values with --values",
-        usage: "dyno result show <run-id> [--values]",
-        args: [{ name: "run-id", required: true }],
+          "a result's identity, machines, retention and verdict; its measured values with --values",
+        usage: "dyno result show <result-id> [--values]",
+        args: [{ name: "result-id", required: true }],
         options: {
           values: o(
             "include measured values (never paste them in a public pull request)",
           ),
         },
+        details: [
+          "--json prints { run, result, status, retention, label, verdict, … }: `run` and `result`",
+          "are the same object ({ id, result_id, controller, target_machine, … }); `status` is",
+          "kept or pruned. controller is the machine that drove the measurement and",
+          "target_machine the machine measured, opaque strings (the same today, \"unknown\"",
+          "where a result names none). retention says how long results are kept, what is pruned",
+          "and when (pinned results and results a study cites excepted: the rule is data in",
+          "the store's settings). A pruned result is reported as pruned, with its date and why.",
+        ],
         async run({ args, opts, fake, env }) {
           const { showResult } = await import("./result.mjs");
           const out = showResult({
@@ -1294,11 +1373,22 @@ export const TABLE = {
             env,
             fake,
           });
+          if (out.status === "pruned") {
+            return {
+              ...out,
+              lines: [
+                `${out.result.id}: pruned ${out.pruned.pruned_at}${out.pruned.reason ? ` (${out.pruned.reason})` : ""}`,
+                "its files are gone; this record stays",
+              ],
+            };
+          }
           const v = out.verdict;
+          const r = out.retention;
           return {
             ...out,
             lines: [
               `${out.run.id} (${out.run.purpose}${out.run.item ? `, ${out.run.item}` : ""})`,
+              `controller ${out.run.controller}, target ${out.run.target_machine}`,
               typeof v === "string"
                 ? `verdict: ${v}`
                 : v
@@ -1306,6 +1396,9 @@ export const TABLE = {
                   : "verdict: none (no scene measured by both engines)",
               // Loosened quiet bars: the verdict says it (CS-1410).
               ...(out.busy_machine ? [out.busy_machine] : []),
+              r.problem
+                ? `retention: ${r.problem}`
+                : `retention: ${r.statement}${r.prunable_after ? ` May be pruned after ${r.prunable_after.slice(0, 10)}.` : ""}`,
               ...(out.report ? [`report: ${out.report}`] : []),
             ],
           };
@@ -1313,10 +1406,10 @@ export const TABLE = {
       },
       label: {
         summary:
-          "a run's classification label; with --classification or --destination, relabel it (an event)",
+          "a result's classification label; with --classification or --destination, relabel it (an event)",
         usage:
-          "dyno result label <run-id> [--classification label] [--destination where] [--reason text]",
-        args: [{ name: "run-id", required: true }],
+          "dyno result label <result-id> [--classification label] [--destination where] [--reason text]",
+        args: [{ name: "result-id", required: true }],
         options: {
           classification: o(
             "who may read the result: confidential, internal, public or another word",
@@ -1352,14 +1445,14 @@ export const TABLE = {
       },
       fetch: {
         summary:
-          "copy one of a run's files out of the store; refused where its label doesn't allow",
-        usage: "dyno result fetch <run-id> <file> --to <path>",
+          "copy one of a result's files out of the store; refused where its label doesn't allow",
+        usage: "dyno result fetch <result-id> <file> --to <path>",
         args: [
-          { name: "run-id", required: true },
+          { name: "result-id", required: true },
           { name: "file", required: true },
         ],
         options: {
-          to: o("a folder or a file path (never inside a git working tree for a confidential run)", "path"),
+          to: o("a folder or a file path (never inside a git working tree for a confidential result)", "path"),
         },
         async run({ args, opts, fake, env }) {
           const { fetchResult } = await import("./result.mjs");
@@ -1382,10 +1475,10 @@ export const TABLE = {
         },
       },
       pin: {
-        summary: "keep a run from being pruned, with the reason",
+        summary: "keep a result from being pruned, with the reason",
         planned: "CS-736",
       },
-      unpin: { summary: "let a pinned run be pruned again", planned: "CS-736" },
+      unpin: { summary: "let a pinned result be pruned again", planned: "CS-736" },
     },
   },
   analysis: {
@@ -1533,35 +1626,14 @@ export const TABLE = {
       return studiesList(ctx);
     },
   },
+  results: RESULTS_LIST,
   runs: {
-    summary: "list the store's runs, newest first (reads summaries only)",
-    usage:
-      "dyno runs [--kind k] [--commit sha] [--scene s] [--tag t] [--pinned] [--since date] [--until date] [--purpose p] [--item CS-n] [--branch b] [--limit n]",
-    options: {
-      kind: o("bench, images, coldstart, tests, recording or lab", "kind"),
-      commit: o("the run's commit starts with this", "sha"),
-      scene: o("runs that include this scene", "scene"),
-      tag: o("runs with this tag", "tag"),
-      pinned: o("only pinned runs"),
-      since: o("from this date on (UTC)", "YYYY-MM-DD"),
-      until: o("up to the end of this date (UTC)", "YYYY-MM-DD"),
-      purpose: o("dev or baseline", "purpose"),
-      item: o("runs made for this item", "CS-n"),
-      branch: o("runs from this branch", "branch"),
-      limit: o("the newest n runs", "n"),
-    },
-    details: [
-      "Reads each run's summary, never its samples. --json prints { runs: [{ id, date,",
-      "kind, purpose, commit, branch, item, study, machine, scenes, tags, validity,",
-      "note, pinned }], total }; total counts the matches before --limit.",
-    ],
-    async run(ctx) {
-      const { runs } = await import("./runs.mjs");
-      return runs(ctx);
-    },
+    ...RESULTS_LIST,
+    summary: "the old name of `dyno results` (it does the same)",
+    usage: RESULTS_LIST.usage.replace("dyno results", "dyno runs"),
   },
   show: {
-    summary: "one run's identity, verdict and cells (dyno result show, with its pin)",
+    summary: "one result's identity, verdict and cells (dyno result show, with its pin)",
     usage: "dyno show <id> [--values]",
     args: [{ name: "id", required: true }],
     options: {

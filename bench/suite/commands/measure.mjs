@@ -214,6 +214,8 @@ export function completion(record) {
     finished: record.finished,
     duration_s: duration,
     run_id: record.result?.run_id ?? null,
+    // The same ID under the command line's word (CS-1748).
+    result_id: record.result?.run_id ?? null,
     verdict: record.result?.verdict ?? null,
     exit_code: record.exit_code ?? null,
     // Why a failed reservation command stopped it (hooks.mjs, CS-1747).
@@ -564,6 +566,7 @@ export function describeMeasurement(record, now) {
       ),
     ),
     run_id: record.result?.run_id ?? null,
+    result_id: record.result?.run_id ?? null,
     verdict: record.result?.verdict ?? null,
     ...(record.quiet_bars ? { quiet_bars: record.quiet_bars } : {}),
     busy_machine: record.busy_machine ?? null,

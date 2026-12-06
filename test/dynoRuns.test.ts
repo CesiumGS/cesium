@@ -139,7 +139,7 @@ describe("dyno runs", () => {
     expect(lines[0]).toMatch(/^id\s+date \(UTC\)\s+kind\s+purpose\s+commit/);
     expect(lines[1]).toContain(C);
     expect(lines[4]).toContain(OLD);
-    expect(lines.at(-1)).toBe("4 runs");
+    expect(lines.at(-1)).toBe("4 results");
   });
 
   it("reads summaries only, never a run's full record", async () => {
@@ -219,50 +219,56 @@ describe("dyno runs", () => {
     await dyno("pin", B);
     const { code, body } = await json("runs", "--limit", "2");
     expect(code).toBe(0);
+    const rowC = {
+      id: C,
+      date: "2026-11-20T18:45:00.000Z",
+      kind: "coldstart",
+      purpose: "baseline",
+      commit: "3333333abc",
+      branch: "main",
+      item: null,
+      study: null,
+      machine: "win-nvidia",
+      // The machine that controlled and the one measured (CS-1748).
+      controller: "win-nvidia",
+      target_machine: "win-nvidia",
+      scenes: ["viewer"],
+      tags: ["cold-start"],
+      validity: { valid: 2, warning: 0, invalid: 0 },
+      note: null,
+      pinned: false,
+    };
+    const rowB = {
+      id: B,
+      date: "2026-11-15T12:30:00.000Z",
+      kind: "bench",
+      purpose: "dev",
+      commit: "2222222abc",
+      branch: "hitld/x",
+      item: "CS-396",
+      study: null,
+      machine: null,
+      controller: "unknown",
+      target_machine: "unknown",
+      scenes: ["tiles"],
+      tags: ["alpha", "sweep"],
+      validity: { valid: 2, warning: 0, invalid: 0 },
+      note: null,
+      pinned: true,
+    };
     expect(body).toEqual({
       api_version: 1,
       command: "runs",
       ok: true,
       total: 4,
-      runs: [
-        {
-          id: C,
-          date: "2026-11-20T18:45:00.000Z",
-          kind: "coldstart",
-          purpose: "baseline",
-          commit: "3333333abc",
-          branch: "main",
-          item: null,
-          study: null,
-          machine: "win-nvidia",
-          scenes: ["viewer"],
-          tags: ["cold-start"],
-          validity: { valid: 2, warning: 0, invalid: 0 },
-          note: null,
-          pinned: false,
-        },
-        {
-          id: B,
-          date: "2026-11-15T12:30:00.000Z",
-          kind: "bench",
-          purpose: "dev",
-          commit: "2222222abc",
-          branch: "hitld/x",
-          item: "CS-396",
-          study: null,
-          machine: null,
-          scenes: ["tiles"],
-          tags: ["alpha", "sweep"],
-          validity: { valid: 2, warning: 0, invalid: 0 },
-          note: null,
-          pinned: true,
-        },
-      ],
+      runs: [rowC, rowB],
+      // The same rows under the command line's word (CS-1748).
+      results: [rowC, rowB],
     });
   });
 
   it("says so when nothing matches", async () => {
-    expect((await dyno("runs", "--tag", "none")).out).toBe("no runs match");
+    expect((await dyno("runs", "--tag", "none")).out).toBe("no results match");
   });
 });
 
@@ -273,25 +279,40 @@ describe("dyno show", () => {
     expect(out).toContain("CS-396");
     expect(out).toContain("pinned    no");
     const { body } = await json("show", B);
+    const shownRun = {
+      id: B,
+      result_id: B,
+      date: "2026-11-15T12:30:00.000Z",
+      purpose: "dev",
+      controller: "unknown",
+      target_machine: "unknown",
+      commit: "2222222abc",
+      branch: "hitld/x",
+      baseline: "1.146.0",
+      candidate: "2.0",
+      item: "CS-396",
+      validity: { valid: 2, warning: 0, invalid: 0 },
+      tags: ["alpha", "sweep"],
+      kind: "bench",
+      scenes: ["tiles"],
+      note: null,
+      pinned: false,
+    };
     expect(body).toEqual({
       api_version: 1,
       command: "show",
       ok: true,
-      run: {
-        id: B,
-        date: "2026-11-15T12:30:00.000Z",
-        purpose: "dev",
-        commit: "2222222abc",
-        branch: "hitld/x",
-        baseline: "1.146.0",
-        candidate: "2.0",
-        item: "CS-396",
-        validity: { valid: 2, warning: 0, invalid: 0 },
-        tags: ["alpha", "sweep"],
-        kind: "bench",
-        scenes: ["tiles"],
-        note: null,
-        pinned: false,
+      run: shownRun,
+      // The same object under the command line's word (CS-1748).
+      result: shownRun,
+      status: "kept",
+      retention: {
+        keep_days: null,
+        keep: ["pinned", "cited"],
+        source: "default",
+        automatic: false,
+        statement: expect.any(String),
+        prunable_after: null,
       },
       // A run with no label of its own reads with the store's default (CS-737).
       label: {

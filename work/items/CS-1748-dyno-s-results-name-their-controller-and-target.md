@@ -2,9 +2,10 @@
 id: CS-1748
 title: Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost
 kind: work
-state: planned
+state: done
 created: 2026-12-04
 project: CS-389
+claimed_by: orch-11-CS-1748
 ---
 
 ## Done when

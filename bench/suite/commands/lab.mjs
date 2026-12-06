@@ -638,6 +638,7 @@ export async function main(names = [], { env = process.env } = {}) {
     // The results file's name is the run's id until CS-401 records Lab
     // runs in the store; `measure` keeps it in its completion record.
     run_id: basename(file, ".json"),
+    result_id: basename(file, ".json"),
     suites: names,
     errors: errors.length,
     ...(commit ? { commit } : {}),

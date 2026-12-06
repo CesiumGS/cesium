@@ -1,7 +1,14 @@
-// Runs in the results store (CS-721): `dyno result list` and `dyno result
-// show <run-id>`. A run's measured values (per-repetition numbers, medians
-// and intervals) appear only with --values: they carry machine details, and
-// what a pull request or an issue may quote is the verdict, never the values.
+// Results in the results store (CS-721): `dyno result list` and `dyno result
+// show <result-id>`. A result's measured values (per-repetition numbers,
+// medians and intervals) appear only with --values: they carry machine
+// details, and what a pull request or an issue may quote is the verdict,
+// never the values. (CS-1748: the command line says "result", with the
+// result ID that names the measurement's outcome, which is the run's ID: the
+// JSON keeps `run` and `id`, and adds `result` and `result_id` beside them.)
+// A result names the machine that controlled the measurement and the one
+// measured (`controller`, `target_machine`: opaque strings Dyno chooses), says
+// how long it is kept (`retention`, storage/retention.mjs) and, once pruned,
+// is reported as pruned with its date.
 // Every run has a classification label (CS-737, storage/classification.mjs):
 // `show` prints it, `label` changes it as an event (the run's files stay as
 // they were), and `fetch` copies one of a run's files out of the store and
@@ -27,20 +34,45 @@ import {
   relabelRun,
   storeDefault,
 } from "../storage/classification.mjs";
+import {
+  RetentionError,
+  describeRetention,
+  prunedRecord,
+  retentionPolicy,
+} from "../storage/retention.mjs";
 import { findRunAsset, findRunFile, unionFiles } from "../storage/runs.mjs";
 
 const resultsDirectory = (env) =>
   env.BENCH_RESULTS ?? join(homedir(), ".cesium-bench", "results");
 
-/** What a run is, without its values. */
+/** An opaque machine string a record may carry: a short word, else none. */
+const MACHINE_STRING = /^[\w.@+-]{1,64}$/;
+const machineString = (value) =>
+  typeof value === "string" && MACHINE_STRING.test(value) ? value : undefined;
+
+/** The days a result is kept, for `prunable_after`. */
+const DAY_MS = 86400000;
+
+/**
+ * What a result is, without its values. `controller` is the machine that
+ * drove the measurement and `target_machine` the machine measured: opaque
+ * strings Dyno chooses, never a host name. Today one machine does both, so
+ * both are its alias (`machine`); a record that names them says so, and one
+ * that names no machine says "unknown".
+ */
 export function identity(summary, id) {
+  const machine = machineString(summary.machine);
   return {
     id: summary.id ?? id,
+    result_id: summary.id ?? id,
     date: summary.date,
     purpose: summary.purpose,
     ...(summary.item ? { item: summary.item } : {}),
     ...(summary.study ? { study: summary.study } : {}),
     ...(summary.machine ? { machine: summary.machine } : {}),
+    controller: machineString(summary.controller) ?? machine ?? "unknown",
+    target_machine:
+      machineString(summary.target_machine) ?? machine ?? "unknown",
     commit: summary.commit,
     branch: summary.branch,
     baseline: summary.baseline,
@@ -111,6 +143,9 @@ export function listResults({ env = process.env, fake = false, limit = 20 }) {
       .slice(0, limit)
       .map((m) => ({
         id: m.result.run_id,
+        result_id: m.result.run_id,
+        controller: "fake",
+        target_machine: "fake",
         date: m.finished,
         purpose: "dev",
         measurement: m.handle,
@@ -127,8 +162,48 @@ export function listResults({ env = process.env, fake = false, limit = 20 }) {
 }
 
 /**
- * One run: its identity, validity and scorecard (the verdict), and with
- * `values` each scene's measured metrics.
+ * How long this result is kept, from the store's retention rule: the rule in
+ * words, the reasons that always keep a result and, with a time limit, the
+ * date after which it may be pruned unless one of them holds. A malformed
+ * rule file is reported, never read as a rule that prunes less or more.
+ */
+export function retentionOf({ date, env }) {
+  let policy;
+  try {
+    policy = retentionPolicy(env);
+  } catch (error) {
+    if (error instanceof RetentionError) {
+      return { problem: error.message };
+    }
+    throw error;
+  }
+  const start = Date.parse(date ?? "");
+  return {
+    ...describeRetention(policy),
+    prunable_after:
+      policy.keep_days !== null && !Number.isNaN(start)
+        ? new Date(start + policy.keep_days * DAY_MS).toISOString()
+        : null,
+  };
+}
+
+/** What `show` says about a result that was pruned: nothing else is left. */
+function prunedResult({ id, record, values, env }) {
+  return {
+    run: { id, result_id: id },
+    result: { id, result_id: id },
+    status: "pruned",
+    pruned: record,
+    retention: retentionOf({ env }),
+    values_included: values,
+  };
+}
+
+/**
+ * One result: its identity, validity and scorecard (the verdict), how long
+ * it is kept (`retention`), and with `values` each scene's measured metrics.
+ * A result that was pruned has no more than its identity: `status` is
+ * `pruned` and `pruned` says when and why.
  */
 export function showResult({
   id,
@@ -137,14 +212,14 @@ export function showResult({
   fake = false,
 }) {
   if (!/^[\w.@+-]+$/.test(id)) {
-    throw new DynoError("usage", `not a run id: ${id}`);
+    throw new DynoError("usage", `not a result ID: ${id}`);
   }
   if (fake) {
     const m = listMeasurements(storeDirectory({ env, fake: true })).find(
       (r) => r.result?.run_id === id,
     );
     if (!m) {
-      throw new DynoError("problem", `no run ${id} in the fake target`);
+      throw new DynoError("problem", `no result ${id} in the fake target`);
     }
     const metrics = Object.fromEntries(
       Object.entries(m.result.metrics).map(([name, metric]) => {
@@ -155,14 +230,22 @@ export function showResult({
         return [name, shown];
       }),
     );
+    const run = {
+      id,
+      result_id: id,
+      date: m.finished,
+      purpose: "dev",
+      measurement: m.handle,
+      machine: "fake",
+      controller: "fake",
+      target_machine: "fake",
+      ...(m.quiet_bars ? { quiet_bars: m.quiet_bars } : {}),
+    };
     return {
-      run: {
-        id,
-        date: m.finished,
-        purpose: "dev",
-        measurement: m.handle,
-        ...(m.quiet_bars ? { quiet_bars: m.quiet_bars } : {}),
-      },
+      run,
+      result: run,
+      status: "kept",
+      retention: retentionOf({ date: m.finished, env }),
       verdict: m.result.verdict,
       label: { ...storeDefault(env), source: "default" },
       ...(m.busy_machine ? { busy_machine: m.busy_machine } : {}),
@@ -173,12 +256,23 @@ export function showResult({
   const directory = resultsDirectory(env);
   const file = findRunFile(directory, `${id}.summary.json`);
   if (!file) {
-    throw new DynoError("problem", `no run ${id} in ${directory} or its store`);
+    const record = prunedRecord({ results: directory, id });
+    if (record) {
+      return prunedResult({ id, record, values, env });
+    }
+    throw new DynoError(
+      "problem",
+      `no result ${id} in ${directory} or its store`,
+    );
   }
   const summary = JSON.parse(readFileSync(file, "utf8"));
   const verdict = verdictOf(summary.scorecard);
+  const run = identity(summary, id);
   return {
-    run: identity(summary, id),
+    run,
+    result: run,
+    status: "kept",
+    retention: retentionOf({ date: run.date, env }),
     label: labelOf({ results: directory, id, fields: summary, env }),
     // A run under loosened quiet bars says so in its verdict (CS-1410).
     verdict:
@@ -205,11 +299,14 @@ export function showResult({
 /** A run's summary, or a problem naming the run. */
 function summaryOf(directory, id) {
   if (!/^[\w.@+-]+$/.test(id)) {
-    throw new DynoError("usage", `not a run id: ${id}`);
+    throw new DynoError("usage", `not a result ID: ${id}`);
   }
   const file = findRunFile(directory, `${id}.summary.json`);
   if (!file) {
-    throw new DynoError("problem", `no run ${id} in ${directory} or its store`);
+    throw new DynoError(
+      "problem",
+      `no result ${id} in ${directory} or its store`,
+    );
   }
   return JSON.parse(readFileSync(file, "utf8"));
 }
@@ -276,7 +373,7 @@ export function fetchResult({
   const label = labelOf({ results: directory, id, fields, env });
   const asset = findRunAsset(directory, id, file);
   if (!asset) {
-    throw new DynoError("problem", `run ${id} has no file named ${file}`);
+    throw new DynoError("problem", `result ${id} has no file named ${file}`);
   }
   let target = resolve(to);
   if (existsSync(target) && statSync(target).isDirectory()) {

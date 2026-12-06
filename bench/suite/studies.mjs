@@ -1032,16 +1032,18 @@ export function studyRuns(root) {
 /**
  * Which of `candidates` (run ids a clean-up would prune) may go: never a
  * run a study cites or attaches on any local branch, never a pinned one.
- * Returns { prune, kept: [{ id, reason }] }.
+ * `keep` is the store's retention rule (storage/retention.mjs: data in the
+ * store settings, `cited` and `pinned` by default); a reason it leaves out
+ * doesn't protect a run. Returns { prune, kept: [{ id, reason }] }.
  */
 export function planPrune(
   candidates,
-  { cited = new Map(), pinned = new Set() } = {},
+  { cited = new Map(), pinned = new Set(), keep = ["cited", "pinned"] } = {},
 ) {
   const prune = [];
   const kept = [];
   for (const id of candidates) {
-    if (cited.has(id)) {
+    if (keep.includes("cited") && cited.has(id)) {
       kept.push({
         id,
         reason: `cited by ${cited
@@ -1049,7 +1051,7 @@ export function planPrune(
           .map((e) => `${e.study} (${e.branch})`)
           .join(", ")}`,
       });
-    } else if (pinned.has(id)) {
+    } else if (keep.includes("pinned") && pinned.has(id)) {
       kept.push({ id, reason: "pinned" });
     } else {
       prune.push(id);

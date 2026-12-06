@@ -1863,6 +1863,83 @@ measurement that waits for the lock only appears in `waiting`. The event log's c
 a measurement ends, so it carries `started` (when it began to measure) and no
 intermediate state.
 
+## Results, retention and what a suite costs (CS-1748)
+
+**The JSON's version.** Every command prints `api_version` (`API_VERSION` in
+`commands/dispatch.mjs`, 1). Adding a field keeps it. Removing, renaming or
+retyping one raises it. CS-1748 only added fields, so it stays at 1.
+
+**A result.** The command line's word for a measurement's outcome is
+_result_, and its stable name is the _result ID_: the run's ID
+(`<stamp>-<machine>`), unchanged. The old word stays where it was and gains
+the new one beside it, so nothing renamed: `dyno results` lists what
+`dyno runs` lists (`runs` is the old name and does the same, `dyno show`
+and `dyno pin` are as they were); `result show` prints `run` and, the same
+object, `result`; each carries `result_id` next to `id`; the lists print
+`results` next to `runs`; and a completion record, `measure status` and
+`suite run --json` print `result_id` next to `run_id`. The files in the store
+keep their names and formats (`<id>.summary.json`, `events/<device>/`): the
+word changed in the command line, not on disk.
+
+**Controller and target.** A result names `controller` (the machine that
+drove the measurement) and `target_machine` (the machine measured). Both are
+opaque strings that Dyno chooses, short words, never a host name or a user
+name. Today one machine does both, so both are the result's machine alias.
+A record that names them says so (a short word, else ignored), and a result
+that names no machine says `unknown`. They are read, never written into a
+run's record, so the record's format is unchanged. A remote-driven
+measurement and a farm fill them in; a per-device shard of results is keyed
+by them.
+
+**Retention.** The rule is data, in the store's settings: `retention.json`
+in Dyno's state folder, beside the default label.
+
+```json
+{ "format": 1, "keep_days": 365, "keep": ["pinned", "cited"] }
+```
+
+With no file, results are kept without a time limit (`keep_days` is null),
+and nothing prunes by itself: the owner retains everything for now, and a
+prune is a command someone runs (CS-736's `dyno storage prune`, which the
+owner turns on). With a limit, a result older than `keep_days` may be pruned
+unless `keep` protects it. `keep` names the reasons that always keep a
+result: `pinned`, and `cited` (a study cites or attaches it, on any local
+branch, which is what `studyRuns` reads). Both are in the default, so a
+study's evidence and every pinned result stay. A malformed file is an error
+that `result show` and `capabilities` report where the rule would be, never
+a fall back to a rule that prunes. `planRetention` (`storage/retention.mjs`)
+is the pure plan: which results are old enough and not protected. It
+deletes nothing.
+
+**A pruned result.** A prune writes one `pruned` event per result it removes
+(`storage/events.mjs`, subject the result ID, value `{ reason }`, `at` the
+date), from the pruning device, and writes it when the result is deleted,
+never before. It syncs like a pin, so every device sees it. A reader that
+doesn't know the kind skips the event. `result show` on a pruned ID prints
+`status: "pruned"` with `pruned: { pruned_at, reason, device }` and nothing
+else of the result, and says so in words; `dyno show` says the same; an ID
+the store never held is still an error. A result that is kept prints
+`status: "kept"` and `retention`: the rule in words, its `keep_days` and
+`keep`, whether it is `automatic` (never), and `prunable_after`, the date
+from which it may be pruned unless pinned or cited (null without a limit).
+
+**What a suite costs.** `capabilities --json` prints `suites`, one entry per
+measurement kind (`suite`, `images`, `coldstart`, `tests`, `lab`):
+`estimated_duration_s` and `cost`, `{ machine_time_s, exclusive, lock, gpu,
+needs_quiet }`. The estimate is the median running time (`duration_s`: from
+the start under the run lock to the end) of the kind's latest 20 finished
+measurements on record (`suiteEstimates`, `suiteCosts.mjs`), with `basis`
+giving how many and the shortest and longest, since a suite's time moves with
+its scenes, tier and engines. A kind with none on record says `"unknown"`,
+never a default. The waits before a measurement starts (a quiet machine, a
+queue, the run lock) aren't in it: they depend on the machine's other work.
+`exclusive` is true for every kind (one measurement at a time, and heavy
+work waits while it runs), `lock` is `benchmark` for the kinds that take the
+run lock and null for `lab`, `gpu` says it draws (take the `gpu` lock for it),
+and `needs_quiet` is true for every kind. `--fake` reads the fake target's
+simulated measurements, so its estimates are deterministic: unknown until a
+fake measurement finishes, then its simulated time.
+
 ## Commands around a measurement (CS-1747)
 
 A program that asks Dyno for measurements shouldn't have to poll, and a

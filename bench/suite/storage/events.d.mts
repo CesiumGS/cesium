@@ -1,5 +1,11 @@
 // Types for storage/events.mjs (the tests).
-export type EventKind = "triage" | "annotation" | "label" | "pin" | "approval";
+export type EventKind =
+  | "triage"
+  | "annotation"
+  | "label"
+  | "pin"
+  | "approval"
+  | "pruned";
 export const EVENT_KINDS: EventKind[];
 export interface StoreEvent {
   format?: number;

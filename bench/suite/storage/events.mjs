@@ -20,7 +20,16 @@ import { writeDurable } from "./durable.mjs";
 import { addToOutbox } from "./outbox.mjs";
 import { deviceEventsDirectory, storeDevices } from "./paths.mjs";
 
-export const EVENT_KINDS = ["triage", "annotation", "label", "pin", "approval"];
+export const EVENT_KINDS = [
+  "triage",
+  "annotation",
+  "label",
+  "pin",
+  "approval",
+  // A pruned result's record (retention.mjs). A reader that doesn't know the
+  // kind skips the event, as for any other it doesn't know.
+  "pruned",
+];
 const FORMAT = 1;
 /** The most an event's subject may hold, characters. */
 const MAX_SUBJECT = 512;

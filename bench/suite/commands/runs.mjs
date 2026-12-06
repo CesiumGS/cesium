@@ -21,6 +21,7 @@ import { kindOf, resultsDirectory } from "../studyVerdict.mjs";
 import { DynoError } from "./dispatch.mjs";
 import { identity, showResult, summariesIn } from "./result.mjs";
 import { foldPins, savePin } from "../storage/judgments.mjs";
+import { prunedRecord } from "../storage/retention.mjs";
 
 const PINS_FILE = "pins.json";
 
@@ -114,6 +115,8 @@ export function runRow({ id, summary }, pins) {
     item: who.item ?? null,
     study: who.study ?? null,
     machine: who.machine ?? null,
+    controller: who.controller,
+    target_machine: who.target_machine,
     scenes: [...new Set((summary.scenes ?? []).map((c) => c.scene))],
     tags: who.tags,
     validity: who.validity ?? null,
@@ -190,7 +193,7 @@ const day = (iso) => (iso ? iso.slice(0, 16).replace("T", " ") : "?");
 /** The table `runs` prints, as lines. */
 export function runLines(rows) {
   if (!rows.length) {
-    return ["no runs match"];
+    return ["no results match"];
   }
   const cells = rows.map((r) => [
     r.id,
@@ -206,7 +209,7 @@ export function runLines(rows) {
   const widths = head.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i].length)));
   const line = (c) =>
     c.map((v, i) => v.padEnd(widths[i])).join("  ").trimEnd();
-  return [line(head), ...cells.map(line), "", `${rows.length} run${rows.length === 1 ? "" : "s"}`];
+  return [line(head), ...cells.map(line), "", `${rows.length} result${rows.length === 1 ? "" : "s"}`];
 }
 
 /** The lines `show` prints for one run. */
@@ -257,6 +260,7 @@ export function runs({ opts, env, warn }) {
   const shown = limit ? rows.slice(0, limit) : rows;
   return {
     runs: shown,
+    results: shown,
     total: rows.length,
     lines: runLines(shown),
   };
@@ -271,17 +275,37 @@ export function show({ args, opts, env, warn }) {
   requireRun(results, id);
   const shown = showResult({ id, values: Boolean(opts.values), env });
   const entry = summariesIn(results).find((e) => e.id === id);
+  if (!entry) {
+    // Pruned: the store keeps its record, and nothing else of it.
+    const when = (shown.pruned?.pruned_at ?? "").slice(0, 10);
+    return {
+      ...shown,
+      lines: [
+        id,
+        `pruned ${when}${shown.pruned?.reason ? `: ${shown.pruned.reason}` : ""}`,
+      ],
+    };
+  }
   const row = runRow(entry, readPinsForListing(results, warn));
-  return {
-    ...shown,
-    run: { ...shown.run, kind: row.kind, scenes: row.scenes, note: row.note, pinned: row.pinned },
-    lines: showLines(row, entry.summary),
+  const run = {
+    ...shown.run,
+    kind: row.kind,
+    scenes: row.scenes,
+    note: row.note,
+    pinned: row.pinned,
   };
+  return { ...shown, run, result: run, lines: showLines(row, entry.summary) };
 }
 
-function requireRun(results, id) {
-  if (!/^[\w.@+-]+$/.test(id) || !summariesIn(results).some((e) => e.id === id)) {
-    throw new DynoError("usage", `no run ${id} in the results store (dyno runs lists them)`, { run: id });
+function requireRun(results, id, { pruned = true } = {}) {
+  if (
+    !/^[\w.@+-]+$/.test(id) ||
+    !(
+      summariesIn(results).some((e) => e.id === id) ||
+      (pruned && prunedRecord({ results, id }))
+    )
+  ) {
+    throw new DynoError("usage", `no result ${id} in the results store (dyno results lists them)`, { run: id });
   }
 }
 
@@ -289,7 +313,8 @@ function requireRun(results, id) {
 export function pin({ args, opts, env }) {
   const results = resultsDirectory(env);
   const id = args[0];
-  requireRun(results, id);
+  // A pruned result has nothing left to pin.
+  requireRun(results, id, { pruned: false });
   // A corrupt pins file throws here, before anything is written.
   const pins = readPins(results);
   const was = pins.has(id);

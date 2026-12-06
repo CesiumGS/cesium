@@ -646,7 +646,12 @@ const COMMANDS = {
       ion,
     });
     lock.release();
-    return { run_id: identity.id, failed, exitCode: failed > 0 ? 1 : 0 };
+    return {
+      run_id: identity.id,
+      result_id: identity.id,
+      failed,
+      exitCode: failed > 0 ? 1 : 0,
+    };
   },
   annotate() {
     const text = opts._?.join(" ");
@@ -910,6 +915,7 @@ async function coldStart() {
   }
   return {
     run_id: results.id,
+    result_id: results.id,
     results: file,
     over_budget: check.over,
     budget_check: check.mode,
@@ -1115,6 +1121,7 @@ async function testSuiteRunLocked({
   const unusable = runs.filter((r) => r.validity.verdict === "invalid");
   return {
     run_id: results.id,
+    result_id: results.id,
     results: file,
     failed_tests: Math.max(0, ...runs.map((r) => r.metrics.testsFailed ?? 0)),
     quiet_bars: results.quietBars,
@@ -2374,6 +2381,7 @@ async function run() {
   }
   return {
     run_id: results.id,
+    result_id: results.id,
     results: file,
     report: file.replace(/\.json$/, ".html"),
     failed,

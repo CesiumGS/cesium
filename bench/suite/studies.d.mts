@@ -115,6 +115,7 @@ export function planPrune(
   options?: {
     cited?: Map<string, Array<{ study: string; branch: string }>>;
     pinned?: Set<string>;
+    keep?: string[];
   },
 ): { prune: string[]; kept: Array<{ id: string; reason: string }> };
 export function commitReminder(id: string): string;

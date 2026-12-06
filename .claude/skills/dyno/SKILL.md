@@ -51,6 +51,9 @@ The machine is shared. A measurement taken while tests or builds run measures th
 - `verdict` is `pass`, `marginal` or `fail`. The primary metric `improved`, `regressed` or made `no clear change` (a geometric mean of candidate-to-baseline ratios across scenes, with how many scenes got better and worse). A guardrail is `broken` in the scenes listed.
 - `validity` counts runs that were valid, had warnings (the machine was busy, the GPU throttled or didn't cool) or were invalid. A verdict from runs with warnings is a reason to measure again on a quiet machine, not a result.
 - Agreement between two runs is precision, not accuracy: two runs that agree can share the same error.
+- A result's identity names `controller` (the machine that drove the measurement) and `target_machine` (the machine measured): opaque strings, the same machine today, `unknown` where a result names none. `result_id` is the run id under the command line's word, and `dyno results` is `dyno runs`.
+- `status` is `kept` or `pruned`. `retention` says how long results are kept (without a limit unless the store's `retention.json` sets one; by default, pinned results and results a study cites stay, unless the rule's `keep` list leaves them out). A pruned result prints only its record: when it was pruned and why. Nothing prunes by itself.
+- `dyno capabilities --json` gives each measurement kind's `estimated_duration_s` and `cost` (machine time, exclusive, lock, gpu, needs_quiet) from the measurements on record, `"unknown"` where there are none. The estimate is the running time only; waits for quiet, a queue or the lock come on top. `bench/suite/DESIGN.md`, "Results, retention and what a suite costs", has the rest.
 
 ## What never goes in a public pull request
 
