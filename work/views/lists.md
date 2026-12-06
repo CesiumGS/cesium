@@ -1732,7 +1732,7 @@ No milestone
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 112 of 171 done, 49 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 113 of 171 done, 49 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1835,7 +1835,7 @@ Milestone: The owner's views answer what needs me, what's on track and what's wr
 - [ ] CS-1156 Merges on Your move say which step each finished item is at: in review, fixing, waiting for a measurement, checking, waiting for your yes, or stalled. Needs nothing.
 - [ ] CS-1172 Dyno's Work board reads live sources cheaply and pauses for measurements. Needs CS-1193.
 - [ ] CS-1178 Dyno's Work board shows each executor's item, stage, context and running cost, and the orchestrator's. Needs CS-1172.
-- [ ] CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like the others. Needs nothing.
+- [x] CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like the others. Done.
 
 Milestone: The engine starts fast: pipelines compile in one round and optional subsystems load lazily (CS-859, Planned)
 

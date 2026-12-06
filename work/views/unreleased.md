@@ -260,6 +260,7 @@ CS-389 Dyno as the development harness
   CS-787  The Work page's code says Order where it still says Plan view, and its dead Plan-view and proposal-stage code goes
   CS-1145  The handbook becomes Dyno's Docs page, with an export to one self-contained page on demand
   CS-1179  Dyno's quiet rule ignores background-priority load and checks the GPU, once a noise test shows that is safe
+  CS-1193  A dyno measure kind for workApiRun, so tooling runs queue like the others
   CS-1218  Dyno's own first frame is over its 1,400 ms cold-start budget
   CS-1410  Dyno records the quiet bars a measurement waited for, and its verdict says when it was measured on a busy machine
   CS-1571  Dyno's store: case-insensitive blob exclusion, a handler-level test, and a comment fix
@@ -371,5 +372,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-312 merged item(s) not in a release
+313 merged item(s) not in a release
 ```

@@ -1440,7 +1440,7 @@ graph LR
     CS_1182["CS-1182 Dyno benchmarks both engines at matched visuals: a matched pro"]:::open
     CS_1183["CS-1183 Dyno's verdict pairs 2.0@ref engines by their config, so two b"]:::open
     CS_1184["CS-1184 A measurement's completion record carries its run ID when the "]:::dropped
-    CS_1193["CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like"]:::open
+    CS_1193["CS-1193 A dyno measure kind for workApiRun, so tooling runs queue like"]:::done
     CS_1212["CS-1212 Merge CS-1179, Dyno's quiet rule reads foreground, background "]:::done
     CS_1218["CS-1218 Dyno's own first frame is over its 1,400 ms cold-start budget"]:::done
     CS_1241["CS-1241 Re-measure the handbook's timings that CS-1027 turned into wor"]:::open

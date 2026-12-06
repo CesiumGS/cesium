@@ -453,9 +453,9 @@ CS-389 Dyno as the development harness
   CS-1107  The sweep view reads at a glance: a UX pass on CS-395's small multiples, image grid and noise wording
   CS-1154  Dyno's In progress lists only work that is running: no branch main has moved past, and a slow hitld read shown as slow
   CS-1156  Merges on Your move say which step each finished item is at: in review, fixing, waiting for a measurement, checking, waiting for your yes, or stalled
+  CS-1172  Dyno's Work board reads live sources cheaply and pauses for measurements
   CS-1182  Dyno benchmarks both engines at matched visuals: a matched profile, a feature ladder and geometry-only scenes, apart from each engine's defaults
   CS-1183  Dyno's verdict pairs 2.0@ref engines by their config, so two builds of 2.0 compare
-  CS-1193  A dyno measure kind for workApiRun, so tooling runs queue like the others
   CS-1241  Re-measure the handbook's timings that CS-1027 turned into words
   CS-1277  Dyno: a sweep's crop metric for an artifact, measured against a shadowed setting, not against shadows off
   CS-1299  Dyno's quiet rule and system work at utility priority: a noise test for that band, then the rule
