@@ -45,7 +45,7 @@ graph LR
     CS_1473["CS-1473 Merge CS-507, silent fallbacks become support notices"]:::done
     CS_1523["CS-1523 Merge CS-28, the GPU entry point"]:::done
     CS_1636["CS-1636 view.support requires every alpha.1 content kind on WebGPU and"]:::open
-    CS_1645["CS-1645 After a lost device, the engine rebuilds its render context on"]:::open
+    CS_1645["CS-1645 After a lost device, the engine rebuilds its render context on"]:::done
     CS_1673["CS-1673 Merge CS-29, the Viewer's defaults migrated (its snapshot foll"]:::done
     CS_1936["CS-1936 CS-1645: the public API for a lost device"]:::done
     CS_1937["CS-1937 CS-1645: what draws after a lost device, and whether CS-58 wai"]:::done

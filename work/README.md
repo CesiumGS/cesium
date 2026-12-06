@@ -61,7 +61,7 @@ Generated from the item files by `npx hitld work views` (its marker keeps the ol
 
 ### Engine profiles
 
-[CS-8](./projects/CS-8-engine-profiles.md), Planned, led by owner: 26 of 44 done, 12 ready, 6 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](../../../docs/superpowers/plans/2026-11-13-engine-profiles.md).
+[CS-8](./projects/CS-8-engine-profiles.md), Planned, led by owner: 27 of 44 done, 12 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](../../../docs/superpowers/plans/2026-11-13-engine-profiles.md).
 
 Milestone: Each view knows what the device supports and why ([CS-466](./milestones/CS-466-each-view-knows-what-the-device-supports-and-why.md), Planned)
 
@@ -120,7 +120,7 @@ No milestone
 - [x] [CS-1291](./items/CS-1291-merge-cs-29-as-partial-the-viewer-s-capacities.md) decision: Merge CS-29 as partial, the Viewer's capacities from the engine. Done.
 - [x] [CS-1473](./items/CS-1473-merge-cs-507-silent-fallbacks-become-support.md) decision: Merge CS-507, silent fallbacks become support notices. Done.
 - [x] [CS-1523](./items/CS-1523-merge-cs-28-the-gpu-entry-point.md) decision: Merge CS-28, the GPU entry point. Done.
-- [ ] [CS-1645](./items/CS-1645-after-a-lost-device-the-engine-rebuilds-its.md) After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [x] [CS-1645](./items/CS-1645-after-a-lost-device-the-engine-rebuilds-its.md) After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Done.
 - [x] [CS-1673](./items/CS-1673-merge-cs-29-the-viewer-s-defaults-migrated-its.md) decision: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B). Done.
 - [x] [CS-1936](./items/CS-1936-cs-1645-the-public-api-for-a-lost-device.md) decision: CS-1645: the public API for a lost device. Done.
 - [x] [CS-1937](./items/CS-1937-cs-1645-what-draws-after-a-lost-device-and.md) decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it. Done.

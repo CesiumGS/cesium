@@ -15,7 +15,7 @@ CS-8 Engine profiles
   CS-1272  The 16-bit moments fallback builds: translucent.moments fails validation without float32-blendable
   CS-1430  CS-569's placeholder-sun notice moves to SupportNotices.limit
   CS-1636  view.support requires every alpha.1 content kind on WebGPU and WebGL 2 (CS-1258)
-  CS-1645  After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
+  CS-1948  After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds
 
 CS-9 The WebGL 2 renderer
   CS-47  Probe runs on the test devices

@@ -4,7 +4,7 @@
 
 ### Engine profiles
 
-CS-8, Planned, led by owner: 26 of 44 done, 12 ready, 6 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
+CS-8, Planned, led by owner: 27 of 44 done, 12 ready, 5 blocked, 1 dropped. Plan: [2026-11-13-engine-profiles.md](docs/superpowers/plans/2026-11-13-engine-profiles.md).
 
 Milestone: Each view knows what the device supports and why (CS-466, Planned)
 
@@ -63,7 +63,7 @@ No milestone
 - [x] CS-1291 decision: Merge CS-29 as partial, the Viewer's capacities from the engine. Done.
 - [x] CS-1473 decision: Merge CS-507, silent fallbacks become support notices. Done.
 - [x] CS-1523 decision: Merge CS-28, the GPU entry point. Done.
-- [ ] CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Needs CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [x] CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check. Done.
 - [x] CS-1673 decision: Merge CS-29, the Viewer's defaults migrated (its snapshot follows your CS-1246 B). Done.
 - [x] CS-1936 decision: CS-1645: the public API for a lost device. Done.
 - [x] CS-1937 decision: CS-1645: what draws after a lost device, and whether CS-58 waits for it. Done.

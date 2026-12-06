@@ -15,6 +15,7 @@ CS-8 Engine profiles
   CS-365  Limit-forced accuracy changes carried into query results
   CS-507  Silent fallbacks become support notices
   CS-971  Every Slang loop is bounded by a constant, and a test enforces it
+  CS-1645  After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
 
 CS-9 The WebGL 2 renderer
   CS-32  The shader route spike: Slang → WGSL → naga → GLSL ES at build time for the engine's WebGL 2 entry points, with CS-57's pinned naga built natively
@@ -361,5 +362,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-302 merged item(s) not in a release
+303 merged item(s) not in a release
 ```

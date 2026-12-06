@@ -4,7 +4,7 @@
 
 ```mermaid
 graph LR
-  CS_8["Engine profiles<br/>26 of 44 done"]
+  CS_8["Engine profiles<br/>27 of 44 done"]
   CS_9["WebGL 2 renderer<br/>9 of 30 done"]
   CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>90 of 126 done"]
   CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
@@ -47,7 +47,7 @@ graph LR
   CS_199 -->|1| CS_9
   CS_191 -->|3| CS_9
   CS_10 -->|4| CS_9
-  CS_8 -->|2| CS_10
+  CS_8 -->|1| CS_10
   CS_10 -->|2| CS_11
   CS_9 -->|1| CS_11
   CS_1648 -->|1| CS_12

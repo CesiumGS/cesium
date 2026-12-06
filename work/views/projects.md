@@ -4,16 +4,16 @@
 
 ```text
 CS-8 Engine profiles [Planned], led by owner
-  26 of 44 done, 12 ready, 6 blocked, 1 dropped
+  27 of 44 done, 12 ready, 5 blocked, 1 dropped
   waits on: CS-12 The job system's ports (1); CS-15 Refinement and convergence (1); CS-437 The public API reviews (1)
-  waited on by: CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (2); CS-18 The work tracker (5)
+  waited on by: CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1); CS-18 The work tracker (5)
 CS-9 The WebGL 2 renderer [Planned], led by owner
   9 of 30 done, 2 ready, 18 blocked, 1 proposed
   waits on: CS-199 Dyno hardening, packaging and CI (1); CS-191 Content sources and formats (3); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (4); CS-13 The worker-mode façade (1); CS-196 Infrastructure and geoscience capabilities (2); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1); CS-193 B-reps and geometry queries (1); CS-190 Vector drawing and the styling language (3); CS-647 Conditional content and motion (1)
   waited on by: CS-11 Live MaterialX graph editing (1); CS-191 Content sources and formats (5); CS-18 The work tracker (2); CS-190 Vector drawing and the styling language (1)
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering [Planned], led by owner
   90 of 126 done, 25 ready, 11 blocked, 24 dropped
-  waits on: CS-8 Engine profiles (2); CS-190 Vector drawing and the styling language (3)
+  waits on: CS-8 Engine profiles (1); CS-190 Vector drawing and the styling language (3)
   waited on by: CS-9 The WebGL 2 renderer (4); CS-11 Live MaterialX graph editing (2); CS-637 The particle system (1); CS-18 The work tracker (3); CS-190 Vector drawing and the styling language (1); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (3); CS-17 The transform graph (1)
 CS-11 Live MaterialX graph editing [Planned], led by owner
   2 of 20 done, 6 ready, 12 blocked

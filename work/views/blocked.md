@@ -14,8 +14,6 @@ CS-8 Engine profiles
       ← CS-26 The opt-in resolution governor
   CS-1431  A support-report entry for imagery capacity
       ← CS-102 The public API review, with the protocol table and the façade's constraints
-  CS-1948  After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds
-      ← CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
 
 CS-9 The WebGL 2 renderer
   CS-36  First draws, unlit (glTF and 3D Tiles meshes)
@@ -76,7 +74,6 @@ CS-9 The WebGL 2 renderer
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-58  The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option
       ← CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module
-        CS-1645 After a lost device, the engine rebuilds its render context on the replacement and keeps suspended the stages that were live with a lifted loop check
         CS-1687 Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
         CS-1948 After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds
   CS-61  The API surface: `CustomShader` takes WGSL with its declarations (per-feature tables, output rates, viewer inputs, uniform arrays)
@@ -1129,5 +1126,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-374 blocked
+373 blocked
 ```
