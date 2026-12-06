@@ -618,7 +618,7 @@ No milestone
 
 ### The work tracker
 
-CS-18, Planned, led by owner: 53 of 71 done, 9 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
+CS-18, Planned, led by owner: 54 of 71 done, 8 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled (CS-506, Planned)
 
@@ -705,7 +705,7 @@ No milestone
 - [ ] CS-1960 The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class. Needs nothing.
 - [ ] CS-1980 Dyno's In progress lists an item once: a claim on its merge-check or replay branch folds into the item's row. Needs nothing.
 - [x] CS-1982 hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine. Done.
-- [ ] CS-1983 A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop. Needs nothing.
+- [x] CS-1983 A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop. Done.
 
 ### Follow-ups for other teams
 

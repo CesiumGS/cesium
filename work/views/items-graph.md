@@ -529,7 +529,7 @@ graph LR
     CS_1960["CS-1960 The CSS-rule test counts a class as styled only when a rule st"]:::open
     CS_1980["CS-1980 Dyno's In progress lists an item once: a claim on its merge-ch"]:::open
     CS_1982["CS-1982 hitld's local rc.1 patch is a pnpm patchedDependencies entry, "]:::done
-    CS_1983["CS-1983 A checked-in hand-over for continuing run 2026-11-19-1 on the "]:::open
+    CS_1983["CS-1983 A checked-in hand-over for continuing run 2026-11-19-1 on the "]:::done
   end
   subgraph CS_19["Follow-ups for other teams"]
     CS_174["CS-174 1.x computes NaN for a root without the top-level 'geometricErr"]:::external

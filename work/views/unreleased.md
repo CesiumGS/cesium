@@ -114,6 +114,7 @@ CS-18 The work tracker
   CS-1658  Shape alpha.1's milestones, batch 4: CS-519, CS-606, CS-635, CS-657, CS-722
   CS-1659  Shape alpha.1's milestones, batch 6: CS-1342, CS-1650, CS-1651, CS-1652
   CS-1982  hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine
+  CS-1983  A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop
 
 CS-188 Earth to Moon (frames 5c to 5h)
   CS-200  Volumes, horizon culling and selection on the content's body
@@ -381,5 +382,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-322 merged item(s) not in a release
+323 merged item(s) not in a release
 ```

@@ -544,7 +544,6 @@ CS-18 The work tracker
   CS-1954  Dyno's Work page drops the test-only helpers nothing uses
   CS-1960  The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class
   CS-1980  Dyno's In progress lists an item once: a claim on its merge-check or replay branch folds into the item's row
-  CS-1983  A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop
 
 CS-579 Editing
   CS-868  Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed
@@ -588,5 +587,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-509 ready
+508 ready
 ```
