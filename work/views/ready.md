@@ -66,7 +66,6 @@ CS-12 The job system's ports
   CS-99  The worker-mode spike: a headed run on an otherwise idle GPU
   CS-376  Shared-memory rings and decode-only jobs
   CS-377  A decode watchdog
-  CS-1437  A tileset's JSON parsed and flattened in the runtime's decoder, as a defined tile-table format
   CS-1527  A Dyno scenario measures the body occluder's culling under a curvilinear map
   CS-1577  workerGroupPort's message handler validates what it receives (Snyk CWE-20, low)
   CS-1884  Find the reference surface of Gardner et al. 2014's Challenger Deep depth, and check Earth's −11,000 m floor against it
@@ -571,6 +570,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
   CS-1828  Inertial positions in the time side channel: IAU 2006/2000A in cesium-runtime with embedded Earth orientation and leap seconds, refreshed at each runtime release
   CS-1841  Dyno records the tile pipeline: selection time per tick, decode time per tile on the worker, the apply phase's time and bytes copied across the boundary as suite metrics; a tileset.policy axis with its options; and the runtime module's size and start in each run
+  CS-1843  The tile pipeline's session in cesium-runtime: a stateful handle, the tick's inputs and outputs as versioned payload formats, the browser binding in a dedicated pool worker, and the engine's adapter in a tree source, with the tile table from CS-1437
   CS-1914  Spike: the runtime's GPU executor in Node over Dawn's navigator.gpu
   CS-1916  Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin
   CS-1955  packages/time points to cesium-runtime's frames crate as the one copy of the leap-second table, and the handbook lists the frames crate

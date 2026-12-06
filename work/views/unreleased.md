@@ -67,6 +67,7 @@ CS-12 The job system's ports
   CS-88  One-off engine loads onto `Jobs`
   CS-89  Dedicated worker groups onto `Jobs`
   CS-90  The horizon occluder's walk onto the apply phase's slices
+  CS-1437  A tileset's JSON parsed and flattened in the runtime's decoder, as a defined tile-table format
   CS-1568  The occluder floor's chord term on a sphere, with tests for obtuse triangles and a cited second depth source
 
 CS-13 The worker-mode façade
@@ -379,5 +380,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-320 merged item(s) not in a release
+321 merged item(s) not in a release
 ```

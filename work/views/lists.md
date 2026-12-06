@@ -322,7 +322,7 @@ No milestone
 
 ### The job system's ports
 
-CS-12, Planned, led by owner: 14 of 30 done, 12 ready, 4 blocked, 3 dropped. Plan: [job-system.md](docs/design/job-system.md).
+CS-12, Planned, led by owner: 15 of 30 done, 11 ready, 4 blocked, 3 dropped. Plan: [job-system.md](docs/design/job-system.md).
 
 Milestone: A headed run shows whether worker mode ticks smoother (CS-461, Planned)
 
@@ -366,7 +366,7 @@ No milestone
 - [x] CS-86 The first slice: `Jobs` behind `WorkerPool`. Done.
 - [x] CS-88 One-off engine loads onto `Jobs`. Done.
 - [x] CS-1428 decision: Merge CS-88, one-off engine loads onto Jobs. Done.
-- [ ] CS-1437 A tileset's JSON parsed and flattened in the runtime's decoder, as a defined tile-table format. Needs CS-1436, CS-87 and CS-1324 (Vector drawing and the styling language).
+- [x] CS-1437 A tileset's JSON parsed and flattened in the runtime's decoder, as a defined tile-table format. Done.
 - [x] CS-1474 decision: Merge CS-90, the horizon occluder's walk on the apply phase's slices. Done.
 - [x] CS-1502 decision: What bound do CS-90's partial horizon-occluder scales rest on?. Done.
 - [x] CS-1526 decision: Merge CS-87, content decode with priorities and cancellation, onto Jobs. Done.
@@ -2329,7 +2329,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 59 of 105 done, 17 ready, 24 blocked, 5 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 59 of 105 done, 18 ready, 23 blocked, 5 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 

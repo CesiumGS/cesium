@@ -717,9 +717,9 @@ CS-1650 cesium-runtime prepares vector content: text shaping, label candidates a
 
 CS-1651 Tile selection and decoding run in cesium-runtime [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: cesium-runtime selects tiles and decodes 3D Tiles and glTF content for the engine, behind the engine's content-source seam, on both renderers.
-  constraints: 9 of 22 done
+  constraints: 10 of 22 done
   unmet: c1 A design (CS-1649) says what of tile selection and decoding moves into cesium-runtime and the seam to it, and the owner has answered its decisions. (check not passed)
-  unmet: c2 A tileset's JSON is parsed and flattened in the runtime's decoder into a defined tile table. (open: CS-1437; check not passed)
+  unmet: c2 A tileset's JSON is parsed and flattened in the runtime's decoder into a defined tile table. (check not passed)
   unmet: c3 Tile selection, eviction, level-of-detail transitions and occlusion for 3D Tiles and the globe run in cesium-runtime, as the design decides, on both renderers. (open: CS-1662, CS-1843, CS-1845, CS-1847; check not passed)
   unmet: c4 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree. (open: CS-811; check not passed)
   unmet: not linked to a clause yet (open: CS-1841, CS-1842, CS-1844, CS-1849, CS-1007, CS-96, CS-1862; check not passed)

@@ -280,7 +280,7 @@ graph LR
     CS_510["CS-510 Warp fits for module and self-contained forms run off the main "]:::open
     CS_1428["CS-1428 Merge CS-88, one-off engine loads onto Jobs"]:::done
     CS_1436["CS-1436 Where is a tileset's JSON parsed off the main thread?"]:::done
-    CS_1437["CS-1437 A tileset's JSON parsed and flattened in the runtime's decoder"]:::open
+    CS_1437["CS-1437 A tileset's JSON parsed and flattened in the runtime's decoder"]:::done
     CS_1474["CS-1474 Merge CS-90, the horizon occluder's walk on the apply phase's "]:::done
     CS_1502["CS-1502 What bound do CS-90's partial horizon-occluder scales rest on?"]:::done
     CS_1526["CS-1526 Merge CS-87, content decode with priorities and cancellation, "]:::done

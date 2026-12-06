@@ -8,7 +8,7 @@ graph LR
   CS_9["WebGL 2 renderer<br/>9 of 30 done"]
   CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>90 of 126 done"]
   CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
-  CS_12["job system's ports<br/>14 of 30 done"]
+  CS_12["job system's ports<br/>15 of 30 done"]
   CS_13["worker-mode façade<br/>4 of 26 done"]
   CS_14["Level-of-detail transitions<br/>6 of 19 done"]
   CS_15["Refinement and convergence<br/>0 of 14 done"]
@@ -152,7 +152,6 @@ graph LR
   CS_190 -->|4| CS_1648
   CS_191 -->|2| CS_1648
   CS_615 -->|1| CS_1648
-  CS_12 -->|1| CS_1648
   CS_193 -->|1| CS_1648
   CS_609 -->|1| CS_199
   CS_10 -->|3| CS_1648
