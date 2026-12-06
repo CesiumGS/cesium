@@ -123,6 +123,7 @@ CS-190 Vector drawing and the styling language
   CS-1324  The styling runtime's Rust workspace and its WebAssembly package, loaded as job types
   CS-1333  Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1461  Design: an algorithm-neutral vector seam, so the engine can draw marks with different algorithms while the styling language stays the same
+  CS-1938  Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934
 
 CS-191 Content sources and formats
   CS-269  Cesium ion as a swappable module: a content-source interface and `@cesium/next/ion`
@@ -358,5 +359,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-299 merged item(s) not in a release
+300 merged item(s) not in a release
 ```

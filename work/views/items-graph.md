@@ -451,6 +451,9 @@ graph LR
     CS_1735["CS-1735 Watertight seams' follow-ups: picks on stitches, morphs across"]:::open
     CS_1743["CS-1743 Design: a pooled texture-reference allocator behind the bindle"]:::open
     CS_1831["CS-1831 Batch stitch draws with their holder"]:::proposed
+    CS_1976["CS-1976 2.0's KHR_interactivity function reader into the route compile"]:::open
+    CS_1977["CS-1977 Application functions written as KHR_interactivity graphs: a b"]:::open
+    CS_1978["CS-1978 Hostile curvilinear functions from content: a node cap and per"]:::open
   end
   subgraph CS_18["work tracker"]
     CS_169["CS-169 The tracker: format, scripts, items and the plan's split"]:::done
@@ -691,7 +694,7 @@ graph LR
     CS_1899["CS-1899 CS-1326: a default font, and the committed Noto Sans subset"]:::decision
     CS_1900["CS-1900 CS-1326: an advisory check for cesium-runtime's crates in CI"]:::decision
     CS_1934["CS-1934 CS-1333: which glyph algorithm draws labels, at which sizes"]:::done
-    CS_1938["CS-1938 Glyph spike round: A2 tuned toward Slug's published method, me"]:::open
+    CS_1938["CS-1938 Glyph spike round: A2 tuned toward Slug's published method, me"]:::done
   end
   subgraph CS_191["Content sources and formats"]
     CS_269["CS-269 Cesium ion as a swappable module: a content-source interface an"]:::done
@@ -1863,6 +1866,10 @@ graph LR
     CS_1970["CS-1970 How do applications author curvilinear functions, now that KHR"]:::done
     CS_1971["CS-1971 Are application curvilinear functions content, accepted from a"]:::done
     CS_1972["CS-1972 Legal confirms ANISE's MPL-2.0 license for cesium-runtime's sh"]:::dropped
+    CS_1973["CS-1973 The built-in curvilinear kinds written as KHR_interactivity gr"]:::open
+    CS_1974["CS-1974 The style tree's forward-mode autodiff, kinks and steps, inter"]:::open
+    CS_1975["CS-1975 Application curvilinear functions as edges in cesium-runtime's"]:::open
+    CS_1979["CS-1979 CS-1804's smaller follow-ups: the unknown value kind's refusal"]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::open
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -1883,10 +1890,10 @@ graph LR
   CS_751["CS-751 The owner's views answer what needs me, what's on track and wha"]:::open
   CS_819["CS-819 Machines can read the engine: render products, camera records, "]:::open
   CS_657["CS-657 Content projects onto any surface"]:::open
-  CS_857["CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAss"]:::open
+  CS_857["CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAss"]:::done
   CS_858["CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges a"]:::open
   CS_859["CS-859 The engine starts fast: pipelines compile in one round and opti"]:::open
-  CS_614["CS-614 The branch is a clean, modern 2.0 build"]:::open
+  CS_614["CS-614 The branch is a clean, modern 2.0 build"]:::done
   CS_1158["CS-1158 Hostile content can't hang the GPU, exhaust a worker or reach "]:::open
   CS_1159["CS-1159 Time and reference frames say what they are"]:::open
   CS_1160["CS-1160 Hosts drive orthographic and projective cameras, with navigati"]:::open
@@ -1895,7 +1902,7 @@ graph LR
   CS_1646["CS-1646 Tests are fast, hermetic and trusted under load"]:::open
   CS_1650["CS-1650 cesium-runtime prepares vector content: text shaping, label ca"]:::open
   CS_1651["CS-1651 Tile selection and decoding run in cesium-runtime"]:::open
-  CS_1652["CS-1652 cesium-runtime and Cesium Native have one settled relationship"]:::open
+  CS_1652["CS-1652 cesium-runtime and Cesium Native have one settled relationship"]:::done
   CS_1752["CS-1752 A host's placement graph maps onto 2.0"]:::open
   CS_1754["CS-1754 cesium-runtime transcodes vector sources and documents into 3D"]:::open
   CS_1771["CS-1771 cesium-runtime styling and shading: the later work"]:::open
@@ -3562,6 +3569,25 @@ graph LR
   CS_736 --> CS_1964
   CS_1511 --> CS_1966
   CS_1511 --> CS_1967
+  CS_59 --> CS_1973
+  CS_1908 --> CS_1973
+  CS_1932 --> CS_1973
+  CS_1969 --> CS_1973
+  CS_1926 --> CS_1974
+  CS_1974 --> CS_1975
+  CS_59 --> CS_1975
+  CS_1929 --> CS_1975
+  CS_1932 --> CS_1975
+  CS_1926 --> CS_1975
+  CS_59 --> CS_1976
+  CS_1969 --> CS_1976
+  CS_1971 --> CS_1976
+  CS_1976 --> CS_1977
+  CS_1969 --> CS_1977
+  CS_1970 --> CS_1977
+  CS_1976 --> CS_1978
+  CS_1971 --> CS_1978
+  CS_1804 --> CS_1979
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

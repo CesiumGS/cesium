@@ -206,7 +206,6 @@ CS-190 Vector drawing and the styling language
   CS-1898  decision: CS-1326: the runtime module grows to about 1 MB with the text jobs
   CS-1899  decision: CS-1326: a default font, and the committed Noto Sans subset
   CS-1900  decision: CS-1326: an advisory check for cesium-runtime's crates in CI
-  CS-1938  Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934
 
 CS-191 Content sources and formats
   CS-273  glTF extension gaps: texture transforms, primitive outlines, WebP, node visibility, specular-glossiness
@@ -579,6 +578,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1956  The frames crate runs test/fixtures/frames/dtdb.json, and a fixture compares its from_iers with 2.0's fromIers
   CS-1957  cesium-runtime's crates pass rustfmt and clippy on the 1.100.0 toolchain
   CS-1958  Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins
+  CS-1974  The style tree's forward-mode autodiff, kinks and steps, interval evaluation and first-order Taylor models, ported from 2.0's ir/
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter

@@ -13,12 +13,12 @@ graph LR
   CS_14["Level-of-detail transitions<br/>6 of 19 done"]
   CS_15["Refinement and convergence<br/>0 of 14 done"]
   CS_16["Streaming robustness<br/>6 of 28 done"]
-  CS_17["transform graph<br/>16 of 59 done"]
+  CS_17["transform graph<br/>16 of 62 done"]
   CS_18["work tracker<br/>52 of 68 done"]
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
   CS_188["Earth to Moon (frames 5c to 5h)<br/>8 of 48 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>11 of 36 done"]
-  CS_190["Vector drawing and the styling language<br/>14 of 61 done"]
+  CS_190["Vector drawing and the styling language<br/>15 of 61 done"]
   CS_191["Content sources and formats<br/>151 of 278 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>16 of 38 done"]
@@ -42,7 +42,7 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>52 of 97 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>52 of 101 done"]
   CS_12 -->|1| CS_8
   CS_199 -->|1| CS_9
   CS_191 -->|3| CS_9
@@ -85,12 +85,10 @@ graph LR
   CS_389 -->|8| CS_18
   CS_437 -->|6| CS_18
   CS_190 -->|5| CS_18
-  CS_193 -->|6| CS_18
   CS_579 -->|2| CS_18
-  CS_609 -->|1| CS_18
   CS_196 -->|2| CS_18
   CS_188 -->|7| CS_18
-  CS_1648 -->|8| CS_18
+  CS_1648 -->|7| CS_18
   CS_189 -->|6| CS_18
   CS_198 -->|4| CS_18
   CS_19 -->|1| CS_18
@@ -101,6 +99,7 @@ graph LR
   CS_622 -->|1| CS_18
   CS_11 -->|4| CS_18
   CS_17 -->|3| CS_18
+  CS_193 -->|5| CS_18
   CS_190 -->|7| CS_191
   CS_191 -->|1| CS_584
   CS_189 -->|1| CS_584
@@ -162,5 +161,6 @@ graph LR
   CS_12 -->|1| CS_1648
   CS_193 -->|1| CS_1648
   CS_609 -->|1| CS_199
-  CS_10 -->|1| CS_1648
+  CS_10 -->|3| CS_1648
+  CS_10 -->|1| CS_17
 ```

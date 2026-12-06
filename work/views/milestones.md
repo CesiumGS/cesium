@@ -25,9 +25,9 @@ CS-416 WebGL 2 reaches parity with WebGPU [Planned], under CS-9 The WebGL 2 rend
 
 CS-417 Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   outcome: Transforms and routes compile through the route compiler, with float64 on the CPU and both writers; styles reach both renderers as the runtime's WGSL.
-  constraints: 9 of 22 done
-  unmet: not linked to a clause yet (open: CS-39, CS-989, CS-941, CS-571, CS-1641, CS-790, CS-1128, CS-1202, CS-1230, CS-1394, CS-1235, CS-1274, CS-1341; check not passed)
-  to shape: done_when; check; link CS-48, CS-49, CS-50, CS-51, CS-52, CS-53, CS-54, CS-371, CS-39, CS-794, CS-989, CS-941, CS-571, CS-1641, CS-790, CS-1128, CS-1202, CS-1230, CS-1394, CS-1235, CS-1274, CS-1341 to a clause
+  constraints: 9 of 25 done
+  unmet: not linked to a clause yet (open: CS-39, CS-989, CS-941, CS-571, CS-1641, CS-790, CS-1128, CS-1202, CS-1230, CS-1394, CS-1235, CS-1274, CS-1341, CS-1976, CS-1977, CS-1978; check not passed)
+  to shape: done_when; check; link CS-48, CS-49, CS-50, CS-51, CS-52, CS-53, CS-54, CS-371, CS-39, CS-794, CS-989, CS-941, CS-571, CS-1641, CS-790, CS-1128, CS-1202, CS-1230, CS-1394, CS-1235, CS-1274, CS-1341, CS-1976, CS-1977, CS-1978 to a clause
 
 CS-418 Validated WGSL from any source reaches both renderers, with diagnostics and the inspector [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   outcome: Validated WGSL from any source reaches both renderers, with diagnostics and the inspector.
@@ -510,14 +510,6 @@ CS-608 Extension users have validated 2.0 with their own data [Planned], under C
   unmet: not linked to a clause yet (open: CS-605; check not passed)
   to shape: done_when; check; link CS-605 to a clause
 
-CS-614 The branch is a clean, modern 2.0 build [Planned], under CS-609 A clean 2.0 branch and a modern build
-  outcome: The branch holds 2.0 alone, built, tested and released by a modern pipeline.
-  constraints: 6 of 6 done
-  check due: every constraint is done; the check has not passed
-  unmet: c1 The branch holds 2.0 alone, its folders are its packages, and the layer rule is read from package.json. (check not passed)
-  unmet: c2 2.0 builds, tests and releases on its own build system, CI/CD and release pipeline, as its design says. (check not passed)
-  unmet: c3 The handbook describes the branch as it is: generated project states, the packages, WebGPU first, and pinned runs. (check not passed)
-
 CS-621 The core installs alone, and the whole engine installs from one umbrella package [Planned], under CS-615 Packaging and package names
   outcome: A host installs only the core, or the whole engine through `cesium@2`, with every package at one version.
   constraints: 14 of 38 done
@@ -643,12 +635,6 @@ CS-830 2.0's examples show its seams in use [Planned], under CS-628 Sandcastle a
   unmet: not linked to a clause yet (open: CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829, CS-1340, CS-1621, CS-1885, CS-1886; check not passed)
   to shape: done_when; check; link CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829, CS-1340, CS-1621, CS-1885, CS-1886 to a clause
 
-CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion [Planned], learning, under CS-193 B-reps and geometry queries
-  outcome: A measured comparison settles how 2.0 draws subdivision surfaces, by size, start time and fidelity, so the B-rep and mesh work builds on one path.
-  constraints: 2 of 2 done
-  check due: every constraint is done; the check has not passed
-  unmet: c1 Both routes for subdivision surfaces are measured on the same models (conversion time, patch counts, memory, draw cost, download size), and the owner has chosen the path 2.0 takes. (check not passed)
-
 CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer [Planned], under CS-579 Editing
   outcome: A sample edits a mesh's vertices, edges and faces beside the CSG sample, through the edit layer that CS-831 designs.
   constraints: 1 of 1 done
@@ -742,11 +728,11 @@ CS-1646 Tests are fast, hermetic and trusted under load [Planned], under CS-199 
 
 CS-1650 cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Labels are shaped, placed and collided by cesium-runtime, on the GPU where it can run and on the CPU for WebGL 2, and the engine draws what it hands over.
-  constraints: 10 of 27 done
+  constraints: 11 of 27 done
   unmet: c1 cesium-runtime's private tree has constant-bounded loops and the item rate, with readback tests, and styles lower to its checked program format. (open: CS-1325, CS-1908; check not passed)
   unmet: c2 Text shaping and label candidates run as runtime jobs on the CPU, with an openly licensed font and shaping crate. (open: CS-1326; check not passed)
   unmet: c3 Label collision and fading run as cesium-runtime's fixed collide kernel on its GPU executor, and as runtime jobs on the CPU for WebGL 2, and the engine draws what it hands over. (open: CS-1327, CS-1207, CS-1328, CS-1907; check not passed)
-  unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (open: CS-1938; check not passed)
+  unmet: c4 A measured spike chooses how glyphs draw: the coverage kernel over outlines or a distance-field atlas. (check not passed)
   unmet: c5 Styles run on the GPU through cesium-runtime's executor and interpreter on a device shared with 2.0, billboards and decals from the styling pipeline draw in 2.0, and the GPU path is measured toward a billion points. (open: CS-1909, CS-1910, CS-1911, CS-1912, CS-1913, CS-1914, CS-1915, CS-1916, CS-1906; check not passed)
 
 CS-1651 Tile selection and decoding run in cesium-runtime [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
@@ -758,16 +744,6 @@ CS-1651 Tile selection and decoding run in cesium-runtime [Planned], under CS-16
   unmet: c4 2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree. (open: CS-811; check not passed)
   unmet: not linked to a clause yet (open: CS-1841, CS-1842, CS-1844, CS-1849, CS-1007, CS-96, CS-1862; check not passed)
   to shape: link CS-1841, CS-1842, CS-1844, CS-1849, CS-1007, CS-96, CS-1862 to a clause
-
-CS-1652 cesium-runtime and Cesium Native have one settled relationship [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
-  outcome: How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime, is designed and decided.
-  constraints: 4 of 4 done
-  check due: every constraint is done; the check has not passed
-  unmet: c1 A design note in docs/design/ maps Cesium Native's libraries against cesium-runtime's crates, and lays out the options for how they relate, with a recommendation. Each fact about Cesium Native and the integrations cites a public source with the date it was read, and says "can't tell" where the sources don't. (check not passed)
-  unmet: c2 The owner has decided how cesium-runtime and Cesium Native relate (cesium-runtime replaces Cesium Native, Cesium Native becomes a thin shell over it, they sit side by side, or another option the note turns up), on a decision item that carries the note's options and recommendation. (check not passed)
-  unmet: c3 The owner has decided, for each of Cesium for Unreal, Unity and Omniverse, how it consumes cesium-runtime (through Cesium Native or directly over the C interface) and what reaches its shader system, and where our own native viewer sits. (check not passed)
-  unmet: c4 The owner has decided how the two build and release together: Rust inside CMake builds, how the C interface is generated and versioned, versions across repositories, and where Cesium Native in WebAssembly (CS-806) fits. (check not passed)
-  unmet: c5 The work those decisions call for is filed as items under the projects that will do it, each needing the decision it follows from. (check not passed)
 
 CS-1752 A host's placement graph maps onto 2.0 [Planned], under CS-189 Frames and engineering coordinates follow-ups
   outcome: A host mirrors its own placement graph into 2.0 once and it works in alpha.1: anchors stay rigid precision roots, every scene item hangs under any transform, answers come back in any node's coordinates, and scale and Earth-fixed content follow the node they hang from.
@@ -781,12 +757,14 @@ CS-1752 A host's placement graph maps onto 2.0 [Planned], under CS-189 Frames an
 
 CS-1754 cesium-runtime transcodes vector sources and documents into 3D Tiles, shared across viewers [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: MVT and PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML become 3D Tiles content through cesium-runtime on the client, so 2.0 and other viewers draw them through one shared transcoder, as 1.x's MVT-to-3D Tiles case does today, without a backend tiling service.
-  constraints: 9 of 20 done
+  constraints: 9 of 21 done
   unmet: c1 A design note (CS-1755) says how cesium-runtime transcodes these sources into 3D Tiles and whether 2.0 reads them through it, and the owner has answered its decision items. The build items it calls for are filed and join this milestone. (check not passed)
   unmet: c2 MVT tiles and PMTiles archives become decoded tiles in cesium-runtime, on the client: one glTF-shaped structure in buffers with a float64 origin per tile, through one interface every viewer uses. 2.0 draws them through that interface, styled and picked, and their serialized 3D Tiles pass the 3D Tiles validator. (open: CS-1797, CS-1798, CS-1283; check not passed)
   unmet: c3 PostGIS (through a server the app names) and GeoParquet become decoded tiles the same way, with an untiled source tiled on the client. (open: CS-1800, CS-1801; check not passed)
   unmet: c5 GeoJSON, KML and KMZ, and CZML become decoded tiles the same way, with KML's and CZML's time-bound values carried as the design decides. (open: CS-1799, CS-1802, CS-1803, CS-1804; check not passed)
   unmet: c4 A viewer other than 2.0, named by the design, loads the transcoder's output through the same interface, so the transcoder is shared. (open: CS-1805, CS-1806; check not passed)
+  unmet: not linked to a clause yet (open: CS-1979; check not passed)
+  to shape: link CS-1979 to a clause
 
 CS-1759 Engine profiles: the later roadmap [Planned], under CS-8 Engine profiles
   outcome: The engine-profile ideas carried forward from the 2026-11-13 plans are built or set aside, as the owner orders them.
@@ -879,11 +857,11 @@ CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, 
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.
-  constraints: 18 of 31 done
+  constraints: 18 of 35 done
   unmet: c1 cesium-runtime has a C interface over its job types and payloads, with a cbindgen header checked in CI and separate, versioned payloads (CS-1779), and a C program links it on macOS and Windows. (open: CS-1815, CS-1848; check not passed)
   unmet: c2 A spike shows what of 2.0's engine runs on a native WebGPU (Deno on wgpu, Node on Dawn), with the Lab's parity against the browser, and its options come back to the owner. (open: CS-1877; check not passed)
   unmet: c3 A design says what else cesium-runtime shares across viewers, math first, and the owner has answered its decisions. (open: CS-1826, CS-1827, CS-1828, CS-1941; check not passed)
-  unmet: c4 cesium-runtime holds the reference-frame graph for every viewer, through WebAssembly and C, with ephemerides in a separate optional data package (CS-1925 B), and @cesium/frames is a thin layer over it (CS-1924 A). (open: CS-1928, CS-1929, CS-1930, CS-1931, CS-1955, CS-1956; check not passed)
+  unmet: c4 cesium-runtime holds the reference-frame graph for every viewer, through WebAssembly and C, with ephemerides in a separate optional data package (CS-1925 B), and @cesium/frames is a thin layer over it (CS-1924 A). (open: CS-1928, CS-1929, CS-1930, CS-1931, CS-1955, CS-1956, CS-1932, CS-1973, CS-1974, CS-1975; check not passed)
 
 CS-1816 Editing: sessions, writers and collaboration [Planned], under CS-579 Editing
   outcome: Edits made in 2.0 become sessions with undo, redo and merge, and write back to their sources (OGC API Features, WFS-T, Esri feature services, GeoJSON, USD, iTwin through a host backend, 3D Tiles upstream), with presence for collaboration, as the owner orders them.
@@ -908,6 +886,9 @@ CS-436 The public API [Dropped]
 CS-464 Tile selection runs off the main thread [Dropped]
 CS-524 The tracker runs on human-in-the-lead [Done]
 CS-525 Bodies, frames and engineering coordinates [Dropped]
+CS-614 The branch is a clean, modern 2.0 build [Done]
+CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion [Done]
+CS-1652 cesium-runtime and Cesium Native have one settled relationship [Done]
 
-131 open milestone(s)
+128 open milestone(s)
 ```

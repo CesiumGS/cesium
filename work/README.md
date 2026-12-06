@@ -594,7 +594,7 @@ No milestone
 
 ### The transform graph
 
-[CS-17](./projects/CS-17-the-transform-graph.md), Planned, led by owner: 16 of 59 done, 37 ready, 5 blocked, 1 proposed, 1 dropped. Plan: [2026-11-12-transform-graph.md](../../../docs/superpowers/plans/2026-11-12-transform-graph.md).
+[CS-17](./projects/CS-17-the-transform-graph.md), Planned, led by owner: 16 of 62 done, 37 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-12-transform-graph.md](../../../docs/superpowers/plans/2026-11-12-transform-graph.md).
 
 Milestone: Warped views draw without twins or stalls ([CS-473](./milestones/CS-473-warped-views-draw-without-twins-or-stalls.md), Planned)
 
@@ -667,6 +667,9 @@ No milestone
 - [x] [CS-1734](./items/CS-1734-watertight-terrain-seams-land-exact-vertex.md) Watertight terrain seams land: exact vertex placement, stitches built per seam in a worker, and no skirts inside the drawn set. Done.
 - [ ] [CS-1735](./items/CS-1735-watertight-seams-follow-ups-picks-on-stitches.md) Watertight seams' follow-ups: picks on stitches, morphs across a seam, and the drawn set's border edges without skirts. Needs CS-1734.
 - [?] [CS-1831](./items/CS-1831-batch-stitch-draws-with-their-holder.md) Batch stitch draws with their holder. Proposed. Needs nothing.
+- [ ] [CS-1976](./items/CS-1976-2-0-s-khr-interactivity-function-reader-into.md) 2.0's KHR_interactivity function reader into the route compiler's IR, with the reader's limits. Needs CS-59 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1969 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1971 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] [CS-1977](./items/CS-1977-application-functions-written-as-khr.md) Application functions written as KHR_interactivity graphs: a build-time unplugin compiler for restricted JavaScript, the runtime parse for development, and a builder API. Needs CS-1976, CS-1969 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1970 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] [CS-1978](./items/CS-1978-hostile-curvilinear-functions-from-content-a.md) Hostile curvilinear functions from content: a node cap and per-vertex cost budget, the reader fuzzed, and a hostile Lab suite. Needs CS-1976 and CS-1971 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 
 ### The work tracker
 
@@ -915,7 +918,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-[CS-190](./projects/CS-190-vector-drawing-and-the-styling-language.md), Planned, led by owner: 14 of 61 done, 19 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](../../../docs/design/styling-language.md).
+[CS-190](./projects/CS-190-vector-drawing-and-the-styling-language.md), Planned, led by owner: 15 of 61 done, 18 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](../../../docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path ([CS-499](./milestones/CS-499-lines-polygons-labels-and-cad-styles-draw-on.md), Planned)
 
@@ -998,7 +1001,7 @@ No milestone
 - [ ] [CS-1899](./items/CS-1899-cs-1326-a-default-font-and-the-committed-noto.md) decision: CS-1326: a default font, and the committed Noto Sans subset. Needs nothing. Decided by owner.
 - [ ] [CS-1900](./items/CS-1900-cs-1326-an-advisory-check-for-cesium-runtime-s.md) decision: CS-1326: an advisory check for cesium-runtime's crates in CI. Needs nothing. Decided by owner.
 - [x] [CS-1934](./items/CS-1934-cs-1333-which-glyph-algorithm-draws-labels-at.md) decision: CS-1333: which glyph algorithm draws labels, at which sizes. Done.
-- [ ] [CS-1938](./items/CS-1938-glyph-spike-round-a2-tuned-toward-slug-s.md) Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934. Needs nothing.
+- [x] [CS-1938](./items/CS-1938-glyph-spike-round-a2-tuned-toward-slug-s.md) Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934. Done.
 
 ### Content sources and formats
 
@@ -1392,7 +1395,7 @@ Milestone: Geometry has physics representations ([CS-676](./milestones/CS-676-ge
 - [ ] [CS-907](./items/CS-907-usdphysics-read-into-cs-672-s-physics-seam.md) UsdPhysics read into CS-672's physics seam. Needs CS-672 and CS-901 (Content sources and formats).
 - [ ] [CS-1741](./items/CS-1741-a-physics-example-a-webassembly-physics-engine.md) A physics example: a WebAssembly physics engine drives scene items through CS-672's physics seam. Needs CS-672.
 
-Milestone: Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion ([CS-857](./milestones/CS-857-subdivision-surfaces-have-a-measured-path.md), Planned)
+Milestone: Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion ([CS-857](./milestones/CS-857-subdivision-surfaces-have-a-measured-path.md), Done)
 
 - [x] [CS-577](./items/CS-577-spike-subdivision-surfaces-through-opensubdiv.md) Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured. Done.
 - [x] [CS-1242](./items/CS-1242-subdivision-surfaces-the-typescript-patch.md) decision: Subdivision surfaces: the TypeScript patch conversion, OpenSubdiv in WebAssembly, or both?. Done.
@@ -2163,7 +2166,7 @@ No milestone
 
 [CS-609](./projects/CS-609-a-clean-2-0-branch-and-a-modern-build.md), Planned, led by owner: 47 of 58 done, 6 ready, 2 blocked, 3 proposed, 6 dropped.
 
-Milestone: The branch is a clean, modern 2.0 build ([CS-614](./milestones/CS-614-the-branch-is-a-clean-modern-2-0-build.md), Planned)
+Milestone: The branch is a clean, modern 2.0 build ([CS-614](./milestones/CS-614-the-branch-is-a-clean-modern-2-0-build.md), Done)
 
 - [x] [CS-610](./items/CS-610-the-2-0-repository-s-design-build-system-ci-cd.md) The 2.0 repository's design: build system, CI/CD and release pipeline. Done.
 - [x] [CS-611](./items/CS-611-the-1-x-code-is-replaced-in-the-branch.md) The 1.x code is replaced in the branch. Done.
@@ -2361,7 +2364,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 52 of 97 done, 18 ready, 25 blocked, 2 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 52 of 101 done, 19 ready, 28 blocked, 2 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
@@ -2411,7 +2414,7 @@ Milestone: Tile selection and decoding run in cesium-runtime ([CS-1651](./milest
 - [ ] [CS-1847](./items/CS-1847-interest-regions-non-view-clients-ask-the.md) Interest regions: non-view clients ask the session for tiles by volume and an error in meters; today's ray queries move onto them; CS-672's physics region of interest uses them. Needs CS-1662, CS-1838 and CS-672 (B-reps and geometry queries).
 - [ ] [CS-1849](./items/CS-1849-today-s-typescript-decoders-give-way-per-format.md) Today's TypeScript decoders give way, per format, once the runtime's decoders show no regression in Dyno, and io/gltfParse.ts's payload paths go. Needs CS-1662 and CS-1844.
 
-Milestone: cesium-runtime and Cesium Native have one settled relationship ([CS-1652](./milestones/CS-1652-cesium-runtime-and-cesium-native-have-one.md), Planned)
+Milestone: cesium-runtime and Cesium Native have one settled relationship ([CS-1652](./milestones/CS-1652-cesium-runtime-and-cesium-native-have-one.md), Done)
 
 - [x] [CS-1457](./items/CS-1457-how-cesium-runtime-and-cesium-native-fit.md) How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime. Done.
 - [x] [CS-1777](./items/CS-1777-how-do-cesium-runtime-and-cesium-native-relate.md) decision: How do cesium-runtime and Cesium Native relate?. Done.
@@ -2439,6 +2442,7 @@ Milestone: cesium-runtime transcodes vector sources and documents into 3D Tiles,
 - [ ] [CS-1804](./items/CS-1804-the-time-side-channel-and-its-evaluator-in.md) The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time. Needs CS-1795 and CS-1788.
 - [ ] [CS-1805](./items/CS-1805-cesiumjs-1-x-loads-cesium-runtime-s-decoded.md) CesiumJS 1.x loads cesium-runtime's decoded tiles through a content codec in its existing hook. Needs CS-1795, CS-1791 and CS-1439 (Vector drawing and the styling language).
 - [ ] [CS-1806](./items/CS-1806-the-gallery-page-cs-1754-s-check-names-mvt.md) The gallery page CS-1754's check names: MVT, PMTiles, PostGIS, GeoParquet, GeoJSON, KML and CZML as decoded tiles, the validator passing on their serialization, and 1.x loading the same tiles. Needs CS-1797, CS-557 (Content sources and formats), CS-1799, CS-1800, CS-1801, CS-1802, CS-1803, CS-1804 and CS-1805.
+- [ ] [CS-1979](./items/CS-1979-cs-1804-s-smaller-follow-ups-the-unknown-value.md) CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape. Needs CS-1804.
 
 Milestone: cesium-runtime serves hosts outside the browser, and what it shares is set ([CS-1786](./milestones/CS-1786-cesium-runtime-serves-hosts-outside-the-browser.md), Planned)
 
@@ -2464,22 +2468,25 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [ ] [CS-1929](./items/CS-1929-the-reference-frame-graph-in-cesium-runtime.md) The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
 - [ ] [CS-1930](./items/CS-1930-the-frames-graph-s-exports-through-cesium.md) The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
 - [ ] [CS-1931](./items/CS-1931-cesium-frames-over-cesium-runtime-reference.md) @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
+- [ ] [CS-1932](./items/CS-1932-built-in-curvilinear-kinds-as-non-rigid-edges.md) Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Needs CS-1929, CS-1827 and CS-1926.
 - [x] [CS-1935](./items/CS-1935-design-application-curvilinear-functions-in.md) Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Done.
 - [x] [CS-1940](./items/CS-1940-does-the-default-ephemeris-package-ship-as-naif.md) decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Done.
 - [ ] [CS-1941](./items/CS-1941-design-apache-arrow-s-c-data-interface-and.md) Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Needs nothing.
 - [ ] [CS-1955](./items/CS-1955-packages-time-points-to-cesium-runtime-s-frames.md) packages/time points to cesium-runtime's frames crate as the one copy of the leap-second table, and the handbook lists the frames crate. Needs CS-1927.
 - [ ] [CS-1956](./items/CS-1956-the-frames-crate-runs-test-fixtures-frames-dtdb.md) The frames crate runs test/fixtures/frames/dtdb.json, and a fixture compares its from_iers with 2.0's fromIers. Needs CS-1927.
+- [ ] [CS-1973](./items/CS-1973-the-built-in-curvilinear-kinds-written-as-khr.md) The built-in curvilinear kinds written as KHR_interactivity graphs, checked against CS-1932's hand-written forms. Needs CS-59 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1908, CS-1932 and CS-1969.
+- [ ] [CS-1974](./items/CS-1974-the-style-tree-s-forward-mode-autodiff-kinks.md) The style tree's forward-mode autodiff, kinks and steps, interval evaluation and first-order Taylor models, ported from 2.0's ir/. Needs CS-1926.
+- [ ] [CS-1975](./items/CS-1975-application-curvilinear-functions-as-edges-in.md) Application curvilinear functions as edges in cesium-runtime's reference-frame graph, with Jacobians, accuracy and capped Newton inverses. Needs CS-1974, CS-59 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1929, CS-1932 and CS-1926.
 
 No milestone
 
 - [x] [CS-1790](./items/CS-1790-which-imagery-and-terrain-services-does-cesium.md) decision: Which imagery and terrain services does cesium-runtime read and decode, and what happens to CS-279?. Done.
 - [x] [CS-1820](./items/CS-1820-merge-cs-1781-cesium-runtime-s-native-c.md) decision: Merge CS-1781: cesium-runtime's native C interface, with cbindgen 0.29.4 as a pinned build tool. Done.
-- [ ] [CS-1932](./items/CS-1932-built-in-curvilinear-kinds-as-non-rigid-edges.md) Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms. Needs CS-1929, CS-1827 and CS-1926.
 - [x] [CS-1943](./items/CS-1943-reference-frame-answers-outside-the-leap-second.md) decision: Reference-frame answers outside the leap-second table's range (CS-1927). Done.
 - [?] [CS-1946](./items/CS-1946-a-reader-for-naif-s-text-frame-kernels-fk-as-a.md) A reader for NAIF's text frame kernels (FK) as a host input to cesium-runtime's reference-frame graph, under CS-1792's rules. Proposed. Needs CS-1929.
 - [x] [CS-1969](./items/CS-1969-what-container-carries-an-application.md) decision: What container carries an application curvilinear function, and how does it name its version?. Done.
 - [x] [CS-1970](./items/CS-1970-how-do-applications-author-curvilinear.md) decision: How do applications author curvilinear functions, now that KHR_interactivity graphs are the form?. Done.
 - [x] [CS-1971](./items/CS-1971-are-application-curvilinear-functions-content.md) decision: Are application curvilinear functions content, accepted from any source and drawn by 2.0's route compiler?. Done.
-- [-] [CS-1972](./items/CS-1972-legal-confirms-anise-s-mpl-2-0-license-for.md) external: Legal confirms ANISE's MPL-2.0 license for cesium-runtime's shipped module and C library before a release ships them. Dropped: The owner, 2026-12-06: 'actually no, let's stay away from any MPL code'. ANISE isn't used.
+- [-] [CS-1972](./items/CS-1972-legal-confirms-anise-s-mpl-2-0-license-for.md) external: Legal confirms ANISE's MPL-2.0 license for cesium-runtime's shipped module and C library before a release ships them. Dropped: The owner, 2026-12-05: 'actually no, let's stay away from any MPL code'. ANISE isn't used.
 
 <!-- work:lists:end -->

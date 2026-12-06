@@ -320,6 +320,12 @@ CS-17 The transform graph
       ← CS-1743 Design: a pooled texture-reference allocator behind the bindless seam, so imagery and materials outgrow one texture array's layer cap
   CS-1374  Terrain cracks: measure a fast flight's peak, level changes in motion, picks along cracks and the translucent globe
       ← CS-1735 Watertight seams' follow-ups: picks on stitches, morphs across a seam, and the drawn set's border edges without skirts
+  CS-1976  2.0's KHR_interactivity function reader into the route compiler's IR, with the reader's limits
+      ← CS-59 A `KHR_interactivity` reader as a cesium-runtime front end: a glTF's math and type nodes lower to the private tree
+  CS-1977  Application functions written as KHR_interactivity graphs: a build-time unplugin compiler for restricted JavaScript, the runtime parse for development, and a builder API
+      ← CS-1976 2.0's KHR_interactivity function reader into the route compiler's IR, with the reader's limits
+  CS-1978  Hostile curvilinear functions from content: a node cap and per-vertex cost budget, the reader fuzzed, and a hostile Lab suite
+      ← CS-1976 2.0's KHR_interactivity function reader into the route compiler's IR, with the reader's limits
 
 CS-188 Earth to Moon (frames 5c to 5h)
   CS-204  The impostor's level of detail and surface tilesets
@@ -764,10 +770,8 @@ CS-18 The work tracker
         CS-751 The owner's views answer what needs me, what's on track and what's wrong
         CS-819 Machines can read the engine: render products, camera records, stable identity and explicit stepping
         CS-657 Content projects onto any surface
-        CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion
         CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer
         CS-859 The engine starts fast: pipelines compile in one round and optional subsystems load lazily
-        CS-614 The branch is a clean, modern 2.0 build
         CS-1158 Hostile content can't hang the GPU, exhaust a worker or reach past its tile
         CS-1159 Time and reference frames say what they are
         CS-1160 Hosts drive orthographic and projective cameras, with navigation
@@ -776,7 +780,6 @@ CS-18 The work tracker
         CS-1646 Tests are fast, hermetic and trusted under load
         CS-1650 cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels
         CS-1651 Tile selection and decoding run in cesium-runtime
-        CS-1652 cesium-runtime and Cesium Native have one settled relationship
         CS-1752 A host's placement graph maps onto 2.0
         CS-1754 cesium-runtime transcodes vector sources and documents into 3D Tiles, shared across viewers
         CS-1771 cesium-runtime styling and shading: the later work
@@ -1121,6 +1124,17 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1932  Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
       ← CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
         CS-1827 Reprojection in cesium-runtime, one engine for every viewer: proj4rs plus closed forms for the 3D cases, called in batches by 2.0's @cesium/crs, tested against PROJ
+  CS-1973  The built-in curvilinear kinds written as KHR_interactivity graphs, checked against CS-1932's hand-written forms
+      ← CS-59 A `KHR_interactivity` reader as a cesium-runtime front end: a glTF's math and type nodes lower to the private tree
+        CS-1908 The styling program format and its validator: fixed-width instructions in three size classes, with limits and a provisional MAX_DISPATCH_WORK
+        CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
+  CS-1975  Application curvilinear functions as edges in cesium-runtime's reference-frame graph, with Jacobians, accuracy and capped Newton inverses
+      ← CS-1974 The style tree's forward-mode autodiff, kinks and steps, interval evaluation and first-order Taylor models, ported from 2.0's ir/
+        CS-59 A `KHR_interactivity` reader as a cesium-runtime front end: a glTF's math and type nodes lower to the private tree
+        CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
+        CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
+  CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
+      ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-370 blocked
+376 blocked
 ```
