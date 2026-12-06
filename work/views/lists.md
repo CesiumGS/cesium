@@ -805,7 +805,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-CS-189, Planned, led by owner: 13 of 37 done, 21 ready, 3 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
+CS-189, Planned, led by owner: 14 of 37 done, 20 ready, 3 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 
@@ -816,7 +816,7 @@ Milestone: The frames plans' carried-forward fixes are closed (CS-487, Planned)
 - [x] CS-443 Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error. Done.
 - [x] CS-1744 An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark. Done.
 - [ ] CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them. Needs nothing.
-- [ ] CS-1746 The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement. Needs nothing.
+- [x] CS-1746 The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement. Done.
 - [ ] CS-1968 pointAccuracy's unreliable-rotation path over-states its 95% figure by √3. Needs nothing.
 - [ ] CS-1986 NOAA's tidal surfaces load in @cesium/crs through the DataResourceProvider seam, for browsers and Dyno; the GTX helpers become internal. Needs CS-1745 and CS-1951.
 
