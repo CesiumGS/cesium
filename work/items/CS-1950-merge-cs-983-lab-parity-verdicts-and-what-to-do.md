@@ -2,10 +2,14 @@
 id: CS-1950
 title: Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-199
 decider: owner
+answer: "A: merge, pin red rows"
+answered_at: 2026-12-06T02:06:37Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -29,4 +33,4 @@ If unanswered by 2026-12-12T12:00:00Z: D. Hold.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner, 2026-12-05, through the question tool: "A: merge, pin red rows (Recommended)". CS-983 merges; a follow-up holds each red row of models, globe, rayIds and lod to a ceiling at today's value, and each red row gets an item to close its gap.
