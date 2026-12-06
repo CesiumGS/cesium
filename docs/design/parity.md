@@ -31,6 +31,33 @@ Canonical datasets:
 - Google P3DT (ion 2275207)
 - `Specs/Data` tilesets for offline CI
 
+## Verdicts (CS-983)
+
+Every Lab parity suite gives a pass for each row and for the suite, and
+`dyno lab` exits 1 when one fails (the owner's answer C to CS-979: the design's
+limits and no regression). A row passes when its values meet the limits in the
+levels table above and are no worse than the same row in the last accepted run
+on the same renderer class, within the suite's tolerance. The limits the Lab
+applies today:
+
+| Suites                                              | Limit                                                       |
+| --------------------------------------------------- | ----------------------------------------------------------- |
+| `parity`, `imagery`, `models`, `tileset` (L2)       | FLIP mean ≤ 0.05 and p95 ≤ 0.2 against 1.x                  |
+| `selection`, `globe` (L1)                           | Jaccard of the selected tile IDs ≥ 0.99                     |
+| `lod` (L1′)                                         | `Budgeted` no worse than `Stepwise` at the same request cap |
+| `translucency`, `customShader`, `tracks`, `strokes` | the page's own limits, as its `pass`                        |
+| `rayIds`                                            | every sampled pixel agrees with the pick pass               |
+| `heights`                                           | none stated: the last accepted run alone                    |
+
+Translucent models and tilesets are judged against 2.0's own reference, so the
+FLIP limits against 1.x skip a row the page marks translucent. A suite with no
+rows, an error row, a lost device or a row the last accepted run had and this
+one lacks fails. "No worse on any" (L1′) carries an absolute tolerance, not a
+design decision: one request, 0.05 MB, 100 ms of settle time and 0.01 of FLIP
+(plus a relative share), so a `Stepwise` run that needs no requests doesn't
+fail every `Budgeted` one. `bench/suite/DESIGN.md` ("Lab
+verdicts") says how the runner decides and what a result file records.
+
 ## Extension coverage
 
 What 1.x reads (its glTF loader and 3D Tiles code, r33) against 2.0

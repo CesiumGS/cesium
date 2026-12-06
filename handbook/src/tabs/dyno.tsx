@@ -1467,8 +1467,12 @@ npx @cesium/dyno measure start suite --tier pick --engines 2.0 \\
             <C>dyno lab</C> writes one JSON file per run to <C>bench/results</C>
             , which this handbook's Benchmarks tab reads. It holds{" "}
             {count(data.bench.runs)} runs on the machine that built this page.
-            The older <C>node bench/run.mjs</C> and{" "}
-            <C>node bench/suite/cli.mjs</C> still work and name the new command.
+            Each parity suite gives a verdict, and <C>dyno lab</C> exits 1 when
+            one fails the design's limits or regresses against the last accepted
+            run on the same renderer class. A file also records the build that
+            made it: the commit, a dirty flag and the renderer. The older{" "}
+            <C>node bench/run.mjs</C> and <C>node bench/suite/cli.mjs</C> still
+            work and name the new command.
           </li>
           <li>
             <C>lod-matrix.mjs</C> runs the quality check across content and

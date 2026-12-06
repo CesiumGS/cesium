@@ -2260,3 +2260,41 @@ naming CS-325.
 **The fake target.** With `--fake`, the commands read the fake target's
 finished measurements as one-metric runs on one device, so a program can test
 its calls without a store.
+
+## Lab verdicts (CS-983)
+
+Every Lab parity suite (`parity/`: `parity`, `models`, `tileset`, `selection`,
+`globe`, `imagery`, `heights`, `lod`, `translucency`, `customShader`, `tracks`,
+`strokes`, `rayIds`) gives a verdict, so `dyno lab` exits 1 when one fails. The
+owner chose both sources of a pass (CS-979 C): the design's limits, and no
+regression against the last accepted run.
+
+- **Where.** `labVerdict.mjs` reads the rows the page returned, in Node, after
+  the run. A page's own `pass` stays an input. `labBuild.mjs` records the build.
+  The tables of limits and tolerances are `PARITY_SPECS`; each limit names the
+  line of `docs/design/parity.md` it comes from.
+- **A row fails** when the page failed it (`pass: false`, or a `status` that
+  isn't `ok`, as an error row's is), when a value breaks a design limit
+  (FLIP mean 0.05 and p95 0.2, Jaccard 0.99; a value the row lacks counts as
+  not measured), or when a value is worse than the same row in the last
+  accepted run by more than the suite's tolerance. A row the page marks
+  translucent is judged against 2.0's own reference, so the FLIP limits
+  against 1.x skip it.
+- **A suite fails** when any row does, when it returned no rows or only
+  skipped ones, when it threw, or when its page logged a lost GPU device or
+  crashed while it ran. It never reports "ran".
+- **Accepted.** A run whose verdict for the suite was `pass`, on the same
+  renderer class (the adapter's vendor and architecture), built from a clean
+  tree with a named commit. A failing or dirty run never becomes the baseline,
+  and a run from another class is never compared. A class with an empty or
+  unknown part fails every suite. With no accepted run, only the design's limits
+  apply, and the output says so and names the nearest class that has one. A row
+  the baseline had and the run lacks fails. A page that returns an object (as
+  `rayIds` does) names its rows with `rows` in its spec.
+- **The result file** records `build` (the commit, a dirty flag, the renderer
+  and its class) and `verdicts` (a suite's `pass`, its rows' `pass` and
+  reasons, and the baseline file). A run served from a server the runner
+  didn't start (`--url`) has a null commit and dirty flag: it can't know them.
+- **Output.** One line per suite, then a `FAIL` line per failing row with the
+  value, the limit or the old value, and where the design says it. `--json`
+  carries `verdicts` and `build`.

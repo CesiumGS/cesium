@@ -42,6 +42,13 @@ import {
   seedToken,
 } from "../headlessToken.mjs";
 import { gateOutcome } from "../labGate.mjs";
+import { buildRecord } from "../labBuild.mjs";
+import {
+  DEVICE_LOST,
+  PARITY_SUITES,
+  rendererClass,
+  runVerdicts,
+} from "../labVerdict.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** bench/ at the repository's root. */
@@ -381,6 +388,9 @@ export async function main(names = [], { env = process.env } = {}) {
   let BASE = env.BENCH_URL;
   let server;
   let commit;
+  // The build that made this run, read before the dev server writes its
+  // cache into the tree (CS-983): the commit and whether the tree was dirty.
+  let tree = buildRecord({ source: "url" });
   if (!BASE) {
     let root = join(bench, "..");
     let allow;
@@ -399,6 +409,11 @@ export async function main(names = [], { env = process.env } = {}) {
       allow = [snap.repo];
       console.log(`commit ${commit.slice(0, 12)} (${root})`);
     }
+    tree = buildRecord(
+      env.BENCH_COMMIT
+        ? { source: "snapshot", sha: commit }
+        : { source: "worktree", root },
+    );
     const { createServer } = await import("vite");
     // A headless dev server: its pages read no key but a seeded one
     // (headlessToken.mjs, headlessDevServer).
@@ -476,6 +491,12 @@ export async function main(names = [], { env = process.env } = {}) {
     }
   });
   page.on("pageerror", (error) => errors.push(redact(String(error))));
+  // A crashed page is a lost device for the suite running in it (CS-983).
+  const state = { crashed: false };
+  page.on("crash", () => {
+    state.crashed = true;
+    errors.push("the page crashed");
+  });
   page.on("response", (response) => {
     if (response.status() >= 400 && !response.url().endsWith("/favicon.ico")) {
       errors.push(redact(`HTTP ${response.status()} ${response.url()}`));
@@ -505,24 +526,49 @@ export async function main(names = [], { env = process.env } = {}) {
   }
 
   const results = {};
+  // Why a parity suite can't be trusted: it threw, or its page lost the GPU
+  // device while it ran (CS-983). Its verdict fails with the reason.
+  const problems = {};
   for (const name of names) {
     const [path, fn] = suites[name];
     const started = performance.now();
     process.stdout.write(`${name}… `);
     // ALLOC_GLARE=1: the allocation gate with glare on, in every view.
     const query = name === "alloc" && env.ALLOC_GLARE === "1" ? "?glare=1" : "";
-    await page.goto(`${BASE}${path}${query}`);
-    await page.waitForFunction((f) => typeof globalThis[f] === "function", fn, {
-      timeout: 60_000,
-    });
-    results[name] = redactDeep(
-      name === "alloc"
-        ? await allocSuite(page)
-        : name === "lod" && env.THROTTLE
-          ? await throttledLod(page)
-          : await page.evaluate((f) => globalThis[f](), fn),
-      redact,
-    );
+    const errorsBefore = errors.length;
+    // A crash in an earlier suite's page isn't this suite's.
+    state.crashed = false;
+    try {
+      await page.goto(`${BASE}${path}${query}`);
+      await page.waitForFunction(
+        (f) => typeof globalThis[f] === "function",
+        fn,
+        { timeout: 60_000 },
+      );
+      results[name] = redactDeep(
+        name === "alloc"
+          ? await allocSuite(page)
+          : name === "lod" && env.THROTTLE
+            ? await throttledLod(page)
+            : await page.evaluate((f) => globalThis[f](), fn),
+        redact,
+      );
+    } catch (error) {
+      // A parity suite that throws fails its verdict and the run goes on;
+      // the others stop the run, as before.
+      if (!PARITY_SUITES.includes(name)) {
+        throw error;
+      }
+      results[name] = { error: redact(String(error?.message ?? error)) };
+      problems[name] = `threw: ${results[name].error.split("\n")[0]}`;
+    }
+    if (
+      PARITY_SUITES.includes(name) &&
+      !problems[name] &&
+      (state.crashed || errors.slice(errorsBefore).some((e) => DEVICE_LOST.test(e)))
+    ) {
+      problems[name] = "the GPU device was lost while it ran";
+    }
     console.log(`${((performance.now() - started) / 1000).toFixed(1)} s`);
   }
   await browser.close();
@@ -538,10 +584,26 @@ export async function main(names = [], { env = process.env } = {}) {
   const outDir = env.BENCH_LAB_RESULTS ?? join(bench, "results");
   mkdirSync(outDir, { recursive: true });
   const file = join(outDir, `${stamp}-${gpu}.json`);
+  // The build that made the run, and each parity suite's verdict against the
+  // last accepted run on this renderer class (labVerdict.mjs, CS-983).
+  const build = {
+    ...tree,
+    renderer: {
+      vendor: environment.adapter.vendor,
+      architecture: environment.adapter.architecture,
+      description: environment.adapter.description,
+      class: rendererClass(environment.adapter),
+    },
+  };
+  const parity = runVerdicts(results, {
+    adapter: environment.adapter,
+    dir: outDir,
+    problems,
+  });
   writeFileSync(
     file,
     redact(
-      `${JSON.stringify({ date: new Date().toISOString(), ...(commit ? { commit } : {}), machine: alias, ...records, environment, errors, results }, null, 2)}\n`,
+      `${JSON.stringify({ date: new Date().toISOString(), ...(commit ? { commit } : {}), machine: alias, ...records, build, environment, errors, verdicts: parity.verdicts, results }, null, 2)}\n`,
     ),
   );
   console.log(`wrote ${file}`);
@@ -550,10 +612,28 @@ export async function main(names = [], { env = process.env } = {}) {
   }
   // A failing case of a gated suite (irWgsl, CS-581) blocks: exit 1, naming it.
   const gate = gateOutcome(results, environment.adapter);
+  // A failing parity suite blocks too: exit 1, naming the row and the bound.
+  const verdictCount = Object.keys(parity.verdicts).length;
+  const exitCode = Math.max(gate.exitCode, parity.exitCode);
   return {
-    ...(gate.gates.length
-      ? { exitCode: gate.exitCode, lines: gate.lines, gates: gate.gates }
+    ...(gate.gates.length || verdictCount
+      ? {
+          exitCode,
+          lines: [...gate.lines, ...parity.lines],
+          ...(gate.gates.length ? { gates: gate.gates } : {}),
+          ...(verdictCount
+            ? {
+                verdicts: Object.fromEntries(
+                  Object.entries(parity.verdicts).map(([k, v]) => [
+                    k,
+                    { pass: v.pass, rows: v.rows, failed: v.failed },
+                  ]),
+                ),
+              }
+            : {}),
+        }
       : {}),
+    build,
     file,
     // The results file's name is the run's id until CS-401 records Lab
     // runs in the store; `measure` keeps it in its completion record.
