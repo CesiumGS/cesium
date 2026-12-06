@@ -39,7 +39,12 @@ export const SCALE_JOB = "cesium-runtime:scale";
 export const SOURCE_OPEN_JOB = "cesium-runtime:source-open";
 /** Feeds a need's bytes to a source: its state and the bytes in, the next step out. */
 export const SOURCE_FEED_JOB = "cesium-runtime:source-feed";
-/** A tile's needs: the source's index and the tile's key in, its needs out. */
+/**
+ * A tile's needs: the source's index and the tile's key in, its needs out;
+ * with a `state` when the index has to grow first (feed the needs with it,
+ * as after open, then ask again with the new index). No needs: the source
+ * has no such tile, and decoding it with no parts gives an empty tile.
+ */
 export const SOURCE_TILE_JOB = "cesium-runtime:source-tile";
 /** Decodes a tile: the index, the key and its needs' bytes in, a decoded tile out. */
 export const SOURCE_DECODE_JOB = "cesium-runtime:source-decode";
@@ -280,14 +285,23 @@ function take(exports, result, job) {
   }
 }
 
-/** A step payload's needs and data (crates/source/src/step.rs). */
-function readStep(buffer, job) {
+/** The step versions these job types read: 0.1 and 0.2. */
+const STEP_MAJOR = 0;
+const STEP_MINORS = [1, 2];
+
+/**
+ * A step payload's needs and data (crates/source/src/step.rs), when its
+ * kind (the word at 16) is one of `kinds`: 0 needs with a state, 1 ready
+ * with the index, 2 a tile's needs. Any other version or kind is refused.
+ */
+function readStep(buffer, job, kinds) {
   const view = new DataView(buffer);
   const u32 = (at) => view.getUint32(at, true);
   if (
     buffer.byteLength < 32 ||
     u32(0) !== 0x53535243 ||
-    view.getUint16(4, true) !== 0
+    view.getUint16(4, true) !== STEP_MAJOR ||
+    !STEP_MINORS.includes(view.getUint16(6, true))
   ) {
     throw new Error(
       `${job}: the runtime's step isn't one these job types read`,
@@ -305,6 +319,9 @@ function readStep(buffer, job) {
     end > buffer.byteLength
   ) {
     throw new Error(`${job}: the runtime's step doesn't hold`);
+  }
+  if (!kinds.includes(u32(16))) {
+    throw new Error(`${job}: a step of a kind these job types don't read here`);
   }
   const big = (at) => {
     const value = view.getBigUint64(at, true);
@@ -350,7 +367,7 @@ function readStep(buffer, job) {
 
 /** A step from `open` or `feed`: its needs and state, or the source's index. */
 function stepResult(buffer, job) {
-  const step = readStep(buffer, job);
+  const step = readStep(buffer, job, [0, 1]);
   const result =
     step.what === 1
       ? { ready: true, needs: [], index: step.data }
@@ -538,13 +555,17 @@ const JOBS = {
             SOURCE_TILE_JOB,
           ),
       );
-      return {
-        result: {
-          needs: readStep(buffer, SOURCE_TILE_JOB).needs,
-          version: VERSION,
-        },
-        transfer: [],
-      };
+      const step = readStep(buffer, SOURCE_TILE_JOB, [0, 2]);
+      // What 0 (step 0.2): the index has to grow first (a PMTiles leaf
+      // directory). Fetch these needs, feed them with `state` as after
+      // open until the feed is ready, then ask for the tile again with the
+      // new index.
+      return step.what === 0
+        ? {
+            result: { needs: step.needs, state: step.data, version: VERSION },
+            transfer: [step.data],
+          }
+        : { result: { needs: step.needs, version: VERSION }, transfer: [] };
     },
   },
   [SOURCE_DECODE_JOB]: {

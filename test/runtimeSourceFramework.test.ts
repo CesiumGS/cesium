@@ -380,7 +380,7 @@ const CENTER = fixed(-180 + (KEY.x + 0.5) * W, 90 - (KEY.y + 0.5) * W, 0);
 /** Checks `tile` against LAYERS, field for field; returns every typed array it read. */
 function expectSample(tile: DecodedTile): ArrayBufferView[] {
   const views: ArrayBufferView[] = [tile.origin];
-  expect(tile.version).toEqual({ major: 0, minor: 1 });
+  expect(tile.version).toEqual({ major: 0, minor: 2 });
   expect(tile.sourceCrs).toBe(4979);
   // The origin is the runtime's (its math crate); 2.0's own math agrees to
   // well under a micrometer here (CS-1825's record bounds them).
@@ -540,7 +540,7 @@ describe("cesium-runtime's decoded tile, read in place", () => {
     );
     const major = good.slice();
     major[4] = 1;
-    expect(() => tiles.readDecodedTile(major.buffer)).toThrow(/version 1\.1/);
+    expect(() => tiles.readDecodedTile(major.buffer)).toThrow(/version 1\.2/);
     // A semantic named `__proto__` is a key, not the object's prototype.
     const proto = good.slice();
     const pv = new DataView(proto.buffer);

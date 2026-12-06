@@ -171,6 +171,8 @@ struct Table {
     name: String,
     rows: u32,
     properties: Vec<PackedProperty>,
+    /// The source IDs (U64, one per row) and their validity, if any.
+    source_ids: Option<(Accessor, Option<Accessor>)>,
 }
 
 struct PackedProperty {
@@ -205,6 +207,14 @@ fn name_ok(name: &str) -> Result<(), Refusal> {
         return Err(Refusal("a name past MAX_NAME_BYTES"));
     }
     Ok(())
+}
+
+/// Whether two of `items` are equal: sorted, then each compared with its
+/// neighbor, so about n log n comparisons rather than n squared (a table
+/// may name up to `MAX_TABLE_ENTRIES` properties).
+fn any_twice<T: Ord>(items: &mut [T]) -> bool {
+    items.sort_unstable();
+    items.windows(2).any(|w| w[0] == w[1])
 }
 
 fn entries(count: u64) -> Result<(), Refusal> {
@@ -284,10 +294,9 @@ impl TileBuilder {
         let rows_usize = rows as usize;
         let bitmap_bytes = rows_usize.div_ceil(8);
         let mut packed = Vec::with_capacity(properties.len());
-        for (i, property) in properties.iter().enumerate() {
-            if properties[..i].iter().any(|p| p.name == property.name) {
-                return Err(Refusal("a property table names one property twice"));
-            }
+        let mut names: Vec<&str> = properties.iter().map(|p| p.name.as_str()).collect();
+        if any_twice(&mut names) {
+            return Err(Refusal("a property table names one property twice"));
         }
         for property in properties {
             name_ok(&property.name)?;
@@ -346,8 +355,47 @@ impl TileBuilder {
             name: name.to_owned(),
             rows,
             properties: packed,
+            source_ids: None,
         });
         Ok(self.tables.len() as u32 - 1)
+    }
+
+    /// Gives property table `table` its source IDs: each row's ID in its
+    /// source (an MVT feature's `id`), one U64 per row, in a slot of the
+    /// table's own, apart from its properties, so no property's name can
+    /// clash with it. `validity`, one bit per row as a property's, marks
+    /// the rows that have one; `None` when every row has one.
+    pub fn source_ids(
+        &mut self,
+        table: u32,
+        ids: Vec<u64>,
+        validity: Option<Vec<u8>>,
+    ) -> Result<(), Refusal> {
+        let rows = match self.tables.get(table as usize) {
+            Some(t) if t.source_ids.is_none() => t.rows as usize,
+            Some(_) => return Err(Refusal("a property table given source IDs twice")),
+            None => {
+                return Err(Refusal(
+                    "source IDs for a property table the tile doesn't have",
+                ));
+            }
+        };
+        if ids.len() != rows {
+            return Err(Refusal("source IDs that aren't one per row"));
+        }
+        if validity
+            .as_ref()
+            .is_some_and(|bits| bits.len() != rows.div_ceil(8))
+        {
+            return Err(Refusal("source IDs' validity isn't one bit per row"));
+        }
+        let ids = self.accessor(Column::U64(ids), 1)?;
+        let validity = match validity {
+            Some(bits) => Some(self.accessor(Column::U8(bits), 1)?),
+            None => None,
+        };
+        self.tables[table as usize].source_ids = Some((ids, validity));
+        Ok(())
     }
 
     /// Adds a mesh of `primitives`, checking each: its attributes' counts,
@@ -713,7 +761,15 @@ impl TileBuilder {
             rec(
                 table::PROPERTY_TABLES,
                 t,
-                &[no, nl, table.rows, q as u32, table.properties.len() as u32],
+                &[
+                    no,
+                    nl,
+                    table.rows,
+                    q as u32,
+                    table.properties.len() as u32,
+                    table.source_ids.map_or(NONE, |(ids, _)| ids.0),
+                    opt(table.source_ids.and_then(|(_, validity)| validity)),
+                ],
                 &mut w,
             );
             for property in &table.properties {
@@ -811,4 +867,58 @@ pub fn bitmap(present: &[bool]) -> Vec<u8> {
         }
     }
     bits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::any_twice;
+    use std::cell::Cell;
+    use std::cmp::Ordering;
+
+    thread_local! {
+        static COMPARISONS: Cell<u64> = const { Cell::new(0) };
+    }
+
+    /// A name that counts its comparisons, so the test bounds the check's
+    /// work rather than its time.
+    #[derive(PartialEq, Eq)]
+    struct Counted(u32);
+
+    impl PartialOrd for Counted {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+
+    impl Ord for Counted {
+        fn cmp(&self, other: &Self) -> Ordering {
+            COMPARISONS.with(|c| c.set(c.get() + 1));
+            self.0.cmp(&other.0)
+        }
+    }
+
+    #[test]
+    fn finding_a_name_twice_takes_about_n_log_n_comparisons() {
+        // As many names as a table may hold, the last one a repeat of the
+        // first: the old check compared each name with every earlier one,
+        // about 2^31 comparisons here (13.5 s in review).
+        let n = super::MAX_TABLE_ENTRIES as u32;
+        let mut names: Vec<Counted> = (0..n - 1)
+            .map(|i| Counted(i.wrapping_mul(2_654_435_761)))
+            .collect();
+        names.push(Counted(0));
+        COMPARISONS.with(|c| c.set(0));
+        assert!(any_twice(&mut names));
+        let mut distinct: Vec<Counted> = (0..n)
+            .map(|i| Counted(i.wrapping_mul(2_654_435_761)))
+            .collect();
+        assert!(!any_twice(&mut distinct));
+        let comparisons = COMPARISONS.with(Cell::get);
+        // log2(n) is 16: a sort's n log n, twice, with room to spare.
+        let bound = 2 * 4 * u64::from(n) * 16;
+        assert!(
+            comparisons < bound,
+            "{comparisons} comparisons, past {bound}"
+        );
+    }
 }

@@ -22,7 +22,7 @@
 //! through them after the release.
 
 use cesium_decoded_tile::{Budget, DecodedTile, Refusal};
-use cesium_source::{MAX_NEEDS, TileKey, encode_needs, encode_step, reader};
+use cesium_source::{MAX_NEEDS, TileKey, encode_step, encode_tile_step, reader};
 
 use crate::{STATUS_BAD_POINTER, STATUS_OK};
 
@@ -168,7 +168,8 @@ pub unsafe extern "C" fn cesium_runtime_source_feed(
 }
 
 /// The needs of tile (`level`, `x`, `y`), from the source's index: a
-/// source step of kind "tile".
+/// source step of kind "tile", or of kind "needs" with a state when the
+/// index has to grow first (a PMTiles leaf directory).
 ///
 /// # Safety
 ///
@@ -195,7 +196,7 @@ pub unsafe extern "C" fn cesium_runtime_source_tile(
     let key = TileKey { level, x, y };
     step_result(
         r.tile(index, key, &mut budget)
-            .and_then(|needs| encode_needs(&needs, &mut budget)),
+            .and_then(|step| encode_tile_step(&step, &mut budget)),
     )
 }
 

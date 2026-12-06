@@ -13,7 +13,11 @@
 //!    index at once.
 //! 2. **feed**: the state, which need was fetched, and its bytes in; the
 //!    next step out. Repeated until the step is `Ready` with the index.
-//! 3. **tile**: the index and a tile's key in; the needs of that tile out.
+//! 3. **tile**: the index and a tile's key in; the needs of that tile out
+//!    ([`TileStep::Tile`]), or, when the index has to grow first (a PMTiles
+//!    leaf directory), needs and a state to feed as after open
+//!    ([`TileStep::Index`]): `feed` answers `Ready` with the index to use
+//!    from then on, and the host asks for the tile again.
 //! 4. **decode**: the index, the key and each need's bytes, in order, in;
 //!    one [`DecodedTile`] out.
 //!
@@ -28,18 +32,28 @@
 //! anything is allocated for it (the trust boundary's byte unit, CS-1512).
 //! A refusal is fixed text naming the limit, never the source's content.
 //!
-//! **No readers of real formats yet.** Each comes with its own item, after
-//! its crates' security review (CS-1792). The one reader here,
-//! [`test_archive`], reads a small binary archive written for the
-//! framework's tests: it exercises every call and every part of the decoded
-//! tile, and no real data comes in its format.
+//! **Readers** (CS-1798): [`mvt`] reads Mapbox Vector Tiles by URL template,
+//! and [`pmtiles`] reads PMTiles archives of them by byte range, on the
+//! runtime's own bounded protobuf reader ([`protobuf`]) and gzip framing
+//! ([`gzip`], over miniz_oxide, the one third-party crate here, reviewed in
+//! `reviews/source-readers.md` before it was added, CS-1792). [`test_archive`]
+//! reads a small binary archive written for the framework's tests: it
+//! exercises every call and every part of the decoded tile, and no real data
+//! comes in its format.
 
 use cesium_decoded_tile::{Budget, DecodedTile, Refusal};
 
+pub mod gzip;
+pub mod mvt;
+pub mod pmtiles;
+pub mod protobuf;
 pub mod step;
 pub mod test_archive;
 
-pub use step::{STEP_HEADER_BYTES, STEP_MAGIC, STEP_NEED_STRIDE, encode_needs, encode_step};
+pub use step::{
+    MAX_INDEX_ROUNDS, STEP_HEADER_BYTES, STEP_MAGIC, STEP_NEED_STRIDE, encode_needs, encode_step,
+    encode_tile_step,
+};
 
 /// A tile's key: its level and its column and row at that level, in the
 /// source's own tiling scheme.
@@ -77,6 +91,32 @@ pub enum Step {
     Ready { index: Vec<u8> },
 }
 
+/// What a reader answers to `tile`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TileStep {
+    /// The tile's own needs: fetch them and pass their bytes to `decode`,
+    /// in this order. None: the source has no such tile, and `decode` with
+    /// no parts answers an empty tile.
+    Tile(Vec<Need>),
+    /// The index has to grow first (a PMTiles leaf directory): fetch these
+    /// and feed them with `state`, as after `open`, until `feed` answers
+    /// `Ready` with the index to use from then on; then ask for the tile
+    /// again with that index. A tile takes at most [`MAX_INDEX_ROUNDS`] (3)
+    /// of these, when each ask uses the index this tile's last feed
+    /// answered.
+    Index { state: Vec<u8>, needs: Vec<Need> },
+}
+
+impl TileStep {
+    /// The tile's own needs, or `None` when the index has to grow first.
+    pub fn tile_needs(self) -> Option<Vec<Need>> {
+        match self {
+            TileStep::Tile(needs) => Some(needs),
+            TileStep::Index { .. } => None,
+        }
+    }
+}
+
 /// Needs in one step or one tile: 4,096.
 pub const MAX_NEEDS: usize = 4096;
 
@@ -101,8 +141,9 @@ pub trait Reader: Sync {
         budget: &mut Budget,
     ) -> Result<Step, Refusal>;
 
-    /// The needs of tile `key`, from the source's `index`.
-    fn tile(&self, index: &[u8], key: TileKey, budget: &mut Budget) -> Result<Vec<Need>, Refusal>;
+    /// The needs of tile `key`, from the source's `index`, or what the
+    /// index needs first.
+    fn tile(&self, index: &[u8], key: TileKey, budget: &mut Budget) -> Result<TileStep, Refusal>;
 
     /// Tile `key`, decoded from the bytes of its needs, in the order `tile`
     /// listed them.
@@ -120,6 +161,8 @@ pub trait Reader: Sync {
 pub fn reader(kind: &str) -> Option<&'static dyn Reader> {
     match kind {
         test_archive::KIND => Some(&test_archive::TestArchive),
+        mvt::KIND => Some(&mvt::Mvt),
+        pmtiles::KIND => Some(&pmtiles::PmTiles),
         _ => None,
     }
 }
@@ -167,6 +210,14 @@ impl<'a> Cursor<'a> {
 
     pub fn u32(&mut self) -> Result<u32, Refusal> {
         self.array().map(u32::from_le_bytes)
+    }
+
+    pub fn u16(&mut self) -> Result<u16, Refusal> {
+        self.array().map(u16::from_le_bytes)
+    }
+
+    pub fn i32(&mut self) -> Result<i32, Refusal> {
+        self.array().map(i32::from_le_bytes)
     }
 
     pub fn u64(&mut self) -> Result<u64, Refusal> {

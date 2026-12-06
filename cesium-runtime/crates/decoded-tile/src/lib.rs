@@ -43,7 +43,7 @@ pub const VERSION_MAJOR: u16 = 0;
 /// The format's minor version. A minor version only adds: a field at the
 /// end of a record (each table states its stride) or of the header (the
 /// header states its size), a table, a component type, a semantic.
-pub const VERSION_MINOR: u16 = 1;
+pub const VERSION_MINOR: u16 = 2;
 
 /// The header's size in this version, in bytes.
 pub const HEADER_BYTES: u32 = 144;
@@ -69,7 +69,12 @@ pub mod table {
 }
 
 /// Each record's stride in this version, in bytes, by table (strings: 1).
-pub const STRIDES: [u32; table::COUNT] = [1, 16, 16, 28, 12, 24, 20, 24];
+/// 0.2 adds the source IDs to a property table's record (20 to 28 bytes).
+pub const STRIDES: [u32; table::COUNT] = [1, 16, 16, 28, 12, 24, 28, 24];
+
+/// Each record's stride in 0.1, the shortest a reader takes: a field past a
+/// record's stride reads as absent (`NONE`).
+pub const MIN_STRIDES: [u32; table::COUNT] = [1, 16, 16, 28, 12, 24, 20, 24];
 
 /// A component type: what one element of an accessor's data is.
 ///

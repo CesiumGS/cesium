@@ -9,8 +9,8 @@
 
 use crate::limits::{MAX_ACCESSOR_COUNT, MAX_TABLE_ENTRIES, Refusal};
 use crate::{
-    ALIGN, ComponentType, HEADER_BYTES, MAGIC, Mode, NONE, PRIMITIVE_RESTART, PropertyType,
-    STRIDES, VERSION_MAJOR, table,
+    ALIGN, ComponentType, HEADER_BYTES, MAGIC, MIN_STRIDES, Mode, NONE, PRIMITIVE_RESTART,
+    PropertyType, VERSION_MAJOR, table,
 };
 
 /// A decoded tile, read in place.
@@ -110,7 +110,7 @@ impl<'a> TileView<'a> {
             let d = 48 + 12 * t;
             let (offset, count, stride) =
                 (u32_at(bytes, d), u32_at(bytes, d + 4), u32_at(bytes, d + 8));
-            if stride < STRIDES[t]
+            if stride < MIN_STRIDES[t]
                 || (t != table::STRINGS
                     && (u64::from(count) > MAX_TABLE_ENTRIES || offset % 4 != 0))
                 || (offset as usize) < header
@@ -139,9 +139,13 @@ impl<'a> TileView<'a> {
         self.tables[t].1
     }
 
-    /// Word `k` of record `i` of table `t`.
+    /// Word `k` of record `i` of table `t`; `NONE` for a word past the
+    /// record's stride (a field an older minor version doesn't have).
     fn word(&self, t: usize, i: usize, k: usize) -> u32 {
         let (offset, _, stride) = self.tables[t];
+        if 4 * k + 4 > stride {
+            return NONE;
+        }
         u32_at(self.bytes, offset + i * stride + 4 * k)
     }
 
@@ -261,6 +265,33 @@ impl<'a> TileView<'a> {
         })
     }
 
+    /// Property table `t`'s source IDs (0.2): each row's ID in its source,
+    /// U64, and their validity; `None` when the table has none.
+    #[allow(clippy::type_complexity)]
+    pub fn source_ids(
+        &self,
+        t: usize,
+    ) -> Result<Option<(AccessorView<'a>, Option<AccessorView<'a>>)>, Refusal> {
+        if t >= self.count(table::PROPERTY_TABLES) {
+            return Err(BAD);
+        }
+        let w = |k| self.word(table::PROPERTY_TABLES, t, k);
+        let rows = w(2);
+        let Some(ids) = self.optional(w(5))? else {
+            return if w(6) == NONE { Ok(None) } else { Err(BAD) };
+        };
+        let validity = self.optional(w(6))?;
+        let bitmap = (rows as usize).div_ceil(8) as u32;
+        if ids.component_type != ComponentType::U64
+            || ids.components != 1
+            || ids.count != rows
+            || validity.is_some_and(|v| v.component_type != ComponentType::U8 || v.count != bitmap)
+        {
+            return Err(BAD);
+        }
+        Ok(Some((ids, validity)))
+    }
+
     /// The property tables, each with its name, its rows and its properties.
     pub fn property_tables(&self) -> Result<Vec<TableView<'a>>, Refusal> {
         let mut out = Vec::new();
@@ -268,6 +299,7 @@ impl<'a> TileView<'a> {
             let w = |k| self.word(table::PROPERTY_TABLES, t, k);
             let name = self.name(w(0), w(1))?;
             let rows = w(2);
+            self.source_ids(t)?;
             let (first, count) = (w(3) as u64, w(4) as u64);
             if first + count > self.count(table::PROPERTIES) as u64 {
                 return Err(BAD);

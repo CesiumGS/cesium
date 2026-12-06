@@ -8,7 +8,11 @@ export declare const SCALE_JOB: "cesium-runtime:scale";
 export declare const SOURCE_OPEN_JOB: "cesium-runtime:source-open";
 /** Feeds a need's bytes to a source: its state and the bytes in, the next step out. */
 export declare const SOURCE_FEED_JOB: "cesium-runtime:source-feed";
-/** A tile's needs: the source's index and the tile's key in, its needs out. */
+/**
+ * A tile's needs: the source's index and the tile's key in, its needs out;
+ * with a `state` when the index has to grow first. No needs: the source has
+ * no such tile.
+ */
 export declare const SOURCE_TILE_JOB: "cesium-runtime:source-tile";
 /** Decodes a tile: the index, the key and its needs' bytes in, a decoded tile out. */
 export declare const SOURCE_DECODE_JOB: "cesium-runtime:source-decode";
@@ -118,9 +122,19 @@ export type SourceStep =
       readonly version: string;
     };
 
-/** What `source-tile` answers. */
+/**
+ * What `source-tile` answers. With `state`, the index has to grow first (a
+ * PMTiles leaf directory): fetch the needs and feed them with the state, as
+ * after `source-open`, until the feed answers ready with the new index; then
+ * ask for the tile again with it. A tile takes at most 3 such rounds (a
+ * PMTiles archive's three levels of leaves), when each ask uses the index
+ * this tile's last feed answered; a host may refuse a fourth. Without `state`, the
+ * tile's own needs; none when the source has no such tile, which decodes
+ * with no parts as an empty tile.
+ */
 export interface SourceTileNeeds {
   readonly needs: readonly Need[];
+  readonly state?: ArrayBuffer;
   readonly version: string;
 }
 

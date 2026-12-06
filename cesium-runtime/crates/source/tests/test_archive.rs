@@ -226,7 +226,11 @@ fn a_host_opens_the_archive_asks_for_a_tile_and_reads_it_back_field_for_field() 
 
     let r = reader(KIND).unwrap();
     let mut budget = Budget::job();
-    let needs = r.tile(&index, KEY, &mut budget).unwrap();
+    let needs = r
+        .tile(&index, KEY, &mut budget)
+        .unwrap()
+        .tile_needs()
+        .unwrap();
     assert_eq!(needs.len(), 1);
     let part = fetch(&bytes, &needs[0]);
     let tile = r.decode(&index, KEY, &[&part], &mut budget).unwrap();
@@ -362,7 +366,11 @@ fn a_host_opens_the_archive_asks_for_a_tile_and_reads_it_back_field_for_field() 
     }
 
     // The empty tile decodes too: a header and nothing else.
-    let needs = r.tile(&index, other, &mut budget).unwrap();
+    let needs = r
+        .tile(&index, other, &mut budget)
+        .unwrap()
+        .tile_needs()
+        .unwrap();
     let empty = r
         .decode(&index, other, &[&fetch(&bytes, &needs[0])], &mut budget)
         .unwrap();
@@ -389,7 +397,13 @@ fn positions_round_to_float32_within_the_stated_bound_and_the_source_column_keep
     let index = open(&bytes).unwrap();
     let r = reader(KIND).unwrap();
     let mut budget = Budget::job();
-    let part = fetch(&bytes, &r.tile(&index, KEY, &mut budget).unwrap()[0]);
+    let part = fetch(
+        &bytes,
+        &r.tile(&index, KEY, &mut budget)
+            .unwrap()
+            .tile_needs()
+            .unwrap()[0],
+    );
     let tile = r.decode(&index, KEY, &[&part], &mut budget).unwrap();
     let view = TileView::parse(tile.as_bytes()).unwrap();
     let meshes = view.meshes().unwrap();
@@ -428,7 +442,13 @@ fn a_forged_count_is_refused_before_anything_is_allocated_for_it() {
     // A budget of one byte: any allocation sized by the count would be refused
     // as past the budget; the count is refused first, against the bytes left.
     let mut budget = Budget::new(1);
-    let part = fetch(&bytes, &r.tile(&index, KEY, &mut Budget::job()).unwrap()[0]);
+    let part = fetch(
+        &bytes,
+        &r.tile(&index, KEY, &mut Budget::job())
+            .unwrap()
+            .tile_needs()
+            .unwrap()[0],
+    );
     assert_eq!(
         r.decode(&index, KEY, &[&part], &mut budget).unwrap_err(),
         Refusal("a source's bytes end before what they state")
@@ -444,7 +464,13 @@ fn a_forged_count_is_refused_before_anything_is_allocated_for_it() {
     tile.extend_from_slice(&((1u32 << 24) + 1).to_le_bytes());
     let bytes = archive(&[(KEY, tile)]);
     let index = open(&bytes).unwrap();
-    let part = fetch(&bytes, &r.tile(&index, KEY, &mut Budget::job()).unwrap()[0]);
+    let part = fetch(
+        &bytes,
+        &r.tile(&index, KEY, &mut Budget::job())
+            .unwrap()
+            .tile_needs()
+            .unwrap()[0],
+    );
     assert_eq!(
         r.decode(&index, KEY, &[&part], &mut Budget::job())
             .unwrap_err(),
@@ -512,7 +538,13 @@ fn every_truncation_of_a_tile_is_refused_and_none_panics() {
     let bytes = archive(&[(KEY, tile_bytes(&sample()))]);
     let index = open(&bytes).unwrap();
     let r = reader(KIND).unwrap();
-    let part = fetch(&bytes, &r.tile(&index, KEY, &mut Budget::job()).unwrap()[0]);
+    let part = fetch(
+        &bytes,
+        &r.tile(&index, KEY, &mut Budget::job())
+            .unwrap()
+            .tile_needs()
+            .unwrap()[0],
+    );
     for cut in 0..part.len() {
         // The directory says how long the tile is, so a shorter one is refused
         // as not matching; the tile's own counts are checked by a decode of the
@@ -534,7 +566,13 @@ fn seeded_byte_flips_in_a_tile_body_are_refused_or_decoded_and_none_panics() {
     let bytes = archive(&[(KEY, tile_bytes(&sample()))]);
     let index = open(&bytes).unwrap();
     let r = reader(KIND).unwrap();
-    let part = fetch(&bytes, &r.tile(&index, KEY, &mut Budget::job()).unwrap()[0]);
+    let part = fetch(
+        &bytes,
+        &r.tile(&index, KEY, &mut Budget::job())
+            .unwrap()
+            .tile_needs()
+            .unwrap()[0],
+    );
     // A fixed-seed xorshift, so a failure repeats; 2,000 flips, bounded.
     let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
     let mut next = || {
@@ -575,15 +613,29 @@ fn a_source_position_past_the_pole_or_not_finite_is_refused() {
         let bytes = archive(&[(KEY, tile_bytes(&layers))]);
         let index = open(&bytes).unwrap();
         let r = reader(KIND).unwrap();
-        let part = fetch(&bytes, &r.tile(&index, KEY, &mut Budget::job()).unwrap()[0]);
+        let part = fetch(
+            &bytes,
+            &r.tile(&index, KEY, &mut Budget::job())
+                .unwrap()
+                .tile_needs()
+                .unwrap()[0],
+        );
         assert!(r.decode(&index, KEY, &[&part], &mut Budget::job()).is_err());
     }
 }
 
 #[test]
-fn the_registry_knows_only_the_test_archive() {
-    assert!(reader(KIND).is_some());
-    for kind in ["mvt", "geojson", "cesium-runtime:mvt", ""] {
+fn the_registry_knows_the_test_archive_mvt_and_pmtiles_by_their_runtime_names_only() {
+    for kind in [KIND, "cesium-runtime:mvt", "cesium-runtime:pmtiles"] {
+        assert!(reader(kind).is_some(), "{kind}");
+    }
+    for kind in [
+        "mvt",
+        "pmtiles",
+        "geojson",
+        "application/vnd.mapbox-vector-tile",
+        "",
+    ] {
         assert!(reader(kind).is_none(), "{kind}");
     }
 }

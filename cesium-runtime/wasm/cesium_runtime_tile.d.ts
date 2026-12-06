@@ -89,6 +89,15 @@ export interface DecodedPropertyTable {
   readonly name: string;
   readonly count: number;
   readonly properties: readonly DecodedProperty[];
+  /**
+   * Each row's ID in its source (an MVT feature's `id`), one per row, in a
+   * slot of the table's own (format 0.2), so a property of any name is just
+   * a property. Not EXT_mesh_features' feature IDs, which number the rows.
+   * Undefined when the source gave none.
+   */
+  readonly sourceIds?: BigUint64Array;
+  /** One bit per row, set where the row has a source ID; undefined: every row has one, or none does. */
+  readonly sourceIdValidity?: Uint8Array;
 }
 
 /** A decoded tile, read in place: every array is a view over the buffer given. */

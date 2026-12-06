@@ -1,4 +1,4 @@
-# cesium-decoded-tile: the decoded tile, payload format 0.1
+# cesium-decoded-tile: the decoded tile, payload format 0.2
 
 The decoded tile is cesium-runtime's one tile output, for every source and every viewer (CS-1787 D; the owner's "one pipeline" note on CS-1649). A source reader (`crates/source`), and later the 3D Tiles decoder (`crates/tiles`), writes it; a viewer reads it in place, as typed arrays over its buffer. No glb is written and parsed per tile: CS-1794's spike measured reading it in place as the fastest way into 2.0 on both of its inputs.
 
@@ -18,14 +18,14 @@ All numbers are little-endian. The buffer's length is a multiple of 8, and it st
 
 CS-1794's spike kept its origin by address inside a struct that then moved, and the address went stale. Here the origin is a value in the header and nothing is held by address, so the bug has nowhere to live. `tests/decoded_tile.rs` moves a tile and reads it at the same address; 2.0's `test/runtimeSourceFramework.test.ts` grows the module's memory under a tile and reads it again.
 
-## Header (144 bytes in 0.1)
+## Header (144 bytes in 0.1 and 0.2)
 
 | Offset | Type                | Field                                                                               |
 | ------ | ------------------- | ----------------------------------------------------------------------------------- |
 | 0      | u32                 | Magic, `CRDT` (0x54445243)                                                          |
 | 4      | u16                 | Major version (0)                                                                   |
-| 6      | u16                 | Minor version (1)                                                                   |
-| 8      | u32                 | Header bytes (144 in 0.1)                                                           |
+| 6      | u16                 | Minor version (2)                                                                   |
+| 8      | u32                 | Header bytes (144 in 0.2)                                                           |
 | 12     | u32                 | Total bytes                                                                         |
 | 16     | f64 × 3             | The origin, EPSG:4978 meters                                                        |
 | 40     | u32                 | The source CRS: the EPSG code of every `_SOURCE_POSITION`; 0 when the tile has none |
@@ -34,9 +34,9 @@ CS-1794's spike kept its origin by address inside a struct that then moved, and 
 
 ## Tables
 
-Each record is a run of u32 words. A record's stride is in its table's descriptor, so a newer minor version can add words at the end of a record and an older reader still reads the words it knows. `NONE` is 0xFFFFFFFF.
+Each record is a run of u32 words. A record's stride is in its table's descriptor, so a newer minor version can add words at the end of a record and an older reader still reads the words it knows; a newer reader reads a word past an older record's stride as `NONE`. `NONE` is 0xFFFFFFFF.
 
-| Table              | Stride in 0.1      | Words                                                                                                                                                                                      |
+| Table              | Stride in 0.2      | Words                                                                                                                                                                                      |
 | ------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0, strings         | 1 (count is bytes) | UTF-8 bytes every name points into, as (offset, length) from this table's start                                                                                                            |
 | 1, accessors       | 16                 | offset of its data (from the buffer's start), count of elements, component type, components per element (1, 2, 3, 4, 9 or 16)                                                              |
@@ -44,7 +44,7 @@ Each record is a run of u32 words. A record's stride is in its table's descripto
 | 3, primitives      | 28                 | mode (glTF's numbers, 0 to 6), flags (bit 0: primitive restart), indices (an accessor, or `NONE`), first attribute, attribute count, first feature ID set, feature ID set count            |
 | 4, attributes      | 12                 | semantic (offset, length), accessor                                                                                                                                                        |
 | 5, feature ID sets | 24                 | feature count, attribute (an accessor, or `NONE` for implicit IDs: the vertex's index), property table (or `NONE`), null feature ID (or `NONE`), label (offset, length; length 0 for none) |
-| 6, property tables | 20                 | name (offset, length), rows, first property, property count                                                                                                                                |
+| 6, property tables | 28 (20 in 0.1)     | name (offset, length), rows, first property, property count, source IDs (an accessor, or `NONE`), source IDs' validity (an accessor, or `NONE`)                                            |
 | 7, properties      | 24                 | name (offset, length), type, values (an accessor), string offsets (an accessor, or `NONE`), validity (an accessor, or `NONE`)                                                              |
 
 **Component types** are the decoded tile's own numbers, not glTF's GL enums (glTF's accessors have no 64-bit types, and its metadata names its types as strings): 1 I8, 2 U8, 3 I16, 4 U16, 5 I32, 6 U32, 7 I64, 8 U64, 9 F32, 10 F64.
@@ -63,6 +63,8 @@ Each record is a run of u32 words. A record's stride is in its table's descripto
 - 2, BOOLEAN: one bit per row, least significant bit first, in a U8 accessor of `ceil(rows / 8)` bytes.
 - 3, STRING: UTF-8 bytes in a U8 accessor, and `rows + 1` U32 offsets into them, from 0 to the bytes' length. Each row's text is valid UTF-8.
 
+**Source IDs** (0.2): each row's ID in its source, such as an MVT feature's `id`: a U64 accessor of one element per row, in the property table's own slot, apart from its properties, so a property of any name (`id` too) is just a property. Their validity is a U8 accessor of `ceil(rows / 8)` bytes, one bit per row, set where the row has an ID; `NONE`: every row has one. A table with no source IDs has `NONE` in both words. They are the source's identifiers, not EXT_mesh_features' feature IDs, which number a table's rows.
+
 **Validity**: a U8 accessor of `ceil(rows / 8)` bytes, one bit per row, least significant first, set where the row has a value. `NONE`: every row has one. A row without a value holds zero, false or empty text. (A glb packed from a decoded tile for the 3D Tiles validator, a test aid only under CS-1788, writes these rows as the property's `noData`, as CS-1755's section 6.2 has it.)
 
 ## What the builder checks
@@ -74,7 +76,7 @@ Each record is a run of u32 words. A record's stride is in its table's descripto
 - every index is below the vertex count, or is the restart value where restart is set; indices are U8, U16 or U32;
 - every feature ID is below its set's feature count, or is its null feature ID; a set's feature count is at most its property table's rows;
 - every property's columns fit its rows, and a string column's offsets run in order over UTF-8;
-- no property table names one property twice, and a tile with `_SOURCE_POSITION` states its source CRS.
+- no property table names one property twice, a table's source IDs are one U64 per row (with a validity bit per row), and a tile with `_SOURCE_POSITION` states its source CRS.
 
 `TileView` (Rust) and `readDecodedTile` (JavaScript) read a payload back. They check its structure (the magic, the major version, every table's and every accessor's bounds and alignment, every reference between tables, every name's UTF-8) and refuse a payload that fails, without panicking or reading out of bounds. They don't check each index or feature ID again: the builder did.
 
@@ -99,11 +101,13 @@ A position is a float32 offset from the tile's float64 origin (`Placement`, over
 
 ## Versions
 
-A minor version only adds: words at the end of a record or of the header (each states its size), a table, a component type, a semantic, a property type. A reader refuses another major version by name, and reads a newer minor version's records by their stated stride. `tests/decoded_tile.rs` reads a payload rewritten with longer records. Until 1.0, a host pins one exact runtime release.
+A minor version only adds: words at the end of a record or of the header (each states its size), a table, a component type, a semantic, a property type. A reader refuses another major version by name, and reads a newer minor version's records by their stated stride; a word past an older minor version's stride reads as `NONE`. `tests/decoded_tile.rs` reads a payload rewritten with longer records, and one rewritten as 0.1. Until 1.0, a host pins one exact runtime release.
+
+- **0.2** (CS-1798): a property table's record adds its source IDs and their validity (20 to 28 bytes), so an MVT feature's `id` has a slot of its own instead of a property column.
 
 ## Not decided here
 
-- **Images in a decoded tile:** whether the tile carries an image's bytes for the viewer's platform decoder, or pixels the runtime decodes, is CS-1649's decision 10.4. Format 0.1 has no image table; one comes as a minor version.
+- **Images in a decoded tile:** whether the tile carries an image's bytes for the viewer's platform decoder, or pixels the runtime decodes, is CS-1649's decision 10.4. Format 0.2 has no image table; one comes as a minor version.
 - **`EXT_mesh_polygon`'s polygon ranges**, instancing, multiple contents per tile and the 3D Tiles payloads' extensions: each comes with the reader or decoder that needs it, as a minor version.
 - **The session and the tile pipeline** (CS-1649's decisions 10.2 to 10.7): decision 10.1 is answered A (CS-1833), a stateful session in a worker with decode as a pure job; the decoded tile is what a decode job returns under any of them.
-- **Normalized or quantized accessors** (glTF's `normalized` flag, KHR_mesh_quantization): format 0.1 has neither; CS-1844 adds them as a minor version.
+- **Normalized or quantized accessors** (glTF's `normalized` flag, KHR_mesh_quantization): format 0.2 has neither; CS-1844 adds them as a minor version.

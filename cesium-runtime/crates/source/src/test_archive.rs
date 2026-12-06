@@ -43,7 +43,7 @@ use cesium_decoded_tile::{
 };
 use cesium_math::Ellipsoid;
 
-use crate::{Cursor, MAX_STATE_BYTES, Need, Reader, Step, TileKey};
+use crate::{Cursor, MAX_STATE_BYTES, Need, Reader, Step, TileKey, TileStep};
 
 /// The source kind's name.
 pub const KIND: &str = "cesium-runtime:test-archive";
@@ -248,13 +248,13 @@ impl Reader for TestArchive {
         Ok(Step::Ready { index })
     }
 
-    fn tile(&self, index: &[u8], key: TileKey, _budget: &mut Budget) -> Result<Vec<Need>, Refusal> {
+    fn tile(&self, index: &[u8], key: TileKey, _budget: &mut Budget) -> Result<TileStep, Refusal> {
         let e = find(index, key)?;
-        Ok(vec![Need::Range {
+        Ok(TileStep::Tile(vec![Need::Range {
             resource: 0,
             start: e.start,
             length: e.length,
-        }])
+        }]))
     }
 
     fn decode(

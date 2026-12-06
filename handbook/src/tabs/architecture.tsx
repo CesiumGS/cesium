@@ -885,11 +885,18 @@ export function Architecture() {
             the runtime says which bytes it needs, and the host fetches them
             with its own credentials and feeds them in. Every count a source
             states is checked against a named limit before anything is allocated
-            for it. No reader of a real format exists yet; each comes after a
-            security review of the crates it uses. A test archive reads through
-            every step, and the engine&apos;s tests read its decoded tiles back
-            field for field, in the module&apos;s memory with no copy and on
-            worker threads. No engine source uses it yet.
+            for it. Two readers exist: Mapbox Vector Tiles by URL template, and
+            PMTiles archives of them by byte range, following leaf directories
+            through an index the host holds. Their protobuf and archive parsing
+            is the runtime&apos;s own, bounded code; gzip&apos;s DEFLATE stream
+            goes to one third-party crate, miniz_oxide, taken after a recorded
+            security review, with each output&apos;s size refused past a stated
+            limit before anything is inflated. Polygons come out as their rings,
+            not yet as filled triangles. Tests run both on tiles and an archive
+            written from the specifications, with hostile inputs refused by name
+            and thousands of seeded damaged ones refused or decoded without a
+            panic, and on worker threads in the module. A test archive reads
+            through every step too. No engine source uses them yet.
           </li>
           <li>
             Every value a source ties to time, availability included, goes in
@@ -951,7 +958,7 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source, cesium-runtime/crates/tiler and cesium-runtime/crates/time-channel"
+          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source, cesium-runtime/reviews/source-readers.md, cesium-runtime/crates/tiler and cesium-runtime/crates/time-channel"
           on="2026-12-05"
         />
       </Section>

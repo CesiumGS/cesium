@@ -3,8 +3,9 @@
 //! rule (a tile's bytes stay where they are while it lives).
 
 use cesium_decoded_tile::{
-    Accessor, Budget, Column, DecodedTile, FeatureIdSet, HEADER_BYTES, MAGIC, Mode, NONE,
-    Primitive, Property, PropertyValues, Refusal, STRIDES, TileBuilder, TileView, bitmap, table,
+    Accessor, Budget, Column, ComponentType, DecodedTile, FeatureIdSet, HEADER_BYTES, MAGIC,
+    MAX_TABLE_ENTRIES, MIN_STRIDES, Mode, NONE, Primitive, Property, PropertyValues, Refusal,
+    STRIDES, TileBuilder, TileView, VERSION_MINOR, bitmap, table,
 };
 
 fn primitive(mode: Mode, position: Accessor) -> Primitive {
@@ -46,6 +47,8 @@ fn small() -> DecodedTile {
                 },
             ],
         )
+        .unwrap();
+    b.source_ids(table, vec![7, 0], Some(bitmap(&[true, false])))
         .unwrap();
     let position = b
         .accessor(
@@ -111,6 +114,76 @@ fn a_built_tile_reads_back_as_it_was_built() {
     let text = std::str::from_utf8(properties[2].values.bytes).unwrap();
     assert_eq!(&text[offsets[0] as usize..offsets[1] as usize], "Ana");
     assert_eq!(&text[offsets[1] as usize..offsets[2] as usize], " Müller");
+    let (ids, validity) = view.source_ids(0).unwrap().unwrap();
+    assert_eq!(ids.component_type, ComponentType::U64);
+    assert_eq!(ids.to_f64(), vec![7.0, 0.0]);
+    assert_eq!(validity.unwrap().bytes, &[0b01]);
+}
+
+#[test]
+fn source_ids_are_one_u64_per_row_in_a_slot_of_their_own() {
+    let mut b = TileBuilder::new([0.0; 3]).unwrap();
+    // A property named "id" is just a property, beside the source IDs.
+    let id = Property {
+        name: "id".into(),
+        values: PropertyValues::Scalar(Column::U8(vec![1, 2])),
+        validity: None,
+    };
+    let t = b.property_table("t", 2, vec![id]).unwrap();
+    assert_eq!(
+        b.source_ids(t, vec![1], None),
+        Err(Refusal("source IDs that aren't one per row"))
+    );
+    assert_eq!(
+        b.source_ids(t, vec![1, 2], Some(vec![1, 0])),
+        Err(Refusal("source IDs' validity isn't one bit per row"))
+    );
+    assert_eq!(
+        b.source_ids(1, vec![1, 2], None),
+        Err(Refusal(
+            "source IDs for a property table the tile doesn't have"
+        ))
+    );
+    b.source_ids(t, vec![5, 6], None).unwrap();
+    assert_eq!(
+        b.source_ids(t, vec![5, 6], None),
+        Err(Refusal("a property table given source IDs twice"))
+    );
+    let u = b.property_table("u", 1, vec![]).unwrap();
+    let tile = b.finish(&mut Budget::job()).unwrap();
+    let view = TileView::parse(tile.as_bytes()).unwrap();
+    let tables = view.property_tables().unwrap();
+    assert_eq!(tables[0].2[0].name, "id");
+    assert_eq!(tables[0].2[0].values.to_f64(), vec![1.0, 2.0]);
+    let (ids, validity) = view.source_ids(t as usize).unwrap().unwrap();
+    assert_eq!((ids.to_f64(), validity.is_none()), (vec![5.0, 6.0], true));
+    assert!(view.source_ids(u as usize).unwrap().is_none());
+    assert!(view.source_ids(2).is_err());
+}
+
+#[test]
+fn a_0_1_tile_reads_with_no_source_ids() {
+    // Rewrite the property tables' records as 0.1's 20 bytes, minor 1: the
+    // tile reads the same, and its tables have no source IDs.
+    let tile = small();
+    let mut old = tile.as_bytes().to_vec();
+    old[6..8].copy_from_slice(&1u16.to_le_bytes());
+    let d = 48 + 12 * table::PROPERTY_TABLES;
+    let offset = u32::from_le_bytes(old[d..d + 4].try_into().unwrap()) as usize;
+    let count = u32::from_le_bytes(old[d + 4..d + 8].try_into().unwrap()) as usize;
+    let stride = STRIDES[table::PROPERTY_TABLES] as usize;
+    assert_eq!((stride, MIN_STRIDES[table::PROPERTY_TABLES]), (28, 20));
+    let records: Vec<u8> = (0..count)
+        .flat_map(|i| old[offset + i * stride..offset + i * stride + 20].to_vec())
+        .collect();
+    old[offset..offset + records.len()].copy_from_slice(&records);
+    put(&mut old, d + 8, 20);
+    let view = TileView::parse(&old).unwrap();
+    assert_eq!(view.minor, 1);
+    assert!(view.source_ids(0).unwrap().is_none());
+    let tables = view.property_tables().unwrap();
+    assert_eq!(tables[0].0, "parcels");
+    assert_eq!(tables[0].2[0].values.to_f64(), vec![1.5, -2.5]);
 }
 
 #[test]
@@ -264,6 +337,27 @@ fn the_builder_refuses_what_a_viewer_would_read_out_of_bounds() {
 }
 
 #[test]
+fn a_table_of_as_many_properties_as_the_limit_allows_is_checked_for_repeats() {
+    // MAX_TABLE_ENTRIES properties of one row each; the check sorts their
+    // names (the build.rs unit test bounds its comparisons).
+    let n = MAX_TABLE_ENTRIES as usize;
+    let column = |name: String| Property {
+        name,
+        values: PropertyValues::Scalar(Column::U8(vec![1])),
+        validity: None,
+    };
+    let mut distinct: Vec<Property> = (0..n).map(|i| column(format!("k{i:05}"))).collect();
+    let mut b = TileBuilder::new([0.0; 3]).unwrap();
+    assert!(b.property_table("many", 1, distinct.clone()).is_ok());
+    distinct[n - 1].name = "k00000".into();
+    let mut b = TileBuilder::new([0.0; 3]).unwrap();
+    assert_eq!(
+        b.property_table("many", 1, distinct).unwrap_err(),
+        Refusal("a property table names one property twice")
+    );
+}
+
+#[test]
 fn finishing_charges_the_payload_to_the_budget_first() {
     let mut b = TileBuilder::new([0.0; 3]).unwrap();
     let position = b.accessor(Column::F32(vec![0.0; 3]), 3).unwrap();
@@ -367,13 +461,13 @@ fn the_reader_refuses_a_forged_or_damaged_payload_and_never_panics() {
 #[allow(clippy::needless_range_loop)] // `t` names a table, and indexes the header too.
 fn a_newer_minor_versions_longer_records_still_read() {
     // A minor version may add fields at the end of a record: rewrite the
-    // payload with every record 8 bytes longer and minor 2, and the fields
-    // this version knows read the same.
+    // payload with every record 8 bytes longer and the next minor, and the
+    // fields this version knows read the same.
     let tile = small();
     let old = tile.as_bytes();
     let view = TileView::parse(old).unwrap();
     let mut new = old[..HEADER_BYTES as usize].to_vec();
-    new[6..8].copy_from_slice(&2u16.to_le_bytes());
+    new[6..8].copy_from_slice(&(VERSION_MINOR + 1).to_le_bytes());
     let mut sections: Vec<u8> = Vec::new();
     let base = old.len();
     for t in 0..table::COUNT {
@@ -405,7 +499,7 @@ fn a_newer_minor_versions_longer_records_still_read() {
     let total = payload.len() as u32;
     put(&mut payload, 12, total);
     let newer = TileView::parse(&payload).unwrap();
-    assert_eq!(newer.minor, 2);
+    assert_eq!(newer.minor, VERSION_MINOR + 1);
     let (a, b) = (view.meshes().unwrap(), newer.meshes().unwrap());
     assert_eq!(a[0].0, b[0].0);
     assert_eq!(

@@ -22,7 +22,7 @@
 /** The payload's first four bytes, "CRDT", as a little-endian u32. */
 export const DECODED_TILE_MAGIC = 0x54445243;
 /** The format version this reader knows; another major is refused. */
-export const DECODED_TILE_VERSION = { major: 0, minor: 1 };
+export const DECODED_TILE_VERSION = { major: 0, minor: 2 };
 
 const HEADER_BYTES = 144;
 const NONE = 0xffffffff;
@@ -35,8 +35,12 @@ const FEATURE_ID_SETS = 5;
 const PROPERTY_TABLES = 6;
 const PROPERTIES = 7;
 const TABLES = 8;
-/** Each table's record size in 0.1; a newer minor may make them longer. */
-const STRIDES = [1, 16, 16, 28, 12, 24, 20, 24];
+/**
+ * Each table's record size in 0.1, the shortest this reader takes; 0.2's
+ * property table is 28 bytes, and a newer minor may make any longer. A word
+ * past a record's size reads as NONE.
+ */
+const MIN_STRIDES = [1, 16, 16, 28, 12, 24, 20, 24];
 /** Entries in one table, and elements in one accessor (the runtime's limits). */
 const MAX_TABLE_ENTRIES = 1 << 16;
 const MAX_ACCESSOR_COUNT = 1 << 28;
@@ -136,7 +140,7 @@ export function readDecodedTile(
     const count = u32(d + 4);
     const stride = u32(d + 8);
     if (
-      stride < STRIDES[t] ||
+      stride < MIN_STRIDES[t] ||
       (t !== STRINGS && (count > MAX_TABLE_ENTRIES || offset % 4 !== 0)) ||
       offset < header ||
       offset + count * stride > total
@@ -146,7 +150,9 @@ export function readDecodedTile(
     tables.push({ offset, count, stride });
   }
   const word = (t, i, k) =>
-    u32(tables[t].offset + i * tables[t].stride + 4 * k);
+    4 * k + 4 > tables[t].stride
+      ? NONE
+      : u32(tables[t].offset + i * tables[t].stride + 4 * k);
   const strings = tables[STRINGS];
   const name = (offset, length) => {
     if (offset + length > strings.count) {
@@ -301,10 +307,27 @@ export function readDecodedTile(
         validity: validity?.data,
       });
     }
+    // 0.2: the source IDs, U64 one per row, and their validity.
+    const sourceIds = optional(word(PROPERTY_TABLES, t, 5));
+    const sourceIdValidity = optional(word(PROPERTY_TABLES, t, 6));
+    if (
+      (!sourceIds && sourceIdValidity) ||
+      (sourceIds &&
+        (sourceIds.componentType !== "U64" ||
+          sourceIds.components !== 1 ||
+          sourceIds.count !== count)) ||
+      (sourceIdValidity &&
+        (sourceIdValidity.componentType !== "U8" ||
+          sourceIdValidity.count !== bitmap))
+    ) {
+      throw refuse("has source IDs that don't fit their table's rows");
+    }
     propertyTables.push({
       name: name(word(PROPERTY_TABLES, t, 0), word(PROPERTY_TABLES, t, 1)),
       count,
       properties,
+      sourceIds: sourceIds?.data,
+      sourceIdValidity: sourceIdValidity?.data,
     });
   }
 

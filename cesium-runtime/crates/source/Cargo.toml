@@ -1,6 +1,6 @@
 [package]
 name = "cesium-source"
-description = "The source framework (CS-1795): readers the host drives (open, feed, tile, decode), which never fetch, each writing decoded tiles. No reader of a real format yet."
+description = "The source framework (CS-1795): readers the host drives (open, feed, tile, decode), which never fetch, each writing decoded tiles: MVT by URL template and PMTiles archives (CS-1798)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,3 +10,7 @@ publish.workspace = true
 [dependencies]
 cesium-decoded-tile = { path = "../decoded-tile" }
 cesium-math = { path = "../math" }
+# DEFLATE for gzip'd PMTiles directories and tiles, and MVT tiles served
+# gzip'd: pure Rust, `#![forbid(unsafe_code)]`, fuzzed on OSS-Fuzz. Reviewed
+# before it was added, in `reviews/source-readers.md` (CS-1792, CS-1798).
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
