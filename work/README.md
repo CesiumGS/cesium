@@ -2386,7 +2386,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 57 of 105 done, 19 ready, 24 blocked, 5 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 58 of 105 done, 18 ready, 24 blocked, 5 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
@@ -2486,7 +2486,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [x] [CS-1925](./items/CS-1925-where-do-cesium-runtime-s-ephemerides-come-from.md) decision: Where do cesium-runtime's ephemerides come from: embedded, a separate optional data package, or the host?. Done.
 - [x] [CS-1926](./items/CS-1926-does-cesium-runtime-s-reference-frame-graph.md) decision: Does cesium-runtime's reference-frame graph carry non-rigid edges, and does it take application functions?. Done.
 - [x] [CS-1927](./items/CS-1927-cesium-runtime-s-frames-crate-time-scales-and.md) cesium-runtime's frames crate: time scales and the leap-second table, ported from @cesium/time, with a vector record 2.0's TypeScript is checked against. Done.
-- [ ] [CS-1928](./items/CS-1928-ephemerides-and-the-moon-s-orientation-in.md) Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Needs CS-1927, CS-1925 and CS-1940.
+- [x] [CS-1928](./items/CS-1928-ephemerides-and-the-moon-s-orientation-in.md) Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says. Done.
 - [ ] [CS-1929](./items/CS-1929-the-reference-frame-graph-in-cesium-runtime.md) The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
 - [ ] [CS-1930](./items/CS-1930-the-frames-graph-s-exports-through-cesium.md) The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
 - [ ] [CS-1931](./items/CS-1931-cesium-frames-over-cesium-runtime-reference.md) @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
