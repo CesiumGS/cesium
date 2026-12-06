@@ -469,7 +469,6 @@ CS-389 Dyno as the development harness
   CS-1360  BENCH_MACHINE's alias check refuses an alias that holds the host or user name, as enroll's does
   CS-1361  dyno device enroll, show and list read result files' heads or summaries instead of whole files
   CS-1411  Handbook updates that don't conflict: each item's update in its own fragment, assembled at build time
-  CS-1748  Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost
   CS-1829  A sweep's verdict covers each of its points
   CS-1860  Dyno judges an example scene as a before-and-after pair in one run, with the run's own plan
   CS-1918  Every Lab run started through dyno measure records the quiet bars it ran under, and today's loosened-bar runs are marked
@@ -581,5 +580,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-502 ready
+501 ready
 ```

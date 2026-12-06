@@ -1732,7 +1732,7 @@ No milestone
 
 ### Dyno as the development harness
 
-CS-389, Planned, led by owner: 111 of 171 done, 50 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
+CS-389, Planned, led by owner: 112 of 171 done, 49 ready, 9 blocked, 1 proposed, 1 dropped. Plan: [2026-11-13-dyno-dev-harness.md](docs/superpowers/plans/2026-11-13-dyno-dev-harness.md).
 
 Milestone: Every run says what it was for (CS-478, Planned)
 
@@ -1929,7 +1929,7 @@ No milestone
 - [x] CS-1733 decision: Merge CS-1732, Dyno says waiting-for-lock until a run holds the lock. Done.
 - [x] CS-1742 Dyno's per-load busy check leaves out macOS's preemptible daemons, the same rule as the queue. Done.
 - [x] CS-1747 Dyno runs a configured command when a measurement ends, and configured reservation commands before and after every local measurement. Done.
-- [ ] CS-1748 Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost. Needs nothing.
+- [x] CS-1748 Dyno's results name their controller and target machines, state their retention, are called results, and capabilities gives each suite's duration and cost. Done.
 - [x] CS-1757 A suite measurement started from a worktree can't mark itself running, then hangs holding the run lock. Done.
 - [x] CS-1939 decision: Merge CS-1747: owner-configured commands around Dyno measurements. Done.
 
