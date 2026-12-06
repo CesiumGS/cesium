@@ -2,10 +2,11 @@
 id: CS-738
 title: Trends, charts, baselines and alerts keep devices apart
 kind: work
-state: planned
+state: done
 created: 2026-11-19
 project: CS-389
 needs: [CS-733, CS-734]
+claimed_by: orch-11-CS-738
 touches: [bench/suite/data.ts, bench/suite/views/trendsModel.ts, bench/suite/views/Trends.tsx, bench/suite/views/Compare.tsx, bench/suite/views/Scenes.tsx, bench/suite/views/Runs.tsx, bench/suite/views/Alerts.tsx, bench/suite/views/Overview.tsx, bench/suite/views/Machines.tsx, bench/suite/changepoints.mjs, bench/suite/annotations.json, bench/suite/DESIGN.md, handbook/vite.config.ts, test/bench*.test.ts]
 ---
 
@@ -20,3 +21,7 @@ Model: the most capable one for design-heavy parts, a fast one for the rest.
 - Control bands, change points and alerts run per series. One commit range that moves two devices groups into one alert naming both (tested).
 - Overview says "on all N devices" or "Mixed: …" and never averages across devices. Machines becomes Devices. The handbook build refuses a device ID, a hardware object or a configuration (tested).
 - The owner reviews it by clicking around.
+
+## Result
+
+- owner, 2026-12-05: A, merge, after the click-through

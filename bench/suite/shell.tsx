@@ -45,7 +45,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EXAMPLES } from "../../examples/index.ts";
 import { HARNESSES } from "../../lab/pages.ts";
 import { loadImageRuns, loadTriage, onTriageChange } from "./attentionFiles.ts";
-import { ALERT_METRICS, detectAlerts } from "./changepoints.mjs";
+import {
+  ALERT_METRICS,
+  detectAlerts,
+  groupAlerts,
+  triageOf,
+} from "./changepoints.mjs";
 import {
   catalog,
   cellKey,
@@ -165,7 +170,8 @@ function useAttention(summaries: Summary[]): {
       const triage = await loadTriage();
       const alerts = detectAlerts(summaries, ALERT_METRICS).filter(
         (a) =>
-          a.kind === "regression" && (triage[a.id]?.status ?? "new") === "new",
+          a.kind === "regression" &&
+          (triageOf(triage, a)?.status ?? "new") === "new",
       );
       let images = 0;
       try {
@@ -184,15 +190,10 @@ function useAttention(summaries: Summary[]): {
       } catch {
         // No image checks yet.
       }
-      // One per change across scenes, as the Alerts view groups them.
-      const groups = new Set(
-        alerts.map(
-          (a) =>
-            `${a.metric}|${a.config}|${a.range.from.commit}|${a.range.to.commit}`,
-        ),
-      );
+      // One per change across scenes and devices, as the Alerts view groups them.
+      const groups = groupAlerts(alerts);
       if (!canceled) {
-        setCounts({ alerts: groups.size, images });
+        setCounts({ alerts: groups.length, images });
       }
     })();
     return () => {

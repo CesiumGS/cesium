@@ -50,6 +50,18 @@ import {
   useState,
 } from "react";
 import { type Note, short, type Summary, when } from "../data.ts";
+import {
+  activeFacets,
+  ALL,
+  deviceKeys,
+  deviceName,
+  facetOptions,
+  type Facets,
+  NO_FACETS,
+  CONFIGURATION_FIELDS,
+  seriesOf,
+  timingHealth,
+} from "../series.mjs";
 import { engineLabel, engineOf, isRelease } from "../engines.mjs";
 import {
   Chart,
@@ -88,11 +100,18 @@ import {
  * Headline panels show the candidate over the baseline with its interval
  * and a line at 1×; the others show one line per configuration with its
  * interval, a control band (mean ± 3σ of the earlier runs) with run rules,
- * annotations where a configuration, the hardware or the render settings
- * change, budgets, and the pinned run as dashed reference lines. Any panel
- * can split by scene or expand; clicking a point opens that run. The view
- * lives in the URL (shareable) and can be saved by name; the run list's
- * choices are the viewer's own (localStorage).
+ * annotations where a configuration first appears, the render settings
+ * change, a version changes ("browser 142 → 143") or the hardware changes,
+ * budgets, and the pinned run as dashed reference lines. Any panel can
+ * split by scene or expand; clicking a point opens that run. The view lives
+ * in the URL (shareable) and can be saved by name; the run list's choices
+ * are the viewer's own (localStorage).
+ *
+ * Devices stay apart (CS-738): a series is one device and one configuration
+ * family. A ratio panel draws every series on one axis; an absolute panel
+ * has one panel, and one axis, per series. The run list facets by device,
+ * hardware class and configuration, and hides runs whose state before the
+ * run fails the timing health bar until told otherwise.
  */
 
 const route = getRouteApi("/_runs/trends");
@@ -138,9 +157,10 @@ function TrendsView({
 
   const configs = useMemo(() => configsOf(summaries), [summaries]);
   const scenes = useMemo(() => scenesOf(summaries), [summaries]);
-  const hardwares = useMemo(
-    () => [...new Set(summaries.map((s) => s.hardware))],
-    [summaries],
+  const keys = useMemo(() => deviceKeys(summaries), [summaries]);
+  const options = useMemo(
+    () => facetOptions(summaries, keys),
+    [summaries, keys],
   );
   const defaultBase = useMemo(
     () =>
@@ -170,8 +190,15 @@ function TrendsView({
   const { scene, split, base, cand, pin } = view;
 
   // Per viewer: which runs show, the run list's filters, open sections.
-  const [storedHardware, setHardware] = useStored("dyno.hardware", "*");
+  const [storedFacets, setFacets] = useStored<Partial<Facets>>(
+    "dyno.facets",
+    NO_FACETS,
+  );
   const [hideInvalid, setHideInvalid] = useStored("dyno.hideInvalid", false);
+  const [hideUnhealthy, setHideUnhealthy] = useStored(
+    "dyno.hideUnhealthy",
+    true,
+  );
   const [showSweeps, setShowSweeps] = useStored("dyno.showSweeps", false);
   const [hidden, setHidden] = useStored<string[]>("dyno.hidden", []);
   const [collapsed, setCollapsed] = useStored<string[]>("dyno.collapsed", []);
@@ -180,11 +207,23 @@ function TrendsView({
     "dyno.views",
     {},
   );
-  const hardware = hardwares.includes(storedHardware) ? storedHardware : "*";
-
+  // A facet whose value no run has any more (a removed device) reads as "*".
+  const facets = useMemo<Partial<Facets>>(
+    () =>
+      Object.fromEntries(
+        Object.entries({ ...NO_FACETS, ...storedFacets }).map(([k, v]) => [
+          k,
+          v === ALL ||
+          options[k as keyof Facets]?.some(([value]) => value === v)
+            ? v
+            : ALL,
+        ]),
+      ),
+    [storedFacets, options],
+  );
   const filter = useMemo<RunFilter>(
-    () => ({ hardware, hideInvalid, showSweeps }),
-    [hardware, hideInvalid, showSweeps],
+    () => ({ facets, keys, hideInvalid, hideUnhealthy, showSweeps }),
+    [facets, keys, hideInvalid, hideUnhealthy, showSweeps],
   );
   const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
   /** The runs the list shows, newest first. */
@@ -224,19 +263,22 @@ function TrendsView({
   const [expanded, setExpanded] = useState<Panel | null>(null);
   // Clicking a point opens that run.
   const pick = useCallback(
-    (x: number) => {
-      const run = visible[x];
+    (panel: Panel, x: number) => {
+      const run = panel.runs[x];
       if (run) {
         setExpanded(null);
         void navigate({ to: "/runs/$run", params: { run: run.name } });
       }
     },
-    [visible, navigate],
+    [navigate],
   );
   const ctx = useMemo<PanelContext>(
-    () => ({ runs: visible, notes, configs, base, cand, pin }),
-    [visible, notes, configs, base, cand, pin],
+    () => ({ runs: visible, keys, notes, configs, base, cand, pin }),
+    [visible, keys, notes, configs, base, cand, pin],
   );
+  // One panel per series for an absolute value, when the runs shown hold
+  // several; ratios share one chart.
+  const shownSeries = useMemo(() => seriesOf(visible, keys), [visible, keys]);
   const splitting = split && scene === "*" && scenes.size > 1;
   const sceneKeys = useMemo(
     () => (splitting ? [...scenes.keys()] : [scene]),
@@ -250,21 +292,28 @@ function TrendsView({
             ...section,
             panels: section.keys.flatMap((key) =>
               sceneKeys.flatMap((sceneKey) => {
-                const spec: PanelSpec = {
-                  key,
-                  scene: sceneKey,
-                  headline: section.id === "headline",
-                };
-                const panel = panelOf(
-                  ctx,
-                  spec,
-                  splitting ? scenes.get(sceneKey) : undefined,
-                );
-                return panel ? [panel] : [];
+                const headline = section.id === "headline";
+                const specs: PanelSpec[] =
+                  headline || shownSeries.length < 2
+                    ? [{ key, scene: sceneKey, headline }]
+                    : shownSeries.map((one) => ({
+                        key,
+                        scene: sceneKey,
+                        headline,
+                        series: one.id,
+                      }));
+                return specs.flatMap((spec) => {
+                  const panel = panelOf(
+                    ctx,
+                    spec,
+                    splitting ? scenes.get(sceneKey) : undefined,
+                  );
+                  return panel ? [panel] : [];
+                });
               }),
             ),
           })),
-    [ctx, sceneKeys, scenes, splitting],
+    [ctx, sceneKeys, scenes, splitting, shownSeries],
   );
   const expandedPanel = useMemo(
     () =>
@@ -289,11 +338,13 @@ function TrendsView({
       return;
     }
     setCurrent(name);
-    if (v.hardware !== undefined) {
-      setHardware(v.hardware);
-    }
+    // A view saved before devices named a GPU (`hardware`): it no longer applies.
+    setFacets(v.facets ?? NO_FACETS);
     if (v.hideInvalid !== undefined) {
       setHideInvalid(v.hideInvalid);
+    }
+    if (v.hideUnhealthy !== undefined) {
+      setHideUnhealthy(v.hideUnhealthy);
     }
     if (v.showSweeps !== undefined) {
       setShowSweeps(v.showSweeps);
@@ -309,7 +360,7 @@ function TrendsView({
   const saveView = (name: string) => {
     setViews({
       ...views,
-      [name]: { ...view, hardware, hideInvalid, showSweeps },
+      [name]: { ...view, facets, hideInvalid, hideUnhealthy, showSweeps },
     });
     setCurrent(name);
     toast(`View "${name}" saved`);
@@ -343,6 +394,15 @@ function TrendsView({
         options={[["*", "All scenes (geometric mean)"], ...scenes.entries()]}
         onChange={(v) => void update({ scene: v })}
       />
+      {options.device.length > 1 && (
+        <Choice
+          label="Device"
+          value={facets.device ?? ALL}
+          options={[[ALL, "All devices"], ...options.device]}
+          onChange={(v) => setFacets({ ...facets, device: v })}
+          minWidth={180}
+        />
+      )}
       <div className="trends-pair">
         <Choice
           label="Baseline"
@@ -439,11 +499,14 @@ function TrendsView({
             pin={pin}
             onPin={togglePin}
             onClose={() => setListOpen(false)}
-            hardwares={hardwares}
-            hardware={hardware}
-            setHardware={setHardware}
+            options={options}
+            facets={facets}
+            setFacets={setFacets}
+            manyDevices={options.device.length > 1}
             hideInvalid={hideInvalid}
             setHideInvalid={setHideInvalid}
+            hideUnhealthy={hideUnhealthy}
+            setHideUnhealthy={setHideUnhealthy}
             showSweeps={showSweeps}
             setShowSweeps={setShowSweeps}
           />
@@ -496,7 +559,7 @@ function TrendsView({
                         <div className="trends-grid">
                           {section.panels.map((panel) => (
                             <PanelCard
-                              key={`${panel.spec.key} ${panel.spec.scene}`}
+                              key={`${panel.spec.key} ${panel.spec.scene} ${panel.spec.series ?? ""}`}
                               panel={panel}
                               onPick={pick}
                               onExpand={setExpanded}
@@ -540,13 +603,14 @@ function TrendsView({
             <DialogTitle>
               {expandedPanel.title}
               {expandedPanel.scene ? `, ${expandedPanel.scene}` : ""}
+              {expandedPanel.series ? ` · ${expandedPanel.series}` : ""}
             </DialogTitle>
             <DialogContent>
               <PanelMeta panel={expandedPanel} />
               <div className={`trends-expanded viz ${dark ? "dark" : ""}`}>
                 <Chart
                   html={expandedPanel.html}
-                  onPick={pick}
+                  onPick={(x) => pick(expandedPanel, x)}
                   className="trends-chart"
                 />
               </div>
@@ -578,9 +642,18 @@ function PageHelp() {
         seven runs in a row on one side of the average).
       </p>
       <p>
-        Dotted vertical lines mark where a configuration first appears, the
-        hardware changes or the render settings change. Red dotted lines are
-        budgets. Dashed lines are the reference run: pin one in the run list.
+        Dotted vertical lines mark where a configuration first appears, a
+        version changes (such as the browser's), the hardware changes or the
+        render settings change. Red dotted lines are budgets. Dashed lines are
+        the reference run: pin one in the run list.
+      </p>
+      <p>
+        A device is never averaged with another. When the runs shown come from
+        several devices, each ratio chart draws one line per device on a shared
+        axis, and each other chart is split by device, with its own axis. A
+        device's other configurations (another browser, power plan or flags) are
+        separate lines. Runs measured on battery, hot or on a busy machine are
+        hidden until you turn that off in the run list's filters.
       </p>
       <p>
         The scene, baseline, candidate and reference live in the link, so Copy
@@ -599,7 +672,7 @@ const PanelCard = memo(function PanelCard({
   onExpand,
 }: {
   panel: Panel;
-  onPick: (x: number) => void;
+  onPick: (panel: Panel, x: number) => void;
   onExpand: (panel: Panel) => void;
 }) {
   return (
@@ -609,9 +682,9 @@ const PanelCard = memo(function PanelCard({
           <Typography variant="subtitle-md" render={<h3 />}>
             {panel.title}
           </Typography>
-          {panel.scene && (
+          {(panel.scene || panel.series) && (
             <Typography variant="caption-md" color="textSecondary">
-              {panel.scene}
+              {[panel.scene, panel.series].filter(Boolean).join(" · ")}
             </Typography>
           )}
         </div>
@@ -624,7 +697,11 @@ const PanelCard = memo(function PanelCard({
         </IconButton>
       </header>
       <PanelMeta panel={panel} />
-      <Chart html={panel.html} onPick={onPick} className="trends-chart" />
+      <Chart
+        html={panel.html}
+        onPick={(x) => onPick(panel, x)}
+        className="trends-chart"
+      />
     </article>
   );
 });
@@ -645,6 +722,24 @@ function PanelMeta({ panel }: { panel: Panel }) {
         </span>
       </Tooltip>,
     );
+  } else if (panel.ratios?.length) {
+    // Several devices: each one's own latest change, never a combined one.
+    for (const {
+      label,
+      ratio: [value, low, high],
+    } of panel.ratios) {
+      const change = formatChange(value, { noun: nounOf(panel.spec.key) });
+      parts.push(
+        <Tooltip
+          key={label}
+          title={`${value.toFixed(2)}× (interval ${low.toFixed(2)}–${high.toFixed(2)}×)`}
+        >
+          <span>
+            {label}: <span className={change.tone}>{change.text}</span>
+          </span>
+        </Tooltip>,
+      );
+    }
   } else if (panel.latest) {
     parts.push(
       <span key="latest">
@@ -801,11 +896,14 @@ function RunList({
   pin,
   onPin,
   onClose,
-  hardwares,
-  hardware,
-  setHardware,
+  options,
+  facets,
+  setFacets,
+  manyDevices,
   hideInvalid,
   setHideInvalid,
+  hideUnhealthy,
+  setHideUnhealthy,
   showSweeps,
   setShowSweeps,
 }: {
@@ -817,11 +915,14 @@ function RunList({
   pin: string;
   onPin: (name: string) => void;
   onClose: () => void;
-  hardwares: string[];
-  hardware: string;
-  setHardware: (value: string) => void;
+  options: ReturnType<typeof facetOptions>;
+  facets: Partial<Facets>;
+  setFacets: (value: Partial<Facets>) => void;
+  manyDevices: boolean;
   hideInvalid: boolean;
   setHideInvalid: (value: boolean) => void;
+  hideUnhealthy: boolean;
+  setHideUnhealthy: (value: boolean) => void;
   showSweeps: boolean;
   setShowSweeps: (value: boolean) => void;
 }) {
@@ -859,9 +960,14 @@ function RunList({
     }
     setHidden([...next]);
   };
+  const picked = activeFacets(facets);
   const active = [
-    hardware !== "*" ? hardware : "",
+    picked
+      ? `${picked} ${picked === 1 ? "facet" : "facets"} (device, class or configuration)`
+      : "",
     hideInvalid ? "invalid runs hidden" : "",
+    // On by default: said when it is off, since that shows more runs.
+    hideUnhealthy ? "" : "runs that fail the health bar shown",
     showSweeps ? "sweep runs included" : "",
   ].filter(Boolean);
   const headingId = useId();
@@ -900,11 +1006,44 @@ function RunList({
       >
         <div className="trends-filters">
           <Choice
-            label="Hardware"
-            value={hardware}
-            options={[["*", "All hardware"], ...hardwares]}
-            onChange={setHardware}
+            label="Device"
+            value={facets.device ?? ALL}
+            options={[[ALL, "All devices"], ...options.device]}
+            onChange={(v) => setFacets({ ...facets, device: v })}
             minWidth={220}
+          />
+          <Choice
+            label="Hardware class"
+            value={facets.hardwareClass ?? ALL}
+            options={[[ALL, "All classes"], ...options.hardwareClass]}
+            onChange={(v) => setFacets({ ...facets, hardwareClass: v })}
+            minWidth={220}
+          />
+          {/* A configuration field with one value has nothing to pick. */}
+          {CONFIGURATION_FIELDS.filter(
+            ([field]) => options[field as keyof Facets].length > 1,
+          ).map(([field, name]) => (
+            <Choice
+              key={field}
+              label={name}
+              value={facets[field as keyof Facets] ?? ALL}
+              options={[
+                [ALL, `Any ${name.toLowerCase()}`],
+                ...options[field as keyof Facets],
+              ]}
+              onChange={(v) => setFacets({ ...facets, [field]: v })}
+              minWidth={220}
+            />
+          ))}
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={hideUnhealthy}
+                onChange={(e) => setHideUnhealthy(e.target.checked)}
+              />
+            }
+            label="Hide runs that fail the timing health bar"
           />
           <FormControlLabel
             control={
@@ -946,8 +1085,9 @@ function RunList({
             variant="text"
             size="small"
             onClick={() => {
-              setHardware("*");
+              setFacets(NO_FACETS);
               setHideInvalid(false);
+              setHideUnhealthy(true);
               setShowSweeps(false);
             }}
           >
@@ -980,6 +1120,7 @@ function RunList({
               run={s}
               shown={!hidden.has(s.name)}
               pinned={pin === s.name}
+              named={manyDevices}
               onToggle={toggle}
               onPin={onPin}
             />
@@ -1012,16 +1153,20 @@ const RunItem = memo(function RunItem({
   run: s,
   shown,
   pinned,
+  named,
   onToggle,
   onPin,
 }: {
   run: Summary;
   shown: boolean;
   pinned: boolean;
+  /** Several devices are listed: name this run's. */
+  named: boolean;
   onToggle: (name: string, show: boolean) => void;
   onPin: (name: string) => void;
 }) {
   const verdict = verdictOf(s);
+  const health = timingHealth(s);
   const label = `${when(s)} (${short(s)})`;
   return (
     <li className={`trends-run${shown ? "" : " off"}`}>
@@ -1056,17 +1201,35 @@ const RunItem = memo(function RunItem({
               />
             </Tooltip>
           ) : null}
-          {s.busyMachine ? (
-            <Tooltip title={s.busyMachine}>
+          {named && (
+            <Typography
+              variant="caption-md"
+              color="textSecondary"
+              render={<span />}
+              title={s.device?.class}
+            >
+              {deviceName(s)}
+            </Typography>
+          )}
+          {!health.ok && (
+            <Tooltip
+              title={`Fails the timing health bar: ${health.reasons.join("; ")}`}
+            >
               <Badge
                 variant="inline"
                 size="small"
                 type="outlined"
                 color="warning"
-                badgeContent="Busy machine"
+                badgeContent={
+                  health.reasons[0] === "on battery"
+                    ? "On battery"
+                    : health.reasons[0]?.startsWith("busy machine")
+                      ? "Busy machine"
+                      : "Health bar"
+                }
               />
             </Tooltip>
-          ) : null}
+          )}
         </div>
         {s.note || s.subject ? (
           <Typography

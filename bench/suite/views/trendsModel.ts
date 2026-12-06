@@ -3,6 +3,14 @@ import { CONDITION_METRICS, METRICS } from "../report.mjs";
 import { ratio } from "../stats.mjs";
 import { engineLabel, setupOf } from "../engines.mjs";
 import {
+  changesIn,
+  type Facets,
+  passesFacets,
+  type Series,
+  seriesOf,
+  timingHealth,
+} from "../series.mjs";
+import {
   catalog,
   cellKey,
   cellTitle,
@@ -18,6 +26,11 @@ import {
  * configuration, or candidate over baseline), control bands with run
  * rules, annotations, budgets, and a panel's chart (charts.mjs HTML) with
  * the words the view shows above it.
+ *
+ * Devices stay apart (CS-738; series.mjs): a series is one device and one
+ * configuration family. Ratios are dimensionless, so every series' ratio
+ * shares one chart; an absolute value (milliseconds, bytes) has one panel,
+ * with its own axis, per series. Nothing is averaged across devices.
  */
 
 export interface SectionSpec {
@@ -179,19 +192,28 @@ export const verdictOf = (s: Summary): Verdict =>
         : "valid";
 
 export interface RunFilter {
-  hardware: string;
+  /** Device, hardware class and configuration facets (series.mjs). */
+  facets: Partial<Facets>;
+  /** `deviceKeys` of every run. */
+  keys: Map<Summary, string>;
   hideInvalid: boolean;
+  /** Hide runs whose state before the run fails the timing health bar. */
+  hideUnhealthy: boolean;
   showSweeps: boolean;
 }
-/** Whether a run passes the sidebar's filters (hardware, validity, sweeps). */
+/**
+ * Whether a run passes the sidebar's filters (device, hardware class and
+ * configuration facets; validity; timing health; sweeps).
+ */
 export const passes = (s: Summary, f: RunFilter) =>
-  (f.hardware === "*" || s.hardware === f.hardware) &&
+  passesFacets(s, f.facets, f.keys) &&
   (!f.hideInvalid || verdictOf(s) !== "invalid") &&
+  (!f.hideUnhealthy || timingHealth(s).ok) &&
   (f.showSweeps || !s.sweep);
 
 /** The text the run search matches (lowercase). */
 export const searchText = (s: Summary) =>
-  `${s.note ?? ""} ${s.subject ?? ""} ${s.tags.join(" ")} ${s.commit} ${s.branch ?? ""}`.toLowerCase();
+  `${s.note ?? ""} ${s.subject ?? ""} ${s.tags.join(" ")} ${s.commit} ${s.branch ?? ""} ${s.device?.alias ?? s.machine ?? ""}`.toLowerCase();
 
 export type Point = [number, number, number];
 
@@ -279,9 +301,11 @@ export interface Mark {
   short: string;
 }
 /**
- * Annotations: where a configuration first appears, the hardware changes
- * or the render settings change, and the dated notes (`notes`) at the
- * first run on or after their date, on their metrics' charts.
+ * Annotations on one series' runs (oldest first; x is the index here):
+ * where a configuration first appears, the render settings change, and the
+ * dated notes (`notes`) at the first run on or after their date, on their
+ * metrics' charts. A note that names a device (`note.device`) is drawn only
+ * on that device's series. Version and hardware changes are `seriesMarks`.
  */
 export function annotations(
   runs: Summary[],
@@ -289,8 +313,12 @@ export function annotations(
   metric?: string,
 ): Mark[] {
   const marks: Mark[] = [];
+  const devices = new Set(runs.map((s) => s.device?.alias ?? s.machine));
   for (const note of notes) {
     if (metric && note.metrics && !note.metrics.includes(metric)) {
+      continue;
+    }
+    if (note.device && !devices.has(note.device)) {
       continue;
     }
     const x = runs.findIndex((s) => s.date >= note.date);
@@ -317,13 +345,6 @@ export function annotations(
     for (const c of s.configs) {
       seen.add(c);
     }
-    if (i > 0 && s.hardware !== runs[i - 1]!.hardware) {
-      marks.push({
-        x: i,
-        label: `hardware: ${s.hardware}`,
-        short: "hardware",
-      });
-    }
     if (i > 0 && render(s) !== render(runs[i - 1]!)) {
       marks.push({
         x: i,
@@ -333,6 +354,34 @@ export function annotations(
     }
   });
   return marks;
+}
+
+/**
+ * Every mark of one series: its annotations, and the version and hardware
+ * changes on its line ("browser 142 → 143", "hardware changed (memoryGiB)").
+ * `place` turns an index in the series' runs into the chart's x; `named`
+ * puts the series' label first, for a chart that draws several series.
+ */
+export function seriesMarks(
+  series: Series<Summary>,
+  place: (run: Summary) => number | undefined,
+  notes: Note[] = [],
+  metric?: string,
+  named = false,
+): Mark[] {
+  const prefix = named ? `${series.label}: ` : "";
+  const own = [
+    ...annotations(series.runs, notes, metric),
+    ...changesIn(series.runs).map((c) => ({
+      x: c.index,
+      label: c.label,
+      short: c.kind === "hardware" ? "hardware" : "version",
+    })),
+  ];
+  return own.flatMap((m) => {
+    const x = place(series.runs[m.x]!);
+    return x === undefined ? [] : [{ ...m, x, label: `${prefix}${m.label}` }];
+  });
 }
 
 /**
@@ -378,6 +427,8 @@ export function control(points: Array<[number, number | null]>) {
 export interface PanelContext {
   /** The runs shown, oldest first (a point's x is its index here). */
   runs: Summary[];
+  /** `deviceKeys` of every run (series.mjs). */
+  keys: Map<Summary, string>;
   /** Dated annotations (data.ts `Note`). */
   notes?: Note[];
   /** Every configuration, in series color order. */
@@ -388,11 +439,20 @@ export interface PanelContext {
   pin: string;
 }
 
+/** The series of the runs a view shows: one per device and configuration family. */
+export const seriesIn = (ctx: PanelContext) => seriesOf(ctx.runs, ctx.keys);
+
 export interface PanelSpec {
   key: string;
   /** A scene key, or "*" for the geometric mean over scenes. */
   scene: string;
   headline: boolean;
+  /**
+   * An absolute panel's series (series.mjs `Series.id`), when the runs shown
+   * hold more than one: each has a panel and an axis of its own. Absent when
+   * they hold one. A headline panel draws every series on one axis.
+   */
+  series?: string;
 }
 
 /** A panel: its chart and the words the view shows above it. */
@@ -400,13 +460,19 @@ export interface Panel {
   spec: PanelSpec;
   /** charts.mjs HTML (its own caption is hidden; the view titles it). */
   html: string;
+  /** The runs the chart draws, oldest first (a point's x is its index here). */
+  runs: Summary[];
   /** The metric in plain words. */
   title: string;
   /** The scene's title when the panel shows one scene of a split. */
   scene?: string;
+  /** The series' label (device, and family) when the view holds several. */
+  series?: string;
   unit: string;
-  /** Headline panels: the latest run's ratio [value, low, high]. */
+  /** Headline panels with one series: the latest run's ratio [value, low, high]. */
   ratio?: Point;
+  /** Headline panels with several: each series' latest ratio, never combined. */
+  ratios?: Array<{ label: string; ratio: Point }>;
   /** Other panels: the focus configuration and its latest value. */
   focus?: string;
   latest?: string;
@@ -442,6 +508,10 @@ const lastOf = <T>(values: Array<T | undefined | null>) => {
   return undefined;
 };
 
+/** A run as its x name: when, commit and note, and its device when several are drawn. */
+const runName = (s: Summary, named: boolean) =>
+  `${named ? `${s.device?.alias ?? s.machine ?? s.hardware} · ` : ""}${when(s)} · ${short(s)}${s.note || s.subject ? ` · ${s.note || s.subject}` : ""}`;
+
 /** A panel (chart and words), or undefined when it has no data. */
 export function panelOf(
   ctx: PanelContext,
@@ -454,34 +524,48 @@ export function panelOf(
   if (!info) {
     return undefined;
   }
-  const { runs, configs: allConfigs, base, cand } = ctx;
+  const { configs: allConfigs, base, cand } = ctx;
   const [, , unit, scale] = info;
   const title = titleOf(key);
   const label = sceneTitle ? `${title}, ${sceneTitle}` : title;
-  const xNames = runs.map(
-    (s) =>
-      `${when(s)} · ${short(s)}${s.note || s.subject ? ` · ${s.note || s.subject}` : ""}`,
-  );
-  const marks = annotations(runs, ctx.notes, key);
-  const pinned = runs.findIndex((s) => s.name === ctx.pin);
+  const all = seriesIn(ctx);
+  const several = all.length > 1;
   if (headline) {
-    const pts = runs.map((s) => ratioPoint(s, key, scene, base, cand));
-    if (!pts.some(Boolean)) {
+    // Every series on one axis: a ratio has no unit, so they share it.
+    const xs = new Map(ctx.runs.map((s, i) => [s, i] as const));
+    const lines = all.map((one, i) => {
+      const pts = one.runs.map(
+        (s) => [s, ratioPoint(s, key, scene, base, cand)] as const,
+      );
+      return {
+        one,
+        pts,
+        color: several
+          ? `var(--series-${(i % 4) + 1})`
+          : colorOf(allConfigs, cand),
+      };
+    });
+    if (!lines.some((l) => l.pts.some((p) => p[1]))) {
       return undefined;
     }
-    const series = [
-      {
-        label: `${engineLabel(cand)} ÷ ${engineLabel(base)}`,
-        color: colorOf(allConfigs, cand),
-        points: pts.map((p, i) => [i, p ? p[0] : null]),
-        band: pts.flatMap((p, i) => (p ? [[i, p[1], p[2]]] : [])),
-      },
-    ];
+    const series = lines.map(({ one, pts, color }) => ({
+      label: `${engineLabel(cand)} ÷ ${engineLabel(base)}${several ? ` · ${one.label}` : ""}`,
+      color,
+      points: pts.flatMap(([s, p]) => [[xs.get(s)!, p ? p[0] : null]]) as Array<
+        [number, number | null]
+      >,
+      band: pts.flatMap(([s, p]) => (p ? [[xs.get(s)!, p[1], p[2]]] : [])),
+    }));
+    const marks = all
+      .flatMap((one) =>
+        seriesMarks(one, (r) => xs.get(r), ctx.notes, key, several),
+      )
+      .sort((a, b) => a.x - b.x);
     const html = lineChart({
       title: `${label}: ${cand} ÷ ${base}`,
       xLabel: "run",
       unit: "×",
-      xNames,
+      xNames: ctx.runs.map((s) => runName(s, several)),
       series,
       refs: [
         { y: 1, label: "1×" },
@@ -498,18 +582,38 @@ export function panelOf(
       yMin: Infinity,
       ...size,
     });
+    const latest = lines.map(({ one, pts }) => ({
+      label: one.label,
+      ratio: lastOf(pts.map((p) => p[1])),
+    }));
     return {
       spec,
       html,
+      runs: ctx.runs,
       title,
       scene: sceneTitle,
       unit: "×",
-      ratio: lastOf(pts),
+      ...(several
+        ? {
+            ratios: latest.flatMap((l) =>
+              l.ratio ? [{ label: l.label, ratio: l.ratio }] : [],
+            ),
+          }
+        : { ratio: latest[0]?.ratio }),
       band: false,
       pinned: false,
       alerts: [],
     };
   }
+  // An absolute value has an axis of its own: one series' panel.
+  const own = several ? all.find((one) => one.id === spec.series) : all[0];
+  if (!own) {
+    return undefined;
+  }
+  const runs = own.runs;
+  const xNames = runs.map((s) => runName(s, false));
+  const marks = seriesMarks(own, (r) => runs.indexOf(r), ctx.notes, key);
+  const pinned = runs.findIndex((s) => s.name === ctx.pin);
   const configs = allConfigs.filter((c) =>
     runs.some((s) => s.scenes.some((x) => x.config === c && x.metrics[key])),
   );
@@ -555,7 +659,7 @@ export function panelOf(
       : []),
   ];
   const html = lineChart({
-    title: label,
+    title: several ? `${label}, ${own.label}` : label,
     xLabel: "run",
     unit,
     xNames,
@@ -578,8 +682,10 @@ export function panelOf(
   return {
     spec,
     html,
+    runs,
     title,
     scene: sceneTitle,
+    ...(several ? { series: own.label } : {}),
     unit,
     focus: focus.label,
     latest: latest === undefined ? undefined : formatValue(latest, unit),
@@ -589,7 +695,10 @@ export function panelOf(
   };
 }
 
-/** A saved view: everything but the run search ("dyno.views" by name). */
+/**
+ * A saved view: everything but the run search ("dyno.views" by name).
+ * `hardware` is from before devices (a GPU's text) and no longer applies.
+ */
 export interface SavedView {
   scene?: string;
   split?: boolean;
@@ -597,6 +706,8 @@ export interface SavedView {
   cand?: string;
   pin?: string;
   hardware?: string;
+  facets?: Partial<Facets>;
   hideInvalid?: boolean;
+  hideUnhealthy?: boolean;
   showSweeps?: boolean;
 }

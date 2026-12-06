@@ -1245,14 +1245,21 @@ export function summarizeRun(results) {
     ...(results.skipped?.length ? { skipped: results.skipped } : {}),
     ...(results.machine ? { machine: results.machine } : {}),
     ...(results.servedFrom ? { servedFrom: results.servedFrom } : {}),
-    // The device (alias, class, id) and the configuration's keys (CS-733):
-    // never its hardware or flags, which stay in the full result.
+    // The device (alias, class, id, hardware key) and the configuration's keys
+    // (CS-733), with what Trends marks and facets by (CS-738): the versions
+    // and settings, never the hardware itself, which stays in the full result.
     ...(results.device
       ? {
           device: {
             ...(results.device.id ? { id: results.device.id } : {}),
             alias: results.device.alias,
             class: results.device.class,
+            ...(results.device.hardwareKey
+              ? { hardwareKey: results.device.hardwareKey }
+              : {}),
+            ...(results.device.hardwareChanged?.fields
+              ? { hardwareChanged: results.device.hardwareChanged.fields }
+              : {}),
           },
         }
       : {}),
@@ -1260,10 +1267,29 @@ export function summarizeRun(results) {
       ? {
           configKey: results.configuration.configKey,
           seriesKey: results.configuration.seriesKey,
+          configuration: pickDefined(results.configuration, [
+            "os",
+            "browser",
+            "browserMode",
+            "browserArgs",
+            "gpuDriver",
+            "powerPlan",
+          ]),
         }
       : {}),
     ...(results.state?.before?.power
       ? { power: results.state.before.power }
+      : {}),
+    // The state before the run, for the timing health bar.
+    ...(results.state?.before
+      ? {
+          state: pickDefined(results.state.before, [
+            "power",
+            "battery",
+            "loadAverage",
+            "thermal",
+          ]),
+        }
       : {}),
     commit: results.commit,
     subject: results.subject,
@@ -1300,6 +1326,13 @@ export function summarizeRun(results) {
     reused: results.runs.filter((r) => r.reused).length,
     scenes,
   };
+}
+
+/** The listed fields of `object` that it has. */
+function pickDefined(object, fields) {
+  return Object.fromEntries(
+    fields.filter((f) => object[f] !== undefined).map((f) => [f, object[f]]),
+  );
 }
 
 /** Which runs came from earlier sessions (reuse.mjs), per engine. */

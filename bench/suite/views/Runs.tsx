@@ -32,6 +32,16 @@ import {
 } from "react";
 import { short, type Summary } from "../data.ts";
 import { engineLabel } from "../engines.mjs";
+import {
+  ALL,
+  deviceKeys,
+  deviceName,
+  facetOptions,
+  type Facets,
+  NO_FACETS,
+  passesFacets,
+} from "../series.mjs";
+import { FacetChoices } from "./FacetChoices.tsx";
 import { Page, useRuns, useStored } from "./common.tsx";
 import {
   Change,
@@ -45,10 +55,11 @@ import {
 } from "./runParts.tsx";
 
 /**
- * Runs (DESIGN.md): every run with its commit, note, hardware, verdict
+ * Runs (DESIGN.md): every run with its commit, note, device, verdict
  * and headline changes (candidate over baseline, geometric mean across
- * scenes), searchable and sortable (the sort is remembered per viewer).
- * A run opens its report; two selected runs open Compare.
+ * scenes), searchable, filtered by device, hardware class and configuration
+ * (CS-738) and sortable (the sort and the filters are remembered per
+ * viewer). A run opens its report; two selected runs open Compare.
  */
 
 const route = getRouteApi("/_runs/runs");
@@ -90,6 +101,28 @@ export function Runs() {
   );
   // Up to two runs to compare, in the order they were picked.
   const [selected, setSelected] = useState<string[]>([]);
+  const keys = useMemo(() => deviceKeys(summaries), [summaries]);
+  const options = useMemo(
+    () => facetOptions(summaries, keys),
+    [summaries, keys],
+  );
+  const [storedFacets, setFacets] = useStored<Partial<Facets>>(
+    "dyno.runs.facets",
+    NO_FACETS,
+  );
+  // A facet whose value no run has any more reads as "*".
+  const facets = useMemo<Partial<Facets>>(
+    () =>
+      Object.fromEntries(
+        Object.entries({ ...NO_FACETS, ...storedFacets }).map(([k, v]) => [
+          k,
+          v === ALL || options[k as keyof Facets]?.some(([o]) => o === v)
+            ? v
+            : ALL,
+        ]),
+      ),
+    [storedFacets, options],
+  );
 
   const data = useMemo<Row[]>(
     () =>
@@ -99,13 +132,14 @@ export function Runs() {
         settle: headline(s, "settleMs"),
         frame: headline(s, "frameP95"),
         scenes: sceneCount(s),
-        text: `${s.note ?? ""} ${s.subject ?? ""} ${s.tags.join(" ")} ${s.commit} ${s.branch ?? ""} ${s.hardware} ${s.configs.join(" ")}`.toLowerCase(),
+        text: `${s.note ?? ""} ${s.subject ?? ""} ${s.tags.join(" ")} ${s.commit} ${s.branch ?? ""} ${s.hardware} ${s.device?.alias ?? s.machine ?? ""} ${s.device?.class ?? ""} ${s.configs.join(" ")}`.toLowerCase(),
       })),
     [summaries],
   );
   const rows = useMemo(() => {
     const value = SORTS[sort.key] ?? SORTS.when;
     return data
+      .filter((r) => passesFacets(r.s, facets, keys))
       .filter((r) => !query || r.text.includes(query))
       .sort((a, b) => {
         const x = value(a);
@@ -120,7 +154,7 @@ export function Runs() {
         const order = x < y ? -1 : x > y ? 1 : 0;
         return sort.descending ? -order : order;
       });
-  }, [data, query, sort]);
+  }, [data, query, sort, facets, keys]);
 
   const toggle = (name: string) =>
     setSelected((now) =>
@@ -221,7 +255,7 @@ export function Runs() {
             type="search"
             size="small"
             label={<span className="res-visually-hidden">Search runs</span>}
-            placeholder="Search notes, tags, commits, hardware"
+            placeholder="Search notes, tags, commits, devices"
             value={search.q ?? ""}
             inputRef={input}
             onChange={(e) =>
@@ -250,6 +284,11 @@ export function Runs() {
               },
             }}
           />
+          <FacetChoices
+            options={options}
+            facets={facets}
+            onChange={setFacets}
+          />
           <Typography variant="body-sm" color="textSecondary">
             {rows.length === data.length
               ? `${data.length} runs`
@@ -263,8 +302,9 @@ export function Runs() {
       </span>
       {rows.length === 0 ? (
         <Typography variant="body-md" color="textSecondary" render={<p />}>
-          No run matches “{search.q}”. Search looks in notes, tags, commit
-          subjects and hashes, branches, hardware and configurations.
+          No run matches{search.q ? <> “{search.q}”</> : " these filters"}.
+          Search looks in notes, tags, commit subjects and hashes, branches,
+          devices and configurations.
         </Typography>
       ) : (
         <TableContainer>
@@ -374,7 +414,7 @@ export function Runs() {
                       >
                         {r.scenes} {r.scenes === 1 ? "scene" : "scenes"} ×{" "}
                         {s.repetitions} {s.repetitions === 1 ? "rep" : "reps"} ·{" "}
-                        {s.hardware}
+                        {options.device.length > 1 ? deviceName(s) : s.hardware}
                       </Typography>
                     </TableCell>
                     <TableCell className="res-nowrap">

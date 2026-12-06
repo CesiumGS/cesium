@@ -228,7 +228,7 @@ const GROUPS: readonly { title: string; views: readonly ViewNote[] }[] = [
       },
       {
         name: "Compare",
-        what: "Two runs per scene, as a forest plot per metric, with the overall change in words. It warns when the machines or render settings differ.",
+        what: "Two runs per scene, as a forest plot per metric, with the overall change in words. It warns when render settings or versions differ, and refuses a timing verdict between two devices.",
         when: "Before and after a change, commit to commit.",
         how: "Select two runs in Runs, or follow a link from an alert.",
         shot: {
@@ -298,10 +298,10 @@ const GROUPS: readonly { title: string; views: readonly ViewNote[] }[] = [
         how: "Analysis in the rail, or g n, after a sweep or runs on several machines.",
       },
       {
-        name: "Machines",
-        what: "In the Overview: the latest ordinary run on each machine, candidate against baseline per headline metric, as a geometric mean over scenes. How each engine scales across GPUs shows where it is bound.",
+        name: "Devices",
+        what: "In the Overview: the latest ordinary run on each device, candidate against baseline per headline metric, as a geometric mean over scenes of that device's own run. A line above says whether the devices agree, and never averages them. How each engine scales across GPUs shows where it is bound.",
         when: "To see whether a result holds on another GPU.",
-        how: "Machines in the Overview.",
+        how: "Devices in the Overview.",
       },
       {
         name: "Work and Projects",
@@ -399,23 +399,29 @@ const axes = (scenes: number, scenarios: number) => [
 ];
 
 const SLICES: readonly { view: string; cells: readonly string[] }[] = [
-  { view: "Trends", cells: ["Pick one", "A line each", "Filter", "Over time"] },
-  { view: "Compare", cells: ["Each scene", "Pick one", "Warns", "Two runs"] },
+  {
+    view: "Trends",
+    cells: ["Pick one", "A line each", "A series each", "Over time"],
+  },
+  {
+    view: "Compare",
+    cells: ["Each scene", "Pick one", "Refuses across", "Two runs"],
+  },
   {
     view: "Alerts",
-    cells: ["Each scene", "Each setup", "Each machine", "Finds changes"],
+    cells: ["Each scene", "Each setup", "Each device", "Finds changes"],
   },
   {
     view: "Analysis: sweeps",
     cells: ["Each scene", "Varies", "One", "One run"],
   },
   {
-    view: "Analysis: machines",
-    cells: ["Across scenes", "Two", "Varies", "Latest"],
+    view: "Overview: devices",
+    cells: ["Across scenes", "Two", "Each", "Latest"],
   },
   {
     view: "Scenes",
-    cells: ["One card each", "Best of each", "All", "History"],
+    cells: ["One card each", "Best of each", "One, or a line each", "History"],
   },
 ];
 
@@ -1055,16 +1061,18 @@ npx @cesium/dyno measure start suite --tier pick --engines 2.0 \\
             </p>
           </div>
         </div>
-        <Note title="A gap in how results are keyed">
+        <Note title="How results are kept apart">
           <p>
-            Recording an environment field doesn't yet mean results are kept
-            apart by it. Trends, Alerts and Compare key on the GPU's description
-            alone, so a driver, browser or OS update stays on the same line, as
-            would another machine with the same GPU. Trends mark a hardware
-            change, and a driver change gets a note only if someone adds one
-            with <C>cli.mjs annotate</C>. Reusing stored runs is stricter: it
-            needs the same OS, CPU, memory, browser, flags, driver, clocks and
-            power.
+            Trends, Alerts and Compare key on the device, not on the GPU's
+            description. A device is one computer, with a random ID and a short
+            alias, and a series is one device and one configuration family. A
+            browser, driver or OS version change stays on the same line and is
+            marked on it ("browser 142 → 143"), a hardware change is marked, and
+            switching between battery and AC doesn't start a new line. A
+            different browser, power plan or set of flags is another series of
+            the same device. Two devices never share a line, a control band or a
+            pair: Compare refuses a timing verdict between them. Reusing stored
+            runs is as strict: the same device, hardware and configuration.
           </p>
         </Note>
         <p>
@@ -1093,7 +1101,7 @@ npx @cesium/dyno measure start suite --tier pick --engines 2.0 \\
                 <th scope="col">View</th>
                 <th scope="col">Scene</th>
                 <th scope="col">Engine and setup</th>
-                <th scope="col">Machine</th>
+                <th scope="col">Device</th>
                 <th scope="col">Runs and time</th>
               </tr>
             </thead>
@@ -1110,18 +1118,23 @@ npx @cesium/dyno measure start suite --tier pick --engines 2.0 \\
           </table>
         </div>
         <p>
-          An alert's series is keyed by metric, scene, setup and hardware class,
-          so a change on one machine can't be read as a change on another.
-          Trends hide invalid runs by default.
+          An alert's series is keyed by metric, scene, setup, device and
+          configuration family, so a change on one device can't be read as a
+          change on another. A change that moved two devices over one commit
+          range is one alert naming both, and the Overview says whether the
+          devices agree or are mixed, never an average. Trends hide invalid
+          runs, and runs measured on battery, hot or on a busy machine, by
+          default.
         </p>
         <Written
           from={
             <>
-              <C>bench/suite/changepoints.mjs</C>, <C>trendsModel.ts</C>,{" "}
-              <C>reuse.mjs</C> and <C>bench/lod-matrix.mjs</C>
+              <C>bench/suite/changepoints.mjs</C>, <C>series.mjs</C>,{" "}
+              <C>trendsModel.ts</C>, <C>reuse.mjs</C> and{" "}
+              <C>bench/lod-matrix.mjs</C>
             </>
           }
-          on="2026-11-08"
+          on="2026-12-05"
         />
       </Section>
 

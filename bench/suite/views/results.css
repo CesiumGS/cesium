@@ -249,3 +249,9 @@
   gap: var(--stratakit-space-300);
   padding: var(--stratakit-space-600) 0;
 }
+
+/* Compare's refusal across devices: each device's own comparison. */
+.res-device-pairs {
+  margin: var(--stratakit-space-100) 0 0;
+  padding-inline-start: var(--stratakit-space-400);
+}

@@ -1,6 +1,6 @@
 // Change points and alerts (docs/design/benchmark-analysis-and-experience.md, Detect), shared by the CLI and
 // Dyno. A metric's run-to-run series (each run's median for one scene,
-// scenario, configuration and hardware class) is split where its
+// scenario, configuration, device and configuration family) is split where its
 // distribution changes, with E-Divisive means as MongoDB and Apache Otava
 // use it: binary segmentation on the energy statistic, each split kept
 // only when a permutation test finds it significant. A change becomes an
@@ -9,6 +9,13 @@
 // owner, note) survives new runs; that state lives beside the results.
 import { summarize } from "./stats.mjs";
 import { currentGpuTimerSummary } from "./gpuTimer.mjs";
+import {
+  deviceKeys,
+  deviceName,
+  familyOf,
+  list,
+  seriesIdOf,
+} from "./series.mjs";
 
 /** Deterministic pseudo-random numbers (alerts must be reproducible). */
 function random(seed) {
@@ -112,19 +119,42 @@ export function changePoints(
 
 /**
  * Alerts from run summaries (oldest first): for every metric, scene and
- * scenario, configuration and hardware class with enough runs, each
- * significant change point whose medians differ by at least `minChange`.
- * Lower is better for every metric, so up is a regression.
+ * scenario, configuration, device and configuration family with enough runs,
+ * each significant change point whose medians differ by at least `minChange`.
+ * A series is one device and one configuration family (series.mjs), so two
+ * devices never share a control band or a change point, and a version change
+ * the family ignores doesn't start a new series. Lower is better for every
+ * metric, so up is a regression.
+ *
+ * An alert's id names its series. A series of runs from before devices
+ * (no device record, no configuration key) keeps its older id, which ends in
+ * the GPU (and its alias, only where two or more aliases share that GPU, so
+ * their series don't share an id). A series from device records has the
+ * device's alias and the family in its id instead of the GPU, so every alert
+ * also carries `legacyId`, the id it had before devices, and `triageOf` finds
+ * the triage saved under either.
  */
 export function detectAlerts(
   summaries,
   metrics,
   { minChange = 0.03, minRuns = 6, ...options } = {},
 ) {
+  const keys = deviceKeys(summaries);
+  // The aliases of runs from before devices, by GPU: a GPU with two or more
+  // has one series per alias, which need ids that differ.
+  const legacyAliases = new Map();
+  for (const stored of summaries) {
+    if (!stored.device && !stored.seriesKey) {
+      const names = legacyAliases.get(stored.hardware) ?? new Set();
+      names.add(deviceName(stored));
+      legacyAliases.set(stored.hardware, names);
+    }
+  }
   const series = new Map();
   for (const stored of summaries) {
     // GPU time only of the current timer: no step where the timer changed.
     const s = currentGpuTimerSummary(stored);
+    const seriesId = seriesIdOf(stored, keys);
     for (const cell of s.scenes) {
       const scene =
         cell.scenario && cell.scenario !== "cold-orbit"
@@ -135,8 +165,9 @@ export function detectAlerts(
         if (!m || !Number.isFinite(m.median)) {
           continue;
         }
-        const key = `${metric}|${scene}|${cell.config}|${s.hardware}`;
+        const key = `${metric}|${scene}|${cell.config}|${seriesId}`;
         if (!series.has(key)) {
+          const legacy = !stored.device && !stored.seriesKey;
           series.set(key, {
             metric,
             scene,
@@ -146,6 +177,15 @@ export function detectAlerts(
                 : cell.title,
             config: cell.config,
             hardware: s.hardware,
+            device: deviceName(stored),
+            deviceKey: keys.get(stored),
+            class: stored.device?.class,
+            family: familyOf(stored),
+            where: legacy
+              ? (legacyAliases.get(stored.hardware)?.size ?? 0) > 1
+                ? `${s.hardware}~${deviceName(stored)}`
+                : s.hardware
+              : `${deviceName(stored)}~${familyOf(stored).slice(0, 8)}`,
             points: [],
           });
         }
@@ -176,13 +216,20 @@ export function detectAlerts(
       }
       const last = points[cp.index - 1].run;
       const first = points[cp.index].run;
+      const span = `${last.commit.slice(0, 12)}..${first.commit.slice(0, 12)}`;
       alerts.push({
-        id: `${entry.metric}|${entry.scene}|${entry.config}|${entry.hardware}|${last.commit.slice(0, 12)}..${first.commit.slice(0, 12)}`,
+        id: `${entry.metric}|${entry.scene}|${entry.config}|${entry.where}|${span}`,
+        // The id before devices: the same change, named by the GPU alone.
+        legacyId: `${entry.metric}|${entry.scene}|${entry.config}|${entry.hardware}|${span}`,
         metric: entry.metric,
         scene: entry.scene,
         title: entry.title,
         config: entry.config,
         hardware: entry.hardware,
+        device: entry.device,
+        deviceKey: entry.deviceKey,
+        ...(entry.class ? { class: entry.class } : {}),
+        family: entry.family,
         kind: change > 1 ? "regression" : "improvement",
         change,
         p: cp.p,
@@ -206,6 +253,115 @@ export function detectAlerts(
     });
   }
   return alerts.sort((x, y) => y.range.to.date.localeCompare(x.range.to.date));
+}
+
+/**
+ * The triage entry that applies to an alert: the one saved under its id,
+ * else the one saved under its id from before devices. New triage is saved
+ * under `alert.id`.
+ */
+export function triageOf(triage, alert) {
+  return triage[alert.id] ?? (alert.legacyId ? triage[alert.legacyId] : undefined);
+}
+
+/**
+ * Alerts grouped into the changes they are, like Perfherder's alert
+ * summaries: one change (metric, direction, configuration, commit range)
+ * across the scenes it shows in is one group, and a change that moved two
+ * devices over one commit range is one group naming both. Triage applies to
+ * the whole group.
+ *
+ * Two devices measure different commits, so their ranges rarely match
+ * exactly: alerts of different devices join when their ranges overlap in
+ * time (the first commit's date to the last commit's), and a group never
+ * holds two alerts of one device over different ranges. Returns { key,
+ * alerts, lead, devices }, `devices` being the device names in the group,
+ * the lead alert's device first.
+ */
+export function groupAlerts(list_) {
+  // The same device, the same exact range: the scenes of one change.
+  const exact = new Map();
+  for (const a of list_) {
+    const key = `${a.metric}|${a.kind}|${a.config}|${a.deviceKey ?? a.hardware}|${a.family ?? "-"}|${a.range.from.commit}|${a.range.to.commit}`;
+    exact.set(key, [...(exact.get(key) ?? []), a]);
+  }
+  const parts = [...exact].map(([key, alerts]) => {
+    const sorted = [...alerts].sort(
+      (x, y) => Math.abs(y.change - 1) - Math.abs(x.change - 1),
+    );
+    return { key, alerts: sorted, lead: sorted[0] };
+  });
+  const window = (p) => ({
+    from: p.lead.range.from.date,
+    to: p.lead.range.to.date,
+  });
+  const clusters = [];
+  for (const part of parts.sort((x, y) =>
+    y.lead.range.to.date.localeCompare(x.lead.range.to.date),
+  )) {
+    const w = window(part);
+    const home = clusters.find(
+      (c) =>
+        c.metric === part.lead.metric &&
+        c.kind === part.lead.kind &&
+        c.config === part.lead.config &&
+        !c.devices.has(part.lead.deviceKey ?? part.lead.hardware) &&
+        c.from <= w.to &&
+        w.from <= c.to,
+    );
+    if (home) {
+      home.parts.push(part);
+      home.devices.add(part.lead.deviceKey ?? part.lead.hardware);
+      home.from = home.from < w.from ? home.from : w.from;
+      home.to = home.to > w.to ? home.to : w.to;
+    } else {
+      clusters.push({
+        metric: part.lead.metric,
+        kind: part.lead.kind,
+        config: part.lead.config,
+        devices: new Set([part.lead.deviceKey ?? part.lead.hardware]),
+        from: w.from,
+        to: w.to,
+        parts: [part],
+      });
+    }
+  }
+  return clusters.map(({ parts: members }) => {
+    const alerts = members
+      .flatMap((m) => m.alerts)
+      .sort((x, y) => Math.abs(y.change - 1) - Math.abs(x.change - 1));
+    const lead = alerts[0];
+    const devices = [
+      ...new Set([
+        lead.device,
+        ...members.map((m) => m.lead.device),
+      ]),
+    ].filter(Boolean);
+    return {
+      // The lead's own exact key, so a group keeps its key while its
+      // device count grows.
+      key: members.find((m) => m.alerts.includes(lead)).key,
+      alerts,
+      lead,
+      devices,
+    };
+  });
+}
+
+/**
+ * Where a group's change shows, in words: "on laptop-a and desktop-b (2 of
+ * 3 devices; not on laptop-c)". `measuring` lists every device that measured
+ * the same configuration (its aliases); without it, only the devices that
+ * alerted.
+ */
+export function describeDevices(devices, measuring = devices) {
+  const all = [...new Set([...measuring, ...devices])];
+  const where = `on ${list(devices)}`;
+  if (all.length < 2) {
+    return devices.length ? where : "";
+  }
+  const rest = all.filter((d) => !devices.includes(d));
+  return `${where} (${devices.length} of ${all.length} devices${rest.length ? `; not on ${list(rest)}` : ""})`;
 }
 
 /** Metrics watched for alerts (lower is better for each). */

@@ -1,0 +1,55 @@
+/* Devices (views/Devices.tsx), in the Overview. */
+
+.devices-note {
+  margin: 0 0 var(--stratakit-space-300);
+}
+.devices-table {
+  overflow-x: auto;
+  border: 1px solid var(--stratakit-color-border-neutral-muted);
+  border-radius: var(--stratakit-radius-md);
+}
+.devices-table th[scope="row"] {
+  text-align: start;
+  font-weight: normal;
+  min-width: 200px;
+}
+.devices-table .num {
+  white-space: nowrap;
+}
+.devices-block {
+  display: block;
+}
+.devices-device {
+  display: block;
+  font-weight: 600;
+}
+.devices-nowrap {
+  white-space: nowrap;
+}
+.devices-badge {
+  margin-inline-start: var(--stratakit-space-100);
+  vertical-align: middle;
+}
+.devices-agree {
+  margin: var(--stratakit-space-400) 0;
+}
+.devices-agree h2 {
+  margin: 0 0 var(--stratakit-space-100);
+}
+.devices-agree ul {
+  list-style: none;
+  margin: 0 0 var(--stratakit-space-100);
+  padding: 0;
+  display: grid;
+  gap: var(--stratakit-space-50);
+}
+.devices-line.faster b,
+.devices-line.slower b {
+  font-weight: 600;
+}
+.devices-line.slower {
+  color: var(--stratakit-color-text-critical-base, inherit);
+}
+.devices-line.mixed {
+  color: var(--stratakit-color-text-attention-base, inherit);
+}

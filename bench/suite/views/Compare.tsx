@@ -10,6 +10,15 @@ import { ratio } from "../stats.mjs";
 import { cellKey, cellTitle, geomean, metricInfo } from "../data.ts";
 import { engineLabel } from "../engines.mjs";
 import {
+  changesIn,
+  crossDevice as crossDeviceOf,
+  deviceKeys,
+  deviceName,
+  facetOptions,
+  NO_FACETS,
+  passesFacets,
+} from "../series.mjs";
+import {
   Chart,
   Chips,
   Choice,
@@ -19,6 +28,7 @@ import {
   useRuns,
   useStored,
 } from "./common.tsx";
+import { FacetChoices } from "./FacetChoices.tsx";
 import { HEADLINES, runOption } from "./runParts.tsx";
 
 /**
@@ -26,8 +36,10 @@ import { HEADLINES, runOption } from "./runParts.tsx";
  * reached from Runs (two selected), an alert or a link. One
  * configuration's candidate run over its baseline run, a forest plot per
  * metric with the geometric mean in words above it. Defaults to the two
- * latest ordinary runs (sweeps vary the configurations); warns when the
- * machines or render settings differ.
+ * latest ordinary runs of one device (sweeps vary the configurations);
+ * warns when render settings or versions differ, and refuses a timing
+ * verdict between two devices (CS-738): a difference across devices says
+ * nothing about the engine, so it offers each device's own comparison.
  */
 
 const route = getRouteApi("/_runs/compare");
@@ -68,12 +80,57 @@ export function Compare() {
 
   const newestFirst = useMemo(() => [...summaries].reverse(), [summaries]);
   const plain = newestFirst.filter((s) => !s.sweep);
+  const keys = useMemo(() => deviceKeys(summaries), [summaries]);
+  const options = useMemo(
+    () => facetOptions(summaries, keys),
+    [summaries, keys],
+  );
+  const [facets, setFacets] = useStored<Partial<typeof NO_FACETS>>(
+    "dyno.compare.facets",
+    NO_FACETS,
+  );
   const exists = (n: string | undefined) =>
     n !== undefined && summaries.some((s) => s.name === n);
-  const a = exists(search.a) ? search.a! : (plain[1] ?? newestFirst[1])?.name;
-  const b = exists(search.b) ? search.b! : (plain[0] ?? newestFirst[0])?.name;
+  // By default the two latest ordinary runs of the newest device that has
+  // two: two devices' runs can't be compared, so the default never pairs them.
+  const own = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const s of plain) {
+      count.set(keys.get(s)!, (count.get(keys.get(s)!) ?? 0) + 1);
+    }
+    const first = plain.find((s) => (count.get(keys.get(s)!) ?? 0) > 1);
+    return first
+      ? plain.filter((s) => keys.get(s) === keys.get(first))
+      : plain.length > 1
+        ? plain
+        : newestFirst;
+  }, [keys, plain, newestFirst]);
+  const a = exists(search.a) ? search.a! : own[1]?.name;
+  const b = exists(search.b) ? search.b! : own[0]?.name;
   const sa = summaries.find((s) => s.name === a);
   const sb = summaries.find((s) => s.name === b);
+  // Different devices when their keys differ (series.mjs places a run
+  // without a device record by its alias, else its GPU).
+  const crossDevice = !!sa && !!sb && crossDeviceOf(sa, sb, keys).refused;
+  /** Each device's own two latest ordinary runs, to offer in place of a cross-device pair. */
+  const perDevice = useMemo(() => {
+    const out: Array<{ device: string; a: string; b: string }> = [];
+    for (const s of plain) {
+      const key = keys.get(s)!;
+      if (
+        out.some(
+          (o) => keys.get(summaries.find((x) => x.name === o.b)!) === key,
+        )
+      ) {
+        continue;
+      }
+      const older = plain.find((x) => x !== s && keys.get(x) === key);
+      if (older) {
+        out.push({ device: deviceName(s), a: older.name, b: s.name });
+      }
+    }
+    return out;
+  }, [plain, keys, summaries]);
 
   // Configurations both runs have (falling back to either run's).
   const both = (sa?.configs ?? []).filter((c) => sb?.configs.includes(c));
@@ -105,7 +162,7 @@ export function Compare() {
   }, [sa, sb, config]);
 
   const charts = useMemo(() => {
-    if (!sa || !sb || !scenes.both.length) {
+    if (!sa || !sb || crossDevice || !scenes.both.length) {
       return [];
     }
     const sceneIds = scenes.both;
@@ -146,7 +203,7 @@ export function Compare() {
         }),
       };
     });
-  }, [sa, sb, config, metrics, scenes]);
+  }, [sa, sb, config, metrics, scenes, crossDevice]);
 
   const back = <Link render={<RouterLink to="/runs" />}>Runs</Link>;
   if (summaries.length < 2) {
@@ -161,12 +218,26 @@ export function Compare() {
   }
   const setSearch = (patch: Record<string, string | undefined>) =>
     void navigate({ search: (s) => ({ ...s, ...patch }), replace: true });
-  const runs = newestFirst.map(runOption);
+  // The pickers list the runs the device facet leaves, and always the two picked.
+  const runs = newestFirst
+    .filter(
+      (s) => passesFacets(s, facets, keys) || s.name === a || s.name === b,
+    )
+    .map(runOption);
   const ra = JSON.stringify(sa?.render ?? null);
   const rb = JSON.stringify(sb?.render ?? null);
   const cautions = [
-    ...(sa && sb && sa.hardware !== sb.hardware
-      ? [`They ran on different machines (${sa.hardware}; ${sb.hardware}).`]
+    // On one device, what changed under the runs (versions, hardware).
+    ...(sa && sb && !crossDevice
+      ? (() => {
+          const [older, newer] = sa.date <= sb.date ? [sa, sb] : [sb, sa];
+          const changes = changesIn([older, newer]).map((c) => c.label);
+          return changes.length
+            ? [
+                `Between the two runs: ${changes.join("; ")}. Differences may come from that, not the code.`,
+              ]
+            : [];
+        })()
       : []),
     ...(ra !== rb
       ? [
@@ -219,6 +290,12 @@ export function Compare() {
             minWidth={260}
             onChange={(v) => setSearch({ b: v })}
           />
+          <FacetChoices
+            options={options}
+            facets={facets}
+            onChange={setFacets}
+            minWidth={180}
+          />
           <Choice
             label="Configuration"
             value={config}
@@ -234,6 +311,31 @@ export function Compare() {
         </>
       }
     >
+      {crossDevice && sa && sb && (
+        <Alert severity="error" className="res-gap">
+          <AlertTitle>No timing verdict across devices</AlertTitle>
+          These runs are from different devices ({deviceName(sa)} and{" "}
+          {deviceName(sb)}). A difference in timing between two devices says
+          nothing about the engine: the devices differ in hardware, drivers and
+          settings. Compare two runs from one device instead
+          {perDevice.length > 0 ? ":" : "."}
+          {perDevice.length > 0 && (
+            <ul className="res-device-pairs">
+              {perDevice.map((p) => (
+                <li key={p.device}>
+                  <Link
+                    render={
+                      <RouterLink to="/compare" search={{ a: p.a, b: p.b }} />
+                    }
+                  >
+                    {p.device}: its two latest runs
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Alert>
+      )}
       {cautions.length > 0 && (
         <Alert severity="warning" className="res-gap">
           <AlertTitle>Compare with care</AlertTitle>
@@ -257,7 +359,7 @@ export function Compare() {
               ` Only in the candidate run: ${scenes.onlyB.join(", ")}.`}
           </Typography>
         )}
-      {!scenes.both.length ? (
+      {crossDevice ? null : !scenes.both.length ? (
         <Empty
           title={`These runs share no scene measured with ${engineLabel(config)}.`}
         >

@@ -37,14 +37,29 @@ import {
 import type { Dataset, Scene } from "../schema.ts";
 import { engineLabel, engineOf } from "../engines.mjs";
 import {
+  ALL,
+  deviceKeys,
+  deviceName,
+  facetOptions,
+  type Facets,
+  NO_FACETS,
+  passesFacets,
+  seriesOf,
+} from "../series.mjs";
+import { FacetChoices } from "./FacetChoices.tsx";
+import {
   Chart,
   Empty,
   formatChange,
   Page,
   Section,
   useRuns,
+  useStored,
 } from "./common.tsx";
 import "./scenes.css";
+
+/** Dash patterns that tell one device's lines from another's. */
+const DASHES = [undefined, "6 3", "2 3", "8 3 2 3"];
 
 /** The live view, loaded with its engines only when a scene's page opens. */
 const LiveView = lazy(() =>
@@ -91,6 +106,8 @@ interface Entry {
   title: string;
   scene: string;
   cells: Array<{ s: Summary; c: Cell }>;
+  /** `deviceKeys` of every run: a device's results are never mixed with another's. */
+  keys: Map<Summary, string>;
 }
 
 /** Every scene and scenario that has run, plus catalog scenes that haven't. */
@@ -98,18 +115,29 @@ function useEntries(): Map<string, Entry> {
   const { summaries } = useRuns();
   return useMemo(() => {
     const map = new Map<string, Entry>();
+    const keys = deviceKeys(summaries);
     for (const s of summaries) {
       for (const c of s.scenes) {
         const key = cellKey(c);
         if (!map.has(key)) {
-          map.set(key, { title: cellTitle(c), scene: c.scene, cells: [] });
+          map.set(key, {
+            title: cellTitle(c),
+            scene: c.scene,
+            cells: [],
+            keys,
+          });
         }
         map.get(key)!.cells.push({ s, c });
       }
     }
     for (const scene of catalog.scenes) {
       if (!map.has(scene.id)) {
-        map.set(scene.id, { title: scene.title, scene: scene.id, cells: [] });
+        map.set(scene.id, {
+          title: scene.title,
+          scene: scene.id,
+          cells: [],
+          keys,
+        });
       }
     }
     return map;
@@ -221,13 +249,16 @@ export function Scenes() {
   );
 }
 
-/** Each engine's best (lowest) median of a metric over all runs. */
-function bestByEngine(entry: Entry, metric: string) {
+/**
+ * Each engine's best (lowest) median of a metric over the cells given: one
+ * device's, so a figure from one device is never set against another's.
+ */
+function bestByEngine(cells: Entry["cells"], metric: string) {
   const best = new Map<
     "1.x" | "2.0",
     { v: number; s: Summary; config: string }
   >();
-  for (const { s, c } of entry.cells) {
+  for (const { s, c } of cells) {
     const m = c.metrics[metric];
     const engine = engineOf(c.config);
     const top = best.get(engine);
@@ -241,8 +272,12 @@ function bestByEngine(entry: Entry, metric: string) {
 function SceneCard({ sceneKey, entry }: { sceneKey: string; entry: Entry }) {
   const runs = [...new Set(entry.cells.map((x) => x.s))];
   const last = runs.at(-1);
-  const cpu = bestByEngine(entry, "cpuP50");
-  const settle = bestByEngine(entry, "settleMs");
+  // The card shows the device of the newest run; its page has the others.
+  const home = last ? entry.keys.get(last) : undefined;
+  const several = new Set(runs.map((s) => entry.keys.get(s))).size > 1;
+  const own = entry.cells.filter((x) => entry.keys.get(x.s) === home);
+  const cpu = bestByEngine(own, "cpuP50");
+  const settle = bestByEngine(own, "settleMs");
   const engines = (["1.x", "2.0"] as const).filter(
     (e) => cpu.has(e) || settle.has(e),
   );
@@ -281,7 +316,7 @@ function SceneCard({ sceneKey, entry }: { sceneKey: string; entry: Entry }) {
         }
         subheader={
           last
-            ? `${runs.length} ${runs.length === 1 ? "run" : "runs"} · last ${day(last)}`
+            ? `${runs.length} ${runs.length === 1 ? "run" : "runs"} · last ${day(last)}${several ? ` · best results on ${deviceName(last)}` : ""}`
             : "Not run yet"
         }
         slotProps={{
@@ -392,24 +427,71 @@ function SceneDetail({
         .map((id) => catalog.datasets.find((d) => d.id === id))
         .filter((d): d is Dataset => !!d)
     : [];
-  const configs = useMemo(
-    () => byEngine([...new Set(entry.cells.map((x) => x.c.config))]),
-    [entry],
-  );
-  const runs = useMemo(
+  // Device, hardware class and configuration facets (CS-738). With several
+  // devices the page starts on the newest run's: one device's results, and
+  // "All devices" draws one line each, never a combined one.
+  const everyRun = useMemo(
     () => [...new Set(entry.cells.map((x) => x.s))],
     [entry],
   );
+  const options = useMemo(
+    () => facetOptions(everyRun, entry.keys),
+    [everyRun, entry.keys],
+  );
+  const [stored, setStored] = useStored<Partial<Facets> | null>(
+    "dyno.scene.facets",
+    null,
+  );
+  const facets = useMemo<Partial<Facets>>(() => {
+    const home = everyRun.length ? entry.keys.get(everyRun.at(-1)!) : undefined;
+    const given =
+      stored ??
+      (options.device.length > 1 && home ? { device: home } : NO_FACETS);
+    return Object.fromEntries(
+      Object.entries({ ...NO_FACETS, ...given }).map(([k, v]) => [
+        k,
+        v === ALL || options[k as keyof Facets]?.some(([o]) => o === v)
+          ? v
+          : ALL,
+      ]),
+    );
+  }, [stored, options, everyRun, entry.keys]);
+  const runs = useMemo(
+    () => everyRun.filter((s) => passesFacets(s, facets, entry.keys)),
+    [everyRun, facets, entry.keys],
+  );
+  const cells = useMemo(
+    () => entry.cells.filter((x) => runs.includes(x.s)),
+    [entry, runs],
+  );
+  const lines = useMemo(() => seriesOf(runs, entry.keys), [runs, entry.keys]);
+  const configs = useMemo(
+    () => byEngine([...new Set(cells.map((x) => x.c.config))]),
+    [cells],
+  );
   const colors = useMemo(() => seriesColors(configs), [configs]);
 
-  // Best results per configuration (lowest median), with when.
+  // Best results per series and configuration (lowest median), with when:
+  // a column is one device's (and one configuration family's), never a mix.
+  const columns = lines.flatMap((one) =>
+    configs
+      .filter((config) =>
+        cells.some((x) => x.c.config === config && one.runs.includes(x.s)),
+      )
+      .map((config) => ({ one, config })),
+  );
   const best = BEST.map((metric) => {
     const [, name, unit, scale] = metricInfo(metric);
-    const tops = configs.map((config) => {
+    const tops = columns.map(({ one, config }) => {
       let top: { v: number; s: Summary } | undefined;
-      for (const x of entry.cells) {
+      for (const x of cells) {
         const m = x.c.metrics[metric];
-        if (x.c.config === config && m && (!top || m.median < top.v)) {
+        if (
+          x.c.config === config &&
+          one.runs.includes(x.s) &&
+          m &&
+          (!top || m.median < top.v)
+        ) {
           top = { v: m.median, s: x.s };
         }
       }
@@ -436,26 +518,36 @@ function SceneDetail({
           xLabel: "run",
           unit,
           xNames,
-          series: configs.map((config) => ({
-            label: engineLabel(config),
-            color: colors.get(config)!,
-            points: runs.map((s, j) => {
-              const m = metricOf(s, config);
-              return [j, m ? m.median / scale : null];
-            }),
-            band: runs.flatMap((s, j) => {
-              const m = metricOf(s, config);
-              return m && Number.isFinite(m.low)
-                ? [[j, m.low / scale, m.high / scale]]
-                : [];
-            }),
-          })),
+          series: columns.map(({ one, config }) => {
+            const mine = runs.flatMap((s, j) =>
+              one.runs.includes(s) ? [[s, j] as const] : [],
+            );
+            return {
+              label: `${engineLabel(config)}${lines.length > 1 ? ` · ${one.label}` : ""}`,
+              color: colors.get(config)!,
+              // A device's line is dashed differently from the others'.
+              dash: DASHES[lines.indexOf(one) % DASHES.length],
+              points: mine.map(([s, j]) => {
+                const m = metricOf(s, config);
+                return [j, m ? m.median / scale : null] as [
+                  number,
+                  number | null,
+                ];
+              }),
+              band: mine.flatMap(([s, j]) => {
+                const m = metricOf(s, config);
+                return m && Number.isFinite(m.low)
+                  ? [[j, m.low / scale, m.high / scale]]
+                  : [];
+              }),
+            };
+          }),
           width: 520,
           height: 160,
         }),
       };
     });
-  }, [key, runs, configs, colors]);
+  }, [key, runs, columns, configs, colors, lines]);
 
   // The changes that moved this scene.
   const moved = useMemo(
@@ -572,6 +664,17 @@ function SceneDetail({
       back={<BackToScenes />}
       title={entry.title}
       description={scene?.description ?? facts}
+      toolbar={
+        options.device.length > 1 ||
+        options.hardwareClass.length > 1 ||
+        columns.length > configs.length ? (
+          <FacetChoices
+            options={options}
+            facets={facets}
+            onChange={setStored}
+          />
+        ) : undefined
+      }
       actions={
         <>
           <Button
@@ -598,7 +701,9 @@ function SceneDetail({
           )}
           <p>
             Best results are each configuration's lowest median over all runs.
-            Change points need about six runs on the same hardware.
+            Change points need about six runs on the same device. Several
+            devices' results are never combined: the page shows one device, or
+            one line each.
           </p>
         </>
       }
@@ -679,20 +784,27 @@ function SceneDetail({
         <>
           <Section
             title="Best results"
-            description="Each configuration's lowest median over all runs, and when it got there."
+            description={
+              lines.length > 1
+                ? "Each configuration's lowest median over all runs, per device, and when it got there. Devices are never compared with each other."
+                : "Each configuration's lowest median over all runs, and when it got there."
+            }
           >
             <div className="table-scroll">
               <Table size="small" className="best">
                 <TableHead>
                   <TableRow>
                     <TableCell>Metric</TableCell>
-                    {configs.map((c) => (
-                      <TableCell key={c} align="right">
+                    {columns.map(({ one, config: c }) => (
+                      <TableCell key={`${one.id} ${c}`} align="right">
                         <span
                           className="series-key"
                           style={{ background: colors.get(c) }}
                         />
                         {engineLabel(c)}
+                        {lines.length > 1 && (
+                          <span className="best-when">{one.label}</span>
+                        )}
                       </TableCell>
                     ))}
                   </TableRow>
@@ -705,7 +817,7 @@ function SceneDetail({
                       </TableCell>
                       {tops.map((top, i) => (
                         <TableCell
-                          key={configs[i]}
+                          key={`${columns[i]!.one.id} ${columns[i]!.config}`}
                           align="right"
                           className="num"
                         >
@@ -765,7 +877,8 @@ function SceneDetail({
                         >
                           <span className={change.tone}>{change.text}</span>
                         </Tooltip>{" "}
-                        in {engineLabel(a.config)}, between{" "}
+                        in {engineLabel(a.config)}
+                        {lines.length > 1 ? ` on ${a.device}` : ""}, between{" "}
                         <code>{short(a.range.from.commit)}</code> and{" "}
                         <code>{short(a.range.to.commit)}</code>
                         {a.range.to.subject ? ` (${a.range.to.subject})` : ""}
@@ -792,7 +905,7 @@ function SceneDetail({
                 className="quiet"
               >
                 No change points yet. They need about six runs of this scene on
-                the same hardware.
+                the same device.
               </Typography>
             )}
           </Section>

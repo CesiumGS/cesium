@@ -12,6 +12,10 @@ import { defaultClientConditions, defineConfig, type Plugin } from "vite";
 import { skyPackGuard } from "../scripts/build/vitePluginSkyPack.ts";
 import { occtGuard } from "../scripts/build/vitePluginOcct.ts";
 import { findSecrets, findUnembeddedImages } from "../scripts/handbookData.mjs";
+import {
+  findDeviceData,
+  localDeviceValues,
+} from "../bench/suite/deviceGuard.mjs";
 
 const here = fileURLToPath(new URL("./", import.meta.url));
 
@@ -32,7 +36,8 @@ const noPreload = (code: string) =>
 
 /**
  * Moves the built script and styles into the page, stamps it, refuses it if it
- * holds a secret or needs an image beside it, and names the file for handing out.
+ * holds a device's ID, hardware or configuration, a secret or needs an image
+ * beside it, and names the file for handing out.
  */
 function inlineIntoPage(): Plugin {
   return {
@@ -69,6 +74,12 @@ function inlineIntoPage(): Plugin {
           html = html.replace(tag, () => `<style>${css}</style>`);
           delete bundle[name];
         }
+      }
+      // A device's ID, hardware or configuration never goes in a page for
+      // outside readers (CS-738): the alias and the class may.
+      const devices = findDeviceData(html, { values: localDeviceValues() });
+      if (devices.length > 0) {
+        this.error(`the page would hold ${devices.join(", ")}`);
       }
       const { commit, generatedAt, dirty } = meta();
       html = html.replace(

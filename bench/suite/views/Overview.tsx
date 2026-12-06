@@ -14,13 +14,19 @@ import {
 import { Link as RouterLink, useLocation } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { loadImageRuns, loadTriage } from "../attentionFiles.ts";
-import { ALERT_METRICS, detectAlerts } from "../changepoints.mjs";
+import {
+  ALERT_METRICS,
+  detectAlerts,
+  groupAlerts,
+  triageOf,
+} from "../changepoints.mjs";
+import { deviceKeys, deviceName, list } from "../series.mjs";
 import { engineLabel, isRelease, setupOf } from "../engines.mjs";
 import { headlineSummary, METRICS } from "../report.mjs";
 import { catalog, geomean, metricInfo, short, type Summary } from "../data.ts";
 import type { Budget } from "../schema.ts";
 import { formatChange, Page, Section, useRuns } from "./common.tsx";
-import { Machines } from "./Machines.tsx";
+import { AcrossDevices, Devices } from "./Devices.tsx";
 import { PerFrame } from "./PerFrame.tsx";
 import {
   BusyMachineStatus,
@@ -157,8 +163,11 @@ interface AlertGroup {
   id: string;
   metric: string;
   config: string;
+  /** The largest change in the group (one device's: never an average across devices). */
   change: number;
   scenes: string[];
+  /** The devices the change shows on. */
+  devices: string[];
   from: { commit: string; run: string };
   to: { commit: string; run: string; date: string };
 }
@@ -185,40 +194,31 @@ function useAttention(summaries: Summary[]) {
       if (canceled) {
         return;
       }
-      const groups = new Map<string, AlertGroup & { changes: number[] }>();
-      for (const a of detectAlerts(summaries, ALERT_METRICS)) {
-        if (
-          a.kind !== "regression" ||
-          (triage[a.id]?.status ?? "new") !== "new"
-        ) {
-          continue;
-        }
-        const id = `${a.metric}|${a.config}|${a.range.from.commit}|${a.range.to.commit}`;
-        const g = groups.get(id) ?? {
-          id,
-          metric: a.metric,
-          config: a.config,
-          change: 1,
-          changes: [],
-          scenes: [],
-          from: { commit: a.range.from.commit, run: a.range.from.run },
+      const untriaged = detectAlerts(summaries, ALERT_METRICS).filter(
+        (a) =>
+          a.kind === "regression" &&
+          (triageOf(triage, a)?.status ?? "new") === "new",
+      );
+      // One change across scenes and devices, as the Alerts view groups it.
+      const groups = groupAlerts(untriaged).map((g): AlertGroup => {
+        const lead = g.lead;
+        return {
+          id: g.key,
+          metric: lead.metric,
+          config: lead.config,
+          change: lead.change,
+          scenes: [...new Set(g.alerts.map((a) => a.title))],
+          devices: g.devices,
+          from: { commit: lead.range.from.commit, run: lead.range.from.run },
           to: {
-            commit: a.range.to.commit,
-            run: a.range.to.run,
-            date: a.range.to.date,
+            commit: lead.range.to.commit,
+            run: lead.range.to.run,
+            date: lead.range.to.date,
           },
         };
-        g.changes.push(a.change);
-        g.scenes.push(a.title);
-        groups.set(id, g);
-      }
+      });
       if (!canceled) {
-        setAlerts(
-          [...groups.values()].map(({ changes, ...g }) => ({
-            ...g,
-            change: geomean(changes) ?? 1,
-          })),
-        );
+        setAlerts(groups);
       }
     })();
     void (async () => {
@@ -285,7 +285,17 @@ export function Overview() {
       .filter((s) => s !== undefined)
       .at(-1) ??
     summaries.at(-1);
-  const previous = plain.at(-2);
+  // The run before it on the same device: another device's run says nothing
+  // about a change (CS-738).
+  const previous = useMemo(() => {
+    if (!latest) {
+      return undefined;
+    }
+    const keys = deviceKeys([...plain, latest]);
+    return plain.findLast(
+      (s) => s !== latest && keys.get(s) === keys.get(latest),
+    );
+  }, [plain, latest]);
   const recent = useMemo(
     () => [...summaries].reverse().slice(0, 5),
     [summaries],
@@ -327,7 +337,10 @@ export function Overview() {
   const hash = useLocation({ select: (l) => l.hash });
   useEffect(() => {
     if (hash && latest) {
-      document.getElementById(hash)?.scrollIntoView({ block: "start" });
+      // Old links name the section Machines.
+      document
+        .getElementById(hash === "machines" ? "devices" : hash)
+        ?.scrollIntoView({ block: "start" });
     }
   }, [hash, latest]);
 
@@ -394,7 +407,11 @@ export function Overview() {
           {latest.note || latest.subject
             ? ` · ${latest.note || latest.subject}`
             : ""}{" "}
-          · {latest.hardware} · {plural(sceneCount(latest), "scene")} ×{" "}
+          · {deviceName(latest)}
+          {latest.device?.alias && latest.hardware
+            ? ` (${latest.hardware})`
+            : ""}{" "}
+          · {plural(sceneCount(latest), "scene")} ×{" "}
           {plural(latest.repetitions, "rep")}
         </Typography>
       </div>
@@ -467,8 +484,10 @@ export function Overview() {
         className="res-tiles-note"
       >
         {cand ? engineLabel(cand) : "Candidate"} against {engineLabel(base)},
-        geometric mean across scenes.
+        geometric mean across scenes, measured on {deviceName(latest)} only.
       </Typography>
+
+      <AcrossDevices />
 
       <PerFrame runs={plain} />
 
@@ -565,11 +584,11 @@ export function Overview() {
       </div>
 
       <Section
-        id="machines"
-        title="Machines"
-        description="The latest run on each machine: the candidate against the baseline, geometric mean over scenes."
+        id="devices"
+        title="Devices"
+        description="The latest run on each device: the candidate against the baseline, geometric mean over scenes. Devices are never averaged."
       >
-        <Machines />
+        <Devices />
       </Section>
 
       <Section
@@ -670,7 +689,7 @@ function ToLookAt({
                 {a.scenes.length === 1
                   ? a.scenes[0]
                   : plural(a.scenes.length, "scene")}{" "}
-                · between{" "}
+                · on {list(a.devices)} · between{" "}
                 <span className="res-mono">{a.from.commit.slice(0, 7)}</span>{" "}
                 and <span className="res-mono">{a.to.commit.slice(0, 7)}</span>{" "}
                 ·{" "}

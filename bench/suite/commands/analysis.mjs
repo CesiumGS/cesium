@@ -26,6 +26,7 @@
 // is matched on its alias, class and hardware, and the output says so.
 import { readFileSync } from "node:fs";
 import { changePoints, ALERT_METRICS } from "../changepoints.mjs";
+import { deviceOf, sameDevice } from "../series.mjs";
 import { setupOf } from "../engines.mjs";
 import { currentGpuTimerSummary } from "../gpuTimer.mjs";
 import { median, ratio, summarize } from "../stats.mjs";
@@ -125,58 +126,9 @@ function summaryOf(id, { env, fake }) {
 
 // ----------------------------------------------------------------- the device
 
-/** What a summary says about its device. */
-export function deviceOf(summary) {
-  const alias = summary.device?.alias ?? summary.machine;
-  return {
-    ...(summary.device?.id ? { id: summary.device.id } : {}),
-    ...(alias ? { alias } : {}),
-    ...(summary.device?.class ? { class: summary.device.class } : {}),
-    ...(typeof summary.hardware === "string"
-      ? { hardware: summary.hardware }
-      : {}),
-  };
-}
-
-/**
- * Whether two runs are from one device: { same, by, reason }. Device IDs
- * decide when both runs have one; otherwise the alias, class and hardware
- * must agree (`by: "alias"`: it can't tell two identical machines apart).
- * A run that names no device can't be placed.
- */
-export function sameDevice(a, b) {
-  const da = deviceOf(a);
-  const db = deviceOf(b);
-  if (da.id && db.id) {
-    return da.id === db.id
-      ? { same: true, by: "id" }
-      : {
-          same: false,
-          by: "id",
-          reason: "the two runs have different device IDs",
-        };
-  }
-  if (!da.alias || !db.alias) {
-    return {
-      same: false,
-      by: "none",
-      reason: `${!da.alias ? "the first" : "the second"} run records no device, so it can't be placed`,
-    };
-  }
-  for (const field of ["alias", "class", "hardware"]) {
-    if (da[field] !== undefined && db[field] !== undefined) {
-      if (da[field] !== db[field]) {
-        return {
-          same: false,
-          by: "alias",
-          reason: `the two runs differ in the device's ${field}`,
-        };
-      }
-    }
-  }
-  return { same: true, by: "alias" };
-}
-
+// `deviceOf` and `sameDevice` live in series.mjs, which Dyno's pages share;
+// they stay exported here for the commands and their tests.
+export { deviceOf, sameDevice };
 const deviceLabel = (d) => d.alias ?? (d.id ? d.id.slice(0, 8) : "unknown");
 
 // ------------------------------------------------------------------- compare

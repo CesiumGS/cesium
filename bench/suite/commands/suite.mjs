@@ -594,6 +594,7 @@ const COMMANDS = {
         title: a.title,
         config: a.config,
         hardware: a.hardware,
+        device: a.device,
         from: a.range.from.commit,
         to: a.range.to.commit,
         status,
@@ -601,7 +602,7 @@ const COMMANDS = {
       });
       const pct = ((a.change - 1) * 100).toFixed(1);
       console.log(
-        `${a.kind === "regression" ? "▲" : "▼"} ${a.metric} ${a.change > 1 ? "+" : ""}${pct}%  ${a.title} · ${a.config} · ${a.hardware}  ${a.range.from.commit.slice(0, 7)}..${a.range.to.commit.slice(0, 7)}  [${status}]${triage[a.id]?.owner ? ` ${triage[a.id].owner}` : ""}`,
+        `${a.kind === "regression" ? "▲" : "▼"} ${a.metric} ${a.change > 1 ? "+" : ""}${pct}%  ${a.title} · ${a.config} · ${a.device}  ${a.range.from.commit.slice(0, 7)}..${a.range.to.commit.slice(0, 7)}  [${status}]${triage[a.id]?.owner ? ` ${triage[a.id].owner}` : ""}`,
       );
     }
     console.log(

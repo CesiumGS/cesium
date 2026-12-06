@@ -41,12 +41,38 @@ export interface Cell {
 export interface Summary extends Partial<
   Omit<RunIdentity, "device" | "configuration" | "state">
 > {
-  /** The device's alias, class and ID (never its hardware); CS-733. */
-  device?: { id?: string; alias: string; class: string };
+  /**
+   * The device's alias, class, ID and hardware key (never its hardware
+   * itself); CS-733. `hardwareChanged` names the fields that differ from
+   * enrollment, when they do.
+   */
+  device?: {
+    id?: string;
+    alias: string;
+    class: string;
+    hardwareKey?: string;
+    hardwareChanged?: string[];
+  };
   /** The configuration's keys, and the power source before the run. */
   configKey?: string;
   seriesKey?: string;
+  /** What Trends marks as a version change and facets by (CS-738). */
+  configuration?: {
+    os?: string;
+    browser?: string;
+    browserMode?: string;
+    browserArgs?: string[];
+    gpuDriver?: string;
+    powerPlan?: string;
+  };
   power?: "ac" | "battery";
+  /** The state before the run: the timing health bar reads it (CS-738). */
+  state?: {
+    power?: "ac" | "battery";
+    battery?: number;
+    loadAverage?: number[];
+    thermal?: string;
+  };
   /** The results file's name (`<id>.json`). */
   name: string;
   /** What the run was for; runs from before identity read as baselines. */
@@ -144,6 +170,11 @@ export interface Note {
   short?: string;
   /** Only on these metrics' charts; every chart when absent. */
   metrics?: string[];
+  /**
+   * Only on this device's series, by alias (a note about one machine);
+   * every series when absent.
+   */
+  device?: string;
 }
 
 export interface Runs {

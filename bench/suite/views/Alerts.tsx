@@ -32,10 +32,15 @@ import {
 } from "react";
 import {
   type Alert,
+  type AlertGroup as Group,
   ALERT_METRICS,
   ALERT_STATES,
+  describeDevices,
   detectAlerts,
+  groupAlerts,
+  triageOf,
 } from "../changepoints.mjs";
+import { deviceKeys, deviceName, familyOf } from "../series.mjs";
 import { lineChart } from "../charts.mjs";
 import { CONDITION_METRICS, METRICS } from "../report.mjs";
 import { resetTriage, setTriage as shareTriage } from "../attentionFiles.ts";
@@ -58,8 +63,10 @@ import {
  * alert with its commit range, the series around it, and a triage state
  * (new, acknowledged, expected, invalid, fixed) with an owner and a note,
  * saved beside the results. Alerts that are one change (metric,
- * direction, configuration, machine, commits) across several scenes are
- * one card. New regressions come first.
+ * direction, configuration, commits) across several scenes, and across
+ * devices over one commit range, are one card naming the devices. A change
+ * point is found per series: one device and one configuration family, so
+ * two devices never share one (CS-738). New regressions come first.
  */
 
 interface Triage {
@@ -189,12 +196,18 @@ function whatTheyShare(
     .slice(0, 4);
 }
 
-/** The series around an alert, with its change point marked. */
-function seriesChart(a: Alert, summaries: Summary[]): string {
+/** The series around an alert (its device and configuration family), with its change point marked. */
+function seriesChart(
+  a: Alert,
+  summaries: Summary[],
+  keys: Map<Summary, string>,
+): string {
   const points: Array<[number, number]> = [];
   const names: string[] = [];
   let mark = -1;
-  for (const s of summaries.filter((s) => s.hardware === a.hardware)) {
+  for (const s of summaries.filter(
+    (s) => keys.get(s) === a.deviceKey && familyOf(s) === a.family,
+  )) {
     const m = s.scenes.find(
       (c) => cellKey(c) === a.scene && c.config === a.config,
     )?.metrics[a.metric];
@@ -211,7 +224,7 @@ function seriesChart(a: Alert, summaries: Summary[]): string {
   }
   const [, , unit, scale] = INFO.get(a.metric) ?? [a.metric, a.metric, "", 1];
   return lineChart({
-    title: `${nameOf(a.metric)}, ${a.title}`,
+    title: `${nameOf(a.metric)}, ${a.title}, ${a.device}`,
     xLabel: "run",
     unit,
     xNames: names,
@@ -234,31 +247,8 @@ function seriesChart(a: Alert, summaries: Summary[]): string {
   });
 }
 
-/**
- * Alerts grouped like Perfherder's alert summaries: one change (metric,
- * direction, configuration, machine, commit range) across the scenes it
- * shows in; triage applies to the whole group.
- */
-interface Group {
-  key: string;
-  alerts: Alert[];
-  lead: Alert;
-}
-function groups(list: Alert[]): Group[] {
-  const map = new Map<string, Alert[]>();
-  for (const a of list) {
-    const key = `${a.metric}|${a.kind}|${a.config}|${a.hardware}|${a.range.from.commit}|${a.range.to.commit}`;
-    map.set(key, [...(map.get(key) ?? []), a]);
-  }
-  return [...map].map(([key, alerts]) => {
-    const sorted = [...alerts].sort(
-      (x, y) => Math.abs(y.change - 1) - Math.abs(x.change - 1),
-    );
-    return { key, alerts: sorted, lead: sorted[0]! };
-  });
-}
 const statusOf = (triage: TriageFile, a: Alert) =>
-  triage[a.id]?.status ?? "new";
+  triageOf(triage, a)?.status ?? "new";
 const groupStatus = (triage: TriageFile, g: Group) =>
   ALERT_STATES[
     Math.min(...g.alerts.map((a) => ALERT_STATES.indexOf(statusOf(triage, a))))
@@ -316,7 +306,7 @@ export function Alerts() {
   }
   const list = useMemo(() => {
     const t = listing.triage ?? {};
-    return groups(alerts.filter((a) => kind === "all" || a.kind === kind))
+    return groupAlerts(alerts.filter((a) => kind === "all" || a.kind === kind))
       .filter((g) => shown.includes(groupStatus(t, g)))
       .sort(
         (a, b) =>
@@ -403,7 +393,7 @@ export function Alerts() {
   } else if (!alerts.length) {
     content = (
       <Empty title="No alerts yet">
-        Alerts need about six runs of a scene on the same machine (there{" "}
+        Alerts need about six runs of a scene on the same device (there{" "}
         {summaries.length === 1 ? "is 1 run" : `are ${summaries.length} runs`}{" "}
         so far). Run the suite a few more times from the repository root:{" "}
         <code>node bench/suite/cli.mjs run</code>
@@ -430,7 +420,7 @@ export function Alerts() {
             <AlertCard
               group={g}
               status={groupStatus(triage, g)}
-              triage={triage[g.lead.id]}
+              triage={triageOf(triage, g.lead)}
               summaries={summaries}
               save={save}
             />
@@ -448,8 +438,11 @@ export function Alerts() {
         <>
           <p>
             Change points are found with E-Divisive means and a permutation test
-            (p &lt; 0.05), per scene, configuration and machine. One change
-            across several scenes is one alert.
+            (p &lt; 0.05), per scene, configuration and series: one device and
+            one configuration family, so two devices never share a change point.
+            One change across several scenes is one alert, and a change that
+            moved several devices over one commit range is one alert naming
+            them.
           </p>
           <p>
             Triage is saved beside the results (<code>triage.json</code>).{" "}
@@ -533,26 +526,46 @@ function AlertCard({
     many && pct(lo) !== pct(a.change)
       ? `${pct(lo)} to ${pct(a.change)}`
       : pct(a.change);
-  const where = many ? `on ${g.alerts.length} scenes` : `on ${a.title}`;
+  const scenesHit = new Set(g.alerts.map((x) => x.scene)).size;
+  const where = scenesHit > 1 ? `on ${scenesHit} scenes` : `on ${a.title}`;
   const verb = a.change > 1 ? "went up" : "went down";
   const [stateWord, stateColor] = STATES[status] ?? [status, "secondary"];
 
+  const keys = useMemo(() => deviceKeys(summaries), [summaries]);
+  // Every device that measured this configuration, to say where it didn't show.
+  const measuring = useMemo(
+    () => [
+      ...new Set(
+        summaries.filter((s) => s.configs.includes(a.config)).map(deviceName),
+      ),
+    ],
+    [summaries, a.config],
+  );
   const shared = useMemo(() => {
     const all = [
       ...new Set(
         summaries
-          .filter((s) => s.hardware === a.hardware)
+          .filter((s) => keys.get(s) === a.deviceKey)
           .flatMap((s) =>
             s.scenes.filter((c) => c.config === a.config).map(cellKey),
           ),
       ),
     ];
     return whatTheyShare(
-      g.alerts.map((x) => x.scene),
+      g.alerts.filter((x) => x.deviceKey === a.deviceKey).map((x) => x.scene),
       all,
     );
-  }, [g, a, summaries]);
-  const chart = useMemo(() => seriesChart(a, summaries), [a, summaries]);
+  }, [g, a, summaries, keys]);
+  // One chart per device in the group: each is its own series, on its own axis.
+  const charts = useMemo(() => {
+    const seen = new Set<string>();
+    return g.alerts
+      .filter((x) => {
+        const id = `${x.deviceKey}|${x.family}`;
+        return seen.has(id) ? false : (seen.add(id), true);
+      })
+      .map((x) => ({ alert: x, html: seriesChart(x, summaries, keys) }));
+  }, [g, summaries, keys]);
 
   // The form starts from the saved triage (or the group's state).
   const [form, setForm] = useState(() => ({
@@ -579,7 +592,7 @@ function AlertCard({
     setSaved(result.outcome);
     toast(
       result.outcome === "saved"
-        ? `Marked ${stateLabel(entry.status).toLowerCase()}${many ? ` on ${g.alerts.length} scenes` : ""}`
+        ? `Marked ${stateLabel(entry.status).toLowerCase()}${many ? ` on ${g.alerts.length} ${g.devices.length > 1 ? "series" : "scenes"}` : ""}`
         : result.outcome === "stale"
           ? result.skipped === 1
             ? "Not saved for 1 scene: its triage changed since this page loaded, in another tab or on another device. The card now shows it."
@@ -627,7 +640,7 @@ function AlertCard({
               {shortDate(a.range.from.date)}
             </span>{" "}
             to <span title={a.range.to.date}>{shortDate(a.range.to.date)}</span>
-            ) · {engineLabel(a.config)} on {a.hardware}
+            ) · {engineLabel(a.config)} {describeDevices(g.devices, measuring)}
           </Typography>
           {a.range.to.subject && (
             <Typography
@@ -643,12 +656,24 @@ function AlertCard({
 
         <div className="alert-body">
           <div className="alert-evidence">
-            <Chart html={chart} className="alert-chart" />
-            <Typography variant="body-sm" color="textSecondary" render={<p />}>
-              {many ? `Largest change, ${a.title}: median ` : "Median "}
-              {valueOf(a.metric, a.before.median)} before,{" "}
-              {valueOf(a.metric, a.after.median)} after ({stats(a)}).
-            </Typography>
+            {charts.map(({ alert, html }) => (
+              <div key={`${alert.deviceKey}|${alert.family}`}>
+                <Chart html={html} className="alert-chart" />
+                <Typography
+                  variant="body-sm"
+                  color="textSecondary"
+                  render={<p />}
+                >
+                  {charts.length > 1 ? `${alert.device}: ` : ""}
+                  {scenesHit > 1 || many
+                    ? `Largest change, ${alert.title}: median `
+                    : "Median "}
+                  {valueOf(alert.metric, alert.before.median)} before,{" "}
+                  {valueOf(alert.metric, alert.after.median)} after (
+                  {stats(alert)}).
+                </Typography>
+              </div>
+            ))}
             {shared.length > 0 && (
               <div className="alert-shared">
                 <Typography variant="body-sm" render={<h3 />}>
@@ -672,6 +697,7 @@ function AlertCard({
                   <TableHead>
                     <TableRow>
                       <TableCell>Scene</TableCell>
+                      {g.devices.length > 1 && <TableCell>Device</TableCell>}
                       <TableCell className="num">Change</TableCell>
                       <TableCell className="num">Before</TableCell>
                       <TableCell className="num">After</TableCell>
@@ -682,6 +708,9 @@ function AlertCard({
                     {g.alerts.map((x) => (
                       <TableRow key={x.id}>
                         <TableCell>{x.title}</TableCell>
+                        {g.devices.length > 1 && (
+                          <TableCell>{x.device}</TableCell>
+                        )}
                         <TableCell
                           className={`num ${
                             x.kind === "regression" ? "worse" : "better"

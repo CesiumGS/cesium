@@ -18,7 +18,7 @@ and ledgers as human-in-the-lead records them). They come to:
 1. **Steer the work:** decisions waiting on the owner, what is ready, in
    progress and blocked, the roadmap and proposals (Work).
 2. **See what needs a look in the engine:** where 2.0 stands against
-   1.x and on each machine (Overview), regressions to triage (Alerts),
+   1.x and on each device (Overview), regressions to triage (Alerts),
    images to approve (Images), failing or flaky tests, open studies.
 3. **Read results:** one run or two compared (Runs, a run's report,
    Compare), metrics over time (Trends), one scene's history (Scenes).
@@ -43,7 +43,7 @@ and `test/dynoRail.test.ts` checks this table against it.
 | Group        | Item            | Key | Route                        | What it is                                                                                                                                                                                    |
 | ------------ | --------------- | --- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The work     | Work            | w   | `/work`                      | The tracker as a running system; your decisions                                                                                                                                               |
-| Needs a look | Overview        | o   | `/overview`                  | The latest run's verdict, budgets, machines, to-dos                                                                                                                                           |
+| Needs a look | Overview        | o   | `/overview`                  | The latest run's verdict, budgets, devices, to-dos                                                                                                                                            |
 |              | Alerts          | a   | `/alerts`                    | Change points to triage (a count)                                                                                                                                                             |
 |              | Images          | i   | `/images`                    | Image checks to review (a count)                                                                                                                                                              |
 | Results      | Trends          | t   | `/trends`                    | Metrics run to run                                                                                                                                                                            |
@@ -64,8 +64,9 @@ and `test/dynoRail.test.ts` checks this table against it.
   two runs), from an alert, or a link, and highlights Runs. A page under
   a rail item (a run's report, a scene, an example, a Lab page)
   highlights its item. `/` opens the Overview.
-- **Moved:** Machines is a section of the Overview (`/overview#machines`);
-  old `/analysis?tab=machines` links land there. The Explorer is now the top
+- **Moved:** Machines is a section of the Overview, now named Devices
+  (`/overview#devices`; `#machines` and old `/analysis?tab=machines` links
+  land there). The Explorer is now the top
   of each scene's page (below).
 - **On a phone** (600 px and narrower) the rail starts folded, opens
   over the page, and folds after a pick.
@@ -91,6 +92,69 @@ run**, **item** (`CS-<n>`, a work item in the tracker); **sweep**,
 Never "baseline" alone: say "baseline run", "baseline and candidate" or
 "approved image". Pages that still call a run's result its verdict
 change as the harness's pages land.
+
+## Devices in the Results views (CS-738)
+
+A device is one computer that runs measurements (its alias and class are what
+a page shows; docs/design/benchmark-devices-and-sharing.md has the design).
+The Results views never put two devices in one line, one pair or one average.
+`series.mjs` holds the rules, shared with the command line, so the pages and
+`dyno analysis` agree.
+
+- **A series** is one device and one configuration family (`device.id`,
+  `seriesKey`), for one scene, scenario and setup. A browser, driver or OS
+  version change stays on the line and is marked on it ("browser 142 → 143");
+  a hardware change is marked too ("hardware changed (memoryGiB)"); a switch
+  of power source is neither. A different browser, mode, power plan or set of
+  flags is another series of the same device, named by what differs. A run
+  from before devices has no device record: it reads under its machine alias,
+  else its GPU, and its series has no configuration family.
+- **Trends** draws every device's candidate over baseline on one chart, one
+  line each (a ratio has no unit, so the axis is shared), and gives every
+  absolute value (a time, bytes) one panel and one axis per series. Control
+  bands and run rules are per series. Notes (`annotations.json`) can name a
+  `device` and then appear only on its series.
+- **The timing health bar** reads the state before the run: on battery, a
+  thermal state other than nominal, or measured on a busy machine. Trends
+  hide the runs that fail it by default (a switch in the run list's filters
+  shows them), and the run list says why each fails. A run that recorded
+  nothing it could fail passes.
+- **Facets:** Trends, Runs, Scenes and Compare filter by device, hardware
+  class and configuration (OS, browser, browser mode, power plan, flags).
+  A facet with one value isn't shown. Trends and Runs start on every
+  device; a scene's page starts on the device of its newest run, with "All
+  devices" one choice away, which draws one line each. A scene's best
+  results are a column per device, and the catalog cards show the newest
+  run's device, named.
+- **Alerts** find change points per series. One change over one commit
+  range is one alert, across scenes, and across devices when their ranges
+  overlap in time (two devices rarely measure the same commit). The card
+  names where it shows: "on laptop-a and desktop-b (2 of 3 devices; not on
+  laptop-c)", with a chart per device. An alert's id names its series; a
+  series from before devices keeps its older id (which ends in the GPU, with
+  the alias too where two or more aliases share that GPU). A series from
+  device records has the device and family in its id instead of the GPU, so
+  alert IDs changed for it. Each alert also carries `legacyId`, the id it had
+  before devices; triage saved under either applies (the new id first), and
+  new triage is saved under the new id (`triageOf`, in changepoints.mjs,
+  shared by Alerts, the Overview and the shell's count).
+- **Compare** refuses a timing verdict between runs of two devices, names
+  both and offers each device's own two latest runs. Its default pair is the
+  two latest runs of one device. Between two runs of one device it names what
+  changed under them (a version, the hardware).
+- **The Overview** says what the devices say together, one line per headline
+  metric: "1.2× to 1.4× faster on all 3 devices", or "Mixed: faster on
+  laptop-a and desktop-b, slower on laptop-c". It gives each device's own
+  range and never a figure averaged across them. The tiles, "Compare with
+  previous run" and the previous-run line use the latest run and the run
+  before it on the same device. Devices (it was Machines) lists each
+  device's latest run and its own changes. Its last sync, budget share and
+  whether it was removed come with the sync and retention items (CS-735
+  and CS-736), which this page doesn't have yet.
+- **The handbook build** refuses a page that holds a device ID, a hardware
+  object or a configuration (`deviceGuard.mjs`, called from
+  `handbook/vite.config.ts`), and any key or ID this machine's results hold.
+  The alias and the class may appear.
 
 ## The Overview's per-frame table (CS-1152)
 
