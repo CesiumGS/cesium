@@ -16,8 +16,6 @@ CS-8 Engine profiles
       ← CS-102 The public API review, with the protocol table and the façade's constraints
 
 CS-9 The WebGL 2 renderer
-  CS-36  First draws, unlit (glTF and 3D Tiles meshes)
-      ← CS-983 Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C)
   CS-37  The globe, terrain and imagery
       ← CS-36 First draws, unlit (glTF and 3D Tiles meshes)
         CS-555 The globe's terrain and imagery load through the content-source seam
@@ -597,6 +595,8 @@ CS-191 Content sources and formats
   CS-1923  Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default
       ← CS-1920 Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
         CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows
+  CS-1952  parity/rayIds.ts asks more picks at once than a view holds
+      ← CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now
   CS-1966  String IDs per engine, not per process
       ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
   CS-1967  CS-1511's smaller follow-ups: view-number reuse, masks in options, node-identity pairs, rule 7, one signal tree, Engine creators
@@ -684,6 +684,12 @@ CS-195 Benchmarks, parity and image regression
       ← CS-322 One engine-wide GPU and cache budget, with GPU texture transcoding
   CS-1694  The six 1.x parity suites in virtual time: 1.x's settled answers cached per recording, version, camera and size, and only 2.0 replayed
       ← CS-513 Replayed networks in virtual time: a transport behind fetchResource serves a recording over a modeled link, and the Lab suites move to it
+  CS-1992  models/UnlitTest: 2.0 and 1.x differ on KHR_materials_unlit past the parity limits, on Apple and NVIDIA alike
+      ← CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now
+  CS-1993  globe: the San Francisco coast view's overlap with 1.x is under 0.99 (about 0.82): terrain, imagery or selection?
+      ← CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now
+  CS-1994  lod's zoom-out case: Budgeted makes a few requests where Stepwise makes none, past the rule's slack: extra work or cache warm-up?
+      ← CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now
 
 CS-196 Infrastructure and geoscience capabilities
   CS-340  Printing to scale
@@ -777,6 +783,7 @@ CS-18 The work tracker
         CS-1771 cesium-runtime styling and shading: the later work
         CS-1776 2.0's GPU cost per tick against 1.x's is explained
         CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set
+        CS-1988 The gallery shows orthographic views
   CS-531  Release 2.0.0-beta.1
       ← CS-1166 Release 2.0.0-alpha.5
         CS-1167 The public API is frozen after a final review
@@ -974,6 +981,10 @@ CS-628 Sandcastle as 2.0's gallery
   CS-1886  The animation gallery example adds skinned and morphing glTF models
       ← CS-1885 An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate
         CS-278 glTF animation playback: skins, morph targets and animated nodes
+  CS-1989  An orthographic gallery example: dolly between perspective and orthographic, fit to bounds, plan, elevation and section views, with picking in each
+      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
+  CS-1990  Existing examples gain an orthographic view where it helps
+      ← CS-218 The orthographic camera, `fitBounds` and the dolly between projections
 
 CS-637 The particle system
   CS-639  Particles simulate on the GPU and draw through the point-source seam
@@ -1128,5 +1139,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-374 blocked
+379 blocked
 ```

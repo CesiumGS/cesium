@@ -23,20 +23,20 @@ graph LR
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>16 of 38 done"]
   CS_194["Budgeted selection and memory<br/>1 of 6 done"]
-  CS_195["Benchmarks, parity and image regression<br/>16 of 52 done"]
+  CS_195["Benchmarks, parity and image regression<br/>16 of 55 done"]
   CS_196["Infrastructure and geoscience capabilities<br/>8 of 19 done"]
   CS_197["Ray queries and path tracing<br/>0 of 12 done"]
   CS_198["GPU-driven rendering and capacities<br/>0 of 12 done"]
-  CS_199["Dyno hardening, packaging and CI<br/>68 of 136 done"]
+  CS_199["Dyno hardening, packaging and CI<br/>70 of 137 done"]
   CS_389["Dyno as the development harness<br/>110 of 171 done"]
   CS_437["public API reviews<br/>56 of 79 done"]
-  CS_579["Editing<br/>11 of 24 done"]
+  CS_579["Editing<br/>11 of 25 done"]
   CS_584["widgets library<br/>0 of 9 done"]
   CS_596["Trust and evals<br/>3 of 11 done"]
   CS_609["A clean 2.0 branch and a modern build<br/>47 of 58 done"]
   CS_615["Packaging and package names<br/>13 of 17 done"]
   CS_622["agent-first migration kit<br/>0 of 4 done"]
-  CS_628["Sandcastle as 2.0's gallery<br/>0 of 20 done"]
+  CS_628["Sandcastle as 2.0's gallery<br/>0 of 22 done"]
   CS_637["particle system<br/>0 of 3 done"]
   CS_642["Geometry generators<br/>0 of 2 done"]
   CS_647["Conditional content and motion<br/>3 of 7 done"]
@@ -44,7 +44,6 @@ graph LR
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
   CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>53 of 102 done"]
   CS_12 -->|1| CS_8
-  CS_199 -->|1| CS_9
   CS_191 -->|3| CS_9
   CS_10 -->|4| CS_9
   CS_8 -->|1| CS_10
@@ -79,7 +78,7 @@ graph LR
   CS_8 -->|5| CS_18
   CS_199 -->|4| CS_18
   CS_615 -->|2| CS_18
-  CS_628 -->|3| CS_18
+  CS_628 -->|4| CS_18
   CS_596 -->|3| CS_18
   CS_389 -->|8| CS_18
   CS_437 -->|6| CS_18
@@ -141,7 +140,7 @@ graph LR
   CS_190 -->|4| CS_628
   CS_609 -->|1| CS_628
   CS_189 -->|1| CS_628
-  CS_188 -->|1| CS_628
+  CS_188 -->|3| CS_628
   CS_196 -->|1| CS_628
   CS_10 -->|1| CS_190
   CS_196 -->|1| CS_190
@@ -162,5 +161,7 @@ graph LR
   CS_193 -->|1| CS_1648
   CS_609 -->|1| CS_199
   CS_10 -->|3| CS_1648
+  CS_199 -->|1| CS_191
   CS_10 -->|1| CS_17
+  CS_199 -->|3| CS_195
 ```

@@ -37,8 +37,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
       first needs CS-1915
 
-CS-199 Dyno hardening, packaging and CI
-  CS-1950  Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main (owner)
-
-12 open decision(s) for owner
+11 open decision(s) for owner
 ```

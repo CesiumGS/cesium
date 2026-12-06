@@ -299,12 +299,12 @@ CS-485 Dyno and the gallery are safe to build and host [Planned], under CS-199 D
 
 CS-486 CI keeps the repository clean [Planned], under CS-199 Dyno hardening, packaging and CI
   outcome: CI runs the package's tests on Node 24, the package is Prettier-clean, a fresh worktree passes `npm test`, and the example runner's loose ends are closed.
-  constraints: 8 of 20 done
+  constraints: 9 of 20 done
   unmet: c1 CI runs the repository's tests on Node 24, and validates the WGSL emitter's output with naga. (open: CS-361; check not passed)
   unmet: c2 The repository is Prettier- and eslint-clean, and the handbook and its API reference type-check and build from packages/cesium. (open: CS-362, CS-851, CS-1660; check not passed)
   unmet: c3 A fresh worktree runs npm test clean, and the tests that once failed under full-suite load hold, with FRAMES_DATA no longer an include switch. (open: CS-412, CS-1395, CS-1583, CS-1035; check not passed)
   unmet: c4 The example runner's loose ends are closed: the search-parameter rollback, and dispose after viewer.destroy. (open: CS-445; check not passed)
-  unmet: c5 Every Lab parity suite gives a verdict against the last accepted run and the design's thresholds, at the gate the owner chose, and every baseline or golden change carries a logged reason that merge decisions list. (open: CS-983, CS-984, CS-1039; check not passed)
+  unmet: c5 Every Lab parity suite gives a verdict against the last accepted run and the design's thresholds, at the gate the owner chose, and every baseline or golden change carries a logged reason that merge decisions list. (open: CS-984, CS-1039; check not passed)
 
 CS-487 The frames plans' carried-forward fixes are closed [Planned], under CS-189 Frames and engineering coordinates follow-ups
   outcome: The fixes the frames plans carried forward are made, `accuracyOf` composes on `separationAccuracy`, and the owner decides whether a frame with both fallbacks takes the ballpark.
@@ -855,6 +855,12 @@ CS-1818 Physical-AI modules: the later roadmap [Planned], under CS-437 The publi
   unmet: not linked to a clause yet (open: CS-817; check not passed)
   to shape: done_when; check; link CS-817 to a clause
 
+CS-1988 The gallery shows orthographic views [Planned], under CS-628 Sandcastle as 2.0's gallery
+  outcome: A gallery example shows the orthographic camera at work, and the existing examples where a plan, elevation or section view helps offer one.
+  constraints: 0 of 2 done
+  unmet: c1 A gallery example shows the orthographic camera: a dolly between perspective and orthographic, fitting to bounds, plan, elevation and section views, and picking in each projection. (open: CS-1989; check not passed)
+  unmet: c2 Each existing example where a plan, elevation or section view helps offers one, and the others are listed with the reason they don't. (open: CS-1990; check not passed)
+
 CS-1 Renderers and engine profiles [Dropped]
 CS-2 Cesium IR and materials [Dropped]
 CS-3 Threading [Dropped]
@@ -873,5 +879,5 @@ CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a
 CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer [Done]
 CS-1652 cesium-runtime and Cesium Native have one settled relationship [Done]
 
-125 open milestone(s)
+126 open milestone(s)
 ```

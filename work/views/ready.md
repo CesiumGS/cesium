@@ -18,6 +18,7 @@ CS-8 Engine profiles
   CS-1948  After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds
 
 CS-9 The WebGL 2 renderer
+  CS-36  First draws, unlit (glTF and 3D Tiles meshes)
   CS-47  Probe runs on the test devices
   CS-1310  The handbook's engine-profiles text catches up: CS-35's probe and WebGL 2 device, and the overview's status row
 
@@ -278,7 +279,6 @@ CS-191 Content sources and formats
   CS-1867  Engine.create destroys the device when a startup compile fails
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
   CS-1920  Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
-  CS-1952  parity/rayIds.ts asks more picks at once than a view holds
   CS-1953  The pick window draws section caps, and GraphStages and render features that use IDs are reported while the switch is on
 
 CS-192 Sky, light and atmosphere
@@ -376,7 +376,6 @@ CS-199 Dyno hardening, packaging and CI
   CS-445  The example runner's loose ends: the search-parameter rollback, and dispose after viewer.destroy
   CS-851  npm run handbook type-checks again: handbook/viewer/workerPool.ts and src/io/decoders.ts agree on TextureFormatSupport
   CS-912  Dyno's rough edges found by CS-611: a hang after a throwing suite, baseline IDs in studies, a port for suite run
-  CS-983  Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C)
   CS-984  Baseline and golden changes carry a logged reason, and every merge decision lists them (CS-980 A)
   CS-1035  The bundle check passes on any dist/ that exists, and its "absent" checks have no control
   CS-1036  Dyno suite run --changed measures nothing after a commit, and for most packages, and exits 0
@@ -424,8 +423,8 @@ CS-199 Dyno hardening, packaging and CI
   CS-1902  test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs from a provider when it isn't its pin' passes under load
   CS-1903  test/engineLoads.test.ts: 'stars: canceled' passes beside other files in the shared unit worker
   CS-1949  test/surfaceMap.test.ts passes under load: its scan finishes inside its time limit, or the limit stays a hang guard
-  CS-1950  decision: Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main
   CS-1965  scripts/typecheck.mjs includes the root project's ambient .d.ts files
+  CS-1991  Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now
 
 CS-389 Dyno as the development harness
   CS-391  Purpose, branch, item and study in Trends, Runs, Compare and Alerts
@@ -582,5 +581,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-503 ready
+502 ready
 ```

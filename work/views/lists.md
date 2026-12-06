@@ -71,7 +71,7 @@ No milestone
 
 ### The WebGL 2 renderer
 
-CS-9, Planned, led by owner: 9 of 30 done, 2 ready, 18 blocked, 1 proposed. Plan: [2026-11-13-webgl2-renderer.md](docs/superpowers/plans/2026-11-13-webgl2-renderer.md).
+CS-9, Planned, led by owner: 9 of 30 done, 3 ready, 17 blocked, 1 proposed. Plan: [2026-11-13-webgl2-renderer.md](docs/superpowers/plans/2026-11-13-webgl2-renderer.md).
 
 Milestone: Renderers plug in behind one seam (CS-414, Done)
 
@@ -673,7 +673,7 @@ No milestone
 - [x] CS-527 decision: Which milestones does 2.0.0-beta.1 need?. Done.
 - [x] CS-528 decision: Which milestones does 2.0.0-rc.1 need?. Done.
 - [x] CS-529 decision: Which milestones does 2.0.0 need?. Done.
-- [ ] CS-530 Release 2.0.0-alpha.1. Needs CS-526, CS-414 (WebGL 2 renderer), CS-560 (Content sources and formats), CS-458 (Streaming robustness), CS-459 (Streaming robustness), CS-466 (Engine profiles), CS-468 (Engine profiles), CS-485 (Dyno hardening, packaging and CI), CS-486 (Dyno hardening, packaging and CI), CS-497 (Content sources and formats), CS-621 (Packaging and package names), CS-635 (Sandcastle as 2.0's gallery), CS-606 (Trust and evals), CS-722 (Dyno as the development harness), CS-506, CS-519 (Dyno as the development harness), CS-561, CS-751 (Dyno as the development harness), CS-819 (public API reviews), CS-657 (Vector drawing and the styling language), CS-857 (B-reps and geometry queries), CS-858 (Editing), CS-859 (Dyno as the development harness), CS-614 (A clean 2.0 branch and a modern build), CS-1158 (Content sources and formats), CS-1159 (Infrastructure and geoscience capabilities), CS-1160 (Earth to Moon (frames 5c to 5h)), CS-1342 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1639 (Engine profiles), CS-1646 (Dyno hardening, packaging and CI), CS-1650 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1651 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1652 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1752 (Frames and engineering coordinates follow-ups), CS-1754 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1771 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1776 (GPU-driven rendering and capacities) and CS-1786 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [ ] CS-530 Release 2.0.0-alpha.1. Needs CS-526, CS-414 (WebGL 2 renderer), CS-560 (Content sources and formats), CS-458 (Streaming robustness), CS-459 (Streaming robustness), CS-466 (Engine profiles), CS-468 (Engine profiles), CS-485 (Dyno hardening, packaging and CI), CS-486 (Dyno hardening, packaging and CI), CS-497 (Content sources and formats), CS-621 (Packaging and package names), CS-635 (Sandcastle as 2.0's gallery), CS-606 (Trust and evals), CS-722 (Dyno as the development harness), CS-506, CS-519 (Dyno as the development harness), CS-561, CS-751 (Dyno as the development harness), CS-819 (public API reviews), CS-657 (Vector drawing and the styling language), CS-857 (B-reps and geometry queries), CS-858 (Editing), CS-859 (Dyno as the development harness), CS-614 (A clean 2.0 branch and a modern build), CS-1158 (Content sources and formats), CS-1159 (Infrastructure and geoscience capabilities), CS-1160 (Earth to Moon (frames 5c to 5h)), CS-1342 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1639 (Engine profiles), CS-1646 (Dyno hardening, packaging and CI), CS-1650 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1651 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1652 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1752 (Frames and engineering coordinates follow-ups), CS-1754 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1771 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1776 (GPU-driven rendering and capacities), CS-1786 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1988 (Sandcastle as 2.0's gallery).
 - [ ] CS-531 Release 2.0.0-beta.1. Needs CS-527, CS-1166, CS-1167 (public API reviews), CS-505 (Follow-ups for other teams) and CS-1162.
 - [ ] CS-532 Release 2.0.0-rc.1. Needs CS-528, CS-531, CS-472 (Level-of-detail transitions), CS-503 (GPU-driven rendering and capacities), CS-511 (Benchmarks, parity and image regression), CS-491 (Sky, light and atmosphere), CS-502 (GPU-driven rendering and capacities), CS-481 (Dyno as the development harness), CS-482 (Benchmarks, parity and image regression), CS-478 (Dyno as the development harness), CS-479 (Dyno as the development harness), CS-480 (Dyno as the development harness), CS-483 (Benchmarks, parity and image regression), CS-470 (Refinement and convergence), CS-607 (Trust and evals), CS-627 (agent-first migration kit), CS-636 (Sandcastle as 2.0's gallery), CS-695 (Packaging and package names), CS-1759 (Engine profiles), CS-1760 (Live MaterialX graph editing), CS-1761 (Level-of-detail transitions), CS-1762 (Refinement and convergence), CS-1763 (transform graph), CS-1764 (Frames and engineering coordinates follow-ups), CS-1765 (Vector drawing and the styling language), CS-1766 (Content sources and formats), CS-1767 (Sky, light and atmosphere), CS-1768 (B-reps and geometry queries), CS-1769 (Benchmarks, parity and image regression), CS-1770 (GPU-driven rendering and capacities), CS-1772 (Dyno hardening, packaging and CI), CS-1816 (Editing) and CS-1818 (public API reviews).
 - [ ] CS-533 Release 2.0.0. Needs CS-529, CS-532, CS-608 (Trust and evals), CS-678, CS-428 (Earth to Moon (frames 5c to 5h)), CS-429 (Earth to Moon (frames 5c to 5h)), CS-477 (Live MaterialX graph editing) and CS-496 (B-reps and geometry queries).
@@ -954,7 +954,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 151 of 278 done, 75 ready, 48 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 151 of 278 done, 74 ready, 49 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1266,7 +1266,7 @@ No milestone
 - [x] CS-1922 Picking 4a-4: Dyno's pick scene, pickMs, the switch's tune setting, and arm A (today's path). Done.
 - [ ] CS-1923 Picking 4a-5: the window's A/B arms, the gate's verdict and reportHidden's default. Needs CS-1919, CS-1920, CS-1921 and CS-1922.
 - [x] CS-1944 decision: Picking host render features once the ID target goes (CS-1919, before CS-1610). Done.
-- [ ] CS-1952 parity/rayIds.ts asks more picks at once than a view holds. Needs nothing.
+- [ ] CS-1952 parity/rayIds.ts asks more picks at once than a view holds. Needs CS-1991 (Dyno hardening, packaging and CI).
 - [ ] CS-1953 The pick window draws section caps, and GraphStages and render features that use IDs are reported while the switch is on. Needs CS-1919.
 - [ ] CS-1966 String IDs per engine, not per process. Needs CS-1511.
 - [ ] CS-1967 CS-1511's smaller follow-ups: view-number reuse, masks in options, node-identity pairs, rule 7, one signal tree, Engine creators. Needs CS-1511.
@@ -1398,7 +1398,7 @@ No milestone
 
 ### Benchmarks, parity and image regression
 
-CS-195, Planned, led by owner: 16 of 52 done, 24 ready, 12 blocked, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
+CS-195, Planned, led by owner: 16 of 55 done, 24 ready, 15 blocked, 2 dropped. Plan: [benchmark-suite.md](docs/design/benchmark-suite.md).
 
 Milestone: Benchmarks run per merge on dedicated machines (CS-482, Planned)
 
@@ -1471,6 +1471,9 @@ No milestone
 - [ ] CS-1679 The engine clock: the loop, its timers and the request path's timers read one injected clock, and a stepped run ticks back to back. Needs nothing.
 - [x] CS-1684 decision: Which streamed content may a local recording hold? (virtual-time runs, CS-1629). Done.
 - [x] CS-1685 decision: Lab parity against 1.x in virtual time (CS-1629). Done.
+- [ ] CS-1992 models/UnlitTest: 2.0 and 1.x differ on KHR_materials_unlit past the parity limits, on Apple and NVIDIA alike. Needs CS-1991 (Dyno hardening, packaging and CI).
+- [ ] CS-1993 globe: the San Francisco coast view's overlap with 1.x is under 0.99 (about 0.82): terrain, imagery or selection?. Needs CS-1991 (Dyno hardening, packaging and CI).
+- [ ] CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepwise makes none, past the rule's slack: extra work or cache warm-up?. Needs CS-1991 (Dyno hardening, packaging and CI).
 
 ### Infrastructure and geoscience capabilities
 
@@ -1561,7 +1564,7 @@ No milestone
 
 ### Dyno hardening, packaging and CI
 
-CS-199, Planned, led by owner: 68 of 136 done, 59 ready, 9 blocked, 9 dropped.
+CS-199, Planned, led by owner: 70 of 137 done, 58 ready, 9 blocked, 9 dropped.
 
 Milestone: Dyno and the gallery are safe to build and host (CS-485, Planned)
 
@@ -1596,7 +1599,7 @@ Milestone: CI keeps the repository clean (CS-486, Planned)
 - [x] CS-850 eslint passes on main again: the unused PostStageKind import in src/render/post/chain.ts goes. Done.
 - [ ] CS-851 npm run handbook type-checks again: handbook/viewer/workerPool.ts and src/io/decoders.ts agree on TextureFormatSupport. Needs nothing.
 - [x] CS-982 decision: Where does the merge bar live: one gate script, or policy.json's lists?. Done.
-- [ ] CS-983 Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C). Needs CS-979.
+- [x] CS-983 Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C). Done.
 - [ ] CS-984 Baseline and golden changes carry a logged reason, and every merge decision lists them (CS-980 A). Needs CS-980.
 - [ ] CS-1035 The bundle check passes on any dist/ that exists, and its "absent" checks have no control. Needs nothing.
 - [ ] CS-1039 The gates' own definitions aren't owner paths. Needs nothing.
@@ -1721,7 +1724,8 @@ No milestone
 - [ ] CS-1872 Dyno's feature corpus at host scale. Needs CS-1471.
 - [ ] CS-1873 Does esbuild rewrite the engine's worker asset URLs, or must an esbuild host copy the assets?. Needs CS-1471.
 - [x] CS-1890 decision: Merge CS-1444: a browser export condition on the cesium package's 13 entry points, with its sideEffects and a one-copy warning. Done.
-- [ ] CS-1950 decision: Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main. Needs nothing. Decided by owner.
+- [x] CS-1950 decision: Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main. Done.
+- [ ] CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now. Needs CS-983.
 
 ### Dyno as the development harness
 
@@ -2032,7 +2036,7 @@ No milestone
 
 ### Editing
 
-CS-579, Planned, led by owner: 11 of 24 done, 4 ready, 9 blocked, 1 dropped.
+CS-579, Planned, led by owner: 11 of 25 done, 4 ready, 9 blocked, 1 proposed, 1 dropped.
 
 Milestone: Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer (CS-858, Done)
 
@@ -2067,6 +2071,7 @@ No milestone
 - [x] CS-1215 decision: Merge CS-578, a mesh editing sample beside the CSG sample. Done.
 - [x] CS-1942 decision: Do editing change sets carry standard bodies: JSON Merge Patch for updates and GeoJSON geometry, inside the engine's own envelope?. Done.
 - [ ] CS-1947 Change sets carry standard bodies: JSON Merge Patch updates over GeoJSON Features, with the CRS in the envelope (CS-1942 A). Needs CS-1942.
+- [?] CS-1987 Change sets move to OGC JSON-FG once a second reader or writer wants it: coordRefSys per collection, feature or geometry, and place for non-WGS 84 geometry. Proposed. Needs CS-1947.
 
 ### The widgets library
 
@@ -2228,7 +2233,7 @@ Milestone: A 1.x app moves to 2.0 with the kit and is shown to match (CS-627, Pl
 
 ### Sandcastle as 2.0's gallery
 
-CS-628, Planned, led by owner: 0 of 20 done, 5 ready, 15 blocked.
+CS-628, Planned, led by owner: 0 of 22 done, 5 ready, 17 blocked.
 
 Milestone: Sandcastle hosts 2.0's examples (CS-635, Planned)
 
@@ -2258,6 +2263,11 @@ Milestone: 2.0's examples show its seams in use (CS-830, Planned)
 - [ ] CS-1621 A subdivision gallery example: public subdivision models, a level slider, and the cage against the limit surface. Needs CS-312 (B-reps and geometry queries).
 - [ ] CS-1885 An animation gallery example: animated glTF models on the scene clock, with play, pause, scrub and rate. Needs CS-1563 (Content sources and formats).
 - [ ] CS-1886 The animation gallery example adds skinned and morphing glTF models. Needs CS-1885 and CS-278 (Content sources and formats).
+
+Milestone: The gallery shows orthographic views (CS-1988, Planned)
+
+- [ ] CS-1989 An orthographic gallery example: dolly between perspective and orthographic, fit to bounds, plan, elevation and section views, with picking in each. Needs CS-218 (Earth to Moon (frames 5c to 5h)).
+- [ ] CS-1990 Existing examples gain an orthographic view where it helps. Needs CS-218 (Earth to Moon (frames 5c to 5h)).
 
 ### The particle system
 

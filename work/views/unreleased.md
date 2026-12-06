@@ -195,6 +195,7 @@ CS-199 Dyno hardening, packaging and CI
   CS-583  The casterLoop slow-orbit test holds under full-suite load
   CS-850  eslint passes on main again: the unused PostStageKind import in src/render/post/chain.ts goes
   CS-919  dyno lab --commit runs the worktree's packages, not the commit's, and writes generated shaders into it
+  CS-983  Every Lab parity suite gives a verdict: no regression against the last accepted run, plus the design's thresholds (CS-979 C)
   CS-1127  Dyno's headless runner seeds the ion token into the page at run time, never into a build, a URL or a log
   CS-1152  Dyno's overview compares like with like: GPU and CPU time per frame for both engines, and frame time labeled for what it is
   CS-1174  Dyno skips milk-truck-fleet in the uncapped orbit
@@ -365,5 +366,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-306 merged item(s) not in a release
+307 merged item(s) not in a release
 ```

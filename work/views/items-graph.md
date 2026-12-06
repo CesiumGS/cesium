@@ -1124,6 +1124,9 @@ graph LR
     CS_1684["CS-1684 Which streamed content may a local recording hold? (virtual-ti"]:::done
     CS_1685["CS-1685 Lab parity against 1.x in virtual time (CS-1629)"]:::done
     CS_1694["CS-1694 The six 1.x parity suites in virtual time: 1.x's settled answe"]:::open
+    CS_1992["CS-1992 models/UnlitTest: 2.0 and 1.x differ on KHR_materials_unlit pa"]:::open
+    CS_1993["CS-1993 globe: the San Francisco coast view's overlap with 1.x is unde"]:::open
+    CS_1994["CS-1994 lod's zoom-out case: Budgeted makes a few requests where Stepw"]:::open
   end
   subgraph CS_196["Infrastructure and geoscience capabilities"]
     CS_337["CS-337 Scalar fields on any geometry: values, color ramps, legends and"]:::open
@@ -1206,7 +1209,7 @@ graph LR
     CS_979["CS-979 What decides a parity suite's pass?"]:::done
     CS_980["CS-980 Who may approve an image baseline or regenerate a golden?"]:::done
     CS_982["CS-982 Where does the merge bar live: one gate script, or policy.json'"]:::done
-    CS_983["CS-983 Every Lab parity suite gives a verdict: no regression against t"]:::open
+    CS_983["CS-983 Every Lab parity suite gives a verdict: no regression against t"]:::done
     CS_984["CS-984 Baseline and golden changes carry a logged reason, and every me"]:::open
     CS_999["CS-999 Do Lab runs count as evidence when the machine isn't quiet?"]:::done
     CS_1035["CS-1035 The bundle check passes on any dist/ that exists, and its 'abs"]:::open
@@ -1320,8 +1323,9 @@ graph LR
     CS_1902["CS-1902 test/gridSource.test.ts: 'refuses PROJ's own proj_capi.mjs fro"]:::open
     CS_1903["CS-1903 test/engineLoads.test.ts: 'stars: canceled' passes beside othe"]:::open
     CS_1949["CS-1949 test/surfaceMap.test.ts passes under load: its scan finishes i"]:::open
-    CS_1950["CS-1950 Merge CS-983 (Lab parity verdicts), and what to do about the f"]:::decision
+    CS_1950["CS-1950 Merge CS-983 (Lab parity verdicts), and what to do about the f"]:::done
     CS_1965["CS-1965 scripts/typecheck.mjs includes the root project's ambient .d.t"]:::open
+    CS_1991["CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in li"]:::open
   end
   subgraph CS_389["Dyno as the development harness"]
     CS_390["CS-390 Run identity and the machine-wide run lock"]:::done
@@ -1607,6 +1611,7 @@ graph LR
     CS_1215["CS-1215 Merge CS-578, a mesh editing sample beside the CSG sample"]:::done
     CS_1942["CS-1942 Do editing change sets carry standard bodies: JSON Merge Patch"]:::done
     CS_1947["CS-1947 Change sets carry standard bodies: JSON Merge Patch updates ov"]:::open
+    CS_1987["CS-1987 Change sets move to OGC JSON-FG once a second reader or writer"]:::proposed
   end
   subgraph CS_584["widgets library"]
     CS_585["CS-585 The widgets library's design: React components on StrataKit, DO"]:::open
@@ -1744,6 +1749,8 @@ graph LR
     CS_1621["CS-1621 A subdivision gallery example: public subdivision models, a le"]:::open
     CS_1885["CS-1885 An animation gallery example: animated glTF models on the scen"]:::open
     CS_1886["CS-1886 The animation gallery example adds skinned and morphing glTF m"]:::open
+    CS_1989["CS-1989 An orthographic gallery example: dolly between perspective and"]:::open
+    CS_1990["CS-1990 Existing examples gain an orthographic view where it helps"]:::open
   end
   subgraph CS_637["particle system"]
     CS_638["CS-638 The particle system's design"]:::open
@@ -1915,6 +1922,7 @@ graph LR
   CS_1771["CS-1771 cesium-runtime styling and shading: the later work"]:::open
   CS_1776["CS-1776 2.0's GPU cost per tick against 1.x's is explained"]:::open
   CS_1786["CS-1786 cesium-runtime serves hosts outside the browser, and what it s"]:::open
+  CS_1988["CS-1988 The gallery shows orthographic views"]:::open
   CS_1167["CS-1167 The public API is frozen after a final review"]:::open
   CS_505["CS-505 Issues found for other teams are filed and answered"]:::open
   CS_1162["CS-1162 Problems the alphas turn up are fixed, or deferred on the owne"]:::proposed
@@ -2499,6 +2507,7 @@ graph LR
   CS_1771 --> CS_530
   CS_1776 --> CS_530
   CS_1786 --> CS_530
+  CS_1988 --> CS_530
   CS_527 --> CS_531
   CS_1166 --> CS_531
   CS_1167 --> CS_531
@@ -3568,6 +3577,7 @@ graph LR
   CS_1942 --> CS_1947
   CS_1645 --> CS_1948
   CS_1937 --> CS_1948
+  CS_1991 --> CS_1952
   CS_1919 --> CS_1953
   CS_1927 --> CS_1955
   CS_1927 --> CS_1956
@@ -3598,6 +3608,13 @@ graph LR
   CS_1984 --> CS_1985
   CS_1745 --> CS_1986
   CS_1951 --> CS_1986
+  CS_1947 --> CS_1987
+  CS_218 --> CS_1989
+  CS_218 --> CS_1990
+  CS_983 --> CS_1991
+  CS_1991 --> CS_1992
+  CS_1991 --> CS_1993
+  CS_1991 --> CS_1994
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3
