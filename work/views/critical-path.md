@@ -53,8 +53,7 @@
    CS-217  Free flight [Planned]
    CS-220  The Viewer and the frames explorer on rigs and controllers; 5d's done-when checks [Planned]
    CS-224  Design view as a render root, and the morph as one transition [Planned]
-4. weight 13, 13 item(s)
-   CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node [Planned]
+4. weight 12, 12 item(s)
    CS-848  Render features: content modules register passes in named slots, declared for picks, rays and shadows [Planned]
    CS-1344  Render features' loose ends after alpha.1's review [Planned]
    CS-102  The public API review, with the protocol table and the façade's constraints [Planned]
@@ -67,8 +66,7 @@
    CS-117  Measurements and the default [Planned]
    CS-118  Do the façade's measurements ask for a shared snapshot? [Planned]
    CS-119  A shared snapshot [Planned]
-5. weight 12, 12 item(s)
-   CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node [Planned]
+5. weight 11, 11 item(s)
    CS-848  Render features: content modules register passes in named slots, declared for picks, rays and shadows [Planned]
    CS-1344  Render features' loose ends after alpha.1's review [Planned]
    CS-102  The public API review, with the protocol table and the façade's constraints [Planned]

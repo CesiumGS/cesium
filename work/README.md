@@ -1013,7 +1013,7 @@ No milestone
 
 ### Content sources and formats
 
-[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 151 of 278 done, 74 ready, 49 blocked, 4 proposed, 10 dropped.
+[CS-191](./projects/CS-191-content-sources-and-formats.md), Planned, led by owner: 152 of 278 done, 78 ready, 44 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token ([CS-497](./milestones/CS-497-cesium-ion-is-a-swappable-module-with-a-default.md), Planned)
 
@@ -1272,7 +1272,7 @@ No milestone
 - [x] [CS-1500](./items/CS-1500-how-is-a-pick-s-id-drawn.md) decision: How is a pick's ID drawn?. Done.
 - [x] [CS-1501](./items/CS-1501-what-happens-to-a-pick-on-a-disabled-or-removed.md) decision: What happens to a pick on a disabled or removed view?. Done.
 - [x] [CS-1503](./items/CS-1503-design-the-pick-query-service-one-draw-slot-id.md) Design: the pick query service, one draw-slot ID space and an encode-only renderer seam, on both backends. Done.
-- [ ] [CS-1511](./items/CS-1511-containment-handles-and-counted-use-engine.md) Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node. Needs CS-1049, CS-972, CS-1405 and CS-1518 (Frames and engineering coordinates follow-ups).
+- [x] [CS-1511](./items/CS-1511-containment-handles-and-counted-use-engine.md) Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node. Done.
 - [x] [CS-1516](./items/CS-1516-how-does-ion-reach-the-viewer-without-a.md) decision: How does ion reach the Viewer without a privileged Viewer class?. Done.
 - [x] [CS-1517](./items/CS-1517-design-content-profiles-and-resolvers-for-every.md) Design: content profiles and resolvers for every provider (ion, a host application's own content service, local disk), so the Viewer has one class and ion is one line away. Done.
 - [x] [CS-1534](./items/CS-1534-merge-cs-808-outside-data-through-a-data.md) decision: Merge CS-808, outside data through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders. Done.
@@ -1994,7 +1994,7 @@ No milestone
 
 ### The public API reviews
 
-[CS-437](./projects/CS-437-the-public-api-reviews.md), Planned, led by owner: 56 of 79 done, 10 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+[CS-437](./projects/CS-437-the-public-api-reviews.md), Planned, led by owner: 56 of 79 done, 11 ready, 12 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](../../../docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The public API shape is approved ([CS-420](./milestones/CS-420-the-public-api-shape-is-approved.md), Planned)
 

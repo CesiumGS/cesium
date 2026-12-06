@@ -216,6 +216,7 @@ CS-191 Content sources and formats
   CS-667  Panoramas as a module
   CS-682  Audit every extension 1.x 1.147 reads against 2.0, and refresh the parity table
   CS-811  2.0 owns its texture and mesh decoders: Basis and Draco built for 2.0, with nothing loaded from 1.x's tree
+  CS-848  Render features: content modules register passes in named slots, declared for picks, rays and shadows
   CS-849  Streams for push sources: connect on the fetch and credential provider
   CS-902  CS-559's scope, from the chosen reader and CS-833's study
   CS-904  Source-declared axis and scale, corrected through placement
@@ -268,7 +269,8 @@ CS-191 Content sources and formats
   CS-1440  A content worker that fails to load fails its requests and reports in Engine.errors
   CS-1441  SceneItem exposes the id given to World.add, read-only
   CS-1472  Pick slots are reused when draws unload, so long sessions with large feature tables don't wrap the 32-bit ID
-  CS-1511  Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
+  CS-1558  The decode cache as a pool in the source runtime
+  CS-1560  Content as content's child, with cross-kind references through SourceHost.reference
   CS-1565  A local folder as a content provider: localFolder over a directory handle, a dropped directory or a directory input
   CS-1586  The Credential origins refusal quotes only the normalized origin, never the raw entry
   CS-1591  Content built in memory loads with relative URIs, through an in-memory content provider with its own base
@@ -280,6 +282,8 @@ CS-191 Content sources and formats
   CS-1878  GpuTimer reads a buffer engine.destroy() destroyed: its onMapped checks the timer is alive and catches the rejection
   CS-1920  Picking 4a-2: the depth-space gate, the one-buffer candidate list, the tie and overflow rules, and the hidden draw
   CS-1953  The pick window draws section caps, and GraphStages and render features that use IDs are reported while the switch is on
+  CS-1966  String IDs per engine, not per process
+  CS-1967  CS-1511's smaller follow-ups: view-number reuse, masks in options, node-identity pairs, rule 7, one signal tree, Engine creators
 
 CS-192 Sky, light and atmosphere
   CS-281  external: Runs on an Intel integrated GPU: the observer cost page, the glare check and indirect draws
@@ -524,6 +528,7 @@ CS-437 The public API reviews
   CS-771  The seam bypass tests catch the five plants CS-430's audit found passing
   CS-924  Engine-made draws get content keys, so their stable IDs don't follow the order they were added
   CS-977  Adapters and engine internals leave core's public entry for the packages the map gives them, before alpha.1 (CS-974 C)
+  CS-978  dispose() everywhere, with Symbol.dispose on every disposable (CS-976 A)
   CS-985  A declarations report beside api/surface.txt records signatures, as an owner path (CS-981 A)
   CS-990  GpuDevice and the GPU-typed names move to a main-thread-only entry, and World stays on the main entry (CS-988 B)
   CS-1001  The packages' shared utilities move from @cesium/core/internal into their own package, documented as internal
@@ -583,5 +588,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-504 ready
+509 ready
 ```

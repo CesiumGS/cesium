@@ -956,7 +956,7 @@ No milestone
 
 ### Content sources and formats
 
-CS-191, Planned, led by owner: 151 of 278 done, 74 ready, 49 blocked, 4 proposed, 10 dropped.
+CS-191, Planned, led by owner: 152 of 278 done, 78 ready, 44 blocked, 4 proposed, 10 dropped.
 
 Milestone: Cesium ion is a swappable module with a default token (CS-497, Planned)
 
@@ -1215,7 +1215,7 @@ No milestone
 - [x] CS-1500 decision: How is a pick's ID drawn?. Done.
 - [x] CS-1501 decision: What happens to a pick on a disabled or removed view?. Done.
 - [x] CS-1503 Design: the pick query service, one draw-slot ID space and an encode-only renderer seam, on both backends. Done.
-- [ ] CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node. Needs CS-1049, CS-972, CS-1405 and CS-1518 (Frames and engineering coordinates follow-ups).
+- [x] CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node. Done.
 - [x] CS-1516 decision: How does ion reach the Viewer without a privileged Viewer class?. Done.
 - [x] CS-1517 Design: content profiles and resolvers for every provider (ion, a host application's own content service, local disk), so the Viewer has one class and ion is one line away. Done.
 - [x] CS-1534 decision: Merge CS-808, outside data through a data-resource provider: PROJ grids, the geoid, frames data, sky packs and decoders. Done.
@@ -1937,7 +1937,7 @@ No milestone
 
 ### The public API reviews
 
-CS-437, Planned, led by owner: 56 of 79 done, 10 ready, 13 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
+CS-437, Planned, led by owner: 56 of 79 done, 11 ready, 12 blocked, 3 dropped. Plan: [2026-11-07-frames-5-earth-to-moon-design.md](docs/superpowers/specs/2026-11-07-frames-5-earth-to-moon-design.md).
 
 Milestone: The public API shape is approved (CS-420, Planned)
 

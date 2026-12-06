@@ -913,7 +913,7 @@ graph LR
     CS_1500["CS-1500 How is a pick's ID drawn?"]:::done
     CS_1501["CS-1501 What happens to a pick on a disabled or removed view?"]:::done
     CS_1503["CS-1503 Design: the pick query service, one draw-slot ID space and an "]:::done
-    CS_1511["CS-1511 Containment, handles and counted use: Engine, World and View e"]:::open
+    CS_1511["CS-1511 Containment, handles and counted use: Engine, World and View e"]:::done
     CS_1512["CS-1512 Outcomes as annotations on the schema, one byte unit, and the "]:::done
     CS_1513["CS-1513 The model sink as a capability: an opaque decoded-asset handle"]:::open
     CS_1516["CS-1516 How does ion reach the Viewer without a privileged Viewer clas"]:::done

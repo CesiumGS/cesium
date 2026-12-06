@@ -158,8 +158,6 @@ CS-437 The public API reviews
   CS-817  Physical-AI modules on the four seams: ROS 2 and MCAP, randomizers, lidar returns, world-model exporters and an agent interface
       ← CS-813 A view hands out render products: depth, normals, motion vectors, and instance and semantic IDs beside color
         CS-816 The host steps the engine: advance to a time, wait until settled, render, read back
-  CS-978  dispose() everywhere, with Symbol.dispose on every disposable (CS-976 A)
-      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
   CS-1050  Loading content has about a dozen shapes, and the content-source seam replaces most of them
       ← CS-102 The public API review, with the protocol table and the façade's constraints
   CS-1053  Errors have no shared shape, and some thrown classes aren't exported
@@ -508,8 +506,6 @@ CS-191 Content sources and formats
         CS-1799 The GeoJSON and OGC API Features readers in cesium-runtime
   CS-662  3D Tiles from servers other than Cesium ion load through the seam
       ← CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
-  CS-848  Render features: content modules register passes in named slots, declared for picks, rays and shadows
-      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
   CS-903  Label precedence: the bound material, taxonomy aliases and GeomSubset IDs
       ← CS-1044 CS-832's metadata path isn't in the seam that was built
   CS-908  Gaussian splats from USD's ParticleField into the splat render feature
@@ -545,14 +541,8 @@ CS-191 Content sources and formats
   CS-1557  The parent handle: one item class with a place of its own
       ← CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
         CS-102 The public API review, with the protocol table and the façade's constraints
-        CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
-  CS-1558  The decode cache as a pool in the source runtime
-      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
   CS-1559  Groups, applied to records at write time
-      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
-        CS-1557 The parent handle: one item class with a place of its own
-  CS-1560  Content as content's child, with cross-kind references through SourceHost.reference
-      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
+      ← CS-1557 The parent handle: one item class with a place of its own
   CS-1562  HostContent: an in-memory content kind for application geometry
       ← CS-554 3D Tiles loads through the content-source seam, with a @cesium/next/tiles entry point
         CS-102 The public API review, with the protocol table and the façade's constraints
@@ -587,10 +577,6 @@ CS-191 Content sources and formats
         CS-1921 Picking 4a-3: drill peels past the gate, and rectangle windows
   CS-1952  parity/rayIds.ts asks more picks at once than a view holds
       ← CS-1991 Lab verdicts hold known-red rows at a ceiling: a checked-in list of suite and row, with the metric and today's value, so a row can't get worse and the rest of its suite is protected now
-  CS-1966  String IDs per engine, not per process
-      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
-  CS-1967  CS-1511's smaller follow-ups: view-number reuse, masks in options, node-identity pairs, rule 7, one signal tree, Engine creators
-      ← CS-1511 Containment, handles and counted use: Engine, World and View end their children through dispose(), and no table is keyed by a node
 
 CS-192 Sky, light and atmosphere
   CS-282  Intel figures into `glareTier` and the Intel tables
@@ -1096,5 +1082,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
         CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
         CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
 
-363 blocked
+357 blocked
 ```
