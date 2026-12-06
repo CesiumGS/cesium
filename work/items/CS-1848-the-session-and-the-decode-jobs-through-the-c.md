@@ -16,5 +16,6 @@ needs: [CS-1843, CS-1844, CS-1781, CS-1833]
 - The payload decode jobs (CS-1844) are callable through the C interface.
 - The session's tick inputs and outputs are versioned payload formats under CS-1779's versioning answer, in the cbindgen header CI checks.
 - CS-1781's C test program ticks one tileset and decodes its tiles.
+- Through the C interface, the session runs every index round a reader asks for, so a native host supplies only its fetch and gets decoded tiles back. Only a host that calls the raw source jobs sees the rounds. The owner, on CS-1798 (2026-12-05): "A + session runs rounds (Recommended)".
 
 CS-1781 builds the C interface over job types; this item adds the session type to it.

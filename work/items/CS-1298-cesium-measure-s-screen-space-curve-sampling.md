@@ -19,3 +19,7 @@ needs: [CS-1117]
 ## Note (2026-12-05, committed)
 
 Committed into CS-1160 on the owner's word, triaging every waiting proposal: "i think you should go through all of the proposals and flag ones we need to talk about, otherwise we can commit to all of them", and "all of these should be placed in appropriate milestones or with appropriate needs relationships so our whole project tree looks good". Its needs were checked in the same pass.
+
+## Note (2026-12-05, from CS-218's fix round)
+
+`@cesium/measure`'s `ScreenScale` refuses a vertical field of view of 0 by name, so an orthographic view can't sample curves by pixels yet. CS-218's fix round proposed a pixel-size form of `ScreenScale`. That is this item's first done-when line (the pixel size taken from the view's projection matrix), so it is noted here rather than filed apart.
