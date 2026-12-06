@@ -40,8 +40,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-199 Dyno hardening, packaging and CI
   CS-1950  Merge CS-983 (Lab parity verdicts), and what to do about the four suites red on main (owner)
 
-CS-189 Frames and engineering coordinates follow-ups
-  CS-1951  Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745) (owner)
-
-13 open decision(s) for owner
+12 open decision(s) for owner
 ```

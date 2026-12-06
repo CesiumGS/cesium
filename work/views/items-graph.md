@@ -528,7 +528,7 @@ graph LR
     CS_1954["CS-1954 Dyno's Work page drops the test-only helpers nothing uses"]:::open
     CS_1960["CS-1960 The CSS-rule test counts a class as styled only when a rule st"]:::open
     CS_1980["CS-1980 Dyno's In progress lists an item once: a claim on its merge-ch"]:::open
-    CS_1982["CS-1982 hitld's local rc.1 patch is a pnpm patchedDependencies entry, "]:::open
+    CS_1982["CS-1982 hitld's local rc.1 patch is a pnpm patchedDependencies entry, "]:::done
     CS_1983["CS-1983 A checked-in hand-over for continuing run 2026-11-19-1 on the "]:::open
   end
   subgraph CS_19["Follow-ups for other teams"]
@@ -631,8 +631,9 @@ graph LR
     CS_1745["CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and othe"]:::open
     CS_1746["CS-1746 The design globe's first ion slot shows the Metrostation model"]:::open
     CS_1945["CS-1945 Accuracy statements named by GUM/VIM and ISO 19157: what Confi"]:::done
-    CS_1951["CS-1951 Where loading NOAA's tidal surfaces lives, and how much of it "]:::decision
+    CS_1951["CS-1951 Where loading NOAA's tidal surfaces lives, and how much of it "]:::done
     CS_1968["CS-1968 pointAccuracy's unreliable-rotation path over-states its 95% f"]:::open
+    CS_1986["CS-1986 NOAA's tidal surfaces load in @cesium/crs through the DataReso"]:::open
   end
   subgraph CS_190["Vector drawing and the styling language"]
     CS_258["CS-258 The vector drawing design: lines, polygons, labels and CAD styl"]:::done
@@ -3595,6 +3596,8 @@ graph LR
   CS_1971 --> CS_1978
   CS_1804 --> CS_1979
   CS_1984 --> CS_1985
+  CS_1745 --> CS_1986
+  CS_1951 --> CS_1986
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

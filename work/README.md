@@ -675,7 +675,7 @@ No milestone
 
 ### The work tracker
 
-[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 52 of 71 done, 10 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
+[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 53 of 71 done, 9 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled ([CS-506](./milestones/CS-506-initiatives-and-release-gates-are-settled.md), Planned)
 
@@ -761,7 +761,7 @@ No milestone
 - [ ] [CS-1954](./items/CS-1954-dyno-s-work-page-drops-the-test-only-helpers.md) Dyno's Work page drops the test-only helpers nothing uses. Needs nothing.
 - [ ] [CS-1960](./items/CS-1960-the-css-rule-test-counts-a-class-as-styled-only.md) The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class. Needs nothing.
 - [ ] [CS-1980](./items/CS-1980-dyno-s-in-progress-lists-an-item-once-a-claim.md) Dyno's In progress lists an item once: a claim on its merge-check or replay branch folds into the item's row. Needs nothing.
-- [ ] [CS-1982](./items/CS-1982-hitld-s-local-rc-1-patch-is-a-pnpm.md) hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine. Needs nothing.
+- [x] [CS-1982](./items/CS-1982-hitld-s-local-rc-1-patch-is-a-pnpm.md) hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine. Done.
 - [ ] [CS-1983](./items/CS-1983-a-checked-in-hand-over-for-continuing-run-2026.md) A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop. Needs nothing.
 
 ### Follow-ups for other teams
@@ -862,7 +862,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 12 of 36 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
+[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 13 of 37 done, 21 ready, 3 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed ([CS-487](./milestones/CS-487-the-frames-plans-carried-forward-fixes-are.md), Planned)
 
@@ -875,6 +875,7 @@ Milestone: The frames plans' carried-forward fixes are closed ([CS-487](./milest
 - [ ] [CS-1745](./items/CS-1745-setup-fetches-noaa-s-vdatum-tidal-surfaces-mllw.md) Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them. Needs nothing.
 - [ ] [CS-1746](./items/CS-1746-the-design-globe-s-first-ion-slot-shows-the.md) The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement. Needs nothing.
 - [ ] [CS-1968](./items/CS-1968-pointaccuracy-s-unreliable-rotation-path-over.md) pointAccuracy's unreliable-rotation path over-states its 95% figure by √3. Needs nothing.
+- [ ] [CS-1986](./items/CS-1986-noaa-s-tidal-surfaces-load-in-cesium-crs.md) NOAA's tidal surfaces load in @cesium/crs through the DataResourceProvider seam, for browsers and Dyno; the GTX helpers become internal. Needs CS-1745 and CS-1951.
 
 Milestone: Measurement tools ship as a module on standing queries ([CS-488](./milestones/CS-488-measurement-tools-ship-as-a-module-on-standing.md), Planned)
 
@@ -919,7 +920,7 @@ No milestone
 - [x] [CS-1706](./items/CS-1706-pnpm-run-setup-builds-the-sky-pack-too-when-it.md) pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command. Done.
 - [x] [CS-1727](./items/CS-1727-merge-cs-1706-setup-builds-the-sky-pack-too.md) decision: Merge CS-1706, setup builds the sky pack too. Done.
 - [x] [CS-1945](./items/CS-1945-accuracy-statements-named-by-gum-vim-and-iso.md) Accuracy statements named by GUM/VIM and ISO 19157: what Confidence's levels mean (per axis or radial, coverage factor), before the public API review fixes the names. Done.
-- [ ] [CS-1951](./items/CS-1951-where-loading-noaa-s-tidal-surfaces-lives-and.md) decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745). Needs nothing. Decided by owner.
+- [x] [CS-1951](./items/CS-1951-where-loading-noaa-s-tidal-surfaces-lives-and.md) decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745). Done.
 
 ### Vector drawing and the styling language
 

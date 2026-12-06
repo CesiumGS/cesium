@@ -395,6 +395,8 @@ CS-189 Frames and engineering coordinates follow-ups
       ← CS-438 Which of the first public API review's proposed changes do you approve?
   CS-251  Reference data as an optional bundled package
       ← CS-250 Legal review of how reference data and sky data may ship
+  CS-1986  NOAA's tidal surfaces load in @cesium/crs through the DataResourceProvider seam, for browsers and Dyno; the GTX helpers become internal
+      ← CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
 
 CS-190 Vector drawing and the styling language
   CS-259  Labels with GPU decluttering, and labels and pins drawn in the engine
@@ -1126,5 +1128,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-373 blocked
+374 blocked
 ```

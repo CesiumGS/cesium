@@ -183,7 +183,6 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1486  CameraLayer.setRig can keep the camera's numbers as given in the new root, instead of re-expressing them
   CS-1745  Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
   CS-1746  The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement
-  CS-1951  decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745)
   CS-1968  pointAccuracy's unreliable-rotation path over-states its 95% figure by √3
 
 CS-190 Vector drawing and the styling language
@@ -540,7 +539,6 @@ CS-18 The work tracker
   CS-1954  Dyno's Work page drops the test-only helpers nothing uses
   CS-1960  The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class
   CS-1980  Dyno's In progress lists an item once: a claim on its merge-check or replay branch folds into the item's row
-  CS-1982  hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine
   CS-1983  A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop
 
 CS-579 Editing
@@ -585,5 +583,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-506 ready
+504 ready
 ```
