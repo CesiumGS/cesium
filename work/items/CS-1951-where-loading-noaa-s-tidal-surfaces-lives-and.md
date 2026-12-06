@@ -2,10 +2,14 @@
 id: CS-1951
 title: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745)
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-189
 decider: owner
+answer: "A: loader in @cesium/crs"
+answered_at: 2026-12-06T01:50:58Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-12T12:00:00Z: A. A loader in @cesium/crs, helpers inter
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner, 2026-12-05, through the question tool: "A: loader in @cesium/crs (Recommended)". CS-1745 merges with the README's pointer marked interim; a follow-up moves the loader into @cesium/crs, reading the zips through the DataResourceProvider seam with a Node path; parseGtx, sampleGtx, GtxGrid and TIDAL_VERTICAL_CRS become internal.

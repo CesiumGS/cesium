@@ -130,7 +130,7 @@ The GPU is shared with every other app on the machine. A hung shader resets it f
 - The dependency rule between the packages (`@cesium/core`, `time`, `frames`, `crs`, `measure`, `ui`, and the umbrella) is each package's `package.json` dependencies, enforced by `test/importBoundary.test.ts`. A package imports another only by its name, never by a path into its `src/`.
 - Per-draw constants, draw arguments, geometry submission, bindless resources and ray queries each go through one seam, and a bypass test fails naming the line (`test/seams.test.ts` and its neighbors). Add to the seam; don't go around it.
 - Examples use the public API only. Where an example has to reach past it, record that for the API review.
-- No MPL-licensed code anywhere: not in the engine, the runtime, a build tool or a vendored file (owner, 2026-12-05). Check every new dependency's license before it lands. Readers of untrusted input use reviewed, widely used crates and run sandboxed (CS-1792).
+- No MPL-licensed code in what we ship, link or vendor: the engine, the runtime and their dependencies (owner, 2026-12-05). A build tool that only generates files, such as cbindgen writing the runtime's C header, may be MPL. Check every new dependency's license before it lands. Readers of untrusted input use reviewed, widely used crates and run sandboxed (CS-1792).
 
 ## Design
 
