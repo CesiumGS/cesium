@@ -2,9 +2,10 @@
 id: CS-1193
 title: A dyno measure kind for workApiRun, so tooling runs queue like the others
 kind: work
-state: planned
+state: done
 created: 2026-11-23
 project: CS-389
+claimed_by: orch-11-CS-1193
 touches: [bench/suite/workApiRun.mjs, bench/suite/measure.mjs, bench/suite/commands/**, bench/suite/DESIGN.md, .claude/skills/dyno/**, test/**]
 ---
 

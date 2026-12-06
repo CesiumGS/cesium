@@ -25,7 +25,7 @@
 // The local target runs each measurement in a detached worker (`measure
 // _work`, below) that waits until the machine is quiet (status.mjs), then
 // runs the dyno command (`suite run`, `suite images`, `suite coldstart`,
-// `suite tests` or `lab`) under the run lock. The fake target simulates one: nothing runs,
+// `suite tests`, `suite workapi` or `lab`) under the run lock. The fake target simulates one: nothing runs,
 // and each `measure start`, `status` or `cancel` moves a simulated clock
 // one minute and every fake measurement one step, so a sequence of calls
 // always gives the same answers.
@@ -72,6 +72,7 @@ export const KINDS = {
   images: ["suite", "images"],
   coldstart: ["suite", "coldstart"],
   tests: ["suite", "tests"],
+  workapi: ["suite", "workapi"],
   lab: ["lab"],
 };
 
@@ -81,7 +82,13 @@ export const TERMINAL = new Set(["done", "failed", "canceled"]);
  * The kinds whose command takes the benchmark run lock (suite.mjs's
  * takeLock). `lab` doesn't, so it reads running as it starts.
  */
-export const TAKES_RUN_LOCK = new Set(["suite", "images", "coldstart", "tests"]);
+export const TAKES_RUN_LOCK = new Set([
+  "suite",
+  "images",
+  "coldstart",
+  "tests",
+  "workapi",
+]);
 
 /** The store's folder for a target. */
 export function storeDirectory({ env = process.env, fake = false } = {}) {

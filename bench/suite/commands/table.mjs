@@ -198,6 +198,19 @@ const SUITE_OPTIONS = {
     candidate: o("the candidate configuration", "id"),
     hypothesis: o("what the run expects", "text"),
   },
+  workapi: {
+    configs: o(
+      "the trackers read: live, today, ten-times (all three by default; none reads nothing)",
+      "a,b",
+    ),
+    cold: o("cold repetitions, each on a fresh dev server (3)", "n"),
+    warm: o("warm requests per scenario, 250 ms apart (20)", "n"),
+    note: o("what changed", "text"),
+    tag: o("tags", "a,b"),
+    keep: o("keep the fixtures' temporary folder"),
+    "no-wait": o("exit instead of waiting for another run's lock"),
+    item: o("the work item the run is for", "CS-n"),
+  },
   report: {},
   alerts: {
     all: o("include invalid and fixed change points"),
@@ -239,6 +252,10 @@ const SUITE_SUMMARIES = {
   tests: [
     "a test suite's wall time (a Vitest project or the full suite) at a commit",
     "dyno suite tests [options]",
+  ],
+  workapi: [
+    "the Work board's API read times (measures: prefer `dyno measure start workapi`)",
+    "dyno suite workapi [options]",
   ],
   report: ["a run's HTML report", "dyno suite report <results.json>"],
   alerts: [
@@ -282,6 +299,14 @@ const SUITE_DETAILS = {
     "fail and are counted (testsFailed), and a repetition with a failed test is",
     "flagged in its validity and gets no wall time. Run it through",
     "`dyno measure start tests`, so it waits for a quiet machine.",
+  ],
+  workapi: [
+    "Reads the Work board's API (/work-api/query.json and count.json) on the live",
+    "tracker and on copies of it (today's size, ten times), cold on a fresh dev",
+    "server and warm, and writes the times as a run (scene work-board-read). The",
+    "script is bench/suite/workApiRun.mjs; run it through `dyno measure start",
+    "workapi`, so it waits for a quiet machine and the run lock, and the",
+    "completion record names its run.",
   ],
   coldstart: [
     "Its dev server listens on --port, 4101 by default. dyno doesn't pick a free",
@@ -360,6 +385,7 @@ const MEASURE_KIND_OPTIONS = {
   images: SUITE_OPTIONS.images,
   coldstart: SUITE_OPTIONS.coldstart,
   tests: SUITE_OPTIONS.tests,
+  workapi: SUITE_OPTIONS.workapi,
   lab: {},
 };
 
@@ -1178,7 +1204,7 @@ export const TABLE = {
         summary:
           "queue a measurement until the machine is quiet; returns its handle at once",
         usage:
-          "dyno measure start <suite|images|coldstart|tests|lab> [its options] [--caller name] [--no-queue]",
+          "dyno measure start <suite|images|coldstart|tests|workapi|lab> [its options] [--caller name] [--no-queue]",
         args: [
           {
             name: "kind",
@@ -1190,7 +1216,7 @@ export const TABLE = {
         // Its kind's options follow it: checked in `run`.
         passthrough: "raw",
         details: [
-          "suite is `dyno suite run`, images `suite images`, coldstart `suite coldstart`, tests `suite tests`, lab `dyno lab`;",
+          "suite is `dyno suite run`, images `suite images`, coldstart `suite coldstart`, tests `suite tests`, workapi `suite workapi`, lab `dyno lab`;",
           "their options follow the kind. Refused (exit 4) while any dataset is out of date.",
           "Poll `measure status`, or read the completion record (a line in",
           "<DYNO_STATE>/events.jsonl). The owner's local hooks.json in that folder can name",
@@ -1206,7 +1232,7 @@ export const TABLE = {
           if (!kind || kind.startsWith("--")) {
             throw new DynoError(
               "usage",
-              "missing <kind>: suite, images, coldstart, tests or lab",
+              "missing <kind>: suite, images, coldstart, tests, workapi or lab",
             );
           }
           if (!Object.hasOwn(MEASURE_KIND_OPTIONS, kind)) {

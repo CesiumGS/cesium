@@ -202,6 +202,22 @@ milestones named by their outcome, each with an `outcome` sentence,
   `hitld work claims`, `check` and `show`). The page checks the version and
   says so when hitld is missing or answers in another. The state history
   behind Flow is the one read from git, since the read API has none yet.
+- **Its read times are measured through `dyno measure start workapi`
+  (CS-1193).** `bench/suite/workApiRun.mjs` times the two endpoints
+  (`query.json` and `count.json`) on this repository's live tracker and on
+  copies of it, cold on a fresh dev server and warm (CS-704). It runs as
+  the measurement kind `workapi`, which is `dyno suite workapi`: the
+  measurement waits for a quiet machine and queues behind other
+  measurements, the command takes the benchmark run lock like `suite run`,
+  `images`, `coldstart` and `tests` (so two runs never time each other),
+  and the completion record in `events.jsonl` carries the run's id. The
+  command (`commands/workapi.mjs`) builds the script's arguments from its
+  options (`--configs`, `--cold`, `--warm`, `--note`, `--tag`, `--keep`),
+  runs it under the lock and reads the run id from the script's last `run
+<stamp>` line. The script still writes its own result files (scene
+  `work-board-read`, `requestMs` per request) to `BENCH_RESULTS`, so a
+  direct `node bench/suite/workApiRun.mjs` still works, but it takes no
+  lock and doesn't wait for quiet: a measurement goes through the kind.
 - **No long outcomes, and nothing dropped.** The owner retired long
   outcomes (milestones with no parent) on 2026-11-17
   (`docs/decisions/2026-11-17-release-plan-and-parity.md`): human-in-the-lead's
@@ -1804,7 +1820,7 @@ A measurement is `waiting-for-quiet` (other work keeps the machine busy),
 `waiting-for-lock` is the stretch between leaving the quiet wait and
 holding the benchmark run lock. The worker sets it when the quiet rule
 lets the measurement start. The command it spawns (`suite run`, `images`,
-`coldstart` or `tests`) works out its identity, then takes the run lock
+`coldstart`, `tests` or `workapi`) works out its identity, then takes the run lock
 in `takeLock` (`commands/suite.mjs`), and another run may hold the lock
 for a long time. Once it holds the lock, the command marks the
 measurement `running` (`markMeasurementRunning` in `commands/measure.mjs`),

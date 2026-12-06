@@ -50,6 +50,9 @@
 //        [--reps 3] [--workers 4] [--nice 5]
 //        (a test suite's wall time, a Vitest project or the full suite, in
 //        this working tree or in snapshot worktrees of commits: testSuite.mjs)
+//   dyno suite workapi [--configs live,today,ten-times] [--cold 3] [--warm 20]
+//        (the Work board's API read times: workApiRun.mjs under the run
+//        lock, CS-1193; workapi.mjs)
 //   dyno suite report <results.json>
 //   dyno suite alerts [--all] [--fail-on-new]
 //        (change points across runs, with their triage state from Dyno;
@@ -192,6 +195,7 @@ import {
   refuseTaken,
   whileLocked,
 } from "../testSuite.mjs";
+import { runWorkApi, workApiArgs } from "./workapi.mjs";
 import { areasFor, changedFiles, defaultScenes, scenesFor } from "../areas.mjs";
 import {
   checkSeedOrigins,
@@ -547,6 +551,7 @@ const COMMANDS = {
   run: () => run(),
   coldstart: () => coldStart(),
   tests: () => testSuiteRun(),
+  workapi: () => workApiMeasure(),
   report() {
     const file = opts._?.[0];
     if (!file) {
@@ -962,6 +967,29 @@ async function testSuiteRun() {
   return whileLocked(lock, () =>
     testSuiteRunLocked({ targets, reps, workers, nice, commits, identity }),
   );
+}
+
+/**
+ * The Work board's API run (workapi.mjs, CS-1193): takes the run lock like
+ * the other runs and runs workApiRun.mjs under it. The script writes its
+ * own result files; the run's id is the one it prints last.
+ */
+async function workApiMeasure() {
+  let args;
+  try {
+    args = workApiArgs(opts);
+  } catch (error) {
+    throw new SuiteUsage(error.message);
+  }
+  const identity = beginRun("workapi");
+  const lock = await takeLock(identity);
+  return whileLocked(lock, async () => {
+    const { code, run_id } = await runWorkApi({ args });
+    return {
+      ...(run_id ? { run_id } : {}),
+      exitCode: code === 0 && run_id ? 0 : 1,
+    };
+  });
 }
 
 /** testSuiteRun's work, with the run lock held (its caller releases it). */

@@ -6,6 +6,10 @@
 // request: scene "work-board-read", the scenario says which request, the
 // configuration which tracker, and `requestMs` the time to the whole answer.
 //
+// Run it through `dyno measure start workapi` (CS-1193), which queues it
+// behind other measurements, waits for a quiet machine and takes the run
+// lock; it is the same script, started as `dyno suite workapi`:
+//
 //   node bench/suite/workApiRun.mjs [--configs live,today,ten-times]
 //        [--cold 3] [--warm 20] [--note "what changed"] [--tag a,b] [--keep]
 //

@@ -213,7 +213,14 @@ describe("each command's JSON", () => {
       command: "capabilities",
       ok: true,
       states: ["busy", "waiting-for-quiet", "quiet"],
-      measurement_kinds: ["suite", "images", "coldstart", "tests", "lab"],
+      measurement_kinds: [
+        "suite",
+        "images",
+        "coldstart",
+        "tests",
+        "workapi",
+        "lab",
+      ],
     });
     const commands = new Map(body.commands.map((c: Json) => [c.command, c]));
     for (const words of leaves(TABLE)) {
