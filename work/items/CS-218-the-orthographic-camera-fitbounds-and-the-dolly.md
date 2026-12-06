@@ -2,10 +2,11 @@
 id: CS-218
 title: The orthographic camera, `fitBounds` and the dolly between projections
 kind: work
-state: planned
+state: done
 created: 2026-11-13
 project: CS-188
 needs: [CS-1117, CS-1297]
+claimed_by: orch-11-CS-218
 ---
 
 ## Done when

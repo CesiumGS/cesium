@@ -228,10 +228,32 @@ export function Cameras() {
           public API review may still change their names. Controllers beyond the
           globe's, gesture bindings, transitions between live rigs and the
           animation core come in sub-plan 5d, which was rewritten against the
-          transform graph. So does the orthographic camera, which is still
-          planned: sections, plan and profile views and printing to scale wait
-          for it.
+          transform graph.
         </p>
+        <p>
+          The orthographic camera is built (CS-218).{" "}
+          <C>Camera.setOrthographic</C> gives an orthographic projection by its
+          height, as wide as each view's aspect makes it, the way the field of
+          view fits any view. What the engine derives from the camera's
+          projection matrix for any matrix (CS-1117) works for it: rays, depth,
+          culling planes, picks, and level of detail, where a tile's
+          screen-space error is the same at every distance and 3D Tiles' fog
+          term is off. Not everything does yet. The sky draws one flat color.
+          The controllers turn a pixel into an angle with the field of view, so
+          their pan and tilt do nothing, and the wheel moves the camera rather
+          than changing the height. A measurement's curve sampling,{" "}
+          <C>ScreenScale</C> in <C>@cesium/measure</C>, takes a field of view,
+          and refuses an orthographic view's 0 by name: give it a tolerance in
+          meters there. Fitting a camera to a sphere or a box, and a dolly that
+          narrows a perspective view into an orthographic one while a focus
+          plane keeps its scale, are written but not public: they go in a
+          navigation package with the controllers (CS-1124). Sections, plan and
+          profile views and printing to scale build on this camera.
+        </p>
+        <Written
+          from="the orthographic camera's tests, test/orthographic.test.ts, test/fitBounds.test.ts and test/transitionDolly.test.ts"
+          on="2026-12-05"
+        />
         <p>
           A camera record also carries intrinsics, an off-center principal point
           and a named distortion model (<C>CameraIntrinsics</C>,{" "}

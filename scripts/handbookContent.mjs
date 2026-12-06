@@ -308,7 +308,7 @@ export const TAB_HEADERS = {
   },
   cameras: {
     status: "sketch",
-    checked: "2026-11-23",
+    checked: "2026-12-05",
     files: ["cameras.tsx"],
   },
   mobile: {

@@ -162,12 +162,86 @@ export function projectionFromOrthographic(
   }
   const { left, right, bottom, top } = extents;
   const m = new Float64Array(16);
+  writeOrthographic(m, left, right, bottom, top, near, far);
+  return { matrix: m, near, far };
+}
+
+/**
+ * @internal Writes an orthographic projection of the extents (meters, in
+ * the view's plane) with finite near and far planes into `m`, every other
+ * element 0. The caller checks the extents and planes.
+ */
+export function writeOrthographic(
+  m: Float64Array,
+  left: number,
+  right: number,
+  bottom: number,
+  top: number,
+  near: number,
+  far: number,
+): Float64Array {
+  m.fill(0);
   m[XX] = 2 / (right - left);
   m[YY] = 2 / (top - bottom);
   m[XW] = -(right + left) / (right - left);
   m[YW] = -(top + bottom) / (top - bottom);
   m[WW] = 1;
   writeDepthRows(m, near, far);
+  return m;
+}
+
+/**
+ * @internal Refuses an orthographic view's height and planes, by name, that
+ * no matrix can be made from: a height that isn't positive and finite, and
+ * planes that aren't finite with far beyond near.
+ */
+export function checkOrthographic(
+  name: string,
+  height: number,
+  near: number,
+  far: number,
+): void {
+  if (!(height > 0) || !Number.isFinite(height)) {
+    throw new RangeError(
+      `${name}: the height must be a positive, finite number of meters, not ${height}.`,
+    );
+  }
+  checkPlanes(name, near, far);
+  if (far === Infinity) {
+    throw new RangeError(
+      `${name}: far must be finite: depth can't reach an infinite far plane without perspective.`,
+    );
+  }
+}
+
+/**
+ * @internal The aspect a view's projection is made for: `aspect` where it
+ * is positive and finite, 1 otherwise (a viewport 0 px tall), so no plane
+ * or extent is NaN.
+ */
+export function usableAspect(aspect: number): number {
+  return aspect > 0 && Number.isFinite(aspect) ? aspect : 1;
+}
+
+/**
+ * @experimental An orthographic projection centered on the view direction,
+ * `height` meters tall in the view's plane and `height × aspect` wide, with
+ * finite near and far planes (meters along the view direction; near may be
+ * behind the camera). What `Camera.setOrthographic` makes for a view at
+ * `aspect`. An aspect that isn't positive and finite (a viewport 0 px tall)
+ * is taken as 1.
+ */
+export function projectionFromOrthographicHeight(
+  height: number,
+  aspect: number,
+  near: number,
+  far: number,
+): CameraProjection {
+  checkOrthographic("projectionFromOrthographicHeight", height, near, far);
+  const halfY = height / 2,
+    halfX = halfY * usableAspect(aspect);
+  const m = new Float64Array(16);
+  writeOrthographic(m, -halfX, halfX, -halfY, halfY, near, far);
   return { matrix: m, near, far };
 }
 

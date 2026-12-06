@@ -111,8 +111,9 @@ export interface SelectionView {
   /**
    * The view's rays don't all meet at `position` (an orthographic's are
    * parallel): nothing is horizon-culled, nor culled by occluders, which see
-   * from one point. The occlusion feedback reads the view's lens, and runs
-   * for any view (CS-1297).
+   * from one point, and dynamic screen-space error (its fog term) is off.
+   * The occlusion feedback reads the view's lens, and runs for any view
+   * (CS-1297).
    */
   noEyePoint?: boolean;
   /** Drawing-buffer height divided by the pixel ratio (1.x `pixelRatio`). */
@@ -354,9 +355,14 @@ export class StepwiseSelection implements TileSelection {
       requested: [],
       touched: [],
     };
-    this.density = this.dynamicScreenSpaceError
-      ? this.computeDensity(root, view)
-      : 0;
+    // The fog term thickens with distance from one eye point: a view whose
+    // rays don't meet there (an orthographic's, `noEyePoint`) has none, and
+    // its position along the view is arbitrary (1.x skips it for an
+    // orthographic frustum too).
+    this.density =
+      this.dynamicScreenSpaceError && view.noEyePoint !== true
+        ? this.computeDensity(root, view)
+        : 0;
 
     this.updateTile(root, view, pass, rootGeometricError);
     const rootState = root.viewState(view.id);

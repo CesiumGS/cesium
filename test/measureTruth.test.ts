@@ -351,6 +351,22 @@ describe("measurement graphics drawn through the route", () => {
     expect(nearCount).toBeGreaterThan(farCount);
   });
 
+  it("refuses a screen with no field of view (an orthographic view's), naming it", () => {
+    const route = exaggerated(10).route();
+    const view = modelView(route, a, b);
+    for (const fovy of [0, NaN, -1, Math.PI]) {
+      const screen = { ...view.screen, fovy };
+      expect(() => sampleSegment(route, a, b, { screen })).toThrow(
+        /sampleSegment: the screen's fovy must be between 0 and π radians.*give toleranceMeters instead/,
+      );
+      expect(() =>
+        new DrawnCurve([...a, ...b], false).samples(route, screen),
+      ).toThrow(
+        /DrawnCurve\.samples: the screen's fovy must be between 0 and π radians/,
+      );
+    }
+  });
+
   it("holds for a bent edge", () => {
     const bend = fromFunction(
       (p, _params, out) => {

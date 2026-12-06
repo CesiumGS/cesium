@@ -21,7 +21,12 @@ import { distanceToSegment } from "./drawn.ts";
 export interface ScreenScale {
   readonly position: ArrayLike<number>;
   readonly direction: ArrayLike<number>;
-  /** The vertical field of view, rad. */
+  /**
+   * The vertical field of view, rad: a perspective view's, between 0 and π.
+   * An orthographic view has none (`Camera.fovy` gives 0 there), and its
+   * pixel size doesn't grow with distance, so 0 is refused, by name: give
+   * `toleranceMeters` (its pixel size times the pixels) instead.
+   */
   readonly fovy: number;
   /** The view's height in CSS pixels. */
   readonly height: number;
@@ -55,6 +60,18 @@ const TESTS = [0.25, 0.5, 0.75] as const;
 /** A piece is halved at least this many times when the route bends (a curvilinear map's curve may leave its chord at its middle only). */
 const MIN_DEPTH = 2;
 
+/**
+ * Refuses a screen that measures no pixel, by name: a field of view of 0 (an
+ * orthographic view's) would make every pixel 0 m and the sampling endless.
+ */
+function checkScreen(name: string, screen: ScreenScale | undefined): void {
+  if (screen && !(screen.fovy > 0 && screen.fovy < Math.PI)) {
+    throw new RangeError(
+      `${name}: the screen's fovy must be between 0 and π radians, not ${screen.fovy}: an orthographic view (fovy 0) measures pixels by its height, so give toleranceMeters instead.`,
+    );
+  }
+}
+
 /** Meters one pixel measures at `q` for `screen`. */
 function pixelSize(screen: ScreenScale, q: ArrayLike<number>): number {
   const e = screen.position;
@@ -85,6 +102,7 @@ export function sampleSegment(
   b: ArrayLike<number>,
   options: CurveOptions = {},
 ): Float64Array {
+  checkScreen("sampleSegment", options.screen);
   const first = routeForward(route, a);
   const last = routeForward(route, b);
   if (routeIsAffine(route)) {
@@ -240,6 +258,7 @@ export class DrawnCurve {
    * without it). The same object while nothing it depends on changed.
    */
   samples(route: Route, screen?: ScreenScale): DrawnSamples {
+    checkScreen("DrawnCurve.samples", screen);
     const key = keyOf(route, screen);
     if (this.#samples && this.#key && sameKey(this.#key, key)) {
       return this.#samples;

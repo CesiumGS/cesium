@@ -8,12 +8,15 @@ import type { FrameKey } from "../camera/frameResolver.ts";
 import {
   type CameraLens,
   type CameraProjection,
+  checkOrthographic,
   lensOf,
   lensPlanes,
   lensStart,
   newLens,
   projectionFromMatrix,
   projectionWithPlanes,
+  usableAspect,
+  writeOrthographic,
 } from "./projection.ts";
 
 /**
@@ -28,9 +31,10 @@ import {
  * `PerspectiveFrustum` semantics (the field of view of the larger viewport
  * dimension), and `setIntrinsics` sets it from a pinhole's intrinsics, with
  * an off-center principal point and pixels that need not be square.
- * `setProjection` gives a matrix instead (an orthographic, an off-axis or
- * any other one), used as given. `record` reports the camera as a
- * `CameraRecord`.
+ * `setOrthographic` gives an orthographic projection of a height that
+ * fits any view's aspect, as the field of view does. `setProjection` gives
+ * a matrix instead (an orthographic, an off-axis or any other one), used as
+ * given. `record` reports the camera as a `CameraRecord`.
  */
 export class Camera {
   /**
@@ -43,7 +47,7 @@ export class Camera {
   readonly up = v3.vec3(0, 1, 0);
   readonly right = v3.vec3(1, 0, 0);
   private fov_ = Math.PI / 3;
-  private near_ = 0.1;
+  private near_ = DEFAULT_NEAR;
   private version_ = 0;
   // The lens beyond `fov` (`setIntrinsics`): the principal point in
   // normalized device coordinates (0, 0 at the view's center, y up), and
@@ -55,6 +59,10 @@ export class Camera {
   // A projection given as a matrix (`setProjection`), used as given at any
   // aspect: undefined while the field of view sets it.
   private given_: CameraProjection | undefined = undefined;
+  // An orthographic projection by its height (`setOrthographic`), made for
+  // each view's aspect: undefined while the field of view or a given
+  // matrix sets it.
+  private ortho_: CameraOrthographic | undefined = undefined;
 
   /**
    * The field of view of the larger viewport dimension (radians). Setting
@@ -67,18 +75,42 @@ export class Camera {
   set fov(fov: number) {
     this.fov_ = fov;
     this.given_ = undefined;
+    this.ortho_ = undefined;
     this.version++;
   }
 
   /**
    * The near plane's distance along the view direction (meters). Setting
    * it bumps `version`; on a given projection (`setProjection`) it writes
-   * the matrix's depth rows again, keeping its far plane.
+   * the matrix's depth rows again, keeping its far plane, and on an
+   * orthographic one (`setOrthographic`) it sets that one's near plane,
+   * keeping the field of view's for when it comes back.
+   *
+   * So code that sets `near` for a perspective view moves an orthographic
+   * view's near plane too: the Viewer's `zoomTo` writes 0.001 m to 0.1 m,
+   * which puts it just in front of the camera's position. An orthographic
+   * near plane that should stay elsewhere (behind the camera, to draw what
+   * the camera stands in) is set again after it, with `setOrthographic`.
    */
   get near(): number {
-    return this.given_ ? this.given_.near : this.near_;
+    return this.given_
+      ? this.given_.near
+      : this.ortho_
+        ? this.ortho_.near
+        : this.near_;
   }
   set near(near: number) {
+    const ortho = this.ortho_;
+    if (ortho) {
+      checkOrthographic("near", ortho.height, near, ortho.far);
+      this.ortho_ = Object.freeze({
+        height: ortho.height,
+        near,
+        far: ortho.far,
+      });
+      this.version++;
+      return;
+    }
     if (this.given_) {
       this.given_ = projectionWithPlanes(this.given_, near, this.given_.far);
     }
@@ -89,10 +121,63 @@ export class Camera {
   /**
    * @experimental The far plane's distance along the view direction
    * (meters): `Infinity` for the field of view's projection, the given
-   * one's otherwise (`setProjection`).
+   * or orthographic one's otherwise (`setProjection`, `setOrthographic`).
    */
   get far(): number {
-    return this.given_ ? this.given_.far : Infinity;
+    return this.given_
+      ? this.given_.far
+      : this.ortho_
+        ? this.ortho_.far
+        : Infinity;
+  }
+
+  /**
+   * @experimental The orthographic projection `setOrthographic` set (its
+   * height and planes), or undefined while the field of view or a given
+   * matrix sets the projection.
+   */
+  get orthographic(): CameraOrthographic | undefined {
+    return this.ortho_;
+  }
+
+  /**
+   * @experimental Projects orthographically: `height` meters tall in the
+   * view's plane, centered on the view direction, and as wide as each
+   * view's aspect makes it (`projectionFromOrthographicHeight`), so one
+   * camera fits any view, as the field of view does. `near` and `far` are
+   * finite, along the view direction from the camera's position (meters);
+   * near may be behind it. A height that isn't positive and finite, and
+   * planes that aren't finite with far beyond near, are refused by name.
+   * Undefined goes back to the field of view's projection from an
+   * orthographic or a given one (`setProjection`), with the field of view's
+   * near plane: the one it had, or 0.1 m where that one isn't positive (a
+   * given projection's near plane, which `setProjection` makes the
+   * camera's, may be at or behind its position). Setting `fov`,
+   * `setIntrinsics` or `setProjection` replaces it. Bumps `version`.
+   */
+  setOrthographic(orthographic: CameraOrthographic | undefined): this {
+    if (orthographic) {
+      const { height, near, far } = orthographic;
+      checkOrthographic("setOrthographic", height, near, far);
+      this.ortho_ = Object.freeze({ height, near, far });
+      this.given_ = undefined;
+    } else {
+      this.toFieldOfView();
+    }
+    this.version++;
+    return this;
+  }
+
+  /**
+   * Goes back to the field of view's projection, with a near plane it can
+   * use: a perspective's is in front of the camera.
+   */
+  private toFieldOfView(): void {
+    this.ortho_ = undefined;
+    this.given_ = undefined;
+    if (!(this.near_ > 0) || !Number.isFinite(this.near_)) {
+      this.near_ = DEFAULT_NEAR;
+    }
   }
 
   /**
@@ -120,7 +205,9 @@ export class Camera {
    * matrix is checked as `projectionFromMatrix` checks one, and its near and
    * far planes must be the matrix's; the camera keeps a copy. Its near plane
    * becomes the camera's. Undefined goes back to the field of view's
-   * projection. Bumps `version`.
+   * projection, as `setOrthographic(undefined)` does: with the near plane
+   * the given one had, or 0.1 m where that one isn't positive. Bumps
+   * `version`.
    */
   setProjection(projection: CameraProjection | undefined): this {
     if (projection) {
@@ -141,9 +228,10 @@ export class Camera {
         near: projection.near,
         far: projection.far,
       };
+      this.ortho_ = undefined;
       this.near_ = projection.near;
     } else {
-      this.given_ = undefined;
+      this.toFieldOfView();
     }
     this.version++;
     return this;
@@ -188,7 +276,8 @@ export class Camera {
 
   /**
    * @internal Copies `other`'s lens (field of view, near plane, principal
-   * point and pixel aspect), not its pose.
+   * point and pixel aspect, and a given or orthographic projection), not
+   * its pose.
    */
   copyLens(other: Camera): this {
     this.fov_ = other.fov_;
@@ -201,6 +290,8 @@ export class Camera {
       ...other.given_,
       matrix: Float64Array.from(other.given_.matrix),
     };
+    // Immutable: shared as is.
+    this.ortho_ = other.ortho_;
     this.version++;
     return this;
   }
@@ -213,8 +304,8 @@ export class Camera {
    * the field of view follows `fov`'s rule. Undefined goes back to a
    * centered principal point and square pixels, keeping `fov`. Setting
    * `fov` later keeps the principal point and the pixel aspect. Either
-   * goes back to the field of view's projection from a given one
-   * (`setProjection`).
+   * goes back to the field of view's projection from a given or
+   * orthographic one (`setProjection`, `setOrthographic`).
    *
    * Everything that reads the lens follows an off-center principal point:
    * the projection, the culling planes, `rayDirection`, `View.toPixel`,
@@ -235,6 +326,7 @@ export class Camera {
       checkDistortion(distortion);
     }
     this.given_ = undefined;
+    this.ortho_ = undefined;
     if (intrinsics === undefined) {
       this.shiftX_ = 0;
       this.shiftY_ = 0;
@@ -279,6 +371,11 @@ export class Camera {
    * (width / 2, height / 2).
    */
   intrinsics(width: number, height: number): CameraIntrinsics {
+    if (this.ortho_) {
+      throw new RangeError(
+        "intrinsics: an orthographic projection's rays are parallel, so it has no pinhole intrinsics.",
+      );
+    }
     const given = this.given_;
     if (given) {
       // A given matrix's own pinhole, where its rays meet at the eye.
@@ -346,11 +443,13 @@ export class Camera {
 
   /**
    * @internal The lens is the symmetric one of `fov`: the principal point
-   * centered, the pixels square (`setIntrinsics`), and no projection given.
+   * centered, the pixels square (`setIntrinsics`), and no projection given
+   * or orthographic.
    */
   get centered(): boolean {
     return (
       this.given_ === undefined &&
+      this.ortho_ === undefined &&
       this.shiftX_ === 0 &&
       this.shiftY_ === 0 &&
       this.pixelAspect_ === 1
@@ -384,6 +483,15 @@ export class Camera {
     if (given) {
       return lensOf(given.matrix, given.near, given.far, out);
     }
+    const ortho = this.ortho_;
+    if (ortho) {
+      return lensOf(
+        this.orthographicMatrix(scratchOrtho, aspect),
+        ortho.near,
+        ortho.far,
+        out,
+      );
+    }
     const tanY = Math.tan(this.fovy(aspect) / 2);
     out.tanX = tanY * aspect * this.pixelAspect_;
     out.tanY = tanY;
@@ -406,9 +514,13 @@ export class Camera {
   /**
    * Vertical field of view for an aspect ratio, as computed by 1.x. For a
    * given projection (`setProjection`), its rays' spread up and down
-   * (0 where they are parallel).
+   * (0 where they are parallel); 0 for an orthographic one
+   * (`setOrthographic`).
    */
   fovy(aspect: number): number {
+    if (this.ortho_) {
+      return 0;
+    }
     const given = this.given_;
     if (given) {
       const m = given.matrix;
@@ -510,7 +622,8 @@ export class Camera {
   /**
    * The projection matrix for a view at `aspect` (`CameraProjection` says
    * its convention: column-major, WebGPU clip space, reversed depth). A
-   * given one (`setProjection`) as given. Otherwise the field of view's,
+   * given one (`setProjection`) as given; an orthographic one
+   * (`setOrthographic`) made for `aspect`. Otherwise the field of view's,
    * with an infinite far plane: with a centered principal point and square
    * pixels (the default) it is exactly `mat4.perspectiveReverseZInfinite`
    * of `fovy(aspect)`.
@@ -518,6 +631,9 @@ export class Camera {
   projection(out: Mat4, aspect: number): Mat4 {
     if (this.given_) {
       return m4.copy(out, this.given_.matrix);
+    }
+    if (this.ortho_) {
+      return this.orthographicMatrix(out, aspect);
     }
     m4.perspectiveReverseZInfinite(out, this.fovy(aspect), aspect, this.near);
     if (this.pixelAspect_ !== 1) {
@@ -531,6 +647,14 @@ export class Camera {
       out[9] = -this.shiftY_;
     }
     return out;
+  }
+
+  /** The orthographic projection (`setOrthographic`) for `aspect`, into `out`. */
+  private orthographicMatrix(out: Float64Array, aspect: number): Float64Array {
+    const { height, near, far } = this.ortho_!;
+    const halfY = height / 2,
+      halfX = halfY * usableAspect(aspect);
+    return writeOrthographic(out, -halfX, halfX, -halfY, halfY, near, far);
   }
 
   /**
@@ -605,6 +729,18 @@ export class Camera {
     }
     this.rayDirection(ndcX, ndcY, aspect, direction);
   }
+}
+
+/**
+ * @experimental An orthographic projection by its height
+ * (`Camera.setOrthographic`): `height` meters tall in the view's plane, as
+ * wide as the view's aspect makes it, with finite `near` and `far` planes
+ * (meters along the view direction; near may be behind the camera).
+ */
+export interface CameraOrthographic {
+  readonly height: number;
+  readonly near: number;
+  readonly far: number;
 }
 
 /** Where a camera is and which way it looks (Earth-fixed, float64). */
@@ -831,8 +967,11 @@ export function centeredIntrinsics(
   return { width, height, fx: fy, fy, cx: width / 2, cy: height / 2 };
 }
 
+/** The field of view's near plane until one is set (1.x's), meters. */
+const DEFAULT_NEAR = 0.1;
 const scratchMat = m4.mat4();
 const scratchLens = newLens();
+const scratchOrtho = new Float64Array(16);
 const scratchA = v3.vec3();
 const scratchB = v3.vec3();
 

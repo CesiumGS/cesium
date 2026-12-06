@@ -440,7 +440,7 @@ function ended(message: string): DOMException {
 }
 
 /** Values in one view's on-demand fingerprint (see `viewChanged`). */
-const VIEW_KEY_LENGTH = 57;
+const VIEW_KEY_LENGTH = 60;
 /** Values in the engine's fingerprint (see `globalChanged`). */
 const GLOBAL_KEY_LENGTH = 25;
 
@@ -3385,6 +3385,12 @@ export class Engine {
       s[n++] = given ? given.matrix[k]! : 0;
     }
     s[n++] = given ? given.far : 0;
+    // An orthographic projection by its height (`Camera.setOrthographic`):
+    // its height and planes (zeros without one).
+    const ortho = c.orthographic;
+    s[n++] = ortho ? ortho.height : 0;
+    s[n++] = ortho ? ortho.near : 0;
+    s[n++] = ortho ? ortho.far : 0;
     s[n++] = this.renderers.get(view)!.exposure();
     s[n++] = view.clearColor[0];
     s[n++] = view.clearColor[1];

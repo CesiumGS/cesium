@@ -250,9 +250,14 @@ export class BudgetedSelection extends StepwiseSelection {
     const rootError = Number.isFinite(rootGeometricError)
       ? rootGeometricError
       : root.geometricError;
-    this.density = this.dynamicScreenSpaceError
-      ? this.computeDensity(root, view)
-      : 0;
+    // The fog term thickens with distance from one eye point: a view whose
+    // rays don't meet there (an orthographic's, `noEyePoint`) has none, and
+    // its position along the view is arbitrary (1.x skips it for an
+    // orthographic frustum too).
+    this.density =
+      this.dynamicScreenSpaceError && view.noEyePoint !== true
+        ? this.computeDensity(root, view)
+        : 0;
     for (const occluder of view.occluders ?? []) {
       occluder.prepare(view);
     }

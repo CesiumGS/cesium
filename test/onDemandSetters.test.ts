@@ -293,6 +293,11 @@ const CASES: Record<string, Record<string, Case>> = {
         }),
       draws: 1,
     },
+    setOrthographic: {
+      change: ({ view }) =>
+        view.camera.setOrthographic({ height: 60, near: -10, far: 1000 }),
+      draws: 1,
+    },
     setProjection: {
       change: ({ view }) =>
         view.camera.setProjection(

@@ -27,6 +27,7 @@ entry	name	kind	tier
 .	CameraExposure	type	-
 .	CameraIntrinsics	interface	-
 .	CameraLayer	class	-
+.	CameraOrthographic	interface	experimental
 .	CameraPose	interface	-
 .	CameraProjection	interface	experimental
 .	CameraRecord	interface	-
@@ -531,6 +532,7 @@ entry	name	kind	tier
 .	projectionFromIntrinsics	function	experimental
 .	projectionFromMatrix	function	experimental
 .	projectionFromOrthographic	function	experimental
+.	projectionFromOrthographicHeight	function	experimental
 .	projectionWithPlanes	function	experimental
 .	readWithProgress	function	-
 .	registerRenderFeature	function	experimental
@@ -1131,6 +1133,7 @@ ui	zoneOf	function	-
 @cesium/core	CameraExposure	type	-
 @cesium/core	CameraIntrinsics	interface	-
 @cesium/core	CameraLayer	class	-
+@cesium/core	CameraOrthographic	interface	experimental
 @cesium/core	CameraPose	interface	-
 @cesium/core	CameraProjection	interface	experimental
 @cesium/core	CameraRecord	interface	-
@@ -1635,6 +1638,7 @@ ui	zoneOf	function	-
 @cesium/core	projectionFromIntrinsics	function	experimental
 @cesium/core	projectionFromMatrix	function	experimental
 @cesium/core	projectionFromOrthographic	function	experimental
+@cesium/core	projectionFromOrthographicHeight	function	experimental
 @cesium/core	projectionWithPlanes	function	experimental
 @cesium/core	readWithProgress	function	-
 @cesium/core	registerRenderFeature	function	experimental

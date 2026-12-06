@@ -4,11 +4,12 @@ export default {
   ".": {
     Camera: {
       snapshot: `
-        far givenProjection version
+        far givenProjection orthographic version
       `,
       mutation: `
         copyFrom direction fov lookAt lookAtInFrame near orient position
-        right rotateAroundCenter setIntrinsics setProjection up
+        right rotateAroundCenter setIntrinsics setOrthographic setProjection
+        up
       `,
       event: `
         watch
