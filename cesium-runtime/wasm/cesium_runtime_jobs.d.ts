@@ -12,6 +12,8 @@ export declare const SOURCE_FEED_JOB: "cesium-runtime:source-feed";
 export declare const SOURCE_TILE_JOB: "cesium-runtime:source-tile";
 /** Decodes a tile: the index, the key and its needs' bytes in, a decoded tile out. */
 export declare const SOURCE_DECODE_JOB: "cesium-runtime:source-decode";
+/** Evaluates a time side channel: the channel and a time (TT) in, columns out. */
+export declare const TIME_EVALUATE_JOB: "cesium-runtime:time-evaluate";
 
 /** Every job type these job types run. */
 export type JobType =
@@ -19,7 +21,8 @@ export type JobType =
   | typeof SOURCE_OPEN_JOB
   | typeof SOURCE_FEED_JOB
   | typeof SOURCE_TILE_JOB
-  | typeof SOURCE_DECODE_JOB;
+  | typeof SOURCE_DECODE_JOB
+  | typeof TIME_EVALUATE_JOB;
 
 /**
  * This module's URL with the WebAssembly module's pinned in it, and the job
@@ -129,6 +132,41 @@ export interface SourceDecoded {
 }
 
 /**
+ * What `time-evaluate` takes: a time side channel (`CRTC`, as a reader in
+ * the runtime writes it) and the time to evaluate it at, TT seconds past
+ * J2000 (as `@cesium/time`'s `Instant.tt`).
+ */
+export interface TimeEvaluatePayload {
+  readonly channel: Uint8Array | ArrayBuffer;
+  readonly tt: number;
+}
+
+/** One property's columns: a value per object, and why a row has none. */
+export interface TimeProperty {
+  readonly name: string;
+  readonly kind: "plain" | "unit-quaternion";
+  readonly components: number;
+  /** `objects * components` values, object by object; NaN where a row has none. */
+  readonly values: Float64Array;
+  /**
+   * A status per object: 0 a value; 1 no interval holds the time; 2 before
+   * the samples; 3 after them; 4 too few samples; 5 an inertial reference
+   * frame, refused until CS-1828; 6 the time is NaN or infinite.
+   */
+  readonly status: Uint8Array;
+}
+
+/** What `time-evaluate` answers: views over one transferred buffer. */
+export interface TimeValues {
+  readonly tt: number;
+  readonly objects: number;
+  /** 1 where the object is available at the time, 0 where it isn't. */
+  readonly available: Uint8Array;
+  readonly properties: readonly TimeProperty[];
+  readonly version: string;
+}
+
+/**
  * Runs one job of the type this instance was loaded for (`jobTypesUrl`) on
  * a worker; buffers in the answer are transferred back. Its request for the
  * WebAssembly module goes through `context.fetch`, which the host provides.
@@ -140,6 +178,7 @@ export default function run(
     readonly fetch?: (url: string) => Promise<Response>;
   },
 ): Promise<{
-  result: ScaleResult | SourceStep | SourceTileNeeds | SourceDecoded;
+  result:
+    ScaleResult | SourceStep | SourceTileNeeds | SourceDecoded | TimeValues;
   transfer: ArrayBuffer[];
 }>;

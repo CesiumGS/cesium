@@ -10,6 +10,7 @@ resolver = "3"
 members = [
   "crates/math",
   "crates/frames",
+  "crates/time-channel",
   "crates/decoded-tile",
   "crates/source",
   "crates/tiler",

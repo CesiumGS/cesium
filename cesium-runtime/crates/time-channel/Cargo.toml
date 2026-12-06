@@ -1,0 +1,13 @@
+[package]
+name = "cesium-time-channel"
+description = "The time side channel (CS-1788 C, CS-1804): every time-bound value, availability included, as plain columns, and its evaluator, which gives values as columns at a scene time with CZML's interpolation and extrapolation. A versioned payload format (CS-1779)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The unit quaternion's sine, cosine and arccosine (CS-1825): the side
+# channel writes no transcendental of its own.
+cesium-math = { path = "../math" }

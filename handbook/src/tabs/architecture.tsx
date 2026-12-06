@@ -892,6 +892,29 @@ export function Architecture() {
             worker threads. No engine source uses it yet.
           </li>
           <li>
+            Every value a source ties to time, availability included, goes in
+            the runtime&apos;s time side channel, not in its tiles, since the
+            owner&apos;s answer to CS-1788. The channel is a second versioned
+            payload format of plain columns: each object&apos;s availability as
+            intervals, and each property&apos;s constants, values over intervals
+            and samples, with CZML&apos;s interpolation (linear, Lagrange and
+            Hermite) and extrapolation. A job evaluates it at a scene time and
+            returns columns: whether each object is available, and each
+            property&apos;s value per object, with a status that says why a row
+            has none. The runtime counts one evaluation&apos;s work when it
+            reads a channel and refuses one past a named limit, so a crafted
+            channel can&apos;t make a tick take seconds. Times are TT seconds,
+            so the channel reads no leap-second table. The interpolation is
+            CesiumJS 1.x&apos;s, operation for operation: a record of the
+            runtime&apos;s answers is checked against 1.x&apos;s own sampled
+            properties, bit for bit on plain values and within 2⁻⁵⁰ on
+            rotations, and against the engine&apos;s time intervals, bit for
+            bit. Three 1.x bugs aren&apos;t copied, and the record shows each.
+            Positions in an inertial reference frame are refused by name until
+            the runtime converts them. No reader writes a channel yet, and the
+            engine doesn&apos;t use it yet.
+          </li>
+          <li>
             The runtime has a client tiler for sources that come untiled, such
             as one large GeoJSON file: it reads the source once and cuts it into
             a tile tree on the engine&apos;s geographic quadtree, or on Web
@@ -928,7 +951,7 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source and cesium-runtime/crates/tiler"
+          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source, cesium-runtime/crates/tiler and cesium-runtime/crates/time-channel"
           on="2026-12-05"
         />
       </Section>

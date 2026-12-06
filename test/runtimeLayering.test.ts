@@ -8,6 +8,7 @@
 //            decoded-tile    the decoded tile, every viewer's one tile output (CS-1795)
 //            frames          time scales and leap seconds, where the reference-frame graph goes (CS-1927)
 //   layer 2  front-*         one language each, over the tree, and nothing else
+//            time-channel    the time side channel and its evaluator (CS-1804), over frames from CS-1828
 //            shader          the shader module, standalone (naga and no crate here)
 //            tiles           the 3D Tiles decoder, over the decoded tile
 //            source          the source framework and its readers, over the decoded tile
@@ -34,6 +35,9 @@ const LAYERS: Readonly<Record<string, number>> = {
   "style-tree": 1,
   "decoded-tile": 1,
   frames: 1,
+  // Layer 2, above frames, which CS-1828 adds for inertial positions: the
+  // rule refuses a dependency sideways within a layer.
+  "time-channel": 2,
   "front-3d-tiles-style": 2,
   "front-maplibre": 2,
   "front-shapefile": 2,
@@ -59,6 +63,11 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // reference-frame graph moves into the runtime) takes its transcendentals
   // from the math crate and nothing else here.
   frames: ["math"],
+  // The time side channel (CS-1804, the owner's answer to CS-1788: every
+  // time-bound value in one side channel) takes the unit quaternion's
+  // transcendentals from the math crate. CS-1828 adds the frames crate for
+  // inertial positions, which its layer (2, above frames) already allows.
+  "time-channel": ["math"],
   "front-3d-tiles-style": ["style-tree"],
   "front-maplibre": ["style-tree"],
   "front-shapefile": ["style-tree"],
@@ -82,7 +91,15 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
     "shader",
     "tiles",
   ],
-  wasm: ["math", "styling", "style-tree", "tiles", "decoded-tile", "source"],
+  wasm: [
+    "math",
+    "styling",
+    "style-tree",
+    "tiles",
+    "decoded-tile",
+    "source",
+    "time-channel",
+  ],
   c: ["styling", "style-tree", "tiles", "decoded-tile", "source"],
 };
 

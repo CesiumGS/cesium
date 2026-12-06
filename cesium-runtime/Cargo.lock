@@ -122,6 +122,7 @@ dependencies = [
  "cesium-decoded-tile",
  "cesium-source",
  "cesium-styling",
+ "cesium-time-channel",
 ]
 
 [[package]]
@@ -159,6 +160,13 @@ name = "cesium-tiler"
 version = "0.1.0"
 dependencies = [
  "cesium-decoded-tile",
+ "cesium-math",
+]
+
+[[package]]
+name = "cesium-time-channel"
+version = "0.1.0"
+dependencies = [
  "cesium-math",
 ]
 

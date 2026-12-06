@@ -9,7 +9,9 @@
 // framework's four (CS-1795): `source-open`, `source-feed`, `source-tile`
 // and `source-decode`, which read a source the host fetches for and return
 // its decoded tiles. The runtime never fetches a source's bytes: a step
-// lists what it needs, and the host fetches it and feeds it back.
+// lists what it needs, and the host fetches it and feeds it back. And the
+// time side channel's `time-evaluate` (CS-1804): a channel and a scene time
+// in, each object's availability and values out, as columns.
 //
 // The module imports nothing, so a bundler can ship it as a file of its own,
 // unchanged. Three things come from the host, never from a job's payload:
@@ -41,6 +43,8 @@ export const SOURCE_FEED_JOB = "cesium-runtime:source-feed";
 export const SOURCE_TILE_JOB = "cesium-runtime:source-tile";
 /** Decodes a tile: the index, the key and its needs' bytes in, a decoded tile out. */
 export const SOURCE_DECODE_JOB = "cesium-runtime:source-decode";
+/** Evaluates a time side channel: the channel and a time (TT) in, columns out. */
+export const TIME_EVALUATE_JOB = "cesium-runtime:time-evaluate";
 
 /** The query parameter that carries the WebAssembly module's URL. */
 const WASM_PARAM = "cesium-runtime-wasm";
@@ -357,6 +361,96 @@ function stepResult(buffer, job) {
   };
 }
 
+// The time side channel's job (CS-1804). The evaluated columns
+// (crates/time-channel/README.md, `CRTV`) are copied out once, like a
+// decoded tile, and read here as typed arrays over that copy.
+
+/** The evaluated columns' magic, `CRTV`. */
+const VALUES_MAGIC = 0x56545243;
+
+/** The evaluated columns' kinds by number (the crate's `Kind`). */
+const TIME_KINDS = new Map([
+  [1, "plain"],
+  [2, "unit-quaternion"],
+]);
+
+/**
+ * The evaluated columns as typed arrays over `buffer`, each checked to lie
+ * inside it.
+ * @param {ArrayBuffer} buffer the columns, copied out of the module
+ * @param {string} job the job type, for messages
+ */
+function readTimeValues(buffer, job) {
+  const view = new DataView(buffer);
+  const u32 = (at) => view.getUint32(at, true);
+  const bad = () =>
+    new Error(`${job}: the runtime's evaluated columns don't hold`);
+  if (
+    buffer.byteLength < 56 ||
+    u32(0) !== VALUES_MAGIC ||
+    view.getUint16(4, true) !== 0 ||
+    u32(12) !== buffer.byteLength
+  ) {
+    throw bad();
+  }
+  const objects = u32(24);
+  const count = u32(28);
+  const fits = (at, length) => at + length <= buffer.byteLength;
+  const availabilityAt = u32(32);
+  const recordsAt = u32(36);
+  const stride = u32(40);
+  const stringsAt = u32(44);
+  const stringsLength = u32(48);
+  if (
+    stride < 24 ||
+    !fits(availabilityAt, objects) ||
+    !fits(recordsAt, count * stride) ||
+    !fits(stringsAt, stringsLength)
+  ) {
+    throw bad();
+  }
+  const properties = [];
+  for (let p = 0; p < count; p++) {
+    const r = recordsAt + p * stride;
+    const nameAt = u32(r);
+    const nameLength = u32(r + 4);
+    const components = u32(r + 12);
+    const valuesAt = u32(r + 16);
+    const statusAt = u32(r + 20);
+    // A kind a newer minor version adds is refused, not read as another:
+    // the values' meaning depends on it (the crate's README.md, "Status").
+    const kind = TIME_KINDS.get(u32(r + 8));
+    if (kind === undefined) {
+      throw new Error(
+        `${job}: a property of a kind this reader doesn't know in the runtime's evaluated columns`,
+      );
+    }
+    if (
+      nameAt + nameLength > stringsLength ||
+      valuesAt % 8 !== 0 ||
+      !fits(valuesAt, objects * components * 8) ||
+      !fits(statusAt, objects)
+    ) {
+      throw bad();
+    }
+    properties.push({
+      name: decoder.decode(
+        new Uint8Array(buffer, stringsAt + nameAt, nameLength),
+      ),
+      kind,
+      components,
+      values: new Float64Array(buffer, valuesAt, objects * components),
+      status: new Uint8Array(buffer, statusAt, objects),
+    });
+  }
+  return {
+    tt: view.getFloat64(16, true),
+    objects,
+    available: new Uint8Array(buffer, availabilityAt, objects),
+    properties,
+  };
+}
+
 const JOBS = {
   [SCALE_JOB]: { check: checkScale, run: scale },
   [SOURCE_OPEN_JOB]: {
@@ -513,6 +607,38 @@ const JOBS = {
       // The decoded tile, copied out of the module's memory once, and
       // transferred: read it with cesium_runtime_tile.js's readDecodedTile.
       return { result: { tile, version: VERSION }, transfer: [tile] };
+    },
+  },
+  [TIME_EVALUATE_JOB]: {
+    check(payload) {
+      bytesOf(payload.channel, TIME_EVALUATE_JOB, "channel");
+      if (typeof payload.tt !== "number") {
+        throw new TypeError(
+          `${TIME_EVALUATE_JOB}: \`tt\` is a number (TT seconds past J2000)`,
+        );
+      }
+    },
+    run(exports, payload) {
+      const buffer = withInputs(
+        exports,
+        [bytesOf(payload.channel, TIME_EVALUATE_JOB, "channel")],
+        TIME_EVALUATE_JOB,
+        ([channel]) =>
+          take(
+            exports,
+            exports.cesium_runtime_time_evaluate(...channel, payload.tt),
+            TIME_EVALUATE_JOB,
+          ),
+      );
+      // The columns, copied out of the module's memory once, and
+      // transferred with their views.
+      return {
+        result: {
+          ...readTimeValues(buffer, TIME_EVALUATE_JOB),
+          version: VERSION,
+        },
+        transfer: [buffer],
+      };
     },
   },
 };

@@ -30,7 +30,7 @@ use crate::{STATUS_BAD_POINTER, STATUS_OK};
 /// refusal's message.
 pub const STATUS_REFUSED: u32 = 2;
 
-enum Data {
+pub(crate) enum Data {
     Tile(DecodedTile),
     Bytes(Vec<u8>),
 }
@@ -50,7 +50,7 @@ impl JobResult {
     }
 }
 
-fn result(status: u32, data: Data) -> *mut JobResult {
+pub(crate) fn result(status: u32, data: Data) -> *mut JobResult {
     Box::into_raw(Box::new(JobResult { status, data }))
 }
 
@@ -58,7 +58,7 @@ fn refused(refusal: Refusal) -> *mut JobResult {
     result(STATUS_REFUSED, Data::Bytes(refusal.0.as_bytes().to_vec()))
 }
 
-fn bad_pointer() -> *mut JobResult {
+pub(crate) fn bad_pointer() -> *mut JobResult {
     result(
         STATUS_BAD_POINTER,
         Data::Bytes(b"an input's pointer is null or misaligned".to_vec()),
@@ -72,7 +72,7 @@ fn bad_pointer() -> *mut JobResult {
 ///
 /// Unless `len` is 0, `ptr` points to `len` readable bytes that stay
 /// unchanged for the call.
-unsafe fn input<'a>(ptr: *const u8, len: usize) -> Option<&'a [u8]> {
+pub(crate) unsafe fn input<'a>(ptr: *const u8, len: usize) -> Option<&'a [u8]> {
     if len == 0 {
         return Some(&[]);
     }

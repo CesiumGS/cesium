@@ -1,8 +1,9 @@
 //! The runtime's WebAssembly module for browsers (CS-1324).
 //!
-//! Its job types: the trivial `scale` job, and the source framework's open,
+//! Its job types: the trivial `scale` job; the source framework's open,
 //! feed, tile and decode (CS-1795, `source.rs`), whose results are decoded
-//! tiles a viewer reads in place.
+//! tiles a viewer reads in place; and the time side channel's evaluate
+//! (CS-1804, `time.rs`), whose result is the evaluated columns.
 //!
 //! A plain C interface, with no bindings generator: a caller reserves
 //! memory in the module (`cesium_runtime_alloc`), copies a column in, runs a
@@ -23,12 +24,14 @@
 use std::alloc::{Layout, alloc, dealloc};
 
 mod source;
+mod time;
 
 pub use source::{
     JobResult, STATUS_REFUSED, cesium_runtime_result_bytes, cesium_runtime_result_data,
     cesium_runtime_result_release, cesium_runtime_result_status, cesium_runtime_source_decode,
     cesium_runtime_source_feed, cesium_runtime_source_open, cesium_runtime_source_tile,
 };
+pub use time::cesium_runtime_time_evaluate;
 
 /// The alignment of every block `cesium_runtime_alloc` returns: enough for
 /// any column type a job takes (`f64`, `u64`).

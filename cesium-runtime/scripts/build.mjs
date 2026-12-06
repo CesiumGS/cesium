@@ -48,6 +48,7 @@ export const EXPORTS = [
   "cesium_runtime_result_data",
   "cesium_runtime_result_bytes",
   "cesium_runtime_result_release",
+  "cesium_runtime_time_evaluate",
 ];
 
 /** The workspace's version, from Cargo.toml's `[workspace.package]`. */
