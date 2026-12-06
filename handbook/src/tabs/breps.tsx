@@ -507,8 +507,9 @@ const STATUS: { piece: string; state: State; where: string }[] = [
   },
   {
     piece: "The tiler, and editing overrides",
-    state: "Planned",
-    where: "Nothing writes B-rep tiles from USD yet",
+    state: "Draft",
+    where:
+      "packages/core/src/brep/tiler.ts: USD's B-reps to a tileset, with B-reps beside fallback meshes at the finest level and plain meshes above it; not exported yet. Tiles store Bézier patches only, and editing overrides aren't built",
   },
   {
     piece: "Drawing, with trims per pixel",
@@ -1268,9 +1269,26 @@ export function Breps() {
         <ul>
           <li>
             <strong>Tiles.</strong> The draft glTF extension carries the B-rep
-            beside a fallback mesh. Coarse tiles can stay plain meshes, with
-            exact B-reps only at the finer levels. A tiler converts offline, and
-            isn't built.
+            beside a fallback mesh. Coarse tiles stay plain meshes, with exact
+            B-reps only at the finest level. A tiler converts offline: it reads
+            a USD stage with <C>BrepSource.fromUsd</C>, places each B-rep by its
+            prim&apos;s transform (turns and moves; it skips a B-rep under a
+            scale or mirror, and says why), groups the B-reps into tiles by
+            where they are, and writes each B-rep beside a fallback mesh
+            tessellated within 0.1% of its size. Every tile above holds one
+            plain mesh of its B-reps, within 1% of the tile&apos;s size and at
+            least twice the error of the tiles below it. It leaves out a B-rep
+            smaller than that error, unless the B-rep is part of a larger
+            cluster of small ones, such as a pipe run. Each mesh states its real
+            error: on a trimmed face that is a grid cell of the tessellator,
+            well above 0.1%, until fallback meshes are clipped to their trims.
+            Each tile has its own center, so positions keep their precision on a
+            large site, and names the B-reps it draws by their stable IDs, so a
+            pick on any level names the part. The tileset is the 3D Tiles JSON
+            that 2.0 reads, with glTF content. The tiler isn&apos;t exported
+            yet, it stores Bézier patches only (the owner chose NURBS or Bézier
+            per entry, which needs the extension&apos;s schema first), and
+            editing overrides aren&apos;t built.
           </li>
           <li>
             <strong>From the host, with its own kernel.</strong> The application
@@ -1302,8 +1320,9 @@ export function Breps() {
         <Written
           from={
             <>
-              the design note docs/design/breps-and-geometry-queries.md and{" "}
-              <C>packages/core/src/brep/usd.ts</C>
+              the design note docs/design/breps-and-geometry-queries.md,{" "}
+              <C>packages/core/src/brep/usd.ts</C> and{" "}
+              <C>packages/core/src/brep/tiler.ts</C>
             </>
           }
           on="2026-12-05"
@@ -1533,11 +1552,12 @@ export function Breps() {
         <p>
           &quot;Draft&quot; and &quot;provisional&quot; mean built and working,
           ahead of an API review. Still open: the extension's name and schema;
-          whether tiles store NURBS or pre-split Bézier patches (size against
-          loader work); how B-rep edges meet the vector design's exact circles
-          and clothoids; both kernels on real trimmed models, in speed,
-          correctness and memory; Open CASCADE's license before anything is
-          distributed; and F-rep drawing by ray marching with a step count.
+          how tiles store NURBS beside pre-split Bézier patches (the owner chose
+          either, per entry, in December 2026); how B-rep edges meet the vector
+          design's exact circles and clothoids; both kernels on real trimmed
+          models, in speed, correctness and memory; Open CASCADE's license
+          before anything is distributed; and F-rep drawing by ray marching with
+          a step count.
         </p>
       </Section>
 
