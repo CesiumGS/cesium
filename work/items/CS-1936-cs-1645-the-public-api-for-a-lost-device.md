@@ -2,10 +2,14 @@
 id: CS-1936
 title: "CS-1645: the public API for a lost device"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-8
 decider: owner
+answer: "B: context-restored event (Recommended): an event fires once the replacement's render context is made, with Engine.suspended as its detail; @experimental until CS-1937 is answered"
+answered_at: 2026-12-05T19:01:30Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-09T12:00:00Z: C. As built, @experimental.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose B through the question tool on 2026-12-05. CS-1645 needs a round to add the event.

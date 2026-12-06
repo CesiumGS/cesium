@@ -2,10 +2,14 @@
 id: CS-1937
 title: "CS-1645: what draws after a lost device, and whether CS-58 waits for it"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-8
 decider: owner
+answer: "B: engine restores (Recommended): tilesets and the Globe restart in place on the replacement device, host meshes are dropped and the host adds them again, the Viewer remakes its own worlds; CS-58 needs it first"
+answered_at: 2026-12-06T00:10:17Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -27,4 +31,4 @@ If unanswered by 2026-12-09T12:00:00Z: A. As built.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose B through the question tool on 2026-12-05. The follow-up item in CS-8 is committed, and CS-58 needs it.

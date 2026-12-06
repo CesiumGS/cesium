@@ -30,3 +30,7 @@ The built-in curvilinear kinds as CPU edges (CS-1932) are common to every outcom
 ## Note (2026-12-05, the form)
 
 The owner asked: "Can we use KHR_interactivity directly instead of a JS thing that's shaped like it?" Asked whether this design takes `KHR_interactivity` graphs as the form for application functions, the owner chose "KHR is the form (Recommended)". The survey of neutral forms is dropped; the container, bounded iteration, 2.0's reader and the authoring story remain this design's.
+
+## Note (2026-12-05, KHR_interactivity for rules)
+
+The owner, 2026-12-05, asked that `KHR_interactivity` also be weighed for rule and filter expressions: `docs/design/conditional-content-and-motion.md`, section 4.2, writes rules "in the styling language's expression grammar", which its decision 9.1 calls "a syntax no document defines". This design notes whether the same graphs, reader and lowering can carry rule conditions (with a `BENTLEY_` extension for feature properties, category sets and rates), so CS-1672 can build on it.

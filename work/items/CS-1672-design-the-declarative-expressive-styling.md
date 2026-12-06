@@ -24,3 +24,7 @@ needs: [CS-1671]
 The owner, 2026-11-30, answered A on CS-1671: content and third-party styling is declarative only; Slang and WGSL are for trusted code (engine authoring, a host application's own custom shaders). It replaces CS-1462's Slang styling and CS-1463's interpreter spike.
 
 Not decided here: the engine's own shading (WGSL and Slang, CS-1458), host custom shaders (CS-1460), or shader trust for fetched content (CS-1587).
+
+## Note (2026-12-05, KHR_interactivity for rules)
+
+The owner, 2026-12-05, asked that `KHR_interactivity` be weighed as the form for the language's expression core and for rule conditions (`docs/design/conditional-content-and-motion.md`, section 4.2), not only surveyed: CS-1935 made it the form for application curvilinear functions, read by CS-59. The language's own syntax stays the owner's direction (CS-1850).

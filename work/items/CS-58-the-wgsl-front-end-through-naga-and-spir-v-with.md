@@ -5,7 +5,7 @@ kind: work
 state: planned
 created: 2026-11-13
 project: CS-10
-needs: [CS-48, CS-57, CS-1459, CS-1645, CS-1687]
+needs: [CS-48, CS-57, CS-1459, CS-1645, CS-1687, CS-1948]
 ---
 
 The validation of page and content WGSL (`docs/design/wgsl-input.md`, section 4), in the shader module CS-57 builds. Needs CS-57.
