@@ -12,6 +12,7 @@ members = [
   "crates/frames",
   "crates/decoded-tile",
   "crates/source",
+  "crates/tiler",
   "crates/style-tree",
   "crates/front-3d-tiles-style",
   "crates/front-maplibre",

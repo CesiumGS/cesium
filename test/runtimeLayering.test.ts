@@ -11,6 +11,7 @@
 //            shader          the shader module, standalone (naga and no crate here)
 //            tiles           the 3D Tiles decoder, over the decoded tile
 //            source          the source framework and its readers, over the decoded tile
+//            tiler           the client tiler (CS-1796), over the decoded tile's budget
 //   layer 3  styling         the runtime: plans and evaluates over the tree
 //   layer 4  wasm            the WebAssembly module over the runtime
 //            c               the C interface over the runtime, for native hosts
@@ -40,6 +41,7 @@ const LAYERS: Readonly<Record<string, number>> = {
   shader: 2,
   tiles: 2,
   source: 2,
+  tiler: 2,
   styling: 3,
   wasm: 4,
   c: 4,
@@ -67,6 +69,9 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // depend on nothing else here but the math crate.
   tiles: ["math", "decoded-tile"],
   source: ["math", "decoded-tile"],
+  // The client tiler charges the job's budget and refuses as the decoded
+  // tile does, and takes its arctangents from the math crate.
+  tiler: ["math", "decoded-tile"],
   styling: [
     "math",
     "style-tree",

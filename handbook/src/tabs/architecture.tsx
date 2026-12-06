@@ -892,6 +892,22 @@ export function Architecture() {
             worker threads. No engine source uses it yet.
           </li>
           <li>
+            The runtime has a client tiler for sources that come untiled, such
+            as one large GeoJSON file: it reads the source once and cuts it into
+            a tile tree on the engine&apos;s geographic quadtree, or on Web
+            Mercator&apos;s, then each tile on demand from its parent&apos;s
+            share. A tile&apos;s content reaches a buffer past its edge, is
+            simplified to its level&apos;s tolerance, and leaves out lines and
+            rings too small to see at that level. Below a tiled source&apos;s
+            last level it cuts deeper tiles from the last one, with no new
+            detail. Its tests build whole trees on generated data and check that
+            every tile is exactly what cutting the whole source there gives,
+            that neighbors agree where they meet, and that a feature inside a
+            tile is in one of its children. No reader uses it yet, so it writes
+            no decoded tiles of its own, and it doesn&apos;t handle the
+            antimeridian: a reader splits a feature that crosses it first.
+          </li>
+          <li>
             The workspace is designed to move to its own repository. Until then
             it ships only inside <C>@cesium/core</C>, with no public name or
             version of its own, and a test keeps it free of imports from the
@@ -911,7 +927,7 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile and cesium-runtime/crates/source"
+          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source and cesium-runtime/crates/tiler"
           on="2026-12-05"
         />
       </Section>

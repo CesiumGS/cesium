@@ -134,6 +134,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cesium-tiler"
+version = "0.1.0"
+dependencies = [
+ "cesium-decoded-tile",
+ "cesium-math",
+]
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

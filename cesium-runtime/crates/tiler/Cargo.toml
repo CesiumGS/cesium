@@ -1,0 +1,15 @@
+[package]
+name = "cesium-tiler"
+description = "The client tiler (CS-1796): a tile tree for untiled sources on the geographic and Web Mercator quadtrees, clipping with a buffer, simplification and small-feature dropping per level, and overzoom past a tiled source's last level."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The job's byte budget and its refusals (CS-1512), as every reader charges them.
+cesium-decoded-tile = { path = "../decoded-tile" }
+# Web Mercator's logarithm, exponential and arctangent, and the sweep angles'
+# arctangents: the tiler writes no math of its own (CS-1825).
+cesium-math = { path = "../math" }

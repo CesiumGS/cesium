@@ -386,6 +386,21 @@ _Design._ For GeoJSON, KML, CZML's static parts, GeoParquet and OGC API Features
 - **The limit:** an MVT tile's coordinates are integers in its extent (4,096 by default, S1), so overzooming _n_ levels leaves 4,096 / 2ⁿ units across the child; at six levels, 64. The reader says so: overzoom adds no precision.
 - 1.x has none (section 11).
 
+### 7.2.1 Built (CS-1796)
+
+The tiler is `cesium-runtime/crates/tiler` (`cesium-tiler`); its README is the full account. Where it differs from 7.1 and 7.2, or settles what they left open:
+
+- **Slices are exact.** A slice holds whole source segments, the anchors beyond each run (each position more important than everything between it and the run), and for each stretch left out its largest importance and, for a ring, the angle it turns around the box. So every tile's content is what cutting the whole source at that tile gives, bit for bit, whichever slice it was cut from, and neighbors simplify the same way where they overlap. Simplification is Douglas and Peucker's by an importance computed once per whole part.
+- **Above the coarse level** the tiles read one generalized slice, the source with what the coarse level's parent tolerance drops left out, since the coarse level's slices can't be joined back exactly.
+- **Small features** are dropped per level by their whole part's length (lines) or area (rings), so a part kept at a level is kept below it.
+- **Points** are all kept; 7.1's thinning per grid cell, refining `ADD`, isn't built.
+- **Web Mercator trees** are explicit: their regions don't halve in latitude. The geographic tree is an explicit root over two implicit quadtrees, as 7.1 has it.
+- **Overzoom** cuts each tile from the last level's content directly, as 7.2 has it; its geometric error is the last level's halved per level, 0 at the host's maximum.
+- **What a tile's rings can be.** The tiler doesn't repair what it cuts. A simplified ring can cross itself, and a hole can cross its outer ring; a clipped ring can run along the tile's edge and back with no area; winding is the input's, not normalized. CS-1799's triangulator, the first, must take all of it.
+- **The coarse level is the same across the whole source**, and the index is charged what it holds at once: 600,000 positions of a city's short lines build in 115 MiB, 1.5 million in 289 MiB. A polygon over the world puts a slice in every coarse tile, 2 × 4^level of them; a coarse level that adapts to the source is CS-1683's.
+- **Not built:** writing decoded tiles from a tile's content (points, lines, triangulated polygons), which is the readers'; and the antimeridian, which isn't handled: positions aren't wrapped, so a reader splits a feature that crosses it first.
+- No reader uses it yet, and it has no job type of its own: the readers' jobs call it (CS-1799 first). Its tests run on generated data; recorded data comes with that reader.
+
 ### 7.3 Where the client stops
 
 What a client can do is bounded by what one view needs and what one machine holds:
