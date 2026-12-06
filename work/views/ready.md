@@ -568,7 +568,6 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1815  Run cesium-runtime's C interface test (scripts/ctest.mjs, MSVC) on Windows
   CS-1826  Geodesics and rhumb lines in cesium-runtime's math crate: Karney by default and Vincenty selectable for 1.x parity, with CS-1792's review of any crate
   CS-1841  Dyno records the tile pipeline: selection time per tick, decode time per tile on the worker, the apply phase's time and bytes copied across the boundary as suite metrics; a tileset.policy axis with its options; and the runtime module's size and start in each run
-  CS-1907  The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1914  Spike: the runtime's GPU executor in Node over Dawn's navigator.gpu
   CS-1916  Contingent: the wgpu addition that wraps a host's GPUDevice, proposed upstream and carried as a patched pin
   CS-1928  Ephemerides and the Moon's orientation in cesium-runtime's frames crate: the DAF, SPK and PCK readers ported from @cesium/frames under CS-1792's rules, with the data as CS-1925 says
@@ -582,5 +581,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-503 ready
+502 ready
 ```

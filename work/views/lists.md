@@ -2327,7 +2327,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 54 of 102 done, 20 ready, 26 blocked, 2 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 55 of 102 done, 19 ready, 26 blocked, 2 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
@@ -2346,7 +2346,7 @@ Milestone: cesium-runtime prepares vector content: text shaping, label candidate
 - [x] CS-1904 decision: In browsers, does cesium-runtime's GPU executor run on the engine's thread, outside the session's worker?. Done.
 - [x] CS-1905 decision: In browsers, who creates the GPU device the runtime's executor shares: the host, or the executor?. Done.
 - [?] CS-1906 decision: Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host?. Proposed. Needs CS-1915. Decided by owner.
-- [ ] CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table. Needs CS-1853.
+- [x] CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table. Done.
 - [ ] CS-1908 The styling program format and its validator: fixed-width instructions in three size classes, with limits and a provisional MAX_DISPATCH_WORK. Needs CS-1853 and CS-1325 (Vector drawing and the styling language).
 - [x] CS-1909 A security review of wgpu 31 and its crates before cesium-runtime takes them (CS-1792). Done.
 - [ ] CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively. Needs CS-1908, CS-1909, CS-1904, CS-1905, CS-1781 and CS-1916.

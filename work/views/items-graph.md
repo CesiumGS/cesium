@@ -1851,7 +1851,7 @@ graph LR
     CS_1904["CS-1904 In browsers, does cesium-runtime's GPU executor run on the eng"]:::done
     CS_1905["CS-1905 In browsers, who creates the GPU device the runtime's executor"]:::done
     CS_1906["CS-1906 Contingent: may cesium-runtime generate a kernel from a style "]:::decision
-    CS_1907["CS-1907 The styling pipeline's stage catalog: meanings, data layouts, "]:::open
+    CS_1907["CS-1907 The styling pipeline's stage catalog: meanings, data layouts, "]:::done
     CS_1908["CS-1908 The styling program format and its validator: fixed-width inst"]:::open
     CS_1909["CS-1909 A security review of wgpu 31 and its crates before cesium-runt"]:::done
     CS_1910["CS-1910 cesium-runtime's GPU executor: one submission per tick on a sh"]:::open

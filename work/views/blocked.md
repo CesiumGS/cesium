@@ -407,12 +407,10 @@ CS-190 Vector drawing and the styling language
   CS-1327  Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
       ← CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
         CS-1326 Text shaping and label candidates as runtime jobs
-        CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
         CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
   CS-1328  The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
       ← CS-1326 Text shaping and label candidates as runtime jobs
         CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs
-        CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
   CS-1329  Dashes and casing on the stroke path, in ground and pixel units
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
   CS-1330  Image marks: pins, sprites and picture markers on the point path
@@ -1102,8 +1100,7 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1912  2.0's binding to the runtime's GPU executor in @cesium/core, with the CPU path's fallback on WebGL 2
       ← CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
   CS-1913  Billboards and decals from the styling pipeline in 2.0, through the existing billboard and draped decal paths
-      ← CS-1907 The styling pipeline's stage catalog: meanings, data layouts, CPU forms, reference vectors, record formats and the ramp table
-        CS-1912 2.0's binding to the runtime's GPU executor in @cesium/core, with the CPU path's fallback on WebGL 2
+      ← CS-1912 2.0's binding to the runtime's GPU executor in @cesium/core, with the CPU path's fallback on WebGL 2
         CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-1207 A generated batch in the draw-arguments seam
   CS-1915  CS-1854's later arms: the interpreter on the executor, the executor on a shared device, and GPU collision, toward a billion points
