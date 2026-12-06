@@ -52,7 +52,7 @@ export default [
   {
     file: "test/dynoCli.test.ts",
     why: "runs Dyno's command line as a process",
-    inputs: ["bench/dyno.mjs", "bench/run.mjs", "bench/suite/**"],
+    inputs: ["bench/dyno.mjs", "bench/suite/**"],
   },
   {
     file: "test/dynoDevices.test.ts",

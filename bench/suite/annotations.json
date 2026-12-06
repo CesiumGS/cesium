@@ -1,5 +1,5 @@
 {
-  "$comment": "Changes to how the suite measures, drawn on Dyno's trend charts at the first run on or after `date` (only on the charts of `metrics`, when given). Notes about a machine or data go in the results directory's annotations.json (cli.mjs annotate), which never enters the repository. A note with a `device` (an alias) is drawn only on that device's series; one without it is drawn on every series. Version and hardware changes on a device are drawn automatically (series.mjs), so they need no note.",
+  "$comment": "Changes to how the suite measures, drawn on Dyno's trend charts at the first run on or after `date` (only on the charts of `metrics`, when given). Notes about a machine or data go in the results directory's annotations.json (`dyno suite annotate`), which never enters the repository. A note with a `device` (an alias) is drawn only on that device's series; one without it is drawn on every series. Version and hardware changes on a device are drawn automatically (series.mjs), so they need no note.",
   "annotations": [
     {
       "date": "2026-11-02T18:45:00Z",

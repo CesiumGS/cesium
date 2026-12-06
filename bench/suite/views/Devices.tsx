@@ -131,7 +131,7 @@ export function Devices() {
       <Empty title="No runs to compare yet">
         Devices compare ordinary runs (a sweep varies the configurations, so it
         doesn't count). On each device, run{" "}
-        <code>node bench/suite/cli.mjs run</code>.
+        <code>npx @cesium/dyno suite run</code>.
       </Empty>
     );
   }

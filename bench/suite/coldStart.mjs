@@ -2,8 +2,8 @@
 // first drawn frame in a browser with nothing cached, measured as a Dyno
 // run and stored with the others (BENCH_RESULTS).
 //
-//   node bench/suite/cli.mjs coldstart
-//        [--url http://127.0.0.1:4101 | --roots <dir>,<dir>] [--port 4101]
+//   dyno suite coldstart
+//        [--url http://127.0.0.1:4101 | --roots <dir>,<dir>] [--port <n>]
 //        [--https] [--interleave]
 //        [--route /viewer] [--reps 5] [--board with,without]
 //        [--env-file <path>] [--budget ms] [--profile] [--quiet 25]
@@ -35,7 +35,9 @@
 // (Chromium's blocked URLs, which hold no other request).
 //
 // Without `--url` (a server already running), the command serves this tree
-// with its own Vite on `--port`; `--roots` serves each directory given (a
+// with its own Vite on `--port`, or on the first free port from 5200 to 5299
+// when `--port` isn't given, as `dyno serve` picks one (CS-772; it says the
+// port it chose); `--roots` serves each directory given (a
 // worktree's root, or its packages/next before CS-835) instead, one at a
 // time, for other commits.
 // `--https` serves them over TLS (DEV_HTTPS), so the browser speaks HTTP/2.
@@ -82,6 +84,7 @@ import { cpus, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { busyMachineText, isBusyMachine } from "./busyMachine.mjs";
 import { cpuSplit } from "./telemetry.mjs";
+import { PORTS, freePort, portFree } from "./commands/serve.mjs";
 import {
   mainCheckoutRoot,
   redactor,
@@ -868,6 +871,32 @@ const withoutSecrets = (env) =>
     Object.entries(env).filter(([name]) => !BUILD_SECRET_NAMES.includes(name)),
   );
 
+/**
+ * The port the command's own server listens on. `--port` names one (a
+ * leased port). Without it, the first free port from 5200 to 5299, the way
+ * `dyno serve` picks (CS-772): a fixed default such as 4101 can be another
+ * executor's leased port. The port chosen is said in the log. `pair` asks for
+ * a free port whose next one is free too (the first-pixel build's server
+ * takes `port + 1`). `free` says whether a port is free, so a test needs no
+ * sockets.
+ */
+export async function coldStartPort(
+  opts,
+  { pair = false, free = portFree, log = () => {} } = {},
+) {
+  if (opts.port !== undefined) {
+    return Number(opts.port);
+  }
+  const port = await freePort({
+    free: async (candidate) =>
+      (await free(candidate)) && (!pair || (await free(candidate + 1))),
+  });
+  log(
+    `no --port given: chose free port ${port}${pair ? ` (and ${port + 1})` : ""}, from ${PORTS.from} to ${PORTS.to}, as dyno serve does`,
+  );
+  return port;
+}
+
 /** A Vite dev server for `root` on `port`, until `close()`. */
 async function serveRoot(root, port, env, log) {
   const vite = viteCommand(root);
@@ -1018,7 +1047,10 @@ export async function measureColdStart(
   const headless = !process.env.BENCH_HEADED;
   const route = String(opts.route ?? "/viewer");
   const reps = Number(opts.reps ?? 5);
-  const port = Number(opts.port ?? 4101);
+  // Chosen when a server of its own is first needed (not with --url).
+  let chosenPort;
+  const portOf = async () =>
+    (chosenPort ??= await coldStartPort(opts, { log }));
   const boards = String(opts.board ?? "with,without").split(",");
   // Main-thread time by category: the profiler costs a little time of its
   // own, so profiled runs say so (`cpuProfile` in the results).
@@ -1060,7 +1092,7 @@ export async function measureColdStart(
   const open = async (target, warmLoads) => {
     const server = target.url
       ? { base: target.url.replace(/\/$/, ""), close: async () => {} }
-      : await serveRoot(target.dir, port, env, log);
+      : await serveRoot(target.dir, await portOf(), env, log);
     // Warm the server (its module transforms), as a long-running one is.
     try {
       for (let i = 0; i < warmLoads; i++) {
@@ -1277,7 +1309,11 @@ export async function measureFirstPixel(
   const headless = !process.env.BENCH_HEADED;
   const routes = opts.route ? [String(opts.route)] : FIRST_PIXEL_ROUTES;
   const reps = Number(opts.reps ?? 3);
-  const port = Number(opts.port ?? 4101);
+  // Chosen when a server of its own is first needed (not with --url). The
+  // build's server takes the next port, so both must be free.
+  let chosenPort;
+  const portOf = async () =>
+    (chosenPort ??= await coldStartPort(opts, { pair: true, log }));
   const quietPercent = Number(opts.quiet ?? 25);
   const served = String(opts.served ?? (opts.url ? "url" : "dev,build"))
     .split(",")
@@ -1365,7 +1401,7 @@ export async function measureFirstPixel(
               ? { "/frames-data": frames }
               : {}),
           },
-          port: port + 1,
+          port: (await portOf()) + 1,
           log,
           secrets: [ion.token],
           keys: ion.keys,
@@ -1382,7 +1418,7 @@ export async function measureFirstPixel(
           },
         };
       }
-      const server = await serveRoot(root, port, env, log);
+      const server = await serveRoot(root, await portOf(), env, log);
       // Warm the dev server (its module transforms), as a long-running one is.
       try {
         for (let i = 0; i < 2; i++) {

@@ -2018,11 +2018,9 @@ configuration; Dyno runs them and stays the authority for reservation.
 - **Every door.** `measure start` (programs and the command line) goes through
   the worker above. The commands that measure when typed directly, `suite
 run`, `images`, `coldstart`, `tests` and `lab`, run inside the same two
-  reservation commands (`withReservation`), and so do the old entry points
-  for them, `node bench/run.mjs` (`npm run bench`) and `node
-bench/suite/cli.mjs run` (and its `images`, `coldstart`, `tests`). A failed
-  before-command is exit 4 with the same `refused` reason (exit 1 from
-  `cli.mjs`, as its other refusals). The after-command runs exactly once
+  reservation commands (`withReservation`). A failed
+  before-command is exit 4 with the same `refused` reason.
+  The after-command runs exactly once
   when the run ends or throws, and also when the process exits early or
   takes SIGINT or SIGTERM, which skip `finally`: listeners on `exit`,
   `SIGINT` and `SIGTERM` release, then the process exits 130 or 143 unless

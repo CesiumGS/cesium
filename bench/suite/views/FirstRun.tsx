@@ -33,7 +33,7 @@ const STATE: Record<
 
 /** The first run's command, against one 1.x release (or npm's latest). */
 const firstRun = (release: string) =>
-  `node bench/suite/cli.mjs run --scenes osm-philadelphia --engines ${release},2.0 --reps 3 --note "first run"`;
+  `npx @cesium/dyno suite run --scenes osm-philadelphia --engines ${release},2.0 --reps 3 --note "first run"`;
 
 /** "1.147.0" after "1.146.0": by each number, not as text. */
 const newer = (a: string, b: string) => {
@@ -271,7 +271,7 @@ export function FirstRun() {
             live, and needs no runs: both engines side by side on a scene's
             camera path, with tiles tinted by depth, bounding volumes and each
             level's selection compared. Image checks from{" "}
-            <code>cli.mjs images --parity</code> are reviewed in{" "}
+            <code>npx @cesium/dyno suite images --parity</code> are reviewed in{" "}
             <To to="/images">Images</To>, and the <To to="/lab">Lab</To> has
             focused parity checks and microbenchmarks.
           </Typography>

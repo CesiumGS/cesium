@@ -2,10 +2,11 @@
 id: CS-772
 title: Dyno's views and docs name the dyno commands, the old wrappers retire, and coldstart takes a free port
 kind: work
-state: planned
+state: done
 created: 2026-11-20
 project: CS-389
 needs: [CS-721]
+claimed_by: orch-11-CS-772
 touches: [bench/suite/**, bench/run.mjs, bench/dyno.mjs, packages/cesium/package.json, test/dyno*.test.ts]
 ---
 

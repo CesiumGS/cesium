@@ -5,6 +5,7 @@ import {
   COLD_START_GOAL_MS,
   analyzeColdStart,
   busyReason,
+  coldStartPort,
   cpuByCategory,
   cpuCategory,
   median,
@@ -278,5 +279,69 @@ describe("a load's quiet check", () => {
     });
     expect(out).toMatchObject({ quiet: false, cpuPercent: 20 });
     expect(out.preemptible).toEqual([]);
+  });
+});
+
+describe("coldStartPort (CS-772)", () => {
+  const lines = () => {
+    const out: string[] = [];
+    return { out, log: (line: string) => out.push(line) };
+  };
+  /** Ports that are busy: everything else is free. */
+  const busy =
+    (...ports: number[]) =>
+    async (port: number) =>
+      !ports.includes(port);
+
+  it("takes --port as given, without asking whether it's free or saying anything", async () => {
+    const { out, log } = lines();
+    const asked: number[] = [];
+    const port = await coldStartPort(
+      { port: "4175" },
+      {
+        log,
+        free: async (candidate) => {
+          asked.push(candidate);
+          return true;
+        },
+      },
+    );
+    expect(port).toBe(4175);
+    expect(asked).toEqual([]);
+    expect(out).toEqual([]);
+  });
+
+  it("takes the first free port from 5200 when --port isn't given, and says which", async () => {
+    const { out, log } = lines();
+    expect(await coldStartPort({}, { log, free: busy() })).toBe(5200);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatch(/no --port given: chose free port 5200/);
+    expect(out[0]).toMatch(/5200 to 5299/);
+  });
+
+  it("passes over a port something listens on, never takes 4101", async () => {
+    const { log } = lines();
+    // 4101 isn't in the range: only the busy ones in it are skipped.
+    expect(await coldStartPort({}, { log, free: busy(5200, 5201, 5203) })).toBe(
+      5202,
+    );
+    expect(await coldStartPort({}, { log, free: busy(4101) })).toBe(5200);
+  });
+
+  it("looks for two free ports in a row for the first-pixel build, and says both", async () => {
+    const { out, log } = lines();
+    // 5201 is free but 5202 isn't: the pair starts at 5203.
+    const port = await coldStartPort(
+      {},
+      { log, pair: true, free: busy(5200, 5202) },
+    );
+    expect(port).toBe(5203);
+    expect(out[0]).toMatch(/free port 5203 \(and 5204\)/);
+  });
+
+  it("fails by name when the range has no free port", async () => {
+    await expect(
+      coldStartPort({}, { free: async () => false }),
+    ).rejects.toThrow(/no free port from 5200 to 5299/);
   });
 });

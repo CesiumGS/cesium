@@ -143,7 +143,7 @@ const SUITE_OPTIONS = {
     route: o("the page", "/viewer"),
     reps: o("repetitions", "n"),
     port: o(
-      "the dev server's port (4101 by default, not a free one: always pass yours)",
+      "the dev server's port (by default the first free one from 5200 to 5299, as `serve` picks; it says which)",
       "port",
     ),
     board: o("with the board, without, or both", "with,without"),
@@ -309,16 +309,18 @@ const SUITE_DETAILS = {
     "completion record names its run.",
   ],
   coldstart: [
-    "Its dev server listens on --port, 4101 by default. dyno doesn't pick a free",
-    "port for it, as `serve` does: 4101 can be another executor's leased port, so",
-    "a scripted run always passes --port <your leased port>.",
+    "Its dev server listens on --port. Without --port, dyno picks the first free",
+    "port from 5200 to 5299, as `serve` does, and prints the port it chose: a",
+    "fixed default could be another executor's leased port. --first-pixel's build",
+    "server takes the next port, so it needs two free ones in a row. With --url no",
+    "server of its own starts and no port is chosen.",
     "",
     "--first-pixel measures the time to the first frame with content in it, by",
     "stage (module load, workers, WebAssembly, device, pipeline compile rounds,",
     "ion's endpoint, the tileset's root, the first tile, the frame), for New York",
     "City buildings and the default sample (or --route), in the dev server and a",
     "production build (--served), each load cold and warm. On another machine:",
-    "dyno suite coldstart --first-pixel --browser chrome --port 4101 --reps 3",
+    "dyno suite coldstart --first-pixel --browser chrome --reps 3",
   ],
 };
 

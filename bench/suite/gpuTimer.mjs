@@ -7,7 +7,7 @@
 // smoothed value every tick; 3 (CS-1152), the same engine timer, each
 // measured frame's own result, never counted twice. 1.x's: 101, WebGL 2's
 // TIME_ELAPSED query around the frame (bench/suite/frameTiming.ts,
-// FRAME_TIMING.md), its own series beside 2.0's. As cli.mjs keeps the old
+// FRAME_TIMING.md), its own series beside 2.0's. As `dyno suite` keeps the old
 // performance.memory heap apart (jsHeapReportedBytes), an older timer's
 // gpuP50 moves to a key of its own (GPU_METRICS), which nothing
 // summarizes, and gpuP50 holds only a current timer's. Trends,

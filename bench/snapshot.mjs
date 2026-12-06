@@ -1,7 +1,7 @@
 // Benchmarks against a commit instead of the working tree, so development
 // can continue while they run (a minimal CI).
 //
-//   BENCH_COMMIT=HEAD node bench/run.mjs lod
+//   BENCH_COMMIT=HEAD npx @cesium/dyno lab lod
 //
 // The commit is checked out once into a git worktree at <repo>/.bench/<sha>
 // (gitignored). Its workspace packages (`@cesium/core` and the rest) must be

@@ -211,7 +211,7 @@ export function Compare() {
       <Page title="Compare runs" back={back}>
         <Empty title="Compare needs two runs.">
           Run the suite again after a change:{" "}
-          <code>node bench/suite/cli.mjs run --note "what changed"</code>
+          <code>npx @cesium/dyno suite run --note "what changed"</code>
         </Empty>
       </Page>
     );

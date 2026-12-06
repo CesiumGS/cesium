@@ -927,7 +927,7 @@
         "packages/core/src/index.ts",
         "packages/cesium/src/index.ts",
         "bench/suite/suite.ts",
-        "bench/suite/cli.mjs",
+        "bench/suite/commands/suite.mjs",
         "bench/suite/telemetry.mjs",
         "bench/suite/frozen.mjs",
         "vite.config.ts",
@@ -990,7 +990,7 @@
     }
   ],
   "engines": {
-    "$comment": "What `cli.mjs run` measures by default, and which is the baseline and the candidate. Releases are pinned exactly (a moving tag would mix releases in one trend).",
+    "$comment": "What `dyno suite run` measures by default, and which is the baseline and the candidate. Releases are pinned exactly (a moving tag would mix releases in one trend).",
     "default": ["1.146.0", "1.147.0", "2.0"],
     "baseline": "1.147.0",
     "candidate": "2.0"

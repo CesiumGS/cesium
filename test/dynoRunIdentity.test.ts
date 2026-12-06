@@ -30,7 +30,7 @@ import {
 import { runPurpose, summarizeRun } from "../bench/suite/report.mjs";
 import { storedRuns } from "../bench/suite/reuse.mjs";
 
-const cli = fileURLToPath(new URL("../bench/suite/cli.mjs", import.meta.url));
+const dyno = fileURLToPath(new URL("../bench/dyno.mjs", import.meta.url));
 
 describe("run ids", () => {
   const date = new Date("2026-11-14T09:12:03.512Z");
@@ -355,7 +355,7 @@ describe("the command line refuses before it does any work", () => {
 
   // An integration branch that is no branch's name: no tree is on it.
   const refused = (...args: string[]) =>
-    spawnSync(process.execPath, [cli, ...args], {
+    spawnSync(process.execPath, [dyno, "suite", ...args], {
       encoding: "utf8",
       env: {
         ...process.env,
@@ -369,16 +369,17 @@ describe("the command line refuses before it does any work", () => {
     "%s --purpose baseline from a feature branch",
     (command) => {
       const out = refused(command, "--purpose", "baseline");
-      expect(out.status).toBe(1);
+      expect(out.status).toBe(4);
       expect(out.stderr).toMatch(/--purpose baseline/);
-      // Refused at once: the lock was never taken.
+      // Refused at once (exit 4, dyno's code for a refusal): the lock was never
+      // taken.
       expect(() => execFileSync("test", ["-e", lock])).toThrow();
     },
   );
 
   it("refuses an unknown purpose", () => {
     const out = refused("run", "--purpose", "nightly");
-    expect(out.status).toBe(1);
+    expect(out.status).toBe(4);
     expect(out.stderr).toMatch(/baseline or dev/);
   });
 });

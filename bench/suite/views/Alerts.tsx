@@ -396,7 +396,7 @@ export function Alerts() {
         Alerts need about six runs of a scene on the same device (there{" "}
         {summaries.length === 1 ? "is 1 run" : `are ${summaries.length} runs`}{" "}
         so far). Run the suite a few more times from the repository root:{" "}
-        <code>node bench/suite/cli.mjs run</code>
+        <code>npx @cesium/dyno suite run</code>
       </Empty>
     );
   } else if (!list.length) {
@@ -446,8 +446,8 @@ export function Alerts() {
           </p>
           <p>
             Triage is saved beside the results (<code>triage.json</code>).{" "}
-            <code>cli.mjs alerts --fail-on-new</code> fails a nightly job on
-            regressions nobody has triaged.
+            <code>npx @cesium/dyno suite alerts --fail-on-new</code> fails a
+            nightly job on regressions nobody has triaged.
           </p>
         </>
       }

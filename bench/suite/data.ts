@@ -161,7 +161,7 @@ export interface RunIndex {
 /**
  * A dated note drawn on trend charts: changes to the method (the
  * repository's annotations.json) and to machines or data (the results
- * directory's, `cli.mjs annotate`).
+ * directory's, `dyno suite annotate`).
  */
 export interface Note {
   date: string;

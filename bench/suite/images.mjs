@@ -1,4 +1,4 @@
-// Image regression (docs/design/image-regression-in-dyno.md): `cli.mjs images` captures image checks
+// Image regression (docs/design/image-regression-in-dyno.md): `dyno suite images` captures image checks
 // (a scene at points of its camera path, settled, with the benchmark's
 // render settings and fixed sun), compares each with its approved
 // baseline for this renderer class using FLIP, and writes a run (JSON,
@@ -344,7 +344,7 @@ export async function runImages({
         approve(baselines, key, join(out, row.image), {
           approvedBy: git(root, "config user.name") || "cli",
           commit: git(root, "rev-parse HEAD"),
-          reason: opts.reason ?? "cli.mjs images --update",
+          reason: opts.reason ?? "dyno suite images --update",
         });
         row.approved = true;
       }

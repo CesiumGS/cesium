@@ -10,7 +10,7 @@
 // budgeted tilesets; SHADOWS=1 CASTERS=0 is the same without casters. Rows
 // then also hold the ms until the loop could sleep, and resident MB by class.
 //
-// Each cell runs `run.mjs lod` (its own server and browser; BENCH_COMMIT
+// Each cell runs `dyno lab lod` (its own server and browser; BENCH_COMMIT
 // serves a commit, so development can continue). Results go outside the
 // repo: ~/.cesium-bench/lod/<stamp>.json (or BENCH_LOD_RESULTS).
 import { spawnSync } from "node:child_process";
@@ -86,7 +86,7 @@ for (const content of saved
     let errors = 0;
     let failure;
     for (let rep = 0; rep < reps; rep++) {
-      const run = spawnSync(process.execPath, [join(here, "run.mjs"), "lod"], {
+      const run = spawnSync(process.execPath, [join(here, "dyno.mjs"), "lab", "lod"], {
         env,
         encoding: "utf8",
         maxBuffer: 1 << 26,

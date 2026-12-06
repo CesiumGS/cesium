@@ -1,12 +1,13 @@
 // The dyno command (CS-721): the dispatch, --help for every command, the
 // JSON each command prints, the fake target, `serve` refusing a port someone
-// else holds, the measurement worker, and the old entry points.
+// else holds, the measurement worker, and the entry point.
 //
 // Nothing here measures, and nothing touches the owner's servers: `serve`
 // runs against a temporary servers folder and ports the tests open
 // themselves, and the owner's ports are only ever refused.
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -986,30 +987,34 @@ describe("serve", () => {
   });
 });
 
-describe("the old entry points", () => {
-  it("cli.mjs runs the suite and says the new command", () => {
-    const cli = fileURLToPath(
-      new URL("../bench/suite/cli.mjs", import.meta.url),
-    );
-    const out = spawnSync(process.execPath, [cli, "list"], {
+describe("the entry point", () => {
+  // The old wrappers, bench/suite/cli.mjs and bench/run.mjs, are gone
+  // (CS-772): every run goes through dyno, so there is one way to type each.
+  it("is bench/dyno.mjs alone: the old wrappers are removed", () => {
+    for (const old of ["bench/suite/cli.mjs", "bench/run.mjs"]) {
+      expect(
+        existsSync(fileURLToPath(new URL(`../${old}`, import.meta.url))),
+      ).toBe(false);
+    }
+  });
+
+  it("runs the suite's commands as `dyno suite`", () => {
+    const out = spawnSync(process.execPath, [dynoBin, "suite", "list"], {
       encoding: "utf8",
       env,
       timeout: 60000,
     });
     expect(out.status).toBe(0);
-    expect(out.stderr).toMatch(/is now `dyno suite list`/);
     expect(out.stdout).toMatch(/scenes, \d+ datasets/);
   });
 
-  it("run.mjs runs the Lab and says the new command", () => {
-    const run = fileURLToPath(new URL("../bench/run.mjs", import.meta.url));
-    const out = spawnSync(process.execPath, [run, "no-such-suite"], {
+  it("runs the Lab as `dyno lab`, and refuses an unknown suite", () => {
+    const out = spawnSync(process.execPath, [dynoBin, "lab", "no-such-suite"], {
       encoding: "utf8",
       env,
       timeout: 60000,
     });
-    expect(out.status).not.toBe(0);
-    expect(out.stderr).toMatch(/is now `dyno lab no-such-suite`/);
+    expect(out.status).toBe(2);
     expect(out.stderr).toMatch(/unknown suite "no-such-suite"/);
   });
 

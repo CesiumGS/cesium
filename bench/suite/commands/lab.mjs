@@ -2,8 +2,6 @@
 // Playwright's browser, one JSON file per run in bench/results/.
 //
 //   dyno lab [suite ...]        # suites: `dyno lab --list`; none runs all
-//   (the old entry point, `node bench/run.mjs`, still works and
-//   says the new command)
 //
 // The runner serves the pages from its own Vite server with file watching
 // and HMR off, so editing code mid-run can't reload the page being measured

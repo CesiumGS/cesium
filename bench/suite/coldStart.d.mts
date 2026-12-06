@@ -29,6 +29,18 @@ export interface ColdStartMetrics {
   shaderModules?: number;
   pipelines?: number;
 }
+/**
+ * The port the command's own server listens on: `--port`, else the first
+ * free port from 5200 to 5299 (`pair`: with the next one free too).
+ */
+export function coldStartPort(
+  opts: { port?: string | number | boolean },
+  deps?: {
+    pair?: boolean;
+    free?: (port: number) => Promise<boolean>;
+    log?: (line: string) => void;
+  },
+): Promise<number>;
 export function pageHooks(): void;
 export function analyzeColdStart(load: {
   marks: Record<string, number>;

@@ -1,7 +1,6 @@
 // Benchmark suite commands (docs/design/benchmark-suite.md), run as
 // `npx @cesium/dyno suite <command>` (dispatch.mjs; the bin is tools/dyno, which runs
-// bench/dyno.mjs). The old entry point,
-// bench/suite/cli.mjs, still runs them and says the new command.
+// bench/dyno.mjs).
 //
 //   dyno suite list
 //   dyno suite verify

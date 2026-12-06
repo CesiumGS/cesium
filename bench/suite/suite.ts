@@ -84,7 +84,7 @@ type Json = any;
 
 /**
  * Benchmark suite page (docs/design/benchmark-suite.md): runs one scene × scenario × engine
- * configuration and returns its metrics. The CLI (`cli.mjs`) drives it
+ * configuration and returns its metrics. The CLI (`dyno suite`) drives it
  * through `runScene`; people pick a scene and engine in the page and press
  * Run. Engine-specific code is the two adapters below; the scenario, the
  * camera poses and the measurements are shared.

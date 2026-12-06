@@ -525,13 +525,13 @@ describe("a measuring command run from the command line", () => {
   });
 });
 
-describe("the old entry points", () => {
+describe("the dyno entry point", () => {
   const entry = (path: string) =>
     fileURLToPath(new URL(`../${path}`, import.meta.url));
 
   it.each([
-    ["bench/run.mjs", [], 4],
-    ["bench/suite/cli.mjs", ["run"], 1],
+    ["bench/dyno.mjs", ["lab"], 4],
+    ["bench/dyno.mjs", ["suite", "run"], 4],
   ] as const)(
     "%s %j runs inside the reservation: refused (exit %i) when the before-command fails",
     (path, argv, code) => {

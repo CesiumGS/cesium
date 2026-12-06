@@ -61,8 +61,8 @@ const QUESTIONS = [
     q: "Did this change make us slower?",
     a: (
       <>
-        <C>cli.mjs run --changed --tier standard</C> runs the scenes the change
-        can touch. Compare shows it per scene, with intervals.
+        <C>dyno suite run --changed --tier standard</C> runs the scenes the
+        change can touch. Compare shows it per scene, with intervals.
       </>
     ),
   },
@@ -74,8 +74,8 @@ const QUESTIONS = [
     q: "Which release got slower?",
     a: (
       <>
-        <C>cli.mjs run --releases 1.120.0..1.146.0</C> runs a range of CesiumJS
-        releases, and Analysis plots each metric against them.
+        <C>dyno suite run --releases 1.120.0..1.146.0</C> runs a range of
+        CesiumJS releases, and Analysis plots each metric against them.
       </>
     ),
   },
@@ -87,9 +87,9 @@ const QUESTIONS = [
     q: "Does this look the same?",
     a: (
       <>
-        <C>cli.mjs images --parity</C> checks 2.0 against 1.x, and against its
-        own approved images. Images shows what changed, with a FLIP heatmap, to
-        approve or reject.
+        <C>dyno suite images --parity</C> checks 2.0 against 1.x, and against
+        its own approved images. Images shows what changed, with a FLIP heatmap,
+        to approve or reject.
       </>
     ),
   },
@@ -130,7 +130,7 @@ const PIECES: BoardStep[] = [
     title: "The runner",
     body: (
       <>
-        <C>cli.mjs</C> freezes the tree into a production build. It then
+        <C>dyno suite run</C> freezes the tree into a production build. It then
         alternates the engines over repetitions, each in a fresh browser
         context, waiting for the machine to cool and go quiet.
       </>
@@ -143,7 +143,7 @@ const PIECES: BoardStep[] = [
     title: "Image checks",
     body: (
       <>
-        <C>cli.mjs images</C> captures each check once settled, against an
+        <C>dyno suite images</C> captures each check once settled, against an
         approved image per renderer class.
       </>
     ),
@@ -278,7 +278,7 @@ const GROUPS: readonly { title: string; views: readonly ViewNote[] }[] = [
         name: "Images",
         what: "Image regression: changed and new checks first, as a queue. Each shows baseline and new image side by side, with a swipe, a flicker toggle and the FLIP heatmap, plus 1.x for a parity run. Approving updates the baseline.",
         when: "After a change that might alter what's drawn.",
-        how: "Images in the rail, or g i, after a run of cli.mjs images.",
+        how: "Images in the rail, or g i, after a run of dyno suite images.",
       },
       {
         name: "Examples",
@@ -511,8 +511,8 @@ const FUTURE: BoardStep[] = [
     title: "Change points and alerts",
     body: (
       <>
-        Built: <C>cli.mjs alerts --fail-on-new</C> is ready for a nightly job.
-        There isn't a nightly job yet.
+        Built: <C>dyno suite alerts --fail-on-new</C> is ready for a nightly
+        job. There isn't a nightly job yet.
       </>
     ),
   },
@@ -580,7 +580,7 @@ const NETWORK = [
     badge: "api-renamed",
     means: (
       <>
-        <C>bench/run.mjs lod</C> and <C>lod-matrix.mjs</C> delay responses at
+        <C>dyno lab lod</C> and <C>lod-matrix.mjs</C> delay responses at
         Playwright's request router, as a shared 20 Mbit/s link with 80 ms
         latency and no HTTP cache. That router also sees workers, which
         Chromium's network emulation can't attach to. The tiles still come from
@@ -1433,7 +1433,7 @@ npx @cesium/dyno measure start suite --tier pick --engines 2.0 \\
           </ul>
         </Note>
         <Written
-          from="the overall plan, sections 14, 16.2, 16.3, 16.9 and 16.10, and bench/run.mjs and telemetry.mjs"
+          from="the overall plan, sections 14, 16.2, 16.3, 16.9 and 16.10, and the lab runner and telemetry.mjs"
           on="2026-11-08"
         />
       </Section>
@@ -1483,9 +1483,7 @@ npx @cesium/dyno measure start suite --tier pick --engines 2.0 \\
             Each parity suite gives a verdict, and <C>dyno lab</C> exits 1 when
             one fails the design's limits or regresses against the last accepted
             run on the same renderer class. A file also records the build that
-            made it: the commit, a dirty flag and the renderer. The older{" "}
-            <C>node bench/run.mjs</C> and <C>node bench/suite/cli.mjs</C> still
-            work and name the new command.
+            made it: the commit, a dirty flag and the renderer.
           </li>
           <li>
             <C>lod-matrix.mjs</C> runs the quality check across content and

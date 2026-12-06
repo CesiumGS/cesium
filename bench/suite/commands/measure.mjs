@@ -735,7 +735,7 @@ const SIGNAL_EXIT = { SIGINT: 130, SIGTERM: 143 };
 
 /**
  * Runs a measuring command that isn't a `measure start` (`dyno suite run`,
- * `lab`, `node bench/run.mjs`, … from the command line) inside the
+ * `lab`, … from the command line) inside the
  * reservation commands (CS-1747): the before-command first, refusing with
  * exit 4 and its reason when it fails, and the after-command whatever the
  * command's end. These runs have no measurement record, so the hooks get a
