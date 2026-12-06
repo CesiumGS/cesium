@@ -110,7 +110,6 @@ The nightly stress lane runs the whole suite, quarantine included, shuffled, und
 
 - Benchmarks, parameter sweeps and visual checks run as Dyno runs and land in its results store, with their lineage. Scripts are for quick probes only, and their output never stands as a result.
 - Judge performance, loading and feedback loops from every tick's data (the inspector's recorder, one CSV row per tick), never from a few samples or small screenshots.
-- The owner's Mac is a test mule: don't tune GPU budgets to it.
 - Prove a flake fix by making the test deterministic and showing it fails when the fix is broken, then one or two suite runs. Not a loop of full-suite runs.
 - A large refactor that only moves code type-checks each commit, and runs the full suite and gates once at the end, bisecting on a failure.
 - Close a browser tab on a live engine or Dyno page as soon as you've read it: it keeps the GPU busy and stalls Dyno's quiet hold. When the hold stalls on GPU, check your own tabs first, then the operating system's animated wallpaper or screensaver.
