@@ -268,6 +268,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../bench/framesCrossing.ts").then((m) => m.harness),
   },
   {
+    id: "arrow-crossing",
+    group: "microbenchmarks",
+    title: "One tick's payload as Arrow",
+    description:
+      "The frames graph's placement rows handed from cesium-runtime's WebAssembly each tick, as the runtime's own column views and as Arrow's C Data Interface with its release callback (CS-1941).",
+    page: "/bench/arrowCrossing.html",
+    entry: "runArrowCrossing",
+    load: () => import("../bench/arrowCrossing.ts").then((m) => m.harness),
+  },
+  {
     id: "alloc",
     group: "microbenchmarks",
     title: "Frame-loop allocations",

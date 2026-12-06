@@ -193,6 +193,10 @@ export function labSuites(env = process.env) {
     // against today's @cesium/frames (CS-1880). Needs the bench module built
     // (bench/framesCrossingWasm.ts says how).
     framesCrossing: ["/bench/framesCrossing.html?bench", "runFramesCrossing"],
+    // One tick's payload as the runtime's own columns and as Arrow's C Data
+    // Interface (CS-1941). Needs the bench module built
+    // (bench/arrowCrossing.ts says how).
+    arrowCrossing: ["/bench/arrowCrossing.html?bench", "runArrowCrossing"],
   };
 }
 

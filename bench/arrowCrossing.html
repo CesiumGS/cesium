@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>One tick's payload as Arrow</title>
+  </head>
+  <body>
+    <!-- CS-1941's instrument (dyno lab arrowCrossing): one tick's payload from cesium-runtime's WebAssembly as the runtime's own column views and as Arrow's C Data Interface. -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./arrowCrossing.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runArrowCrossing");
+    </script>
+  </body>
+</html>

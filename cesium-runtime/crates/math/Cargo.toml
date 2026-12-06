@@ -26,3 +26,11 @@ crate-type = ["cdylib"]
 [[example]]
 name = "crossing_wasm"
 crate-type = ["cdylib"]
+
+# The WebAssembly side of 2.0's Lab harness bench/arrowCrossing.html
+# (CS-1941): one tick's payload as the runtime's own column views and as
+# Apache Arrow's C Data Interface, written out by hand (no Arrow crate).
+# A bench tool, never shipped.
+[[example]]
+name = "arrow_crossing_wasm"
+crate-type = ["cdylib"]
