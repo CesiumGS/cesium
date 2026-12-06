@@ -181,7 +181,6 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-1466  A tileset under an anchor with no body defaults to no body, so horizon culling stays off in local coordinates
   CS-1470  Body-less anchors are first-class: every API and subsystem states its body dependence, with a body-less test profile
   CS-1486  CameraLayer.setRig can keep the camera's numbers as given in the new root, instead of re-expressing them
-  CS-1744  An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark
   CS-1745  Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them
   CS-1746  The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement
   CS-1951  decision: Where loading NOAA's tidal surfaces lives, and how much of it is public (CS-1745)
@@ -586,5 +585,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-507 ready
+506 ready
 ```

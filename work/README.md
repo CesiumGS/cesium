@@ -594,7 +594,7 @@ No milestone
 
 ### The transform graph
 
-[CS-17](./projects/CS-17-the-transform-graph.md), Planned, led by owner: 17 of 62 done, 37 ready, 7 blocked, 1 proposed, 1 dropped. Plan: [2026-11-12-transform-graph.md](../../../docs/superpowers/plans/2026-11-12-transform-graph.md).
+[CS-17](./projects/CS-17-the-transform-graph.md), Planned, led by owner: 19 of 64 done, 37 ready, 7 blocked, 1 proposed, 1 dropped. Plan: [2026-11-12-transform-graph.md](../../../docs/superpowers/plans/2026-11-12-transform-graph.md).
 
 Milestone: Warped views draw without twins or stalls ([CS-473](./milestones/CS-473-warped-views-draw-without-twins-or-stalls.md), Planned)
 
@@ -670,6 +670,8 @@ No milestone
 - [ ] [CS-1976](./items/CS-1976-2-0-s-khr-interactivity-function-reader-into.md) 2.0's KHR_interactivity function reader into the route compiler's IR, with the reader's limits. Needs CS-59 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1969 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1971 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] [CS-1977](./items/CS-1977-application-functions-written-as-khr.md) Application functions written as KHR_interactivity graphs: a build-time unplugin compiler for restricted JavaScript, the runtime parse for development, and a builder API. Needs CS-1976, CS-1969 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1970 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] [CS-1978](./items/CS-1978-hostile-curvilinear-functions-from-content-a.md) Hostile curvilinear functions from content: a node cap and per-vertex cost budget, the reader fuzzed, and a hostile Lab suite. Needs CS-1976 and CS-1971 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
+- [x] [CS-1984](./items/CS-1984-should-globe-imagery-reach-past-one-texture.md) decision: Should globe imagery reach past one texture array, and how: Pool A (two arrays), B (an atlas) or C (no pool, ancestors past the limit)?. Done.
+- [x] [CS-1985](./items/CS-1985-if-pool-a-where-does-the-second-sampled-texture.md) decision: If Pool A: where does the second sampled-texture binding come from?. Done.
 
 ### The work tracker
 
@@ -860,7 +862,7 @@ No milestone
 
 ### Frames and engineering coordinates follow-ups
 
-[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 11 of 36 done, 23 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
+[CS-189](./projects/CS-189-frames-and-engineering-coordinates-follow-ups.md), Planned, led by owner: 12 of 36 done, 22 ready, 2 blocked. Plan: [bodies-frames-and-engineering-coordinates.md](../../../docs/design/bodies-frames-and-engineering-coordinates.md).
 
 Milestone: The frames plans' carried-forward fixes are closed ([CS-487](./milestones/CS-487-the-frames-plans-carried-forward-fixes-are.md), Planned)
 
@@ -869,7 +871,7 @@ Milestone: The frames plans' carried-forward fixes are closed ([CS-487](./milest
 - [ ] [CS-241](./items/CS-241-frames-4b-s-carried-forward-fixes-deformation.md) Frames 4b's carried-forward fixes: deformation models, stale store files, Mercator (Spherical), vertical datums by code. Needs nothing.
 - [x] [CS-257](./items/CS-257-should-a-frame-with-geoidfallback-and.md) decision: Should a frame with `geoidFallback` and `allowBallpark` take the ballpark?. Done.
 - [x] [CS-443](./items/CS-443-small-engine-fixes-height-lost-in.md) Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error. Done.
-- [ ] [CS-1744](./items/CS-1744-an-engineering-frame-with-geoidfallback-never.md) An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark. Needs nothing.
+- [x] [CS-1744](./items/CS-1744-an-engineering-frame-with-geoidfallback-never.md) An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark. Done.
 - [ ] [CS-1745](./items/CS-1745-setup-fetches-noaa-s-vdatum-tidal-surfaces-mllw.md) Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and others) as an optional dataset, so engineering frames can use them. Needs nothing.
 - [ ] [CS-1746](./items/CS-1746-the-design-globe-s-first-ion-slot-shows-the.md) The design globe's first ion slot shows the Metrostation model through its Sandcastle share key, with its frame and placement. Needs nothing.
 - [ ] [CS-1968](./items/CS-1968-pointaccuracy-s-unreliable-rotation-path-over.md) pointAccuracy's unreliable-rotation path over-states its 95% figure by √3. Needs nothing.

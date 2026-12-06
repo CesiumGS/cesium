@@ -454,6 +454,8 @@ graph LR
     CS_1976["CS-1976 2.0's KHR_interactivity function reader into the route compile"]:::open
     CS_1977["CS-1977 Application functions written as KHR_interactivity graphs: a b"]:::open
     CS_1978["CS-1978 Hostile curvilinear functions from content: a node cap and per"]:::open
+    CS_1984["CS-1984 Should globe imagery reach past one texture array, and how: Po"]:::done
+    CS_1985["CS-1985 If Pool A: where does the second sampled-texture binding come "]:::done
   end
   subgraph CS_18["work tracker"]
     CS_169["CS-169 The tracker: format, scripts, items and the plan's split"]:::done
@@ -625,7 +627,7 @@ graph LR
     CS_1518["CS-1518 Design: a host's placement graph maps onto 2.0, with anchors a"]:::done
     CS_1706["CS-1706 pnpm run setup builds the sky pack too, when it's missing or o"]:::done
     CS_1727["CS-1727 Merge CS-1706, setup builds the sky pack too"]:::done
-    CS_1744["CS-1744 An engineering frame with geoidFallback never takes a ballpark"]:::open
+    CS_1744["CS-1744 An engineering frame with geoidFallback never takes a ballpark"]:::done
     CS_1745["CS-1745 Setup fetches NOAA's VDatum tidal surfaces (MLLW, MHW and othe"]:::open
     CS_1746["CS-1746 The design globe's first ion slot shows the Metrostation model"]:::open
     CS_1945["CS-1945 Accuracy statements named by GUM/VIM and ISO 19157: what Confi"]:::done
@@ -3592,6 +3594,7 @@ graph LR
   CS_1976 --> CS_1978
   CS_1971 --> CS_1978
   CS_1804 --> CS_1979
+  CS_1984 --> CS_1985
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

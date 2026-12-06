@@ -40,7 +40,7 @@ CS-16 Streaming robustness [Planned], led by owner
   waits on: CS-191 Content sources and formats (5); CS-15 Refinement and convergence (1)
   waited on by: CS-18 The work tracker (3); CS-437 The public API reviews (1)
 CS-17 The transform graph [Planned], led by owner
-  17 of 62 done, 37 ready, 7 blocked, 1 proposed, 1 dropped
+  19 of 64 done, 37 ready, 7 blocked, 1 proposed, 1 dropped
   waits on: CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1)
   waited on by: CS-18 The work tracker (3); CS-389 Dyno as the development harness (1)
 CS-18 The work tracker [Planned], led by owner
@@ -56,7 +56,7 @@ CS-188 Earth to Moon (frames 5c to 5h) [Planned], led by owner
   waits on: nothing open
   waited on by: CS-191 Content sources and formats (1); CS-192 Sky, light and atmosphere (4); CS-193 B-reps and geometry queries (1); CS-196 Infrastructure and geoscience capabilities (2); CS-18 The work tracker (7); CS-584 The widgets library (1); CS-609 A clean 2.0 branch and a modern build (1); CS-628 Sandcastle as 2.0's gallery (1)
 CS-189 Frames and engineering coordinates follow-ups [Planned], led by owner
-  11 of 36 done, 23 ready, 2 blocked
+  12 of 36 done, 22 ready, 2 blocked
   waits on: CS-437 The public API reviews (1)
   waited on by: CS-192 Sky, light and atmosphere (2); CS-18 The work tracker (6); CS-584 The widgets library (1); CS-642 Geometry generators (1); CS-628 Sandcastle as 2.0's gallery (1)
 CS-190 Vector drawing and the styling language [Planned], led by owner

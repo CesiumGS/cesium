@@ -295,6 +295,7 @@ CS-189 Frames and engineering coordinates follow-ups
   CS-443  Small engine fixes: height lost in cartesianToCartographic, clip tests for tile load and slot reuse, the snap run reset on a server error
   CS-1518  Design: a host's placement graph maps onto 2.0, with anchors as precision roots and every scene item under any transform
   CS-1706  pnpm run setup builds the sky pack too, when it's missing or out of date, so a fresh machine needs one command
+  CS-1744  An engineering frame with geoidFallback never takes a ballpark operation, even with allowBallpark
   CS-1945  Accuracy statements named by GUM/VIM and ISO 19157: what Confidence's levels mean (per axis or radial, coverage factor), before the public API review fixes the names
 
 CS-195 Benchmarks, parity and image regression
@@ -362,5 +363,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-303 merged item(s) not in a release
+304 merged item(s) not in a release
 ```
