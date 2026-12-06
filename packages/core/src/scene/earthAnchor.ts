@@ -1,3 +1,4 @@
+import { shownWorld } from "./shownWorld.ts";
 import { EARTH, bodyKey, type Body } from "./Body.ts";
 import type { View } from "./View.ts";
 import type { World } from "./World.ts";
@@ -61,7 +62,7 @@ const scratchPlacement = new Float64Array(16);
  * (plan 5a's call 27).
  */
 export function earthFixed(view: View): boolean {
-  const earth = view.world.findBodyAnchor(EARTH_KEY);
+  const earth = shownWorld(view).findBodyAnchor(EARTH_KEY);
   const m = view.anchorPlacement(earth, scratchPlacement);
   for (let i = 0; i < 16; i++) {
     if (m[i] !== (i % 5 === 0 ? 1 : 0)) {

@@ -1,5 +1,6 @@
 // The bodies of a view's passes up to the opaque image. buildViewFrame registers
 // them, and its order is the GPU's.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import { VIEW_STRIDE } from "../layout.ts";
 import { encodeEnvironment } from "./environment.ts";
@@ -89,8 +90,8 @@ export function shadowsPass(
       return;
     }
     const casters =
-      (frame.clipBytes > 0 && view.world.clippedBundle("shadow")) ||
-      view.world.shadowBundle();
+      (frame.clipBytes > 0 && shownWorld(view).clippedBundle("shadow")) ||
+      shownWorld(view).shadowBundle();
     for (let k = 0; k < SHADOW_CASCADES; k++) {
       enc.copyBufferToBuffer(
         engine.raster.cascadeStaging,
@@ -100,7 +101,7 @@ export function shadowsPass(
         frame.viewBytes,
       );
       // Point sets cast no shadows: their cull is the view's alone.
-      view.world.encodeCull(enc, undefined, false);
+      shownWorld(view).encodeCull(enc, undefined, false);
       shadowDepth.view = engine.ctx.shadowLayers[k]!;
       shadowPass.timestampWrites = engine.raster.timer.passWrites("shadows");
       const pass = enc.beginRenderPass(shadowPass);
@@ -126,7 +127,7 @@ export function heightCapturesPass(
         0,
         c.viewBytes,
       );
-      view.world.encodeCull(enc, undefined, false);
+      shownWorld(view).encodeCull(enc, undefined, false);
       const pass = enc.beginRenderPass({
         label: "heightCapture",
         colorAttachments: [],
@@ -137,7 +138,7 @@ export function heightCapturesPass(
           depthStoreOp: "store",
         },
       });
-      pass.executeBundles([view.world.heightBundle()]);
+      pass.executeBundles([shownWorld(view).heightBundle()]);
       pass.end();
       c.captured++;
     }
@@ -199,7 +200,7 @@ export function cullPass(
   frame: ViewFrame,
 ): PassBody {
   return (enc) => {
-    view.world.encodeCull(
+    shownWorld(view).encodeCull(
       enc,
       engine.raster.timer.passWrites("cull"),
       true,
@@ -295,8 +296,8 @@ export function prepassPassBody(
     prepassPass.timestampWrites = engine.raster.timer.passWrites("prepass");
     const pass = enc.beginRenderPass(prepassPass);
     pass.executeBundles([
-      (frame.clipBytes > 0 && view.world.clippedBundle("prepass")) ||
-        view.world.prepassBundle(),
+      (frame.clipBytes > 0 && shownWorld(view).clippedBundle("prepass")) ||
+        shownWorld(view).prepassBundle(),
     ]);
     pass.end();
     // Culling by occlusion (occlusionCull.ts), that was the first phase: the
@@ -486,7 +487,7 @@ export function opaquePassBody(
     // sample shaded once, not every fragment drawn over it).
     if (culled) {
       if (!loaded) {
-        frame.bundles.push(view.world.depthBundle());
+        frame.bundles.push(shownWorld(view).depthBundle());
       }
       for (const kind of ["depth", "opaque"] as const) {
         if (kind === "opaque") {
@@ -499,8 +500,8 @@ export function opaquePassBody(
       }
     } else if (engine.ctx.pipelines.depthPrepass) {
       frame.bundles.push(
-        (frame.clipBytes > 0 && view.world.clippedBundle("depth")) ||
-          view.world.depthBundle(),
+        (frame.clipBytes > 0 && shownWorld(view).clippedBundle("depth")) ||
+          shownWorld(view).depthBundle(),
         frame.bundle!,
       );
     } else {
@@ -509,10 +510,10 @@ export function opaquePassBody(
     pass.executeBundles(frame.bundles);
     drawSectionCaps(engine, view, frame, pass, get, { capLow, capHigh });
     // Tiny point symbols the cull rasterized, depth-tested over them.
-    frame.splatted = view.world.drawSplats(pass);
+    frame.splatted = shownWorld(view).drawSplats(pass);
     // Opaque strokes (vector/StrokeSet.ts), depth-tested and written; the
     // translucent ones draw into their layer after this pass.
-    drawStrokes(view.world, pass);
+    drawStrokes(shownWorld(view), pass);
     if (atmosphere) {
       engine.raster.sky.draw(pass, frame.sky, get(starLayer));
     }

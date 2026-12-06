@@ -1,4 +1,5 @@
 // One tick's GPU work: every view's blocks and graph, encoded and submitted.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { updateEnvironment } from "./environment.ts";
 import { updateExposure, adaptExposure } from "./exposure.ts";
@@ -35,16 +36,22 @@ import { SHADOWS_STRIDE } from "../../scene/shadows.ts";
 import { updateTilesets } from "../../scene/tileSelection.ts";
 import type { EngineRaster } from "./engineRaster.ts";
 import type { EngineScene } from "../../scene/engineScene.ts";
+import { SlotKey } from "../../scene/containment.ts";
+
+/**
+ * A view's last presented image while it shares its target on demand (rule
+ * 5: on the view). Its texture ends through `dropPersistent`.
+ */
+const PERSISTENT = new SlotKey<PersistentImage>("persistent image");
+/** A world's prepared tick (its bundle), once a tick (rule 5: on the world). */
+const WORLD_FRAME = new SlotKey<WorldFrame>("world frame");
 
 /** Rasterizer side: one tick's targets and what persists between ticks. */
 export interface TickTargetEngine extends Pick<
   Engine,
   "ctx" | "stats" | "worlds"
 > {
-  readonly raster: Pick<
-    EngineRaster,
-    "persistent" | "targetFrames" | "worldFrames"
-  >;
+  readonly raster: Pick<EngineRaster, "targets">;
 }
 
 /** Crosses the sides: one tick's GPU work, updating what the scene selects first. */
@@ -92,7 +99,7 @@ export interface RenderTickEngine extends Pick<
     | "copySource"
     | "darkProbe"
     | "depthRanges"
-    | "drawnViews"
+    | "compositedTargets"
     | "frameNumber"
     | "fxaaData"
     | "fxaaSampler"
@@ -109,7 +116,6 @@ export interface RenderTickEngine extends Pick<
     | "occlusionReads"
     | "overlayColor"
     | "overlayResources"
-    | "persistent"
     | "pickDomain"
     | "pickParams"
     | "pickParamsData"
@@ -120,11 +126,11 @@ export interface RenderTickEngine extends Pick<
     | "pool"
     | "presentData"
     | "probes"
+    | "raysCounted"
     | "shadowData"
     | "shadowStaging"
-    | "sharedTargets"
     | "sky"
-    | "targetFrames"
+    | "targets"
     | "timer"
     | "translucentData"
     | "translucentDummies"
@@ -134,8 +140,6 @@ export interface RenderTickEngine extends Pick<
     | "viewDataU32"
     | "viewFrames"
     | "viewStaging"
-    | "viewsPerTarget"
-    | "worldFrames"
   >;
   readonly scene: Pick<
     EngineScene,
@@ -159,27 +163,22 @@ export interface RenderTickEngine extends Pick<
     | "tilesetRotation"
     | "uploadBudget"
     | "uploadsWaiting"
-    | "viewIds"
-    | "viewMotion"
   >;
 }
-
-/** Rays cast, in total, when the last frame was counted (`stats.raysCast`). */
-const raysBefore = new WeakMap<object, number>();
 
 const FRAME_ENCODER: GPUCommandEncoderDescriptor = { label: "frame" };
 
 /**
- * `tilesetsUpdated`: the tick already ran selection this frame.
+ * `tilesetsUpdated`: the tick already ran selection this tick.
  * `targets`: render only the views on these targets (on demand), and on a
- * target shared by several views only `dirtyViews` (the others are copied
- * from their last image).
+ * target shared by several views only `dirtyViews`, a mask of view bits
+ * (the others are copied from their last image).
  */
 export function render(
   engine: RenderTickEngine,
   tilesetsUpdated: boolean,
   targets?: ReadonlySet<RenderTarget>,
-  dirtyViews?: ReadonlySet<View>,
+  dirtyViews?: number,
 ): void {
   // What host code frees while the tick records (a post stage's `perView`
   // revoking a render feature or destroying a world) is destroyed after
@@ -196,17 +195,31 @@ export function render(
   // What the tick queued and never submitted fails with it, and nothing of
   // its picks is left for the next tick to read.
   failUnsubmitted(engine, failed ? failure : undefined);
-  // The tick's own error comes first: a destroy that fails after it
-  // never replaces it.
+  endDestroys(engine, failed);
+  if (failed) {
+    throw failure;
+  }
+}
+
+/**
+ * Ends the tick's deferred destroys. The tick's own error comes first: a
+ * destroy that fails after it never replaces it, and goes to the engine's
+ * errors instead of being lost (CS-1318).
+ */
+function endDestroys(
+  engine: Pick<RenderTickEngine, "ctx">,
+  tickFailed: boolean,
+): void {
   try {
     engine.ctx.destroys.end();
   } catch (error) {
-    if (!failed) {
+    if (!tickFailed) {
       throw error;
     }
-  }
-  if (failed) {
-    throw failure;
+    engine.ctx.errors.report(
+      "resource",
+      `a destroy after a failed tick failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -230,21 +243,15 @@ export function renderPicks(engine: RenderTickEngine): void {
     failure = error;
   }
   failUnsubmitted(engine, failed ? failure : undefined);
-  try {
-    engine.ctx.destroys.end();
-  } catch (error) {
-    if (!failed) {
-      throw error;
-    }
-  }
+  endDestroys(engine, failed);
   if (failed) {
     throw failure;
   }
 }
 
 const PICK_ENCODER: GPUCommandEncoderDescriptor = { label: "pick" };
-/** The views a pick-only tick draws: none. */
-const NO_VIEWS: ReadonlySet<View> = new Set();
+/** The views a pick-only tick draws: none (a mask of view bits). */
+const NO_VIEWS = 0;
 
 /**
  * Submits `encoder` (the tick's one command buffer) and answers the picks
@@ -279,12 +286,12 @@ function submitPicks(
 }
 
 /**
- * Whether the view draws: it's enabled, and its world is on the render
- * context, not one a lost device took (the world's content lived only
- * there, CS-1645).
+ * Whether the view draws: it's enabled, and the world it shows
+ * (`shownWorld`) is on the render context, not one a lost device took (the
+ * world's content lived only there, CS-1645).
  */
 function drawsOn(engine: Pick<RenderTickEngine, "ctx">, view: View): boolean {
-  return view.enabled && view.world.ctx === engine.ctx;
+  return view.enabled && shownWorld(view).ctx === engine.ctx;
 }
 
 /**
@@ -313,7 +320,7 @@ function recordAndSubmit(
   engine: RenderTickEngine,
   tilesetsUpdated: boolean,
   targets?: ReadonlySet<RenderTarget>,
-  dirtyViews?: ReadonlySet<View>,
+  dirtyViews?: number,
 ): void {
   const start = performance.now();
   engine.scene.beginRender(start);
@@ -364,27 +371,30 @@ function recordAndSubmit(
     updateTilesets(engine, () => true);
   }
 
-  // Which views draw. On demand, a target shared by several views is
-  // composited: each view presents into its own persistent image, only
-  // dirty views (or ones without a current image) re-render, and every
-  // view's image is copied into the target in view order. Otherwise views
-  // draw straight into their target.
-  const shared = engine.raster.sharedTargets;
-  const drawn = engine.raster.drawnViews;
+  // Which views draw (a mask of view bits). On demand, a target shared by
+  // several enabled views, counted this tick, is composited: each view
+  // presents into its own persistent image, only dirty views (or ones
+  // without a current image) re-render, and every view's image is copied
+  // into the target in view order. Otherwise views draw straight into their
+  // target. The pool's count (every view added) governs only how long the
+  // target's state lives: a disabled view doesn't draw, so it doesn't make
+  // its target shared.
+  const shared = engine.raster.compositedTargets;
   shared.clear();
-  drawn.clear();
-  if (targets && dirtyViews) {
-    const counts = engine.raster.viewsPerTarget;
-    counts.clear();
+  let drawn = 0;
+  if (targets && dirtyViews !== undefined) {
+    const pool = engine.raster.targets;
+    for (const target of pool.keys()) {
+      pool.get(target)!.enabledViews = 0;
+    }
     for (let i = 0; i < views.length; i++) {
       const view = views[i]!;
-      if (drawsOn(engine, view)) {
-        counts.set(view.target, (counts.get(view.target) ?? 0) + 1);
-      }
-    }
-    for (const [target, n] of counts) {
-      if (n > 1 && targets.has(target) && target.texture) {
-        shared.add(target);
+      // A view whose world a lost device took doesn't draw (`drawsOn`).
+      const frame = drawsOn(engine, view) ? pool.get(view.target) : undefined;
+      if (frame && ++frame.enabledViews === 2) {
+        if (targets.has(view.target) && view.target.texture) {
+          shared.add(view.target);
+        }
       }
     }
   }
@@ -393,32 +403,34 @@ function recordAndSubmit(
     if (!drawsOn(engine, view) || (targets && !targets.has(view.target))) {
       continue;
     }
+    const bit = viewMask(view);
     if (shared.has(view.target)) {
       const rect = view.pixelRect();
       const image = persistentImage(engine, view, rect.width, rect.height);
-      if (!image.valid || dirtyViews!.has(view)) {
-        drawn.add(view);
+      if (!image.valid || (dirtyViews! & bit) !== 0) {
+        drawn |= bit;
       }
     } else {
-      drawn.add(view);
+      drawn |= bit;
       dropPersistent(engine, view);
     }
   }
 
   // Each drawn view's graph first: building it asks render features for
   // their passes (render/features/registry.ts), and what they change in
-  // their worlds then lands before any world prepares its tick.
-  const rects = new Map<View, Readonly<PixelRect>>();
+  // their worlds then lands before any world prepares its tick. Each
+  // view's rectangle, by its view number.
+  const rects: (Readonly<PixelRect> | undefined)[] = [];
   for (let i = 0; i < views.length; i++) {
     const view = views[i]!;
-    if (!drawn.has(view)) {
+    if ((drawn & viewMask(view)) === 0) {
       continue;
     }
     const image = shared.has(view.target)
-      ? engine.raster.persistent.get(view)
+      ? view.slots.get(PERSISTENT)
       : undefined;
     const rect = image ? image.rect : view.pixelRect();
-    rects.set(view, rect);
+    rects[view.viewSlot!.index] = rect;
     viewFrameFor(engine, view, rect);
   }
 
@@ -430,18 +442,18 @@ function recordAndSubmit(
   let pixels = 0;
   for (let i = 0; i < views.length; i++) {
     const view = views[i]!;
-    if (!drawn.has(view)) {
+    if ((drawn & viewMask(view)) === 0) {
       continue;
     }
     const image = shared.has(view.target)
-      ? engine.raster.persistent.get(view)
+      ? view.slots.get(PERSISTENT)
       : undefined;
-    const rect = rects.get(view)!;
+    const rect = rects[view.viewSlot!.index]!;
     const frame = viewFrameFor(engine, view, rect);
     frame.slot = slots;
     // What this tick's frame goes without, asked afresh (`featureReady`).
     frame.kernelGaps.clear();
-    addGeometry(geometry, worldGeometry(view.world));
+    addGeometry(geometry, worldGeometry(shownWorld(view)));
     pixels += rect.width * rect.height;
     // Every frame takes the view's exposure as it is now: only the
     // on-demand check computed it, so `renderFrame()` and the continuous
@@ -466,13 +478,13 @@ function recordAndSubmit(
       frame.graph.setImported(frame.output, target.view!);
     }
 
-    const world = worldFrame(engine, view.world);
+    const world = worldFrame(shownWorld(view));
     if (world.stamp !== stamp) {
       world.stamp = stamp;
-      world.bundle = view.world.prepareFrame();
+      world.bundle = shownWorld(view).prepareFrame();
     }
     frame.bundle =
-      (frame.clipBytes > 0 && view.world.clippedBundle("opaque")) ||
+      (frame.clipBytes > 0 && shownWorld(view).clippedBundle("opaque")) ||
       world.bundle;
     // After the world's transforms are resolved for the frame.
     writeTranslucency(engine, view);
@@ -496,13 +508,13 @@ function recordAndSubmit(
   encodeIdlePicks(engine, encoder, drawn);
   for (let i = 0; i < views.length; i++) {
     const view = views[i]!;
-    if (drawn.has(view)) {
+    if ((drawn & viewMask(view)) !== 0) {
       const frame = engine.raster.viewFrames.get(view)!;
       // The view's picks for this tick, oldest first (`encodePicks` queued
       // them), encoded by its graph's pick pass.
       frame.picks = takeQueued(engine, view);
       // The scene time of this image, for its picks (also idle ones).
-      frame.seconds = engine.cameras.clock(view.world)?.seconds ?? 0;
+      frame.seconds = engine.cameras.clock(shownWorld(view))?.seconds ?? 0;
       frame.graph.execute(encoder);
       frame.rendered = true;
     }
@@ -518,7 +530,7 @@ function recordAndSubmit(
       const view = views[i]!;
       const image =
         drawsOn(engine, view) && view.target === target
-          ? engine.raster.persistent.get(view)
+          ? view.slots.get(PERSISTENT)
           : undefined;
       if (!image) {
         continue;
@@ -565,8 +577,8 @@ function recordAndSubmit(
     engine.scene.revisions.bump("occlusion"),
   );
   // The occlusion cull's counters (occlusionCull.ts), a figure for the inspector.
-  for (const frame of engine.raster.viewFrames.values()) {
-    frame.cull?.afterSubmit();
+  for (let i = 0; i < views.length; i++) {
+    engine.raster.viewFrames.get(views[i]!)?.cull?.afterSubmit();
   }
   for (const readback of engine.raster.listCounts.splice(0)) {
     whenMapped(readback, () => {
@@ -657,8 +669,8 @@ function recordAndSubmit(
   for (let i = 0; i < engine.worlds.length; i++) {
     rays += engine.worlds[i]!.raysCast;
   }
-  engine.stats.raysCast = rays - (raysBefore.get(engine) ?? rays);
-  raysBefore.set(engine, rays);
+  engine.stats.raysCast = rays - (engine.raster.raysCounted ?? rays);
+  engine.raster.raysCounted = rays;
   engine.stats.trianglesPerPixel = pixels > 0 ? triangles / pixels : 0;
 }
 
@@ -669,7 +681,7 @@ function persistentImage(
   width: number,
   height: number,
 ): PersistentImage {
-  let image = engine.raster.persistent.get(view);
+  let image = view.slots.get(PERSISTENT);
   if (!image || image.rect.width !== width || image.rect.height !== height) {
     destroyGpu(image?.texture);
     const texture = engine.ctx.device.createTexture({
@@ -684,38 +696,48 @@ function persistentImage(
       rect: { x: 0, y: 0, width, height },
       valid: false,
     };
-    engine.raster.persistent.set(view, image);
+    view.slots.set(PERSISTENT, image);
   }
   return image;
 }
 
-export function dropPersistent(engine: TickTargetEngine, view: View): void {
-  const image = engine.raster.persistent.get(view);
+/**
+ * Ends a view's persistent image: when it stops sharing its target on
+ * demand, and when the view is removed (`ViewRenderer.destroy`).
+ */
+export function dropPersistent(_engine: TickTargetEngine, view: View): void {
+  const image = view.slots.get(PERSISTENT);
   if (image) {
     destroyGpu(image.texture);
-    engine.raster.persistent.delete(view);
+    view.slots.delete(PERSISTENT);
   }
 }
 
+/** A view's bit in this tick's masks of views (`Engine.viewBit`). */
+function viewMask(view: View): number {
+  const slot = view.viewSlot;
+  return slot === undefined ? 0 : 1 << slot.index;
+}
+
+/** The target's shared state, from the target pool (its views hold it). */
 function targetFrame(
   engine: TickTargetEngine,
   target: RenderTarget,
 ): TargetFrame {
-  let frame = engine.raster.targetFrames.get(target);
+  const frame = engine.raster.targets.get(target);
   if (!frame) {
-    frame = { stamp: 0, view: undefined, clearedBy: undefined };
-    engine.raster.targetFrames.set(target, frame);
+    throw new Error(
+      "render: a view draws to a target it never acquired (`EngineRaster.acquireTarget`).",
+    );
   }
   return frame;
 }
 
-function worldFrame(engine: TickTargetEngine, world: World): WorldFrame {
-  let frame = engine.raster.worldFrames.get(world);
-  if (!frame) {
-    frame = { stamp: 0, bundle: undefined };
-    engine.raster.worldFrames.set(world, frame);
-  }
-  return frame;
+function worldFrame(world: World): WorldFrame {
+  return world.slots.getOrMake(WORLD_FRAME, () => ({
+    stamp: 0,
+    bundle: undefined,
+  }));
 }
 
 function frameRejected(engine: TickTargetEngine, error: GPUError): void {

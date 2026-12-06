@@ -143,7 +143,7 @@ describe("Engine.queries on a running engine", () => {
     );
     const { view, earth, cast } = scene();
     engine.start();
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await frames(30);
     expect(arrive).toBeDefined();
     expect(tileset.stats.loaded).toBe(0);
@@ -200,7 +200,7 @@ describe("Engine.queries on a running engine", () => {
     vi.spyOn(engine, "loadGltf").mockResolvedValue(triangle());
     const { view, earth, world } = scene();
     engine.start();
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await frames(60);
     expect(tileset.stats.loaded).toBe(1);
     const answers: QueryAnswer[] = [];
@@ -238,7 +238,7 @@ describe("Engine.queries on a running engine", () => {
     );
     const { view, earth, cast } = scene();
     engine.start();
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await frames(30);
     expect(arrive).toBeDefined();
     // The first cast answers late, as a GPU engine does: after the tile

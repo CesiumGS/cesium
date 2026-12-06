@@ -184,6 +184,11 @@ export interface TargetFrame {
   view: GPUTextureView | undefined;
   /** The view that clears the target this frame (the first drawn into it). */
   clearedBy: View | undefined;
+  /**
+   * The enabled views drawing to the target, counted afresh each tick: on
+   * demand, more than one composites it.
+   */
+  enabledViews: number;
 }
 
 export interface WorldFrame {

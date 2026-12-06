@@ -390,7 +390,7 @@ describe("on-demand rendering goes idle", () => {
     );
     // A fixed exposure: what renders here is the tileset's doing alone.
     const view = addView({ ev100: 15 });
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await ticks(600);
     // Requested and waiting for its content: nothing on screen changes.
     expect(arrive).toBeDefined();

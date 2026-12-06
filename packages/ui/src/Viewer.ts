@@ -1322,7 +1322,12 @@ export class Viewer {
     if (this.ownsEngine && this.engineKey === undefined) {
       this.engine.destroy();
     } else {
-      // Its world with everything in it (tilesets, the views drawing it).
+      // Its views first, the links on them with them: a world's end leaves
+      // the views that show it (CS-1405), so they go by name. Then its world,
+      // with everything in it (tilesets, items).
+      for (const view of this.views) {
+        this.engine.removeView(view);
+      }
       this.engine.removeWorld(this.world);
       this.target.destroy();
       if (this.ownsEngine) {

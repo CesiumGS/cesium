@@ -182,18 +182,18 @@ describe("Engine.viewBit and the view's number", () => {
     expect(fresh.viewBit(add())).toBe(1);
   });
 
-  it("a removed view's bit, and a never-added view's, is 1", () => {
+  it("a removed view's bit, and a never-added view's, is 0: no view's", () => {
     const world = fresh.createWorld();
     const a = fresh.addView({ target: new OffscreenTarget(8, 8), world });
     const b = fresh.addView({ target: new OffscreenTarget(8, 8), world });
     fresh.removeView(b);
-    expect(fresh.viewBit(b)).toBe(1);
+    expect(fresh.viewBit(b)).toBe(0);
     const stranger = engine.addView({
       target: new OffscreenTarget(8, 8),
       world: newWorld(),
     });
     engine.removeView(stranger);
-    expect(fresh.viewBit(stranger)).toBe(1);
+    expect(fresh.viewBit(stranger)).toBe(0);
     expect(fresh.viewBit(a)).toBe(1);
   });
 });

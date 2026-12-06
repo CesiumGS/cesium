@@ -694,8 +694,11 @@ async function runClips(): Promise<ClipsResult> {
       // Where the cut falls, measured: the topmost white row of the tower's middle column.
       const top = topWhite(pixels, WIDTH >> 1);
       const wanted = named === "true" ? R + 10 : R + 12;
-      const expectedRow = view.toPixel([0, -0.5, wanted], view.world.root)![1]!;
-      const naiveTrue = view.toPixel([0, -0.5, R + 1], view.world.root)![1]!;
+      const expectedRow = view.toPixel(
+        [0, -0.5, wanted],
+        view.world!.root,
+      )![1]!;
+      const naiveTrue = view.toPixel([0, -0.5, R + 1], view.world!.root)![1]!;
       add(
         `a ×10 tower cut by a plane named in the ${named} frame`,
         {

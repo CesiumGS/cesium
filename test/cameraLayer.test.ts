@@ -184,6 +184,8 @@ describe("the camera layer", () => {
     moon = world.bodyAnchor(MOON);
   }
   afterEach(() => {
+    // A view stays when its world ends (CS-1405): each goes on its own.
+    engine.removeView(view);
     engine.removeWorld(world);
     vi.restoreAllMocks();
   });

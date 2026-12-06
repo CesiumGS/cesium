@@ -352,6 +352,7 @@ async function coreOnly(engine: Engine, lost: () => void): Promise<Check> {
     last = pixels;
   }
   show("4 · a box on a moving node, followed", last!);
+  engine.removeView(view);
   engine.removeWorld(world);
   return {
     id: 4,

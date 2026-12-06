@@ -500,7 +500,7 @@ describe("World.curvilinearStats", () => {
       s.world.curvilinearMaps.frame(
         [
           {
-            id: engine.scene.viewIds.get(s.view)!,
+            id: s.view.viewSlot!.index,
             routes: s.view.anchorRoutes(),
           },
         ],

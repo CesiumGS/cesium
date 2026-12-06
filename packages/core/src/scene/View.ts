@@ -1,3 +1,5 @@
+import { shownWorld } from "./shownWorld.ts";
+import { Container, NodeSlots, abortError } from "./containment.ts";
 import {
   Camera,
   projectToPixel,
@@ -489,7 +491,7 @@ export class View {
    */
   renderRoot?: () => FrameKey;
   private readonly state = {} as {
-    world: World;
+    world: World | undefined;
     viewport: Viewport;
     observer: ObserverSettings;
     background: ViewBackground;
@@ -522,17 +524,119 @@ export class View {
    */
   stagesRevision = 0;
 
-  get world(): World {
-    return this.state.world;
+  /**
+   * The world it shows, or undefined while it has none. A view stays when
+   * its world is disposed (CS-1405): it then has no world, and draws only
+   * its background until it is given one. Setting a disposed world, or a
+   * world of another engine, throws. A new world drops what the view held
+   * from the old one: its clip mask and its placement parameters.
+   */
+  get world(): World | undefined {
+    const world = this.state.world;
+    return world === undefined || world.destroyed ? undefined : world;
   }
-  set world(value: World) {
-    if (this.state.world !== undefined && this.state.world !== value) {
-      // A mask's bits name the old world's clips.
-      this.clipMask_ = 0;
-      this.clipMaskRevision++;
+  set world(value: World | undefined) {
+    if (value !== undefined) {
+      if (value.destroyed) {
+        throw new Error("View.world: the world is disposed.");
+      }
+      if (this.owner !== undefined && value.owner !== this.owner) {
+        throw new Error(
+          "View.world: the world is another engine's; a view shows a world of its own engine.",
+        );
+      }
+    }
+    const old = this.state.world;
+    if (old !== value) {
+      if (old !== undefined) {
+        // What the view derived from its old world goes with it: a mask's
+        // bits name the old world's clips, and its parameters are the old
+        // world's.
+        if (!old.destroyed) {
+          this.releaseParameters();
+        }
+        this.parameterValues.clear();
+        this.clipMask_ = 0;
+        this.clipMaskRevision++;
+      }
     }
     this.state.world = value;
     this.wake?.();
+  }
+  /**
+   * @internal The engine the view is in (`Engine.addView`), and the one its
+   * world's `owner` must match.
+   */
+  owner: object | undefined;
+  /**
+   * @internal The world it draws: its world, or its engine's empty world
+   * while it has none (CS-1405), so a view without a world draws its
+   * background through the same passes. Throws for a view without a world
+   * that no engine holds.
+   */
+  get shownWorld(): World {
+    return shownWorld(this);
+  }
+  /**
+   * @internal Its number in its engine (0 to 31, its bit in view masks) and
+   * that number's generation (CS-1049, rule 2), while it is in an engine.
+   */
+  viewSlot: { readonly index: number; readonly generation: number } | undefined;
+  /** @internal Whether `world` is the world it was given, ended or not. */
+  showsWorld(world: World): boolean {
+    return this.state.world === world;
+  }
+  /** @internal Its engine's empty world (`Engine.addView`). */
+  emptyWorld: (() => World) | undefined;
+
+  /**
+   * @internal The view's containment (CS-1049, rule 1): the waits on it
+   * (`whenReady`, picks) end when it ends, newest first.
+   */
+  readonly container = new Container("view");
+  /** @internal State other modules keep on the view (rule 5), cleared when it ends. */
+  readonly slots = new NodeSlots();
+  /**
+   * @internal Takes the view out of its engine (`Engine.addView` sets it):
+   * the engine's own state for it, and the links on it, go.
+   */
+  takeOut: (() => void) | undefined;
+  /** @internal Where an error a child throws as it ends goes (its engine's errors). */
+  reportEnd: ((error: unknown) => void) | undefined;
+
+  /**
+   * Ends the view: it is marked dead, then what it contains ends, newest
+   * first (its waits reject with an `AbortError`), then it leaves its
+   * engine (`Engine.removeView`), with the links on it. Its world stays.
+   * Does nothing a second time.
+   */
+  dispose(): void {
+    if (this.container.dead) {
+      return;
+    }
+    let first: unknown;
+    let failed = false;
+    const report =
+      this.reportEnd ??
+      ((error: unknown) => {
+        if (!failed) {
+          failed = true;
+          first = error;
+        }
+      });
+    this.container.end(abortError("the view was disposed"), report);
+    const takeOut = this.takeOut;
+    this.takeOut = undefined;
+    takeOut?.();
+    this.slots.clear();
+    if (failed) {
+      throw first;
+    }
+  }
+
+  /** The view was disposed (`dispose`, or `Engine.removeView`). */
+  get disposed(): boolean {
+    return this.container.dead;
   }
   private clipMask_ = 0;
   /** @internal Counts changes to `clipMask`: a standing query's revision (`RayQuery.clips`). */
@@ -554,7 +658,7 @@ export class View {
         `View.clipMask: ${mask} is not a 32-bit mask of clip bits.`,
       );
     }
-    const used = this.world.clipSets.inMask(mask).length;
+    const used = this.shownWorld.clipSets.inMask(mask).length;
     if (used > MAX_CLIP_SETS) {
       throw new RangeError(
         `View.clipMask: ${used} clips; a view uses at most ${MAX_CLIP_SETS}.`,
@@ -570,7 +674,7 @@ export class View {
   setClips(clips: readonly WorldClip[]): void {
     let mask = 0;
     for (const clip of clips) {
-      if (this.world.clipOf(clip) === undefined) {
+      if (this.shownWorld.clipOf(clip) === undefined) {
         throw new Error("View.setClips: a clip is not in this view's world.");
       }
       mask |= clip.bit;
@@ -581,7 +685,7 @@ export class View {
   clipSets(): readonly ClipSet[] {
     return this.clipMask_ === 0
       ? []
-      : this.world.clipSets.setsInMask(this.clipMask_);
+      : this.shownWorld.clipSets.setsInMask(this.clipMask_);
   }
   private clipCaps_: ClipCaps | undefined;
   /**
@@ -1047,7 +1151,9 @@ export class View {
    * has made it; undefined until then (content is then in render space).
    */
   get bodyAnchor(): AnchorHandle | undefined {
-    return this.world.findBodyAnchor((this.bodyKey_ ??= bodyKey(this.body)));
+    return this.shownWorld.findBodyAnchor(
+      (this.bodyKey_ ??= bodyKey(this.body)),
+    );
   }
 
   /**
@@ -1127,7 +1233,7 @@ export class View {
    * weight for every view) gives way to the compiled route.
    */
   setParameter(parameter: PlacementParameter, value: number | undefined): void {
-    if (!this.world.scene.parameters.has(parameter)) {
+    if (!this.shownWorld.scene.parameters.has(parameter)) {
       throw new Error(
         "View.setParameter: the parameter isn't one of this view's world (World.createPlacementParameter).",
       );
@@ -1146,7 +1252,7 @@ export class View {
       }
       this.parameterValues.set(parameter, value);
     }
-    const overridden = this.world.scene.overridden;
+    const overridden = this.shownWorld.scene.overridden;
     const has = this.parameterValues.has(parameter);
     if (has !== had) {
       this.parameterRevision++;
@@ -1159,8 +1265,8 @@ export class View {
       overridden.delete(parameter);
     }
     // The routes this view draws read it live; its draws are seen again.
-    this.world.version++;
-    this.world.changedViews = 0xffffffff;
+    this.shownWorld.version++;
+    this.shownWorld.changedViews = 0xffffffff;
     this.wake?.();
   }
 
@@ -1173,7 +1279,7 @@ export class View {
 
   /** The route that places `anchor` (or the table's root) when it crosses a curvilinear edge: its curvilinear maps, as this view draws them, and its revision. Undefined for an affine anchor. */
   anchorRoute(anchor: AnchorHandle | undefined): Route | undefined {
-    if (anchor && this.world.anchorOf(anchor) !== anchor) {
+    if (anchor && this.shownWorld.anchorOf(anchor) !== anchor) {
       return undefined;
     }
     return anchorRoutes(this)[anchor?.slot ?? 0];
@@ -1286,7 +1392,7 @@ export class View {
     }
     const p = pointToRender(
       this,
-      anchor.length > 0 ? anchor[0] : (this.bodyAnchor ?? this.world.root),
+      anchor.length > 0 ? anchor[0] : (this.bodyAnchor ?? this.shownWorld.root),
       position,
       new Float64Array(3),
       "toPixel",
@@ -1303,7 +1409,7 @@ export class View {
       height = rect.height / ratio;
     // Through the camera's record: its projection matrix, any kind.
     const depth = projectToPixel(
-      this.camera.record(width, height, this.world.root, 0),
+      this.camera.record(width, height, this.shownWorld.root, 0),
       position,
       out,
     );

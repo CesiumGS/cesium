@@ -60,6 +60,7 @@ import type { RenderContext, SurfaceKey } from "./RenderContext.ts";
 import type { CustomShader } from "./CustomShader.ts";
 import type { PointCuller } from "./PointCuller.ts";
 import { stringIds } from "./stringIds.ts";
+import { Container, NodeSlots, type Disposable } from "./containment.ts";
 import type { UniformDeclaration } from "./uniforms.ts";
 import type { LightHandle, LightOptions } from "./lights.ts";
 import {
@@ -192,6 +193,9 @@ import type { WebGpuWorldMirror } from "../render/world/worldMirror.ts";
  * ones into their batch's slice of an instance list; the bundle then issues
  * one indirect draw per batch. The bundle is rebuilt only when draws are added.
  */
+/** A view mask of every view: it names none in particular. */
+const EVERY_VIEW = 0xffffffff;
+
 export class World {
   /** @internal Rasterizer data: records, batches, bundles, culling, GPU tables. */
   readonly raster: WorldRaster = new WorldRaster();
@@ -348,7 +352,10 @@ export class World {
   constructor(
     /** @internal */ readonly ctx: RenderContext,
     options: WorldOptions = {},
+    /** @internal Its engine's signal: the world's is a child of it. */
+    parent?: AbortSignal,
   ) {
+    this.container = new Container("world", parent);
     const headless = isHeadless(ctx);
     const device = headless ? NO_GPU : ctx.device;
     // Ceilings: the option, and what one storage binding holds (the
@@ -586,6 +593,7 @@ export class World {
 
   /** Uploads geometry into the arena as separate attribute streams. */
   addMesh(mesh: MeshData): MeshHandle {
+    this.container.live("World.addMesh");
     return addMesh(this, mesh);
   }
 
@@ -608,6 +616,7 @@ export class World {
       layout?: Record<string, { offset: number; components: number }>;
     },
   ): PointMesh {
+    this.container.live("World.addPointMesh");
     return addPointMesh(this, capacity, streams);
   }
 
@@ -624,6 +633,7 @@ export class World {
     faces: number,
     options?: PatchMeshOptions,
   ): PatchMesh {
+    this.container.live("World.addPatchMesh");
     return addPatchMesh(this, data, faces, options);
   }
 
@@ -699,6 +709,7 @@ export class World {
    * workers and doesn't load it.
    */
   addBrep(form: BrepForm, options?: BrepOptions): BrepHandle {
+    this.container.live("World.addBrep");
     return requireBrepDrawPath("World.addBrep").addBrep(this, form, options);
   }
 
@@ -741,6 +752,7 @@ export class World {
    * same way; sharing doesn't change when bindless arrives.
    */
   addMaterial(options: MaterialOptions): number {
+    this.container.live("World.addMaterial");
     return addMaterial(this, options);
   }
 
@@ -778,13 +790,12 @@ export class World {
 
   /** Binds up to five material textures; missing ones get 1×1 defaults. */
   createTextureSet(options: TextureSetOptions): number {
+    this.container.live("World.createTextureSet");
     return createTextureSet(this, options);
   }
 
   addDraw(options: DrawOptions): DrawHandle {
-    if (this.destroyed_) {
-      throw new Error("addDraw: the world was destroyed.");
-    }
+    this.container.live("World.addDraw");
     return addDraw(this, options);
   }
 
@@ -815,6 +826,7 @@ export class World {
     uniforms: Record<string, UniformDeclaration>;
     label?: string;
   }): PointCuller {
+    this.container.live("World.createPointCuller");
     return createPointCuller(this, options);
   }
 
@@ -981,10 +993,8 @@ export class World {
     content: Tileset3D | SourceContent,
     options: SceneItemOptions | ContentItemOptions = {},
   ): SceneItem | ContentItem {
+    this.container.live("World.add");
     if (content instanceof SourceContent) {
-      if (this.destroyed_) {
-        throw new Error("World.add: the world is destroyed.");
-      }
       checkItemIdentity(options, "World.add");
       if (
         options.id !== undefined &&
@@ -998,9 +1008,17 @@ export class World {
       // Without an id, the content ID by the ordinal rule: its own while no
       // item holds it (its reservation doesn't count), else an ordinal after.
       const identity = makeItemIdentity(this, options, content.id, content.id);
-      return content.addItem(this, identity, options, () =>
-        this.identities.releaseItemKey(identity.key),
-      );
+      // A failed add releases before the item is held.
+      const held: { item?: ContentItem } = {};
+      const placed = content.addItem(this, identity, options, () => {
+        this.identities.releaseItemKey(identity.key);
+        if (held.item !== undefined) {
+          this.contentItems.delete(held.item);
+        }
+      });
+      held.item = placed;
+      this.contentItems.add(placed);
+      return placed;
     }
     const item = content.addItem(this, options as SceneItemOptions);
     this.sceneItems.push(item);
@@ -1146,6 +1164,7 @@ export class World {
 
   /** @internal Registers what can prove content under `anchor` hidden (`Occluder`); returns the way to take it away. */
   addOccluder(anchor: AnchorHandle, occluder: Occluder): () => void {
+    this.container.live("World.addOccluder");
     let set = this.#occluders.get(anchor.slot);
     if (!set) {
       set = new Set();
@@ -1217,6 +1236,7 @@ export class World {
     matrix: ArrayLike<number>,
     parent?: TransformHandle,
   ): TransformHandle {
+    this.container.live("World.addTransform");
     return addTransform(this, matrix, parent);
   }
 
@@ -1317,6 +1337,7 @@ export class World {
    * `CapacityError("anchor table")`.
    */
   addAnchor(name: string, options: { body?: Body } = {}): AnchorHandle {
+    this.container.live("World.addAnchor");
     return addAnchor(this, name, options);
   }
 
@@ -1406,6 +1427,7 @@ export class World {
    * hiding the transform moves or hides it; removing it removes the light.
    */
   addLight(options: LightOptions): LightHandle {
+    this.container.live("World.addLight");
     if (!this.transformAlive(options.transform)) {
       throw new Error("addLight: the transform was removed.");
     }
@@ -1578,6 +1600,73 @@ export class World {
   }
 
   /**
+   * @internal Clears view bit `bit` from every mask the world holds: its
+   * items' (`SceneItem.viewMask`, `ContentItem.viewMask`) and its draws'
+   * view and caster masks. The engine calls it before it gives a removed
+   * view's number to another view (CS-1049, rule 2), so nothing the old
+   * view was shown shows in the new one.
+   *
+   * A mask names views one by one only when all its bits are numbers
+   * handed out so far (`handedOut`, every number up to the highest ever
+   * given). A mask with a bit past them was built as a complement ("every
+   * view", the default, or "all but the inset's") and stays whole: the new
+   * view is one of the "every" it meant. Limits: a mask naming a live view
+   * and a not-yet-handed-out one is never cleared, and once 32 views have
+   * been handed out a complement mask loses its "every view" meaning.
+   *
+   * The draws of an anchor with per-view variants keep the masks the
+   * application set in `WorldVariants` (their records hold them narrowed to
+   * a group's views): it clears them there, and their twins follow.
+   */
+  clearViewBit(bit: number, handedOut: number): void {
+    const keep = ~bit >>> 0;
+    const beyond = ~handedOut >>> 0;
+    const named = (mask: number) =>
+      (mask & bit) !== 0 && (mask & beyond) === 0 && mask >>> 0 !== EVERY_VIEW;
+    const variants = this.curvilinearMaps.variants;
+    variants.clearViewBit(bit, named);
+    for (const item of this.sceneItems) {
+      if (named(item.viewMask)) {
+        item.viewMask = item.viewMask & keep;
+      }
+    }
+    for (const item of this.contentItems) {
+      if (named(item.viewMask)) {
+        item.viewMask = item.viewMask & keep;
+      }
+    }
+    const words = this.draws.recordsU32;
+    for (let index = 0; index < this.draws.drawCount; index++) {
+      // Unused, or a variant's source or twin (cleared above).
+      if (
+        this.draws.drawBatches[index] === undefined ||
+        variants.holds(index)
+      ) {
+        continue;
+      }
+      const at = index * RECORD_WORDS;
+      const view = words[at + VIEW_MASK_WORD]!;
+      const caster = words[at + CASTER_MASK_WORD]!;
+      if (!named(view) && !named(caster)) {
+        continue;
+      }
+      const handle = {
+        index,
+        generation: this.draws.drawGeneration[index]!,
+      } as DrawHandle;
+      if (named(view)) {
+        this.setViewMask(handle, view & keep);
+      }
+      if (named(caster)) {
+        this.setCasterMask(handle, caster & keep);
+      }
+    }
+  }
+
+  /** @internal The content items placed in this world (`add`), for `clearViewBit`. */
+  readonly contentItems = new Set<{ viewMask: number }>();
+
+  /**
    * The views whose shadow cascades draw this record though the view itself
    * doesn't (a tile off screen whose shadow may be in view). Only their
    * cascades see it: not the view's own passes, picks, ray casts or depth
@@ -1645,6 +1734,7 @@ export class World {
     opacity = 0,
     ground = opacity > 0,
   ): number {
+    this.container.live("World.addTerrainClipRegion");
     return addTerrainClipRegion(this, rows, opacity, ground);
   }
 
@@ -1818,6 +1908,7 @@ export class World {
     value: number,
     options?: { readonly range?: readonly [number, number] },
   ): PlacementParameter {
+    this.container.live("World.createPlacementParameter");
     return createPlacementParameter(this, value, options);
   }
 
@@ -2117,6 +2208,7 @@ export class World {
    * frame is, and moves with it. At most 32 per world.
    */
   addClip(set: ClipSet): WorldClip {
+    this.container.live("World.addClip");
     const clip = this.clipSets.add(set);
     this.clipsChanged();
     return clip;
@@ -2214,6 +2306,7 @@ export class World {
    * the remover.
    */
   addFrameCompute(encode: (pass: GPUComputePassEncoder) => void): () => void {
+    this.container.live("World.addFrameCompute");
     this.raster.frameComputes.push(encode);
     return () => {
       const i = this.raster.frameComputes.indexOf(encode);
@@ -2320,60 +2413,75 @@ export class World {
       this.draws.recordsU32[index * RECORD_WORDS + CASTER_MASK_WORD]!;
   }
 
-  /** The world was destroyed (`destroy`): its GPU resources are gone. */
+  /** The world was disposed (`dispose`): its GPU resources are gone. */
   get destroyed(): boolean {
-    return this.destroyed_;
+    return this.container.dead;
   }
-  private destroyed_ = false;
 
   /**
-   * @internal Takes `child` into this world (CS-1049, rule 1): the world
-   * ends it when it ends, newest first, after marking itself dead and
-   * before its own state goes. Throws on a destroyed world. The child's own
-   * end takes it out (the returned function). Row 1 (CS-1511) replaces this
-   * with the containment primitive every container shares.
+   * @internal The world's containment (CS-1049, rule 1): what it holds (its
+   * tilesets, its placed content's items, its render features, the waits
+   * on it) ends when it ends, newest first, after it is marked dead and
+   * before its own state goes. Its signal is a child of its engine's.
    */
-  contain(child: { dispose(): void }): () => void {
-    if (this.destroyed_) {
-      throw new Error("World.contain: the world is destroyed.");
-    }
-    this.contained.push(child);
-    return () => {
-      const at = this.contained.indexOf(child);
-      if (at >= 0) {
-        this.contained.splice(at, 1);
-      }
-    };
+  readonly container: Container;
+
+  /** @internal State other modules keep on the world (rule 5), cleared when it ends. */
+  readonly slots = new NodeSlots();
+
+  /**
+   * @internal Takes `child` into this world: the world ends it when it
+   * ends. Throws on a disposed world. The child's own end takes it out
+   * (the returned function).
+   */
+  contain(child: Disposable): () => void {
+    return this.container.contain(child, "World.contain");
   }
-  private readonly contained: { dispose(): void }[] = [];
 
   /**
    * @internal The render features over this world (render/features/
    * registry.ts): their slot, which the world contains, made at the first
-   * registration. Row 1 (CS-1511) makes it one of the world's slots.
+   * registration.
    */
   featureSlot: { dispose(): void } | undefined;
 
-  destroy(): void {
-    if (this.destroyed_) {
+  /** @internal The engine that made it (`Engine.createWorld`): a view shows only its own engine's worlds. */
+  owner: object | undefined;
+
+  /**
+   * @internal Takes the world out of its engine: set by the engine that
+   * made it (`Engine.createWorld`), so `dispose` takes it out first.
+   */
+  takeOut: (() => void) | undefined;
+
+  /**
+   * Ends the world: it is marked dead, then what it contains ends, newest
+   * first (its tilesets, the items of content placed in it, its render
+   * features, the waits on it), then its own GPU state. A view that shows
+   * it stays, and draws only its background until it is given a world
+   * (CS-1405). It leaves its engine after its children end.
+   * Creating anything in it afterward throws. Does nothing a second time.
+   */
+  dispose(): void {
+    if (this.container.dead) {
       return;
     }
-    this.destroyed_ = true;
     // What it contains ends first, newest first, while its state still works.
     // One that throws is reported and the rest still end: the world's own
     // state goes either way.
-    for (const child of [...this.contained].reverse()) {
-      try {
-        child.dispose();
-      } catch (error) {
+    this.container.end(
+      new DOMException("the world was disposed", "AbortError"),
+      (error) =>
         this.ctx.errors.report(
           "resource",
-          `World.destroy: something the world contains threw as it ended: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-    this.contained.length = 0;
+          `World.dispose: something the world contains threw as it ended: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+    );
     this.featureSlot = undefined;
+    // Then it leaves its engine, which ends or detaches what depends on it.
+    const takeOut = this.takeOut;
+    this.takeOut = undefined;
+    takeOut?.();
     // Its draws stop counting as their custom shaders' users.
     dropDrawShaders(this);
     this.curvilinearMaps.clear();
@@ -2388,5 +2496,11 @@ export class World {
     // after the tick's submit when a tick is being recorded.
     this.mirror.destroy();
     this.slabs.destroy();
+    this.slots.clear();
+  }
+
+  /** `dispose` by its old name, until CS-978 renames the engine. */
+  destroy(): void {
+    this.dispose();
   }
 }

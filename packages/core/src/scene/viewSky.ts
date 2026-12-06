@@ -4,12 +4,14 @@
 // the Earth reads the engine's own arrays; a view on another body reads them
 // turned into its axes, per view, in float64. 5e replaces this with a sky
 // per body.
+import { shownWorld } from "./shownWorld.ts";
 import * as m4 from "../math/mat4.ts";
 import * as v3 from "../math/vec3.ts";
 import type { Vec3 } from "../math/vec3.ts";
 import { EARTH, MOON, bodyKey } from "./Body.ts";
 import { defaultMoonAxes } from "./lightSources.ts";
 import type { View } from "./View.ts";
+import { SlotKey } from "./containment.ts";
 
 /**
  * The sky's inputs in one view's shading axes. An `Engine`'s (`skyInputs`)
@@ -39,7 +41,8 @@ interface Turned {
 
 const EARTH_KEY = bodyKey(EARTH);
 const MOON_KEY = bodyKey(MOON);
-const turnedInputs = new WeakMap<View, Turned>();
+/** A view's turned sky inputs, on the view (rule 5), reused each call. */
+const TURNED = new SlotKey<Turned>("turned sky inputs");
 const scratchBody = new Float64Array(16);
 const scratchBodyInverse = m4.mat4();
 const scratchEarth = new Float64Array(16);
@@ -78,12 +81,12 @@ export function viewSkyInputs(
   { skyInputs: engine }: { readonly skyInputs: ViewSkyInputs },
 ): ViewSkyInputs {
   const anchor = view.bodyAnchor;
-  const earth = view.world.findBodyAnchor(EARTH_KEY);
+  const earth = shownWorld(view).findBodyAnchor(EARTH_KEY);
   const onMoon = bodyKey(view.body) === MOON_KEY;
   if (anchor === earth && !onMoon) {
     return engine;
   }
-  let out = turnedInputs.get(view);
+  let out = view.slots.get(TURNED);
   if (!out) {
     out = {
       sunDirection: v3.vec3(),
@@ -93,7 +96,7 @@ export function viewSkyInputs(
       moon: new Float64Array(3),
       axes: new Float64Array(6),
     };
-    turnedInputs.set(view, out);
+    view.slots.set(TURNED, out);
   }
   // Shading axes ← the Earth anchor's.
   const m = m4.multiply(

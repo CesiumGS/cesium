@@ -11,10 +11,12 @@
  * on it, shows. The warning names that likely cause, once each time it
  * starts.
  */
+import { shownWorld } from "./shownWorld.ts";
 import type { EngineErrors } from "../gpu/EngineErrors.ts";
 import type { Cartographic } from "../math/ellipsoid.ts";
 import type { Vec3 } from "../math/vec3.ts";
 import type { View } from "./View.ts";
+import { SlotKey } from "./containment.ts";
 
 /**
  * How far below its deepest terrain (`Body.terrainBand.min`) the eye may be
@@ -32,8 +34,11 @@ export function lightingDepthLimit(body: View["body"]): number {
   return -(body.terrainBand?.min ?? 0) + LIGHTING_DEPTH_MARGIN;
 }
 
-/** Views that warned and are still too deep: the warning is not repeated each tick. */
-const warned = new WeakSet<View>();
+/**
+ * On a view that warned and is still too deep (rule 5: on the view): the
+ * warning is not repeated each tick.
+ */
+const WARNED = new SlotKey<true>("deep lighting warned");
 const scratch: Cartographic = { longitude: 0, latitude: 0, height: 0 };
 
 /**
@@ -54,9 +59,9 @@ export function reportDeepLighting(
   if (
     !body.atmosphere ||
     (sunIlluminance !== "atmosphere" && environment !== "atmosphere") ||
-    view.world.recordCount === 0
+    shownWorld(view).recordCount === 0
   ) {
-    warned.delete(view);
+    view.slots.delete(WARNED);
     return;
   }
   // A camera still at the exact origin was never placed (the default pose,
@@ -64,7 +69,7 @@ export function reportDeepLighting(
   // Content in raw engineering coordinates puts the eye near the center,
   // not on it.
   if (eye[0] === 0 && eye[1] === 0 && eye[2] === 0) {
-    warned.delete(view);
+    view.slots.delete(WARNED);
     return;
   }
   const limit = lightingDepthLimit(body);
@@ -78,20 +83,20 @@ export function reportDeepLighting(
     reach > 0 &&
     eye[0]! * eye[0]! + eye[1]! * eye[1]! + eye[2]! * eye[2]! > reach * reach
   ) {
-    warned.delete(view);
+    view.slots.delete(WARNED);
     return;
   }
   // Undefined near the body's center: as deep as it gets.
   const height =
     body.ellipsoid.cartesianToCartographic(eye, scratch)?.height ?? -Infinity;
   if (height >= -limit) {
-    warned.delete(view);
+    view.slots.delete(WARNED);
     return;
   }
-  if (warned.has(view)) {
+  if (view.slots.has(WARNED)) {
     return;
   }
-  warned.add(view);
+  view.slots.set(WARNED, true);
   const depth = Number.isFinite(height)
     ? `${Math.round(-height).toLocaleString("en-US")} m`
     : "at the center,";

@@ -465,7 +465,10 @@ export function Architecture() {
           or counts its users. And each piece of registered code sees only a
           narrow object that the engine built for it. This design was proposed
           on 2026-11-25, with its two open questions since answered, and the
-          code will move to it one change at a time.
+          code moves to it one change at a time. The first two bullets are
+          built: the engine, a world and a view each end what they hold with{" "}
+          <code>dispose()</code>, and a world's tilesets, a view's links and a
+          query's view or world end as the bullets say.
         </p>
         <ul>
           <li>
@@ -520,8 +523,8 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design note docs/design/lifetime-and-boundary.md, proposed, checked against the engine's code and the branches in flight; the entry points' outcomes against the engine's code, where they are built"
-          on="2026-12-04"
+          from="the design note docs/design/lifetime-and-boundary.md, checked against the engine's code: the first two bullets as built by CS-1511, the entry points' outcomes where they are built"
+          on="2026-12-05"
         />
       </Section>
 

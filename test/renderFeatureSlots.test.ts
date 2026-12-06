@@ -1209,7 +1209,7 @@ describe("a world ends what it contains: newest first, and past one that throws"
       engine.errors.filter((e) => e.kind === "resource").map((e) => e.message),
     ).toEqual([
       expect.stringMatching(
-        /World.destroy: something the world contains threw as it ended: child failed/,
+        /World.dispose: something the world contains threw as it ended: child failed/,
       ),
     ]);
   });

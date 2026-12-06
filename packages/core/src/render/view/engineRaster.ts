@@ -12,13 +12,12 @@ import type { View, HdrImage } from "../../scene/View.ts";
 import type {
   ViewFrame,
   TargetFrame,
-  WorldFrame,
   OverlayResources,
-  PersistentImage,
 } from "./viewFrameData.ts";
 import type { RenderTarget } from "../../scene/renderTarget.ts";
-import type { World } from "../../scene/World.ts";
 import type { EnvironmentProbe } from "../../gpu/Environment.ts";
+import { CountedPool, SlotKey } from "../../scene/containment.ts";
+import { OnViews } from "../../scene/renderSeam.ts";
 import type { PendingPick, QueuedPick } from "./picks.ts";
 import type { OcclusionQueries } from "../../scene/occlusionFeedback.ts";
 import type { PickDomainResources } from "./pickDomain.ts";
@@ -26,8 +25,84 @@ import type { ViewBlock } from "../layout.ts";
 import type { HeightCapture } from "../../scene/heightCaptures.ts";
 import type { PendingOperations } from "../../scene/pendingOperations.ts";
 
+/** A view's environment probe (`EngineRaster.probes`). */
+export interface ViewProbe {
+  probe: EnvironmentProbe;
+  key: Float64Array;
+  /** The exposure it was built at (its sky is pre-exposed). */
+  exposure: number;
+  pending: boolean;
+}
+
+/** Where a view's city light was last read (`cityLightAt`). */
+export interface CityLightPlace {
+  city: CityLight;
+  longitude: number;
+  latitude: number;
+  light: number;
+}
+
+// The raster's state on each view (rule 5: on the view, not in a table
+// keyed by it). A view belongs to one engine, so one key each serves every
+// engine's raster.
+const VIEW_FRAME = new SlotKey<ViewFrame>("view frame");
+const OVERLAY_RESOURCES = new SlotKey<OverlayResources>("overlay resources");
+const PROBE = new SlotKey<ViewProbe>("environment probe");
+const CITY_LIGHT_PLACE = new SlotKey<CityLightPlace>("city light place");
+
 /** One per engine, made once with it, and filled by its constructor. */
 export class EngineRaster {
+  /**
+   * The views the raster draws, in the order they were added: each holds
+   * its target (`acquireTarget`) from when it is added until it is removed
+   * (`releaseTarget`).
+   */
+  readonly views: View[] = [];
+  /**
+   * Each render target's shared state, counted by the views on it (rule 4,
+   * the target pool). A view acquires its target when it is added and
+   * releases it when it is removed; a view's target never changes. The
+   * state ends at the last release. It holds no GPU memory of its own (its
+   * texture view is the target's, from `RenderTarget.acquire`), so ending
+   * it drops its references and lets it go.
+   *
+   * The count governs the state's lifetime only. Whether a target is
+   * composited is decided each tick from the enabled views on it
+   * (`TargetFrame.enabledViews`): a disabled view holds its target but
+   * doesn't draw to it.
+   */
+  readonly targets = new CountedPool<RenderTarget, TargetFrame>(
+    () => ({
+      stamp: 0,
+      view: undefined,
+      clearedBy: undefined,
+      enabledViews: 0,
+    }),
+    (frame) => {
+      frame.view = undefined;
+      frame.clearedBy = undefined;
+    },
+  );
+
+  /** A view was added: it holds its target from now on. */
+  acquireTarget(view: View): void {
+    if (this.views.includes(view)) {
+      return;
+    }
+    this.views.push(view);
+    this.targets.acquire(view.target);
+  }
+
+  /** A view was removed: it lets go of its target, the last one ends it. */
+  releaseTarget(view: View): void {
+    const index = this.views.indexOf(view);
+    if (index < 0) {
+      return;
+    }
+    this.views.splice(index, 1);
+    this.targets.release(view.target);
+  }
+
   /** The real-time atmosphere and the sky drawn from it. */
   sky!: Sky;
   /** Glare's kernels, one per aperture, from a worker on first use. */
@@ -48,10 +123,7 @@ export class EngineRaster {
   shadowStaging!: GPUBuffer;
   /** The night lights' mean around each view's camera (`cityLightAt`). */
   readonly cityLights = new WeakMap<ImageryProvider, CityLight>();
-  readonly cityLightPlaces = new WeakMap<
-    View,
-    { city: CityLight; longitude: number; latitude: number; light: number }
-  >();
+  readonly cityLightPlaces = new OnViews(CITY_LIGHT_PLACE, () => this.views);
   /** This tick's view's city light, cd/m² (`cityLightAt`). */
   viewCityLight = 0;
   /** Each drawn view's lights (lights.ts `packViewLights`), by slot. */
@@ -59,24 +131,14 @@ export class EngineRaster {
   readonly lightData = new Float32Array(LIGHTS_SIZE / 4);
   readonly cascades = createShadowCascades();
   viewDataU32!: Uint32Array;
-  readonly viewFrames = new Map<View, ViewFrame>();
-  readonly targetFrames = new WeakMap<RenderTarget, TargetFrame>();
-  readonly worldFrames = new WeakMap<World, WorldFrame>();
-  readonly overlayResources = new Map<View, OverlayResources>();
+  /** Each drawn view's frame graph and what it keeps between ticks. */
+  readonly viewFrames = new OnViews(VIEW_FRAME, () => this.views);
+  readonly overlayResources = new OnViews(OVERLAY_RESOURCES, () => this.views);
   /**
    * Views lit by their atmosphere's environment: its probe, and the local
    * sun direction and altitude it was built for.
    */
-  readonly probes = new Map<
-    View,
-    {
-      probe: EnvironmentProbe;
-      key: Float64Array;
-      /** The exposure it was built at (its sky is pre-exposed). */
-      exposure: number;
-      pending: boolean;
-    }
-  >();
+  readonly probes = new OnViews(PROBE, () => this.views);
   /** The environment of a body without an atmosphere: black. */
   darkProbe: EnvironmentProbe | undefined;
   readonly pickReadback: GPUBuffer[] = [];
@@ -165,14 +227,10 @@ export class EngineRaster {
   readonly captures: HeightCapture[] = [];
   readonly commandBuffers: GPUCommandBuffer[] = [];
   frameNumber = 0;
-  /**
-   * Views sharing a canvas, on demand: each one's last presented image, so
-   * a clean view is copied instead of re-rendered.
-   */
-  readonly persistent = new Map<View, PersistentImage>();
-  readonly viewsPerTarget = new Map<RenderTarget, number>();
-  readonly sharedTargets = new Set<RenderTarget>();
-  readonly drawnViews = new Set<View>();
+  /** The targets this tick composites: on demand, those with more than one enabled view. */
+  readonly compositedTargets = new Set<RenderTarget>();
+  /** The worlds' rays cast, in total, when the last tick was counted. */
+  raysCounted: number | undefined;
   readonly compositeClear: GPURenderPassColorAttachment = {
     view: undefined as never,
     clearValue: { r: 0, g: 0, b: 0, a: 1 },

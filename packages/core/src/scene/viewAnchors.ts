@@ -1,5 +1,6 @@
 // A view's placements of its world's anchors, and its camera relative to an
 // anchor (View's anchor methods).
+import { shownWorld } from "./shownWorld.ts";
 import type { FrameKey } from "../camera/frameResolver.ts";
 import {
   routeForward,
@@ -25,6 +26,7 @@ export interface ViewAnchorContext extends Pick<
   | "parameterValue"
   | "wake"
   | "world"
+  | "shownWorld"
 > {
   readonly anchorState: Pick<
     ViewAnchorState,
@@ -351,7 +353,7 @@ export function pickPlacements(view: ViewAnchorContext): Map<
   const out = new Map<AnchorHandle | undefined, Float64Array | undefined>();
   const copy = (m: Float64Array | undefined) => m && Float64Array.from(m);
   out.set(undefined, copy(placementOf(view, undefined, "pickPlacements")));
-  for (const anchor of view.world.anchors) {
+  for (const anchor of shownWorld(view).anchors) {
     out.set(anchor, copy(placementOf(view, anchor, "pickPlacements")));
   }
   // The routes as drawn now: a scale is read at the tick the pick pass is
@@ -410,12 +412,12 @@ function placementSlot(
   caller: string,
 ): number {
   syncAnchors(view);
-  if (!anchor || anchor === view.world.root) {
+  if (!anchor || anchor === shownWorld(view).root) {
     return 0;
   }
   if (
     !("slot" in anchor) ||
-    view.world.anchorOf(anchor as AnchorHandle) !== anchor
+    shownWorld(view).anchorOf(anchor as AnchorHandle) !== anchor
   ) {
     throw new Error(
       `${caller}: ${anchor.name} is not an anchor of this view's world.`,
@@ -441,7 +443,7 @@ function placementSlot(
  * anchors, after `world` was set), counting it in `anchorRevision`.
  */
 export function syncAnchors(view: ViewAnchorContext): void {
-  const world = view.world;
+  const world = shownWorld(view);
   const removals = world.anchorRemovals;
   if (
     world === view.anchorState.anchorsWorld &&

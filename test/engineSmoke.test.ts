@@ -102,7 +102,7 @@ describe("the engine's main path, on the fake GPU", () => {
     engine.start();
     await ticks(30);
     const before = engine.stats.triangles;
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await ticks(120);
     expect(tileset.stats.loaded).toBe(1);
     expect(engine.stats.framesRendered).toBeGreaterThan(0);

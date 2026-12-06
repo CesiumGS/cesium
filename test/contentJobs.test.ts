@@ -123,7 +123,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** The view's selection input: 1 km above (0°, 0°), looking down. */
 function selection(): SelectionView {
   return {
-    id: engine.scene.viewIds.get(view)!,
+    id: view.viewSlot!.index,
     position: new Float64Array([R + 1000, 0, 0]),
     direction: new Float64Array([-1, 0, 0]),
     cartographic: { longitude: 0, latitude: 0, height: 1000 },

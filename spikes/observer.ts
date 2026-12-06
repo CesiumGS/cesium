@@ -128,6 +128,9 @@ class Scene {
   }
 
   dispose(): void {
+    // Its view by name: a world's end leaves the views that show it
+    // (CS-1405). Removing a removed view does nothing.
+    this.engine.removeView(this.view);
     this.engine.removeWorld(this.world);
   }
 }
@@ -998,6 +1001,9 @@ class SkyScene {
   }
 
   dispose(): void {
+    // Its view by name: a world's end leaves the views that show it
+    // (CS-1405). Removing a removed view does nothing.
+    this.engine.removeView(this.view);
     this.engine.removeWorld(this.world);
   }
 }

@@ -4,6 +4,7 @@
 // (scene/query/picks/pickService.ts); the tick's render encodes them in its
 // one submission, and each request's readback promise yields the raw words
 // or rejects. The renderer never settles a pick.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import { Globe } from "../../globe/Globe.ts";
 import type { ViewFrame } from "./viewFrameData.ts";
 import type { Engine } from "../../scene/Engine.ts";
@@ -32,7 +33,6 @@ import {
 import type { EngineRaster } from "./engineRaster.ts";
 import { pickedDepth } from "./pickDepth.ts";
 import { PICK_PASS_BYTES } from "../layout.ts";
-import type { EngineScene } from "../../scene/engineScene.ts";
 
 /** @internal Rasterizer side, reading the scene's view ids: encoding picks and reading their answers. */
 export interface PickEngine extends Pick<
@@ -52,7 +52,6 @@ export interface PickEngine extends Pick<
     | "timer"
     | "viewFrames"
   >;
-  readonly scene: Pick<EngineScene, "viewIds">;
 }
 
 /**
@@ -130,7 +129,11 @@ export function failUnsubmitted(engine: PickEngine, error?: unknown): void {
   }
   // Picks a drawn view's frame took for its pick pass, which a throw ahead
   // of that pass never ran.
-  for (const frame of engine.raster.viewFrames.values()) {
+  for (const view of engine.views) {
+    const frame = engine.raster.viewFrames.get(view);
+    if (!frame) {
+      continue;
+    }
     const taken = frame.picks;
     frame.picks = [];
     for (const queued of taken) {
@@ -511,7 +514,7 @@ function translucentTerrainPick(
   const direction = [0, 1, 2].map(
     (k) => camera.direction[k]! + x * camera.right[k]! + y * camera.up[k]!,
   );
-  const id = engine.scene.viewIds.get(view);
+  const id = view.viewSlot?.index;
   const mask = id === undefined ? undefined : 1 << id;
   let best: { depth: number; featureId: number } | undefined;
   for (const globe of globes) {
@@ -526,7 +529,7 @@ function translucentTerrainPick(
       best = {
         depth,
         featureId:
-          hit.draw === undefined ? 0 : view.world.featureIdOf(hit.draw),
+          hit.draw === undefined ? 0 : shownWorld(view).featureIdOf(hit.draw),
       };
     }
   }
@@ -587,7 +590,7 @@ function pickTick(
     view.target instanceof CanvasTarget ? view.target.pixelRatio : 1;
   return {
     view,
-    world: view.world,
+    world: shownWorld(view),
     root: engine.cameras.root(view),
     seconds: frame.seconds,
     cameraRecord,
@@ -743,20 +746,22 @@ function freeReadbacks(pick: PendingPick, own: boolean, domain: boolean): void {
 }
 
 /**
- * Encodes the picks of the views that don't draw this tick (`drawn`) from
- * their last frame's feature IDs and depth, which still show what is on
- * screen: just the pick pass, no render (hovering picks on every pointer
- * move), into `enc`, the tick's one encoder. Returns whether it encoded any.
+ * Encodes the picks of the views that don't draw this tick (`drawn`, a
+ * mask of view bits) from their last frame's feature IDs and depth, which
+ * still show what is on screen: just the pick pass, no render (hovering
+ * picks on every pointer move), into `enc`, the tick's one encoder.
+ * Returns whether it encoded any.
  * @internal
  */
 export function encodeIdlePicks(
   engine: PickEngine,
   enc: GPUCommandEncoder,
-  drawn: ReadonlySet<View>,
+  drawn: number,
 ): boolean {
   let encoded = false;
   for (const view of engine.views) {
-    if (drawn.has(view)) {
+    const slot = view.viewSlot;
+    if (slot !== undefined && (drawn & (1 << slot.index)) !== 0) {
       continue;
     }
     const frame = engine.raster.viewFrames.get(view);

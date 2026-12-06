@@ -2,6 +2,7 @@
 // sets placed into its shading axes, camera-relative, in float64, packed and
 // uploaded into a buffer of the view's own, which the view's passes copy into
 // the shared one before they draw (`clipTablePass`).
+import { shownWorld } from "../../scene/shownWorld.ts";
 import { packCapFaces } from "../../scene/world/capFaces.ts";
 import {
   CLIP_TABLE_BYTES,
@@ -43,7 +44,7 @@ export function writeClips(
   if (sets.length === 0) {
     return;
   }
-  const world = view.world;
+  const world = shownWorld(view);
   const placement = placementOf(engine, view);
   const plans: PlannedClip[] = [];
   const curvilinear: PlannedClip[] = [];

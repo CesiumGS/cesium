@@ -947,7 +947,7 @@ describe("a render feature's context", () => {
     );
     // And a destroyed world takes no draw.
     expect(() => other.addDraw({ mesh: otherMesh })).toThrow(
-      "addDraw: the world was destroyed.",
+      "World.addDraw: the world is disposed.",
     );
     world.destroy();
   });
@@ -1036,7 +1036,7 @@ describe("a render feature's context", () => {
     own.destroy();
   });
 
-  it("a tick's own error comes first, before a destroy that fails after it", async () => {
+  it("a tick's own error comes first, and a destroy that fails after it goes to the engine's errors", async () => {
     const { own, world, view } = await tickEngine();
     const scene = world();
     scene.addDraw({ mesh: scene.addMesh(square) });
@@ -1055,6 +1055,13 @@ describe("a render feature's context", () => {
       });
     expect(() => own.renderFrame()).toThrow("tick failed");
     expect(scene.ctx.destroys.waiting).toBe(0);
+    // The destroy's error isn't lost (CS-1318): it is reported, once.
+    const reported = own.errors.filter((e) => /destroy failed/.test(e.message));
+    expect(reported).toHaveLength(1);
+    expect(reported[0]!.kind).toBe("resource");
+    expect(reported[0]!.message).toMatch(
+      /a destroy after a failed tick failed: destroy failed/,
+    );
     queue.submit = submit;
     own.destroy();
   });

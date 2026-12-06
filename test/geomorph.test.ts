@@ -606,7 +606,7 @@ describe("the engine side", () => {
       await import("../packages/core/src/scene/Engine.ts");
     engine.start();
     await frames(30);
-    const tileset = await engine.addTileset(view.world, `${BASE}tileset.json`);
+    const tileset = await engine.addTileset(view.world!, `${BASE}tileset.json`);
     await frames(120);
     expect(tileset.stats.loaded).toBe(1);
     expect(queue.size).toBe(0);

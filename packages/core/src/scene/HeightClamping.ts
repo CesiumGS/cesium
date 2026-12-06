@@ -151,9 +151,18 @@ const CAST_INTERVAL = 10;
  */
 export class HeightClamping {
   private readonly entries = new Set<Entry>();
-  private readonly listening = new WeakSet<Tileset3D>();
-  /** Tilesets and their show/collision state at the last update. */
-  private surfaces = "";
+  /**
+   * The tilesets whose height changes it listens to, and each one's
+   * remover: a list, not a table keyed by a tileset (rule 5). A tileset
+   * leaves it when it leaves the engine.
+   */
+  private readonly listening: { tileset: Tileset3D; unlisten: () => void }[] =
+    [];
+  /**
+   * Tilesets and their show/collision state at the last update: its world,
+   * itself, `show` and `enableCollision`, four items a tileset.
+   */
+  private surfaces: readonly unknown[] = [];
   /** Change frames of the collision tilesets at the last cast. */
   private castSignature = "";
   private casting = false;
@@ -304,21 +313,31 @@ export class HeightClamping {
       return;
     }
     const tilesets = this.tilesets();
+    const listening = this.listening;
+    for (let i = listening.length - 1; i >= 0; i--) {
+      if (!tilesets.includes(listening[i]!.tileset)) {
+        listening[i]!.unlisten();
+        listening.splice(i, 1);
+      }
+    }
     for (const tileset of tilesets) {
-      if (!this.listening.has(tileset)) {
-        this.listening.add(tileset);
-        tileset.onHeightsChanged((r) => this.heightsChanged(tileset, r));
+      if (!listening.some((l) => l.tileset === tileset)) {
+        listening.push({
+          tileset,
+          unlisten: tileset.onHeightsChanged((r) =>
+            this.heightsChanged(tileset, r),
+          ),
+        });
       }
     }
     // A surface came, went, showed, hid or changed collision: everything
-    // re-clamps, and tile heights are cast again from scratch.
-    const surfaces = tilesets
-      .map(
-        (t) =>
-          `${t.world.id}:${tilesetKey(t)}:${t.show ? 1 : 0}${t.enableCollision ? 1 : 0}`,
-      )
-      .join("|");
-    if (surfaces !== this.surfaces) {
+    // re-clamps, and tile heights are cast again from scratch. A tileset is
+    // known by itself, never by its URL (CS-1626).
+    const surfaces: unknown[] = [];
+    for (const t of tilesets) {
+      surfaces.push(t.world, t, t.show, t.enableCollision);
+    }
+    if (!sameItems(surfaces, this.surfaces)) {
       this.surfaces = surfaces;
       for (const e of this.entries) {
         e.dirty = true;
@@ -346,10 +365,14 @@ export class HeightClamping {
    * (the globe still coming), content waits, unsettled.
    */
   private sampleWanted(tilesets: readonly Tileset3D[]): void {
-    const groups = new Map<
-      string,
-      { world: World; body: Body; surfaces: Tileset3D[]; entries: Entry[] }
-    >();
+    // One request per world, anchor and set of surfaces.
+    const groups: {
+      world: World;
+      anchor: number;
+      body: Body;
+      surfaces: Tileset3D[];
+      entries: Entry[];
+    }[] = [];
     for (const e of this.entries) {
       if (e.phase !== "wanted") {
         continue;
@@ -395,17 +418,25 @@ export class HeightClamping {
         e.dirty = true;
         continue;
       }
-      const key = `${e.world.id}|${e.anchor.slot}|${sampled.map(tilesetKey).join("|")}`;
-      const group = groups.get(key) ?? {
-        world: e.world,
-        body: e.body,
-        surfaces: sampled,
-        entries: [],
-      };
+      let group = groups.find(
+        (g) =>
+          g.world === e.world &&
+          g.anchor === e.anchor.slot &&
+          sameItems(g.surfaces, sampled),
+      );
+      if (!group) {
+        group = {
+          world: e.world,
+          anchor: e.anchor.slot,
+          body: e.body,
+          surfaces: sampled,
+          entries: [],
+        };
+        groups.push(group);
+      }
       group.entries.push(e);
-      groups.set(key, group);
     }
-    for (const { world, body, surfaces, entries } of groups.values()) {
+    for (const { world, body, surfaces, entries } of groups) {
       for (const e of entries) {
         e.phase = "sampling";
       }
@@ -631,18 +662,18 @@ function usesTiles(reference: HeightReference): boolean {
 }
 
 /**
- * A tileset's key in the caches here: the tileset object, never its URL
- * (CS-1626), so two tilesets whose roots differ only in their query don't
- * share one.
+ * Whether two lists hold the same items in the same order. Tilesets are
+ * compared as objects, never by their URL (CS-1626), so two tilesets whose
+ * roots differ only in their query are two surfaces.
  */
-const tilesetKeys = new WeakMap<object, number>();
-let nextTilesetKey = 0;
-
-function tilesetKey(tileset: object): number {
-  let key = tilesetKeys.get(tileset);
-  if (key === undefined) {
-    key = nextTilesetKey++;
-    tilesetKeys.set(tileset, key);
+function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a.length !== b.length) {
+    return false;
   }
-  return key;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+  return true;
 }

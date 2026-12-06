@@ -7,6 +7,7 @@
 // engine's.
 
 import type { View } from "./View.ts";
+import { SlotKey } from "./containment.ts";
 
 /**
  * Which normal a shadow receiver is pushed along (`ShadowTuning.offsetNormal`).
@@ -52,19 +53,15 @@ export const DEFAULT_SHADOW_TUNING: Readonly<ShadowTuning> = Object.freeze({
 /** The most texels a receiver may be pushed (a cascade texel is up to tens of meters). */
 export const MAX_NORMAL_OFFSET_TEXELS = 16;
 
-const tunings = new WeakMap<View, ShadowTuning>();
+/** A view's receiver offset, on the view (rule 5), made at first use. */
+const TUNING = new SlotKey<ShadowTuning>("shadow tuning");
 
 /**
  * The view's receiver offset, made with the defaults on first use. The object
  * is the view's own: set its fields to tune it, and the next render writes them.
  */
 export function shadowTuningOf(view: View): ShadowTuning {
-  let tuning = tunings.get(view);
-  if (!tuning) {
-    tuning = { ...DEFAULT_SHADOW_TUNING };
-    tunings.set(view, tuning);
-  }
-  return tuning;
+  return view.slots.getOrMake(TUNING, () => ({ ...DEFAULT_SHADOW_TUNING }));
 }
 
 /**
@@ -73,13 +70,13 @@ export function shadowTuningOf(view: View): ShadowTuning {
  * a value that isn't a number), y the normal (0 geometric, 1 drawn; a
  * value it doesn't know reads as the default), z 1 when the cascades leave
  * skirts out. Every default is 0 but the offset, so a zeroed buffer draws
- * today's casters. A view never tuned reads the defaults, without a map
- * entry being made.
+ * today's casters. A view never tuned reads the defaults, without a slot
+ * being made.
  */
 export function shadowTuneRow(
   view: View | undefined,
 ): [number, number, number] {
-  const tuning = (view && tunings.get(view)) ?? DEFAULT_SHADOW_TUNING;
+  const tuning = view?.slots.get(TUNING) ?? DEFAULT_SHADOW_TUNING;
   const texels = Number.isFinite(tuning.normalOffsetTexels)
     ? Math.min(Math.max(tuning.normalOffsetTexels, 0), MAX_NORMAL_OFFSET_TEXELS)
     : 0;

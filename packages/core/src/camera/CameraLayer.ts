@@ -2,6 +2,7 @@
 // it picks the view's render root (the rig's position reference frame),
 // evaluates the rig there, and places every anchor of the view's world
 // through the world's frame resolver. Plan 5a's calls 23 to 28.
+import { shownWorld } from "../scene/shownWorld.ts";
 import type { SceneClock } from "../core/sceneClock.ts";
 import type { EngineErrors } from "../gpu/EngineErrors.ts";
 import * as m4 from "../math/mat4.ts";
@@ -26,6 +27,7 @@ import { tableResolver } from "./tableResolver.ts";
 import { affinePart } from "../scene/curvilinearFit.ts";
 import { routeMap } from "../scene/curvilinearBounds.ts";
 import type { Camera } from "../scene/Camera.ts";
+import { SlotKey } from "../scene/containment.ts";
 
 /** @internal What the camera layer needs of its engine. */
 export interface CameraLayerHost {
@@ -111,16 +113,20 @@ interface ViewState {
  * reported once in the engine's errors (kind `"camera"`) until that
  * reference frame resolves again, and the tick goes on (plan 5a's call 28).
  */
+/** A view's rig state, on the view (rule 5: no table keyed by a node). */
+const STATE = new SlotKey<ViewState>("camera state");
+/** A world's frame resolver, when set (`setResolver`). */
+const RESOLVER = new SlotKey<FrameResolver>("frame resolver");
+/** The remover of the world's resolver's `watch`. */
+const UNWATCH_RESOLVER = new SlotKey<() => void>("resolver watch");
+/** The world's own table resolver, made at the first ask. */
+const TABLE = new SlotKey<FrameResolver>("table resolver");
+/** The world's scene clock and the remover of its watch. */
+const CLOCK = new SlotKey<{ clock: SceneClock; unwatch: () => void }>(
+  "scene clock",
+);
+
 export class CameraLayer {
-  private readonly states = new WeakMap<View, ViewState>();
-  private readonly resolvers = new WeakMap<World, FrameResolver>();
-  /** The remover of each world's resolver's `watch`. */
-  private readonly unwatchResolvers = new WeakMap<World, () => void>();
-  private readonly tables = new WeakMap<World, FrameResolver>();
-  private readonly clocks = new WeakMap<
-    World,
-    { clock: SceneClock; unwatch: () => void }
-  >();
   private readonly m = [0, 1, 2, 3].map(() => new Float64Array(16));
   private readonly current = new Float64Array(16);
   private readonly x = new Float64Array(16);
@@ -137,7 +143,7 @@ export class CameraLayer {
 
   /** The frame resolver of `world`'s views: by default, `tableResolver(world)`. */
   resolver(world: World): FrameResolver {
-    return this.resolvers.get(world) ?? this.table(world);
+    return world.slots.get(RESOLVER) ?? this.table(world);
   }
 
   /**
@@ -146,16 +152,16 @@ export class CameraLayer {
    * `watch` wakes the loop when its routes change.
    */
   setResolver(world: World, resolver: FrameResolver): void {
-    this.unwatchResolvers.get(world)?.();
-    this.unwatchResolvers.delete(world);
-    this.resolvers.set(world, resolver);
+    world.slots.get(UNWATCH_RESOLVER)?.();
+    world.slots.delete(UNWATCH_RESOLVER);
+    world.slots.set(RESOLVER, resolver);
     const unwatch = resolver.watch?.(() => this.host.wake());
     if (unwatch) {
-      this.unwatchResolvers.set(world, unwatch);
+      world.slots.set(UNWATCH_RESOLVER, unwatch);
     }
     for (const view of this.host.views) {
       if (view.world === world) {
-        this.clearReports(this.states.get(view));
+        this.clearReports(view.slots.get(STATE));
       }
     }
     this.host.wake();
@@ -166,16 +172,16 @@ export class CameraLayer {
    * its clock, and forgets both.
    */
   forget(world: World): void {
-    this.unwatchResolvers.get(world)?.();
-    this.unwatchResolvers.delete(world);
-    this.resolvers.delete(world);
-    this.clocks.get(world)?.unwatch();
-    this.clocks.delete(world);
+    world.slots.get(UNWATCH_RESOLVER)?.();
+    world.slots.delete(UNWATCH_RESOLVER);
+    world.slots.delete(RESOLVER);
+    world.slots.get(CLOCK)?.unwatch();
+    world.slots.delete(CLOCK);
   }
 
   /** The scene clock of `world`'s views, if any. */
   clock(world: World): SceneClock | undefined {
-    return this.clocks.get(world)?.clock;
+    return world.slots.get(CLOCK)?.clock;
   }
 
   /**
@@ -183,8 +189,8 @@ export class CameraLayer {
    * at 0 seconds). A change in its time, rate or mode wakes the loop.
    */
   setClock(world: World, clock: SceneClock | undefined): void {
-    this.clocks.get(world)?.unwatch();
-    this.clocks.delete(world);
+    world.slots.get(CLOCK)?.unwatch();
+    world.slots.delete(CLOCK);
     if (clock) {
       const unwatch = clock.watch(() => {
         // A plain loop: a playing clock calls this every tick.
@@ -196,15 +202,15 @@ export class CameraLayer {
           }
         }
       });
-      this.clocks.set(world, { clock, unwatch });
+      world.slots.set(CLOCK, { clock, unwatch });
     }
     this.host.wake();
   }
 
   /** The view's rig (`defaultRig` until one is set). */
   rig(view: View): Rig {
-    const state = this.states.get(view);
-    return state?.explicit ? state.rig : defaultRig(view.world);
+    const state = view.slots.get(STATE);
+    return state?.explicit ? state.rig : defaultRig(shownWorld(view));
   }
 
   /**
@@ -217,7 +223,7 @@ export class CameraLayer {
   held(
     view: View,
   ): { readonly frame: string; readonly reason: string } | undefined {
-    const state = this.states.get(view);
+    const state = view.slots.get(STATE);
     if (!state || state.held.size === 0) {
       return undefined;
     }
@@ -231,8 +237,9 @@ export class CameraLayer {
 
   /** The view's render root: the reference frame its camera's numbers are in. */
   root(view: View): FrameKey {
-    const state = this.states.get(view);
-    return state && state.world === view.world ? state.root : view.world.root;
+    const state = view.slots.get(STATE);
+    const world = shownWorld(view);
+    return state && state.world === world ? state.root : world.root;
   }
 
   /**
@@ -281,18 +288,13 @@ export class CameraLayer {
 
   /** The world's own table resolver (the default). */
   private table(world: World): FrameResolver {
-    let table = this.tables.get(world);
-    if (!table) {
-      table = tableResolver(world);
-      this.tables.set(world, table);
-    }
-    return table;
+    return world.slots.getOrMake(TABLE, () => tableResolver(world));
   }
 
   private state(view: View): ViewState {
-    let state = this.states.get(view);
+    let state = view.slots.get(STATE);
     if (!state) {
-      const world = view.world;
+      const world = shownWorld(view);
       state = {
         rig: defaultRig(world),
         explicit: false,
@@ -318,7 +320,7 @@ export class CameraLayer {
         reported: new Map(),
         held: new Map(),
       };
-      this.states.set(view, state);
+      view.slots.set(STATE, state);
     }
     return state;
   }
@@ -338,7 +340,7 @@ export class CameraLayer {
   }
 
   private evaluate(view: View, state: ViewState, force: boolean): boolean {
-    const world = view.world;
+    const world = shownWorld(view);
     if (state.world !== world) {
       // Another world: nothing of the old root carries over.
       state.world = world;
@@ -352,7 +354,7 @@ export class CameraLayer {
       force = true;
     }
     const resolver = this.resolver(world);
-    const clock = this.clocks.get(world)?.clock;
+    const clock = world.slots.get(CLOCK)?.clock;
     const seconds = clock?.seconds ?? 0;
     const rig = state.rig;
     let rerooted = false;
@@ -365,7 +367,7 @@ export class CameraLayer {
     if (
       state.isDefault &&
       root === world.root &&
-      resolver === this.tables.get(world)
+      resolver === world.slots.get(TABLE)
     ) {
       // The default rig on the table: the placements are the anchors'
       // places, which change only with `anchorPlaceRevision`. Never placed,

@@ -168,5 +168,8 @@ export function followZoom(
     controller.focus(center, heading, pitch, range);
   }
   const view = controller.view;
-  view.setCameraFromAnchor(view.world.bodyAnchor(EARTH), view.camera);
+  // A view without a world (CS-1405) has no Earth to place the camera in.
+  if (view.world !== undefined) {
+    view.setCameraFromAnchor(view.world.bodyAnchor(EARTH), view.camera);
+  }
 }

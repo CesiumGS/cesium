@@ -287,7 +287,7 @@ function setup(
     step(budget = Infinity) {
       engine.cameras.update();
       return world.curvilinearMaps.frame(
-        [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
+        [{ id: view.viewSlot!.index, routes: view.anchorRoutes() }],
         budget,
         (message) => {
           throw new Error(message);
@@ -1027,8 +1027,8 @@ describe("the render root", () => {
     expect(
       engine.errors.filter((e) => /curvilinear map:/.test(e.message)),
     ).toHaveLength(0);
-    const first = 1 << engine.scene.viewIds.get(s.view)!;
-    const second = 1 << engine.scene.viewIds.get(other)!;
+    const first = 1 << s.view.viewSlot!.index;
+    const second = 1 << other.viewSlot!.index;
     const twin = s.world.drawForRoute(draw, other.anchorRoute(s.earth));
     expect(twin.index).not.toBe(draw.index);
     const maskOf = (d: DrawHandle) =>

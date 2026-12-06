@@ -115,7 +115,7 @@ async function drawIn(spec: CurvilinearFrameSpec, reports?: string[]) {
   const step = (): boolean => {
     engine.cameras.update();
     return world.curvilinearMaps.frame(
-      [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
+      [{ id: view.viewSlot!.index, routes: view.anchorRoutes() }],
       Infinity,
       (m) => {
         // A refusal is said once; a test that expects one collects it.

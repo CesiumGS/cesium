@@ -353,7 +353,7 @@ function project(
       near,
       Math.hypot(drawn[0]! - eye[0]!, drawn[1]! - eye[1]!, drawn[2]! - eye[2]!),
     );
-    const p = view.toPixel(drawn, view.world.root);
+    const p = view.toPixel(drawn, view.world!.root);
     if (!p) {
       throw new Error("a corner is behind the camera");
     }

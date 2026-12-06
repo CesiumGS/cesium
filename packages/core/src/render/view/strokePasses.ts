@@ -11,6 +11,7 @@
 //
 // The layer comes before the translucent surfaces and not sorted with them:
 // those composite over it. Opaque strokes are the opaque pass's own.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import { drawStroke, strokeDraws } from "../world/strokeDraws.ts";
 import { StrokeCuller } from "../../vector/StrokeCuller.ts";
@@ -58,7 +59,7 @@ export function strokeLayerPass(
     colorAttachments: [compositeScene, compositeDisplay],
   };
   return (enc, get) => {
-    const world = view.world;
+    const world = shownWorld(view);
     // Each translucent draw has its layer, in the order they were added: a
     // casing under its stroke is its own draw, and doesn't hide it.
     for (const entry of strokeDraws(world, true)) {

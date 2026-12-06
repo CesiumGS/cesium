@@ -3,6 +3,7 @@
  * a view's world that declares splat IDs answers at a pixel, by the 0.5
  * opacity rule the engine applies (`splatPick`).
  */
+import { shownWorld } from "../../scene/shownWorld.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
 import { viewFeaturePasses } from "../view/viewFrame.ts";
@@ -40,7 +41,7 @@ export function pickRenderFeatures(
 ): readonly RenderFeaturePick[] {
   // The caller's options are checked here, and thrown to the caller.
   splatPick([], options);
-  const slot = featuresOf(view.world);
+  const slot = featuresOf(shownWorld(view));
   const info = viewFeaturePasses(engine, view).view;
   if (!slot || !info) {
     return Object.freeze([]);

@@ -165,7 +165,7 @@ function setup() {
   const step = () => {
     engine.cameras.update();
     world.curvilinearMaps.frame(
-      [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
+      [{ id: view.viewSlot!.index, routes: view.anchorRoutes() }],
       Infinity,
       (message) => {
         throw new Error(message);

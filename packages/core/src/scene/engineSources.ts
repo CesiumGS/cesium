@@ -77,7 +77,7 @@ export function engineSources(
           continue;
         }
         out.push({
-          id: engine.scene.viewIds.get(view)!,
+          id: view.viewSlot!.index,
           camera: () => {
             const rect = view.pixelRect();
             return view.camera.record(

@@ -1,5 +1,6 @@
 // A view's render graph: its targets and its passes, in the order they run.
 // Pass order is registration order: FrameGraph has no sort.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import { strokeLayerPass } from "./strokePasses.ts";
 import { FrameGraph, type TextureHandle } from "../FrameGraph.ts";
 import { CAP_PARITY_FORMAT, VIEW_SIZE } from "../layout.ts";
@@ -116,7 +117,7 @@ export interface ViewFrameEngine extends Pick<
     | "viewFrames"
     | "viewStaging"
   >;
-  readonly scene: Pick<EngineScene, "revisions" | "viewIds">;
+  readonly scene: Pick<EngineScene, "revisions">;
 }
 
 const NO_FEATURE_PASSES: ViewFeaturePasses = Object.freeze({
@@ -187,7 +188,7 @@ function featurePlanFor(
   rect: Readonly<PixelRect>,
   plan: FeaturePlan | undefined,
 ): { passes: ViewFeaturePasses; plan: FeaturePlan | undefined } {
-  const world = view.world;
+  const world = shownWorld(view);
   const slot = featuresOf(world);
   if (!slot) {
     return { passes: NO_FEATURE_PASSES, plan: undefined };

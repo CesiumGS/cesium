@@ -12,8 +12,6 @@ import { BACKGROUND_PRIORITY } from "../streaming/Budgeted.ts";
 import { Camera } from "./Camera.ts";
 import { createAnchorEyes } from "./anchorEyes.ts";
 import { createShadowCascades } from "./shadows.ts";
-import type { View } from "./View.ts";
-import type { ViewMotion } from "./tileSelection.ts";
 import type { TerrainLoader } from "../globe/TerrainSource.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { TerrainTileInfo } from "../globe/quantizedMesh.ts";
@@ -21,6 +19,39 @@ import type { World } from "./World.ts";
 import type { AnchorHandle } from "./world/types.ts";
 import type { SelectionView } from "../streaming/Stepwise.ts";
 import { Revisions } from "./revisions.ts";
+
+/**
+ * One update's selection inputs, by world and then by anchor (`selectionFor`
+ * in tileSelection.ts). The worlds are a list, cleared with the update, not
+ * a table keyed by a world (rule 5).
+ */
+export class UpdateSelections {
+  private readonly worlds: World[] = [];
+  private readonly byAnchor: Map<AnchorHandle, SelectionView[]>[] = [];
+
+  /** The world's inputs by anchor, when this update made any. */
+  get(world: World): Map<AnchorHandle, SelectionView[]> | undefined {
+    const index = this.worlds.indexOf(world);
+    return index >= 0 ? this.byAnchor[index] : undefined;
+  }
+
+  set(world: World, byAnchor: Map<AnchorHandle, SelectionView[]>): this {
+    const index = this.worlds.indexOf(world);
+    if (index >= 0) {
+      this.byAnchor[index] = byAnchor;
+    } else {
+      this.worlds.push(world);
+      this.byAnchor.push(byAnchor);
+    }
+    return this;
+  }
+
+  /** The update ended (or begins): nothing of it is kept. */
+  clear(): void {
+    this.worlds.length = 0;
+    this.byAnchor.length = 0;
+  }
+}
 
 /** One per engine, made once with it, and filled by its constructor. */
 export class EngineScene {
@@ -43,6 +74,12 @@ export class EngineScene {
     payload: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<T> {
+    if (this.loads.signal.aborted) {
+      // Nothing loads for an engine that has ended (CS-88's note).
+      return Promise.reject(
+        new Error(`backgroundLoad: the engine is disposed (${kind}).`),
+      );
+    }
     const workers = this.workers;
     const common = {
       priority: BACKGROUND_PRIORITY,
@@ -81,9 +118,6 @@ export class EngineScene {
     return fetched.promise.then(() => decoded.promise);
   }
 
-  /** Stable per-view bit index (0–31) for record view masks. */
-  readonly viewIds = new Map<View, number>();
-  readonly viewMotion = new Map<View, ViewMotion>();
   readonly aheadCamera = new Camera();
   /**
    * Counts the loop's ticks (after their listeners) and renders: a body
@@ -183,7 +217,7 @@ export class EngineScene {
       signal,
     );
   /** `selectionFor`'s inputs of the current update, by world and anchor. */
-  readonly selections = new Map<World, Map<AnchorHandle, SelectionView[]>>();
+  readonly selections = new UpdateSelections();
   /** The prefetch camera re-expressed in such an anchor. */
   readonly selectionAhead = new Camera();
   /** `selectionCasters`' fit (the tick's own is `cascades`). */

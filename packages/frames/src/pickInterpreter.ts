@@ -213,7 +213,7 @@ export function createFramesPickInterpreter(
       }
       let design: FramedPoint["design"];
       const vertex = pick.draw
-        ? pick.view.world.drawPlacement(pick.draw)
+        ? pick.view.world?.drawPlacement(pick.draw)
         : undefined;
       // A dual position between its ends draws neither end's point.
       const between =

@@ -31,6 +31,7 @@
 // changed) costs time, never an image. Only opaque triangles in the engine's
 // pipelines are culled (bundles.ts `occludable`): translucent draws never,
 // and they are no occluders (the pyramid is built from the opaque depth).
+import { shownWorld } from "../../scene/shownWorld.ts";
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import { OCCLUSION_COUNTERS } from "../drawArguments.ts";
@@ -318,7 +319,7 @@ export function prepareOcclusionCull(
     // its rays meeting at one eye point or not (CS-1297).
     on: occlusionCullingOn(engine, view),
     depthPrepass: pipelines.depthPrepass,
-    indirect: view.world.submission === "indirect",
+    indirect: shownWorld(view).submission === "indirect",
     clipped: frame.clipBytes > 0,
     // Its kernels compile in the later round (CS-1720): until they are
     // made, the view culls by its frustum alone, which draws the same
@@ -346,7 +347,7 @@ export function prepareOcclusionCull(
     occlusion.pyramid,
     cullCamera(engine, view, frame),
     frame,
-    view.world.occlusionLayout,
+    shownWorld(view).occlusionLayout,
   );
 }
 
@@ -378,14 +379,14 @@ export function encodeSecondPhase(
   hzb.end();
   pyramid.built = cullCamera(engine, view, frame);
   pyramid.builtTick = engine.raster.frameNumber;
-  view.world.encodeRetest(
+  shownWorld(view).encodeRetest(
     enc,
     group,
     engine.raster.timer.passWrites("occlusion-retest"),
   );
   const readback = cull.takeReadback();
   if (readback) {
-    view.world.copyOcclusionCounters(enc, readback);
+    shownWorld(view).copyOcclusionCounters(enc, readback);
   }
 }
 
@@ -442,7 +443,7 @@ export function occlusionCullPass(
     descriptor.timestampWrites =
       engine.raster.timer.passWrites("occlusion-depth");
     const pass = enc.beginRenderPass(descriptor);
-    pass.executeBundles([view.world.depthBundle()]);
+    pass.executeBundles([shownWorld(view).depthBundle()]);
     pass.end();
     encodeSecondPhase(engine, view, frame, enc);
   };
@@ -453,5 +454,5 @@ export function secondPhaseBundle(
   view: View,
   kind: "opaque" | "depth" | "prepass",
 ): GPURenderBundle | undefined {
-  return view.world.retestBundle(kind);
+  return shownWorld(view).retestBundle(kind);
 }

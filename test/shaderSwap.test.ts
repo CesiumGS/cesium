@@ -91,7 +91,7 @@ describe("ModelPlacement.setShader with swap: whenReady", () => {
     });
     view.camera.lookAt(v3.vec3(R, 0, 0), 0, -Math.PI / 2, 100);
     // Pipelines are made when the test says.
-    view.world.ctx.shaders = new ShaderCache(async (shader, route) => {
+    view.world!.ctx.shaders = new ShaderCache(async (shader, route) => {
       const label = shader ? labelOf(shader.code) : "engine";
       if (broken.has(label) && (!route || brokenRouted.has(label))) {
         throw new Error(`${label} does not compile`);
@@ -106,16 +106,16 @@ describe("ModelPlacement.setShader with swap: whenReady", () => {
             resolve(pipeline),
           );
         });
-    }, view.world.ctx.errors);
+    }, view.world!.ctx.errors);
     placement = engine
-      .uploadModel(view.world, triangle())
+      .uploadModel(view.world!, triangle())
       .place({ modelMatrix: m4.mat4() });
   });
   afterEach(() => {
     engine.stop();
   });
 
-  const world = () => view.world;
+  const world = () => view.world!;
   const draw = () => placement.draws[0]!;
   const batch = () => world().draws.drawBatches[draw().index]!;
   /** Whether the last recording drew the draw's batch with the engine's stand-in (`World.ready` also says no while a frame is still to record). */

@@ -191,6 +191,27 @@ describe("the render context after a lost device", () => {
     expect(encoded).toBeGreaterThan(0);
   });
 
+  it("draws a view without a world on the replacement device: its empty world is made again (CS-1511)", async () => {
+    quiet();
+    const { engine, lose } = await engineOnLosable();
+    const world = engine.createWorld();
+    const view = addView(engine, world);
+    // Its world ends, so it draws the engine's empty world (CS-1405).
+    engine.removeWorld(world);
+    expect(view.world).toBeUndefined();
+    engine.renderFrame();
+    const lostEmpty = engine.emptyWorld();
+    expect(engine.raster.viewFrames.has(view)).toBe(true);
+    await loseAndRebuild(engine, lose);
+    engine.renderFrame();
+    // The empty world on the lost device is let go, and one on the
+    // replacement is drawn: no report names it, since it held nothing.
+    expect(lostEmpty.destroyed).toBe(true);
+    expect(engine.emptyWorld().ctx).toBe(engine.ctx);
+    expect(engine.raster.viewFrames.has(view)).toBe(true);
+    expect(deviceReports(engine).some((m) => m.includes("World "))).toBe(false);
+  });
+
   it("keeps the haze the host set", async () => {
     quiet();
     const { engine, lose } = await engineOnLosable();

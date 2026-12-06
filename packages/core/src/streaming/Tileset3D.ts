@@ -327,6 +327,8 @@ export class Tileset3D implements TileTree {
     return this.world_;
   }
   private world_: World | undefined;
+  /** Takes it out of its container: its world's, or its engine's before it has one. */
+  private release: (() => void) | undefined;
 
   /** @internal */
   moveVolumes(tile: Tile, change: Mat4): void {
@@ -588,6 +590,15 @@ export class Tileset3D implements TileTree {
     this.loadMatrix = m4.copy(m4.mat4(), options.modelMatrix ?? m4.mat4());
     if (world !== undefined) {
       this.bindWorld(world);
+    } else {
+      // Not yet in a world: its engine contains it until it joins one
+      // (CS-1049, rule 1), and ends it with itself.
+      this.release = (
+        engine as Partial<Pick<Engine, "container">>
+      ).container?.contain(
+        { dispose: () => this.destroy() },
+        "Engine.loadTileset",
+      );
     }
     this.state.policy = createSelection(options, source);
     this.state.cacheBytes = options.cacheBytes ?? 512 * 1024 * 1024;
@@ -700,6 +711,15 @@ export class Tileset3D implements TileTree {
 
   /** The world it draws in, from here on (`World.add`). */
   private bindWorld(world: World): void {
+    // Its world contains it from now on (CS-1511; CS-1485's destroy): the
+    // world's end ends it. A disposed world takes nothing: one that ended
+    // while the tileset loaded (a viewer disposed mid-startup) fails the
+    // load (`Tileset3D.load` releases its requests).
+    if (world.destroyed) {
+      throw new Error("Tileset3D: the world is disposed.");
+    }
+    this.release?.();
+    this.release = world.contain({ dispose: () => this.destroy() });
     this.world_ = world;
     this.anchor_ = contentAnchor(
       world,
@@ -1223,6 +1243,13 @@ export class Tileset3D implements TileTree {
    * reaches it. The tileset can't be used afterwards.
    */
   destroy(): void {
+    if (this.state.destroyed) {
+      return;
+    }
+    // It leaves its container (its world, or its engine before it had one).
+    const release = this.release;
+    this.release = undefined;
+    release?.();
     const registered = this.engine.tilesets.indexOf(this);
     if (registered >= 0) {
       this.engine.tilesets.splice(registered, 1);

@@ -253,7 +253,7 @@ describe("the frame loop sleeps when settled", () => {
     [
       "a height capture",
       (view) =>
-        void engine.addHeightCapture(view.world, {
+        void engine.addHeightCapture(view.world!, {
           origin: v3.vec3(R, 0, 0),
           halfExtent: 100,
           size: 16,
@@ -281,7 +281,7 @@ describe("the frame loop sleeps when settled", () => {
   it("a world change wakes it", async () => {
     const view = await settled();
     const placement = engine
-      .uploadModel(view.world, triangle())
+      .uploadModel(view.world!, triangle())
       .place({ modelMatrix: m4.mat4() });
     expect(queue.size).toBe(1);
     expect(await rendered(() => frames(600))).toBe(1);
@@ -346,7 +346,7 @@ describe("the frame loop sleeps when settled", () => {
         : new Response("not found", { status: 404 }),
     );
     const view = await settled();
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await frames(60);
     // Requested, and waiting on the network: nothing to do until it lands.
     expect(arrive).toBeDefined();
@@ -372,7 +372,7 @@ describe("the frame loop sleeps when settled", () => {
       }),
     );
     const view = await settled();
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await frames(120);
     expect(tileset.stats.loaded).toBe(1);
     expect(queue.size).toBe(0);
@@ -638,7 +638,7 @@ describe("the frame loop sleeps when settled", () => {
       }),
     );
     const view = await settled();
-    const tileset = await engine.addTileset(view.world, URL_);
+    const tileset = await engine.addTileset(view.world!, URL_);
     await frames(120);
     expect(queue.size).toBe(0);
     tileset.selection.maximumScreenSpaceError = 8;
@@ -671,7 +671,7 @@ describe("the frame loop sleeps when settled", () => {
       });
       const view = await settled();
       const placement = engine
-        .uploadModel(view.world, triangle())
+        .uploadModel(view.world!, triangle())
         .place({ modelMatrix: m4.mat4() });
       placement.setShader(shader);
       return { shader, placement };
@@ -715,7 +715,7 @@ describe("the frame loop sleeps when settled", () => {
 
   describe("height clamping", () => {
     /** A surface the clamping stands content on (a collision tileset). */
-    function collider(world: View["world"]) {
+    function collider(world: NonNullable<View["world"]>) {
       const tileset = {
         world,
         anchor: world.bodyAnchor(EARTH),
@@ -738,20 +738,20 @@ describe("the frame loop sleeps when settled", () => {
 
     it("add, a sample's arrival and a cast's end wake it; busy holds it through the cast interval", async () => {
       const view = await settled();
-      const surface = collider(view.world);
+      const surface = collider(view.world!);
       let sampled!: (heights: Array<number | undefined>) => void;
       vi.spyOn(engine, "sampleHeightMostDetailed").mockImplementation(
         () => new Promise((resolve) => (sampled = resolve)),
       );
       const casts: Array<(hits: Array<number | undefined>) => void> = [];
-      vi.spyOn(view.world, "castRays").mockImplementation(
+      vi.spyOn(view.world!, "castRays").mockImplementation(
         () => new Promise((resolve) => casts.push(resolve)),
       );
-      const transform = view.world.addTransform(m4.mat4());
+      const transform = view.world!.addTransform(m4.mat4());
       await frames(10);
       expect(queue.size).toBe(0);
 
-      const clamp = engine.clamping.add(view.world, transform, {
+      const clamp = engine.clamping.add(view.world!, transform, {
         heightReference: "clampTo3DTiles",
         longitude: 0,
         latitude: 0,
@@ -838,19 +838,19 @@ describe("the frame loop sleeps when settled", () => {
         }
         return false;
       });
-      view.world.changedViews = 0xffffffff;
+      view.world!.changedViews = 0xffffffff;
       expect(await rendered(() => frames(5))).toBe(1);
       expect(errors().some((m) => /tick listener threw: boom/.test(m))).toBe(
         true,
       );
       expect(queue.size).toBe(0);
       // World edits still wake it.
-      const t = view.world.addTransform(m4.mat4());
+      const t = view.world!.addTransform(m4.mat4());
       await frames(5);
       expect(queue.size).toBe(0);
       const moved = m4.mat4();
       moved[12] = 5;
-      view.world.setTransform(t, moved);
+      view.world!.setTransform(t, moved);
       expect(queue.size).toBe(1);
     });
 
@@ -868,10 +868,10 @@ describe("the frame loop sleeps when settled", () => {
       };
       vi.spyOn(console, "error").mockImplementation(() => {});
       const errors = () => engine.errors.map((e) => e.message);
-      const t = view.world.addTransform(m4.mat4());
+      const t = view.world!.addTransform(m4.mat4());
       await frames(5);
       // The failed frame leaves the world's changes unconsumed.
-      view.world.changedViews = 0xffffffff;
+      view.world!.changedViews = 0xffffffff;
       expect(await frames(5)).toBe(1);
       expect(errors().some((m) => /the tick threw: bad frame/.test(m))).toBe(
         true,
@@ -880,7 +880,7 @@ describe("the frame loop sleeps when settled", () => {
       // A later world edit still wakes it, and renders.
       const moved = m4.mat4();
       moved[12] = 5;
-      view.world.setTransform(t, moved);
+      view.world!.setTransform(t, moved);
       expect(queue.size).toBe(1);
       expect(await rendered(() => frames(300))).toBe(1);
     });

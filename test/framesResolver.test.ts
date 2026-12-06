@@ -278,6 +278,8 @@ describe("the frames resolver under the camera layer", () => {
     view = engine.addView({ target: new OffscreenTarget(640, 360), world });
   }
   afterEach(() => {
+    // A view stays when its world ends (CS-1405): each goes on its own.
+    engine.removeView(view);
     engine.removeWorld(world);
     vi.restoreAllMocks();
   });

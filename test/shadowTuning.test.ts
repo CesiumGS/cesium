@@ -22,6 +22,7 @@ import {
   shadowTuningOf,
 } from "../packages/core/src/scene/shadowTuning.ts";
 import type { View } from "../packages/core/src/scene/View.ts";
+import { NodeSlots } from "../packages/core/src/scene/containment.ts";
 import {
   fakeDevice,
   installFakeNavigator,
@@ -36,7 +37,8 @@ const surface = readFileSync(
 );
 
 /** A stand-in view: the tuning is keyed on the object alone. */
-const aView = () => ({}) as View;
+/** A view as the tuning reads it: its slots, where the tuning lives. */
+const aView = () => ({ slots: new NodeSlots() }) as unknown as View;
 
 describe("a view's receiver offset", () => {
   it("is 2 texels along the interpolated normal until tuned", () => {

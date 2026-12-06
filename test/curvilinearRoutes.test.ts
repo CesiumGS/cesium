@@ -96,7 +96,7 @@ async function setup(
   const step = () => {
     engine.cameras.update();
     world.curvilinearMaps.frame(
-      [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
+      [{ id: view.viewSlot!.index, routes: view.anchorRoutes() }],
       Infinity,
       (m) => {
         throw new Error(m);
@@ -152,7 +152,7 @@ describe("compiled routes in the renderer", () => {
       anchor.pointerRow,
       ROUTE_POINTER_ROWS,
     ).u32;
-    expect(pointers[engine.scene.viewIds.get(s.view)!]).toBe(anchor.uniformRow);
+    expect(pointers[s.view.viewSlot!.index]).toBe(anchor.uniformRow);
     // Its center record is the compiler's, made in float64 for the route's value at the draw's center.
     const body = ROUTE_BODY * 4;
     const center = [0, 1, 2].map((a) => block.f32[body + a]!);
@@ -299,7 +299,7 @@ describe("compiled routes in the renderer", () => {
       position: { frame: itrf },
       orientation: { kind: "free" },
     });
-    const ids = [s.view, other].map((v) => engine.scene.viewIds.get(v)!);
+    const ids = [s.view, other].map((v) => v.viewSlot!.index);
     const step = () => {
       engine.cameras.update();
       s.world.curvilinearMaps.frame(

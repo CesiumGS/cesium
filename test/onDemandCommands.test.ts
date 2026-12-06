@@ -116,7 +116,7 @@ describe("on demand, commands and overlays draw what they change, once (CS-1775)
     it("StrokeSet.setStyle", async () => {
       let set!: StrokeSet;
       await settled((view) => {
-        set = new StrokeSet(engine, view.world, {
+        set = new StrokeSet(engine, view.world!, {
           capacity: 16,
           origin: ORIGIN,
         });
@@ -128,12 +128,12 @@ describe("on demand, commands and overlays draw what they change, once (CS-1775)
     it("VectorLayer.setParameter", async () => {
       let source!: PointSource;
       await settled((view) => {
-        source = new PointSource(engine, view.world, {
+        source = new PointSource(engine, view.world!, {
           capacity: 8,
           origin: ORIGIN,
         });
       });
-      const world = engine.views[0]!.world;
+      const world = engine.views[0]!.world!;
       const layer = await VectorLayer.create(engine, world, {
         source,
         style: {
@@ -187,7 +187,7 @@ describe("on demand, commands and overlays draw what they change, once (CS-1775)
     it("PointSource.update", async () => {
       let source!: PointSource;
       await settled((view) => {
-        source = new PointSource(engine, view.world, {
+        source = new PointSource(engine, view.world!, {
           capacity: 8,
           origin: ORIGIN,
         });
@@ -397,7 +397,7 @@ describe("on demand, commands and overlays draw what they change, once (CS-1775)
       const first = await settled((view) => void view.overlays.push(overlay));
       const second = engine.addView({
         target: new OffscreenTarget(320, 180),
-        world: first.world,
+        world: first.world!,
       });
       second.camera.lookAt(ORIGIN, 0, -Math.PI / 2, 100);
       second.overlays.push(overlay);
@@ -423,9 +423,11 @@ describe("on demand, commands and overlays draw what they change, once (CS-1775)
       const overlay = line();
       const view = await settled((v) => void v.overlays.push(overlay));
       expect(() => engine.removeView(view)).not.toThrow();
-      const keys = (engine as unknown as { overlayKeys: Map<View, unknown> })
-        .overlayKeys;
-      expect(keys.has(view)).toBe(false);
+      // The overlays' fingerprint was on the view (CS-1511, rule 5), and
+      // the view's slots are cleared when it ends.
+      expect("overlayKeys" in engine).toBe(false);
+      const slots = view.slots as unknown as { values: unknown[] };
+      expect(slots.values.filter((v) => v !== undefined)).toEqual([]);
       overlay.count = 0;
       expect(await after(wake)).toEqual({ woke: true, drawn: 0 });
     });
@@ -434,7 +436,7 @@ describe("on demand, commands and overlays draw what they change, once (CS-1775)
       const source = await settled();
       const target = engine.addView({
         target: new OffscreenTarget(320, 180),
-        world: source.world,
+        world: source.world!,
       });
       target.camera.lookAt(ORIGIN, 0, -Math.PI / 2, 10_000);
       const color: [number, number, number, number] = [1, 0, 0, 1];

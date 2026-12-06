@@ -1,5 +1,6 @@
 // The bodies of a view's translucent and composite passes (translucent.wgsl,
 // composite.slang). buildViewFrame registers them.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import {
   translucentInputs,
@@ -82,7 +83,7 @@ export function translucentPass(
     if (!frame.translucent) {
       return;
     }
-    const world = view.world;
+    const world = shownWorld(view);
     const dummies = translucentInputs(engine);
     if (view.translucencyMethod === "exact") {
       const lists = engine.raster.lists!;

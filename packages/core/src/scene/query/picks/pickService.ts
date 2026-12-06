@@ -214,8 +214,12 @@ export class ViewPicks {
   readonly queue: PickRequest[] = [];
   /** The view was removed: every pick on it settles with `"view-removed"`. */
   removed = false;
-  /** The worlds whose end the slot hears, each with how to stop hearing it. */
-  readonly watched = new Map<World, () => void>();
+  /**
+   * The worlds whose end the slot hears, each with how to stop hearing it:
+   * a short list (the view's world, and one a request is bound in), not a
+   * table keyed by a world (CS-1049, rule 5).
+   */
+  readonly watched: { world: World; stop: () => void }[] = [];
 
   constructor(
     readonly service: PickService,
@@ -428,7 +432,7 @@ export class PickService {
     while (out.length < PICKS_PER_TICK && queue.length > 0) {
       const request = queue[0]!;
       const world = view.world;
-      if (world.destroyed) {
+      if (world === undefined || world.destroyed) {
         this.settle(request, undefined, "no-world");
         continue;
       }
@@ -508,7 +512,7 @@ export class PickService {
     if (!slot.view.enabled) {
       return "view-disabled";
     }
-    if (slot.view.world.destroyed) {
+    if (slot.view.world === undefined || slot.view.world.destroyed) {
       return "no-world";
     }
     if (slot.queue.length >= MAX_PENDING_PICKS) {
@@ -643,32 +647,41 @@ export class PickService {
    * `"no-world"`. A world swapped out stays heard while a request is
    * bound in it.
    */
-  private watch(slot: ViewPicks, world: World = slot.view.world): void {
-    if (slot.watched.has(world)) {
+  private watch(
+    slot: ViewPicks,
+    world: World | undefined = slot.view.world,
+  ): void {
+    if (world === undefined || slot.watched.some((w) => w.world === world)) {
       return;
     }
-    slot.watched.set(
+    slot.watched.push({
       world,
-      world.contain({
+      stop: world.contain({
         dispose: () => {
-          slot.watched.delete(world);
+          const at = slot.watched.findIndex((w) => w.world === world);
+          if (at >= 0) {
+            slot.watched.splice(at, 1);
+          }
           for (const request of [...this.requests.values()]) {
             if (
               request.slot === slot &&
-              (request.world ?? slot.view.world) === world
+              (request.world !== undefined
+                ? request.world === world
+                : // A view whose world ended has none (`View.world` reads
+                  // undefined): its waiting picks were for that world.
+                  (slot.view.world ?? world) === world)
             ) {
               this.settle(request, undefined, "no-world");
             }
           }
         },
       }),
-    );
+    });
   }
 
   private unwatch(slot: ViewPicks): void {
-    for (const stop of slot.watched.values()) {
+    for (const { stop } of slot.watched.splice(0)) {
       stop();
     }
-    slot.watched.clear();
   }
 }

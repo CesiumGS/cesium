@@ -1,3 +1,4 @@
+import { shownWorld } from "./shownWorld.ts";
 import * as v3 from "../math/vec3.ts";
 import { Ellipsoid, cartographic } from "../math/ellipsoid.ts";
 import type { Vec3 } from "../math/vec3.ts";
@@ -65,12 +66,23 @@ export class ViewLink {
   }
 
   evaluate(): void {
-    this.source.anchorCamera(earthAnchor(this.source.world), this.sourceCamera);
+    // A view without a world (CS-1405) has no Earth to relate: the link
+    // waits until both have one.
+    if (this.source.world === undefined || this.target.world === undefined) {
+      return;
+    }
+    this.source.anchorCamera(
+      earthAnchor(shownWorld(this.source)),
+      this.sourceCamera,
+    );
     if (this.mirror) {
       const target = this.target;
       // Field of view and near plane as they are; the pose in the Earth.
       target.camera.copyFrom(this.sourceCamera);
-      target.setCameraFromAnchor(earthAnchor(target.world), this.sourceCamera);
+      target.setCameraFromAnchor(
+        earthAnchor(shownWorld(target)),
+        this.sourceCamera,
+      );
     }
     if (this.followMode) {
       this.follow();
@@ -80,7 +92,30 @@ export class ViewLink {
     }
   }
 
+  /**
+   * @internal Takes the link out of its engine (`Engine.link` sets it).
+   */
+  takeOut: (() => void) | undefined;
+
+  /** The link was disposed (`dispose`, `Engine.unlink`, or either view's end). */
+  get disposed(): boolean {
+    return this.disposed_;
+  }
+  private disposed_ = false;
+
+  /**
+   * Ends the link: it leaves its engine and its footprint leaves the
+   * target. A link also ends with either of its views (CS-1049, rule 3).
+   * Does nothing a second time.
+   */
   dispose(): void {
+    if (this.disposed_) {
+      return;
+    }
+    this.disposed_ = true;
+    const takeOut = this.takeOut;
+    this.takeOut = undefined;
+    takeOut?.();
     const index = this.target.overlays.indexOf(this.overlay);
     if (index >= 0) {
       this.target.overlays.splice(index, 1);
@@ -95,7 +130,7 @@ export class ViewLink {
     const target = this.target;
     const pose = this.targetCamera.copyFrom(target.camera);
     pose.lookAt(focus, 0, -Math.PI / 2 + 1e-4, range, this.ellipsoid);
-    target.setCameraFromAnchor(earthAnchor(target.world), pose);
+    target.setCameraFromAnchor(earthAnchor(shownWorld(target)), pose);
   }
 
   /** Walks the source viewport's border and connects consecutive ground hits. */

@@ -315,7 +315,7 @@ describe("a plane in a design frame under a bending edge", () => {
     const step = (v: View = view) => {
       engine.cameras.update();
       world.curvilinearMaps.frame(
-        [{ id: engine.scene.viewIds.get(v)!, routes: v.anchorRoutes() }],
+        [{ id: v.viewSlot!.index, routes: v.anchorRoutes() }],
         Infinity,
         report,
       );

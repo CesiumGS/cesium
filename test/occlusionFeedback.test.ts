@@ -896,7 +896,6 @@ describe("what may block", () => {
         },
       },
       raster: { occlusionReads: [], timer: { passWrites: () => undefined } },
-      scene: { viewIds: new Map() },
     };
     const body = occlusionPass(engine as never, view as never, frame as never, {
       depth: 0 as never,

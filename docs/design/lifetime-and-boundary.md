@@ -2,6 +2,8 @@
 
 **Status: proposed, with both owner questions answered (2026-11-25).** It merges after its last text round, with no further review round. Q2 is CS-1405 ("View stays (Recommended)") and Q1 is CS-1406 ("Yes, engine measures"), both done decisions. Each row in Appendix D turns its part into code, with its own tests and review.
 
+**Row 1 (CS-1511), built on 2026-12-05.** `scene/containment.ts` holds the shared primitive (`Container`), state kept on a node (`NodeSlots`, `SlotKey`) and counted use (`CountedPool`). Three calls it made, each cheap to change: a View's world, a link's views and a query's names are object references checked at use (a node's dead flag stands for its slot's generation), since the public API keeps objects; a mask with a bit past every view number handed out was built as a complement (every view, all 32 bits, or all but one), so a removed view's bit is cleared only from masks that name views one by one; and a view without a world draws its engine's empty world, so only its background. Slots and generations are the nodes' own (a view's number, a draw's handle) rather than a generic slot table. One part waits: `stringIds` stays module-level, since a `FeatureStyle` bakes its literals' ids into its shader when it is made, before it knows an engine; a follow-up makes them per-engine values.
+
 **What this holds:** the engine's lifetime and boundary design, for CS-1049. The normative part is the next section, about a page. The appendices hold the evidence: today's code against each rule, the full list of tables to convert, the review notes placed under the rules, and the rows of work for the main session.
 
 **Why it was reframed.** The owner asked for one design on 2026-11-25 ("Yes, one note"), after CS-848's and CS-1338's fix rounds kept opening new holes. This note's first draft and its two fix rounds then found 9, 6 and 4 Importants. An unanchored read of all of them found the cause: the draft replaced the code's side tables with its own, namely referrer lists, a row table keyed by strings, and lists of exceptions. That is the same mistake one level up. The owner chose "Reframe on handles". A fresh review of the reframe found it a sound core, and added a third relation (shared counted use), the dependents' outcome, and the full list of tables. Appendix E says what the earlier drafts had, and why each went.
@@ -26,7 +28,7 @@ The engine has three relations between its objects, and no fourth.
 
 **Containment** is ownership. Every node has exactly one container. A container's `dispose()` first marks it dead, then ends its children, newest first, then itself. A child's own `dispose()` takes it out of its container. Creating anything in a dead container throws, an async call rejects, and a call in flight when its container ends rejects with an `AbortError`. Picks, `World.castRays` and `Clamp.whenSettled` follow the same rule (CS-1865, 2026-12-05, which reversed CS-1540's exception for picks; [pick-query-service.md](pick-query-service.md)): a pick whose view is removed, whose world ends or whose engine ends rejects with an `AbortError`, and so does a ray cast whose world ends and a clamp wait whose clamp is removed or whose engine ends. A pick that finds nothing, or ends another way (superseded, disposed, view disabled, queue full, failed, unsupported), still resolves to `undefined`. One signal tree follows containment: the engine's signal (CS-763's, when given) is the root, and each load or job takes a child of its container's signal.
 
-**Handles** are how one node names another it doesn't contain. A handle is `{ index, generation }` into a slot table its target's container owns, and it is resolved at use, inside the engine. Ending a node bumps its slot's generation, so every handle to it stops resolving at once. Draws, meshes and transforms already work this way (`scene/world/types.ts:352-357`).
+**References** are how one node names another it doesn't contain. As built (row 1), a reference is the object itself, checked for a dead flag at use inside the engine: ending a node sets its flag, so every reference to it stops resolving at once. Draws, meshes and transforms keep their `{ index, generation }` handles (`scene/world/types.ts:352-357`); a View's number carries a generation of its own.
 
 **Shared counted use** is how several users share one resource that none contains: a render target's shared state, a custom shader's buffers and textures, an interned string, or a decode cache's entry. One pool holds the count, and the pool is contained by one container. Each user acquires through the pool and releases in its own `dispose()`. The resource ends with its last user's release, never before.
 
@@ -44,7 +46,7 @@ The rules:
 2. **Every other relation is a handle.** A view's world, a link's two views, a query's view and world, and an item's parent are handles, resolved at use. State a node derives from a handle records the handle it resolved, and is dropped when the handle resolves to something else. View IDs gain a generation. An index stored without its generation (a view's bit in a draw's mask) is cleared by the slot's container before the slot is reused.
 3. **Dependents end through their target's container.** A holder that means nothing without its target is ended when the target ends. The target's container finds such holders by scanning its own children's handles: a scan of its own slots, not a list the target keeps. A link ends with either of its views, as `removeView` ends it today (`scene/Engine.ts:1619-1623`). A standing query ends with the view, world or anchor's world it names, and is reported once. Whether an item depends on its parent depends on who set the parent handle. An item whose host-set parent ends doesn't depend on it: it resolves to its world's root and is reported once. An item the engine made for a reference (`SourceHost.reference`) ends with its parent item (owner, 2026-11-29, CS-1556). A view whose world ends stays (CS-1405).
 4. **Counted use ends with the last user.** Each shared resource has one pool, contained by one container, as listed in Appendix B. A user's `dispose()` releases its use. No other path ends a counted resource. A pool's own retention (a cache keeping a result after its last waiter) counts as one use, released by the pool's eviction (owner, 2026-11-29, CS-1556).
-5. **No table keyed by a node.** A node's engine-side and device-side state lives in a slot table its container owns, or on the node itself. No `Map`, `WeakMap`, `Set` or `WeakSet` anywhere in the engine is keyed by a node kind, or by `object` used with a node. Main has 26 (Appendix B), and row 1 converts them.
+5. **No table keyed by a node.** A node's engine-side and device-side state lives on the node itself (`NodeSlots`), or in a bit per view number. No `Map`, `WeakMap`, `Set` or `WeakSet` anywhere in the engine is keyed by a node kind, or by `object` used with a node. Main has 26 (Appendix B), and row 1 converts them.
 6. **One way each resource ends.**
    - Engine-side children end through the tree.
    - A world's device state ends through its device mirror, which the world contains.
@@ -101,7 +103,7 @@ Each item names where main or a branch holds or breaks the rule. A row in Append
 - On CS-848's branch, render features live in a side table keyed by engine (`render/features/registry.ts:125` there). They end through `RenderDevice.releaseWorld` (`render/webgpuDevice.ts:229` there), which WebGL 2 leaves empty (`webgl2/device.ts:209` there): the gate's I-2.
 - On CS-88's branch, one-off loads take `AbortSignal.any([signal, this.loads.signal])` (`scene/Engine.ts:1032-1048` there), already a parent and child signal.
 
-**Handles (rule 2).**
+**References (rule 2).**
 
 - Draws, meshes and transforms are `{ index, generation }` handles (`scene/world/types.ts:352-357`, `:411`).
 - View IDs are slots with no generation. `addView` pops a free ID (`scene/Engine.ts:1586`), and `removeView` pushes it back (`:1624-1629`), last in first out. So a draw's view mask (`World.setViewMask`) and `SceneItem`'s `viewMask_` keep a bit that the next view reuses: CS-572's review. A standing query whose view was removed reads `viewBit` of a deleted ID (`:2041`), which is `(1 << undefined) >>> 0`, view 0's mask.
@@ -159,7 +161,7 @@ Each item names where main or a branch holds or breaks the rule. A row in Append
 
 ## Appendix B: the tables and pools
 
-**The 26 tables keyed by a node on main.** Row 1 converts each to a slot table owned by the node's container, to a member of the node, or, for per-tick scratch, to a bit per view slot. "Scratch" means it is cleared and rebuilt each tick.
+**The 26 tables keyed by a node on main.** Row 1 converts each to state on the node (`NodeSlots`) or, for per-tick scratch, to a bit per view slot. "Scratch" means it is cleared and rebuilt each tick.
 
 | # | File and line | Table | Keyed by |
 | --- | --- | --- | --- |
@@ -203,7 +205,7 @@ On CS-848's branch, `registries` and `viewInfos` (`render/features/registry.ts:1
 
 | Resource | Pool | Contained by | Today | Row 1's conversion |
 | --- | --- | --- | --- | --- |
-| A render target's shared state | the target pool | the Engine's raster | `targetFrames` (`engineRaster.ts:62`), kept until the target is collected; `viewsPerTarget` and `sharedTargets` (`:159-160`) counted per tick | A view acquires its target when it is added, and releases it in its `dispose()` or when its target changes. The target's shared state ends at the last release. `viewsPerTarget` stops being rebuilt each tick: it becomes the pool's count, and `sharedTargets` is the targets whose count is above one. |
+| A render target's shared state | the target pool | the Engine's raster | `targetFrames` (`engineRaster.ts:62`), kept until the target is collected; `viewsPerTarget` and `sharedTargets` (`:159-160`) counted per tick | A view acquires its target when it is added, and releases it in its `dispose()` or when its target changes. The target's shared state ends at the last release. As built, whether a target is composited is still decided each tick: the render tick counts each target's enabled views (`TargetFrame.enabledViews`), and a target with two or more is shared. |
 | A custom shader's buffers and textures | `ShaderBindings` | the Engine's render context | counted across worlds (`scene/world/draws.ts:262-275`) | Stays. Each world's `dispose()` releases its draws' uses, as `World.destroy` does (`scene/World.ts:2198-2199`). |
 | An interned string | `stringIds` | the Engine (module-level today) | released per world (`scene/World.ts:2201-2206`) | Moves from module level into the Engine's context. |
 | A decode cache's entry | the decode cache | the source runtime | planned (CS-572) | Built by CS-1558 (row 9's follow-up), with a byte charge (rule 9) and an annotation. |
@@ -254,10 +256,10 @@ On CS-848's branch, `registries` and `viewInfos` (`render/features/registry.ts:1
 
 1. **The tree.**
    - Containment as one shared primitive that every container uses: `dispose()` on Engine, World and View, with `destroy()` kept as an alias until row 7. `removeWorld` becomes take out, then dispose. Create on a dead container throws.
-   - The 26 tables become slot tables, members of their node, or bits per view slot (Appendix B).
+   - The 26 tables become state on their node (`NodeSlots`), or bits per view slot (Appendix B).
    - The pools: render targets acquired and released by views, and `stringIds` moved into the Engine.
    - View IDs gain a generation, and a view's bit is cleared from every mask before reuse.
-   - `View.world`, links and standing queries hold handles. Dependents end through their target's container, and a view whose world ends stays, as CS-1405 decides.
+   - `View.world`, links and standing queries hold object references, checked for a dead flag at use. Dependents end through their target's container, and a view whose world ends stays, as CS-1405 decides.
    - Tilesets are contained by their world.
    - CS-88's four notes, and CS-1318's test and Minors.
    - Tests: `test/ownershipTree.test.ts`, and the table check and the device test in `test/seams.test.ts`.

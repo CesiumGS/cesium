@@ -2,6 +2,7 @@
 // curved surfaces in it: scene logic over the camera layer and the view,
 // shared by the WebGPU clip table (render/view/clipTable.ts) and the world's
 // curvilinear clip fits.
+import { shownWorld } from "../shownWorld.ts";
 import type { Engine } from "../Engine.ts";
 import type { View } from "../View.ts";
 import { planClip, type ClipSet, type ClipViewPlacement } from "./clips.ts";
@@ -11,7 +12,7 @@ export function placementOf(
   engine: Pick<Engine, "cameras">,
   view: View,
 ): ClipViewPlacement {
-  const world = view.world;
+  const world = shownWorld(view);
   const body = view.bodyAnchor;
   return {
     resolver: engine.cameras.resolver(world),

@@ -128,7 +128,7 @@ function setup(options: { rigid?: boolean; prime?: boolean } = {}): Setup {
     step(budget = Infinity) {
       engine.cameras.update();
       return world.curvilinearMaps.frame(
-        [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
+        [{ id: view.viewSlot!.index, routes: view.anchorRoutes() }],
         budget,
         (message) => {
           throw new Error(message);

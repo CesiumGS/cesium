@@ -465,7 +465,7 @@ describe("selection views on the anchor's body", () => {
       orientation: { kind: "free" },
     });
     engine.cameras.update();
-    const id = engine.scene.viewIds.get(view)!;
+    const id = view.viewSlot!.index;
     world.curvilinearMaps.frame(
       [{ id, routes: view.anchorRoutes() }],
       Infinity,

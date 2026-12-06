@@ -443,7 +443,7 @@ describe("Engine.queries after a memory-forced raise of the threshold", () => {
     // the answer still states the raise.
     tileset.state.cacheBytes = 512 * 1024 * 1024;
     tileset.state.overflowBytes = 512 * 1024 * 1024;
-    const id = engine.scene.viewIds.get(view)!;
+    const id = view.viewSlot!.index;
     for (let i = 0; i < 1000 && raised(selection); i++) {
       await frames(1);
     }
@@ -565,7 +565,7 @@ describe("terrain queries and line of sight under a raised threshold", () => {
       observer: { exposure: { ev100: 15 } },
     });
     tile.viewMask = engine.viewBit(view);
-    const id = engine.scene.viewIds.get(view)!;
+    const id = view.viewSlot!.index;
     try {
       const down = { from: at(LON, LAT, 500), to: at(LON, LAT, -500) };
       const query: RayQuery = {

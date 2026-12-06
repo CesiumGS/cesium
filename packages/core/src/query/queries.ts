@@ -270,6 +270,12 @@ export interface SpatialQueries {
     listener: (answer: QueryAnswer) => void,
     options?: { everyTick?: boolean },
   ): StandingQuery;
+  /**
+   * @internal Ends each standing query whose query names a node that has
+   * ended (`QueryHost.ended`): the engine calls it when a view or a world
+   * of its own ends, a scan of its own standing queries (rule 3).
+   */
+  sweep?(): void;
 }
 
 /**
@@ -292,6 +298,22 @@ export interface QueryHost {
   check?(query: RayQuery): void;
   /** Reports a standing query's failure or its listener's error. */
   report?(error: unknown): void;
+  /**
+   * Why a query can't be answered again, because a node it names has ended
+   * (its view removed, its world disposed, its anchor gone with its
+   * world), or undefined. A standing query whose query says so ends, and
+   * that is reported once (CS-1049, rule 3).
+   */
+  ended?(query: RayQuery): string | undefined;
+  /**
+   * Whether a query names a view that has no world now (CS-1405): it is
+   * asked nothing, and asked again once the view has a world.
+   */
+  idle?(query: RayQuery): boolean;
+  /** The world a query resolves to now, if any: an answer's revision is that world's. */
+  worldOf?(query: RayQuery): object | undefined;
+  /** Takes a standing query into the host's container, which ends it; returns its release. */
+  contain?(child: { dispose(): void }): () => void;
   /**
    * Answers a query carried through the frame tree (one with a `frame`, or
    * a target that is an object): `castFrameRays`.
@@ -531,10 +553,34 @@ export function createSpatialQueries(
     let disposed = false;
     let busy = false;
     let asked = -Infinity;
+    /** The world `asked` was that of: a revision of another world means nothing. */
+    let askedWorld: object | undefined;
     let lastFinal = true;
     const report = host.report ?? console.error;
+    /**
+     * Ends the query when a node it names has ended, reported once. True
+     * when it ended, or when its view has no world to ask (CS-1405).
+     */
+    const gone = (q: RayQuery): boolean => {
+      const why = host.ended?.(q);
+      if (why !== undefined) {
+        subscription.dispose();
+        report(new Error(`queries: a standing query ended: ${why}.`));
+        return true;
+      }
+      return host.idle?.(q) ?? false;
+    };
     const ask = (q: RayQuery): void => {
+      if (gone(q)) {
+        return;
+      }
       try {
+        const world = host.worldOf?.(q);
+        if (world !== askedWorld) {
+          // Re-pointed: what was asked of the old world says nothing here.
+          askedWorld = world;
+          asked = -Infinity;
+        }
         asked = host.revision(q);
       } catch (error) {
         report(error);
@@ -576,8 +622,12 @@ export function createSpatialQueries(
     const again = (everyTick = false): void => {
       try {
         const q = query();
+        if (gone(q)) {
+          return;
+        }
         if (
           everyTick ||
+          host.worldOf?.(q) !== askedWorld ||
           host.revision(q) > asked ||
           (!lastFinal && !host.loading(q))
         ) {
@@ -593,20 +643,50 @@ export function createSpatialQueries(
       }
       again(options.everyTick);
     });
+    const sweep = () => {
+      if (disposed) {
+        return;
+      }
+      try {
+        gone(query());
+      } catch {
+        // A query that can't be built now is reported at its next tick.
+      }
+    };
+    const subscription: StandingQuery = {
+      dispose: () => {
+        if (disposed) {
+          return;
+        }
+        disposed = true;
+        off();
+        release?.();
+        const at = sweeps.indexOf(sweep);
+        if (at >= 0) {
+          sweeps.splice(at, 1);
+        }
+      },
+    };
+    // Its host contains it: the host's end ends it (rule 1).
+    const release = host.contain?.(subscription);
+    sweeps.push(sweep);
     try {
       ask(query());
     } catch (error) {
       report(error);
     }
-    return {
-      dispose: () => {
-        disposed = true;
-        off();
-      },
-    };
+    return subscription;
   };
 
-  return { castRays, standing };
+  /** Each live standing query's check of what it names (`sweep`). */
+  const sweeps: (() => void)[] = [];
+  const sweep = (): void => {
+    for (const check of [...sweeps]) {
+      check();
+    }
+  };
+
+  return { castRays, standing, sweep };
 }
 
 /** A target no engine here answers: unknown over the whole ray. */

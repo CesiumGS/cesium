@@ -4,6 +4,7 @@
 // `RenderContext.capParity`); and in the opaque pass, after the content, a
 // triangle over the view draws the cap where the count is odd (sectionCap.slang).
 // Both run only in a view with caps and clips that make a face.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import type { TextureHandle } from "../FrameGraph.ts";
 import type { View } from "../../scene/View.ts";
 import type { ViewFrame, PassBody } from "./viewFrameData.ts";
@@ -40,7 +41,7 @@ export function sectionCapsPass(
     high.view = get(capHigh);
     descriptor.timestampWrites = timer.passWrites("caps");
     const pass = enc.beginRenderPass(descriptor);
-    const bundle = view.world.clippedBundle("caps");
+    const bundle = shownWorld(view).clippedBundle("caps");
     if (bundle) {
       pass.executeBundles([bundle]);
     }
@@ -66,7 +67,7 @@ export function drawSectionCaps(
   }
   const { ctx } = engine;
   const pipeline = ctx.pipelines.sectionCap(() => {
-    view.world.shaderReady();
+    shownWorld(view).shaderReady();
     ctx.wake();
   });
   if (!pipeline) {

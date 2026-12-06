@@ -1,4 +1,5 @@
 // Each view's uniform blocks for a tick: its camera, sun, lights and city lights.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import {
   MOON_ALBEDO,
   moonPhaseBrightness,
@@ -176,7 +177,7 @@ function writeLights(
   const count = packViewLights(
     engine.raster.lightData,
     0,
-    (visit) => view.world.forEachLight(visit),
+    (visit) => shownWorld(view).forEachLight(visit),
     {
       position: camera.position,
       direction: camera.direction,
@@ -278,7 +279,10 @@ export function writeView(
     engine.raster.sky.writeStars(
       sky,
       inputs.icrfToFixed,
-      starSubmission(view.world.submission, engine.ctx.paths.starSubmission),
+      starSubmission(
+        shownWorld(view).submission,
+        engine.ctx.paths.starSubmission,
+      ),
       observerShadowGain(view.observer),
     );
     engine.raster.viewFrames.get(view)!.glare?.writeFrame(camera);

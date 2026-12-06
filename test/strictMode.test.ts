@@ -361,6 +361,10 @@ describe("a Viewer under StrictMode (create, dispose, create again at once)", ()
     const disposed = await first;
     expect(second.engine).toBe(disposed.engine);
     expect(disposed.world.destroyed).toBe(true);
+    // Its view went too: a world's end leaves the views that show it
+    // (CS-1405), so the viewer removes its views by name.
+    expect(second.engine.views).toEqual([second.view]);
+    expect(disposed.view.disposed).toBe(true);
     await nextTask();
     expect(platform.devicesDestroyed).toBe(0);
     expect(platform.live()).toBe(single.live);

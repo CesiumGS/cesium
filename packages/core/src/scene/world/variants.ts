@@ -385,6 +385,29 @@ export class WorldVariants {
     return (source.caster & this.#slots.get(source.slot)!.mask) >>> 0;
   }
 
+  /** Whether the draw at `index` is a source or a twin: its masks are kept here (`clearViewBit`). */
+  holds(index: number): boolean {
+    return this.#sources.has(index) || this.#twins.has(index);
+  }
+
+  /**
+   * Clears view bit `bit` from the masks the application set on the sources
+   * that `named` says name it (`World.clearViewBit`). Their records and their
+   * twins' are set again from them; twins are derived, so they need nothing
+   * of their own.
+   */
+  clearViewBit(bit: number, named: (mask: number) => boolean): void {
+    const keep = ~bit >>> 0;
+    for (const source of this.#sources.values()) {
+      if (named(source.view)) {
+        this.world.setViewMask(source.handle, source.view & keep);
+      }
+      if (named(source.caster)) {
+        this.world.setCasterMask(source.handle, source.caster & keep);
+      }
+    }
+  }
+
   /** A draw was added: under an anchor with several groups it is a source, and narrowed to the primary group's views. */
   drawAdded(handle: DrawHandle): void {
     if (this.#slots.size === 0 || this.#assigning !== undefined) {

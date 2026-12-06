@@ -4,6 +4,7 @@
 // or shown or hidden bumps, so a frame walks the batch list only when the
 // draw list changed. Counts are what is submitted, before the GPU's culling.
 import type { Batch, PointMesh } from "../../scene/world/types.ts";
+import { SlotKey, type NodeSlots } from "../../scene/containment.ts";
 
 /** The kinds, in the order the inspector lists them. */
 export const GEOMETRY_KINDS = [
@@ -119,20 +120,23 @@ export function geometryTotals(g: GeometryStats): KindStats {
   return total;
 }
 
-const cache = new WeakMap<object, { version: number; stats: GeometryStats }>();
+/** A world's last counts and the version they are of, on the world (rule 5). */
+const COUNTS = new SlotKey<{ version: number; stats: GeometryStats }>(
+  "geometry counts",
+);
 
 /** A world's counts, recounted only when its `version` changed. */
 export function worldGeometry(world: {
   readonly version: number;
   readonly draws: { readonly batchList: readonly Batch[] };
+  readonly slots: NodeSlots;
 }): GeometryStats {
-  let entry = cache.get(world);
+  let entry = world.slots.get(COUNTS);
   if (!entry || entry.version !== world.version) {
     const stats = entry?.stats ?? emptyGeometry();
     resetGeometry(stats);
     addBatches(world.draws.batchList, stats);
-    entry = { version: world.version, stats };
-    cache.set(world, entry);
+    entry = world.slots.set(COUNTS, { version: world.version, stats });
   }
   return entry.stats;
 }

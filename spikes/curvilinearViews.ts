@@ -452,7 +452,7 @@ async function runCurvilinearViews(): Promise<CurvilinearViewsResult> {
     }
     const maskOf = (d: DrawHandle) =>
       worldDraws.recordsU32[d.index * RECORD_WORDS + VIEW_MASK_WORD]!;
-    const bits = views.map((v) => (1 << engine.scene.viewIds.get(v)!) >>> 0);
+    const bits = views.map((v) => engine.viewBit(v));
     const tiles = sourcesNow();
     let exactTiles = 0;
     let leaked = 0;

@@ -1,4 +1,6 @@
+import { shownWorld } from "./shownWorld.ts";
 import type { OcclusionSwitch } from "./occlusionFeedback.ts";
+import { Container, NodeSlots, SlotKey } from "./containment.ts";
 import {
   EngineErrors,
   type EngineError,
@@ -132,7 +134,12 @@ import {
   type RendererOption,
 } from "./deviceChoice.ts";
 import { headlessContext } from "./headlessContext.ts";
-import type { DeviceHost, RenderDevice, ViewRenderer } from "./renderSeam.ts";
+import {
+  OnViews,
+  type DeviceHost,
+  type RenderDevice,
+  type ViewRenderer,
+} from "./renderSeam.ts";
 import { PickService } from "./query/picks/pickService.ts";
 import type { PersonaName, Webgl2PersonaName } from "../profile/personas.ts";
 import {
@@ -502,6 +509,27 @@ interface OverlayKey {
 /** Values per overlay in `OverlayKey.values`. */
 const OVERLAY_KEY_STRIDE = 6;
 
+// The engine's state on each view (rule 5: on the view, not in a table
+// keyed by it). It ends with the view (`View.slots`).
+/** What draws the view (`Engine.renderers`). */
+const RENDERER = new SlotKey<ViewRenderer>("view renderer");
+/** The view's camera in its body anchor, and what it was computed from (`bodyCamera`). */
+const BODY_CAMERA = new SlotKey<{
+  camera: Camera;
+  version: number;
+  revision: number;
+  anchor: AnchorHandle | undefined;
+  tick: number;
+}>("body camera");
+/** The anchors the view's eye was last too far from, reported once (`reportFarAnchors`). */
+const FAR_ANCHORS = new SlotKey<Set<AnchorHandle>>("far anchors");
+/** What stops watching the view's camera and canvas (`watchView`). */
+const UNWATCH = new SlotKey<() => void>("view watch");
+/** The fingerprint of the view's last rendered tick (`viewChanged`). */
+const VIEW_KEY = new SlotKey<Float64Array>("view key");
+/** The view's overlays as its last rendered tick read them (`viewChanged`). */
+const OVERLAY_KEY = new SlotKey<OverlayKey>("overlay key");
+
 /** Whether `value` differs from `values[index]`; stores it there. */
 function putChanged(values: number[], index: number, value: number): boolean {
   if (index < values.length && Object.is(values[index], value)) {
@@ -577,6 +605,14 @@ export interface GlobeOptions extends TilesetOptions {
    */
   lights?: ImageryProvider | Promise<ImageryProvider | undefined>;
 }
+
+/** The capacities of the world a view without a world draws (`Engine.emptyWorld`), which holds nothing, and of the warm-up world. */
+const EMPTY_WORLD: WorldOptions = Object.freeze({
+  maxDraws: 1,
+  maxMaterials: 1,
+  vertexBytes: 4096,
+  indexBytes: 4096,
+});
 
 /**
  * The engine: a WebGPU device with its pipelines, workers and sky, and the
@@ -704,7 +740,7 @@ export class Engine {
    */
   readonly notices: SupportNotices;
   /** @internal What draws each view (`ViewRenderer`), made when the view is added. */
-  readonly renderers = new Map<View, ViewRenderer>();
+  readonly renderers = new OnViews(RENDERER, () => this.views);
   /** @internal Scene data: view ids and motion, tick timing, selection scratch. */
   readonly scene: EngineScene = new EngineScene();
 
@@ -843,6 +879,40 @@ export class Engine {
         void this.queryClips(query);
       },
       report: (error) => this.reportLoopError("a standing query", error),
+      // A standing query is a dependent of what it names (CS-1049, rule 3).
+      ended: (query) => {
+        const { view, world, anchor } = query;
+        if (
+          view !== undefined &&
+          (view.disposed || view.owner !== this.token)
+        ) {
+          return "its view was removed";
+        }
+        if (world !== undefined && world.destroyed) {
+          return "its world was disposed";
+        }
+        if (
+          view === undefined &&
+          world === undefined &&
+          anchor !== undefined &&
+          !this.worlds.some((w) => w.anchorOf(anchor) === anchor)
+        ) {
+          return `its anchor ${anchor.name} is in no world of this engine`;
+        }
+        return undefined;
+      },
+      // A view without a world (CS-1405) is asked nothing until it has one.
+      idle: (query) =>
+        query.view !== undefined && query.view.world === undefined,
+      worldOf: (query) => {
+        try {
+          return this.queryRoute(query).world;
+        } catch {
+          return undefined;
+        }
+      },
+      contain: (child) =>
+        this.container.contain(child, "Engine.queries.standing"),
     },
   );
   /**
@@ -1141,23 +1211,36 @@ export class Engine {
   }
   /** Content request windows per origin, shared by all tilesets. */
   readonly requests = new RequestScheduler();
-  /**
-   * Each view's camera in its body anchor (`bodyCamera`), and what it was
-   * computed from.
-   */
-  private readonly bodyCameras = new WeakMap<
-    View,
-    {
-      camera: Camera;
-      version: number;
-      revision: number;
-      anchor: AnchorHandle | undefined;
-      tick: number;
-    }
-  >();
-  /** Per view, the anchors its eye was last too far from (reported once). */
-  private readonly farAnchors = new WeakMap<View, Set<AnchorHandle>>();
   private readonly freeViewIds: number[] = [];
+  /** Each view number's generation: it moves on when a view gives the number back. */
+  private readonly viewGenerations = new Uint32Array(32);
+  /** The highest view number ever handed out (-1: none yet). */
+  private highestViewId = -1;
+
+  /**
+   * A free view number. One a removed view held is cleared from every mask
+   * in the engine's worlds first (CS-1049, rule 2): what was shown in the
+   * removed view isn't shown in the new one. A mask with bits past every
+   * number handed out was built as a complement and stays whole
+   * (`World.clearViewBit`).
+   */
+  private takeViewId(): number {
+    const id = this.freeViewIds.pop()!;
+    if (this.viewGenerations[id]! > 0) {
+      const bit = (1 << id) >>> 0;
+      const highest = this.highestViewId;
+      const handedOut =
+        highest >= 31 ? 0xffffffff : ((1 << (highest + 1)) - 1) >>> 0;
+      for (const world of this.worlds) {
+        world.clearViewBit(bit, handedOut);
+      }
+      if (this.emptyWorld_ !== undefined && !this.emptyWorld_.destroyed) {
+        this.emptyWorld_.clearViewBit(bit, handedOut);
+      }
+    }
+    this.highestViewId = Math.max(this.highestViewId, id);
+    return id;
+  }
   /**
    * What fitting the draws' curvilinear maps may cost a frame, ms (docs/design/geometry-through-placement-review.md): fits
    * past it wait for the next frame, their draws held hidden or drawn at
@@ -1220,12 +1303,6 @@ export class Engine {
       };
     },
   };
-  /** Per view: what stops watching its camera and canvas (`addView`). */
-  private readonly viewWatches = new Map<View, () => void>();
-  /** Fingerprints of the last rendered frame (see viewChanged). */
-  private readonly viewKeys = new Map<View, Float64Array>();
-  /** Per view: its overlays as its last rendered frame read them (`viewChanged`). */
-  private readonly overlayKeys = new Map<View, OverlayKey>();
   private readonly globalKey = new Float64Array(GLOBAL_KEY_LENGTH).fill(
     Number.NaN,
   );
@@ -1234,7 +1311,6 @@ export class Engine {
   private readonly stateKey = new Float64Array(REVISION_NAMES.length);
   private readonly scratchKey = new Float64Array(VIEW_KEY_LENGTH);
   private readonly dirtyTargets = new Set<RenderTarget>();
-  private readonly dirtyViews = new Set<View>();
   /** Views added so far, which name each view's notices (`ViewProfile.scope`). */
   private profiledViews = 0;
   /** The warm-up's own view is drawing (`warmUp`): no notices. */
@@ -1685,12 +1761,7 @@ export class Engine {
    */
   private warmUp(): void {
     this.scene.workers.warm();
-    const world = this.createWorld({
-      maxDraws: 1,
-      maxMaterials: 1,
-      vertexBytes: 4096,
-      indexBytes: 4096,
-    });
+    const world = this.createWorld(EMPTY_WORLD);
     world.addDraw({
       mesh: world.addMesh(createBox()),
       origin: v3.vec3(),
@@ -1706,8 +1777,7 @@ export class Engine {
     } finally {
       this.warming = false;
     }
-    this.worlds.splice(this.worlds.indexOf(world), 1);
-    world.destroy();
+    world.dispose();
     target.destroy();
     this.stats.cpuMs = 0;
   }
@@ -1718,16 +1788,18 @@ export class Engine {
    * frame (ICRF), +x, −x, +y, −y, +z, −z, sRGB, each star a texel or a
    * small disk. Read out in a worker into points with their brightness and
    * a background (atmosphere/stars.ts), drawn as points. They show as the
-   * exposure opens at night, dimmed by the air; null: none.
+   * exposure opens at night, dimmed by the air; null: none. Throws after
+   * the engine's `dispose`.
    */
   setStarMap(faces: readonly (string | URL)[] | null): void {
+    this.container.live("Engine.setStarMap");
     if (!this.webgpu_) {
       return this.noSky("setStarMap");
     }
-    const token = ++this.starToken;
-    this.starLoad?.abort(); // a star map still being read is replaced
+    // A star map or a pack still being read is replaced: its load, a child
+    // of the engine's, ends, and its answer is dropped (CS-88's note).
+    this.starLoad?.abort();
     this.starLoad = null;
-    this.packToken++;
     this.packLoad?.abort();
     this.packLoad = null;
     this.starMapFaces = faces;
@@ -1743,7 +1815,7 @@ export class Engine {
       .backgroundLoad<StarField>("stars", { urls }, load.signal)
       .then(
         (field) => {
-          if (token === this.starToken) {
+          if (this.starLoad === load && !load.signal.aborted) {
             this.starLoad = null;
             this.raster.sky.setStarField(field);
             this.starField = field;
@@ -1758,9 +1830,7 @@ export class Engine {
   private starField: StarField | null = null;
   /** A Moon map was set: a replacement device's sky lacks it. */
   private moonMapSet = false;
-  private starToken = 0;
   private starLoad: AbortController | null = null;
-  private packToken = 0;
   private packLoad: AbortController | null = null;
   private starMapFaces: readonly (string | URL)[] | null = null;
   private readonly skyPackWarnings = new Set<string>();
@@ -1775,14 +1845,15 @@ export class Engine {
    * a tick while the stars drawn now stay. Resolves with the manifest, or with undefined if the
    * pack was refused or replaced: it warns once, naming the file and the
    * field, and what is drawn stays. A load replaced by a later call, or cut
-   * off by a destroy, resolves with undefined and no warning; it never
-   * rejects. A pack that isn't marked distributable
+   * off by a dispose, resolves with undefined and no warning; a call after
+   * the engine's `dispose` rejects, naming the disposed engine. A pack that isn't marked distributable
    * loads here with one warning; builds refuse it. Null goes back to what
    * `setStarMap` last set.
    */
   async setSkyPack(
     url: string | URL | DataResourceProvider | null,
   ): Promise<SkyPackManifest | undefined> {
+    this.container.live("Engine.setSkyPack");
     if (!this.webgpu_) {
       this.noSky("setSkyPack");
       return undefined;
@@ -1790,11 +1861,9 @@ export class Engine {
     this.packLoad?.abort();
     this.packLoad = null;
     if (url === null) {
-      this.packToken++;
       this.setStarMap(this.starMapFaces);
       return undefined;
     }
-    const token = ++this.packToken;
     const load = (this.packLoad = new AbortController());
     try {
       let provider: DataResourceProvider;
@@ -1826,9 +1895,10 @@ export class Engine {
         { manifest, dataProvider: provider },
         load.signal,
       );
-      if (token !== this.packToken) {
-        return undefined;
+      if (this.packLoad !== load || load.signal.aborted) {
+        return undefined; // replaced
       }
+      this.packLoad = null;
       for (const note of loaded.notes) {
         this.warnSkyPack(note);
       }
@@ -1837,8 +1907,7 @@ export class Engine {
           `${loaded.manifest.name} is not marked distributable: builds refuse it`,
         );
       }
-      this.starToken++; // a star map still being read is replaced
-      this.starLoad?.abort();
+      this.starLoad?.abort(); // a star map still being read is replaced
       this.starLoad = null;
       this.raster.sky.setStarField(loaded.field);
       this.starField = loaded.field;
@@ -2324,17 +2393,13 @@ export class Engine {
     const anchor = view.bodyAnchor;
     const version = view.camera.version;
     const revision = view.anchorRevision;
-    let entry = this.bodyCameras.get(view);
-    if (!entry) {
-      entry = {
-        camera: new Camera(),
-        version: Number.NaN,
-        revision: Number.NaN,
-        anchor: undefined,
-        tick: Number.NaN,
-      };
-      this.bodyCameras.set(view, entry);
-    }
+    const entry = view.slots.getOrMake(BODY_CAMERA, () => ({
+      camera: new Camera(),
+      version: Number.NaN,
+      revision: Number.NaN,
+      anchor: undefined,
+      tick: Number.NaN,
+    }));
     if (
       entry.tick !== this.scene.cameraTick ||
       entry.version !== version ||
@@ -2364,9 +2429,9 @@ export class Engine {
     options: { clips?: ClipsOption; frame?: FrameKey } = {},
   ): ClipFilter | undefined {
     return clipFilter(clipSetsOf(options.clips, view.clipSets(), "view"), {
-      resolver: this.cameras.resolver(view.world),
-      frame: options.frame ?? view.bodyAnchor ?? view.world.root,
-      seconds: this.cameras.clock(view.world)?.seconds ?? 0,
+      resolver: this.cameras.resolver(shownWorld(view)),
+      frame: options.frame ?? view.bodyAnchor ?? shownWorld(view).root,
+      seconds: this.cameras.clock(shownWorld(view))?.seconds ?? 0,
     });
   }
 
@@ -2377,7 +2442,7 @@ export class Engine {
    */
   reportDeepLighting(view: View, eye: Vec3): void {
     if (!this.warming) {
-      reportDeepLighting(this.errors_, this.scene.viewIds.get(view), view, eye);
+      reportDeepLighting(this.errors_, view.viewSlot?.index, view, eye);
     }
   }
 
@@ -2387,7 +2452,7 @@ export class Engine {
    */
   reportFarAnchors(view: View): void {
     const eyes = this.scene.anchorEyes;
-    let far = this.farAnchors.get(view);
+    let far = view.slots.get(FAR_ANCHORS);
     for (let slot = 1; slot < eyes.hidden.length; slot++) {
       const anchor = eyes.anchors[slot];
       if (!anchor) {
@@ -2397,12 +2462,12 @@ export class Engine {
         if (!far?.has(anchor)) {
           if (!far) {
             far = new Set();
-            this.farAnchors.set(view, far);
+            view.slots.set(FAR_ANCHORS, far);
           }
           far.add(anchor);
           this.errors_.report(
             "frame",
-            `The eye of view ${this.scene.viewIds.get(view) ?? "?"} is more than ${ANCHOR_EYE_REACH.toLocaleString("en-US")} m (2^31 m) from the anchor ${anchor.name}: its draws are hidden in that view.`,
+            `The eye of view ${view.viewSlot?.index ?? "?"} is more than ${ANCHOR_EYE_REACH.toLocaleString("en-US")} m (2^31 m) from the anchor ${anchor.name}: its draws are hidden in that view.`,
           );
         }
       } else {
@@ -2442,18 +2507,14 @@ export class Engine {
     return sampleHeightMostDetailed(this, world, positions, options);
   }
 
+  /**
+   * Makes a world in this engine, which contains it (CS-1049, rule 1):
+   * `World.dispose` or `removeWorld` takes it out, and the engine's
+   * `dispose` ends it. Throws on a disposed engine.
+   */
   createWorld(options?: WorldOptions): World {
-    // A WebGL 2 engine's worlds hold no content yet (`headlessContext`).
-    const world = new World(
-      this.webgpu_
-        ? this.ctx
-        : headlessContext({
-            wake: () => this.wake(),
-            errors: this.errors_,
-            createMirror: (w) => this.device.createWorld(w),
-          }),
-      options,
-    );
+    this.container.live("Engine.createWorld");
+    const world = this.makeWorld(options);
     // A capacity asked for that this device can't hold is a limit notice;
     // under `strict` it throws, and there is no world.
     if (!this.warming) {
@@ -2468,32 +2529,113 @@ export class Engine {
     world.identities.reserved = (key) =>
       this.sources_?.reservesItemKey(key, world) ?? false;
     this.worlds.push(world);
+    const release = this.container.contain(world, "Engine.createWorld");
+    world.takeOut = () => {
+      release();
+      this.takeOutWorld(world);
+    };
     this.wake();
     return world;
   }
 
+  /** A world of this engine's context, not yet contained. */
+  private makeWorld(options?: WorldOptions): World {
+    // A WebGL 2 engine's worlds hold no content yet (`headlessContext`).
+    const world = new World(
+      this.webgpu_
+        ? this.ctx
+        : headlessContext({
+            wake: () => this.wake(),
+            errors: this.errors_,
+            createMirror: (w) => this.device.createWorld(w),
+          }),
+      options,
+      this.container.signal,
+    );
+    world.owner = this.token;
+    return world;
+  }
+
   /**
-   * Removes a world with everything in it: its tilesets, the content
-   * placed in it (destroyed: content belongs to one world) and the views
-   * that draw it go too, then its GPU resources.
+   * @internal The world a view without a world draws (CS-1405): empty, so
+   * only the view's background shows. Made at the first ask, contained by
+   * the engine, and in no list of worlds. It holds nothing, so its
+   * capacities are the least (`EMPTY_WORLD`), not the defaults.
+   */
+  emptyWorld(): World {
+    // One made on a lost GPU device is made again on the replacement
+    // (CS-1645): it holds nothing, so nothing is lost.
+    if (
+      this.emptyWorld_ !== undefined &&
+      !this.emptyWorld_.destroyed &&
+      this.webgpu_ !== undefined &&
+      this.emptyWorld_.ctx !== this.webgpu_.ctx
+    ) {
+      this.emptyWorld_.dispose();
+    }
+    if (this.emptyWorld_ === undefined || this.emptyWorld_.destroyed) {
+      const world = this.makeWorld(EMPTY_WORLD);
+      const release = this.container.contain(world, "Engine.emptyWorld");
+      world.takeOut = release;
+      this.emptyWorld_ = world;
+    }
+    return this.emptyWorld_;
+  }
+  private emptyWorld_: World | undefined;
+
+  /**
+   * @internal The engine's containment (CS-1049, rule 1): its worlds, views
+   * and links, and its tilesets not yet in a world, end when it ends,
+   * newest first. Its signal is the root of the engine's signal tree.
+   */
+  readonly container = new Container("engine");
+  /**
+   * @internal What its worlds' and views' `owner` hold: a token, not the
+   * engine, so nothing reaches the engine through them.
+   */
+  readonly token: object = Object.freeze({});
+  /** @internal State other modules keep on the engine (rule 5), cleared when it ends. */
+  readonly slots = new NodeSlots();
+
+  /**
+   * Removes a world and disposes it (`World.dispose`): what it contains (its
+   * tilesets, the content placed in it, its render features) ends with it,
+   * then its GPU resources. A view that shows it stays, without a world: it
+   * draws only its background until it is given one (CS-1405). Throws for a
+   * world of another engine; does nothing for one already disposed.
    */
   removeWorld(world: World): void {
-    for (const tileset of this.tilesets.filter((t) => t.world === world)) {
-      this.removeTileset(tileset);
+    if (world.owner !== this.token) {
+      throw new Error("Engine.removeWorld: the world isn't this engine's.");
     }
+    world.dispose();
+  }
+
+  /**
+   * The engine's side of a world's end (`World.dispose`, after what the
+   * world contains has ended): it leaves `worlds`, the content placed in it
+   * goes, and what depends on it is ended or detached by a scan of the
+   * engine's own children (rule 3).
+   */
+  private takeOutWorld(world: World): void {
     for (const content of this.sources_?.contents ?? []) {
       if (content.world === world) {
         content.destroy();
       }
     }
-    for (const view of this.views.filter((v) => v.world === world)) {
-      this.removeView(view);
+    // Views stay (CS-1405): each drops its world, and what it derived from it.
+    for (const view of this.views) {
+      if (view.showsWorld(world)) {
+        view.world = undefined;
+      }
     }
     const index = this.worlds.indexOf(world);
     if (index >= 0) {
       this.worlds.splice(index, 1);
     }
     this.cameras.forget(world);
+    // The standing queries that name it end, each reported once.
+    this.queries.sweep?.();
     // Its placements' animations step no more: their world is gone.
     for (let i = this.animationSteps.length - 1; i >= 0; i--) {
       if (this.animationSteps[i]!.world === world) {
@@ -2501,7 +2643,6 @@ export class Engine {
         this.animationStepsChanged = true;
       }
     }
-    world.destroy();
     this.wake();
   }
 
@@ -2511,6 +2652,18 @@ export class Engine {
    * one a removed view freed last, else the lowest never used (see `viewBit`).
    */
   addView(options: ViewOptions): View {
+    this.container.live("Engine.addView");
+    if (options.world.destroyed) {
+      throw new Error("Engine.addView: the world is disposed.");
+    }
+    if (
+      options.world.owner !== undefined &&
+      options.world.owner !== this.token
+    ) {
+      throw new Error(
+        "Engine.addView: the world is another engine's; a view shows a world of its own engine.",
+      );
+    }
     if (this.views.length >= this.maxViews) {
       throw new Error(`At most ${this.maxViews} views are supported.`);
     }
@@ -2555,8 +2708,23 @@ export class Engine {
       resolver,
       support: () => this.renderers.get(view)?.support,
     };
-    const id = this.freeViewIds.pop()!;
+    const id = this.takeViewId();
+    view.viewSlot = { index: id, generation: this.viewGenerations[id]! };
+    view.owner = this.token;
+    view.emptyWorld = () => this.emptyWorld();
+    view.reportEnd = (error) =>
+      this.errors_.report(
+        "resource",
+        `View.dispose: something the view contains threw as it ended: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    const release = this.container.contain(view, "Engine.addView");
+    view.takeOut = () => {
+      release();
+      this.takeOutView(view);
+    };
     this.views.push(view);
+    // It holds its target from now until it is removed (the target pool).
+    this.webgpu_?.raster.acquireTarget(view);
     this.pickService.attach(view);
     if (!this.webgpu_) {
       // The WebGL 2 renderer reads no HDR image back (CS-1469): said at once.
@@ -2568,7 +2736,6 @@ export class Engine {
       );
     }
     this.renderers.set(view, this.device.createRenderer(view));
-    this.scene.viewIds.set(view, id);
     view.renderRoot = () => this.cameras.root(view);
     this.watchView(view);
     this.wake();
@@ -2582,12 +2749,17 @@ export class Engine {
    * with `(mask & bit) !== 0`. Stable for the view's lifetime; a removed
    * view's number (and so its bit) goes to a view added later, so don't
    * keep a bit across `removeView`. The number `n` is also the key of
-   * `TilesetStats.selected`: `31 - Math.clz32(bit)`. Ask only for a view
-   * that is in this engine: for one that was never added, or was removed, it
-   * answers 1 (view 0's bit) and doesn't throw.
+   * `TilesetStats.selected`: `31 - Math.clz32(bit)`. For a view that isn't
+   * in this engine (never added, or removed) it answers 0, no view's bit. A
+   * removed view's number is cleared from every mask in the engine's worlds
+   * before another view takes it (CS-1511), except a mask of every view;
+   * a bit a host kept is still the host's to drop.
    */
   viewBit(view: View): number {
-    return (1 << this.scene.viewIds.get(view)!) >>> 0;
+    const slot = view.viewSlot;
+    return view.owner === this.token && slot !== undefined
+      ? (1 << slot.index) >>> 0
+      : 0;
   }
 
   /**
@@ -2595,56 +2767,66 @@ export class Engine {
    * that would notice it (`whenReady`, CS-1723). Returns its release.
    */
   onViewRemoved(view: View, end: () => void): () => void {
-    let ends = this.viewRemovals.get(view);
-    if (!ends) {
-      ends = new Set();
-      this.viewRemovals.set(view, ends);
+    if (view.disposed) {
+      end();
+      return () => {};
     }
-    ends.add(end);
-    return () => {
-      ends.delete(end);
-    };
+    return view.container.contain({ dispose: end }, "Engine.onViewRemoved");
   }
 
-  private readonly viewRemovals = new Map<View, Set<() => void>>();
-
+  /**
+   * Removes a view and disposes it (`View.dispose`): its waits end, the
+   * links on it end, and its number goes free. Its world stays. Throws for
+   * a view of another engine; does nothing for one already disposed.
+   */
   removeView(view: View): void {
-    const ends = this.viewRemovals.get(view);
-    this.viewRemovals.delete(view);
-    for (const end of ends ?? []) {
-      end();
+    if (view.owner !== this.token) {
+      throw new Error("Engine.removeView: the view isn't this engine's.");
     }
+    view.dispose();
+  }
+
+  /** The engine's side of a view's end (`View.dispose`, after its waits have ended). */
+  private takeOutView(view: View): void {
     // Its picks settle now, and every pick on it after (CS-1501).
     this.pickService.detach(view);
     // Its HDR reads too (CS-1469): `close` rejects them with an AbortError
     // at removal or destroy, those already copied included; their later
     // settle, when the mapping ends, does nothing.
     endHdrReads(view, () => ended("View.readHdr: the view was removed"));
-    view.releaseParameters();
-    this.viewWatches.get(view)?.();
-    this.viewWatches.delete(view);
-    this.viewKeys.delete(view);
-    this.overlayKeys.delete(view);
+    if (view.world !== undefined) {
+      view.releaseParameters();
+    }
+    view.slots.get(UNWATCH)?.();
+    view.slots.delete(UNWATCH);
+    view.slots.delete(VIEW_KEY);
+    view.slots.delete(OVERLAY_KEY);
     view.wake = undefined;
     view.renderRoot = undefined;
     view.releaseStages();
     view.profile = undefined;
     this.renderers.get(view)?.destroy();
     this.renderers.delete(view);
+    // It lets go of its target: the last view on it ends its shared state.
+    this.webgpu_?.raster.releaseTarget(view);
     const index = this.views.indexOf(view);
     if (index >= 0) {
       this.views.splice(index, 1);
     }
+    // The standing queries that name it end, each reported once.
+    this.queries.sweep?.();
+    // Its links depend on it: they end with it (rule 3).
     for (const link of this.links.filter(
       (l) => l.source === view || l.target === view,
     )) {
-      this.unlink(link);
+      link.dispose();
     }
-    const id = this.scene.viewIds.get(view);
-    if (id !== undefined) {
-      this.scene.viewIds.delete(view);
-      this.scene.viewMotion.delete(view);
-      this.freeViewIds.push(id);
+    const slot = view.viewSlot;
+    if (slot !== undefined) {
+      view.viewSlot = undefined;
+      // A handle to the number made before stops resolving.
+      this.viewGenerations[slot.index] = (slot.generation + 1) >>> 0;
+      this.freeViewIds.push(slot.index);
     }
     this.wake();
   }
@@ -2675,27 +2857,46 @@ export class Engine {
     }
     const unwatchTarget =
       view.target instanceof CanvasTarget ? view.target.watch(wake) : undefined;
-    this.viewWatches.set(view, () => {
+    view.slots.set(UNWATCH, () => {
       unwatch();
       unwatchTarget?.();
       resize?.disconnect();
     });
   }
 
+  /**
+   * Links two views of this engine. The engine contains the link: it ends
+   * with either view (`removeView`), with `unlink` or `ViewLink.dispose`,
+   * and with the engine. Throws on a disposed engine, and for a view that
+   * isn't this engine's or was removed.
+   */
   link(source: View, target: View, options: ViewLinkOptions): ViewLink {
+    this.container.live("Engine.link");
+    for (const view of [source, target]) {
+      if (view.owner !== this.token || view.disposed) {
+        throw new Error(
+          "Engine.link: the view isn't in this engine (removed, or another engine's).",
+        );
+      }
+    }
     const link = new ViewLink(source, target, options);
+    const release = this.container.contain(link, "Engine.link");
+    link.takeOut = () => {
+      release();
+      const index = this.links.indexOf(link);
+      if (index >= 0) {
+        this.links.splice(index, 1);
+      }
+      this.wake();
+    };
     this.links.push(link);
     this.wake();
     return link;
   }
 
+  /** Ends a link (`ViewLink.dispose`). */
   unlink(link: ViewLink): void {
-    const index = this.links.indexOf(link);
-    if (index >= 0) {
-      this.links.splice(index, 1);
-      link.dispose();
-      this.wake();
-    }
+    link.dispose();
   }
 
   /**
@@ -3038,7 +3239,7 @@ export class Engine {
       busy =
         world.curvilinearMaps.frame(
           worldViews.map((view) => ({
-            id: this.scene.viewIds.get(view)!,
+            id: view.viewSlot!.index,
             routes: view.anchorRoutes(),
           })),
           budgetMs,
@@ -3233,9 +3434,10 @@ export class Engine {
     why.tickReasons |= stateMoved ? REASON_STATE : 0;
     why.tickReasons |= uniforms ? REASON_UNIFORMS : 0;
     const dirty = this.dirtyTargets;
-    const dirtyViews = this.dirtyViews;
+    // The views drawn because something of theirs changed: a mask of view
+    // bits (`viewBit`).
+    let dirtyViews = 0;
     dirty.clear();
-    dirtyViews.clear();
     let moved = false;
     const views = this.views;
     for (let i = 0; i < views.length; i++) {
@@ -3256,7 +3458,7 @@ export class Engine {
       // read it from (`RenderDevice.encodePicks`, then `render`).
       if (all || changed || picks || reads) {
         dirty.add(view.target);
-        dirtyViews.add(view);
+        dirtyViews |= this.viewBit(view);
       }
     }
     // Selection runs when a camera moved or content streams; a frame then
@@ -3274,11 +3476,11 @@ export class Engine {
       const view = views[i]!;
       if (
         view.enabled &&
-        (view.world.changedViews & this.viewBit(view)) !== 0
+        (shownWorld(view).changedViews & this.viewBit(view)) !== 0
       ) {
         why.tickReasons |= REASON_WORLD;
         dirty.add(view.target);
-        dirtyViews.add(view);
+        dirtyViews |= this.viewBit(view);
       }
     }
     // Each view's picks go to the device's one seam call; a pick on a view
@@ -3371,16 +3573,13 @@ export class Engine {
    * view's first frame, while its overlay list doesn't grow.
    */
   private viewChanged(view: View): boolean {
-    let key = this.viewKeys.get(view);
-    if (!key) {
-      key = new Float64Array(VIEW_KEY_LENGTH).fill(Number.NaN);
-      this.viewKeys.set(view, key);
-    }
-    let lines = this.overlayKeys.get(view);
-    if (!lines) {
-      lines = { values: [], arrays: [] };
-      this.overlayKeys.set(view, lines);
-    }
+    const key = view.slots.getOrMake(VIEW_KEY, () =>
+      new Float64Array(VIEW_KEY_LENGTH).fill(Number.NaN),
+    );
+    const lines = view.slots.getOrMake(OVERLAY_KEY, (): OverlayKey => ({
+      values: [],
+      arrays: [],
+    }));
     const s = this.scratchKey;
     const own = copyChanged(key, s, this.viewKey(view));
     // Both run: each keeps what it read.
@@ -3450,7 +3649,7 @@ export class Engine {
     s[n++] = sun === "atmosphere" ? -1 : sun;
     s[n++] = view.lighting.diffuseIbl;
     s[n++] = view.lighting.specularIbl;
-    s[n++] = view.world.id;
+    s[n++] = shownWorld(view).id;
     s[n++] = view.debugMode;
     s[n++] = view.lodTransitions === "smooth" ? 1 : 0;
     s[n++] = view.lodExponent;
@@ -3548,10 +3747,21 @@ export class Engine {
     return served;
   }
 
-  destroy(): void {
+  /**
+   * Ends the engine: it is marked dead and its in-flight waits reject with
+   * an `AbortError`; then what it contains ends, newest first: its links,
+   * views and worlds (with each world's tilesets, content and render
+   * features), and its tilesets not yet in a world; then its device and
+   * workers. Creating anything in it afterward throws. Does nothing a second
+   * time.
+   */
+  dispose(): void {
+    if (this.container.dead) {
+      return;
+    }
     // Ends the later round first, so `pipelinesReady` rejects with an
-    // `AbortError` (a `whenReady` ends with its world, which is destroyed
-    // below), without waiting for the device to report its own end.
+    // `AbortError` (a `whenReady` ends with its world, which ends below),
+    // without waiting for the device to report its own end.
     this.webgpu_?.ctx.pipelines.endLater();
     // Cancels the one-off loads (`EngineScene.backgroundLoad`). A canceled job rejects
     // asynchronously, after this method has run, so the order against the job
@@ -3566,7 +3776,7 @@ export class Engine {
     }
     this.clamping.end();
     // The tilesets' ray queries (`sampleHeightMostDetailed`): no loop loads
-    // their tiles now. The tilesets themselves stay the host's to destroy.
+    // their tiles now.
     for (const tileset of this.tilesets) {
       tileset.endQueries("the engine was destroyed");
     }
@@ -3574,25 +3784,37 @@ export class Engine {
     this.sources_?.destroy();
     this.scene.workers.jobs.destroy();
     this.stop();
-    for (const unwatch of this.viewWatches.values()) {
-      unwatch();
+    // Marked dead, then its children end, newest first (rule 1).
+    this.container.end(ended("the engine was disposed"), (error) =>
+      this.errors_.report(
+        "resource",
+        `Engine.dispose: something the engine contains threw as it ended: ${error instanceof Error ? error.message : String(error)}`,
+      ),
+    );
+    // A view its end left behind stops being watched too.
+    for (const view of this.views) {
+      view.slots.get(UNWATCH)?.();
+      view.slots.delete(UNWATCH);
     }
-    this.viewWatches.clear();
+    // The suspended stages stop being watched (`suspended`, CS-1645).
     for (const unwatch of this.suspensionWatches.values()) {
       unwatch();
     }
     this.suspensionWatches.clear();
-    for (const world of this.worlds) {
-      world.destroy();
-    }
     this.bulkSlices.dispose();
     this.stopLaterWait?.();
     this.scene.workers.destroy();
     this.requests.dispose();
     this.device.destroy();
     this.errors_.dispose();
+    this.slots.clear();
     // The loop is stopped for good: no listener is called again.
     this.afterTickListeners.length = 0;
     this.restoredListeners.length = 0;
+  }
+
+  /** `dispose` by its old name, until CS-978 renames the engine. */
+  destroy(): void {
+    this.dispose();
   }
 }

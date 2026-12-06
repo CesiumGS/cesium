@@ -7,6 +7,7 @@ import {
   worldGeometry,
 } from "../packages/core/src/render/view/geometryStats.ts";
 import type { Batch } from "../packages/core/src/scene/world/types.ts";
+import { NodeSlots } from "../packages/core/src/scene/containment.ts";
 
 const batch = (over: Record<string, unknown>, mesh: Record<string, unknown>) =>
   ({
@@ -79,7 +80,11 @@ describe("geometry stats", () => {
 
   it("recounts a world only when its version changes", () => {
     const list = [batch({}, { indexCount: 9 })];
-    const world = { version: 1, draws: { batchList: list } };
+    const world = {
+      version: 1,
+      draws: { batchList: list },
+      slots: new NodeSlots(),
+    };
     expect(worldGeometry(world).meshes.triangles).toBe(3);
     list.push(batch({}, { indexCount: 9 }));
     expect(worldGeometry(world).meshes.triangles).toBe(3);

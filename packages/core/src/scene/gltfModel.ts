@@ -32,6 +32,7 @@ import type {
 import type { LightHandle } from "./lights.ts";
 import { contentAnchor } from "./earthAnchor.ts";
 import type { World } from "./World.ts";
+import { SlotKey } from "./containment.ts";
 import type {
   AnchorHandle,
   DrawHandle,
@@ -372,8 +373,8 @@ interface Tracked {
   world: WeakRef<World>;
 }
 
-/** Each world's models, for the inspector (`modelUsage`). */
-const models = new WeakMap<World, Set<ModelUsage>>();
+/** A world's models, for the inspector (`modelUsage`), on the world (rule 5). */
+const MODELS = new SlotKey<Set<ModelUsage>>("model usage");
 
 /**
  * Models garbage-collected without `release()`: their GPU memory stays
@@ -400,7 +401,7 @@ const leakCheck =
  * leaked (the inspector's memory section).
  */
 export function modelUsage(world: World): ModelUsage[] {
-  return [...(models.get(world) ?? [])].map((m) => ({ ...m }));
+  return [...(world.slots.get(MODELS) ?? [])].map((m) => ({ ...m }));
 }
 
 /** Assets whose decoded images an upload closed (`releaseSourceData`). */
@@ -504,12 +505,7 @@ export class ModelResource implements Disposable {
       freed: false,
       leaked: false,
     };
-    let set = models.get(world);
-    if (!set) {
-      set = new Set();
-      models.set(world, set);
-    }
-    set.add(this.state);
+    world.slots.getOrMake(MODELS, () => new Set()).add(this.state);
     leakCheck?.register(
       this,
       { state: this.state, world: new WeakRef(world) },
@@ -589,7 +585,7 @@ export class ModelResource implements Disposable {
       return;
     }
     this.state.freed = true;
-    models.get(this.world)?.delete(this.state);
+    this.world.slots.get(MODELS)?.delete(this.state);
     freeUpload(this.world, this.upload);
   }
 }

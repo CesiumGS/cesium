@@ -152,7 +152,7 @@ function setup(factor = 4): Setup {
     step() {
       engine.cameras.update();
       return world.curvilinearMaps.frame(
-        [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
+        [{ id: view.viewSlot!.index, routes: view.anchorRoutes() }],
         Infinity,
         (message) => {
           throw new Error(message);

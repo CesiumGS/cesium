@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Engine } from "../packages/core/src/scene/Engine.ts";
 import type { MeshData } from "../packages/core/src/scene/meshes.ts";
 import { fakeEngine } from "./fakeGpu.ts";
+import { deviceEndsNode, nodeTables } from "./nodeTables.ts";
 import { RAY_MODULES, rayBypasses, rayProgram } from "./raySeam.ts";
 import { withSourceFileCache } from "./sourceFileCache.ts";
 import {
@@ -1828,5 +1829,132 @@ describe("render features from outside the engine", () => {
       }
     }
     expect(violations).toEqual([]);
+  });
+});
+
+describe("lifetime: no table keyed by a node, and no device call ends one (CS-1049 rules 5 and 7, CS-1511)", () => {
+  // docs/design/lifetime-and-boundary.md, "The tests": the table check and
+  // the device test. The planted files are held in memory, in the same
+  // program as the engine's sources, so the hooks build one program.
+  const planted = (...parts: string[]): string => join(src, ...parts);
+  const NODES = [
+    'import type { Engine } from "../scene/Engine.ts";',
+    'import type { World } from "../scene/World.ts";',
+    'import type { View } from "../scene/View.ts";',
+    'import type { ViewLink } from "../scene/ViewLink.ts";',
+    'import type { Tileset3D } from "../streaming/Tileset3D.ts";',
+    'import type { Globe } from "../globe/Globe.ts";',
+    'import type { CanvasTarget, RenderTarget } from "../scene/renderTarget.ts";',
+  ];
+  const tables = planted("render", "plantedTables.ts");
+  const fine = planted("scene", "plantedFineTables.ts");
+  const local = planted("render", "plantedLocalView.ts");
+  const ENDS = [
+    ...NODES,
+    "export function end(engine: Engine, world: World, view: View, link: ViewLink, buffer: GPUBuffer, target: CanvasTarget) {",
+    "  view.dispose();",
+    "  world.destroy();",
+    "  engine.removeWorld(world);",
+    "  engine.unlink(link);",
+    "  buffer.destroy();",
+    "  target.dispose();",
+    "}",
+  ].join("\n");
+  const virtual: Record<string, string> = {
+    [tables]: [
+      ...NODES,
+      "export class Planted {",
+      "  private readonly byView: Map<View, number> = new Map();",
+      "  private readonly perWorld = new WeakMap<World, string>();",
+      "  private readonly tilesets: Set<Tileset3D> = new Set();",
+      "  private readonly globes = new WeakSet<Globe>();",
+      "  private readonly mixed: Map<View | string, number> = new Map();",
+      "  private readonly memo = new WeakMap<object, number>();",
+      "  run(view: View, engine: Engine, header: object) {",
+      "    this.memo.get(view);",
+      "    this.memo.set(engine, 1);",
+      "    this.memo.set(header, 2);",
+      "    return [this.byView, this.perWorld, this.tilesets, this.globes, this.mixed];",
+      "  }",
+      "}",
+      "export function counts(): number {",
+      "  const seen = new Map<View, number>();",
+      "  return seen.size;",
+      "}",
+      "export type RenderTargetUnused = RenderTarget;",
+      "export type LinkUnused = ViewLink;",
+    ].join("\n"),
+    [fine]: [
+      'import type { View } from "./View.ts";',
+      'import type { RenderTarget } from "./renderTarget.ts";',
+      "class Header {}",
+      "export class Fine {",
+      "  private readonly memo = new WeakMap<object, number>();",
+      "  private readonly targets = new Map<RenderTarget, number>();",
+      "  private readonly views = new Map<string, View>();",
+      "  use(header: Header, target: RenderTarget, view: View) {",
+      "    this.memo.set(header, 1);",
+      "    this.memo.get(header);",
+      "    this.targets.set(target, 1);",
+      '    this.views.set("a", view);',
+      "  }",
+      "}",
+    ].join("\n"),
+    // A local type named like a node kind isn't one.
+    [local]: [
+      "class View {",
+      "  readonly id = 1;",
+      "}",
+      "export const byLocalView = new Map<View, number>();",
+    ].join("\n"),
+    [planted("render", "plantedEnds.ts")]: ENDS,
+    [planted("webgl2", "plantedEnds.ts")]: ENDS,
+    [planted("scene", "plantedEnds.ts")]: ENDS.replaceAll("../scene/", "./"),
+  };
+  // Every engine source but declarations and tests, in every directory.
+  const core = files(src, /\.ts$/).filter(
+    (path) => !path.endsWith(".d.ts") && !/\.test\.ts$/.test(path),
+  );
+  let program: ts.Program;
+  beforeAll(() => {
+    program = featureProgram(core, virtual);
+  }, HANG_GUARD_MS);
+
+  it("the table detector flags node keys by type and by use, and passes memo tables over non-nodes", () => {
+    expect(nodeTables(program, [tables])).toEqual([
+      "render/plantedTables.ts:9: Map<View, number>",
+      "render/plantedTables.ts:10: new WeakMap<World, string>()",
+      "render/plantedTables.ts:11: Set<Tileset3D>",
+      "render/plantedTables.ts:12: new WeakSet<Globe>()",
+      "render/plantedTables.ts:13: Map<View | string, number>",
+      "render/plantedTables.ts:16: this.memo.get(view)",
+      "render/plantedTables.ts:17: this.memo.set(engine, 1)",
+      "render/plantedTables.ts:23: new Map<View, number>()",
+    ]);
+    expect(nodeTables(program, [fine, local])).toEqual([]);
+  });
+
+  it("the device detector flags a node's end under render/ and webgl2/, not a GPU object's or elsewhere", () => {
+    expect(
+      deviceEndsNode(
+        program,
+        ["render", "webgl2", "scene"].map((d) => planted(d, "plantedEnds.ts")),
+      ),
+    ).toEqual(
+      ["render", "webgl2"].flatMap((d) => [
+        `${d}/plantedEnds.ts:9: view.dispose()`,
+        `${d}/plantedEnds.ts:10: world.destroy()`,
+        `${d}/plantedEnds.ts:11: engine.removeWorld(world)`,
+        `${d}/plantedEnds.ts:12: engine.unlink(link)`,
+      ]),
+    );
+  });
+
+  it("no table under packages/core/src is keyed by a node kind, by type or by use", () => {
+    expect(nodeTables(program, core)).toEqual([]);
+  });
+
+  it("no call under render/ or webgl2/ ends a node", () => {
+    expect(deviceEndsNode(program, core)).toEqual([]);
   });
 });

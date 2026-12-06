@@ -176,11 +176,8 @@ export async function addTileset(
     new URL(url, globalThis.location?.href).href,
     options,
   );
-  if (world.destroyed) {
-    // Its world went while it loaded (a viewer disposed mid-startup).
-    tileset.destroy();
-    throw new Error("addTileset: the world was destroyed while it loaded");
-  }
+  // A world that went while it loaded failed the load (`Tileset3D`'s
+  // `bindWorld` refuses a disposed world).
   engine.tilesets.push(tileset);
   engine.wake();
   return tileset;

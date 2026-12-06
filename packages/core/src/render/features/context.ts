@@ -339,7 +339,7 @@ export function renderFeatureContext(
   /** The shaders its draws took. */
   const shaders = new Set<CustomShader>();
   /** Its standing queries, as the query interface holds them. */
-  const standings = new Set<StandingQuery>();
+  const standings: StandingQuery[] = [];
   /** Its rays in flight: revoke aborts them, so none resolves to it. */
   const casts = new Set<AbortController>();
   let revoked = false;
@@ -657,10 +657,13 @@ export function renderFeatureContext(
         },
         everyTick === undefined ? undefined : { everyTick },
       );
-      standings.add(standing);
+      standings.push(standing);
       return Object.freeze({
         dispose(): void {
-          standings.delete(standing);
+          const index = standings.indexOf(standing);
+          if (index >= 0) {
+            standings.splice(index, 1);
+          }
           standing.dispose();
         },
       });
@@ -692,10 +695,9 @@ export function renderFeatureContext(
         );
       }
       casts.clear();
-      for (const standing of standings) {
+      for (const standing of standings.splice(0)) {
         standing.dispose();
       }
-      standings.clear();
       for (const own of draws.values()) {
         if (world.hasDraw(own.handle)) {
           world.removeDraw(own.handle);

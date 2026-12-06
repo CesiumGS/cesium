@@ -21,6 +21,7 @@ import type { EngineScene } from "./engineScene.ts";
 import { occlusionOn } from "./occlusionFeedback.ts";
 import { DEFAULT_LOD_EXPONENT } from "../streaming/tileCurvilinearMap.ts";
 import { uploadCpuMs, uploadScale } from "./uploadPacing.ts";
+import { SlotKey } from "./containment.ts";
 
 /** @internal Scene side, reading the rasterizer's view targets: what tilesets select for, and the tick's upload budget. */
 export interface SelectionEngine extends Pick<
@@ -51,8 +52,6 @@ export interface SelectionEngine extends Pick<
     | "tilesetRotation"
     | "uploadBudget"
     | "uploadsWaiting"
-    | "viewIds"
-    | "viewMotion"
   >;
 }
 
@@ -82,6 +81,9 @@ export interface ViewMotion {
    */
   steady: boolean;
 }
+
+/** A view's camera motion between ticks, on the view (rule 5). */
+const VIEW_MOTION = new SlotKey<ViewMotion>("view motion");
 
 /** `m` (rigid, column-major) times a vector, without its translation. */
 export function rotateVector(
@@ -223,7 +225,7 @@ export function selectionViews(
     const pixelRatio =
       view.target instanceof CanvasTarget ? view.target.pixelRatio : 1;
     out.push({
-      id: engine.scene.viewIds.get(view)!,
+      id: view.viewSlot!.index,
       position: p,
       direction: d,
       cartographic: ellipsoid
@@ -334,7 +336,7 @@ function motionOf(
   engine: SelectionEngine,
   view: View,
 ): { velocity: Vec3; angular: Vec3 } | undefined {
-  const motion = engine.scene.viewMotion.get(view);
+  const motion = view.slots.get(VIEW_MOTION);
   return motion
     ? {
         velocity: motion.velocity.position,
@@ -354,7 +356,7 @@ function cameraAhead(
 ): Camera | undefined {
   const camera = engine.bodyCamera(view);
   const now = performance.now();
-  let motion = engine.scene.viewMotion.get(view);
+  let motion = view.slots.get(VIEW_MOTION);
   if (!motion) {
     motion = {
       at: now,
@@ -365,7 +367,7 @@ function cameraAhead(
       speeds: [0, 0],
       steady: false,
     };
-    engine.scene.viewMotion.set(view, motion);
+    view.slots.set(VIEW_MOTION, motion);
   }
   const dt = (now - motion.at) / 1000;
   if (dt >= 0.004) {

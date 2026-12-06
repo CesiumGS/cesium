@@ -18,6 +18,7 @@ import type { ViewFrame } from "./viewFrameData.ts";
 import { newLens } from "../../scene/projection.ts";
 import type { Engine } from "../../scene/Engine.ts";
 import type { View } from "../../scene/View.ts";
+import { SlotKey } from "../../scene/containment.ts";
 import {
   LISTS_PER_VIEW,
   occlusionOn,
@@ -34,7 +35,6 @@ import {
   type PyramidShape,
 } from "./occlusionMath.ts";
 import type { EngineRaster } from "./engineRaster.ts";
-import type { EngineScene } from "../../scene/engineScene.ts";
 
 export interface OcclusionPassEngine extends Pick<
   Engine,
@@ -44,7 +44,6 @@ export interface OcclusionPassEngine extends Pick<
     EngineRaster,
     "frameNumber" | "occlusionReads" | "timer"
   >;
-  readonly scene: Pick<EngineScene, "viewIds">;
 }
 
 /** Words of results: one bit a query. */
@@ -425,7 +424,7 @@ export function occlusionPass(
     );
     engine.raster.occlusionReads.push({
       view,
-      viewId: engine.scene.viewIds.get(view)!,
+      viewId: view.viewSlot!.index,
       list: taken,
       readback,
       words,
@@ -433,15 +432,17 @@ export function occlusionPass(
   };
 }
 
-/** A render asked for at a time (ms, `performance.now`), per view: the earliest asked. */
-const wakes = new WeakMap<
-  View,
-  { at: number; timer: ReturnType<typeof setTimeout> }
->();
+/**
+ * A render asked for at a time (ms, `performance.now`), on the view (rule
+ * 5): the earliest asked.
+ */
+const WAKE = new SlotKey<{ at: number; timer: ReturnType<typeof setTimeout> }>(
+  "occlusion wake",
+);
 
 /** Marks occlusion changed at `at` (a hidden tile may coarsen then), unless that is due sooner. */
 function wakeAt(view: View, at: number, changed: () => void): void {
-  const pending = wakes.get(view);
+  const pending = view.slots.get(WAKE);
   if (pending && pending.at <= at) {
     return;
   }
@@ -450,12 +451,12 @@ function wakeAt(view: View, at: number, changed: () => void): void {
   }
   const timer = setTimeout(
     () => {
-      wakes.delete(view);
+      view.slots.delete(WAKE);
       changed();
     },
     Math.max(0, at - performance.now()) + 1,
   );
-  wakes.set(view, { at, timer });
+  view.slots.set(WAKE, { at, timer });
 }
 
 /**

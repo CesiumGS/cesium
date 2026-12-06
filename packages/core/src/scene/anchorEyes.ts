@@ -13,6 +13,7 @@
  * changed, and Metal may sum floats in another order when it does.
  */
 
+import { shownWorld } from "./shownWorld.ts";
 import { MAX_ANCHORS, writeAnchorEye } from "../render/layout.ts";
 import type { CameraPose } from "./Camera.ts";
 import type { View } from "./View.ts";
@@ -90,7 +91,7 @@ export function computeAnchorEyes(
       pb[i]! * c[0]! + pb[4 + i]! * c[1]! + pb[8 + i]! * c[2]! + pb[12 + i]!;
   }
   out.anchors.fill(undefined);
-  const anchors = view.world.anchors;
+  const anchors = shownWorld(view).anchors;
   let count = bodySlot + 1;
   for (let i = 0; i < anchors.length; i++) {
     const slot = anchors[i]!.slot;

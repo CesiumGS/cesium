@@ -34,6 +34,7 @@ import type {
   ViewRenderer,
 } from "../scene/renderSeam.ts";
 import { SHADOW_CASCADES, SHADOWS_STRIDE } from "../scene/shadows.ts";
+import { shownWorld } from "../scene/shownWorld.ts";
 import type { View } from "../scene/View.ts";
 import type { World } from "../scene/World.ts";
 import { TexturePool } from "./FrameGraph.ts";
@@ -281,11 +282,26 @@ export class WebGpuDevice implements RenderDevice {
     }
     this.ctx_ = made.ctx;
     this.raster_ = new EngineRaster();
+    // The views keep their targets: the new raster's target pool counts
+    // them again, in the order they were added (rule 4, CS-1511).
+    for (const view of lost.views) {
+      this.raster_.acquireTarget(view);
+    }
     this.attach(made.ctx);
     this.setUp(made.sky);
-    // The lost device's own: destroying them there does nothing but let go.
-    for (const frame of lost.viewFrames.values()) {
-      destroyViewFrame(frame);
+    // The lost device's own, kept on each view (rule 5): destroying them
+    // there does nothing but let go, and each view's is made again as it
+    // draws. The new raster reads the same slots, so they are cleared here.
+    for (const view of lost.views) {
+      const frame = lost.viewFrames.get(view);
+      if (frame) {
+        destroyViewFrame(frame);
+      }
+      lost.viewFrames.delete(view);
+      lost.overlayResources.delete(view);
+      lost.probes.delete(view);
+      lost.cityLightPlaces.delete(view);
+      dropPersistent(this.engine, view);
     }
     // HDR copies a tick that threw left unmapped: they settle (CS-1469).
     for (const read of lost.hdrReads.splice(0)) {
@@ -336,8 +352,8 @@ export class WebGpuDevice implements RenderDevice {
     raster.timer = new GpuTimer(device, ctx.paths.gpuTiming === "timestamps");
     raster.glareKernels = new GlareKernels(
       device,
-      (aperture, size) =>
-        engine.scene.backgroundLoad("glareKernel", { aperture, size }),
+      (aperture, size, signal) =>
+        engine.scene.backgroundLoad("glareKernel", { aperture, size }, signal),
       () => engine.scene.revisions.bump("kernels"),
       (message) => ctx.errors.report("frame", message),
     );
@@ -427,7 +443,7 @@ export class WebGpuDevice implements RenderDevice {
   ): readonly PickReadback[] {
     // A view of a world whose content was on a lost device isn't drawn,
     // so nothing of it is picked.
-    if (view.world.ctx !== this.ctx) {
+    if (shownWorld(view).ctx !== this.ctx) {
       const error = new Error(
         "the view's world was made on a lost GPU device: give the view a world made since",
       );

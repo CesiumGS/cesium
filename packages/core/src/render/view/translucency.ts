@@ -1,5 +1,6 @@
 // A view's translucency per tick: its parameters, its list buffer, and the bind
 // groups of its passes.
+import { shownWorld } from "../../scene/shownWorld.ts";
 import { featureReady } from "./kernelWaits.ts";
 import { destroyGpu } from "../../gpu/deferredDestroys.ts";
 import { LIST_HEADER, type ViewFrame } from "./viewFrameData.ts";
@@ -71,7 +72,7 @@ export function writeTranslucency(
   // Only what this view draws: a blended draw in no view (viewMask) or
   // hidden switches none of the passes on. Its clips' blended ghosts do:
   // they draw what a clip removes from the opaque content.
-  const drawn = view.world.translucentRange(
+  const drawn = shownWorld(view).translucentRange(
     engine.bodyCamera(view).position,
     engine.viewBit(view),
   );

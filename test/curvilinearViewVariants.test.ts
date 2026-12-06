@@ -142,7 +142,7 @@ async function setup(
       views
         .filter((view) => view.world === world)
         .map((view) => ({
-          id: engine.scene.viewIds.get(view)!,
+          id: view.viewSlot!.index,
           routes: view.anchorRoutes(),
         })),
       Infinity,
@@ -190,8 +190,7 @@ async function setup(
   };
 }
 
-const bit = (view: View): number =>
-  (1 << engine.scene.viewIds.get(view)!) >>> 0;
+const bit = (view: View): number => (1 << view.viewSlot!.index) >>> 0;
 
 const maskOf = (world: World, draw: DrawHandle): number =>
   world.draws.recordsU32[draw.index * RECORD_WORDS + VIEW_MASK_WORD]!;
@@ -237,7 +236,7 @@ describe("a switch frame with structurally different choices", () => {
     const slot = s.earth.slot;
     expect(s.a.pickPlacements().routes[slot]).toBeDefined();
     expect(s.b.pickPlacements().routes[slot]).toBeUndefined();
-    const [ida, idb] = [s.a, s.b].map((v) => engine.scene.viewIds.get(v)!);
+    const [ida, idb] = [s.a, s.b].map((v) => v.viewSlot!.index);
     // Selection: A's tiles are bounded where the exaggeration puts them, B's where they are.
     const curvilinearMap = s.world.tileCurvilinearMap(s.earth, ida!);
     expect(curvilinearMap).toBeDefined();
@@ -278,7 +277,7 @@ describe("a switch frame with structurally different choices", () => {
     expect(heightAfter(s.a.anchorRoute(s.earth), 1000)).toBeCloseTo(10_000, 2);
     expect(heightAfter(s.b.anchorRoute(s.earth), 1000)).toBeCloseTo(1500, 2);
     // Each view's selection runs on its own map.
-    const [ida, idb] = [s.a, s.b].map((v) => engine.scene.viewIds.get(v)!);
+    const [ida, idb] = [s.a, s.b].map((v) => v.viewSlot!.index);
     const bounds = (id: number) =>
       s.world.tileCurvilinearMap(s.earth, id)!.bounds([R + 1000, 0, 0])
         .center[0]! - R;
@@ -368,6 +367,57 @@ describe("a switch frame with structurally different choices", () => {
     });
     expect(maskOf(same.world, same.draw)).toBe(ALL);
   });
+
+  // A removed view's number is cleared from the masks the owner set before
+  // another view takes it (CS-1511): from the source's own mask, which its
+  // record holds only narrowed to the primary group, and so from its twins'.
+  // The removed view is in the primary group (its bit is in the source's
+  // record) or in the twin's (it isn't); the next view takes its number with
+  // a tick between, or with none.
+  it.each([
+    ["the primary group", "no tick", false],
+    ["the primary group", "a tick", true],
+    ["the twin's group", "no tick", false],
+    ["the twin's group", "a tick", true],
+  ] as const)(
+    "a removed view in %s: its number shows nothing to the next view, with %s between",
+    async (group, _between, tick) => {
+      const exaggeration = verticalExaggeration({ factor: 10 });
+      const s = await setup(exaggeration, "identity");
+      const c = s.addView(
+        group === "the primary group" ? exaggeration : "identity",
+      );
+      await s.settle();
+      const owned = (bit(s.a) | bit(s.b) | bit(c)) >>> 0;
+      s.world.setViewMask(s.draw, owned);
+      s.step();
+      expect(maskOf(s.world, twinOf(s, s.b)) & bit(s.b)).not.toBe(0);
+      const number = bit(c);
+      removeView(c);
+      if (tick) {
+        s.step();
+      }
+      // The next view, in the twin's group, takes the number.
+      const d = s.addView("identity");
+      expect(bit(d)).toBe(number);
+      s.step();
+      s.step();
+      const twin = twinOf(s, s.b);
+      expect(twinOf(s, d)).toEqual(twin);
+      // Neither the source nor the twin is drawn in the new view.
+      expect(maskOf(s.world, s.draw) & number).toBe(0);
+      expect(maskOf(s.world, twin) & number).toBe(0);
+      // The other views keep what the owner set.
+      expect(maskOf(s.world, s.draw)).toBe(bit(s.a));
+      expect(maskOf(s.world, twin)).toBe(bit(s.b));
+      // And when the twin's group changes, its mask is made again from the
+      // owner's, which no longer names the number.
+      s.addView("identity");
+      s.step();
+      s.step();
+      expect(maskOf(s.world, twin)).toBe(bit(s.b));
+    },
+  );
 
   it("releases the twin when the second view goes away", async () => {
     const s = await setup(verticalExaggeration({ factor: 10 }), "identity");
@@ -462,7 +512,7 @@ describe("tiles across a switch frame", () => {
     const s = await setup(verticalExaggeration({ factor: 10 }), "identity", {
       draw: false,
     });
-    const [ida, idb] = [s.a, s.b].map((v) => engine.scene.viewIds.get(v)!);
+    const [ida, idb] = [s.a, s.b].map((v) => v.viewSlot!.index);
     await s.settle();
     const tileset = await engine.addTileset(s.world, URL_);
     try {

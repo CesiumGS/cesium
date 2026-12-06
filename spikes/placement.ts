@@ -279,7 +279,7 @@ function project(view: View, placement: Placement): Array<[number, number]> {
     placePosition(placement, corner, PARTNERS[i], out);
     const p = view.toPixel(
       [ORIGIN[0] + out[0]!, ORIGIN[1] + out[1]!, ORIGIN[2] + out[2]!],
-      view.world.root,
+      view.world!.root,
     );
     if (!p) {
       throw new Error("a corner is behind the camera");

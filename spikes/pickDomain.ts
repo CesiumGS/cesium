@@ -343,7 +343,7 @@ function pixelRay(
 
 /** A pixel of the view for a point in render space. */
 function pixelOf(view: View, point: ArrayLike<number>): [number, number] {
-  const p = view.toPixel(point, view.world.root);
+  const p = view.toPixel(point, view.world!.root);
   if (!p) {
     throw new Error("a point is behind the camera");
   }

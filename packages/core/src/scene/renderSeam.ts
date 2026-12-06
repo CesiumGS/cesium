@@ -13,6 +13,7 @@ import type {
   PickReadback,
   PickWindowRequest,
 } from "./query/picks/pickService.ts";
+import type { SlotKey } from "./containment.ts";
 import type { RenderTarget } from "./renderTarget.ts";
 import type { View } from "./View.ts";
 import type { World } from "./World.ts";
@@ -70,9 +71,9 @@ export interface RenderDevice {
   /**
    * Draws one tick: the enabled views whose targets are in `targets` (every
    * enabled view's when not given), in one submission, and encodes the
-   * picks `encodePicks` was handed. `views` are the views drawn because
-   * something of theirs changed. An empty `targets` draws no view: a tick
-   * of picks only, on views whose last images are current.
+   * picks `encodePicks` was handed. `views` is the mask of the views drawn
+   * because something of theirs changed. An empty `targets` draws no view:
+   * a tick of picks only, on views whose last images are current.
    */
   render(tick: RenderTick): void;
   destroy(): void;
@@ -83,7 +84,11 @@ export interface RenderTick {
   /** Tilesets were updated this tick (the loop's tick, not a capture). */
   readonly tilesetsUpdated: boolean;
   readonly targets?: ReadonlySet<RenderTarget>;
-  readonly views?: ReadonlySet<View>;
+  /**
+   * The views drawn because something of theirs changed, as a mask of view
+   * bits (`Engine.viewBit`: `1 << n` for view number `n`).
+   */
+  readonly views?: number;
 }
 
 /**
@@ -130,4 +135,57 @@ export interface ViewRenderer {
   exposure(): number;
   /** Releases what the device holds for the view. */
   destroy(): void;
+}
+
+/**
+ * State kept on each view under one slot key, read and written by view as
+ * a table would be (rule 5: no table keyed by a node). It lives in the
+ * view's own slots (`View.slots`), so it ends with the view. Its walks go
+ * over `views()`, in order: the views that can hold it.
+ */
+export class OnViews<T> implements Iterable<[View, T]> {
+  constructor(
+    private readonly key: SlotKey<T>,
+    private readonly views: () => readonly View[],
+  ) {}
+
+  get(view: View): T | undefined {
+    return view.slots.get(this.key);
+  }
+
+  has(view: View): boolean {
+    return view.slots.has(this.key);
+  }
+
+  set(view: View, value: T): this {
+    view.slots.set(this.key, value);
+    return this;
+  }
+
+  /** Drops the view's value; true when it had one. */
+  delete(view: View): boolean {
+    const had = view.slots.has(this.key);
+    view.slots.delete(this.key);
+    return had;
+  }
+
+  /** The values of the views that have one, in view order. */
+  *values(): IterableIterator<T> {
+    for (const view of this.views()) {
+      const value = view.slots.get(this.key);
+      if (value !== undefined) {
+        yield value;
+      }
+    }
+  }
+
+  /** The views that have a value, with it, in view order. */
+  *[Symbol.iterator](): IterableIterator<[View, T]> {
+    for (const view of this.views()) {
+      const value = view.slots.get(this.key);
+      if (value !== undefined) {
+        yield [view, value];
+      }
+    }
+  }
 }

@@ -79,7 +79,7 @@ async function setup(count: number) {
   const step = () => {
     engine.cameras.update();
     world.curvilinearMaps.frame(
-      [{ id: engine.scene.viewIds.get(view)!, routes: view.anchorRoutes() }],
+      [{ id: view.viewSlot!.index, routes: view.anchorRoutes() }],
       Infinity,
       (m) => {
         throw new Error(m);

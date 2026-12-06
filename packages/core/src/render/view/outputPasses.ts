@@ -15,7 +15,6 @@ import {
 } from "./viewFrameData.ts";
 import type { EngineRaster } from "./engineRaster.ts";
 import { featureReady } from "./kernelWaits.ts";
-import type { EngineScene } from "../../scene/engineScene.ts";
 
 /** Rasterizer side: meter, readbacks, adaptation, present and overlay pass bodies. */
 /** The most rows and columns a depth-range thread visits (depthRange.slang `DEPTH_RANGE_STEPS`). */
@@ -67,7 +66,6 @@ export interface OutputPassEngine extends Pick<
     | "translucentDummies"
     | "viewFrames"
   >;
-  readonly scene: Pick<EngineScene, "viewIds">;
 }
 
 /** @internal */

@@ -327,8 +327,8 @@ const CASES: Record<string, Record<string, Case>> = {
   World: {
     submission: {
       change: ({ view }) =>
-        (view.world.submission =
-          view.world.submission === "direct" ? "indirect" : "direct"),
+        (view.world!.submission =
+          view.world!.submission === "direct" ? "indirect" : "direct"),
       draws: 0,
       why: "how the world's draws are submitted, not what they draw: the next drawn tick uses it",
     },
@@ -459,7 +459,7 @@ describe("every public change that shows wakes the on-demand loop (CS-1775)", ()
       observer: { exposure: { ev100: 15 }, stages: [stage] },
     });
     view.camera.lookAt(v3.vec3(R, 0, 0), 0, -Math.PI / 2, 100);
-    const points = new PointSource(engine, view.world, {
+    const points = new PointSource(engine, view.world!, {
       capacity: 8,
       origin: v3.vec3(R, 0, 0),
     });

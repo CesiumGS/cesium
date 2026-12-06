@@ -46,7 +46,9 @@ export function whenReady(
     // engine's destroy destroys its worlds) or the view removed: rejected
     // with an `AbortError`, which a host tells from a failure by its name
     // (CS-1723). Already so: rejected at once.
-    if (view.world.destroyed) {
+    // A view without a world (its world ended, CS-1405) waits on nothing.
+    const world = view.world;
+    if (world === undefined || world.destroyed) {
       reject(destroyedError(WORLD_DESTROYED));
       return;
     }
@@ -66,7 +68,7 @@ export function whenReady(
     };
     const onAbort = () => finish(signal!.reason ?? new Error("aborted"));
     // The world's own end calls this (not a tick: the loop may not run).
-    const releaseWorld = view.world.contain({
+    const releaseWorld = world.contain({
       dispose: () => finish(destroyedError(WORLD_DESTROYED)),
     });
     // `removeView` calls this at once, for a loop that doesn't tick.
@@ -78,13 +80,13 @@ export function whenReady(
     // draw may have used a stand-in in any of them, nor the view gone
     // without a feature whose kernels still compile (CS-1720).
     const stop = engine.onAfterTick(() => {
-      if (view.world.destroyed) {
+      if (world.destroyed || view.world !== world) {
         finish(destroyedError(WORLD_DESTROYED));
       } else if (!engine.views.includes(view)) {
         finish(destroyedError("whenReady: the view was removed."));
       } else if (
         engine.stats.framesRendered > first &&
-        view.world.ready(draws) &&
+        world.ready(draws) &&
         !engine.kernelsWaiting(view)
       ) {
         finish();

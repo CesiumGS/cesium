@@ -12,6 +12,7 @@
 // view's block as last written, with the planes of the window's frustum and
 // the window itself (`writePickBlock`). It is never copied over the view's
 // block, so nothing is put back after it (CS-1667).
+import { shownWorld } from "../../scene/shownWorld.ts";
 import {
   type CameraLens,
   lensPlanes,
@@ -163,7 +164,7 @@ export function encodeDomainPick(
   y: number,
   terrain: { stops: number; through: number },
 ): PendingDomain | undefined {
-  const world = view.world;
+  const world = shownWorld(view);
   // A view with clips picks through them: the pick variant has the clip test
   // too, and the view's own table (it is the shared one's content only while
   // the view's passes run).
