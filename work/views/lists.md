@@ -2291,7 +2291,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 46 of 90 done, 11 ready, 30 blocked, 3 proposed.
+CS-1648, Planned, led by owner: 47 of 90 done, 11 ready, 29 blocked, 3 proposed.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
@@ -2389,7 +2389,7 @@ Milestone: cesium-runtime serves hosts outside the browser, and what it shares i
 - [ ] CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames. Needs CS-1927, CS-1928, CS-1828 and CS-1924.
 - [ ] CS-1930 The frames graph's exports through cesium-runtime's WebAssembly module and C interface, with CS-1781's C test program placing a list of reference frames. Needs CS-1929 and CS-1781.
 - [ ] CS-1931 @cesium/frames over cesium-runtime: reference frames as handles, one batched placement a tick, a framesCrossing arm over the real graph, and today's TypeScript edges removed once nothing regresses. Needs CS-1930 and CS-1924.
-- [ ] CS-1935 Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Needs nothing.
+- [x] CS-1935 Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs. Done.
 - [x] CS-1940 decision: Does the default ephemeris package ship as NAIF SPK and PCK excerpts instead of cesium-chebyshev-pack files?. Done.
 - [ ] CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own. Needs nothing.
 

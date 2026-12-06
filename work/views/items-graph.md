@@ -1837,7 +1837,7 @@ graph LR
     CS_1930["CS-1930 The frames graph's exports through cesium-runtime's WebAssembl"]:::open
     CS_1931["CS-1931 @cesium/frames over cesium-runtime: reference frames as handle"]:::open
     CS_1932["CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtim"]:::proposed
-    CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::open
+    CS_1935["CS-1935 Design: application curvilinear functions as KHR_interactivity"]:::done
     CS_1940["CS-1940 Does the default ephemeris package ship as NAIF SPK and PCK ex"]:::done
     CS_1941["CS-1941 Design: Apache Arrow's C Data Interface and GeoArrow for cesiu"]:::open
     CS_1943["CS-1943 Reference-frame answers outside the leap-second table's range "]:::done
