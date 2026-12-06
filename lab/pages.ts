@@ -248,6 +248,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../bench/runtimeTree.ts").then((m) => m.harness),
   },
   {
+    id: "tileset-decode",
+    group: "microbenchmarks",
+    title: "A large tileset's decode",
+    description:
+      "A synthetic tileset JSON of 349,525 tiles decoded by cesium-runtime's 3D Tiles decoder on the content worker, from the job's submit to its table back, against the page's JSON.parse of the same text; and the module's size (CS-1437).",
+    page: "/bench/tilesetDecode.html",
+    entry: "runTilesetDecode",
+    load: () => import("../bench/tilesetDecode.ts").then((m) => m.harness),
+  },
+  {
     id: "large-scene",
     group: "microbenchmarks",
     title: "Style evaluation and collision on a large scene",

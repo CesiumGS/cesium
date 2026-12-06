@@ -308,7 +308,8 @@ export const ENGINE_FORMATS = {
     "splats",
     "vector",
   ],
-  // "synthetic-picks": the pick scenes' tilesets, made in the page (pickScene.ts).
+  // "synthetic-picks": the pick scenes' tilesets, made in the page (pickScene.ts);
+  // "synthetic-tileset": the large-tileset scene's (largeTileset.ts).
   "2.0": [
     "quantized-mesh",
     "b3dm",
@@ -317,6 +318,7 @@ export const ENGINE_FORMATS = {
     "gltf",
     "instancing",
     "synthetic-picks",
+    "synthetic-tileset",
   ],
 };
 

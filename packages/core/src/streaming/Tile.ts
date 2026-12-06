@@ -154,8 +154,8 @@ export class Tile {
    * knows 36k tiles and loads about 200, r39).
    */
   private readonly volumeJson: VolumeJson;
-  private contentVolumeJson?: VolumeJson;
-  private requestVolumeJson?: VolumeJson;
+  private contentVolumeJson?: VolumeJson | undefined;
+  private requestVolumeJson?: VolumeJson | undefined;
   private builtVolume?: TileVolume;
   private builtContentVolume?: TileVolume;
   private builtRequestVolume?: TileVolume;
@@ -311,23 +311,21 @@ export class Tile {
 
   constructor(
     readonly parent: Tile | undefined,
-    json: TileJson,
+    /** Its tileset JSON, or its header (`tileHeader`: a tile table's row, CS-1437). */
+    json: TileJson | TileHeader,
     /** The tileset JSON's resource, or (a test's tree, a source's tiles) its address. */
     base: ResourceRef | string,
     parentTransform: Mat4,
     inheritedRefine: Refine,
     public tileset: TileTree,
   ) {
+    const h: TileHeader = isTileHeader(json) ? json : headerFromJson(json);
     this.base = asResource(base);
     this.depth = parent ? parent.depth + 1 : 0;
-    this.transform = json.transform
-      ? m4.multiply(
-          m4.mat4(),
-          parentTransform,
-          Float64Array.from(json.transform),
-        )
+    this.transform = h.transform
+      ? m4.multiply(m4.mat4(), parentTransform, Float64Array.from(h.transform))
       : parentTransform;
-    const refine = json.refine?.toUpperCase();
+    const refine = h.refine;
     this.refine =
       refine === "ADD" || refine === "REPLACE" ? refine : inheritedRefine;
     const t = this.transform;
@@ -336,34 +334,29 @@ export class Tile {
       Math.hypot(t[4]!, t[5]!, t[6]!),
       Math.hypot(t[8]!, t[9]!, t[10]!),
     );
-    this.jsonGeometricError = json.geometricError;
-    const error = json.geometricError ?? parent?.geometricError ?? 0;
+    this.jsonGeometricError = h.geometricError;
+    const error = h.geometricError ?? parent?.geometricError ?? 0;
     this.geometricError = error * scale;
-    const bv: VolumeJson | undefined = json.boundingVolume;
+    const bv = h.boundingVolume;
     if (!bv?.box && !bv?.region && !bv?.sphere) {
       throw new Error("tile has no supported bounding volume");
     }
     if (tileset.bodyless) {
       for (const [what, volume] of [
         ["boundingVolume", bv],
-        ["content.boundingVolume", json.content?.boundingVolume],
-        ["viewerRequestVolume", json.viewerRequestVolume],
+        ["content.boundingVolume", h.contentVolume],
+        ["viewerRequestVolume", h.requestVolume],
       ] as const) {
         if (volume?.region) {
           throw new TilesetBodyError(
-            `${tilePath(parent)}.${what}.region`,
+            `${h.path?.() ?? tilePath(parent)}.${what}.region`,
             'is a region, which needs a body, but the tileset has none (3DTILES_ellipsoid body "none")',
           );
         }
       }
     }
     this.volumeJson = bv;
-    // 3D Tiles 1.1's `contents`, or 1.0's extension of it (earlier drafts
-    // named its list `content`).
-    const multiple = json.extensions?.["3DTILES_multiple_contents"];
-    const contents = json.contents ?? multiple?.contents ?? multiple?.content;
-    const content = json.content ?? contents?.[0];
-    if (contents && contents.length > 1) {
+    if (h.contentCount > 1) {
       tileset.warnings.add(
         "multiple contents per tile: only the first is drawn",
       );
@@ -371,18 +364,14 @@ export class Tile {
     // Implicit tiling: its content URI is a template, and its tiles are in
     // subtree files this engine doesn't read yet. Asking for the template
     // would only fail.
-    const implicit =
-      json.implicitTiling ?? json.extensions?.["3DTILES_implicit_tiling"];
-    const uri: string | undefined = implicit
-      ? undefined
-      : (content?.uri ?? content?.url);
+    const uri = h.implicit ? undefined : h.contentUri;
     if (uri) {
       this.contentUri = uri;
-      this.contentVolumeJson = content?.boundingVolume;
+      this.contentVolumeJson = h.contentVolume;
     }
     this.external = !!uri && /\.json(\?|$)/i.test(uri);
-    this.requestVolumeJson = json.viewerRequestVolume;
-    if (implicit) {
+    this.requestVolumeJson = h.requestVolume;
+    if (h.implicit) {
       const reason =
         "implicit tiling not supported yet: its tiles are not drawn";
       if (tileset.undrawnTile) {
@@ -392,14 +381,15 @@ export class Tile {
       }
     }
     this.state = uri ? "unloaded" : "ready";
-    for (const child of json.children ?? []) {
+    for (const child of h.children ?? []) {
       this.children.push(
         new Tile(this, child, this.base, this.transform, this.refine, tileset),
       );
     }
     // Children added later (an external tileset's root, terrain's
-    // quadrants) leave these as they are at construction.
-    if (this.children.length === 0) {
+    // quadrants, a tile table's rows) leave these as they are at
+    // construction.
+    if (this.children.length === 0 && !(h.pendingChildren ?? 0)) {
       this.withinParent = this.partition = false;
     }
   }
@@ -687,16 +677,123 @@ export interface TileTree {
 /* eslint-disable @typescript-eslint/no-explicit-any -- tileset JSON is untyped */
 export type TileJson = any;
 
-/** A `boundingVolume` as written in tileset JSON. */
-interface VolumeJson {
-  box?: number[];
-  sphere?: number[];
-  region?: number[];
+/**
+ * A `boundingVolume` as written in tileset JSON, or as a tile table's
+ * views of its numbers (CS-1437).
+ */
+export interface VolumeJson {
+  box?: ArrayLike<number>;
+  sphere?: ArrayLike<number>;
+  region?: ArrayLike<number>;
 }
 
-/** See `Tile.headerKey`; also applied to 1.x tile headers in parity tests. */
+const HEADER = Symbol("TileHeader");
+
+/**
+ * What a tile is built from, read once: a tile's JSON (`headerFromJson`)
+ * or a tile table's row (`tableTileHeader`, CS-1437) gives the same.
+ */
+export interface TileHeader {
+  readonly [HEADER]: true;
+  /** Its transform, column-major (as written; truthy when given). */
+  readonly transform?: ArrayLike<number> | undefined;
+  /** `refine` upper-cased; anything but ADD or REPLACE inherits. */
+  readonly refine?: string | undefined;
+  /** The geometric error as written. */
+  readonly geometricError?: number | undefined;
+  readonly boundingVolume?: VolumeJson | undefined;
+  readonly requestVolume?: VolumeJson | undefined;
+  /** The first content's URI and volume. */
+  readonly contentUri?: string | undefined;
+  readonly contentVolume?: VolumeJson | undefined;
+  /** How many contents the tile gives. */
+  readonly contentCount: number;
+  /** It has an implicit tiling. */
+  readonly implicit: boolean;
+  /** Its children's JSON, built with it (the JSON path). */
+  readonly children?: readonly TileJson[] | undefined;
+  /** Children its builder adds after it (a table's rows). */
+  readonly pendingChildren?: number | undefined;
+  /** Where it is in the tileset JSON, for an error (default: from its parent). */
+  readonly path?: (() => string) | undefined;
+}
+
+/** A tile header from its fields. */
+export function tileHeader(
+  fields: Omit<TileHeader, typeof HEADER>,
+): TileHeader {
+  return { ...fields, [HEADER]: true };
+}
+
+function isTileHeader(json: unknown): json is TileHeader {
+  return (
+    typeof json === "object" &&
+    json !== null &&
+    (json as Partial<TileHeader>)[HEADER] === true
+  );
+}
+
+/** A tile's JSON read as its header: the engine's own reading of it. */
+export function headerFromJson(json: TileJson): TileHeader {
+  // 3D Tiles 1.1's `contents`, or 1.0's extension of it (earlier drafts
+  // named its list `content`).
+  const multiple = json.extensions?.["3DTILES_multiple_contents"];
+  const contents = json.contents ?? multiple?.contents ?? multiple?.content;
+  const content = json.content ?? contents?.[0];
+  return tileHeader({
+    transform: json.transform ? json.transform : undefined,
+    refine: json.refine?.toUpperCase(),
+    geometricError: json.geometricError,
+    boundingVolume: json.boundingVolume,
+    requestVolume: json.viewerRequestVolume,
+    contentUri: content?.uri ?? content?.url,
+    contentVolume: content?.boundingVolume,
+    contentCount: contents?.length ?? 0,
+    implicit: !!(
+      json.implicitTiling ?? json.extensions?.["3DTILES_implicit_tiling"]
+    ),
+    children: json.children,
+  });
+}
+
+/** The volume kinds a key carries, in its fixed order, with their numbers. */
+const KEY_KINDS = [
+  ["box", 12],
+  ["region", 6],
+  ["sphere", 4],
+] as const;
+
+/**
+ * A bounding volume in a canonical form: `box`, `region` and `sphere` in
+ * that order, each that is given as an array (or a typed array) with its
+ * first 12, 6 or 4 numbers; any other member left out. The same volume
+ * written in another order, with longer arrays or with an extension's
+ * members, gives the same key, as the tile table carries it.
+ */
+function volumeKey(volume: unknown): string | undefined {
+  if (typeof volume !== "object" || volume === null) {
+    return JSON.stringify(volume);
+  }
+  const kinds: Record<string, number[]> = {};
+  for (const [kind, n] of KEY_KINDS) {
+    const value = (volume as Record<string, unknown>)[kind];
+    if (
+      Array.isArray(value) ||
+      (ArrayBuffer.isView(value) && !(value instanceof DataView))
+    ) {
+      kinds[kind] = Array.from(value as ArrayLike<number>).slice(0, n);
+    }
+  }
+  return JSON.stringify(kinds);
+}
+
+/**
+ * See `Tile.headerKey`; also applied to 1.x tile headers in parity tests.
+ * The bounding volume is in a canonical form (each kind in a fixed order,
+ * its first numbers only), so 1.x's raw JSON and 2.0's tiles key alike.
+ */
 export function tileHeaderKey(header: TileJson): string {
-  return `${JSON.stringify(header.boundingVolume)}|${header.geometricError}`;
+  return `${volumeKey(header.boundingVolume)}|${header.geometricError}`;
 }
 
 /**
@@ -756,33 +853,16 @@ function checkChildrenWithinParent(tile: Tile): boolean {
   return true;
 }
 
-/** Loads a tileset JSON into a tile tree rooted under `parent` (or as a root). */
-export async function loadTilesetJson(
-  resource: ResourceRef,
-  parent: Tile | undefined,
-  tree: TileTree,
-  rootTransform?: Mat4,
-  ignoreRootTransform = false,
-): Promise<{ root: Tile; geometricError: number; json: TileJson }> {
-  const json = await fetchTilesetJson(resource);
-  return {
-    ...treeFromJson(
-      json,
-      resource,
-      parent,
-      tree,
-      rootTransform,
-      ignoreRootTransform,
-    ),
-    json,
-  };
-}
-
-/** A tileset JSON (the root, or an external one), fetched and parsed. */
-export async function fetchTilesetJson(
+/**
+ * A tileset JSON's bytes (the root, or an external one), fetched on the
+ * request path and never parsed here: the runtime's 3D Tiles decoder
+ * flattens them into a tile table in a job (`TilesetHost.decodeTileset`,
+ * CS-1437).
+ */
+export async function fetchTilesetBytes(
   resource: ResourceRef,
   signal?: AbortSignal,
-): Promise<TileJson> {
+): Promise<ArrayBuffer> {
   // On the request path, bounded by its timers (CS-145), like content.
   const response = await fetchResource(resource, { kind: "tileset", signal });
   if (!response.ok || !response.bytes) {
@@ -791,7 +871,7 @@ export async function fetchTilesetJson(
       `tileset JSON request failed (${response.status})`,
     );
   }
-  return JSON.parse(new TextDecoder().decode(response.bytes)) as TileJson;
+  return response.bytes;
 }
 
 /**
@@ -805,22 +885,39 @@ const READ_TILESET_EXTENSIONS = new Set([
 ]);
 
 /**
- * The tile tree of a parsed tileset JSON, under `parent` (an external
- * tileset) or as a root, placed by `rootTransform` (a tileset's
- * `modelMatrix`); `ignoreRootTransform` leaves out the root tile's own
- * `transform` (`TilesetOptions.rootTransform: "none"`). Costs milliseconds for large files, so streaming builds
- * them within a per-frame budget.
+ * What the engine reads of a tileset JSON beside its tree: from the parsed
+ * JSON (`tilesetHeaderFromJson`) or from a tile table's header (CS-1437).
  */
-export function treeFromJson(
-  json: TileJson,
-  /** The JSON's resource (or, for a test's tree, its address). */
-  url: ResourceRef | string,
+export interface TilesetHeader {
+  readonly gltfUpAxis?: string | undefined;
+  /** The top-level `extensions`, as parsed. */
+  readonly extensions?: unknown;
+  readonly extensionsRequired?: readonly string[] | undefined;
+  /** The top-level geometric error; NaN when not given. */
+  readonly geometricError: number;
+}
+
+/** A parsed tileset JSON's header. */
+export function tilesetHeaderFromJson(json: TileJson): TilesetHeader {
+  return {
+    gltfUpAxis: json.asset?.gltfUpAxis,
+    extensions: json.extensions,
+    extensionsRequired: json.extensionsRequired,
+    geometricError: json.geometricError ?? Number.NaN,
+  };
+}
+
+/**
+ * The tileset's warnings before its tiles are built: an up axis that isn't
+ * one, an external tileset on another body, and required extensions the
+ * engine doesn't read.
+ */
+export function tilesetWarnings(
+  header: TilesetHeader,
   parent: Tile | undefined,
   tree: TileTree,
-  rootTransform?: Mat4,
-  ignoreRootTransform = false,
-): { root: Tile; geometricError: number } {
-  const up = json.asset?.gltfUpAxis;
+): void {
+  const up = header.gltfUpAxis;
   if (up && !["X", "Y", "Z"].includes(up.toUpperCase())) {
     tree.warnings.add(`gltfUpAxis ${up} is not an axis (treated as Y)`);
   }
@@ -829,7 +926,7 @@ export function treeFromJson(
     // disagrees (or can't be read) is ignored, once.
     const ours = tree.bodyless ? null : (tree.ellipsoid ?? Ellipsoid.WGS84);
     try {
-      const body = tilesetBody(json.extensions);
+      const body = tilesetBody(header.extensions);
       if (body !== undefined && (body?.ellipsoid ?? null) !== ours) {
         tree.warnings.add(
           "external tileset's 3DTILES_ellipsoid names another body than its parent's: ignored, it is on its parent's body",
@@ -841,12 +938,34 @@ export function treeFromJson(
       );
     }
   }
-  for (const name of json.extensionsRequired ?? []) {
+  for (const name of header.extensionsRequired ?? []) {
     if (!READ_TILESET_EXTENSIONS.has(name)) {
       // 1.x refuses the tileset; here what can be drawn still is.
       tree.warnings.add(`required extension ${name} is not supported`);
     }
   }
+}
+
+/**
+ * The tile tree of a parsed tileset JSON, under `parent` (an external
+ * tileset) or as a root, placed by `rootTransform` (a tileset's
+ * `modelMatrix`); `ignoreRootTransform` leaves out the root tile's own
+ * `transform` (`TilesetOptions.rootTransform: "none"`). The engine's own
+ * path builds trees from tile tables (`TileTreeBuilder`, CS-1437), and
+ * this one stays for trees written in code (tests, the conformance test's
+ * old path).
+ */
+export function treeFromJson(
+  json: TileJson,
+  /** The JSON's resource (or, for a test's tree, its address). */
+  url: ResourceRef | string,
+  parent: Tile | undefined,
+  tree: TileTree,
+  rootTransform?: Mat4,
+  ignoreRootTransform = false,
+): { root: Tile; geometricError: number } {
+  const header = tilesetHeaderFromJson(json);
+  tilesetWarnings(header, parent, tree);
   const { transform: declared, ...withoutTransform } = json.root;
   const rootJson =
     ignoreRootTransform && !parent && declared ? withoutTransform : json.root;

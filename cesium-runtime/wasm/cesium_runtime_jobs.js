@@ -8,10 +8,12 @@
 // The job types: `cesium-runtime:scale`, the trivial job; and the source
 // framework's four (CS-1795): `source-open`, `source-feed`, `source-tile`
 // and `source-decode`, which read a source the host fetches for and return
-// its decoded tiles. The runtime never fetches a source's bytes: a step
-// lists what it needs, and the host fetches it and feeds it back. And the
-// time side channel's `time-evaluate` (CS-1804): a channel and a scene time
-// in, each object's availability and values out, as columns.
+// its decoded tiles; the 3D Tiles decoder's `tileset-decode` (CS-1437),
+// tileset JSON's bytes in and a tile table out (crates/tiles/README.md);
+// and the time side channel's `time-evaluate` (CS-1804): a channel and a
+// scene time in, each object's availability and values out, as columns.
+// The runtime never fetches a source's bytes: a step lists what it needs,
+// and the host fetches it and feeds it back.
 //
 // The module imports nothing, so a bundler can ship it as a file of its own,
 // unchanged. Three things come from the host, never from a job's payload:
@@ -28,7 +30,10 @@
 //   `fetch` (test/fetchSeam.test.ts scans this file for it), and a host
 //   without one refuses the job.
 //
-// Each worker instantiates the WebAssembly module once.
+// Each worker fetches and compiles the WebAssembly module once, and
+// instantiates it again only after a job leaves its memory past
+// `KEEP_MEMORY_BYTES`: a module's memory never shrinks, so a large decode
+// would otherwise hold the worker at its peak for the worker's life.
 
 /** The package's version: the module's must be this one. */
 export const VERSION = "0.1.0";
@@ -48,6 +53,8 @@ export const SOURCE_FEED_JOB = "cesium-runtime:source-feed";
 export const SOURCE_TILE_JOB = "cesium-runtime:source-tile";
 /** Decodes a tile: the index, the key and its needs' bytes in, a decoded tile out. */
 export const SOURCE_DECODE_JOB = "cesium-runtime:source-decode";
+/** Flattens tileset JSON: its bytes in, a tile table out (crates/tiles/README.md). */
+export const TILESET_DECODE_JOB = "cesium-runtime:tileset-decode";
 /** Evaluates a time side channel: the channel and a time (TT) in, columns out. */
 export const TIME_EVALUATE_JOB = "cesium-runtime:time-evaluate";
 
@@ -93,12 +100,69 @@ function unpacked(value) {
   return `${value >>> 16}.${(value >>> 8) & 0xff}.${value & 0xff}`;
 }
 
-/** The instance's exports, loading or loaded; undefined after a failed load. */
+/**
+ * A worker keeps its instance after a job while the module's memory is at
+ * most this: 64 MiB, room for every job type's ordinary jobs. A job that
+ * leaves it larger (a tileset of tens of megabytes of JSON takes hundreds)
+ * drops the instance, and the next job makes a fresh one from the compiled
+ * module: a few milliseconds, against holding the peak for the worker's
+ * life.
+ */
+export const KEEP_MEMORY_BYTES = 64 * 1024 * 1024;
+
+/** The compiled module, compiling or compiled; undefined after a failure. */
+let compiling;
+/** The instance's exports, instantiating or ready; undefined when dropped. */
 let loading;
+/** The exports `loading` resolved to, once it has. */
+let loaded;
 
 /**
- * The pinned module, instantiated once. A failed load fails each job that
- * waits on it, and the next job loads it again. No message carries the URL.
+ * `attempt`, which `reset` forgets when it fails while it is still the
+ * `current` one, so the next job tries again.
+ * @template T
+ * @param {Promise<T>} attempt
+ * @param {() => Promise<T> | undefined} current
+ * @param {() => void} reset
+ */
+function retryAfter(attempt, current, reset) {
+  attempt.catch(() => {
+    if (current() === attempt) {
+      reset();
+    }
+  });
+  return attempt;
+}
+
+/**
+ * The pinned module, fetched and compiled once.
+ * @param {(url: string) => Promise<Response>} get the job context's fetch
+ */
+function compiled(get) {
+  if (compiling === undefined) {
+    compiling = retryAfter(
+      (async () => {
+        const response = await get(PINNED);
+        if (!response.ok) {
+          throw new Error(
+            `cesium-runtime: its WebAssembly module didn't load (HTTP ${response.status})`,
+          );
+        }
+        return WebAssembly.compile(await response.arrayBuffer());
+      })(),
+      () => compiling,
+      () => {
+        compiling = undefined;
+      },
+    );
+  }
+  return compiling;
+}
+
+/**
+ * The pinned module's instance. A failed load fails each job that waits on
+ * it, and the next job loads it again (a module of another version is
+ * fetched again too). No message carries the URL.
  * @param {(url: string) => Promise<Response>} get the job context's fetch
  */
 function runtime(get) {
@@ -110,34 +174,42 @@ function runtime(get) {
         ),
       );
     }
-    const attempt = (async () => {
-      const response = await get(PINNED);
-      if (!response.ok) {
-        throw new Error(
-          `cesium-runtime: its WebAssembly module didn't load (HTTP ${response.status})`,
-        );
-      }
-      const { instance } = await WebAssembly.instantiate(
-        await response.arrayBuffer(),
-        {},
-      );
-      const exports = instance.exports;
-      const version = exports.cesium_runtime_version();
-      if (version !== packed(VERSION)) {
-        throw new Error(
-          `cesium-runtime: its WebAssembly module is version ${unpacked(version)}; these job types are ${VERSION}`,
-        );
-      }
-      return exports;
-    })();
-    loading = attempt;
-    attempt.catch(() => {
-      if (loading === attempt) {
+    loading = retryAfter(
+      (async () => {
+        const instance = await WebAssembly.instantiate(await compiled(get), {});
+        const exports = instance.exports;
+        const version = exports.cesium_runtime_version();
+        if (version !== packed(VERSION)) {
+          compiling = undefined;
+          throw new Error(
+            `cesium-runtime: its WebAssembly module is version ${unpacked(version)}; these job types are ${VERSION}`,
+          );
+        }
+        loaded = exports;
+        return exports;
+      })(),
+      () => loading,
+      () => {
         loading = undefined;
-      }
-    });
+      },
+    );
   }
   return loading;
+}
+
+/**
+ * After a job on `exports`: drops the instance when its memory has grown
+ * past `KEEP_MEMORY_BYTES`, so the worker gives that memory back once the
+ * job's results are out of it.
+ */
+function release(exports) {
+  if (
+    exports === loaded &&
+    exports.memory.buffer.byteLength > KEEP_MEMORY_BYTES
+  ) {
+    loading = undefined;
+    loaded = undefined;
+  }
 }
 
 function checkScale(payload) {
@@ -159,8 +231,9 @@ function scale(exports, payload) {
   const bytes = values.byteLength;
   if (bytes > 0) {
     // An unsigned address: the module's pointers are u32, and a block above
-    // 2 GiB would read as negative. The module's memory never shrinks, so a
-    // worker keeps the room of its largest column after its job is done.
+    // 2 GiB would read as negative. The module's memory never shrinks: a
+    // column that grows it past KEEP_MEMORY_BYTES drops the instance after
+    // the job (`release`).
     const ptr = exports.cesium_runtime_alloc(bytes) >>> 0;
     if (ptr === 0) {
       throw new RangeError(
@@ -630,6 +703,27 @@ const JOBS = {
       return { result: { tile, version: VERSION }, transfer: [tile] };
     },
   },
+  [TILESET_DECODE_JOB]: {
+    check(payload) {
+      bytesOf(payload.json, TILESET_DECODE_JOB, "json");
+    },
+    run(exports, payload) {
+      const table = withInputs(
+        exports,
+        [bytesOf(payload.json, TILESET_DECODE_JOB, "json")],
+        TILESET_DECODE_JOB,
+        ([json]) =>
+          take(
+            exports,
+            exports.cesium_runtime_tileset_decode(...json),
+            TILESET_DECODE_JOB,
+          ),
+      );
+      // The tile table, copied out of the module's memory once, and
+      // transferred: typed arrays read its columns in place.
+      return { result: { table, version: VERSION }, transfer: [table] };
+    },
+  },
   [TIME_EVALUATE_JOB]: {
     check(payload) {
       bytesOf(payload.channel, TIME_EVALUATE_JOB, "channel");
@@ -685,5 +779,11 @@ export default async function run(payload, context) {
   }
   const exports = await runtime(get);
   context.signal?.throwIfAborted();
-  return job.run(exports, payload);
+  try {
+    return job.run(exports, payload);
+  } finally {
+    // A refusal's memory counts too: a budget refusal can come after the
+    // module grew by hundreds of megabytes.
+    release(exports);
+  }
 }

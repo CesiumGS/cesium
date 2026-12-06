@@ -18,7 +18,7 @@ import {
   Credential,
   FetchProvider,
 } from "../packages/core/src/io/fetchProvider.ts";
-import { fetchTilesetJson } from "../packages/core/src/streaming/Tile.ts";
+import { fetchTilesetBytes } from "../packages/core/src/streaming/Tile.ts";
 import { DEFAULT_NET_POLICY } from "../packages/core/src/io/fetchBytes.ts";
 import {
   RequestScope,
@@ -1156,11 +1156,11 @@ describe("the adapter on the real request path", () => {
     net.install();
     expect(globalThis.fetch).toBe(net.fetch);
     const state = track(
-      fetchTilesetJson(
+      fetchTilesetBytes(
         rootResource(
           new RequestScope({ root: "https://tiles.test/tileset.json" }),
         ),
-      ),
+      ).then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as unknown),
     );
     await clock.advance(24);
     expect(state.done).toBe(false);

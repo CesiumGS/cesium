@@ -14,7 +14,8 @@ import type {
   CastRay,
   DrawHandle,
 } from "../scene/world/types.ts";
-import type { Tile, TileJson } from "./Tile.ts";
+import type { Tile } from "./Tile.ts";
+import type { TileTable, TileTreeBuilder } from "./tileTable.ts";
 import type { DebugColor, DebugVolumes } from "./debugVolumes.ts";
 import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { StageTimes } from "./pipeline.ts";
@@ -176,6 +177,12 @@ export class TilesetState {
   baseItem: SceneItem | undefined;
   readonly itemList: SceneItem[] = [];
 
-  /** External tileset JSON waiting for its tile tree to be built. */
-  readonly externals: Array<{ tile: Tile; json: TileJson }> = [];
+  /** External tilesets waiting for their tile trees to be built. */
+  readonly externals: Array<{
+    tile: Tile;
+    /** Its tileset JSON's tile table (CS-1437). */
+    table: TileTable;
+    /** Its tree's builder, once building started. */
+    builder?: TileTreeBuilder;
+  }> = [];
 }

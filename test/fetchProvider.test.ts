@@ -26,13 +26,13 @@ import {
   WorkerFetchServer,
   type WorkerFetchReply,
 } from "../packages/core/src/io/workerFetch.ts";
-import { fetchTilesetJson as fetchJson } from "../packages/core/src/streaming/Tile.ts";
+import { fetchTilesetBytes } from "../packages/core/src/streaming/Tile.ts";
 
 /** A tileset JSON at `url` with `headers`, in a request scope of its own. */
 const fetchTilesetJson = (
   url: string,
   headers: Record<string, string> | undefined,
-) => fetchJson(rootResource(new RequestScope({ root: url, headers })));
+) => fetchTilesetBytes(rootResource(new RequestScope({ root: url, headers })));
 
 const FAKE = "fake-token-3f9c";
 const ROTATED = "fake-token-rotated-77";

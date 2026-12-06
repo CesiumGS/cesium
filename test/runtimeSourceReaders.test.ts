@@ -159,7 +159,12 @@ function withForgedStep(
       cesium_runtime_result_bytes: () => step.length,
       cesium_runtime_result_release: () => {},
     };
-    WebAssembly.instantiate = async () => ({ instance: { exports } });
+    // The job types compile the module, then instantiate it (CS-1437 keeps
+    // the compiled module): both are replaced, so no real module is read.
+    WebAssembly.compile = async () => ({});
+    // instantiate(module) answers the instance itself; instantiate(bytes)
+    // answers { instance }: the stub answers both shapes.
+    WebAssembly.instantiate = async () => ({ exports, instance: { exports } });
     import(workerData.url)
       .then(({ default: run }) =>
         run(workerData.payload, {

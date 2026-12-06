@@ -415,7 +415,9 @@ export async function fakeEngine(
 }
 
 /**
- * The fake's content workers never answer, so a tile's content decode
+ * The fake's content workers never answer, so a tileset JSON's decode
+ * (`Engine.decodeTileset`, CS-1437) runs the runtime's module in this
+ * process (`runtimeTilesets.ts`), and a tile's content decode
  * (`Engine.decodeContent`, a job) goes through `engine.loadGltf` instead,
  * which tests answer with decoded assets (`vi.spyOn(engine, "loadGltf")`),
  * and goes in the upload queue at once, as the job system does while no
@@ -426,6 +428,17 @@ export async function fakeEngine(
 export function contentThroughLoadGltf<
   E extends import("../packages/core/src/scene/Engine.ts").Engine,
 >(engine: E): E {
+  // Tileset JSON goes through the runtime's decoder in this process
+  // (CS-1437), as the workers would run it.
+  engine.decodeTileset = async (json, options) => {
+    const { decodeTilesetInProcess, loadRuntime } =
+      await import("./runtimeTilesets.ts");
+    const { readTileTable } =
+      await import("../packages/core/src/streaming/tileTable.ts");
+    await loadRuntime();
+    options?.signal?.throwIfAborted();
+    return readTileTable(decodeTilesetInProcess(json));
+  };
   engine.decodeContent = (content, { signal, arrived, apply }) => {
     // The content's URL as the request path would send it, with its
     // scope's headers (still bound to its root).

@@ -16,6 +16,14 @@ export declare const SOURCE_FEED_JOB: "cesium-runtime:source-feed";
 export declare const SOURCE_TILE_JOB: "cesium-runtime:source-tile";
 /** Decodes a tile: the index, the key and its needs' bytes in, a decoded tile out. */
 export declare const SOURCE_DECODE_JOB: "cesium-runtime:source-decode";
+/** Flattens tileset JSON: its bytes in, a tile table out (crates/tiles/README.md). */
+export declare const TILESET_DECODE_JOB: "cesium-runtime:tileset-decode";
+/**
+ * A worker keeps its WebAssembly instance after a job while the module's
+ * memory is at most this many bytes (64 MiB); past it, the next job makes a
+ * fresh instance from the compiled module, and the memory goes back.
+ */
+export declare const KEEP_MEMORY_BYTES: number;
 /** Evaluates a time side channel: the channel and a time (TT) in, columns out. */
 export declare const TIME_EVALUATE_JOB: "cesium-runtime:time-evaluate";
 
@@ -26,6 +34,7 @@ export type JobType =
   | typeof SOURCE_FEED_JOB
   | typeof SOURCE_TILE_JOB
   | typeof SOURCE_DECODE_JOB
+  | typeof TILESET_DECODE_JOB
   | typeof TIME_EVALUATE_JOB;
 
 /**
@@ -145,6 +154,18 @@ export interface SourceDecoded {
   readonly version: string;
 }
 
+/** What `tileset-decode` takes: tileset JSON's bytes, as fetched. */
+export interface TilesetDecodePayload {
+  readonly json: Uint8Array | ArrayBuffer | ArrayBufferView;
+}
+
+/** What `tileset-decode` answers: the tile table, copied out once and transferred. */
+export interface TilesetDecoded {
+  /** The tile table (crates/tiles/README.md): typed arrays read it in place. */
+  readonly table: ArrayBuffer;
+  readonly version: string;
+}
+
 /**
  * What `time-evaluate` takes: a time side channel (`CRTC`, as a reader in
  * the runtime writes it) and the time to evaluate it at, TT seconds past
@@ -193,6 +214,11 @@ export default function run(
   },
 ): Promise<{
   result:
-    ScaleResult | SourceStep | SourceTileNeeds | SourceDecoded | TimeValues;
+    | ScaleResult
+    | SourceStep
+    | SourceTileNeeds
+    | SourceDecoded
+    | TilesetDecoded
+    | TimeValues;
   transfer: ArrayBuffer[];
 }>;

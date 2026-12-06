@@ -60,7 +60,13 @@ import { HeightClamping } from "./HeightClamping.ts";
 import type { GlobeImageryOptions } from "../globe/GlobeImagery.ts";
 import type { ImageryProvider } from "../globe/ImageryProvider.ts";
 import type { TerrainProvider } from "../globe/TerrainProvider.ts";
-import type { ContentDecode } from "../streaming/DrawSink.ts";
+import type { ContentDecode, TilesetDecode } from "../streaming/DrawSink.ts";
+import {
+  readTileTable,
+  type TileTable,
+  type TileTreeBuilder,
+} from "../streaming/tileTable.ts";
+import { decodeTilesetJson } from "../io/tilesetDecode.ts";
 import type { ResourceRef } from "../io/requestPath.ts";
 import type { Tileset3D } from "../streaming/Tileset3D.ts";
 import type { TilesetOptions } from "../streaming/tilesetTypes.ts";
@@ -2013,6 +2019,45 @@ export class Engine {
     options: ContentDecode<A>,
   ): Promise<A> {
     return decodeTileContent(this, content, options);
+  }
+
+  /**
+   * @internal A tileset JSON's bytes (transferred) parsed and flattened
+   * into a tile table by the runtime's 3D Tiles decoder, as a job on the
+   * pool's workers; the table is read and checked in the apply phase
+   * (CS-1437). The page never parses the JSON.
+   */
+  decodeTileset(
+    json: ArrayBuffer,
+    options: TilesetDecode = {},
+  ): Promise<TileTable> {
+    return decodeTilesetJson(this.scene.workers, json, {
+      ...options,
+      apply: readTileTable,
+    }).promise;
+  }
+
+  /**
+   * @internal Builds a tile table's tiles within the tick's budget
+   * (CS-1437): a first run of rows at once, for at most 1 ms (a small tree
+   * is whole then), and the rest in slices of the apply phase, with a
+   * floor of 1 ms a phase so a new tileset's tree always progresses; at
+   * once while no loop runs.
+   */
+  async buildTileTree(
+    builder: TileTreeBuilder,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    signal?.throwIfAborted();
+    if (builder.step(1)) {
+      return;
+    }
+    await this.scene.workers.jobs.slice({
+      type: "tileset-tree",
+      step: (budgetMs) => ({ done: builder.step(budgetMs) }),
+      minMs: 1,
+      ...(signal ? { signal } : {}),
+    }).promise;
   }
 
   /**

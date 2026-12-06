@@ -45,6 +45,14 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+# The 3D Tiles decoder for speed (CS-1437): at opt-level 3 its decode of a
+# 349,525-tile tileset JSON took about three quarters of the time it took at
+# "z", for about 8 KB more module (3 KB gzip-compressed). Dyno's Lab runs
+# 2026-12-06T00-23-50-896Z-apple-metal-3 ("z") and
+# 2026-12-06T00-21-25-590Z-apple-metal-3 (3), `dyno lab tilesetDecode`.
+[profile.release.package.cesium-3d-tiles]
+opt-level = 3
+
 # The C interface's static library for native hosts (crates/c, CS-1781):
 # `cargo build --profile native -p cesium-runtime-c`. It unwinds, so each
 # export can catch a panic and return it as a status; the release profile

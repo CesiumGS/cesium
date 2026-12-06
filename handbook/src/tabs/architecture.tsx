@@ -570,8 +570,10 @@ export function Architecture() {
             its tileset is destroyed, and put in the upload queue in the apply
             phase, most urgent tile first. The apply phase runs first in each
             tick, so content that arrives between ticks is uploaded in the next
-            one. Parsing a tileset's JSON in a job is planned (CS-1437). The
-            horizon occluder's walk runs on it too, in slices of the apply
+            one. A tileset's JSON is parsed in a job too, by the runtime
+            (CS-1437): it comes back as a tile table, and the engine builds the
+            tileset's tiles from it in the apply phase, a run of rows at a time.
+            The horizon occluder's walk runs on it too, in slices of the apply
             phase's budget, with a share kept for it while tiles stream. The
             occluder always has a floor: the body's lowest stated terrain, 11 km
             below Earth's ellipsoid, drawn as the map exaggerates it, less how
@@ -899,9 +901,24 @@ export function Architecture() {
             through every step too. No engine source uses them yet.
           </li>
           <li>
+            The runtime parses a 3D Tiles tileset&apos;s JSON in a job and
+            flattens its tree into the tile table, another versioned payload
+            format: one column per field, breadth first, and a string table, in
+            one buffer that crosses to the page transferred. Its JSON parser is
+            the runtime&apos;s own, with no third-party crate, and reads what
+            the page&apos;s <C>JSON.parse</C> reads. The engine builds its tiles
+            from the table and no longer parses tileset JSON on the page; a test
+            decodes every tileset among the engine&apos;s test fixtures both
+            ways and gets the same tiles. A worker gives a large decode&apos;s
+            memory back: after a job that leaves the module&apos;s memory past
+            64 MiB, it makes a fresh instance for the next job. Dyno&apos;s
+            large-tileset scene, a synthetic external tileset of 349,525 tiles,
+            measures the load.
+          </li>
+          <li>
             Every value a source ties to time, availability included, goes in
             the runtime&apos;s time side channel, not in its tiles, since the
-            owner&apos;s answer to CS-1788. The channel is a second versioned
+            owner&apos;s answer to CS-1788. The channel is a third versioned
             payload format of plain columns: each object&apos;s availability as
             intervals, and each property&apos;s constants, values over intervals
             and samples, with CZML&apos;s interpolation (linear, Lagrange and
@@ -958,7 +975,7 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source, cesium-runtime/reviews/source-readers.md, cesium-runtime/crates/tiler and cesium-runtime/crates/time-channel"
+          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source, cesium-runtime/reviews/source-readers.md, cesium-runtime/crates/tiler, cesium-runtime/crates/tiles and cesium-runtime/crates/time-channel"
           on="2026-12-05"
         />
       </Section>

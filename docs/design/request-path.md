@@ -269,7 +269,7 @@ Each goes through `fetchResource`, with the scope and the parent listed. "Shows 
 
 | Subsystem | Site | Today | In the request path |
 | --- | --- | --- | --- |
-| 3D Tiles | `streaming/Tileset3D.ts` (`load`), `streaming/Tile.ts` (`fetchTilesetJson`), `streaming/tilesetLoad.ts` (an external tileset) | `fetchTimed` with a URL from `resolveUri`, headers bound to the root | The content's scope; each JSON a `ResourceRef` whose parent is the JSON that named it |
+| 3D Tiles | `streaming/Tileset3D.ts` (`load`), `streaming/Tile.ts` (`fetchTilesetBytes`, CS-1437), `streaming/tilesetLoad.ts` (an external tileset) | `fetchTimed` with a URL from `resolveUri`, headers bound to the root | The content's scope; each JSON a `ResourceRef` whose parent is the JSON that named it |
 | 3D Tiles | `streaming/Tile.ts` (`contentUrl`, `findOrigin`), `streaming/tilesetUpdate.ts` (`treeFromJson` takes `contentUrl` as its children's base) | `resolveUri(contentUri, baseUrl)`, so keys chain down through baked bases | `ResourceRef(contentUri, the JSON's ref)`; `baseUrl` goes |
 | 3D Tiles | `streaming/tilesetLoad.ts` (the `"request"` event) | The full content URL, query included, to listeners | `displayUrl` of the own address |
 | 3D Tiles | `tiles/fullDetail.ts` | `engineFetch`, `resolveUri(uri, url)` per tile while it walks | `ResourceRef`s under the root's |

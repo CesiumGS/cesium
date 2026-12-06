@@ -64,6 +64,9 @@ dependencies = [
 [[package]]
 name = "cesium-3d-tiles"
 version = "0.1.0"
+dependencies = [
+ "cesium-decoded-tile",
+]
 
 [[package]]
 name = "cesium-decoded-tile"
@@ -125,6 +128,7 @@ dependencies = [
 name = "cesium-runtime-wasm"
 version = "0.1.0"
 dependencies = [
+ "cesium-3d-tiles",
  "cesium-decoded-tile",
  "cesium-source",
  "cesium-styling",

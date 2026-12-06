@@ -343,6 +343,27 @@
       }
     },
     {
+      "id": "large-tileset",
+      "title": "Synthetic large external tileset (349,525 tiles, seeded)",
+      "kind": "3dtiles",
+      "source": {
+        "kind": "generator",
+        "generator": "large-tileset",
+        "params": {
+          "levels": 9,
+          "contentLevels": 4,
+          "side": 40960,
+          "boxes": 6,
+          "seed": 1437
+        }
+      },
+      "formats": ["synthetic-tileset"],
+      "license": {
+        "name": "Generated in the page from a seed (bench/suite/largeTileset.ts); no outside data",
+        "status": "redistributable"
+      }
+    },
+    {
       "id": "milk-truck-fleet",
       "title": "Cesium milk truck × 100,000 (instanced)",
       "kind": "gltf",
@@ -745,6 +766,32 @@
       }
     },
     {
+      "id": "large-tileset",
+      "title": "Streaming: a large external tileset (349,525 tiles)",
+      "description": "A tileset JSON's load and a large tree's walk: a small root tileset whose root's content is an external tileset of a full quadtree nine levels deep (349,525 tiles, about 36 MiB of JSON), made in the page from a seed before the run's clock starts. Its top 341 tiles draw a few boxes each (ADD refinement); deeper tiles have no content. Time to first content is the JSON's fetch, decode and tree build; CPU per frame is the walk. No download, no token (CS-1437). Run it with its tier: dyno measure start suite --tier tileset.",
+      "group": "C",
+      "tierOnly": "tileset",
+      "areas": ["streaming"],
+      "globe": "ellipsoid",
+      "layers": [
+        {
+          "dataset": "large-tileset",
+          "at": [-75.1652, 39.9526, 0]
+        }
+      ],
+      "camera": {
+        "kind": "orbit",
+        "target": [-75.1652, 39.9526, 0],
+        "range": 30000,
+        "pitch": -35,
+        "heading": 0,
+        "sweep": 180
+      },
+      "render": {
+        "hdr": false
+      }
+    },
+    {
       "id": "pick-table",
       "title": "Picking: a large feature table (60,000 features)",
       "description": "The pick instrument's scene for a big feature table: a synthetic tileset of 60,000 small plates, each its own feature with a name and a kind, made in the page from a seed. No download, no token. Run it with the pick tier: dyno measure start suite --tier pick.",
@@ -958,6 +1005,14 @@
       "scenes": ["pick-table", "pick-city"],
       "scenarios": ["pick-orbit"],
       "reps": 3,
+      "motionQuality": false
+    },
+    {
+      "id": "tileset",
+      "title": "A large tileset's load: the large-tileset scene, a cold orbit (firstContentMs, cpuP50)",
+      "scenes": ["large-tileset"],
+      "scenarios": ["cold-orbit"],
+      "reps": 5,
       "motionQuality": false
     },
     {

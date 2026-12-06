@@ -30,12 +30,12 @@ import {
 import { Emitter } from "../core/Emitter.ts";
 import { BudgetedSelection } from "./Budgeted.ts";
 import {
-  fetchTilesetJson,
-  treeFromJson,
+  fetchTilesetBytes,
   type Tile,
   type TileJson,
   type TileTree,
 } from "./Tile.ts";
+import { TileTreeBuilder, tilesetJsonOf } from "./tileTable.ts";
 import { resolveTilesetBody, tilesetBody } from "./tilesetBody.ts";
 import { EARTH, type Body } from "../scene/Body.ts";
 import type { Ellipsoid } from "../math/ellipsoid.ts";
@@ -882,15 +882,22 @@ export class Tileset3D implements TileTree {
       given ?? new RequestScope({ root: url, headers: options.headers });
     const resource = rootResource(scope);
     try {
-      const json = await fetchTilesetJson(resource);
+      // The JSON is fetched here and parsed in a job, by the runtime's 3D
+      // Tiles decoder: only its tile table comes back (CS-1437).
+      // Canceled with the scope: a released scope stops the decode job
+      // and the tree's build as well as its requests.
+      const table = await engine.decodeTileset(
+        await fetchTilesetBytes(resource),
+        { signal: scope.signal },
+      );
       // The body comes before any tile is built: volumes are on its ellipsoid.
       const body = resolveTilesetBody({
         option: options.body,
-        declared: tilesetBody(json.extensions),
+        declared: tilesetBody(table.header.extensions),
         anchor: options.anchor?.body,
       });
-      const { root, geometricError } = treeFromJson(
-        json,
+      const builder = new TileTreeBuilder(
+        table,
         resource,
         undefined,
         {
@@ -902,22 +909,24 @@ export class Tileset3D implements TileTree {
         options.modelMatrix,
         options.rootTransform === "none",
       );
+      // Its tiles, a run of rows at a time in the apply phase.
+      await engine.buildTileTree(builder, scope.signal);
       const tileset = new Tileset3D(
         engine,
         world,
         scope.root?.href ?? url,
         { ...options, body },
-        root,
-        geometricError,
+        builder.root!,
+        table.geometricError,
         undefined,
-        json,
+        tilesetJsonOf(table),
       );
       // Released with the tileset, whoever made it.
       tileset.state.scope = scope;
       warnings.forEach((w) => tileset.warnings.add(w));
-      tileset.stats.tiles = countTiles(root);
+      tileset.stats.tiles = table.tiles;
       // Tiles keep a reference to the tree they were built for; point them here.
-      retarget(root, tileset);
+      retarget(tileset.root, tileset);
       if (world !== undefined) {
         world.add(tileset);
       }

@@ -185,6 +185,9 @@ export function labSuites(env = process.env) {
     // cesium-runtime's style tree: each readback case's WGSL kernel on WebGPU,
     // against the CPU's answers (CS-1643).
     runtimeTree: ["/bench/runtimeTree.html?bench", "runRuntimeTree"],
+    // A large tileset JSON's decode by the runtime on a content worker,
+    // against JSON.parse (CS-1437). Synthetic data from a seed; no token.
+    tilesetDecode: ["/bench/tilesetDecode.html?bench", "runTilesetDecode"],
     // Style evaluation and label collision on a large scene, per tick: the
     // CPU, the runtime's generated WGSL kernel, and the slots not built yet
     // (CS-1854). Synthetic data from a seed; no token.

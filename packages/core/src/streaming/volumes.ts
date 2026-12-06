@@ -756,9 +756,9 @@ export function regionDistance(
  */
 export function volumeFromJson(
   json: {
-    box?: number[];
-    sphere?: number[];
-    region?: number[];
+    box?: ArrayLike<number> | undefined;
+    sphere?: ArrayLike<number> | undefined;
+    region?: ArrayLike<number> | undefined;
   },
   transform: Mat4,
   ellipsoid: Ellipsoid = Ellipsoid.WGS84,

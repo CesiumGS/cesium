@@ -20,6 +20,7 @@ import type {
 } from "../scene/world/types.ts";
 import type { RequestScheduler } from "./RequestScheduler.ts";
 import type { Tileset3D } from "./Tileset3D.ts";
+import type { TileTable } from "./tileTable.ts";
 import type { TileCurvilinearMap } from "./tileCurvilinearMap.ts";
 import type { Occluder } from "./occluders.ts";
 import type { AccelerationStructures } from "./acceleration.ts";
@@ -165,6 +166,14 @@ export interface ContentDecode<A> {
   apply: (asset: GltfAsset) => A;
 }
 
+/** How a tileset JSON's decode runs (`TilesetHost.decodeTileset`). */
+export interface TilesetDecode {
+  /** Aborting it cancels the job wherever it is. */
+  readonly signal?: AbortSignal | undefined;
+  /** Lower runs sooner: the external tileset's tile's request priority. */
+  readonly priority?: number | (() => number) | undefined;
+}
+
 /** What streaming reads of the engine that runs it. */
 export interface TilesetHost {
   readonly requests: RequestScheduler;
@@ -180,6 +189,11 @@ export interface TilesetHost {
   ): Promise<GltfAsset>;
   /** Decodes a tile's content (glTF, GLB or a 3D Tiles format) as a job. */
   decodeContent<A>(content: ResourceRef, options: ContentDecode<A>): Promise<A>;
+  /**
+   * Flattens tileset JSON's bytes (transferred) into a tile table in a job,
+   * read in the apply phase (CS-1437).
+   */
+  decodeTileset(json: ArrayBuffer, options?: TilesetDecode): Promise<TileTable>;
   uploadModel(
     world: DrawSink,
     asset: GltfAsset,

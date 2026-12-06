@@ -2,8 +2,10 @@
 //!
 //! Its job types: the trivial `scale` job; the source framework's open,
 //! feed, tile and decode (CS-1795, `source.rs`), whose results are decoded
-//! tiles a viewer reads in place; and the time side channel's evaluate
-//! (CS-1804, `time.rs`), whose result is the evaluated columns.
+//! tiles a viewer reads in place; the 3D Tiles decoder's tileset decode
+//! (CS-1437, `tileset.rs`), whose result is a tile table; and the time
+//! side channel's evaluate (CS-1804, `time.rs`), whose result is the
+//! evaluated columns.
 //!
 //! A plain C interface, with no bindings generator: a caller reserves
 //! memory in the module (`cesium_runtime_alloc`), copies a column in, runs a
@@ -24,6 +26,7 @@
 use std::alloc::{Layout, alloc, dealloc};
 
 mod source;
+mod tileset;
 mod time;
 
 pub use source::{
@@ -31,6 +34,7 @@ pub use source::{
     cesium_runtime_result_release, cesium_runtime_result_status, cesium_runtime_source_decode,
     cesium_runtime_source_feed, cesium_runtime_source_open, cesium_runtime_source_tile,
 };
+pub use tileset::cesium_runtime_tileset_decode;
 pub use time::cesium_runtime_time_evaluate;
 
 /// The alignment of every block `cesium_runtime_alloc` returns: enough for

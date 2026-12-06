@@ -5,7 +5,8 @@ import type { DrawSink, TilesetHost } from "./DrawSink.ts";
 import type { Mat4 } from "../math/mat4.ts";
 import type { ClipBox } from "../scene/world/types.ts";
 import type { SelectionView, RequestPurpose } from "./Stepwise.ts";
-import { type Tile, treeFromJson } from "./Tile.ts";
+import type { Tile } from "./Tile.ts";
+import { TileTreeBuilder } from "./tileTable.ts";
 import type { Tileset3D } from "./Tileset3D.ts";
 import {
   COLD_AGE_MAX_MS,
@@ -623,31 +624,47 @@ export function update(
   tileset.state.revisionSeen = tileset.world.contentRevision;
 }
 
-/** Builds waiting external tilesets' trees within the frame's budget. */
+/**
+ * Builds waiting external tilesets' trees from their tile tables within
+ * the tick's budget, a run of rows at a time (CS-1437): a large tree takes
+ * several ticks, and hangs from its tile only once whole.
+ */
 function buildExternals(tileset: TilesetUpdate): void {
   const budget = tileset.engine.scene.uploadBudget;
-  while (tileset.state.externals.length > 0) {
+  const externals = tileset.state.externals;
+  while (externals.length > 0) {
     if (budget.trees > 0 && budget.ms <= 0) {
       break;
     }
     // What views wait for first, as for uploads.
-    const next = tileset.state.externals.findIndex((e) => !isCaster(e.tile));
-    const { tile, json } = tileset.state.externals.splice(
-      Math.max(next, 0),
-      1,
-    )[0]!;
+    const at = Math.max(
+      externals.findIndex((e) => !isCaster(e.tile)),
+      0,
+    );
+    const external = externals[at]!;
+    const { tile, table } = external;
     tile.purpose = undefined; // structure, never drawn itself
     const start = performance.now();
     try {
-      const { root } = treeFromJson(json, tile.contentResource!, tile, tileset);
-      // Built in the load-time frame: move it to the current one.
-      if (!isIdentity(tileset.state.delta)) {
-        tileset.moveVolumes(root, tileset.state.delta);
+      external.builder ??= new TileTreeBuilder(
+        table,
+        tile.contentResource!,
+        tile,
+        tileset,
+      );
+      if (external.builder.step(Math.max(budget.ms, 0))) {
+        externals.splice(at, 1);
+        const root = external.builder.root!;
+        // Built in the load-time frame: move it to the current one.
+        if (!isIdentity(tileset.state.delta)) {
+          tileset.moveVolumes(root, tileset.state.delta);
+        }
+        tile.children.push(root);
+        tile.state = "ready";
+        tileset.stats.tiles += table.tiles;
       }
-      tile.children.push(root);
-      tile.state = "ready";
-      tileset.stats.tiles += countTiles(root);
     } catch (error) {
+      externals.splice(at, 1);
       tile.state = "failed";
       tileset.undrawnTile(
         `tileset JSON failed: ${error instanceof Error ? error.message : String(error)}`,

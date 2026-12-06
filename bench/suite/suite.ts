@@ -61,6 +61,11 @@ import {
   pickTilesetJson,
 } from "./pickScene.ts";
 import {
+  LARGE_TILESET_GENERATOR,
+  largeTilesetRoot,
+  makeLargeTileset,
+} from "./largeTileset.ts";
+import {
   hoverPoints,
   pickMetrics,
   pickPoints,
@@ -105,6 +110,69 @@ export interface RunSpec {
   capture?: boolean | "end";
   /** Render settings (the catalog's, then the configuration's). */
   render?: RenderSettings;
+}
+
+/**
+ * The large-tileset scene's root tileset (largeTileset.ts), by dataset and
+ * site: made once per page, before a run's clock starts (`prepareContent`),
+ * and served from object URLs that live as long as the page, so its load
+ * times the tileset's load, not its generation.
+ */
+const largeTilesets = new Map<string, string>();
+
+function largeTilesetUrl(dataset: Dataset, at: [number, number, number]) {
+  if (dataset.source.kind !== "generator") {
+    throw new Error(`${dataset.title}: not a generator`);
+  }
+  const key = JSON.stringify([dataset.id, dataset.source.params, at]);
+  let url = largeTilesets.get(key);
+  if (url === undefined) {
+    const made = makeLargeTileset(dataset.source.params);
+    const serve = (bytes: BlobPart, type: string) =>
+      URL.createObjectURL(new Blob([bytes], { type }));
+    const glbs = new Map(
+      made.contents.map((c) => [
+        c.id,
+        serve(c.glb as BlobPart, "model/gltf-binary"),
+      ]),
+    );
+    const external = serve(
+      made.external((id) => glbs.get(id)!) as BlobPart,
+      "application/json",
+    );
+    const site = Ellipsoid.WGS84.cartographicToCartesian(
+      fromDegrees(...at),
+      new Float64Array(3),
+    );
+    url = serve(
+      JSON.stringify(
+        largeTilesetRoot(
+          made,
+          // A tile's content is an external tileset when its URI names a
+          // .json file; a blob URL names none, and a fetch drops the
+          // fragment.
+          `${external}#tileset.json`,
+          eastNorthUpToFixedFrame(site, Ellipsoid.WGS84, new Float64Array(16)),
+        ),
+      ),
+      "application/json",
+    );
+    largeTilesets.set(key, url);
+  }
+  return url;
+}
+
+/** Content a scene generates, made before its run's clock starts. */
+function prepareContent(spec: RunSpec): void {
+  for (const layer of spec.scene.layers) {
+    const dataset = spec.datasets.find((d) => d.id === layer.dataset);
+    if (
+      dataset?.source.kind === "generator" &&
+      dataset.source.generator === LARGE_TILESET_GENERATOR
+    ) {
+      largeTilesetUrl(dataset, layer.at ?? [0, 0, 0]);
+    }
+  }
 }
 
 /** The catalog's render settings when a spec has none. */
@@ -766,9 +834,16 @@ export class NextAdapter implements Adapter {
               }),
             )
           : dataset.source.kind === "generator" &&
-              isPickGenerator(dataset.source.generator)
-            ? this.generateTileset(world, dataset, layer.at ?? [0, 0, 0])
-            : this.generate(world, dataset, layer.at ?? [0, 0, 0]);
+              dataset.source.generator === LARGE_TILESET_GENERATOR
+            ? engine.addTileset(
+                world,
+                largeTilesetUrl(dataset, layer.at ?? [0, 0, 0]),
+                { ...common, enableCollision: false },
+              )
+            : dataset.source.kind === "generator" &&
+                isPickGenerator(dataset.source.generator)
+              ? this.generateTileset(world, dataset, layer.at ?? [0, 0, 0])
+              : this.generate(world, dataset, layer.at ?? [0, 0, 0]);
       }),
     ]);
     const [terrain, ...endpoints] = await Promise.all([
@@ -2031,6 +2106,7 @@ export async function runScene(spec: RunSpec): Promise<RunMetrics> {
   longFrames.length = 0;
   try {
     const pose = await cameraScript(spec);
+    prepareContent(spec);
     const start = performance.now();
     await adapter.setup(container, spec);
     adapter.setSun(sunDirection(spec, pose(0)));

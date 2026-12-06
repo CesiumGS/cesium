@@ -7,6 +7,7 @@
 import { vi } from "vitest";
 import type * as Engine from "../packages/core/src/index.ts";
 import type * as Ion from "../packages/ion/src/index.ts";
+import { tilesetsInProcess } from "./runtimeTilesets.ts";
 
 const USER_TOKEN = "canary-ion-access-token-1696";
 const R = 6_378_137;
@@ -145,7 +146,11 @@ export async function renewalScenario(
   const savedServer = ion.ionDefaults.server;
   ion.ionDefaults.accessToken = USER_TOKEN;
   ion.ionDefaults.server = "https://api.ion.test/";
-  const instance = await engine.Engine.create({ limits: "adapter" });
+  // The fake GPU's workers never answer: the tileset JSON goes through the
+  // runtime in this process, as the job would decode it (CS-1437).
+  const instance = tilesetsInProcess(
+    await engine.Engine.create({ limits: "adapter" }),
+  );
   try {
     // The host: ion's asset, then the engine's tileset with its headers.
     const asset = await ion.resolveIonAsset(4105);

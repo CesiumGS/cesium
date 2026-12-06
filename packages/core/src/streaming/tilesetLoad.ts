@@ -4,7 +4,7 @@ import type { GltfAsset } from "../io/gltfTypes.ts";
 import type { TilesetHost } from "./DrawSink.ts";
 import type { RequestSample } from "./RequestScheduler.ts";
 import type { RequestPurpose } from "./Stepwise.ts";
-import { type Tile, fetchTilesetJson } from "./Tile.ts";
+import { type Tile, fetchTilesetBytes } from "./Tile.ts";
 import { displayUrl } from "../io/displayUrl.ts";
 import type { Tileset3D } from "./Tileset3D.ts";
 import { isCaster, closeImages } from "./tilesetCasters.ts";
@@ -218,12 +218,28 @@ async function loadContent(
 ): Promise<RequestSample | undefined> {
   try {
     if (tile.external) {
-      // Fetched and parsed here; its tile tree is built in update(),
-      // within the frame's budget (several large files finishing at once
-      // stalled frames).
-      const json = await fetchTilesetJson(tile.contentResource!, signal);
+      // Fetched here and flattened in a job, at its tile's priority, by
+      // the runtime's 3D Tiles decoder (CS-1437); its tile tree is built
+      // from the table in update(), within the tick's budget (several
+      // large files finishing at once stalled ticks).
+      const bytes = await fetchTilesetBytes(tile.contentResource!, signal);
+      let table;
+      try {
+        table = await tileset.engine.decodeTileset(bytes, {
+          signal,
+          priority: () => tile.requestPriority,
+        });
+      } catch (error) {
+        if (isCancel(error)) {
+          throw error;
+        }
+        // Refused as the old path refused a tree it couldn't build.
+        tile.state = "failed";
+        tileset.undrawnTile(`tileset JSON failed: ${refusalOf(error)}`);
+        return undefined;
+      }
       if (!tileset.state.destroyed) {
-        tileset.state.externals.push({ tile, json });
+        tileset.state.externals.push({ tile, table });
       }
       return undefined;
     }
@@ -297,6 +313,12 @@ function arrived(
         ...(asset.timing.protocol ? { protocol: asset.timing.protocol } : {}),
       }
     : undefined;
+}
+
+/** A decode job's error, without the job type's name before it. */
+function refusalOf(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/^cesium-runtime:tileset-decode: /, "");
 }
 
 export function undrawnTile(tileset: TilesetLoad, reason: string): void {

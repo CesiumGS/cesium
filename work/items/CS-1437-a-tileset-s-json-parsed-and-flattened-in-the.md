@@ -2,10 +2,11 @@
 id: CS-1437
 title: A tileset's JSON parsed and flattened in the runtime's decoder, as a defined tile-table format
 kind: work
-state: planned
+state: done
 created: 2026-11-25
 project: CS-12
 needs: [CS-1436, CS-87, CS-1324]
+claimed_by: orch-11-CS-1437
 ---
 
 > **Committed by the owner (2026-11-25), through CS-1436: "Yes, in the runtime".** It takes over CS-87's fourth done-when, so CS-87 closes as done.

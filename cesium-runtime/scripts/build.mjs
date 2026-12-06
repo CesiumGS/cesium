@@ -44,6 +44,7 @@ export const EXPORTS = [
   "cesium_runtime_source_feed",
   "cesium_runtime_source_tile",
   "cesium_runtime_source_decode",
+  "cesium_runtime_tileset_decode",
   "cesium_runtime_result_status",
   "cesium_runtime_result_data",
   "cesium_runtime_result_bytes",

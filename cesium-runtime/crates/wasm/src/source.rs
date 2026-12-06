@@ -8,8 +8,9 @@
 //!
 //! **A result is the runtime's until the host releases it**
 //! (`cesium_runtime_result_release`), once. It holds a status and one
-//! payload: on `STATUS_OK`, a source step (open, feed, tile) or a decoded
-//! tile (decode); otherwise the refusal's message, as UTF-8.
+//! payload: on `STATUS_OK`, a source step (open, feed, tile), a decoded
+//! tile (decode) or a tile table (`tileset.rs`); otherwise the refusal's
+//! message, as UTF-8.
 //!
 //! **Lifetime of a payload read in place.** The payload's address
 //! (`cesium_runtime_result_data`) and its bytes stay valid and unchanged
@@ -21,6 +22,7 @@
 //! the same address after each call into the module, and read nothing
 //! through them after the release.
 
+use cesium_3d_tiles::TileTable;
 use cesium_decoded_tile::{Budget, DecodedTile, Refusal};
 use cesium_source::{MAX_NEEDS, TileKey, encode_step, encode_tile_step, reader};
 
@@ -32,6 +34,7 @@ pub const STATUS_REFUSED: u32 = 2;
 
 pub(crate) enum Data {
     Tile(DecodedTile),
+    Table(TileTable),
     Bytes(Vec<u8>),
 }
 
@@ -45,6 +48,7 @@ impl JobResult {
     fn bytes(&self) -> &[u8] {
         match &self.data {
             Data::Tile(tile) => tile.as_bytes(),
+            Data::Table(table) => table.as_bytes(),
             Data::Bytes(bytes) => bytes,
         }
     }
@@ -54,7 +58,7 @@ pub(crate) fn result(status: u32, data: Data) -> *mut JobResult {
     Box::into_raw(Box::new(JobResult { status, data }))
 }
 
-fn refused(refusal: Refusal) -> *mut JobResult {
+pub(crate) fn refused(refusal: Refusal) -> *mut JobResult {
     result(STATUS_REFUSED, Data::Bytes(refusal.0.as_bytes().to_vec()))
 }
 
@@ -267,8 +271,9 @@ pub unsafe extern "C" fn cesium_runtime_result_status(r: *const JobResult) -> u3
     unsafe { &*r }.status
 }
 
-/// The address of a result's payload, aligned to 8 for a decoded tile. It
-/// and the payload's bytes stay valid and unchanged until the release.
+/// The address of a result's payload, aligned to 8 for a decoded tile or a
+/// tile table. It and the payload's bytes stay valid and unchanged until
+/// the release.
 ///
 /// # Safety
 ///
