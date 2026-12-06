@@ -316,8 +316,6 @@ CS-17 The transform graph
       ← CS-1199 Find why flatten's df64 route-center pass is off by up to 184 m on Apple GPUs
   CS-1201  The route-center pass and its self-test measured on a second GPU vendor
       ← CS-1197 The route-center self-test checks each route kind on its first GPU use, not one fixed case
-  CS-1262  Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing?
-      ← CS-1743 Design: a pooled texture-reference allocator behind the bindless seam, so imagery and materials outgrow one texture array's layer cap
   CS-1374  Terrain cracks: measure a fast flight's peak, level changes in motion, picks along cracks and the translucent globe
       ← CS-1735 Watertight seams' follow-ups: picks on stitches, morphs across a seam, and the drawn set's border edges without skirts
   CS-1976  2.0's KHR_interactivity function reader into the route compiler's IR, with the reader's limits
@@ -751,8 +749,7 @@ CS-389 Dyno as the development harness
 
 CS-18 The work tracker
   CS-530  Release 2.0.0-alpha.1
-      ← CS-414 Renderers plug in behind one seam
-        CS-560 Content from any source loads through one module seam
+      ← CS-560 Content from any source loads through one module seam
         CS-458 Every fetch has a deadline and retries within its origin's budget
         CS-459 Failed content recovers on its own
         CS-466 Each view knows what the device supports and why
@@ -766,11 +763,9 @@ CS-18 The work tracker
         CS-722 Benchmark results are shared across machines, and dyno is one command
         CS-506 Initiatives and release gates are settled
         CS-519 Dyno switches between the engine and the work
-        CS-561 Dyno's Work page shows the live system and the release plan
         CS-751 The owner's views answer what needs me, what's on track and what's wrong
         CS-819 Machines can read the engine: render products, camera records, stable identity and explicit stepping
         CS-657 Content projects onto any surface
-        CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer
         CS-859 The engine starts fast: pipelines compile in one round and optional subsystems load lazily
         CS-1158 Hostile content can't hang the GPU, exhaust a worker or reach past its tile
         CS-1159 Time and reference frames say what they are
@@ -1136,5 +1131,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-376 blocked
+375 blocked
 ```

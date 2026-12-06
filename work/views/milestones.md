@@ -3,14 +3,6 @@
 # Milestones
 
 ```text
-CS-414 Renderers plug in behind one seam [Planned], under CS-9 The WebGL 2 renderer
-  outcome: An app can ask for the WebGL 2 renderer and get an engine that runs on it, or a named reason it can't, while WebGPU apps draw exactly as before through the same seam.
-  constraints: 4 of 4 done
-  check due: every constraint is done; the check has not passed
-  unmet: c1 WebGPU apps see no change: every WebGPU parity suite gives the same results before and after the seam is extracted. (check not passed)
-  unmet: c2 A second renderer reaches everything the WebGPU renderer draws (draw records, meshes, textures, imagery) without holding a WebGPU object: the import-boundary test has no content-tier exceptions for imagery, and a `webgl2` tier that may not import WebGPU code. (check not passed)
-  unmet: c3 An app gets an engine that clears to its background on WebGL 2, with the inspector naming the device and why, when it sets `renderer: "webgl2"`, when it leaves auto on a browser without WebGPU (with one warning), or when it emulates `webgl2-basic`; below the floor, `Engine.create` rejects naming what is missing, and WebGPU apps never download the WebGL 2 code. (check not passed)
-
 CS-415 WebGL 2 draws models, tiles and the globe [Planned], under CS-9 The WebGL 2 renderer
   outcome: On a browser without WebGPU, glTF models, 3D Tiles and the globe with terrain and imagery draw lit, within tolerance of WebGPU.
   constraints: 1 of 2 done
@@ -225,8 +217,8 @@ CS-472 Transition costs are measured and the options decided [Planned], under CS
 
 CS-473 Warped views draw without twins or stalls [Planned], under CS-17 The transform graph
   outcome: Each view routes without twins, the camera branch takes eye steps, centre constants live on the GPU, a refused draw shows a stand-in at once, level of detail works through a warp, each warp family's fixes are in, and the inspector counts warped draws by how they are drawn.
-  constraints: 0 of 21 done
-  unmet: not linked to a clause yet (open: CS-159, CS-160, CS-161, CS-162, CS-164, CS-168, CS-450, CS-253, CS-1262, CS-1527, CS-1743, CS-1058, CS-1197, CS-1198, CS-791, CS-1233, CS-1238, CS-1273, CS-1078, CS-1200, CS-1263; check not passed)
+  constraints: 1 of 21 done
+  unmet: not linked to a clause yet (open: CS-159, CS-160, CS-161, CS-162, CS-164, CS-168, CS-450, CS-253, CS-1262, CS-1527, CS-1058, CS-1197, CS-1198, CS-791, CS-1233, CS-1238, CS-1273, CS-1078, CS-1200, CS-1263; check not passed)
   to shape: done_when; check; link CS-159, CS-160, CS-161, CS-162, CS-164, CS-168, CS-450, CS-253, CS-1262, CS-1527, CS-1743, CS-1058, CS-1197, CS-1198, CS-791, CS-1233, CS-1238, CS-1273, CS-1078, CS-1200, CS-1263 to a clause
 
 CS-474 Steep warps draw without artifacts [Planned], under CS-17 The transform graph
@@ -478,14 +470,6 @@ CS-560 Content from any source loads through one module seam [Planned], under CS
   unmet: c6 Style expressions written in MapLibre's form lower to cesium-runtime's expression tree. (open: CS-1170; check not passed)
   unmet: c7 Editing back through the seams is designed: write capabilities, an edit layer, change sets and conflicts. (check not passed)
 
-CS-561 Dyno's Work page shows the live system and the release plan [Planned], under CS-18 The work tracker
-  outcome: A reader of Dyno's Work page sees what's moving now (dispatches, branches waiting to merge, the active run) and where each release falls among the milestones that feed it.
-  constraints: 15 of 15 done
-  check due: every constraint is done; the check has not passed
-  unmet: c1 The Work page shows what's moving now: dispatches in flight, branches finished but not merged, and the active run, with Health leaving out what other views already list. (check not passed)
-  unmet: c2 The roadmap shows each release among the milestones that feed it: release flags after their milestones, proposed milestones dashed, a Plan, Projects and Dependencies view, zoom and a legend. (check not passed)
-  unmet: c3 Every kind of entity looks the same everywhere, with one hover card, items in no milestone listed and filterable, the proposal flow followed, retired outcomes gone, and the flow chart read by day. (check not passed)
-
 CS-595 Every 1.x widget's job has a StrataKit widget [Planned], under CS-584 The widgets library
   outcome: An app drops in StrataKit widgets for every job 1.x's widgets did, as React components or through DOM wrappers, and the Viewer is built from them.
   constraints: 0 of 10 done
@@ -615,10 +599,12 @@ CS-722 Benchmark results are shared across machines, and dyno is one command [Pl
 
 CS-751 The owner's views answer what needs me, what's on track and what's wrong [Planned], under CS-389 Dyno as the development harness
   outcome: The Work page opens on a release's remaining milestones and the gates holding it, shows only the graph's exceptions, draws the path to any target, says what changed, shows projects as bets, orders work without a slot setting, makes each proposal a clear call, shows how well the system and the owner work together, and keeps Your move calm.
-  constraints: 13 of 22 done
+  constraints: 13 of 23 done
   unmet: c1 The Work page answers what needs the owner, what's on track and what's wrong, one view each: Release, Health, Path, Since you last looked, Projects as bets, Order, Proposals, Flow, and a calm Your move. (open: CS-786, CS-1954, CS-1960; check not passed)
   unmet: c2 Your move and In progress show only what's running and which step each finished item is at: in review, fixing, waiting for a measurement, checking, waiting for the owner's yes, or stalled. (open: CS-1156, CS-1154, CS-799; check not passed)
   unmet: c3 The board reads live sources cheaply, pauses for measurements, and shows each executor's item, stage, context and running cost. (open: CS-1172, CS-1178, CS-1193; check not passed)
+  unmet: not linked to a clause yet (open: CS-1980; check not passed)
+  to shape: link CS-1980 to a clause
 
 CS-819 Machines can read the engine: render products, camera records, stable identity and explicit stepping [Planned], under CS-437 The public API reviews
   outcome: A simulator, a synthetic-data pipeline or a world model drives the engine step by step and reads back depth, normals, motion and IDs, with each frame's camera record and stable, labeled identity.
@@ -634,12 +620,6 @@ CS-830 2.0's examples show its seams in use [Planned], under CS-628 Sandcastle a
   constraints: 0 of 14 done
   unmet: not linked to a clause yet (open: CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829, CS-1340, CS-1621, CS-1885, CS-1886; check not passed)
   to shape: done_when; check; link CS-820, CS-821, CS-822, CS-823, CS-824, CS-825, CS-826, CS-827, CS-828, CS-829, CS-1340, CS-1621, CS-1885, CS-1886 to a clause
-
-CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer [Planned], under CS-579 Editing
-  outcome: A sample edits a mesh's vertices, edges and faces beside the CSG sample, through the edit layer that CS-831 designs.
-  constraints: 1 of 1 done
-  check due: every constraint is done; the check has not passed
-  unmet: c1 A gallery example picks and drags a mesh's vertices, edges and faces, with a mode for each, hover and selection highlights, undo, and live updates, beside the CSG sample. (check not passed)
 
 CS-859 The engine starts fast: pipelines compile in one round and optional subsystems load lazily [Planned], under CS-389 Dyno as the development harness
   outcome: A default view starts without waiting on three compile rounds or loading optional subsystems it doesn't use, measured by Dyno's cold-start run.
@@ -882,13 +862,16 @@ CS-4 Loading and level of detail [Dropped]
 CS-5 Warps and the transform graph [Dropped]
 CS-6 Development harness [Dropped]
 CS-7 Upstream follow-ups [Dropped]
+CS-414 Renderers plug in behind one seam [Done]
 CS-436 The public API [Dropped]
 CS-464 Tile selection runs off the main thread [Dropped]
 CS-524 The tracker runs on human-in-the-lead [Done]
 CS-525 Bodies, frames and engineering coordinates [Dropped]
+CS-561 Dyno's Work page shows the live system and the release plan [Done]
 CS-614 The branch is a clean, modern 2.0 build [Done]
 CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAssembly or a TypeScript patch conversion [Done]
+CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer [Done]
 CS-1652 cesium-runtime and Cesium Native have one settled relationship [Done]
 
-128 open milestone(s)
+125 open milestone(s)
 ```

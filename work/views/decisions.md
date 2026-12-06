@@ -23,7 +23,6 @@ CS-437 The public API reviews
 
 CS-17 The transform graph
   CS-1262  Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing? (owner)
-      first needs CS-1743
 
 CS-190 Vector drawing and the styling language
   CS-1897  Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts (owner)

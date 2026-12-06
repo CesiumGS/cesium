@@ -449,7 +449,7 @@ graph LR
     CS_1665["CS-1665 Dyno: a probe of picks along terrain seams"]:::open
     CS_1734["CS-1734 Watertight terrain seams land: exact vertex placement, stitche"]:::done
     CS_1735["CS-1735 Watertight seams' follow-ups: picks on stitches, morphs across"]:::open
-    CS_1743["CS-1743 Design: a pooled texture-reference allocator behind the bindle"]:::open
+    CS_1743["CS-1743 Design: a pooled texture-reference allocator behind the bindle"]:::done
     CS_1831["CS-1831 Batch stitch draws with their holder"]:::proposed
     CS_1976["CS-1976 2.0's KHR_interactivity function reader into the route compile"]:::open
     CS_1977["CS-1977 Application functions written as KHR_interactivity graphs: a b"]:::open
@@ -525,6 +525,9 @@ graph LR
     CS_1874["CS-1874 The handbook's 'How we know it's right' tab, generated from th"]:::open
     CS_1954["CS-1954 Dyno's Work page drops the test-only helpers nothing uses"]:::open
     CS_1960["CS-1960 The CSS-rule test counts a class as styled only when a rule st"]:::open
+    CS_1980["CS-1980 Dyno's In progress lists an item once: a claim on its merge-ch"]:::open
+    CS_1982["CS-1982 hitld's local rc.1 patch is a pnpm patchedDependencies entry, "]:::open
+    CS_1983["CS-1983 A checked-in hand-over for continuing run 2026-11-19-1 on the "]:::open
   end
   subgraph CS_19["Follow-ups for other teams"]
     CS_174["CS-174 1.x computes NaN for a root without the top-level 'geometricErr"]:::external
@@ -1870,8 +1873,9 @@ graph LR
     CS_1974["CS-1974 The style tree's forward-mode autodiff, kinks and steps, inter"]:::open
     CS_1975["CS-1975 Application curvilinear functions as edges in cesium-runtime's"]:::open
     CS_1979["CS-1979 CS-1804's smaller follow-ups: the unknown value kind's refusal"]:::open
+    CS_1981["CS-1981 How does cesium-runtime compute the SHA-256 hash that names th"]:::done
   end
-  CS_414["CS-414 Renderers plug in behind one seam"]:::open
+  CS_414["CS-414 Renderers plug in behind one seam"]:::done
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
   CS_458["CS-458 Every fetch has a deadline and retries within its origin's budg"]:::open
   CS_459["CS-459 Failed content recovers on its own"]:::open
@@ -1886,12 +1890,12 @@ graph LR
   CS_722["CS-722 Benchmark results are shared across machines, and dyno is one c"]:::open
   CS_506["CS-506 Initiatives and release gates are settled"]:::open
   CS_519["CS-519 Dyno switches between the engine and the work"]:::open
-  CS_561["CS-561 Dyno's Work page shows the live system and the release plan"]:::open
+  CS_561["CS-561 Dyno's Work page shows the live system and the release plan"]:::done
   CS_751["CS-751 The owner's views answer what needs me, what's on track and wha"]:::open
   CS_819["CS-819 Machines can read the engine: render products, camera records, "]:::open
   CS_657["CS-657 Content projects onto any surface"]:::open
   CS_857["CS-857 Subdivision surfaces have a measured path: OpenSubdiv in WebAss"]:::done
-  CS_858["CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges a"]:::open
+  CS_858["CS-858 Meshes can be edited: a sample drags a mesh's vertices, edges a"]:::done
   CS_859["CS-859 The engine starts fast: pipelines compile in one round and opti"]:::open
   CS_614["CS-614 The branch is a clean, modern 2.0 build"]:::done
   CS_1158["CS-1158 Hostile content can't hang the GPU, exhaust a worker or reach "]:::open

@@ -130,7 +130,7 @@ No milestone
 
 [CS-9](./projects/CS-9-the-webgl-2-renderer.md), Planned, led by owner: 9 of 30 done, 2 ready, 18 blocked, 1 proposed. Plan: [2026-11-13-webgl2-renderer.md](../../../docs/superpowers/plans/2026-11-13-webgl2-renderer.md).
 
-Milestone: Renderers plug in behind one seam ([CS-414](./milestones/CS-414-renderers-plug-in-behind-one-seam.md), Planned)
+Milestone: Renderers plug in behind one seam ([CS-414](./milestones/CS-414-renderers-plug-in-behind-one-seam.md), Done)
 
 - [x] [CS-33](./items/CS-33-the-seam-extracted-webgpu-only-worlddraws.md) The seam extracted, WebGPU only (`WorldDraws`, `RenderDevice`, `WorldMirror`, `ViewRenderer`), as pure moves. Done.
 - [x] [CS-34](./items/CS-34-renderer-neutral-content-resources-texture.md) Renderer-neutral content resources (texture sources, `MeshData`, `ImageryCompositor`). Done.
@@ -594,7 +594,7 @@ No milestone
 
 ### The transform graph
 
-[CS-17](./projects/CS-17-the-transform-graph.md), Planned, led by owner: 16 of 62 done, 37 ready, 8 blocked, 1 proposed, 1 dropped. Plan: [2026-11-12-transform-graph.md](../../../docs/superpowers/plans/2026-11-12-transform-graph.md).
+[CS-17](./projects/CS-17-the-transform-graph.md), Planned, led by owner: 17 of 62 done, 37 ready, 7 blocked, 1 proposed, 1 dropped. Plan: [2026-11-12-transform-graph.md](../../../docs/superpowers/plans/2026-11-12-transform-graph.md).
 
 Milestone: Warped views draw without twins or stalls ([CS-473](./milestones/CS-473-warped-views-draw-without-twins-or-stalls.md), Planned)
 
@@ -616,7 +616,7 @@ Milestone: Warped views draw without twins or stalls ([CS-473](./milestones/CS-4
 - [ ] [CS-1262](./items/CS-1262-past-the-imagery-slice-ceiling-what-gives.md) decision: Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing?. Needs CS-1743. Decided by owner.
 - [ ] [CS-1263](./items/CS-1263-imagery-past-its-slice-ceiling-stops-fetching.md) Imagery past its slice ceiling stops fetching the same tiles again. Needs nothing.
 - [ ] [CS-1273](./items/CS-1273-rowcontinuity-checks-its-affine-lanes-premise.md) RowContinuity checks its affine-lanes premise, or says it only samples. Needs CS-56.
-- [ ] [CS-1743](./items/CS-1743-design-a-pooled-texture-reference-allocator.md) Design: a pooled texture-reference allocator behind the bindless seam, so imagery and materials outgrow one texture array's layer cap. Needs nothing.
+- [x] [CS-1743](./items/CS-1743-design-a-pooled-texture-reference-allocator.md) Design: a pooled texture-reference allocator behind the bindless seam, so imagery and materials outgrow one texture array's layer cap. Done.
 
 Milestone: Steep warps draw without artifacts ([CS-474](./milestones/CS-474-steep-warps-draw-without-artifacts.md), Planned)
 
@@ -673,7 +673,7 @@ No milestone
 
 ### The work tracker
 
-[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 52 of 68 done, 7 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
+[CS-18](./projects/CS-18-the-work-tracker.md), Planned, led by owner: 52 of 71 done, 10 ready, 9 blocked, 1 dropped. Plan: [2026-11-13-work-tracker.md](../../../docs/superpowers/plans/2026-11-13-work-tracker.md).
 
 Milestone: Initiatives and release gates are settled ([CS-506](./milestones/CS-506-initiatives-and-release-gates-are-settled.md), Planned)
 
@@ -696,7 +696,7 @@ Milestone: The tracker runs on human-in-the-lead ([CS-524](./milestones/CS-524-t
 - [x] [CS-522](./items/CS-522-hitld-s-commands-replace-scripts-work.md) hitld's commands replace scripts/work. Done.
 - [x] [CS-523](./items/CS-523-dyno-s-board-reads-human-in-the-lead-s-read-api.md) Dyno's board reads human-in-the-lead's read API. Done.
 
-Milestone: Dyno's Work page shows the live system and the release plan ([CS-561](./milestones/CS-561-dyno-s-work-page-shows-the-live-system-and-the.md), Planned)
+Milestone: Dyno's Work page shows the live system and the release plan ([CS-561](./milestones/CS-561-dyno-s-work-page-shows-the-live-system-and-the.md), Done)
 
 - [x] [CS-545](./items/CS-545-dyno-s-roadmap-shows-each-release-as-a-flag.md) Dyno's roadmap shows each release as a flag above the grid, after the milestones that feed it. Done.
 - [x] [CS-547](./items/CS-547-your-move-s-in-progress-shows-the-live-run.md) Your move's In progress shows the live run: dispatches in flight and branches done but not merged. Done.
@@ -758,6 +758,9 @@ No milestone
 - [ ] [CS-1874](./items/CS-1874-the-handbook-s-how-we-know-it-s-right-tab.md) The handbook's "How we know it's right" tab, generated from the evidence: each claim, its method, its test and its run. Needs CS-597 (Trust and evals).
 - [ ] [CS-1954](./items/CS-1954-dyno-s-work-page-drops-the-test-only-helpers.md) Dyno's Work page drops the test-only helpers nothing uses. Needs nothing.
 - [ ] [CS-1960](./items/CS-1960-the-css-rule-test-counts-a-class-as-styled-only.md) The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class. Needs nothing.
+- [ ] [CS-1980](./items/CS-1980-dyno-s-in-progress-lists-an-item-once-a-claim.md) Dyno's In progress lists an item once: a claim on its merge-check or replay branch folds into the item's row. Needs nothing.
+- [ ] [CS-1982](./items/CS-1982-hitld-s-local-rc-1-patch-is-a-pnpm.md) hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine. Needs nothing.
+- [ ] [CS-1983](./items/CS-1983-a-checked-in-hand-over-for-continuing-run-2026.md) A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop. Needs nothing.
 
 ### Follow-ups for other teams
 
@@ -2085,7 +2088,7 @@ No milestone
 
 [CS-579](./projects/CS-579-editing.md), Planned, led by owner: 11 of 24 done, 4 ready, 9 blocked, 1 dropped.
 
-Milestone: Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer ([CS-858](./milestones/CS-858-meshes-can-be-edited-a-sample-drags-a-mesh-s.md), Planned)
+Milestone: Meshes can be edited: a sample drags a mesh's vertices, edges and faces through the edit layer ([CS-858](./milestones/CS-858-meshes-can-be-edited-a-sample-drags-a-mesh-s.md), Done)
 
 - [x] [CS-578](./items/CS-578-a-mesh-editing-sample-drag-a-mesh-s-vertices.md) A mesh editing sample: drag a mesh's vertices, edges and faces, beside the CSG sample. Done.
 
@@ -2364,7 +2367,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 52 of 101 done, 19 ready, 28 blocked, 2 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 53 of 102 done, 19 ready, 28 blocked, 2 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
@@ -2488,5 +2491,6 @@ No milestone
 - [x] [CS-1970](./items/CS-1970-how-do-applications-author-curvilinear.md) decision: How do applications author curvilinear functions, now that KHR_interactivity graphs are the form?. Done.
 - [x] [CS-1971](./items/CS-1971-are-application-curvilinear-functions-content.md) decision: Are application curvilinear functions content, accepted from any source and drawn by 2.0's route compiler?. Done.
 - [-] [CS-1972](./items/CS-1972-legal-confirms-anise-s-mpl-2-0-license-for.md) external: Legal confirms ANISE's MPL-2.0 license for cesium-runtime's shipped module and C library before a release ships them. Dropped: The owner, 2026-12-05: 'actually no, let's stay away from any MPL code'. ANISE isn't used.
+- [x] [CS-1981](./items/CS-1981-how-does-cesium-runtime-compute-the-sha-256.md) decision: How does cesium-runtime compute the SHA-256 hash that names the default ephemeris package?. Done.
 
 <!-- work:lists:end -->

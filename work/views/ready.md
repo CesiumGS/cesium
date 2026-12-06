@@ -120,6 +120,7 @@ CS-17 The transform graph
   CS-1236  Remove spikes/core-ir
   CS-1237  A profile table for a corridor's elevation
   CS-1238  Arc fillets on a corridor's polyline
+  CS-1262  decision: Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing?
   CS-1263  Imagery past its slice ceiling stops fetching the same tiles again
   CS-1264  Decoded imagery sources stay within MAX_SOURCES while jobs wait
   CS-1273  RowContinuity checks its affine-lanes premise, or says it only samples
@@ -131,7 +132,6 @@ CS-17 The transform graph
   CS-1664  Dyno: a setting for the globe's opacity in the example host, so crack runs cover a translucent globe
   CS-1665  Dyno: a probe of picks along terrain seams
   CS-1735  Watertight seams' follow-ups: picks on stitches, morphs across a seam, and the drawn set's border edges without skirts
-  CS-1743  Design: a pooled texture-reference allocator behind the bindless seam, so imagery and materials outgrow one texture array's layer cap
 
 CS-19 Follow-ups for other teams
   CS-174  external: 1.x computes NaN for a root without the top-level `geometricError`
@@ -540,6 +540,9 @@ CS-18 The work tracker
   CS-1874  The handbook's "How we know it's right" tab, generated from the evidence: each claim, its method, its test and its run
   CS-1954  Dyno's Work page drops the test-only helpers nothing uses
   CS-1960  The CSS-rule test counts a class as styled only when a rule styles it, not inside :not() or :has() or as a compound state class
+  CS-1980  Dyno's In progress lists an item once: a claim on its merge-check or replay branch folds into the item's row
+  CS-1982  hitld's local rc.1 patch is a pnpm patchedDependencies entry, applied on every install on every machine
+  CS-1983  A checked-in hand-over for continuing run 2026-11-19-1 on the owner's Windows laptop
 
 CS-579 Editing
   CS-868  Edit sessions: change sets, undo and redo, replay, the per-property merge and rebasing on a feed
@@ -583,5 +586,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-504 ready
+507 ready
 ```

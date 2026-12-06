@@ -55,6 +55,7 @@ CS-17 The transform graph
   CS-720  Route inverses invert general affine steps, not only rigid ones
   CS-1292  Spike: gap-sized skirts against zipper strips for terrain cracks, measured
   CS-1734  Watertight terrain seams land: exact vertex placement, stitches built per seam in a worker, and no skirts inside the drawn set
+  CS-1743  Design: a pooled texture-reference allocator behind the bindless seam, so imagery and materials outgrow one texture array's layer cap
 
 CS-11 Live MaterialX graph editing
   CS-71  `setShader(…, { swap: "whenReady" })` on models, so the last good material stays on screen
@@ -359,5 +360,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-300 merged item(s) not in a release
+301 merged item(s) not in a release
 ```
