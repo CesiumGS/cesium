@@ -2,10 +2,14 @@
 id: CS-1944
 title: Picking host render features once the ID target goes (CS-1919, before CS-1610)
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-191
 decider: owner
+answer: "A: pick hook (Recommended): the experimental RenderFeature API gains an optional pick-window draw; a feature without it is seen through, and registering it reports so"
+answered_at: 2026-12-06T00:25:21Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-12T12:00:00Z: A. A pick hook in RenderFeature.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.

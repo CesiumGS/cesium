@@ -2,10 +2,14 @@
 id: CS-1934
 title: "CS-1333: which glyph algorithm draws labels, at which sizes"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-190
 decider: owner
+answer: "3: Slug everywhere: A2, the coverage kernel after Slug, draws label glyphs at every size; one code path"
+answered_at: 2026-12-06T00:20:35Z
+answered_via: question-tool
+answered_by: owner
 needs: [CS-1938]
 ---
 
@@ -30,7 +34,7 @@ Recommended: 2b. A3 everywhere, one 64 texels/em atlas. One algorithm and code p
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose option 3 through the question tool on 2026-12-05, after CS-1938's round re-costed the options. Halos at label density (20,000 glyphs) are the open cost: Euclidean halos took 1 to 2.7 ticks there, and Slug's soft-glow method wasn't measured.
 
 ## Note (2026-12-05, held for a measurement)
 

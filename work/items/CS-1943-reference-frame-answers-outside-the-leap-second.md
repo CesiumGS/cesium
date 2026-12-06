@@ -2,10 +2,14 @@
 id: CS-1943
 title: Reference-frame answers outside the leap-second table's range (CS-1927)
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-1648
 decider: owner
+answer: "A: answer and mark (Recommended): the graph answers outside the leap-second table's range, and each answer's status row says when it used the table past its expiry or before 1972; no global warning"
+answered_at: 2026-12-06T00:24:01Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-09T12:00:00Z: B. Answer and warn once.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.

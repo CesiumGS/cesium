@@ -12,7 +12,7 @@ done_when:
   - "c3: Core's public entry holds only public API: adapters and internals sit in the packages the map gives them, shared utilities in their own internal package, PROJ behind its own seam, and Open CASCADE outside every published package."
   - "c4: Engine, World and View end their children through dispose(), every disposable has Symbol.dispose, and no table outlives what it's keyed by."
   - "c5: Packed sets install without per-package overrides and list their licenses, and worker assets survive Vite's pre-bundling, or hosts get a tested recipe."
-constraints: [CS-618 c1, CS-616 c1, CS-617 c1, CS-834 c1, CS-1697 c2, CS-1699 c2, CS-363 c2, CS-977 c3, CS-1001 c3, CS-882 c3, CS-1674 c3, CS-310 c3, CS-943 c3, CS-978 c4, CS-1511 c4, CS-1446 c5, CS-1445 c5, CS-932 c2, CS-1707 c5, CS-1775 c3, CS-1487 c3, CS-1471 c5, CS-1444 c2, CS-949 c5, CS-1053 c3, CS-1229 c2, CS-1308 c5, CS-1074 c5, CS-1379 c3, CS-1819 c2, CS-1868 c5, CS-1869 c5, CS-1870 c5, CS-1871 c5, CS-1872 c5, CS-1873 c5]
+constraints: [CS-618 c1, CS-616 c1, CS-617 c1, CS-834 c1, CS-1697 c2, CS-1699 c2, CS-363 c2, CS-977 c3, CS-1001 c3, CS-882 c3, CS-1674 c3, CS-310 c3, CS-943 c3, CS-978 c4, CS-1511 c4, CS-1446 c5, CS-1445 c5, CS-932 c2, CS-1707 c5, CS-1775 c3, CS-1487 c3, CS-1471 c5, CS-1444 c2, CS-949 c5, CS-1053 c3, CS-1229 c2, CS-1308 c5, CS-1074 c5, CS-1379 c3, CS-1819 c2, CS-1868 c5, CS-1869 c5, CS-1870 c5, CS-1871 c5, CS-1872 c5, CS-1873 c5, CS-1966 c4, CS-1967 c4]
 check: "integration-test a fresh Vite app that installs @cesium/core alone from a packed set, then cesium@2, and builds and draws with each"
 ---
 

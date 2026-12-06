@@ -23,3 +23,9 @@ Item 2. CS-1925 was answered B on 2026-12-05: the packs come as a separate optio
 The owner, 2026-12-05, asked where the graph's build items go: "All four in alpha.1 (Recommended)". Committed to milestone CS-1786, clause c4.
 
 It also waits on CS-1940: whether the default package is SPK and PCK excerpts, read by this item's readers, or `cesium-chebyshev-pack/1` files.
+
+## Note (2026-12-06, ANISE)
+
+The owner, 2026-12-06: "for the ANISE thing, let's use it and leave an outside wait item to check with legal before we'd publish a release". So this item reads ephemerides and the Moon's orientation through ANISE (DAF, SPK and binary PCK, checked against SPICE), not through a port of `@cesium/frames`' readers. Before it lands: ANISE's review under CS-1792 (pinned version, its dependencies, the wasm32 build, its size in the module, and fuzzing of the readers it exposes); hifitime, which ANISE brings, doesn't replace CS-1927's time scales, which stay the one copy. Writing CS-1940's SPK and PCK excerpts may also use ANISE. Release-gated by CS-1972 (legal's reading of MPL-2.0).
+
+The owner, 2026-12-06, a few minutes later: "actually no, let's stay away from any MPL code". So ANISE isn't used: this item ports `@cesium/frames`' DAF, SPK and PCK readers as first planned, under CS-1792's rules (or a crate with a permissive license, if CS-1792's review finds one). No MPL-licensed code goes into the runtime.

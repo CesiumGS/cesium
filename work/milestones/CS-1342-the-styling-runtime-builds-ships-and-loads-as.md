@@ -11,7 +11,7 @@ done_when:
   - "c2: The old public format's files are gone from @cesium/core, and 2.0 pins cesium-runtime's package version."
   - "c3: The workspace has the private tree's crate, each front end in its own crate over it, and the shader module's crate."
   - "c4: cesium-runtime has its private expression tree, a column evaluator over feature tables, and WGSL and 1.x GLSL writers, each with readback tests."
-constraints: [CS-1324 c1, CS-1208 c2, CS-1435 c3, CS-1643 c4, CS-1812 c4, CS-1813 c1, CS-1451 c4]
+constraints: [CS-1324 c1, CS-1208 c2, CS-1435 c3, CS-1643 c4, CS-1812 c4, CS-1813 c1, CS-1451 c4, CS-1957 c?, CS-1958 c?]
 check: "integration-test CI building cesium-runtime's workspace, with the engine loading its package as job types and the readback tests passing"
 ---
 

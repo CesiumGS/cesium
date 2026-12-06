@@ -2,7 +2,7 @@
 id: CS-1932
 title: Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
 kind: work
-state: proposed
+state: planned
 created: 2026-12-05
 project: CS-1648
 needs: [CS-1929, CS-1827, CS-1926]
@@ -18,4 +18,4 @@ needs: [CS-1929, CS-1827, CS-1926]
 
 ## Notes
 
-Item 6. Proposed until CS-1926 is answered; dropped under CS-1926 A.
+Item 6. CS-1926 was answered A on 2026-12-06. Under it, the done-when's second bullet (a route returns an application function's edge as a step for its viewer) holds only until application functions become runtime edges, when the runtime evaluates that edge itself. Its hand-written forms are the built-ins' reference.

@@ -2,10 +2,14 @@
 id: CS-1939
 title: "Merge CS-1747: owner-configured commands around Dyno measurements"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-389
 decider: owner
+answer: "A: merge (Recommended): Dyno reads hooks.json from its store; before, after and completion commands; nothing runs until the owner writes one"
+answered_at: 2026-12-06T00:22:13Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-09T12:00:00Z: C. Hold.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner chose A through the question tool on 2026-12-05.

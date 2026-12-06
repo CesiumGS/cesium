@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-15
 project: CS-189
 outcome: "The fixes the frames plans carried forward are made, `accuracyOf` composes on `separationAccuracy`, and the owner decides whether a frame with both fallbacks takes the ballpark."
-constraints: [CS-239 c?, CS-240 c?, CS-241 c?, CS-443 c?, CS-257 c?, CS-441 c?, CS-964 c?, CS-1744 c?, CS-1745 c?, CS-1746 c?, CS-1059 c?]
+constraints: [CS-239 c?, CS-240 c?, CS-241 c?, CS-443 c?, CS-257 c?, CS-441 c?, CS-964 c?, CS-1744 c?, CS-1745 c?, CS-1746 c?, CS-1059 c?, CS-1968 c?]
 ---
 
 ## Done when
