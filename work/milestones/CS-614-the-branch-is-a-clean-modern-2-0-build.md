@@ -2,7 +2,7 @@
 id: CS-614
 title: The branch is a clean, modern 2.0 build
 kind: milestone
-state: planned
+state: done
 created: 2026-11-17
 project: CS-609
 outcome: The branch holds 2.0 alone, built, tested and released by a modern pipeline.
@@ -12,6 +12,7 @@ done_when:
   - "c3: The handbook describes the branch as it is: generated project states, the packages, WebGPU first, and pinned runs."
 constraints: [CS-611 c1, CS-835 c1, CS-610 c2, CS-612 c2, CS-613 c2, CS-1027 c3]
 check: "integration-test a fresh clone: pnpm install --frozen-lockfile && pnpm run build && pnpm test"
+check_results: ["pass 2026-12-05 orch-11: fresh git clone of cesium-2.0-webgpu-poc at 64fbb748c7, then pnpm install --frozen-lockfile && pnpm run build && pnpm test, exit 0 in 354 s under one cpu-heavy slot; 587 test files passed and 2 skipped; 9,938 tests passed, 1 expected fail, 19 skipped; checkDeclarations, publint and attw pass for all 8 packages; data tests not run (no FRAMES_DATA in a fresh clone)"]
 ---
 
 ## Done when
