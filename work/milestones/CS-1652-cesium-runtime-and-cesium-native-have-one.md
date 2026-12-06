@@ -2,7 +2,7 @@
 id: CS-1652
 title: cesium-runtime and Cesium Native have one settled relationship
 kind: milestone
-state: planned
+state: done
 created: 2026-11-29
 project: CS-1648
 outcome: How cesium-runtime and Cesium Native fit together, and how Cesium for Unreal, Unity and Omniverse consume cesium-runtime, is designed and decided.
@@ -14,6 +14,7 @@ done_when:
   - "c5: The work those decisions call for is filed as items under the projects that will do it, each needing the decision it follows from."
 constraints: [CS-1457 c1, CS-1777 c2, CS-1778 c3, CS-1779 c4]
 check: "study the design note and its answered decision items, with a fresh reviewer checking each cited fact against its source"
+check_results: ["answered 2026-12-05 owner: (recorded by the chief of staff from the owner's decision items) c1 the note (docs/design/cesium-runtime-and-cesium-native.md), fact-checked against its sources by a fresh reviewer on 2026-12-04 (corrections in 597ea142a9); c2 to c4 answered by the owner (CS-1777, CS-1778, CS-1779); c5 follow-on work filed and needing them (CS-1781, CS-1782, CS-1783), with Native's and the plugins' changes a parallel project outside this tracker"]
 ---
 
 ## Done when

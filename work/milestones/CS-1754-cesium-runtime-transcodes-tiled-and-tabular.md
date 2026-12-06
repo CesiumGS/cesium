@@ -12,7 +12,7 @@ done_when:
   - "c3: PostGIS (through a server the app names) and GeoParquet become decoded tiles the same way, with an untiled source tiled on the client."
   - "c5: GeoJSON, KML and KMZ, and CZML become decoded tiles the same way, with KML's and CZML's time-bound values carried as the design decides."
   - "c4: A viewer other than 2.0, named by the design, loads the transcoder's output through the same interface, so the transcoder is shared."
-constraints: [CS-1755 c1, CS-1787 c1, CS-1795 c2, CS-1796 c2, CS-1797 c2, CS-1798 c2, CS-1799 c5, CS-1800 c3, CS-1801 c3, CS-1802 c5, CS-1803 c5, CS-1804 c5, CS-1805 c4, CS-1806 c4, CS-1794 c2, CS-1788 c1, CS-1789 c1, CS-1791 c1, CS-1792 c1, CS-1283 c2]
+constraints: [CS-1755 c1, CS-1787 c1, CS-1795 c2, CS-1796 c2, CS-1797 c2, CS-1798 c2, CS-1799 c5, CS-1800 c3, CS-1801 c3, CS-1802 c5, CS-1803 c5, CS-1804 c5, CS-1805 c4, CS-1806 c4, CS-1794 c2, CS-1788 c1, CS-1789 c1, CS-1791 c1, CS-1792 c1, CS-1283 c2, CS-1979 c?]
 check: "demo a gallery page that draws an MVT source, a PMTiles archive, a PostGIS layer, a GeoParquet file, a GeoJSON file, a KML document and a CZML document through the transcoder's decoded tiles, with the validator passing on their serialized 3D Tiles and a second viewer loading the same tiles through the same interface"
 ---
 

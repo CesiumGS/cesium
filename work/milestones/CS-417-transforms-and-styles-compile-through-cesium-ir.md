@@ -6,7 +6,7 @@ state: planned
 created: 2026-11-14
 project: CS-10
 outcome: "Transforms and routes compile through the route compiler, with float64 on the CPU and both writers; styles reach both renderers as the runtime's WGSL."
-constraints: [CS-48 c?, CS-49 c?, CS-50 c?, CS-51 c?, CS-52 c?, CS-53 c?, CS-54 c?, CS-371 c?, CS-39 c?, CS-794 c?, CS-989 c?, CS-941 c?, CS-571 c?, CS-1641 c?, CS-790 c?, CS-1128 c?, CS-1202 c?, CS-1230 c?, CS-1394 c?, CS-1235 c?, CS-1274 c?, CS-1341 c?]
+constraints: [CS-48 c?, CS-49 c?, CS-50 c?, CS-51 c?, CS-52 c?, CS-53 c?, CS-54 c?, CS-371 c?, CS-39 c?, CS-794 c?, CS-989 c?, CS-941 c?, CS-571 c?, CS-1641 c?, CS-790 c?, CS-1128 c?, CS-1202 c?, CS-1230 c?, CS-1394 c?, CS-1235 c?, CS-1274 c?, CS-1341 c?, CS-1976 c?, CS-1977 c?, CS-1978 c?]
 ---
 
 ## Done when

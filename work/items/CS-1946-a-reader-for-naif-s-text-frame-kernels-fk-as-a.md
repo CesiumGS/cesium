@@ -20,8 +20,8 @@ needs: [CS-1929]
 
 Proposed: the owner asked for it to be filed but chose no release. It needs CS-1929, the graph itself.
 
-## Note (2026-12-06, ANISE)
+## Note (2026-12-05, ANISE)
 
-The owner, 2026-12-06: "for the ANISE thing, let's use it and leave an outside wait item to check with legal before we'd publish a release". ANISE also reads text kernels, so this reader comes from ANISE under CS-1928's review rather than a parser of our own. Release-gated by CS-1972.
+The owner, 2026-12-05: "for the ANISE thing, let's use it and leave an outside wait item to check with legal before we'd publish a release". ANISE also reads text kernels, so this reader comes from ANISE under CS-1928's review rather than a parser of our own. Release-gated by CS-1972.
 
-The owner, 2026-12-06, a few minutes later: "actually no, let's stay away from any MPL code". So ANISE isn't used: the FK reader is written as first planned, under CS-1792's rules, or taken from a crate with a permissive license. No MPL-licensed code goes into the runtime.
+The owner, 2026-12-05, a few minutes later: "actually no, let's stay away from any MPL code". So ANISE isn't used: the FK reader is written as first planned, under CS-1792's rules, or taken from a crate with a permissive license. No MPL-licensed code goes into the runtime.
