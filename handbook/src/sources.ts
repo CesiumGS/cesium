@@ -572,8 +572,8 @@ export const SOURCES = {
     title: "glTF: KHR_interactivity specification",
     url: "https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_interactivity/Specification.adoc",
     pageDate: "status Complete, Ratified by the Khronos Group",
-    checked: "2026-11-13",
-    note: "The status line was read on the raw spec. The ratification date (glTF PR 2637, 30 Aug 2026) is from the overall plan and was not re-read.",
+    checked: "2026-12-05",
+    note: "The status line was read on the raw spec. The extension last changed on 19 Oct 2026 (a7963af6dc), read in the repository's history, not on the page. glTF PR 2637 (Update extensions registry, merged 30 Aug 2026) moved it to the ratified list; its merge date was re-read on 5 Dec 2026.",
   },
   onnxReleases: {
     short: "ONNX releases",

@@ -2,9 +2,10 @@
 id: CS-1935
 title: "Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs"
 kind: work
-state: planned
+state: done
 created: 2026-12-05
 project: CS-1648
+claimed_by: orch-11-CS-1935
 ---
 
 > **Source:** the owner, 2026-12-05, on CS-1926 (CS-1880's decision 11.3): asked "How does this interact with the wgpu stuff that lets the runtime execute trusted gpu code? And is JavaScript still the right IR here? Anything a bit more neutral?", then chose to hold CS-1926 for this design.
@@ -31,6 +32,12 @@ The built-in curvilinear kinds as CPU edges (CS-1932) are common to every outcom
 
 The owner asked: "Can we use KHR_interactivity directly instead of a JS thing that's shaped like it?" Asked whether this design takes `KHR_interactivity` graphs as the form for application functions, the owner chose "KHR is the form (Recommended)". The survey of neutral forms is dropped; the container, bounded iteration, 2.0's reader and the authoring story remain this design's.
 
+## Note (2026-12-05, what the note settles)
+
+The done-when says the note settles the container, bounded iteration and authoring. Under AGENTS.md's contract, two of them aren't the executor's: the container is a one-way door and a public commitment (a file format others will write, a published `BENTLEY_` name), and authoring is a public commitment (the API applications write in) and a rule change (it narrowly brings back the writer CS-1538 B dropped). So the note gives them to the owner as decisions 13.2 and 13.4, with options and a recommendation. Bounded iteration is settled in the note as a reversible call (13.3: fixed unrolling, which publishes nothing); a `BENTLEY_` iterate operation would come to the owner if it is ever asked. The trust question is decision 13.5, and CS-1926's is 13.1.
+
 ## Note (2026-12-05, KHR_interactivity for rules)
 
 The owner, 2026-12-05, asked that `KHR_interactivity` also be weighed for rule and filter expressions: `docs/design/conditional-content-and-motion.md`, section 4.2, writes rules "in the styling language's expression grammar", which its decision 9.1 calls "a syntax no document defines". This design notes whether the same graphs, reader and lowering can carry rule conditions (with a `BENTLEY_` extension for feature properties, category sets and rates), so CS-1672 can build on it.
+
+This note reached the item after its design note was written, so the design doesn't weigh rule conditions yet; CS-1672 takes the question up (orch-11, 2026-12-06, at the merge).
