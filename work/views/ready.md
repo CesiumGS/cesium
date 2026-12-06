@@ -300,7 +300,7 @@ CS-192 Sky, light and atmosphere
 
 CS-193 B-reps and geometry queries
   CS-302  Exact snapping and measurement on B-reps
-  CS-305  The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
+  CS-306  Editing overrides on B-rep tiles
   CS-307  The CSG sample, phase 3: local operations as feature nodes
   CS-308  The CSG sample's four-view layout
   CS-311  Distance between two geometries across representations and frames

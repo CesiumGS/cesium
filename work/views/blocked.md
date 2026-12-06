@@ -58,8 +58,7 @@ CS-9 The WebGL 2 renderer
       ← CS-339 Volumes: voxel grids, ray-marched or as isosurfaces
         CS-36 First draws, unlit (glTF and 3D Tiles meshes)
   CS-1633  B-reps on WebGL 2: trimmed faces and B-rep tiles without compute shaders, matching WebGPU
-      ← CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
-        CS-36 First draws, unlit (glTF and 3D Tiles meshes)
+      ← CS-36 First draws, unlit (glTF and 3D Tiles meshes)
   CS-1634  Vectors on WebGL 2: lines, polygons, decals and labels, matching WebGPU
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
         CS-36 First draws, unlit (glTF and 3D Tiles meshes)
@@ -613,8 +612,6 @@ CS-192 Sky, light and atmosphere
 CS-193 B-reps and geometry queries
   CS-303  Queries answered by a host's server, with staged answers
       ← CS-438 Which of the first public API review's proposed changes do you approve?
-  CS-306  Editing overrides on B-rep tiles
-      ← CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
   CS-309  B-rep trims and edges on the vector design's shared kernels
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
   CS-312  Subdivision surfaces through the query interface and the GPU path
@@ -1109,5 +1106,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
       ← CS-1804 The time side channel and its evaluator in cesium-runtime: availability, intervals and sampled values with CZML's interpolation and extrapolation, evaluated as columns at a scene time
 
-367 blocked
+366 blocked
 ```

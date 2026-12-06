@@ -180,6 +180,7 @@ CS-192 Sky, light and atmosphere
 
 CS-193 B-reps and geometry queries
   CS-304  `BrepSource.fromUsd`, and healing as a module
+  CS-305  The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes
   CS-576  Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps
   CS-577  Spike: subdivision surfaces through OpenSubdiv in WebAssembly or a TypeScript patch conversion, measured
   CS-1464  Picked positions from the depth buffer come out tens of millimeters short along the ray at about 50 m
@@ -373,5 +374,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-314 merged item(s) not in a release
+315 merged item(s) not in a release
 ```

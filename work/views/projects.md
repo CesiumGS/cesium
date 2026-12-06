@@ -9,7 +9,7 @@ CS-8 Engine profiles [Planned], led by owner
   waited on by: CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (1); CS-18 The work tracker (5)
 CS-9 The WebGL 2 renderer [Planned], led by owner
   9 of 30 done, 3 ready, 17 blocked, 1 proposed
-  waits on: CS-191 Content sources and formats (3); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (4); CS-13 The worker-mode façade (1); CS-196 Infrastructure and geoscience capabilities (2); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1); CS-193 B-reps and geometry queries (1); CS-190 Vector drawing and the styling language (3); CS-647 Conditional content and motion (1)
+  waits on: CS-191 Content sources and formats (3); CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering (4); CS-13 The worker-mode façade (1); CS-196 Infrastructure and geoscience capabilities (2); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1); CS-190 Vector drawing and the styling language (3); CS-647 Conditional content and motion (1)
   waited on by: CS-11 Live MaterialX graph editing (1); CS-191 Content sources and formats (5); CS-18 The work tracker (2); CS-190 Vector drawing and the styling language (1)
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering [Planned], led by owner
   90 of 126 done, 25 ready, 11 blocked, 24 dropped
@@ -72,9 +72,9 @@ CS-192 Sky, light and atmosphere [Planned], led by owner
   waits on: CS-189 Frames and engineering coordinates follow-ups (2); CS-11 Live MaterialX graph editing (1); CS-188 Earth to Moon (frames 5c to 5h) (4)
   waited on by: CS-18 The work tracker (4)
 CS-193 B-reps and geometry queries [Planned], led by owner
-  16 of 38 done, 12 ready, 10 blocked, 1 dropped
+  17 of 38 done, 12 ready, 9 blocked, 1 dropped
   waits on: CS-437 The public API reviews (3); CS-190 Vector drawing and the styling language (1); CS-191 Content sources and formats (2)
-  waited on by: CS-18 The work tracker (5); CS-579 Editing (1); CS-190 Vector drawing and the styling language (1); CS-628 Sandcastle as 2.0's gallery (1); CS-9 The WebGL 2 renderer (1); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
+  waited on by: CS-18 The work tracker (5); CS-579 Editing (1); CS-190 Vector drawing and the styling language (1); CS-628 Sandcastle as 2.0's gallery (1); CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (1)
 CS-194 Budgeted selection and memory [Planned], led by owner
   1 of 6 done, 1 ready, 4 blocked
   waits on: CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native (5)

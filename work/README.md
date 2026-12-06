@@ -1377,7 +1377,7 @@ No milestone
 
 ### B-reps and geometry queries
 
-[CS-193](./projects/CS-193-b-reps-and-geometry-queries.md), Planned, led by owner: 16 of 38 done, 12 ready, 10 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](../../../docs/design/breps-and-geometry-queries.md).
+[CS-193](./projects/CS-193-b-reps-and-geometry-queries.md), Planned, led by owner: 17 of 38 done, 12 ready, 9 blocked, 1 dropped. Plan: [breps-and-geometry-queries.md](../../../docs/design/breps-and-geometry-queries.md).
 
 Milestone: B-reps snap and measure exactly ([CS-494](./milestones/CS-494-b-reps-snap-and-measure-exactly.md), Planned)
 
@@ -1422,7 +1422,7 @@ No milestone
 
 - [x] [CS-300](./items/CS-300-subdivision-surfaces-opensubdiv-or-a-typescript.md) decision: Subdivision surfaces: OpenSubdiv, or a TypeScript patch conversion?. Done.
 - [x] [CS-304](./items/CS-304-brepsource-fromusd-and-healing-as-a-module.md) `BrepSource.fromUsd`, and healing as a module. Done.
-- [ ] [CS-305](./items/CS-305-the-b-rep-tiler-usd-to-3d-tiles-2-0-coarse.md) The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes. Needs CS-304.
+- [x] [CS-305](./items/CS-305-the-b-rep-tiler-usd-to-3d-tiles-2-0-coarse.md) The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes. Done.
 - [x] [CS-310](./items/CS-310-licence-check-for-open-cascade-lgpl-2-1-before.md) external: Licence check for Open Cascade (LGPL 2.1) before distribution. Done.
 - [-] [CS-316](./items/CS-316-the-csg-sample-phases-4-and-5-sketches-and.md) The CSG sample, phases 4 and 5: sketches and parametric history. Dropped: The owner answered CS-301 on 2026-11-18: the CSG sample stops at phase 3.
 - [x] [CS-576](./items/CS-576-spike-b-rep-tiles-as-nurbs-or-pre-split-bezier.md) Spike: B-rep tiles as NURBS or pre-split Bézier patches, and a way to read USD's B-reps. Done.

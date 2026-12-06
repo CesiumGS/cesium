@@ -1029,7 +1029,7 @@ graph LR
     CS_302["CS-302 Exact snapping and measurement on B-reps"]:::open
     CS_303["CS-303 Queries answered by a host's server, with staged answers"]:::open
     CS_304["CS-304 'BrepSource.fromUsd', and healing as a module"]:::done
-    CS_305["CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes"]:::open
+    CS_305["CS-305 The B-rep tiler: USD to 3D Tiles 2.0, coarse levels as meshes"]:::done
     CS_306["CS-306 Editing overrides on B-rep tiles"]:::open
     CS_307["CS-307 The CSG sample, phase 3: local operations as feature nodes"]:::open
     CS_308["CS-308 The CSG sample's four-view layout"]:::open
