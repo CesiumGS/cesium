@@ -156,7 +156,10 @@ class HermitePolynomialApproximation {
       zIndices[i] = i;
     }
 
-    let highestNonZeroCoef = length - 1;
+    // Track the highest order with a nonzero coefficient across all
+    // components, so a component with fewer nonzero orders (for example,
+    // a constant one) doesn't truncate the terms of the others.
+    let highestNonZeroCoef = 0;
     for (let s = 0; s < yStride; s++) {
       for (let j = 0; j < zIndicesLength; j++) {
         const index = zIndices[j] * yStride + s;
@@ -182,8 +185,8 @@ class HermitePolynomialApproximation {
           nonZeroCoefficients = nonZeroCoefficients || numerator !== 0;
         }
 
-        if (!nonZeroCoefficients) {
-          highestNonZeroCoef = i - 1;
+        if (nonZeroCoefficients) {
+          highestNonZeroCoef = Math.max(highestNonZeroCoef, i);
         }
       }
     }
