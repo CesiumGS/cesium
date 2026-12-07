@@ -20,7 +20,7 @@ import VectorPrimitive from "./VectorPrimitive.js";
 /**
  * @typedef {object} ModelVectorPrimitiveOptions
  * @property {BufferPointCollection} collection The points drawn by the vector primitive.
- * @property {string|Resource|function(BufferPoint): (string|Resource|undefined)} url The url of the glTF model drawn at each point. Points without a url are not drawn.
+ * @property {string|Resource|function(BufferPoint): (string|Resource|undefined)} url The url of the glTF model drawn at each point. Points without a url are not drawn. A relative url is resolved against the tile content the point's feature was loaded from, if any.
  * @property {number|function(BufferPoint): number} [scale=1.0] Uniform scale of each model. Points with a scale that is not positive are not drawn.
  * @property {number|function(BufferPoint): number} [heading=0.0] Heading of each model, in radians, as in {@link HeadingPitchRoll#heading}.
  * @property {function(BufferPoint): boolean} [filter] Whether each point is drawn. Points hidden with {@link BufferPrimitive#show} are never drawn.
@@ -201,7 +201,7 @@ class ModelVectorPrimitive extends VectorPrimitive {
         url instanceof Resource ? url.getUrlComponent(true, true) : url;
       let batch = batches.get(key);
       if (!defined(batch)) {
-        batch = { url, instances: [] };
+        batch = { url: resolveUrl(url, point), instances: [] };
         batches.set(key, batch);
       }
 
@@ -239,6 +239,21 @@ function createRenderContext(collection) {
     models: [],
     destroy: destroyRenderContext,
   };
+}
+
+/**
+ * Resolves a relative url against the tile content the feature of a point was loaded from.
+ *
+ * @param {string|Resource} url
+ * @param {BufferPoint} point
+ * @returns {string|Resource}
+ * @ignore
+ */
+function resolveUrl(url, point) {
+  const base = /** @type {*} */ (point.pickObject)?.content?._resource;
+  return url instanceof Resource || !(base instanceof Resource)
+    ? url
+    : base.getDerivedResource({ url });
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   BufferPointCollection,
   ModelInstanceCollection,
   ModelVectorPrimitive,
+  Resource,
   ResourceCache,
 } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
@@ -147,6 +148,33 @@ describe(
       });
 
       expect(primitive._renderContext.models[0].length).toBe(1);
+    });
+
+    it("resolves a relative url against the tile content of the point's feature", async function () {
+      collection.add(
+        {
+          position: positionA,
+          pickObject: {
+            content: {
+              _resource: new Resource({
+                url: "./Data/Models/glTF-2.0/Box/glTF/content.geojson",
+              }),
+            },
+          },
+        },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: "Box.gltf" }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
     });
 
     it("does not draw points with a scale that is not positive", function () {
