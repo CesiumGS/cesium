@@ -266,10 +266,12 @@ function initialize(sceneGraph) {
   // only nodes reachable from the scene's root node will be populated, the
   // rest will be undefined
   sceneGraph._runtimeNodes = new Array(nodesLength);
-  model._nodes = new Array(nodesLength);
+  const modelNodes = new Array(nodesLength);
+  model._nodes = modelNodes;
 
   const rootNodes = scene.nodes;
   const rootNodesLength = rootNodes.length;
+  const modelRootNodes = new Array(rootNodesLength);
   const transformToRoot = Matrix4.IDENTITY;
   for (let i = 0; i < rootNodesLength; i++) {
     const rootNode = scene.nodes[i];
@@ -281,8 +283,11 @@ function initialize(sceneGraph) {
     );
 
     sceneGraph._rootNodes.push(rootNodeIndex);
-    model._rootNodes.push(model._nodes[rootNodeIndex]);
+    modelRootNodes[i] = modelNodes[rootNodeIndex];
   }
+
+  Object.freeze(modelNodes);
+  model._rootNodes = Object.freeze(modelRootNodes);
 
   // Handle skins after all runtime nodes are created
   const skins = components.skins;
@@ -445,14 +450,15 @@ function traverseAndCreateSceneGraph(sceneGraph, node, transformToRoot) {
   model._nodes[index] = publicNode;
 
   const numChildren = childrenIndices.length;
-  const children =
-    numChildren > 0 ? new Array(numChildren) : publicNode._children;
-  for (let i = 0; i < numChildren; i++) {
-    const childNode = model._nodes[childrenIndices[i]];
-    childNode._parent = publicNode;
-    children[i] = childNode;
+  if (numChildren > 0) {
+    const children = new Array(numChildren);
+    for (let i = 0; i < numChildren; i++) {
+      const childNode = model._nodes[childrenIndices[i]];
+      childNode._parent = publicNode;
+      children[i] = childNode;
+    }
+    publicNode._children = Object.freeze(children);
   }
-  publicNode._children = children;
 
   const name = node.name;
   if (defined(name)) {

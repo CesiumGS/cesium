@@ -571,22 +571,22 @@ function Model(options) {
   /**
    * The nodes of this model, indexed by their glTF node index. Entries
    * are undefined for glTF nodes that are not reachable from the model's glTF
-   * scene.
+   * scene. Frozen once the scene graph is created.
    *
    * @type {Array<ModelNode|undefined>}
    * @private
    * @readonly
    */
-  this._nodes = [];
+  this._nodes = Object.freeze([]);
 
   /**
-   * The public root nodes of the model's glTF scene, in glTF scene order.
+   * The public root nodes of the model's glTF scene, in glTF scene order. Read-only array.
    *
    * @type {ModelNode[]}
    * @private
    * @readonly
    */
-  this._rootNodes = [];
+  this._rootNodes = Object.freeze([]);
 
   /**
    * Used for picking primitives that wrap a model.
@@ -1248,6 +1248,7 @@ Object.defineProperties(Model.prototype, {
    * but entries are <code>undefined</code> for glTF nodes that
    * are not reachable from the model's glTF scene (not part of any hierarchy).
    * </p>
+   * Read-only array.
    *
    * @memberof Model.prototype
    *
@@ -1276,6 +1277,7 @@ Object.defineProperties(Model.prototype, {
   /**
    * The root nodes of the model's glTF scene, in glTF scene order. Use this
    * together with {@link ModelNode#children} to walk the node hierarchy.
+   * Read-only array.
    *
    * @memberof Model.prototype
    *

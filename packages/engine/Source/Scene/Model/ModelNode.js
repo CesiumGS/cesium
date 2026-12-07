@@ -96,7 +96,7 @@ Object.defineProperties(ModelNode.prototype, {
   },
 
   /**
-   * The children of this node in the model's node hierarchy.
+   * The children of this node in the model's node hierarchy. Read-only array.
    *
    * @memberof ModelNode.prototype
    *
@@ -175,6 +175,9 @@ Object.defineProperties(ModelNode.prototype, {
  * (ECEF) coordinates of the scene, taking the model's transform and the node
  * hierarchy into account. This is only supported in 3D.
  *
+ * Note: Changes made since the model's most recent update may not be reflected in the
+ * computed world matrix until the model is next updated.
+ *
  * @param {Matrix4} result The object onto which to store the result.
  * @returns {Matrix4} The modified result parameter.
  */
@@ -183,17 +186,11 @@ ModelNode.prototype.computeWorldMatrix = function (result) {
   Check.typeOf.object("result", result);
   //>>includeEnd('debug');
 
-  // The runtime node's computedTransform is only refreshed during a scene
-  // update, so compose the current local transforms up the hierarchy instead.
-  result = Matrix4.clone(this.matrix, result);
-  let ancestor = this._parent;
-  while (defined(ancestor)) {
-    result = Matrix4.multiplyTransformation(ancestor.matrix, result, result);
-    ancestor = ancestor._parent;
-  }
-
-  const computedModelMatrix = this._model.sceneGraph.computedModelMatrix;
-  return Matrix4.multiplyTransformation(computedModelMatrix, result, result);
+  return Matrix4.multiplyTransformation(
+    this._model.sceneGraph.computedModelMatrix,
+    this._runtimeNode.computedTransform,
+    result,
+  );
 };
 
 export default ModelNode;

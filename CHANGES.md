@@ -7,7 +7,7 @@
 #### Additions :tada:
 
 - Added `ControllerHost.controllers` to get the controllers registered to a scene. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
-- Adds new accessors to facilitate traversal of the glTF node hierarchy in the Model class. This now includes unnamed nodes, as well. Also adds `ModelNode.computeWorldMatrix` to get a node's local-to-world transform. [#13970](https://github.com/CesiumGS/cesium/pull/13970)
+- Added `Model.nodes`, `Model.rootNodes`, `ModelNode.parent`, and `ModelNode.children` to facilitate traversal of the glTF node hierarchy in the Model class. This now includes unnamed nodes, as well. Also added `ModelNode.computeWorldMatrix` to get a node's local-to-world transform. [#13970](https://github.com/CesiumGS/cesium/pull/13970)
 
 #### Fixes :wrench:
 

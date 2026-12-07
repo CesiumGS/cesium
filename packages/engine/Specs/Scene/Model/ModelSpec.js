@@ -4869,55 +4869,17 @@ describe(
         expect(node).toBe(model.nodes[node.id]);
       });
 
-      it("computeWorldMatrix returns the node's world transform", async function () {
+      it("node arrays are frozen", async function () {
         const model = await loadAndZoomToModelAsync(
-          { gltf: boxArticulationsUrl },
+          { gltf: dracoCesiumManUrl },
           scene,
         );
-        const node = model.getNode("Mesh");
 
-        model.modelMatrix = Matrix4.fromTranslation(
-          new Cartesian3(10.0, 20.0, 30.0),
-          new Matrix4(),
-        );
-        scene.renderForSpecs();
-
-        const result = new Matrix4();
-        const returned = node.computeWorldMatrix(result);
-        expect(returned).toBe(result);
-        expect(returned).toEqualEpsilon(
-          expectedWorldMatrix(model, node),
-          CesiumMath.EPSILON14,
-        );
-
-        // Distinct parent and child transforms, checked before and after the
-        // scene update propagates them.
-        node.parent.matrix = Matrix4.fromTranslation(
-          new Cartesian3(1.0, 2.0, 3.0),
-          new Matrix4(),
-        );
-        node.matrix = Matrix4.fromTranslation(
-          new Cartesian3(4.0, 5.0, 6.0),
-          new Matrix4(),
-        );
-        const expected = expectedWorldMatrix(model, node);
-        expect(node.computeWorldMatrix(new Matrix4())).toEqualEpsilon(
-          expected,
-          CesiumMath.EPSILON14,
-        );
-
-        scene.renderForSpecs();
-        expect(node.computeWorldMatrix(new Matrix4())).toEqualEpsilon(
-          expected,
-          CesiumMath.EPSILON14,
-        );
-        expect(
-          Matrix4.multiplyTransformation(
-            model.sceneGraph.computedModelMatrix,
-            node._runtimeNode.computedTransform,
-            new Matrix4(),
-          ),
-        ).toEqualEpsilon(expected, CesiumMath.EPSILON14);
+        expect(Object.isFrozen(model.nodes)).toBe(true);
+        expect(Object.isFrozen(model.rootNodes)).toBe(true);
+        for (const node of model.nodes) {
+          expect(Object.isFrozen(node.children)).toBe(true);
+        }
       });
 
       function expectedWorldMatrix(model, node) {
@@ -4933,7 +4895,37 @@ describe(
         );
       }
 
-      it("computeWorldMatrix reflects a node matrix change before the next update", async function () {
+      it("computeWorldMatrix returns the node's world transform", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const node = model.getNode("Mesh");
+
+        model.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(10.0, 20.0, 30.0),
+          new Matrix4(),
+        );
+        node.parent.matrix = Matrix4.fromTranslation(
+          new Cartesian3(1.0, 2.0, 3.0),
+          new Matrix4(),
+        );
+        node.matrix = Matrix4.fromTranslation(
+          new Cartesian3(4.0, 5.0, 6.0),
+          new Matrix4(),
+        );
+        scene.renderForSpecs();
+
+        const result = new Matrix4();
+        const returned = node.computeWorldMatrix(result);
+        expect(returned).toBe(result);
+        expect(returned).toEqualEpsilon(
+          expectedWorldMatrix(model, node),
+          CesiumMath.EPSILON14,
+        );
+      });
+
+      it("computeWorldMatrix reflects a node matrix change after the next update", async function () {
         const model = await loadAndZoomToModelAsync(
           { gltf: boxArticulationsUrl },
           scene,
@@ -4945,7 +4937,9 @@ describe(
           new Cartesian3(1.0, 2.0, 3.0),
           new Matrix4(),
         );
+        expect(node.computeWorldMatrix(new Matrix4())).toEqual(before);
 
+        scene.renderForSpecs();
         const result = node.computeWorldMatrix(new Matrix4());
         expect(result).not.toEqual(before);
         expect(result).toEqualEpsilon(
@@ -4954,7 +4948,7 @@ describe(
         );
       });
 
-      it("computeWorldMatrix reflects an ancestor matrix change before the next update", async function () {
+      it("computeWorldMatrix reflects an ancestor matrix change after the next update", async function () {
         const model = await loadAndZoomToModelAsync(
           { gltf: boxArticulationsUrl },
           scene,
@@ -4968,7 +4962,32 @@ describe(
           new Cartesian3(4.0, 5.0, 6.0),
           new Matrix4(),
         );
+        expect(node.computeWorldMatrix(new Matrix4())).toEqual(before);
 
+        scene.renderForSpecs();
+        const result = node.computeWorldMatrix(new Matrix4());
+        expect(result).not.toEqual(before);
+        expect(result).toEqualEpsilon(
+          expectedWorldMatrix(model, node),
+          CesiumMath.EPSILON14,
+        );
+      });
+
+      it("computeWorldMatrix reflects a model matrix change after the next update", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const node = model.getNode("Mesh");
+        const before = node.computeWorldMatrix(new Matrix4());
+
+        model.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(10.0, 20.0, 30.0),
+          new Matrix4(),
+        );
+        expect(node.computeWorldMatrix(new Matrix4())).toEqual(before);
+
+        scene.renderForSpecs();
         const result = node.computeWorldMatrix(new Matrix4());
         expect(result).not.toEqual(before);
         expect(result).toEqualEpsilon(
@@ -4989,8 +5008,11 @@ describe(
           new Cartesian3(1.0, 2.0, 3.0),
           new Matrix4(),
         );
-        node.matrix = undefined;
+        scene.renderForSpecs();
+        expect(node.computeWorldMatrix(new Matrix4())).not.toEqual(before);
 
+        node.matrix = undefined;
+        scene.renderForSpecs();
         expect(node.computeWorldMatrix(new Matrix4())).toEqualEpsilon(
           before,
           CesiumMath.EPSILON14,
