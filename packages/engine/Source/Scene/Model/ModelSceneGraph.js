@@ -266,9 +266,12 @@ function initialize(sceneGraph) {
   // only nodes reachable from the scene's root node will be populated, the
   // rest will be undefined
   sceneGraph._runtimeNodes = new Array(nodesLength);
+  const modelNodes = new Array(nodesLength);
+  model._nodes = modelNodes;
 
   const rootNodes = scene.nodes;
   const rootNodesLength = rootNodes.length;
+  const modelRootNodes = new Array(rootNodesLength);
   const transformToRoot = Matrix4.IDENTITY;
   for (let i = 0; i < rootNodesLength; i++) {
     const rootNode = scene.nodes[i];
@@ -280,7 +283,11 @@ function initialize(sceneGraph) {
     );
 
     sceneGraph._rootNodes.push(rootNodeIndex);
+    modelRootNodes[i] = modelNodes[rootNodeIndex];
   }
+
+  Object.freeze(modelNodes);
+  model._rootNodes = Object.freeze(modelRootNodes);
 
   // Handle skins after all runtime nodes are created
   const skins = components.skins;
@@ -435,11 +442,26 @@ function traverseAndCreateSceneGraph(sceneGraph, node, transformToRoot) {
     sceneGraph._skinnedNodes.push(index);
   }
 
-  // Create and store the public version of the runtime node.
+  // Create the public version of the node for every glTF node, and link it
+  // into the node hierarchy. The traversal is post-order, so this node's
+  // children have already been created and stored in model._nodes.
+  const model = sceneGraph._model;
+  const publicNode = new ModelNode(model, runtimeNode);
+  model._nodes[index] = publicNode;
+
+  const numChildren = childrenIndices.length;
+  if (numChildren > 0) {
+    const children = new Array(numChildren);
+    for (let i = 0; i < numChildren; i++) {
+      const childNode = model._nodes[childrenIndices[i]];
+      childNode._parent = publicNode;
+      children[i] = childNode;
+    }
+    publicNode._children = Object.freeze(children);
+  }
+
   const name = node.name;
   if (defined(name)) {
-    const model = sceneGraph._model;
-    const publicNode = new ModelNode(model, runtimeNode);
     if (model._nodesByName.has(name)) {
       oneTimeWarning(
         "gltf-node-names-duplicate",
