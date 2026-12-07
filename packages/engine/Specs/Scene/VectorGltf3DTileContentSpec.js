@@ -368,13 +368,45 @@ describe("Scene/VectorGltf3DTileContent", () => {
     });
     const group = style.compile(layer);
     const pointsUpdate = spyOn(points, "update");
+    const frameState = { mode: SceneMode.SCENE3D, passes: {}, frameNumber: 0 };
 
-    content.update(tileset, { mode: SceneMode.SCENE3D, passes: {} });
+    group.update(frameState);
+    content.update(tileset, frameState);
 
     expect(pointsUpdate).not.toHaveBeenCalled();
     const primitives = content._styledPrimitives.get(group).get(points);
     expect(primitives.flatten().length).toBe(1);
     expect(primitives.flatten()[0].collection).toBe(points);
+
+    group.destroy();
+    content.destroy();
+  });
+
+  it("update keeps the default appearance while the compiled group is not updated", () => {
+    const tileset = { _vectorBlendOption: BlendOption.OPAQUE };
+    const tile = { computedTransform: Matrix4.clone(Matrix4.IDENTITY) };
+    content = new VectorGltf3DTileContent(tileset, tile, {});
+    content._ready = true;
+
+    const points = createBufferPointCollection();
+    const layer = new FeatureLayer({ name: "poi" });
+    content._collections = [points];
+    content._collectionLocalMatrices = [Matrix4.clone(Matrix4.IDENTITY)];
+    content._collectionFeatureLayers = new Map([[points, layer]]);
+    const style = new VectorStyle({
+      rules: [new VectorStyleRule({ symbolizers: [new CircleSymbolizer()] })],
+    });
+    const group = style.compile(layer);
+    const pointsUpdate = spyOn(points, "update");
+
+    group.update({ mode: SceneMode.SCENE3D, passes: {}, frameNumber: 0 });
+    content.update(tileset, {
+      mode: SceneMode.SCENE3D,
+      passes: {},
+      frameNumber: 2,
+    });
+
+    expect(pointsUpdate).toHaveBeenCalled();
 
     group.destroy();
     content.destroy();
@@ -396,8 +428,10 @@ describe("Scene/VectorGltf3DTileContent", () => {
     });
     const group = style.compile(layer);
     const linesUpdate = spyOn(lines, "update");
+    const frameState = { mode: SceneMode.SCENE3D, passes: {}, frameNumber: 0 };
 
-    content.update(tileset, { mode: SceneMode.SCENE3D, passes: {} });
+    group.update(frameState);
+    content.update(tileset, frameState);
 
     expect(linesUpdate).toHaveBeenCalled();
 
@@ -420,7 +454,8 @@ describe("Scene/VectorGltf3DTileContent", () => {
       rules: [new VectorStyleRule({ symbolizers: [new CircleSymbolizer()] })],
     });
     const group = style.compile(layer);
-    const frameState = { mode: SceneMode.SCENE3D, passes: {} };
+    const frameState = { mode: SceneMode.SCENE3D, passes: {}, frameNumber: 0 };
+    group.update(frameState);
     content.update(tileset, frameState);
     const primitive = content._styledPrimitives
       .get(group)
@@ -455,7 +490,9 @@ describe("Scene/VectorGltf3DTileContent", () => {
       rules: [new VectorStyleRule({ symbolizers: [new CircleSymbolizer()] })],
     });
     const group = style.compile(layer);
-    content.update(tileset, { mode: SceneMode.SCENE3D, passes: {} });
+    const frameState = { mode: SceneMode.SCENE3D, passes: {}, frameNumber: 0 };
+    group.update(frameState);
+    content.update(tileset, frameState);
     const primitive = content._styledPrimitives
       .get(group)
       .get(points)

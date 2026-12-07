@@ -81,6 +81,21 @@ class VectorPrimitiveGroup {
     this._collections = [];
 
     /**
+     * Owned collections that no symbolizer applies to, drawn with their default appearance.
+     * @type {Array<BufferPrimitiveCollection<BufferPrimitive>>}
+     * @ignore
+     */
+    this._unstyledCollections = [];
+
+    /**
+     * The frame number of the last update, which tile contents check to draw
+     * only while the scene updates the group.
+     * @type {number}
+     * @ignore
+     */
+    this._updatedFrameNumber = -1;
+
+    /**
      * Tile contents holding primitives for the group, released when it is destroyed.
      * @type {Set<VectorGltf3DTileContent>}
      * @ignore
@@ -157,10 +172,14 @@ class VectorPrimitiveGroup {
    * @ignore
    */
   update(frameState) {
+    this._updatedFrameNumber = frameState.frameNumber;
     if (!this.show || this._featureLayer?.show === false) {
       return;
     }
 
+    for (const collection of this._unstyledCollections) {
+      collection.update(frameState);
+    }
     for (const primitive of this._primitives) {
       primitive.update(frameState);
     }
@@ -192,6 +211,7 @@ class VectorPrimitiveGroup {
       collection.destroy();
     }
     this._collections.length = 0;
+    this._unstyledCollections.length = 0;
     return destroyObject(this);
   }
 }

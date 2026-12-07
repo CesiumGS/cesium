@@ -200,7 +200,9 @@ class VectorStyle {
   /**
    * Draws the features of a {@link FeatureLayer} with this style. Features
    * loaded in tiles, as in a {@link Cesium3DTileset} or an
-   * {@link MVTDataProvider}, are drawn as their tiles are selected. The style
+   * {@link MVTDataProvider}, are drawn as their tiles are selected, while the
+   * group is updated as part of {@link Scene#primitives}; otherwise they keep
+   * their default appearance. The style
    * is applied when each collection is first drawn; later changes to the
    * style are not applied.
    * <p>
@@ -222,15 +224,19 @@ class VectorStyle {
 
     const createCollections = featureLayer._createCollections;
     const collections = defined(createCollections) ? createCollections() : [];
+    const primitives = collections.map((collection) =>
+      this.createPrimitives(collection),
+    );
     const group = new VectorPrimitiveGroup({
       name: featureLayer.name,
-      primitives: collections.map((collection) =>
-        this.createPrimitives(collection),
-      ),
+      primitives,
     });
     group._style = this;
     group._featureLayer = featureLayer;
     group._collections = collections;
+    group._unstyledCollections = collections.filter(
+      (_, i) => primitives[i].flatten().length === 0,
+    );
     if (!defined(createCollections)) {
       featureLayer._vectorPrimitiveGroups.add(group);
     }

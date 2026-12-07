@@ -870,6 +870,33 @@ describe(
       expect(destroy).toHaveBeenCalled();
     });
 
+    it("keeps the default appearance of GeoJSON collections no symbolizer applies to", function () {
+      const provider = GeoJsonFeatureLayerProvider.fromGeoJson({
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "LineString",
+          coordinates: [
+            [-75.0, 40.0],
+            [-75.1, 40.0],
+          ],
+        },
+      });
+      const style = new VectorStyle({
+        rules: [new VectorStyleRule({ symbolizers: [new CircleSymbolizer()] })],
+      });
+      const group = scene.primitives.add(
+        style.compile(provider.featureLayers.get(0)),
+      );
+      const lines = group._collections[0];
+      const linesUpdate = spyOn(lines, "update").and.callThrough();
+
+      scene.renderForSpecs();
+
+      expect(group.flatten().length).toBe(0);
+      expect(linesUpdate).toHaveBeenCalled();
+    });
+
     it("compiles a tiled feature layer without creating primitives", function () {
       const featureLayer = new FeatureLayer({ name: "roads" });
       const style = new VectorStyle({
