@@ -1,6 +1,6 @@
 // @ts-check
 
-import { destroyObject } from "@cesium/core";
+import { defined, destroyObject } from "@cesium/core";
 import VectorPrimitive from "./VectorPrimitive.js";
 
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
@@ -172,6 +172,13 @@ class VectorPrimitiveGroup {
    * @ignore
    */
   update(frameState) {
+    // Tile contents updated earlier in this frame drew their default appearance.
+    if (
+      defined(this._featureLayer) &&
+      this._updatedFrameNumber < frameState.frameNumber - 1
+    ) {
+      frameState.afterRender.push(() => true);
+    }
     this._updatedFrameNumber = frameState.frameNumber;
     if (!this.show || this._featureLayer?.show === false) {
       return;

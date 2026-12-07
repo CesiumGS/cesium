@@ -209,7 +209,7 @@ class VectorStyle {
    * </p>
    *
    * @param {FeatureLayer} featureLayer The layer to draw.
-   * @returns {VectorPrimitiveGroup} The group to add to {@link Scene#primitives}. Destroying it restores the default appearance.
+   * @returns {VectorPrimitiveGroup} The group to add to {@link Scene#primitives}. Destroying it restores the default appearance. For a tiled layer the group has no members, since tile contents hold the styled primitives.
    *
    * @example
    * const layer = tileset.featureLayers.getByName("Roads")[0];

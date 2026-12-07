@@ -911,6 +911,27 @@ describe(
       expect(featureLayer._vectorPrimitiveGroups.has(group)).toBe(false);
     });
 
+    it("requests a render when a compiled tiled feature layer starts being updated", function () {
+      const featureLayer = new FeatureLayer({ name: "roads" });
+      const style = new VectorStyle({
+        rules: [new VectorStyleRule({ symbolizers: [new CircleSymbolizer()] })],
+      });
+      const group = style.compile(featureLayer);
+      const frameState = { frameNumber: 5, afterRender: [] };
+
+      group.update(frameState);
+
+      expect(frameState.afterRender.length).toBe(1);
+      expect(frameState.afterRender[0]()).toBe(true);
+
+      frameState.frameNumber = 6;
+      group.update(frameState);
+
+      expect(frameState.afterRender.length).toBe(1);
+
+      group.destroy();
+    });
+
     it("evaluates a number expression for each feature", function () {
       collection.add(
         {
