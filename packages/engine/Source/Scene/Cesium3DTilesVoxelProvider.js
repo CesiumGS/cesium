@@ -489,12 +489,12 @@ async function createProviderFromJson(resource, tilesetJson) {
  *
  * @see {@link VoxelPrimitive}
  *
- * @deprecated Cesium3DTilesVoxelProvider.fromGltf was deprecated in CesiumJS 1.149 and will be removed in 1.152. Use {@link Cesium3DTilesVoxelProvider.fromUrl} instead.
+ * @deprecated Cesium3DTilesVoxelProvider.fromGltf was deprecated in CesiumJS 1.148.1 and will be removed in 1.152. Use {@link Cesium3DTilesVoxelProvider.fromUrl} instead.
  */
 Cesium3DTilesVoxelProvider.fromGltf = async function (url) {
   deprecationWarning(
     "Cesium3DTilesVoxelProvider.fromGltf",
-    "Cesium3DTilesVoxelProvider.fromGltf was deprecated in CesiumJS 1.149 and will be removed in 1.152. Use Cesium3DTilesVoxelProvider.fromUrl instead.",
+    "Cesium3DTilesVoxelProvider.fromGltf was deprecated in CesiumJS 1.148.1 and will be removed in 1.152. Use Cesium3DTilesVoxelProvider.fromUrl instead.",
   );
   return Cesium3DTilesVoxelProvider.fromUrl(url);
 };
