@@ -6,7 +6,7 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
 /** @import BlendOption from "./BlendOption.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
-/** @import CircleSymbolizer from "./CircleSymbolizer.js"; */
+/** @import Symbolizer from "./Symbolizer.js"; */
 /** @import SymbologyLayer from "./SymbologyLayer.js"; */
 /** @import VectorPrimitive from "./VectorPrimitive.js"; */
 /** @import VectorStyleRule from "./VectorStyleRule.js"; */
@@ -214,7 +214,7 @@ function createLevelPrimitives(
   matchRule,
   firstRuleMatchesAll,
 ) {
-  /** @type {Array<{symbolizer: CircleSymbolizer, position: number, symbolizersByRule: Map<number, CircleSymbolizer>}>} */
+  /** @type {Array<{symbolizer: Symbolizer, position: number, symbolizersByRule: Map<number, Symbolizer>}>} */
   const batches = [];
   for (const [ruleIndex, symbologyLayer] of layersByRule) {
     const symbolizers = symbologyLayer.symbolizers;

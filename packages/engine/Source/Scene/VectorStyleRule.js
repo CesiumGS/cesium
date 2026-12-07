@@ -5,13 +5,13 @@ import Expression from "./Expression.js";
 import SymbologyLayer from "./SymbologyLayer.js";
 import SymbologyLayerCollection from "./SymbologyLayerCollection.js";
 
-/** @import CircleSymbolizer from "./CircleSymbolizer.js"; */
+/** @import Symbolizer from "./Symbolizer.js"; */
 
 /**
  * @typedef {object} VectorStyleRuleOptions
  * @property {string|boolean} [condition=true] An expression in the {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification/Styling|3D Tiles Styling language} that selects the features the rule applies to.
  * @property {SymbologyLayer[]} [symbologyLayers] How the selected features are drawn, one entry per drawing level.
- * @property {CircleSymbolizer[]} [symbolizers] The symbolizers of a rule with a single {@link SymbologyLayer}. Must not be combined with <code>symbologyLayers</code>.
+ * @property {Symbolizer[]} [symbolizers] The symbolizers of a rule with a single {@link SymbologyLayer}. Must not be combined with <code>symbologyLayers</code>.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
