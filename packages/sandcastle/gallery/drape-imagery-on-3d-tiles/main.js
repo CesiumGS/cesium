@@ -4,7 +4,7 @@ import Sandcastle from "Sandcastle";
 // Generate a share key for access to an iTwin without OAuth
 // https://developer.bentley.com/apis/access-control-v2/operations/create-itwin-share/
 Cesium.ITwinPlatform.defaultShareKey =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpVHdpbklkIjoiNTM1YTI0YTMtOWIyOS00ZTIzLWJiNWQtOWNlZGI1MjRjNzQzIiwiaWQiOiJmNjQ4NGQ0ZC01NWJlLTQ0YTgtOGJhMi0zMzBmMzZjYjhiY2UiLCJleHAiOjE3OTYxMDIwMTV9.M8KLqXl2Gpkt73J0vAqB3zRQEZAP3NDstCXJfscl6m8";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpVHdpbklkIjoiNTM1YTI0YTMtOWIyOS00ZTIzLWJiNWQtOWNlZGI1MjRjNzQzIiwiaWQiOiJkMjZmMjZkNi0zM2RjLTQ3NTQtYjc0Yy1hZjBhMjc5YzVkNDMiLCJleHAiOjE4MDE0NTg1NTJ9.vyyW9XdnG3uhfYFRZoMOLhbCtUuDLlcoaoOaUWJMER0";
 
 const viewer = new Cesium.Viewer("cesiumContainer", {
   timeline: false,

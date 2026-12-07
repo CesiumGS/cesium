@@ -1,16 +1,132 @@
 # Change Log
 
-## 1.147 - 2026-11-02
+## 1.149 - 2027-01-04
+
+### @cesium/engine
+
+#### Breaking Changes :mega:
+
+- glTF models listing `KHR_blend` in `extensionsRequired` now fail to load. Its blend functions have been ignored since CesiumJS 1.97. [#14114](https://github.com/CesiumGS/cesium/pull/14114)
+
+#### Additions :tada:
+
+- Added `ControllerHost.controllers` to get the controllers registered to a scene. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+- Added experimental `ModelInstanceCollection` for drawing many copies of a glTF model with GPU instancing. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
+
+#### Fixes :wrench:
+
+- Fixed instanced models being clipped or culled when their instances are rotated, because their bounding volume ignored instance rotation and scale. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
+- Fixed 3D Tiles replacement refinement so that empty tiles no longer block a parent tile from refining. This was previously limited to vector tilesets. [#12683](https://github.com/CesiumGS/cesium/issues/12683)
+- Fixed camera controllers continuing to move with leftover inertia after being re-enabled, and `HybridScreenSpacePanCameraController.enabled` not enabling or disabling the map and elevator controllers it switches between. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+- Fixed `ScreenSpaceZoomCameraController.usePointerPosition` having no effect and zooming in the wrong direction when nothing is picked near the ellipsoid surface. Fixed `ScreenSpaceTiltOrbitCameraController` misbehaving with damping enabled when `orbitMagnitude` or `tiltMagnitude` is negative; negative values now reverse the orbit or tilt direction. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+- Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+- Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
+
+## 1.148.1 - 2026-12-02
 
 ### @cesium/engine
 
 #### Additions :tada:
 
-- Added experimental `ModelInstanceCollection` for drawing many copies of a glTF model with GPU instancing. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
+- Added experimental support for `3DTILES_shape_ellipsoid_region` and `3DTILES_tileset_vectors` 3D Tiles 2.0 glTF extensions, so vector tilesets with region bounding volumes can be loaded. [#13916](https://github.com/CesiumGS/cesium/pull/13916)
+- `Cesium3DTileset.fromUrl` and `Cesium3DTilesVoxelProvider.fromUrl` now load 3D Tiles 2.0 tilesets. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
+- Added experimental `VectorStyle`, `VectorStyleRule`, and `CircleSymbolizer` for styling vector data with rules written in the 3D Tiles Styling language. [#14058](https://github.com/CesiumGS/cesium/pull/14058)
+- Added experimental `SymbologyLayer`, `SymbologyLayerCollection`, and `VectorPrimitiveGroup`. A `VectorStyleRule` draws its features with one or more symbology layers, ordered across the style by `SymbologyLayer.zIndex`, and `VectorStyle.createPrimitives` returns a `VectorPrimitiveGroup`. [#14120](https://github.com/CesiumGS/cesium/pull/14120)
+
+#### Deprecated :hourglass_flowing_sand:
+
+- `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
+
+## 1.148 - 2026-12-01
+
+### cesium
+
+#### Breaking Changes :mega:
+
+- CesiumJS builds now target ES2022 instead of ES2020, so browsers must support ES2022 syntax such as class fields. [#14023](https://github.com/CesiumGS/cesium/pull/14023)
 
 #### Fixes :wrench:
 
-- Fixed instanced models being clipped or culled when their instances are rotated, because their bounding volume ignored instance rotation and scale.
+- TypeScript definitions are now ES modules, fixing "Duplicate identifier" errors in some editors. [#14069](https://github.com/CesiumGS/cesium/pull/14069)
+
+### @cesium/core
+
+#### Fixes :wrench:
+
+- Fixed `HermitePolynomialApproximation.interpolate` returning zero instead of the sample value for constant samples with zero derivatives. [#13934](https://github.com/CesiumGS/cesium/pull/13934)
+
+### @cesium/gltf
+
+#### Breaking Changes :mega:
+
+- These private utilities are no longer exported: `ForEach`, `addBuffer`, `addExtensionsRequired`, `addExtensionsUsed`, `addToArray`, `findAccessorMinMax`, `forEachTextureInMaterial`, `moveTechniqueRenderStates`, `moveTechniquesToExtension`, `readAccessorPacked`, `removeExtension`, `removeExtensionsRequired`, `removeExtensionsUsed`, `removeUnusedElements`, `updateAccessorComponentTypes`. [#14076](https://github.com/CesiumGS/cesium/pull/14076)
+
+### @cesium/engine
+
+#### Breaking Changes :mega:
+
+- `IonAssetElementService` aggregation and property results now use `undefined` instead of `null` to indicate missing values. [#14118](https://github.com/CesiumGS/cesium/pull/14118)
+
+#### Additions :tada:
+
+- Added support for custom shaders in Gaussian splat tilesets. [#13418](https://github.com/CesiumGS/cesium/pull/13418)
+- Added experimental feature layers for showing and hiding named sets of features: `Cesium3DTileset.featureLayers` for tilesets (using 3D Tiles 1.1 groups), and `GeoJsonFeatureLayerProvider` (a `FeatureLayerProvider`) for standalone GeoJSON layers. [#13921](https://github.com/CesiumGS/cesium/pull/13921)
+- Added experimental `MVTDataProvider.featureLayers`, with one feature layer per MVT source layer. [#14055](https://github.com/CesiumGS/cesium/pull/14055)
+- Added experimental `VectorPrimitive`, which draws a `BufferPrimitiveCollection` with its own styling instead of per-primitive materials. Several vector primitives can draw the same collection. `CircleVectorPrimitive` draws points as circles, with per-point styling via callback functions and an optional `filter`. [#13932](https://github.com/CesiumGS/cesium/pull/13932) [#13942](https://github.com/CesiumGS/cesium/pull/13942)
+- Added experimental `Cesium3DTileset` option `vectorGeoJson`, to load `MAXAR_content_geojson` tile content as vector primitives with filled polygons. [#14007](https://github.com/CesiumGS/cesium/pull/14007)
+- Added experimental `IonChangeDetectionService` for reading the results of a Cesium ion change detection report, optionally filtered by type of change. [#14116](https://github.com/CesiumGS/cesium/pull/14116)
+- Added `IonAssetElementService.listProperties` and `IonAssetElementService.listPropertyValues` for discovering the indexed properties of an asset's elements and their distinct values. [#14071](https://github.com/CesiumGS/cesium/pull/14071)
+- Added an `includeProperties` option to `IonAssetElementService.listElements` to return selected properties with each element. [#14072](https://github.com/CesiumGS/cesium/pull/14072)
+- Added `IonAssetElementService.getPropertyIndexStatus` for checking the state of an asset's element property indexing. [#14073](https://github.com/CesiumGS/cesium/pull/14073)
+
+#### Fixes :wrench:
+
+- Fixed WebGL contexts not being released when a `Viewer` or `CesiumWidget` is destroyed. [#11533](https://github.com/CesiumGS/cesium/issues/11533)
+- Fixed a memory leak where a destroyed `Cesium3DTileset` could stay in memory with its whole tile tree. [#13894](https://github.com/CesiumGS/cesium/issues/13894)
+- Fixed slow loading of models and tilesets using the `CESIUM_primitive_outline` extension, and reduced the size of their outline vertex buffers. [#12084](https://github.com/CesiumGS/cesium/pull/12084)
+- Fixed tiles failing to load when their tile or content metadata uses a class missing from the root tileset's schema. The metadata is now ignored with a warning. [#14050](https://github.com/CesiumGS/cesium/pull/14050)
+- Fixed an "Expected rectangle to be typeof object" crash in `ImageryLayer` when a tile does not intersect the imagery provider's bounds. [#13694](https://github.com/CesiumGS/cesium/pull/13694)
+- Improved performance of entity paths with long `leadTime` and `trailTime`, up to 4× faster with `PathMode.PORTIONS`, and of `PolylineCollection` in 3D when its `modelMatrix` changes every frame. [#14067](https://github.com/CesiumGS/cesium/pull/14067)
+- Reduced shader compilation for tilesets whose tiles embed different metadata classes or statistics, by only adding the `metadataClass` and `metadataStatistics` values a `CustomShader` reads. [#14008](https://github.com/CesiumGS/cesium/pull/14008)
+- Fixed translucency errors and page hangs when polyline entities with different depth fail materials change between opaque and translucent colors. [#13952](https://github.com/CesiumGS/cesium/issues/13952)
+- Fixed `WebGL: INVALID_VALUE: uniform3fv: no array` errors on some Mesa drivers. [#13980](https://github.com/CesiumGS/cesium/issues/13980)
+- Fixed picking for clamped vector tilesets and `GeoJsonPrimitive` polylines and polygons. [#13917](https://github.com/CesiumGS/cesium/pull/13917)
+- Fixed the globe failing to render when clamped vector data is combined with many imagery layers. [#13922](https://github.com/CesiumGS/cesium/pull/13922)
+- Fixed `MVTDataProvider` freezing or running out of memory on load when `maxZoom` is high. Tiles are now created as they come into view. [#13867](https://github.com/CesiumGS/cesium/pull/13867)
+- Fixed `BufferPrimitiveCollection` rendering nothing when drawn again after `destroy()`. [#13895](https://github.com/CesiumGS/cesium/pull/13895)
+- Fixed `PathMode.PORTIONS` paths with time-dynamic materials jittering once the trailing edge of the path starts moving, and with interval-based materials drawing one color per interval instead of following sampled values. [#14067](https://github.com/CesiumGS/cesium/pull/14067) [#14109](https://github.com/CesiumGS/cesium/pull/14109)
+- Fixed `Scene.pickVoxel` returning the wrong cell for tiles with more than 65,280 samples, and returning a cell when no voxel sample was rendered at the pick position. [#13950](https://github.com/CesiumGS/cesium/issues/13950)
+- Fixed unclear rendering errors for voxel tilesets with unsupported metadata schemas. [#13559](https://github.com/CesiumGS/cesium/issues/13559)
+- Fixed `GpxDataSource` failing to load files whose descriptive fields contain URLs. [#13944](https://github.com/CesiumGS/cesium/pull/13944)
+- Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
+- Fixed the TypeScript types of `KmlDataSource` load options to accept a `Resource` for `sourceUri`. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
+- Fixed ETC2 compressed texture support never being detected. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
+
+## 1.147 - 2026-11-02
+
+### @cesium/core
+
+#### Fixes :wrench:
+
+- Fixed undeclared dependencies `earcut`, `mersenne-twister`, and `urijs`. [#13955](https://github.com/CesiumGS/cesium/issues/13955)
+
+### @cesium/engine
+
+#### Additions :tada:
+
+- Added support for glTF models with the [KHR_materials_emissive_strength extension](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_emissive_strength). [#13961](https://github.com/CesiumGS/cesium/pull/13961)
+- Added experimental `IonAssetElementService` for querying, filtering, aggregating, and navigating element metadata for Cesium ion assets backed by BIM/CAD databases, along with the extensible `ElementService` base class. [#13995](https://github.com/CesiumGS/cesium/pull/13995)
+
+#### Fixes :wrench:
+
+- Fixed `czm_passOverlay` and `czm_passCesium3DTileEdgesDirect` GLSL constants not matching `czm_pass` during their respective passes. Removed the unused `czm_passClassification` constant. [#13657](https://github.com/CesiumGS/cesium/issues/13657)
+- Fixed dynamic environment lighting on models and tilesets near or below the ellipsoid surface. [#13988](https://github.com/CesiumGS/cesium/pull/13988)
+- Fixed `pointCloudShading.backFaceCulling` not hiding back-facing points on some platforms. [#13989](https://github.com/CesiumGS/cesium/pull/13989)
+- Fixed `Cesium3DTileset` repeatedly loading and unloading the same tiles when they don't fit within `cacheBytes` plus `maximumCacheOverflowBytes`. [#13999](https://github.com/CesiumGS/cesium/pull/13999)
+
+### Announcements :loudspeaker:
+
+- The private glTF processing utilities previously located in `@cesium/engine/Source/Scene/GltfPipeline/` have moved to a new internal package, `@cesium/gltf`, which is now a dependency of `@cesium/engine`. These utilities were not, and are not part of the public API. Nonetheless, code that previously imported these files directly from `@cesium/engine` will need to be updated. [#13896](https://github.com/CesiumGS/cesium/pull/13896)
 
 ## 1.146 - 2026-10-01
 

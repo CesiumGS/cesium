@@ -66,7 +66,7 @@ Sandcastle.addToolbarMenu([
   {
     text: "Box - 3D Tiles 2.0",
     onselect: async function () {
-      const provider = await Cesium.Cesium3DTilesVoxelProvider.fromGltf(
+      const provider = await Cesium.Cesium3DTilesVoxelProvider.fromUrl(
         "../../SampleData/Cesium3DTiles/Voxel/VoxelBox3DTiles2/voxels.tileset.gltf",
       );
       createPrimitive(provider);
