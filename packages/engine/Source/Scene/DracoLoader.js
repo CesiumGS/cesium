@@ -76,12 +76,21 @@ class DracoLoader {
       throw DracoLoader._error;
     }
 
-    if (!DracoLoader._taskProcessorReady) {
-      // The task processor is not ready to schedule tasks
+    if (
+      !DracoLoader._taskProcessorReady ||
+      decoderTaskProcessor._isSaturated()
+    ) {
       return;
     }
 
-    return decoderTaskProcessor.scheduleTask(options, [options.array.buffer]);
+    // Need to make a copy of the typed array otherwise the underlying
+    // ArrayBuffer may be accessed on both the worker and the main thread. This
+    // leads to errors such as "ArrayBuffer at index 0 is already detached".
+    // PERFORMANCE_IDEA: Look into SharedArrayBuffer to get around this.
+    const array = new Uint8Array(options.array);
+    return decoderTaskProcessor.scheduleTask({ ...options, array }, [
+      array.buffer,
+    ]);
   }
 }
 

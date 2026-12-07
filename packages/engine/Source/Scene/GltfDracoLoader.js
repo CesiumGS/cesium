@@ -159,11 +159,7 @@ class GltfDracoLoader extends ResourceLoader {
     }
 
     const decodeOptions = {
-      // Need to make a copy of the typed array otherwise the underlying
-      // ArrayBuffer may be accessed on both the worker and the main thread. This
-      // leads to errors such as "ArrayBuffer at index 0 is already detached".
-      // PERFORMANCE_IDEA: Look into SharedArrayBuffer to get around this.
-      array: new Uint8Array(this._bufferViewTypedArray),
+      array: this._bufferViewTypedArray,
       bufferView: bufferView,
       compressedAttributes: compressedAttributes,
       dequantizeInShader: true,
