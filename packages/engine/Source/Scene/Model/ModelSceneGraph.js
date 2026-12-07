@@ -464,12 +464,17 @@ function traverseAndCreateSceneGraph(sceneGraph, node, transformToRoot) {
   // Wrap each runtime primitive in a public ModelPrimitive owned by this node.
   const runtimePrimitives = runtimeNode.runtimePrimitives;
   const numPrimitives = runtimePrimitives.length;
-  const primitives =
-    numPrimitives > 0 ? new Array(numPrimitives) : publicNode._primitives;
-  for (let i = 0; i < numPrimitives; i++) {
-    primitives[i] = new ModelPrimitive(model, publicNode, runtimePrimitives[i]);
+  if (numPrimitives > 0) {
+    const primitives = new Array(numPrimitives);
+    for (let i = 0; i < numPrimitives; i++) {
+      primitives[i] = new ModelPrimitive(
+        model,
+        publicNode,
+        runtimePrimitives[i],
+      );
+    }
+    publicNode._primitives = Object.freeze(primitives);
   }
-  publicNode._primitives = primitives;
 
   const name = node.name;
   if (defined(name)) {
