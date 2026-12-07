@@ -41,6 +41,7 @@ import {
   JobScheduler,
   Model,
   ModelFeature,
+  ModelPrimitive,
   ModelSceneGraph,
   ModelUtility,
   Pass,
@@ -5017,6 +5018,99 @@ describe(
           before,
           CesiumMath.EPSILON14,
         );
+      });
+    });
+
+    describe("primitives", function () {
+      it("exposes a node's primitives", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+
+        // In BoxArticulations, "Mesh" owns the geometry and "Root" is a
+        // transform-only parent.
+        const meshNode = model.getNode("Mesh");
+        expect(meshNode.primitives.length).toBe(1);
+        expect(meshNode.primitives[0]).toBeInstanceOf(ModelPrimitive);
+        expect(meshNode.primitives[0].node).toBe(meshNode);
+
+        const rootNode = model.getNode("Root");
+        expect(rootNode.primitives.length).toBe(0);
+      });
+
+      it("hiding a primitive hides only that primitive", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const primitive = model.getNode("Mesh").primitives[0];
+        expect(primitive.show).toBe(true);
+        verifyRender(model, true);
+
+        primitive.show = false;
+        verifyRender(model, false);
+
+        primitive.show = true;
+        verifyRender(model, true);
+      });
+
+      it("hiding one primitive of a node leaves its siblings visible", async function () {
+        // MorphPrimitivesTest's "mesh" node owns two primitives.
+        const model = await loadAndZoomToModelAsync(
+          { url: morphPrimitivesTestUrl },
+          scene,
+        );
+        const node = model.getNode("mesh");
+        expect(node.primitives.length).toBe(2);
+        const [first, second] = node.primitives;
+
+        const commandList = scene.frameState.commandList;
+        function isDrawn(primitive) {
+          const command =
+            primitive._runtimePrimitive.drawCommand._originalCommand.command;
+          return commandList.includes(command);
+        }
+
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(true);
+        expect(isDrawn(second)).toBe(true);
+
+        first.show = false;
+        scene.renderForSpecs();
+        expect(first.show).toBe(false);
+        expect(second.show).toBe(true);
+        expect(node.show).toBe(true);
+        expect(isDrawn(first)).toBe(false);
+        expect(isDrawn(second)).toBe(true);
+
+        second.show = false;
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(false);
+        expect(isDrawn(second)).toBe(false);
+        expect(commandList.length).toBe(0);
+
+        first.show = true;
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(true);
+        expect(isDrawn(second)).toBe(false);
+
+        second.show = true;
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(true);
+        expect(isDrawn(second)).toBe(true);
+      });
+
+      it("primitives arrays are frozen", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { url: morphPrimitivesTestUrl },
+          scene,
+        );
+
+        expect(model.getNode("mesh").primitives.length).toBe(2);
+        for (const node of model.nodes) {
+          expect(Object.isFrozen(node.primitives)).toBe(true);
+        }
       });
     });
 
