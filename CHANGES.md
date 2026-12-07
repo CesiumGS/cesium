@@ -6,7 +6,7 @@
 
 #### Fixes :wrench:
 
-- Fixed `HermitePolynomialApproximation.interpolateOrderZero` dropping higher-order terms from every component when one component, such as a constant one, has fewer nonzero divided differences. [#PRNUMBER](https://github.com/CesiumGS/cesium/pull/PRNUMBER)
+- Fixed `HermitePolynomialApproximation.interpolateOrderZero` dropping higher-order terms from every component when one component, such as a constant one, has fewer nonzero divided differences. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
 
 ### @cesium/engine
 
@@ -25,7 +25,7 @@
 - Fixed `ScreenSpaceZoomCameraController.usePointerPosition` having no effect and zooming in the wrong direction when nothing is picked near the ellipsoid surface. Fixed `ScreenSpaceTiltOrbitCameraController` misbehaving with damping enabled when `orbitMagnitude` or `tiltMagnitude` is negative; negative values now reverse the orbit or tilt direction. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
-- Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#PRNUMBER](https://github.com/CesiumGS/cesium/pull/PRNUMBER)
+- Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
 
 ## 1.148.1 - 2026-12-02
 
