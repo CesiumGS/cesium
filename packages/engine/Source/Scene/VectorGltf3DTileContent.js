@@ -698,6 +698,11 @@ function makeModelOptions(tileset, tile, content, glb) {
 function updateStyledPrimitives(content, collection, featureLayer, frameState) {
   let styled = false;
   for (const group of featureLayer._vectorPrimitiveGroups) {
+    // Tile content may update before the group in a frame, so the previous frame also counts.
+    if (group._updatedFrameNumber < frameState.frameNumber - 1) {
+      continue;
+    }
+
     let primitivesByCollection = content._styledPrimitives.get(group);
     if (!defined(primitivesByCollection)) {
       primitivesByCollection = new Map();
