@@ -1,51 +1,94 @@
 // @ts-check
 
 import { Check, defined } from "@cesium/core";
+import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
 
+/** @import BlendOption from "./BlendOption.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
 /** @import CircleSymbolizer from "./CircleSymbolizer.js"; */
+/** @import SymbologyLayer from "./SymbologyLayer.js"; */
 /** @import VectorPrimitive from "./VectorPrimitive.js"; */
 /** @import VectorStyleRule from "./VectorStyleRule.js"; */
 
 /**
  * @typedef {object} VectorStyleOptions
- * @property {VectorStyleRule[]} [rules] The rules of the style, in order.
+ * @property {VectorStyleRule[]} [rules] The rules of the style, in matching order.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
 /**
  * An ordered list of {@link VectorStyleRule} instances that decides how vector
  * features are drawn. Each feature is drawn by the first rule whose condition
- * it matches; features that match no rule are not drawn. Expressions read the
+ * it matches; features that match no rule are not drawn. The
+ * {@link SymbologyLayer} instances of all rules are drawn in order of
+ * {@link SymbologyLayer#zIndex}, then declaration order within a rule, which
+ * decides which layer is on top where layers are drawn at the same depth.
+ * Expressions read the
  * properties of each primitive's {@link BufferPrimitive#pickObject}, such as a
  * {@link Cesium3DTileFeature}.
  *
  * @example
- * const style = new Cesium.VectorStyle();
- * style.addRule(
- *   new Cesium.VectorStyleRule({
- *     condition: "${population} > 1000000",
- *     symbolizers: [
- *       new Cesium.CircleSymbolizer({ radius: 10, color: "color('red')" }),
- *     ],
- *   }),
- * );
- * style.addRule(
- *   new Cesium.VectorStyleRule({
- *     symbolizers: [
- *       new Cesium.CircleSymbolizer({ radius: 3, color: Cesium.Color.GRAY }),
- *     ],
- *   }),
- * );
+ * const style = new Cesium.VectorStyle({
+ *   rules: [
+ *     new Cesium.VectorStyleRule({
+ *       condition: "${population} > 1000000",
+ *       symbolizers: [
+ *         new Cesium.CircleSymbolizer({ radius: 10, color: "color('red')" }),
+ *       ],
+ *     }),
+ *     new Cesium.VectorStyleRule({
+ *       symbolizers: [
+ *         new Cesium.CircleSymbolizer({ radius: 3, color: Cesium.Color.GRAY }),
+ *       ],
+ *     }),
+ *   ],
+ * });
  *
- * for (const primitive of style.createPrimitives(collection)) {
- *   viewer.scene.primitives.add(primitive);
- * }
+ * viewer.scene.primitives.add(style.createPrimitives(collection));
+ *
+ * @example
+ * // Halos are drawn below circles at the same position, whichever rule draws them.
+ * const style = new Cesium.VectorStyle({
+ *   rules: [
+ *     new Cesium.VectorStyleRule({
+ *       condition: "${type} === 'school'",
+ *       symbologyLayers: [
+ *         new Cesium.SymbologyLayer({
+ *           name: "halos",
+ *           zIndex: -1,
+ *           blendOption: Cesium.BlendOption.OPAQUE,
+ *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 12 })],
+ *         }),
+ *         new Cesium.SymbologyLayer({
+ *           blendOption: Cesium.BlendOption.OPAQUE,
+ *           symbolizers: [
+ *             new Cesium.CircleSymbolizer({ radius: 6, color: Cesium.Color.LIME }),
+ *           ],
+ *         }),
+ *       ],
+ *     }),
+ *     new Cesium.VectorStyleRule({
+ *       symbologyLayers: [
+ *         new Cesium.SymbologyLayer({
+ *           name: "halos",
+ *           zIndex: -1,
+ *           blendOption: Cesium.BlendOption.OPAQUE,
+ *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 10 })],
+ *         }),
+ *         new Cesium.SymbologyLayer({
+ *           blendOption: Cesium.BlendOption.OPAQUE,
+ *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 4 })],
+ *         }),
+ *       ],
+ *     }),
+ *   ],
+ * });
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  *
  * @see VectorStyleRule
+ * @see SymbologyLayer
  */
 class VectorStyle {
   /**
@@ -60,7 +103,7 @@ class VectorStyle {
   }
 
   /**
-   * The rules of the style, in order.
+   * The rules of the style, in matching order.
    *
    * @type {VectorStyleRule[]}
    * @readonly
@@ -70,28 +113,16 @@ class VectorStyle {
   }
 
   /**
-   * Adds a rule after the existing rules. Primitives already created by the
-   * style are not affected.
-   *
-   * @param {VectorStyleRule} rule The rule to add.
-   */
-  addRule(rule) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("rule", rule);
-    //>>includeEnd('debug');
-
-    this._rules.push(rule);
-  }
-
-  /**
    * Creates the vector primitives that draw a collection with this style. The
-   * symbolizers of the same type and blending mode at the same position in
-   * their rules share one vector primitive, so the number of primitives does
-   * not grow with the number of rules. The primitives are not added to the
-   * scene.
+   * returned group holds one nested group per drawing level, in drawing order.
+   * The {@link SymbologyLayer} instances of different rules that share a name,
+   * zIndex, and blending mode form one level, named after them. A level holds
+   * one vector primitive per symbolizer type and position, shared by its
+   * rules, so the number of primitives does not grow with the number of
+   * rules. The group is not added to the scene.
    *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection The primitives to draw.
-   * @returns {VectorPrimitive[]} The created vector primitives, in drawing order.
+   * @returns {VectorPrimitiveGroup} The created vector primitives.
    */
   createPrimitives(collection) {
     //>>includeStart('debug', pragmas.debug);
@@ -99,46 +130,124 @@ class VectorStyle {
     //>>includeEnd('debug');
 
     const rules = [...this._rules];
-    const matchRule = (/** @type {*} */ feature) =>
-      rules.findIndex((rule) => rule._matches(feature));
-
-    // Batches are ordered by symbolizer position, so each rule keeps its own symbolizer order.
-    /** @type {Array<{symbolizer: CircleSymbolizer, position: number, symbolizersByRule: Map<number, CircleSymbolizer>}>} */
-    const batches = [];
+    /** @type {Array<{symbologyLayer: SymbologyLayer, ruleIndex: number}>} */
+    const entries = [];
     for (let i = 0; i < rules.length; i++) {
-      const symbolizers = rules[i].symbolizers;
-      for (let j = 0; j < symbolizers.length; j++) {
-        const symbolizer = symbolizers[j];
-        let batch = batches.find(
-          (b) =>
-            b.symbolizer.constructor === symbolizer.constructor &&
-            b.position === j &&
-            b.symbolizer.blendOption === symbolizer.blendOption,
-        );
-        if (!defined(batch)) {
-          batch = { symbolizer, position: j, symbolizersByRule: new Map() };
-          batches.push(batch);
-        }
-        batch.symbolizersByRule.set(i, symbolizer);
+      const symbologyLayers = rules[i].symbologyLayers;
+      for (let j = 0; j < symbologyLayers.length; j++) {
+        entries.push({ symbologyLayer: symbologyLayers.get(j), ruleIndex: i });
       }
+    }
+    // Array.prototype.sort is stable, so equal zIndex keeps declaration order.
+    entries.sort((a, b) => a.symbologyLayer.zIndex - b.symbologyLayer.zIndex);
+
+    // A level holds at most one layer per rule, so a rule's layers keep their order.
+    /** @type {Array<{template: SymbologyLayer, layersByRule: Map<number, SymbologyLayer>}>} */
+    const levels = [];
+    for (const { symbologyLayer, ruleIndex } of entries) {
+      const minimumLevelIndex = levels.reduce(
+        (minimum, candidate, index) =>
+          candidate.layersByRule.has(ruleIndex) ? index + 1 : minimum,
+        0,
+      );
+      let level = levels.find(
+        ({ template, layersByRule }, index) =>
+          index >= minimumLevelIndex &&
+          !layersByRule.has(ruleIndex) &&
+          template.zIndex === symbologyLayer.zIndex &&
+          template.name === symbologyLayer.name &&
+          template.blendOption === symbologyLayer.blendOption,
+      );
+      if (!defined(level)) {
+        level = { template: symbologyLayer, layersByRule: new Map() };
+        levels.push(level);
+      }
+      level.layersByRule.set(ruleIndex, symbologyLayer);
     }
 
-    const primitives = [];
-    const sortedBatches = batches.sort((a, b) => a.position - b.position);
-    for (const { symbolizer, symbolizersByRule } of sortedBatches) {
-      const drawsAll = symbolizersByRule.has(0) && rules[0].condition === true;
-      const primitive = symbolizer._createPrimitive(
-        collection,
-        symbolizersByRule,
-        matchRule,
-        drawsAll,
-      );
-      if (defined(primitive)) {
-        primitives.push(primitive);
+    // Every primitive of the style shares one match per feature, cleared once per frame.
+    const ruleMatches = { frameNumber: -1, matches: new Map() };
+    const matchRule = (/** @type {*} */ feature) => {
+      let ruleIndex = ruleMatches.matches.get(feature);
+      if (ruleIndex === undefined) {
+        ruleIndex = rules.findIndex((rule) => rule._matches(feature));
+        ruleMatches.matches.set(feature, ruleIndex);
       }
+      return ruleIndex;
+    };
+    const levelGroups = levels.map(
+      ({ template, layersByRule }) =>
+        new VectorPrimitiveGroup({
+          name: template.name,
+          primitives: createLevelPrimitives(
+            collection,
+            layersByRule,
+            template.blendOption,
+            matchRule,
+            rules[0]?.condition === true,
+          ),
+        }),
+    );
+    const group = new VectorPrimitiveGroup({ primitives: levelGroups });
+    for (const primitive of group.flatten()) {
+      primitive._ruleMatches = ruleMatches;
     }
-    return primitives;
+    return group;
   }
+}
+
+/**
+ * Creates one vector primitive per symbolizer type and position in a level's layers.
+ *
+ * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
+ * @param {Map<number, SymbologyLayer>} layersByRule
+ * @param {BlendOption} blendOption
+ * @param {function(*): number} matchRule
+ * @param {boolean} firstRuleMatchesAll
+ * @returns {VectorPrimitive[]}
+ * @ignore
+ */
+function createLevelPrimitives(
+  collection,
+  layersByRule,
+  blendOption,
+  matchRule,
+  firstRuleMatchesAll,
+) {
+  /** @type {Array<{symbolizer: CircleSymbolizer, position: number, symbolizersByRule: Map<number, CircleSymbolizer>}>} */
+  const batches = [];
+  for (const [ruleIndex, symbologyLayer] of layersByRule) {
+    const symbolizers = symbologyLayer.symbolizers;
+    for (let k = 0; k < symbolizers.length; k++) {
+      const symbolizer = symbolizers[k];
+      let batch = batches.find(
+        (b) =>
+          b.symbolizer.constructor === symbolizer.constructor &&
+          b.position === k,
+      );
+      if (!defined(batch)) {
+        batch = { symbolizer, position: k, symbolizersByRule: new Map() };
+        batches.push(batch);
+      }
+      batch.symbolizersByRule.set(ruleIndex, symbolizer);
+    }
+  }
+  batches.sort((a, b) => a.position - b.position);
+
+  const primitives = [];
+  for (const { symbolizer, symbolizersByRule } of batches) {
+    const primitive = symbolizer._createPrimitive(
+      collection,
+      symbolizersByRule,
+      matchRule,
+      firstRuleMatchesAll && symbolizersByRule.has(0),
+      blendOption,
+    );
+    if (defined(primitive)) {
+      primitives.push(primitive);
+    }
+  }
+  return primitives;
 }
 
 export default VectorStyle;
