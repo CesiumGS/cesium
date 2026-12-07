@@ -120,7 +120,7 @@ Object.defineProperties(ModelNode.prototype, {
   },
 
   /**
-   * The primitives owned by this node.
+   * The primitives owned by this node. Read-only array.
    *
    * @memberof ModelNode.prototype
    *
