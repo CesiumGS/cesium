@@ -1901,7 +1901,7 @@ graph LR
     CS_2009["CS-2009 2.0 takes cesium-runtime from its own repository: one pinned r"]:::proposed
     CS_2010["CS-2010 harfrust's language-tag lookup becomes optional, upstream or a"]:::proposed
     CS_2011["CS-2011 Vite's dev server answers the styling runtime's scale job URL,"]:::proposed
-    CS_2012["CS-2012 Design: frames, time and CRS as cesium-runtime's API for every"]:::open
+    CS_2012["CS-2012 Design: frames, time and CRS as cesium-runtime's API for every"]:::done
     CS_2013["CS-2013 Design: cesium-runtime ships its own language bindings (JavaSc"]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::done
