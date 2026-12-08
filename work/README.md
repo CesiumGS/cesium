@@ -2387,12 +2387,12 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 61 of 112 done, 19 ready, 23 blocked, 9 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 62 of 112 done, 18 ready, 23 blocked, 9 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
 - [ ] [CS-1957](./items/CS-1957-cesium-runtime-s-crates-pass-rustfmt-and-clippy.md) cesium-runtime's crates pass rustfmt and clippy on the 1.100.0 toolchain. Needs nothing.
-- [ ] [CS-1958](./items/CS-1958-third-party-notices-for-code-linked-into-cesium.md) Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins. Needs nothing.
+- [x] [CS-1958](./items/CS-1958-third-party-notices-for-code-linked-into-cesium.md) Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins. Done.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
 

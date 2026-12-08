@@ -1881,7 +1881,7 @@ graph LR
     CS_1955["CS-1955 packages/time points to cesium-runtime's frames crate as the o"]:::open
     CS_1956["CS-1956 The frames crate runs test/fixtures/frames/dtdb.json, and a fi"]:::open
     CS_1957["CS-1957 cesium-runtime's crates pass rustfmt and clippy on the 1.100.0"]:::open
-    CS_1958["CS-1958 Third-party notices for code linked into cesium-runtime's modu"]:::open
+    CS_1958["CS-1958 Third-party notices for code linked into cesium-runtime's modu"]:::done
     CS_1969["CS-1969 What container carries an application curvilinear function, an"]:::done
     CS_1970["CS-1970 How do applications author curvilinear functions, now that KHR"]:::done
     CS_1971["CS-1971 Are application curvilinear functions content, accepted from a"]:::done

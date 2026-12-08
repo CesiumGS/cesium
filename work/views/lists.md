@@ -2330,12 +2330,12 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 61 of 112 done, 19 ready, 23 blocked, 9 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 62 of 112 done, 18 ready, 23 blocked, 9 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
 - [ ] CS-1957 cesium-runtime's crates pass rustfmt and clippy on the 1.100.0 toolchain. Needs nothing.
-- [ ] CS-1958 Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins. Needs nothing.
+- [x] CS-1958 Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins. Done.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels (CS-1650, Planned)
 
