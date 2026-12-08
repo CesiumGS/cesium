@@ -1,0 +1,46 @@
+# cargo-deny's policy for the header generator's lock (CS-2005). cbindgen is
+# a build tool that only generates a file (the C header), so it may be
+# MPL-2.0 (AGENTS.md, "No MPL code"); nothing in this lock ships, links or is
+# vendored. Everything else is checked as in ../../deny.toml: advisories,
+# permissive licenses only, banned crates and allowed sources. The one
+# exception names cbindgen and nothing else, so an MPL crate among its
+# dependencies still fails.
+
+[graph]
+all-features = true
+
+[advisories]
+db-urls = ["https://github.com/rustsec/advisory-db"]
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+allow = [
+  "Apache-2.0",
+  "MIT",
+  "Unicode-3.0",
+  "Unlicense",
+]
+confidence-threshold = 0.9
+exceptions = [
+  { crate = "cbindgen", allow = ["MPL-2.0"] },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between the workspace's own crates carry no version.
+allow-wildcard-paths = true
+deny = [
+  { crate = "openssl", reason = "C dependency tree" },
+  { crate = "openssl-sys", reason = "C dependency tree" },
+  { crate = "native-tls", reason = "wraps a C TLS library" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

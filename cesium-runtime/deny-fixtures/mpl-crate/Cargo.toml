@@ -1,0 +1,13 @@
+# A fixture for scripts/deny.mjs --fixtures (CS-2005): a package that depends
+# on an MPL-2.0 crate. It is its own workspace and is never built.
+[workspace]
+
+[package]
+name = "fixture-mpl-user"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+mpl-lib = { path = "mpl-lib" }

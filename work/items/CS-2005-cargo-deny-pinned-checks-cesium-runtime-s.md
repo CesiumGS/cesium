@@ -2,10 +2,11 @@
 id: CS-2005
 title: "cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources"
 kind: work
-state: planned
+state: done
 created: 2026-12-07
 project: CS-1648
 needs: [CS-1900]
+claimed_by: orch-11-CS-2005
 ---
 
 > **Planned** by the owner on 2026-12-07, answering CS-1900 "A: cargo deny, pinned (Recommended)". The owner's CS-1897 answer ("A: merge, audit later") makes this a gate: it runs before any engine path runs a text job.

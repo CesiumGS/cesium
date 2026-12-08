@@ -9,7 +9,10 @@
 # Dependabot keeps the pins current, .github/dependabot.yml).
 # The runtime job fetches the crates its two Cargo.lock files pin, from
 # crates.io, each checked against its checksum. Their build scripts and proc
-# macros run in that job, with read-only contents and no secrets.
+# macros run in that job, with read-only contents and no secrets. The job also
+# installs cargo-deny from crates.io, at the one version
+# cesium-runtime/scripts/deny.mjs pins, and cargo-deny clones RustSec's
+# advisory database from github.com/rustsec/advisory-db at run time (CS-2005).
 name: ci
 
 on:
@@ -318,7 +321,13 @@ jobs:
   #     flag fails for good if runs-on moves to an arm64 runner;
   #   - the C interface (CS-1781): the committed header is what cbindgen
   #     generates, the C test program links and runs against the static
-  #     library, and the header compiles as C++ (ubuntu-24.04 has cc and c++).
+  #     library, and the header compiles as C++ (ubuntu-24.04 has cc and c++);
+  #   - cargo-deny (CS-2005), at the version scripts/deny.mjs pins: RustSec
+  #     advisories, licenses (no MPL in what ships, links or is vendored),
+  #     banned crates and allowed sources, on the workspace's lock
+  #     (deny.toml) and the header generator's build-only lock
+  #     (tools/cbindgen/deny.toml); and its self-test, a planted advisory and
+  #     an MPL crate that must each fail it, offline.
   runtime:
     if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -366,6 +375,17 @@ jobs:
         run: node cesium-runtime/scripts/header.mjs --check
       - name: The C test program runs against the static library
         run: node cesium-runtime/scripts/ctest.mjs
+      # CS-2005's checks. The install builds cargo-deny from crates.io (--locked,
+      # so with the dependency versions its own lock pins); the check clones
+      # the RustSec advisory database from GitHub, so a new advisory fails the
+      # job with no change to the repository.
+      - name: cargo-deny, at the pinned version
+        working-directory: cesium-runtime
+        run: cargo install --locked "cargo-deny@$(node scripts/deny.mjs --version)"
+      - name: cargo-deny fails a planted advisory and an MPL crate
+        run: node cesium-runtime/scripts/deny.mjs --fixtures
+      - name: cargo-deny passes the runtime's crates
+        run: node cesium-runtime/scripts/deny.mjs
 
   # The data tier: nightly, and on a change under packages/{time,frames,crs}.
   # `npm run setup` fills the store outside the repository (~/.cesium-bench,

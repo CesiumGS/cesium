@@ -1,0 +1,65 @@
+# cargo-deny's policy for the runtime's workspace (CS-2005), checked in CI by
+# the `runtime` job and by `node scripts/deny.mjs`. It covers what ships,
+# links or is vendored: the workspace's Cargo.lock. The header generator's
+# build-only lock has its own policy, tools/cbindgen/deny.toml. The tool is
+# pinned at one version, in scripts/deny.mjs (DENY_VERSION), which CI reads.
+#
+# The advisory database (RustSec) is fetched at run time from
+# https://github.com/rustsec/advisory-db, so a new advisory fails a build with
+# no change to this repository. `cargo deny --locked check` never edits a
+# lockfile. To refuse an advisory's crate: bump it. To accept one, add its ID
+# under `ignore` with a reason and a review in reviews/; nothing is ignored now.
+
+[graph]
+# Every feature. With no `targets` list, cargo-deny checks every target, so a
+# crate only the WebAssembly build or only a native build links is checked too.
+all-features = true
+
+[advisories]
+db-urls = ["https://github.com/rustsec/advisory-db"]
+# Vulnerabilities always fail. Unmaintained and unsound crates fail too,
+# anywhere in the tree: "all", not cargo-deny's default "workspace", which
+# checks only the workspace's direct dependencies. Yanked versions fail.
+unmaintained = "all"
+unsound = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# No MPL in what we ship, link or vendor (owner, 2026-12-05). The list is the
+# permissive licenses the lockfile uses; anything not on it fails. A new
+# license is a decision, not an edit to make quietly.
+allow = [
+  "Apache-2.0",
+  "MIT",
+  "0BSD",
+  "Zlib",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "Unicode-3.0",
+]
+confidence-threshold = 0.9
+# No exceptions here. cbindgen is MPL-2.0 and generates a header only: it is
+# in tools/cbindgen's own lock and policy, never in this one.
+exceptions = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between the workspace's own crates carry no version.
+allow-wildcard-paths = true
+deny = [
+  # A C TLS library and its build: the runtime does no TLS of its own, and a
+  # host's network stack fetches bytes for it.
+  { crate = "openssl", reason = "C dependency tree, and the runtime does no TLS" },
+  { crate = "openssl-sys", reason = "C dependency tree, and the runtime does no TLS" },
+  { crate = "native-tls", reason = "wraps a C TLS library, and the runtime does no TLS" },
+  # MPL-licensed (CS-1792's rule, owner 2026-12-05): never shipped or linked.
+  { crate = "anise", reason = "MPL-2.0: no MPL code is shipped, linked or vendored" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
