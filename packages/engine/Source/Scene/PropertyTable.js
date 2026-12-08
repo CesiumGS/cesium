@@ -34,6 +34,7 @@ import JsonMetadataTable from "./JsonMetadataTable.js";
  * @param {BatchTableHierarchy} [options.batchTableHierarchy] For compatibility with the <code>3DTILES_batch_table_hierarchy</code> extension, a hierarchy can be provided.
  * @param {object} [options.extras] Extra user-defined properties
  * @param {object} [options.extensions] An object containing extensions
+ * @param {Array<{view: Uint8Array, classProperty: MetadataClassProperty}>} [options.gpuCompatibleProperties] The property views to pack into a texture for the GPU.
  *
  * @alias PropertyTable
  * @constructor
@@ -56,7 +57,8 @@ function PropertyTable(options) {
   this._metadataTable = options.metadataTable;
   this._jsonMetadataTable = options.jsonMetadataTable;
   this._batchTableHierarchy = options.batchTableHierarchy;
-  this._texture = options.texture; // Property table buffer data packed into a GPU texture
+  this._gpuCompatibleProperties = options.gpuCompatibleProperties ?? [];
+  this._texture = undefined; // Property table buffer data packed into a GPU texture
 }
 
 Object.defineProperties(PropertyTable.prototype, {
@@ -187,16 +189,32 @@ Object.defineProperties(PropertyTable.prototype, {
   },
 
   /**
+   * The views of the GPU-compatible properties, which are packed into a texture for the GPU.
+   *
+   * @memberof PropertyTable.prototype
+   * @type {Array<{view: Uint8Array, classProperty: MetadataClassProperty}>}
+   * @readonly
+   * @private
+   */
+  gpuCompatibleProperties: {
+    get: function () {
+      return this._gpuCompatibleProperties;
+    },
+  },
+
+  /**
    * The texture containing the property table data, if any.
    *
    * @memberof PropertyTable.prototype
    * @type {Texture | undefined}
-   * @readonly
    * @private
    */
   texture: {
     get: function () {
       return this._texture;
+    },
+    set: function (value) {
+      this._texture = value;
     },
   },
 });
