@@ -18,6 +18,18 @@ needs: [CS-1177]
 - GPU memory on the same content is measured by what holds it (render targets, MSAA, buffers, textures, caches), and the largest holders are cut, made host-controllable, or filed as their own items.
 - Each change has a before-and-after Dyno run against 1.x on the same content.
 
+## The host's settings (as reported, 2026-12-07)
+
+Match these so the comparison is like with like:
+
+- 1400 × 900 at pixel ratio 1; the canvas follows its CSS box; 2.0's default render scale.
+- The background is a color only: no sky, ground, background map, grid or axes. The clear color is the host's background color, inverted through the tonemap.
+- 2.0's scene-referred HDR, PBR Neutral tonemapping, sRGB output.
+- No MSAA or FXAA setting from the host, so 2.0's defaults at f713629d5d apply (4× MSAA). Glare, exposure and the other observer stages at their defaults. The host adds one display-slot look stage for the background, off whenever the clear color can show it.
+- `Engine.create({ renderer: "auto" })` on WebGPU, drawing on demand; headless Chrome on macOS, with vsync and the frame-rate limit off.
+- First image: `performance.now()` from opening the content to the first animation frame in which the world reports content drawn. It includes one extra animation frame, because 2.0 draws in the one after the viewport's.
+- GPU time per tick: 2.0's own GPU timer; each step runs from the start of its animation frame to `queue.onSubmittedWorkDone()`, one after another.
+
 ## Not decided here
 
 - Why 2.0's GPU-paced ticks cost more than 1.x's in general: CS-1177.
