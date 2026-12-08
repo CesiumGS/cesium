@@ -117,7 +117,7 @@ No milestone
 
 ### Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
 
-CS-10, Planned, led by owner: 90 of 126 done, 25 ready, 11 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
+CS-10, Planned, led by owner: 92 of 126 done, 24 ready, 10 blocked, 24 dropped. Plan: [wgsl-input.md](docs/design/wgsl-input.md).
 
 Milestone: Transforms and routes compile through the route compiler, and styles reach both renderers as cesium-runtime's WGSL (CS-417, Planned)
 
@@ -138,7 +138,7 @@ Milestone: Transforms and routes compile through the route compiler, and styles 
 
 Milestone: Validated WGSL from any source reaches both renderers, with diagnostics and the inspector (CS-418, Planned)
 
-- [ ] CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module. Needs CS-1459.
+- [x] CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module. Done.
 - [ ] CS-58 The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option. Needs CS-48, CS-57, CS-1459, CS-1645 (Engine profiles), CS-1687 and CS-1948 (Engine profiles).
 - [ ] CS-61 The API surface: `CustomShader` takes WGSL with its declarations (per-feature tables, output rates, viewer inputs, uniform arrays). Needs CS-58 and CS-1459.
 - [ ] CS-62 The inspector and debugging. Needs CS-51 and CS-1459.
@@ -278,7 +278,7 @@ No milestone
 - [x] CS-1812 A seeded cross-build math check: cesium-runtime's math gives bit-identical results on arm64, wasm32 and x86_64. Done.
 - [x] CS-1813 The CI runtime job fetches cesium-runtime's crates and runs its math check. Done.
 - [x] CS-1814 decision: Merge CS-1643: cesium-runtime's private style tree, column evaluator and WGSL writer, with the pxfm 0.1.30 math crate and an npm script. Done.
-- [ ] CS-1901 decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps. Needs nothing. Decided by owner.
+- [x] CS-1901 decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps. Done.
 - [x] CS-1933 decision: Merge CS-1813: CI builds and checks the Rust runtime the way the owner's machine does. Done.
 
 ### Live MaterialX graph editing
@@ -869,7 +869,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 15 of 61 done, 18 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 18 of 61 done, 15 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -947,10 +947,10 @@ No milestone
 - [ ] CS-1688 The paint contract in the vector cover stage: VectorInput 0.1 reserved as experimental public API, PaintDeclaration, and the built-in solid paint for strokes and points. Needs CS-261 and CS-1461.
 - [x] CS-1693 decision: How do curve-typed paths reach the engine from feature sources: a curve column in FeatureBatch, or rows from cesium-runtime?. Done.
 - [ ] CS-1756 Vectors at 10 million features meet CS-1683's targets on WebGPU and WebGL 2, measured in Dyno. Needs CS-1683, CS-261 and CS-1634 (WebGL 2 renderer).
-- [ ] CS-1897 decision: Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts. Needs nothing. Decided by owner.
-- [ ] CS-1898 decision: CS-1326: the runtime module grows to about 1 MB with the text jobs. Needs nothing. Decided by owner.
+- [x] CS-1897 decision: Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts. Done.
+- [x] CS-1898 decision: CS-1326: the runtime module grows to about 1 MB with the text jobs. Done.
 - [ ] CS-1899 decision: CS-1326: a default font, and the committed Noto Sans subset. Needs nothing. Decided by owner.
-- [ ] CS-1900 decision: CS-1326: an advisory check for cesium-runtime's crates in CI. Needs nothing. Decided by owner.
+- [x] CS-1900 decision: CS-1326: an advisory check for cesium-runtime's crates in CI. Done.
 - [x] CS-1934 decision: CS-1333: which glyph algorithm draws labels, at which sizes. Done.
 - [x] CS-1938 Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934. Done.
 
@@ -2329,7 +2329,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 59 of 105 done, 18 ready, 23 blocked, 5 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 59 of 108 done, 20 ready, 23 blocked, 6 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
@@ -2457,3 +2457,6 @@ No milestone
 - [?] CS-2000 cesium-runtime's hostile-kernel tests run on wasm32, the way scripts/math-vectors.mjs runs the math crate. Proposed. Needs CS-1928.
 - [?] CS-2002 The runtime's C interface exports the feature-table input, the result columns and a decoded tile's property tables as Arrow C Data Interface arrays, with a test that reads each through nanoarrow. Proposed. Needs CS-1941.
 - [?] CS-2003 cesium-runtime's README lists its folders and crate dependencies one line per crate, not as a padded table, and the handbook's architecture tab reads its source list from per-crate lines, so branches that add a crate stop conflicting. Proposed. Needs nothing.
+- [ ] CS-2004 What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker. Needs CS-1898 (Vector drawing and the styling language).
+- [ ] CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources. Needs CS-1900 (Vector drawing and the styling language).
+- [?] CS-2006 cesium-runtime's native release builds keep line-table debug info and ship split debug symbols beside the static library, so hosts can symbolicate crash reports. Proposed. Needs nothing.

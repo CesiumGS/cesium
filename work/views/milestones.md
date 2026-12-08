@@ -23,8 +23,8 @@ CS-417 Transforms and routes compile through the route compiler, and styles reac
 
 CS-418 Validated WGSL from any source reaches both renderers, with diagnostics and the inspector [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   outcome: Validated WGSL from any source reaches both renderers, with diagnostics and the inspector.
-  constraints: 2 of 18 done
-  unmet: not linked to a clause yet (open: CS-62, CS-63, CS-1403, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1948, CS-1587, CS-1687, CS-1255, CS-1057; check not passed)
+  constraints: 3 of 18 done
+  unmet: not linked to a clause yet (open: CS-62, CS-63, CS-1403, CS-1455, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1948, CS-1587, CS-1687, CS-1255, CS-1057; check not passed)
   to shape: done_when; check; link CS-62, CS-63, CS-1403, CS-1454, CS-1455, CS-57, CS-58, CS-61, CS-64, CS-905, CS-1402, CS-1642, CS-1645, CS-1948, CS-1587, CS-1687, CS-1255, CS-1057 to a clause
 
 CS-419 The private lowering covers what styles need: cesium-runtime's tree, its writers and evaluator, and CS-1463's subset [Planned], under CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering

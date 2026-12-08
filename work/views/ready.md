@@ -23,7 +23,6 @@ CS-9 The WebGL 2 renderer
   CS-1310  The handbook's engine-profiles text catches up: CS-35's probe and WebGL 2 device, and the overview's status row
 
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
-  CS-57  naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module
   CS-59  A `KHR_interactivity` reader as a cesium-runtime front end: a glTF's math and type nodes lower to the private tree
   CS-62  The inspector and debugging
   CS-63  The MaterialX front end lowers to WGSL, with literals as uniforms, at the edge
@@ -43,11 +42,11 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1433  cesium-runtime loads during Engine.create, measured in time-to-first-frame
   CS-1451  Z3 proves the rewrite and folding rules of cesium-runtime's private tree exact in binary64, in CI
   CS-1452  Fuzz cesium-runtime's style parsers and the shader module's checks with cargo-fuzz, and model-check the interpreter with Kani, in CI
+  CS-1455  The engine's back-end seam: linked WGSL and a target in, each renderer's code out, with naga in the shader module
   CS-1587  Design: shader trust for fetched content, carried from the fetch provider to the sink
   CS-1641  Spike: a hook function through naga's GLSL writer by a stub entry point, drawn on WebGL 2
   CS-1642  Measure WESL's JavaScript linker against the shader module, in Dyno
   CS-1687  Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
-  CS-1901  decision: Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps
 
 CS-11 Live MaterialX graph editing
   CS-70  The document layer (reader, writer, generated definitions, flattening; assets through `npm run setup`)
@@ -200,10 +199,7 @@ CS-190 Vector drawing and the styling language
   CS-1644  cesium-runtime's 1.x styling front end replaces `styleExpression.ts` for `FeatureStyle` and `VectorStyle`
   CS-1672  Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
   CS-1683  Design: vectors at 10 million features and more, with memory, culling and GPU use measured in Dyno
-  CS-1897  decision: Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts
-  CS-1898  decision: CS-1326: the runtime module grows to about 1 MB with the text jobs
   CS-1899  decision: CS-1326: a default font, and the committed Noto Sans subset
-  CS-1900  decision: CS-1326: an advisory check for cesium-runtime's crates in CI
 
 CS-191 Content sources and formats
   CS-273  glTF extension gaps: texture transforms, primitive outlines, WebP, node visibility, specular-glossiness
@@ -583,9 +579,11 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1958  Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins
   CS-1974  The style tree's forward-mode autodiff, kinks and steps, interval evaluation and first-order Taylor models, ported from 2.0's ir/
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
+  CS-2004  What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker
+  CS-2005  cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-508 ready
+506 ready
 ```

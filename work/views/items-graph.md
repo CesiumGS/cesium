@@ -92,7 +92,7 @@ graph LR
     CS_53["CS-53 Transforms move onto Cesium IR, as pure moves"]:::done
     CS_54["CS-54 Routes on both emitters, with the residual and df64 forms"]:::done
     CS_55["CS-55 Styles move onto Cesium IR, literals as uniforms"]:::dropped
-    CS_57["CS-57 naga at one pinned version in cesium-runtime's workspace, built "]:::open
+    CS_57["CS-57 naga at one pinned version in cesium-runtime's workspace, built "]:::done
     CS_58["CS-58 The validation of page and content WGSL: naga's checks in the sh"]:::open
     CS_59["CS-59 A 'KHR_interactivity' reader as a cesium-runtime front end: a gl"]:::open
     CS_60["CS-60 Tables in the 'KHR_interactivity' graph JSON"]:::dropped
@@ -232,7 +232,7 @@ graph LR
     CS_1812["CS-1812 A seeded cross-build math check: cesium-runtime's math gives b"]:::done
     CS_1813["CS-1813 The CI runtime job fetches cesium-runtime's crates and runs it"]:::done
     CS_1814["CS-1814 Merge CS-1643: cesium-runtime's private style tree, column eva"]:::done
-    CS_1901["CS-1901 Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader"]:::decision
+    CS_1901["CS-1901 Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader"]:::done
     CS_1933["CS-1933 Merge CS-1813: CI builds and checks the Rust runtime the way t"]:::done
   end
   subgraph CS_11["Live MaterialX graph editing"]
@@ -697,10 +697,10 @@ graph LR
     CS_1692["CS-1692 Spike: compute binning and sparse strips for overlay and drape"]:::open
     CS_1693["CS-1693 How do curve-typed paths reach the engine from feature sources"]:::done
     CS_1756["CS-1756 Vectors at 10 million features meet CS-1683's targets on WebGP"]:::open
-    CS_1897["CS-1897 Merge CS-1326: text shaping in cesium-runtime with harfrust an"]:::decision
-    CS_1898["CS-1898 CS-1326: the runtime module grows to about 1 MB with the text "]:::decision
+    CS_1897["CS-1897 Merge CS-1326: text shaping in cesium-runtime with harfrust an"]:::done
+    CS_1898["CS-1898 CS-1326: the runtime module grows to about 1 MB with the text "]:::done
     CS_1899["CS-1899 CS-1326: a default font, and the committed Noto Sans subset"]:::decision
-    CS_1900["CS-1900 CS-1326: an advisory check for cesium-runtime's crates in CI"]:::decision
+    CS_1900["CS-1900 CS-1326: an advisory check for cesium-runtime's crates in CI"]:::done
     CS_1934["CS-1934 CS-1333: which glyph algorithm draws labels, at which sizes"]:::done
     CS_1938["CS-1938 Glyph spike round: A2 tuned toward Slug's published method, me"]:::done
   end
@@ -1893,6 +1893,9 @@ graph LR
     CS_2000["CS-2000 cesium-runtime's hostile-kernel tests run on wasm32, the way s"]:::proposed
     CS_2002["CS-2002 The runtime's C interface exports the feature-table input, the"]:::proposed
     CS_2003["CS-2003 cesium-runtime's README lists its folders and crate dependenci"]:::proposed
+    CS_2004["CS-2004 What makes cesium-runtime's module about 1 MB with the text jo"]:::open
+    CS_2005["CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: Rust"]:::open
+    CS_2006["CS-2006 cesium-runtime's native release builds keep line-table debug i"]:::proposed
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::done
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3631,6 +3634,8 @@ graph LR
   CS_305 --> CS_1999
   CS_1928 --> CS_2000
   CS_1941 --> CS_2002
+  CS_1898 --> CS_2004
+  CS_1900 --> CS_2005
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

@@ -6,7 +6,7 @@
 graph LR
   CS_8["Engine profiles<br/>27 of 44 done"]
   CS_9["WebGL 2 renderer<br/>9 of 30 done"]
-  CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>90 of 126 done"]
+  CS_10["Shading and styling input: WGSL, Slang and cesium-runtime's private lowering<br/>92 of 126 done"]
   CS_11["Live MaterialX graph editing<br/>2 of 20 done"]
   CS_12["job system's ports<br/>15 of 30 done"]
   CS_13["worker-mode façade<br/>4 of 26 done"]
@@ -18,7 +18,7 @@ graph LR
   CS_19["Follow-ups for other teams<br/>0 of 13 done"]
   CS_188["Earth to Moon (frames 5c to 5h)<br/>9 of 50 done"]
   CS_189["Frames and engineering coordinates follow-ups<br/>15 of 37 done"]
-  CS_190["Vector drawing and the styling language<br/>15 of 61 done"]
+  CS_190["Vector drawing and the styling language<br/>18 of 61 done"]
   CS_191["Content sources and formats<br/>152 of 278 done"]
   CS_192["Sky, light and atmosphere<br/>6 of 26 done"]
   CS_193["B-reps and geometry queries<br/>17 of 39 done"]
@@ -42,10 +42,10 @@ graph LR
   CS_647["Conditional content and motion<br/>3 of 7 done"]
   CS_1270["A 1.x compatibility layer: 1.x's public API over 2.0<br/>1 of 1 done"]
   CS_1456["Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations<br/>4 of 5 done"]
-  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>59 of 105 done"]
+  CS_1648["cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native<br/>59 of 108 done"]
   CS_12 -->|1| CS_8
   CS_191 -->|3| CS_9
-  CS_10 -->|4| CS_9
+  CS_10 -->|3| CS_9
   CS_8 -->|1| CS_10
   CS_10 -->|2| CS_11
   CS_9 -->|1| CS_11

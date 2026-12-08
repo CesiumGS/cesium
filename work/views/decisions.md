@@ -25,17 +25,11 @@ CS-17 The transform graph
   CS-1262  Past the imagery slice ceiling, what gives: terrain detail, imagery detail, or packing? (owner)
 
 CS-190 Vector drawing and the styling language
-  CS-1897  Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts (owner)
-  CS-1898  CS-1326: the runtime module grows to about 1 MB with the text jobs (owner)
   CS-1899  CS-1326: a default font, and the committed Noto Sans subset (owner)
-  CS-1900  CS-1326: an advisory check for cesium-runtime's crates in CI (owner)
-
-CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
-  CS-1901  Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps (owner)
 
 CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   CS-1906  Contingent: may cesium-runtime generate a kernel from a style and run it itself, never handing it to a host? (owner)
       first needs CS-1915
 
-11 open decision(s) for owner
+7 open decision(s) for owner
 ```

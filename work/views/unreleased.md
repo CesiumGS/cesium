@@ -32,6 +32,7 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-52  The GLSL ES 3.00 emitter
   CS-53  Transforms move onto Cesium IR, as pure moves
   CS-54  Routes on both emitters, with the residual and df64 forms
+  CS-57  naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module
   CS-371  Math ops the transform graph needs: `atanh`, `asinh`, `acosh`, `expm1`, `log1p`, `%`, `hypot`
   CS-543  CS-48's formula cases checked against the whole KHR_interactivity spec
   CS-777  The GLSL ES emitter's output is cross-checked against naga's, as CS-52 planned
@@ -382,5 +383,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-323 merged item(s) not in a release
+324 merged item(s) not in a release
 ```

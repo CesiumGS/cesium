@@ -23,7 +23,6 @@ CS-9 The WebGL 2 renderer
       ← CS-36 First draws, unlit (glTF and 3D Tiles meshes)
   CS-39  Styles and warps on WebGL 2: styles' GLSL from naga translating the runtime's WGSL, warps' from the route compiler
       ← CS-38 Lighting and instancing
-        CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module
         CS-1641 Spike: a hook function through naga's GLSL writer by a stub entry point, drawn on WebGL 2
   CS-40  Picks and outputs
       ← CS-36 First draws, unlit (glTF and 3D Tiles meshes)
@@ -70,8 +69,7 @@ CS-9 The WebGL 2 renderer
 
 CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private lowering
   CS-58  The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option
-      ← CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module
-        CS-1687 Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
+      ← CS-1687 Design: the trust model for shader code from the host and its plugins: GPU time per stage, what a stage may read, output integrity, and our checks' own correctness
         CS-1948 After a lost device, the engine's content draws again: tilesets and the Globe restart in place on the replacement, and the Viewer remakes its worlds
   CS-61  The API surface: `CustomShader` takes WGSL with its declarations (per-feature tables, output rates, viewer inputs, uniform arrays)
       ← CS-58 The validation of page and content WGSL: naga's checks in the shader module, refusals with spans, and the host's own unbounded-loop option
@@ -92,8 +90,6 @@ CS-10 Shading and styling input: WGSL, Slang and cesium-runtime's private loweri
   CS-1422  Custom stages compose after the style stage by linking names
       ← CS-1403 CustomShader keeps WGSL as its validated input, and fromSlang takes a compiler the page makes
         CS-1421 The per-draw between-stage allocator, with three transports
-  CS-1455  The engine's back-end seam: linked WGSL and a target in, each renderer's code out, with naga in the shader module
-      ← CS-57 naga at one pinned version in cesium-runtime's workspace, built natively for build-time translation and as the lazily fetched shader module
 
 CS-11 Live MaterialX graph editing
   CS-76  OpenPBR tier 2 (fuzz, anisotropy, tangents)
@@ -1082,5 +1078,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
         CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
         CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
 
-357 blocked
+356 blocked
 ```
