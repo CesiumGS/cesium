@@ -4,9 +4,11 @@ import GltfBufferViewLoader from "./GltfBufferViewLoader.js";
 import GltfDracoLoader from "./GltfDracoLoader.js";
 import GltfImageLoader from "./GltfImageLoader.js";
 import GltfIndexBufferLoader from "./GltfIndexBufferLoader.js";
+import GltfIndexDataLoader from "./GltfIndexDataLoader.js";
 import GltfJsonLoader from "./GltfJsonLoader.js";
 import GltfTextureLoader from "./GltfTextureLoader.js";
 import GltfVertexBufferLoader from "./GltfVertexBufferLoader.js";
+import GltfVertexDataLoader from "./GltfVertexDataLoader.js";
 import GltfSpzLoader from "./GltfSpzLoader.js";
 import MetadataSchemaLoader from "./MetadataSchemaLoader.js";
 import ResourceCacheKey from "./ResourceCacheKey.js";
@@ -35,7 +37,7 @@ ResourceCache.statistics = new ResourceCacheStatistics();
 /**
  * A reference-counted cache entry.
  *
- * @param {ResourceLoader} resourceLoader The resource.
+ * @param {ResourceLoader|GpuResourceLoader} resourceLoader The resource.
  *
  * @alias CacheEntry
  * @constructor
@@ -56,7 +58,7 @@ function CacheEntry(resourceLoader) {
  *
  * @param {string} cacheKey The cache key of the resource.
  *
- * @returns {ResourceLoader|undefined} The resource.
+ * @returns {ResourceLoader|GpuResourceLoader|undefined} The resource.
  * @private
  */
 ResourceCache.get = function (cacheKey) {
@@ -75,8 +77,8 @@ ResourceCache.get = function (cacheKey) {
 /**
  * Adds it to the cache.
  *
- * @param {ResourceLoader} resourceLoader The resource.
- * @returns {ResourceLoader} The resource.
+ * @param {ResourceLoader|GpuResourceLoader} resourceLoader The resource.
+ * @returns {ResourceLoader|GpuResourceLoader} The resource.
  *
  * @exception {DeveloperError} Resource with this cacheKey is already in the cache
  * @private
@@ -107,7 +109,7 @@ ResourceCache.add = function (resourceLoader) {
  * Unloads a resource from the cache. When the reference count hits zero the
  * resource is destroyed.
  *
- * @param {ResourceLoader} resourceLoader The resource.
+ * @param {ResourceLoader|GpuResourceLoader} resourceLoader The resource.
  *
  * @exception {DeveloperError} Resource is not in the cache.
  * @exception {DeveloperError} Cannot unload resource that has no references.
@@ -446,59 +448,43 @@ ResourceCache.getSpzLoader = function (options) {
 };
 
 /**
- * Gets an existing glTF vertex buffer from the cache, or creates a new loader if one does not already exist.
+ * Gets an existing glTF vertex data loader from the cache, or creates a new loader if one does not already exist.
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {FrameState} options.frameState The frame state.
- * @param {number} [options.bufferViewId] The bufferView ID corresponding to the vertex buffer.
+ * @param {number} [options.bufferViewId] The bufferView ID containing the vertex attribute values.
  * @param {object} [options.primitive] The primitive containing the Draco extension.
  * @param {object} [options.draco] The Draco extension object.
  * @param {object} [options.spz] The SPZ extension object.
  * @param {string} [options.attributeSemantic] The attribute semantic, e.g. POSITION or NORMAL.
  * @param {number} [options.accessorId] The accessor ID.
- * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
- * @param {boolean} [options.dequantize=false] Determines whether or not the vertex buffer will be dequantized on the CPU.
- * @param {boolean} [options.loadBuffer=false] Load vertex buffer as a GPU vertex buffer.
- * @param {boolean} [options.loadTypedArray=false] Load vertex buffer as a typed array.
  * @exception {DeveloperError} Exactly one vertex buffer source must be effective: options.bufferViewId, options.spz, or options.draco for options.attributeSemantic.
  * @exception {DeveloperError} When options.draco is defined options.attributeSemantic must also be defined.
  * @exception {DeveloperError} When options.draco is defined options.accessorId must also be defined.
  *
- * @returns {GltfVertexBufferLoader} The cached vertex buffer loader.
+ * @returns {GltfVertexDataLoader} The cached vertex data loader.
  * @private
  */
-ResourceCache.getVertexBufferLoader = function (options) {
+ResourceCache.getVertexDataLoader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const {
     gltf,
     gltfResource,
     baseResource,
-    frameState,
     bufferViewId,
     primitive,
     draco,
     spz,
     attributeSemantic,
     accessorId,
-    asynchronous = true,
-    dequantize = false,
-    loadBuffer = false,
-    loadTypedArray = false,
   } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.frameState", frameState);
-  if (!loadBuffer && !loadTypedArray) {
-    throw new DeveloperError(
-      "At least one of loadBuffer and loadTypedArray must be true.",
-    );
-  }
 
   const hasBufferViewId = defined(bufferViewId);
   const hasPrimitive = defined(primitive);
@@ -541,26 +527,22 @@ ResourceCache.getVertexBufferLoader = function (options) {
 
   //>>includeEnd('debug');
 
-  const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+  const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
     gltf: gltf,
     gltfResource: gltfResource,
     baseResource: baseResource,
-    frameState: frameState,
     bufferViewId: bufferViewId,
     draco: draco,
     spz: spz,
     attributeSemantic: attributeSemantic,
-    dequantize: dequantize,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
   });
 
-  let vertexBufferLoader = ResourceCache.get(cacheKey);
-  if (defined(vertexBufferLoader)) {
-    return vertexBufferLoader;
+  let vertexDataLoader = ResourceCache.get(cacheKey);
+  if (defined(vertexDataLoader)) {
+    return vertexDataLoader;
   }
 
-  vertexBufferLoader = new GltfVertexBufferLoader({
+  vertexDataLoader = new GltfVertexDataLoader({
     resourceCache: ResourceCache,
     gltf: gltf,
     gltfResource: gltfResource,
@@ -572,10 +554,46 @@ ResourceCache.getVertexBufferLoader = function (options) {
     attributeSemantic: attributeSemantic,
     accessorId: accessorId,
     cacheKey: cacheKey,
+  });
+
+  return ResourceCache.add(vertexDataLoader);
+};
+
+/**
+ * Gets an existing vertex buffer loader from the cache, or creates a new loader if one does not already exist.
+ *
+ * @param {object} options Object with the following properties:
+ * @param {GltfVertexDataLoader} options.vertexDataLoader The cached loader holding the vertex attribute values.
+ * @param {FrameState} options.frameState The frame state.
+ * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
+ *
+ * @returns {GltfVertexBufferLoader} The cached vertex buffer loader.
+ * @private
+ */
+ResourceCache.getVertexBufferLoader = function (options) {
+  options = options ?? Frozen.EMPTY_OBJECT;
+  const { vertexDataLoader, frameState, asynchronous = true } = options;
+
+  //>>includeStart('debug', pragmas.debug);
+  Check.typeOf.object("options.vertexDataLoader", vertexDataLoader);
+  Check.typeOf.object("options.frameState", frameState);
+  //>>includeEnd('debug');
+
+  const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    vertexDataLoader: vertexDataLoader,
+    frameState: frameState,
+  });
+
+  let vertexBufferLoader = ResourceCache.get(cacheKey);
+  if (defined(vertexBufferLoader)) {
+    return vertexBufferLoader;
+  }
+
+  vertexBufferLoader = new GltfVertexBufferLoader({
+    resourceCache: ResourceCache,
+    vertexDataLoader: vertexDataLoader,
+    cacheKey: cacheKey,
     asynchronous: asynchronous,
-    dequantize: dequantize,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
   });
 
   return ResourceCache.add(vertexBufferLoader);
@@ -590,59 +608,79 @@ function hasDracoCompression(draco, semantic) {
 }
 
 /**
- * Gets an existing glTF index buffer from the cache, or creates a new loader if one does not already exist.
+ * Gets an existing glTF index data loader from the cache, or creates a new loader if one does not already exist.
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
- * @param {number} options.accessorId The accessor ID corresponding to the index buffer.
+ * @param {number} options.accessorId The accessor ID of the indices.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {FrameState} options.frameState The frame state.
  * @param {object} [options.primitive] The primitive containing the Draco extension.
  * @param {object} [options.draco] The Draco extension object.
- * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
- * @param {boolean} [options.loadBuffer=false] Load index buffer as a GPU index buffer.
- * @param {boolean} [options.loadTypedArray=false] Load index buffer as a typed array.
- * @returns {GltfIndexBufferLoader} The cached index buffer loader.
+ * @returns {GltfIndexDataLoader} The cached index data loader.
  * @private
  */
-ResourceCache.getIndexBufferLoader = function (options) {
+ResourceCache.getIndexDataLoader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const {
-    gltf,
-    accessorId,
-    gltfResource,
-    baseResource,
-    frameState,
-    primitive,
-    draco,
-    asynchronous = true,
-    loadBuffer = false,
-    loadTypedArray = false,
-  } = options;
+  const { gltf, accessorId, gltfResource, baseResource, primitive, draco } =
+    options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.number("options.accessorId", accessorId);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.frameState", frameState);
-  if (!loadBuffer && !loadTypedArray) {
-    throw new DeveloperError(
-      "At least one of loadBuffer and loadTypedArray must be true.",
-    );
-  }
   //>>includeEnd('debug');
 
-  const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+  const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
     gltf: gltf,
     accessorId: accessorId,
     gltfResource: gltfResource,
     baseResource: baseResource,
-    frameState: frameState,
     draco: draco,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
+  });
+
+  let indexDataLoader = ResourceCache.get(cacheKey);
+  if (defined(indexDataLoader)) {
+    return indexDataLoader;
+  }
+
+  indexDataLoader = new GltfIndexDataLoader({
+    resourceCache: ResourceCache,
+    gltf: gltf,
+    accessorId: accessorId,
+    gltfResource: gltfResource,
+    baseResource: baseResource,
+    primitive: primitive,
+    draco: draco,
+    cacheKey: cacheKey,
+  });
+
+  return ResourceCache.add(indexDataLoader);
+};
+
+/**
+ * Gets an existing index buffer loader from the cache, or creates a new loader if one does not already exist.
+ *
+ * @param {object} options Object with the following properties:
+ * @param {GltfIndexDataLoader} options.indexDataLoader The cached loader holding the indices.
+ * @param {FrameState} options.frameState The frame state.
+ * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
+ * @returns {GltfIndexBufferLoader} The cached index buffer loader.
+ * @private
+ */
+ResourceCache.getIndexBufferLoader = function (options) {
+  options = options ?? Frozen.EMPTY_OBJECT;
+  const { indexDataLoader, frameState, asynchronous = true } = options;
+
+  //>>includeStart('debug', pragmas.debug);
+  Check.typeOf.object("options.indexDataLoader", indexDataLoader);
+  Check.typeOf.object("options.frameState", frameState);
+  //>>includeEnd('debug');
+
+  const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+    indexDataLoader: indexDataLoader,
+    frameState: frameState,
   });
 
   let indexBufferLoader = ResourceCache.get(cacheKey);
@@ -652,16 +690,9 @@ ResourceCache.getIndexBufferLoader = function (options) {
 
   indexBufferLoader = new GltfIndexBufferLoader({
     resourceCache: ResourceCache,
-    gltf: gltf,
-    accessorId: accessorId,
-    gltfResource: gltfResource,
-    baseResource: baseResource,
-    primitive: primitive,
-    draco: draco,
+    indexDataLoader: indexDataLoader,
     cacheKey: cacheKey,
     asynchronous: asynchronous,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
   });
 
   return ResourceCache.add(indexBufferLoader);
@@ -789,7 +820,10 @@ ResourceCache.clearForSpecs = function () {
   const precedence = [
     GltfVertexBufferLoader,
     GltfIndexBufferLoader,
+    GltfVertexDataLoader,
+    GltfIndexDataLoader,
     GltfDracoLoader,
+    GltfSpzLoader,
     GltfTextureLoader,
     GltfImageLoader,
     GltfBufferViewLoader,

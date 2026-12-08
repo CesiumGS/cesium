@@ -182,7 +182,7 @@ class GltfSpzLoader extends ResourceLoader {
    * The decoded SPZ data.
    * @type {object}
    * @readonly
-   * @private
+   * @ignore
    */
   get decodedData() {
     return this._decodedData;
@@ -191,7 +191,7 @@ class GltfSpzLoader extends ResourceLoader {
   /**
    * Loads and decodes the SPZ resource.
    * @returns {Promise<GltfSpzLoader>} A promise which resolves to the loader when the SPZ data is decoded.
-   * @private
+   * @ignore
    */
   async load() {
     if (defined(this._promise)) {
