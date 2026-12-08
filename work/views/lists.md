@@ -1538,7 +1538,7 @@ No milestone
 
 ### GPU-driven rendering and capacities
 
-CS-198, Planned, led by owner: 0 of 12 done, 10 ready, 2 blocked. Plan: [gpu-limits-and-capacities.md](docs/design/gpu-limits-and-capacities.md).
+CS-198, Planned, led by owner: 0 of 13 done, 10 ready, 3 blocked. Plan: [gpu-limits-and-capacities.md](docs/design/gpu-limits-and-capacities.md).
 
 Milestone: Slang shaders pass the gate on Windows (CS-502, Planned)
 
@@ -1560,6 +1560,7 @@ Milestone: GPU-driven rendering: the later roadmap (CS-1770, Planned)
 Milestone: 2.0's GPU cost per tick against 1.x's is explained (CS-1776, Planned)
 
 - [ ] CS-1177 Why 2.0's GPU-paced frames cost more than 1.x's on melbourne, nyc-buildings and bim-design-model. Needs CS-1152 (Dyno hardening, packaging and CI).
+- [ ] CS-2007 A host turns off or scales each fixed per-tick pass, and a mid-size mesh tileset reaches its first image and settles in GPU memory near 1.x's. Needs CS-1177.
 
 No milestone
 
@@ -2329,7 +2330,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 59 of 108 done, 20 ready, 23 blocked, 6 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 60 of 112 done, 20 ready, 23 blocked, 9 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
@@ -2460,3 +2461,7 @@ No milestone
 - [ ] CS-2004 What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker. Needs CS-1898 (Vector drawing and the styling language).
 - [ ] CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources. Needs CS-1900 (Vector drawing and the styling language).
 - [?] CS-2006 cesium-runtime's native release builds keep line-table debug info and ship split debug symbols beside the static library, so hosts can symbolicate crash reports. Proposed. Needs nothing.
+- [x] CS-2008 cesium-runtime/ builds and passes its own checks from a copy of the folder alone, and the move list in docs/orchestration/cesium-runtime-move.md is checked against it. Done.
+- [?] CS-2009 2.0 takes cesium-runtime from its own repository: one pinned release, cesium-runtime/ removed, and the checks that read the folder retargeted. Proposed. Needs CS-2008.
+- [?] CS-2010 harfrust's language-tag lookup becomes optional, upstream or as a pinned patch, so the runtime's module drops the 27 KB it never reaches. Proposed. Needs nothing.
+- [?] CS-2011 Vite's dev server answers the styling runtime's scale job URL, which ends in .wasm, with a 500. Proposed. Needs nothing.

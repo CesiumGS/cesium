@@ -832,8 +832,9 @@ CS-1772 Dyno's gallery: the later roadmap [Planned], under CS-199 Dyno hardening
 
 CS-1776 2.0's GPU cost per tick against 1.x's is explained [Planned], learning, under CS-198 GPU-driven rendering and capacities
   outcome: Where 2.0's GPU-paced tick costs more than 1.x's on the same scene, the cause is known, measured in Dyno, and either fixed or filed.
-  constraints: 0 of 1 done
+  constraints: 0 of 2 done
   unmet: c1 For each scene where 2.0's GPU-paced tick costs more than 1.x's (terrain-rainier, google-manhattan and osm-philadelphia in run 2026-12-04T23-16-15-224Z-mac-apple; melbourne, nyc-buildings and bim-design-model before), the gap is explained with Dyno run IDs, and each cause is fixed with a before-and-after GPU-paced run or filed as its own item. (open: CS-1177; check not passed)
+  unmet: c2 A host can turn off or scale each fixed per-tick pass it doesn't need, and a mid-size mesh tileset's time to first image and GPU memory are measured by stage and by holder, with the largest cut or filed (CS-2007). (open: CS-2007; check not passed)
 
 CS-1786 cesium-runtime serves hosts outside the browser, and what it shares is set [Planned], learning, under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: Native hosts call cesium-runtime through a versioned C interface, 2.0's engine is shown on a native WebGPU, and what else the runtime shares across viewers is decided.

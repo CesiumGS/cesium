@@ -692,6 +692,8 @@ CS-198 GPU-driven rendering and capacities
       ← CS-351 WebGPU features after V1: resource tables, 64-bit atomics, subgroups everywhere, ray queries, view instancing
   CS-354  Bindless textures and a visibility buffer
       ← CS-351 WebGPU features after V1: resource tables, 64-bit atomics, subgroups everywhere, ray queries, view instancing
+  CS-2007  A host turns off or scales each fixed per-tick pass, and a mid-size mesh tileset reaches its first image and settles in GPU memory near 1.x's
+      ← CS-1177 Why 2.0's GPU-paced frames cost more than 1.x's on melbourne, nyc-buildings and bim-design-model
 
 CS-389 Dyno as the development harness
   CS-396  The α study through Dyno (acceptance A)
@@ -1078,5 +1080,5 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
         CS-1929 The reference-frame graph in cesium-runtime: catalog, host reference frames, per-instant caches, revisions, routes, motion and accuracy, with the batched tick query, checked against @cesium/frames
         CS-1932 Built-in curvilinear kinds as non-rigid edges in cesium-runtime's graph, evaluated on the CPU with their Jacobians, checked against 2.0's transform-graph CPU forms
 
-356 blocked
+357 blocked
 ```

@@ -1183,6 +1183,7 @@ graph LR
     CS_1175["CS-1175 milk-truck-fleet's GPU time per frame: where 600 ms goes in 10"]:::open
     CS_1177["CS-1177 Why 2.0's GPU-paced frames cost more than 1.x's on melbourne, "]:::open
     CS_1862["CS-1862 Design: views beyond 32, by per-view draw lists or a wider vie"]:::open
+    CS_2007["CS-2007 A host turns off or scales each fixed per-tick pass, and a mid"]:::open
   end
   subgraph CS_199["Dyno hardening, packaging and CI"]
     CS_358["CS-358 Snyk findings in the dev server and the bench suite"]:::open
@@ -1896,6 +1897,10 @@ graph LR
     CS_2004["CS-2004 What makes cesium-runtime's module about 1 MB with the text jo"]:::open
     CS_2005["CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: Rust"]:::open
     CS_2006["CS-2006 cesium-runtime's native release builds keep line-table debug i"]:::proposed
+    CS_2008["CS-2008 cesium-runtime/ builds and passes its own checks from a copy o"]:::done
+    CS_2009["CS-2009 2.0 takes cesium-runtime from its own repository: one pinned r"]:::proposed
+    CS_2010["CS-2010 harfrust's language-tag lookup becomes optional, upstream or a"]:::proposed
+    CS_2011["CS-2011 Vite's dev server answers the styling runtime's scale job URL,"]:::proposed
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::done
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3636,6 +3641,8 @@ graph LR
   CS_1941 --> CS_2002
   CS_1898 --> CS_2004
   CS_1900 --> CS_2005
+  CS_1177 --> CS_2007
+  CS_2008 --> CS_2009
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3
