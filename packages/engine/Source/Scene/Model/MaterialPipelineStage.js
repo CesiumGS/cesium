@@ -72,6 +72,7 @@ MaterialPipelineStage.process = function (
   // be defined.
   const material = primitive.material;
   const { model, uniformMap, shaderBuilder } = renderResources;
+  const gpuResources = model.gpuResources;
 
   if (!defined(uniformMap.u_constantLodDistance)) {
     uniformMap.u_constantLodDistance = function () {
@@ -104,6 +105,7 @@ MaterialPipelineStage.process = function (
   processMaterialUniforms(
     material,
     uniformMap,
+    gpuResources,
     shaderBuilder,
     defaultTexture,
     defaultNormalTexture,
@@ -116,6 +118,7 @@ MaterialPipelineStage.process = function (
     processSpecularGlossinessUniforms(
       material.specularGlossiness,
       uniformMap,
+      gpuResources,
       shaderBuilder,
       defaultTexture,
       disableTextures,
@@ -129,6 +132,7 @@ MaterialPipelineStage.process = function (
       processSpecularUniforms(
         material.specular,
         uniformMap,
+        gpuResources,
         shaderBuilder,
         defaultTexture,
         disableTextures,
@@ -141,6 +145,7 @@ MaterialPipelineStage.process = function (
       processAnisotropyUniforms(
         material.anisotropy,
         uniformMap,
+        gpuResources,
         shaderBuilder,
         defaultTexture,
         disableTextures,
@@ -153,6 +158,7 @@ MaterialPipelineStage.process = function (
       processClearcoatUniforms(
         material.clearcoat,
         uniformMap,
+        gpuResources,
         shaderBuilder,
         defaultTexture,
         disableTextures,
@@ -165,12 +171,14 @@ MaterialPipelineStage.process = function (
       processEmissiveStrengthUniforms(
         material.emissiveStrength,
         uniformMap,
+        gpuResources,
         shaderBuilder,
       );
     }
     processMetallicRoughnessUniforms(
       material.metallicRoughness,
       uniformMap,
+      gpuResources,
       shaderBuilder,
       defaultTexture,
       disableTextures,
@@ -697,6 +705,7 @@ function processTextureScale(
  *
  * @param {ShaderBuilder} shaderBuilder The shader builder to modify
  * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {ModelGpuResources} gpuResources The GPU resources holding the model's textures.
  * @param {ModelComponents.TextureReader} textureReader The texture to add to the shader
  * @param {string} uniformName The name of the sampler uniform such as <code>u_baseColorTexture</code>
  * @param {string} defineName The name of the texture for use in the defines, minus any prefix or suffix. For example, "BASE_COLOR" or "EMISSIVE"
@@ -708,6 +717,7 @@ function processTextureScale(
 function processTexture(
   shaderBuilder,
   uniformMap,
+  gpuResources,
   textureReader,
   uniformName,
   defineName,
@@ -721,7 +731,7 @@ function processTexture(
     ShaderDestination.FRAGMENT,
   );
   uniformMap[uniformName] = function () {
-    return textureReader.texture ?? defaultTexture;
+    return gpuResources.getTexture(textureReader) ?? defaultTexture;
   };
 
   // Add a #define directive to enable using the texture in the shader
@@ -779,6 +789,7 @@ function processTexture(
 function processMaterialUniforms(
   material,
   uniformMap,
+  gpuResources,
   shaderBuilder,
   defaultTexture,
   defaultNormalTexture,
@@ -811,6 +822,7 @@ function processMaterialUniforms(
       processTexture(
         shaderBuilder,
         uniformMap,
+        gpuResources,
         emissiveTexture,
         "u_emissiveTexture",
         "EMISSIVE",
@@ -851,6 +863,7 @@ function processMaterialUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       normalTextureToProcess,
       "u_normalTexture",
       "NORMAL",
@@ -863,6 +876,7 @@ function processMaterialUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       occlusionTexture,
       "u_occlusionTexture",
       "OCCLUSION",
@@ -876,6 +890,7 @@ function processMaterialUniforms(
  *
  * @param {ModelComponents.SpecularGlossiness} specularGlossiness
  * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {ModelGpuResources} gpuResources The GPU resources holding the model's textures.
  * @param {ShaderBuilder} shaderBuilder
  * @param {Texture} defaultTexture The default texture to use as a fallback if the texture is not yet loaded
  * @param {boolean} disableTextures
@@ -885,6 +900,7 @@ function processMaterialUniforms(
 function processSpecularGlossinessUniforms(
   specularGlossiness,
   uniformMap,
+  gpuResources,
   shaderBuilder,
   defaultTexture,
   disableTextures,
@@ -908,6 +924,7 @@ function processSpecularGlossinessUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       diffuseTexture,
       "u_diffuseTexture",
       "DIFFUSE",
@@ -939,6 +956,7 @@ function processSpecularGlossinessUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       specularGlossinessTexture,
       "u_specularGlossinessTexture",
       "SPECULAR_GLOSSINESS",
@@ -993,6 +1011,7 @@ function processSpecularGlossinessUniforms(
  *
  * @param {ModelComponents.Specular} specular
  * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {ModelGpuResources} gpuResources The GPU resources holding the model's textures.
  * @param {ShaderBuilder} shaderBuilder
  * @param {Texture} defaultTexture
  * @param {boolean} disableTextures
@@ -1001,6 +1020,7 @@ function processSpecularGlossinessUniforms(
 function processSpecularUniforms(
   specular,
   uniformMap,
+  gpuResources,
   shaderBuilder,
   defaultTexture,
   disableTextures,
@@ -1022,6 +1042,7 @@ function processSpecularUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       specularTexture,
       "u_specularTexture",
       "SPECULAR",
@@ -1052,6 +1073,7 @@ function processSpecularUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       specularColorTexture,
       "u_specularColorTexture",
       "SPECULAR_COLOR",
@@ -1089,6 +1111,7 @@ const scratchAnisotropy = new Cartesian3();
  *
  * @param {ModelComponents.Anisotropy} anisotropy
  * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {ModelGpuResources} gpuResources The GPU resources holding the model's textures.
  * @param {ShaderBuilder} shaderBuilder
  * @param {Texture} defaultTexture
  * @param {boolean} disableTextures
@@ -1097,6 +1120,7 @@ const scratchAnisotropy = new Cartesian3();
 function processAnisotropyUniforms(
   anisotropy,
   uniformMap,
+  gpuResources,
   shaderBuilder,
   defaultTexture,
   disableTextures,
@@ -1114,6 +1138,7 @@ function processAnisotropyUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       anisotropyTexture,
       "u_anisotropyTexture",
       "ANISOTROPY",
@@ -1141,6 +1166,7 @@ function processAnisotropyUniforms(
  *
  * @param {ModelComponents.Clearcoat} clearcoat
  * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {ModelGpuResources} gpuResources The GPU resources holding the model's textures.
  * @param {ShaderBuilder} shaderBuilder
  * @param {Texture} defaultTexture
  * @param {boolean} disableTextures
@@ -1149,6 +1175,7 @@ function processAnisotropyUniforms(
 function processClearcoatUniforms(
   clearcoat,
   uniformMap,
+  gpuResources,
   shaderBuilder,
   defaultTexture,
   disableTextures,
@@ -1190,6 +1217,7 @@ function processClearcoatUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       clearcoatTexture,
       "u_clearcoatTexture",
       "CLEARCOAT",
@@ -1220,6 +1248,7 @@ function processClearcoatUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       clearcoatRoughnessTexture,
       "u_clearcoatRoughnessTexture",
       "CLEARCOAT_ROUGHNESS",
@@ -1231,6 +1260,7 @@ function processClearcoatUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       clearcoatNormalTexture,
       "u_clearcoatNormalTexture",
       "CLEARCOAT_NORMAL",
@@ -1244,12 +1274,14 @@ function processClearcoatUniforms(
  *
  * @param {ModelComponents.EmissiveStrength} emissiveStrength
  * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {ModelGpuResources} gpuResources The GPU resources holding the model's textures.
  * @param {ShaderBuilder} shaderBuilder
  * @private
  */
 function processEmissiveStrengthUniforms(
   emissiveStrength,
   uniformMap,
+  gpuResources,
   shaderBuilder,
 ) {
   const emissiveStrengthValue = emissiveStrength.emissiveStrength;
@@ -1279,6 +1311,7 @@ function processEmissiveStrengthUniforms(
  *
  * @param {ModelComponents.MetallicRoughness} metallicRoughness
  * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {ModelGpuResources} gpuResources The GPU resources holding the model's textures.
  * @param {ShaderBuilder} shaderBuilder
  * @param {Texture} defaultTexture The default texture to use as a fallback if the texture is not yet loaded
  * @param {boolean} disableTextures
@@ -1288,6 +1321,7 @@ function processEmissiveStrengthUniforms(
 function processMetallicRoughnessUniforms(
   metallicRoughness,
   uniformMap,
+  gpuResources,
   shaderBuilder,
   defaultTexture,
   disableTextures,
@@ -1304,6 +1338,7 @@ function processMetallicRoughnessUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       baseColorTexture,
       "u_baseColorTexture",
       "BASE_COLOR",
@@ -1340,6 +1375,7 @@ function processMetallicRoughnessUniforms(
     processTexture(
       shaderBuilder,
       uniformMap,
+      gpuResources,
       metallicRoughnessTexture,
       "u_metallicRoughnessTexture",
       "METALLIC_ROUGHNESS",

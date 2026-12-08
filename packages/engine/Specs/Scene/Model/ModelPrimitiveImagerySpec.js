@@ -596,6 +596,7 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        {},
       );
     }).toThrowDeveloperError();
   });
@@ -620,6 +621,7 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        model.gpuResources,
       );
     }).toThrowDeveloperError();
   });
@@ -644,6 +646,7 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        model.gpuResources,
       );
     }).toThrowDeveloperError();
   });
@@ -668,6 +671,7 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        model.gpuResources,
       );
     const actualCartographicPositions = [
       ...ModelImageryMapping.map(cartographicPositions, (c) =>

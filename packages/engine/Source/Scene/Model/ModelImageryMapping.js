@@ -172,22 +172,26 @@ class ModelImageryMapping {
    * The "POSITION" attribute of the primitive.
    * @param {Matrix4} primitivePositionTransform The full transform of the primitive
    * @param {Ellipsoid} ellipsoid The ellipsoid that should be used
+   * @param {ModelGpuResources} gpuResources The GPU resources holding the attribute's buffer or typed array
    * @returns {Iterable<Cartographic>} The iterable over `Cartographic` objects
    */
   static createCartographicPositions(
     primitivePositionAttribute,
     primitivePositionTransform,
     ellipsoid,
+    gpuResources,
   ) {
     //>>includeStart('debug', pragmas.debug);
     Check.defined("primitivePositionAttribute", primitivePositionAttribute);
     Check.defined("primitivePositionTransform", primitivePositionTransform);
     Check.defined("ellipsoid", ellipsoid);
+    Check.defined("gpuResources", gpuResources);
     //>>includeEnd('debug');
 
     // Extract the positions as a typed array
     const typedArray = ModelReader.readAttributeAsTypedArray(
       primitivePositionAttribute,
+      gpuResources,
     );
 
     // Create an iterable over the positions

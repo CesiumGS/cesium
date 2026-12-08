@@ -765,6 +765,8 @@ function initializeVectorPrimitives(content) {
   const result = createVectorTileBuffersFromModelComponents(
     content,
     components,
+    // @ts-expect-error Requires Model conversion to ES6 class.
+    content._model.gpuResources,
   );
 
   content._collections = result.collections;

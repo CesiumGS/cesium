@@ -48,6 +48,7 @@ WireframePipelineStage.process = function (
   const wireframeIndexBuffer = createWireframeIndexBuffer(
     primitive,
     renderResources.indices,
+    model.gpuResources,
     frameState,
   );
   model._pipelineResources.push(wireframeIndexBuffer);
@@ -71,7 +72,12 @@ WireframePipelineStage.process = function (
   );
 };
 
-function createWireframeIndexBuffer(primitive, indices, frameState) {
+function createWireframeIndexBuffer(
+  primitive,
+  indices,
+  gpuResources,
+  frameState,
+) {
   const positionAttribute = ModelUtility.getAttributeBySemantic(
     primitive,
     VertexAttributeSemantic.POSITION,
@@ -81,7 +87,7 @@ function createWireframeIndexBuffer(primitive, indices, frameState) {
 
   let originalIndices;
   if (defined(indices)) {
-    const indicesBuffer = indices.buffer;
+    const indicesBuffer = gpuResources.getIndexBuffer(indices);
     const indicesCount = indices.count;
     if (defined(indicesBuffer) && webgl2) {
       const useUint8Array = indicesBuffer.sizeInBytes === indicesCount;
@@ -91,7 +97,7 @@ function createWireframeIndexBuffer(primitive, indices, frameState) {
 
       indicesBuffer.getBufferData(originalIndices);
     } else {
-      originalIndices = indices.typedArray;
+      originalIndices = gpuResources.getTypedArray(indices);
     }
   }
 

@@ -14,8 +14,8 @@ import {
   _shadersLegacyInstancingStageVS,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/InstancingPipelineStage",
@@ -65,7 +65,7 @@ describe(
       ResourceCache.clearForSpecs();
     });
 
-    function mockRenderResources(node) {
+    function mockRenderResources(node, gpuResources) {
       return {
         attributeIndex: 1,
         attributes: [],
@@ -76,6 +76,7 @@ describe(
           _modelResources: [],
           _pipelineResources: [],
           statistics: new ModelStatistics(),
+          gpuResources: gpuResources,
         },
         runtimeNode: {
           node: node,
@@ -83,7 +84,7 @@ describe(
       };
     }
 
-    function mockRenderResourcesFor2D(node, components) {
+    function mockRenderResourcesFor2D(node, components, gpuResources) {
       return {
         attributeIndex: 1,
         attributes: [],
@@ -94,6 +95,7 @@ describe(
           _modelResources: [],
           _pipelineResources: [],
           statistics: new ModelStatistics(),
+          gpuResources: gpuResources,
           _projectTo2D: true,
           sceneGraph: {
             components: components,
@@ -133,9 +135,7 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
     async function loadI3dm(i3dmPath) {
@@ -144,26 +144,24 @@ describe(
         getI3dmOptions(i3dmPath, { arrayBuffer: arrayBuffer }),
       );
       gltfLoaders.push(i3dmLoader);
-      await i3dmLoader.load();
-      await waitForLoaderProcess(i3dmLoader, scene);
-      return i3dmLoader;
+      return loadModelGpuResources(i3dmLoader, scene);
     }
 
-    function verifyTypedArraysUnloaded(instances) {
+    function verifyTypedArraysUnloaded(instances, gpuResources) {
       const attributes = instances.attributes;
       const length = attributes.length;
       for (let i = 0; i < length; i++) {
         const attribute = attributes[i];
-        expect(attribute.typedArray).toBeUndefined();
+        expect(gpuResources.getTypedArray(attribute)).toBeUndefined();
       }
     }
 
     it("computes instancing TRANSLATION min and max from typed arrays", function () {
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstanced).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
 
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
         InstancingPipelineStage.process(
           renderResources,
           node,
@@ -199,10 +197,10 @@ describe(
 
     it("sets instancing TRANSLATION min and max from attributes", function () {
       return loadGltf(boxInstancedTranslationMinMax).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
-          const renderResources = mockRenderResources(node);
+          const renderResources = mockRenderResources(node, gpuResources);
 
           InstancingPipelineStage.process(
             renderResources,
@@ -238,11 +236,11 @@ describe(
     });
 
     it("creates instancing matrices vertex attributes when ROTATION is present", function () {
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstanced).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const instances = node.instances;
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
         const runtimeNode = renderResources.runtimeNode;
 
         scene.renderForSpecs();
@@ -271,7 +269,7 @@ describe(
         ]);
 
         expect(runtimeNode.instancingTransformsBuffer).toBeDefined();
-        verifyTypedArraysUnloaded(instances);
+        verifyTypedArraysUnloaded(instances, gpuResources);
 
         // A resource will be created for the computed matrix transforms.
         expect(renderResources.model._modelResources.length).toEqual(1);
@@ -283,10 +281,14 @@ describe(
     it("creates instancing matrices vertex attributes for 2D", function () {
       return loadGltf(boxInstanced, {
         loadAttributesFor2D: true,
-      }).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      }).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
-        const renderResources = mockRenderResourcesFor2D(node, components);
+        const renderResources = mockRenderResourcesFor2D(
+          node,
+          components,
+          gpuResources,
+        );
 
         scene2D.renderForSpecs();
         InstancingPipelineStage.process(
@@ -348,10 +350,10 @@ describe(
     });
 
     it("correctly creates transform matrices", function () {
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstanced).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
 
         const expectedTransformsTypedArray = new Float32Array([
           0.5999999642372131, 0, 0, -2, 0, 0.4949747323989868,
@@ -393,10 +395,10 @@ describe(
       }
 
       return loadGltf(instancedWithNormalizedRotation).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
-          const renderResources = mockRenderResources(node);
+          const renderResources = mockRenderResources(node, gpuResources);
 
           // Check that the first two matrices are dequantized correctly. The
           // first matrix is the identity matrix, and the second matrix has a
@@ -434,10 +436,10 @@ describe(
 
     it("creates TRANSLATION vertex attributes with min/max present", function () {
       return loadGltf(boxInstancedTranslationMinMax).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
-          const renderResources = mockRenderResources(node);
+          const renderResources = mockRenderResources(node, gpuResources);
 
           scene.renderForSpecs();
           InstancingPipelineStage.process(
@@ -474,10 +476,10 @@ describe(
     });
 
     it("creates TRANSLATION vertex attributes without min/max present", function () {
-      return loadGltf(boxInstancedTranslation).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstancedTranslation).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
         const instances = node.instances;
 
         scene.renderForSpecs();
@@ -494,7 +496,9 @@ describe(
           InstanceAttributeSemantic.TRANSLATION,
         );
         // Expect the typed array to be unloaded.
-        expect(translationAttribute.typedArray).toBeUndefined();
+        expect(
+          gpuResources.getTypedArray(translationAttribute),
+        ).toBeUndefined();
 
         const shaderBuilder = renderResources.shaderBuilder;
         ShaderBuilderTester.expectHasVertexDefines(shaderBuilder, [
@@ -527,12 +531,13 @@ describe(
 
       return loadGltf(boxInstancedTranslationMinMax, {
         loadAttributesFor2D: true,
-      }).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      }).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const instances = node.instances;
 
         model.sceneGraph.components = components;
+        model.gpuResources = gpuResources;
         runtimeNode.node = node;
 
         scene2D.renderForSpecs();
@@ -549,7 +554,9 @@ describe(
           InstanceAttributeSemantic.TRANSLATION,
         );
         // Expect the typed array to be unloaded.
-        expect(translationAttribute.typedArray).toBeUndefined();
+        expect(
+          gpuResources.getTypedArray(translationAttribute),
+        ).toBeUndefined();
 
         const shaderBuilder = renderResources.shaderBuilder;
         ShaderBuilderTester.expectHasVertexDefines(shaderBuilder, [
@@ -624,8 +631,8 @@ describe(
 
       return loadI3dm(i3dmInstancedOrientation, {
         i3dmResource: Resource.createIfNeeded(i3dmInstancedOrientation),
-      }).then(function (i3dmLoader) {
-        const components = i3dmLoader.components;
+      }).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const shaderBuilder = renderResources.shaderBuilder;
         const runtimeNode = renderResources.runtimeNode;
@@ -633,6 +640,7 @@ describe(
         // Add the loaded components to the mocked render resources, as the
         // uniform callbacks need to access this.
         renderResources.model.sceneGraph.components = components;
+        renderResources.model.gpuResources = gpuResources;
 
         scene.renderForSpecs();
         InstancingPipelineStage.process(

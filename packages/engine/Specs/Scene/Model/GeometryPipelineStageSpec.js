@@ -16,8 +16,8 @@ import {
   VertexAttributeSemantic,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/GeometryPipelineStage",
@@ -137,12 +137,15 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
-    function mockRenderResources(primitive) {
+    // Hand-built primitives keep their buffers on their attributes
+    const mockGpuResources = {
+      getVertexBuffer: (attribute) => attribute.buffer,
+    };
+
+    function mockRenderResources(primitive, gpuResources) {
       const count = defined(primitive.indices)
         ? primitive.indices.count
         : primitive.attributes[0].count;
@@ -155,6 +158,7 @@ describe(
         model: {
           type: ModelType.TILE_GLTF,
           statistics: new ModelStatistics(),
+          gpuResources: gpuResources ?? mockGpuResources,
         },
         runtimeNode: {
           node: {},
@@ -241,10 +245,10 @@ describe(
     });
 
     it("processes POSITION, NORMAL and TEXCOORD attributes from primitive", function () {
-      return loadGltf(boxTextured).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxTextured).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -363,10 +367,10 @@ describe(
     });
 
     it("processes POSITION attribute from primitive for 2D", function () {
-      return loadGltf(boxTextured).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxTextured).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
         const runtimePrimitive = renderResources.runtimePrimitive;
 
         renderResources.model._projectTo2D = true;
@@ -451,10 +455,10 @@ describe(
     });
 
     it("processes POSITION, NORMAL, TEXCOORD and TANGENT attributes from primitive", function () {
-      return loadGltf(boomBoxSpecularGlossiness).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boomBoxSpecularGlossiness).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -602,10 +606,10 @@ describe(
     });
 
     it("processes multiple TEXCOORD attributes from primitive", function () {
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(microcosm).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -728,10 +732,10 @@ describe(
     });
 
     it("processes POSITION, NORMAL, TEXCOORD and COLOR attributes from primitive", function () {
-      return loadGltf(boxVertexColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxVertexColors).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[2].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -877,10 +881,10 @@ describe(
     });
 
     it("promotes vec3 vertex colors to vec4 in the shader", function () {
-      return loadGltf(pointCloudRGB).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(pointCloudRGB).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -1073,10 +1077,10 @@ describe(
     });
 
     it("processes POSITION, NORMAL and _FEATURE_ID_n attributes from primitive", function () {
-      return loadGltf(buildingsMetadata).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(buildingsMetadata).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -1169,10 +1173,10 @@ describe(
     });
 
     it("sets PRIMITIVE_TYPE_POINTS for point primitive types", function () {
-      return loadGltf(weather).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(weather).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -1249,10 +1253,10 @@ describe(
     });
 
     it("uses flat varying qualifier for point primitive vertex attributes", function () {
-      return loadGltf(weather).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(weather).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -1279,10 +1283,10 @@ describe(
     });
 
     it("prepares Draco model for dequantization stage", function () {
-      return loadGltf(dracoMilkTruck).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(dracoMilkTruck).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -1373,10 +1377,10 @@ describe(
     // The tangents in this model aren't quantized, but they still should not
     // cause the model to crash.
     it("prepares Draco model with tangents for dequantization stage", function () {
-      return loadGltf(dracoBoxWithTangents).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(dracoBoxWithTangents).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         GeometryPipelineStage.process(
           renderResources,
@@ -1491,10 +1495,10 @@ describe(
     });
 
     it("processes Draco model for 2D", function () {
-      return loadGltf(dracoMilkTruck).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(dracoMilkTruck).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         renderResources.model._projectTo2D = true;
         renderResources.runtimePrimitive.positionBuffer2D = {};
@@ -1604,10 +1608,10 @@ describe(
 
     it("processes model with matrix attributes", function () {
       return loadGltf(boxTexturedWithPropertyAttributes).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const primitive = components.nodes[1].primitives[0];
-          const renderResources = mockRenderResources(primitive);
+          const renderResources = mockRenderResources(primitive, gpuResources);
 
           GeometryPipelineStage.process(
             renderResources,
@@ -1780,11 +1784,11 @@ describe(
     });
 
     it("processes POSITION attribute for instanced model for 2D", function () {
-      return loadGltf(boxInstancedTranslationUrl).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstancedTranslationUrl).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
-        const renderResources = mockRenderResources(primitive);
+        const renderResources = mockRenderResources(primitive, gpuResources);
 
         renderResources.runtimeNode.node = node;
         renderResources.model._projectTo2D = true;

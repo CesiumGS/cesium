@@ -504,6 +504,7 @@ const scaleScratch = new Cartesian3();
 
 function getInstanceTransformsAsMatrices(instances, count, renderResources) {
   const transforms = new Array(count);
+  const gpuResources = renderResources.model.gpuResources;
 
   const translationAttribute = ModelUtility.getAttributeBySemantic(
     instances,
@@ -535,13 +536,13 @@ function getInstanceTransformsAsMatrices(instances, count, renderResources) {
 
   // Translations get initialized to (0, 0, 0).
   const translationTypedArray = hasTranslation
-    ? translationAttribute.typedArray
+    ? gpuResources.getTypedArray(translationAttribute)
     : new Float32Array(count * 3);
 
   // Rotations get initialized to (0, 0, 0, 0).
   // The w-component is set to 1 in the loop below.
   let rotationTypedArray = hasRotation
-    ? rotationAttribute.typedArray
+    ? gpuResources.getTypedArray(rotationAttribute)
     : new Float32Array(count * 4);
 
   // The rotation attribute may be normalized
@@ -557,7 +558,7 @@ function getInstanceTransformsAsMatrices(instances, count, renderResources) {
   // Scales get initialized to (1, 1, 1).
   let scaleTypedArray;
   if (hasScale) {
-    scaleTypedArray = scaleAttribute.typedArray;
+    scaleTypedArray = gpuResources.getTypedArray(scaleAttribute);
   } else {
     scaleTypedArray = new Float32Array(count * 3);
     scaleTypedArray.fill(1);
@@ -611,16 +612,15 @@ function getInstanceTransformsAsMatrices(instances, count, renderResources) {
   runtimeNode.instancingTranslationMin = instancingTranslationMin;
   runtimeNode.instancingTranslationMax = instancingTranslationMax;
 
-  // Unload the typed arrays. These are just pointers to the arrays
-  // in the vertex buffer loader.
+  // Release the typed arrays, which are no longer needed
   if (hasTranslation) {
-    translationAttribute.typedArray = undefined;
+    gpuResources.releaseTypedArray(translationAttribute);
   }
   if (hasRotation) {
-    rotationAttribute.typedArray = undefined;
+    gpuResources.releaseTypedArray(rotationAttribute);
   }
   if (hasScale) {
-    scaleAttribute.typedArray = undefined;
+    gpuResources.releaseTypedArray(scaleAttribute);
   }
 
   return transforms;
@@ -632,7 +632,9 @@ function getInstanceTranslationsAsCartesian3s(
   renderResources,
 ) {
   const instancingTranslations = new Array(count);
-  const translationTypedArray = translationAttribute.typedArray;
+  const gpuResources = renderResources.model.gpuResources;
+  const translationTypedArray =
+    gpuResources.getTypedArray(translationAttribute);
 
   const instancingTranslationMin = new Cartesian3(
     Number.MAX_VALUE,
@@ -670,9 +672,8 @@ function getInstanceTranslationsAsCartesian3s(
   runtimeNode.instancingTranslationMin = instancingTranslationMin;
   runtimeNode.instancingTranslationMax = instancingTranslationMax;
 
-  // Unload the typed array. This is just a pointer to the array
-  // in the vertex buffer loader.
-  translationAttribute.typedArray = undefined;
+  // Release the typed array, which is no longer needed
+  gpuResources.releaseTypedArray(translationAttribute);
 
   return instancingTranslations;
 }
@@ -823,6 +824,7 @@ function processTransformVec3Attributes(
 ) {
   const shaderBuilder = renderResources.shaderBuilder;
   const runtimeNode = renderResources.runtimeNode;
+  const gpuResources = renderResources.model.gpuResources;
   const translationAttribute = ModelUtility.getAttributeBySemantic(
     instances,
     InstanceAttributeSemantic.TRANSLATION,
@@ -839,7 +841,7 @@ function processTransformVec3Attributes(
     // Instanced scale attributes are loaded as buffers only.
     processVec3Attribute(
       renderResources,
-      scaleAttribute.buffer,
+      gpuResources.getVertexBuffer(scaleAttribute),
       scaleAttribute.byteOffset,
       scaleAttribute.byteStride,
       instancingVertexAttributes,
@@ -852,7 +854,7 @@ function processTransformVec3Attributes(
   }
 
   let instancingTranslations;
-  const typedArray = translationAttribute.typedArray;
+  const typedArray = gpuResources.getTypedArray(translationAttribute);
   if (defined(typedArray)) {
     // This function computes and set the translation min / max, and unloads
     // the typed array associated with the attribute.
@@ -872,7 +874,7 @@ function processTransformVec3Attributes(
 
   processVec3Attribute(
     renderResources,
-    translationAttribute.buffer,
+    gpuResources.getVertexBuffer(translationAttribute),
     translationAttribute.byteOffset,
     translationAttribute.byteStride,
     instancingVertexAttributes,
@@ -1019,6 +1021,7 @@ function processFeatureIdAttributes(
 ) {
   const attributes = instances.attributes;
   const shaderBuilder = renderResources.shaderBuilder;
+  const gpuResources = renderResources.model.gpuResources;
 
   for (let i = 0; i < attributes.length; i++) {
     const attribute = attributes[i];
@@ -1034,7 +1037,7 @@ function processFeatureIdAttributes(
 
     instancingVertexAttributes.push({
       index: renderResources.attributeIndex++,
-      vertexBuffer: attribute.buffer,
+      vertexBuffer: gpuResources.getVertexBuffer(attribute),
       componentsPerAttribute: AttributeType.getNumberOfComponents(
         attribute.type,
       ),

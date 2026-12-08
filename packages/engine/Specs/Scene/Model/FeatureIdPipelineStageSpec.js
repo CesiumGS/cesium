@@ -12,7 +12,7 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/FeatureIdPipelineStage",
@@ -72,12 +72,10 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
-    function mockRenderResources(node) {
+    function mockRenderResources(node, gpuResources) {
       return {
         shaderBuilder: new ShaderBuilder(),
         uniformMap: {},
@@ -86,6 +84,7 @@ describe(
           // in afterEach()
           _pipelineResources: resources,
           statistics: new ModelStatistics(),
+          gpuResources: gpuResources,
         },
         attributes: [
           {
@@ -100,12 +99,12 @@ describe(
     }
 
     it("handles primitives without feature IDs gracefully", function () {
-      return loadGltf(boxTexturedBinary).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxTexturedBinary).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[1];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
 
         FeatureIdPipelineStage.process(renderResources, primitive, frameState);
 
@@ -168,12 +167,12 @@ describe(
     });
 
     it("processes feature ID attributes", function () {
-      return loadGltf(weather).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(weather).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
 
         FeatureIdPipelineStage.process(renderResources, primitive, frameState);
 
@@ -293,12 +292,12 @@ describe(
     });
 
     it("processes implicit feature ID attribute with default feature IDs", function () {
-      return loadGltf(buildingsMetadata).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(buildingsMetadata).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[1];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
 
         FeatureIdPipelineStage.process(renderResources, primitive, frameState);
 
@@ -418,12 +417,12 @@ describe(
     });
 
     it("processes feature ID texture", function () {
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(microcosm).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
 
         FeatureIdPipelineStage.process(renderResources, primitive, frameState);
 
@@ -495,20 +494,20 @@ describe(
         expect(uniformMap.u_featureIdTexture_0).toBeDefined();
         const featureIdTexture = primitive.featureIds[0];
         expect(uniformMap.u_featureIdTexture_0()).toBe(
-          featureIdTexture.textureReader.texture,
+          gpuResources.getTexture(featureIdTexture.textureReader),
         );
       });
     });
 
     it("adds feature ID texture transforms to the shader", async function () {
-      const gltfLoader = await loadGltf(
+      const gpuResources = await loadGltf(
         featureIdTextureWithTextureTransformUrl,
       );
-      const components = gltfLoader.components;
+      const components = gpuResources.components;
       const node = components.nodes[0];
       const primitive = node.primitives[0];
       const frameState = scene.frameState;
-      const renderResources = mockRenderResources(node);
+      const renderResources = mockRenderResources(node, gpuResources);
 
       FeatureIdPipelineStage.process(renderResources, primitive, frameState);
 
@@ -575,17 +574,17 @@ describe(
       expect(uniformMap.u_featureIdTexture_0).toBeDefined();
       const featureIdTexture = primitive.featureIds[0];
       expect(uniformMap.u_featureIdTexture_0()).toBe(
-        featureIdTexture.textureReader.texture,
+        gpuResources.getTexture(featureIdTexture.textureReader),
       );
     });
 
     it("processes feature ID textures with multiple channels", function () {
-      return loadGltf(largeFeatureIdTexture).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(largeFeatureIdTexture).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
 
         FeatureIdPipelineStage.process(renderResources, primitive, frameState);
 
@@ -691,7 +690,7 @@ describe(
         const uniformMap = renderResources.uniformMap;
         const featureIdTexture = primitive.featureIds[0];
         // In this model, all the feature ID textures use the same PNG file
-        const texture = featureIdTexture.textureReader.texture;
+        const texture = gpuResources.getTexture(featureIdTexture.textureReader);
         expect(uniformMap.u_featureIdTexture_0()).toBe(texture);
         expect(uniformMap.u_featureIdTexture_1()).toBe(texture);
         expect(uniformMap.u_featureIdTexture_2()).toBe(texture);
@@ -703,12 +702,12 @@ describe(
     });
 
     it("processes instance feature IDs", function () {
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstanced).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(node);
+        const renderResources = mockRenderResources(node, gpuResources);
 
         FeatureIdPipelineStage.process(renderResources, primitive, frameState);
 
