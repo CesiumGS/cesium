@@ -2330,7 +2330,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 60 of 112 done, 20 ready, 23 blocked, 9 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 61 of 112 done, 19 ready, 23 blocked, 9 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
@@ -2459,7 +2459,7 @@ No milestone
 - [?] CS-2002 The runtime's C interface exports the feature-table input, the result columns and a decoded tile's property tables as Arrow C Data Interface arrays, with a test that reads each through nanoarrow. Proposed. Needs CS-1941.
 - [?] CS-2003 cesium-runtime's README lists its folders and crate dependencies one line per crate, not as a padded table, and the handbook's architecture tab reads its source list from per-crate lines, so branches that add a crate stop conflicting. Proposed. Needs nothing.
 - [ ] CS-2004 What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker. Needs CS-1898 (Vector drawing and the styling language).
-- [ ] CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources. Needs CS-1900 (Vector drawing and the styling language).
+- [x] CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources. Done.
 - [?] CS-2006 cesium-runtime's native release builds keep line-table debug info and ship split debug symbols beside the static library, so hosts can symbolicate crash reports. Proposed. Needs nothing.
 - [x] CS-2008 cesium-runtime/ builds and passes its own checks from a copy of the folder alone, and the move list in docs/orchestration/cesium-runtime-move.md is checked against it. Done.
 - [?] CS-2009 2.0 takes cesium-runtime from its own repository: one pinned release, cesium-runtime/ removed, and the checks that read the folder retargeted. Proposed. Needs CS-2008.

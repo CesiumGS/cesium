@@ -1895,7 +1895,7 @@ graph LR
     CS_2002["CS-2002 The runtime's C interface exports the feature-table input, the"]:::proposed
     CS_2003["CS-2003 cesium-runtime's README lists its folders and crate dependenci"]:::proposed
     CS_2004["CS-2004 What makes cesium-runtime's module about 1 MB with the text jo"]:::open
-    CS_2005["CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: Rust"]:::open
+    CS_2005["CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: Rust"]:::done
     CS_2006["CS-2006 cesium-runtime's native release builds keep line-table debug i"]:::proposed
     CS_2008["CS-2008 cesium-runtime/ builds and passes its own checks from a copy o"]:::done
     CS_2009["CS-2009 2.0 takes cesium-runtime from its own repository: one pinned r"]:::proposed

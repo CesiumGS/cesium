@@ -2387,7 +2387,7 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 60 of 112 done, 20 ready, 23 blocked, 9 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 61 of 112 done, 19 ready, 23 blocked, 9 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
@@ -2516,7 +2516,7 @@ No milestone
 - [?] [CS-2002](./items/CS-2002-the-runtime-s-c-interface-exports-the-feature.md) The runtime's C interface exports the feature-table input, the result columns and a decoded tile's property tables as Arrow C Data Interface arrays, with a test that reads each through nanoarrow. Proposed. Needs CS-1941.
 - [?] [CS-2003](./items/CS-2003-cesium-runtime-s-readme-lists-its-folders-and.md) cesium-runtime's README lists its folders and crate dependencies one line per crate, not as a padded table, and the handbook's architecture tab reads its source list from per-crate lines, so branches that add a crate stop conflicting. Proposed. Needs nothing.
 - [ ] [CS-2004](./items/CS-2004-what-makes-cesium-runtime-s-module-about-1-mb.md) What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker. Needs CS-1898 (Vector drawing and the styling language).
-- [ ] [CS-2005](./items/CS-2005-cargo-deny-pinned-checks-cesium-runtime-s.md) cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources. Needs CS-1900 (Vector drawing and the styling language).
+- [x] [CS-2005](./items/CS-2005-cargo-deny-pinned-checks-cesium-runtime-s.md) cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources. Done.
 - [?] [CS-2006](./items/CS-2006-cesium-runtime-s-native-release-builds-keep.md) cesium-runtime's native release builds keep line-table debug info and ship split debug symbols beside the static library, so hosts can symbolicate crash reports. Proposed. Needs nothing.
 - [x] [CS-2008](./items/CS-2008-cesium-runtime-builds-and-passes-its-own-checks.md) cesium-runtime/ builds and passes its own checks from a copy of the folder alone, and the move list in docs/orchestration/cesium-runtime-move.md is checked against it. Done.
 - [?] [CS-2009](./items/CS-2009-2-0-takes-cesium-runtime-from-its-own.md) 2.0 takes cesium-runtime from its own repository: one pinned release, cesium-runtime/ removed, and the checks that read the folder retargeted. Proposed. Needs CS-2008.
