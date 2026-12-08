@@ -52,23 +52,7 @@ import {
   type CorridorOptions,
 } from "../packages/core/src/transforms/index.ts";
 import { defaultParams } from "../packages/core/src/transforms/descriptor.ts";
-
-interface Naga {
-  parseWgsl(source: string): unknown;
-  validate(module: unknown): unknown;
-  writeWgsl(module: unknown, info: unknown): string;
-}
-
-// naga-wasm is a devDependency; a missing package skips the naga cases (as in irWgsl.test.ts).
-const naga: Naga | undefined = await import("naga-wasm").then(
-  (m) => m as unknown as Naga,
-  (error: unknown) => {
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
-      return undefined;
-    }
-    throw error;
-  },
-);
+import { naga } from "./shaderModule.ts";
 
 const IDENTITY = Float64Array.of(
   1,
@@ -295,95 +279,76 @@ describe("the name-prefix option", () => {
     expect(k.varyings).toHaveLength(10);
   });
 
-  it.skipIf(!naga)(
-    "naga accepts two prefixed routes in one WGSL module",
-    () => {
-      const two = cases.find((c) => c.routes.length === 2)!;
-      const k = routeKernelWgsl(two);
-      expect(k.code).toContain("a_tgRoute(p, rc0, ru0, &j0)");
-      expect(k.code).toContain("b_tgRoute(p, rc1, ru1, &j1)");
-      naga!.validate(naga!.parseWgsl(k.code));
-    },
-  );
+  it("naga accepts two prefixed routes in one WGSL module", () => {
+    const two = cases.find((c) => c.routes.length === 2)!;
+    const k = routeKernelWgsl(two);
+    expect(k.code).toContain("a_tgRoute(p, rc0, ru0, &j0)");
+    expect(k.code).toContain("b_tgRoute(p, rc1, ru1, &j1)");
+    naga.validate(k.code);
+  });
 
-  it.skipIf(!naga)(
-    "naga's own list of module-scope names in two prefixed routes: each carries its prefix",
-    () => {
-      // Independent of the prefix pass's declaration pattern: naga parses the
-      // two modules and writes them back, with every module-scope name it
-      // holds (functions, structs, constants, globals, aliases).
-      const two = cases.find((c) => c.routes.length === 2)!;
-      const module = naga!.parseWgsl(
-        two.routes.map((u) => u.compiled.wgsl).join("\n"),
-      );
-      const written = naga!.writeWgsl(module, naga!.validate(module));
-      const names = [
-        ...written.matchAll(
-          /^(?:fn|struct|const|override|alias|var(?:<[^>]*>)?) ([A-Za-z_]\w*)/gm,
-        ),
-      ].map((m) => m[1]!);
-      expect(names.length).toBeGreaterThan(20);
-      expect(names.filter((n) => !/^(?:a_|b_)/.test(n))).toEqual([]);
-      expect(names.filter((n) => n.startsWith("a_")).length).toBeGreaterThan(
-        10,
-      );
-      expect(names.filter((n) => n.startsWith("b_")).length).toBeGreaterThan(
-        10,
-      );
-    },
-  );
+  it("naga's own list of module-scope names in two prefixed routes: each carries its prefix", () => {
+    // Independent of the prefix pass's declaration pattern: naga parses the
+    // two modules and lists every module-scope name it holds (functions,
+    // structs, constants, overrides, globals), read from its IR.
+    const two = cases.find((c) => c.routes.length === 2)!;
+    const names = naga.moduleNames(
+      two.routes.map((u) => u.compiled.wgsl).join("\n"),
+    );
+    expect(names.length).toBeGreaterThan(20);
+    expect(names.filter((n) => !/^(?:a_|b_)/.test(n))).toEqual([]);
+    expect(names.filter((n) => n.startsWith("a_")).length).toBeGreaterThan(10);
+    expect(names.filter((n) => n.startsWith("b_")).length).toBeGreaterThan(10);
+  });
 
-  it.skipIf(!naga)("naga accepts every route readback kernel", () => {
+  it("naga accepts every route readback kernel", () => {
     for (const c of cases) {
-      naga!.validate(naga!.parseWgsl(routeKernelWgsl(c).code));
+      naga.validate(routeKernelWgsl(c).code);
     }
   });
 
-  it.skipIf(!naga)(
-    "Cesium IR's emitters: two prefixed programs share one module",
-    () => {
-      const program = (k: number): Program => {
-        const b = new Builder();
-        const x = b.input("x", "float", "vertex");
-        const g = b.input("gain", "float", "uniform");
-        const s = b.literal("bias", k);
-        return b.program({
-          y: b.op("math/add", [b.op("math/mul", [x, g]), s]),
-        });
-      };
-      const wa = emitWgsl(program(1), { prefix: "a_", binding: 0 });
-      const wb = emitWgsl(program(2), { prefix: "b_", binding: 1 });
-      expect([wa.fn, wa.outStruct, wb.fn, wb.outStruct]).toEqual([
-        "a_cir_main",
-        "a_CirOut",
-        "b_cir_main",
-        "b_CirOut",
-      ]);
-      const module = [
-        wa.code,
-        wb.code,
-        "@compute @workgroup_size(1) fn both() {",
-        `  let r = ${wa.fn}(1.0).y + ${wb.fn}(2.0).y;`,
-        "}",
-      ].join("\n");
-      naga!.validate(naga!.parseWgsl(module));
-      // The default is today's output.
-      expect(emitWgsl(program(1)).code).toBe(wa.code.replace(/\ba_/g, ""));
-      const ga = emitGlsl(program(1), { prefix: "a_" });
-      const gb = emitGlsl(program(2), { prefix: "b_" });
-      expect([ga.uniformBlock, gb.uniformBlock]).toEqual([
-        "a_CirUniforms",
-        "b_CirUniforms",
-      ]);
-      const names = (code: string) => declared(code, "glsl");
-      expect(names(ga.code).filter((n) => names(gb.code).includes(n))).toEqual(
-        [],
-      );
-      expect(emitGlsl(program(1)).code).toBe(ga.code.replace(/\ba_/g, ""));
-      expect(() => emitGlsl(program(1), { prefix: "a__" })).toThrow(/reserved/);
-      expect(() => emitWgsl(program(1), { prefix: "1" })).toThrow(/WGSL name/);
-    },
-  );
+  it("Cesium IR's emitters: two prefixed programs share one module", () => {
+    const program = (k: number): Program => {
+      const b = new Builder();
+      const x = b.input("x", "float", "vertex");
+      const g = b.input("gain", "float", "uniform");
+      const s = b.literal("bias", k);
+      return b.program({
+        y: b.op("math/add", [b.op("math/mul", [x, g]), s]),
+      });
+    };
+    const wa = emitWgsl(program(1), { prefix: "a_", binding: 0 });
+    const wb = emitWgsl(program(2), { prefix: "b_", binding: 1 });
+    expect([wa.fn, wa.outStruct, wb.fn, wb.outStruct]).toEqual([
+      "a_cir_main",
+      "a_CirOut",
+      "b_cir_main",
+      "b_CirOut",
+    ]);
+    const module = [
+      wa.code,
+      wb.code,
+      "@compute @workgroup_size(1) fn both() {",
+      `  let r = ${wa.fn}(1.0).y + ${wb.fn}(2.0).y;`,
+      "}",
+    ].join("\n");
+    naga.validate(module);
+    // The default is today's output.
+    expect(emitWgsl(program(1)).code).toBe(wa.code.replace(/\ba_/g, ""));
+    const ga = emitGlsl(program(1), { prefix: "a_" });
+    const gb = emitGlsl(program(2), { prefix: "b_" });
+    expect([ga.uniformBlock, gb.uniformBlock]).toEqual([
+      "a_CirUniforms",
+      "b_CirUniforms",
+    ]);
+    const names = (code: string) => declared(code, "glsl");
+    expect(names(ga.code).filter((n) => names(gb.code).includes(n))).toEqual(
+      [],
+    );
+    expect(emitGlsl(program(1)).code).toBe(ga.code.replace(/\ba_/g, ""));
+    expect(() => emitGlsl(program(1), { prefix: "a__" })).toThrow(/reserved/);
+    expect(() => emitWgsl(program(1), { prefix: "1" })).toThrow(/WGSL name/);
+  });
 });
 
 describe("the WebGL 2 corridor baseline, its float64 half", () => {

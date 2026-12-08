@@ -1,5 +1,5 @@
 // CS-51: the WGSL emitter. Every test program's WGSL is validated by naga
-// (naga-wasm, a dev dependency of this package, until CS-57 replaces it),
+// (the shader module's pinned naga, CS-57),
 // and the emitter's layout, source map and refusals are checked. The
 // GPU readback half runs in the browser suite (`node bench/run.mjs irWgsl`).
 import { describe, expect, it } from "vitest";
@@ -11,35 +11,9 @@ import {
   packUniforms,
 } from "../packages/core/src/ir/index.ts";
 import { wgslCases } from "../packages/core/src/ir/wgslCases.ts";
-
-interface Naga {
-  parseWgsl(source: string): unknown;
-  validate(module: unknown): unknown;
-}
-
-// naga-wasm is a devDependency, so `pnpm install` provides it. A missing
-// package skips these cases with a message (and fails the run under CI).
-const naga: Naga | undefined = await import("naga-wasm").then(
-  (m) => m as unknown as Naga,
-  (error: unknown) => {
-    // Only a package that isn't installed skips; a broken install throws.
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
-      return undefined;
-    }
-    throw error;
-  },
-);
+import { naga } from "./shaderModule.ts";
 
 describe("naga accepts the emitted WGSL", () => {
-  it("is installed (run `pnpm install` if this fails or the cases below skip)", () => {
-    if (process.env.CI) {
-      expect(naga).toBeDefined();
-    } else if (!naga) {
-      console.warn(
-        "naga-wasm is not installed, so the WGSL validation cases are skipped. Run `pnpm install` at the repository root.",
-      );
-    }
-  });
   const cases = wgslCases();
   it("has a case for every op in the vocabulary", async () => {
     const { OPS } = await import("../packages/core/src/ir/index.ts");
@@ -49,13 +23,12 @@ describe("naga accepts the emitted WGSL", () => {
     }
   });
   for (const c of cases) {
-    it.skipIf(!naga)(c.name, () => {
+    it(c.name, () => {
       for (const code of [
         emitWgsl(c.program).code,
         emitWgslKernel(c.program).code,
       ]) {
-        const module = naga!.parseWgsl(code);
-        naga!.validate(module);
+        naga.validate(code);
       }
     });
   }

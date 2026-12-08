@@ -4,8 +4,8 @@
 // and the layout, source map and refusals match the WGSL emitter's. The
 // compile, link and readback half runs in the browser suite
 // (`node bench/run.mjs irGlsl`), which also compiles naga's GLSL ES output
-// beside ours (CS-777). The Node half of that cross-check, naga-wasm writing
-// GLSL ES 3.00 for every module, runs here whenever naga-wasm is installed.
+// beside ours (CS-777). The Node half of that cross-check, the shader module's
+// pinned naga (CS-57) writing GLSL ES 3.00 for every module, runs here.
 import { describe, expect, it } from "vitest";
 import {
   Builder,
@@ -16,8 +16,9 @@ import {
   packUniforms,
   type Program,
 } from "../packages/core/src/ir/index.ts";
-import { nagaGlsl, type NagaApi } from "../packages/core/src/ir/nagaVertex.ts";
+import { nagaGlsl } from "../packages/core/src/ir/nagaVertex.ts";
 import { wgslCases } from "../packages/core/src/ir/wgslCases.ts";
+import { naga } from "./shaderModule.ts";
 
 const cases = wgslCases();
 
@@ -259,37 +260,15 @@ describe("the emitter", () => {
   });
 });
 
-// naga-wasm is a devDependency, so `pnpm install` provides it. Only a package
-// that isn't installed skips the cases below, with a hint (and the run fails
-// under CI); a broken install throws.
-const naga: NagaApi | undefined = await import("naga-wasm").then(
-  (m) => m as unknown as NagaApi,
-  (error: unknown) => {
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
-      return undefined;
-    }
-    throw error;
-  },
-);
-
 describe("naga's GLSL ES output, as a cross-check", () => {
   // CS-52 asked for naga's GLSL ES 3.00 for one emitted WGSL module per test,
   // compiled beside ours. This half checks that naga writes it for every
   // module and that the names the browser page binds by are there; the page
   // (`bench/irGlsl.ts`) compiles, links and reads it back in WebGL 2.
-  it("is installed (run `pnpm install` if this fails or the cases below skip)", () => {
-    if (process.env.CI) {
-      expect(naga).toBeDefined();
-    } else if (!naga) {
-      console.warn(
-        "naga-wasm is not installed, so the naga cross-check cases are skipped. Run `pnpm install` at the repository root.",
-      );
-    }
-  });
   for (const c of cases) {
-    it.skipIf(!naga)(`writes ${c.name} as GLSL ES 3.00`, () => {
+    it(`writes ${c.name} as GLSL ES 3.00`, () => {
       const w = emitWgsl(c.program);
-      const g = nagaGlsl(naga!, w);
+      const g = nagaGlsl(naga, w);
       expect(g.code, c.name).toMatch(/^#version 300 es\n/);
       // Vertex inputs keep their @location, as `layout(location = n)`.
       for (const a of g.attributes) {
@@ -316,23 +295,20 @@ describe("naga's GLSL ES output, as a cross-check", () => {
       }
     });
   }
-  it.skipIf(!naga)(
-    "rewrites gl_Position.yz for clip-space depth, and no output reads it",
-    () => {
-      const g = nagaGlsl(naga!, emitWgsl(programOf("composite")));
-      expect(g.code).toContain(
-        "gl_Position.yz = vec2(-gl_Position.y, gl_Position.z * 2.0 - gl_Position.w);",
-      );
-      // The page reads transform feedback varyings, never gl_Position, so the
-      // rewrite can't reach a readback.
-      expect(g.varyingNames.every((n) => n.startsWith("_vs2fs_"))).toBe(true);
-    },
-  );
-  it.skipIf(!naga)("refuses nothing the emitter writes", () => {
+  it("rewrites gl_Position.yz for clip-space depth, and no output reads it", () => {
+    const g = nagaGlsl(naga, emitWgsl(programOf("composite")));
+    expect(g.code).toContain(
+      "gl_Position.yz = vec2(-gl_Position.y, gl_Position.z * 2.0 - gl_Position.w);",
+    );
+    // The page reads transform feedback varyings, never gl_Position, so the
+    // rewrite can't reach a readback.
+    expect(g.varyingNames.every((n) => n.startsWith("_vs2fs_"))).toBe(true);
+  });
+  it("refuses nothing the emitter writes", () => {
     const refused: string[] = [];
     for (const c of cases) {
       try {
-        nagaGlsl(naga!, emitWgsl(c.program));
+        nagaGlsl(naga, emitWgsl(c.program));
       } catch (error) {
         refused.push(`${c.name}: ${(error as Error).message}`);
       }

@@ -7,20 +7,6 @@
 // helpers by running their GLSL on the CPU.
 import { describe, expect, it } from "vitest";
 
-interface Naga {
-  parseWgsl(source: string): unknown;
-  validate(module: unknown): unknown;
-}
-// naga-wasm is a devDependency (see test/irWgsl.test.ts): a missing one skips the cases.
-const naga: Naga | undefined = await import("naga-wasm").then(
-  (m) => m as unknown as Naga,
-  (error: unknown) => {
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
-      return undefined;
-    }
-    throw error;
-  },
-);
 import {
   compileRoute,
   type CompiledRoute,
@@ -60,6 +46,7 @@ import {
   splitDouble,
 } from "../packages/core/src/transform/df64Wgsl.ts";
 import { loadShaderFunctions } from "./shaderSim.ts";
+import { naga } from "./shaderModule.ts";
 
 const INF = Infinity;
 const NEW_UNARY = [
@@ -1062,24 +1049,21 @@ describe("transform emitters", () => {
     }
   });
 
-  it.skipIf(!naga)(
-    "naga accepts the vertex module and the df64 center pass of each op",
-    () => {
-      for (const source of [
-        "Math.asinh(p[0] * 3)",
-        "Math.acosh(1 + p[0] * p[0])",
-        "Math.atanh(p[0] * 0.1)",
-        "Math.expm1(p[0] * 3)",
-        "Math.log1p(p[0] * 3)",
-        "p[0] % 7",
-        "(p[0] * 5) % (p[1] + 3)",
-      ]) {
-        const c = compiled(source);
-        naga!.validate(naga!.parseWgsl(c.wgsl));
-        naga!.validate(naga!.parseWgsl(c.centerConstantsWgsl!));
-      }
-    },
-  );
+  it("naga accepts the vertex module and the df64 center pass of each op", () => {
+    for (const source of [
+      "Math.asinh(p[0] * 3)",
+      "Math.acosh(1 + p[0] * p[0])",
+      "Math.atanh(p[0] * 0.1)",
+      "Math.expm1(p[0] * 3)",
+      "Math.log1p(p[0] * 3)",
+      "p[0] % 7",
+      "(p[0] * 5) % (p[1] + 3)",
+    ]) {
+      const c = compiled(source);
+      naga.validate(c.wgsl);
+      naga.validate(c.centerConstantsWgsl!);
+    }
+  });
 
   it("df64 `%` is a - b trunc(a / b): truncation toward zero, not floor", () => {
     const text = compiled("p[0] % 7").centerConstantsWgsl!;

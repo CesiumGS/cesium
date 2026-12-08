@@ -5,7 +5,7 @@
 // CS-51's WebGPU suite (bench/irWgsl.ts).
 //
 // CS-777 runs a second kernel beside each one: naga's GLSL ES 3.00 for the
-// same emitted WGSL module (naga-wasm, through src/ir/nagaVertex.ts), compiled,
+// same emitted WGSL module (the shader module's pinned naga, CS-57, through src/ir/nagaVertex.ts), compiled,
 // linked and read back the same way and held to the same tolerance. naga's
 // names are generated, so they are bound from the entry's own `@location`s
 // (the vertex inputs), naga's reflection (the uniform block) and the
@@ -15,8 +15,8 @@
 // vertex shader, read back through transform feedback against the route's
 // float64 map, and two prefixed routes linked into one program
 // (src/transform/routeReadback.ts), with bench/irWgsl.ts's cases and bounds.
-import * as naga from "naga-wasm";
-import wasmUrl from "naga-wasm/naga_bg.wasm?url";
+import { loadShaderModule } from "../cesium-runtime/wasm/cesium_shader.js";
+import shaderModuleUrl from "../cesium-runtime/wasm/cesium_shader.wasm?url";
 import {
   GLSL_KERNEL_FRAGMENT,
   emitGlslKernel,
@@ -25,7 +25,7 @@ import {
   width,
   type Type,
 } from "../packages/core/src/ir/index.ts";
-import { nagaGlsl, type NagaApi } from "../packages/core/src/ir/nagaVertex.ts";
+import { nagaGlsl } from "../packages/core/src/ir/nagaVertex.ts";
 import {
   compareReadback,
   newReadbackRow,
@@ -330,7 +330,7 @@ function runRoute(gl: WebGL2RenderingContext, c: RouteCase): RouteReadbackRow {
 }
 
 async function runIrGlsl(): Promise<(IrGlslRow | RouteReadbackRow)[]> {
-  await naga.init({ module_or_path: wasmUrl });
+  const naga = await loadShaderModule(fetch(shaderModuleUrl));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const gl = canvas.getContext("webgl2", { antialias: false });
@@ -382,7 +382,7 @@ async function runIrGlsl(): Promise<(IrGlslRow | RouteReadbackRow)[]> {
     // naga's GLSL ES 3.00 for the same emitted module, beside ours.
     let g;
     try {
-      g = nagaGlsl(naga as unknown as NagaApi, emitWgsl(c.program));
+      g = nagaGlsl(naga, emitWgsl(c.program));
     } catch (error) {
       row.naga.refused = error instanceof Error ? error.message : String(error);
       row.naga.compileMessages.push(`naga refused: ${row.naga.refused}`);

@@ -16,6 +16,12 @@
       "default": "./cesium_runtime_tile.js"
     },
     "./cesium_runtime.wasm": "./cesium_runtime.wasm",
+    "./cesium_shader.js": {
+      "types": "./cesium_shader.d.ts",
+      "default": "./cesium_shader.js"
+    },
+    "./cesium_shader.wasm": "./cesium_shader.wasm",
+    "./cesium_shader.size.json": "./cesium_shader.size.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -24,6 +30,10 @@
     "cesium_runtime_jobs.d.ts",
     "cesium_runtime_tile.js",
     "cesium_runtime_tile.d.ts",
-    "README.md"
+    "README.md",
+    "cesium_shader.wasm",
+    "cesium_shader.js",
+    "cesium_shader.d.ts",
+    "cesium_shader.size.json"
   ]
 }

@@ -41,22 +41,7 @@ import {
   type CorridorOptions,
 } from "../packages/core/src/transforms/corridorUnroll.ts";
 import { edgeOf } from "../packages/core/src/transforms/descriptor.ts";
-
-interface Naga {
-  parseWgsl(source: string): unknown;
-  validate(module: unknown): unknown;
-}
-
-// naga-wasm is a devDependency; a missing package skips the naga cases (as in irWgsl.test.ts).
-const naga: Naga | undefined = await import("naga-wasm").then(
-  (m) => m as unknown as Naga,
-  (error: unknown) => {
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
-      return undefined;
-    }
-    throw error;
-  },
-);
+import { naga } from "./shaderModule.ts";
 
 /** The road in plan meters about its middle (as corridorUnrollCompiled.test.ts has it). */
 const road: CorridorOptions = {
@@ -501,27 +486,24 @@ describe("a branch on a table value", () => {
   const tables = { t: { s: [0, 10, 30, 45], k: [0, 1, 0, 1] } };
 
   for (const window of [0, 1, 2, "all"] as const) {
-    it.skipIf(!naga)(
-      `under window ${window}: every change it reads is declared, and naga accepts the module`,
-      () => {
-        clearCompileCache();
-        const c = compileRoute(
-          customRoute(source, tables, () => undefined),
-          { window },
+    it(`under window ${window}: every change it reads is declared, and naga accepts the module`, () => {
+      clearCompileCache();
+      const c = compileRoute(
+        customRoute(source, tables, () => undefined),
+        { window },
+      );
+      if (!c.ok) {
+        throw new Error(c.reason);
+      }
+      for (const code of [c.wgsl, c.positionWgsl]) {
+        const declared = new Set(
+          [...code.matchAll(/let (d\d+)\b/g)].map((m) => m[1]!),
         );
-        if (!c.ok) {
-          throw new Error(c.reason);
-        }
-        for (const code of [c.wgsl, c.positionWgsl]) {
-          const declared = new Set(
-            [...code.matchAll(/let (d\d+)\b/g)].map((m) => m[1]!),
-          );
-          const read = [...code.matchAll(/\b(d\d+)\b/g)].map((m) => m[1]!);
-          expect(read.filter((d) => !declared.has(d))).toEqual([]);
-          naga!.validate(naga!.parseWgsl(code));
-        }
-      },
-    );
+        const read = [...code.matchAll(/\b(d\d+)\b/g)].map((m) => m[1]!);
+        expect(read.filter((d) => !declared.has(d))).toEqual([]);
+        naga.validate(code);
+      }
+    });
   }
 });
 

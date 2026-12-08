@@ -90,24 +90,18 @@ export function nagaVertex(e: EmittedWgsl): NagaVertex {
   return { wgsl, entry: NAGA_VERTEX_ENTRY, attributes, varyings };
 }
 
-/** The slice of naga-wasm this file drives, so no package is imported here. */
+/**
+ * The slice of the shader module (cesium-runtime's naga, CS-57) this file
+ * drives, so no package is imported here.
+ */
 export interface NagaApi {
-  parseWgsl(source: string): unknown;
-  validate(module: unknown): unknown;
   writeGlsl(
-    module: unknown,
-    info: unknown,
-    options: {
-      version: string;
-      stage: "vertex";
-      entryPoint: string;
-      reflect: true;
-    },
+    source: string,
+    options: { stage: "vertex"; entry: string },
   ): {
     code: string;
-    reflection: {
-      uniforms: Record<string, { group: number; binding: number } | undefined>;
-    };
+    /** The names naga gave the uniform blocks. */
+    uniformBlocks: readonly string[];
   };
 }
 
@@ -134,15 +128,10 @@ export interface NagaGlsl extends NagaVertex {
  */
 export function nagaGlsl(naga: NagaApi, e: EmittedWgsl): NagaGlsl {
   const v = nagaVertex(e);
-  const module = naga.parseWgsl(v.wgsl);
-  const info = naga.validate(module);
-  const { code, reflection } = naga.writeGlsl(module, info, {
-    version: "300 es",
+  const { code, uniformBlocks: blocks } = naga.writeGlsl(v.wgsl, {
     stage: "vertex",
-    entryPoint: v.entry,
-    reflect: true,
+    entry: v.entry,
   });
-  const blocks = Object.keys(reflection.uniforms);
   if (blocks.length > 1) {
     throw new Error(`naga made ${blocks.length} uniform blocks, expected one`);
   }

@@ -25,7 +25,7 @@ It lives in Cesium 2.0's repository for now and moves out to its own repository,
 | `crates/front-maplibre`       | `cesium-front-maplibre`: the front end for MapLibre expressions. Empty.                                                                                                                                                                                                                                                                                                                  |
 | `crates/front-shapefile`      | `cesium-front-shapefile`: the front end for shapefile layers. Empty.                                                                                                                                                                                                                                                                                                                     |
 | `crates/front-mvt`            | `cesium-front-mvt`: the front end for MVT styles. Empty.                                                                                                                                                                                                                                                                                                                                 |
-| `crates/shader`               | `cesium-shader`: the shader module, with naga's WGSL front end, validator and GLSL writer. **Trusted engine and host shaders only** (see below).                                                                                                                                                                                                                                         |
+| `crates/shader`               | `cesium-shader`: the shader module, with naga's WGSL front end, validator and GLSL writer, built natively (`cesium-shader-cli`) and as WebAssembly (`wasm/cesium_shader.wasm`). **Trusted engine and host shaders only** (see below).                                                                                                                                                    |
 | `crates/styling`              | `cesium-styling`: the styling runtime: the styling pipeline's stage catalog (CS-1907; its README is the catalog), and one trivial job, `scale_column`, which proves the path into a viewer's job system.                                                                                                                                                                                 |
 | `crates/tiles`                | `cesium-3d-tiles`: the new 3D Tiles decoder. Today it parses tileset JSON and flattens its tree into the tile table (CS-1437), a versioned payload format; its README is the format's text. Content payloads come later.                                                                                                                                                                 |
 | `crates/wasm`                 | `cesium-runtime-wasm`: the WebAssembly module, a plain C interface over the crates, with no bindings generator.                                                                                                                                                                                                                                                                          |
@@ -38,7 +38,7 @@ It lives in Cesium 2.0's repository for now and moves out to its own repository,
 
 There are five third-party crates or tools, each pinned to one version (miniz_oxide and its dependency adler2 are two):
 
-- naga (MIT OR Apache-2.0), the shader module's, at `=31.0.1` with the features `wgsl-in` and `glsl-out`, the version wgpu 31.0.1 brings (CS-1909). The runtime's own module and its C library don't link it.
+- naga (MIT OR Apache-2.0), the shader module's, at `=31.0.1` with the features `wgsl-in` and `glsl-out`, the version wgpu 31.0.1 brings (CS-1909): the one naga in the workspace (CS-57), built natively and as the shader module's WebAssembly, from this one pin. The runtime's own module and its C library don't link it.
 - pxfm (BSD-3-Clause OR Apache-2.0), the math crate's transcendentals, at `=0.1.30`. Pure Rust with no dependencies of its own; only `crates/math/src/elementary.rs` calls it (CS-1643, CS-1825).
 - miniz_oxide (MIT OR Zlib OR Apache-2.0, taken under Zlib), the source readers' DEFLATE inside gzip, at `=0.9.1` with only `with-alloc`, and its dependency adler2 (0BSD OR MIT OR Apache-2.0, taken under 0BSD) at 2.0.1. Pure Rust, `#![forbid(unsafe_code)]`, fuzzed on OSS-Fuzz; only `crates/source/src/gzip.rs` calls it, always with a size limit. Its security review, before it was added, is `reviews/source-readers.md` (CS-1792, CS-1798).
 - The header generator, `tools/cbindgen`, is a build tool outside the workspace: cbindgen (MPL-2.0) at exactly `=0.29.4`, with its crates pinned in that folder's own `Cargo.lock`. None of its code is in the library or the header.
@@ -99,7 +99,7 @@ The runtime's style tree, the form its front ends lower styles to, is private to
 
 ## The shader module compiles trusted shaders only
 
-`cesium-shader` is for the engine's own shaders and the host's (CS-1671 A): styling that crosses a trust boundary is declarative, content never carries shader code, and Slang and WGSL are for trusted code only. It is a library today (parse and validate a WGSL module); the checks and the WebAssembly build come with their items (CS-1460).
+`cesium-shader` is for the engine's own shaders and the host's (CS-1671 A): styling that crosses a trust boundary is declarative, content never carries shader code, and Slang and WGSL are for trusted code only. It parses and validates a WGSL module and writes GLSL ES 3.00 for one entry point (CS-57); the checks come with their item (CS-58).
 
 ## Building
 
@@ -109,14 +109,14 @@ The toolchain is pinned in `rust-toolchain.toml` (the approved Rust toolchain, w
 cargo fetch --locked                        # once: naga and its crates, pxfm, and miniz_oxide with adler2
 cargo test --workspace --offline --locked   # in this folder
 cargo fetch --locked --manifest-path tools/cbindgen/Cargo.toml   # once: the header generator's crates
-npm run runtime                             # at 2.0's root: build, and write wasm/cesium_runtime.wasm and c/cesium_runtime.h
-npm run runtime:check                       # the committed module and header match the sources
+npm run runtime                             # at 2.0's root: build, and write wasm/cesium_runtime.wasm, wasm/cesium_shader.wasm (with its size record) and c/cesium_runtime.h
+npm run runtime:check                       # the committed modules (runtime, shader) and header match the sources
 npm run runtime:c                           # build the C library and run the C test program against it
 npm run runtime:math                        # the math and frames crates as WebAssembly, against the native tests' vector records
 node cesium-runtime/scripts/math-cross-build.mjs   # the seeded cross-build check: native, x86_64 (Rosetta, on a Mac) and wasm32, line by line
 ```
 
-The built module is committed, as 2.0's generated shaders are, so 2.0's tests and builds need no Rust. Change a crate, run `npm run runtime`, and commit the module with the change.
+The built modules are committed, as 2.0's generated shaders are, so 2.0's tests and builds need no Rust. Change a crate, run `npm run runtime`, and commit the module with the change.
 
 ## How a viewer runs it
 
@@ -148,3 +148,12 @@ Native hosts (C, C++, and through C, C# and Python) call the runtime through `ce
 ## Versions
 
 The workspace's version (`Cargo.toml`, `[workspace.package]`) is the package's (`wasm/package.json`) and the module's own (`cesium_runtime_version()`). The job types refuse a module of another version. 2.0 pins one exact version.
+
+## The shader module, built two ways (CS-57)
+
+naga is at one version, `=31.0.1` (since CS-1909), pinned in `crates/shader/Cargo.toml` and `Cargo.lock` (a test in 2.0 and one in the crate check that the two agree and that no other crate names naga). Two builds come from it:
+
+- **Natively,** `cargo build --release -p cesium-shader --bin cesium-shader-cli`: a program that validates a WGSL file (`validate <file>`) or writes one entry point as GLSL ES 3.00 (`glsl <vertex|fragment> <entry> <file> [reflection.json]`), for build-time translation of the engine's WebGL 2 entry points (CS-32).
+- **As WebAssembly,** `node cesium-runtime/scripts/build-shader.mjs`: `wasm/cesium_shader.wasm`, with `wasm/cesium_shader.js` to load it from bytes, a compiled module or a response, and `wasm/cesium_shader.size.json`, its size in bytes and brotli (quality 11). A browser fetches it lazily, never with the runtime's own module, which links no naga. Nothing in `@cesium/core` loads it yet; the loader is CS-58's.
+
+CI builds both from a clean checkout (the `runtime` job). `scripts/checkBundle.mjs` holds naga to the shader module's own file in every build. 2.0's tests validate emitted WGSL and write GLSL through the module (`test/shaderModule.ts`).

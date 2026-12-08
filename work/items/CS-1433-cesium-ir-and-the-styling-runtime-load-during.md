@@ -14,7 +14,7 @@ needs: [CS-1432, CS-1324, CS-1459, CS-1208, CS-1643, CS-764]
 
 - `Engine.create` loads cesium-runtime's WebAssembly module, with its private tree and the MapLibre front end, at the same time as GPU device creation and pipeline compilation, compiling it while it downloads.
 - The shader module stays lazy (`docs/design/wgsl-input.md`, section 4.3): a view with no page WGSL on WebGPU never fetches it.
-- Dyno measures what the runtime adds to time-to-first-frame, against the commit before, and the shader module's first load, each cited by run ID (CS-859). The runtime's size and start time are recorded, closing `styling-runtime.md`'s open point 9.
+- Dyno measures what the runtime adds to time-to-first-frame, against the commit before, cited by run ID (CS-859). The runtime's size and start time are recorded, closing `styling-runtime.md`'s open point 9.
 - 2.0 imports the runtime only by package name, never by a path into its sources, so its move to its own repository (CS-1324) is a dependency change. The import-boundary test enforces it.
 - The route compiler's lazy seam (`lazyIr.ts`, with `test/lazyIr.test.ts`'s rule from CS-794 and `scripts/checkBundle.mjs`'s Viewer rule) is kept or dropped, and the call is recorded either way.
 - Source comments citing CS-794 are updated, including `packages/core/src/index.ts:347`, an owner path. The `it.todo` CS-55 left in `test/lazyIr.test.ts` is filled in or removed, with the reason.
@@ -37,3 +37,7 @@ Needs CS-1208 since 2026-11-30, from a pass over alpha.1's dependencies the owne
 Needs CS-1643 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: It loads the runtime module with its private tree, which exists only once CS-1643 has built it.
 
 Needs CS-764 since 2026-11-30, from a pass over alpha.1's dependencies the owner asked for: It loads and compiles the wasm module during Engine.create beside device creation and pipeline compile, which is the concurrent round CS-764 restructures.
+
+## Note (2026-12-07, the shader module's first load)
+
+The shader module's first load left this item's done-when: it moved to CS-58, which makes the first load happen, by the owner's answer to CS-1901 (A, 2026-12-07): "A: merge; first load to CS-58 (Recommended)".

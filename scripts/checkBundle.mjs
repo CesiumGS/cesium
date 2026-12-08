@@ -250,8 +250,65 @@ function runtimeProblems(outDir, chunks) {
   return problems;
 }
 
-/** naga-wasm's modules, a dev dependency that no build may include. */
+/** naga-wasm's modules: the dev dependency CS-57 retired, which no build may include. */
 const NAGA_MODULES = /[\\/]naga-wasm[\\/]/;
+
+
+/** The shader module (CS-57): cesium-runtime's naga at one pinned version, in a file of its own. */
+const SHADER_PACKAGE = join(root, "cesium-runtime", "wasm");
+const SHADER_EMITTED = /^cesium_shader-[\w-]+\.wasm$/;
+/** A string literal of the shader module's loader (a minifier keeps it). */
+const SHADER_LOADER_MARKER = "cesium-shader: out of memory";
+/** What naga's panic locations leave in a WebAssembly module's bytes. */
+const NAGA_BYTES = Buffer.from("naga-");
+
+/**
+ * The problems with the shader module in one build (`build`: its `outDir`,
+ * `eager` and `lazy` chunks). naga is in the shader module's own file and
+ * nowhere else: no other emitted file holds it. A build that doesn't load
+ * the shader module has no file of it and no chunk of its loader; one that
+ * loads it lazily (`expected`) emits the file once, byte for byte the
+ * package's, with the loader in a chunk loaded on demand and not in what
+ * loads with the page.
+ */
+function shaderModuleProblems(label, build, expected) {
+  const problems = [];
+  const assets = readdirSync(join(build.outDir, "assets"));
+  for (const file of assets.filter((f) => !SHADER_EMITTED.test(f))) {
+    if (readFileSync(join(build.outDir, "assets", file)).includes(NAGA_BYTES)) {
+      problems.push(`naga in ${file} of ${label}, outside the shader module's own file`);
+    }
+  }
+  const files = assets.filter((f) => SHADER_EMITTED.test(f));
+  const holding = (chunks) =>
+    chunks.filter((c) => c.code.includes(SHADER_LOADER_MARKER));
+  if (!expected) {
+    if (files.length > 0 || holding([...build.eager, ...build.lazy]).length > 0) {
+      problems.push(`the shader module in ${label}, which doesn't load it`);
+    }
+    return problems;
+  }
+  if (
+    files.length !== 1 ||
+    !readFileSync(join(build.outDir, "assets", files[0])).equals(
+      readFileSync(join(SHADER_PACKAGE, "cesium_shader.wasm")),
+    )
+  ) {
+    problems.push(
+      `the shader module's cesium_shader.wasm emitted ${files.length} times in ${label}, not once and byte for byte the pinned package's`,
+    );
+  }
+  if (holding(build.eager).length > 0) {
+    problems.push(
+      `the shader module's loader in what loads with ${label}, not only in a chunk loaded on demand`,
+    );
+  } else if (holding(build.lazy).length === 0) {
+    problems.push(
+      `no chunk of the shader module's loader in ${label}: this check can no longer tell where it is`,
+    );
+  }
+  return problems;
+}
 
 /** The WebGL 2 tier's modules (core's webgl2/): loaded only by the engine's device choice. */
 const WEBGL2_MODULES = /[\\/]core[\\/]dist[\\/]webgl2[\\/]/;
@@ -667,9 +724,9 @@ try {
       `checkBundle: Cesium IR's core is in the main chunk (${irHere.length} modules, ${kb(ir.main.code)} KB), with no dependency`,
     );
   }
-  // naga-wasm is a devDependency (the WGSL emitter's test validates with
-  // it, CS-580): no chunk of any of these builds, eager or lazy, may hold a
-  // module from it.
+  // naga-wasm was a devDependency (the WGSL emitter's test validated with it,
+  // CS-580) until the shader module's pinned naga replaced it (CS-57): no
+  // chunk of any of these builds, eager or lazy, may hold a module from it.
   const nagaIn = [
     { label: "the globe-only Viewer", chunks: [...eager, ...lazy] },
     { label: "the styled Viewer", chunks: [...styled.eager, ...styled.lazy] },
@@ -809,6 +866,20 @@ try {
       found.push(`${what} is not in core's dist/assets (${wasmIn.join(", ") || "no wasm at all"})`);
     }
   }
+  // The shader module (CS-57) and naga are never in core's own dist.
+  for (const name of existsSync(coreAssets) ? readdirSync(coreAssets) : []) {
+    if (
+      /^cesium_shader/.test(name) ||
+      (/\.wasm$/.test(name) &&
+        /naga-\d+\.\d+\.\d+\/src/.test(
+          readFileSync(join(coreAssets, name), "latin1"),
+        ))
+    ) {
+      found.push(
+        `core's dist/assets has ${name}: the shader module and naga are in no file of core's dist`,
+      );
+    }
+  }
   const missingFiles = dangling(join(coreAssets, ".."));
   if (missingFiles.length > 0) {
     found.push(
@@ -817,6 +888,36 @@ try {
   } else if (existsSync(stable) && wasmIn.length >= 2) {
     console.log(
       `checkBundle: core's dist/assets has ${workerName} and ${wasmIn.join(", ")}, and every file the modules there name beside themselves exists; an app's own build emits the worker (${rebundled.assets.filter((a) => /worker/.test(a)).join(", ")}) but not its wasm, so it serves that folder itself`,
+    );
+  }
+  // The shader module (CS-57): naga at one pinned version, built from
+  // cesium-runtime as a WebAssembly file of its own that an engine fetches
+  // lazily. No build above loads it, so none holds a file or loader of it, and
+  // naga is in no other emitted file; a page that loads it on demand emits it
+  // once, as the package has it, with its loader in a lazy chunk.
+  const shaderPage = await buildPage(
+    work,
+    "shaderModule",
+    `import wasmUrl from ${JSON.stringify(join(SHADER_PACKAGE, "cesium_shader.wasm?url"))};\n` +
+      `import(${JSON.stringify(join(SHADER_PACKAGE, "cesium_shader.js"))}).then(async (m) => {\n` +
+      `  (await m.loadShaderModule(fetch(wasmUrl))).validate("fn f() {}");\n` +
+      `});\n`,
+  );
+  const shaderProblems = [
+    ...[
+      ["the globe-only Viewer", { outDir, eager, lazy }],
+      ["the styled Viewer", styled],
+      ["the IR core page", ir],
+      ["the side-effect page", effects],
+      ["the re-bundled engine", rebundled],
+    ].flatMap(([label, b]) => shaderModuleProblems(label, b, false)),
+    ...shaderModuleProblems("the shader module's page", shaderPage, true),
+  ];
+  if (shaderProblems.length > 0) {
+    found.push(...shaderProblems);
+  } else {
+    console.log(
+      "checkBundle: naga is in the shader module's own file only, which a page loads on demand (its loader in a lazy chunk) and no other build here loads",
     );
   }
   // The browser build as a host's bundler takes it (CS-1444): `cesium` by

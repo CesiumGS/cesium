@@ -7,6 +7,16 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+# A library for Rust callers and the native program, and a C-interface module
+# for WebAssembly (src/wasm.rs, built only for wasm32).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# The native build, for build-time translation (CS-57, CS-32).
+[[bin]]
+name = "cesium-shader-cli"
+path = "src/bin/cesium-shader-cli.rs"
+
 [dependencies]
 # naga: MIT OR Apache-2.0. The WGSL front end, the validator and the GLSL
 # writer of the shader module (docs/design/wgsl-input.md, section 4.3).

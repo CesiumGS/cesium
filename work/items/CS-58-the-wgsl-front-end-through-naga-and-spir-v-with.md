@@ -19,6 +19,7 @@ The validation of page and content WGSL (`docs/design/wgsl-input.md`, section 4)
 - Content stages never lift the check; trust for fetched content is CS-1587's.
 - It takes CS-68: bounded loops are a validation rule now (section 4.2, check 4). The check counts iterations through nested loops and calls, at most 256 per invocation.
 - It needs F5 (render-context recovery) before it ships the lift, once F5 is filed.
+- Dyno measures the shader module's first load, cited by run ID (CS-859). It came from CS-1433 by the owner's answer to CS-1901 (A, 2026-12-07).
 
 ### Earlier done-when
 
