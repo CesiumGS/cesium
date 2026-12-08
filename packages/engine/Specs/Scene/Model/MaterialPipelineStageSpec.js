@@ -3,7 +3,7 @@ import {
   _shadersMaterialStageFS,
   AlphaMode,
   ClassificationType,
-  GltfLoader,
+  GltfSource,
   LightingModel,
   MaterialPipelineStage,
   ModelAlphaOptions,
@@ -68,9 +68,9 @@ describe(
     }
 
     async function loadGltf(gltfPath, options) {
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
+      const gltfSource = new GltfSource(getOptions(gltfPath, options));
       const gpuResources = await loadModelGpuResources(
-        gltfLoader,
+        gltfSource,
         scene,
         options,
       );

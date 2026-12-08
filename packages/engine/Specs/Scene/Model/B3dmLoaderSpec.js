@@ -2,7 +2,7 @@ import { Cartesian3, Matrix4, RuntimeError } from "@cesium/core";
 import {
   B3dmLoader,
   B3dmParser,
-  GltfLoader,
+  GltfSource,
   Resource,
   ResourceCache,
 } from "../../../index.js";
@@ -41,8 +41,8 @@ describe(
     afterEach(function () {
       for (let i = 0; i < b3dmLoaders.length; i++) {
         const loader = b3dmLoaders[i];
-        if (!loader.isDestroyed()) {
-          loader.destroy();
+        if (!loader.isUnloaded()) {
+          loader.unload();
         }
       }
       b3dmLoaders.length = 0;
@@ -183,22 +183,22 @@ describe(
       await expectLoadError(arrayBuffer);
     });
 
-    it("destroys b3dm loader", function () {
-      const unloadGltfLoader = spyOn(
-        GltfLoader.prototype,
+    it("unloads b3dm loader", function () {
+      const unloadGltfSource = spyOn(
+        GltfSource.prototype,
         "unload",
       ).and.callThrough();
 
       return loadB3dm(withBatchTableUrl).then(function (loader) {
         expect(loader.components).toBeDefined();
-        expect(loader.isDestroyed()).toBe(false);
+        expect(loader.isUnloaded()).toBe(false);
 
-        loader.destroy();
+        loader.unload();
 
         expect(loader.components).toBeUndefined();
-        expect(loader.isDestroyed()).toBe(true);
+        expect(loader.isUnloaded()).toBe(true);
 
-        expect(unloadGltfLoader.calls.count()).toBe(1);
+        expect(unloadGltfSource.calls.count()).toBe(1);
       });
     });
   },

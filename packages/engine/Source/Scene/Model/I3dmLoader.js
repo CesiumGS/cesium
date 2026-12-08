@@ -18,14 +18,14 @@ import {
 } from "@cesium/core";
 import Axis from "../Axis.js";
 import Cesium3DTileFeatureTable from "../Cesium3DTileFeatureTable.js";
-import GltfLoader from "../GltfLoader.js";
+import GltfSource from "../GltfSource.js";
 import InstanceAttributeSemantic from "../InstanceAttributeSemantic.js";
 import I3dmParser from "../I3dmParser.js";
 import MetadataClass from "../MetadataClass.js";
 import ModelComponents from "../ModelComponents.js";
 import parseBatchTable from "../parseBatchTable.js";
 import PropertyTable from "../PropertyTable.js";
-import ResourceLoader from "../ResourceLoader.js";
+import getLoaderError from "../getLoaderError.js";
 import StructuralMetadata from "../StructuralMetadata.js";
 
 const I3dmLoaderState = {
@@ -43,12 +43,13 @@ const Instances = ModelComponents.Instances;
 /**
  * Loads an Instanced 3D Model.
  * <p>
- * Implements the {@link ResourceLoader} interface.
+ * Implements the {@link ModelSource} interface.
  * </p>
  *
+ * @implements {ModelSource}
  * @private
  */
-class I3dmLoader extends ResourceLoader {
+class I3dmLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {Resource} options.i3dmResource The {@link Resource} containing the i3dm.
@@ -62,8 +63,6 @@ class I3dmLoader extends ResourceLoader {
    * @param {boolean} [options.loadPrimitiveOutline=true] If true, load outlines from the {@link https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/CESIUM_primitive_outline|CESIUM_primitive_outline} extension. This can be set false to avoid post-processing geometry at load time.
    */
   constructor(options) {
-    super();
-
     options = options ?? Frozen.EMPTY_OBJECT;
 
     const i3dmResource = options.i3dmResource;
@@ -96,7 +95,7 @@ class I3dmLoader extends ResourceLoader {
     this._state = I3dmLoaderState.NOT_LOADED;
     this._promise = undefined;
 
-    this._gltfLoader = undefined;
+    this._gltfSource = undefined;
 
     // Instanced attributes are initially parsed as typed arrays, but if they
     // do not need to be further processed (e.g. turned into transform matrices),
@@ -122,18 +121,6 @@ class I3dmLoader extends ResourceLoader {
   }
 
   /**
-   * The cache key of the resource
-   *
-   *
-   * @type {string}
-   * @readonly
-   * @private
-   */
-  get cacheKey() {
-    return undefined;
-  }
-
-  /**
    * The loaded components.
    *
    *
@@ -147,14 +134,14 @@ class I3dmLoader extends ResourceLoader {
   }
 
   /**
-   * The loader of the glTF JSON, until the loader unloads.
+   * The loader of the glTF JSON, until the glTF source unloads.
    *
    * @type {GltfJsonLoader|undefined}
    * @readonly
    * @private
    */
   get gltfJsonLoader() {
-    return this._gltfLoader?.gltfJsonLoader;
+    return this._gltfSource?.gltfJsonLoader;
   }
 
   /**
@@ -235,20 +222,20 @@ class I3dmLoader extends ResourceLoader {
       loaderOptions.typedArray = i3dm.gltf;
     }
 
-    // Create the GltfLoader, update the state and load the glTF.
-    const gltfLoader = new GltfLoader(loaderOptions);
+    // Create the GltfSource, update the state and load the glTF.
+    const gltfSource = new GltfSource(loaderOptions);
 
-    this._gltfLoader = gltfLoader;
+    this._gltfSource = gltfSource;
     this._state = I3dmLoaderState.LOADING;
 
-    this._promise = gltfLoader
+    this._promise = gltfSource
       .load()
       .then(() => {
-        if (this.isDestroyed()) {
+        if (this.isUnloaded()) {
           return;
         }
 
-        const components = gltfLoader.components;
+        const components = gltfSource.components;
 
         // Combine the RTC_CENTER transform from the i3dm and the CESIUM_RTC
         // transform from the glTF. In practice CESIUM_RTC is not set for
@@ -269,7 +256,7 @@ class I3dmLoader extends ResourceLoader {
         return this;
       })
       .catch((error) => {
-        if (this.isDestroyed()) {
+        if (this.isUnloaded()) {
           return;
         }
         throw handleError(this, error);
@@ -287,8 +274,8 @@ class I3dmLoader extends ResourceLoader {
       clearInstanceTypedArrays(this._components);
     }
 
-    if (defined(this._gltfLoader) && !this._gltfLoader.isDestroyed()) {
-      this._gltfLoader.unload();
+    if (defined(this._gltfSource) && !this._gltfSource.isUnloaded()) {
+      this._gltfSource.unload();
     }
 
     this._components = undefined;
@@ -320,7 +307,7 @@ function handleError(i3dmLoader, error) {
   i3dmLoader.unload();
   i3dmLoader._state = I3dmLoaderState.FAILED;
   const errorMessage = "Failed to load i3dm";
-  return i3dmLoader.getError(errorMessage, error);
+  return getLoaderError(errorMessage, error);
 }
 
 function createStructuralMetadata(loader, components) {

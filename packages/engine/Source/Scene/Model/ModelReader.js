@@ -161,7 +161,7 @@ class ModelReader {
     const typedArray = gpuResources.getTypedArray(attribute);
 
     // If in-memory — return as-is
-    // Important: typedArray is already tightly-packed on creation (See: ModelComponents.typedArray and GltfLoader.getPackedTypedArray)
+    // Important: typedArray is already tightly-packed on creation (See: ModelComponents.typedArray and GltfSource.getPackedTypedArray)
     //            byteOffset and byteStride should thus be ignored
     if (defined(typedArray)) {
       return typedArray;
