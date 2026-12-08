@@ -505,7 +505,7 @@ describe("Scene/Model/ModelRuntimeNode", function () {
   it("sets the 'show' property to 'true' when the KHR_node_visibility 'visible' flag is undefined", function () {
     // The 'nodeVisibility' property of the 'ModelComponents.Node' is set to be
     // the  node.extensions.KHR_node_visibility object of the actual glTF node
-    // in GltfLoader::loadNode
+    // in GltfSource::loadNode
     const mockModelComponentsNodeWithExtension = {
       matrix: Matrix4.IDENTITY,
       nodeVisibility: {},
@@ -523,7 +523,7 @@ describe("Scene/Model/ModelRuntimeNode", function () {
   it("sets the 'show' property to 'true' when the KHR_node_visibility 'visible' flag is not 'false'", function () {
     // The 'nodeVisibility' property of the 'ModelComponents.Node' is set to be
     // the  node.extensions.KHR_node_visibility object of the actual glTF node
-    // in GltfLoader::loadNode
+    // in GltfSource::loadNode
     const mockModelComponentsNodeWithExtension = {
       matrix: Matrix4.IDENTITY,
       nodeVisibility: {
@@ -543,7 +543,7 @@ describe("Scene/Model/ModelRuntimeNode", function () {
   it("sets the 'show' property to 'false' only when the KHR_node_visibility 'visible' flag is 'false'", function () {
     // The 'nodeVisibility' property of the 'ModelComponents.Node' is set to be
     // the  node.extensions.KHR_node_visibility object of the actual glTF node
-    // in GltfLoader::loadNode
+    // in GltfSource::loadNode
     const mockModelComponentsNodeWithExtension = {
       matrix: Matrix4.IDENTITY,
       nodeVisibility: {

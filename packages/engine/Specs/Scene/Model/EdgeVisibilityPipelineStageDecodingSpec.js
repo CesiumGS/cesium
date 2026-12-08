@@ -20,7 +20,7 @@ import createScene from "../../../../../Specs/createScene.js";
 describe("Scene/Model/EdgeVisibilityPipelineStage", function () {
   let context;
   let scene;
-  const gltfLoaders = [];
+  const gltfSources = [];
 
   beforeAll(function () {
     context = createContext();
@@ -33,19 +33,19 @@ describe("Scene/Model/EdgeVisibilityPipelineStage", function () {
   });
 
   afterEach(function () {
-    const gltfLoadersLength = gltfLoaders.length;
-    for (let i = 0; i < gltfLoadersLength; ++i) {
-      const gltfLoader = gltfLoaders[i];
-      if (!gltfLoader.isDestroyed()) {
-        gltfLoader.destroy();
+    const gltfSourcesLength = gltfSources.length;
+    for (let i = 0; i < gltfSourcesLength; ++i) {
+      const gltfSource = gltfSources[i];
+      if (!gltfSource.isUnloaded()) {
+        gltfSource.unload();
       }
     }
-    gltfLoaders.length = 0;
+    gltfSources.length = 0;
     ResourceCache.clearForSpecs();
   });
 
   function createTestEdgeVisibilityData(silhouetteNormals) {
-    // Test case from GltfLoader: Simple 2-triangle quad with shared silhouette edge
+    // Test case from GltfSource: Simple 2-triangle quad with shared silhouette edge
     // Triangles: [0,1,2, 0,2,3]
     // Edge visibility: [VISIBLE,HIDDEN,SILHOUETTE, HIDDEN,VISIBLE,HIDDEN] = [2,0,1, 0,2,0]
     // Expected bytes: [18, 2] = [00010010, 00000010]

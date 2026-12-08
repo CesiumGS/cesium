@@ -5,7 +5,7 @@ import {
   defined,
   destroyObject,
 } from "@cesium/core";
-import GltfLoader from "./GltfLoader.js";
+import GltfSource from "./GltfSource.js";
 import MetadataComponentType from "./MetadataComponentType.js";
 import MetadataType from "./MetadataType.js";
 
@@ -19,8 +19,8 @@ import MetadataType from "./MetadataType.js";
  * @internalConstructor
  *
  * @privateParam {object} options An object with the following properties:
- * @privateParam {ResourceLoader} [options.loader] The loader used to load the voxel content.
- * @privateParam {Map<ModelComponents.Attribute, TypedArray>} [options.attributeValues] The packed values of the loader's attributes.
+ * @privateParam {GltfSource} [options.loader] The glTF source of the voxel content.
+ * @privateParam {Map<ModelComponents.Attribute, TypedArray>} [options.attributeValues] The packed values of the source's attributes.
  * @privateParam {Int8Array[]|Uint8Array[]|Int16Array[]|Uint16Array[]|Int32Array[]|Uint32Array[]|Float32Array[]|Float64Array[]} [options.metadata] The metadata for this voxel content.
  *
  * @exception {DeveloperError} One of loader and metadata must be defined.
@@ -111,8 +111,8 @@ VoxelContent.fromGltf = async function (resource) {
   Check.typeOf.object("resource", resource);
   //>>includeEnd('debug');
 
-  // Construct the glTF loader
-  const loader = new GltfLoader({
+  // Construct the glTF source
+  const loader = new GltfSource({
     gltfResource: resource,
     releaseGltfJson: false,
   });
@@ -123,7 +123,7 @@ VoxelContent.fromGltf = async function (resource) {
     const { attributes } = loader.components.scene.nodes[0].primitives[0];
     attributeValues = await loadAttributeValues(attributes);
   } catch (error) {
-    loader.destroy();
+    loader.unload();
     throw error;
   }
 
@@ -189,12 +189,13 @@ VoxelContent.prototype.update = function (primitive, frameState) {
   );
 
   this._attributeValues = undefined;
-  this._loader = loader.destroy();
+  loader.unload();
+  this._loader = undefined;
   this._ready = true;
 };
 
 /**
- * Processes the attributes from the glTF loader, reordering them into the order expected by the primitive.
+ * Processes the attributes from the glTF source, reordering them into the order expected by the primitive.
  *
  * @param {ModelComponents.Attribute[]} attributes The attributes to process
  * @param {Map<ModelComponents.Attribute, TypedArray>} attributeValues The packed values of each attribute
@@ -262,7 +263,10 @@ VoxelContent.prototype.isDestroyed = function () {
  * @private
  */
 VoxelContent.prototype.destroy = function () {
-  this._loader = this._loader && this._loader.destroy();
+  if (defined(this._loader)) {
+    this._loader.unload();
+    this._loader = undefined;
+  }
   return destroyObject(this);
 };
 

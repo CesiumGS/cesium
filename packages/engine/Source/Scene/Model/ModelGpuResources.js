@@ -17,18 +17,8 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 /** @import Texture from "../../Renderer/Texture.js"; */
 /** @import { Attribute, Components, Indices, Instances, Material, Primitive, Quantization, TextureReader } from "../ModelComponents.js"; */
 /** @import GltfImageLoader from "../GltfImageLoader.js"; */
-/** @import GltfJsonLoader from "../GltfJsonLoader.js"; */
 /** @import PropertyTable from "../PropertyTable.js"; */
-
-/**
- * The loader that produced a component tree.
- *
- * @typedef {object} ModelSource
- * @property {Components} components The component tree.
- * @property {boolean} [incrementallyLoadTextures] Whether textures may load after the model is ready.
- * @property {GltfJsonLoader} [gltfJsonLoader] The loader of the glTF JSON, when its cache entry is kept for later loads of the same glTF.
- * @private
- */
+/** @import ModelSource from "./ModelSource.js"; */
 
 /**
  * A texture reader and the loader of its texture.
@@ -77,7 +67,7 @@ const packedLayout = Object.freeze({ byteOffset: 0, byteStride: undefined });
 class ModelGpuResources {
   /**
    * @param {object} options Object with the following properties:
-   * @param {ModelSource} options.modelSource The loader that produced the component tree, once its <code>load()</code> resolves.
+   * @param {ModelSource} options.modelSource The model source of the component tree, once its <code>load()</code> resolves.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    * @param {boolean} [options.enablePick=false] Whether to retain the values needed for picking without WebGL 2.
    * @param {boolean} [options.projectTo2D=false] Whether to retain the values needed for projecting the model to 2D.

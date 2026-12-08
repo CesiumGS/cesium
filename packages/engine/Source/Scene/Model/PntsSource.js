@@ -18,7 +18,7 @@ import Axis from "../Axis.js";
 import parseBatchTable from "../parseBatchTable.js";
 import DracoLoader from "../DracoLoader.js";
 import StructuralMetadata from "../StructuralMetadata.js";
-import ResourceLoader from "../ResourceLoader.js";
+import getLoaderError from "../getLoaderError.js";
 import ModelComponents from "../ModelComponents.js";
 import PntsParser from "../PntsParser.js";
 import ResourceLoaderState from "../ResourceLoaderState.js";
@@ -37,17 +37,16 @@ const MetallicRoughness = ModelComponents.MetallicRoughness;
 /**
  * Loads a .pnts point cloud and transcodes it into a {@link ModelComponents}
  *
+ * @implements {ModelSource}
  * @private
  */
-class PntsLoader extends ResourceLoader {
+class PntsSource {
   /**
    * @param {object} options An object containing the following properties
    * @param {ArrayBuffer} options.arrayBuffer The array buffer of the pnts contents
    * @param {number} [options.byteOffset] The byte offset to the beginning of the pnts contents in the array buffer
    */
   constructor(options) {
-    super();
-
     options = options ?? Frozen.EMPTY_OBJECT;
 
     const arrayBuffer = options.arrayBuffer;
@@ -70,18 +69,6 @@ class PntsLoader extends ResourceLoader {
     // The batch table object contains a json and a binary component access using keys of the same name.
     this._components = undefined;
     this._transform = Matrix4.IDENTITY;
-  }
-
-  /**
-   * The cache key of the resource
-   *
-   *
-   * @type {string}
-   * @readonly
-   * @private
-   */
-  get cacheKey() {
-    return undefined;
   }
 
   /**
@@ -108,6 +95,17 @@ class PntsLoader extends ResourceLoader {
   }
 
   /**
+   * The loader of the glTF JSON, which a .pnts has none of.
+   *
+   * @type {undefined}
+   * @readonly
+   * @private
+   */
+  get gltfJsonLoader() {
+    return undefined;
+  }
+
+  /**
    * A world-space transform to apply to the primitives.
    * See {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification/TileFormats/PointCloud#global-semantics}
    *
@@ -123,7 +121,7 @@ class PntsLoader extends ResourceLoader {
   /**
    * Loads the resource: parses the point cloud, decodes its Draco data, and
    * makes the components.
-   * @returns {Promise<PntsLoader>} A promise which resolves to the loader when the resource loading is completed.
+   * @returns {Promise<PntsSource>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
   load() {
@@ -180,9 +178,9 @@ async function decodeDraco(loader) {
   try {
     if (defined(draco)) {
       const decodeDracoResult = await DracoLoader.decodePointCloud(draco, () =>
-        loader.isDestroyed(),
+        loader.isUnloaded(),
       );
-      if (loader.isDestroyed()) {
+      if (loader.isUnloaded()) {
         return;
       }
 
@@ -193,14 +191,14 @@ async function decodeDraco(loader) {
     loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
-    if (loader.isDestroyed()) {
+    if (loader.isUnloaded()) {
       return;
     }
 
     loader.unload();
     loader._state = ResourceLoaderState.FAILED;
     const errorMessage = "Failed to load Draco pnts";
-    throw loader.getError(errorMessage, error);
+    throw getLoaderError(errorMessage, error);
   }
 }
 
@@ -665,4 +663,4 @@ function addPropertyAttributesToPrimitive(primitive, customAttributes) {
   primitive.propertyAttributeIds = [0];
 }
 
-export default PntsLoader;
+export default PntsSource;
