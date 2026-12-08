@@ -79,7 +79,11 @@ Items stay in this repository's tracker. Moving them to the new repository's tra
 In flight on 2026-12-07:
 
 - **CS-2004**, the module's size and what cuts it, on branch `hitld/CS-2004-module-size`. It covers wasm-opt on both modules, opt-level s or z, overflow checks in release, simd128, and one compile per pool.
-- **CS-1326**, the text jobs. It waits on CS-2004's results.
+- **CS-1326**, the text jobs. They merge with CS-2004 on the owner's answers of 2026-12-07:
+  - one module with every script's shaping;
+  - no wasm-opt, because it made the compressed download bigger;
+  - opt-level "s";
+  - `DecoderContext.wasmModule` accepted, with the name to be looked at again in the API review.
 - **CS-2008**, this note's check.
 
 ## The files outside the folder
